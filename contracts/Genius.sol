@@ -23,17 +23,19 @@ contract Genius is ERC20, ReentrancyGuard, ERC20Burnable {
 
 
 
-    function newGeniusMiner(uint _geniPrinciple, uint8 _miningPolicy, uint _promiseDays) public returns(uint) {
+    // New Genius Miner
+
+    function newGeniusMiner(uint _geniPrinciple, uint8 _miningPolicy, uint _promiseDays) public {
         policies = _miningPolicy; 
 
-        if(_geniPrinciple > 0) {
+        if(_promiseDays > 90) {
             _geniPrinciple - maxSupply;
             burnedSupply.increment();
 
             minerStore;
         } 
 
-        
+    
         
 
 
