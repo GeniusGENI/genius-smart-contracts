@@ -100,13 +100,14 @@ contract Genius is ERC20, ReentrancyGuard, ERC20Burnable {
     }
 
     // Sacrificed Users will be able to claim thier GENI using this
-    function claimGeni() public {
+    function claimGeni(address to, uint amount, bytes32[] calldata proof) public {
         require(sacrifices.sacrificedAddresses(msg.sender), "You have not sacrificed");
 
     // Send users their claimed GENI
         
-    _transfer(from, to, amount);
-    
+    _mint(to, amount);
+
+    emit Claim(to, amount);
     }
 
 }
