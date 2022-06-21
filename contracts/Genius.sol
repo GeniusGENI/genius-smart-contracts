@@ -105,7 +105,8 @@ contract Genius is ERC20, ReentrancyGuard, ERC20Burnable {
 
     // Send users their claimed GENI
         
-
+    _transfer(from, to, amount);
+    
     }
 
 }
