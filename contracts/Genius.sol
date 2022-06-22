@@ -13,15 +13,17 @@ contract Genius is ERC20, ReentrancyGuard, ERC20Burnable {
     // Store sacrificed users in this interface
     ISacrificeList sacrifices;
 
-    constructor(address sacrificeList, uint _maxSacrificedAddresses) ERC20("Genius", "GENI") {
-        maxSacrificedAddresses = _maxSacrificedAddresses;
-        sacrifices = ISacrificeList(sacrificeList);
-    }
+    constructor() ERC20("Genius", "GENI") {}
+
+    // Events
+
+    event Claim(address indexed to, uint amount);
 
     // Global variables
-    uint public maxSacrificedAddresses;
     // 06-21-2022-22-00-09
     uint public GENIUS_DAY = 1655861463;
+    // Starting share rate
+    uint public SHARE_RATE = 2618;
     // total amount of address sacrificed
     uint public numAddressesSacrificed;
 
@@ -62,16 +64,18 @@ contract Genius is ERC20, ReentrancyGuard, ERC20Burnable {
         require(_promiseDays > day[0], "Promise days must be more than 0");
 
         if(policies > 0) {
-            require(_promiseDays <= day[2], "Promise days must be greater than 90 when Advanced is selected");
+            require(_promiseDays >= day[2], "Promise days must be 90 days or more when Advanced is selected");
         } 
-        require(block.timestamp > GENIUS_DAY + 1, "The genius day is not current");
+        if(block.timestamp > GENIUS_DAY) {
+            GENIUS_DAY + 1;
+        }
 
         // Reward shares calc
 
 
         // Burn GENI principle upon miner creation
         burn(_geniPrinciple);
-        minerStore += 1;
+        minerStore;
         } 
     
         // Rewards Calculation
@@ -92,22 +96,32 @@ contract Genius is ERC20, ReentrancyGuard, ERC20Burnable {
     // Add an array of already sacrificed users to be able to claim their GENI
     function addAddressToSacrificeList(address[] calldata) public {
 
-        require(!sacrificedAddresses[msg.sender], "Sender has already been sacrificed");
-        require(numAddressesSacrificed < maxSacrificedAddresses, "More addresses cant be added, limit reached");
-
+        require(!sacrificedAddresses[msg.sender], "Sender has already sacrificed");
         sacrificedAddresses[msg.sender] = true;
         numAddressesSacrificed += 1;
     }
 
+    function addAmountToWallet(uint amount, address[] calldata) public {
+        require(sacrificedAddresses[msg.sender] = true, "Sender has not sacrificed");
+
+        _mint(address(this), amount);
+        
+    }
+
+    function sacrificeList() private view returns( ) {
+        return sacrificeList;
+    }
+
     // Sacrificed Users will be able to claim thier GENI using this
-    function claimGeni(address to, uint amount, bytes32[] calldata proof) public {
+    function claim(address to) public {
         require(sacrifices.sacrificedAddresses(msg.sender), "You have not sacrificed");
 
+        
     // Send users their claimed GENI
         
-    _mint(to, amount);
+    _mint(to);
 
-    emit Claim(to, amount);
+    emit Claim();
     }
 
 }
