@@ -1,127 +1,41 @@
 pragma solidity ^0.8.4;
 
 import "@openzeppelin/contracts/token/ERC20/ERC20.sol";
-import "@openzeppelin/contracts/security/ReentrancyGuard.sol";
-import "@openzeppelin/contracts/utils/Counters.sol";
-import "@openzeppelin/contracts/token/ERC20/extensions/ERC20Burnable.sol";
-import "./ISacrificeList.sol";
+import "@openzeppelin/contracts/access/AccessControl.sol";
 
 
-contract Genius is ERC20, ReentrancyGuard, ERC20Burnable {
-    using Counters for Counters.Counter;
 
-    // Store sacrificed users in this interface
-    ISacrificeList sacrifices;
-
-    constructor() ERC20("Genius", "GENI") {}
-
-    // Events
-
-    event Claim(address indexed to, uint amount);
-
-    // Global variables
-    // 06-21-2022-22-00-09
-    uint public GENIUS_DAY = 1655861463;
-    // Starting share rate
-    uint public SHARE_RATE = 2618;
-    // total amount of address sacrificed
-    uint public numAddressesSacrificed;
+contract Genius is ERC20, AccessControl {
 
 
-    // Starting total of GENI
-    uint startingTotal = 240000000000;
-    
-    uint policies = 0; // 0 = Simple, 1 = Advanced  
+    // Origin Address Wallet
+    address originAddress;
+    address originAccount;
+    // OA Role
+    bytes32 public constant OA_ROLE = keccak256("OA_ROLE");
 
-    // min/max lockup days
-    uint[3] day = [0, 4444, 90];
+    constructor(address _originAddress, address _originAccount) ERC20("Genius", "GENI") {
+        originAddress = (_originAddress);
+        originAccount = (_originAccount);
+        _grantRole(OA_ROLE, msg.sender);
+    }
+    // Change current OA address / Must be the current OA to run this function
+    function changeOA(address _originAddress) public onlyRole(OA_ROLE) {
+        originAddress = _originAddress;
+    }
+    // Change OA Account
+    function changeOAAccount(address _originAccount) public {
+        originAccount = _originAccount;
+        _grantRole(OA_ROLE, msg.sender);
+    }    
 
-    // Miner Data Struct
-    struct Miner {
-        uint principle;
-        uint promiseDays;
-        uint promiseEndDay;
-        uint rewardShares;
-        uint shareRate;
-        uint startDay;
+    // Returns the Active OA
+    function activeOAAddress() public view returns(address) {
+        return originAddress;
     }
 
-    Counters.Counter private supply;
-    Counters.Counter private burnedSupply;
-
-    mapping(address => uint) public minerStore;
-    mapping(address => bool) public sacrificedAddresses;
-
-    
-    // New Genius Miner
-
-    function newGeniusMiner(uint _geniPrinciple, uint8 _miningPolicy, uint _promiseDays) public {
-        policies = _miningPolicy; 
-        
-        // If days promised is greater than 90 subtract the principle amount from the max supply & add principle amount to burnedSupply
-        require(_geniPrinciple > day[0], "Genious principle amount should be greater than 0");
-        require(_promiseDays <= day[1], "Promise days cannot exceed 4444 days");
-        require(_promiseDays > day[0], "Promise days must be more than 0");
-
-        if(policies > 0) {
-            require(_promiseDays >= day[2], "Promise days must be 90 days or more when Advanced is selected");
-        } 
-        if(block.timestamp > GENIUS_DAY) {
-            GENIUS_DAY + 1;
-        }
-
-        // Reward shares calc
-
-
-        // Burn GENI principle upon miner creation
-        burn(_geniPrinciple);
-        minerStore;
-        } 
-    
-        // Rewards Calculation
-    function rewardSharesCalc() private pure {
-
-    }
-
-    // Retrieve the current Geni Day
-     function _currentGeniusDay()
-        internal
-        view
-        returns (uint)
-    {
-        return (block.timestamp - GENIUS_DAY / 1 days);
-    }
-
-
-    // Add an array of already sacrificed users to be able to claim their GENI
-    function addAddressToSacrificeList(address[] calldata) public {
-
-        require(!sacrificedAddresses[msg.sender], "Sender has already sacrificed");
-        sacrificedAddresses[msg.sender] = true;
-        numAddressesSacrificed += 1;
-    }
-
-    function addAmountToWallet(uint amount, address[] calldata) public {
-        require(sacrificedAddresses[msg.sender] = true, "Sender has not sacrificed");
-
-        _mint(address(this), amount);
-        
-    }
-
-    function sacrificeList() private view returns( ) {
-        return sacrificeList;
-    }
-
-    // Sacrificed Users will be able to claim thier GENI using this
-    function claim(address to) public {
-        require(sacrifices.sacrificedAddresses(msg.sender), "You have not sacrificed");
-
-        
-    // Send users their claimed GENI
-        
-    _mint(to);
-
-    emit Claim();
+    function activeOAAccount() public view returns(address) {
+        return originAccount;
     }
 
 }
