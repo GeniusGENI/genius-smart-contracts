@@ -9,32 +9,34 @@ contract Genius is ERC20, AccessControl {
 
 
     // Origin Address Wallet
-    address originAddress;
+    address originAccountPrivileged;
     address originAccount;
     // OA Role
     bytes32 public constant OA_ROLE = keccak256("OA_ROLE");
 
-    constructor(address _originAddress, address _originAccount) ERC20("Genius", "GENI") {
-        originAddress = (_originAddress);
+    constructor(address _originAccountPrivileged, address _originAccount) ERC20("Genius", "GENI") {
+        originAccountPrivileged = (_originAccountPrivileged);
         originAccount = (_originAccount);
         _grantRole(OA_ROLE, msg.sender);
     }
-    // Change current OA address / Must be the current OA to run this function
-    function changeOA(address _originAddress) public onlyRole(OA_ROLE) {
-        originAddress = _originAddress;
-    }
-    // Change OA Account
-    function changeOAAccount(address _originAccount) public {
+
+    // Change current Oa address / Must be the current OA to run this function
+    function changeOa(address _originAccount) public onlyRole(OA_ROLE) {
         originAccount = _originAccount;
+    }
+
+    // Change Oa Account / Grants OA_ROLE to run changeOa function
+    function changeOaAccount(address _originAccountPrivileged) public {
+        originAccountPriviledged = _originAccountPrivileged;
         _grantRole(OA_ROLE, msg.sender);
     }    
 
-    // Returns the Active OA
-    function activeOAAddress() public view returns(address) {
-        return originAddress;
+    // Returns the Active Oa
+    function activeOaAccountPrivileged() public view returns(address) {
+        return originAccountPrivileged;
     }
 
-    function activeOAAccount() public view returns(address) {
+    function activeOaAccount() public view returns(address) {
         return originAccount;
     }
 
