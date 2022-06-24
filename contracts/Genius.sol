@@ -1,47 +1,152 @@
 pragma solidity ^0.8.4;
 
 import "@openzeppelin/contracts/token/ERC20/ERC20.sol";
-import "@openzeppelin/contracts/access/AccessControl.sol";
+import "@openzeppelin/contracts/security/ReentrancyGuard.sol";
+import "@openzeppelin/contracts/utils/Counters.sol";
+import "@openzeppelin/contracts/token/ERC20/extensions/ERC20Burnable.sol";
+import "./ISacrificeList.sol";
 
 
+contract Genius is ERC20, ReentrancyGuard, ERC20Burnable {
+    using Counters for Counters.Counter;
 
-contract Genius is ERC20, AccessControl {
+
+    // Store sacrificed users in this interface
+    ISacrificeList sacrifices;
+
+    constructor() ERC20("Genius", "GENI") {}
+
+    // Events
+
+    event Claim(address indexed to, uint amount);
+
+    // Global variables
+    // 06-21-2022-22-00-09
+    uint public GENIUS_DAY = 1655861463;
+    // Starting share rate
+    uint public SHARE_RATE = 2618;
+    // total amount of address sacrificed
+    uint public numAddressesSacrificed;
+
+    address[2] initialClaims =
+    [ 0x95C4081Fe47Ad81052982c020d4fCc3e00d6e657, 0x176C3320dEE62FbfD9760758aab07D6034A64779 ];
+
+    uint[2] initClaimsAmounts = [ 48435515473803900000, 35362363039975800000];
 
 
-    // Origin Address Wallet
-    address originAccountPrivileged;
-    address originAccount;
-    // OA Role
-    bytes32 public constant OA_ROLE = keccak256("OA_ROLE");
+    // Starting total of GENI
+    uint startingTotal = 240000000000;
 
-    constructor(address _originAccountPrivileged, address _originAccount) ERC20("Genius", "GENI") {
-        originAccountPrivileged = (_originAccountPrivileged);
-        originAccount = (_originAccount);
-        _grantRole(OA_ROLE, msg.sender);
+    uint policies = 0; // 0 = Simple, 1 = Advanced
+
+    // min/max lockup days
+    uint[3] day = [0, 4444, 90];
+
+    // Miner Data Struct
+    struct Miner {
+        uint principle;
+        uint promiseDays;
+        uint promiseEndDay;
+        uint rewardShares;
+        uint shareRate;
+        uint startDay;
     }
 
-    // Change current Oa address / Must be the current OA to run this function
-    function changeOa(address _originAccount) public onlyRole(OA_ROLE) {
-        originAccount = _originAccount;
+    //Account Amount Structs
+    struct InitialMintAmount {
+        address claims;
+        uint genitoToClaim;
     }
 
-    // Change Oa Account / Grants OA_ROLE to run changeOa function
-    function changeOaAccount(address _originAccountPrivileged) public {
-        originAccountPriviledged = _originAccountPrivileged;
-        _grantRole(OA_ROLE, msg.sender);
-    }    
+    Counters.Counter private supply;
+    Counters.Counter private burnedSupply;
 
-    // Returns the Active Oa
-    function activeOaAccountPrivileged() public view returns(address) {
-        return originAccountPrivileged;
+    mapping(address => uint) public minerStore;
+    mapping(address => bool) public sacrificedAddresses;
+    mapping(address => bool) public hasClaimed;
+
+    // New Genius Miner
+
+    function newGeniusMiner(uint _geniPrinciple, uint8 _miningPolicy, uint _promiseDays) public {
+        policies = _miningPolicy;
+
+        // If days promised is greater than 90 subtract the principle amount from the max supply & add principle amount to burnedSupply
+        require(_geniPrinciple > day[0], "Genious principle amount should be greater than 0");
+        require(_promiseDays <= day[1], "Promise days cannot exceed 4444 days");
+        require(_promiseDays > day[0], "Promise days must be more than 0");
+
+        if(policies > 0) {
+            require(_promiseDays >= day[2], "Promise days must be 90 days or more when Advanced is selected");
+        }
+        if(block.timestamp > GENIUS_DAY) {
+            GENIUS_DAY + 1;
+        }
+
+        // Reward shares calc
+
+
+        // Burn GENI principle upon miner creation
+        burn(_geniPrinciple);
+        minerStore;
+        }
+
+        // Rewards Calculation
+    function rewardSharesCalc() private pure {
+
     }
 
-    function activeOaAccount() public view returns(address) {
-        return originAccount;
+    // Retrieve the current Geni Day
+     function _currentGeniusDay()
+        internal
+        view
+        returns (uint)
+    {
+        return (block.timestamp - GENIUS_DAY / 1 days);
     }
 
+    //setting struct values
+
+
+    // Add an array of already sacrificed users to be able to claim their GENI
+    function addAddressToSacrificeList(address[] calldata) public {
+
+        require(!sacrificedAddresses[msg.sender], "Sender has already sacrificed");
+        sacrificedAddresses[msg.sender] = true;
+        numAddressesSacrificed += 1;
+    }
+
+    function addAmountToWallet(uint amount, address[] calldata) public {
+        require(sacrificedAddresses[msg.sender] = true, "Sender has not sacrificed");
+
+        _mint(address(this), amount);
+    }
+
+   // function sacrificeList() private view returns()  {
+   //     return sacrificeList;
+   //}
+
+    // Sacrificed Users will be able to claim thier GENI using this
+    function claim(address to, uint amount) public {
+        require(!hasClaimed[to], "You've Already Claimed!");
+    // Send users their claimed GENI
+        _mint(to, amount);
+        emit Transfer(address(0), to, amount);
+        hasClaimed[to] = true;
+    }
+    /*Begin Release Shares function and related helper functions
+    ################################################################################################################################################
+    */
+    //release shares function
+    function releaseShares(address minerID) public {
+        require()
+    }
+    //Simple function to test if miner is eligible for release shares
+    function isEligibleForRelease(address minerID) public returns(bool) {
+        uint currentGeniusDay = _currentGeniusDay();
+
+    }
 }
 
-    
+
 
 
