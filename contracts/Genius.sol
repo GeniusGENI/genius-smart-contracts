@@ -52,6 +52,7 @@ contract Genius is ERC20, ReentrancyGuard, ERC20Burnable {
         uint rewardShares;
         uint shareRate;
         uint startDay;
+        uint lemRewardsClaimed;
         bool policy;
     }
 
@@ -123,7 +124,8 @@ contract Genius is ERC20, ReentrancyGuard, ERC20Burnable {
     //Release shares function
     function releaseShares(address minerID) public {
         //Will not execute if Genius day is before Miner Promise End Day
-        require(minderID.promiseEndDay <= _currentGeniusDay());
+        uint localCurrentGeniusDay = _currentGeniusDay();
+        require(minderID.promiseEndDay <= localCurrentGeniusDay);
         //Will not run if LEM Claim Day is set
         require(!minerID.lemClaimDay == 0)
         //checking if/policy is true == advanced, if false then simple
@@ -163,9 +165,10 @@ contract Genius is ERC20, ReentrancyGuard, ERC20Burnable {
             minerDailyLateFee = min(payout, ceiling(payout * phi**2 / 7 / 100, 1))
         }
 
-        uint lemRewardsClaimed;
+        minerID.lemRewardsClaimed = min(payout, max(0, localCurrentGeniusDay - minerID.promiseEndDay - 6) * minerDailyLateFee);
 
-        //calculating LEM Rewards Claimed
+
+
 
     }
 
