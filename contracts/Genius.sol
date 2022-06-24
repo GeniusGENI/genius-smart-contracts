@@ -116,18 +116,10 @@ contract Genius is ERC20, ReentrancyGuard, ERC20Burnable {
         _mint(address(this), amount);
     }
 
-   // function sacrificeList() private view returns()  {
-   //     return sacrificeList;
-   //}
-
-    // Sacrificed Users will be able to claim thier GENI using this
-    function claim(address to, uint amount) public {
-        require(!hasClaimed[to], "You've Already Claimed!");
-    // Send users their claimed GENI
-        _mint(to, amount);
-        emit Transfer(address(0), to, amount);
-        hasClaimed[to] = true;
+    function sacrificeList() private view returns()  {
+       return sacrificeList;
     }
+
 
     //Release shares function
     function releaseShares(address minerID) public {
@@ -150,9 +142,10 @@ contract Genius is ERC20, ReentrancyGuard, ERC20Burnable {
             advancedShares -= minerID.rewardShares;
             advancedSharesNext -= minerID.rewardShares;
         }
-        //global share totals
+        //global share totals adjustments
         sharesTotal -= minerID.rewardShares;
         sharesTotalNext -= minerID.rewardShares;
+
 
 
     }
