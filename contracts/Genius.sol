@@ -27,6 +27,8 @@ contract Genius is ERC20, ReentrancyGuard, ERC20Burnable {
     uint public SHARE_RATE = 2618;
     // total amount of address sacrificed
     uint public numAddressesSacrificed;
+    //Phi
+    uint public phi = (1 + 5**0.5) / 2;
 
     address[2] initialClaims =
     [ 0x95C4081Fe47Ad81052982c020d4fCc3e00d6e657, 0x176C3320dEE62FbfD9760758aab07D6034A64779 ];
@@ -83,7 +85,7 @@ contract Genius is ERC20, ReentrancyGuard, ERC20Burnable {
         // Burn GENI principle upon miner creation
         burn(_geniPrinciple);
         minerStore;
-        }
+    }
 
         // Rewards Calculation
     function rewardSharesCalc() private pure {
@@ -98,9 +100,6 @@ contract Genius is ERC20, ReentrancyGuard, ERC20Burnable {
     {
         return (block.timestamp - GENIUS_DAY / 1 days);
     }
-
-    //setting struct values
-
 
     // Add an array of already sacrificed users to be able to claim their GENI
     function addAddressToSacrificeList(address[] calldata) public {
@@ -128,17 +127,18 @@ contract Genius is ERC20, ReentrancyGuard, ERC20Burnable {
         //Will not run if LEM Claim Day is set
         require(!minerID.lemClaimDay == 0)
         //checking if/policy is true == advanced, if false then simple
+
         if(!minerID.policy){ //policy is Simple
         //setting global simple totals
-            simplePrincipal -= minerID.principle;
-            simplePrincipalNext -= minerID.principle;
+            simplePrincipal -= minerID.principal;
+            simplePrincipalNext -= minerID.principal;
             simpleShares -= minerID.rewardShares;
             simpleSharesNext -= minerID.rewardShares;
         }
         if(minerID.policy){ //policy is Advanced
         //setting global advanced totals
-            advancedPrincipal -= minerID.principle;
-            advancedPrincipalNext -= minerID.principle;
+            advancedPrincipal -= minerID.principal;
+            advancedPrincipalNext -= minerID.principal;
             advancedShares -= minerID.rewardShares;
             advancedSharesNext -= minerID.rewardShares;
         }
@@ -146,7 +146,26 @@ contract Genius is ERC20, ReentrancyGuard, ERC20Burnable {
         sharesTotal -= minerID.rewardShares;
         sharesTotalNext -= minerID.rewardShares;
 
+        //placeholder function
+        //Supposed to be "saved" unsure what is being referenced here
+        uint minerFinalRewards = calculateMinerFinalRewards(minerID);
+        //Caculate Payout
+        uint payout = minerID.principle + minerFinalRewards;
 
+        //establishing variable for Miner Daily Late Fee
+        uint minerDailyLateFee;
+
+        //Calculating miner daily late fees
+        if(!minerID.policy){ //simple miner
+            minerDailyLateFee = min(payout, ceiling(payout * phi / 7 / 100, 1))
+        }
+        if(minerID.policy){//advanced miner
+            minerDailyLateFee = min(payout, ceiling(payout * phi**2 / 7 / 100, 1))
+        }
+
+        uint lemRewardsClaimed;
+
+        //calculating LEM Rewards Claimed
 
     }
 
