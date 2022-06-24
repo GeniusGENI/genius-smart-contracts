@@ -19,6 +19,7 @@ contract Genius is ERC20, ReentrancyGuard, ERC20Burnable {
     // Events
 
     event Claim(address indexed to, uint amount);
+    event lemRewardsClaimEvent(address minerReleased, address executorRewardAddress, uint executorReward);
 
     // Global variables
     // 06-21-2022-22-00-09
@@ -183,7 +184,8 @@ contract Genius is ERC20, ReentrancyGuard, ERC20Burnable {
 
         //Sending LEM Rewards Claimed to executor of function
         safeTransfer(msg.sender, minerID.lemRewardsClaimed);
-        emit Transfer(minerID, msg.sender, minerID.lemRewardsClaimed);
+        //Using Custom event to be more descriptive of what's happening (advised by Jose)
+        emit lemRewardsClaimEvent(address minerReleased, address executorRewardAddress, uint executorReward)
 
     }
 
