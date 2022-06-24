@@ -50,6 +50,7 @@ contract Genius is ERC20, ReentrancyGuard, ERC20Burnable {
         uint rewardShares;
         uint shareRate;
         uint startDay;
+        bool policy;
     }
 
     Counters.Counter private supply;
@@ -130,7 +131,29 @@ contract Genius is ERC20, ReentrancyGuard, ERC20Burnable {
 
     //Release shares function
     function releaseShares(address minerID) public {
+        //Will not execute if Genius day is before Miner Promise End Day
         require(minderID.promiseEndDay <= _currentGeniusDay());
+        //Will not run if LEM Claim Day is set
+        require(!minerID.lemClaimDay == 0)
+        //checking if/policy is true == advanced, if false then simple
+        if(!minerID.policy){ //policy is Simple
+        //setting global simple totals
+            simplePrincipal -= minerID.principle;
+            simplePrincipalNext -= minerID.principle;
+            simpleShares -= minerID.rewardShares;
+            simpleSharesNext -= minerID.rewardShares;
+        }
+        if(minerID.policy){ //policy is Advanced
+        //setting global advanced totals
+            advancedPrincipal -= minerID.principle;
+            advancedPrincipalNext -= minerID.principle;
+            advancedShares -= minerID.rewardShares;
+            advancedSharesNext -= minerID.rewardShares;
+        }
+        //global share totals
+        sharesTotal -= minerID.rewardShares;
+        sharesTotalNext -= minerID.rewardShares;
+
 
     }
 
