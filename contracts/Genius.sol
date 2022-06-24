@@ -182,9 +182,7 @@ contract Genius is ERC20, ReentrancyGuard, ERC20Burnable {
         }
 
         //Sending LEM Rewards Claimed to executor of function
-        //Need to double check this method for safety
-        //(if this is how we're doing it)
-        transfer(msg.sender, minerID.lemRewardsClaimed)
+        safeTransfer(msg.sender, minerID.lemRewardsClaimed);
         emit Transfer(minerID, msg.sender, minerID.lemRewardsClaimed);
 
     }
