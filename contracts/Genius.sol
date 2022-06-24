@@ -55,6 +55,7 @@ contract Genius is ERC20, ReentrancyGuard, ERC20Burnable {
         uint lemRewardsClaimed;
         uint forceShutdownDay;
         bool policy;
+        bool underAuction;
     }
 
     Counters.Counter private supply;
@@ -174,6 +175,11 @@ contract Genius is ERC20, ReentrancyGuard, ERC20Burnable {
 
         //Setting Miner LEM Claim day to the current genius day
         minerID.lemClaimDay = localCurrentGeniusDay;
+
+        //checking if miner is under auction and removing from Auction Pool if zero bids
+        if(minerID.underAuction && auction.minerID[minerID].bids == 0){ // need to double check this notation for auction bids
+            removeMinerFromAuctionPool(minerID);
+        }
 
 
     }
