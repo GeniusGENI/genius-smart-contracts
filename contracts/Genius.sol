@@ -20,6 +20,7 @@ contract Genius is ERC20, ReentrancyGuard, ERC20Burnable {
 
     event Claim(address indexed to, uint amount);
     event lemRewardsClaimEvent(address minerReleased, address executorRewardAddress, uint executorReward);
+    event shutdownExecutorReward(address minerReleased, address executorRewardAddress, uint executorReward);
 
     // Global variables
     // 06-21-2022-22-00-09
@@ -55,6 +56,7 @@ contract Genius is ERC20, ReentrancyGuard, ERC20Burnable {
         uint startDay;
         uint lemRewardsClaimed;
         uint forceShutdownDay;
+        uint minerEndDay;
         //for Policy below, true == advanced, false (default) == simple
         bool policy;
         bool underAuction;
@@ -169,7 +171,7 @@ contract Genius is ERC20, ReentrancyGuard, ERC20Burnable {
             minerDailyLateFee = min(payout, ceiling(payout * phi**2 / 7 / 100, 1))
         }
 
-        //calculating Miner LEM Rewards Claimed
+        //calculating and setting Miner LEM Rewards Claimed
         minerID.lemRewardsClaimed = min(payout, max(0, localCurrentGeniusDay - minerID.promiseEndDay - 6) * minerDailyLateFee);
 
         //Calculating and setting the Miner Force Shutdown Day
@@ -192,28 +194,31 @@ contract Genius is ERC20, ReentrancyGuard, ERC20Burnable {
 
     //Begin shutdownMiner function
     function shutdownMiner(address minerID) public {
-        require((minerID.policy && (localGeniusDay >= minerID.forceShutdownDay || localGeniusDay >= minerID.promiseEndDay + 268)) || (!minerID.policy && (localGeniusDay >= minerID.forceShutdownDay || localGeniusDay >= minerID.promiseEndDay + 433)));
         //setting local Genius day
         uint localGeniusDay = _currentGeniusDay();
+        //Make sure current genius day is greater than forceShutdownDay but also not zero, if zero (default) this first requirement doesn't run
+        if(minerID.forceShutdownDay > 0){
+            require(minerID.forceShutdownDay >= localGeniusDay)
+        }
+        //Making sure that if the current genius day isn't greater than miner PED + 268 for advanced or miner PED + 433 for simple for function to run
+        require((minerID.policy && localGeniusDay >= minerID.promiseEndDay + 268) || (!minerID.policy && localGeniusDay >= minerID.promiseEndDay + 433));
+
         //setting up Remaining Late Fees var
         uint remainingLateFees;
         //setting up executor rewards
         uint executorRewards;
-        //bool for abort if neither runs;
-        bool canRun;
-        //if advanced miner
-        if(minerID.policy){
-            remainingLateFees = minerID.principal + minerID.finalRewards - minerID.lemRewardsClaimed;
-            executorRewards = remainingLateFees * phi**-3;
-            canRun = true;
-        }
-        //if simple miner
-        if(!minerID.policy){
-            remainingLateFees = minerID.principal + minerID.finalRewards - minerID.lemRewardsClaimed;
-            executorRewards = remainingLateFees * phi**-3;
-            canRun = true;
-        }
 
+        remainingLateFees = minerID.principal + minerID.finalRewards - minerID.lemRewardsClaimed;
+        executorRewards = remainingLateFees * phi**-3;
+
+        //sending reward to executor of the call
+        safeTransfer(msg.sender, executorRewards);
+        emit shutdownExecutorReward(address minerID, address msg.sender, uint executorRewards);
+
+        //distributing remainder via penalty distribution function
+        penaltyDistribution(remainingLateFees - executorRewards);
+
+        minerID.minerEndDay = localGeniusDay;
 
     }
 
