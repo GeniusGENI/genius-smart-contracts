@@ -192,7 +192,29 @@ contract Genius is ERC20, ReentrancyGuard, ERC20Burnable {
 
     //Begin shutdownMiner function
     function shutdownMiner(address minerID) public {
-        if(minerID.policy == true )
+        require((minerID.policy && (localGeniusDay >= minerID.forceShutdownDay || localGeniusDay >= minerID.promiseEndDay + 268)) || (!minerID.policy && (localGeniusDay >= minerID.forceShutdownDay || localGeniusDay >= minerID.promiseEndDay + 433)));
+        //setting local Genius day
+        uint localGeniusDay = _currentGeniusDay();
+        //setting up Remaining Late Fees var
+        uint remainingLateFees;
+        //setting up executor rewards
+        uint executorRewards;
+        //bool for abort if neither runs;
+        bool canRun;
+        //if advanced miner
+        if(minerID.policy){
+            remainingLateFees = minerID.principal + minerID.finalRewards - minerID.lemRewardsClaimed;
+            executorRewards = remainingLateFees * phi**-3;
+            canRun = true;
+        }
+        //if simple miner
+        if(!minerID.policy){
+            remainingLateFees = minerID.principal + minerID.finalRewards - minerID.lemRewardsClaimed;
+            executorRewards = remainingLateFees * phi**-3;
+            canRun = true;
+        }
+
+
     }
 
 }
