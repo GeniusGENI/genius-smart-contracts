@@ -10,15 +10,13 @@ contract Genius is ERC20 {
     address originAccountPrivileged;
     address originAccount;
     // claim root
-    bytes32 public immutable merkleRoot;
-    // OA Role
-    bytes32 public constant OA_ROLE = keccak256("OA_ROLE");
+    bytes32 public immutable MERKLE_ROOT =  0x48f3c2dcbb4a4b66ab53078ff0afbcfa62af1d2b097aa67c768e194d0d6ea184;
     // store of which addresses have claimed
     mapping(address => bool) public claimed;
-    // genius launch time
-    uint256 public launchDay;
-    // contract owner
-    address owner;
+    // GENIUS decimals
+    uint256 public immutable DECIMALS = 9;
+    // launch day timestamp
+    uint256 public immutable LAUNCH_TIMESTAMP = 1656101540; // fri, jun 24th for now...
 
     event Claim(address indexed claimant, uint256 amount);
     event ClaimPost720(
@@ -29,32 +27,21 @@ contract Genius is ERC20 {
 
     constructor(
         address _originAccountPrivileged,
-        address _originAccount,
-        bytes32 _merkleRoot
+        address _originAccount
     ) ERC20("Genius", "GENI") {
         originAccountPrivileged = (_originAccountPrivileged);
         originAccount = (_originAccount);
-        merkleRoot = _merkleRoot;
-        owner = msg.sender;
         // premint for the claims
         _mint(address(this), 240000000000 * 10**decimals());
     }
 
-    modifier onlyOwner() {
-        require(msg.sender == owner);
-        _;
-    }
-
     // Change current Oa address / Must be the current OA to run this function
-    function changeOa(address _originAccount) public onlyOwner {
+    function changeOa(address _originAccount) public {
         originAccount = _originAccount;
     }
 
     // Change Oa Account / Grants OA_ROLE to run changeOa function
-    function changeOaAccount(address _originAccountPrivileged)
-        public
-        onlyOwner
-    {
+    function changeOaAccount(address _originAccountPrivileged) public {
         originAccountPrivileged = _originAccountPrivileged;
     }
 
@@ -67,12 +54,16 @@ contract Genius is ERC20 {
         return originAccount;
     }
 
-    function decimals() public view virtual override returns (uint8) {
-        return 9;
+    /**
+     * @dev PUBLIC FACING: External helper for the current day number since launch time
+     * @return Current day number (zero-based)
+     */
+    function currentDay() external view returns (uint256) {
+        return _currentDay();
     }
 
-    function setLaunchDay(uint256 _day) public onlyOwner {
-        launchDay = _day;
+    function _currentDay() internal view returns (uint256) {
+        return (block.timestamp - LAUNCH_TIMESTAMP) / 1 days;
     }
 
     function claimGenius(
@@ -85,11 +76,10 @@ contract Genius is ERC20 {
             canClaim(destination, merkleLeaf, merkleProof),
             "Invalid Claim"
         );
-        // require(launchDay > 0, "Not Live");
 
         claimed[destination] = true;
 
-        if (block.timestamp < launchDay + 720 days) {
+        if (_currentDay() <= 720 || destination == msg.sender) {
             ERC20(address(this)).safeTransfer(destination, amount);
             emit Claim(destination, amount);
             return;
@@ -97,10 +87,10 @@ contract Genius is ERC20 {
         // the 720 day mark has passed...
         // we transfer 100 GENI to the caller and the rest to the actual claimant
 
-        ERC20(address(this)).safeTransfer(msg.sender, 100 * 10**decimals());
+        ERC20(address(this)).safeTransfer(msg.sender, 100 * 10** DECIMALS);
         ERC20(address(this)).safeTransfer(
             destination,
-            amount - (100 * 10**decimals())
+            amount - (100 * 10** DECIMALS)
         );
 
         emit ClaimPost720(msg.sender, destination, amount);
@@ -115,7 +105,7 @@ contract Genius is ERC20 {
             !claimed[destination] &&
             MerkleProof.verify(
                 merkleProof,
-                merkleRoot,
+                MERKLE_ROOT,
                 keccak256(abi.encodePacked(merkleLeaf))
             );
     }
