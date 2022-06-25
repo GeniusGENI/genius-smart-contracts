@@ -55,6 +55,7 @@ contract Genius is ERC20, ReentrancyGuard, ERC20Burnable {
         uint startDay;
         uint lemRewardsClaimed;
         uint forceShutdownDay;
+        //for Policy below, true == advanced, false (default) == simple
         bool policy;
         bool underAuction;
     }
@@ -151,7 +152,7 @@ contract Genius is ERC20, ReentrancyGuard, ERC20Burnable {
         sharesTotal -= minerID.rewardShares;
         sharesTotalNext -= minerID.rewardShares;
 
-        //placeholder function
+        //"calculateMinerFinalRewards" is a placeholder function
         //Supposed to be "saved" unsure what is being referenced here
         uint minerFinalRewards = calculateMinerFinalRewards(minerID);
         //Caculate Payout
@@ -189,18 +190,11 @@ contract Genius is ERC20, ReentrancyGuard, ERC20Burnable {
 
     }
 
-    /*Begin Release Shares function and related helper functions
-    ################################################################################################################################################
-    */
-    //release shares function
-    // function releaseShares(address minerID) public {
-    //     require()
-    // }
-    // //Simple function to test if miner is eligible for release shares
-    // function isEligibleForRelease(address minerID) public returns(bool) {
-    //     uint currentGeniusDay = _currentGeniusDay();
+    //Begin shutdownMiner function
+    function shutdownMiner(address minerID) public {
+        if(minerID.policy == true )
+    }
 
-    // }
 }
 
 
