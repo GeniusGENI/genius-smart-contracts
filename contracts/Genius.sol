@@ -41,6 +41,20 @@ contract Genius is ERC20 {
         bool underAuction;
     }
 
+    struct Mint {
+        uint256 periodStart;
+        uint256 periodEnd;
+        uint256 maxBurnableLegacy;
+        uint256 bonusMultiplier;
+        uint256 actualBurned;
+        uint256 bonusLostForever;
+    }
+    /**
+        Mint Struct
+        @notice This will eventually be a list of 9 Mint Summary data structures.
+     */
+    Mint[] public mintStore;
+
     event Claim(address indexed claimant, uint256 amount);
     event ClaimPost720(
         address indexed benefactor,

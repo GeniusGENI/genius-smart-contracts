@@ -4,7 +4,7 @@ import "@openzeppelin/contracts/token/ERC20/ERC20.sol";
 import "@openzeppelin/contracts/utils/cryptography/MerkleProof.sol";
 import "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
 
-contract GeniusMock is ERC20 {
+contract Genius is ERC20 {
     using SafeERC20 for ERC20;
     // Origin Address Wallet
     address originAccountPrivileged;
@@ -17,12 +17,11 @@ contract GeniusMock is ERC20 {
     // GENIUS decimals
     uint256 public immutable DECIMALS = 9;
     // launch day timestamp
-    /**
-        @notice mocked
-     */
-    uint256 public immutable LAUNCH_TIMESTAMP = 0;
+    uint256 public immutable LAUNCH_TIMESTAMP = 0; // fri, jun 24th for now...
     // legacy genius token
     ERC20 legacyGeni;
+    // current genius day
+    uint256 public GENIUS_DAY;
 
     // Miner Storage
     mapping(address => Miner[]) public minerStore;
@@ -41,6 +40,20 @@ contract GeniusMock is ERC20 {
         uint256 policy;
         bool underAuction;
     }
+
+    struct Mint {
+        uint256 periodStart;
+        uint256 periodEnd;
+        uint256 maxBurnableLegacy;
+        uint256 bonusMultiplier;
+        uint256 actualBurned;
+        uint256 bonusLostForever;
+    }
+    /**
+        Mint Struct
+        @notice This will eventually be a list of 9 Mint Summary data structures.
+     */
+    Mint[] public mintStore;
 
     event Claim(address indexed claimant, uint256 amount);
     event ClaimPost720(
@@ -213,7 +226,7 @@ contract GeniusMock is ERC20 {
         // this would be considered genius day 3
         // This is probably incorrect as far as the current day calculation; it's supposed to be the current genius day; I think.
         // more on this later.
-        if (_currentDay() > 2) _summarizeDay();
+        if (_currentDay() > GENIUS_DAY + 1) _summarizeDay();
 
         uint256 rewardShares = _calculateRewardShares(
             _geniPrinciple,
