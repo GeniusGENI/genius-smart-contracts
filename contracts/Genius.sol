@@ -43,6 +43,8 @@ contract Genius is ERC20 {
         address indexed claimant,
         uint256 amount
     );
+    // could emit a lot more here, depends on what the people want.
+    event NewGeniusMiner(address indexed owner, uint256 principle);
 
     constructor(address _originAccountPrivileged, address _originAccount)
         ERC20("Genius", "GENI")
@@ -143,7 +145,7 @@ contract Genius is ERC20 {
      * @dev Summarize any prior individual day that has not already been summarized.
      * @return currentGeniusDay current Genius Day
      */
-    function _summarizeDay() internal returns (uint currentGeniusDay) {
+    function _summarizeDay() internal returns (uint256 currentGeniusDay) {
         currentGeniusDay = 0; // placeholder
     }
 
@@ -153,11 +155,11 @@ contract Genius is ERC20 {
     function _calculateRewardShares(
         uint256 _geniPrinciple,
         uint256 _promiseDays
-    ) internal returns (uint rewardShares) {
+    ) internal returns (uint256 rewardShares) {
         /**
             reward shares = (geniusPrincipal + PromiseDaysBonus(_geniPrincipal, _promiseDays) + geniusSizeBonus(_geniPrincipal)) / SHARE_RATE_NEXT
          */
-         rewardShares =  0;
+        rewardShares = 0;
     }
 
     /**
@@ -189,7 +191,10 @@ contract Genius is ERC20 {
         // more on this later.
         if (_currentDay() > 2) _summarizeDay();
 
-        uint rewardShares = _calculateRewardShares(_geniPrinciple, _promiseDays);
+        uint256 rewardShares = _calculateRewardShares(
+            _geniPrinciple,
+            _promiseDays
+        );
         /**
         uint principle;
         uint promiseDays;
@@ -216,9 +221,16 @@ contract Genius is ERC20 {
             lemRewardsClaimed: 0,
             shareRate: 0, // TODO: see docs, this may be different
             rewardShares: rewardShares,
-            underAuction: false  
+            underAuction: false
         });
 
-         minerStore[msg.sender].push(miner);
-        }
+        minerStore[msg.sender].push(miner);
+
+        ERC20(address(this)).safeTransferFrom(
+            msg.sender,
+            address(0),
+            _geniPrinciple
+        );
+        emit NewGeniusMiner(msg.sender, _geniPrinciple);
     }
+}
