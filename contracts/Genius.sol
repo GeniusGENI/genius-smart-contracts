@@ -20,20 +20,20 @@ contract Genius is ERC20 {
     uint256 public immutable LAUNCH_TIMESTAMP = 1656101540; // fri, jun 24th for now...
 
     // Miner Storage
-    mapping(address => mapping(uint => Miner)) miners;
+    mapping(address => Miner[]) public minerStore;
     // Miner Data Struct
     struct Miner {
-        uint principle;
-        uint promiseDays;
-        uint promiseEndDay;
-        uint rewardShares;
-        uint shareRate;
-        uint startDay;
-        uint lemRewardsClaimed;
-        uint forceShutdownDay;
-        uint minerEndDay;
+        uint256 principle;
+        uint256 promiseDays;
+        uint256 promiseEndDay;
+        uint256 rewardShares;
+        uint256 shareRate;
+        uint256 startDay;
+        uint256 lemRewardsClaimed;
+        uint256 forceShutdownDay;
+        uint256 minerEndDay;
         //for Policy below, 0 == simple, false (default) == simple
-        uint policy;
+        uint256 policy;
         bool underAuction;
     }
 
@@ -143,7 +143,9 @@ contract Genius is ERC20 {
      * @dev Summarize any prior individual day that has not already been summarized.
      * @return currentGeniusDay current Genius Day
      */
-    function _summarizeDay() internal returns (currentGeniusDay) {}
+    function _summarizeDay() internal returns (uint currentGeniusDay) {
+        currentGeniusDay = 0; // placeholder
+    }
 
     /**
      * @return rewardShares <define here>
@@ -151,10 +153,11 @@ contract Genius is ERC20 {
     function _calculateRewardShares(
         uint256 _geniPrinciple,
         uint256 _promiseDays
-    ) internal returns (rewardShares) {
+    ) internal returns (uint rewardShares) {
         /**
             reward shares = (geniusPrincipal + PromiseDaysBonus(_geniPrincipal, _promiseDays) + geniusSizeBonus(_geniPrincipal)) / SHARE_RATE_NEXT
          */
+         rewardShares =  0;
     }
 
     /**
@@ -186,28 +189,36 @@ contract Genius is ERC20 {
         // more on this later.
         if (_currentDay() > 2) _summarizeDay();
 
-        rewardShares = _calculateRewardShares();
+        uint rewardShares = _calculateRewardShares(_geniPrinciple, _promiseDays);
+        /**
+        uint principle;
+        uint promiseDays;
+        uint promiseEndDay;
+        uint rewardShares;
+        uint shareRate;
+        uint startDay;
+        uint lemRewardsClaimed;
+        uint forceShutdownDay;
+        uint minerEndDay;
+        //for Policy below, 0 == simple, false (default) == simple
+        uint policy;
+        bool underAuction;
+         */
 
-        minerStore[msg.sender][minerStore[msg.sender].length] = Miner ({
-                policy: _miningPolicy,
-                
+        Miner memory miner = Miner({
+            policy: _miningPolicy,
+            principle: _geniPrinciple,
+            promiseDays: _promiseDays,
+            startDay: _currentDay(), // may not be correct
+            promiseEndDay: block.timestamp + _promiseDays * 86400, // will geniusDay/currentDay account for this being in seconds?
+            forceShutdownDay: block.timestamp + _promiseDays * 86400, // TODO: see docs, this may be different
+            minerEndDay: block.timestamp + _promiseDays * 86400, // TODO: see docs, this may be different
+            lemRewardsClaimed: 0,
+            shareRate: 0, // TODO: see docs, this may be different
+            rewardShares: rewardShares,
+            underAuction: false  
+        });
 
-            }
-        );
-
-        policies = _miningPolicy;
-
-        // If days promised is greater than 90 subtract the principle amount from the max supply & add principle amount to burnedSupply
-
-        if (_promiseDays > 90) {
-            _geniPrinciple - maxSupply;
-
-            // Next genius day
-            for (uint256 day = _promiseDays; day < _promiseDays; day++) {}
-
-            burnedSupply.increment();
-
-            minerStore;
+         minerStore[msg.sender].push(miner);
         }
     }
-}
