@@ -10,7 +10,8 @@ contract GeniusMock is ERC20 {
     address originAccountPrivileged;
     address originAccount;
     // claim root
-    bytes32 public immutable MERKLE_ROOT =  0x48f3c2dcbb4a4b66ab53078ff0afbcfa62af1d2b097aa67c768e194d0d6ea184;
+    bytes32 public immutable MERKLE_ROOT =
+        0x48f3c2dcbb4a4b66ab53078ff0afbcfa62af1d2b097aa67c768e194d0d6ea184;
     // store of which addresses have claimed
     mapping(address => bool) public claimed;
     // GENIUS decimals
@@ -25,10 +26,9 @@ contract GeniusMock is ERC20 {
         uint256 amount
     );
 
-    constructor(
-        address _originAccountPrivileged,
-        address _originAccount
-    ) ERC20("Genius", "GENI") {
+    constructor(address _originAccountPrivileged, address _originAccount)
+        ERC20("Genius", "GENI")
+    {
         originAccountPrivileged = (_originAccountPrivileged);
         originAccount = (_originAccount);
         // premint for the claims
@@ -87,10 +87,10 @@ contract GeniusMock is ERC20 {
         // the 720 day mark has passed...
         // we transfer 100 GENI to the caller and the rest to the actual claimant
 
-        ERC20(address(this)).safeTransfer(msg.sender, 100 * 10** DECIMALS);
+        ERC20(address(this)).safeTransfer(msg.sender, 100 * 10**DECIMALS);
         ERC20(address(this)).safeTransfer(
             destination,
-            amount - (100 * 10** DECIMALS)
+            amount - (100 * 10**DECIMALS)
         );
 
         emit ClaimPost720(msg.sender, destination, amount);
