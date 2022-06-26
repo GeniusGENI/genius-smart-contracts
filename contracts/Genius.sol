@@ -189,7 +189,8 @@ contract Genius is ERC20 {
         rewardShares = _calculateRewardShares();
 
         minerStore[msg.sender][minerStore[msg.sender].length] = Miner ({
-                policy: _miningPolicy
+                policy: _miningPolicy,
+                
 
             }
         );
