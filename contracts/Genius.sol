@@ -163,6 +163,16 @@ contract Genius is ERC20 {
     }
 
     /**
+        @notice MIN(GENI * φ^φ, GENI * (Promise Days - 1) / 1456)
+     */
+     function promiseDayBonus(uint256 _geniPrinciple, uint256 _promiseDays) internal returns(uint) {}
+
+    /**
+        @notice GENI * MIN(GENI, φ/10 * 10^9) / 10^9
+     */
+     function geniusSizeBonus(uint256 _geniPrinciple) internal returns(uint) {}
+
+    /**
      * @dev Initiates a new genius miner
      * @param _geniPrinciple amount of GENI allocated to this miner
      * @param _miningPolicy 0 = simple, 1 = advanced
