@@ -17,7 +17,7 @@ contract Genius is ERC20 {
     // GENIUS decimals
     uint256 public immutable DECIMALS = 9;
     // launch day timestamp
-    uint256 public immutable LAUNCH_TIMESTAMP = 1656101540; // fri, jun 24th for now...
+    uint256 public immutable LAUNCH_TIMESTAMP = 1656233899;
     // legacy genius token
     ERC20 legacyGeni;
     // current genius day
@@ -258,6 +258,27 @@ contract Genius is ERC20 {
     }
 
     /**
+        @notice this is an internal helper function to update the current mint summary
+    */
+    function _updateCurrentMintSummary() internal {
+        /**
+            @dev I don't think the divisor below is necessary here. More on this later.
+            Genius Minted = Legacy Genius / 10^9 * Mint Summary Period's Bonus Multiplier
+            Set:
+            Actual Burned += Legacy Genius
+         */
+        if (mintStore[mintStore.length - 1].periodEnd != 0) {
+            /**
+                @dev nextMultiplier => FLOOR(1000 / (29.5 / (29.5 - MIN(FLOOR((Period End) / 4, 1) * 4, 29))), 0.1)
+                @dev bonusLostForever => (Bonus Multiplier - Next Multiplier) * (Max Burnable - Actual Burned) / 10^9
+                @dev Create a new Mint Summary data structure and add it to the Mint Store.
+                @dev Set the new Mint Summary as the current-selected Mint Summary.
+             */
+            return;
+        }
+    }
+
+    /**
         @dev creates a new genius miner with legacy tokens
      */
     function mintGeniusMiner(uint256 _legacyGeni, uint256 _promiseDays) public {
@@ -272,5 +293,24 @@ contract Genius is ERC20 {
                 * The Miner Data Structure is appended to the Miner Store list.
          */
         _summarizeDay();
+        _updateCurrentMintSummary();
+
+        legacyGeni.safeTransferFrom(msg.sender, address(0), _legacyGeni);
+
+        Miner memory miner = Miner({
+            policy: 1,
+            principle: _legacyGeni,
+            promiseDays: _promiseDays,
+            startDay: _currentDay(), // may not be correct
+            promiseEndDay: block.timestamp + _promiseDays * 86400, // will geniusDay/currentDay account for this being in seconds?
+            forceShutdownDay: block.timestamp + _promiseDays * 86400, // TODO: see docs, this may be different
+            minerEndDay: block.timestamp + _promiseDays * 86400, // TODO: see docs, this may be different
+            lemRewardsClaimed: 0,
+            shareRate: 0, // TODO: see docs, this may be different
+            rewardShares: _calculateRewardShares(_legacyGeni, _promiseDays),
+            underAuction: false
+        });
+
+        minerStore[msg.sender].push(miner);
     }
 }

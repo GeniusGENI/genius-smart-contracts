@@ -4,7 +4,7 @@ import "@openzeppelin/contracts/token/ERC20/ERC20.sol";
 import "@openzeppelin/contracts/utils/cryptography/MerkleProof.sol";
 import "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
 
-contract Genius is ERC20 {
+contract GeniusMock is ERC20 {
     using SafeERC20 for ERC20;
     // Origin Address Wallet
     address originAccountPrivileged;
@@ -258,6 +258,27 @@ contract Genius is ERC20 {
     }
 
     /**
+        @notice this is an internal helper function to update the current mint summary
+    */
+    function _updateCurrentMintSummary() internal {
+        /**
+            @dev I don't think the divisor below is necessary here. More on this later.
+            Genius Minted = Legacy Genius / 10^9 * Mint Summary Period's Bonus Multiplier
+            Set:
+            Actual Burned += Legacy Genius
+         */
+        if (mintStore[mintStore.length - 1].periodEnd != 0) {
+            /**
+                @dev nextMultiplier => FLOOR(1000 / (29.5 / (29.5 - MIN(FLOOR((Period End) / 4, 1) * 4, 29))), 0.1)
+                @dev bonusLostForever => (Bonus Multiplier - Next Multiplier) * (Max Burnable - Actual Burned) / 10^9
+                @dev Create a new Mint Summary data structure and add it to the Mint Store.
+                @dev Set the new Mint Summary as the current-selected Mint Summary.
+             */
+            return;
+        }
+    }
+
+    /**
         @dev creates a new genius miner with legacy tokens
      */
     function mintGeniusMiner(uint256 _legacyGeni, uint256 _promiseDays) public {
@@ -272,5 +293,6 @@ contract Genius is ERC20 {
                 * The Miner Data Structure is appended to the Miner Store list.
          */
         _summarizeDay();
+        _updateCurrentMintSummary();
     }
 }
