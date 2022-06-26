@@ -215,13 +215,9 @@ contract Genius is ERC20 {
                 _geniPrinciple <= ERC20(address(this)).balanceOf(msg.sender),
             "Not Enough GENI"
         );
-        require(
-            _promiseDays <= 4444 && _promiseDays > 0,
-            "Max Promise Days Exceeded"
-        );
+        require(_promiseDays <= 4444 && _promiseDays > 0, "Max Promise Days");
 
-        if (_miningPolicy == 1 && _promiseDays < 90)
-            revert("Advanced Policy: Too Few Days");
+        if (_miningPolicy == 1 && _promiseDays < 90) revert("Too Few Days");
 
         // this would be considered genius day 3
         // This is probably incorrect as far as the current day calculation; it's supposed to be the current genius day; I think.
@@ -238,7 +234,7 @@ contract Genius is ERC20 {
             principle: _geniPrinciple,
             promiseDays: _promiseDays,
             startDay: _currentDay(), // may not be correct
-            promiseEndDay: block.timestamp + _promiseDays * 86400, // will geniusDay/currentDay account for this being in seconds?
+            promiseEndDay: _currentDay() + _promiseDays, // will geniusDay/currentDay account for this being in seconds?
             forceShutdownDay: block.timestamp + _promiseDays * 86400, // TODO: see docs, this may be different
             minerEndDay: block.timestamp + _promiseDays * 86400, // TODO: see docs, this may be different
             lemRewardsClaimed: 0,
@@ -302,7 +298,7 @@ contract Genius is ERC20 {
             principle: _legacyGeni,
             promiseDays: _promiseDays,
             startDay: _currentDay(), // may not be correct
-            promiseEndDay: block.timestamp + _promiseDays * 86400, // will geniusDay/currentDay account for this being in seconds?
+            promiseEndDay: _currentDay() + _promiseDays, // will geniusDay/currentDay account for this being in seconds?
             forceShutdownDay: block.timestamp + _promiseDays * 86400, // TODO: see docs, this may be different
             minerEndDay: block.timestamp + _promiseDays * 86400, // TODO: see docs, this may be different
             lemRewardsClaimed: 0,
