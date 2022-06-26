@@ -17,7 +17,30 @@ contract GeniusMock is ERC20 {
     // GENIUS decimals
     uint256 public immutable DECIMALS = 9;
     // launch day timestamp
-    uint256 public immutable LAUNCH_TIMESTAMP = 1656101540; // fri, jun 24th for now...
+    /**
+        @notice mocked
+     */
+    uint256 public immutable LAUNCH_TIMESTAMP = 0;
+    // legacy genius token
+    ERC20 legacyGeni;
+
+    // Miner Storage
+    mapping(address => Miner[]) public minerStore;
+    // Miner Data Struct
+    struct Miner {
+        uint256 principle;
+        uint256 promiseDays;
+        uint256 promiseEndDay;
+        uint256 rewardShares;
+        uint256 shareRate;
+        uint256 startDay;
+        uint256 lemRewardsClaimed;
+        uint256 forceShutdownDay;
+        uint256 minerEndDay;
+        //for Policy below, 0 == simple, false (default) == simple
+        uint256 policy;
+        bool underAuction;
+    }
 
     event Claim(address indexed claimant, uint256 amount);
     event ClaimPost720(
@@ -25,10 +48,13 @@ contract GeniusMock is ERC20 {
         address indexed claimant,
         uint256 amount
     );
+    // could emit a lot more here, depends on what the people want.
+    event NewGeniusMiner(address indexed owner, uint256 principle);
 
-    constructor(address _originAccountPrivileged, address _originAccount)
+    constructor(address _originAccountPrivileged, address _originAccount, address _legacyGeni)
         ERC20("Genius", "GENI")
     {
+        legacyGeni = ERC20(_legacyGeni);
         originAccountPrivileged = (_originAccountPrivileged);
         originAccount = (_originAccount);
         // premint for the claims
@@ -55,7 +81,7 @@ contract GeniusMock is ERC20 {
     }
 
     /**
-     * @dev PUBLIC FACING: External helper for the current day number since launch time
+     * @dev helper for the current day number since launch time
      * @return Current day number (zero-based)
      */
     function currentDay() external view returns (uint256) {
@@ -66,6 +92,13 @@ contract GeniusMock is ERC20 {
         return (block.timestamp - LAUNCH_TIMESTAMP) / 1 days;
     }
 
+    /**
+     * @dev Claims for initial GENI distribution
+     * @param destination is the claimant, based on off chain data
+     * @param amount claimant's amount of GENI to distribute
+     * @param merkleLeaf hashed keypair of claimant data address: aount
+     * @param merkleProof array of hashes up the merkleTree
+     */
     function claimGenius(
         address destination,
         uint256 amount,
@@ -96,6 +129,10 @@ contract GeniusMock is ERC20 {
         emit ClaimPost720(msg.sender, destination, amount);
     }
 
+    /**
+     * @dev helper for validating if an address has GENI to claim
+     * @return true if claimant has not already claimed and the data is valid, false otherwise
+     */
     function canClaim(
         address destination,
         string calldata merkleLeaf,
@@ -109,4 +146,113 @@ contract GeniusMock is ERC20 {
                 keccak256(abi.encodePacked(merkleLeaf))
             );
     }
+
+    /**
+     * @dev Summarize any prior individual day that has not already been summarized.
+     * @return currentGeniusDay current Genius Day
+     */
+    function _summarizeDay() internal returns (uint256 currentGeniusDay) {
+        currentGeniusDay = 0; // placeholder
+    }
+
+    /**
+     * @return rewardShares <define here>
+     */
+    function _calculateRewardShares(
+        uint256 _geniPrinciple,
+        uint256 _promiseDays
+    ) internal returns (uint256 rewardShares) {
+        /**
+            reward shares = (geniusPrincipal + PromiseDaysBonus(_geniPrincipal, _promiseDays) + geniusSizeBonus(_geniPrincipal)) / SHARE_RATE_NEXT
+         */
+        rewardShares = 0;
+    }
+
+    /**
+        @notice MIN(GENI * φ^φ, GENI * (Promise Days - 1) / 1456)
+     */
+    function promiseDayBonus(uint256 _geniPrinciple, uint256 _promiseDays)
+        internal
+        returns (uint256)
+    {}
+
+    /**
+        @notice GENI * MIN(GENI, φ/10 * 10^9) / 10^9
+     */
+    function geniusSizeBonus(uint256 _geniPrinciple)
+        internal
+        returns (uint256)
+    {}
+
+    /**
+     * @dev Initiates a new genius miner
+     * @param _geniPrinciple amount of GENI allocated to this miner
+     * @param _miningPolicy 0 = simple, 1 = advanced
+     * @param _promiseDays amount of time pledged to mine
+     */
+    function newGeniusMiner(
+        uint256 _geniPrinciple,
+        uint8 _miningPolicy,
+        uint256 _promiseDays
+    ) public {
+        require(
+            _geniPrinciple > 0 &&
+                _geniPrinciple <= ERC20(address(this)).balanceOf(msg.sender),
+            "Not Enough GENI"
+        );
+        require(
+            _promiseDays <= 4444 && _promiseDays > 0,
+            "Max Promise Days Exceeded"
+        );
+
+        if (_miningPolicy == 1 && _promiseDays < 90)
+            revert("Advanced Policy: Too Few Days");
+
+        // this would be considered genius day 3
+        // This is probably incorrect as far as the current day calculation; it's supposed to be the current genius day; I think.
+        // more on this later.
+        if (_currentDay() > 2) _summarizeDay();
+
+        uint256 rewardShares = _calculateRewardShares(
+            _geniPrinciple,
+            _promiseDays
+        );
+
+        Miner memory miner = Miner({
+            policy: _miningPolicy,
+            principle: _geniPrinciple,
+            promiseDays: _promiseDays,
+            startDay: _currentDay(), // may not be correct
+            promiseEndDay: block.timestamp + _promiseDays * 86400, // will geniusDay/currentDay account for this being in seconds?
+            forceShutdownDay: block.timestamp + _promiseDays * 86400, // TODO: see docs, this may be different
+            minerEndDay: block.timestamp + _promiseDays * 86400, // TODO: see docs, this may be different
+            lemRewardsClaimed: 0,
+            shareRate: 0, // TODO: see docs, this may be different
+            rewardShares: rewardShares,
+            underAuction: false
+        });
+
+        minerStore[msg.sender].push(miner);
+
+        ERC20(address(this)).safeTransferFrom(
+            msg.sender,
+            address(0),
+            _geniPrinciple
+        );
+        emit NewGeniusMiner(msg.sender, _geniPrinciple);
+    }
+
+    /**
+        @dev creates a new genius miner with legacy tokens
+     */
+     function mintGeniusMiner(uint _legacyGeni, uint _promiseDays) public {
+        require(_promiseDays >= 90, "Not enough promise days");
+        require(legacyGeni.balanceOf(msg.sender) >= _legacyGeni, "Not enough legacy Genius");
+        /**
+            effects:
+                * The Burned Supply is increased by the Legacy Tokens to Burn amount multiplied by the Mint Bonus Multiplier.
+                * The Miner Data Structure is appended to the Miner Store list.
+         */
+        _summarizeDay();
+     }  
 }

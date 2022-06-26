@@ -12,8 +12,8 @@ const deployContract = async (contract, params) => {
 };
 
 const deployContracts = async (deployer) => {
-  const genius = await deployContract("Genius", [deployer, deployer]);
-  const geniusMock = await deployContract("GeniusMock", [deployer, deployer]);
+  const genius = await deployContract("Genius", [deployer, deployer, deployer]);
+  const geniusMock = await deployContract("GeniusMock", [deployer, deployer, deployer]);
 
   return { genius, geniusMock };
 };

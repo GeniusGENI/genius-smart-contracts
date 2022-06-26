@@ -18,6 +18,8 @@ contract Genius is ERC20 {
     uint256 public immutable DECIMALS = 9;
     // launch day timestamp
     uint256 public immutable LAUNCH_TIMESTAMP = 1656101540; // fri, jun 24th for now...
+    // legacy genius token
+    ERC20 legacyGeni;
 
     // Miner Storage
     mapping(address => Miner[]) public minerStore;
@@ -46,9 +48,10 @@ contract Genius is ERC20 {
     // could emit a lot more here, depends on what the people want.
     event NewGeniusMiner(address indexed owner, uint256 principle);
 
-    constructor(address _originAccountPrivileged, address _originAccount)
+    constructor(address _originAccountPrivileged, address _originAccount, address _legacyGeni)
         ERC20("Genius", "GENI")
     {
+        legacyGeni = ERC20(_legacyGeni);
         originAccountPrivileged = (_originAccountPrivileged);
         originAccount = (_originAccount);
         // premint for the claims
@@ -165,12 +168,18 @@ contract Genius is ERC20 {
     /**
         @notice MIN(GENI * φ^φ, GENI * (Promise Days - 1) / 1456)
      */
-     function promiseDayBonus(uint256 _geniPrinciple, uint256 _promiseDays) internal returns(uint) {}
+    function promiseDayBonus(uint256 _geniPrinciple, uint256 _promiseDays)
+        internal
+        returns (uint256)
+    {}
 
     /**
         @notice GENI * MIN(GENI, φ/10 * 10^9) / 10^9
      */
-     function geniusSizeBonus(uint256 _geniPrinciple) internal returns(uint) {}
+    function geniusSizeBonus(uint256 _geniPrinciple)
+        internal
+        returns (uint256)
+    {}
 
     /**
      * @dev Initiates a new genius miner
@@ -205,20 +214,6 @@ contract Genius is ERC20 {
             _geniPrinciple,
             _promiseDays
         );
-        /**
-        uint principle;
-        uint promiseDays;
-        uint promiseEndDay;
-        uint rewardShares;
-        uint shareRate;
-        uint startDay;
-        uint lemRewardsClaimed;
-        uint forceShutdownDay;
-        uint minerEndDay;
-        //for Policy below, 0 == simple, false (default) == simple
-        uint policy;
-        bool underAuction;
-         */
 
         Miner memory miner = Miner({
             policy: _miningPolicy,
@@ -243,4 +238,18 @@ contract Genius is ERC20 {
         );
         emit NewGeniusMiner(msg.sender, _geniPrinciple);
     }
+
+    /**
+        @dev creates a new genius miner with legacy tokens
+     */
+     function mintGeniusMiner(uint _legacyGeni, uint _promiseDays) public {
+        require(_promiseDays >= 90, "Not enough promise days");
+        require(legacyGeni.balanceOf(msg.sender) >= _legacyGeni, "Not enough legacy Genius");
+        /**
+            effects:
+                * The Burned Supply is increased by the Legacy Tokens to Burn amount multiplied by the Mint Bonus Multiplier.
+                * The Miner Data Structure is appended to the Miner Store list.
+         */
+        _summarizeDay();
+     }  
 }
