@@ -20,6 +20,8 @@ contract Genius is ERC20 {
     uint256 public immutable LAUNCH_TIMESTAMP = 1656101540; // fri, jun 24th for now...
     // legacy genius token
     ERC20 legacyGeni;
+    // current genius day
+    uint256 public GENIUS_DAY;
 
     // Miner Storage
     mapping(address => Miner[]) public minerStore;
@@ -48,9 +50,11 @@ contract Genius is ERC20 {
     // could emit a lot more here, depends on what the people want.
     event NewGeniusMiner(address indexed owner, uint256 principle);
 
-    constructor(address _originAccountPrivileged, address _originAccount, address _legacyGeni)
-        ERC20("Genius", "GENI")
-    {
+    constructor(
+        address _originAccountPrivileged,
+        address _originAccount,
+        address _legacyGeni
+    ) ERC20("Genius", "GENI") {
         legacyGeni = ERC20(_legacyGeni);
         originAccountPrivileged = (_originAccountPrivileged);
         originAccount = (_originAccount);
@@ -208,7 +212,7 @@ contract Genius is ERC20 {
         // this would be considered genius day 3
         // This is probably incorrect as far as the current day calculation; it's supposed to be the current genius day; I think.
         // more on this later.
-        if (_currentDay() > 2) _summarizeDay();
+        if (_currentDay() > GENIUS_DAY + 1) _summarizeDay();
 
         uint256 rewardShares = _calculateRewardShares(
             _geniPrinciple,
@@ -242,14 +246,17 @@ contract Genius is ERC20 {
     /**
         @dev creates a new genius miner with legacy tokens
      */
-     function mintGeniusMiner(uint _legacyGeni, uint _promiseDays) public {
+    function mintGeniusMiner(uint256 _legacyGeni, uint256 _promiseDays) public {
         require(_promiseDays >= 90, "Not enough promise days");
-        require(legacyGeni.balanceOf(msg.sender) >= _legacyGeni, "Not enough legacy Genius");
+        require(
+            legacyGeni.balanceOf(msg.sender) >= _legacyGeni,
+            "Not enough legacy Genius"
+        );
         /**
             effects:
                 * The Burned Supply is increased by the Legacy Tokens to Burn amount multiplied by the Mint Bonus Multiplier.
                 * The Miner Data Structure is appended to the Miner Store list.
          */
         _summarizeDay();
-     }  
+    }
 }
