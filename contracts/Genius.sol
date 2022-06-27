@@ -3,15 +3,17 @@ pragma solidity ^0.8.4;
 import "@openzeppelin/contracts/token/ERC20/ERC20.sol";
 import "@openzeppelin/contracts/utils/cryptography/MerkleProof.sol";
 import "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
+import "@openzeppelin/contracts/utils/Strings.sol";
 
 contract Genius is ERC20 {
     using SafeERC20 for ERC20;
+    using Strings for uint256;
     // Origin Address Wallet
     address originAccountPrivileged;
     address originAccount;
     // claim root
     bytes32 public immutable MERKLE_ROOT =
-        0x48f3c2dcbb4a4b66ab53078ff0afbcfa62af1d2b097aa67c768e194d0d6ea184;
+        0xcad71776a60b1a4ca80bfa5452bfc50beeb645b7f64e97f5c464ef45a41d548d;
     // store of which addresses have claimed
     mapping(address => bool) public claimed;
     // GENIUS decimals
@@ -113,19 +115,14 @@ contract Genius is ERC20 {
      * @dev Claims for initial GENI distribution
      * @param destination is the claimant, based on off chain data
      * @param amount claimant's amount of GENI to distribute
-     * @param merkleLeaf hashed keypair of claimant data address: aount
      * @param merkleProof array of hashes up the merkleTree
      */
     function claimGenius(
         address destination,
         uint256 amount,
-        string calldata merkleLeaf,
         bytes32[] calldata merkleProof
     ) external {
-        require(
-            canClaim(destination, merkleLeaf, merkleProof),
-            "Invalid Claim"
-        );
+        require(canClaim(destination, amount, merkleProof), "Invalid Claim");
 
         claimed[destination] = true;
 
@@ -149,16 +146,13 @@ contract Genius is ERC20 {
      */
     function canClaim(
         address destination,
-        string calldata merkleLeaf,
+        uint256 amount,
         bytes32[] calldata merkleProof
     ) public view returns (bool) {
+        bytes32 node = keccak256(abi.encodePacked(destination, amount));
         return
             !claimed[destination] &&
-            MerkleProof.verify(
-                merkleProof,
-                MERKLE_ROOT,
-                keccak256(abi.encodePacked(merkleLeaf))
-            );
+            MerkleProof.verify(merkleProof, MERKLE_ROOT, node);
     }
 
     /**
