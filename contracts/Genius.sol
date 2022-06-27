@@ -3,21 +3,23 @@ pragma solidity ^0.8.4;
 import "@openzeppelin/contracts/token/ERC20/ERC20.sol";
 import "@openzeppelin/contracts/utils/cryptography/MerkleProof.sol";
 import "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
+import "@openzeppelin/contracts/utils/Strings.sol";
 
 contract Genius is ERC20 {
     using SafeERC20 for ERC20;
+    using Strings for uint256;
     // Origin Address Wallet
     address originAccountPrivileged;
     address originAccount;
     // claim root
     bytes32 public immutable MERKLE_ROOT =
-        0x48f3c2dcbb4a4b66ab53078ff0afbcfa62af1d2b097aa67c768e194d0d6ea184;
+        0xcad71776a60b1a4ca80bfa5452bfc50beeb645b7f64e97f5c464ef45a41d548d;
     // store of which addresses have claimed
     mapping(address => bool) public claimed;
     // GENIUS decimals
     uint256 public immutable DECIMALS = 9;
     // launch day timestamp
-    // TODO:LAUNCH
+    // TODO: LAUNCH TIMESTAMP HAS TO BE UDPATED FOR MAINNET DEPLOYMENT
     uint256 public immutable LAUNCH_TIMESTAMP = 1656233899;
     // legacy genius token
     ERC20 legacyGeni;
@@ -102,10 +104,10 @@ contract Genius is ERC20 {
      * @return Current day number (zero-based)
      */
     function currentDay() external view returns (uint256) {
-        return _currentDay();
+        return _currentGeniusDay();
     }
 
-    function _currentDay() internal view returns (uint256) {
+    function _currentGeniusDay() internal view returns (uint256) {
         return (block.timestamp - LAUNCH_TIMESTAMP) / 1 days;
     }
 
@@ -113,23 +115,18 @@ contract Genius is ERC20 {
      * @dev Claims for initial GENI distribution
      * @param destination is the claimant, based on off chain data
      * @param amount claimant's amount of GENI to distribute
-     * @param merkleLeaf hashed keypair of claimant data address: aount
      * @param merkleProof array of hashes up the merkleTree
      */
     function claimGenius(
         address destination,
         uint256 amount,
-        string calldata merkleLeaf,
         bytes32[] calldata merkleProof
     ) external {
-        require(
-            canClaim(destination, merkleLeaf, merkleProof),
-            "Invalid Claim"
-        );
+        require(canClaim(destination, amount, merkleProof), "Invalid Claim");
 
         claimed[destination] = true;
 
-        if (_currentDay() <= 720 || destination == msg.sender) {
+        if (_currentGeniusDay() <= 720 || destination == msg.sender) {
             ERC20(address(this)).safeTransfer(destination, amount);
             emit Claim(destination, amount);
             return;
@@ -149,16 +146,13 @@ contract Genius is ERC20 {
      */
     function canClaim(
         address destination,
-        string calldata merkleLeaf,
+        uint256 amount,
         bytes32[] calldata merkleProof
     ) public view returns (bool) {
+        bytes32 node = keccak256(abi.encodePacked(destination, amount));
         return
             !claimed[destination] &&
-            MerkleProof.verify(
-                merkleProof,
-                MERKLE_ROOT,
-                keccak256(abi.encodePacked(merkleLeaf))
-            );
+            MerkleProof.verify(merkleProof, MERKLE_ROOT, node);
     }
 
     /**
@@ -175,11 +169,19 @@ contract Genius is ERC20 {
     function _calculateRewardShares(
         uint256 _geniPrinciple,
         uint256 _promiseDays
-    ) internal returns (uint256 rewardShares) {
+    )
+        internal
+        returns (
+            uint256 rewardShares,
+            uint256 payout,
+            uint256 minerDailyLateFee
+        )
+    {
         /**
             reward shares = (geniusPrincipal + PromiseDaysBonus(_geniPrincipal, _promiseDays) + geniusSizeBonus(_geniPrincipal)) / SHARE_RATE_NEXT
          */
         rewardShares = 0;
+        payout = 0;
     }
 
     /**
@@ -219,24 +221,29 @@ contract Genius is ERC20 {
         if (_miningPolicy == 1 && _promiseDays < 90) revert("Too Few Days");
 
         // this would be considered genius day 3
-        // This is probably incorrect as far as the current day calculation; it's supposed to be the current genius day; I think.
-        // more on this later.
-        if (_currentDay() > GENIUS_DAY + 1) _summarizeDay();
+        if (_currentGeniusDay() > GENIUS_DAY + 1) _summarizeDay();
 
-        uint256 rewardShares = _calculateRewardShares(
-            _geniPrinciple,
-            _promiseDays
-        );
+        (
+            uint256 rewardShares,
+            uint256 payout,
+            uint256 minerDailyLateFee
+        ) = _calculateRewardShares(_geniPrinciple, _promiseDays);
 
-        // TODO: Update all days to not use block.timestamp
+        uint256 start = _currentGeniusDay() + 1;
+        /**
+         * @notice (7 days after the Promised End Day (when late penalties start accruing)) + Payout / Miner Daily Late Fee + 1
+         */
+        uint256 forceShutDownDay = (start + _promiseDays + 7) +
+            ((payout / minerDailyLateFee) + 1);
+
         Miner memory miner = Miner({
             policy: _miningPolicy,
             principle: _geniPrinciple,
             promiseDays: _promiseDays,
-            startDay: _currentDay() + 1, // may not be correct
-            promiseEndDay: _currentDay() + _promiseDays, // will geniusDay/currentDay account for this being in seconds?
-            forceShutdownDay: block.timestamp + _promiseDays * 86400, // TODO: see docs, this may be different
-            minerEndDay: block.timestamp + _promiseDays * 86400, // TODO: see docs, this may be different
+            startDay: start,
+            promiseEndDay: start + _promiseDays,
+            forceShutdownDay: forceShutDownDay,
+            minerEndDay: 0, // TODO: This updates when the miner shutdown function is called.
             lemRewardsClaimed: 0,
             shareRate: SHARE_RATE, // this will be a copy of the day's share rate used during the share rate calculation.
             rewardShares: rewardShares,
@@ -293,17 +300,29 @@ contract Genius is ERC20 {
 
         legacyGeni.safeTransferFrom(msg.sender, address(0), _legacyGeni);
 
+        // TODO: Figure out decimals with legacyGeni
+        (
+            uint256 rewardShares,
+            uint256 payout,
+            uint256 minerDailyLateFee
+        ) = _calculateRewardShares(_legacyGeni, _promiseDays);
+
+        uint256 start = _currentGeniusDay() + 1;
+
+        uint256 forceShutDownDay = (start + _promiseDays + 7) +
+            ((payout / minerDailyLateFee) + 1);
+
         Miner memory miner = Miner({
             policy: 1,
             principle: _legacyGeni,
             promiseDays: _promiseDays,
-            startDay: _currentDay(), // may not be correct
-            promiseEndDay: _currentDay() + _promiseDays, // will geniusDay/currentDay account for this being in seconds?
-            forceShutdownDay: block.timestamp + _promiseDays * 86400, // TODO: see docs, this may be different
-            minerEndDay: block.timestamp + _promiseDays * 86400, // TODO: see docs, this may be different
+            startDay: start, // may not be correct
+            promiseEndDay: start + _promiseDays, // will geniusDay/currentDay account for this being in seconds?
+            forceShutdownDay: forceShutDownDay,
+            minerEndDay: 0, // TODO: see docs, this may be different
             lemRewardsClaimed: 0,
             shareRate: 0, // TODO: see docs, this may be different
-            rewardShares: _calculateRewardShares(_legacyGeni, _promiseDays),
+            rewardShares: rewardShares,
             underAuction: false
         });
 
