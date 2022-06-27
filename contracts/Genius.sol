@@ -56,6 +56,15 @@ contract Genius is ERC20 {
         Mint Struct
         @notice This will eventually be a list of 9 Mint Summary data structures.
      */
+
+    struct GeniusDaySummaryStore {
+       uint72 dayPayoutTotal;
+       uint72 dayStakeSharesTotal;
+       uint56 dayUnclaimedSatoshisTotal;
+    }
+
+    DaySummaryStore[] public geniusDayStore
+
     Mint[] public mintStore;
 
     event Claim(address indexed claimant, uint256 amount);
@@ -165,7 +174,7 @@ contract Genius is ERC20 {
      * @dev Summarize any prior individual day that has not already been summarized.
      * @return currentGeniusDay current Genius Day
      */
-    function _summarizeDay() internal returns (uint256 currentGeniusDay) {
+    function _summarizeGeniusDay() internal returns (uint256 currentGeniusDay) {
         currentGeniusDay = 0; // placeholder
     }
 
