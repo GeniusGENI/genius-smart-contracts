@@ -1,9 +1,9 @@
 const { expect } = require("chai");
 const { ethers } = require("hardhat");
-const { MerkleTree } = require('merkletreejs')
-const data = require ('../data/genius-account-claims.json')
-const mockData = require ('../data/mock-data.json')
-const keccak256 = require('keccak256')
+const { MerkleTree } = require("merkletreejs");
+const data = require("../data/genius-account-claims.json");
+const mockData = require("../data/mock-data.json");
+const keccak256 = require("keccak256");
 
 const deployContract = async (contract, params) => {
   let c = await ethers.getContractFactory(contract);
@@ -14,7 +14,11 @@ const deployContract = async (contract, params) => {
 
 const deployContracts = async (deployer) => {
   const genius = await deployContract("Genius", [deployer, deployer, deployer]);
-  const geniusMock = await deployContract("GeniusMock", [deployer, deployer, deployer]);
+  const geniusMock = await deployContract("GeniusMock", [
+    deployer,
+    deployer,
+    deployer,
+  ]);
 
   return { genius, geniusMock };
 };
@@ -26,15 +30,22 @@ const formatGenius = (amount) => {
 // get a random key from our address: amount pairs
 const randomAddress = (obj) => {
   var keys = Object.keys(obj);
-  const key = keys[ keys.length * Math.random() << 0]
-  const leaf = JSON.stringify({[key]: obj[key]})
-  const amount = obj[key].toString()
-  return {leaf, address: key, amount}
+  const r = (keys.length * Math.random()) << 0;
+  const key = keys[(keys.length * Math.random()) << 0];
+  const amount = obj[key].toString();
+  const leaf = Buffer.from(
+    ethers.utils
+      .solidityKeccak256(["address", "uint256"], [key, amount])
+      .substr(2),
+    "hex"
+  );
+  return { leaf, address: String(key), amount };
 };
 
 // sanity check for the data we've been given for geni
 describe("GeniusAccountClaimsTests", async () => {
   let result;
+  let mockResult;
   let tree;
   let mockTree;
   let deployer;
@@ -44,79 +55,91 @@ describe("GeniusAccountClaimsTests", async () => {
   beforeEach(async function () {
     [deployer] = await ethers.getSigners();
     // deploy token contract
-    result = Object.keys(data)
-    .map(key => (JSON.stringify({[key]: data[key]})));
 
-    mockResult = Object.keys(mockData)
-    .map(key => (JSON.stringify({[key]: mockData[key]})));
-
-    tree = new MerkleTree(
-      result,
-      keccak256,
-      { hashLeaves: true, sortPairs: true }
+    result = Object.keys(data).map(
+      (key) =>
+        ethers.utils
+          .solidityKeccak256(
+            ["address", "uint256"],
+            [key, data[key].toString()]
+          )
+          .substr(2),
+      "hex"
     );
 
-    mockTree = new MerkleTree(
-      mockResult,
-      keccak256,
-      { hashLeaves: true, sortPairs: true }
+    mockResult = Object.keys(mockData).map(
+      (key) =>
+        ethers.utils
+          .solidityKeccak256(
+            ["address", "uint256"],
+            [key, mockData[key].toString()]
+          )
+          .substr(2),
+      "hex"
     );
 
-    ({ genius, geniusMock } = await deployContracts(deployer.address))
+    tree = new MerkleTree(result, keccak256, { sortPairs: true });
 
+    mockTree = new MerkleTree(mockResult, keccak256, { sortPairs: true });
+
+    ({ genius, geniusMock } = await deployContracts(deployer.address));
   });
 
-
   it("Should verify ability to claim on chain, and then claim", async () => {
+    const { leaf, address, amount } = randomAddress(data);
+    const proof = tree.getHexProof(leaf);
 
-    const {leaf, address, amount} = randomAddress(data)
+    expect(await genius.canClaim(address, amount, proof)).to.equal(true);
 
-    const proof = tree.getHexProof(keccak256(leaf))
+    await genius.claimGenius(address, amount, proof);
 
-    expect(await genius.canClaim(address, leaf, proof)).to.equal(true)
-
-    await genius.claimGenius(address, amount, leaf, proof)
-
-    expect((await genius.balanceOf(address)).toString()).to.equal(amount.toString())    
+    expect((await genius.balanceOf(address)).toString()).to.equal(
+      amount.toString()
+    );
   }),
-  it("Should not be able to claim faulty data", async () => {
+    it("Should not be able to claim faulty data", async () => {
+      const { address, amount } = randomAddress(data);
 
-    const {address} = randomAddress(data)
+      // I just changed one digit in each field.
+      // Ideally we generate a new wallet and random number for this for each test run.
+      const badLeaf = JSON.stringify({
+        "0xbb93693e677724b1047f82006286ff7279859ef6": 1543592853877160,
+      });
 
-    // I just changed one digit in each field.
-    // Ideally we generate a new wallet and random number for this for each test run.
-    const badLeaf = JSON.stringify({"0xbb93693e677724b1047f82006286ff7279859ef6":1543592853877160})
+      const badProof = tree.getHexProof(keccak256(badLeaf));
 
-    const badProof = tree.getHexProof(keccak256(badLeaf))
-
-    expect(await genius.canClaim(address, badLeaf, badProof)).to.equal(false)
-  })
-  it('Should distribute 100 GENI to sender after the 720 day mark, and the rest to the claimant', async () => {
+      expect(await genius.canClaim(address, amount, badProof)).to.equal(false);
+    });
+  it("Should distribute 100 GENI to sender after the 720 day mark, and the rest to the claimant", async () => {
     // 100 tokens go to the caller
     // the rest go to the claimant
     // first, generate the tree, root, and leaves.
 
-    const {leaf, address, amount} = randomAddress(data)
+    const { leaf, address, amount } = randomAddress(mockData);
 
-    const proof = tree.getHexProof(keccak256(leaf))
+    const proof = mockTree.getHexProof(leaf);
 
     await network.provider.send("evm_increaseTime", [62294400]);
     await network.provider.send("evm_mine");
 
-    expect(await geniusMock.canClaim(address, leaf, proof)).to.equal(true)
+    expect(await geniusMock.canClaim(address, amount, proof)).to.equal(true);
 
-    await geniusMock.claimGenius(address, amount, leaf, proof)
+    await geniusMock.claimGenius(address, amount, proof);
 
-    const claimantAmount = formatGenius(amount) - 100
-    expect((formatGenius(await geniusMock.balanceOf(address))).toString()).to.equal(claimantAmount.toString())  
+    const claimantAmount = formatGenius(amount) - 100;
+    expect(
+      formatGenius(await geniusMock.balanceOf(address)).toString()
+    ).to.equal(claimantAmount.toString());
     // here deployer is the deployer which is currently connected to the contract: deployer = msg.sender
-    expect((formatGenius(await geniusMock.balanceOf(deployer.address))).toString()).to.equal((100).toString())  
+    expect(
+      formatGenius(await geniusMock.balanceOf(deployer.address)).toString()
+    ).to.equal((100).toString());
   }),
-  it('Should distribute all GENI to claimant after the 720 day mark, as the claimant calls the function', async () => {
-    // we will need to mock the data with a hardhat node keypair here,
-    // as we can't use the public keys in the claims data to generate a signer.
-    // const {leaf, address, amount} = randomAddress(data)
-    /*
+    it("Should distribute all GENI to claimant after the 720 day mark, as the claimant calls the function", async () => {
+      // we will need to mock the data with a hardhat node keypair here,
+      // as we can't use the public keys in the claims data to generate a signer.
+      // const {leaf, address, amount} = randomAddress(data)
+      /*
     TODO: THIS IS NOT READY
     const amount = Object.keys(mockData).length - 1
     const address = Object.keys(mockData)[Object.keys(mockData).length-1];
@@ -134,5 +157,5 @@ describe("GeniusAccountClaimsTests", async () => {
 
     //expect((await genius.balanceOf(address)).toString()).to.equal(amount.toString())  
     */
-  })
-})
+    });
+});
