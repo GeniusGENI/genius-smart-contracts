@@ -10,15 +10,53 @@ contract Genius is ERC20 {
     address originAccountPrivileged;
     address originAccount;
     // claim root
-    bytes32 public immutable merkleRoot;
-    // OA Role
-    bytes32 public constant OA_ROLE = keccak256("OA_ROLE");
+    bytes32 public immutable MERKLE_ROOT =
+        0x48f3c2dcbb4a4b66ab53078ff0afbcfa62af1d2b097aa67c768e194d0d6ea184;
     // store of which addresses have claimed
     mapping(address => bool) public claimed;
-    // genius launch time
-    uint256 public launchDay;
-    // contract owner
-    address owner;
+    // GENIUS decimals
+    uint256 public immutable DECIMALS = 9;
+    // launch day timestamp
+    // TODO:LAUNCH
+    uint256 public immutable LAUNCH_TIMESTAMP = 1656233899;
+    // legacy genius token
+    ERC20 legacyGeni;
+    // current genius day
+    uint256 public GENIUS_DAY;
+
+    uint256 internal SHARE_RATE;
+
+    // Miner Storage
+    mapping(address => Miner[]) public minerStore;
+    // Miner Data Struct
+    struct Miner {
+        uint256 principle;
+        uint256 promiseDays;
+        uint256 promiseEndDay;
+        uint256 rewardShares;
+        uint256 shareRate;
+        uint256 startDay;
+        uint256 lemRewardsClaimed;
+        uint256 forceShutdownDay;
+        uint256 minerEndDay;
+        //for Policy below, 0 == simple, false (default) == simple
+        uint256 policy;
+        bool underAuction;
+    }
+
+    struct Mint {
+        uint256 periodStart;
+        uint256 periodEnd;
+        uint256 maxBurnableLegacy;
+        uint256 bonusMultiplier;
+        uint256 actualBurned;
+        uint256 bonusLostForever;
+    }
+    /**
+        Mint Struct
+        @notice This will eventually be a list of 9 Mint Summary data structures.
+     */
+    Mint[] public mintStore;
 
     event Claim(address indexed claimant, uint256 amount);
     event ClaimPost720(
@@ -26,35 +64,27 @@ contract Genius is ERC20 {
         address indexed claimant,
         uint256 amount
     );
+    // could emit a lot more here, depends on what the people want.
+    event NewGeniusMiner(address indexed owner, uint256 principle);
 
     constructor(
         address _originAccountPrivileged,
         address _originAccount,
-        bytes32 _merkleRoot
+        address _legacyGeni
     ) ERC20("Genius", "GENI") {
+        legacyGeni = ERC20(_legacyGeni);
         originAccountPrivileged = (_originAccountPrivileged);
         originAccount = (_originAccount);
-        merkleRoot = _merkleRoot;
-        owner = msg.sender;
         // premint for the claims
         _mint(address(this), 240000000000 * 10**decimals());
     }
 
-    modifier onlyOwner() {
-        require(msg.sender == owner);
-        _;
-    }
-
-    // Change current Oa address / Must be the current OA to run this function
-    function changeOa(address _originAccount) public onlyOwner {
+    function changeOa(address _originAccount) public {
         originAccount = _originAccount;
     }
 
     // Change Oa Account / Grants OA_ROLE to run changeOa function
-    function changeOaAccount(address _originAccountPrivileged)
-        public
-        onlyOwner
-    {
+    function changeOaAccount(address _originAccountPrivileged) public {
         originAccountPrivileged = _originAccountPrivileged;
     }
 
@@ -67,14 +97,25 @@ contract Genius is ERC20 {
         return originAccount;
     }
 
-    function decimals() public view virtual override returns (uint8) {
-        return 9;
+    /**
+     * @dev helper for the current day number since launch time
+     * @return Current day number (zero-based)
+     */
+    function currentDay() external view returns (uint256) {
+        return _currentDay();
     }
 
-    function setLaunchDay(uint256 _day) public onlyOwner {
-        launchDay = _day;
+    function _currentDay() internal view returns (uint256) {
+        return (block.timestamp - LAUNCH_TIMESTAMP) / 1 days;
     }
 
+    /**
+     * @dev Claims for initial GENI distribution
+     * @param destination is the claimant, based on off chain data
+     * @param amount claimant's amount of GENI to distribute
+     * @param merkleLeaf hashed keypair of claimant data address: aount
+     * @param merkleProof array of hashes up the merkleTree
+     */
     function claimGenius(
         address destination,
         uint256 amount,
@@ -85,11 +126,10 @@ contract Genius is ERC20 {
             canClaim(destination, merkleLeaf, merkleProof),
             "Invalid Claim"
         );
-        // require(launchDay > 0, "Not Live");
 
         claimed[destination] = true;
 
-        if (block.timestamp < launchDay + 720 days) {
+        if (_currentDay() <= 720 || destination == msg.sender) {
             ERC20(address(this)).safeTransfer(destination, amount);
             emit Claim(destination, amount);
             return;
@@ -97,15 +137,16 @@ contract Genius is ERC20 {
         // the 720 day mark has passed...
         // we transfer 100 GENI to the caller and the rest to the actual claimant
 
-        ERC20(address(this)).safeTransfer(msg.sender, 100 * 10**decimals());
-        ERC20(address(this)).safeTransfer(
-            destination,
-            amount - (100 * 10**decimals())
-        );
+        ERC20(address(this)).safeTransfer(msg.sender, 100000000000);
+        ERC20(address(this)).safeTransfer(destination, amount - (100000000000));
 
         emit ClaimPost720(msg.sender, destination, amount);
     }
 
+    /**
+     * @dev helper for validating if an address has GENI to claim
+     * @return true if claimant has not already claimed and the data is valid, false otherwise
+     */
     function canClaim(
         address destination,
         string calldata merkleLeaf,
@@ -115,8 +156,157 @@ contract Genius is ERC20 {
             !claimed[destination] &&
             MerkleProof.verify(
                 merkleProof,
-                merkleRoot,
+                MERKLE_ROOT,
                 keccak256(abi.encodePacked(merkleLeaf))
             );
+    }
+
+    /**
+     * @dev Summarize any prior individual day that has not already been summarized.
+     * @return currentGeniusDay current Genius Day
+     */
+    function _summarizeDay() internal returns (uint256 currentGeniusDay) {
+        currentGeniusDay = 0; // placeholder
+    }
+
+    /**
+     * @return rewardShares <define here>
+     */
+    function _calculateRewardShares(
+        uint256 _geniPrinciple,
+        uint256 _promiseDays
+    ) internal returns (uint256 rewardShares) {
+        /**
+            reward shares = (geniusPrincipal + PromiseDaysBonus(_geniPrincipal, _promiseDays) + geniusSizeBonus(_geniPrincipal)) / SHARE_RATE_NEXT
+         */
+        rewardShares = 0;
+    }
+
+    /**
+        @notice MIN(GENI * φ^φ, GENI * (Promise Days - 1) / 1456)
+     */
+    function promiseDayBonus(uint256 _geniPrinciple, uint256 _promiseDays)
+        internal
+        returns (uint256)
+    {}
+
+    /**
+        @notice GENI * MIN(GENI, φ/10 * 10^9) / 10^9
+     */
+    function geniusSizeBonus(uint256 _geniPrinciple)
+        internal
+        returns (uint256)
+    {}
+
+    /**
+     * @dev Initiates a new genius miner
+     * @param _geniPrinciple amount of GENI allocated to this miner
+     * @param _miningPolicy 0 = simple, 1 = advanced
+     * @param _promiseDays amount of time pledged to mine
+     */
+    function newGeniusMiner(
+        uint256 _geniPrinciple,
+        uint8 _miningPolicy,
+        uint256 _promiseDays
+    ) public {
+        require(
+            _geniPrinciple > 0 &&
+                _geniPrinciple <= ERC20(address(this)).balanceOf(msg.sender),
+            "Not Enough GENI"
+        );
+        require(_promiseDays <= 4444 && _promiseDays > 0, "Max Promise Days");
+
+        if (_miningPolicy == 1 && _promiseDays < 90) revert("Too Few Days");
+
+        // this would be considered genius day 3
+        // This is probably incorrect as far as the current day calculation; it's supposed to be the current genius day; I think.
+        // more on this later.
+        if (_currentDay() > GENIUS_DAY + 1) _summarizeDay();
+
+        uint256 rewardShares = _calculateRewardShares(
+            _geniPrinciple,
+            _promiseDays
+        );
+
+        // TODO: Update all days to not use block.timestamp
+        Miner memory miner = Miner({
+            policy: _miningPolicy,
+            principle: _geniPrinciple,
+            promiseDays: _promiseDays,
+            startDay: _currentDay() + 1, // may not be correct
+            promiseEndDay: _currentDay() + _promiseDays, // will geniusDay/currentDay account for this being in seconds?
+            forceShutdownDay: block.timestamp + _promiseDays * 86400, // TODO: see docs, this may be different
+            minerEndDay: block.timestamp + _promiseDays * 86400, // TODO: see docs, this may be different
+            lemRewardsClaimed: 0,
+            shareRate: SHARE_RATE, // this will be a copy of the day's share rate used during the share rate calculation.
+            rewardShares: rewardShares,
+            underAuction: false
+        });
+
+        minerStore[msg.sender].push(miner);
+
+        ERC20(address(this)).safeTransferFrom(
+            msg.sender,
+            address(0),
+            _geniPrinciple
+        );
+        emit NewGeniusMiner(msg.sender, _geniPrinciple);
+    }
+
+    /**
+        @notice this is an internal helper function to update the current mint summary
+    */
+    function _updateCurrentMintSummary() internal {
+        /**
+            @dev I don't think the divisor below is necessary here. More on this later.
+            Genius Minted = Legacy Genius / 10^9 * Mint Summary Period's Bonus Multiplier
+            Set:
+            Actual Burned += Legacy Genius
+         */
+        if (mintStore[mintStore.length - 1].periodEnd != 0) {
+            /**
+                @dev nextMultiplier => FLOOR(1000 / (29.5 / (29.5 - MIN(FLOOR((Period End) / 4, 1) * 4, 29))), 0.1)
+                @dev bonusLostForever => (Bonus Multiplier - Next Multiplier) * (Max Burnable - Actual Burned) / 10^9
+                @dev Create a new Mint Summary data structure and add it to the Mint Store.
+                @dev Set the new Mint Summary as the current-selected Mint Summary.
+             */
+            return;
+        }
+    }
+
+    /**
+        @dev creates a new genius miner with legacy tokens
+     */
+    function mintGeniusMiner(uint256 _legacyGeni, uint256 _promiseDays) public {
+        require(_promiseDays >= 90, "Not enough promise days");
+        require(
+            legacyGeni.balanceOf(msg.sender) >= _legacyGeni,
+            "Not enough legacy Genius"
+        );
+        /**
+            effects:
+                * The Burned Supply is increased by the Legacy Tokens to Burn amount multiplied by the Mint Bonus Multiplier.
+                * The Miner Data Structure is appended to the Miner Store list.
+         */
+        _summarizeDay();
+        _updateCurrentMintSummary();
+
+        legacyGeni.safeTransferFrom(msg.sender, address(0), _legacyGeni);
+
+        Miner memory miner = Miner({
+            policy: 1,
+            principle: _legacyGeni,
+            promiseDays: _promiseDays,
+            startDay: _currentDay(), // may not be correct
+            promiseEndDay: _currentDay() + _promiseDays, // will geniusDay/currentDay account for this being in seconds?
+            forceShutdownDay: block.timestamp + _promiseDays * 86400, // TODO: see docs, this may be different
+            minerEndDay: block.timestamp + _promiseDays * 86400, // TODO: see docs, this may be different
+            lemRewardsClaimed: 0,
+            shareRate: 0, // TODO: see docs, this may be different
+            rewardShares: _calculateRewardShares(_legacyGeni, _promiseDays),
+            underAuction: false
+        });
+
+        minerStore[msg.sender].push(miner);
     }
 }
