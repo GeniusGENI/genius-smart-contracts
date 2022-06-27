@@ -17,11 +17,14 @@ contract Genius is ERC20 {
     // GENIUS decimals
     uint256 public immutable DECIMALS = 9;
     // launch day timestamp
+    // TODO:LAUNCH
     uint256 public immutable LAUNCH_TIMESTAMP = 1656233899;
     // legacy genius token
     ERC20 legacyGeni;
     // current genius day
     uint256 public GENIUS_DAY;
+
+    uint256 internal SHARE_RATE;
 
     // Miner Storage
     mapping(address => Miner[]) public minerStore;
@@ -76,7 +79,6 @@ contract Genius is ERC20 {
         _mint(address(this), 240000000000 * 10**decimals());
     }
 
-    // Change current Oa address / Must be the current OA to run this function
     function changeOa(address _originAccount) public {
         originAccount = _originAccount;
     }
@@ -135,11 +137,8 @@ contract Genius is ERC20 {
         // the 720 day mark has passed...
         // we transfer 100 GENI to the caller and the rest to the actual claimant
 
-        ERC20(address(this)).safeTransfer(msg.sender, 100 * 10**DECIMALS);
-        ERC20(address(this)).safeTransfer(
-            destination,
-            amount - (100 * 10**DECIMALS)
-        );
+        ERC20(address(this)).safeTransfer(msg.sender, 100000000000);
+        ERC20(address(this)).safeTransfer(destination, amount - (100000000000));
 
         emit ClaimPost720(msg.sender, destination, amount);
     }
@@ -229,16 +228,17 @@ contract Genius is ERC20 {
             _promiseDays
         );
 
+        // TODO: Update all days to not use block.timestamp
         Miner memory miner = Miner({
             policy: _miningPolicy,
             principle: _geniPrinciple,
             promiseDays: _promiseDays,
-            startDay: _currentDay(), // may not be correct
+            startDay: _currentDay() + 1, // may not be correct
             promiseEndDay: _currentDay() + _promiseDays, // will geniusDay/currentDay account for this being in seconds?
             forceShutdownDay: block.timestamp + _promiseDays * 86400, // TODO: see docs, this may be different
             minerEndDay: block.timestamp + _promiseDays * 86400, // TODO: see docs, this may be different
             lemRewardsClaimed: 0,
-            shareRate: 0, // TODO: see docs, this may be different
+            shareRate: SHARE_RATE, // this will be a copy of the day's share rate used during the share rate calculation.
             rewardShares: rewardShares,
             underAuction: false
         });

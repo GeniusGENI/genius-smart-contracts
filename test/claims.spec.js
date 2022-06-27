@@ -2,6 +2,7 @@ const { expect } = require("chai");
 const { ethers } = require("hardhat");
 const { MerkleTree } = require('merkletreejs')
 const data = require ('../data/genius-account-claims.json')
+const mockData = require ('../data/mock-data.json')
 const keccak256 = require('keccak256')
 
 const deployContract = async (contract, params) => {
@@ -35,6 +36,7 @@ const randomAddress = (obj) => {
 describe("GeniusAccountClaimsTests", async () => {
   let result;
   let tree;
+  let mockTree;
   let deployer;
   let genius;
   let geniusMock;
@@ -45,8 +47,17 @@ describe("GeniusAccountClaimsTests", async () => {
     result = Object.keys(data)
     .map(key => (JSON.stringify({[key]: data[key]})));
 
+    mockResult = Object.keys(mockData)
+    .map(key => (JSON.stringify({[key]: mockData[key]})));
+
     tree = new MerkleTree(
       result,
+      keccak256,
+      { hashLeaves: true, sortPairs: true }
+    );
+
+    mockTree = new MerkleTree(
+      mockResult,
       keccak256,
       { hashLeaves: true, sortPairs: true }
     );
@@ -104,5 +115,24 @@ describe("GeniusAccountClaimsTests", async () => {
   it('Should distribute all GENI to claimant after the 720 day mark, as the claimant calls the function', async () => {
     // we will need to mock the data with a hardhat node keypair here,
     // as we can't use the public keys in the claims data to generate a signer.
+    // const {leaf, address, amount} = randomAddress(data)
+    /*
+    TODO: THIS IS NOT READY
+    const amount = Object.keys(mockData).length - 1
+    const address = Object.keys(mockData)[Object.keys(mockData).length-1];
+    const leaf = JSON.stringify({[address]: amount})
+
+
+    const proof = mockTree.getHexProof(keccak256(leaf))
+
+    await network.provider.send("evm_increaseTime", [62294400]);
+    await network.provider.send("evm_mine");
+
+    expect(await genius.canClaim(address, leaf, proof)).to.equal(true)
+
+    // await genius.claimGenius(address, amount, leaf, proof)
+
+    //expect((await genius.balanceOf(address)).toString()).to.equal(amount.toString())  
+    */
   })
 })
