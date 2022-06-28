@@ -1,19 +1,38 @@
-# Basic Sample Hardhat Project
+# Data Structure
 
-This project demonstrates a basic Hardhat use case. It comes with a sample contract, a test for that contract, a sample script that deploys that contract, and an example of a task implementation, which simply lists the available accounts.
+This should be further optimized in terms of integer size, and bit packing.
 
-Try running some of the following tasks:
+```rust
+// Miner Storage
+mapping(address => Miner[]) public minerStore;
+// Miner Data Struct
+struct Miner {
+    uint256 principle;
+    uint16 promiseDays;
+    uint256 promiseEndDay;
+    uint256 rewardShares;
+    uint256 shareRate;
+    uint256 startDay;
+    uint256 lemRewardsClaimed;
+    uint256 forceShutdownDay;
+    uint256 minerEndDay;
+    //for Policy below, 0 == simple, false (default) == simple
+    uint256 policy;
+    bool underAuction;
+}
 
-```shell
-npx hardhat accounts
-npx hardhat compile
-npx hardhat clean
-npx hardhat test
-npx hardhat node
-node scripts/sample-script.js
-npx hardhat help
+/**
+    Mint Struct
+    @notice This will eventually be a list of 9 Mint Summary data structures.
+    */
+Mint[] public mintStore;
+
+struct Mint {
+    uint256 periodStart;
+    uint256 periodEnd;
+    uint256 maxBurnableLegacy;
+    uint256 bonusMultiplier;
+    uint256 actualBurned;
+    uint256 bonusLostForever;
+}
 ```
-# gsfc
-# gsfc
-# gsfc
-# gsfc
