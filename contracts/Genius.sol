@@ -29,6 +29,40 @@ contract Genius is ERC20 {
     uint256 internal SHARE_RATE;
     uint256 internal SHARE_RATE_NEXT;
 
+    uint256 internal GENIUS_PRECISION = 10000000000;
+
+    // PHI
+    uint256 internal PHI = 1618033988749895000000;
+    // PHI^-1 = 0.61803398874989484820458683436563811772030917980576
+    uint256 internal PHI_NPOW_1 = 618033988749894900000;
+    // PHI^-2 = 0.38196601125010515179541316563436188227969082019424
+    uint256 internal PHI_NPOW_2 = 381966011250105150000;
+    // PHI^-3 = 0.23606797749978969640917366873127623544061835961153
+    uint256 internal PHI_NPOW_3 = 236067977499789700000;
+    // PHI^-3.5 = 0.18558516575586807029616916594610619486184991016702
+    uint256 internal PHI_NPOW_35 = 185585165755868060000;
+    // PHI^-4 = 0.14589803375031545538623949690308564683907246058271
+    uint256 internal PHI_NPOW_4 = 145898033750315460000;
+    // PHI^-5 = 0.090169943749474241022934171828190588601545899028814
+    uint256 internal PHI_NPOW_5 = 90169943749474240000;
+    // PHI^2 = 2.6180339887498948482045868343656381177203091798058
+    uint256 internal PHI_POW_2 = 2618033988749895000000;
+    // (PHI^-2)^(PHI^2) = 0.080487142517897946254532029503920678775067116764515
+    uint256 internal PHI_SUB_2_POW_PHI_SUB_2 = 80487142517897940000;
+    // PHI^PHI = 2.1784575679375991473725457028712458518070433016933
+    uint256 internal PHI_POW_PHI = 2178457567937599000000;
+    // PHI*(10^-1) = 0.16180339887498948482045868343656381177203091798058
+    uint256 internal PHI_ORDER_NPOW_1 = 161803398874989480000;
+    // PHI*(10^8) = 161803398.87498948482045868343656381177203091798058
+    uint256 internal PHI_ORDER_POW_8 = 161803398874989480000000000000;
+    // 11525 / 99999 / 1000 = 0.00011525115251152511525115251152511525115251152511525
+    uint256 internal GENIUS_RATIO = 115251152511525120;
+
+    /**
+     * @notice all of the above constants (PHI & GENIUS_RATIO) have 21 decimals of precision
+     */
+    uint256 internal PHI_PRECISION = 1000000000000000000000;
+
     // Miner Storage
     mapping(address => Miner[]) public minerStore;
     // Miner Data Struct
@@ -136,7 +170,7 @@ contract Genius is ERC20 {
         // we transfer 100 GENI to the caller and the rest to the actual claimant
 
         ERC20(address(this)).safeTransfer(msg.sender, 100000000000);
-        ERC20(address(this)).safeTransfer(destination, amount - (100000000000));
+        ERC20(address(this)).safeTransfer(destination, amount - 100000000000);
 
         emit ClaimPost720(msg.sender, destination, amount);
     }
@@ -170,7 +204,7 @@ contract Genius is ERC20 {
     function _calculateRewardShares(
         uint256 _geniPrinciple,
         uint256 _promiseDays
-    ) internal returns (uint256 rewardShares) {
+    ) internal view returns (uint256 rewardShares) {
         /**
             reward shares = (geniusPrincipal + PromiseDaysBonus(_geniPrincipal, _promiseDays) + geniusSizeBonus(_geniPrincipal)) / SHARE_RATE_NEXT
          */
@@ -186,16 +220,30 @@ contract Genius is ERC20 {
      */
     function _promiseDayBonus(uint256 _geniPrinciple, uint256 _promiseDays)
         internal
-        returns (uint256)
-    {}
+        view
+        returns (uint256 cappedPromiseDayBonus)
+    {
+        uint256 genitosPHI = (_geniPrinciple * PHI_POW_PHI) / PHI_PRECISION;
+        uint256 genitosDays = _geniPrinciple * ((_promiseDays - 1) / 1456);
+
+        cappedPromiseDayBonus = genitosPHI <= genitosDays
+            ? genitosPHI
+            : genitosDays;
+    }
 
     /**
         @notice GENI * MIN(GENI, φ/10 * 10^9) / 10^9
      */
     function _geniusSizeBonus(uint256 _geniPrinciple)
         internal
-        returns (uint256)
-    {}
+        view
+        returns (uint256 cappedSizeBonus)
+    {
+        uint256 genitosPHI = (PHI / 10) * GENIUS_PRECISION;
+        cappedSizeBonus = _geniPrinciple <= genitosPHI
+            ? genitosPHI
+            : _geniPrinciple;
+    }
 
     /**
      * @dev Initiates a new genius miner
