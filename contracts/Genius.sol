@@ -32,6 +32,8 @@ contract Genius is ERC20 {
 
     uint256 internal SHARE_RATE;
 
+    uint256 public phi = (1 + 5**0.5) / 2;
+
     // Miner Storage
     mapping(address => Miner[]) public minerStore;
     // Miner Data Struct
