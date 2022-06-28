@@ -47,8 +47,8 @@ contract Genius is ERC20 {
         uint256 lemRewardsClaimed;
         uint256 forceShutdownDay;
         uint256 minerEndDay;
-        //for Policy below, 0 == simple, false (default) == simple
-        uint256 policy;
+        //for Policy below, true == advanced, false (default) == simple
+        bool policy;
         bool underAuction;
     }
 
@@ -337,7 +337,7 @@ contract Genius is ERC20 {
         minerStore[msg.sender].push(miner);
     }
     //Release shares function
-    function releaseShares(uint minerID) public {
+    function releaseShares(address minerID) public {
 
         //Will not execute if Genius day is before Miner Promise End Day
         uint localCurrentGeniusDay = _currentGeniusDay();
@@ -398,8 +398,14 @@ contract Genius is ERC20 {
         }
     }
 
+    function penaltyDistribution(uint256 amountToDistribute) public returns(uint256){
+        uint256 earnedPenalties;
+        earnedPenalties = amountToDistribute/int 10;
+        return earnedPenalties;
+    }
+
     //Begin shutdownMiner function
-    function shutdownMiner(uint minerID) public {
+    function shutdownMiner(address minerID) public {
         //setting local Genius day
         uint localGeniusDay = _currentGeniusDay();
         //Make sure current genius day is greater than forceShutdownDay but also not zero, if zero (default) this first requirement doesn't run
