@@ -12,12 +12,13 @@ const deployContract = async (contract, params) => {
   return await c.deployed();
 };
 
-const deployContracts = async (deployer) => {
+const deployContracts = async (deployer, alice) => {
   const genius = await deployContract("Genius", [deployer, deployer, deployer]);
   const geniusMock = await deployContract("GeniusMock", [
     deployer,
     deployer,
     deployer,
+    alice,
   ]);
 
   return { genius, geniusMock };
@@ -53,7 +54,7 @@ describe("GeniusAccountClaimsTests", async () => {
   let geniusMock;
 
   beforeEach(async function () {
-    [deployer] = await ethers.getSigners();
+    [deployer, alice] = await ethers.getSigners();
     // deploy token contract
 
     result = Object.keys(data).map(
@@ -82,7 +83,10 @@ describe("GeniusAccountClaimsTests", async () => {
 
     mockTree = new MerkleTree(mockResult, keccak256, { sortPairs: true });
 
-    ({ genius, geniusMock } = await deployContracts(deployer.address));
+    ({ genius, geniusMock } = await deployContracts(
+      deployer.address,
+      alice.address
+    ));
   });
 
   it("Should verify ability to claim on chain, and then claim", async () => {
