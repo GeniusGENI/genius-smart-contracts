@@ -369,8 +369,6 @@ contract Genius is ERC20 {
         uint minerFinalRewards = calculateMinerFinalRewards(minerStore[minerID]);
         //Caculate Payout
         uint payout = minerStore[minerID].principal + minerFinalRewards;
-
-        //establishing variable for Miner Daily Late Fee
         uint minerDailyLateFee;
 
         //Calculating miner daily late fees
