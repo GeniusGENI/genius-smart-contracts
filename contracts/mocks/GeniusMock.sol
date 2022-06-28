@@ -349,7 +349,7 @@ contract GeniusMock is ERC20 {
 
         legacyGeni.safeTransferFrom(msg.sender, address(0), _legacyGeni);
 
-        uint256 geniusPrinciple = _legacyGeni / 10000000000;
+        uint256 geniusPrinciple = _legacyGeni / GENIUS_PRECISION;
 
         // TODO: Figure out decimals with legacyGeni
         uint256 rewardShares = _calculateRewardShares(

@@ -29,7 +29,7 @@ contract Genius is ERC20 {
     uint256 internal SHARE_RATE;
     uint256 internal SHARE_RATE_NEXT;
 
-    uint256 internal GENIUS_PRECISION = 10000000000;
+    uint256 internal GENIUS_PRECISION = 1000000000;
 
     // PHI
     uint256 internal PHI = 1618033988749895000000;
@@ -232,17 +232,19 @@ contract Genius is ERC20 {
     }
 
     /**
-        @notice GENI * MIN(GENI, φ/10 * 10^9) / 10^9
+	    @notice GENI * MIN(GENI, φ/10 * 10^9) / 10^9
      */
     function _geniusSizeBonus(uint256 _geniPrinciple)
-        internal
+        public
         view
         returns (uint256 cappedSizeBonus)
     {
-        uint256 genitosPHI = (PHI / 10) * GENIUS_PRECISION;
-        cappedSizeBonus = _geniPrinciple <= genitosPHI
-            ? genitosPHI
-            : _geniPrinciple;
+        uint256 genitosPHI = (
+            ((PHI * GENIUS_PRECISION) / (10 * PHI_PRECISION))
+        );
+        uint256 principle = _geniPrinciple / GENIUS_PRECISION;
+        cappedSizeBonus = principle <= genitosPHI ? principle : genitosPHI;
+        cappedSizeBonus = (_geniPrinciple * cappedSizeBonus) / GENIUS_PRECISION;
     }
 
     /**
@@ -339,7 +341,7 @@ contract Genius is ERC20 {
 
         legacyGeni.safeTransferFrom(msg.sender, address(0), _legacyGeni);
 
-        uint256 geniusPrinciple = _legacyGeni / 10000000000;
+        uint256 geniusPrinciple = _legacyGeni / GENIUS_PRECISION;
 
         // TODO: Figure out decimals with legacyGeni
         uint256 rewardShares = _calculateRewardShares(
