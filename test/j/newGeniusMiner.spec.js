@@ -9,7 +9,7 @@ const testData = [
     policy: 1,
     promiseDayBonus: 34271.98,
     sizeBonus: 10,
-    effectiveGenius: 134281.98,
+    rewardShares: 51.29,
   },
   {
     geniusPrincipal: 32132,
@@ -17,7 +17,7 @@ const testData = [
     policy: 0,
     promiseDayBonus: 11012.27,
     sizeBonus: 1.03,
-    effectiveGenius: 43145.3,
+    effectiveGenius: 16.48,
   },
   {
     geniusPrincipal: 2095172,
@@ -25,7 +25,7 @@ const testData = [
     policy: 1,
     promiseDayBonus: 430258.54,
     sizeBonus: 4389.75,
-    effectiveGenius: 2529820.28,
+    effectiveGenius: 966.31,
   },
 ];
 
@@ -125,8 +125,52 @@ describe("mintGeniusMiner", async () => {
       )
     ).to.equal(1.032465424);
   });
-  it("Should calculate promise day bonus correctly", async () => {});
-  it("Should calculate reward shares correctly", async () => {});
+  it("Should calculate promise day bonus correctly", async () => {
+    expect(
+      formatGenius(
+        await geniusMock._promiseDayBonus(
+          ethers.utils.parseUnits((100000).toString(), 9),
+          500
+        )
+      )
+    ).to.equal(34271.978021978);
+
+    expect(
+      formatGenius(
+        await geniusMock._promiseDayBonus(
+          ethers.utils.parseUnits((32132).toString(), 9),
+          500
+        )
+      )
+    ).to.equal(11012.271978021);
+
+    expect(
+      formatGenius(
+        await geniusMock._promiseDayBonus(
+          ethers.utils.parseUnits((2095172).toString(), 9),
+          300
+        )
+      )
+    ).to.equal(430258.535714285);
+  });
+  it("Should calculate reward shares correctly", async () => {
+    expect(
+      formatGenius(
+        await geniusMock._calculateRewardShares(
+          ethers.utils.parseUnits((100000).toString(), 9),
+          500
+        )
+      )
+    ).to.equal(51.291229673);
+    expect(
+      formatGenius(
+        await geniusMock._calculateRewardShares(
+          ethers.utils.parseUnits((2095172).toString(), 9),
+          300
+        )
+      )
+    ).to.equal(966.306834308);
+  });
   it("Should create and store the new miner correctly", async () => {});
   it("Should burn input genius tokens", async () => {});
 });

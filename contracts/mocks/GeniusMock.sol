@@ -26,8 +26,9 @@ contract GeniusMock is ERC20 {
     // current genius day
     uint256 public GENIUS_DAY;
 
-    uint256 internal SHARE_RATE;
-    uint256 internal SHARE_RATE_NEXT;
+    // TODO: would the share rate, as it increments, ever need more precision?
+    uint256 internal SHARE_RATE_PRECISION = 100;
+    uint256 internal SHARE_RATE = 261803;
 
     uint256 internal GENIUS_PRECISION = 1000000000;
 
@@ -204,32 +205,30 @@ contract GeniusMock is ERC20 {
     }
 
     /**
-     * @return rewardShares (geniusPrincipal + PromiseDaysBonus(_geniPrincipal, _promiseDays) + geniusSizeBonus(_geniPrincipal)) / SHARE_RATE_NEXT
+     * @return rewardShares (geniusPrincipal + PromiseDaysBonus(_geniPrincipal, _promiseDays) + geniusSizeBonus(_geniPrincipal)) / SHARE_RATE
      */
     function _calculateRewardShares(
         uint256 _geniPrinciple,
         uint256 _promiseDays
-    ) internal view returns (uint256 rewardShares) {
-        /**
-            reward shares = (geniusPrincipal + PromiseDaysBonus(_geniPrincipal, _promiseDays) + geniusSizeBonus(_geniPrincipal)) / SHARE_RATE_NEXT
-         */
+    ) public view returns (uint256 rewardShares) {
         rewardShares =
-            (_geniPrinciple +
+            ((_geniPrinciple +
                 _promiseDayBonus(_geniPrinciple, _promiseDays) +
-                _geniusSizeBonus(_geniPrinciple)) /
-            SHARE_RATE_NEXT;
+                _geniusSizeBonus(_geniPrinciple)) * SHARE_RATE_PRECISION) /
+            (SHARE_RATE);
     }
 
     /**
         @notice MIN(GENI * φ^φ, GENI * (Promise Days - 1) / 1456)
      */
     function _promiseDayBonus(uint256 _geniPrinciple, uint256 _promiseDays)
-        internal
+        public
         view
         returns (uint256 cappedPromiseDayBonus)
     {
-        uint256 genitosPHI = (_geniPrinciple * PHI_POW_PHI) / PHI_PRECISION;
-        uint256 genitosDays = _geniPrinciple * ((_promiseDays - 1) / 1456);
+        uint256 genitosPHI = (_geniPrinciple * PHI_POW_PHI) / (PHI_PRECISION);
+
+        uint256 genitosDays = (_geniPrinciple * (_promiseDays - 1)) / (1456);
 
         cappedPromiseDayBonus = genitosPHI <= genitosDays
             ? genitosPHI
