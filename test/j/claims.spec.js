@@ -97,20 +97,20 @@ describe("GeniusAccountClaimsTests", async () => {
       amount.toString()
     );
   }),
-  it("Cannot claim twice", async () => {
-    const { leaf, address, amount } = randomAddress(data);
-    const proof = tree.getHexProof(leaf);
+    it("Cannot claim twice", async () => {
+      const { leaf, address, amount } = randomAddress(data);
+      const proof = tree.getHexProof(leaf);
 
-    expect(await genius.canClaim(address, amount, proof)).to.equal(true);
+      expect(await genius.canClaim(address, amount, proof)).to.equal(true);
 
-    await genius.claimGenius(address, amount, proof);
+      await genius.claimGenius(address, amount, proof);
 
-    expect((await genius.balanceOf(address)).toString()).to.equal(
-      amount.toString()
-    );
+      expect((await genius.balanceOf(address)).toString()).to.equal(
+        amount.toString()
+      );
 
-    expect(await genius.canClaim(address, amount, proof)).to.equal(false);
-  }),
+      expect(await genius.canClaim(address, amount, proof)).to.equal(false);
+    }),
     it("Should not be able to claim faulty data", async () => {
       const { address, amount } = randomAddress(data);
 
@@ -153,23 +153,25 @@ describe("GeniusAccountClaimsTests", async () => {
       // we will need to mock the data with a hardhat node keypair here,
       // as we can't use the public keys in the claims data to generate a signer.
       // const {leaf, address, amount} = randomAddress(data)
-    const address = Object.keys(mockData)[Object.keys(mockData).length-1]
-    const amount = mockData[address].toString()
-    const leaf = Buffer.from(
-      ethers.utils
-        .solidityKeccak256(["address", "uint256"], [address, amount])
-        .substr(2),
-      "hex"
-    );
-    const proof = mockTree.getHexProof(leaf)
+      const address = Object.keys(mockData)[Object.keys(mockData).length - 1];
+      const amount = mockData[address].toString();
+      const leaf = Buffer.from(
+        ethers.utils
+          .solidityKeccak256(["address", "uint256"], [address, amount])
+          .substr(2),
+        "hex"
+      );
+      const proof = mockTree.getHexProof(leaf);
 
-    await network.provider.send("evm_increaseTime", [62294400]);
-    await network.provider.send("evm_mine");
+      await network.provider.send("evm_increaseTime", [62294400]);
+      await network.provider.send("evm_mine");
 
-    expect(await geniusMock.canClaim(address, amount, proof)).to.equal(true)
+      expect(await geniusMock.canClaim(address, amount, proof)).to.equal(true);
 
-    await geniusMock.claimGenius(address, amount, proof)
+      await geniusMock.claimGenius(address, amount, proof);
 
-    expect((await geniusMock.balanceOf(address)).toString()).to.equal(amount.toString())  
+      expect((await geniusMock.balanceOf(address)).toString()).to.equal(
+        amount.toString()
+      );
     });
 });

@@ -27,6 +27,7 @@ contract Genius is ERC20 {
     uint256 public GENIUS_DAY;
 
     uint256 internal SHARE_RATE;
+    uint256 internal SHARE_RATE_NEXT;
 
     // Miner Storage
     mapping(address => Miner[]) public minerStore;
@@ -173,13 +174,17 @@ contract Genius is ERC20 {
         /**
             reward shares = (geniusPrincipal + PromiseDaysBonus(_geniPrincipal, _promiseDays) + geniusSizeBonus(_geniPrincipal)) / SHARE_RATE_NEXT
          */
-        rewardShares = 0;
+        rewardShares =
+            (_geniPrinciple +
+                _promiseDayBonus(_geniPrinciple, _promiseDays) +
+                _geniusSizeBonus(_geniPrinciple)) /
+            SHARE_RATE_NEXT;
     }
 
     /**
         @notice MIN(GENI * φ^φ, GENI * (Promise Days - 1) / 1456)
      */
-    function promiseDayBonus(uint256 _geniPrinciple, uint256 _promiseDays)
+    function _promiseDayBonus(uint256 _geniPrinciple, uint256 _promiseDays)
         internal
         returns (uint256)
     {}
@@ -187,7 +192,7 @@ contract Genius is ERC20 {
     /**
         @notice GENI * MIN(GENI, φ/10 * 10^9) / 10^9
      */
-    function geniusSizeBonus(uint256 _geniPrinciple)
+    function _geniusSizeBonus(uint256 _geniPrinciple)
         internal
         returns (uint256)
     {}
