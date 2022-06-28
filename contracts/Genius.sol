@@ -422,7 +422,7 @@ contract Genius is ERC20 {
         executorRewards = remainingLateFees * phi**-3;
 
         //sending reward to executor of the call
-        safeTransfer(msg.sender, executorRewards);
+        safeTransfer(address(this), msg.sender, executorRewards);
         emit shutdownExecutorReward(minerID, msg.sender, executorRewards);
 
         //distributing remainder via penalty distribution function placeholder for now
