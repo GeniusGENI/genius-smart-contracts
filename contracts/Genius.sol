@@ -5,229 +5,331 @@ import "@openzeppelin/contracts/security/ReentrancyGuard.sol";
 import "@openzeppelin/contracts/utils/Counters.sol";
 import "@openzeppelin/contracts/token/ERC20/extensions/ERC20Burnable.sol";
 import "./ISacrificeList.sol";
+import "@openzeppelin/contracts/utils/cryptography/MerkleProof.sol";
+import "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
+import "@openzeppelin/contracts/utils/Strings.sol";
 
+contract Genius is ERC20 {
+    using SafeERC20 for ERC20;
+    using Strings for uint256;
+    // Origin Address Wallet
+    address originAccountPrivileged;
+    address originAccount;
+    // claim root
+    bytes32 public immutable MERKLE_ROOT =
+        0xcad71776a60b1a4ca80bfa5452bfc50beeb645b7f64e97f5c464ef45a41d548d;
+    // store of which addresses have claimed
+    mapping(address => bool) public claimed;
+    // GENIUS decimals
+    uint256 public immutable DECIMALS = 9;
+    // launch day timestamp
+    // TODO: LAUNCH TIMESTAMP HAS TO BE UDPATED FOR MAINNET DEPLOYMENT
+    uint256 public immutable LAUNCH_TIMESTAMP = 1656233899;
+    // legacy genius token
+    ERC20 legacyGeni;
+    // current genius day
+    uint256 public GENIUS_DAY;
 
-contract Genius is ERC20, ReentrancyGuard, ERC20Burnable {
-    using Counters for Counters.Counter;
+    uint256 internal SHARE_RATE;
 
-
-    // Store sacrificed users in this interface
-    ISacrificeList sacrifices;
-
-    constructor() ERC20("Genius", "GENI") {}
-
-    // Events
-
-    event Claim(address indexed to, uint amount);
-    event lemRewardsClaimEvent(address minerReleased, address executorRewardAddress, uint executorReward);
-    event shutdownExecutorReward(uint minerReleased, address executorRewardAddress, uint executorReward);
-
-    // Global variables
-    // 06-21-2022-22-00-09
-    uint public GENIUS_DAY = 1655861463;
-    // Starting share rate
-    uint public SHARE_RATE = 2618;
-    // total amount of address sacrificed
-    uint public numAddressesSacrificed;
-    //Phi
-    uint public phi = (1 + 5**0.5) / 2;
-
-    address[2] initialClaims =
-    [ 0x95C4081Fe47Ad81052982c020d4fCc3e00d6e657, 0x176C3320dEE62FbfD9760758aab07D6034A64779 ];
-
-    uint[2] initClaimsAmounts = [ 48435515473803900000, 35362363039975800000];
-
-
-    // Starting total of GENI
-    uint startingTotal = 240000000000;
-
-    uint policies = 0; // 0 = Simple, 1 = Advanced
-
-    // min/max lockup days
-    uint[3] day = [0, 4444, 90];
-
+    // Miner Storage
+    mapping(address => Miner[]) public minerStore;
     // Miner Data Struct
     struct Miner {
-        uint minerID;
-        uint principle;
-        uint promiseDays;
-        uint promiseEndDay;
-        uint rewardShares;
-        uint shareRate;
-        uint startDay;
-        uint lemRewardsClaimed;
-        uint forceShutdownDay;
-        uint minerEndDay;
-        //for Policy below, true == advanced, false (default) == simple
-        bool policy;
+        uint256 principle;
+        uint256 promiseDays;
+        uint256 promiseEndDay;
+        uint256 rewardShares;
+        uint256 shareRate;
+        uint256 startDay;
+        uint256 lemRewardsClaimed;
+        uint256 forceShutdownDay;
+        uint256 minerEndDay;
+        //for Policy below, 0 == simple, false (default) == simple
+        uint256 policy;
         bool underAuction;
     }
 
-    Counters.Counter private supply;
-    Counters.Counter private burnedSupply;
+    struct Mint {
+        uint256 periodStart;
+        uint256 periodEnd;
+        uint256 maxBurnableLegacy;
+        uint256 bonusMultiplier;
+        uint256 actualBurned;
+        uint256 bonusLostForever;
+    }
+    /**
+        Mint Struct
+        @notice This will eventually be a list of 9 Mint Summary data structures.
+     */
+    Mint[] public mintStore;
 
-    mapping(address => uint) public minerStore;
-    mapping(address => bool) public sacrificedAddresses;
-    mapping(address => bool) public hasClaimed;
+    event Claim(address indexed claimant, uint256 amount);
+    event ClaimPost720(
+        address indexed benefactor,
+        address indexed claimant,
+        uint256 amount
+    );
+    // could emit a lot more here, depends on what the people want.
+    event NewGeniusMiner(address indexed owner, uint256 principle);
 
-    // New Genius Miner
-
-    function newGeniusMiner(uint _geniPrinciple, uint8 _miningPolicy, uint _promiseDays) public {
-        policies = _miningPolicy;
-
-        // If days promised is greater than 90 subtract the principle amount from the max supply & add principle amount to burnedSupply
-        require(_geniPrinciple > day[0], "Genious principle amount should be greater than 0");
-        require(_promiseDays <= day[1], "Promise days cannot exceed 4444 days");
-        require(_promiseDays > day[0], "Promise days must be more than 0");
-
-        if(policies > 0) {
-            require(_promiseDays >= day[2], "Promise days must be 90 days or more when Advanced is selected");
-        }
-        if(block.timestamp > GENIUS_DAY) {
-            GENIUS_DAY + 1;
-        }
-
-        // Reward shares calc
-
-
-        // Burn GENI principle upon miner creation
-        burn(_geniPrinciple);
-        minerStore;
+    constructor(
+        address _originAccountPrivileged,
+        address _originAccount,
+        address _legacyGeni
+    ) ERC20("Genius", "GENI") {
+        legacyGeni = ERC20(_legacyGeni);
+        originAccountPrivileged = (_originAccountPrivileged);
+        originAccount = (_originAccount);
+        // premint for the claims
+        _mint(address(this), 240000000000 * 10**decimals());
     }
 
-        // Rewards Calculation
-    function rewardSharesCalc() private pure {
-
+    function changeOa(address _originAccount) public {
+        originAccount = _originAccount;
     }
 
-    // Retrieve the current Geni Day
-     function _currentGeniusDay()
+    // Change Oa Account / Grants OA_ROLE to run changeOa function
+    function changeOaAccount(address _originAccountPrivileged) public {
+        originAccountPrivileged = _originAccountPrivileged;
+    }
+
+    // Returns the Active Oa
+    function activeOaAccountPrivileged() public view returns (address) {
+        return originAccountPrivileged;
+    }
+
+    function activeOaAccount() public view returns (address) {
+        return originAccount;
+    }
+
+    /**
+     * @dev helper for the current day number since launch time
+     * @return Current day number (zero-based)
+     */
+    function currentDay() external view returns (uint256) {
+        return _currentGeniusDay();
+    }
+
+    function _currentGeniusDay() internal view returns (uint256) {
+        return (block.timestamp - LAUNCH_TIMESTAMP) / 1 days;
+    }
+
+    /**
+     * @dev Claims for initial GENI distribution
+     * @param destination is the claimant, based on off chain data
+     * @param amount claimant's amount of GENI to distribute
+     * @param merkleProof array of hashes up the merkleTree
+     */
+    function claimGenius(
+        address destination,
+        uint256 amount,
+        bytes32[] calldata merkleProof
+    ) external {
+        require(canClaim(destination, amount, merkleProof), "Invalid Claim");
+
+        claimed[destination] = true;
+
+        if (_currentGeniusDay() <= 720 || destination == msg.sender) {
+            ERC20(address(this)).safeTransfer(destination, amount);
+            emit Claim(destination, amount);
+            return;
+        }
+        // the 720 day mark has passed...
+        // we transfer 100 GENI to the caller and the rest to the actual claimant
+
+        ERC20(address(this)).safeTransfer(msg.sender, 100000000000);
+        ERC20(address(this)).safeTransfer(destination, amount - (100000000000));
+
+        emit ClaimPost720(msg.sender, destination, amount);
+    }
+
+    /**
+     * @dev helper for validating if an address has GENI to claim
+     * @return true if claimant has not already claimed and the data is valid, false otherwise
+     */
+    function canClaim(
+        address destination,
+        uint256 amount,
+        bytes32[] calldata merkleProof
+    ) public view returns (bool) {
+        bytes32 node = keccak256(abi.encodePacked(destination, amount));
+        return
+            !claimed[destination] &&
+            MerkleProof.verify(merkleProof, MERKLE_ROOT, node);
+    }
+
+    /**
+     * @dev Summarize any prior individual day that has not already been summarized.
+     * @return currentGeniusDay current Genius Day
+     */
+    function _summarizeDay() internal returns (uint256 currentGeniusDay) {
+        currentGeniusDay = 0; // placeholder
+    }
+
+    /**
+     * @return rewardShares <define here>
+     */
+    function _calculateRewardShares(
+        uint256 _geniPrinciple,
+        uint256 _promiseDays
+    )
         internal
-        view
-        returns (uint)
+        returns (
+            uint256 rewardShares,
+            uint256 payout,
+            uint256 minerDailyLateFee
+        )
     {
-        return (block.timestamp - GENIUS_DAY / 1 days);
+        /**
+            reward shares = (geniusPrincipal + PromiseDaysBonus(_geniPrincipal, _promiseDays) + geniusSizeBonus(_geniPrincipal)) / SHARE_RATE_NEXT
+         */
+        rewardShares = 0;
+        payout = 0;
     }
 
-    // Add an array of already sacrificed users to be able to claim their GENI
-    function addAddressToSacrificeList(address[] calldata) public {
+    /**
+        @notice MIN(GENI * φ^φ, GENI * (Promise Days - 1) / 1456)
+     */
+    function promiseDayBonus(uint256 _geniPrinciple, uint256 _promiseDays)
+        internal
+        returns (uint256)
+    {}
 
-        require(!sacrificedAddresses[msg.sender], "Sender has already sacrificed");
-        sacrificedAddresses[msg.sender] = true;
-        numAddressesSacrificed += 1;
+    /**
+        @notice GENI * MIN(GENI, φ/10 * 10^9) / 10^9
+     */
+    function geniusSizeBonus(uint256 _geniPrinciple)
+        internal
+        returns (uint256)
+    {}
+
+    /**
+     * @dev Initiates a new genius miner
+     * @param _geniPrinciple amount of GENI allocated to this miner
+     * @param _miningPolicy 0 = simple, 1 = advanced
+     * @param _promiseDays amount of time pledged to mine
+     */
+    function newGeniusMiner(
+        uint256 _geniPrinciple,
+        uint8 _miningPolicy,
+        uint256 _promiseDays
+    ) public {
+        require(
+            _geniPrinciple > 0 &&
+                _geniPrinciple <= ERC20(address(this)).balanceOf(msg.sender),
+            "Not Enough GENI"
+        );
+        require(_promiseDays <= 4444 && _promiseDays > 0, "Max Promise Days");
+
+        if (_miningPolicy == 1 && _promiseDays < 90) revert("Too Few Days");
+
+        // this would be considered genius day 3
+        if (_currentGeniusDay() > GENIUS_DAY + 1) _summarizeDay();
+
+        (
+            uint256 rewardShares,
+            uint256 payout,
+            uint256 minerDailyLateFee
+        ) = _calculateRewardShares(_geniPrinciple, _promiseDays);
+
+        uint256 start = _currentGeniusDay() + 1;
+        /**
+         * @notice (7 days after the Promised End Day (when late penalties start accruing)) + Payout / Miner Daily Late Fee + 1
+         */
+        uint256 forceShutDownDay = (start + _promiseDays + 7) +
+            ((payout / minerDailyLateFee) + 1);
+
+        Miner memory miner = Miner({
+            policy: _miningPolicy,
+            principle: _geniPrinciple,
+            promiseDays: _promiseDays,
+            startDay: start,
+            promiseEndDay: start + _promiseDays,
+            forceShutdownDay: forceShutDownDay,
+            minerEndDay: 0, // TODO: This updates when the miner shutdown function is called.
+            lemRewardsClaimed: 0,
+            shareRate: SHARE_RATE, // this will be a copy of the day's share rate used during the share rate calculation.
+            rewardShares: rewardShares,
+            underAuction: false
+        });
+
+        minerStore[msg.sender].push(miner);
+
+        ERC20(address(this)).safeTransferFrom(
+            msg.sender,
+            address(0),
+            _geniPrinciple
+        );
+        emit NewGeniusMiner(msg.sender, _geniPrinciple);
     }
 
-    function addAmountToWallet(uint amount, address[] calldata) public {
-        require(sacrificedAddresses[msg.sender] = true, "Sender has not sacrificed");
-
-        _mint(address(this), amount);
+    /**
+        @notice this is an internal helper function to update the current mint summary
+    */
+    function _updateCurrentMintSummary() internal {
+        /**
+            @dev I don't think the divisor below is necessary here. More on this later.
+            Genius Minted = Legacy Genius / 10^9 * Mint Summary Period's Bonus Multiplier
+            Set:
+            Actual Burned += Legacy Genius
+         */
+        if (mintStore[mintStore.length - 1].periodEnd != 0) {
+            /**
+                @dev nextMultiplier => FLOOR(1000 / (29.5 / (29.5 - MIN(FLOOR((Period End) / 4, 1) * 4, 29))), 0.1)
+                @dev bonusLostForever => (Bonus Multiplier - Next Multiplier) * (Max Burnable - Actual Burned) / 10^9
+                @dev Create a new Mint Summary data structure and add it to the Mint Store.
+                @dev Set the new Mint Summary as the current-selected Mint Summary.
+             */
+            return;
+        }
     }
 
-    function sacrificeList() private view returns()  {
-       return sacrificeList;
+    /**
+        @dev creates a new genius miner with legacy tokens
+     */
+    function mintGeniusMiner(uint256 _legacyGeni, uint256 _promiseDays) public {
+        require(_promiseDays >= 90, "Not enough promise days");
+        require(
+            legacyGeni.balanceOf(msg.sender) >= _legacyGeni,
+            "Not enough legacy Genius"
+        );
+        /**
+            effects:
+                * The Burned Supply is increased by the Legacy Tokens to Burn amount multiplied by the Mint Bonus Multiplier.
+                * The Miner Data Structure is appended to the Miner Store list.
+         */
+        _summarizeDay();
+        _updateCurrentMintSummary();
+
+        legacyGeni.safeTransferFrom(msg.sender, address(0), _legacyGeni);
+
+        // TODO: Figure out decimals with legacyGeni
+        (
+            uint256 rewardShares,
+            uint256 payout,
+            uint256 minerDailyLateFee
+        ) = _calculateRewardShares(_legacyGeni, _promiseDays);
+
+        uint256 start = _currentGeniusDay() + 1;
+
+        uint256 forceShutDownDay = (start + _promiseDays + 7) +
+            ((payout / minerDailyLateFee) + 1);
+
+        Miner memory miner = Miner({
+            policy: 1,
+            principle: _legacyGeni,
+            promiseDays: _promiseDays,
+            startDay: start, // may not be correct
+            promiseEndDay: start + _promiseDays, // will geniusDay/currentDay account for this being in seconds?
+            forceShutdownDay: forceShutDownDay,
+            minerEndDay: 0, // TODO: see docs, this may be different
+            lemRewardsClaimed: 0,
+            shareRate: 0, // TODO: see docs, this may be different
+            rewardShares: rewardShares,
+            underAuction: false
+        });
+
+        minerStore[msg.sender].push(miner);
     }
-
-
-
-    //Release shares function
-    function releaseShares(uint minerID) public {
-
-        //Will not execute if Genius day is before Miner Promise End Day
-        uint localCurrentGeniusDay = _currentGeniusDay();
-        require(minerStore[minerID].promiseEndDay <= localCurrentGeniusDay);
-        //Will not run if LEM Claim Day is set
-        require(minerStore[minerID].lemClaimDay != 0)
-
-        //checking if/policy is true == advanced, if false then simple
-        if(!minerStore[minerID].policy){ //policy is Simple
-        //setting global simple totals
-            simplePrincipal -= minerStore[minerID].principal;
-            simplePrincipalNext -= minerStore[minerID].principal;
-            simpleShares -= minerStore[minerID].rewardShares;
-            simpleSharesNext -= minerStore[minerID].rewardShares;
-        }
-        if(minerStore[minerID].policy){ //policy is Advanced
-        //setting global advanced totals
-            advancedPrincipal -= minerStore[minerID].principal;
-            advancedPrincipalNext -= minerStore[minerID].principal;
-            advancedShares -= minerStore[minerID].rewardShares;
-            advancedSharesNext -= minerStore[minerID].rewardShares;
-        }
-        //global share totals adjustments
-        sharesTotal -= minerStore[minerID].rewardShares;
-        sharesTotalNext -= minerStore[minerID].rewardShares;
-
-        //"calculateMinerFinalRewards" is a placeholder function
-        //Supposed to be "saved" unsure what is being referenced here
-        uint minerFinalRewards = calculateMinerFinalRewards(minerStore[minerID]);
-        //Caculate Payout
-        uint payout = minerStore[minerID].principal + minerFinalRewards;
-
-        //establishing variable for Miner Daily Late Fee
-        uint minerDailyLateFee;
-
-        //Calculating miner daily late fees
-        if(!minerStore[minerID].policy){ //simple miner
-        //need to ask about ceiling in solidity, don't think it has it
-            minerDailyLateFee = min(payout, ceiling(payout * phi / 7 / 100, 1))
-        }
-        if(minerStore[minerID].policy){//advanced miner
-        //need to ask about ceiling in solidity, don't think it has it
-            minerDailyLateFee = min(payout, ceiling(payout * phi**2 / 7 / 100, 1))
-        }
-
-        //calculating and setting Miner LEM Rewards Claimed
-        minerStore[minerID].lemRewardsClaimed = min(payout, max(0, localCurrentGeniusDay - minerStore[minerID].promiseEndDay - 6) * minerDailyLateFee);
-
-        //Calculating and setting the Miner Force Shutdown Day
-        minerStore[minerID].forceShutdownDay = payout/minerDailyLateFee + 1;
-
-        //Setting Miner LEM Claim day to the current genius day
-        minerStore[minerID].lemClaimDay = localCurrentGeniusDay;
-
-        //checking if miner is under auction and removing from Auction Pool if zero bids
-        if(minerStore[minerID].underAuction && auction.minerStore[minerID].bids == 0){ // need to double check this notation for auction bids
-            removeMinerFromAuctionPool(minerID);
-        }
-
-        //Sending LEM Rewards Claimed to executor of function
-        safeTransfer(msg.sender, minerID.lemRewardsClaimed);
-        //Using Custom event to be more descriptive of what's happening (advised by Jose)
-        emit lemRewardsClaimEvent(address minerReleased, address executorRewardAddress, uint executorReward)
-
-    }
-
-    //Begin shutdownMiner function
-    function shutdownMiner(uint minerID) public {
-        //setting local Genius day
-        uint localGeniusDay = _currentGeniusDay();
-        //Make sure current genius day is greater than forceShutdownDay but also not zero, if zero (default) this first requirement doesn't run
-        if(minerStore[minerID].forceShutdownDay > 0){
-            require(minerStore[minerID].forceShutdownDay >= localGeniusDay)
-        }
-        //Making sure that if the current genius day isn't greater than miner PED + 268 for advanced or miner PED + 433 for simple for function to run
-        require((minerStore[minerID].policy && localGeniusDay >= minerStore[minerID].promiseEndDay + 268) || (!minerStore[minerID].policy && localGeniusDay >= minerStore[minerID].promiseEndDay + 433));
-
-        //setting up Remaining Late Fees var
-        uint remainingLateFees;
-        //setting up executor rewards
-        uint executorRewards;
-
-        remainingLateFees = minerStore[minerID].principal + minerStore[minerID].finalRewards - minerStore[minerID].lemRewardsClaimed;
-        executorRewards = remainingLateFees * phi**-3;
-
-        //sending reward to executor of the call
-        safeTransfer(msg.sender, executorRewards);
-        emit shutdownExecutorReward(minerID, msg.sender, executorRewards);
-
-        //distributing remainder via penalty distribution function placeholder for now
-        penaltyDistribution(remainingLateFees - executorRewards);
-
-        minerStore[minerID].minerEndDay = localGeniusDay;
-
-    }
-
 }
-
-
-
