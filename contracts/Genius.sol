@@ -1,80 +1,15 @@
 pragma solidity ^0.8.4;
 
 import "@openzeppelin/contracts/token/ERC20/ERC20.sol";
-<<<<<<< HEAD
-
-
-contract Genius is ERC20 {
-
-
-
-    struct NewAuction {
-        uint128 minerId;
-        uint40 startingBid;
-        uint40 SPNR;
-        uint40 highestBid;
-        address highestBidder;
-        uint40 timeStart;
-        uint40 timeEnd;
-
-    } 
-
-    NewAuction[] public auctionStore;
-
-    event Bid(
-        address indexed bidder, 
-        address indexed prevBidder, 
-        uint value, 
-        uint returnValue,
-        uint addedValue, 
-        uint auction
-    );
-
-
-    bool public underAuction;
-    bool public transferAuctionStatus;
-
-
-    mapping(address => uint) public pendingReturns;
-    uint public totalReturns;
-
-=======
 import "@openzeppelin/contracts/utils/cryptography/MerkleProof.sol";
 import "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
 import "@openzeppelin/contracts/utils/Strings.sol";
->>>>>>> 2d68472bde185f4153c075f9cb0d7967cf40e327
 
 contract Genius is ERC20 {
     using SafeERC20 for ERC20;
     using Strings for uint256;
     // Origin Address Wallet
     address originAccountPrivileged;
-<<<<<<< HEAD
-    address originAddress;
-
-    // OA Role
-    constructor(address _originAccountPrivileged, address _originAddress) ERC20("Genius", "GENI") {
-        originAccountPrivileged = (_originAccountPrivileged);
-        originAddress = (_originAddress);
-    }
-
-    modifier onlyIfTransferAuctionActive {
-        _;
-    }
-
-    // Change current Oa address / Must be the current OA to run this function
-    function changeOa(address _originAddress) public {
-        require(msg.sender == originAccountPrivileged, "The sender is not approved to change origin account");
-        originAddress = _originAddress;
-    }
-
-    function isAuctionActive(uint _auctionId) public view returns (bool) {
-        return auctionStore[_auctionId].timeStart <= block.timestamp && block.timestamp <= auctionStore[_auctionId].timeEnd;
-
-    }
-    function setUnderAuction(bool _set) public {
-        underAuction = _set;
-=======
     address originAccount;
     // claim root
     bytes32 public immutable MERKLE_ROOT =
@@ -92,6 +27,64 @@ contract Genius is ERC20 {
     uint256 public GENIUS_DAY;
 
     uint256 internal SHARE_RATE;
+    uint256 internal SHARE_RATE_NEXT;
+
+    uint256 internal GENIUS_PRECISION = 10000000000;
+
+    // PHI
+    uint256 internal PHI = 1618033988749895000000;
+    // PHI^-1 = 0.61803398874989484820458683436563811772030917980576
+    uint256 internal PHI_NPOW_1 = 618033988749894900000;
+    // PHI^-2 = 0.38196601125010515179541316563436188227969082019424
+    uint256 internal PHI_NPOW_2 = 381966011250105150000;
+    // PHI^-3 = 0.23606797749978969640917366873127623544061835961153
+    uint256 internal PHI_NPOW_3 = 236067977499789700000;
+    // PHI^-3.5 = 0.18558516575586807029616916594610619486184991016702
+    uint256 internal PHI_NPOW_35 = 185585165755868060000;
+    // PHI^-4 = 0.14589803375031545538623949690308564683907246058271
+    uint256 internal PHI_NPOW_4 = 145898033750315460000;
+    // PHI^-5 = 0.090169943749474241022934171828190588601545899028814
+    uint256 internal PHI_NPOW_5 = 90169943749474240000;
+    // PHI^2 = 2.6180339887498948482045868343656381177203091798058
+    uint256 internal PHI_POW_2 = 2618033988749895000000;
+    // (PHI^-2)^(PHI^2) = 0.080487142517897946254532029503920678775067116764515
+    uint256 internal PHI_SUB_2_POW_PHI_SUB_2 = 80487142517897940000;
+    // PHI^PHI = 2.1784575679375991473725457028712458518070433016933
+    uint256 internal PHI_POW_PHI = 2178457567937599000000;
+    // PHI*(10^-1) = 0.16180339887498948482045868343656381177203091798058
+    uint256 internal PHI_ORDER_NPOW_1 = 161803398874989480000;
+    // PHI*(10^8) = 161803398.87498948482045868343656381177203091798058
+    uint256 internal PHI_ORDER_POW_8 = 161803398874989480000000000000;
+    // 11525 / 99999 / 1000 = 0.00011525115251152511525115251152511525115251152511525
+    uint256 internal GENIUS_RATIO = 115251152511525120;
+
+    /**
+     * @notice all of the above constants (PHI & GENIUS_RATIO) have 21 decimals of precision
+     */
+    uint256 internal PHI_PRECISION = 1000000000000000000000;
+
+
+    struct NewAuction {
+        uint128 minerId;
+        uint40 startingBid;
+        uint40 SPNR;
+        uint40 highestBid;
+        address highestBidder;
+        uint40 timeStart;
+        uint40 timeEnd;
+
+    } 
+
+    NewAuction[] public auctionStore;
+
+
+
+    bool public underAuction;
+    bool public transferAuctionStatus;
+
+    // Pending Auction Returns Storage
+    mapping(address => uint) public pendingReturns;
+    uint public totalReturns;
 
     // Miner Storage
     mapping(address => Miner[]) public minerStore;
@@ -125,11 +118,20 @@ contract Genius is ERC20 {
      */
     Mint[] public mintStore;
 
+    
     event Claim(address indexed claimant, uint256 amount);
     event ClaimPost720(
         address indexed benefactor,
         address indexed claimant,
         uint256 amount
+    );
+    event Bid(
+        address indexed bidder, 
+        address indexed prevBidder, 
+        uint value, 
+        uint returnValue,
+        uint addedValue, 
+        uint auction
     );
     // could emit a lot more here, depends on what the people want.
     event NewGeniusMiner(address indexed owner, uint256 principle);
@@ -148,24 +150,19 @@ contract Genius is ERC20 {
 
     function changeOa(address _originAccount) public {
         originAccount = _originAccount;
->>>>>>> 2d68472bde185f4153c075f9cb0d7967cf40e327
     }
 
     // Change Oa Account / Grants OA_ROLE to run changeOa function
     function changeOaAccount(address _originAccountPrivileged) public {
         originAccountPrivileged = _originAccountPrivileged;
-<<<<<<< HEAD
-    }    
-=======
     }
->>>>>>> 2d68472bde185f4153c075f9cb0d7967cf40e327
 
     // Transfer Auction /  Start the transfer auction 
-    function beginTransferAuction(uint128 _minerId, uint40 _minerPrinciples, uint40 _rewards, uint40 _startingBid, uint40 _startTime, uint40 _duration) public {
+    function beginTransferAuction(uint128 _minerId, uint40 _minerPrinciples, uint40 _rewards, uint40 _startingBid, uint40 _startTime) public {
         require(underAuction, "Transfer Auction is not active");
         uint40 SPNR = _minerPrinciples + _rewards;
         // add auction to auctionStore & fill data for auction
-        auctionStore.push(NewAuction(_minerId, _startingBid, SPNR, 0, address(0), 0, _startTime + _duration));
+        auctionStore.push(NewAuction(_minerId, _startingBid, SPNR, 0, address(0), 0, _startTime + 1 days));
     }
 
     function auctionsTotal(address bidder) public view returns (
@@ -200,16 +197,40 @@ contract Genius is ERC20 {
     }
 
     // Bid Auction
-    function bidAuction(uint _auctionId) public onlyIfTransferAuctionActive {
+    function bidAuction(uint _auctionId, uint useFromPendingReturn) public payable {
 
         // Previous bidder should be the highest bidder
+        uint startingBid =  auctionStore[_auctionId].startingBid;
         address prevBidder = auctionStore[_auctionId].highestBidder;
         // Return the bid to the bidder
         uint returnValue = auctionStore[_auctionId].highestBid;
 
-        require(auctionStore[_auctionId].timeEnd <= block.timestamp + 1 days, "The auction has not ended yet");
         
+        require(useFromPendingReturn <= pendingReturns[msg.sender]);
+        require(auctionStore[_auctionId].timeEnd <= block.timestamp + 1 days, "The auction has ended");
 
+        uint reserve = useFromPendingReturn;
+        pendingReturns[msg.sender] -= reserve;
+        totalReturns -= reserve;
+        
+        uint currentBid = reserve + msg.value;
+
+        require(currentBid > auctionStore[_auctionId].highestBid || 
+                currentBid == auctionStore[_auctionId].highestBid && prevBidder == address(0));
+        require(isAuctionActive(_auctionId));
+
+        auctionStore[_auctionId].highestBid = uint40(currentBid);
+        auctionStore[_auctionId].highestBidder = msg.sender;
+        
+        emit Bid(msg.sender, prevBidder, currentBid, currentBid - returnValue, _auctionId, startingBid);
+
+        if (prevBidder != address(0))
+        {
+                return;
+            }
+            
+            pendingReturns[prevBidder] += returnValue;
+            totalReturns += returnValue;
 
     }
 
@@ -218,13 +239,8 @@ contract Genius is ERC20 {
         return originAccountPrivileged;
     }
 
-<<<<<<< HEAD
-    function activeOa() public view returns(address) {
-        return originAddress;
-=======
     function activeOaAccount() public view returns (address) {
         return originAccount;
->>>>>>> 2d68472bde185f4153c075f9cb0d7967cf40e327
     }
 
     /**
@@ -238,6 +254,11 @@ contract Genius is ERC20 {
     function _currentGeniusDay() internal view returns (uint256) {
         return (block.timestamp - LAUNCH_TIMESTAMP) / 1 days;
     }
+
+    function isAuctionActive(uint _auctionId) public view returns (bool) {
+        return auctionStore[_auctionId].timeStart <= block.timestamp && block.timestamp <= auctionStore[_auctionId].timeEnd;
+    }
+
 
     /**
      * @dev Claims for initial GENI distribution
