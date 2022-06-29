@@ -21,12 +21,21 @@ contract Genius is ERC20 {
     // launch day timestamp
     // TODO: LAUNCH TIMESTAMP HAS TO BE UDPATED FOR MAINNET DEPLOYMENT
     uint256 public immutable LAUNCH_TIMESTAMP = 1656233899;
+    uint256 public immutable PHI = 1618033988749894848204;
+    uint256 internal PHI_PRECISION = 1000000000000000000000;
+    /* uint256 public immutable DAILY_INFLATION = 11525 / 99999 / 1000; */
     // legacy genius token
     ERC20 legacyGeni;
     // current genius day
     uint256 public GENIUS_DAY;
+    uint256 public BURNED_SUPPLY;
+    uint256 public RESERVED_SUPPLY = 240000000000;
+    uint256 public SIMPLE_SHARES;
+    uint256 public ADV_SHARES;
+    uint256 public PENALTY_COUNTER;
 
     uint256 internal SHARE_RATE;
+    uint256 internal DAILY_PENALTIES;
 
     // Miner Storage
     mapping(address => Miner[]) public minerStore;
@@ -60,12 +69,13 @@ contract Genius is ERC20 {
      */
 
     struct GeniusDaySummaryStore {
-       uint72 dayPayoutTotal;
-       uint72 dayStakeSharesTotal;
-       uint56 dayUnclaimedSatoshisTotal;
+       uint256 newInflation;
+       uint256 redistribution;
+       uint256 simpleShares;
+       uint256 advShares;
     }
 
-    DaySummaryStore[] public geniusDayStore
+    mapping(uint256 => GeniusDaySummaryStore) public geniusDaySummaryStore;
 
     Mint[] public mintStore;
 
@@ -168,8 +178,33 @@ contract Genius is ERC20 {
      * @dev Summarize any prior individual day that has not already been summarized.
      * @return currentGeniusDay current Genius Day
      */
-    function _summarizeGeniusDay() internal returns (uint256 currentGeniusDay) {
-        currentGeniusDay = 0; // placeholder
+    function _summarizeGeniusDay() public returns (uint256) {
+        uint256 currentGeniusDay = _currentGeniusDay();
+        if(currentGeniusDay > GENIUS_DAY && currentGeniusDay > 1) {
+          uint256 daysAhead = currentGeniusDay - GENIUS_DAY;
+          for(uint i = 1; i <= daysAhead; i++) {
+            uint256 newInflation = RESERVED_SUPPLY * 11525 / 99999 / 1000;
+            BURNED_SUPPLY += newInflation;
+            GeniusDaySummaryStore memory geniusDaySummary = GeniusDaySummaryStore({
+              newInflation: newInflation,
+              redistribution: DAILY_PENALTIES,
+              simpleShares: SIMPLE_SHARES,
+              advShares: ADV_SHARES
+              });
+            geniusDaySummaryStore[currentGeniusDay] = geniusDaySummary;
+            if(i % 90 == 0) {
+              PENALTY_COUNTER /= PHI;
+            }
+            _mint(msg.sender, 10000 * 10**DECIMALS);
+            if
+          }
+        } else {
+          return 0;
+        }
+    }
+
+    function returnPhi() public view returns (uint256) {
+      return 2 % 90;
     }
 
     /**
@@ -230,7 +265,7 @@ contract Genius is ERC20 {
         if (_miningPolicy == 1 && _promiseDays < 90) revert("Too Few Days");
 
         // this would be considered genius day 3
-        if (_currentGeniusDay() > GENIUS_DAY + 1) _summarizeDay();
+        if (_currentGeniusDay() > GENIUS_DAY + 1) _summarizeGeniusDay();
 
         (
             uint256 rewardShares,
@@ -304,7 +339,7 @@ contract Genius is ERC20 {
                 * The Burned Supply is increased by the Legacy Tokens to Burn amount multiplied by the Mint Bonus Multiplier.
                 * The Miner Data Structure is appended to the Miner Store list.
          */
-        _summarizeDay();
+        _summarizeGeniusDay();
         _updateCurrentMintSummary();
 
         legacyGeni.safeTransferFrom(msg.sender, address(0), _legacyGeni);
