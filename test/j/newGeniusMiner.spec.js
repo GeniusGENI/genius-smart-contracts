@@ -70,14 +70,6 @@ describe("mintGeniusMiner", async () => {
     await expect(geniusMock.newGeniusMiner(0, 0, 1)).to.be.revertedWith(
       "Not Enough GENI"
     );
-    // _geniPrinciple is greater than user balance
-    // alice currently has 100 GENI as per the mock contract
-    // I'm not sure if this is necessary or the safeTransfer function will reject it in simulation
-    await expect(
-      geniusMock
-        .connect(alice)
-        .newGeniusMiner(ethers.utils.parseUnits((101).toString(), 9), 0, 0)
-    ).to.be.revertedWith("Not Enough GENI");
 
     // !-- _promiseDays checks --!
     // _promiseDays = 0
@@ -85,13 +77,13 @@ describe("mintGeniusMiner", async () => {
       geniusMock
         .connect(alice)
         .newGeniusMiner(ethers.utils.parseUnits((100).toString(), 9), 0, 0)
-    ).to.be.revertedWith("Bad Promise Days");
+    ).to.be.revertedWith("Max Promise Days");
     // _promiseDays = 5000
     await expect(
       geniusMock
         .connect(alice)
         .newGeniusMiner(ethers.utils.parseUnits((1).toString(), 9), 0, 5000)
-    ).to.be.revertedWith("Bad Promise Days");
+    ).to.be.revertedWith("Max Promise Days");
 
     // !-- advanced policy (1) minimum of 90 promiseDays check --!
     await expect(
@@ -172,5 +164,22 @@ describe("mintGeniusMiner", async () => {
     ).to.equal(966.306834308);
   });
   it("Should create and store the new miner correctly", async () => {});
-  it("Should burn input genius tokens", async () => {});
+  it("Should burn input genius tokens, update the burned supply and total supply", async () => {
+    await geniusMock
+      .connect(alice)
+      .approve(
+        geniusMock.address,
+        ethers.utils.parseUnits((10000000).toString(), 9)
+      );
+    await geniusMock
+      .connect(alice)
+      .newGeniusMiner(ethers.utils.parseUnits((10).toString(), 9), 0, 90);
+
+    expect(formatGenius(await geniusMock.callStatic.BURNED_SUPPLY())).to.equal(
+      10
+    );
+    expect(formatGenius(await geniusMock.callStatic.TOTAL_SUPPLY())).to.equal(
+      239999999990
+    );
+  });
 });

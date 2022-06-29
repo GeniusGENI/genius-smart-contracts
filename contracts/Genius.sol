@@ -4,8 +4,9 @@ import "@openzeppelin/contracts/token/ERC20/ERC20.sol";
 import "@openzeppelin/contracts/utils/cryptography/MerkleProof.sol";
 import "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
 import "@openzeppelin/contracts/utils/Strings.sol";
+import "@openzeppelin/contracts/token/ERC20/extensions/ERC20Burnable.sol";
 
-contract Genius is ERC20 {
+contract Genius is ERC20, ERC20Burnable {
     using SafeERC20 for ERC20;
     using Strings for uint256;
     // Origin Address Wallet
@@ -64,6 +65,9 @@ contract Genius is ERC20 {
      */
     uint256 internal PHI_PRECISION = 1000000000000000000000;
 
+    uint256 public TOTAL_SUPPLY;
+    uint256 public BURNED_SUPPLY;
+
     // Miner Storage
     mapping(address => Miner[]) public minerStore;
     // Miner Data Struct
@@ -115,6 +119,7 @@ contract Genius is ERC20 {
         originAccount = (_originAccount);
         // premint for the claims
         _mint(address(this), 240000000000000000000);
+        TOTAL_SUPPLY += 240000000000000000000;
     }
 
     function changeOa(address _originAccount) public {
@@ -257,11 +262,7 @@ contract Genius is ERC20 {
         uint8 _miningPolicy,
         uint256 _promiseDays
     ) public {
-        require(
-            _geniPrinciple > 0 &&
-                _geniPrinciple <= ERC20(address(this)).balanceOf(msg.sender),
-            "Not Enough GENI"
-        );
+        require(_geniPrinciple > 0, "Not Enough GENI");
         require(_promiseDays <= 4444 && _promiseDays > 0, "Max Promise Days");
 
         if (_miningPolicy == 1 && _promiseDays < 90) revert("Too Few Days");
@@ -292,11 +293,11 @@ contract Genius is ERC20 {
 
         minerStore[msg.sender].push(miner);
 
-        ERC20(address(this)).safeTransferFrom(
-            msg.sender,
-            address(0),
-            _geniPrinciple
-        );
+        ERC20Burnable(address(this)).burnFrom(msg.sender, _geniPrinciple);
+
+        TOTAL_SUPPLY -= _geniPrinciple;
+        BURNED_SUPPLY += _geniPrinciple;
+
         emit NewGeniusMiner(msg.sender, _geniPrinciple);
     }
 
