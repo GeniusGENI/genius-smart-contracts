@@ -101,22 +101,85 @@ contract Genius is ERC20, ERC20Burnable {
     mapping(address => uint) public pendingReturns;
     uint public totalReturns;
 
+    uint256 internal GENIUS_PRECISION = 1000000000;
+
+    // PHI
+    uint256 internal PHI = 1618033988749895000000;
+    // PHI^-1 = 0.61803398874989484820458683436563811772030917980576
+    uint256 internal PHI_NPOW_1 = 618033988749894900000;
+    // PHI^-2 = 0.38196601125010515179541316563436188227969082019424
+    uint256 internal PHI_NPOW_2 = 381966011250105150000;
+    // PHI^-3 = 0.23606797749978969640917366873127623544061835961153
+    uint256 internal PHI_NPOW_3 = 236067977499789700000;
+    // PHI^-3.5 = 0.18558516575586807029616916594610619486184991016702
+    uint256 internal PHI_NPOW_35 = 185585165755868060000;
+    // PHI^-4 = 0.14589803375031545538623949690308564683907246058271
+    uint256 internal PHI_NPOW_4 = 145898033750315460000;
+    // PHI^-5 = 0.090169943749474241022934171828190588601545899028814
+    uint256 internal PHI_NPOW_5 = 90169943749474240000;
+    // PHI^2 = 2.6180339887498948482045868343656381177203091798058
+    uint256 internal PHI_POW_2 = 2618033988749895000000;
+    // (PHI^-2)^(PHI^2) = 0.080487142517897946254532029503920678775067116764515
+    uint256 internal PHI_SUB_2_POW_PHI_SUB_2 = 80487142517897940000;
+    // PHI^PHI = 2.1784575679375991473725457028712458518070433016933
+    uint256 internal PHI_POW_PHI = 2178457567937599000000;
+    // PHI*(10^-1) = 0.16180339887498948482045868343656381177203091798058
+    uint256 internal PHI_ORDER_NPOW_1 = 161803398874989480000;
+    // PHI*(10^8) = 161803398.87498948482045868343656381177203091798058
+    uint256 internal PHI_ORDER_POW_8 = 161803398874989480000000000000;
+    // 11525 / 99999 / 1000 = 0.00011525115251152511525115251152511525115251152511525
+    uint256 internal GENIUS_RATIO = 115251152511525120;
+
+    /**
+     * @notice all of the above constants (PHI & GENIUS_RATIO) have 21 decimals of precision
+     */
+    uint256 internal PHI_PRECISION = 1000000000000000000000;
+
+    uint256 public TOTAL_SUPPLY;
+    uint256 public BURNED_SUPPLY;
+
+    ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+    //////////////////////////////////////////////////////////////Start Temp Helper Vars///////////////////////////////////////////////////////////////////////
+    ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+    uint256 public sharesTotalNext = 1000000000000000000000;
+    uint256 public sharesTotal = 1000000000000000000000;
+    uint256 public advancedSharesNext = 1000000000000000000000;
+    uint256 public advancedShares = 1000000000000000000000;
+    uint256 public advancedPrincipalNext = 1000000000000000000000;
+    uint256 public advancedPrincipal = 1000000000000000000000;
+    uint256 public simpleSharesNext = 1000000000000000000000;
+    uint256 public simpleShares = 1000000000000000000000;
+    uint256 public simplePrincipalNext = 1000000000000000000000;
+    uint256 public simplePrincipal = 1000000000000000000000;
+    uint256 public currentNumberMinerID = 0;
+    ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+    //////////////////////////////////////////////////////////////End Temp Helper Vars///////////////////////////////////////////////////////////////////////
+    ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
     // Miner Storage
     mapping(address => Miner[]) public minerStore;
+    //Auction storage
+    mapping(address => Auction[]) public auctionStore;
     // Miner Data Struct
     struct Miner {
-        uint256 principle;
+        uint256 minerID;
+        uint256 principal;
         uint256 promiseDays;
         uint256 promiseEndDay;
         uint256 rewardShares;
         uint256 shareRate;
         uint256 startDay;
         uint256 lemRewardsClaimed;
+        uint256 lemClaimDay;
         uint256 forceShutdownDay;
         uint256 minerEndDay;
-        //for Policy below, 0 == simple, false (default) == simple
-        uint256 policy;
+        //for Policy below, true == advanced, false (default) == simple
+        bool policy;
         bool underAuction;
+    }
+    //Auction struct
+    struct Auction {
+        uint256 minerID;
+        uint256 bids;
     }
 
     struct Mint {
@@ -159,7 +222,9 @@ contract Genius is ERC20, ERC20Burnable {
         uint auction
     );
     // could emit a lot more here, depends on what the people want.
-    event NewGeniusMiner(address indexed owner, uint256 principle);
+    event NewGeniusMiner(address indexed owner, uint256 principal);
+    event lemRewardsClaimEvent(address executorRewardAddress, uint executorReward);
+    event shutdownExecutorReward(uint minerReleased, address executorRewardAddress, uint executorReward);
 
     constructor(
         address _originAccountPrivileged,
@@ -426,8 +491,8 @@ contract Genius is ERC20, ERC20Burnable {
         uint256 genitosPHI = (
             ((PHI * GENIUS_PRECISION) / (10 * PHI_PRECISION))
         );
-        uint256 principle = _geniPrinciple / GENIUS_PRECISION;
-        cappedSizeBonus = principle <= genitosPHI ? principle : genitosPHI;
+        uint256 principal = _geniPrinciple / GENIUS_PRECISION;
+        cappedSizeBonus = principal <= genitosPHI ? principal : genitosPHI;
         cappedSizeBonus = (_geniPrinciple * cappedSizeBonus) / GENIUS_PRECISION;
     }
 
@@ -439,13 +504,13 @@ contract Genius is ERC20, ERC20Burnable {
      */
     function newGeniusMiner(
         uint256 _geniPrinciple,
-        uint8 _miningPolicy,
+        bool _miningPolicy,
         uint256 _promiseDays
     ) public {
         require(_geniPrinciple > 0, "Not Enough GENI");
         require(_promiseDays <= 4444 && _promiseDays > 0, "Max Promise Days");
 
-        if (_miningPolicy == 1 && _promiseDays < 90) revert("Too Few Days");
+        if (_miningPolicy && _promiseDays < 90) revert("Too Few Days");
 
         // this would be considered genius day 3
         _summarizeGeniusDay();
@@ -457,9 +522,13 @@ contract Genius is ERC20, ERC20Burnable {
 
         uint256 start = _currentGeniusDay() + 1;
 
+        currentNumberMinerID += 1;
+
         Miner memory miner = Miner({
+            minerID: currentNumberMinerID,
+            lemClaimDay: 0,
             policy: _miningPolicy,
-            principle: _geniPrinciple,
+            principal: _geniPrinciple,
             promiseDays: _promiseDays,
             startDay: start,
             promiseEndDay: start + _promiseDays,
@@ -531,20 +600,147 @@ contract Genius is ERC20, ERC20Burnable {
 
         uint256 start = _currentGeniusDay() + 1;
 
-        Miner memory miner = Miner({
-            policy: 1,
-            principle: geniusPrinciple,
+       Miner memory miner = Miner({
+            minerID: currentNumberMinerID,
+            lemClaimDay: 0,
+            policy: _miningPolicy,
+            principal: _geniPrinciple,
             promiseDays: _promiseDays,
-            startDay: start, // may not be correct
-            promiseEndDay: start + _promiseDays, // will geniusDay/currentDay account for this being in seconds?
+            startDay: start,
+            promiseEndDay: start + _promiseDays,
             forceShutdownDay: 0,
-            minerEndDay: 0,
+            minerEndDay: 0, // This updates when the miner shutdown function is called.
             lemRewardsClaimed: 0,
-            shareRate: SHARE_RATE,
+            shareRate: SHARE_RATE, // this will be a copy of the day's share rate used during the share rate calculation.
             rewardShares: rewardShares,
             underAuction: false
         });
 
         minerStore[msg.sender].push(miner);
+    }
+
+    //Release shares function
+    function releaseShares(uint256 minerID) public {
+
+        //Will not execute if Genius day is before Miner Promise End Day
+        uint localCurrentGeniusDay = _currentGeniusDay();
+        require(minerStore[msg.sender][minerID].promiseEndDay <= localCurrentGeniusDay);
+        //Will not run if LEM Claim Day is set
+        require(minerStore[msg.sender][minerID].lemClaimDay != 0);
+
+        //checking if/policy is true == advanced, if false then simple
+        if(!minerStore[msg.sender][minerID].policy){ //policy is Simple
+        //setting global simple totals
+            simplePrincipal -= minerStore[msg.sender][minerID].principal;
+            simplePrincipalNext -= minerStore[msg.sender][minerID].principal;
+            simpleShares -= minerStore[msg.sender][minerID].rewardShares;
+            simpleSharesNext -= minerStore[msg.sender][minerID].rewardShares;
+        }
+
+        if(minerStore[msg.sender][minerID].policy){ //policy is Advanced
+        //setting global advanced totals
+            advancedPrincipal -= minerStore[msg.sender][minerID].principal;
+            advancedPrincipalNext -= minerStore[msg.sender][minerID].principal;
+            advancedShares -= minerStore[msg.sender][minerID].rewardShares;
+            advancedSharesNext -= minerStore[msg.sender][minerID].rewardShares;
+        }
+        //global share totals adjustments
+        sharesTotal -= minerStore[msg.sender][minerID].rewardShares;
+        sharesTotalNext -= minerStore[msg.sender][minerID].rewardShares;
+
+        //"calculateMinerFinalRewards" is a placeholder function
+        //Supposed to be "saved" unsure what is being referenced here
+        uint minerFinalRewards = calculateMinerFinalRewards(msg.sender, minerID);
+        //Caculate Payout
+        uint payout = minerStore[msg.sender][minerID].principal + minerFinalRewards;
+        uint minerDailyLateFee;
+
+        //Calculating miner daily late fees
+        if(!minerStore[msg.sender][minerID].policy){ //simple miner
+        //minerDailyLateFee = min(payout, ceiling(payout * PHI / 7 / 100, 1));
+            minerDailyLateFee = returnSmaller(payout,ceil(payout * PHI / 7 / 100, 1));
+
+        }
+        if(minerStore[msg.sender][minerID].policy){//advanced miner
+         // minerDailyLateFee = min(payout, ceiling(payout * PHI_POW_2 / 7 / 100, 1));
+            minerDailyLateFee = returnSmaller(payout, ceil(payout * PHI_POW_2 / 7 / 100, 1));
+        }
+
+        //calculating and setting Miner LEM Rewards Claimed
+        minerStore[msg.sender][minerID].lemRewardsClaimed = returnSmaller(payout, returnBigger(0, localCurrentGeniusDay - minerStore[msg.sender][minerID].promiseEndDay - 6) * minerDailyLateFee);
+
+        //Calculating and setting the Miner Force Shutdown Day
+        minerStore[msg.sender][minerID].forceShutdownDay = payout/minerDailyLateFee + 1;
+
+        //Setting Miner LEM Claim day to the current genius day
+        minerStore[msg.sender][minerID].lemClaimDay = localCurrentGeniusDay;
+
+        //checking if miner is under auction and removing from Auction Pool if zero bids
+        if(minerStore[msg.sender][minerID].underAuction && auctionStore[msg.sender].bids == 0){
+            removeMinerFromAuctionPool(minerID);
+        }
+    }
+
+    function returnSmaller(uint256 one, uint256 two) public returns(uint256){
+        uint256 valueToReturn = one <= two ? one : two;
+        return valueToReturn;
+    }
+
+    function returnBigger(uint256 one, uint256 two) public returns(uint256){
+        uint256 valueToReturn = one >= two ? one : two;
+        return valueToReturn;
+    }
+
+    function ceil(uint256 a, uint256 m) public returns (uint256) {
+        return ((a + m - 1) / m) * m;
+    }
+
+    function floor(uint256 a, uint256 m) public returns (uint256) {
+        return ((a - m + 1) / m) * m;
+    }
+
+    function penaltyDistribution(uint256 amountToDistribute) public returns(uint256){
+        uint256 earnedPenalties;
+        earnedPenalties = amountToDistribute/int(10);
+        return earnedPenalties;
+    }
+
+    //Begin shutdownMiner function
+    function shutdownMiner(address minerID) public {
+        //setting local Genius day
+        uint localGeniusDay = _currentGeniusDay();
+        //Make sure current genius day is greater than forceShutdownDay but also not zero, if zero (default) this first requirement doesn't run
+        if(minerStore[msg.sender][minerID].forceShutdownDay > 0){
+            require(minerStore[msg.sender][minerID].forceShutdownDay >= localGeniusDay);
+        }
+        //Making sure that if the current genius day isn't greater than miner PED + 268 for advanced or miner PED + 433 for simple for function to run
+        require((minerStore[msg.sender][minerID].policy && localGeniusDay >= minerStore[msg.sender][minerID].promiseEndDay + 268) || (!minerStore[msg.sender][minerID].policy && localGeniusDay >= minerStore[msg.sender][minerID].promiseEndDay + 433));
+
+        //setting up Remaining Late Fees var
+        uint remainingLateFees;
+        //setting up executor rewards
+        uint executorRewards;
+
+        remainingLateFees = minerStore[msg.sender][minerID].principal + minerStore[msg.sender][minerID].finalRewards - minerStore[msg.sender][minerID].lemRewardsClaimed;
+        executorRewards = remainingLateFees * PHI_NPOW_3;
+
+        //sending reward to executor of the call
+        ERC20(address(this)).safeTransfer(msg.sender, executorRewards);
+        emit shutdownExecutorReward(minerID, msg.sender, executorRewards);
+
+        //distributing remainder via penalty distribution function placeholder for now
+        penaltyDistribution(remainingLateFees - executorRewards);
+
+        minerStore[msg.sender][minerID].minerEndDay = localGeniusDay;
+
+    }
+
+    function calculateMinerFinalRewards(address minerAddress, uint256 minerID) public returns(uint256){
+        //placeholder calculations until MFR specs are added
+        uint256 MFR = minerStore[minerAddress][minerID].principal * 2;
+    }
+
+    function removeMinerFromAuctionPool(address minerAddress, uint256 minerID) public {
+
     }
 }
