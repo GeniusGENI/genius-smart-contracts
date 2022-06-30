@@ -68,13 +68,31 @@ contract Genius is ERC20, ERC20Burnable {
     uint256 public TOTAL_SUPPLY;
     uint256 public BURNED_SUPPLY;
 
+    ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+    //////////////////////////////////////////////////////////////Start Temp Helper Vars///////////////////////////////////////////////////////////////////////
+    ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+    uint256 public sharesTotalNext = 1000000000000000000000;
+    uint256 public sharesTotal = 1000000000000000000000;
+    uint256 public advancedSharesNext = 1000000000000000000000;
+    uint256 public advancedShares = 1000000000000000000000;
+    uint256 public advancedPrincipalNext = 1000000000000000000000;
+    uint256 public advancedPrincipal = 1000000000000000000000;
+    uint256 public simpleSharesNext = 1000000000000000000000;
+    uint256 public simpleShares = 1000000000000000000000;
+    uint256 public simplePrincipalNext = 1000000000000000000000;
+    uint256 public simplePrincipal = 1000000000000000000000;
+    uint256 public currentNumberMinerID = 0;
+    ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+    //////////////////////////////////////////////////////////////End Temp Helper Vars///////////////////////////////////////////////////////////////////////
+    ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
     // Miner Storage
     mapping(address => Miner[]) public minerStore;
     //Auction storage
     mapping(address => Auction[]) public auctionStore;
     // Miner Data Struct
     struct Miner {
-        uint256 principle;
+        uint256 minerID;
+        uint256 principal;
         uint256 promiseDays;
         uint256 promiseEndDay;
         uint256 rewardShares;
@@ -92,7 +110,6 @@ contract Genius is ERC20, ERC20Burnable {
     struct Auction {
         uint256 minerID;
         uint256 bids;
-
     }
 
     struct Mint {
@@ -270,13 +287,13 @@ contract Genius is ERC20, ERC20Burnable {
      */
     function newGeniusMiner(
         uint256 _geniPrinciple,
-        uint8 _miningPolicy,
+        bool _miningPolicy,
         uint256 _promiseDays
     ) public {
         require(_geniPrinciple > 0, "Not Enough GENI");
         require(_promiseDays <= 4444 && _promiseDays > 0, "Max Promise Days");
 
-        if (_miningPolicy == 1 && _promiseDays < 90) revert("Too Few Days");
+        if (_miningPolicy && _promiseDays < 90) revert("Too Few Days");
 
         // this would be considered genius day 3
         _summarizeDay();
@@ -288,9 +305,13 @@ contract Genius is ERC20, ERC20Burnable {
 
         uint256 start = _currentGeniusDay() + 1;
 
+        currentNumberMinerID += 1;
+
         Miner memory miner = Miner({
+            minerID: currentNumberMinerID,
+            lemClaimDay: 0,
             policy: _miningPolicy,
-            principle: _geniPrinciple,
+            principal: _geniPrinciple,
             promiseDays: _promiseDays,
             startDay: start,
             promiseEndDay: start + _promiseDays,
@@ -362,16 +383,18 @@ contract Genius is ERC20, ERC20Burnable {
 
         uint256 start = _currentGeniusDay() + 1;
 
-        Miner memory miner = Miner({
-            policy: 1,
-            principle: geniusPrinciple,
+       Miner memory miner = Miner({
+            minerID: currentNumberMinerID,
+            lemClaimDay: 0,
+            policy: _miningPolicy,
+            principal: _geniPrinciple,
             promiseDays: _promiseDays,
-            startDay: start, // may not be correct
-            promiseEndDay: start + _promiseDays, // will geniusDay/currentDay account for this being in seconds?
+            startDay: start,
+            promiseEndDay: start + _promiseDays,
             forceShutdownDay: 0,
-            minerEndDay: 0,
+            minerEndDay: 0, // This updates when the miner shutdown function is called.
             lemRewardsClaimed: 0,
-            shareRate: SHARE_RATE,
+            shareRate: SHARE_RATE, // this will be a copy of the day's share rate used during the share rate calculation.
             rewardShares: rewardShares,
             underAuction: false
         });
@@ -410,7 +433,7 @@ contract Genius is ERC20, ERC20Burnable {
 
         //"calculateMinerFinalRewards" is a placeholder function
         //Supposed to be "saved" unsure what is being referenced here
-        uint minerFinalRewards = calculateMinerFinalRewards(minerStore[msg.sender][minerID]);
+        uint minerFinalRewards = calculateMinerFinalRewards(msg.sender, minerID);
         //Caculate Payout
         uint payout = minerStore[msg.sender][minerID].principal + minerFinalRewards;
         uint minerDailyLateFee;
@@ -493,6 +516,11 @@ contract Genius is ERC20, ERC20Burnable {
 
         minerStore[msg.sender][minerID].minerEndDay = localGeniusDay;
 
+    }
+
+    function calculateMinerFinalRewards(address minerAddress, uint256 minerID) public returns(uint256){
+        //placeholder calculations until MFR specs are added
+        uint256 MFR = minerStore[minerAddress][minerID].principal * 2;
     }
 
     function removeMinerFromAuctionPool(address minerAddress, uint256 minerID) public {
