@@ -81,6 +81,25 @@ contract Genius is ERC20, ERC20Burnable {
     uint256 public TOTAL_SUPPLY;
     uint256 public BURNED_SUPPLY;
 
+    struct NewAuction {
+        uint128 minerId;
+        uint40 startingBid;
+        uint40 SPNR;
+        uint40 highestBid;
+        address highestBidder;
+        uint40 timeStart;
+        uint40 timeEnd;
+
+    } 
+
+    NewAuction[] public auctionStore;
+
+    bool public underAuction;
+    bool public transferAuctionStatus;
+
+    // Pending Auction Returns Storage
+    mapping(address => uint) public pendingReturns;
+    uint public totalReturns;
 
     // Miner Storage
     mapping(address => Miner[]) public minerStore;
@@ -124,11 +143,20 @@ contract Genius is ERC20, ERC20Burnable {
 
     Mint[] public mintStore;
 
+    
     event Claim(address indexed claimant, uint256 amount);
     event ClaimPost720(
         address indexed benefactor,
         address indexed claimant,
         uint256 amount
+    );
+    event Bid(
+        address indexed bidder, 
+        address indexed prevBidder, 
+        uint value, 
+        uint returnValue,
+        uint addedValue, 
+        uint auction
     );
     // could emit a lot more here, depends on what the people want.
     event NewGeniusMiner(address indexed owner, uint256 principle);
@@ -155,6 +183,83 @@ contract Genius is ERC20, ERC20Burnable {
         originAccountPrivileged = _originAccountPrivileged;
     }
 
+    // Transfer Auction /  Start the transfer auction 
+    function beginTransferAuction(uint128 _minerId, uint40 _minerPrinciples, uint40 _rewards, uint40 _startingBid, uint40 _startTime) public {
+        require(underAuction, "Transfer Auction is not active");
+        uint40 SPNR = _minerPrinciples + _rewards;
+        // add auction to auctionStore & fill data for auction
+        auctionStore.push(NewAuction(_minerId, _startingBid, SPNR, 0, address(0), 0, _startTime + 1 days));
+    }
+
+    function auctionsTotal(address bidder) public view returns (
+        uint128[6] memory _minerId,
+        uint40[6] memory _startingBid,
+        uint40[6] memory _SPNR,
+        uint40[6] memory _highestBid,
+        address[6] memory _highestBidder,
+        uint40[6] memory _timeEnd,
+        uint _pendingReturn) {
+         _pendingReturn = pendingReturns[bidder];
+
+        uint16 j = 0;
+        for (uint16 i = 0; i < auctionStore.length; i++)
+        {
+            if (isAuctionActive(i))
+            {
+                _timeEnd[j] = auctionStore[i].timeEnd;
+                _highestBid[j] = auctionStore[i].highestBid;
+                _highestBidder[j] = auctionStore[i].highestBidder;
+                _minerId[j] = auctionStore[i].minerId;
+                _startingBid[j] = auctionStore[i].startingBid;
+                _SPNR[j] = auctionStore[i].SPNR;
+
+                j++;
+                if (j >= 6)
+                {
+                    break;
+                }
+            }
+        }
+    }
+
+    // Bid Auction
+    function bidAuction(uint _auctionId, uint useFromPendingReturn) public payable {
+
+        // Previous bidder should be the highest bidder
+        uint startingBid =  auctionStore[_auctionId].startingBid;
+        address prevBidder = auctionStore[_auctionId].highestBidder;
+        // Return the bid to the bidder
+        uint returnValue = auctionStore[_auctionId].highestBid;
+
+        
+        require(useFromPendingReturn <= pendingReturns[msg.sender]);
+        require(auctionStore[_auctionId].timeEnd <= block.timestamp + 1 days, "The auction has ended");
+
+        uint reserve = useFromPendingReturn;
+        pendingReturns[msg.sender] -= reserve;
+        totalReturns -= reserve;
+        
+        uint currentBid = reserve + msg.value;
+
+        require(currentBid > auctionStore[_auctionId].highestBid || 
+                currentBid == auctionStore[_auctionId].highestBid && prevBidder == address(0));
+        require(isAuctionActive(_auctionId));
+
+        auctionStore[_auctionId].highestBid = uint40(currentBid);
+        auctionStore[_auctionId].highestBidder = msg.sender;
+        
+        emit Bid(msg.sender, prevBidder, currentBid, currentBid - returnValue, _auctionId, startingBid);
+
+        if (prevBidder != address(0))
+        {
+                return;
+            }
+            
+            pendingReturns[prevBidder] += returnValue;
+            totalReturns += returnValue;
+
+    }
+
     // Returns the Active Oa
     function activeOaAccountPrivileged() public view returns (address) {
         return originAccountPrivileged;
@@ -175,6 +280,11 @@ contract Genius is ERC20, ERC20Burnable {
     function _currentGeniusDay() internal view returns (uint256) {
         return (block.timestamp - LAUNCH_TIMESTAMP) / 1 days;
     }
+
+    function isAuctionActive(uint _auctionId) public view returns (bool) {
+        return auctionStore[_auctionId].timeStart <= block.timestamp && block.timestamp <= auctionStore[_auctionId].timeEnd;
+    }
+
 
     /**
      * @dev Claims for initial GENI distribution
