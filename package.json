@@ -6,11 +6,7 @@
   "scripts": {
     "compile": "npx hardhat compile",
     "test": "npx hardhat test",
-<<<<<<< HEAD
-    "format": "prettier --write 'contracts/**/*.sol'"
-=======
-    "format": "prettier --write 'contracts/**/*.sol' && prettier --write 'test/*' && prettier --write 'utils/*'"
->>>>>>> 2d68472bde185f4153c075f9cb0d7967cf40e327
+    "format": "prettier --write 'contracts/**/*.sol' && prettier --write 'test/*/*' && prettier --write 'utils/*'"
   },
   "keywords": [],
   "author": "",
