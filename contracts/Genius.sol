@@ -22,10 +22,23 @@ contract Genius is ERC20, ERC20Burnable {
     // launch day timestamp
     // TODO: LAUNCH TIMESTAMP HAS TO BE UDPATED FOR MAINNET DEPLOYMENT
     uint256 public immutable LAUNCH_TIMESTAMP = 1656233899;
+    uint256 public immutable PHI = 1618033988749894848204;
+    uint256 internal PHI_PRECISION = 1000000000000000000000;
+    /* uint256 public immutable DAILY_INFLATION = 11525 / 99999 / 1000; */
     // legacy genius token
     ERC20 legacyGeni;
     // current genius day
     uint256 public GENIUS_DAY;
+    uint256 public BURNED_SUPPLY;
+    uint256 public RESERVED_SUPPLY = 240000000000;
+    uint256 public SIMPLE_SHARES;
+    uint256 public SIMPLE_SHARES_NEXT;
+    uint256 public ADV_SHARES;
+    uint256 public ADV_SHARES_NEXT;
+    uint256 public PENALTY_COUNTER;
+
+    uint256 internal DAILY_PENALTIES;
+
 
     // TODO: would the share rate, as it increments, ever need more precision?
     uint256 internal SHARE_RATE_PRECISION = 100;
@@ -68,6 +81,7 @@ contract Genius is ERC20, ERC20Burnable {
     uint256 public TOTAL_SUPPLY;
     uint256 public BURNED_SUPPLY;
 
+
     // Miner Storage
     mapping(address => Miner[]) public minerStore;
     // Miner Data Struct
@@ -98,6 +112,16 @@ contract Genius is ERC20, ERC20Burnable {
         Mint Struct
         @notice This will eventually be a list of 9 Mint Summary data structures.
      */
+
+    struct GeniusDaySummaryStore {
+       uint256 newInflation;
+       uint256 redistribution;
+       uint256 simpleShares;
+       uint256 advShares;
+    }
+
+    mapping(uint256 => GeniusDaySummaryStore) public geniusDaySummaryStore;
+
     Mint[] public mintStore;
 
     event Claim(address indexed claimant, uint256 amount);
@@ -200,8 +224,54 @@ contract Genius is ERC20, ERC20Burnable {
      * @dev Summarize any prior individual day that has not already been summarized.
      * @return currentGeniusDay current Genius Day
      */
-    function _summarizeDay() internal returns (uint256 currentGeniusDay) {
-        currentGeniusDay = 0; // placeholder
+    function _summarizeGeniusDay() public returns (uint256 currentGeniusDay) { // THIS SHOULD BE INTERNAL, PUBLIC FOR TESTING
+        uint256 currentGeniusDay = _currentGeniusDay();
+        uint256 geniusDay = GENIUS_DAY; // we keep track of this to save gas
+        if(currentGeniusDay > geniusDay) {
+          uint256 daysAhead = currentGeniusDay - geniusDay;
+          for(uint i = 1; i <= daysAhead; i++) {
+            uint256 newInflation = RESERVED_SUPPLY * 11525 / 99999 / 1000;
+            BURNED_SUPPLY += newInflation;
+            GeniusDaySummaryStore memory geniusDaySummary = GeniusDaySummaryStore({
+              newInflation: newInflation,
+              redistribution: DAILY_PENALTIES,
+              simpleShares: SIMPLE_SHARES,
+              advShares: ADV_SHARES
+              });
+            geniusDaySummaryStore[geniusDay] = geniusDaySummary;
+            DAILY_PENALTIES = 0; // NEED TO DECIDE IF WE DO THIS HERE OR AT OUTSIDE OF LOOP
+            if(i % 90 == 0) {
+              PENALTY_COUNTER /= PHI;
+            }
+            _mint(msg.sender, 10000 * 10**DECIMALS);
+            if(geniusDay % 1000 == 0) {
+              // summarizeThousandDays(geniusDay);
+              // summarizeHundredDays(geniusDay);
+              // summarizeTenDays(geniusDay);
+            } else if (geniusDay % 100 == 0) {
+              // summarizeHundredDays(geniusDay);
+              // summarizeTenDays(geniusDay);
+            } else if (geniusDay % 10 == 0) {
+              // summarizeTenDays(geniusDay);
+            }
+            geniusDay++; // we increment this instead of global to save gas
+          }
+          if(ADV_SHARES_NEXT != 0) {
+            ADV_SHARES += ADV_SHARES_NEXT;
+            ADV_SHARES_NEXT = 0;
+          }
+          if(SIMPLE_SHARES_NEXT != 0) {
+            SIMPLE_SHARES += SIMPLE_SHARES_NEXT;
+            SIMPLE_SHARES_NEXT = 0;
+          }
+          // if(DAILY_PENALTIES != 0) {
+          //   DAILY_PENALTIES = 0;
+          // }
+          GENIUS_DAY = currentGeniusDay;
+          return currentGeniusDay;
+        } else {
+          return currentGeniusDay;
+        }
     }
 
     /**
@@ -268,7 +338,7 @@ contract Genius is ERC20, ERC20Burnable {
         if (_miningPolicy == 1 && _promiseDays < 90) revert("Too Few Days");
 
         // this would be considered genius day 3
-        _summarizeDay();
+        _summarizeGeniusDay();
 
         uint256 rewardShares = _calculateRewardShares(
             _geniPrinciple,
@@ -336,7 +406,7 @@ contract Genius is ERC20, ERC20Burnable {
                 * The Burned Supply is increased by the Legacy Tokens to Burn amount multiplied by the Mint Bonus Multiplier.
                 * The Miner Data Structure is appended to the Miner Store list.
          */
-        _summarizeDay();
+        _summarizeGeniusDay();
         _updateCurrentMintSummary();
 
         legacyGeni.safeTransferFrom(msg.sender, address(0), _legacyGeni);
