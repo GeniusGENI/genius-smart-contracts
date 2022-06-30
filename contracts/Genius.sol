@@ -81,7 +81,7 @@ contract Genius is ERC20, ERC20Burnable {
         uint256 lemRewardsClaimed;
         uint256 forceShutdownDay;
         uint256 minerEndDay;
-        //for Policy below, 0 == simple, false (default) == simple
+        //for Policy below, true == advanced, false (default) == simple
         uint256 policy;
         bool underAuction;
     }
@@ -406,11 +406,11 @@ contract Genius is ERC20, ERC20Burnable {
         //Calculating miner daily late fees
         if(!minerStore[minerID].policy){ //simple miner
         //need to ask about ceiling in solidity, don't think it has it
-            minerDailyLateFee = min(payout, ceiling(payout * phi / 7 / 100, 1))
+            minerDailyLateFee = min(payout, ceiling(payout * PHI / 7 / 100, 1))
         }
         if(minerStore[minerID].policy){//advanced miner
         //need to ask about ceiling in solidity, don't think it has it
-            minerDailyLateFee = min(payout, ceiling(payout * phi**2 / 7 / 100, 1))
+            minerDailyLateFee = min(payout, ceiling(payout * PHI_NPOW_2 / 7 / 100, 1))
         }
 
         //calculating and setting Miner LEM Rewards Claimed
