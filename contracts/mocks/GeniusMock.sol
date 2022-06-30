@@ -383,7 +383,7 @@ contract GeniusMock is ERC20, ERC20Burnable {
         uint localCurrentGeniusDay = _currentGeniusDay();
         require(minerStore[minerID].promiseEndDay <= localCurrentGeniusDay);
         //Will not run if LEM Claim Day is set
-        require(minerStore[minerID].lemClaimDay != 0)
+        require(minerStore[minerID].lemClaimDay != 0);
 
         //checking if/policy is true == advanced, if false then simple
         if(!minerStore[minerID].policy){ //policy is Simple
@@ -414,11 +414,11 @@ contract GeniusMock is ERC20, ERC20Burnable {
         //Calculating miner daily late fees
         if(!minerStore[minerID].policy){ //simple miner
         //need to ask about ceiling in solidity, don't think it has it
-            minerDailyLateFee = min(payout, ceiling(payout * PHI / 7 / 100, 1))
+            minerDailyLateFee = min(payout, ceiling(payout * PHI / 7 / 100, 1));
         }
         if(minerStore[minerID].policy){//advanced miner
         //need to ask about ceiling in solidity, don't think it has it
-            minerDailyLateFee = min(payout, ceiling(payout * PHI_NPOW_2 / 7 / 100, 1))
+            minerDailyLateFee = min(payout, ceiling(payout * PHI_NPOW_2 / 7 / 100, 1));
         }
 
         //calculating and setting Miner LEM Rewards Claimed
@@ -438,7 +438,7 @@ contract GeniusMock is ERC20, ERC20Burnable {
 
     function penaltyDistribution(uint256 amountToDistribute) public returns(uint256){
         uint256 earnedPenalties;
-        earnedPenalties = amountToDistribute/int 10;
+        earnedPenalties = amountToDistribute/int(10);
         return earnedPenalties;
     }
 
@@ -448,7 +448,7 @@ contract GeniusMock is ERC20, ERC20Burnable {
         uint localGeniusDay = _currentGeniusDay();
         //Make sure current genius day is greater than forceShutdownDay but also not zero, if zero (default) this first requirement doesn't run
         if(minerStore[minerID].forceShutdownDay > 0){
-            require(minerStore[minerID].forceShutdownDay >= localGeniusDay)
+            require(minerStore[minerID].forceShutdownDay >= localGeniusDay);
         }
         //Making sure that if the current genius day isn't greater than miner PED + 268 for advanced or miner PED + 433 for simple for function to run
         require((minerStore[minerID].policy && localGeniusDay >= minerStore[minerID].promiseEndDay + 268) || (!minerStore[minerID].policy && localGeniusDay >= minerStore[minerID].promiseEndDay + 433));
@@ -471,4 +471,10 @@ contract GeniusMock is ERC20, ERC20Burnable {
         minerStore[minerID].minerEndDay = localGeniusDay;
 
     }
+
+    function removeMinerFromAuctionPool(address minerAddress, uint256 minerID) public {
+
+    }
+
+
 }
