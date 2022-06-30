@@ -195,6 +195,7 @@ contract Genius is ERC20 {
               advShares: ADV_SHARES
               });
             geniusDaySummaryStore[geniusDay] = geniusDaySummary;
+            DAILY_PENALTIES = 0; // NEED TO DECIDE IF WE DO THIS HERE OR AT OUTSIDE OF LOOP
             if(i % 90 == 0) {
               PENALTY_COUNTER /= PHI;
             }
@@ -213,13 +214,15 @@ contract Genius is ERC20 {
           }
           if(ADV_SHARES_NEXT != 0) {
             ADV_SHARES += ADV_SHARES_NEXT;
+            ADV_SHARES_NEXT = 0;
           }
           if(SIMPLE_SHARES_NEXT != 0) {
             SIMPLE_SHARES += SIMPLE_SHARES_NEXT;
+            SIMPLE_SHARES_NEXT = 0;
           }
-          if(DAILY_PENALTIES != 0) {
-            DAILY_PENALTIES = 0;
-          }
+          // if(DAILY_PENALTIES != 0) {
+          //   DAILY_PENALTIES = 0;
+          // }
           GENIUS_DAY = currentGeniusDay;
           return currentGeniusDay;
         } else {
