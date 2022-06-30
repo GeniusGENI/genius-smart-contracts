@@ -31,7 +31,9 @@ contract Genius is ERC20 {
     uint256 public BURNED_SUPPLY;
     uint256 public RESERVED_SUPPLY = 240000000000;
     uint256 public SIMPLE_SHARES;
+    uint256 public SIMPLE_SHARES_NEXT;
     uint256 public ADV_SHARES;
+    uint256 public ADV_SHARES_NEXT;
     uint256 public PENALTY_COUNTER;
 
     uint256 internal SHARE_RATE;
@@ -178,10 +180,11 @@ contract Genius is ERC20 {
      * @dev Summarize any prior individual day that has not already been summarized.
      * @return currentGeniusDay current Genius Day
      */
-    function _summarizeGeniusDay() public returns (uint256) {
+    function _summarizeGeniusDay() public returns (uint256 currentGeniusDay) { // THIS SHOULD BE INTERNAL, PUBLIC FOR TESTING
         uint256 currentGeniusDay = _currentGeniusDay();
-        if(currentGeniusDay > GENIUS_DAY && currentGeniusDay > 1) {
-          uint256 daysAhead = currentGeniusDay - GENIUS_DAY;
+        uint256 geniusDay = GENIUS_DAY; // we keep track of this to save gas
+        if(currentGeniusDay > geniusDay) {
+          uint256 daysAhead = currentGeniusDay - geniusDay;
           for(uint i = 1; i <= daysAhead; i++) {
             uint256 newInflation = RESERVED_SUPPLY * 11525 / 99999 / 1000;
             BURNED_SUPPLY += newInflation;
@@ -191,20 +194,37 @@ contract Genius is ERC20 {
               simpleShares: SIMPLE_SHARES,
               advShares: ADV_SHARES
               });
-            geniusDaySummaryStore[currentGeniusDay] = geniusDaySummary;
+            geniusDaySummaryStore[geniusDay] = geniusDaySummary;
             if(i % 90 == 0) {
               PENALTY_COUNTER /= PHI;
             }
             _mint(msg.sender, 10000 * 10**DECIMALS);
-            if
+            if(geniusDay % 1000 == 0) {
+              // summarizeThousandDays(geniusDay);
+              // summarizeHundredDays(geniusDay);
+              // summarizeTenDays(geniusDay);
+            } else if (geniusDay % 100 == 0) {
+              // summarizeHundredDays(geniusDay);
+              // summarizeTenDays(geniusDay);
+            } else if (geniusDay % 10 == 0) {
+              // summarizeTenDays(geniusDay);
+            }
+            geniusDay++; // we increment this instead of global to save gas
           }
+          if(ADV_SHARES_NEXT != 0) {
+            ADV_SHARES += ADV_SHARES_NEXT;
+          }
+          if(SIMPLE_SHARES_NEXT != 0) {
+            SIMPLE_SHARES += SIMPLE_SHARES_NEXT;
+          }
+          if(DAILY_PENALTIES != 0) {
+            DAILY_PENALTIES = 0;
+          }
+          GENIUS_DAY = currentGeniusDay;
+          return currentGeniusDay;
         } else {
-          return 0;
+          return currentGeniusDay;
         }
-    }
-
-    function returnPhi() public view returns (uint256) {
-      return 2 % 90;
     }
 
     /**

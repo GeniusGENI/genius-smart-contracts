@@ -85,17 +85,13 @@ describe("GeniusAccountClaimsTests", async () => {
     ({ genius, geniusMock } = await deployContracts(deployer.address));
   });
 
-  // it("Testing genius days", async () => {
-  //   // let days = await genius._summarizeGeniusDay();
-  //   // console.log("days: ", days);
-  //
-  //   let currentGeniusDay = await genius.currentDay();
-  //   console.log("currentGeniusDay: ", currentGeniusDay)
-  // })
-  it("Test div phi", async () => {
-    let phi = await genius.returnPhi();
-    console.log("phi :", phi);
-  });
+  it("summarizeGeniusDay()", async () => { //TODO: Test this function thoroughly once required functionalities are solidified
+
+
+    let currentGeniusDay = await genius.currentDay();
+    console.log("currentGeniusDay: ", currentGeniusDay)
+  })
+
 
 
 });
