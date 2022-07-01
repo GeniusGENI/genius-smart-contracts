@@ -472,7 +472,7 @@ contract GeniusMock is ERC20, ERC20Burnable {
 	    @notice GENI * MIN(GENI, φ/10 * 10^9) / 10^9	
      */
     function _geniusSizeBonus(uint256 _geniPrinciple)
-        internal
+        public
         view
         returns (uint256 cappedSizeBonus)
     {

@@ -549,7 +549,7 @@ contract Genius is ERC20, ERC20Burnable {
     function mintGeniusMiner(uint256 _legacyGeni, uint256 _promiseDays) public {
         require(_promiseDays >= 90, "Not enough promise days");
         require(
-            legacyGeni.balanceOf(msg.sender) >= _legacyGeni,
+            _legacyGeni > 0,
             "Not enough legacy Genius"
         );
         /**

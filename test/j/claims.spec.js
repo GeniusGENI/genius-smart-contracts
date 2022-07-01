@@ -44,7 +44,7 @@ const randomAddress = (obj) => {
 };
 
 // sanity check for the data we've been given for geni
-describe("GeniusAccountClaimsTests", async () => {
+describe("Claims tests", async () => {
   let result;
   let mockResult;
   let tree;
@@ -92,7 +92,7 @@ describe("GeniusAccountClaimsTests", async () => {
   it("Should verify ability to claim on chain, and then claim", async () => {
     const { leaf, address, amount } = randomAddress(data);
     const proof = tree.getHexProof(leaf);
-
+    console.log(address)
     expect(await genius.canClaim(address, amount, proof)).to.equal(true);
 
     await genius.claimGenius(address, amount, proof);
