@@ -10,11 +10,13 @@ const deployContract = async (contract, params) => {
 
 const deployContracts = async (deployer, alice) => {
   const genius = await deployContract("Genius", [deployer, deployer, deployer]);
+  const latestBlock = await hre.ethers.provider.getBlock("latest");
   const geniusMock = await deployContract("GeniusMock", [
     deployer,
     deployer,
     deployer,
     alice,
+    latestBlock.timestamp,
   ]);
 
   return { genius, geniusMock };

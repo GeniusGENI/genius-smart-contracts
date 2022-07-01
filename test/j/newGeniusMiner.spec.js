@@ -37,11 +37,13 @@ const deployContract = async (contract, params) => {
 
 const deployContracts = async (deployer, alice) => {
   const genius = await deployContract("Genius", [deployer, deployer, deployer]);
+  const latestBlock = await hre.ethers.provider.getBlock("latest");
   const geniusMock = await deployContract("GeniusMock", [
     deployer,
     deployer,
     deployer,
     alice,
+    latestBlock.timestamp,
   ]);
 
   return { genius, geniusMock };
@@ -170,6 +172,7 @@ describe("mintGeniusMiner", async () => {
         geniusMock.address,
         ethers.utils.parseUnits((10000000).toString(), 9)
       );
+
     await geniusMock
       .connect(alice)
       .newGeniusMiner(ethers.utils.parseUnits((10).toString(), 9), 0, 90);

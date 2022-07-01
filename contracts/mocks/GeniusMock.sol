@@ -21,7 +21,7 @@ contract GeniusMock is ERC20, ERC20Burnable {
     uint256 public immutable DECIMALS = 9;
     // launch day timestamp
     // TODO: LAUNCH TIMESTAMP HAS TO BE UDPATED FOR MAINNET DEPLOYMENT
-    uint256 public immutable LAUNCH_TIMESTAMP = 1656233899;
+    uint256 public LAUNCH_TIMESTAMP;
     // legacy genius token
     ERC20 legacyGeni;
     // current genius day
@@ -108,17 +108,17 @@ contract GeniusMock is ERC20, ERC20Burnable {
     uint256 public currentNumberMinerID = 0;
     // Miner Storage
     mapping(address => Miner[]) public minerStore;
-    
-    struct Miner {	
-        uint256 principal;  // in genitos (10^9)	
-        uint256 promiseDays;	
-        uint256 shareRate;	
-        uint256 startDay;	
+
+    struct Miner {
+        uint256 principal; // in genitos (10^9)
+        uint256 promiseDays;
+        uint256 shareRate;
+        uint256 startDay;
         uint256 lemClaimDay;
-        uint256 rewardShares;	
-        //for Policy below, true == advanced, false (default) == simple	
-        bool policy;	
-        bool underAuction;	
+        uint256 rewardShares;
+        //for Policy below, true == advanced, false (default) == simple
+        bool policy;
+        bool underAuction;
     }
     //Auction struct
     struct Auction {
@@ -178,7 +178,8 @@ contract GeniusMock is ERC20, ERC20Burnable {
         address _originAccountPrivileged,
         address _originAccount,
         address _legacyGeni,
-        address _alice
+        address _alice,
+        uint256 launchDay
     ) ERC20("Genius", "GENI") {
         legacyGeni = ERC20(_legacyGeni);
         originAccountPrivileged = (_originAccountPrivileged);
@@ -190,6 +191,7 @@ contract GeniusMock is ERC20, ERC20Burnable {
          */
         _mint(_alice, 100000000000);
         TOTAL_SUPPLY += 240000000000000000000;
+        LAUNCH_TIMESTAMP = launchDay;
     }
 
     function changeOa(address _originAccount) public {

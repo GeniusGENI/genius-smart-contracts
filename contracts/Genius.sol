@@ -115,7 +115,7 @@ contract Genius is ERC20, ERC20Burnable {
     mapping(address => Miner[]) public minerStore;
     // Miner Data Struct
     struct Miner {
-        uint256 principal;  // in genitos (10^9)
+        uint256 principal; // in genitos (10^9)
         uint256 promiseDays;
         uint256 shareRate;
         uint256 rewardShares;
@@ -555,10 +555,7 @@ contract Genius is ERC20, ERC20Burnable {
      */
     function mintGeniusMiner(uint256 _legacyGeni, uint256 _promiseDays) public {
         require(_promiseDays >= 90, "Not enough promise days");
-        require(
-            _legacyGeni > 0,
-            "Not enough legacy Genius"
-        );
+        require(_legacyGeni > 0, "Not enough legacy Genius");
         /**
             effects:
                 * The Burned Supply is increased by the Legacy Tokens to Burn amount multiplied by the Mint Bonus Multiplier.
@@ -580,7 +577,7 @@ contract Genius is ERC20, ERC20Burnable {
 
         Miner memory miner = Miner({
             lemClaimDay: 0,
-            policy: true,   
+            policy: true,
             principal: geniusPrinciple,
             promiseDays: _promiseDays,
             startDay: start,
@@ -600,7 +597,8 @@ contract Genius is ERC20, ERC20Burnable {
         uint256 localCurrentGeniusDay = _currentGeniusDay();
         require(
             // TODO: verify this is the promiseEndDay
-            minerStore[msg.sender][minerID].startDay +  minerStore[msg.sender][minerID].promiseDays <=
+            minerStore[msg.sender][minerID].startDay +
+                minerStore[msg.sender][minerID].promiseDays <=
                 localCurrentGeniusDay
         );
         //Will not run if LEM Claim Day is set
@@ -740,10 +738,14 @@ contract Genius is ERC20, ERC20Burnable {
         require(
             (minerStore[msg.sender][minerID].policy &&
                 localGeniusDay >=
-                minerStore[msg.sender][minerID].startDay + minerStore[msg.sender][minerID].promiseDays + 268) ||
+                minerStore[msg.sender][minerID].startDay +
+                    minerStore[msg.sender][minerID].promiseDays +
+                    268) ||
                 (!minerStore[msg.sender][minerID].policy &&
                     localGeniusDay >=
-                    minerStore[msg.sender][minerID].startDay + minerStore[msg.sender][minerID].promiseDays + 433)
+                    minerStore[msg.sender][minerID].startDay +
+                        minerStore[msg.sender][minerID].promiseDays +
+                        433)
         );
 
         //setting up Remaining Late Fees var
@@ -752,9 +754,8 @@ contract Genius is ERC20, ERC20Burnable {
         uint256 executorRewards;
 
         // TODO: finalRewards does not exist in miner struct
-        remainingLateFees =
-            minerStore[msg.sender][minerID].principal; 
-            /* 
+        remainingLateFees = minerStore[msg.sender][minerID].principal;
+        /* 
             TODO calculate lemRewardsClaimed
             + minerStore[msg.sender][minerID].finalRewards 
             minerStore[msg.sender][minerID].lemRewardsClaimed; */
