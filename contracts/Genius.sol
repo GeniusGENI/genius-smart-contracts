@@ -33,16 +33,16 @@ contract Genius is ERC20, ERC20Burnable {
 
     uint256 internal GENIUS_PRECISION = 1000000000;
 
-    // PHI
+        // PHI
     uint256 internal PHI = 1618033988749895000000;
     // PHI^-1 = 0.61803398874989484820458683436563811772030917980576
     uint256 internal PHI_NPOW_1 = 618033988749894900000;
     // PHI^-2 = 0.38196601125010515179541316563436188227969082019424
-    uint256 internal PHI_NPOW_2 = 381966011250105150000;
+    //uint256 internal PHI_NPOW_2 = 381966011250105150000;
     // PHI^-3 = 0.23606797749978969640917366873127623544061835961153
     uint256 internal PHI_NPOW_3 = 236067977499789700000;
     // PHI^-3.5 = 0.18558516575586807029616916594610619486184991016702
-    uint256 internal PHI_NPOW_35 = 185585165755868060000;
+    //uint256 internal PHI_NPOW_35 = 185585165755868060000;
     // PHI^-4 = 0.14589803375031545538623949690308564683907246058271
     uint256 internal PHI_NPOW_4 = 145898033750315460000;
     // PHI^-5 = 0.090169943749474241022934171828190588601545899028814
@@ -60,6 +60,7 @@ contract Genius is ERC20, ERC20Burnable {
     // 11525 / 99999 / 1000 = 0.00011525115251152511525115251152511525115251152511525
     uint256 internal GENIUS_RATIO = 115251152511525120;
 
+
     /**
      * @notice all of the above constants (PHI & GENIUS_RATIO) have 21 decimals of precision
      */
@@ -71,17 +72,17 @@ contract Genius is ERC20, ERC20Burnable {
     ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
     //////////////////////////////////////////////////////////////Start Temp Helper Vars///////////////////////////////////////////////////////////////////////
     ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-    uint256 public sharesTotalNext = 1000000000000000000000;
-    uint256 public sharesTotal = 1000000000000000000000;
-    uint256 public advancedSharesNext = 1000000000000000000000;
-    uint256 public advancedShares = 1000000000000000000000;
-    uint256 public advancedPrincipalNext = 1000000000000000000000;
-    uint256 public advancedPrincipal = 1000000000000000000000;
-    uint256 public simpleSharesNext = 1000000000000000000000;
-    uint256 public simpleShares = 1000000000000000000000;
-    uint256 public simplePrincipalNext = 1000000000000000000000;
-    uint256 public simplePrincipal = 1000000000000000000000;
-    uint256 public currentNumberMinerID = 0;
+    uint256 internal sharesTotalNext = 1000000000000000000000;
+    uint256 internal sharesTotal = 1000000000000000000000;
+    uint256 internal advancedSharesNext = 1000000000000000000000;
+    uint256 internal advancedShares = 1000000000000000000000;
+    uint256 internal advancedPrincipalNext = 1000000000000000000000;
+    uint256 internal advancedPrincipal = 1000000000000000000000;
+    uint256 internal simpleSharesNext = 1000000000000000000000;
+    uint256 internal simpleShares = 1000000000000000000000;
+    uint256 internal simplePrincipalNext = 1000000000000000000000;
+    uint256 internal simplePrincipal = 1000000000000000000000;
+    uint256 internal currentNumberMinerID = 0;
     ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
     //////////////////////////////////////////////////////////////End Temp Helper Vars///////////////////////////////////////////////////////////////////////
     ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -97,7 +98,7 @@ contract Genius is ERC20, ERC20Burnable {
         uint256 promiseDays;
         uint256 promiseEndDay;
         uint256 rewardShares;
-        uint256 shareRate;
+        //uint256 shareRate;
         uint256 startDay;
         uint256 lemRewardsClaimed;
         uint256 lemClaimDay;
@@ -320,7 +321,7 @@ contract Genius is ERC20, ERC20Burnable {
             forceShutdownDay: 0,
             minerEndDay: 0, // This updates when the miner shutdown function is called.
             lemRewardsClaimed: 0,
-            shareRate: SHARE_RATE, // this will be a copy of the day's share rate used during the share rate calculation.
+            //shareRate: SHARE_RATE, // this will be a copy of the day's share rate used during the share rate calculation.
             rewardShares: rewardShares,
             underAuction: false
         });
@@ -397,7 +398,7 @@ contract Genius is ERC20, ERC20Burnable {
             forceShutdownDay: 0,
             minerEndDay: 0, // This updates when the miner shutdown function is called.
             lemRewardsClaimed: 0,
-            shareRate: SHARE_RATE, // this will be a copy of the day's share rate used during the share rate calculation.
+            //shareRate: SHARE_RATE, // this will be a copy of the day's share rate used during the share rate calculation.
             rewardShares: rewardShares,
             underAuction: false
         });
