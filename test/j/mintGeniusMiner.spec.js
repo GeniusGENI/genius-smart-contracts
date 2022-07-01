@@ -44,6 +44,9 @@ describe("newGeniusMiner", async () => {
     await expect(geniusMock.mintGeniusMiner(0, 10)).to.be.revertedWith(
       "Not enough promise days"
     );
+    await expect(geniusMock.mintGeniusMiner(0, 90)).to.be.revertedWith(
+      "Not enough legacy Genius"
+    );
   });
   it("Should create and store the new miner correctly", async () => {});
   it("Should burn input legacy genius tokens", async () => {});

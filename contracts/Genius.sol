@@ -551,6 +551,17 @@ contract Genius is ERC20, ERC20Burnable {
     }
 
     /**
+     * @notice public facing - returns a users miners
+     */
+    function getGeniusMiners(address owner)
+        external
+        view
+        returns (Miner[] memory)
+    {
+        return minerStore[owner];
+    }
+
+    /**
         @dev creates a new genius miner with legacy tokens
      */
     function mintGeniusMiner(uint256 _legacyGeni, uint256 _promiseDays) public {

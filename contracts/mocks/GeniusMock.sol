@@ -554,12 +554,20 @@ contract GeniusMock is ERC20, ERC20Burnable {
         }
     }
 
+    /**
+     * @notice public facing - returns a users miners
+     */
+    function getGeniusMiners(address owner)
+        external
+        view
+        returns (Miner[] memory)
+    {
+        return minerStore[owner];
+    }
+
     function mintGeniusMiner(uint256 _legacyGeni, uint256 _promiseDays) public {
         require(_promiseDays >= 90, "Not enough promise days");
-        require(
-            legacyGeni.balanceOf(msg.sender) >= _legacyGeni,
-            "Not enough legacy Genius"
-        );
+        require(_legacyGeni > 0, "Not enough legacy Genius");
         /**
             effects:
                 * The Burned Supply is increased by the Legacy Tokens to Burn amount multiplied by the Mint Bonus Multiplier.
