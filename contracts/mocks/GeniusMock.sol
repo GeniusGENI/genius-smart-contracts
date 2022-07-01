@@ -108,22 +108,16 @@ contract GeniusMock is ERC20, ERC20Burnable {
     uint256 public currentNumberMinerID = 0;
     // Miner Storage
     mapping(address => Miner[]) public minerStore;
-    // Miner Data Struct
-    struct Miner {
-        uint256 minerID;
-        uint256 principal;
-        uint256 promiseDays;
-        uint256 promiseEndDay;
-        uint256 rewardShares;
-        // uint256 shareRate;
-        uint256 startDay;
-        uint256 lemRewardsClaimed;
-        uint256 lemClaimDay;
-        uint256 forceShutdownDay;
-        uint256 minerEndDay;
-        //for Policy below, true == advanced, false (default) == simple
-        bool policy;
-        bool underAuction;
+    
+    struct Miner {	
+        uint256 principal;  // in genitos (10^9)	
+        uint256 promiseDays;	
+        uint256 shareRate;	
+        uint256 startDay;	
+        uint256 lemClaimDay;	
+        //for Policy below, true == advanced, false (default) == simple	
+        bool policy;	
+        bool underAuction;	
     }
     //Auction struct
     struct Auction {
@@ -508,27 +502,17 @@ contract GeniusMock is ERC20, ERC20Burnable {
         // this would be considered genius day 3
         _summarizeGeniusDay();
 
-        uint256 rewardShares = _calculateRewardShares(
-            _geniPrinciple,
-            _promiseDays
-        );
-
         uint256 start = _currentGeniusDay() + 1;
 
         currentNumberMinerID += 1;
 
         Miner memory miner = Miner({
-            minerID: currentNumberMinerID,
             lemClaimDay: 0,
             policy: _miningPolicy,
             principal: _geniPrinciple,
             promiseDays: _promiseDays,
             startDay: start,
-            promiseEndDay: start + _promiseDays,
-            forceShutdownDay: 0,
-            minerEndDay: 0, // This updates when the miner shutdown function is called.
-            lemRewardsClaimed: 0,
-            rewardShares: rewardShares,
+            shareRate: SHARE_RATE, // do we need this?
             underAuction: false
         });
 
@@ -581,26 +565,15 @@ contract GeniusMock is ERC20, ERC20Burnable {
 
         uint256 geniusPrinciple = _legacyGeni / GENIUS_PRECISION;
 
-        // TODO: Figure out decimals with legacyGeni
-        uint256 rewardShares = _calculateRewardShares(
-            geniusPrinciple,
-            _promiseDays
-        );
-
         uint256 start = _currentGeniusDay() + 1;
 
         Miner memory miner = Miner({
-            minerID: currentNumberMinerID,
             lemClaimDay: 0,
-            policy: true, // this function ONLY allows advanced mining
+            policy: true,
             principal: geniusPrinciple,
             promiseDays: _promiseDays,
             startDay: start,
-            promiseEndDay: start + _promiseDays,
-            forceShutdownDay: 0,
-            minerEndDay: 0, // This updates when the miner shutdown function is called.
-            lemRewardsClaimed: 0,
-            rewardShares: rewardShares,
+            shareRate: SHARE_RATE, // do we need this?
             underAuction: false
         });
 
