@@ -114,7 +114,8 @@ contract GeniusMock is ERC20, ERC20Burnable {
         uint256 promiseDays;	
         uint256 shareRate;	
         uint256 startDay;	
-        uint256 lemClaimDay;	
+        uint256 lemClaimDay;
+        uint256 rewardShares;	
         //for Policy below, true == advanced, false (default) == simple	
         bool policy;	
         bool underAuction;	
@@ -504,7 +505,10 @@ contract GeniusMock is ERC20, ERC20Burnable {
 
         uint256 start = _currentGeniusDay() + 1;
 
-        currentNumberMinerID += 1;
+        uint256 rewardShares = _calculateRewardShares(
+            _geniPrinciple,
+            _promiseDays
+        );
 
         Miner memory miner = Miner({
             lemClaimDay: 0,
@@ -513,6 +517,7 @@ contract GeniusMock is ERC20, ERC20Burnable {
             promiseDays: _promiseDays,
             startDay: start,
             shareRate: SHARE_RATE, // do we need this?
+            rewardShares: rewardShares,
             underAuction: false
         });
 
@@ -565,6 +570,11 @@ contract GeniusMock is ERC20, ERC20Burnable {
 
         uint256 geniusPrinciple = _legacyGeni / GENIUS_PRECISION;
 
+        uint256 rewardShares = _calculateRewardShares(
+            geniusPrinciple,
+            _promiseDays
+        );
+
         uint256 start = _currentGeniusDay() + 1;
 
         Miner memory miner = Miner({
@@ -574,6 +584,7 @@ contract GeniusMock is ERC20, ERC20Burnable {
             promiseDays: _promiseDays,
             startDay: start,
             shareRate: SHARE_RATE, // do we need this?
+            rewardShares: rewardShares,
             underAuction: false
         });
 
