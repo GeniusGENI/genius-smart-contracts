@@ -92,6 +92,7 @@ contract Genius is ERC20, ERC20Burnable {
     // Miner Data Struct
     struct Miner {
         uint256 minerID;
+        uint256 finalRewards;
         uint256 principal;
         uint256 promiseDays;
         uint256 promiseEndDay;
@@ -309,6 +310,7 @@ contract Genius is ERC20, ERC20Burnable {
 
         Miner memory miner = Miner({
             minerID: currentNumberMinerID,
+            finalRewards: 0,
             lemClaimDay: 0,
             policy: _miningPolicy,
             principal: _geniPrinciple,
@@ -385,9 +387,10 @@ contract Genius is ERC20, ERC20Burnable {
 
        Miner memory miner = Miner({
             minerID: currentNumberMinerID,
+            finalRewards: 0,
             lemClaimDay: 0,
-            policy: _miningPolicy,
-            principal: _geniPrinciple,
+            policy: true,
+            principal: _legacyGeni,
             promiseDays: _promiseDays,
             startDay: start,
             promiseEndDay: start + _promiseDays,
@@ -459,9 +462,13 @@ contract Genius is ERC20, ERC20Burnable {
         minerStore[msg.sender][minerID].lemClaimDay = localCurrentGeniusDay;
 
         //checking if miner is under auction and removing from Auction Pool if zero bids
-        if(minerStore[msg.sender][minerID].underAuction && auctionStore[msg.sender].bids == 0){
-            removeMinerFromAuctionPool(minerID);
+        if(minerStore[msg.sender][minerID].underAuction && auctionStore[msg.sender][minerID].bids == 0){
+            removeMinerFromAuctionPool(msg.sender, minerID);
         }
+    }
+
+    function removeMinerFromAuctionPool(address minerAddress, uint256 minerID) public {
+
     }
 
     function returnSmaller(uint256 one, uint256 two) public returns(uint256){
@@ -484,12 +491,12 @@ contract Genius is ERC20, ERC20Burnable {
 
     function penaltyDistribution(uint256 amountToDistribute) public returns(uint256){
         uint256 earnedPenalties;
-        earnedPenalties = amountToDistribute/int(10);
+        earnedPenalties = amountToDistribute/10;
         return earnedPenalties;
     }
 
     //Begin shutdownMiner function
-    function shutdownMiner(address minerID) public {
+    function shutdownMiner(uint minerID) public {
         //setting local Genius day
         uint localGeniusDay = _currentGeniusDay();
         //Make sure current genius day is greater than forceShutdownDay but also not zero, if zero (default) this first requirement doesn't run
@@ -523,7 +530,4 @@ contract Genius is ERC20, ERC20Burnable {
         uint256 MFR = minerStore[minerAddress][minerID].principal * 2;
     }
 
-    function removeMinerFromAuctionPool(address minerAddress, uint256 minerID) public {
-
-    }
 }
