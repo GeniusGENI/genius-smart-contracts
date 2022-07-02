@@ -164,7 +164,25 @@ describe("mintGeniusMiner", async () => {
       )
     ).to.equal(966.306834308);
   });
-  it("Should create and store the new miner correctly", async () => {});
+  it("Should create and store the new miner correctly", async () => {
+    await geniusMock
+      .connect(alice)
+      .approve(
+        geniusMock.address,
+        ethers.utils.parseUnits((100000).toString(), 9)
+      );
+
+    await geniusMock
+      .connect(alice)
+      .newGeniusMiner(ethers.utils.parseUnits((100000).toString(), 9), 0, 500);
+
+    const miner = await geniusMock.getGeniusMiners(alice.address);
+
+    expect(formatGenius(miner[0].rewardShares)).to.equal(51.291229673);
+    expect(formatGenius(miner[0].principal)).to.equal(100000);
+    // TODO start day correct?
+    expect(miner[0].promiseDays).to.equal(500);
+  });
   it("Should burn input genius tokens, update the burned supply and total supply", async () => {
     await geniusMock
       .connect(alice)
