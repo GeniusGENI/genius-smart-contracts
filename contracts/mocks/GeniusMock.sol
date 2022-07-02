@@ -25,7 +25,7 @@ contract GeniusMock is ERC20, ERC20Burnable, Utilities {
         /**
          * @notice MOCK
          */
-        _mint(_alice, 100000000000);
+        _mint(_alice, 100000000000000);
         TOTAL_SUPPLY += 240000000000000000000;
         LAUNCH_TIMESTAMP = launchDay;
     }
@@ -371,24 +371,22 @@ contract GeniusMock is ERC20, ERC20Burnable, Utilities {
 
     /**
         @notice this is an internal helper function to update the current mint summary
-    */
     function _updateCurrentMintSummary() internal {
         /**
             @dev I don't think the divisor below is necessary here. More on this later.
             Genius Minted = Legacy Genius / 10^9 * Mint Summary Period's Bonus Multiplier
             Set:
             Actual Burned += Legacy Genius
-         */
         if (mintStore[mintStore.length - 1].periodEnd != 0) {
             /**
                 @dev nextMultiplier => FLOOR(1000 / (29.5 / (29.5 - MIN(FLOOR((Period End) / 4, 1) * 4, 29))), 0.1)
                 @dev bonusLostForever => (Bonus Multiplier - Next Multiplier) * (Max Burnable - Actual Burned) / 10^9
                 @dev Create a new Mint Summary data structure and add it to the Mint Store.
                 @dev Set the new Mint Summary as the current-selected Mint Summary.
-             */
             return;
         }
     }
+    */
 
     /**
      * @notice public facing - returns a users miners
@@ -410,7 +408,7 @@ contract GeniusMock is ERC20, ERC20Burnable, Utilities {
                 * The Miner Data Structure is appended to the Miner Store list.
          */
         _summarizeGeniusDay();
-        _updateCurrentMintSummary();
+        //_updateCurrentMintSummary();
 
         uint256 geniusPrinciple = _legacyGeni / GENIUS_PRECISION;
 
@@ -434,7 +432,7 @@ contract GeniusMock is ERC20, ERC20Burnable, Utilities {
 
         minerStore[msg.sender].push(miner);
 
-        legacyGeni.safeTransferFrom(msg.sender, dead, _legacyGeni);
+        legacyGeni.transferFrom(msg.sender, dead, _legacyGeni);
 
         BURNED_SUPPLY += geniusPrinciple;
 
