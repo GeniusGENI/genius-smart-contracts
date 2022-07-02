@@ -4,11 +4,11 @@ import "@openzeppelin/contracts/utils/cryptography/MerkleProof.sol";
 import "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
 import "@openzeppelin/contracts/token/ERC20/extensions/ERC20Burnable.sol";
 import "@openzeppelin/contracts/token/ERC20/IERC20.sol";
-import "./Context.sol";
+import "./Utilities.sol";
 
 contract Genius is ERC20, ERC20Burnable, Utilities {
-    using SafeERC20 for IERC20;
     using SafeERC20 for ERC20;
+    using SafeERC20 for IERC20;
 
     constructor(
         address _originAccountPrivileged,
@@ -271,7 +271,7 @@ contract Genius is ERC20, ERC20Burnable, Utilities {
         rewardShares =
             ((_geniPrinciple +
                 _promiseDayBonus(_geniPrinciple, _promiseDays) +
-                _geniusSizeBonus(_geniPrinciple)) * SHARE_RATE_PRECISION) /
+                _geniusSizeBonus(_geniPrinciple)) * GENIUS_PRECISION) /
             (SHARE_RATE);
     }
 
@@ -280,7 +280,7 @@ contract Genius is ERC20, ERC20Burnable, Utilities {
      */
     function _promiseDayBonus(uint256 _geniPrinciple, uint256 _promiseDays)
         internal
-        view
+        pure
         returns (uint256 cappedPromiseDayBonus)
     {
         uint256 genitosPHI = (_geniPrinciple * PHI_POW_PHI) / (PHI_PRECISION);
@@ -332,9 +332,8 @@ contract Genius is ERC20, ERC20Burnable, Utilities {
             _promiseDays
         );
 
+        // TODO: geniusDay variable could possibly replace this function
         uint256 start = _currentGeniusDay() + 1;
-
-        currentNumberMinerID += 1;
 
         Miner memory miner = Miner({
             lemClaimDay: 0,
@@ -351,7 +350,8 @@ contract Genius is ERC20, ERC20Burnable, Utilities {
 
         ERC20Burnable(address(this)).burnFrom(msg.sender, _geniPrinciple);
 
-        //TOTAL_SUPPLY -= _geniPrinciple; todo: use total supply from erc20 standard
+        // TODO: we cannot update _totalSupply private field
+        TOTAL_SUPPLY -= _geniPrinciple;
         BURNED_SUPPLY += _geniPrinciple;
 
         emit NewGeniusMiner(msg.sender, _geniPrinciple);
@@ -403,8 +403,7 @@ contract Genius is ERC20, ERC20Burnable, Utilities {
         _summarizeGeniusDay();
         _updateCurrentMintSummary();
 
-        legacyGeni.safeTransferFrom(msg.sender, address(0), _legacyGeni);
-
+        // Truncate legacy genius (10^18 p) to genius (10^9 p)
         uint256 geniusPrinciple = _legacyGeni / GENIUS_PRECISION;
 
         uint256 rewardShares = _calculateRewardShares(
@@ -426,6 +425,13 @@ contract Genius is ERC20, ERC20Burnable, Utilities {
         });
 
         minerStore[msg.sender].push(miner);
+
+        // TODO fix, change to hardcoded dead address
+        legacyGeni.safeTransferFrom(msg.sender, dead, _legacyGeni);
+
+        // TODO: check if this is correct for this for mint miner func
+        TOTAL_SUPPLY -= geniusPrinciple;
+        BURNED_SUPPLY += geniusPrinciple;
     }
 
     //Release shares function

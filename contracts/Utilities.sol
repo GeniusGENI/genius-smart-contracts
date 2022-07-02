@@ -36,10 +36,14 @@ contract Utilities {
     uint256 internal constant PHI_PRECISION = 1000000000000000000000;
 
     // TODO: LAUNCH TIMESTAMP HAS TO BE UDPATED FOR MAINNET DEPLOYMENT
-    uint256 public constant LAUNCH_TIMESTAMP = 1656233899;
+    // TODO make constant for deployment
+    uint256 public LAUNCH_TIMESTAMP = 1656233899;
+
+    address public dead = 0x000000000000000000000000000000000000dEaD;
 
     uint256 public GENIUS_DAY;
     uint256 public BURNED_SUPPLY;
+    uint256 public TOTAL_SUPPLY;
     uint256 public RESERVED_SUPPLY = 240000000000;
     uint256 public SIMPLE_SHARES;
     uint256 public SIMPLE_SHARES_NEXT;
@@ -49,9 +53,7 @@ contract Utilities {
 
     uint256 internal DAILY_PENALTIES;
 
-    // TODO: 10^9 precision
-    uint256 internal SHARE_RATE_PRECISION = 100;
-    uint256 internal SHARE_RATE = 261803;
+    uint256 internal SHARE_RATE = 2618030000000;
 
     uint256 internal GENIUS_PRECISION = 1000000000;
 
@@ -59,6 +61,9 @@ contract Utilities {
     bytes32 public immutable MERKLE_ROOT =
         0xcad71776a60b1a4ca80bfa5452bfc50beeb645b7f64e97f5c464ef45a41d548d;
 
+    // TODO DELETE FOR DEPLOYMENT
+    bytes32 public immutable MERKLE_TEST_ROOT =
+        0x95d98fab589ca5f481ae3b4ec76d983a8f881d919fbab6983ca5d74fa90d5dc0;
     /* ~ Variables ~ */
     // Origin Address Wallet
     address originAccountPrivileged;
