@@ -10,4 +10,5 @@ artifacts
 
 scripts/
 test/
-\n
+*.swp
+*.swo
