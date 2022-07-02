@@ -436,7 +436,6 @@ contract GeniusMock is ERC20, ERC20Burnable, Utilities {
 
         legacyGeni.safeTransferFrom(msg.sender, dead, _legacyGeni);
 
-        TOTAL_SUPPLY -= geniusPrinciple;
         BURNED_SUPPLY += geniusPrinciple;
 
         emit NewGeniusMiner(msg.sender, geniusPrinciple);

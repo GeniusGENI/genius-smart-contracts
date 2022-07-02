@@ -430,7 +430,6 @@ contract Genius is ERC20, ERC20Burnable, Utilities {
         legacyGeni.safeTransferFrom(msg.sender, dead, _legacyGeni);
 
         // TODO: check if this is correct for this for mint miner func
-        TOTAL_SUPPLY -= geniusPrinciple;
         BURNED_SUPPLY += geniusPrinciple;
     }
 
