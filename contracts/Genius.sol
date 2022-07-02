@@ -24,22 +24,20 @@ contract Genius is ERC20, ERC20Burnable {
     // legacy genius token
     ERC20 legacyGeni;
     // current genius day
-    uint256 public GENIUS_DAY;
-    uint256 public BURNED_SUPPLY;
-    uint256 public RESERVED_SUPPLY = 240000000000;
-    uint256 public SIMPLE_SHARES;
-    uint256 public SIMPLE_SHARES_NEXT;
-    uint256 public ADV_SHARES;
-    uint256 public ADV_SHARES_NEXT;
+    uint256 public _geniusDay;
+    uint256 public _burnedSupply;
+    uint256 public _simpleShares;
+    uint256 public _simpleSharesNext;
+    uint256 public _advShares;
+    uint256 public _advSharesNext;
     uint256 public PENALTY_COUNTER;
-
     uint256 internal DAILY_PENALTIES;
 
     // TODO: would the share rate, as it increments, ever need more precision?
     uint256 internal SHARE_RATE_PRECISION = 100;
     uint256 internal SHARE_RATE = 261803;
 
-    uint256 internal GENIUS_PRECISION = 1000000000;
+    uint256 public immutable GENIUS_PRECISION = 1000000000;
 
     /** PHI Constants
      * @notice all of the above constants (PHI & GENIUS_RATIO) have 21 decimals of precision
@@ -325,6 +323,10 @@ contract Genius is ERC20, ERC20Burnable {
         return (block.timestamp - LAUNCH_TIMESTAMP) / 1 days;
     }
 
+    function reservedSupply() internal view returns (uint256) {
+        return totalSupply();
+    }
+
     function isAuctionActive(address owner, uint256 _auctionId)
         public
         view
@@ -386,18 +388,18 @@ contract Genius is ERC20, ERC20Burnable {
     function _summarizeGeniusDay() public returns (uint256 currentGeniusDay) {
         // THIS SHOULD BE INTERNAL, PUBLIC FOR TESTING
         uint256 currentGeniusDay = _currentGeniusDay();
-        uint256 geniusDay = GENIUS_DAY; // we keep track of this to save gas
+        uint256 geniusDay = _geniusDay; // we keep track of this to save gas
         if (currentGeniusDay > geniusDay) {
             uint256 daysAhead = currentGeniusDay - geniusDay;
             for (uint256 i = 1; i <= daysAhead; i++) {
-                uint256 newInflation = (RESERVED_SUPPLY * 11525) / 99999 / 1000;
-                BURNED_SUPPLY += newInflation;
+                uint256 newInflation = (reservedSupply() * 11525) / 99999 / 1000;
+                _burnedSupply += newInflation;
                 GeniusDaySummaryStore
                     memory geniusDaySummary = GeniusDaySummaryStore({
                         newInflation: newInflation,
                         redistribution: DAILY_PENALTIES,
-                        simpleShares: SIMPLE_SHARES,
-                        advShares: ADV_SHARES
+                        simpleShares: _simpleShares,
+                        advShares: _advShares
                     });
                 geniusDaySummaryStore[geniusDay] = geniusDaySummary;
                 DAILY_PENALTIES = 0; // NEED TO DECIDE IF WE DO THIS HERE OR AT OUTSIDE OF LOOP
@@ -417,18 +419,18 @@ contract Genius is ERC20, ERC20Burnable {
                 }
                 geniusDay++; // we increment this instead of global to save gas
             }
-            if (ADV_SHARES_NEXT != 0) {
-                ADV_SHARES += ADV_SHARES_NEXT;
-                ADV_SHARES_NEXT = 0;
+            if (_advSharesNext != 0) {
+                _advShares += _advSharesNext;
+                _advSharesNext = 0;
             }
-            if (SIMPLE_SHARES_NEXT != 0) {
-                SIMPLE_SHARES += SIMPLE_SHARES_NEXT;
-                SIMPLE_SHARES_NEXT = 0;
+            if (_simpleSharesNext != 0) {
+                _simpleShares += _simpleSharesNext;
+                _simpleSharesNext = 0;
             }
             // if(DAILY_PENALTIES != 0) {
             //   DAILY_PENALTIES = 0;
             // }
-            GENIUS_DAY = currentGeniusDay;
+            _geniusDay = currentGeniusDay;
             return currentGeniusDay;
         } else {
             return currentGeniusDay;
@@ -456,12 +458,18 @@ contract Genius is ERC20, ERC20Burnable {
         uint balance = balanceOf(msg.sender);
         require(balance > 0, "user balance is 0");
         transfer(balance, address(0));
-        BURNED_SUPPLY += balance;
+        _burnedSupply += balance;
 
         for(uint i; i < minerStore[msg.sender].length; i++){
             minerStore[msg.sender][i].exodus = true;
         }
      }
+
+    /**
+    *
+    */
+    function hexodus()
+    
 
 
     /**
@@ -555,7 +563,7 @@ contract Genius is ERC20, ERC20Burnable {
         ERC20Burnable(address(this)).burnFrom(msg.sender, _geniPrinciple);
 
         TOTAL_SUPPLY -= _geniPrinciple;
-        BURNED_SUPPLY += _geniPrinciple;
+        _burnedSupply += _geniPrinciple;
 
         emit NewGeniusMiner(msg.sender, _geniPrinciple);
     }
