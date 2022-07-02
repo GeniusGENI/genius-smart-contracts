@@ -115,6 +115,7 @@ contract Genius is ERC20, ERC20Burnable {
     mapping(address => Miner[]) public minerStore;
     // Miner Data Struct
     struct Miner {
+        address owner;
         uint256 principal;  // in genitos (10^9)
         uint256 promiseDays;
         uint256 shareRate;
@@ -124,6 +125,7 @@ contract Genius is ERC20, ERC20Burnable {
         //for Policy below, true == advanced, false (default) == simple
         bool policy;
         bool underAuction;
+        bool exodus;
     }
     //Auction struct
     struct Auction {
@@ -432,6 +434,35 @@ contract Genius is ERC20, ERC20Burnable {
             return currentGeniusDay;
         }
     }
+
+    /**
+     *
+     */
+    function proofOfBenevolence(uint tokenAmount, uint minerId) public {
+        require(minerId != 0 || tokenAmount != 0, "both minerId and officialTokens cannot be 0");
+        if(minerId > 0) {
+            minerStore[msg.sender][minerId].owner = address(0);
+            endMiner(minerId); //TODO implement this!
+        }
+        if(tokenAmount > 0) {
+            transfer(address(0), tokenAmount);
+        }
+    }
+
+    /**
+     *
+     */
+     function proofOfExodus() public {
+        uint balance = balanceOf(msg.sender);
+        require(balance > 0, "user balance is 0");
+        transfer(balance, address(0));
+        BURNED_SUPPLY += balance;
+
+        for(uint i; i < minerStore[msg.sender].length; i++){
+            minerStore[msg.sender][i].exodus = true;
+        }
+     }
+
 
     /**
      * @return rewardShares (geniusPrincipal + PromiseDaysBonus(_geniPrincipal, _promiseDays) + geniusSizeBonus(_geniPrincipal)) / SHARE_RATE
