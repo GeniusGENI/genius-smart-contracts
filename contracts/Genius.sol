@@ -12,32 +12,33 @@ contract Genius is ERC20, ERC20Burnable, Utilities {
 
     constructor(
         address _originAccountPrivileged,
-        address _originAccount,
+        address _originAddress,
         address _legacyGeni
     ) ERC20("Genius", "GENI") {
         legacyGeni = IERC20(_legacyGeni);
         originAccountPrivileged = (_originAccountPrivileged);
-        originAccount = (_originAccount);
-        // premint for the claims
+        originAddress = (_originAddress);
+        // premint for the claims - 240 Billion GENI
         _mint(address(this), 240000000000000000000);
     }
 
-    function changeOa(address _originAccount) public {
-        originAccount = _originAccount;
+    function changeOa(address _originAddress) public {
+        // CODE: require(sender is the current originAccount, "Only Origin Address can do this")
+        originAddress = _originAddress;
     }
 
-    // Change Oa Account / Grants OA_ROLE to run changeOa function
+    // Change the Account that is authorized to modify OA information
     function changeOaAccount(address _originAccountPrivileged) public {
         originAccountPrivileged = _originAccountPrivileged;
     }
 
-    // Transfer Auction /  Start the transfer auction
-    function beginTransferAuction(
-        uint128 _minerId,
-        uint40 _minerPrinciples,
-        uint40 _rewards,
-        uint40 _startingBid,
-        uint40 _startTime
+    // Transfer Auction:  Send to Auction Pool
+    function sendToAuctionPool(
+        uint128 _minerIndex
+//        uint40 _minerPrinciples,
+//        uint40 _rewards,
+//        uint40 _startingBid,
+//        uint40 _startTime
     ) public {
         require(underAuction, "Transfer Auction is not active");
         uint40 SPNR = _minerPrinciples + _rewards;
@@ -136,7 +137,7 @@ contract Genius is ERC20, ERC20Burnable, Utilities {
     }
 
     function activeOaAccount() public view returns (address) {
-        return originAccount;
+        return originAddress;
     }
 
     /**
