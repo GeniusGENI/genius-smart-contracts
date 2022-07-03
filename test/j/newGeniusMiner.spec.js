@@ -37,11 +37,13 @@ const deployContract = async (contract, params) => {
 
 const deployContracts = async (deployer, alice) => {
   const genius = await deployContract("Genius", [deployer, deployer, deployer]);
+  const latestBlock = await hre.ethers.provider.getBlock("latest");
   const geniusMock = await deployContract("GeniusMock", [
     deployer,
     deployer,
     deployer,
     alice,
+    latestBlock.timestamp,
   ]);
 
   return { genius, geniusMock };
@@ -162,7 +164,25 @@ describe("mintGeniusMiner", async () => {
       )
     ).to.equal(966.306834308);
   });
-  it("Should create and store the new miner correctly", async () => {});
+  it("Should create and store the new miner correctly", async () => {
+    await geniusMock
+      .connect(alice)
+      .approve(
+        geniusMock.address,
+        ethers.utils.parseUnits((100000).toString(), 9)
+      );
+
+    await geniusMock
+      .connect(alice)
+      .newGeniusMiner(ethers.utils.parseUnits((100000).toString(), 9), 0, 500);
+
+    const miner = await geniusMock.getGeniusMiners(alice.address);
+
+    expect(formatGenius(miner[0].rewardShares)).to.equal(51.291229673);
+    expect(formatGenius(miner[0].principal)).to.equal(100000);
+    // TODO start day correct?
+    expect(miner[0].promiseDays).to.equal(500);
+  });
   it("Should burn input genius tokens, update the burned supply and total supply", async () => {
     await geniusMock
       .connect(alice)
@@ -170,14 +190,15 @@ describe("mintGeniusMiner", async () => {
         geniusMock.address,
         ethers.utils.parseUnits((10000000).toString(), 9)
       );
+
     await geniusMock
       .connect(alice)
       .newGeniusMiner(ethers.utils.parseUnits((10).toString(), 9), 0, 90);
 
-    expect(formatGenius(await geniusMock.callStatic.BURNED_SUPPLY())).to.equal(
+    expect(formatGenius(await geniusMock.callStatic.burnedSupply())).to.equal(
       10
     );
-    expect(formatGenius(await geniusMock.callStatic.TOTAL_SUPPLY())).to.equal(
+    expect(formatGenius(await geniusMock.callStatic._totalSupply())).to.equal(
       239999999990
     );
   });

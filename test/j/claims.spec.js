@@ -14,11 +14,13 @@ const deployContract = async (contract, params) => {
 
 const deployContracts = async (deployer, alice) => {
   const genius = await deployContract("Genius", [deployer, deployer, deployer]);
+  const latestBlock = await hre.ethers.provider.getBlock("latest");
   const geniusMock = await deployContract("GeniusMock", [
     deployer,
     deployer,
     deployer,
     alice,
+    latestBlock.timestamp,
   ]);
 
   return { genius, geniusMock };
@@ -92,7 +94,6 @@ describe("Claims tests", async () => {
   it("Should verify ability to claim on chain, and then claim", async () => {
     const { leaf, address, amount } = randomAddress(data);
     const proof = tree.getHexProof(leaf);
-    console.log(address)
     expect(await genius.canClaim(address, amount, proof)).to.equal(true);
 
     await genius.claimGenius(address, amount, proof);
