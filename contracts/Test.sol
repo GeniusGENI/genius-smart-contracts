@@ -1,16 +1,13 @@
 pragma solidity ^0.8.4;
 
-contract Test{
-
+contract Test {
     struct TestStruct {
         address owner;
-        uint balance;
-        uint number;
+        uint256 balance;
+        uint256 number;
     }
 
-    mapping(uint => TestStruct[]) public testMapping;
-    
-    constructor () {
-        
-    }
-} 
+    mapping(uint256 => TestStruct[]) public testMapping;
+
+    constructor() {}
+}

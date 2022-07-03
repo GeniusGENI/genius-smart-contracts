@@ -242,7 +242,7 @@ contract GeniusMock is ERC20, ERC20Burnable, Utilities {
                 geniusDaySummaryStore[geniusDay] = geniusDaySummary;
                 _dailyPenalties = 0; // NEED TO DECIDE IF WE DO THIS HERE OR AT OUTSIDE OF LOOP
                 if (i % 90 == 0) {
-                    penaltyCounter /= PHI;
+                    _penaltyCounter /= PHI;
                 }
                 _mint(msg.sender, 10000 * GENIUS_PRECISION);
                 if (geniusDay % 1000 == 0) {
@@ -371,7 +371,7 @@ contract GeniusMock is ERC20, ERC20Burnable, Utilities {
         ERC20Burnable(address(this)).burnFrom(msg.sender, _geniPrinciple);
 
         _totalSupply -= _geniPrinciple;
-        burnedSupply += _geniPrinciple;
+        _burnedSupply += _geniPrinciple;
 
         emit NewGeniusMiner(msg.sender, _geniPrinciple);
     }
@@ -441,7 +441,7 @@ contract GeniusMock is ERC20, ERC20Burnable, Utilities {
 
         legacyGeni.transferFrom(msg.sender, dead, _legacyGeni);
 
-        burnedSupply += geniusPrinciple;
+        _burnedSupply += geniusPrinciple;
 
         emit NewGeniusMiner(msg.sender, geniusPrinciple);
     }
