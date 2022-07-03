@@ -220,35 +220,36 @@ contract Genius is ERC20, ERC20Burnable, Utilities {
         // THIS SHOULD BE INTERNAL, PUBLIC FOR TESTING
         uint256 currentGeniusDay = _currentGeniusDay();
         uint256 geniusDay = _geniusDay; // we keep track of this to save gas
-        if (currentGeniusDay > geniusDay) {
+        if (currentGeniusDay > geniusDay && currentGeniusDay > 1) {   
             uint256 daysAhead = currentGeniusDay - geniusDay;
             for (uint256 i = 1; i <= daysAhead; i++) {
-                uint256 newInflation = (reservedSupply() * 11525) /
-                    99999 /
-                    1000;
-                _burnedSupply += newInflation;
-                GeniusDaySummaryStore
-                    memory geniusDaySummary = GeniusDaySummaryStore({
+                if(geniusDay > 1) {
+                    uint256 newInflation = (reservedSupply() * 11525) / 99999 / 1000;
+                    _burnedSupply += newInflation;
+                    GeniusDaySummaryStore memory geniusDaySummary = GeniusDaySummaryStore({
                         newInflation: newInflation,
                         redistribution: _dailyPenalties,
                         simpleShares: _simpleShares,
                         advShares: _advShares
                     });
-                geniusDaySummaryStore[geniusDay] = geniusDaySummary;
-                _dailyPenalties = 0; // NEED TO DECIDE IF WE DO THIS HERE OR AT OUTSIDE OF LOOP
-                if (i % 90 == 0) {
-                    _penaltyCounter /= PHI;
-                }
-                _mint(msg.sender, 10000 * GENIUS_PRECISION);
-                if (geniusDay % 1000 == 0) {
-                    // summarizeThousandDays(geniusDay);
-                    // summarizeHundredDays(geniusDay);
-                    // summarizeTenDays(geniusDay);
-                } else if (geniusDay % 100 == 0) {
-                    // summarizeHundredDays(geniusDay);
-                    // summarizeTenDays(geniusDay);
-                } else if (geniusDay % 10 == 0) {
-                    // summarizeTenDays(geniusDay);
+                    geniusDaySummaryStore[geniusDay] = geniusDaySummary;
+                    if(_dailyPenalties != 0) {
+                        _dailyPenalties = 0; // NEED TO DECIDE IF WE DO THIS HERE OR AT OUTSIDE OF LOOP
+                    }
+                    if (i % 90 == 0) {
+                        _penaltyCounter /= PHI;
+                    }
+                    _mint(msg.sender, 10000 * GENIUS_PRECISION);
+                    if (geniusDay % 1000 == 0) {
+                        // summarizeThousandDays(geniusDay);
+                        // summarizeHundredDays(geniusDay);
+                        // summarizeTenDays(geniusDay);
+                    } else if (geniusDay % 100 == 0) {
+                        // summarizeHundredDays(geniusDay);
+                        // summarizeTenDays(geniusDay);
+                    } else if (geniusDay % 10 == 0) {
+                        // summarizeTenDays(geniusDay);
+                    }
                 }
                 geniusDay++; // we increment this instead of global to save gas
             }
@@ -260,14 +261,32 @@ contract Genius is ERC20, ERC20Burnable, Utilities {
                 _simpleShares += _simpleSharesNext;
                 _simpleSharesNext = 0;
             }
-            // if(_dailyPenalties != 0) {
-            //   _dailyPenalties = 0;
-            // }
             _geniusDay = currentGeniusDay;
             return currentGeniusDay;
         } else {
             return currentGeniusDay;
         }
+    }
+
+    /**
+     *
+     */
+    function summarize10Days() internal {
+
+    }
+
+    /** 
+     *
+     */
+    function summarize100Days() internal {
+
+    }
+    
+    /**
+     *
+     */
+    function summarize1000Days() internal {
+
     }
 
     /**
