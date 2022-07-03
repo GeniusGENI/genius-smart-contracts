@@ -154,7 +154,7 @@ contract Genius is ERC20, ERC20Burnable, Utilities {
     }
 
     function reservedSupply() internal view returns (uint256) {
-        return totalSupply();
+        return totalSupply() + _burnedSupply;
     }
 
     function isAuctionActive(address owner, uint256 _auctionId)
