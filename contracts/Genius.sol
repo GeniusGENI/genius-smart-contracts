@@ -211,11 +211,6 @@ contract Genius is ERC20, ERC20Burnable, Utilities {
             MerkleProof.verify(merkleProof, MERKLE_ROOT, node);
     }
 
-    // TODO reservedSupply should be a utility function that always returns a calculated value (this is in the tech spec)
-    function reservedSupply() internal returns (uint256 supply) {
-        supply = 0;
-    }
-
     /**
      * @dev Summarize any prior individual day that has not already been summarized.
      * @return currentGeniusDay current Genius Day
@@ -277,7 +272,7 @@ contract Genius is ERC20, ERC20Burnable, Utilities {
 
     /**
      *
-     */
+     TODO FIX usage of miner ID
     function proofOfBenevolence(uint tokenAmount, uint minerId) public {
         require(minerId != 0 || tokenAmount != 0, "both minerId and tokenAmount cannot be 0");
         if(minerId > 0) {
@@ -288,10 +283,12 @@ contract Genius is ERC20, ERC20Burnable, Utilities {
             transfer(address(0), tokenAmount);
         }
     }
+     */
+
+    function endMiner() internal view {}
 
     /**
      *
-     */
      function proofOfExodus() public {
         uint balance = balanceOf(msg.sender);
         require(balance > 0, "user balance is 0");
@@ -302,14 +299,13 @@ contract Genius is ERC20, ERC20Burnable, Utilities {
             minerStore[msg.sender][i].exodus = true;
         }
      }
+     */
 
     /**
      *
      */
-    function hexodus() public {
+    function hexodus() public {}
 
-    }
-    
     /**
      * @return rewardShares (geniusPrincipal + PromiseDaysBonus(_geniPrincipal, _promiseDays) + geniusSizeBonus(_geniPrincipal)) / SHARE_RATE
      */
