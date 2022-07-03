@@ -11,32 +11,32 @@ contract GeniusMock is ERC20, ERC20Burnable, Utilities {
     using SafeERC20 for IERC20;
 
     constructor(
-        address _originAccountPrivileged,
-        address _originAccount,
+        address _originAddressPrivileged,
+        address _originAddress,
         address _legacyGeni,
         address _alice,
         uint256 launchDay
     ) ERC20("Genius", "GENI") {
         legacyGeni = ERC20(_legacyGeni);
-        originAccountPrivileged = (_originAccountPrivileged);
-        originAccount = (_originAccount);
+        originAddressPrivileged = (_originAddressPrivileged);
+        originAddress = (_originAddress);
         // premint for the claims
         _mint(address(this), 240000000000000000000);
         /**
          * @notice MOCK
          */
         _mint(_alice, 100000000000000);
-        TOTAL_SUPPLY += 240000000000000000000;
+        _totalSupply += 240000000000000000000;
         LAUNCH_TIMESTAMP = launchDay;
     }
 
-    function changeOa(address _originAccount) public {
-        originAccount = _originAccount;
+    function changeOa(address _originAddress) public {
+        originAddress = _originAddress;
     }
 
     // Change Oa Account / Grants OA_ROLE to run changeOa function
-    function changeOaAccount(address _originAccountPrivileged) public {
-        originAccountPrivileged = _originAccountPrivileged;
+    function changeOaAccount(address _originAddressPrivileged) public {
+        originAddressPrivileged = _originAddressPrivileged;
     }
 
     // Transfer Auction /  Start the transfer auction
@@ -139,11 +139,11 @@ contract GeniusMock is ERC20, ERC20Burnable, Utilities {
 
     // Returns the Active Oa
     function activeOaAccountPrivileged() public view returns (address) {
-        return originAccountPrivileged;
+        return originAddressPrivileged;
     }
 
     function activeOaAccount() public view returns (address) {
-        return originAccount;
+        return originAddress;
     }
 
     function isAuctionActive(address owner, uint256 _auctionId)
@@ -212,6 +212,11 @@ contract GeniusMock is ERC20, ERC20Burnable, Utilities {
             MerkleProof.verify(merkleProof, MERKLE_TEST_ROOT, node);
     }
 
+    // TODO reservedSupply should be a utility function that always returns a calculated value (this is in the tech spec)
+    function reservedSupply() internal returns (uint256 supply) {
+        supply = 0;
+    }
+
     /**
      * @dev Summarize any prior individual day that has not already been summarized.
      * @return currentGeniusDay current Genius Day
@@ -219,23 +224,25 @@ contract GeniusMock is ERC20, ERC20Burnable, Utilities {
     function _summarizeGeniusDay() public returns (uint256 currentGeniusDay) {
         // THIS SHOULD BE INTERNAL, PUBLIC FOR TESTING
         uint256 currentGeniusDay = _currentGeniusDay();
-        uint256 geniusDay = GENIUS_DAY; // we keep track of this to save gas
+        uint256 geniusDay = geniusDay; // we keep track of this to save gas
         if (currentGeniusDay > geniusDay) {
             uint256 daysAhead = currentGeniusDay - geniusDay;
             for (uint256 i = 1; i <= daysAhead; i++) {
-                uint256 newInflation = (RESERVED_SUPPLY * 11525) / 99999 / 1000;
-                BURNED_SUPPLY += newInflation;
+                uint256 newInflation = (reservedSupply() * 11525) /
+                    99999 /
+                    1000;
+                burnedSupply += newInflation;
                 GeniusDaySummaryStore
                     memory geniusDaySummary = GeniusDaySummaryStore({
                         newInflation: newInflation,
-                        redistribution: DAILY_PENALTIES,
-                        simpleShares: SIMPLE_SHARES,
-                        advShares: ADV_SHARES
+                        redistribution: dailyPenalties,
+                        simpleShares: simpleShares,
+                        advShares: advShares
                     });
                 geniusDaySummaryStore[geniusDay] = geniusDaySummary;
-                DAILY_PENALTIES = 0; // NEED TO DECIDE IF WE DO THIS HERE OR AT OUTSIDE OF LOOP
+                dailyPenalties = 0; // NEED TO DECIDE IF WE DO THIS HERE OR AT OUTSIDE OF LOOP
                 if (i % 90 == 0) {
-                    PENALTY_COUNTER /= PHI;
+                    penaltyCounter /= PHI;
                 }
                 _mint(msg.sender, 10000 * GENIUS_PRECISION);
                 if (geniusDay % 1000 == 0) {
@@ -250,18 +257,18 @@ contract GeniusMock is ERC20, ERC20Burnable, Utilities {
                 }
                 geniusDay++; // we increment this instead of global to save gas
             }
-            if (ADV_SHARES_NEXT != 0) {
-                ADV_SHARES += ADV_SHARES_NEXT;
-                ADV_SHARES_NEXT = 0;
+            if (advSharesNext != 0) {
+                advShares += advSharesNext;
+                advSharesNext = 0;
             }
-            if (SIMPLE_SHARES_NEXT != 0) {
-                SIMPLE_SHARES += SIMPLE_SHARES_NEXT;
-                SIMPLE_SHARES_NEXT = 0;
+            if (simpleSharesNext != 0) {
+                simpleShares += simpleSharesNext;
+                simpleSharesNext = 0;
             }
-            // if(DAILY_PENALTIES != 0) {
-            //   DAILY_PENALTIES = 0;
+            // if(dailyPenalties != 0) {
+            //   dailyPenalties = 0;
             // }
-            GENIUS_DAY = currentGeniusDay;
+            geniusDay = currentGeniusDay;
             return currentGeniusDay;
         } else {
             return currentGeniusDay;
@@ -363,8 +370,8 @@ contract GeniusMock is ERC20, ERC20Burnable, Utilities {
 
         ERC20Burnable(address(this)).burnFrom(msg.sender, _geniPrinciple);
 
-        TOTAL_SUPPLY -= _geniPrinciple;
-        BURNED_SUPPLY += _geniPrinciple;
+        _totalSupply -= _geniPrinciple;
+        burnedSupply += _geniPrinciple;
 
         emit NewGeniusMiner(msg.sender, _geniPrinciple);
     }
@@ -434,7 +441,7 @@ contract GeniusMock is ERC20, ERC20Burnable, Utilities {
 
         legacyGeni.transferFrom(msg.sender, dead, _legacyGeni);
 
-        BURNED_SUPPLY += geniusPrinciple;
+        burnedSupply += geniusPrinciple;
 
         emit NewGeniusMiner(msg.sender, geniusPrinciple);
     }

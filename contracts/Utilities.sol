@@ -40,48 +40,46 @@ contract Utilities {
     // TODO make constant for deployment
     uint256 public LAUNCH_TIMESTAMP = 1656233899;
 
-    address public dead = 0x000000000000000000000000000000000000dEaD;
+    address public constant dead = 0x000000000000000000000000000000000000dEaD;
 
-    uint256 public GENIUS_DAY;
-    uint256 public BURNED_SUPPLY;
-    uint256 public TOTAL_SUPPLY;
-    uint256 public RESERVED_SUPPLY = 240000000000;
-    uint256 public SIMPLE_SHARES;
-    uint256 public SIMPLE_SHARES_NEXT;
-    uint256 public ADV_SHARES;
-    uint256 public ADV_SHARES_NEXT;
-    uint256 public PENALTY_COUNTER;
+    uint256 internal constant SHARE_RATE = 2618030000000;
 
-    uint256 internal DAILY_PENALTIES;
-
-    uint256 internal SHARE_RATE = 2618030000000;
-
-    uint256 internal GENIUS_PRECISION = 1000000000;
+    uint256 internal constant GENIUS_PRECISION = 1000000000;
 
     // claims root for airdrop
-    bytes32 public immutable MERKLE_ROOT =
+    bytes32 public constant MERKLE_ROOT =
         0xcad71776a60b1a4ca80bfa5452bfc50beeb645b7f64e97f5c464ef45a41d548d;
 
     // TODO DELETE FOR DEPLOYMENT
-    bytes32 public immutable MERKLE_TEST_ROOT =
+    bytes32 public constant MERKLE_TEST_ROOT =
         0x95d98fab589ca5f481ae3b4ec76d983a8f881d919fbab6983ca5d74fa90d5dc0;
     /* ~ Variables ~ */
-    // Origin Address Wallet
-    address originAccountPrivileged;
-    address originAccount;
 
+    uint256 public geniusDay;
+    uint256 public burnedSupply;
+    uint256 public _totalSupply;
+    // reservedSupply should be a utility function that always returns a calculated value (this is in the tech spec)
+    // uint256 public RESERVED_SUPPLY = 240000000000;
+    uint256 public simpleShares;
+    uint256 public simpleSharesNext;
+    uint256 public advShares;
+    uint256 public advSharesNext;
+    uint256 public penaltyCounter;
+    // TODO daily penalties are a calculated value depending on the miner.
+    uint256 public dailyPenalties;
+
+    // Origin Address Wallet
+    address originAddressPrivileged;
+    address originAddress;
+
+    // TODO refactor, these are all the same values? Where are they necessary?
     uint256 public totalReturns;
     uint256 public sharesTotalNext = 1000000000000000000000;
     uint256 public sharesTotal = 1000000000000000000000;
-    uint256 public advancedSharesNext = 1000000000000000000000;
-    uint256 public advancedShares = 1000000000000000000000;
     uint256 public advancedPrincipalNext = 1000000000000000000000;
     uint256 public advancedPrincipal = 1000000000000000000000;
-    uint256 public simpleSharesNext = 1000000000000000000000;
-    uint256 public simpleShares = 1000000000000000000000;
     uint256 public simplePrincipalNext = 1000000000000000000000;
     uint256 public simplePrincipal = 1000000000000000000000;
-    uint256 public currentNumberMinerID = 0;
 
     bool public underAuction;
     bool public transferAuctionStatus;
@@ -95,6 +93,8 @@ contract Utilities {
     mapping(uint256 => GeniusDaySummaryStore) public geniusDaySummaryStore;
 
     /* ~ DATA STRUCTS ~ */
+    // TODO daily penalties are a calculated value depending on the miner.
+    // TODO miner ID?
     struct Miner {
         uint256 principal; // in genitos (10^9)
         uint256 promiseDays;

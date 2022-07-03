@@ -195,10 +195,10 @@ describe("mintGeniusMiner", async () => {
       .connect(alice)
       .newGeniusMiner(ethers.utils.parseUnits((10).toString(), 9), 0, 90);
 
-    expect(formatGenius(await geniusMock.callStatic.BURNED_SUPPLY())).to.equal(
+    expect(formatGenius(await geniusMock.callStatic.burnedSupply())).to.equal(
       10
     );
-    expect(formatGenius(await geniusMock.callStatic.TOTAL_SUPPLY())).to.equal(
+    expect(formatGenius(await geniusMock.callStatic._totalSupply())).to.equal(
       239999999990
     );
   });
