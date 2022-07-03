@@ -220,10 +220,10 @@ contract Genius is ERC20, ERC20Burnable, Utilities {
         // THIS SHOULD BE INTERNAL, PUBLIC FOR TESTING
         uint256 currentGeniusDay = _currentGeniusDay();
         uint256 geniusDay = _geniusDay; // we keep track of this to save gas
-        if (currentGeniusDay > geniusDay && currentGeniusDay > 1) {   
+        if (currentGeniusDay > geniusDay) {   
             uint256 daysAhead = currentGeniusDay - geniusDay;
             for (uint256 i = 1; i <= daysAhead; i++) {
-                if(geniusDay > 1) {
+                if(geniusDay > 0) {
                     uint256 newInflation = (reservedSupply() * 11525) / 99999 / 1000;
                     _burnedSupply += newInflation;
                     GeniusDaySummaryStore memory geniusDaySummary = GeniusDaySummaryStore({
