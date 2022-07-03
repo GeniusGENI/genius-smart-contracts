@@ -224,23 +224,23 @@ contract GeniusMock is ERC20, ERC20Burnable, Utilities {
     function _summarizeGeniusDay() public returns (uint256 currentGeniusDay) {
         // THIS SHOULD BE INTERNAL, PUBLIC FOR TESTING
         uint256 currentGeniusDay = _currentGeniusDay();
-        uint256 geniusDay = geniusDay; // we keep track of this to save gas
+        uint256 geniusDay = _geniusDay; // we keep track of this to save gas
         if (currentGeniusDay > geniusDay) {
             uint256 daysAhead = currentGeniusDay - geniusDay;
             for (uint256 i = 1; i <= daysAhead; i++) {
                 uint256 newInflation = (reservedSupply() * 11525) /
                     99999 /
                     1000;
-                burnedSupply += newInflation;
+                _burnedSupply += newInflation;
                 GeniusDaySummaryStore
                     memory geniusDaySummary = GeniusDaySummaryStore({
                         newInflation: newInflation,
-                        redistribution: dailyPenalties,
-                        simpleShares: simpleShares,
-                        advShares: advShares
+                        redistribution: _dailyPenalties,
+                        simpleShares: _simpleShares,
+                        advShares: _advShares
                     });
                 geniusDaySummaryStore[geniusDay] = geniusDaySummary;
-                dailyPenalties = 0; // NEED TO DECIDE IF WE DO THIS HERE OR AT OUTSIDE OF LOOP
+                _dailyPenalties = 0; // NEED TO DECIDE IF WE DO THIS HERE OR AT OUTSIDE OF LOOP
                 if (i % 90 == 0) {
                     penaltyCounter /= PHI;
                 }
@@ -257,18 +257,18 @@ contract GeniusMock is ERC20, ERC20Burnable, Utilities {
                 }
                 geniusDay++; // we increment this instead of global to save gas
             }
-            if (advSharesNext != 0) {
-                advShares += advSharesNext;
-                advSharesNext = 0;
+            if (_advSharesNext != 0) {
+                _advShares += _advSharesNext;
+                _advSharesNext = 0;
             }
-            if (simpleSharesNext != 0) {
-                simpleShares += simpleSharesNext;
-                simpleSharesNext = 0;
+            if (_simpleSharesNext != 0) {
+                _simpleShares += _simpleSharesNext;
+                _simpleSharesNext = 0;
             }
             // if(dailyPenalties != 0) {
             //   dailyPenalties = 0;
             // }
-            geniusDay = currentGeniusDay;
+            _geniusDay = currentGeniusDay;
             return currentGeniusDay;
         } else {
             return currentGeniusDay;

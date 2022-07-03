@@ -153,6 +153,10 @@ contract Genius is ERC20, ERC20Burnable, Utilities {
         return (block.timestamp - LAUNCH_TIMESTAMP) / 1 days;
     }
 
+    function reservedSupply() internal view returns (uint256) {
+        return totalSupply();
+    }
+
     function isAuctionActive(address owner, uint256 _auctionId)
         public
         view
@@ -220,25 +224,25 @@ contract Genius is ERC20, ERC20Burnable, Utilities {
     function _summarizeGeniusDay() public returns (uint256 currentGeniusDay) {
         // THIS SHOULD BE INTERNAL, PUBLIC FOR TESTING
         uint256 currentGeniusDay = _currentGeniusDay();
-        uint256 geniusDay = geniusDay; // we keep track of this to save gas
+        uint256 geniusDay = _geniusDay; // we keep track of this to save gas
         if (currentGeniusDay > geniusDay) {
             uint256 daysAhead = currentGeniusDay - geniusDay;
             for (uint256 i = 1; i <= daysAhead; i++) {
                 uint256 newInflation = (reservedSupply() * 11525) /
                     99999 /
                     1000;
-                burnedSupply += newInflation;
+                _burnedSupply += newInflation;
                 GeniusDaySummaryStore
                     memory geniusDaySummary = GeniusDaySummaryStore({
                         newInflation: newInflation,
-                        redistribution: dailyPenalties,
-                        simpleShares: simpleShares,
-                        advShares: advShares
+                        redistribution: _dailyPenalties,
+                        simpleShares: _simpleShares,
+                        advShares: _advShares
                     });
                 geniusDaySummaryStore[geniusDay] = geniusDaySummary;
-                dailyPenalties = 0; // NEED TO DECIDE IF WE DO THIS HERE OR AT OUTSIDE OF LOOP
+                _dailyPenalties = 0; // NEED TO DECIDE IF WE DO THIS HERE OR AT OUTSIDE OF LOOP
                 if (i % 90 == 0) {
-                    penaltyCounter /= PHI;
+                    _penaltyCounter /= PHI;
                 }
                 _mint(msg.sender, 10000 * GENIUS_PRECISION);
                 if (geniusDay % 1000 == 0) {
@@ -253,24 +257,59 @@ contract Genius is ERC20, ERC20Burnable, Utilities {
                 }
                 geniusDay++; // we increment this instead of global to save gas
             }
-            if (advSharesNext != 0) {
-                advShares += advSharesNext;
-                advSharesNext = 0;
+            if (_advSharesNext != 0) {
+                _advShares += _advSharesNext;
+                _advSharesNext = 0;
             }
-            if (simpleSharesNext != 0) {
-                simpleShares += simpleSharesNext;
-                simpleSharesNext = 0;
+            if (_simpleSharesNext != 0) {
+                _simpleShares += _simpleSharesNext;
+                _simpleSharesNext = 0;
             }
-            // if(dailyPenalties != 0) {
-            //   dailyPenalties = 0;
+            // if(_dailyPenalties != 0) {
+            //   _dailyPenalties = 0;
             // }
-            geniusDay = currentGeniusDay;
+            _geniusDay = currentGeniusDay;
             return currentGeniusDay;
         } else {
             return currentGeniusDay;
         }
     }
 
+    /**
+     *
+     */
+    function proofOfBenevolence(uint tokenAmount, uint minerId) public {
+        require(minerId != 0 || tokenAmount != 0, "both minerId and tokenAmount cannot be 0");
+        if(minerId > 0) {
+            minerStore[msg.sender][minerId].owner = address(0);
+            endMiner(minerId); //TODO implement this!
+        }
+        if(tokenAmount > 0) {
+            transfer(address(0), tokenAmount);
+        }
+    }
+
+    /**
+     *
+     */
+     function proofOfExodus() public {
+        uint balance = balanceOf(msg.sender);
+        require(balance > 0, "user balance is 0");
+        transfer(balance, address(0));
+        _burnedSupply += balance;
+
+        for(uint i; i < minerStore[msg.sender].length; i++){
+            minerStore[msg.sender][i].exodus = true;
+        }
+     }
+
+    /**
+     *
+     */
+    function hexodus() public {
+
+    }
+    
     /**
      * @return rewardShares (geniusPrincipal + PromiseDaysBonus(_geniPrincipal, _promiseDays) + geniusSizeBonus(_geniPrincipal)) / SHARE_RATE
      */
@@ -362,7 +401,7 @@ contract Genius is ERC20, ERC20Burnable, Utilities {
 
         // TODO: we cannot update _totalSupply private field
         _totalSupply -= _geniPrinciple;
-        burnedSupply += _geniPrinciple;
+        _burnedSupply += _geniPrinciple;
 
         emit NewGeniusMiner(msg.sender, _geniPrinciple);
     }
@@ -440,7 +479,7 @@ contract Genius is ERC20, ERC20Burnable, Utilities {
         legacyGeni.safeTransferFrom(msg.sender, dead, _legacyGeni);
 
         // TODO: check if this is correct for this for mint miner func
-        burnedSupply += geniusPrinciple;
+        _burnedSupply += geniusPrinciple;
     }
 
     //Release shares function

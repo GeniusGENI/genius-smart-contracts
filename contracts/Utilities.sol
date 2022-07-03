@@ -55,18 +55,18 @@ contract Utilities {
         0x95d98fab589ca5f481ae3b4ec76d983a8f881d919fbab6983ca5d74fa90d5dc0;
     /* ~ Variables ~ */
 
-    uint256 public geniusDay;
-    uint256 public burnedSupply;
+    uint256 public _geniusDay;
+    uint256 public _burnedSupply;
     uint256 public _totalSupply;
     // reservedSupply should be a utility function that always returns a calculated value (this is in the tech spec)
     // uint256 public RESERVED_SUPPLY = 240000000000;
-    uint256 public simpleShares;
-    uint256 public simpleSharesNext;
-    uint256 public advShares;
-    uint256 public advSharesNext;
-    uint256 public penaltyCounter;
+    uint256 public _simpleShares;
+    uint256 public _simpleSharesNext;
+    uint256 public _advShares;
+    uint256 public _advSharesNext;
+    uint256 public _penaltyCounter;
     // TODO daily penalties are a calculated value depending on the miner.
-    uint256 public dailyPenalties;
+    uint256 public _dailyPenalties;
 
     // Origin Address Wallet
     address originAddressPrivileged;
