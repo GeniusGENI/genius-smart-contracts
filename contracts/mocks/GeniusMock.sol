@@ -3,202 +3,40 @@ pragma solidity ^0.8.4;
 import "@openzeppelin/contracts/token/ERC20/ERC20.sol";
 import "@openzeppelin/contracts/utils/cryptography/MerkleProof.sol";
 import "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
-import "@openzeppelin/contracts/utils/Strings.sol";
 import "@openzeppelin/contracts/token/ERC20/extensions/ERC20Burnable.sol";
+import "../Utilities.sol";
 
-contract GeniusMock is ERC20, ERC20Burnable {
+contract GeniusMock is ERC20, ERC20Burnable, Utilities {
     using SafeERC20 for ERC20;
-    using Strings for uint256;
-    // Origin Address Wallet
-    address originAccountPrivileged;
-    address originAccount;
-    // claim root
-    bytes32 public immutable MERKLE_ROOT =
-        0x95d98fab589ca5f481ae3b4ec76d983a8f881d919fbab6983ca5d74fa90d5dc0;
-    // store of which addresses have claimed
-    mapping(address => bool) public claimed;
-    // GENIUS decimals
-    uint256 public immutable DECIMALS = 9;
-    // launch day timestamp
-    // TODO: LAUNCH TIMESTAMP HAS TO BE UDPATED FOR MAINNET DEPLOYMENT
-    uint256 public immutable LAUNCH_TIMESTAMP = 1656233899;
-    // legacy genius token
-    ERC20 legacyGeni;
-    // current genius day
-    uint256 public GENIUS_DAY;
-    uint256 public BURNED_SUPPLY;
-    uint256 public SIMPLE_SHARES;
-    uint256 public RESERVED_SUPPLY = 240000000000;
-    uint256 public SIMPLE_SHARES_NEXT;
-    uint256 public ADV_SHARES;
-    uint256 public ADV_SHARES_NEXT;
-    uint256 public PENALTY_COUNTER;
-
-    uint256 internal DAILY_PENALTIES;
-
-    // TODO: would the share rate, as it increments, ever need more precision?
-    uint256 internal SHARE_RATE_PRECISION = 100;
-    uint256 internal SHARE_RATE = 261803;
-
-    uint256 internal GENIUS_PRECISION = 1000000000;
-
-    // PHI
-    uint256 internal PHI = 1618033988749895000000;
-    // PHI^-1 = 0.61803398874989484820458683436563811772030917980576
-    uint256 internal PHI_NPOW_1 = 618033988749894900000;
-    // PHI^-2 = 0.38196601125010515179541316563436188227969082019424
-    uint256 internal PHI_NPOW_2 = 381966011250105150000;
-    // PHI^-3 = 0.23606797749978969640917366873127623544061835961153
-    uint256 internal PHI_NPOW_3 = 236067977499789700000;
-    // PHI^-3.5 = 0.18558516575586807029616916594610619486184991016702
-    uint256 internal PHI_NPOW_35 = 185585165755868060000;
-    // PHI^-4 = 0.14589803375031545538623949690308564683907246058271
-    uint256 internal PHI_NPOW_4 = 145898033750315460000;
-    // PHI^-5 = 0.090169943749474241022934171828190588601545899028814
-    uint256 internal PHI_NPOW_5 = 90169943749474240000;
-    // PHI^2 = 2.6180339887498948482045868343656381177203091798058
-    uint256 internal PHI_POW_2 = 2618033988749895000000;
-    // (PHI^-2)^(PHI^2) = 0.080487142517897946254532029503920678775067116764515
-    uint256 internal PHI_SUB_2_POW_PHI_SUB_2 = 80487142517897940000;
-    // PHI^PHI = 2.1784575679375991473725457028712458518070433016933
-    uint256 internal PHI_POW_PHI = 2178457567937599000000;
-    // PHI*(10^-1) = 0.16180339887498948482045868343656381177203091798058
-    uint256 internal PHI_ORDER_NPOW_1 = 161803398874989480000;
-    // PHI*(10^8) = 161803398.87498948482045868343656381177203091798058
-    uint256 internal PHI_ORDER_POW_8 = 161803398874989480000000000000;
-    // 11525 / 99999 / 1000 = 0.00011525115251152511525115251152511525115251152511525
-    uint256 internal GENIUS_RATIO = 115251152511525120;
-
-    /**
-     * @notice all of the above constants (PHI & GENIUS_RATIO) have 21 decimals of precision
-     */
-    uint256 internal PHI_PRECISION = 1000000000000000000000;
-
-    uint256 public TOTAL_SUPPLY;
-
-    struct NewAuction {
-        uint128 minerId;
-        uint40 startingBid;
-        uint40 SPNR;
-        uint40 highestBid;
-        address highestBidder;
-        uint40 timeStart;
-        uint40 timeEnd;
-        uint40 bids;
-    }
-
-    mapping(address => NewAuction[]) auctionStore;
-
-    bool public underAuction;
-    bool public transferAuctionStatus;
-
-    mapping(address => uint256) public pendingReturns;
-    uint256 public totalReturns;
-
-    uint256 public sharesTotalNext = 1000000000000000000000;
-    uint256 public sharesTotal = 1000000000000000000000;
-    uint256 public advancedSharesNext = 1000000000000000000000;
-    uint256 public advancedShares = 1000000000000000000000;
-    uint256 public advancedPrincipalNext = 1000000000000000000000;
-    uint256 public advancedPrincipal = 1000000000000000000000;
-    uint256 public simpleSharesNext = 1000000000000000000000;
-    uint256 public simpleShares = 1000000000000000000000;
-    uint256 public simplePrincipalNext = 1000000000000000000000;
-    uint256 public simplePrincipal = 1000000000000000000000;
-    uint256 public currentNumberMinerID = 0;
-    // Miner Storage
-    mapping(address => Miner[]) public minerStore;
-    
-    struct Miner {	
-        uint256 principal;  // in genitos (10^9)	
-        uint256 promiseDays;	
-        uint256 shareRate;	
-        uint256 startDay;	
-        uint256 lemClaimDay;
-        uint256 rewardShares;	
-        //for Policy below, true == advanced, false (default) == simple	
-        bool policy;	
-        bool underAuction;	
-    }
-    //Auction struct
-    struct Auction {
-        uint256 minerID;
-        uint256 bids;
-    }
-
-    struct Mint {
-        uint256 periodStart;
-        uint256 periodEnd;
-        uint256 maxBurnableLegacy;
-        uint256 bonusMultiplier;
-        uint256 actualBurned;
-        uint256 bonusLostForever;
-    }
-    /**
-        Mint Struct
-        @notice This will eventually be a list of 9 Mint Summary data structures.
-     */
-    Mint[] public mintStore;
-
-    struct GeniusDaySummaryStore {
-        uint256 newInflation;
-        uint256 redistribution;
-        uint256 simpleShares;
-        uint256 advShares;
-    }
-    mapping(uint256 => GeniusDaySummaryStore) public geniusDaySummaryStore;
-
-    event Claim(address indexed claimant, uint256 amount);
-    event ClaimPost720(
-        address indexed benefactor,
-        address indexed claimant,
-        uint256 amount
-    );
-    // could emit a lot more here, depends on what the people want.
-    event NewGeniusMiner(address indexed owner, uint256 principal);
-    event lemRewardsClaimEvent(
-        address executorRewardAddress,
-        uint256 executorReward
-    );
-    event shutdownExecutorReward(
-        uint256 minerReleased,
-        address executorRewardAddress,
-        uint256 executorReward
-    );
-    event Bid(
-        address indexed bidder,
-        address indexed prevBidder,
-        uint256 value,
-        uint256 returnValue,
-        uint256 addedValue,
-        uint256 auction
-    );
+    using SafeERC20 for IERC20;
 
     constructor(
-        address _originAccountPrivileged,
-        address _originAccount,
+        address _originAddressPrivileged,
+        address _originAddress,
         address _legacyGeni,
-        address _alice
+        address _alice,
+        uint256 launchDay
     ) ERC20("Genius", "GENI") {
         legacyGeni = ERC20(_legacyGeni);
-        originAccountPrivileged = (_originAccountPrivileged);
-        originAccount = (_originAccount);
+        originAddressPrivileged = (_originAddressPrivileged);
+        originAddress = (_originAddress);
         // premint for the claims
         _mint(address(this), 240000000000000000000);
         /**
          * @notice MOCK
          */
-        _mint(_alice, 100000000000);
-        TOTAL_SUPPLY += 240000000000000000000;
+        _mint(_alice, 100000000000000);
+        _totalSupply += 240000000000000000000;
+        LAUNCH_TIMESTAMP = launchDay;
     }
 
-    function changeOa(address _originAccount) public {
-        originAccount = _originAccount;
+    function changeOa(address _originAddress) public {
+        originAddress = _originAddress;
     }
 
     // Change Oa Account / Grants OA_ROLE to run changeOa function
-    function changeOaAccount(address _originAccountPrivileged) public {
-        originAccountPrivileged = _originAccountPrivileged;
+    function changeOaAccount(address _originAddressPrivileged) public {
+        originAddressPrivileged = _originAddressPrivileged;
     }
 
     // Transfer Auction /  Start the transfer auction
@@ -301,11 +139,11 @@ contract GeniusMock is ERC20, ERC20Burnable {
 
     // Returns the Active Oa
     function activeOaAccountPrivileged() public view returns (address) {
-        return originAccountPrivileged;
+        return originAddressPrivileged;
     }
 
     function activeOaAccount() public view returns (address) {
-        return originAccount;
+        return originAddress;
     }
 
     function isAuctionActive(address owner, uint256 _auctionId)
@@ -371,7 +209,12 @@ contract GeniusMock is ERC20, ERC20Burnable {
         bytes32 node = keccak256(abi.encodePacked(destination, amount));
         return
             !claimed[destination] &&
-            MerkleProof.verify(merkleProof, MERKLE_ROOT, node);
+            MerkleProof.verify(merkleProof, MERKLE_TEST_ROOT, node);
+    }
+
+    // TODO reservedSupply should be a utility function that always returns a calculated value (this is in the tech spec)
+    function reservedSupply() internal returns (uint256 supply) {
+        supply = 0;
     }
 
     /**
@@ -381,25 +224,27 @@ contract GeniusMock is ERC20, ERC20Burnable {
     function _summarizeGeniusDay() public returns (uint256 currentGeniusDay) {
         // THIS SHOULD BE INTERNAL, PUBLIC FOR TESTING
         uint256 currentGeniusDay = _currentGeniusDay();
-        uint256 geniusDay = GENIUS_DAY; // we keep track of this to save gas
+        uint256 geniusDay = geniusDay; // we keep track of this to save gas
         if (currentGeniusDay > geniusDay) {
             uint256 daysAhead = currentGeniusDay - geniusDay;
             for (uint256 i = 1; i <= daysAhead; i++) {
-                uint256 newInflation = (RESERVED_SUPPLY * 11525) / 99999 / 1000;
-                BURNED_SUPPLY += newInflation;
+                uint256 newInflation = (reservedSupply() * 11525) /
+                    99999 /
+                    1000;
+                burnedSupply += newInflation;
                 GeniusDaySummaryStore
                     memory geniusDaySummary = GeniusDaySummaryStore({
                         newInflation: newInflation,
-                        redistribution: DAILY_PENALTIES,
-                        simpleShares: SIMPLE_SHARES,
-                        advShares: ADV_SHARES
+                        redistribution: dailyPenalties,
+                        simpleShares: simpleShares,
+                        advShares: advShares
                     });
                 geniusDaySummaryStore[geniusDay] = geniusDaySummary;
-                DAILY_PENALTIES = 0; // NEED TO DECIDE IF WE DO THIS HERE OR AT OUTSIDE OF LOOP
+                dailyPenalties = 0; // NEED TO DECIDE IF WE DO THIS HERE OR AT OUTSIDE OF LOOP
                 if (i % 90 == 0) {
-                    PENALTY_COUNTER /= PHI;
+                    penaltyCounter /= PHI;
                 }
-                _mint(msg.sender, 10000 * 10**DECIMALS);
+                _mint(msg.sender, 10000 * GENIUS_PRECISION);
                 if (geniusDay % 1000 == 0) {
                     // summarizeThousandDays(geniusDay);
                     // summarizeHundredDays(geniusDay);
@@ -412,18 +257,18 @@ contract GeniusMock is ERC20, ERC20Burnable {
                 }
                 geniusDay++; // we increment this instead of global to save gas
             }
-            if (ADV_SHARES_NEXT != 0) {
-                ADV_SHARES += ADV_SHARES_NEXT;
-                ADV_SHARES_NEXT = 0;
+            if (advSharesNext != 0) {
+                advShares += advSharesNext;
+                advSharesNext = 0;
             }
-            if (SIMPLE_SHARES_NEXT != 0) {
-                SIMPLE_SHARES += SIMPLE_SHARES_NEXT;
-                SIMPLE_SHARES_NEXT = 0;
+            if (simpleSharesNext != 0) {
+                simpleShares += simpleSharesNext;
+                simpleSharesNext = 0;
             }
-            // if(DAILY_PENALTIES != 0) {
-            //   DAILY_PENALTIES = 0;
+            // if(dailyPenalties != 0) {
+            //   dailyPenalties = 0;
             // }
-            GENIUS_DAY = currentGeniusDay;
+            geniusDay = currentGeniusDay;
             return currentGeniusDay;
         } else {
             return currentGeniusDay;
@@ -448,7 +293,7 @@ contract GeniusMock is ERC20, ERC20Burnable {
         rewardShares =
             ((_geniPrinciple +
                 _promiseDayBonus(_geniPrinciple, _promiseDays) +
-                _geniusSizeBonus(_geniPrinciple)) * SHARE_RATE_PRECISION) /
+                _geniusSizeBonus(_geniPrinciple)) * GENIUS_PRECISION) /
             (SHARE_RATE);
     }
 
@@ -525,48 +370,52 @@ contract GeniusMock is ERC20, ERC20Burnable {
 
         ERC20Burnable(address(this)).burnFrom(msg.sender, _geniPrinciple);
 
-        TOTAL_SUPPLY -= _geniPrinciple;
-        BURNED_SUPPLY += _geniPrinciple;
+        _totalSupply -= _geniPrinciple;
+        burnedSupply += _geniPrinciple;
 
         emit NewGeniusMiner(msg.sender, _geniPrinciple);
     }
 
     /**
         @notice this is an internal helper function to update the current mint summary
-    */
     function _updateCurrentMintSummary() internal {
         /**
             @dev I don't think the divisor below is necessary here. More on this later.
             Genius Minted = Legacy Genius / 10^9 * Mint Summary Period's Bonus Multiplier
             Set:
             Actual Burned += Legacy Genius
-         */
         if (mintStore[mintStore.length - 1].periodEnd != 0) {
             /**
                 @dev nextMultiplier => FLOOR(1000 / (29.5 / (29.5 - MIN(FLOOR((Period End) / 4, 1) * 4, 29))), 0.1)
                 @dev bonusLostForever => (Bonus Multiplier - Next Multiplier) * (Max Burnable - Actual Burned) / 10^9
                 @dev Create a new Mint Summary data structure and add it to the Mint Store.
                 @dev Set the new Mint Summary as the current-selected Mint Summary.
-             */
             return;
         }
+    }
+    */
+
+    /**
+     * @notice public facing - returns a users miners
+     */
+    function getGeniusMiners(address owner)
+        external
+        view
+        returns (Miner[] memory)
+    {
+        return minerStore[owner];
     }
 
     function mintGeniusMiner(uint256 _legacyGeni, uint256 _promiseDays) public {
         require(_promiseDays >= 90, "Not enough promise days");
-        require(
-            legacyGeni.balanceOf(msg.sender) >= _legacyGeni,
-            "Not enough legacy Genius"
-        );
+        require(_legacyGeni > 0, "Not enough legacy Genius");
         /**
             effects:
                 * The Burned Supply is increased by the Legacy Tokens to Burn amount multiplied by the Mint Bonus Multiplier.
                 * The Miner Data Structure is appended to the Miner Store list.
          */
         _summarizeGeniusDay();
-        _updateCurrentMintSummary();
-
-        legacyGeni.safeTransferFrom(msg.sender, address(0), _legacyGeni);
+        //_updateCurrentMintSummary();
 
         uint256 geniusPrinciple = _legacyGeni / GENIUS_PRECISION;
 
@@ -589,5 +438,11 @@ contract GeniusMock is ERC20, ERC20Burnable {
         });
 
         minerStore[msg.sender].push(miner);
+
+        legacyGeni.transferFrom(msg.sender, dead, _legacyGeni);
+
+        burnedSupply += geniusPrinciple;
+
+        emit NewGeniusMiner(msg.sender, geniusPrinciple);
     }
 }
