@@ -47,6 +47,9 @@ contract Genius is ERC20, ERC20Burnable, Utilities {
         //auctionStore.push(NewAuction(_minerId, _startingBid, SPNR, 0, address(0), 0, _startTime + 1 days));
     }
 
+
+    // From Robert: it does not look like we need an "auctions total" function.
+
     /* TODO Fix line 229
     function auctionsTotal(address bidder) public view returns (
         uint128[6] memory _minerId,
