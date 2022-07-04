@@ -158,7 +158,7 @@ contract Genius is ERC20, ERC20Burnable, Utilities {
     }
 
     function _dailyShareRateInc() internal view returns(uint256) {
-        PHI * (_geniusDay / 360 + 1) / (10 * PHI_PRECISION);
+        PHI * (_geniusDay / 360 + 1) / PHI_PRECISION;
     }
 
     function isAuctionActive(address owner, uint256 _auctionId)
