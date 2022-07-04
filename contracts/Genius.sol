@@ -298,16 +298,18 @@ contract Genius is ERC20, ERC20Burnable, Utilities {
         for (uint i = 0; i < 10; i++){
 
             daySimplePayout = _calcDaySimplePayout(dayCounter);
-            dayAdvPayout = _calcDayAdvPayout(geniusDay, daySimplePayout);
+            dayAdvPayout = _calcDayAdvPayout(dayCounter, daySimplePayout);
             if(daySimplePayout == 0) {
                 daySimplePayPerShare = 0;
             } else {
-                daySimplePayPerShare = daySimplePayout / geniusDaySummaryStore[dayCounter].simpleShares;
+                daySimplePayPerShare = (daySimplePayout * PPS_PRECISION) / 
+                    geniusDaySummaryStore[dayCounter].simpleShares;
             }
             if(dayAdvPayout == 0) {
                 dayAdvPayPerShare = 0;
             } else {
-                dayAdvPayPerShare = dayAdvPayout / geniusDaySummaryStore[dayCounter].advShares;
+                dayAdvPayPerShare = (dayAdvPayout * PPS_PRECISION) / 
+                    geniusDaySummaryStore[dayCounter].advShares;
             }
 
             totalInflation += geniusDaySummaryStore[dayCounter].newInflation;
@@ -333,7 +335,7 @@ contract Genius is ERC20, ERC20Burnable, Utilities {
     /**
      *
      */
-    function _calcDaySimplePayout(uint256 geniusDay) internal returns(uint256 daySimplePayout) {
+    function _calcDaySimplePayout(uint256 geniusDay) internal view returns(uint256 daySimplePayout) {
         if(geniusDaySummaryStore[geniusDay].simpleShares == 0) {
             daySimplePayout = 0;
         } else {
@@ -353,7 +355,7 @@ contract Genius is ERC20, ERC20Burnable, Utilities {
     function _calcDayAdvPayout(
         uint256 geniusDay,
         uint256 simplePayout
-        ) internal returns (uint256 dayAdvPayout) {
+        ) internal view returns (uint256 dayAdvPayout) {
             if(geniusDaySummaryStore[geniusDay].advShares == 0) {
                 dayAdvPayout = 0;
             } else {
@@ -688,7 +690,7 @@ contract Genius is ERC20, ERC20Burnable, Utilities {
         }
     }
 
-    function returnSmaller(uint256 one, uint256 two) public returns (uint256) {
+    function returnSmaller(uint256 one, uint256 two) public pure returns (uint256) {
         uint256 valueToReturn = one <= two ? one : two;
         return valueToReturn;
     }

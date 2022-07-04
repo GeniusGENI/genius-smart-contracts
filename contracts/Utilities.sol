@@ -45,7 +45,11 @@ contract Utilities {
 
     uint256 internal constant SHARE_RATE = 2618030000000;
 
+    // 10 ** 9
     uint256 internal constant GENIUS_PRECISION = 1000000000;
+
+    // 10 ** 12
+    uint256 internal constant PPS_PRECISION = 1000000000000;
 
     uint256 internal constant SUMMARY_REWARD = 10000 * GENIUS_PRECISION;
     // claims root for airdrop
