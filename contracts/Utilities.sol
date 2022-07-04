@@ -67,6 +67,7 @@ contract Utilities {
     uint256 public _penaltyCounter;
     // TODO daily penalties are a calculated value depending on the miner.
     uint256 public _dailyPenalties;
+    uint256 public _shareRate;
 
     // Origin Address Wallet
     address originAddressPrivileged;
@@ -143,6 +144,12 @@ contract Utilities {
         uint256 advShares;
     }
 
+    struct Genius10DaySummaryStore {
+        uint256 geniusPeriod;
+        uint256 simplePayoutPerShare;
+        uint256 advPayoutPerShare;
+    }
+    
     /* ~ EVENTS STRUCTS ~ */
     event Claim(address indexed claimant, uint256 amount);
     event ClaimPost720(

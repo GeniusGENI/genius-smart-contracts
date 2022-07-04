@@ -153,8 +153,12 @@ contract Genius is ERC20, ERC20Burnable, Utilities {
         return (block.timestamp - LAUNCH_TIMESTAMP) / 1 days;
     }
 
-    function reservedSupply() internal view returns (uint256) {
+    function _reservedSupply() internal view returns (uint256) {
         return totalSupply() + _burnedSupply;
+    }
+
+    function _dailyShareRateInc() internal view returns(uint256) {
+        PHI * (_geniusDay / 360 + 1) / (10 * PHI_PRECISION);
     }
 
     function isAuctionActive(address owner, uint256 _auctionId)
@@ -224,7 +228,7 @@ contract Genius is ERC20, ERC20Burnable, Utilities {
             uint256 daysAhead = currentGeniusDay - geniusDay;
             for (uint256 i = 1; i <= daysAhead; i++) {
                 if(geniusDay > 0) {
-                    uint256 newInflation = (reservedSupply() * 11525) / 99999 / 1000;
+                    uint256 newInflation = (_reservedSupply() * 11525) / 99999 / 1000;
                     _burnedSupply += newInflation;
                     GeniusDaySummaryStore memory geniusDaySummary = GeniusDaySummaryStore({
                         newInflation: newInflation,
@@ -261,6 +265,7 @@ contract Genius is ERC20, ERC20Burnable, Utilities {
                 _simpleShares += _simpleSharesNext;
                 _simpleSharesNext = 0;
             }
+            _shareRate += _dailyShareRateInc();
             _geniusDay = currentGeniusDay;
             return currentGeniusDay;
         } else {
