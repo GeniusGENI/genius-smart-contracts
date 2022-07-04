@@ -7,7 +7,8 @@ contract Utilities {
     /** PHI Constants
      * @notice all of the above constants (PHI & GENIUS_RATIO) have 21 decimals of precision
      */
-    /* ~ CONSTANTS ~ */
+    /* ~ CONSTANTS ~ */    
+    // PHI = 1.618033988749894848205
     uint256 internal constant PHI = 1618033988749895000000;
     // PHI^-1 = 0.61803398874989484820458683436563811772030917980576
     uint256 internal constant PHI_NPOW_1 = 618033988749894900000;
@@ -33,7 +34,7 @@ contract Utilities {
     uint256 internal constant PHI_ORDER_POW_8 = 161803398874989480000000000000;
     // 11525 / 99999 / 1000 = 0.00011525115251152511525115251152511525115251152511525
     uint256 internal constant GENIUS_RATIO = 115251152511525120;
-
+                                              
     uint256 internal constant PHI_PRECISION = 1000000000000000000000;
 
     // TODO: LAUNCH TIMESTAMP HAS TO BE UDPATED FOR MAINNET DEPLOYMENT
@@ -46,6 +47,7 @@ contract Utilities {
 
     uint256 internal constant GENIUS_PRECISION = 1000000000;
 
+    uint256 internal constant SUMMARY_REWARD = 10000 * GENIUS_PRECISION;
     // claims root for airdrop
     bytes32 public constant MERKLE_ROOT =
         0xcad71776a60b1a4ca80bfa5452bfc50beeb645b7f64e97f5c464ef45a41d548d;
@@ -58,8 +60,6 @@ contract Utilities {
     uint256 public _geniusDay;
     uint256 public _burnedSupply;
     uint256 public _totalSupply;
-    // reservedSupply should be a utility function that always returns a calculated value (this is in the tech spec)
-    // uint256 public RESERVED_SUPPLY = 240000000000;
     uint256 public _simpleShares;
     uint256 public _simpleSharesNext;
     uint256 public _advShares;
@@ -92,6 +92,7 @@ contract Utilities {
     mapping(address => uint256) public pendingReturns;
     mapping(address => Miner[]) public minerStore;
     mapping(uint256 => GeniusDaySummaryStore) public geniusDaySummaryStore;
+    mapping(uint256 => Genius10DaySummaryStore) public genius10DaySummaryStore;
 
     /* ~ DATA STRUCTS ~ */
     // TODO daily penalties are a calculated value depending on the miner.
@@ -145,7 +146,8 @@ contract Utilities {
     }
 
     struct Genius10DaySummaryStore {
-        uint256 geniusPeriod;
+        uint256 totalInflation;
+        uint256 redistribution;
         uint256 simplePayoutPerShare;
         uint256 advPayoutPerShare;
     }
