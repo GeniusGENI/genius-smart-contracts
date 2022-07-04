@@ -302,13 +302,13 @@ contract Genius is ERC20, ERC20Burnable, Utilities {
             if(daySimplePayout == 0) {
                 daySimplePayPerShare = 0;
             } else {
-                daySimplePayPerShare = (daySimplePayout * PPS_PRECISION) / 
+                daySimplePayPerShare = daySimplePayout * (10 ** 3) / 
                     geniusDaySummaryStore[dayCounter].simpleShares;
             }
             if(dayAdvPayout == 0) {
                 dayAdvPayPerShare = 0;
             } else {
-                dayAdvPayPerShare = (dayAdvPayout * PPS_PRECISION) / 
+                dayAdvPayPerShare = dayAdvPayout * (10 ** 3) / 
                     geniusDaySummaryStore[dayCounter].advShares;
             }
 
