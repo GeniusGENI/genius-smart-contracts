@@ -241,7 +241,7 @@ contract Genius is ERC20, ERC20Burnable, Utilities {
                         _dailyPenalties = 0; // NEED TO DECIDE IF WE DO THIS HERE OR AT OUTSIDE OF LOOP
                     }
                     if (i % 90 == 0) {
-                        _penaltyCounter = (_penaltyCounter * PHI_POW_PHI) / PHI_PRECISION;
+                        _penaltyCounter = (_penaltyCounter * PHI_NPOW_1) / PHI_PRECISION;
                     }
                     _mint(msg.sender, 10000 * GENIUS_PRECISION);
                     if (geniusDay % 1000 == 0) {
