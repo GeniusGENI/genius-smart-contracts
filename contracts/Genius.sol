@@ -222,7 +222,7 @@ contract Genius is ERC20, ERC20Burnable, Utilities {
     // TODO daily penalties are a calculated value depending on the miner.
     function _summarizeGeniusDay() public returns (uint256 currentGeniusDay) {
         // THIS SHOULD BE INTERNAL, PUBLIC FOR TESTING
-        uint256 currentGeniusDay = _currentGeniusDay();
+        currentGeniusDay = _currentGeniusDay();
         uint256 geniusDay = _geniusDay; // we keep track of this to save gas
         if (currentGeniusDay > geniusDay) {   
             uint256 daysAhead = currentGeniusDay - geniusDay;
@@ -241,7 +241,7 @@ contract Genius is ERC20, ERC20Burnable, Utilities {
                         _dailyPenalties = 0; // NEED TO DECIDE IF WE DO THIS HERE OR AT OUTSIDE OF LOOP
                     }
                     if (i % 90 == 0) {
-                        _penaltyCounter /= PHI;
+                        _penaltyCounter = (_penaltyCounter * PHI_POW_PHI) / PHI_PRECISION;
                     }
                     _mint(msg.sender, 10000 * GENIUS_PRECISION);
                     if (geniusDay % 1000 == 0) {
