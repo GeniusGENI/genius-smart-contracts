@@ -228,7 +228,7 @@ contract Genius is ERC20, ERC20Burnable, Utilities {
             uint256 daysAhead = currentGeniusDay - geniusDay;
             for (uint256 i = 1; i <= daysAhead; i++) {
                 if(geniusDay > 0) {
-                    uint256 newInflation = (_reservedSupply() * 11525) / 99999 / 1000;
+                    uint256 newInflation = (_reservedSupply() * GENIUS_RATIO) / PHI_PRECISION;
                     _burnedSupply += newInflation;
                     GeniusDaySummaryStore memory geniusDaySummary = GeniusDaySummaryStore({
                         newInflation: newInflation,
