@@ -227,8 +227,8 @@ contract Genius is ERC20, ERC20Burnable, Utilities {
         if (currentGeniusDay > geniusDay) {  
             // prime memory variables for iteration 
             uint256 daysAhead = currentGeniusDay - geniusDay;
-            uint256 burnedSupply = _burnedSupply;
-            uint256 shareRateInc;
+            uint256 burnedSupply = _burnedSupply; // for gas savings
+            uint256 shareRateInc; // for gas savings
             uint256 summaryRewardAmount;
             for (uint256 i = 1; i <= daysAhead; i++) {
                 if(geniusDay > 0) {  
@@ -283,11 +283,19 @@ contract Genius is ERC20, ERC20Burnable, Utilities {
                 _simpleShares += _simpleSharesNext;
                 _simpleSharesNext = 0;
             }
-            _shareRate += shareRateInc;
+            _shareRate += shareRateInc; // now we store everything
             _burnedSupply = burnedSupply;
             _geniusDay = currentGeniusDay;
             return currentGeniusDay;
         } else {
+            if (_advSharesNext != 0) { //TODO We need to know if we do this regardless if currentGeniusDay > _geniusDay or not
+                _advShares += _advSharesNext;
+                _advSharesNext = 0;
+            }
+            if (_simpleSharesNext != 0) {
+                _simpleShares += _simpleSharesNext;
+                _simpleSharesNext = 0;
+            }
             return currentGeniusDay;
         }
     }
