@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MIT
 pragma solidity ^0.8.4;
 import "@openzeppelin/contracts/token/ERC20/ERC20.sol";
 import "@openzeppelin/contracts/token/ERC20/IERC20.sol";
@@ -53,6 +54,21 @@ contract Utilities {
     // TODO DELETE FOR DEPLOYMENT
     bytes32 public constant MERKLE_TEST_ROOT =
         0x95d98fab589ca5f481ae3b4ec76d983a8f881d919fbab6983ca5d74fa90d5dc0;
+
+    uint256 internal MAX_MINTABLE_1 = 35000000000000000000;
+    uint256 internal MAX_MINTABLE_5 = 1469480000000000000;
+    uint256 internal MAX_MINTABLE_9 = 874560000000000000;
+    uint256 internal MAX_MINTABLE_13 = 711840000000000000;
+    uint256 internal MAX_MINTABLE_17 = 549120000000000000;
+    uint256 internal MAX_MINTABLE_21 = 386400000000000000;
+    uint256 internal MAX_MINTABLE_25 = 223680000000000000;
+    uint256 internal MAX_MINTABLE_29 = 60960000000000000;
+    uint256 internal MAX_MINTABLE_33 = 20280000000000000;
+
+    // Legacy Genius has 18 decimals
+    uint256 internal MAX_BURNABLE_1 = 35000000000000000000000000;
+    uint256 internal MAX_BURNABLE_5 = 1700000000000000000000000;
+    uint256 internal MAX_BURNABLE_REST = 1200000000000000000000000;
     /* ~ Variables ~ */
 
     uint256 public _geniusDay;
@@ -92,6 +108,18 @@ contract Utilities {
     mapping(address => Miner[]) public minerStore;
     mapping(uint256 => GeniusDaySummaryStore) public geniusDaySummaryStore;
 
+    MintSummary public _mintSummary =
+        MintSummary({
+            periodStart: 0,
+            periodEnd: 0,
+            maxBurnableLegacy: 0,
+            bonusMultiplier: 0,
+            actualBurned: 0,
+            bonusLostForever: 0
+        });
+
+    uint256 public oaLegacyGeniusMintableBalanace;
+
     /* ~ DATA STRUCTS ~ */
     // TODO daily penalties are a calculated value depending on the miner.
     // TODO miner ID?
@@ -126,7 +154,7 @@ contract Utilities {
     struct Mint {
         uint256 periodStart;
         uint256 periodEnd;
-        uint256 maxBurnableLegacy;
+        uint256 maxMINTABLELegacy;
         uint256 bonusMultiplier;
         uint256 actualBurned;
         uint256 bonusLostForever;
@@ -141,6 +169,15 @@ contract Utilities {
         uint256 redistribution;
         uint256 simpleShares;
         uint256 advShares;
+    }
+
+    struct MintSummary {
+        uint256 periodStart;
+        uint256 periodEnd;
+        uint256 maxBurnableLegacy;
+        uint256 bonusMultiplier;
+        uint256 actualBurned;
+        uint256 bonusLostForever;
     }
 
     /* ~ EVENTS STRUCTS ~ */
@@ -160,13 +197,14 @@ contract Utilities {
     );
     // could emit a lot more here, depends on what the people want.
     event NewGeniusMiner(address indexed owner, uint256 principal);
-    event lemRewardsClaimEvent(
+    event LemRewardsClaimEvent(
         address executorRewardAddress,
         uint256 executorReward
     );
-    event shutdownExecutorReward(
+    event ShutdownExecutorReward(
         uint256 minerReleased,
         address executorRewardAddress,
         uint256 executorReward
     );
+    event MintSummaryRecord(MintSummary mintSummary, uint256 bonusLostForever);
 }

@@ -1,9 +1,11 @@
+// SPDX-License-Identifier: MIT
 pragma solidity ^0.8.4;
 
 import "@openzeppelin/contracts/token/ERC20/ERC20.sol";
 import "@openzeppelin/contracts/utils/cryptography/MerkleProof.sol";
 import "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
 import "@openzeppelin/contracts/token/ERC20/extensions/ERC20Burnable.sol";
+import "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import "../Utilities.sol";
 
 contract GeniusMock is ERC20, ERC20Burnable, Utilities {
@@ -30,25 +32,27 @@ contract GeniusMock is ERC20, ERC20Burnable, Utilities {
         LAUNCH_TIMESTAMP = launchDay;
     }
 
-    function changeOa(address _originAddress) public {
+    function changeOa(address _originAddress) external {
+        require(msg.sender == originAddressPrivileged, "Unathorized");
         originAddress = _originAddress;
     }
 
-    // Change Oa Account / Grants OA_ROLE to run changeOa function
-    function changeOaAccount(address _originAddressPrivileged) public {
-        originAddressPrivileged = _originAddressPrivileged;
+    // Change the Account that is authorized to modify OA information
+    function changeOaAccount(address _originAddressPrivaleged) external {
+        require(msg.sender == originAddressPrivileged, "Unathorized");
+        originAddressPrivileged = _originAddressPrivaleged;
     }
 
-    // Transfer Auction /  Start the transfer auction
-    function beginTransferAuction(
-        uint128 _minerId,
-        uint40 _minerPrinciples,
-        uint40 _rewards,
-        uint40 _startingBid,
-        uint40 _startTime
-    ) public {
+    // Transfer Auction:  Send to Auction Pool
+    function sendToAuctionPool(uint128 _minerIndex)
+        public
+    //        uint40 _minerPrinciples,
+    //        uint40 _rewards,
+    //        uint40 _startingBid,
+    //        uint40 _startTime
+    {
         require(underAuction, "Transfer Auction is not active");
-        uint40 SPNR = _minerPrinciples + _rewards;
+        // uint40 SPNR = _minerPrinciples + _rewards;
         // add auction to auctionStore & fill data for auction
         // TODO Add bids field
         //auctionStore.push(NewAuction(_minerId, _startingBid, SPNR, 0, address(0), 0, _startTime + 1 days));
@@ -146,6 +150,22 @@ contract GeniusMock is ERC20, ERC20Burnable, Utilities {
         return originAddress;
     }
 
+    /**
+     * @dev helper for the current day number since launch time
+     * @return Current day number (zero-based)
+     */
+    function currentGeniusDay() external view returns (uint256) {
+        return _currentGeniusDay();
+    }
+
+    function _currentGeniusDay() internal view returns (uint256) {
+        return (block.timestamp - LAUNCH_TIMESTAMP) / 1 days;
+    }
+
+    function reservedSupply() internal view returns (uint256) {
+        return totalSupply();
+    }
+
     function isAuctionActive(address owner, uint256 _auctionId)
         public
         view
@@ -154,18 +174,6 @@ contract GeniusMock is ERC20, ERC20Burnable, Utilities {
         return
             auctionStore[owner][_auctionId].timeStart <= block.timestamp &&
             block.timestamp <= auctionStore[owner][_auctionId].timeEnd;
-    }
-
-    /**
-     * @dev helper for the current day number since launch time
-     * @return Current day number (zero-based)
-     */
-    function currentDay() external view returns (uint256) {
-        return _currentGeniusDay();
-    }
-
-    function _currentGeniusDay() internal view returns (uint256) {
-        return (block.timestamp - LAUNCH_TIMESTAMP) / 1 days;
     }
 
     /**
@@ -212,15 +220,11 @@ contract GeniusMock is ERC20, ERC20Burnable, Utilities {
             MerkleProof.verify(merkleProof, MERKLE_TEST_ROOT, node);
     }
 
-    // TODO reservedSupply should be a utility function that always returns a calculated value (this is in the tech spec)
-    function reservedSupply() internal returns (uint256 supply) {
-        supply = 0;
-    }
-
     /**
      * @dev Summarize any prior individual day that has not already been summarized.
      * @return currentGeniusDay current Genius Day
      */
+    // TODO daily penalties are a calculated value depending on the miner.
     function _summarizeGeniusDay() public returns (uint256 currentGeniusDay) {
         // THIS SHOULD BE INTERNAL, PUBLIC FOR TESTING
         uint256 currentGeniusDay = _currentGeniusDay();
@@ -265,8 +269,8 @@ contract GeniusMock is ERC20, ERC20Burnable, Utilities {
                 _simpleShares += _simpleSharesNext;
                 _simpleSharesNext = 0;
             }
-            // if(dailyPenalties != 0) {
-            //   dailyPenalties = 0;
+            // if(_dailyPenalties != 0) {
+            //   _dailyPenalties = 0;
             // }
             _geniusDay = currentGeniusDay;
             return currentGeniusDay;
@@ -276,12 +280,40 @@ contract GeniusMock is ERC20, ERC20Burnable, Utilities {
     }
 
     /**
-     * @dev Summarize any prior individual day that has not already been summarized.
-     * @return currentGeniusDay current Genius Day
-     */
-    function _summarizeDay() internal returns (uint256 currentGeniusDay) {
-        currentGeniusDay = 0; // placeholder
+     *
+     TODO FIX usage of miner ID
+    function proofOfBenevolence(uint tokenAmount, uint minerId) public {
+        require(minerId != 0 || tokenAmount != 0, "both minerId and tokenAmount cannot be 0");
+        if(minerId > 0) {
+            minerStore[msg.sender][minerId].owner = address(0);
+            endMiner(minerId); //TODO implement this!
+        }
+        if(tokenAmount > 0) {
+            transfer(address(0), tokenAmount);
+        }
     }
+     */
+
+    function endMiner() internal view {}
+
+    /**
+     *
+     function proofOfExodus() public {
+        uint balance = balanceOf(msg.sender);
+        require(balance > 0, "user balance is 0");
+        transfer(balance, address(0));
+        _burnedSupply += balance;
+
+        for(uint i; i < minerStore[msg.sender].length; i++){
+            minerStore[msg.sender][i].exodus = true;
+        }
+     }
+     */
+
+    /**
+     *
+     */
+    function hexodus() public {}
 
     /**
      * @return rewardShares (geniusPrincipal + PromiseDaysBonus(_geniPrincipal, _promiseDays) + geniusSizeBonus(_geniPrincipal)) / SHARE_RATE
@@ -348,12 +380,12 @@ contract GeniusMock is ERC20, ERC20Burnable, Utilities {
         // this would be considered genius day 3
         _summarizeGeniusDay();
 
-        uint256 start = _currentGeniusDay() + 1;
-
         uint256 rewardShares = _calculateRewardShares(
             _geniPrinciple,
             _promiseDays
         );
+
+        uint256 start = _currentGeniusDay() + 1;
 
         Miner memory miner = Miner({
             lemClaimDay: 0,
@@ -376,24 +408,97 @@ contract GeniusMock is ERC20, ERC20Burnable, Utilities {
         emit NewGeniusMiner(msg.sender, _geniPrinciple);
     }
 
+    function _geniusBonusMultiplier(uint256 periodEnd)
+        internal
+        pure
+        returns (uint256 multiplier)
+    {
+        /**
+            @notice Next Multiplier = FLOOR(1000 / (29.5 / (29.5 - MIN(FLOOR((Period End) / 4, 1) * 4, 29))), 0.1)
+            @dev solidity does floor math implicitly, so this should simplify to...
+            
+            1000 / (29.5 / (29.5 - MIN((Period End) / 4 * 4, 29))
+         */
+        uint256 p = periodEnd <= 29 ? periodEnd : 29;
+
+        // this should work as the 29.5 x 10 = 295 cancels out (?)
+        multiplier = 10000 / (295 / (295 - p));
+    }
+
     /**
         @notice this is an internal helper function to update the current mint summary
-    function _updateCurrentMintSummary() internal {
-        /**
-            @dev I don't think the divisor below is necessary here. More on this later.
-            Genius Minted = Legacy Genius / 10^9 * Mint Summary Period's Bonus Multiplier
-            Set:
-            Actual Burned += Legacy Genius
-        if (mintStore[mintStore.length - 1].periodEnd != 0) {
-            /**
-                @dev nextMultiplier => FLOOR(1000 / (29.5 / (29.5 - MIN(FLOOR((Period End) / 4, 1) * 4, 29))), 0.1)
-                @dev bonusLostForever => (Bonus Multiplier - Next Multiplier) * (Max Burnable - Actual Burned) / 10^9
-                @dev Create a new Mint Summary data structure and add it to the Mint Store.
-                @dev Set the new Mint Summary as the current-selected Mint Summary.
-            return;
-        }
-    }
     */
+    function _updateMintSummary(
+        uint256 _currentDay,
+        uint256 _legacyGenius,
+        uint256 _mintedGenius
+    ) public returns (uint256) {
+        MintSummary storage mintSummary = _mintSummary;
+
+        // check max burnable out of bounds condition
+        uint256 legacyGenius = _legacyGenius;
+        uint256 mintedGenius = _mintedGenius;
+        if (
+            _legacyGenius + _mintSummary.actualBurned >
+            _mintSummary.maxBurnableLegacy
+        ) {
+            // threshold exceeded, take the difference and set the above values
+            legacyGenius =
+                _legacyGenius +
+                _mintSummary.actualBurned -
+                _mintSummary.maxBurnableLegacy;
+            mintedGenius = legacyGenius / GENIUS_PRECISION;
+        }
+
+        if (
+            (mintSummary.periodStart <= _currentDay &&
+                _currentDay <= mintSummary.periodEnd) ||
+            mintSummary.periodEnd == 0
+        ) {
+            // TODO what else should be done here?
+            mintSummary.actualBurned += legacyGenius;
+            return mintedGenius * mintSummary.bonusMultiplier;
+        }
+
+        // after day 33, we are done with the logic below.
+        if (_currentDay >= 33) {
+            mintSummary.periodEnd = 0;
+            mintSummary.bonusMultiplier = 169;
+            return 169 * mintedGenius;
+        }
+        // at this point, the current day falls outside of the current periods range, so the mint summary store must be updated.
+        uint256 nextMultiplier = _geniusBonusMultiplier(mintSummary.periodEnd);
+        /**
+            @notice bonusLostForever = oaMintableBalance for this period
+            @dev bonusLostForever = Bonus Multiplier - Next Multiplier) * (Max Burnable - Actual Burned) / 10^9
+         */
+        uint256 bonusLostForever = mintSummary.bonusMultiplier -
+            nextMultiplier *
+            (((mintSummary.maxBurnableLegacy - mintSummary.actualBurned) /
+                GENIUS_PRECISION) * 10);
+
+        oaLegacyGeniusMintableBalanace += bonusLostForever;
+
+        /**
+            @notice emit record of old summary
+        */
+        emit MintSummaryRecord(mintSummary, bonusLostForever);
+
+        /**
+         *@dev construct new summary and set it to the current mint summary and update values
+         */
+        _mintSummary = MintSummary({
+            periodStart: _mintSummary.periodEnd + 1,
+            periodEnd: _mintSummary.periodEnd + 4,
+            maxBurnableLegacy: _mintSummary.maxBurnableLegacy -
+                _mintSummary.actualBurned,
+            bonusMultiplier: nextMultiplier,
+            actualBurned: legacyGenius,
+            bonusLostForever: 0
+        });
+
+        return mintedGenius * nextMultiplier;
+    }
 
     /**
      * @notice public facing - returns a users miners
@@ -406,6 +511,9 @@ contract GeniusMock is ERC20, ERC20Burnable, Utilities {
         return minerStore[owner];
     }
 
+    /**	
+        @dev creates a new genius miner with legacy tokens	
+     */
     function mintGeniusMiner(uint256 _legacyGeni, uint256 _promiseDays) public {
         require(_promiseDays >= 90, "Not enough promise days");
         require(_legacyGeni > 0, "Not enough legacy Genius");
@@ -415,16 +523,23 @@ contract GeniusMock is ERC20, ERC20Burnable, Utilities {
                 * The Miner Data Structure is appended to the Miner Store list.
          */
         _summarizeGeniusDay();
-        //_updateCurrentMintSummary();
-
+        uint256 geniusDay = _currentGeniusDay();
+        // Truncate legacy genius (10^18 p) to genius (10^9 p)
         uint256 geniusPrinciple = _legacyGeni / GENIUS_PRECISION;
 
+        /*	
+        uint256 geniusTotal = _updateMintSummary(	
+            geniusDay,	
+            _legacyGeni,	
+            geniusPrinciple	
+        );	
+        */
         uint256 rewardShares = _calculateRewardShares(
             geniusPrinciple,
             _promiseDays
         );
 
-        uint256 start = _currentGeniusDay() + 1;
+        uint256 start = geniusDay + 1;
 
         Miner memory miner = Miner({
             lemClaimDay: 0,

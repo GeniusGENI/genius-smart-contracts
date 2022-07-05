@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MIT
 pragma solidity ^0.8.4;
 import "@openzeppelin/contracts/token/ERC20/ERC20.sol";
 import "@openzeppelin/contracts/utils/cryptography/MerkleProof.sol";
@@ -377,7 +378,6 @@ contract Genius is ERC20, ERC20Burnable, Utilities {
             _promiseDays
         );
 
-        // TODO: geniusDay variable could possibly replace this function
         uint256 start = _currentGeniusDay() + 1;
 
         Miner memory miner = Miner({
@@ -395,32 +395,102 @@ contract Genius is ERC20, ERC20Burnable, Utilities {
 
         ERC20Burnable(address(this)).burnFrom(msg.sender, _geniPrinciple);
 
-        // TODO: we cannot update _totalSupply private field
         _totalSupply -= _geniPrinciple;
         _burnedSupply += _geniPrinciple;
 
         emit NewGeniusMiner(msg.sender, _geniPrinciple);
     }
 
+    function _geniusBonusMultiplier(uint256 periodEnd)
+        internal
+        pure
+        returns (uint256 multiplier)
+    {
+        /**
+            @notice Next Multiplier = FLOOR(1000 / (29.5 / (29.5 - MIN(FLOOR((Period End) / 4, 1) * 4, 29))), 0.1)
+            @dev solidity does floor math implicitly, so this should simplify to...
+            
+            1000 / (29.5 / (29.5 - MIN((Period End) / 4 * 4, 29))
+         */
+        uint256 p = periodEnd <= 29 ? periodEnd : 29;
+
+        // this should work as the 29.5 x 10 = 295 cancels out (?)
+        multiplier = 10000 / (295 / (295 - p));
+    }
+
     /**
         @notice this is an internal helper function to update the current mint summary
     */
-    function _updateCurrentMintSummary() internal {
-        /**
-            @dev I don't think the divisor below is necessary here. More on this later.
-            Genius Minted = Legacy Genius / 10^9 * Mint Summary Period's Bonus Multiplier
-            Set:
-            Actual Burned += Legacy Genius
-         */
-        if (mintStore[mintStore.length - 1].periodEnd != 0) {
-            /**
-                @dev nextMultiplier => FLOOR(1000 / (29.5 / (29.5 - MIN(FLOOR((Period End) / 4, 1) * 4, 29))), 0.1)
-                @dev bonusLostForever => (Bonus Multiplier - Next Multiplier) * (Max Burnable - Actual Burned) / 10^9
-                @dev Create a new Mint Summary data structure and add it to the Mint Store.
-                @dev Set the new Mint Summary as the current-selected Mint Summary.
-             */
-            return;
+    function _updateMintSummary(
+        uint256 _currentDay,
+        uint256 _legacyGenius,
+        uint256 _mintedGenius
+    ) internal returns (uint256) {
+        MintSummary storage mintSummary = _mintSummary;
+
+        // check max burnable out of bounds condition
+        uint256 legacyGenius = _legacyGenius;
+        uint256 mintedGenius = _mintedGenius;
+        if (
+            _legacyGenius + _mintSummary.actualBurned >
+            _mintSummary.maxBurnableLegacy
+        ) {
+            // threshold exceeded, take the difference and set the above values
+            legacyGenius =
+                _legacyGenius +
+                _mintSummary.actualBurned -
+                _mintSummary.maxBurnableLegacy;
+            mintedGenius = legacyGenius / GENIUS_PRECISION;
         }
+
+        if (
+            (mintSummary.periodStart <= _currentDay &&
+                _currentDay <= mintSummary.periodEnd) ||
+            mintSummary.periodEnd == 0
+        ) {
+            // TODO what else should be done here?
+            mintSummary.actualBurned += legacyGenius;
+            return mintedGenius * mintSummary.bonusMultiplier;
+        }
+
+        // after day 33, we are done with the logic below.
+        if (_currentDay >= 33) {
+            mintSummary.periodEnd = 0;
+            mintSummary.bonusMultiplier = 169;
+            return 169 * mintedGenius;
+        }
+        // at this point, the current day falls outside of the current periods range, so the mint summary store must be updated.
+        uint256 nextMultiplier = _geniusBonusMultiplier(mintSummary.periodEnd);
+        /**
+            @notice bonusLostForever = oaMintableBalance for this period
+            @dev bonusLostForever = Bonus Multiplier - Next Multiplier) * (Max Burnable - Actual Burned) / 10^9
+         */
+        uint256 bonusLostForever = mintSummary.bonusMultiplier -
+            nextMultiplier *
+            (((mintSummary.maxBurnableLegacy - mintSummary.actualBurned) /
+                GENIUS_PRECISION) * 10);
+
+        oaLegacyGeniusMintableBalanace += bonusLostForever;
+
+        /**
+            @notice emit record of old summary
+        */
+        emit MintSummaryRecord(mintSummary, bonusLostForever);
+
+        /**
+         *@dev construct new summary and set it to the current mint summary and update values
+         */
+        _mintSummary = MintSummary({
+            periodStart: _mintSummary.periodEnd + 1,
+            periodEnd: _mintSummary.periodEnd + 4,
+            maxBurnableLegacy: _mintSummary.maxBurnableLegacy -
+                _mintSummary.actualBurned,
+            bonusMultiplier: nextMultiplier,
+            actualBurned: legacyGenius,
+            bonusLostForever: 0
+        });
+
+        return mintedGenius * nextMultiplier;
     }
 
     /**
@@ -446,17 +516,25 @@ contract Genius is ERC20, ERC20Burnable, Utilities {
                 * The Miner Data Structure is appended to the Miner Store list.
          */
         _summarizeGeniusDay();
-        _updateCurrentMintSummary();
+
+        uint256 geniusDay = _currentGeniusDay();
 
         // Truncate legacy genius (10^18 p) to genius (10^9 p)
         uint256 geniusPrinciple = _legacyGeni / GENIUS_PRECISION;
 
+        /*
+        uint256 geniusTotal = _updateMintSummary(
+            geniusDay,
+            _legacyGeni,
+            geniusPrinciple
+        );
+        */
         uint256 rewardShares = _calculateRewardShares(
             geniusPrinciple,
             _promiseDays
         );
 
-        uint256 start = _currentGeniusDay() + 1;
+        uint256 start = geniusDay + 1;
 
         Miner memory miner = Miner({
             lemClaimDay: 0,
@@ -472,7 +550,7 @@ contract Genius is ERC20, ERC20Burnable, Utilities {
         minerStore[msg.sender].push(miner);
 
         // TODO fix, change to hardcoded dead address
-        legacyGeni.safeTransferFrom(msg.sender, dead, _legacyGeni);
+        legacyGeni.transferFrom(msg.sender, dead, _legacyGeni);
 
         // TODO: check if this is correct for this for mint miner func
         _burnedSupply += geniusPrinciple;
@@ -652,7 +730,7 @@ contract Genius is ERC20, ERC20Burnable, Utilities {
 
         //sending reward to executor of the call
         ERC20(address(this)).safeTransfer(msg.sender, executorRewards);
-        emit shutdownExecutorReward(minerID, msg.sender, executorRewards);
+        emit ShutdownExecutorReward(minerID, msg.sender, executorRewards);
 
         //distributing remainder via penalty distribution function placeholder for now
         penaltyDistribution(remainingLateFees - executorRewards);
