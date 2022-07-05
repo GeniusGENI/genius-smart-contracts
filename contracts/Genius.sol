@@ -224,41 +224,58 @@ contract Genius is ERC20, ERC20Burnable, Utilities {
         // THIS SHOULD BE INTERNAL, PUBLIC FOR TESTING
         currentGeniusDay = _currentGeniusDay();
         uint256 geniusDay = _geniusDay; // we keep track of this to save gas
-        if (currentGeniusDay > geniusDay) {   
+        if (currentGeniusDay > geniusDay) {  
+            // prime memory variables for iteration 
             uint256 daysAhead = currentGeniusDay - geniusDay;
+            uint256 burnedSupply = _burnedSupply;
+            uint256 shareRateInc;
+            uint256 summaryRewardAmount;
             for (uint256 i = 1; i <= daysAhead; i++) {
-                if(geniusDay > 0) {
+                if(geniusDay > 0) {  
+                    if (geniusDay % 1000 == 0) {
+                        // summarizeThousandDays(geniusDay);
+                        // summarizeHundredDays(geniusDay);
+                        // summarizeTenDays(geniusDay);
+                        summaryRewardAmount = SUMMARY_REWARD * 4;
+                    } else if (geniusDay % 100 == 0) {
+                        // summarizeHundredDays(geniusDay);
+                        // summarizeTenDays(geniusDay);
+                        summaryRewardAmount = SUMMARY_REWARD * 3;
+                    } else if (geniusDay % 10 == 0) {
+                        // summarizeTenDays(geniusDay);
+                        summaryRewardAmount = SUMMARY_REWARD * 2;
+                    } else {
+                        summaryRewardAmount = SUMMARY_REWARD;
+                    }
+
                     uint256 newInflation = (_reservedSupply() * GENIUS_RATIO) / PHI_PRECISION;
-                    _burnedSupply += newInflation;
+                    burnedSupply += newInflation;
+
+                    _mint(msg.sender, summaryRewardAmount);
+                    burnedSupply -= summaryRewardAmount;
+   
                     GeniusDaySummaryStore memory geniusDaySummary = GeniusDaySummaryStore({
                         newInflation: newInflation,
                         redistribution: _dailyPenalties,
                         simpleShares: _simpleShares,
                         advShares: _advShares
                     });
+
                     geniusDaySummaryStore[geniusDay] = geniusDaySummary;
+
                     if(_dailyPenalties != 0) {
                         _dailyPenalties = 0; // NEED TO DECIDE IF WE DO THIS HERE OR AT OUTSIDE OF LOOP
                     }
+
                     if (i % 90 == 0) {
                         _penaltyCounter = (_penaltyCounter * PHI_NPOW_1) / PHI_PRECISION;
-                    }
-                    _mint(msg.sender, SUMMARY_REWARD);
-                    _burnedSupply -= SUMMARY_REWARD;
-                    if (geniusDay % 1000 == 0) {
-                        // summarizeThousandDays(geniusDay);
-                        // summarizeHundredDays(geniusDay);
-                        // summarizeTenDays(geniusDay);
-                    } else if (geniusDay % 100 == 0) {
-                        // summarizeHundredDays(geniusDay);
-                        // summarizeTenDays(geniusDay);
-                    } else if (geniusDay % 10 == 0) {
-                        // summarizeTenDays(geniusDay);
-                    }
+                    }  
                 }
+                shareRateInc += _dailyShareRateInc();
+                summaryRewardAmount = 0;
                 geniusDay++; // we increment this instead of global to save gas
             }
-            if (_advSharesNext != 0) {
+            if (_advSharesNext != 0) { //TODO We need to know if we do this regardless if currentGeniusDay > _geniusDay or not
                 _advShares += _advSharesNext;
                 _advSharesNext = 0;
             }
@@ -266,7 +283,8 @@ contract Genius is ERC20, ERC20Burnable, Utilities {
                 _simpleShares += _simpleSharesNext;
                 _simpleSharesNext = 0;
             }
-            _shareRate += _dailyShareRateInc();
+            _shareRate += shareRateInc;
+            _burnedSupply = burnedSupply;
             _geniusDay = currentGeniusDay;
             return currentGeniusDay;
         } else {
