@@ -157,8 +157,8 @@ contract Genius is ERC20, ERC20Burnable, Utilities {
         return totalSupply() + _burnedSupply;
     }
 
-    function _dailyShareRateInc() internal view returns(uint256) {
-        PHI * (_geniusDay / 360 + 1) / PHI_PRECISION;
+    function _dailyShareRateInc(uint256 geniusDay) internal pure returns(uint256) {
+        PHI * (geniusDay / 360 + 1) / PHI_PRECISION;
     }
 
     function isAuctionActive(address owner, uint256 _auctionId)
@@ -233,16 +233,17 @@ contract Genius is ERC20, ERC20Burnable, Utilities {
             for (uint256 i = 1; i <= daysAhead; i++) {
                 if(geniusDay > 0) {  
                     if (geniusDay % 1000 == 0) {
-                        // summarizeThousandDays(geniusDay);
-                        // summarizeHundredDays(geniusDay);
-                        // summarizeTenDays(geniusDay);
+                        _summarize10Days(geniusDay);
+                        _summarize100Days(geniusDay);
+                        _summarize1000Days(geniusDay);
                         summaryRewardAmount = SUMMARY_REWARD * 4;
                     } else if (geniusDay % 100 == 0) {
+                        _summarize10Days(geniusDay);
                         // summarizeHundredDays(geniusDay);
                         // summarizeTenDays(geniusDay);
                         summaryRewardAmount = SUMMARY_REWARD * 3;
                     } else if (geniusDay % 10 == 0) {
-                        // summarizeTenDays(geniusDay);
+                        _summarize10Days(geniusDay);
                         summaryRewardAmount = SUMMARY_REWARD * 2;
                     } else {
                         summaryRewardAmount = SUMMARY_REWARD;
@@ -271,7 +272,7 @@ contract Genius is ERC20, ERC20Burnable, Utilities {
                         _penaltyCounter = (_penaltyCounter * PHI_NPOW_1) / PHI_PRECISION;
                     }  
                 }
-                shareRateInc += _dailyShareRateInc();
+                shareRateInc += _dailyShareRateInc(geniusDay);
                 summaryRewardAmount = 0;
                 geniusDay++; // we increment this instead of global to save gas
             }
@@ -303,7 +304,7 @@ contract Genius is ERC20, ERC20Burnable, Utilities {
     /**
      *
      */
-    function summarize10Days(uint256 geniusDay) internal{
+    function _summarize10Days(uint256 geniusDay) internal{
         uint256 dayCounter = geniusDay - 10;
         // uint256 totalSimplePayout;
         // uint256 totalAdvPayout;
@@ -395,15 +396,35 @@ contract Genius is ERC20, ERC20Burnable, Utilities {
     /** 
      *
      */
-    function summarize100Days() internal {
-
+    function _summarize100Days(uint256 geniusDay) internal {
+        uint256 period = geniusDay / 100 - 1;
+        uint256 summaryPeriod10Days = geniusDay / 10 - 1;
+        uint256 totalSimplePayPerShare;
+        uint256 totalAdvPayPerShare;
+        for (uint i = 0; i < 10; i++) {
+            totalSimplePayPerShare += genius10DaySummaryStore[summaryPeriod10Days].simplePayoutPerShare;
+            totalAdvPayPerShare += genius10DaySummaryStore[summaryPeriod10Days].advPayoutPerShare;
+            summaryPeriod10Days -= 1;
+        }
+        genius100DaySummaryStore[period].simplePayoutPerShare = totalSimplePayPerShare;
+        genius100DaySummaryStore[period].advPayoutPerShare = totalAdvPayPerShare;
     }
     
     /**
      *
      */
-    function summarize1000Days() internal {
-
+    function _summarize1000Days(uint256 geniusDay) internal {
+        uint256 period = geniusDay / 1000 - 1;
+        uint256 summaryPeriod100Days = geniusDay / 100 - 1;
+        uint256 totalSimplePayPerShare;
+        uint256 totalAdvPayPerShare;
+        for (uint i = 0; i < 10; i++) {
+            totalSimplePayPerShare += genius100DaySummaryStore[summaryPeriod100Days].simplePayoutPerShare;
+            totalAdvPayPerShare += genius100DaySummaryStore[summaryPeriod100Days].advPayoutPerShare;
+            summaryPeriod100Days -= 1;
+        }
+        genius1000DaySummaryStore[period].simplePayoutPerShare = totalSimplePayPerShare;
+        genius1000DaySummaryStore[period].advPayoutPerShare = totalAdvPayPerShare;
     }
 
     /**

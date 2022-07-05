@@ -97,6 +97,8 @@ contract Utilities {
     mapping(address => Miner[]) public minerStore;
     mapping(uint256 => GeniusDaySummaryStore) public geniusDaySummaryStore;
     mapping(uint256 => Genius10DaySummaryStore) public genius10DaySummaryStore;
+    mapping(uint256 => Genius100DaySummaryStore) public genius100DaySummaryStore;
+    mapping(uint256 => Genius1000DaySummaryStore) public genius1000DaySummaryStore;
 
     /* ~ DATA STRUCTS ~ */
     // TODO daily penalties are a calculated value depending on the miner.
@@ -152,6 +154,16 @@ contract Utilities {
     struct Genius10DaySummaryStore {
         uint256 totalInflation;
         uint256 redistribution;
+        uint256 simplePayoutPerShare;
+        uint256 advPayoutPerShare;
+    }
+
+    struct Genius100DaySummaryStore {
+        uint256 simplePayoutPerShare;
+        uint256 advPayoutPerShare;
+    }
+
+    struct Genius1000DaySummaryStore {
         uint256 simplePayoutPerShare;
         uint256 advPayoutPerShare;
     }
