@@ -408,21 +408,25 @@ contract GeniusMock is ERC20, ERC20Burnable, Utilities {
         emit NewGeniusMiner(msg.sender, _geniPrinciple);
     }
 
-    function _geniusBonusMultiplier(uint256 periodEnd)
-        internal
+    function _geniusBonusMultiplier(uint256 periodStart)
+        public
         pure
         returns (uint256 multiplier)
     {
         /**
-            @notice Next Multiplier = FLOOR(1000 / (29.5 / (29.5 - MIN(FLOOR((Period End) / 4, 1) * 4, 29))), 0.1)
+            @notice Next Multiplier = FLOOR(1000 / (29.5 / (29.5 - MIN(FLOOR((Period Start - 1) / 4, 1) * 4, 29))), 0.1)
             @dev solidity does floor math implicitly, so this should simplify to...
             
-            1000 / (29.5 / (29.5 - MIN((Period End) / 4 * 4, 29))
+            1000 / (29.5 / (29.5 - MIN((Period start - 1) / 4 * 4, 29))
          */
-        uint256 p = periodEnd <= 29 ? periodEnd : 29;
+        uint256 p = (periodStart - 1) * 10 <= 290
+            ? (periodStart - 1) * 10
+            : 290;
 
         // this should work as the 29.5 x 10 = 295 cancels out (?)
-        multiplier = 10000 / (295 / (295 - p));
+        multiplier =
+            ((10000 * GENIUS_PRECISION) * (295 - p)) /
+            (295 * GENIUS_PRECISION);
     }
 
     /**
