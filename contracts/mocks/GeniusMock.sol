@@ -346,8 +346,8 @@ contract GeniusMock is ERC20, ERC20Burnable, Utilities {
             : genitosDays;
     }
 
-    /**	
-	    @notice GENI * MIN(GENI, φ/10 * 10^9) / 10^9	
+    /**
+	    @notice GENI * MIN(GENI, φ/10 * 10^9) / 10^9
      */
     function _geniusSizeBonus(uint256 _geniPrinciple)
         public
@@ -409,20 +409,23 @@ contract GeniusMock is ERC20, ERC20Burnable, Utilities {
     }
 
     function _geniusBonusMultiplier(uint256 periodEnd)
-        internal
-        pure
+        public
+        view
         returns (uint256 multiplier)
     {
         /**
             @notice Next Multiplier = FLOOR(1000 / (29.5 / (29.5 - MIN(FLOOR((Period End) / 4, 1) * 4, 29))), 0.1)
             @dev solidity does floor math implicitly, so this should simplify to...
-            
+
             1000 / (29.5 / (29.5 - MIN((Period End) / 4 * 4, 29))
          */
-        uint256 p = periodEnd <= 29 ? periodEnd : 29;
 
+        uint256 p = periodEnd <= 29 ? periodEnd : 29;
+        p = p * 10;
         // this should work as the 29.5 x 10 = 295 cancels out (?)
-        multiplier = 10000 / (295 / (295 - p));
+        return multiplier = 10000 / ( 295 / (295 - p));
+        /** @notice multiplier as written in tech specs
+        = FLOOR(1000 / (29.5 / (29.5 - MIN(FLOOR((Period End) / 4, 1) * 4, 29))), 0.1) */
     }
 
     /**
@@ -511,8 +514,8 @@ contract GeniusMock is ERC20, ERC20Burnable, Utilities {
         return minerStore[owner];
     }
 
-    /**	
-        @dev creates a new genius miner with legacy tokens	
+    /**
+        @dev creates a new genius miner with legacy tokens
      */
     function mintGeniusMiner(uint256 _legacyGeni, uint256 _promiseDays) public {
         require(_promiseDays >= 90, "Not enough promise days");
@@ -527,12 +530,12 @@ contract GeniusMock is ERC20, ERC20Burnable, Utilities {
         // Truncate legacy genius (10^18 p) to genius (10^9 p)
         uint256 geniusPrinciple = _legacyGeni / GENIUS_PRECISION;
 
-        /*	
-        uint256 geniusTotal = _updateMintSummary(	
-            geniusDay,	
-            _legacyGeni,	
-            geniusPrinciple	
-        );	
+        /*
+        uint256 geniusTotal = _updateMintSummary(
+            geniusDay,
+            _legacyGeni,
+            geniusPrinciple
+        );
         */
         uint256 rewardShares = _calculateRewardShares(
             geniusPrinciple,

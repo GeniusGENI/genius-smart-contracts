@@ -42,6 +42,7 @@ describe("newGeniusMiner", async () => {
 
   it("Should revert on faulty conditions", async () => {
     // !-- _geniPrinciple checks --!
+    //need to ask about these
     await expect(geniusMock.mintGeniusMiner(0, 10)).to.be.revertedWith(
       "Not enough promise days"
     );
