@@ -9,4 +9,5 @@ cache
 artifacts
 
 scripts/
-\n
+*.swp
+*.swo

@@ -26,8 +26,113 @@ contract Genius is ERC20, ERC20Burnable, Utilities {
     function changeOa(address _originAddress) external {
         require(msg.sender == originAddressPrivileged, "Unathorized");
         originAddress = _originAddress;
+<<<<<<< HEAD
+=======
     }
 
+    // Change the Account that is authorized to modify OA information
+    function changeOaAccount(address _originAddressPrivaleged) external {
+        require(msg.sender == originAddressPrivileged, "Unathorized");
+        originAddressPrivileged = _originAddressPrivaleged;
+    }
+
+    // Transfer Auction:  Send to Auction Pool
+    function sendToAuctionPool(uint128 _minerIndex)
+        public
+    //        uint40 _minerPrinciples,
+    //        uint40 _rewards,
+    //        uint40 _startingBid,
+    //        uint40 _startTime
+    {
+        require(underAuction, "Transfer Auction is not active");
+        // uint40 SPNR = _minerPrinciples + _rewards;
+        // add auction to auctionStore & fill data for auction
+        // TODO Add bids field
+        //auctionStore.push(NewAuction(_minerId, _startingBid, SPNR, 0, address(0), 0, _startTime + 1 days));
+    }
+
+    /* TODO Fix line 229
+    function auctionsTotal(address bidder) public view returns (
+        uint128[6] memory _minerId,
+        uint40[6] memory _startingBid,
+        uint40[6] memory _SPNR,
+        uint40[6] memory _highestBid,
+        address[6] memory _highestBidder,
+        uint40[6] memory _timeEnd,
+        uint _pendingReturn) {
+         _pendingReturn = pendingReturns[bidder];
+
+        uint16 j = 0;
+        for (uint16 i = 0; i < auctionStore.length; i++)
+        {
+            if (isAuctionActive(i))
+            {
+                _timeEnd[j] = auctionStore[i].timeEnd;
+                _highestBid[j] = auctionStore[i].highestBid;
+                _highestBidder[j] = auctionStore[i].highestBidder;
+                _minerId[j] = auctionStore[i].minerId;
+                _startingBid[j] = auctionStore[i].startingBid;
+                _SPNR[j] = auctionStore[i].SPNR;
+
+                j++;
+                if (j >= 6)
+                {
+                    break;
+                }
+            }
+        }
+>>>>>>> Dev/dev-j
+    }
+    */
+
+    // Bid Auction
+    function bidAuction(
+        address owner,
+        uint256 _auctionId,
+        uint256 useFromPendingReturn
+    ) public payable {
+        // Previous bidder should be the highest bidder
+        uint256 startingBid = auctionStore[owner][_auctionId].startingBid;
+        address prevBidder = auctionStore[owner][_auctionId].highestBidder;
+        // Return the bid to the bidder
+        uint256 returnValue = auctionStore[owner][_auctionId].highestBid;
+
+        require(useFromPendingReturn <= pendingReturns[msg.sender]);
+        require(
+            auctionStore[owner][_auctionId].timeEnd <= block.timestamp + 1 days,
+            "The auction has ended"
+        );
+
+        uint256 reserve = useFromPendingReturn;
+        pendingReturns[msg.sender] -= reserve;
+        totalReturns -= reserve;
+
+        uint256 currentBid = reserve + msg.value;
+
+        require(
+            currentBid > auctionStore[owner][_auctionId].highestBid ||
+                (currentBid == auctionStore[owner][_auctionId].highestBid &&
+                    prevBidder == address(0))
+        );
+        require(isAuctionActive(owner, _auctionId));
+
+        auctionStore[owner][_auctionId].highestBid = uint40(currentBid);
+        auctionStore[owner][_auctionId].highestBidder = msg.sender;
+
+        emit Bid(
+            msg.sender,
+            prevBidder,
+            currentBid,
+            currentBid - returnValue,
+            _auctionId,
+            startingBid
+        );
+
+        if (prevBidder != address(0)) {
+            return;
+        }
+
+<<<<<<< HEAD
     // Change the Account that is authorized to modify OA information
     function changeOaAccount(address _originAddressPrivaleged) external {
         require(msg.sender == originAddressPrivileged, "Unathorized");
@@ -127,6 +232,8 @@ contract Genius is ERC20, ERC20Burnable, Utilities {
             return;
         }
 
+=======
+>>>>>>> Dev/dev-j
         pendingReturns[prevBidder] += returnValue;
         totalReturns += returnValue;
     }
@@ -293,6 +400,10 @@ contract Genius is ERC20, ERC20Burnable, Utilities {
         require(balance > 0, "user balance is 0");
         transfer(balance, address(0));
         _burnedSupply += balance;
+<<<<<<< HEAD
+=======
+
+>>>>>>> Dev/dev-j
         for(uint i; i < minerStore[msg.sender].length; i++){
             minerStore[msg.sender][i].exodus = true;
         }
@@ -406,7 +517,11 @@ contract Genius is ERC20, ERC20Burnable, Utilities {
         /**
             @notice Next Multiplier = FLOOR(1000 / (29.5 / (29.5 - MIN(FLOOR((Period End) / 4, 1) * 4, 29))), 0.1)
             @dev solidity does floor math implicitly, so this should simplify to...
+<<<<<<< HEAD
 
+=======
+            
+>>>>>>> Dev/dev-j
             1000 / (29.5 / (29.5 - MIN((Period End) / 4 * 4, 29))
          */
         uint256 p = periodEnd <= 29 ? periodEnd : 29;
@@ -634,6 +749,11 @@ contract Genius is ERC20, ERC20Burnable, Utilities {
                     6
             ) * minerDailyLateFee
         );
+<<<<<<< HEAD
+=======
+
+
+>>>>>>> Dev/dev-j
         //Calculating and setting the Miner Force Shutdown Day
         minerStore[msg.sender][minerID].forceShutdownDay =
             payout /
@@ -717,9 +837,15 @@ contract Genius is ERC20, ERC20Burnable, Utilities {
 
         // TODO: finalRewards does not exist in miner struct
         remainingLateFees = minerStore[msg.sender][minerID].principal;
+<<<<<<< HEAD
         /*
             TODO calculate lemRewardsClaimed
             + minerStore[msg.sender][minerID].finalRewards
+=======
+        /* 
+            TODO calculate lemRewardsClaimed
+            + minerStore[msg.sender][minerID].finalRewards 
+>>>>>>> Dev/dev-j
             minerStore[msg.sender][minerID].lemRewardsClaimed; */
         executorRewards = remainingLateFees * PHI_NPOW_3;
 
@@ -745,4 +871,8 @@ contract Genius is ERC20, ERC20Burnable, Utilities {
     function removeMinerFromAuctionPool(address minerAddress, uint256 minerID)
         public
     {}
+<<<<<<< HEAD
 }
+=======
+}
+>>>>>>> Dev/dev-j
