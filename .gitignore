@@ -9,6 +9,5 @@ cache
 artifacts
 
 scripts/
-test/
 *.swp
 *.swo
