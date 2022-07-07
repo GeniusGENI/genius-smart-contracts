@@ -13,141 +13,30 @@ contract GeniusMock is ERC20, ERC20Burnable, Utilities {
     using SafeERC20 for IERC20;
 
     constructor(
-        address _originAddressPrivileged,
-        address _originAddress,
+        address originAddressPrivileged,
+        address originAddress,
         address _legacyGeni,
         address _alice,
         uint256 launchDay
     ) ERC20("Genius", "GENI") {
         legacyGeni = ERC20(_legacyGeni);
-        originAddressPrivileged = (_originAddressPrivileged);
-        originAddress = (_originAddress);
+        _originAddressPrivileged = (originAddressPrivileged);
+        _originAddress = (originAddress);
         // premint for the claims
         _mint(address(this), 240000000000000000000);
-        /**
-         * @notice MOCK
-         */
         _mint(_alice, 100000000000000);
-        _totalSupply += 240000000000000000000;
         LAUNCH_TIMESTAMP = launchDay;
     }
 
-    function changeOa(address _originAddress) external {
-        require(msg.sender == originAddressPrivileged, "Unathorized");
-        originAddress = _originAddress;
+    function changeOa(address originAddress) external {
+        require(msg.sender == _originAddressPrivileged, "Unathorized");
+        _originAddress = originAddress;
     }
 
     // Change the Account that is authorized to modify OA information
     function changeOaAccount(address _originAddressPrivaleged) external {
-        require(msg.sender == originAddressPrivileged, "Unathorized");
-        originAddressPrivileged = _originAddressPrivaleged;
-    }
-
-    // Transfer Auction:  Send to Auction Pool
-    function sendToAuctionPool(uint128 _minerIndex)
-        public
-    //        uint40 _minerPrinciples,
-    //        uint40 _rewards,
-    //        uint40 _startingBid,
-    //        uint40 _startTime
-    {
-        require(underAuction, "Transfer Auction is not active");
-        // uint40 SPNR = _minerPrinciples + _rewards;
-        // add auction to auctionStore & fill data for auction
-        // TODO Add bids field
-        //auctionStore.push(NewAuction(_minerId, _startingBid, SPNR, 0, address(0), 0, _startTime + 1 days));
-    }
-
-    /* TODO Fix line 229
-    function auctionsTotal(address bidder) public view returns (
-        uint128[6] memory _minerId,
-        uint40[6] memory _startingBid,
-        uint40[6] memory _SPNR,
-        uint40[6] memory _highestBid,
-        address[6] memory _highestBidder,
-        uint40[6] memory _timeEnd,
-        uint _pendingReturn) {
-         _pendingReturn = pendingReturns[bidder];
-
-        uint16 j = 0;
-        for (uint16 i = 0; i < auctionStore.length; i++)
-        {
-            if (isAuctionActive(i))
-            {
-                _timeEnd[j] = auctionStore[i].timeEnd;
-                _highestBid[j] = auctionStore[i].highestBid;
-                _highestBidder[j] = auctionStore[i].highestBidder;
-                _minerId[j] = auctionStore[i].minerId;
-                _startingBid[j] = auctionStore[i].startingBid;
-                _SPNR[j] = auctionStore[i].SPNR;
-
-                j++;
-                if (j >= 6)
-                {
-                    break;
-                }
-            }
-        }
-    }
-    */
-    // Bid Auction
-    function bidAuction(
-        address owner,
-        uint256 _auctionId,
-        uint256 useFromPendingReturn
-    ) public payable {
-        // Previous bidder should be the highest bidder
-        uint256 startingBid = auctionStore[owner][_auctionId].startingBid;
-        address prevBidder = auctionStore[owner][_auctionId].highestBidder;
-        // Return the bid to the bidder
-        uint256 returnValue = auctionStore[owner][_auctionId].highestBid;
-
-        require(useFromPendingReturn <= pendingReturns[msg.sender]);
-        require(
-            auctionStore[owner][_auctionId].timeEnd <= block.timestamp + 1 days,
-            "The auction has ended"
-        );
-
-        uint256 reserve = useFromPendingReturn;
-        pendingReturns[msg.sender] -= reserve;
-        totalReturns -= reserve;
-
-        uint256 currentBid = reserve + msg.value;
-
-        require(
-            currentBid > auctionStore[owner][_auctionId].highestBid ||
-                (currentBid == auctionStore[owner][_auctionId].highestBid &&
-                    prevBidder == address(0))
-        );
-        require(isAuctionActive(owner, _auctionId));
-
-        auctionStore[owner][_auctionId].highestBid = uint40(currentBid);
-        auctionStore[owner][_auctionId].highestBidder = msg.sender;
-
-        emit Bid(
-            msg.sender,
-            prevBidder,
-            currentBid,
-            currentBid - returnValue,
-            _auctionId,
-            startingBid
-        );
-
-        if (prevBidder != address(0)) {
-            return;
-        }
-
-        pendingReturns[prevBidder] += returnValue;
-        totalReturns += returnValue;
-    }
-
-    // Returns the Active Oa
-    function activeOaAccountPrivileged() public view returns (address) {
-        return originAddressPrivileged;
-    }
-
-    function activeOaAccount() public view returns (address) {
-        return originAddress;
+        require(msg.sender == _originAddressPrivileged, "Unathorized");
+        _originAddressPrivileged = _originAddressPrivaleged;
     }
 
     /**
@@ -166,16 +55,6 @@ contract GeniusMock is ERC20, ERC20Burnable, Utilities {
         return totalSupply();
     }
 
-    function isAuctionActive(address owner, uint256 _auctionId)
-        public
-        view
-        returns (bool)
-    {
-        return
-            auctionStore[owner][_auctionId].timeStart <= block.timestamp &&
-            block.timestamp <= auctionStore[owner][_auctionId].timeEnd;
-    }
-
     /**
      * @dev Claims for initial GENI distribution
      * @param destination is the claimant, based on off chain data
@@ -189,7 +68,7 @@ contract GeniusMock is ERC20, ERC20Burnable, Utilities {
     ) external {
         require(canClaim(destination, amount, merkleProof), "Invalid Claim");
 
-        claimed[destination] = true;
+        _claimed[destination] = true;
 
         if (_currentGeniusDay() <= 720 || destination == msg.sender) {
             ERC20(address(this)).safeTransfer(destination, amount);
@@ -216,7 +95,7 @@ contract GeniusMock is ERC20, ERC20Burnable, Utilities {
     ) public view returns (bool) {
         bytes32 node = keccak256(abi.encodePacked(destination, amount));
         return
-            !claimed[destination] &&
+            !_claimed[destination] &&
             MerkleProof.verify(merkleProof, MERKLE_TEST_ROOT, node);
     }
 
@@ -243,7 +122,7 @@ contract GeniusMock is ERC20, ERC20Burnable, Utilities {
                         simpleShares: _simpleShares,
                         advShares: _advShares
                     });
-                geniusDaySummaryStore[geniusDay] = geniusDaySummary;
+                _geniusDaySummaryStore[geniusDay] = geniusDaySummary;
                 _dailyPenalties = 0; // NEED TO DECIDE IF WE DO THIS HERE OR AT OUTSIDE OF LOOP
                 if (i % 90 == 0) {
                     _penaltyCounter /= PHI;
@@ -398,11 +277,10 @@ contract GeniusMock is ERC20, ERC20Burnable, Utilities {
             underAuction: false
         });
 
-        minerStore[msg.sender].push(miner);
+        _minerStore[msg.sender].push(miner);
 
         ERC20Burnable(address(this)).burnFrom(msg.sender, _geniPrinciple);
 
-        _totalSupply -= _geniPrinciple;
         _burnedSupply += _geniPrinciple;
 
         emit NewGeniusMiner(msg.sender, _geniPrinciple);
@@ -481,7 +359,7 @@ contract GeniusMock is ERC20, ERC20Burnable, Utilities {
             (((mintSummary.maxBurnableLegacy - mintSummary.actualBurned) /
                 GENIUS_PRECISION) * 10);
 
-        oaLegacyGeniusMintableBalanace += bonusLostForever;
+        _oaMintableBalanace += bonusLostForever;
 
         /**
             @notice emit record of old summary
@@ -512,7 +390,7 @@ contract GeniusMock is ERC20, ERC20Burnable, Utilities {
         view
         returns (Miner[] memory)
     {
-        return minerStore[owner];
+        return _minerStore[owner];
     }
 
     /**	
@@ -556,9 +434,9 @@ contract GeniusMock is ERC20, ERC20Burnable, Utilities {
             underAuction: false
         });
 
-        minerStore[msg.sender].push(miner);
+        _minerStore[msg.sender].push(miner);
 
-        legacyGeni.transferFrom(msg.sender, dead, _legacyGeni);
+        legacyGeni.transferFrom(msg.sender, DEAD, _legacyGeni);
 
         _burnedSupply += geniusPrinciple;
 

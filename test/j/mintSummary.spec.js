@@ -19,9 +19,7 @@ describe("mintSummary", function () {
   });
   describe("Multiplier", async () => {
     // multiplier = 1000
-    it("Should get the correct first multipler", async () => {
-      console.log(await geniusMock._geniusBonusMultiplier(9));
-    });
+    it("Should get the correct first multipler", async () => {});
     // multiplier = 864.4
     it("Should get the correct second multipler", async () => {});
     // multiplier = 728.8
