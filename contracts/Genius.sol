@@ -412,7 +412,7 @@ contract Genius is ERC20, ERC20Burnable, Utilities {
         uint256 p = periodEnd <= 29 ? periodEnd : 29;
 
         // this should work as the 29.5 x 10 = 295 cancels out (?)
-        multiplier = 10000 / (295 / (295 - p));
+        multiplier = (10000 * (295 - p)) / (295 / (295 - p));
     }
 
     /**
