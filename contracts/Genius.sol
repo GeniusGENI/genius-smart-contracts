@@ -579,7 +579,7 @@ contract Genius is ERC20, ERC20Burnable, Utilities {
             //End Remove
             */
             //Keep Below
-            simpleShares -= minerStore[minerAddress][minerId].rewardShares;
+            _simpleShares -= minerStore[minerAddress][minerId].rewardShares;
             //End Keep
         }
 
@@ -595,7 +595,7 @@ contract Genius is ERC20, ERC20Burnable, Utilities {
             //End Remove
             */
             //Keep Below
-            advancedShares -= minerStore[minerAddress][minerId].rewardShares;
+            _advShares -= minerStore[minerAddress][minerId].rewardShares;
             //End Keep
         }
         // global share totals adjustments
@@ -643,7 +643,7 @@ contract Genius is ERC20, ERC20Burnable, Utilities {
         uint256 lemRewardsClaimed;
         uint256 minerPED = (minerStore[minerAddress][minerId].startDay + minerStore[minerAddress][minerId].promiseDays + 7) * minerDailyLateFee;
         uint256 max1 = 0 >= minerPED ? 0 : payout;
-        uint256 lemRewardsClaimed =  payout <= max1 ? payout : max1;
+        lemRewardsClaimed =  payout <= max1 ? payout : max1;
         //Calculating and setting the Miner Force Shutdown Day
 
         //Remove?
