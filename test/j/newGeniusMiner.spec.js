@@ -198,8 +198,5 @@ describe("newGeniusMiner function tests", async () => {
     expect(formatGenius(await geniusMock.callStatic._burnedSupply())).to.equal(
       10
     );
-    expect(formatGenius(await geniusMock.callStatic._totalSupply())).to.equal(
-      239999999990
-    );
   });
 });

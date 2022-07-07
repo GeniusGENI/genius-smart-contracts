@@ -1,6 +1,11 @@
 require("@nomiclabs/hardhat-waffle");
 require("hardhat-prettier");
+<<<<<<< HEAD
 require('hardhat-contract-sizer');
+=======
+require("hardhat-contract-sizer");
+
+>>>>>>> 1e3e0e85c3bee2199afe3b9d54b5aea6e89c191d
 
 // This is a sample Hardhat task. To learn how to create your own go to
 // https://hardhat.org/guides/create-task.html
