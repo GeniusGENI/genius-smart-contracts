@@ -617,9 +617,8 @@ contract Genius is ERC20, ERC20Burnable, Utilities {
         if (!minerStore[minerAddress][minerId].policy) {
             //simple miner
             //minerDailyLateFee = min(payout, ceiling(payout * PHI / 7 / 100, 1));
-            uint256 ceil = (((payout * PHI / 7 / 100) + 1 - 1) / 1) * 1;
-            uint256 smaller = ceil <= payout ? ceil : payout;
-
+            uint256 ceil = (((principal * PHI / 7 / 100) + 1 - 1) / 1) * 1;
+            uint256 smaller = ceil <= principal ? ceil : principal;
             minerDailyLateFee = smaller;
             //remove if above is okay
             //minerDailyLateFee = returnSmaller(payout, ceil((payout * PHI) / 7 / 100, 1));
@@ -628,8 +627,8 @@ contract Genius is ERC20, ERC20Burnable, Utilities {
             //advanced miner
             // minerDailyLateFee = min(payout, ceiling(payout * PHI_POW_2 / 7 / 100, 1));
 
-            uint256 ceil = (((payout * PHI_POW_2 / 7 / 100) + 1 - 1) / 1) * 1;
-            uint256 smaller = ceil <= payout ? ceil : payout;
+            uint256 ceil = (((principal * PHI_POW_2 / 7 / 100) + 1 - 1) / 1) * 1;
+            uint256 smaller = ceil <= principal ? ceil : principal;
             //Remove if above is ok
             //minerDailyLateFee = returnSmaller(payout, ceil((payout * PHI_POW_2) / 7 / 100, 1));
             minerDailyLateFee = smaller;
@@ -658,6 +657,10 @@ contract Genius is ERC20, ERC20Burnable, Utilities {
         if (minerStore[minerAddress][minerId].underAuction && auctionStore[minerAddress][minerId].bids == 0) {
             removeMinerFromAuctionPool(minerAddress, minerId);
         }
+        //Sending executor LEM rewards and emitting lemClaimRewards event
+        ERC20(address(this)).safeTransfer(msg.sender, lemRewardsClaimed);
+        emit LemRewardsClaimEvent(msg.sender, lemRewardsClaimed);
+
     }
 
     function returnSmaller(uint256 one, uint256 two) public returns (uint256) {
