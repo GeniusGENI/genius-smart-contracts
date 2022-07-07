@@ -117,7 +117,7 @@ contract Utilities {
         uint256 lemClaimDay;
         //for Policy below, true == advanced, false (default) == simple
         bool policy;
-        bool underAuction;
+        bool auctioned;
     }
 
     struct Mint {
