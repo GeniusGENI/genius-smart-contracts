@@ -612,7 +612,7 @@ contract Genius is ERC20, ERC20Burnable, Utilities {
         //Caculate Payout
         uint256 payout = minerStore[minerAddress][minerId].principal + minerFinalRewards;
         uint256 minerDailyLateFee;
-
+        uint256 principal = minerStore[minerAddress][minerId].principal;
         //Calculating miner daily late fees
         if (!minerStore[minerAddress][minerId].policy) {
             //simple miner
@@ -637,19 +637,18 @@ contract Genius is ERC20, ERC20Burnable, Utilities {
 
         // calculating and setting Miner LEM Rewards Claimed
         /* TODO lemRewardsClaimed needs to be calculated directly
-        TODO force shutdown day can also be calculated directly now in the force shutdown function
-        minerStore[msg.sender][minerID].lemRewardsClaimed = returnSmaller(
-            payout,
-            returnBigger(
-                0,
-                localCurrentGeniusDay -
-                    minerStore[msg.sender][minerID].promiseEndDay -
-                    6
-            ) * minerDailyLateFee
-        );
-        */
+        TODO force shutdown day can also be calculated directly now in the force shutdown function */
+        //Remove next line if below calculations are correct
+        //minerStore[msg.sender][minerID].lemRewardsClaimed = returnSmaller(payout, returnBigger(0, localCurrentGeniusDay - minerStore[msg.sender][minerID].promiseEndDay - 6) * minerDailyLateFee);
+
+        uint256 lemRewardsClaimed;
+        uint256 minerPED = (minerStore[minerAddress][minerId].startDay + minerStore[minerAddress][minerId].promiseDays + 7) * minerDailyLateFee;
+        uint256 max1 = 0 >= minerPED ? 0 : payout;
+        uint256 lemRewardsClaimed =  payout <= max1 ? payout : max1;
         //Calculating and setting the Miner Force Shutdown Day
-        minerStore[minerAddress][minerId].forceShutdownDay = payout / minerDailyLateFee + 1;
+
+        //Remove?
+        //minerStore[minerAddress][minerId].forceShutdownDay = payout / minerDailyLateFee + 1;
 
 
         //Setting Miner LEM Claim day to the current genius day
