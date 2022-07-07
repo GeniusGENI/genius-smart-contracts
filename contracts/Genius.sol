@@ -557,37 +557,46 @@ contract Genius is ERC20, ERC20Burnable, Utilities {
     //Release shares function
     // TODO cache minerStore[msg.sender][minerID] in memory
     // TODO cache rewardShares in memory
-    function releaseShares(uint256 minerID) public {
+    function releaseShares(address minerAddress, uint256 minerId) public {
         //Will not execute if Genius day is before Miner Promise End Day
         uint256 localCurrentGeniusDay = _currentGeniusDay();
         require(
             // TODO: verify this is the promiseEndDay
-            minerStore[msg.sender][minerID].startDay +
-                minerStore[msg.sender][minerID].promiseDays <=
-                localCurrentGeniusDay
+            minerStore[minerAddress][minerId].startDay + minerStore[minerAddress][minerId].promiseDays <= localCurrentGeniusDay
         );
         //Will not run if LEM Claim Day is set
-        require(minerStore[msg.sender][minerID].lemClaimDay != 0);
+        require(minerStore[minerAddress][minerId].lemClaimDay != 0);
 
         //checking if/policy is true == advanced, if false then simple
-        if (!minerStore[msg.sender][minerID].policy) {
+        if (!minerStore[minerAddress][minerId].policy) {
             //policy is Simple
             //setting global simple totals
-            simplePrincipal -= minerStore[msg.sender][minerID].principal;
-            simplePrincipalNext -= minerStore[msg.sender][minerID].principal;
-            // TODO we now need to calculate rewardShares here
-            //simpleShares -= minerStore[msg.sender][minerID].rewardShares;
+            /**
+            //Remove Below
+            //simplePrincipal -= minerStore[msg.sender][minerID].principal;
+            //simplePrincipalNext -= minerStore[msg.sender][minerID].principal;
             //simpleSharesNext -= minerStore[msg.sender][minerID].rewardShares;
+            //End Remove
+            */
+            //Keep Below
+            simpleShares -= minerStore[minerAddress][minerId].rewardShares;
+            //End Keep
         }
 
-        if (minerStore[msg.sender][minerID].policy) {
+        if (minerStore[minerAddress][minerId].policy) {
             //policy is Advanced
             //setting global advanced totals
+            /**
+            //Remove Below
             advancedPrincipal -= minerStore[msg.sender][minerID].principal;
             advancedPrincipalNext -= minerStore[msg.sender][minerID].principal;
             // TODO we now need to calculate rewardShares here
-            // advancedShares -= minerStore[msg.sender][minerID].rewardShares;
             // advancedSharesNext -= minerStore[msg.sender][minerID].rewardShares;
+            //End Remove
+            */
+            //Keep Below
+            advancedShares -= minerStore[minerAddress][minerId].rewardShares;
+            //End Keep
         }
         // global share totals adjustments
         // TODO we now need to calculate rewardShares here
@@ -597,16 +606,16 @@ contract Genius is ERC20, ERC20Burnable, Utilities {
         //"calculateMinerFinalRewards" is a placeholder function
         //Supposed to be "saved" unsure what is being referenced here
         uint256 minerFinalRewards = calculateMinerFinalRewards(
-            msg.sender,
-            minerID
+            minerAddress,
+            minerId
         );
         //Caculate Payout
-        uint256 payout = minerStore[msg.sender][minerID].principal +
+        uint256 payout = minerStore[minerAddress][minerId].principal +
             minerFinalRewards;
         uint256 minerDailyLateFee;
 
         //Calculating miner daily late fees
-        if (!minerStore[msg.sender][minerID].policy) {
+        if (!minerStore[minerAddress][minerId].policy) {
             //simple miner
             //minerDailyLateFee = min(payout, ceiling(payout * PHI / 7 / 100, 1));
             minerDailyLateFee = returnSmaller(
@@ -614,7 +623,7 @@ contract Genius is ERC20, ERC20Burnable, Utilities {
                 ceil((payout * PHI) / 7 / 100, 1)
             );
         }
-        if (minerStore[msg.sender][minerID].policy) {
+        if (minerStore[minerAddress][minerId].policy) {
             //advanced miner
             // minerDailyLateFee = min(payout, ceiling(payout * PHI_POW_2 / 7 / 100, 1));
             minerDailyLateFee = returnSmaller(
@@ -643,14 +652,14 @@ contract Genius is ERC20, ERC20Burnable, Utilities {
         */
 
         //Setting Miner LEM Claim day to the current genius day
-        minerStore[msg.sender][minerID].lemClaimDay = localCurrentGeniusDay;
+        minerStore[minerAddress][minerId].lemClaimDay = localCurrentGeniusDay;
 
         //checking if miner is under auction and removing from Auction Pool if zero bids
         if (
-            minerStore[msg.sender][minerID].underAuction &&
-            auctionStore[msg.sender][minerID].bids == 0
+            minerStore[minerAddress][minerId].underAuction &&
+            auctionStore[minerAddress][minerId].bids == 0
         ) {
-            removeMinerFromAuctionPool(msg.sender, minerID);
+            removeMinerFromAuctionPool(minerAddress, minerID);
         }
     }
 
@@ -684,7 +693,7 @@ contract Genius is ERC20, ERC20Burnable, Utilities {
 
     //Begin shutdownMiner function
     // TODO cache minerStore[msg.sender][minerID] in memory
-    function shutdownMiner(uint256 minerID) public {
+    function shutdownMiner(address minerAddress, uint256 minerId) public {
         //setting local Genius day
         uint256 localGeniusDay = _currentGeniusDay();
         //Make sure current genius day is greater than forceShutdownDay but also not zero, if zero (default) this first requirement doesn't run
@@ -699,15 +708,15 @@ contract Genius is ERC20, ERC20Burnable, Utilities {
         */
         //Making sure that if the current genius day isn't greater than miner PED + 268 for advanced or miner PED + 433 for simple for function to run
         require(
-            (minerStore[msg.sender][minerID].policy &&
+            (minerStore[minerAddress][minerId].policy &&
                 localGeniusDay >=
-                minerStore[msg.sender][minerID].startDay +
-                    minerStore[msg.sender][minerID].promiseDays +
+                minerStore[minerAddress][minerId].startDay +
+                    minerStore[minerAddress][minerId].promiseDays +
                     268) ||
-                (!minerStore[msg.sender][minerID].policy &&
+                (!minerStore[minerAddress][minerId].policy &&
                     localGeniusDay >=
-                    minerStore[msg.sender][minerID].startDay +
-                        minerStore[msg.sender][minerID].promiseDays +
+                    minerStore[minerAddress][minerId].startDay +
+                        minerStore[minerAddress][minerId].promiseDays +
                         433)
         );
 
@@ -717,7 +726,7 @@ contract Genius is ERC20, ERC20Burnable, Utilities {
         uint256 executorRewards;
 
         // TODO: finalRewards does not exist in miner struct
-        remainingLateFees = minerStore[msg.sender][minerID].principal;
+        remainingLateFees = minerStore[minerAddress][minerId].principal;
         /*
             TODO calculate lemRewardsClaimed
             + minerStore[msg.sender][minerID].finalRewards
@@ -726,7 +735,7 @@ contract Genius is ERC20, ERC20Burnable, Utilities {
 
         //sending reward to executor of the call
         ERC20(address(this)).safeTransfer(msg.sender, executorRewards);
-        emit ShutdownExecutorReward(minerID, msg.sender, executorRewards);
+        emit ShutdownExecutorReward(minerId, msg.sender, executorRewards);
 
         //distributing remainder via penalty distribution function placeholder for now
         penaltyDistribution(remainingLateFees - executorRewards);
@@ -735,15 +744,15 @@ contract Genius is ERC20, ERC20Burnable, Utilities {
         //minerStore[msg.sender][minerID].minerEndDay = localGeniusDay;
     }
 
-    function calculateMinerFinalRewards(address minerAddress, uint256 minerID)
+    function calculateMinerFinalRewards(address minerAddress, uint256 minerId)
         public
-        returns (uint256)
+        returns (uint256 MFR)
     {
         //placeholder calculations until MFR specs are added
-        uint256 MFR = minerStore[minerAddress][minerID].principal * 2;
+        uint256 MFR = minerStore[minerAddress][minerId].principal * 2;
     }
 
-    function removeMinerFromAuctionPool(address minerAddress, uint256 minerID)
+    function removeMinerFromAuctionPool(address minerAddress, uint256 minerId)
         public
     {}
 }
