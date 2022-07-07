@@ -610,26 +610,29 @@ contract Genius is ERC20, ERC20Burnable, Utilities {
             minerId
         );
         //Caculate Payout
-        uint256 payout = minerStore[minerAddress][minerId].principal +
-            minerFinalRewards;
+        uint256 payout = minerStore[minerAddress][minerId].principal + minerFinalRewards;
         uint256 minerDailyLateFee;
 
         //Calculating miner daily late fees
         if (!minerStore[minerAddress][minerId].policy) {
             //simple miner
             //minerDailyLateFee = min(payout, ceiling(payout * PHI / 7 / 100, 1));
-            minerDailyLateFee = returnSmaller(
-                payout,
-                ceil((payout * PHI) / 7 / 100, 1)
-            );
+            uint256 ceil = (((payout * PHI / 7 / 100) + 1 - 1) / 1) * 1;
+            uint256 smaller = ceil <= payout ? ceil : payout;
+
+            minerDailyLateFee = smaller;
+            //remove if above is okay
+            //minerDailyLateFee = returnSmaller(payout, ceil((payout * PHI) / 7 / 100, 1));
         }
         if (minerStore[minerAddress][minerId].policy) {
             //advanced miner
             // minerDailyLateFee = min(payout, ceiling(payout * PHI_POW_2 / 7 / 100, 1));
-            minerDailyLateFee = returnSmaller(
-                payout,
-                ceil((payout * PHI_POW_2) / 7 / 100, 1)
-            );
+
+            uint256 ceil = (((payout * PHI_POW_2 / 7 / 100) + 1 - 1) / 1) * 1;
+            uint256 smaller = ceil <= payout ? ceil : payout;
+            //Remove if above is ok
+            //minerDailyLateFee = returnSmaller(payout, ceil((payout * PHI_POW_2) / 7 / 100, 1));
+            minerDailyLateFee = smaller;
         }
 
         // calculating and setting Miner LEM Rewards Claimed
@@ -644,22 +647,17 @@ contract Genius is ERC20, ERC20Burnable, Utilities {
                     6
             ) * minerDailyLateFee
         );
-        //Calculating and setting the Miner Force Shutdown Day
-        minerStore[msg.sender][minerID].forceShutdownDay =
-            payout /
-            minerDailyLateFee +
-            1;
         */
+        //Calculating and setting the Miner Force Shutdown Day
+        minerStore[minerAddress][minerId].forceShutdownDay = payout / minerDailyLateFee + 1;
+
 
         //Setting Miner LEM Claim day to the current genius day
         minerStore[minerAddress][minerId].lemClaimDay = localCurrentGeniusDay;
 
         //checking if miner is under auction and removing from Auction Pool if zero bids
-        if (
-            minerStore[minerAddress][minerId].underAuction &&
-            auctionStore[minerAddress][minerId].bids == 0
-        ) {
-            removeMinerFromAuctionPool(minerAddress, minerID);
+        if (minerStore[minerAddress][minerId].underAuction && auctionStore[minerAddress][minerId].bids == 0) {
+            removeMinerFromAuctionPool(minerAddress, minerId);
         }
     }
 
