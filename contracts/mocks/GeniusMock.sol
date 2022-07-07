@@ -423,8 +423,6 @@ contract GeniusMock is ERC20, ERC20Burnable, Utilities {
             ? (periodStart - 1) * 10
             : 290;
 
-        uint256 p = periodEnd <= 29 ? periodEnd : 29;
-        p = p * 10;
         // this should work as the 29.5 x 10 = 295 cancels out (?)
         multiplier =
             ((10000 * GENIUS_PRECISION) * (295 - p)) /
