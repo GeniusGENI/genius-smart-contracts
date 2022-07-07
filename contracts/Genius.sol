@@ -239,8 +239,7 @@ contract Genius is ERC20, ERC20Burnable, Utilities {
                         summaryRewardAmount = SUMMARY_REWARD * 4;
                     } else if (geniusDay % 100 == 0) {
                         _summarize10Days(geniusDay);
-                        // summarizeHundredDays(geniusDay);
-                        // summarizeTenDays(geniusDay);
+                        _summarize100Days(geniusDay);
                         summaryRewardAmount = SUMMARY_REWARD * 3;
                     } else if (geniusDay % 10 == 0) {
                         _summarize10Days(geniusDay);
@@ -269,7 +268,7 @@ contract Genius is ERC20, ERC20Burnable, Utilities {
                     }
 
                     if (i % 90 == 0) {
-                        _penaltyCounter = (_penaltyCounter * PHI_NPOW_1) / PHI_PRECISION;
+                        _penaltyCounter = (_penaltyCounter * PHI_NPOW_1) / PHI_PRECISION; // TODO need to confirm this
                     }  
                 }
                 shareRateInc += _dailyShareRateInc(geniusDay);
