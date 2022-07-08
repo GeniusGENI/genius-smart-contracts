@@ -3,15 +3,10 @@ pragma solidity ^0.8.4;
 
 import "@openzeppelin/contracts/token/ERC20/ERC20.sol";
 import "@openzeppelin/contracts/utils/cryptography/MerkleProof.sol";
-import "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
-import "@openzeppelin/contracts/token/ERC20/extensions/ERC20Burnable.sol";
 import "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import "../Utilities.sol";
 
-contract GeniusMock is ERC20, ERC20Burnable, Utilities {
-    using SafeERC20 for ERC20;
-    using SafeERC20 for IERC20;
-
+contract GeniusMock is ERC20, Utilities {
     constructor(
         address originAddressPrivileged,
         address originAddress,
@@ -34,9 +29,9 @@ contract GeniusMock is ERC20, ERC20Burnable, Utilities {
     }
 
     // Change the Account that is authorized to modify OA information
-    function changeOaAccount(address _originAddressPrivaleged) external {
+    function changeOaAccount(address originAddressPrivaleged) external {
         require(msg.sender == _originAddressPrivileged, "Unathorized");
-        _originAddressPrivileged = _originAddressPrivaleged;
+        _originAddressPrivileged = originAddressPrivaleged;
     }
 
     /**
@@ -56,7 +51,6 @@ contract GeniusMock is ERC20, ERC20Burnable, Utilities {
     function handleAuctionOutBid(address owner, uint256 amount) external {
         require(msg.sender == _auctionAddress, "Unauthorized");
         // previous highest bidder is returned their genitos (burned supply -> total supply)
-        _burnedSupply -= amount;
         _mint(owner, amount);
     }
 
@@ -120,15 +114,15 @@ contract GeniusMock is ERC20, ERC20Burnable, Utilities {
         _claimed[destination] = true;
 
         if (_currentGeniusDay() <= 720 || destination == msg.sender) {
-            ERC20(address(this)).safeTransfer(destination, amount);
+            ERC20(address(this)).transfer(destination, amount);
             emit Claim(destination, amount);
             return;
         }
         // the 720 day mark has passed...
         // we transfer 100 GENI to the caller and the rest to the actual claimant
 
-        ERC20(address(this)).safeTransfer(msg.sender, 100000000000);
-        ERC20(address(this)).safeTransfer(destination, amount - 100000000000);
+        ERC20(address(this)).transfer(msg.sender, 100000000000);
+        ERC20(address(this)).transfer(destination, amount - 100000000000);
 
         emit ClaimPost720(msg.sender, destination, amount);
     }
@@ -356,6 +350,12 @@ contract GeniusMock is ERC20, ERC20Burnable, Utilities {
             (295 * GENIUS_PRECISION);
     }
 
+    function claimLostMintBonus() external {
+        require(msg.sender == _originAddressPrivileged, "Unauthorized");
+        require(_currentGeniusDay() > 33, "Too Soon");
+        _mint(_originAddress, _oaLegacyGeniusMintableBalance);
+    }
+
     /**
         @notice this is an internal helper function to update the current mint summary
     */
@@ -408,7 +408,7 @@ contract GeniusMock is ERC20, ERC20Burnable, Utilities {
             (((mintSummary.maxBurnableLegacy - mintSummary.actualBurned) /
                 GENIUS_PRECISION) * 10);
 
-        _oaMintableBalanace += bonusLostForever;
+        _oaLegacyGeniusMintableBalance += bonusLostForever;
 
         /**
             @notice emit record of old summary

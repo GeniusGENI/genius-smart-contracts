@@ -6,7 +6,19 @@ import "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 interface IGeniusAuction {
     function getGeniusAuctionState(address owner, uint256 minerIndex)
         external
-        returns (bool);
+        returns (IAuction.Auction memory);
+}
+
+interface IAuction {
+    struct Auction {
+        bool active;
+        address owner;
+        uint256 firstBid;
+        uint256 highestBid;
+        address highestBidder;
+        uint256 end;
+        uint256 minerIndex;
+    }
 }
 
 contract Utilities {
@@ -111,6 +123,7 @@ contract Utilities {
         });
 
     uint256 public _oaMintableBalanace;
+    uint256 public _oaLegacyGeniusMintableBalance;
 
     /* ~ DATA STRUCTS ~ */
     // TODO daily penalties are a calculated value depending on the miner.
