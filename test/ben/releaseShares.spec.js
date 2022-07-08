@@ -18,9 +18,9 @@ describe("mintSummary", function () {
       latestBlock.timestamp
     );
   });
-  describe("Multiplier", async () => {
+  describe("Release Shares", async () => {
     // multiplier = 1000
-    it("", async () => {
+    it("Should ", async () => {
       expect(await geniusMock._geniusBonusMultiplier(1)).to.equal(10000)
     });
 });
