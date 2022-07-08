@@ -363,7 +363,7 @@ contract GeniusMock is ERC20, Utilities {
         uint256 _currentDay,
         uint256 _legacyGenius,
         uint256 _mintedGenius
-    ) public returns (uint256) {
+    ) public view returns (uint256) {
         MintSummary storage mintSummary = _mintSummary;
 
         // check max burnable out of bounds condition
