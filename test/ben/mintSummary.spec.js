@@ -62,6 +62,7 @@ describe("mintSummary", function () {
      * periodEnd == 0,
      * periodStart <= currentDay && currentDay <= periodEnd
      */
+
     it("Should go down this flow after day 33", async () => {
       //add "adjust values"
       //input for current day == 33
@@ -69,7 +70,7 @@ describe("mintSummary", function () {
       //expect mintSummary.periodEnd = 0;
       //expect mintSummary.bonusMulti = 169;
       //expect mintedGeni == 169 * input for mintedGenius;
-      expect(await geniusMock.(33)).to.equal(169)
+      expect(await geniusMock._updateMintSummary(0, 100, 1)).to.equal(169)
     });
     it("Should check period end zero condition, only update relevant mintSummary data", async () => {
       //check for correct stoppage of flow after running/setting day 33 as period end

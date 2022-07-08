@@ -600,11 +600,20 @@ contract Genius is ERC20, Utilities {
         //Setting Miner LEM Claim day to the current genius day
         _minerStore[minerAddress][minerId].lemClaimDay = localCurrentGeniusDay;
 
+        /**
+        @notice @dev Jose this will not run at the moment, need to get this integrated, the "getGeniusAuction" isn't "defined"
+                     Moving on to tests because I can't fix this until you see it
+         */
+       // Auction localAuction = getGeniusAuction(minerAddress, minerId);
+
         //checking if miner is under auction and removing from Auction Pool if zero bids
         //removeMinerFromAuctionPool is a dummy function at the moment, what does this actually involve?
-        if (_minerStore[minerAddress][minerId].auctioned && _auctionUserStore[minerAddress][minerId].firstBid != 0) {
-            removeMinerFromAuctionPool(minerAddress, minerId);
-        }
+        /**
+            @dev @notice Commented out 614 because it won't compile if not, can't run tests, same with 607
+         */
+        // if (_minerStore[minerAddress][minerId].auctioned && localAuction.firstBid != 0) {
+        //     removeMinerFromAuctionPool(minerAddress, minerId);
+        // }
         //Sending executor LEM rewards and emitting lemClaimRewards event
         ERC20(address(this)).transfer(msg.sender, lemRewardsClaimed);
         emit LemRewardsClaimEvent(msg.sender, lemRewardsClaimed);
