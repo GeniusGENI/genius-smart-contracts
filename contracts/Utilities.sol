@@ -3,6 +3,12 @@ pragma solidity ^0.8.4;
 import "@openzeppelin/contracts/token/ERC20/ERC20.sol";
 import "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 
+interface IGeniusAuction {
+    function getGeniusAuctionState(address owner, uint256 minerIndex)
+        external
+        returns (bool);
+}
+
 contract Utilities {
     IERC20 legacyGeni;
     /** PHI Constants
@@ -69,7 +75,8 @@ contract Utilities {
     // TODO daily penalties are a calculated value depending on the miner.
     uint256 public _dailyPenalties;
 
-    address public _auctionHouse;
+    address public _auctionAddress;
+    IGeniusAuction _auctionHouse;
 
     // Origin Address Wallet
     address _originAddressPrivileged;
