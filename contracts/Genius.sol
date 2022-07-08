@@ -84,12 +84,12 @@ contract Genius is ERC20, Utilities {
         return (block.timestamp - LAUNCH_TIMESTAMP) / 1 days;
     }
 
-    function _reservedSupply() internal view returns (uint256) {
+    function _reservedSupply() public view returns (uint256) {
         return totalSupply() + _burnedSupply;
     }
 
     function _dailyShareRateInc(uint256 geniusDay) internal pure returns(uint256) {
-        PHI * (geniusDay / 360 + 1) / PHI_PRECISION;
+        return PHI * (geniusDay / 360 + 1);
     }
 
     /**
@@ -286,13 +286,12 @@ contract Genius is ERC20, Utilities {
         if(geniusDaySummaryStore[geniusDay].simpleShares == 0) {
             daySimplePayout = 0;
         } else {
-            daySimplePayout = 
-                geniusDaySummaryStore[geniusDay].newInflation *
-                returnSmaller(
-                    PHI_NPOW_3, 
-                    (PHI_NPOW_3 * (geniusDaySummaryStore[geniusDay].simpleShares / 
-                    geniusDaySummaryStore[geniusDay].advShares) / PHI_PRECISION)
-                ) / PHI_PRECISION;
+            uint256 shareMath = PHI_NPOW_3 * (geniusDaySummaryStore[geniusDay].simpleShares /
+            geniusDaySummaryStore[geniusDay].advShares) / PHI_PRECISION;
+
+            uint256 multiplier = PHI_NPOW_3 <= shareMath ? PHI_NPOW_3 : shareMath;
+
+            daySimplePayout = geniusDaySummaryStore[geniusDay].newInflation * multiplier;
         }
     }
 

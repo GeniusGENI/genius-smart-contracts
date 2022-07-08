@@ -40,7 +40,7 @@ contract Utilities {
 
     // TODO: LAUNCH TIMESTAMP HAS TO BE UDPATED FOR MAINNET DEPLOYMENT
     // TODO make constant for deployment
-    uint256 public LAUNCH_TIMESTAMP = 1656233899;
+    uint256 public LAUNCH_TIMESTAMP = 1657300957;
 
     address public constant DEAD = 0x000000000000000000000000000000000000dEaD;
 
@@ -65,11 +65,9 @@ contract Utilities {
 
     uint256 public _geniusDay;
     uint256 public _burnedSupply;
-    // reservedSupply should be a utility function that always returns a calculated value (this is in the tech spec)
-    // uint256 public RESERVED_SUPPLY = 240000000000;
-    uint256 public _simpleShares;
+    uint256 public _simpleShares =  1111000000000; //TODO delete this
     uint256 public _simpleSharesNext;
-    uint256 public _advShares;
+    uint256 public _advShares =  981790700000000 ; //TODO delete this
     uint256 public _advSharesNext;
     uint256 public _penaltyCounter;
     // TODO daily penalties are a calculated value depending on the miner.
@@ -101,7 +99,6 @@ contract Utilities {
     mapping(uint256 => GeniusDaySummaryStore) public _geniusDaySummaryStore;
 
     mapping(address => bool) public claimed;
-    mapping(address => NewAuction[]) auctionStore;
     mapping(address => uint256) public pendingReturns;
     mapping(address => Miner[]) public minerStore;
     mapping(uint256 => GeniusDaySummaryStore) public geniusDaySummaryStore;
