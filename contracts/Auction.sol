@@ -118,9 +118,9 @@ contract GeniusAuctionHouse {
             active: true,
             owner: msg.sender,
             firstBid: firstBid,
-            highestBid: firstBid,
-            highestBidder: msg.sender,
-            end: block.timestamp + 1 days,
+            highestBid: 0,
+            highestBidder: address(0),
+            end: 0,
             minerIndex: minerIndex
         });
 
@@ -137,26 +137,39 @@ contract GeniusAuctionHouse {
         uint256 bid
     ) external {
         Auction storage auction = _auctionUserStore[owner][auctionIndex];
-        require(auction.end > block.timestamp, "Auction ended");
-        require(bid > auction.highestBid, "Bid too low");
+        require(
+            bid > auction.highestBid && bid > auction.firstBid,
+            "Bid too low"
+        );
         require(auction.owner != msg.sender, "Bid against self");
 
-        // burn senders genitos
-        IERC20(_owner).transferFrom(msg.sender, DEAD, bid);
-        // previous highest bidder is returned their genitos (burned supply -> total supply)
-        // TODO implement in genius contract
-        _geniusContract.handleAuctionOutBid(auction.owner, auction.highestBid);
+        if (auction.end != 0) {
+            require(auction.end > block.timestamp, "Auction ended");
+            // first bid
+            _geniusContract.handleAuctionOutBid(
+                auction.highestBidder,
+                auction.firstBid
+            );
+
+            // burn senders genitos
+            IERC20(_owner).transferFrom(msg.sender, DEAD, bid);
+
+            if (auction.end - block.timestamp <= 5 minutes)
+                auction.end = block.timestamp + 5 minutes;
+        } else {
+            auction.end = block.timestamp + 1 days;
+        }
         // auction: set highest bid and highest bidder as this functions bid parameter & msg.sender
         auction.highestBid = bid;
         auction.highestBidder = msg.sender;
-
-        if (auction.end - block.timestamp <= 5 minutes)
-            auction.end = block.timestamp + 5 minutes;
     }
 
     function claimAuction(address owner, uint256 auctionIndex) external {
         Auction storage auction = _auctionUserStore[owner][auctionIndex];
-        require(auction.end < block.timestamp, "Auction ongoing");
+        require(
+            auction.end < block.timestamp && auction.end > 0,
+            "Invalid auction"
+        );
         IMiner.Miner memory miner = _geniusContract.getGeniusMiner(
             owner,
             auction.minerIndex
@@ -187,124 +200,23 @@ contract GeniusAuctionHouse {
         );
     }
 
-    function getGeniusAuction(address owner, uint256 index)
+    function getGeniusAuction(address owner, uint256 auctionIndex)
         external
         view
         returns (Auction memory)
     {
-        return _auctionUserStore[owner][index];
+        return _auctionUserStore[owner][auctionIndex];
     }
 
-    /**
-    // Transfer Auction:  Send to Auction Pool
-    function sendToAuctionPool(uint128 _minerIndex)
-        public
-    //        uint40 _minerPrinciples,
-    //        uint40 _rewards,
-    //        uint40 _startingBid,
-    //        uint40 _startTime
-    {
-        require(underAuction, "Transfer Auction is not active");
-        // uint40 SPNR = _minerPrinciples + _rewards;
-        // add auction to auctionStore & fill data for auction
-        // TODO Add bids field
-        //auctionStore.push(NewAuction(_minerId, _startingBid, SPNR, 0, address(0), 0, _startTime + 1 days));
-    }
-
-    /* TODO Fix line 229
-    function auctionsTotal(address bidder) public view returns (
-        uint128[6] memory _minerId,
-        uint40[6] memory _startingBid,
-        uint40[6] memory _SPNR,
-        uint40[6] memory _highestBid,
-        address[6] memory _highestBidder,
-        uint40[6] memory _timeEnd,
-        uint _pendingReturn) {
-         _pendingReturn = pendingReturns[bidder];
-
-        uint16 j = 0;
-        for (uint16 i = 0; i < auctionStore.length; i++)
-        {
-            if (isAuctionActive(i))
-            {
-                _timeEnd[j] = auctionStore[i].timeEnd;
-                _highestBid[j] = auctionStore[i].highestBid;
-                _highestBidder[j] = auctionStore[i].highestBidder;
-                _minerId[j] = auctionStore[i].minerId;
-                _startingBid[j] = auctionStore[i].startingBid;
-                _SPNR[j] = auctionStore[i].SPNR;
-
-                j++;
-                if (j >= 6)
-                {
-                    break;
-                }
-            }
-        }
-    }
-    */
-
-    /**
-   // Bid Auction
-    function bidAuction(
-        address owner,
-        uint256 _auctionId,
-        uint256 useFromPendingReturn
-    ) public payable {
-        // Previous bidder should be the highest bidder
-        uint256 startingBid = auctionStore[owner][_auctionId].startingBid;
-        address prevBidder = auctionStore[owner][_auctionId].highestBidder;
-        // Return the bid to the bidder
-        uint256 returnValue = auctionStore[owner][_auctionId].highestBid;
-
-        require(useFromPendingReturn <= pendingReturns[msg.sender]);
-        require(
-            auctionStore[owner][_auctionId].timeEnd <= block.timestamp + 1 days,
-            "The auction has ended"
-        );
-
-        uint256 reserve = useFromPendingReturn;
-        pendingReturns[msg.sender] -= reserve;
-        totalReturns -= reserve;
-
-        uint256 currentBid = reserve + msg.value;
-
-        require(
-            currentBid > auctionStore[owner][_auctionId].highestBid ||
-                (currentBid == auctionStore[owner][_auctionId].highestBid &&
-                    prevBidder == address(0))
-        );
-        require(isAuctionActive(owner, _auctionId));
-
-        auctionStore[owner][_auctionId].highestBid = uint40(currentBid);
-        auctionStore[owner][_auctionId].highestBidder = msg.sender;
-
-        emit Bid(
-            msg.sender,
-            prevBidder,
-            currentBid,
-            currentBid - returnValue,
-            _auctionId,
-            startingBid
-        );
-
-        if (prevBidder != address(0)) {
-            return;
-        }
-
-        pendingReturns[prevBidder] += returnValue;
-        totalReturns += returnValue;
-    }
-
-    function isAuctionActive(address owner, uint256 _auctionId)
-        public
+    function getGeniusAuctionState(address owner, uint256 minerIndex)
+        external
         view
         returns (bool)
     {
-        return
-            auctionStore[owner][_auctionId].timeStart <= block.timestamp &&
-            block.timestamp <= auctionStore[owner][_auctionId].timeEnd;
+        Auction[] memory auctions = _auctionUserStore[owner];
+        for (uint256 i; i < auctions.length; i++) {
+            if (auctions[i].minerIndex == minerIndex) return auctions[i].active;
+        }
+        return false;
     }
-
-     */
 }
