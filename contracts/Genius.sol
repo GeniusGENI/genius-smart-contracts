@@ -93,6 +93,17 @@ contract Genius is ERC20, Utilities {
     }
 
     /**
+     */
+    function _penaltyRedistribution (uint256 amount) internal returns(uint256 earnedPenalties) {
+        earnedPenalties = amount * PHI_PRECISION / PHI;
+        uint256 amountToBurn = amount * PHI_NPOW_3 / PHI_PRECISION;
+        _dailyPenalties += earnedPenalties;
+        _mint(_originAddress, amount - earnedPenalties - amountToBurn);
+        _burnedSupply -= (amount - earnedPenalties - amountToBurn);
+    }
+
+
+    /**
      * @dev Claims for initial GENI distribution
      * @param destination is the claimant, based on off chain data
      * @param amount claimant's amount of GENI to distribute
