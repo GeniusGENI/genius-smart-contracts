@@ -2,7 +2,6 @@
 pragma solidity ^0.8.4;
 
 import "@openzeppelin/contracts/token/ERC20/IERC20.sol";
-import "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
 
 interface IGenius {
     function getGeniusMiner(address user, uint256 miner)
@@ -12,6 +11,8 @@ interface IGenius {
     function getCurrentGeniusDay() external returns (uint256);
 
     function handleAuctionOutBid(address owner, uint256 amount) external;
+
+    function handleNewAuction(address owner, uint256 index) external;
 
     function handleMinerOwnershipTransfer(
         address prevOwner,
@@ -34,18 +35,16 @@ interface IMiner {
         uint256 lemClaimDay;
         //for Policy below, true == advanced, false (default) == simple
         bool policy;
-        bool underAuction;
+        bool auctioned;
     }
 }
 
 contract GeniusAuctionHouse {
-    using SafeERC20 for IERC20;
-
     uint256 internal constant PHI_NPOW_5 = 90169943749474240000;
     uint256 internal constant PHI_NPOW_2 = 381966011250105150000;
     uint256 internal constant PHI_NPOW_3 = 236067977499789700000;
     uint256 internal constant PHI_NPOW_4 = 145898033750315460000;
-    uint256 internal constant OVER_1_PHI = 0;
+    uint256 internal constant PHI_NPOW_1 = 618033988749894900000;
 
     uint256 internal constant PHI_PRECISION = 1000000000000000000000;
 
@@ -68,11 +67,10 @@ contract GeniusAuctionHouse {
         bool active;
         address owner;
         uint256 firstBid;
-        uint40 SPNR;
         uint256 highestBid;
         address highestBidder;
-        uint40 timeStart;
-        uint256 timeEnd;
+        uint256 end;
+        uint256 minerIndex;
     }
 
     event Bid(
@@ -100,9 +98,6 @@ contract GeniusAuctionHouse {
             minerIndex
         );
         uint256 currentDay = _geniusContract.getCurrentGeniusDay();
-
-        Auction storage auction = _auctionUserStore[msg.sender][minerIndex];
-
         /**
          * miner must be active
          * miner must not already be in auction
@@ -111,27 +106,40 @@ contract GeniusAuctionHouse {
         require(miner.startDay > 0, "Miner inactive");
         require(
             miner.startDay + miner.promiseDays > currentDay,
-            "Miner ends today"
+            "Miner has ended"
         );
-        require(!auction.active, "Miner already auctioned");
+        require(!miner.auctioned, "Already auctioned");
 
-        auction.active = true;
-        auction.highestBid = (miner.principal * PHI_NPOW_5) / PHI_PRECISION;
-        auction.firstBid = (miner.principal * PHI_NPOW_5) / PHI_PRECISION;
-        auction.timeEnd = block.timestamp + 1 days;
+        // TODO math check?
+        uint256 firstBid = (miner.principal * PHI_NPOW_5) / PHI_PRECISION;
 
+        // instantiate auction
+        Auction memory auction = Auction({
+            active: true,
+            owner: msg.sender,
+            firstBid: firstBid,
+            highestBid: firstBid,
+            highestBidder: msg.sender,
+            end: block.timestamp + 1 days,
+            minerIndex: minerIndex
+        });
+
+        _auctionUserStore[msg.sender].push(auction);
         _auctionPool.push(auction);
+
+        // set miner auction bool to true
+        _geniusContract.handleNewAuction(msg.sender, minerIndex);
     }
 
     function auctionBid(
         address owner,
-        uint256 minerIndex,
+        uint256 auctionIndex,
         uint256 bid
     ) external {
-        Auction storage auction = _auctionUserStore[owner][minerIndex];
-        require(auction.timeEnd > block.timestamp, "Auction ended");
+        Auction storage auction = _auctionUserStore[owner][auctionIndex];
+        require(auction.end > block.timestamp, "Auction ended");
         require(bid > auction.highestBid, "Bid too low");
-        require(auction.owner != msg.sender, "Already highest bid");
+        require(auction.owner != msg.sender, "Bid against self");
 
         // burn senders genitos
         IERC20(_owner).transferFrom(msg.sender, DEAD, bid);
@@ -141,30 +149,50 @@ contract GeniusAuctionHouse {
         // auction: set highest bid and highest bidder as this functions bid parameter & msg.sender
         auction.highestBid = bid;
         auction.highestBidder = msg.sender;
+
+        if (auction.end - block.timestamp <= 5 minutes)
+            auction.end = block.timestamp + 5 minutes;
     }
 
-    function claimAuction(address owner, uint256 minerIndex) external {
-        Auction storage auction = _auctionUserStore[owner][minerIndex];
-        require(auction.timeEnd < block.timestamp, "Auction ongoing");
+    function claimAuction(address owner, uint256 auctionIndex) external {
+        Auction storage auction = _auctionUserStore[owner][auctionIndex];
+        require(auction.end < block.timestamp, "Auction ongoing");
+        IMiner.Miner memory miner = _geniusContract.getGeniusMiner(
+            owner,
+            auction.minerIndex
+        );
+        require(miner.auctioned, "Not auctioned");
 
         uint256 remainder = auction.highestBid - auction.firstBid;
-        uint256 sellerAmount = (remainder * PHI_NPOW_2) / PHI_PRECISION;
+
+        uint256 sellerBasis = remainder > miner.principal
+            ? miner.principal
+            : remainder;
+
+        uint256 sellerAmount = (sellerBasis * PHI_NPOW_2) / PHI_PRECISION;
         uint256 excess = remainder - sellerAmount;
         uint256 penaltyAmount = (excess * PHI_NPOW_3) / PHI_PRECISION;
-        uint256 oaAmount = (excess * PHI_NPOW_4) / PHI_PRECISION;
-        uint256 burnedAmount = ((excess * OVER_1_PHI) / PHI_PRECISION) +
-            auction.firstBid;
+        uint256 burnedAmount = ((excess * PHI_NPOW_1) / PHI_PRECISION);
+        uint256 oaAmount = excess - (penaltyAmount + burnedAmount);
 
         // TODO implement
         _geniusContract.handleMinerOwnershipTransfer(
             owner,
-            minerIndex,
+            auction.minerIndex,
             auction.highestBidder,
             sellerAmount,
             penaltyAmount,
             oaAmount,
             burnedAmount
         );
+    }
+
+    function getGeniusAuction(address owner, uint256 index)
+        external
+        view
+        returns (Auction memory)
+    {
+        return _auctionUserStore[owner][index];
     }
 
     /**

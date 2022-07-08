@@ -40,10 +40,58 @@ contract GeniusMock is ERC20, ERC20Burnable, Utilities {
     }
 
     /**
+     * @notice public facing, shielded. Only OA can set the auction.
+     * @notice auction house must be set before auction functions are operable
+     */
+    function setAuctionContract(address _auction) external {
+        require(msg.sender == _originAddressPrivileged, "Unauthorized");
+        _auctionHouse = _auction;
+    }
+
+    function handleNewAuction(address owner, uint256 index) external {
+        _minerStore[owner][index].auctioned = true;
+    }
+
+    function handleAuctionOutBid(address owner, uint256 amount) external {
+        require(msg.sender == _auctionHouse, "Unauthorized");
+        // previous highest bidder is returned their genitos (burned supply -> total supply)
+        _burnedSupply -= amount;
+        _mint(owner, amount);
+    }
+
+    function handleMinerOwnershipTransfer(
+        address prevOwner,
+        uint256 minerIndex,
+        address newOwner,
+        uint256 sellerAmount,
+        uint256 penaltyAmount,
+        uint256 oaAmount,
+        uint256 burnAmount
+    ) external {
+        require(msg.sender == _auctionHouse, "Unauthorized");
+        // transfer the miner to new owner
+        Miner storage miner = _minerStore[prevOwner][minerIndex];
+        miner.auctioned = false;
+        _minerStore[newOwner].push(miner);
+        /**
+            @dev notice I am not deleting the miner struct for the previous owner, just zeroing out a specific field such that:
+            require(miner.startDay > 0, "Miner inactive");
+            See Start Auction function in Auction contract for more details
+         */
+        miner.startDay = 0; // inactive
+        // accounting
+        _oaMintableBalanace += oaAmount;
+        _penaltyCounter += penaltyAmount;
+        _burnedSupply = _burnedSupply + burnAmount - sellerAmount;
+
+        _mint(prevOwner, sellerAmount);
+    }
+
+    /**
      * @dev helper for the current day number since launch time
      * @return Current day number (zero-based)
      */
-    function currentGeniusDay() external view returns (uint256) {
+    function getCurrentGeniusDay() external view returns (uint256) {
         return _currentGeniusDay();
     }
 
@@ -274,12 +322,12 @@ contract GeniusMock is ERC20, ERC20Burnable, Utilities {
             startDay: start,
             shareRate: SHARE_RATE, // do we need this?
             rewardShares: rewardShares,
-            underAuction: false
+            auctioned: false
         });
 
         _minerStore[msg.sender].push(miner);
 
-        ERC20Burnable(address(this)).burnFrom(msg.sender, _geniPrinciple);
+        ERC20(address(this)).transferFrom(msg.sender, DEAD, _geniPrinciple);
 
         _burnedSupply += _geniPrinciple;
 
@@ -393,6 +441,17 @@ contract GeniusMock is ERC20, ERC20Burnable, Utilities {
         return _minerStore[owner];
     }
 
+    /**
+     * @notice public facing - returns a miner by index
+     */
+    function getGeniusMiner(address owner, uint256 index)
+        external
+        view
+        returns (Miner memory)
+    {
+        return _minerStore[owner][index];
+    }
+
     /**	
         @dev creates a new genius miner with legacy tokens	
      */
@@ -431,7 +490,7 @@ contract GeniusMock is ERC20, ERC20Burnable, Utilities {
             startDay: start,
             shareRate: SHARE_RATE, // do we need this?
             rewardShares: rewardShares,
-            underAuction: false
+            auctioned: false
         });
 
         _minerStore[msg.sender].push(miner);

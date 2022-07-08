@@ -38,10 +38,13 @@ contract Genius is ERC20, Utilities {
         _auctionHouse = _auction;
     }
 
+    function handleNewAuction(address owner, uint256 index) external {
+        _minerStore[owner][index].auctioned = true;
+    }
+
     function handleAuctionOutBid(address owner, uint256 amount) external {
         require(msg.sender == _auctionHouse, "Unauthorized");
         // previous highest bidder is returned their genitos (burned supply -> total supply)
-        _burnedSupply -= amount;
         _mint(owner, amount);
     }
 
@@ -57,6 +60,7 @@ contract Genius is ERC20, Utilities {
         require(msg.sender == _auctionHouse, "Unauthorized");
         // transfer the miner to new owner
         Miner storage miner = _minerStore[prevOwner][minerIndex];
+        miner.auctioned = false;
         _minerStore[newOwner].push(miner);
         /**
             @dev notice I am not deleting the miner struct for the previous owner, just zeroing out a specific field such that:
@@ -308,7 +312,7 @@ contract Genius is ERC20, Utilities {
             startDay: start,
             shareRate: SHARE_RATE, // do we need this?
             rewardShares: rewardShares,
-            underAuction: false
+            auctioned: false
         });
 
         _minerStore[msg.sender].push(miner);
@@ -474,7 +478,7 @@ contract Genius is ERC20, Utilities {
             startDay: start,
             shareRate: SHARE_RATE, // do we need this?
             rewardShares: rewardShares,
-            underAuction: false
+            auctioned: false
         });
 
         _minerStore[msg.sender].push(miner);
