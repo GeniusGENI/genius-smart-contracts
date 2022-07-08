@@ -8,6 +8,5 @@ typechain
 cache
 artifacts
 
-scripts/
 *.swp
 *.swo

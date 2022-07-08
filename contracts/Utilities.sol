@@ -41,7 +41,7 @@ contract Utilities {
     // TODO make constant for deployment
     uint256 public LAUNCH_TIMESTAMP = 1656233899;
 
-    address public constant dead = 0x000000000000000000000000000000000000dEaD;
+    address public constant DEAD = 0x000000000000000000000000000000000000dEaD;
 
     uint256 internal constant SHARE_RATE = 2618030000000;
 
@@ -55,25 +55,10 @@ contract Utilities {
     bytes32 public constant MERKLE_TEST_ROOT =
         0x95d98fab589ca5f481ae3b4ec76d983a8f881d919fbab6983ca5d74fa90d5dc0;
 
-    uint256 internal MAX_MINTABLE_1 = 35000000000000000000;
-    uint256 internal MAX_MINTABLE_5 = 1469480000000000000;
-    uint256 internal MAX_MINTABLE_9 = 874560000000000000;
-    uint256 internal MAX_MINTABLE_13 = 711840000000000000;
-    uint256 internal MAX_MINTABLE_17 = 549120000000000000;
-    uint256 internal MAX_MINTABLE_21 = 386400000000000000;
-    uint256 internal MAX_MINTABLE_25 = 223680000000000000;
-    uint256 internal MAX_MINTABLE_29 = 60960000000000000;
-    uint256 internal MAX_MINTABLE_33 = 20280000000000000;
-
-    // Legacy Genius has 18 decimals
-    uint256 internal MAX_BURNABLE_1 = 35000000000000000000000000;
-    uint256 internal MAX_BURNABLE_5 = 1700000000000000000000000;
-    uint256 internal MAX_BURNABLE_REST = 1200000000000000000000000;
     /* ~ Variables ~ */
 
     uint256 public _geniusDay;
     uint256 public _burnedSupply;
-    uint256 public _totalSupply;
     // reservedSupply should be a utility function that always returns a calculated value (this is in the tech spec)
     // uint256 public RESERVED_SUPPLY = 240000000000;
     uint256 public _simpleShares;
@@ -84,11 +69,14 @@ contract Utilities {
     // TODO daily penalties are a calculated value depending on the miner.
     uint256 public _dailyPenalties;
 
+    address public _auctionHouse;
+
     // Origin Address Wallet
-    address originAddressPrivileged;
-    address originAddress;
+    address _originAddressPrivileged;
+    address _originAddress;
 
     // TODO refactor, these are all the same values? Where are they necessary?
+    /*
     uint256 public totalReturns;
     uint256 public sharesTotalNext = 1000000000000000000000;
     uint256 public sharesTotal = 1000000000000000000000;
@@ -96,17 +84,14 @@ contract Utilities {
     uint256 public advancedPrincipal = 1000000000000000000000;
     uint256 public simplePrincipalNext = 1000000000000000000000;
     uint256 public simplePrincipal = 1000000000000000000000;
+    */
 
-    bool public underAuction;
-    bool public transferAuctionStatus;
+    Mint[] public _mintStore;
 
-    Mint[] public mintStore;
-
-    mapping(address => bool) public claimed;
-    mapping(address => NewAuction[]) auctionStore;
-    mapping(address => uint256) public pendingReturns;
-    mapping(address => Miner[]) public minerStore;
-    mapping(uint256 => GeniusDaySummaryStore) public geniusDaySummaryStore;
+    mapping(address => bool) public _claimed;
+    mapping(address => uint256) public _pendingReturns;
+    mapping(address => Miner[]) public _minerStore;
+    mapping(uint256 => GeniusDaySummaryStore) public _geniusDaySummaryStore;
 
     MintSummary public _mintSummary =
         MintSummary({
@@ -118,7 +103,7 @@ contract Utilities {
             bonusLostForever: 0
         });
 
-    uint256 public oaLegacyGeniusMintableBalanace;
+    uint256 public _oaMintableBalanace;
 
     /* ~ DATA STRUCTS ~ */
     // TODO daily penalties are a calculated value depending on the miner.
@@ -132,23 +117,7 @@ contract Utilities {
         uint256 lemClaimDay;
         //for Policy below, true == advanced, false (default) == simple
         bool policy;
-        bool underAuction;
-    }
-    //Auction struct
-    struct Auction {
-        uint256 minerID;
-        uint256 bids;
-    }
-
-    struct NewAuction {
-        uint128 minerId;
-        uint40 startingBid;
-        uint40 SPNR;
-        uint40 highestBid;
-        address highestBidder;
-        uint40 timeStart;
-        uint40 timeEnd;
-        uint40 bids;
+        bool auctioned;
     }
 
     struct Mint {
@@ -186,14 +155,6 @@ contract Utilities {
         address indexed benefactor,
         address indexed claimant,
         uint256 amount
-    );
-    event Bid(
-        address indexed bidder,
-        address indexed prevBidder,
-        uint256 value,
-        uint256 returnValue,
-        uint256 addedValue,
-        uint256 auction
     );
     // could emit a lot more here, depends on what the people want.
     event NewGeniusMiner(address indexed owner, uint256 principal);
