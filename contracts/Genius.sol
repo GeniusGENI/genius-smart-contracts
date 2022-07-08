@@ -654,6 +654,7 @@ contract Genius is ERC20, ERC20Burnable, Utilities {
         minerStore[minerAddress][minerId].lemClaimDay = localCurrentGeniusDay;
 
         //checking if miner is under auction and removing from Auction Pool if zero bids
+        //removeMinerFromAuctionPool is a dummy function at the moment, what does this actually involve?
         if (minerStore[minerAddress][minerId].underAuction && auctionStore[minerAddress][minerId].bids == 0) {
             removeMinerFromAuctionPool(minerAddress, minerId);
         }

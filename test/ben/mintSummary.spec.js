@@ -62,16 +62,42 @@ describe("mintSummary", function () {
      * periodEnd == 0,
      * periodStart <= currentDay && currentDay <= periodEnd
      */
-    it("Should go down this flow after day 33", async () => {});
-    it("Should check period end zero condition, only update relevant mintSummary data", async () => {});
-    it("Should check period start and period end conditions, only update relevant mintSummary data", async () => {});
+    it("Should go down this flow after day 33", async () => {
+      //add "adjust values"
+      //input for current day == 33
+      //write
+      //expect mintSummary.periodEnd = 0;
+      //expect mintSummary.bonusMulti = 169;
+      //expect mintedGeni == 169 * input for mintedGenius;
+      expect(await geniusMock.(33)).to.equal(169)
+    });
+    it("Should check period end zero condition, only update relevant mintSummary data", async () => {
+      //check for correct stoppage of flow after running/setting day 33 as period end
+    });
+    it("Should check period start and period end conditions, only update relevant mintSummary data", async () => {
+      //checking to see if the dates are in range
+      //check legacyGenius is updated correctly
+      //check that mintedGenius * mintSum.bonusMulti is correct;
+    });
   });
   describe("New Period Control flow", async () => {
-    it("Should get the right next multiplier for period 1", async () => {});
-    it("Should get the right next multiplier for period 5", async () => {});
-    it("Should adjust values if it is day 33", async () => {});
-    it("Should get the right next bonusLostForever, and set it to oa balance", async () => {});
-    it("Should get emit a mint summary record using the previous mint summary data", async () => {});
-    it("Should return the right value: multiplier * genius principal  ", async () => {});
+    it("Should get the right next multiplier for period 1", async () => {
+      //if not in range and not zero, new range is there
+      //has to get next bonus multiplier and assign it
+      //Use getter to check math on new mintSummary
+    });
+    it("Should get the right next multiplier for period 5", async () => {
+      //if not in range and not zero, new range is there
+      //has to get next bonus multiplier and assign it
+      //Use getter to check math on new mintSummary
+    });
+    it("Should get the right next bonusLostForever, and set it to oa balance", async () => {
+      //479-484
+      //check math is correct here
+    });
+    it("Should get emit a mint summary record using the previous mint summary data", async () => {
+      //call function
+      //expect thing
+    });
   });
 });
