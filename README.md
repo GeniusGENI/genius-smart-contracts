@@ -15,8 +15,9 @@ npx hardhat help
 ```
 # gsfc
 
+----
 
-#testQueryEvent.js
+# testQueryEvent.js
 
 Add web.3:
 
