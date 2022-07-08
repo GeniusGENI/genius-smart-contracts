@@ -92,6 +92,8 @@ contract Utilities {
     mapping(address => uint256) public _pendingReturns;
     mapping(address => Miner[]) public _minerStore;
     mapping(uint256 => GeniusDaySummaryStore) public _geniusDaySummaryStore;
+    //adding to access auction and bids in releaseShares
+    mapping(address => Auction[]) public _auctionStore;
 
     MintSummary public _mintSummary =
         MintSummary({
@@ -109,7 +111,7 @@ contract Utilities {
     // TODO daily penalties are a calculated value depending on the miner.
     // TODO miner ID?
     struct Miner {
-        uint256 penaltyDelta;
+        //uint256 penaltyDelta;
         uint256 principal; // in genitos (10^9)
         uint256 promiseDays;
         uint256 shareRate;
@@ -119,6 +121,13 @@ contract Utilities {
         //for Policy below, true == advanced, false (default) == simple
         bool policy;
         bool auctioned;
+    }
+
+    //adding auction struct in conjunction with _auctionStore to properly do releaseShares
+    struct Auction {
+        uint256 minerId;
+        uint256 bids;
+        bool underAuction;
     }
 
     struct Mint {
