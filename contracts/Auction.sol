@@ -157,7 +157,10 @@ contract GeniusAuctionHouse {
             if (auction.end - block.timestamp <= 5 minutes)
                 auction.end = block.timestamp + 5 minutes;
         } else {
+            auction.highestBid = auction.firstBid;
+            auction.highestBidder = msg.sender;
             auction.end = block.timestamp + 1 days;
+            return;
         }
         // auction: set highest bid and highest bidder as this functions bid parameter & msg.sender
         auction.highestBid = bid;

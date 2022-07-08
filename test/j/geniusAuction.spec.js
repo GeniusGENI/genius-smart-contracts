@@ -170,9 +170,7 @@ describe("AuctionHouse", function () {
       const auction = await auctionHouse.getGeniusAuction(alice.address, 0);
 
       expect(auction.highestBidder).to.equal(bob.address);
-      expect(auction.highestBid).to.equal(
-        ethers.utils.parseUnits((10000).toString(), 9)
-      );
+      expect(auction.highestBid).to.equal(auction.firstBid);
       expect(await geniusMock._burnedSupply()).to.equal(
         Number(ethers.utils.parseUnits((10000).toString(), 9)) -
           Number(initialAuction.highestBid)
