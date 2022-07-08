@@ -14,3 +14,13 @@ node scripts/sample-script.js
 npx hardhat help
 ```
 # gsfc
+
+
+#testQueryEvent.js
+
+Add web.3:
+
+npm: npm install web3
+yarn: yarn add web3
+pure js: link the dist/web3.min.js
+
