@@ -71,7 +71,7 @@ describe("mintSummary", function () {
       //expect mintSummary.bonusMulti = 169;
       //expect mintedGeni == 169 * input for mintedGenius;
       expect(await geniusMock._updateMintSummary(0, 100, 1)).to.equal(169)
-      expect(await geniusMock.)
+      //expect(await geniusMock.)
     });
     it("Should check period end zero condition, only update relevant mintSummary data", async () => {
       //check for correct stoppage of flow after running/setting day 33 as period end

@@ -18,9 +18,10 @@ describe("mintSummary", function () {
       latestBlock.timestamp
     );
   });
-  describe("releaseShares", async () => {
+  describe("changeOAGrantor", async () => {
     // multiplier = 1000
     it("", async () => {
+
       expect(await geniusMock._geniusBonusMultiplier(1)).to.equal(10000)
     });
 });
