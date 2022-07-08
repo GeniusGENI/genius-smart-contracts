@@ -69,3 +69,9 @@ const workSheetColumnName = [
 ];
 const workSheetName = 'Staked Users over 4444 Days';
 const filePath = "./stakedusersover4444days";
+
+const exportstakedusersover4444daysToExcel = (workSheetColumnName, workSheetName, filePath) => {
+    const data = (list of data that needs to be compiled) {
+        return [stakeEnd, txnHash, to]
+    }
+}
