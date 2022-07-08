@@ -1,0 +1,48 @@
+const Web3 = require('web3'); 
+const client = require('node-rest-client-promise').Client();
+const CONTRACT_ADDRESS = "0x2b591e99afE9f32eAA6214f7B7629768c40Eeb39";
+const etherescan_url = `https://etherscan.io/address/0x2b591e99afe9f32eaa6214f7b7629768c40eeb39`
+
+async function getContractAbi() {
+    const etherescan_response = await client.getPromise(etherescan_url)
+    const CONTRACT_ABI = JSON.parse(etherescan_response.data.result);
+    return CONTRACT_ABI;
+}
+
+async function eventQuery(){
+const CONTRACT_ABI = getContractAbi();
+const contract = new web3.eth.Contract(CONTRACT_ABI, CONTRACT_ADDRESS);   
+}
+
+eventQuery();
+
+// to find the stakeEnd for HEX
+// TODO: Retrieve address and connect the startStake, startAmount and duration.
+// TODO: Find stakes that are over 4444 days left?? Not sure how to create that parameter? stakeCount maybe?
+
+contract.events.stakeEnd()
+.on('data', (event) => {
+	console.log(event);
+})
+.on('stakeEnd', console.stakeEnd);
+
+contract.events.txnHash()
+.on('data', (event) => {
+	console.log(event);
+})
+.on('txnHash', console.txnHash);
+
+contract.events.to()
+.on('data', (event) => {
+	console.log(event);
+})
+.on('to', console.to);
+
+// Is there a way to find the path from start to end or end to start of the stake??
+// stakeStart 
+ 
+contract.events.stakeStart()
+.on('data', (event) => {
+	console.log(event);
+})
+.on('stakeStart', console.stakeStart);
