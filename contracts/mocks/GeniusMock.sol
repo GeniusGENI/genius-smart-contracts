@@ -45,7 +45,8 @@ contract GeniusMock is ERC20, ERC20Burnable, Utilities {
      */
     function setAuctionContract(address _auction) external {
         require(msg.sender == _originAddressPrivileged, "Unauthorized");
-        _auctionHouse = _auction;
+        _auctionAddress = _auction;
+        _auctionHouse = IGeniusAuction(_auction);
     }
 
     function handleNewAuction(address owner, uint256 index) external {
@@ -53,7 +54,7 @@ contract GeniusMock is ERC20, ERC20Burnable, Utilities {
     }
 
     function handleAuctionOutBid(address owner, uint256 amount) external {
-        require(msg.sender == _auctionHouse, "Unauthorized");
+        require(msg.sender == _auctionAddress, "Unauthorized");
         // previous highest bidder is returned their genitos (burned supply -> total supply)
         _burnedSupply -= amount;
         _mint(owner, amount);
@@ -68,7 +69,7 @@ contract GeniusMock is ERC20, ERC20Burnable, Utilities {
         uint256 oaAmount,
         uint256 burnAmount
     ) external {
-        require(msg.sender == _auctionHouse, "Unauthorized");
+        require(msg.sender == _auctionAddress, "Unauthorized");
         // transfer the miner to new owner
         Miner storage miner = _minerStore[prevOwner][minerIndex];
         miner.auctioned = false;

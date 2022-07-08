@@ -5,6 +5,14 @@ import "@openzeppelin/contracts/utils/cryptography/MerkleProof.sol";
 import "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import "./Utilities.sol";
 
+interface Auction {
+    function getGeniusAuctionState(address owner, uint256 minerIndex) external returns (bool);
+
+    /**
+        * example: 
+     */
+}
+
 contract Genius is ERC20, Utilities {
     constructor(
         address originAddressPrivileged,
@@ -18,9 +26,9 @@ contract Genius is ERC20, Utilities {
         _mint(address(this), 240000000000000000000);
     }
 
-    function changeOa(address _originAddress) external {
+    function changeOa(address originAddress) external {
         require(msg.sender == _originAddressPrivileged, "Unathorized");
-        _originAddress = _originAddress;
+        _originAddress = originAddress;
     }
 
     // Change the Account that is authorized to modify OA information
@@ -35,7 +43,8 @@ contract Genius is ERC20, Utilities {
      */
     function setAuctionContract(address _auction) external {
         require(msg.sender == _originAddressPrivileged, "Unauthorized");
-        _auctionHouse = _auction;
+        _auctionAddress = _auction;
+        _auctionHouse = IGeniusAuction(_auction);
     }
 
     function handleNewAuction(address owner, uint256 index) external {
@@ -43,7 +52,7 @@ contract Genius is ERC20, Utilities {
     }
 
     function handleAuctionOutBid(address owner, uint256 amount) external {
-        require(msg.sender == _auctionHouse, "Unauthorized");
+        require(msg.sender == _auctionAddress, "Unauthorized");
         // previous highest bidder is returned their genitos (burned supply -> total supply)
         _mint(owner, amount);
     }
@@ -57,7 +66,7 @@ contract Genius is ERC20, Utilities {
         uint256 oaAmount,
         uint256 burnAmount
     ) external {
-        require(msg.sender == _auctionHouse, "Unauthorized");
+        require(msg.sender == _auctionAddress, "Unauthorized");
         // transfer the miner to new owner
         Miner storage miner = _minerStore[prevOwner][minerIndex];
         miner.auctioned = false;
