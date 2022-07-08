@@ -490,10 +490,8 @@ contract Genius is ERC20, Utilities {
         _burnedSupply += geniusPrinciple;
     }
 
-    /*
+
     //Release shares function
-    // TODO cache minerStore[msg.sender][minerID] in memory
-    // TODO cache rewardShares in memory
     function releaseShares(address minerAddress, uint256 minerId) public {
         //Will not execute if Genius day is before Miner Promise End Day
         uint256 localCurrentGeniusDay = _currentGeniusDay();
@@ -633,7 +631,7 @@ contract Genius is ERC20, Utilities {
         return earnedPenalties;
     }
 
-    /*
+
     //Begin shutdownMiner function
     // TODO cache minerStore[msg.sender][minerID] in memory
     function shutdownMiner(address minerAddress, uint256 minerId) public {
@@ -641,7 +639,7 @@ contract Genius is ERC20, Utilities {
         uint256 localGeniusDay = _currentGeniusDay();
         //Make sure current genius day is greater than forceShutdownDay but also not zero, if zero (default) this first requirement doesn't run
         // TODO calculate forceShutDownDay first based on start day and promiseDays
-        /*
+
         if (minerStore[msg.sender][minerID].forceShutdownDay > 0) {
             require(
                 minerStore[msg.sender][minerID].forceShutdownDay >=
