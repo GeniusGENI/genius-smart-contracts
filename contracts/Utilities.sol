@@ -127,7 +127,6 @@ contract Utilities {
     struct Auction {
         uint256 minerId;
         uint256 bids;
-        bool underAuction;
     }
 
     struct Mint {

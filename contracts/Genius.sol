@@ -4,6 +4,7 @@ import "@openzeppelin/contracts/token/ERC20/ERC20.sol";
 import "@openzeppelin/contracts/utils/cryptography/MerkleProof.sol";
 import "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import "./Utilities.sol";
+//import "./Auction.sol";
 
 contract Genius is ERC20, Utilities {
     constructor(
@@ -591,7 +592,7 @@ contract Genius is ERC20, Utilities {
 
         //checking if miner is under auction and removing from Auction Pool if zero bids
         //removeMinerFromAuctionPool is a dummy function at the moment, what does this actually involve?
-        if (_minerStore[minerAddress][minerId].auctioned && _auctionStore[minerAddress][minerId].bids == 0) {
+        if (_minerStore[minerAddress][minerId].auctioned && _auctionUserStore[minerAddress][minerId].firstBid != 0) {
             removeMinerFromAuctionPool(minerAddress, minerId);
         }
         //Sending executor LEM rewards and emitting lemClaimRewards event
