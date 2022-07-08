@@ -6,11 +6,9 @@ import "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import "./Utilities.sol";
 
 interface Auction {
-    function getGeniusAuctionState(address owner, uint256 minerIndex) external returns (bool);
-
-    /**
-        * example: 
-     */
+    function getGeniusAuctionState(address owner, uint256 minerIndex)
+        external
+        returns (bool);
 }
 
 contract Genius is ERC20, Utilities {
