@@ -578,7 +578,10 @@ contract Genius is ERC20, Utilities {
 
         uint256 lemRewardsClaimed;
         //minerPED is miner Promise End Day
-        uint256 minerPED = (_minerStore[minerAddress][minerId].startDay + _minerStore[minerAddress][minerId].promiseDays + 7) * minerDailyLateFee;
+        uint256 minerPED = 0 >= (localCurrentGeniusDay - (minerStore[minerAddress[minerId].].startDay + minerStore[minerAddress[minerId].].promiseDays) - 7) * minerDailyLateFee ? 0 : (localCurrentGeniusDay - (minerStore[minerAddress[minerId].].startDay + minerStore[minerAddress[minerId].].promiseDays) - 7) * minerDailyLateFee;
+
+        //Can remove if above line is okay
+        //uint256 minerPED = (_minerStore[minerAddress][minerId].startDay + _minerStore[minerAddress][minerId].promiseDays + 7) * minerDailyLateFee;
         uint256 max1 = 0 >= minerPED ? 0 : principal;
         lemRewardsClaimed =  payout <= max1 ? principal : max1;
         //Calculating and setting the Miner Force Shutdown Day
@@ -684,7 +687,7 @@ contract Genius is ERC20, Utilities {
         //_minerStore[msg.sender][minerID].lemRewardsClaimed = returnSmaller(payout, returnBigger(0, localCurrentGeniusDay - _minerStore[msg.sender][minerID].promiseEndDay - 6) * minerDailyLateFee);
 
         uint256 lemRewardsClaimed;
-        uint256 minerPED = (_minerStore[minerAddress][minerId].startDay + _minerStore[minerAddress][minerId].promiseDays + 7) * minerDailyLateFee;
+        uint256 minerPED = 0 >= (localCurrentGeniusDay - (minerStore[minerAddress[minerId].].startDay + minerStore[minerAddress[minerId].].promiseDays) - 7) * minerDailyLateFee ? 0 : (localCurrentGeniusDay - (minerStore[minerAddress[minerId].].startDay + minerStore[minerAddress[minerId].].promiseDays) - 7) * minerDailyLateFee;
         uint256 max1 = 0 >= minerPED ? 0 : _minerStore[minerAddress][minerId].principal;
         lemRewardsClaimed =  _minerStore[minerAddress][minerId].principal <= max1 ? _minerStore[minerAddress][minerId].principal : max1;
 
