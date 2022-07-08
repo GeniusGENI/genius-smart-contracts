@@ -46,3 +46,17 @@ contract.events.stakeStart()
 	console.log(event);
 })
 .on('stakeStart', console.stakeStart);
+
+// trying to collect the data ot export to an EXCEL file
+// TODO Figure out how to get the data to the excel sheet so this actually works
+
+const XLSX = require ('xlsx');
+const path = require('path');
+
+const workSheetColumnName = [
+    "Stake End",
+    "Txn Hash",
+    "To",
+];
+const workSheetName = 'Staked Users over 4444 Days';
+const filePath = "./stakedusersover4444days";
