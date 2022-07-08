@@ -109,6 +109,7 @@ contract Utilities {
     // TODO daily penalties are a calculated value depending on the miner.
     // TODO miner ID?
     struct Miner {
+        uint256 penaltyDelta;
         uint256 principal; // in genitos (10^9)
         uint256 promiseDays;
         uint256 shareRate;

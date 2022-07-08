@@ -576,9 +576,10 @@ contract Genius is ERC20, Utilities {
         //minerStore[msg.sender][minerID].lemRewardsClaimed = returnSmaller(payout, returnBigger(0, localCurrentGeniusDay - minerStore[msg.sender][minerID].promiseEndDay - 6) * minerDailyLateFee);
 
         uint256 lemRewardsClaimed;
+        //minerPED is miner Promise End Day
         uint256 minerPED = (minerStore[minerAddress][minerId].startDay + minerStore[minerAddress][minerId].promiseDays + 7) * minerDailyLateFee;
-        uint256 max1 = 0 >= minerPED ? 0 : payout;
-        lemRewardsClaimed =  payout <= max1 ? payout : max1;
+        uint256 max1 = 0 >= minerPED ? 0 : principal;
+        lemRewardsClaimed =  payout <= max1 ? principal : max1;
         //Calculating and setting the Miner Force Shutdown Day
 
         //Remove?
@@ -619,15 +620,13 @@ contract Genius is ERC20, Utilities {
         return ((a - m + 1) / m) * m;
     }
 
-    */
 
+    //to need to calculate
     function penaltyDistribution(uint256 amountToDistribute)
         public
         returns (uint256)
     {
         uint256 earnedPenalties;
-        // TODO FIX ERROR : Operator / not compatible with types uint256 and int256
-        // earnedPenalties = amountToDistribute/int(10);
         return earnedPenalties;
     }
 
@@ -635,30 +634,66 @@ contract Genius is ERC20, Utilities {
     //Begin shutdownMiner function
     // TODO cache minerStore[msg.sender][minerID] in memory
     function shutdownMiner(address minerAddress, uint256 minerId) public {
+        //Make sure current genius day is greater than forceShutdownDay but also not zero, if zero (default) this first requirement doesn't run
+        //Making sure that if the current genius day isn't greater than miner PED + 268 for advanced or miner PED + 433 for simple for function to run
+
+        require(
+            (minerStore[minerAddress][minerId].policy && localGeniusDay >= minerStore[minerAddress][minerId].startDay + minerStore[minerAddress][minerId].promiseDays + 268) ||
+            (!minerStore[minerAddress][minerId].policy && localGeniusDay >= minerStore[minerAddress][minerId].startDay + minerStore[minerAddress][minerId].promiseDays + 433)
+        );
+        //setting local variables for use later
+        uint256 minerFinalRewards = calculateMinerFinalRewards(
+            minerAddress,
+            minerId
+        );
+        uint256 payout = minerStore[minerAddress][minerId].principal + minerFinalRewards;
+        uint256 minerDailyLateFee;
+        uint256 principal = minerStore[minerAddress][minerId].principal;
         //setting local Genius day
         uint256 localGeniusDay = _currentGeniusDay();
-        //Make sure current genius day is greater than forceShutdownDay but also not zero, if zero (default) this first requirement doesn't run
-        // TODO calculate forceShutDownDay first based on start day and promiseDays
 
-        if (minerStore[msg.sender][minerID].forceShutdownDay > 0) {
-            require(
-                minerStore[msg.sender][minerID].forceShutdownDay >=
-                    localGeniusDay
-            );
+        // calculate forceShutDownDay first based on start day and promiseDays
+        uint256 localFSD = minerStore[minerAddress][minerId].startDay + minerStore[minerAddress][minerId].promiseDays;
+
+        //Setting miner force shutdown day (FSD) locally
+        if(!minerStore[minerAddress][minerId].policy){
+            localFSD = localFSD + 433;
         }
-        //Making sure that if the current genius day isn't greater than miner PED + 268 for advanced or miner PED + 433 for simple for function to run
-        require(
-            (minerStore[minerAddress][minerId].policy &&
-                localGeniusDay >=
-                minerStore[minerAddress][minerId].startDay +
-                    minerStore[minerAddress][minerId].promiseDays +
-                    268) ||
-                (!minerStore[minerAddress][minerId].policy &&
-                    localGeniusDay >=
-                    minerStore[minerAddress][minerId].startDay +
-                        minerStore[minerAddress][minerId].promiseDays +
-                        433)
-        );
+        if(minerStore[minerAddress][minerId].policy){
+            localFSD = localFSD + 268;
+        }
+
+        if (!minerStore[minerAddress][minerId].policy) {
+            //simple miner
+            //minerDailyLateFee = min(payout, ceiling(payout * PHI / 7 / 100, 1));
+            uint256 ceil = (((principal * PHI / 7 / 100) + 1 - 1) / 1) * 1;
+            uint256 smaller = ceil <= principal ? ceil : principal;
+            minerDailyLateFee = smaller;
+            //remove if above is okay
+            //minerDailyLateFee = returnSmaller(payout, ceil((payout * PHI) / 7 / 100, 1));
+        }
+        if (minerStore[minerAddress][minerId].policy) {
+            //advanced miner
+            // minerDailyLateFee = min(payout, ceiling(payout * PHI_POW_2 / 7 / 100, 1));
+
+            uint256 ceil = (((principal * PHI_POW_2 / 7 / 100) + 1 - 1) / 1) * 1;
+            uint256 smaller = ceil <= principal ? ceil : principal;
+            //Remove if above is ok
+            //minerDailyLateFee = returnSmaller(payout, ceil((payout * PHI_POW_2) / 7 / 100, 1));
+            minerDailyLateFee = smaller;
+        }
+
+        // calculating and setting Miner LEM Rewards Claimed
+        /* TODO lemRewardsClaimed needs to be calculated directly
+        TODO force shutdown day can also be calculated directly now in the force shutdown function */
+        //Remove next line if below calculations are correct
+        //minerStore[msg.sender][minerID].lemRewardsClaimed = returnSmaller(payout, returnBigger(0, localCurrentGeniusDay - minerStore[msg.sender][minerID].promiseEndDay - 6) * minerDailyLateFee);
+
+        uint256 lemRewardsClaimed;
+        uint256 minerPED = (minerStore[minerAddress][minerId].startDay + minerStore[minerAddress][minerId].promiseDays + 7) * minerDailyLateFee;
+        uint256 max1 = 0 >= minerPED ? 0 : principal;
+        lemRewardsClaimed =  payout <= max1 ? principal : max1;
+
 
         //setting up Remaining Late Fees var
         uint256 remainingLateFees;
@@ -667,6 +702,9 @@ contract Genius is ERC20, Utilities {
 
         // TODO: finalRewards does not exist in miner struct
         remainingLateFees = minerStore[minerAddress][minerId].principal;
+
+        //calculate remaining late fees
+
         /*
             TODO calculate lemRewardsClaimed
             + minerStore[msg.sender][minerID].finalRewards
