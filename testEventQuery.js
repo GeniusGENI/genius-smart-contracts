@@ -1,3 +1,12 @@
+// Current trajectory:
+//
+// Use js file to gather data from hex staking
+// Auto enter data on an excel/sheets file
+// file  and data are read to determine if they have more or less than 4444 days on their stake and noted as either they are able to participate or not able to participate
+// Secondary file of stakes that are able to participate are pulled and used on a solidity contract 
+
+
+
 const Web3 = require('web3'); 
 const client = require('node-rest-client-promise').Client();
 const CONTRACT_ADDRESS = "0x2b591e99afE9f32eAA6214f7B7629768c40Eeb39";
