@@ -21,7 +21,8 @@ npx hardhat help
 
 Add web.3:
 
+```shell
 npm: npm install web3
 yarn: yarn add web3
 pure js: link the dist/web3.min.js
-
+```
