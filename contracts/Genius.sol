@@ -692,7 +692,7 @@ contract Genius is ERC20, Utilities {
         uint256 lemRewardsClaimed;
         uint256 minerPED = (minerStore[minerAddress][minerId].startDay + minerStore[minerAddress][minerId].promiseDays + 7) * minerDailyLateFee;
         uint256 max1 = 0 >= minerPED ? 0 : principal;
-        lemRewardsClaimed =  payout <= max1 ? principal : max1;
+        lemRewardsClaimed =  principal <= max1 ? principal : max1;
 
 
         //setting up Remaining Late Fees var
@@ -700,28 +700,31 @@ contract Genius is ERC20, Utilities {
         //setting up executor rewards
         uint256 executorRewards;
 
-        // TODO: finalRewards does not exist in miner struct
-        remainingLateFees = minerStore[minerAddress][minerId].principal;
-
         //calculate remaining late fees
+        remainingLateFees = minerStore[minerAddress][minerId].principal + minerFinalRewards - lemRewardsClaimed;
 
-        /*
-            TODO calculate lemRewardsClaimed
-            + minerStore[msg.sender][minerID].finalRewards
-            minerStore[msg.sender][minerID].lemRewardsClaimed; */
+        //Robert please confirm these are still needed (under "Set Globals" in the lucid chart for Shutdown miner)
+        if(!minerStore[minerAddress][minerId].policy){ //simple
+            simpleShares -= minerStore[minerAddress][minerId].rewardShares;
+        }
+        if(!minerStore[minerAddress][minerId].policy){ //advanced
+            _advShares -= minerStore[minerAddress][minerId].rewardShares;
+        }
+
+        minerStore[minerAddress][minerId].minerEndDay = localCurrentGeniusDay;
+
+        //setting executor rewards to remaining late fees
         executorRewards = remainingLateFees * PHI_NPOW_3;
 
-        //sending reward to executor of the call
+        //sending reward to executor of the call and emitting event
         ERC20(address(this)).safeTransfer(msg.sender, executorRewards);
         emit ShutdownExecutorReward(minerId, msg.sender, executorRewards);
 
         //distributing remainder via penalty distribution function placeholder for now
         penaltyDistribution(remainingLateFees - executorRewards);
 
-        // TODO is this necessary?
-        //minerStore[msg.sender][minerID].minerEndDay = localGeniusDay;
     }
-    */
+
 
     function calculateMinerFinalRewards(address minerAddress, uint256 minerId)
         public
