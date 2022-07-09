@@ -60,8 +60,7 @@ contract Utilities {
     uint256 public LAUNCH_TIMESTAMP = 1657300957;
 
     address public constant DEAD = 0x000000000000000000000000000000000000dEaD;
-
-    uint256 internal constant SHARE_RATE = 2618030000000;
+    uint256 internal constant SHARE_RATE = 2618033988749;
 
     // 10 ** 9
     uint256 internal constant GENIUS_PRECISION = 1000000000;
@@ -97,17 +96,6 @@ contract Utilities {
     // Origin Address Wallet
     address _originAddressPrivileged;
     address _originAddress;
-
-    // TODO refactor, these are all the same values? Where are they necessary?
-    /*
-    uint256 public totalReturns;
-    uint256 public sharesTotalNext = 1000000000000000000000;
-    uint256 public sharesTotal = 1000000000000000000000;
-    uint256 public advancedPrincipalNext = 1000000000000000000000;
-    uint256 public advancedPrincipal = 1000000000000000000000;
-    uint256 public simplePrincipalNext = 1000000000000000000000;
-    uint256 public simplePrincipal = 1000000000000000000000;
-    */
 
     Mint[] public _mintStore;
 
