@@ -3,6 +3,24 @@ pragma solidity ^0.8.4;
 import "@openzeppelin/contracts/token/ERC20/ERC20.sol";
 import "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 
+interface IGeniusAuction {
+    function getGeniusAuctionState(address owner, uint256 minerIndex)
+        external
+        returns (IAuction.Auction memory);
+}
+
+interface IAuction {
+    struct Auction {
+        bool active;
+        address owner;
+        uint256 firstBid;
+        uint256 highestBid;
+        address highestBidder;
+        uint256 end;
+        uint256 minerIndex;
+    }
+}
+
 contract Utilities {
     IERC20 legacyGeni;
     /** PHI Constants
@@ -74,7 +92,8 @@ contract Utilities {
     uint256 public _dailyPenalties;
     uint256 public _shareRate;
 
-    address public _auctionHouse;
+    address public _auctionAddress;
+    IGeniusAuction _auctionHouse;
 
     // Origin Address Wallet
     address _originAddressPrivileged;
@@ -116,6 +135,7 @@ contract Utilities {
         });
 
     uint256 public _oaMintableBalanace;
+    uint256 public _oaLegacyGeniusMintableBalance;
 
     /* ~ DATA STRUCTS ~ */
     // TODO daily penalties are a calculated value depending on the miner.
@@ -129,7 +149,7 @@ contract Utilities {
         uint256 lemClaimDay;
         //for Policy below, true == advanced, false (default) == simple
         bool policy;
-        bool underAuction;
+        bool auctioned;
     }
 
     struct Mint {

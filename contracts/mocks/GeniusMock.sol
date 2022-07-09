@@ -3,15 +3,10 @@ pragma solidity ^0.8.4;
 
 import "@openzeppelin/contracts/token/ERC20/ERC20.sol";
 import "@openzeppelin/contracts/utils/cryptography/MerkleProof.sol";
-import "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
-import "@openzeppelin/contracts/token/ERC20/extensions/ERC20Burnable.sol";
 import "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import "../Utilities.sol";
 
-contract GeniusMock is ERC20, ERC20Burnable, Utilities {
-    using SafeERC20 for ERC20;
-    using SafeERC20 for IERC20;
-
+contract GeniusMock is ERC20, Utilities {
     constructor(
         address originAddressPrivileged,
         address originAddress,
@@ -34,16 +29,64 @@ contract GeniusMock is ERC20, ERC20Burnable, Utilities {
     }
 
     // Change the Account that is authorized to modify OA information
-    function changeOaAccount(address _originAddressPrivaleged) external {
+    function changeOaAccount(address originAddressPrivaleged) external {
         require(msg.sender == _originAddressPrivileged, "Unathorized");
-        _originAddressPrivileged = _originAddressPrivaleged;
+        _originAddressPrivileged = originAddressPrivaleged;
+    }
+
+    /**
+     * @notice public facing, shielded. Only OA can set the auction.
+     * @notice auction house must be set before auction functions are operable
+     */
+    function setAuctionContract(address _auction) external {
+        require(msg.sender == _originAddressPrivileged, "Unauthorized");
+        _auctionAddress = _auction;
+        _auctionHouse = IGeniusAuction(_auction);
+    }
+
+    function handleNewAuction(address owner, uint256 index) external {
+        _minerStore[owner][index].auctioned = true;
+    }
+
+    function handleAuctionOutBid(address owner, uint256 amount) external {
+        require(msg.sender == _auctionAddress, "Unauthorized");
+        // previous highest bidder is returned their genitos (burned supply -> total supply)
+        _mint(owner, amount);
+    }
+
+    function handleMinerOwnershipTransfer(
+        address prevOwner,
+        uint256 minerIndex,
+        address newOwner,
+        uint256 sellerAmount,
+        uint256 penaltyAmount,
+        uint256 oaAmount,
+        uint256 burnAmount
+    ) external {
+        require(msg.sender == _auctionAddress, "Unauthorized");
+        // transfer the miner to new owner
+        Miner storage miner = _minerStore[prevOwner][minerIndex];
+        miner.auctioned = false;
+        _minerStore[newOwner].push(miner);
+        /**
+            @dev notice I am not deleting the miner struct for the previous owner, just zeroing out a specific field such that:
+            require(miner.startDay > 0, "Miner inactive");
+            See Start Auction function in Auction contract for more details
+         */
+        miner.startDay = 0; // inactive
+        // accounting
+        _oaMintableBalanace += oaAmount;
+        _penaltyCounter += penaltyAmount;
+        _burnedSupply = _burnedSupply + burnAmount - sellerAmount;
+
+        _mint(prevOwner, sellerAmount);
     }
 
     /**
      * @dev helper for the current day number since launch time
      * @return Current day number (zero-based)
      */
-    function currentGeniusDay() external view returns (uint256) {
+    function getCurrentGeniusDay() external view returns (uint256) {
         return _currentGeniusDay();
     }
 
@@ -71,15 +114,15 @@ contract GeniusMock is ERC20, ERC20Burnable, Utilities {
         _claimed[destination] = true;
 
         if (_currentGeniusDay() <= 720 || destination == msg.sender) {
-            ERC20(address(this)).safeTransfer(destination, amount);
+            ERC20(address(this)).transfer(destination, amount);
             emit Claim(destination, amount);
             return;
         }
         // the 720 day mark has passed...
         // we transfer 100 GENI to the caller and the rest to the actual claimant
 
-        ERC20(address(this)).safeTransfer(msg.sender, 100000000000);
-        ERC20(address(this)).safeTransfer(destination, amount - 100000000000);
+        ERC20(address(this)).transfer(msg.sender, 100000000000);
+        ERC20(address(this)).transfer(destination, amount - 100000000000);
 
         emit ClaimPost720(msg.sender, destination, amount);
     }
@@ -274,12 +317,12 @@ contract GeniusMock is ERC20, ERC20Burnable, Utilities {
             startDay: start,
             shareRate: SHARE_RATE, // do we need this?
             rewardShares: rewardShares,
-            underAuction: false
+            auctioned: false
         });
 
         _minerStore[msg.sender].push(miner);
 
-        ERC20Burnable(address(this)).burnFrom(msg.sender, _geniPrinciple);
+        ERC20(address(this)).transferFrom(msg.sender, DEAD, _geniPrinciple);
 
         _burnedSupply += _geniPrinciple;
 
@@ -305,6 +348,12 @@ contract GeniusMock is ERC20, ERC20Burnable, Utilities {
         multiplier =
             ((10000 * GENIUS_PRECISION) * (295 - p)) /
             (295 * GENIUS_PRECISION);
+    }
+
+    function claimLostMintBonus() external {
+        require(msg.sender == _originAddressPrivileged, "Unauthorized");
+        require(_currentGeniusDay() > 33, "Too Soon");
+        _mint(_originAddress, _oaLegacyGeniusMintableBalance);
     }
 
     /**
@@ -359,7 +408,7 @@ contract GeniusMock is ERC20, ERC20Burnable, Utilities {
             (((mintSummary.maxBurnableLegacy - mintSummary.actualBurned) /
                 GENIUS_PRECISION) * 10);
 
-        _oaMintableBalanace += bonusLostForever;
+        _oaLegacyGeniusMintableBalance += bonusLostForever;
 
         /**
             @notice emit record of old summary
@@ -391,6 +440,17 @@ contract GeniusMock is ERC20, ERC20Burnable, Utilities {
         returns (Miner[] memory)
     {
         return _minerStore[owner];
+    }
+
+    /**
+     * @notice public facing - returns a miner by index
+     */
+    function getGeniusMiner(address owner, uint256 index)
+        external
+        view
+        returns (Miner memory)
+    {
+        return _minerStore[owner][index];
     }
 
     /**	
@@ -431,7 +491,7 @@ contract GeniusMock is ERC20, ERC20Burnable, Utilities {
             startDay: start,
             shareRate: SHARE_RATE, // do we need this?
             rewardShares: rewardShares,
-            underAuction: false
+            auctioned: false
         });
 
         _minerStore[msg.sender].push(miner);

@@ -18,15 +18,15 @@ contract Genius is ERC20, Utilities {
         _mint(address(this), 240000000000000000000);
     }
 
-    function changeOa(address _originAddress) external {
+    function changeOa(address originAddress) external {
         require(msg.sender == _originAddressPrivileged, "Unathorized");
-        _originAddress = _originAddress;
+        _originAddress = originAddress;
     }
 
     // Change the Account that is authorized to modify OA information
-    function changeOaAccount(address _originAddressPrivaleged) external {
+    function changeOaAccount(address originAddressPrivaleged) external {
         require(msg.sender == _originAddressPrivileged, "Unathorized");
-        _originAddressPrivileged = _originAddressPrivaleged;
+        _originAddressPrivileged = originAddressPrivaleged;
     }
 
     /**
@@ -35,13 +35,17 @@ contract Genius is ERC20, Utilities {
      */
     function setAuctionContract(address _auction) external {
         require(msg.sender == _originAddressPrivileged, "Unauthorized");
-        _auctionHouse = _auction;
+        _auctionAddress = _auction;
+        _auctionHouse = IGeniusAuction(_auction);
+    }
+
+    function handleNewAuction(address owner, uint256 index) external {
+        _minerStore[owner][index].auctioned = true;
     }
 
     function handleAuctionOutBid(address owner, uint256 amount) external {
-        require(msg.sender == _auctionHouse, "Unauthorized");
+        require(msg.sender == _auctionAddress, "Unauthorized");
         // previous highest bidder is returned their genitos (burned supply -> total supply)
-        _burnedSupply -= amount;
         _mint(owner, amount);
     }
 
@@ -54,9 +58,10 @@ contract Genius is ERC20, Utilities {
         uint256 oaAmount,
         uint256 burnAmount
     ) external {
-        require(msg.sender == _auctionHouse, "Unauthorized");
+        require(msg.sender == _auctionAddress, "Unauthorized");
         // transfer the miner to new owner
         Miner storage miner = _minerStore[prevOwner][minerIndex];
+        miner.auctioned = false;
         _minerStore[newOwner].push(miner);
         /**
             @dev notice I am not deleting the miner struct for the previous owner, just zeroing out a specific field such that:
@@ -473,7 +478,7 @@ contract Genius is ERC20, Utilities {
             startDay: start,
             shareRate: SHARE_RATE, // do we need this?
             rewardShares: rewardShares,
-            underAuction: false
+            auctioned: false
         });
 
         _minerStore[msg.sender].push(miner);
@@ -485,21 +490,32 @@ contract Genius is ERC20, Utilities {
         emit NewGeniusMiner(msg.sender, _geniPrinciple);
     }
 
-    function _geniusBonusMultiplier(uint256 periodEnd)
-        internal
+    function _geniusBonusMultiplier(uint256 periodStart)
+        public
         pure
         returns (uint256 multiplier)
     {
         /**
-            @notice Next Multiplier = FLOOR(1000 / (29.5 / (29.5 - MIN(FLOOR((Period End) / 4, 1) * 4, 29))), 0.1)
+            @notice Next Multiplier = FLOOR(1000 / (29.5 / (29.5 - MIN(FLOOR((Period Start - 1) / 4, 1) * 4, 29))), 0.1)
             @dev solidity does floor math implicitly, so this should simplify to...
             
-            1000 / (29.5 / (29.5 - MIN((Period End) / 4 * 4, 29))
+            1000 / (29.5 / (29.5 - MIN((Period start - 1) / 4 * 4, 29))
          */
-        uint256 p = periodEnd <= 29 ? periodEnd : 29;
+        uint256 p = (periodStart - 1) * 10 <= 290
+            ? (periodStart - 1) * 10
+            : 290;
 
         // this should work as the 29.5 x 10 = 295 cancels out (?)
-        multiplier = (10000 * (295 - p)) / (295 / (295 - p));
+        multiplier =
+            ((10000 * GENIUS_PRECISION) * (295 - p)) /
+            (295 * GENIUS_PRECISION);
+    }
+
+    // TODO Accounting?
+    function claimLostMintBonus() external {
+        require(msg.sender == _originAddressPrivileged, "Unauthorized");
+        require(_currentGeniusDay() > 33, "Too Soon");
+        _mint(_originAddress, _oaLegacyGeniusMintableBalance);
     }
 
     /**
@@ -554,7 +570,7 @@ contract Genius is ERC20, Utilities {
             (((mintSummary.maxBurnableLegacy - mintSummary.actualBurned) /
                 GENIUS_PRECISION) * 10);
 
-        _oaMintableBalanace += bonusLostForever;
+        _oaLegacyGeniusMintableBalance += bonusLostForever;
 
         /**
             @notice emit record of old summary
@@ -639,7 +655,7 @@ contract Genius is ERC20, Utilities {
             startDay: start,
             shareRate: SHARE_RATE, // do we need this?
             rewardShares: rewardShares,
-            underAuction: false
+            auctioned: false
         });
 
         _minerStore[msg.sender].push(miner);
