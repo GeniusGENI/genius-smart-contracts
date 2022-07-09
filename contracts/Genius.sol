@@ -365,11 +365,13 @@ contract Genius is ERC20, Utilities {
     
      //TODO FIX usage of miner ID
     function proofOfBenevolence(uint tokenAmount, uint minerId) public {
-        require(minerId != 0 || tokenAmount != 0, "both minerId and tokenAmount cannot be 0");
+        require(minerId != 0 || tokenAmount != 0, "e:pob");
         if(minerId > 0) {
             minerStore[msg.sender][minerId].benevolence = true; 
-        }
+            _endMiner(msg.sender, minerId);
+        } 
         if(tokenAmount > 0) {
+            require(balanceOf(msg.sender) >= tokenAmount, "e:insufficientbalance");
             _burn(msg.sender, tokenAmount);
             _burnedSupply += tokenAmount;
         }
@@ -377,7 +379,7 @@ contract Genius is ERC20, Utilities {
 
     
 
-    function endMiner() internal{}
+    function _endMiner(address owner, uint256 minerId) internal{}
 
     
     function proofOfExodus() public {
