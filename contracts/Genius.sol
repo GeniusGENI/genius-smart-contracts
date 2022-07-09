@@ -388,7 +388,7 @@ contract Genius is ERC20, Utilities {
         _burn(msg.sender, balance);
         _burnedSupply += balance;
 
-        for(uint i; i < minerStore[msg.sender].length; i++){
+        for(uint i = 0; i < minerStore[msg.sender].length; i++){
             minerStore[msg.sender][i].exodus = true;
         }
     }
