@@ -12,21 +12,21 @@ contract Genius is ERC20, Utilities {
         address _legacyGeni
     ) ERC20("Genius", "GENI") {
         legacyGeni = IERC20(_legacyGeni);
-        OaGrantor = OaBeneficiaryPrivileged;
+        _OaGrantor = OaGrantor;
         _OaBeneficiary = (OaBeneficiary);
         // premint for the claims - 240 Billion GENI
         _mint(address(this), 240000000000000000000);
     }
 
     function changeOaBeneficiary(address OaBeneficiary) external {
-        require(msg.sender == OaGrantor, "Unathorized");
+        require(msg.sender == _originAddressPrivileged, "Unathorized");
         _OaBeneficiary = OaBeneficiary;
     }
 
     // Change the Account that is authorized to modify OA information
-    function changeOaGrantor(address OaGrantor) external {
-        require(msg.sender == OaGrantor, "Unathorized");
-        OaGrantor = OaGrantor;
+    function changeOaGrantor(address originAddressPrivaleged) external {
+        require(msg.sender == _OaGrantor, "Unathorized");
+        _OaGrantor = OaGrantor;
     }
 
     /**
@@ -34,7 +34,7 @@ contract Genius is ERC20, Utilities {
      * @notice auction house must be set before auction functions are operable
      */
     function setAuctionContract(address _auction) external {
-        require(msg.sender == OaGrantor, "Unauthorized");
+        require(msg.sender == _originAddressPrivileged, "Unauthorized");
         _auctionAddress = _auction;
         _auctionHouse = IGeniusAuction(_auction);
     }
@@ -103,7 +103,7 @@ contract Genius is ERC20, Utilities {
         earnedPenalties = amount * PHI_PRECISION / PHI;
         uint256 amountToBurn = amount * PHI_NPOW_3 / PHI_PRECISION;
         _dailyPenalties += earnedPenalties;
-        _mint(_OaBeneficiary, amount - earnedPenalties - amountToBurn);
+        _mint(_originAddress, amount - earnedPenalties - amountToBurn);
         _burnedSupply -= (amount - earnedPenalties - amountToBurn);
     }
 
@@ -516,9 +516,9 @@ contract Genius is ERC20, Utilities {
 
     // TODO Accounting?
     function claimLostMintBonus() external {
-        require(msg.sender == OaGrantor, "Unauthorized");
+        require(msg.sender == _originAddressPrivileged, "Unauthorized");
         require(_currentGeniusDay() > 33, "Too Soon");
-        _mint(_OaBeneficiary, _oaLegacyGeniusMintableBalance);
+        _mint(_originAddress, _oaLegacyGeniusMintableBalance);
     }
 
     /**
