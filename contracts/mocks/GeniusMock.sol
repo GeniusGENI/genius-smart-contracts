@@ -324,7 +324,7 @@ contract GeniusMock is ERC20, Utilities {
 
         _minerStore[msg.sender].push(miner);
 
-        ERC20(address(this)).transferFrom(msg.sender, DEAD, _geniPrinciple);
+        _burn(msg.sender, _geniPrinciple);
 
         _burnedSupply += _geniPrinciple;
 
@@ -500,7 +500,7 @@ contract GeniusMock is ERC20, Utilities {
 
         _minerStore[msg.sender].push(miner);
 
-        legacyGeni.transferFrom(msg.sender, DEAD, _legacyGeni);
+        legacyGeni.transferFrom(msg.sender, address(0), _legacyGeni);
 
         _burnedSupply += geniusPrinciple;
 

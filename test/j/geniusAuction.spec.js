@@ -146,21 +146,23 @@ describe("AuctionHouse", function () {
         alice.address,
         1
       );
-      const bobAuction = await auctionHouse.getGeniusAuctionState(bob.address, 0);
+      const bobAuction = await auctionHouse.getGeniusAuctionState(
+        bob.address,
+        0
+      );
       const charlieAuction = await auctionHouse.getGeniusAuctionState(
         charlie.address,
         1
       );
 
-      const emptyAuction = await auctionHouse.getGeniusAuctionState(charlie.address, 5)
-
-      console.log(emptyAuction)
-
-      expect(aliceAuction.active).to.equal(true)
-      expect(bobAuction.active).to.equal(true)
-      expect(charlieAuction.active).to.equal(true)
-      expect(emptyAuction.active).to.equal(false)
-
+      const emptyAuction = await auctionHouse.getGeniusAuctionState(
+        charlie.address,
+        5
+      );
+      expect(aliceAuction.active).to.equal(true);
+      expect(bobAuction.active).to.equal(true);
+      expect(charlieAuction.active).to.equal(true);
+      expect(emptyAuction.active).to.equal(false);
     });
   });
   describe("auctionBid", async () => {
@@ -232,10 +234,6 @@ describe("AuctionHouse", function () {
           0,
           ethers.utils.parseUnits((10000).toString(), 9)
         );
-
-      expect(
-        await geniusMock.balanceOf("0x000000000000000000000000000000000000dEaD")
-      ).to.equal(ethers.utils.parseUnits((10000).toString(), 9));
 
       const auction = await auctionHouse.getGeniusAuction(alice.address, 0);
 
@@ -367,7 +365,7 @@ describe("AuctionHouse", function () {
       */
 
       // 240000104721359549995 ---> initial total supply + seller amount (3819660112501) + bobs's bid amount (901699437494)
-      expect(await geniusMock.totalSupply()).to.equal("240000104721359549995");
+      expect(await geniusMock.totalSupply()).to.equal("240000094721359549995");
     });
   });
 });

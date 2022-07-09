@@ -8,11 +8,8 @@ const formatGenius = (amount) => {
   return Number(ethers.utils.formatUnits(amount, 9));
 };
 
-
 describe("summary tests", async () => {
-
   describe("summaries up to 10", function () {
-
     let result;
     let mockResult;
     let tree;
@@ -26,21 +23,23 @@ describe("summary tests", async () => {
     let originPrivileged;
 
     it("deploys contracts", async () => {
-      [deployer, alice, origin, originPrivileged, legacyGenius] = await ethers.getSigners();
+      [deployer, alice, origin, originPrivileged, legacyGenius] =
+        await ethers.getSigners();
       // deploy token contract
 
-      genius = await (await ethers.getContractFactory("Genius")).deploy(originPrivileged.address, origin.address, legacyGenius.address);
+      genius = await (
+        await ethers.getContractFactory("Genius")
+      ).deploy(originPrivileged.address, origin.address, legacyGenius.address);
     });
 
     it("Summarize w/ dummy data", async () => {
       let reservedSupply = await genius._reservedSupply();
-      
+
       console.log("reservedSupply : ", reservedSupply);
-      expect(reservedSupply).to.be.equal("240000000000000000000")
+      expect(reservedSupply).to.be.equal("240000000000000000000");
     });
 
     it("forwards time properly", async () => {
-
       await ethers.provider.send("evm_increaseTime", [86400]);
       await ethers.provider.send("evm_mine");
 
@@ -54,7 +53,6 @@ describe("summary tests", async () => {
     });
 
     it("should provide correct results for summarizeGeniusDay()", async () => {
-
       await genius._summarizeGeniusDay();
 
       let shareRate = await genius._shareRate();
@@ -83,23 +81,18 @@ describe("summary tests", async () => {
       console.log("reservedSupply after day 1: ", reservedSupply);
       console.log("_burnedSupply after day 1: ", burnedSupply);
       console.log("_geniusDay after day 1 : ", _geniusDay);
-
     }),
+      it("should provide correct results for 10 day period", async () => {
+        await ethers.provider.send("evm_increaseTime", [86400 * 8]);
+        await ethers.provider.send("evm_mine");
 
-    it("should provide correct results for 10 day period", async () => {
+        geniusDay = await genius.getCurrentGeniusDay();
+        _geniusDay = await genius._geniusDay();
+        reservedSupply = await genius._reservedSupply();
 
-      await ethers.provider.send("evm_increaseTime", [86400 * 8]);
-      await ethers.provider.send("evm_mine");
-
-      geniusDay = await genius.getCurrentGeniusDay();
-      _geniusDay = await genius._geniusDay();
-      reservedSupply = await genius._reservedSupply();
-
-      console.log("reservedSupply() : ", reservedSupply);
-      console.log("genius day after 8 day forward: ", geniusDay);
-      console.log("geniusDay(global) after 8 day forward: ", _geniusDay);
-
-    });
-
+        console.log("reservedSupply() : ", reservedSupply);
+        console.log("genius day after 8 day forward: ", geniusDay);
+        console.log("geniusDay(global) after 8 day forward: ", _geniusDay);
+      });
   });
 });
