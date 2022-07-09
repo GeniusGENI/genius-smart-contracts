@@ -211,15 +211,26 @@ contract GeniusAuctionHouse {
         return _auctionUserStore[owner][auctionIndex];
     }
 
+    // this needs to be tested
     function getGeniusAuctionState(address owner, uint256 minerIndex)
         external
         view
-        returns (bool)
+        returns (Auction memory)
     {
         Auction[] memory auctions = _auctionUserStore[owner];
         for (uint256 i; i < auctions.length; i++) {
-            if (auctions[i].minerIndex == minerIndex) return auctions[i].active;
+            if (auctions[i].minerIndex == minerIndex) return auctions[i];
         }
-        return false;
+
+        return
+            Auction({
+                active: false,
+                owner: address(0),
+                firstBid: 0,
+                highestBid: 0,
+                highestBidder: address(0),
+                end: 0,
+                minerIndex: 0
+            });
     }
 }
