@@ -141,7 +141,6 @@ contract Utilities {
     // TODO daily penalties are a calculated value depending on the miner.
     // TODO miner ID?
     struct Miner {
-        address owner; //need this for benevolence
         uint256 principal; // in genitos (10^9)
         uint256 promiseDays;
         uint256 shareRate;
@@ -152,6 +151,7 @@ contract Utilities {
         bool policy;
         bool auctioned;
         bool exodus;
+        bool benevolence;
     }
 
     struct Mint {

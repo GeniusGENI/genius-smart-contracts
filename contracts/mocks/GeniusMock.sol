@@ -310,7 +310,6 @@ contract GeniusMock is ERC20, Utilities {
         uint256 start = _currentGeniusDay() + 1;
 
         Miner memory miner = Miner({
-            owner: msg.sender,
             lemClaimDay: 0,
             policy: _miningPolicy,
             principal: _geniPrinciple,
@@ -319,7 +318,8 @@ contract GeniusMock is ERC20, Utilities {
             shareRate: SHARE_RATE, // do we need this?
             rewardShares: rewardShares,
             auctioned: false,
-            exodus: false
+            exodus: false,
+            benevolence: false
         });
 
         _minerStore[msg.sender].push(miner);
@@ -486,7 +486,6 @@ contract GeniusMock is ERC20, Utilities {
         uint256 start = geniusDay + 1;
 
         Miner memory miner = Miner({
-            owner: msg.sender,
             lemClaimDay: 0,
             policy: true,
             principal: geniusPrinciple,
@@ -495,7 +494,8 @@ contract GeniusMock is ERC20, Utilities {
             shareRate: SHARE_RATE, // do we need this?
             rewardShares: rewardShares,
             auctioned: false,
-            exodus: false
+            exodus: false,
+            benevolence: false
         });
 
         _minerStore[msg.sender].push(miner);
