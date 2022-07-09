@@ -1,151 +1,87 @@
+// SPDX-License-Identifier: MIT
 pragma solidity ^0.8.4;
 import "@openzeppelin/contracts/token/ERC20/ERC20.sol";
 import "@openzeppelin/contracts/utils/cryptography/MerkleProof.sol";
-import "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
-import "@openzeppelin/contracts/token/ERC20/extensions/ERC20Burnable.sol";
 import "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import "./Utilities.sol";
 
-contract Genius is ERC20, ERC20Burnable, Utilities {
-    using SafeERC20 for ERC20;
-    using SafeERC20 for IERC20;
-
+contract Genius is ERC20, Utilities {
     constructor(
-        address _originAddressPrivileged,
-        address _originAddress,
+        address originAddressPrivileged,
+        address originAddress,
         address _legacyGeni
     ) ERC20("Genius", "GENI") {
         legacyGeni = IERC20(_legacyGeni);
-        originAddressPrivileged = _originAddressPrivileged;
-        originAddress = (_originAddress);
+        _originAddressPrivileged = originAddressPrivileged;
+        _originAddress = (originAddress);
         // premint for the claims - 240 Billion GENI
         _mint(address(this), 240000000000000000000);
     }
 
-    function changeOa(address _originAddress) external {
-        require(msg.sender == originAddressPrivileged, "Unathorized");
-        originAddress = _originAddress;
+    function changeOa(address originAddress) external {
+        require(msg.sender == _originAddressPrivileged, "Unathorized");
+        _originAddress = originAddress;
     }
 
     // Change the Account that is authorized to modify OA information
-    function changeOaAccount(address _originAddressPrivaleged) external {
-        require(msg.sender == originAddressPrivileged, "Unathorized");
-        originAddressPrivileged = _originAddressPrivaleged;
+    function changeOaAccount(address originAddressPrivaleged) external {
+        require(msg.sender == _originAddressPrivileged, "Unathorized");
+        _originAddressPrivileged = originAddressPrivaleged;
     }
 
-    // Transfer Auction:  Send to Auction Pool
-    function sendToAuctionPool(uint128 _minerIndex)
-        public
-    //        uint40 _minerPrinciples,
-    //        uint40 _rewards,
-    //        uint40 _startingBid,
-    //        uint40 _startTime
-    {
-        require(underAuction, "Transfer Auction is not active");
-        // uint40 SPNR = _minerPrinciples + _rewards;
-        // add auction to auctionStore & fill data for auction
-        // TODO Add bids field
-        //auctionStore.push(NewAuction(_minerId, _startingBid, SPNR, 0, address(0), 0, _startTime + 1 days));
+    /**
+     * @notice public facing, shielded. Only OA can set the auction.
+     * @notice auction house must be set before auction functions are operable
+     */
+    function setAuctionContract(address _auction) external {
+        require(msg.sender == _originAddressPrivileged, "Unauthorized");
+        _auctionAddress = _auction;
+        _auctionHouse = IGeniusAuction(_auction);
     }
 
-    /* TODO Fix line 229
-    function auctionsTotal(address bidder) public view returns (
-        uint128[6] memory _minerId,
-        uint40[6] memory _startingBid,
-        uint40[6] memory _SPNR,
-        uint40[6] memory _highestBid,
-        address[6] memory _highestBidder,
-        uint40[6] memory _timeEnd,
-        uint _pendingReturn) {
-         _pendingReturn = pendingReturns[bidder];
-
-        uint16 j = 0;
-        for (uint16 i = 0; i < auctionStore.length; i++)
-        {
-            if (isAuctionActive(i))
-            {
-                _timeEnd[j] = auctionStore[i].timeEnd;
-                _highestBid[j] = auctionStore[i].highestBid;
-                _highestBidder[j] = auctionStore[i].highestBidder;
-                _minerId[j] = auctionStore[i].minerId;
-                _startingBid[j] = auctionStore[i].startingBid;
-                _SPNR[j] = auctionStore[i].SPNR;
-
-                j++;
-                if (j >= 6)
-                {
-                    break;
-                }
-            }
-        }
-    }
-    */
-
-    // Bid Auction
-    function bidAuction(
-        address owner,
-        uint256 _auctionId,
-        uint256 useFromPendingReturn
-    ) public payable {
-        // Previous bidder should be the highest bidder
-        uint256 startingBid = auctionStore[owner][_auctionId].startingBid;
-        address prevBidder = auctionStore[owner][_auctionId].highestBidder;
-        // Return the bid to the bidder
-        uint256 returnValue = auctionStore[owner][_auctionId].highestBid;
-
-        require(useFromPendingReturn <= pendingReturns[msg.sender]);
-        require(
-            auctionStore[owner][_auctionId].timeEnd <= block.timestamp + 1 days,
-            "The auction has ended"
-        );
-
-        uint256 reserve = useFromPendingReturn;
-        pendingReturns[msg.sender] -= reserve;
-        totalReturns -= reserve;
-
-        uint256 currentBid = reserve + msg.value;
-
-        require(
-            currentBid > auctionStore[owner][_auctionId].highestBid ||
-                (currentBid == auctionStore[owner][_auctionId].highestBid &&
-                    prevBidder == address(0))
-        );
-        require(isAuctionActive(owner, _auctionId));
-
-        auctionStore[owner][_auctionId].highestBid = uint40(currentBid);
-        auctionStore[owner][_auctionId].highestBidder = msg.sender;
-
-        emit Bid(
-            msg.sender,
-            prevBidder,
-            currentBid,
-            currentBid - returnValue,
-            _auctionId,
-            startingBid
-        );
-
-        if (prevBidder != address(0)) {
-            return;
-        }
-
-        pendingReturns[prevBidder] += returnValue;
-        totalReturns += returnValue;
+    function handleNewAuction(address owner, uint256 index) external {
+        _minerStore[owner][index].auctioned = true;
     }
 
-    // Returns the Active Oa
-    function activeOaAccountPrivileged() public view returns (address) {
-        return originAddressPrivileged;
+    function handleAuctionOutBid(address owner, uint256 amount) external {
+        require(msg.sender == _auctionAddress, "Unauthorized");
+        // previous highest bidder is returned their genitos (burned supply -> total supply)
+        _mint(owner, amount);
     }
 
-    function activeOaAccount() public view returns (address) {
-        return originAddress;
+    function handleMinerOwnershipTransfer(
+        address prevOwner,
+        uint256 minerIndex,
+        address newOwner,
+        uint256 sellerAmount,
+        uint256 penaltyAmount,
+        uint256 oaAmount,
+        uint256 burnAmount
+    ) external {
+        require(msg.sender == _auctionAddress, "Unauthorized");
+        // transfer the miner to new owner
+        Miner storage miner = _minerStore[prevOwner][minerIndex];
+        miner.auctioned = false;
+        _minerStore[newOwner].push(miner);
+        /**
+            @dev notice I am not deleting the miner struct for the previous owner, just zeroing out a specific field such that:
+            require(miner.startDay > 0, "Miner inactive");
+            See Start Auction function in Auction contract for more details
+         */
+        miner.startDay = 0; // inactive
+        // accounting
+        _oaMintableBalanace += oaAmount;
+        _penaltyCounter += penaltyAmount;
+        _burnedSupply = _burnedSupply + burnAmount - sellerAmount;
+
+        _mint(prevOwner, sellerAmount);
     }
 
     /**
      * @dev helper for the current day number since launch time
      * @return Current day number (zero-based)
      */
-    function currentGeniusDay() external view returns (uint256) {
+    function getCurrentGeniusDay() external view returns (uint256) {
         return _currentGeniusDay();
     }
 
@@ -153,15 +89,24 @@ contract Genius is ERC20, ERC20Burnable, Utilities {
         return (block.timestamp - LAUNCH_TIMESTAMP) / 1 days;
     }
 
-    function isAuctionActive(address owner, uint256 _auctionId)
-        public
-        view
-        returns (bool)
-    {
-        return
-            auctionStore[owner][_auctionId].timeStart <= block.timestamp &&
-            block.timestamp <= auctionStore[owner][_auctionId].timeEnd;
+    function _reservedSupply() public view returns (uint256) {
+        return totalSupply() + _burnedSupply;
     }
+
+    function _dailyShareRateInc(uint256 geniusDay) internal pure returns(uint256) {
+        return PHI * (geniusDay / 360 + 1);
+    }
+
+    /**
+     */
+    function _penaltyRedistribution (uint256 amount) internal returns(uint256 earnedPenalties) {
+        earnedPenalties = amount * PHI_PRECISION / PHI;
+        uint256 amountToBurn = amount * PHI_NPOW_3 / PHI_PRECISION;
+        _dailyPenalties += earnedPenalties;
+        _mint(_originAddress, amount - earnedPenalties - amountToBurn);
+        _burnedSupply -= (amount - earnedPenalties - amountToBurn);
+    }
+
 
     /**
      * @dev Claims for initial GENI distribution
@@ -176,18 +121,18 @@ contract Genius is ERC20, ERC20Burnable, Utilities {
     ) external {
         require(canClaim(destination, amount, merkleProof), "Invalid Claim");
 
-        claimed[destination] = true;
+        _claimed[destination] = true;
 
         if (_currentGeniusDay() <= 720 || destination == msg.sender) {
-            ERC20(address(this)).safeTransfer(destination, amount);
+            ERC20(address(this)).transfer(destination, amount);
             emit Claim(destination, amount);
             return;
         }
         // the 720 day mark has passed...
         // we transfer 100 GENI to the caller and the rest to the actual claimant
 
-        ERC20(address(this)).safeTransfer(msg.sender, 100000000000);
-        ERC20(address(this)).safeTransfer(destination, amount - 100000000000);
+        ERC20(address(this)).transfer(msg.sender, 100000000000);
+        ERC20(address(this)).transfer(destination, amount - 100000000000);
 
         emit ClaimPost720(msg.sender, destination, amount);
     }
@@ -203,13 +148,8 @@ contract Genius is ERC20, ERC20Burnable, Utilities {
     ) public view returns (bool) {
         bytes32 node = keccak256(abi.encodePacked(destination, amount));
         return
-            !claimed[destination] &&
+            !_claimed[destination] &&
             MerkleProof.verify(merkleProof, MERKLE_ROOT, node);
-    }
-
-    // TODO reservedSupply should be a utility function that always returns a calculated value (this is in the tech spec)
-    function reservedSupply() internal returns (uint256 supply) {
-        supply = 0;
     }
 
     /**
@@ -219,83 +159,270 @@ contract Genius is ERC20, ERC20Burnable, Utilities {
     // TODO daily penalties are a calculated value depending on the miner.
     function _summarizeGeniusDay() public returns (uint256 currentGeniusDay) {
         // THIS SHOULD BE INTERNAL, PUBLIC FOR TESTING
-        uint256 currentGeniusDay = _currentGeniusDay();
-        uint256 geniusDay = geniusDay; // we keep track of this to save gas
-        if (currentGeniusDay > geniusDay) {
+        currentGeniusDay = _currentGeniusDay();
+        uint256 geniusDay = _geniusDay; // we keep track of this to save gas
+        if (currentGeniusDay > geniusDay) {  
+            // prime memory variables for iteration 
             uint256 daysAhead = currentGeniusDay - geniusDay;
+            uint256 burnedSupply = _burnedSupply; // for gas savings
+            uint256 shareRateInc; // for gas savings
+            uint256 summaryRewardAmount;
             for (uint256 i = 1; i <= daysAhead; i++) {
-                uint256 newInflation = (reservedSupply() * 11525) /
-                    99999 /
-                    1000;
-                burnedSupply += newInflation;
-                GeniusDaySummaryStore
-                    memory geniusDaySummary = GeniusDaySummaryStore({
+                if(geniusDay > 0) {  
+                    if (geniusDay % 1000 == 0) {
+                        _summarize10Days(geniusDay);
+                        _summarize100Days(geniusDay);
+                        _summarize1000Days(geniusDay);
+                        summaryRewardAmount = SUMMARY_REWARD * 4;
+                    } else if (geniusDay % 100 == 0) {
+                        _summarize10Days(geniusDay);
+                        _summarize100Days(geniusDay);
+                        summaryRewardAmount = SUMMARY_REWARD * 3;
+                    } else if (geniusDay % 10 == 0) {
+                        _summarize10Days(geniusDay);
+                        summaryRewardAmount = SUMMARY_REWARD * 2;
+                    } else {
+                        summaryRewardAmount = SUMMARY_REWARD;
+                    }
+
+                    uint256 newInflation = (_reservedSupply() * GENIUS_RATIO) / PHI_PRECISION;
+                    burnedSupply += newInflation;
+
+                    _mint(msg.sender, summaryRewardAmount);
+                    burnedSupply -= summaryRewardAmount;
+   
+                    GeniusDaySummaryStore memory geniusDaySummary = GeniusDaySummaryStore({
                         newInflation: newInflation,
-                        redistribution: dailyPenalties,
-                        simpleShares: simpleShares,
-                        advShares: advShares
+                        redistribution: _dailyPenalties,
+                        simpleShares: _simpleShares,
+                        advShares: _advShares
                     });
-                geniusDaySummaryStore[geniusDay] = geniusDaySummary;
-                dailyPenalties = 0; // NEED TO DECIDE IF WE DO THIS HERE OR AT OUTSIDE OF LOOP
-                if (i % 90 == 0) {
-                    penaltyCounter /= PHI;
+
+                    geniusDaySummaryStore[geniusDay] = geniusDaySummary;
+
+                    if(_dailyPenalties != 0) {
+                        _dailyPenalties = 0; // NEED TO DECIDE IF WE DO THIS HERE OR AT OUTSIDE OF LOOP
+                    }
+
+                    if (i % 90 == 0) {
+                        _penaltyCounter = (_penaltyCounter * PHI_NPOW_1) / PHI_PRECISION; // TODO need to confirm this
+                    }  
                 }
-                _mint(msg.sender, 10000 * GENIUS_PRECISION);
-                if (geniusDay % 1000 == 0) {
-                    // summarizeThousandDays(geniusDay);
-                    // summarizeHundredDays(geniusDay);
-                    // summarizeTenDays(geniusDay);
-                } else if (geniusDay % 100 == 0) {
-                    // summarizeHundredDays(geniusDay);
-                    // summarizeTenDays(geniusDay);
-                } else if (geniusDay % 10 == 0) {
-                    // summarizeTenDays(geniusDay);
-                }
+                shareRateInc += _dailyShareRateInc(geniusDay);
+                summaryRewardAmount = 0;
                 geniusDay++; // we increment this instead of global to save gas
             }
-            if (advSharesNext != 0) {
-                advShares += advSharesNext;
-                advSharesNext = 0;
+            if (_advSharesNext != 0) { //TODO We need to know if we do this regardless if currentGeniusDay > _geniusDay or not
+                _advShares += _advSharesNext;
+                _advSharesNext = 0;
             }
-            if (simpleSharesNext != 0) {
-                simpleShares += simpleSharesNext;
-                simpleSharesNext = 0;
+            if (_simpleSharesNext != 0) {
+                _simpleShares += _simpleSharesNext;
+                _simpleSharesNext = 0;
             }
-            // if(dailyPenalties != 0) {
-            //   dailyPenalties = 0;
-            // }
-            geniusDay = currentGeniusDay;
+            _shareRate += shareRateInc; // now we store everything
+            _burnedSupply = burnedSupply;
+            _geniusDay = currentGeniusDay;
             return currentGeniusDay;
         } else {
+            if (_advSharesNext != 0) { //TODO We need to know if we do this regardless if currentGeniusDay > _geniusDay or not
+                _advShares += _advSharesNext;
+                _advSharesNext = 0;
+            }
+            if (_simpleSharesNext != 0) {
+                _simpleShares += _simpleSharesNext;
+                _simpleSharesNext = 0;
+            }
             return currentGeniusDay;
         }
     }
 
     /**
+     *
+     */
+    function _summarize10Days(uint256 geniusDay) internal{
+        uint256 dayCounter = geniusDay - 10;
+        // uint256 totalSimplePayout;
+        // uint256 totalAdvPayout;
+        uint256 totalInflation;
+        uint256 totalRedistribution;
+        uint256 totalSimplePayPerShare;
+        uint256 totalAdvPayPerShare;
+
+        uint256 daySimplePayout;
+        uint256 dayAdvPayout;
+        uint256 daySimplePayPerShare;
+        uint256 dayAdvPayPerShare;
+
+        uint256 geniusPeriod;
+
+        Genius10DaySummaryStore memory store;
+
+        for (uint i = 0; i < 10; i++){
+
+            daySimplePayout = _calcDaySimplePayout(dayCounter);
+            dayAdvPayout = _calcDayAdvPayout(dayCounter, daySimplePayout);
+            if(daySimplePayout == 0) {
+                daySimplePayPerShare = 0;
+            } else {
+                daySimplePayPerShare = daySimplePayout * (10 ** 3) / 
+                    (geniusDaySummaryStore[dayCounter].simpleShares / GENIUS_PRECISION);
+            }
+            if(dayAdvPayout == 0) {
+                dayAdvPayPerShare = 0;
+            } else {
+                dayAdvPayPerShare = dayAdvPayout * (10 ** 3) / 
+                    (geniusDaySummaryStore[dayCounter].advShares / GENIUS_PRECISION);
+            }
+
+            totalInflation += geniusDaySummaryStore[dayCounter].newInflation;
+            totalRedistribution += geniusDaySummaryStore[dayCounter].redistribution;
+            totalSimplePayPerShare += daySimplePayPerShare;
+            totalAdvPayPerShare += dayAdvPayPerShare;
+
+            daySimplePayPerShare = 0;
+            dayAdvPayPerShare = 0;
+            dayCounter++;
+            
+        }
+
+        geniusPeriod = geniusDay / 10 - 1;
+        store.totalInflation = totalInflation;
+        store.redistribution = totalRedistribution;
+        store.simplePayoutPerShare = totalSimplePayPerShare;
+        store.advPayoutPerShare = totalAdvPayPerShare;
+
+        genius10DaySummaryStore[geniusPeriod] = store;
+    }
+
+    /**
+     *
+     */
+    function _calcDaySimplePayout(uint256 geniusDay) internal view returns(uint256 daySimplePayout) {
+        if(geniusDaySummaryStore[geniusDay].simpleShares == 0) {
+            daySimplePayout = 0;
+        } else {
+            uint256 shareMath = PHI_NPOW_3 * (geniusDaySummaryStore[geniusDay].simpleShares /
+            geniusDaySummaryStore[geniusDay].advShares) / PHI_PRECISION;
+
+            uint256 multiplier = PHI_NPOW_3 <= shareMath ? PHI_NPOW_3 : shareMath;
+
+            daySimplePayout = geniusDaySummaryStore[geniusDay].newInflation * multiplier;
+        }
+    }
+
+    /**
+     *
+     */
+    function _calcDayAdvPayout(
+        uint256 geniusDay,
+        uint256 simplePayout
+        ) internal view returns (uint256 dayAdvPayout) {
+            if(geniusDaySummaryStore[geniusDay].advShares == 0) {
+                dayAdvPayout = 0;
+            } else {
+                dayAdvPayout = 
+                    geniusDaySummaryStore[geniusDay].newInflation +    
+                    geniusDaySummaryStore[geniusDay].redistribution -
+                    simplePayout;
+            }
+    }
+
+    /** 
+     *
+     */
+    function _summarize100Days(uint256 geniusDay) internal {
+        uint256 period = geniusDay / 100 - 1;
+        uint256 summaryPeriod10Days = geniusDay / 10 - 1;
+        uint256 totalSimplePayPerShare;
+        uint256 totalAdvPayPerShare;
+        for (uint i = 0; i < 10; i++) {
+            totalSimplePayPerShare += genius10DaySummaryStore[summaryPeriod10Days].simplePayoutPerShare;
+            totalAdvPayPerShare += genius10DaySummaryStore[summaryPeriod10Days].advPayoutPerShare;
+            summaryPeriod10Days -= 1;
+        }
+        genius100DaySummaryStore[period].simplePayoutPerShare = totalSimplePayPerShare;
+        genius100DaySummaryStore[period].advPayoutPerShare = totalAdvPayPerShare;
+    }
+    
+    /**
+     *
+     */
+    function _summarize1000Days(uint256 geniusDay) internal {
+        uint256 period = geniusDay / 1000 - 1;
+        uint256 summaryPeriod100Days = geniusDay / 100 - 1;
+        uint256 totalSimplePayPerShare;
+        uint256 totalAdvPayPerShare;
+        for (uint i = 0; i < 10; i++) {
+            totalSimplePayPerShare += genius100DaySummaryStore[summaryPeriod100Days].simplePayoutPerShare;
+            totalAdvPayPerShare += genius100DaySummaryStore[summaryPeriod100Days].advPayoutPerShare;
+            summaryPeriod100Days -= 1;
+        }
+        genius1000DaySummaryStore[period].simplePayoutPerShare = totalSimplePayPerShare;
+        genius1000DaySummaryStore[period].advPayoutPerShare = totalAdvPayPerShare;
+    }
+
+    
+     //TODO FIX usage of miner ID
+    function proofOfBenevolence(uint tokenAmount, uint minerId) public {
+        require(minerId != 0 || tokenAmount != 0, "e:pob");
+        if(minerId > 0) {
+            minerStore[msg.sender][minerId].benevolence = true; 
+            _endMiner(msg.sender, minerId);
+        } 
+        if(tokenAmount > 0) {
+            require(balanceOf(msg.sender) >= tokenAmount, "e:insufficientbalance");
+            _burn(msg.sender, tokenAmount);
+            _burnedSupply += tokenAmount;
+        }
+    }
+
+    
+
+    function _endMiner(address owner, uint256 minerId) internal{}
+
+    
+    function proofOfExodus() public {
+        uint balance = balanceOf(msg.sender);
+        require(balance > 0, "user balance is 0");
+        _burn(msg.sender, balance);
+        _burnedSupply += balance;
+
+        for(uint i; i < minerStore[msg.sender].length; i++){
+            minerStore[msg.sender][i].exodus = true;
+        }
+    }
+    
+
+    /**
+     *
+     */
+    function hexodus() public {}
+
+    /**
      * @return rewardShares (geniusPrincipal + PromiseDaysBonus(_geniPrincipal, _promiseDays) + geniusSizeBonus(_geniPrincipal)) / SHARE_RATE
      */
     function _calculateRewardShares(
-        uint256 _geniPrinciple,
+        uint256 _geniPrincipal,
         uint256 _promiseDays
-    ) internal view returns (uint256 rewardShares) {
+    ) internal pure returns (uint256 rewardShares) {
         rewardShares =
-            ((_geniPrinciple +
-                _promiseDayBonus(_geniPrinciple, _promiseDays) +
-                _geniusSizeBonus(_geniPrinciple)) * GENIUS_PRECISION) /
-            (SHARE_RATE);
+            ((_geniPrincipal +
+                _promiseDayBonus(_geniPrincipal, _promiseDays) +
+                _genitoSizeBonus(_geniPrincipal)) / SHARE_RATE); //TODO this should be _shareRate
     }
 
     /**
         @notice MIN(GENI * φ^φ, GENI * (Promise Days - 1) / 1456)
      */
-    function _promiseDayBonus(uint256 _geniPrinciple, uint256 _promiseDays)
+    function _promiseDayBonus(uint256 _geniPrincipal, uint256 _promiseDays)
         internal
         pure
         returns (uint256 cappedPromiseDayBonus)
     {
-        uint256 genitosPHI = (_geniPrinciple * PHI_POW_PHI) / (PHI_PRECISION);
+        uint256 genitosPHI = (_geniPrincipal * PHI_POW_PHI) / (PHI_PRECISION);
 
-        uint256 genitosDays = (_geniPrinciple * (_promiseDays - 1)) / (1456);
+        uint256 genitosDays = (_geniPrincipal * (_promiseDays - 1)) / (1456);
 
         cappedPromiseDayBonus = genitosPHI <= genitosDays
             ? genitosPHI
@@ -303,33 +430,33 @@ contract Genius is ERC20, ERC20Burnable, Utilities {
     }
 
     /**
-	    @notice GENI * MIN(GENI, φ/10 * 10^9) / 10^9
+        @notice GENI * MIN(GENI, φ/10 * 10^18) / 10^18
      */
-    function _geniusSizeBonus(uint256 _geniPrinciple)
+    function _genitoSizeBonus(uint256 _genitoPrincipal)
         internal
-        view
+        pure
         returns (uint256 cappedSizeBonus)
     {
-        uint256 genitosPHI = (
-            ((PHI * GENIUS_PRECISION) / (10 * PHI_PRECISION))
-        );
-        uint256 principal = _geniPrinciple / GENIUS_PRECISION;
-        cappedSizeBonus = principal <= genitosPHI ? principal : genitosPHI;
-        cappedSizeBonus = (_geniPrinciple * cappedSizeBonus) / GENIUS_PRECISION;
+        // uint256 genitosPHI = (
+        //     ((PHI * GENIUS_PRECISION) / (10 * PHI_PRECISION)) 
+        // );
+        // uint256 principal = _genitoPrincipal / GENIUS_PRECISION;
+        // cappedSizeBonus = principal <= genitosPHI ? principal : genitosPHI;  TODO Please doublecheck if this is needed (or better, can we make this inline?)
+        cappedSizeBonus = (_genitoPrincipal * cappedSizeBonus) / GENIUS_PRECISION;
     }
 
     /**
      * @dev Initiates a new genius miner
-     * @param _geniPrinciple amount of GENI allocated to this miner
+     * @param _geniPrincipal amount of GENI allocated to this miner
      * @param _miningPolicy 0 = simple, 1 = advanced
      * @param _promiseDays amount of time pledged to mine
      */
     function newGeniusMiner(
-        uint256 _geniPrinciple,
+        uint256 _geniPrincipal,
         bool _miningPolicy,
         uint256 _promiseDays
     ) public {
-        require(_geniPrinciple > 0, "Not Enough GENI");
+        require(_geniPrincipal > 0, "Not Enough GENI");
         require(_promiseDays <= 4444 && _promiseDays > 0, "Max Promise Days");
 
         if (_miningPolicy && _promiseDays < 90) revert("Too Few Days");
@@ -338,54 +465,135 @@ contract Genius is ERC20, ERC20Burnable, Utilities {
         _summarizeGeniusDay();
 
         uint256 rewardShares = _calculateRewardShares(
-            _geniPrinciple,
+            _geniPrincipal,
             _promiseDays
         );
 
-        // TODO: geniusDay variable could possibly replace this function
         uint256 start = _currentGeniusDay() + 1;
 
         Miner memory miner = Miner({
             lemClaimDay: 0,
             policy: _miningPolicy,
-            principal: _geniPrinciple,
+            principal: _geniPrincipal,
             promiseDays: _promiseDays,
             startDay: start,
             shareRate: SHARE_RATE, // do we need this?
             rewardShares: rewardShares,
-            underAuction: false
+            auctioned: false,
+            exodus: false,
+            benevolence: false
         });
 
-        minerStore[msg.sender].push(miner);
+        _minerStore[msg.sender].push(miner);
 
-        ERC20Burnable(address(this)).burnFrom(msg.sender, _geniPrinciple);
+        ERC20(address(this)).transferFrom(msg.sender, DEAD, _geniPrincipal);
 
-        // TODO: we cannot update _totalSupply private field
-        _totalSupply -= _geniPrinciple;
-        burnedSupply += _geniPrinciple;
+        _burnedSupply += _geniPrincipal;
 
-        emit NewGeniusMiner(msg.sender, _geniPrinciple);
+        emit NewGeniusMiner(msg.sender, _geniPrincipal);
+    }
+
+    function _geniusBonusMultiplier(uint256 periodStart)
+        public
+        pure
+        returns (uint256 multiplier)
+    {
+        /**
+            @notice Next Multiplier = FLOOR(1000 / (29.5 / (29.5 - MIN(FLOOR((Period Start - 1) / 4, 1) * 4, 29))), 0.1)
+            @dev solidity does floor math implicitly, so this should simplify to...
+            
+            1000 / (29.5 / (29.5 - MIN((Period start - 1) / 4 * 4, 29))
+         */
+        uint256 p = (periodStart - 1) * 10 <= 290
+            ? (periodStart - 1) * 10
+            : 290;
+
+        // this should work as the 29.5 x 10 = 295 cancels out (?)
+        multiplier =
+            ((10000 * GENIUS_PRECISION) * (295 - p)) /
+            (295 * GENIUS_PRECISION);
+    }
+
+    // TODO Accounting?
+    function claimLostMintBonus() external {
+        require(msg.sender == _originAddressPrivileged, "Unauthorized");
+        require(_currentGeniusDay() > 33, "Too Soon");
+        _mint(_originAddress, _oaLegacyGeniusMintableBalance);
     }
 
     /**
         @notice this is an internal helper function to update the current mint summary
     */
-    function _updateCurrentMintSummary() internal {
-        /**
-            @dev I don't think the divisor below is necessary here. More on this later.
-            Genius Minted = Legacy Genius / 10^9 * Mint Summary Period's Bonus Multiplier
-            Set:
-            Actual Burned += Legacy Genius
-         */
-        if (mintStore[mintStore.length - 1].periodEnd != 0) {
-            /**
-                @dev nextMultiplier => FLOOR(1000 / (29.5 / (29.5 - MIN(FLOOR((Period End) / 4, 1) * 4, 29))), 0.1)
-                @dev bonusLostForever => (Bonus Multiplier - Next Multiplier) * (Max Burnable - Actual Burned) / 10^9
-                @dev Create a new Mint Summary data structure and add it to the Mint Store.
-                @dev Set the new Mint Summary as the current-selected Mint Summary.
-             */
-            return;
+    function _updateMintSummary(
+        uint256 _currentDay,
+        uint256 _legacyGenius,
+        uint256 _mintedGenius
+    ) internal returns (uint256) {
+        MintSummary storage mintSummary = _mintSummary;
+
+        // check max burnable out of bounds condition
+        uint256 legacyGenius = _legacyGenius;
+        uint256 mintedGenius = _mintedGenius;
+        if (
+            _legacyGenius + _mintSummary.actualBurned >
+            _mintSummary.maxBurnableLegacy
+        ) {
+            // threshold exceeded, take the difference and set the above values
+            legacyGenius =
+                _legacyGenius +
+                _mintSummary.actualBurned -
+                _mintSummary.maxBurnableLegacy;
+            mintedGenius = legacyGenius / GENIUS_PRECISION;
         }
+
+        if (
+            (mintSummary.periodStart <= _currentDay &&
+                _currentDay <= mintSummary.periodEnd) ||
+            mintSummary.periodEnd == 0
+        ) {
+            // TODO what else should be done here?
+            mintSummary.actualBurned += legacyGenius;
+            return mintedGenius * mintSummary.bonusMultiplier;
+        }
+
+        // after day 33, we are done with the logic below.
+        if (_currentDay >= 33) {
+            mintSummary.periodEnd = 0;
+            mintSummary.bonusMultiplier = 169;
+            return 169 * mintedGenius;
+        }
+        // at this point, the current day falls outside of the current periods range, so the mint summary store must be updated.
+        uint256 nextMultiplier = _geniusBonusMultiplier(mintSummary.periodEnd);
+        /**
+            @notice bonusLostForever = oaMintableBalance for this period
+            @dev bonusLostForever = Bonus Multiplier - Next Multiplier) * (Max Burnable - Actual Burned) / 10^9
+         */
+        uint256 bonusLostForever = mintSummary.bonusMultiplier -
+            nextMultiplier *
+            (((mintSummary.maxBurnableLegacy - mintSummary.actualBurned) /
+                GENIUS_PRECISION) * 10);
+
+        _oaLegacyGeniusMintableBalance += bonusLostForever;
+
+        /**
+            @notice emit record of old summary
+        */
+        emit MintSummaryRecord(mintSummary, bonusLostForever);
+
+        /**
+         *@dev construct new summary and set it to the current mint summary and update values
+         */
+        _mintSummary = MintSummary({
+            periodStart: _mintSummary.periodEnd + 1,
+            periodEnd: _mintSummary.periodEnd + 4,
+            maxBurnableLegacy: _mintSummary.maxBurnableLegacy -
+                _mintSummary.actualBurned,
+            bonusMultiplier: nextMultiplier,
+            actualBurned: legacyGenius,
+            bonusLostForever: 0
+        });
+
+        return mintedGenius * nextMultiplier;
     }
 
     /**
@@ -396,7 +604,18 @@ contract Genius is ERC20, ERC20Burnable, Utilities {
         view
         returns (Miner[] memory)
     {
-        return minerStore[owner];
+        return _minerStore[owner];
+    }
+
+    /**
+     * @notice public facing - returns a miner by index
+     */
+    function getGeniusMiner(address owner, uint256 index)
+        external
+        view
+        returns (Miner memory)
+    {
+        return _minerStore[owner][index];
     }
 
     /**
@@ -411,38 +630,49 @@ contract Genius is ERC20, ERC20Burnable, Utilities {
                 * The Miner Data Structure is appended to the Miner Store list.
          */
         _summarizeGeniusDay();
-        _updateCurrentMintSummary();
+
+        uint256 geniusDay = _currentGeniusDay();
 
         // Truncate legacy genius (10^18 p) to genius (10^9 p)
-        uint256 geniusPrinciple = _legacyGeni / GENIUS_PRECISION;
+        uint256 geniusPrincipal = _legacyGeni / GENIUS_PRECISION;
 
+        /*
+        uint256 geniusTotal = _updateMintSummary(
+            geniusDay,
+            _legacyGeni,
+            geniusPrincipal
+        );
+        */
         uint256 rewardShares = _calculateRewardShares(
-            geniusPrinciple,
+            geniusPrincipal,
             _promiseDays
         );
 
-        uint256 start = _currentGeniusDay() + 1;
+        uint256 start = geniusDay + 1;
 
         Miner memory miner = Miner({
             lemClaimDay: 0,
             policy: true,
-            principal: geniusPrinciple,
+            principal: geniusPrincipal,
             promiseDays: _promiseDays,
             startDay: start,
             shareRate: SHARE_RATE, // do we need this?
             rewardShares: rewardShares,
-            underAuction: false
+            auctioned: false,
+            exodus: false,
+            benevolence: false
         });
 
-        minerStore[msg.sender].push(miner);
+        _minerStore[msg.sender].push(miner);
 
         // TODO fix, change to hardcoded dead address
-        legacyGeni.safeTransferFrom(msg.sender, dead, _legacyGeni);
+        legacyGeni.transferFrom(msg.sender, DEAD, _legacyGeni);
 
         // TODO: check if this is correct for this for mint miner func
-        burnedSupply += geniusPrinciple;
+        _burnedSupply += geniusPrincipal;
     }
 
+    /*
     //Release shares function
     // TODO cache minerStore[msg.sender][minerID] in memory
     // TODO cache rewardShares in memory
@@ -531,12 +761,12 @@ contract Genius is ERC20, ERC20Burnable, Utilities {
             payout /
             minerDailyLateFee +
             1;
-        */
 
         //Setting Miner LEM Claim day to the current genius day
         minerStore[msg.sender][minerID].lemClaimDay = localCurrentGeniusDay;
 
         //checking if miner is under auction and removing from Auction Pool if zero bids
+        TODO this needs to go away
         if (
             minerStore[msg.sender][minerID].underAuction &&
             auctionStore[msg.sender][minerID].bids == 0
@@ -544,6 +774,8 @@ contract Genius is ERC20, ERC20Burnable, Utilities {
             removeMinerFromAuctionPool(msg.sender, minerID);
         }
     }
+
+    // TODO make inline
 
     function returnSmaller(uint256 one, uint256 two) public returns (uint256) {
         uint256 valueToReturn = one <= two ? one : two;
@@ -563,6 +795,8 @@ contract Genius is ERC20, ERC20Burnable, Utilities {
         return ((a - m + 1) / m) * m;
     }
 
+    */
+
     function penaltyDistribution(uint256 amountToDistribute)
         public
         returns (uint256)
@@ -573,6 +807,7 @@ contract Genius is ERC20, ERC20Burnable, Utilities {
         return earnedPenalties;
     }
 
+    /*
     //Begin shutdownMiner function
     // TODO cache minerStore[msg.sender][minerID] in memory
     function shutdownMiner(uint256 minerID) public {
@@ -587,7 +822,6 @@ contract Genius is ERC20, ERC20Burnable, Utilities {
                     localGeniusDay
             );
         }
-        */
         //Making sure that if the current genius day isn't greater than miner PED + 268 for advanced or miner PED + 433 for simple for function to run
         require(
             (minerStore[msg.sender][minerID].policy &&
@@ -612,12 +846,12 @@ contract Genius is ERC20, ERC20Burnable, Utilities {
         /* 
             TODO calculate lemRewardsClaimed
             + minerStore[msg.sender][minerID].finalRewards 
-            minerStore[msg.sender][minerID].lemRewardsClaimed; */
+            minerStore[msg.sender][minerID].lemRewardsClaimed; 
         executorRewards = remainingLateFees * PHI_NPOW_3;
 
         //sending reward to executor of the call
-        ERC20(address(this)).safeTransfer(msg.sender, executorRewards);
-        emit shutdownExecutorReward(minerID, msg.sender, executorRewards);
+        ERC20(address(this)).transfer(msg.sender, executorRewards);
+        emit ShutdownExecutorReward(minerID, msg.sender, executorRewards);
 
         //distributing remainder via penalty distribution function placeholder for now
         penaltyDistribution(remainingLateFees - executorRewards);
@@ -625,14 +859,17 @@ contract Genius is ERC20, ERC20Burnable, Utilities {
         // TODO is this necessary?
         //minerStore[msg.sender][minerID].minerEndDay = localGeniusDay;
     }
+    */
 
+    /* TODO why is this necessary?
     function calculateMinerFinalRewards(address minerAddress, uint256 minerID)
         public
         returns (uint256)
     {
         //placeholder calculations until MFR specs are added
-        uint256 MFR = minerStore[minerAddress][minerID].principal * 2;
+        uint256 MFR = _minerStore[minerAddress][minerID].principal * 2;
     }
+    */
 
     function removeMinerFromAuctionPool(address minerAddress, uint256 minerID)
         public

@@ -1,0 +1,225 @@
+// SPDX-License-Identifier: MIT
+pragma solidity ^0.8.4;
+
+import "@openzeppelin/contracts/token/ERC20/IERC20.sol";
+
+interface IGenius {
+    function getGeniusMiner(address user, uint256 miner)
+        external
+        returns (IMiner.Miner memory);
+
+    function getCurrentGeniusDay() external returns (uint256);
+
+    function handleAuctionOutBid(address owner, uint256 amount) external;
+
+    function handleNewAuction(address owner, uint256 index) external;
+
+    function handleMinerOwnershipTransfer(
+        address prevOwner,
+        uint256 minerIndex,
+        address newOwner,
+        uint256 sellerAmount,
+        uint256 penaltyAmount,
+        uint256 oaAmount,
+        uint256 burnedAmount
+    ) external;
+}
+
+interface IMiner {
+    struct Miner {
+        uint256 principal; // in genitos (10^9)
+        uint256 promiseDays;
+        uint256 shareRate;
+        uint256 rewardShares;
+        uint256 startDay;
+        uint256 lemClaimDay;
+        //for Policy below, true == advanced, false (default) == simple
+        bool policy;
+        bool auctioned;
+    }
+}
+
+contract GeniusAuctionHouse {
+    uint256 internal constant PHI_NPOW_1 = 618033988749894848204;
+    uint256 internal constant PHI_NPOW_2 = 381966011250105151795;
+    uint256 internal constant PHI_NPOW_3 = 236067977499789696409;
+    uint256 internal constant PHI_NPOW_4 = 145898033750315455386;
+    uint256 internal constant PHI_NPOW_5 =  90169943749474241022;
+
+    uint256 internal constant PHI_PRECISION = 1000000000000000000000;
+
+    address public constant DEAD = 0x000000000000000000000000000000000000dEaD;
+
+    // contract owner
+    address immutable _owner;
+
+    // genius interface
+    IGenius _geniusContract;
+
+    bool public _underAuction;
+    bool public _transferAuctionStatus;
+
+    mapping(address => Auction[]) _auctionUserStore;
+
+    Auction[] _auctionPool;
+
+    struct Auction {
+        bool active;
+        address owner;
+        uint256 firstBid;
+        uint256 highestBid;
+        address highestBidder;
+        uint256 end;
+        uint256 minerIndex;
+    }
+
+    event Bid(
+        address indexed bidder,
+        address indexed prevBidder,
+        uint256 value,
+        uint256 returnValue,
+        uint256 addedValue,
+        uint256 auction
+    );
+
+    constructor(address geniusContract) {
+        _owner = geniusContract;
+        _geniusContract = IGenius(geniusContract);
+    }
+
+    /**
+        @dev initializes an auction
+        @param minerIndex user's miner to be put up for auction
+     */
+    function startGeniusAuction(uint256 minerIndex) external {
+        // load miner info from genius
+        IMiner.Miner memory miner = _geniusContract.getGeniusMiner(
+            msg.sender,
+            minerIndex
+        );
+        uint256 currentDay = _geniusContract.getCurrentGeniusDay();
+        /**
+         * miner must be active
+         * miner must not already be in auction
+         * miner must not end today
+         */
+        require(miner.startDay > 0, "Miner inactive");
+        require(
+            miner.startDay + miner.promiseDays > currentDay,
+            "Miner has ended"
+        );
+        require(!miner.auctioned, "Already auctioned");
+
+        // TODO math check?
+        uint256 firstBid = (miner.principal * PHI_NPOW_5) / PHI_PRECISION;
+
+        // instantiate auction
+        Auction memory auction = Auction({
+            active: true,
+            owner: msg.sender,
+            firstBid: firstBid,
+            highestBid: 0,
+            highestBidder: address(0),
+            end: 0,
+            minerIndex: minerIndex
+        });
+
+        _auctionUserStore[msg.sender].push(auction);
+        _auctionPool.push(auction);
+
+        // set miner auction bool to true
+        _geniusContract.handleNewAuction(msg.sender, minerIndex);
+    }
+
+    function auctionBid(
+        address owner,
+        uint256 auctionIndex,
+        uint256 bid
+    ) external {
+        Auction storage auction = _auctionUserStore[owner][auctionIndex];
+        require(
+            bid > auction.highestBid && bid > auction.firstBid,
+            "Bid too low"
+        );
+        require(auction.owner != msg.sender, "Bid against self");
+
+        if (auction.end != 0) {
+            require(auction.end > block.timestamp, "Auction ended");
+            // first bid
+            _geniusContract.handleAuctionOutBid(
+                auction.highestBidder,
+                auction.firstBid
+            );
+
+            // burn senders genitos
+            IERC20(_owner).transferFrom(msg.sender, DEAD, bid);
+
+            if (auction.end - block.timestamp <= 5 minutes)
+                auction.end = block.timestamp + 5 minutes;
+        } else {
+            auction.highestBid = auction.firstBid;
+            auction.highestBidder = msg.sender;
+            auction.end = block.timestamp + 1 days;
+            return;
+        }
+        // auction: set highest bid and highest bidder as this functions bid parameter & msg.sender
+        auction.highestBid = bid;
+        auction.highestBidder = msg.sender;
+    }
+
+    function claimAuction(address owner, uint256 auctionIndex) external {
+        Auction storage auction = _auctionUserStore[owner][auctionIndex];
+        require(
+            auction.end < block.timestamp && auction.end > 0,
+            "Invalid auction"
+        );
+        IMiner.Miner memory miner = _geniusContract.getGeniusMiner(
+            owner,
+            auction.minerIndex
+        );
+        require(miner.auctioned, "Not auctioned");
+
+        uint256 remainder = auction.highestBid - auction.firstBid;
+
+        uint256 sellerBasis = remainder > miner.principal
+            ? miner.principal
+            : remainder;
+
+        uint256 sellerAmount = (sellerBasis * PHI_NPOW_2) / PHI_PRECISION;
+        uint256 excess = remainder - sellerAmount;
+        uint256 penaltyAmount = (excess * PHI_NPOW_3) / PHI_PRECISION;
+        uint256 burnedAmount = ((excess * PHI_NPOW_1) / PHI_PRECISION);
+        uint256 oaAmount = excess - (penaltyAmount + burnedAmount);
+
+        // TODO implement
+        _geniusContract.handleMinerOwnershipTransfer(
+            owner,
+            auction.minerIndex,
+            auction.highestBidder,
+            sellerAmount,
+            penaltyAmount,
+            oaAmount,
+            burnedAmount
+        );
+    }
+
+    function getGeniusAuction(address owner, uint256 auctionIndex)
+        external
+        view
+        returns (Auction memory)
+    {
+        return _auctionUserStore[owner][auctionIndex];
+    }
+
+    function getGeniusAuctionState(address owner, uint256 minerIndex)
+        external
+        view
+        returns (bool)
+    {
+        Auction[] memory auctions = _auctionUserStore[owner];
+        for (uint256 i; i < auctions.length; i++) {
+            if (auctions[i].minerIndex == minerIndex) return auctions[i].active;
+        }
+        return false;
+    }
+}

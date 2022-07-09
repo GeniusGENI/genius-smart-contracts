@@ -53,7 +53,7 @@ const formatGenius = (amount) => {
   return Number(ethers.utils.formatUnits(amount, 9));
 };
 
-describe("mintGeniusMiner", async () => {
+describe("newGeniusMiner function tests", async () => {
   let deployer;
   let alice;
 
@@ -67,7 +67,7 @@ describe("mintGeniusMiner", async () => {
   });
 
   it("Should revert on faulty conditions", async () => {
-    // !-- _geniPrinciple checks --!
+    // !-- _geniPrincipal checks --!
     await expect(geniusMock.newGeniusMiner(0, 0, 1)).to.be.revertedWith(
       "Not Enough GENI"
     );
@@ -195,11 +195,8 @@ describe("mintGeniusMiner", async () => {
       .connect(alice)
       .newGeniusMiner(ethers.utils.parseUnits((10).toString(), 9), 0, 90);
 
-    expect(formatGenius(await geniusMock.callStatic.burnedSupply())).to.equal(
+    expect(formatGenius(await geniusMock.callStatic._burnedSupply())).to.equal(
       10
-    );
-    expect(formatGenius(await geniusMock.callStatic._totalSupply())).to.equal(
-      239999999990
     );
   });
 });
