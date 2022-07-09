@@ -403,8 +403,7 @@ contract Genius is ERC20, Utilities {
         rewardShares =
             ((_geniPrinciple +
                 _promiseDayBonus(_geniPrinciple, _promiseDays) +
-                _geniusSizeBonus(_geniPrinciple)) * GENIUS_PRECISION) /
-            (SHARE_RATE);
+                _genitoSizeBonus(_geniPrinciple)) / SHARE_RATE); //TODO this should be _shareRate
     }
 
     /**
@@ -425,19 +424,19 @@ contract Genius is ERC20, Utilities {
     }
 
     /**
-	    @notice GENI * MIN(GENI, φ/10 * 10^9) / 10^9
+	    @notice GENI * MIN(GENI, φ/10 * 10^18) / 10^18
      */
-    function _geniusSizeBonus(uint256 _geniPrinciple)
+    function _genitoSizeBonus(uint256 _genitoPrinciple)
         internal
         pure
         returns (uint256 cappedSizeBonus)
     {
-        uint256 genitosPHI = (
-            ((PHI * GENIUS_PRECISION) / (10 * PHI_PRECISION))
-        );
-        uint256 principal = _geniPrinciple / GENIUS_PRECISION;
-        cappedSizeBonus = principal <= genitosPHI ? principal : genitosPHI;
-        cappedSizeBonus = (_geniPrinciple * cappedSizeBonus) / GENIUS_PRECISION;
+        // uint256 genitosPHI = (
+        //     ((PHI * GENIUS_PRECISION) / (10 * PHI_PRECISION)) 
+        // );
+        // uint256 principal = _genitoPrinciple / GENIUS_PRECISION;
+        // cappedSizeBonus = principal <= genitosPHI ? principal : genitosPHI;  TODO Please doublecheck if this is needed (or better, can we make this inline?)
+        cappedSizeBonus = (_genitoPrinciple * cappedSizeBonus) / GENIUS_PRECISION;
     }
 
     /**
