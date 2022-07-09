@@ -322,8 +322,8 @@ contract GeniusMock is ERC20, Utilities {
         });
 
         _minerStore[msg.sender].push(miner);
-        
-        _burn(msg.sender, _geniPrinciple);
+
+        _burn(msg.sender, _geniPrincipal);
 
         _burnedSupply += _geniPrincipal;
 

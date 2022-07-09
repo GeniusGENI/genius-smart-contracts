@@ -62,7 +62,7 @@ describe("newGeniusMiner", async () => {
 
     const miner = await geniusMock.getGeniusMiners(deployer.address);
 
-    expect(formatGenius(miner[0].rewardShares)).to.equal(51.291229673);
+    expect(formatGenius(miner[0].rewardShares)).to.equal(51.291151527);
     expect(formatGenius(miner[0].principal)).to.equal(100000);
     // TODO start day correct?
     expect(miner[0].promiseDays).to.equal(500);
