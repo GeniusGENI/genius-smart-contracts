@@ -40,11 +40,11 @@ interface IMiner {
 }
 
 contract GeniusAuctionHouse {
-    uint256 internal constant PHI_NPOW_5 = 90169943749474240000;
-    uint256 internal constant PHI_NPOW_2 = 381966011250105150000;
-    uint256 internal constant PHI_NPOW_3 = 236067977499789700000;
-    uint256 internal constant PHI_NPOW_4 = 145898033750315460000;
-    uint256 internal constant PHI_NPOW_1 = 618033988749894900000;
+    uint256 internal constant PHI_NPOW_1 = 618033988749894848204;
+    uint256 internal constant PHI_NPOW_2 = 381966011250105151795;
+    uint256 internal constant PHI_NPOW_3 = 236067977499789696409;
+    uint256 internal constant PHI_NPOW_4 = 145898033750315455386;
+    uint256 internal constant PHI_NPOW_5 =  90169943749474241022;
 
     uint256 internal constant PHI_PRECISION = 1000000000000000000000;
 

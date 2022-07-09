@@ -618,25 +618,27 @@ contract Genius is ERC20, Utilities {
      * @return rewardShares (geniusPrincipal + PromiseDaysBonus(_geniPrincipal, _promiseDays) + geniusSizeBonus(_geniPrincipal)) / SHARE_RATE
      */
     function _calculateRewardShares(
-        uint256 _geniPrinciple,
+        uint256 _geniPrincipal,
         uint256 _promiseDays
     ) internal pure returns (uint256 rewardShares) {
-        rewardShares = ((_geniPrinciple +
-            _promiseDayBonus(_geniPrinciple, _promiseDays) +
-            _genitoSizeBonus(_geniPrinciple)) / SHARE_RATE); //TODO this should be _shareRate
+
+        rewardShares =
+            ((_geniPrincipal +
+                _promiseDayBonus(_geniPrincipal, _promiseDays) +
+                _genitoSizeBonus(_geniPrincipal)) / SHARE_RATE); //TODO this should be _shareRate
     }
 
     /**
         @notice MIN(GENI * φ^φ, GENI * (Promise Days - 1) / 1456)
      */
-    function _promiseDayBonus(uint256 _geniPrinciple, uint256 _promiseDays)
+    function _promiseDayBonus(uint256 _geniPrincipal, uint256 _promiseDays)
         internal
         pure
         returns (uint256 cappedPromiseDayBonus)
     {
-        uint256 genitosPHI = (_geniPrinciple * PHI_POW_PHI) / (PHI_PRECISION);
+        uint256 genitosPHI = (_geniPrincipal * PHI_POW_PHI) / (PHI_PRECISION);
 
-        uint256 genitosDays = (_geniPrinciple * (_promiseDays - 1)) / (1456);
+        uint256 genitosDays = (_geniPrincipal * (_promiseDays - 1)) / (1456);
 
         cappedPromiseDayBonus = genitosPHI <= genitosDays
             ? genitosPHI
@@ -644,9 +646,9 @@ contract Genius is ERC20, Utilities {
     }
 
     /**
-	    @notice GENI * MIN(GENI, φ/10 * 10^18) / 10^18
+        @notice GENI * MIN(GENI, φ/10 * 10^18) / 10^18
      */
-    function _genitoSizeBonus(uint256 _genitoPrinciple)
+    function _genitoSizeBonus(uint256 _genitoPrincipal)
         internal
         pure
         returns (uint256 cappedSizeBonus)
@@ -654,25 +656,23 @@ contract Genius is ERC20, Utilities {
         // uint256 genitosPHI = (
         //     ((PHI * GENIUS_PRECISION) / (10 * PHI_PRECISION))
         // );
-        // uint256 principal = _genitoPrinciple / GENIUS_PRECISION;
+        // uint256 principal = _genitoPrincipal / GENIUS_PRECISION;
         // cappedSizeBonus = principal <= genitosPHI ? principal : genitosPHI;  TODO Please doublecheck if this is needed (or better, can we make this inline?)
-        cappedSizeBonus =
-            (_genitoPrinciple * cappedSizeBonus) /
-            GENIUS_PRECISION;
+        cappedSizeBonus = (_genitoPrincipal * cappedSizeBonus) / GENIUS_PRECISION;
     }
 
     /**
      * @dev Initiates a new genius miner
-     * @param _geniPrinciple amount of GENI allocated to this miner
+     * @param _geniPrincipal amount of GENI allocated to this miner
      * @param _miningPolicy 0 = simple, 1 = advanced
      * @param _promiseDays amount of time pledged to mine
      */
     function newGeniusMiner(
-        uint256 _geniPrinciple,
+        uint256 _geniPrincipal,
         bool _miningPolicy,
         uint256 _promiseDays
     ) public {
-        require(_geniPrinciple > 0, "Not Enough GENI");
+        require(_geniPrincipal > 0, "Not Enough GENI");
         require(_promiseDays <= 4444 && _promiseDays > 0, "Max Promise Days");
 
         if (_miningPolicy && _promiseDays < 90) revert("Too Few Days");
@@ -681,7 +681,7 @@ contract Genius is ERC20, Utilities {
         _summarizeGeniusDay();
 
         uint256 rewardShares = _calculateRewardShares(
-            _geniPrinciple,
+            _geniPrincipal,
             _promiseDays
         );
 
@@ -690,7 +690,7 @@ contract Genius is ERC20, Utilities {
         Miner memory miner = Miner({
             lemClaimDay: 0,
             policy: _miningPolicy,
-            principal: _geniPrinciple,
+            principal: _geniPrincipal,
             promiseDays: _promiseDays,
             startDay: start,
             shareRate: SHARE_RATE, // do we need this?
@@ -704,9 +704,9 @@ contract Genius is ERC20, Utilities {
 
         _burn(msg.sender, _geniPrinciple);
 
-        _burnedSupply += _geniPrinciple;
+        _burnedSupply += _geniPrincipal;
 
-        emit NewGeniusMiner(msg.sender, _geniPrinciple);
+        emit NewGeniusMiner(msg.sender, _geniPrincipal);
     }
 
     function _geniusBonusMultiplier(uint256 periodStart)
@@ -850,17 +850,17 @@ contract Genius is ERC20, Utilities {
         uint256 geniusDay = _currentGeniusDay();
 
         // Truncate legacy genius (10^18 p) to genius (10^9 p)
-        uint256 geniusPrinciple = _legacyGeni / GENIUS_PRECISION;
+        uint256 geniusPrincipal = _legacyGeni / GENIUS_PRECISION;
 
         /*
         uint256 geniusTotal = _updateMintSummary(
             geniusDay,
             _legacyGeni,
-            geniusPrinciple
+            geniusPrincipal
         );
         */
         uint256 rewardShares = _calculateRewardShares(
-            geniusPrinciple,
+            geniusPrincipal,
             _promiseDays
         );
 
@@ -869,7 +869,7 @@ contract Genius is ERC20, Utilities {
         Miner memory miner = Miner({
             lemClaimDay: 0,
             policy: true,
-            principal: geniusPrinciple,
+            principal: geniusPrincipal,
             promiseDays: _promiseDays,
             startDay: start,
             shareRate: SHARE_RATE, // do we need this?
@@ -884,7 +884,7 @@ contract Genius is ERC20, Utilities {
         legacyGeni.transferFrom(msg.sender, address(0), _legacyGeni);
 
         // TODO: check if this is correct for this for mint miner func
-        _burnedSupply += geniusPrinciple;
+        _burnedSupply += geniusPrincipal;
     }
 
     /*

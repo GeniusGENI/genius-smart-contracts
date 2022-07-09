@@ -67,7 +67,7 @@ describe("newGeniusMiner function tests", async () => {
   });
 
   it("Should revert on faulty conditions", async () => {
-    // !-- _geniPrinciple checks --!
+    // !-- _geniPrincipal checks --!
     await expect(geniusMock.newGeniusMiner(0, 0, 1)).to.be.revertedWith(
       "Not Enough GENI"
     );
