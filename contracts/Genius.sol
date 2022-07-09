@@ -362,36 +362,35 @@ contract Genius is ERC20, Utilities {
         genius1000DaySummaryStore[period].advPayoutPerShare = totalAdvPayPerShare;
     }
 
-    /**
-     *
-     TODO FIX usage of miner ID
+    
+     //TODO FIX usage of miner ID
     function proofOfBenevolence(uint tokenAmount, uint minerId) public {
         require(minerId != 0 || tokenAmount != 0, "both minerId and tokenAmount cannot be 0");
         if(minerId > 0) {
-            minerStore[msg.sender][minerId].owner = address(0);
-            endMiner(minerId); //TODO implement this!
+            minerStore[msg.sender][minerId].owner = address(0); 
         }
         if(tokenAmount > 0) {
-            transfer(address(0), tokenAmount);
+            _burn(msg.sender, tokenAmount);
+            _burnedSupply += tokenAmount;
         }
     }
-     */
 
-    function endMiner() internal view {}
+    
 
-    /**
-     *
-     function proofOfExodus() public {
+    function endMiner() internal{}
+
+    
+    function proofOfExodus() public {
         uint balance = balanceOf(msg.sender);
         require(balance > 0, "user balance is 0");
-        transfer(balance, address(0));
+        _burn(msg.sender, balance);
         _burnedSupply += balance;
 
         for(uint i; i < minerStore[msg.sender].length; i++){
             minerStore[msg.sender][i].exodus = true;
         }
-     }
-     */
+    }
+    
 
     /**
      *
@@ -471,6 +470,7 @@ contract Genius is ERC20, Utilities {
         uint256 start = _currentGeniusDay() + 1;
 
         Miner memory miner = Miner({
+            owner: msg.sender,
             lemClaimDay: 0,
             policy: _miningPolicy,
             principal: _geniPrinciple,
@@ -478,7 +478,8 @@ contract Genius is ERC20, Utilities {
             startDay: start,
             shareRate: SHARE_RATE, // do we need this?
             rewardShares: rewardShares,
-            auctioned: false
+            auctioned: false,
+            exodus: false
         });
 
         _minerStore[msg.sender].push(miner);
@@ -648,6 +649,7 @@ contract Genius is ERC20, Utilities {
         uint256 start = geniusDay + 1;
 
         Miner memory miner = Miner({
+            owner: msg.sender,
             lemClaimDay: 0,
             policy: true,
             principal: geniusPrinciple,
@@ -655,7 +657,8 @@ contract Genius is ERC20, Utilities {
             startDay: start,
             shareRate: SHARE_RATE, // do we need this?
             rewardShares: rewardShares,
-            auctioned: false
+            auctioned: false,
+            exodus: false
         });
 
         _minerStore[msg.sender].push(miner);
