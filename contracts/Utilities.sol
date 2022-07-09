@@ -7,6 +7,8 @@ interface IGeniusAuction {
     function getGeniusAuctionState(address owner, uint256 minerIndex)
         external
         returns (IAuction.Auction memory);
+
+    function removeAuctionFromPool(address owner, uint256 minerIndex) external;
 }
 
 interface IAuction {
@@ -26,7 +28,7 @@ contract Utilities {
     /** PHI Constants
      * @notice all of the above constants (PHI & GENIUS_RATIO) have 21 decimals of precision
      */
-    /* ~ CONSTANTS ~ */    
+    /* ~ CONSTANTS ~ */
     // PHI = 1.618033988749894848205
     uint256 internal constant PHI = 1618033988749894848205;
     // PHI^-1 = 0.61803398874989484820458683436563811772030917980576
@@ -51,6 +53,7 @@ contract Utilities {
     uint256 internal constant PHI_ORDER_POW_8 = 161803398874989484820458683436;
 
     // 11525 / 99999 / 1000 = 0.00011525115251152511525115251152511525115251152511525
+
     uint256 internal constant GENIUS_RATIO = 115251152511525115;
 
     uint256 internal constant PHI_PRECISION = 1000000000000000000000;
@@ -81,9 +84,9 @@ contract Utilities {
 
     uint256 public _geniusDay;
     uint256 public _burnedSupply;
-    uint256 public _simpleShares =  1111000000000; //TODO delete this
+    uint256 public _simpleShares = 1111000000000; //TODO delete this
     uint256 public _simpleSharesNext;
-    uint256 public _advShares =  981790700000000 ; //TODO delete this
+    uint256 public _advShares = 981790700000000; //TODO delete this
     uint256 public _advSharesNext;
     uint256 public _penaltyCounter;
     // TODO daily penalties are a calculated value depending on the miner.
@@ -109,8 +112,10 @@ contract Utilities {
     mapping(address => Miner[]) public minerStore;
     mapping(uint256 => GeniusDaySummaryStore) public geniusDaySummaryStore;
     mapping(uint256 => Genius10DaySummaryStore) public genius10DaySummaryStore;
-    mapping(uint256 => Genius100DaySummaryStore) public genius100DaySummaryStore;
-    mapping(uint256 => Genius1000DaySummaryStore) public genius1000DaySummaryStore;
+    mapping(uint256 => Genius100DaySummaryStore)
+        public genius100DaySummaryStore;
+    mapping(uint256 => Genius1000DaySummaryStore)
+        public genius1000DaySummaryStore;
     MintSummary public _mintSummary =
         MintSummary({
             periodStart: 0,
@@ -143,7 +148,7 @@ contract Utilities {
     struct Mint {
         uint256 periodStart;
         uint256 periodEnd;
-        uint256 maxMINTABLELegacy;
+        uint256 maxBurnableLegacy;
         uint256 bonusMultiplier;
         uint256 actualBurned;
         uint256 bonusLostForever;
@@ -176,7 +181,7 @@ contract Utilities {
         uint256 simplePayoutPerShare;
         uint256 advPayoutPerShare;
     }
-    
+
     struct MintSummary {
         uint256 periodStart;
         uint256 periodEnd;
