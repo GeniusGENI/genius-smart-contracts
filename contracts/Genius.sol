@@ -321,18 +321,12 @@ contract Genius is ERC20, Utilities {
         if (geniusDaySummaryStore[geniusDay].simpleShares == 0) {
             daySimplePayout = 0;
         } else {
-            uint256 shareMath = (PHI_NPOW_3 *
-                (geniusDaySummaryStore[geniusDay].simpleShares /
-                    geniusDaySummaryStore[geniusDay].advShares)) /
-                PHI_PRECISION;
+            uint256 shareMath = PHI_NPOW_3 * geniusDaySummaryStore[geniusDay].simpleShares / geniusDaySummaryStore[geniusDay].advShares;
 
-            uint256 multiplier = PHI_NPOW_3 <= shareMath
-                ? PHI_NPOW_3
-                : shareMath;
+            uint256 multiplier = PHI_NPOW_3 <= shareMath ? PHI_NPOW_3 : shareMath;
 
             daySimplePayout =
-                geniusDaySummaryStore[geniusDay].newInflation *
-                multiplier;
+                geniusDaySummaryStore[geniusDay].newInflation * multiplier / PHI_PRECISION;
         }
     }
 
@@ -399,9 +393,16 @@ contract Genius is ERC20, Utilities {
             .advPayoutPerShare = totalAdvPayPerShare;
     }
 
+    function getDaySummary(uint256 geniusDay) public view returns (GeniusDaySummaryStore memory summary) { //TODO temporary getter for tests REMOVE THIS
+        summary = geniusDaySummaryStore[geniusDay];
+    }
+
+    function get10DaySummary(uint256 period) public view returns (Genius10DaySummaryStore memory summary) { //TODO temporary getter for tests REMOVE THIS
+        summary = genius10DaySummaryStore[period];
+    }
+
     //TODO FIX usage of miner ID
     function proofOfBenevolence(uint256 tokenAmount, uint256 minerId) public {
-        require(tokenAmount != 0, "e:pob");
         if (tokenAmount > 0) {
             require(
                 balanceOf(msg.sender) >= tokenAmount,
@@ -608,7 +609,7 @@ contract Genius is ERC20, Utilities {
         _burn(msg.sender, balance);
         _burnedSupply += balance;
 
-        for (uint256 i; i < minerStore[msg.sender].length; i++) {
+        for(uint i = 0; i < minerStore[msg.sender].length; i++){
             minerStore[msg.sender][i].exodus = true;
         }
     }
