@@ -393,17 +393,16 @@ contract Genius is ERC20, Utilities {
             .advPayoutPerShare = totalAdvPayPerShare;
     }
 
-    function getDaySummary(uint256 geniusDay) public view returns (GeniusDaySummaryStore memory summary) {
+    function getDaySummary(uint256 geniusDay) public view returns (GeniusDaySummaryStore memory summary) { //TODO temporary getter for tests REMOVE THIS
         summary = geniusDaySummaryStore[geniusDay];
     }
 
-    function get10DaySummary(uint256 period) public view returns (Genius10DaySummaryStore memory summary) {
+    function get10DaySummary(uint256 period) public view returns (Genius10DaySummaryStore memory summary) { //TODO temporary getter for tests REMOVE THIS
         summary = genius10DaySummaryStore[period];
     }
 
     //TODO FIX usage of miner ID
     function proofOfBenevolence(uint256 tokenAmount, uint256 minerId) public {
-        require(tokenAmount != 0, "e:pob");
         if (tokenAmount > 0) {
             require(
                 balanceOf(msg.sender) >= tokenAmount,

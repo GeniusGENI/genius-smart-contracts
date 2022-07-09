@@ -156,5 +156,8 @@ describe("summary tests", async () => {
         geniusBalance = await genius.balanceOf(alice.address);
         console.log("genius balance after 10 day summary :", geniusBalance);
       });
+
+      it("should provide correct results for 100 day preiod", async () => {});
+      it("should provide correct results for 1000 day period", async () => {});
   });
 });
