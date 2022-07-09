@@ -401,11 +401,7 @@ contract Genius is ERC20, Utilities {
 
     //TODO FIX usage of miner ID
     function proofOfBenevolence(uint256 tokenAmount, uint256 minerId) public {
-        require(minerId != 0 || tokenAmount != 0, "e:pob");
-        if (minerId > 0) {
-            minerStore[msg.sender][minerId].benevolence = true;
-            endMiner(msg.sender, minerId);
-        }
+        require(tokenAmount != 0, "e:pob");
         if (tokenAmount > 0) {
             require(
                 balanceOf(msg.sender) >= tokenAmount,
@@ -413,10 +409,19 @@ contract Genius is ERC20, Utilities {
             );
             _burn(msg.sender, tokenAmount);
             _burnedSupply += tokenAmount;
+        } else {
+            endMiner(msg.sender, minerId, true);
         }
     }
 
-    function endMiner(address owner, uint256 minerId) public {
+    function endMiner(
+        address owner,
+        uint256 minerIndex,
+        bool benevolence
+    ) public {}
+
+    /*
+    function endMiner(address owner, uint256 minerId, bool benevolence) public {
         require(owner == msg.sender, "Unauthorized");
         Miner storage miner = _minerStore[owner][minerId];
 
@@ -430,7 +435,6 @@ contract Genius is ERC20, Utilities {
         Note: if a day was just summarized, then we can save on gas by NOT reading the last day/period record 
         (if the last day/period is within the miner's Promise Period)
         TODO how do we know if a day was just summarized?
-         */
 
         if (miner.policy && daysServed < 180) {
             revert("Advanced: Too few days");
@@ -454,6 +458,8 @@ contract Genius is ERC20, Utilities {
 
         uint256 penaltyMultiplier = _penaltyMultilpier();
 
+        uint256 penalties;
+
         if (daysServed < miner.promiseDays) {
             if (!miner.policy) {
                 // simple
@@ -469,33 +475,127 @@ contract Genius is ERC20, Utilities {
                 ) {
                     revert("Simple: Blackout Days");
                 }
+
+                // MIN(Rewards, Promise Days / φ / Days Served * Rewards
+                penalties = _calculateSimplePenalties(
+                    rewardShares,
+                    miner.promiseDays,
+                    daysServed
+                );
+            } else {
+                penalties = _calculateAdvancedPenalties(
+                    penaltyMultiplier,
+                    miner.promiseDays,
+                    daysServed,
+                    rewardShares
+                );
             }
+            // TODO increase global penalty counter ?
+        } else if (currentGeniusDay >= promiseEndDay + 7) {
+            penalties = _minerLateFees(
+                miner.principal,
+                rewardShares,
+                miner.policy,
+                currentGeniusDay,
+                promiseEndDay
+            );
+        }
+
+        int256 payout = int256(miner.principal) +
+            int256(rewardShares) -
+            int256(penalties);
+
+        if (payout > 0) _mint(owner, uint256(payout));
+
+        // TODO discuss, penalty redistribution ?
+        if (miner.lemClaimDay == 0) {
+            // TODO discuss: both are affected regardless of mining policy?
+            _simpleShares -= rewardShares;
+            _advShares -= rewardShares;
+        } else {
+            penalties = _penaltiesLEM(
+                currentGeniusDay,
+                promiseEndDay,
+                miner.principal,
+                miner.policy
+            );
+        }
+        /*
+        if (payout > miner.principal) {
+
+            // TODO discuss: update share rate
         }
     }
+    */
 
+    /*
     function _minerTotalPPS() internal returns (uint256) {}
 
     /**
         TODO Discuss miner penalty delta ?
         MAX(0, (global) Penalty Counter -     Miner Penalty Delta) * φ^-5 + 1
-     */
     function _penaltyMultilpier() internal returns (uint256) {}
 
     /**
         Blackout Period = MAX(0.1, MIN(φ^-2, 0.1 * Penalty Multiplier / φ^3.5))
-    */
     function _blackOutPeriod(uint256 penaltyMultilpier)
         internal
         returns (uint256)
     {}
 
     /**
+        simple : MIN(Rewards, Promise Days / φ / Days Served * Rewards
+
+    function _calculateSimplePenalties(
+        uint256 rewards,
+        uint256 promiseDays,
+        uint256 daysServed
+    ) internal returns (uint256) {}
+
+    /**
+        advanced: Penalty Multiplier * Promise Days / φ / Days Served * Rewards
+
+    function _calculateAdvancedPenalties(
+        uint256 penaltyMultplier,
+        uint256 promiseDays,
+        uint256 daysServed,
+        uint256 rewards
+    ) internal returns (uint256) {}
+
+    /**
+        payout: miner principal + reward shares
+        miner late fee: 
+            If Miner Policy == Simple: MIN(Payout, CEILING(Payout * φ / 7 / 100, 1))
+            If Miner Policy == Advanced: MIN(Payout, CEILING(Payout * φ^2 / 7 / 100, 1))
+        penalties: MIN(Payout, MAX(0, Genius Day - End Day - 7) *     Miner Daily Late Fee)
+
+    function _minerLateFees(
+        uint256 principal,
+        uint256 rewardShares,
+        bool policy,
+        uint256 currentDay,
+        uint256 promiseEndDay
+    ) internal returns (uint256) {}
+
+    /**
         Blackout Days = MAX(0, FLOOR(Promise Days * Blackout Period, 1) - 1)
-     */
     function _blackOutDays(uint256 promiseDays, uint256 blackOutPeriod)
         internal
         returns (uint256)
     {}
+
+    /**
+        late days: Genius Day - Promise End Day - 7 
+        Penalties = Penalties minus Late Days * ...
+        If Miner Policy == Simple: MIN(Miner Principal, CEILING(Miner Principal * φ / 7 / 100, 1))
+        If Miner Policy == Advanced: MIN(Miner Principal, CEILING(Miner Principal * φ^2 / 7 / 100, 1))
+
+    function _penaltiesLEM(
+        uint256 geniusDay,
+        uint256 promiseEndDay,
+        uint256 principal,
+        bool policy
+    ) internal returns (uint256) {}
 
     function proofOfExodus() public {
         uint256 balance = balanceOf(msg.sender);
@@ -507,6 +607,7 @@ contract Genius is ERC20, Utilities {
             minerStore[msg.sender][i].exodus = true;
         }
     }
+    */
 
     /**
      *

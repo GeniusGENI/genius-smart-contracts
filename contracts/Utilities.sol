@@ -159,7 +159,7 @@ contract Utilities {
     struct Mint {
         uint256 periodStart;
         uint256 periodEnd;
-        uint256 maxMINTABLELegacy;
+        uint256 maxBurnableLegacy;
         uint256 bonusMultiplier;
         uint256 actualBurned;
         uint256 bonusLostForever;

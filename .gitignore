@@ -8,5 +8,7 @@ typechain
 cache
 artifacts
 
+package-lock.json
+
 *.swp
 *.swo
