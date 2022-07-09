@@ -367,7 +367,7 @@ contract Genius is ERC20, Utilities {
     function proofOfBenevolence(uint tokenAmount, uint minerId) public {
         require(minerId != 0 || tokenAmount != 0, "both minerId and tokenAmount cannot be 0");
         if(minerId > 0) {
-            minerStore[msg.sender][minerId].owner = address(0); 
+            minerStore[msg.sender][minerId].benevolence = true; 
         }
         if(tokenAmount > 0) {
             _burn(msg.sender, tokenAmount);
@@ -470,7 +470,6 @@ contract Genius is ERC20, Utilities {
         uint256 start = _currentGeniusDay() + 1;
 
         Miner memory miner = Miner({
-            owner: msg.sender,
             lemClaimDay: 0,
             policy: _miningPolicy,
             principal: _geniPrinciple,
@@ -479,7 +478,8 @@ contract Genius is ERC20, Utilities {
             shareRate: SHARE_RATE, // do we need this?
             rewardShares: rewardShares,
             auctioned: false,
-            exodus: false
+            exodus: false,
+            benevolence: false
         });
 
         _minerStore[msg.sender].push(miner);
@@ -649,7 +649,6 @@ contract Genius is ERC20, Utilities {
         uint256 start = geniusDay + 1;
 
         Miner memory miner = Miner({
-            owner: msg.sender,
             lemClaimDay: 0,
             policy: true,
             principal: geniusPrinciple,
@@ -658,7 +657,8 @@ contract Genius is ERC20, Utilities {
             shareRate: SHARE_RATE, // do we need this?
             rewardShares: rewardShares,
             auctioned: false,
-            exodus: false
+            exodus: false,
+            benevolence: false
         });
 
         _minerStore[msg.sender].push(miner);
