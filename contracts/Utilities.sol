@@ -138,7 +138,6 @@ contract Utilities {
         bool policy;
         bool auctioned;
         bool exodus;
-        bool benevolence;
     }
 
     struct Mint {
