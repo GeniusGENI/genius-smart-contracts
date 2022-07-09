@@ -321,18 +321,12 @@ contract Genius is ERC20, Utilities {
         if (geniusDaySummaryStore[geniusDay].simpleShares == 0) {
             daySimplePayout = 0;
         } else {
-            uint256 shareMath = (PHI_NPOW_3 *
-                (geniusDaySummaryStore[geniusDay].simpleShares /
-                    geniusDaySummaryStore[geniusDay].advShares)) /
-                PHI_PRECISION;
+            uint256 shareMath = PHI_NPOW_3 * geniusDaySummaryStore[geniusDay].simpleShares / geniusDaySummaryStore[geniusDay].advShares;
 
-            uint256 multiplier = PHI_NPOW_3 <= shareMath
-                ? PHI_NPOW_3
-                : shareMath;
+            uint256 multiplier = PHI_NPOW_3 <= shareMath ? PHI_NPOW_3 : shareMath;
 
             daySimplePayout =
-                geniusDaySummaryStore[geniusDay].newInflation *
-                multiplier;
+                geniusDaySummaryStore[geniusDay].newInflation * multiplier / PHI_PRECISION;
         }
     }
 
@@ -397,6 +391,14 @@ contract Genius is ERC20, Utilities {
             .simplePayoutPerShare = totalSimplePayPerShare;
         genius1000DaySummaryStore[period]
             .advPayoutPerShare = totalAdvPayPerShare;
+    }
+
+    function getDaySummary(uint256 geniusDay) public view returns (GeniusDaySummaryStore memory summary) {
+        summary = geniusDaySummaryStore[geniusDay];
+    }
+
+    function get10DaySummary(uint256 period) public view returns (Genius10DaySummaryStore memory summary) {
+        summary = genius10DaySummaryStore[period];
     }
 
     //TODO FIX usage of miner ID
@@ -608,11 +610,7 @@ contract Genius is ERC20, Utilities {
         _burn(msg.sender, balance);
         _burnedSupply += balance;
 
-<<<<<<< HEAD
         for(uint i = 0; i < minerStore[msg.sender].length; i++){
-=======
-        for (uint256 i; i < minerStore[msg.sender].length; i++) {
->>>>>>> c35ecee658711e3f48cfc0eddfb2cbb0ce737fe5
             minerStore[msg.sender][i].exodus = true;
         }
     }

@@ -40,6 +40,7 @@ describe("summary tests", async () => {
     });
 
     it("forwards time properly", async () => {
+      //1 day forward
       await ethers.provider.send("evm_increaseTime", [86400]);
       await ethers.provider.send("evm_mine");
 
@@ -67,6 +68,7 @@ describe("summary tests", async () => {
 
       console.log("reservedSupply after day 0: ", reservedSupply);
 
+      //2nd day forward
       await ethers.provider.send("evm_increaseTime", [86400]);
       await ethers.provider.send("evm_mine");
 
@@ -83,8 +85,45 @@ describe("summary tests", async () => {
       console.log("_geniusDay after day 1 : ", _geniusDay);
     }),
       it("should provide correct results for 10 day period", async () => {
-        await ethers.provider.send("evm_increaseTime", [86400 * 8]);
+        //3rd day forward
+        await ethers.provider.send("evm_increaseTime", [86400]);
         await ethers.provider.send("evm_mine");
+        await genius._summarizeGeniusDay();
+
+        //4th day forward
+        await ethers.provider.send("evm_increaseTime", [86400]);
+        await ethers.provider.send("evm_mine");
+        await genius._summarizeGeniusDay();
+
+        //5th day forward
+        await ethers.provider.send("evm_increaseTime", [86400]);
+        await ethers.provider.send("evm_mine");
+        await genius._summarizeGeniusDay();
+
+        //6th day forward
+        await ethers.provider.send("evm_increaseTime", [86400]);
+        await ethers.provider.send("evm_mine");
+        await genius._summarizeGeniusDay();
+
+        //7th day forward
+        await ethers.provider.send("evm_increaseTime", [86400]);
+        await ethers.provider.send("evm_mine");
+        await genius._summarizeGeniusDay();
+
+        //8th day forward
+        await ethers.provider.send("evm_increaseTime", [86400]);
+        await ethers.provider.send("evm_mine");
+        await genius._summarizeGeniusDay();
+
+        //9th day forward
+        await ethers.provider.send("evm_increaseTime", [86400]);
+        await ethers.provider.send("evm_mine");
+        await genius._summarizeGeniusDay();
+
+        //10th day forward
+        await ethers.provider.send("evm_increaseTime", [86400]);
+        await ethers.provider.send("evm_mine");
+        await genius.connect(alice)._summarizeGeniusDay();
 
         geniusDay = await genius.getCurrentGeniusDay();
         _geniusDay = await genius._geniusDay();
@@ -93,6 +132,29 @@ describe("summary tests", async () => {
         console.log("reservedSupply() : ", reservedSupply);
         console.log("genius day after 8 day forward: ", geniusDay);
         console.log("geniusDay(global) after 8 day forward: ", _geniusDay);
+
+        let geniusBalance = await genius.balanceOf(alice.address);
+        console.log("genius balance after 9th day summary :", geniusBalance);
+
+        let summaryDay = await genius.getDaySummary(9);
+        console.log("geniusDaySummary day 9 :", summaryDay);
+
+         //11th day forward
+        await ethers.provider.send("evm_increaseTime", [86400]);
+        await ethers.provider.send("evm_mine");
+        await genius.connect(alice)._summarizeGeniusDay();
+
+        summaryDay = await genius.getDaySummary(9);
+        console.log("geniusDaySummary day 9 :", summaryDay);
+
+        summaryDay = await genius.getDaySummary(1);
+        console.log("geniusDaySummary day 1 :", summaryDay);
+
+        let summary10day = await genius.get10DaySummary(0);
+        console.log("genius 10 day period 0: ", summary10day);
+
+        geniusBalance = await genius.balanceOf(alice.address);
+        console.log("genius balance after 10 day summary :", geniusBalance);
       });
   });
 });
