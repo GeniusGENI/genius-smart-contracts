@@ -154,7 +154,7 @@ describe("newGeniusMiner function tests", async () => {
           500
         )
       )
-    ).to.equal(51.291229673);
+    ).to.equal(51.291151527);
     expect(
       formatGenius(
         await geniusMock._calculateRewardShares(
@@ -162,7 +162,7 @@ describe("newGeniusMiner function tests", async () => {
           300
         )
       )
-    ).to.equal(966.306834308);
+    ).to.equal(966.305362075);
   });
   it("Should create and store the new miner correctly", async () => {
     await geniusMock
@@ -178,7 +178,7 @@ describe("newGeniusMiner function tests", async () => {
 
     const miner = await geniusMock.getGeniusMiners(alice.address);
 
-    expect(formatGenius(miner[0].rewardShares)).to.equal(51.291229673);
+    expect(formatGenius(miner[0].rewardShares)).to.equal(51.291151527);
     expect(formatGenius(miner[0].principal)).to.equal(100000);
     // TODO start day correct?
     expect(miner[0].promiseDays).to.equal(500);

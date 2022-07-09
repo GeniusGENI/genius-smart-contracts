@@ -416,12 +416,9 @@ contract Genius is ERC20, Utilities {
 
     function endMiner(
         address owner,
-        uint256 minerIndex,
+        uint256 minerId,
         bool benevolence
-    ) public {}
-
-    /*
-    function endMiner(address owner, uint256 minerId, bool benevolence) public {
+    ) public {
         require(owner == msg.sender, "Unauthorized");
         Miner storage miner = _minerStore[owner][minerId];
 
@@ -435,6 +432,8 @@ contract Genius is ERC20, Utilities {
         Note: if a day was just summarized, then we can save on gas by NOT reading the last day/period record 
         (if the last day/period is within the miner's Promise Period)
         TODO how do we know if a day was just summarized?
+
+        */
 
         if (miner.policy && daysServed < 180) {
             revert("Advanced: Too few days");
@@ -525,19 +524,20 @@ contract Genius is ERC20, Utilities {
 
             // TODO discuss: update share rate
         }
+        */
     }
-    */
 
-    /*
     function _minerTotalPPS() internal returns (uint256) {}
 
     /**
         TODO Discuss miner penalty delta ?
-        MAX(0, (global) Penalty Counter -     Miner Penalty Delta) * φ^-5 + 1
+        MAX(0, (global) Penalty Counter -    Miner Penalty Delta) * φ^-5 + 1
+    */
     function _penaltyMultilpier() internal returns (uint256) {}
 
     /**
         Blackout Period = MAX(0.1, MIN(φ^-2, 0.1 * Penalty Multiplier / φ^3.5))
+    */
     function _blackOutPeriod(uint256 penaltyMultilpier)
         internal
         returns (uint256)
@@ -545,6 +545,7 @@ contract Genius is ERC20, Utilities {
 
     /**
         simple : MIN(Rewards, Promise Days / φ / Days Served * Rewards
+    */
 
     function _calculateSimplePenalties(
         uint256 rewards,
@@ -554,6 +555,7 @@ contract Genius is ERC20, Utilities {
 
     /**
         advanced: Penalty Multiplier * Promise Days / φ / Days Served * Rewards
+    */
 
     function _calculateAdvancedPenalties(
         uint256 penaltyMultplier,
@@ -567,7 +569,8 @@ contract Genius is ERC20, Utilities {
         miner late fee: 
             If Miner Policy == Simple: MIN(Payout, CEILING(Payout * φ / 7 / 100, 1))
             If Miner Policy == Advanced: MIN(Payout, CEILING(Payout * φ^2 / 7 / 100, 1))
-        penalties: MIN(Payout, MAX(0, Genius Day - End Day - 7) *     Miner Daily Late Fee)
+        penalties: MIN(Payout, MAX(0, Genius Day - End Day - 7) *    Miner Daily Late Fee)
+    */
 
     function _minerLateFees(
         uint256 principal,
@@ -579,16 +582,18 @@ contract Genius is ERC20, Utilities {
 
     /**
         Blackout Days = MAX(0, FLOOR(Promise Days * Blackout Period, 1) - 1)
+    */
     function _blackOutDays(uint256 promiseDays, uint256 blackOutPeriod)
         internal
         returns (uint256)
     {}
 
     /**
-        late days: Genius Day - Promise End Day - 7 
+        late days: Genius Day - Promise End Day - 7
         Penalties = Penalties minus Late Days * ...
         If Miner Policy == Simple: MIN(Miner Principal, CEILING(Miner Principal * φ / 7 / 100, 1))
         If Miner Policy == Advanced: MIN(Miner Principal, CEILING(Miner Principal * φ^2 / 7 / 100, 1))
+    */
 
     function _penaltiesLEM(
         uint256 geniusDay,
@@ -607,7 +612,6 @@ contract Genius is ERC20, Utilities {
             minerStore[msg.sender][i].exodus = true;
         }
     }
-    */
 
     /**
      *
@@ -621,11 +625,9 @@ contract Genius is ERC20, Utilities {
         uint256 _geniPrincipal,
         uint256 _promiseDays
     ) internal pure returns (uint256 rewardShares) {
-
-        rewardShares =
-            ((_geniPrincipal +
-                _promiseDayBonus(_geniPrincipal, _promiseDays) +
-                _genitoSizeBonus(_geniPrincipal)) / SHARE_RATE); //TODO this should be _shareRate
+        rewardShares = ((_geniPrincipal +
+            _promiseDayBonus(_geniPrincipal, _promiseDays) +
+            _genitoSizeBonus(_geniPrincipal)) / SHARE_RATE); //TODO this should be _shareRate
     }
 
     /**
@@ -658,7 +660,9 @@ contract Genius is ERC20, Utilities {
         // );
         // uint256 principal = _genitoPrincipal / GENIUS_PRECISION;
         // cappedSizeBonus = principal <= genitosPHI ? principal : genitosPHI;  TODO Please doublecheck if this is needed (or better, can we make this inline?)
-        cappedSizeBonus = (_genitoPrincipal * cappedSizeBonus) / GENIUS_PRECISION;
+        cappedSizeBonus =
+            (_genitoPrincipal * cappedSizeBonus) /
+            GENIUS_PRECISION;
     }
 
     /**
@@ -696,13 +700,12 @@ contract Genius is ERC20, Utilities {
             shareRate: SHARE_RATE, // do we need this?
             rewardShares: rewardShares,
             auctioned: false,
-            exodus: false,
-            benevolence: false
+            exodus: false
         });
 
         _minerStore[msg.sender].push(miner);
 
-        _burn(msg.sender, _geniPrinciple);
+        _burn(msg.sender, _geniPrincipal);
 
         _burnedSupply += _geniPrincipal;
 
@@ -875,8 +878,7 @@ contract Genius is ERC20, Utilities {
             shareRate: SHARE_RATE, // do we need this?
             rewardShares: rewardShares,
             auctioned: false,
-            exodus: false,
-            benevolence: false
+            exodus: false
         });
 
         _minerStore[msg.sender].push(miner);
