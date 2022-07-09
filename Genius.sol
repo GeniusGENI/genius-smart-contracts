@@ -7,7 +7,7 @@ import "./Utilities.sol";
 
 contract Genius is ERC20, Utilities {
     constructor(
-        address OaBeneficiaryPrivileged,
+        address OaGrantor,
         address OaBeneficiary,
         address _legacyGeni
     ) ERC20("Genius", "GENI") {
