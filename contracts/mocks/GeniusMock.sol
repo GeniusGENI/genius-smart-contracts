@@ -318,8 +318,7 @@ contract GeniusMock is ERC20, Utilities {
             shareRate: SHARE_RATE, // do we need this?
             rewardShares: rewardShares,
             auctioned: false,
-            exodus: false,
-            benevolence: false
+            exodus: false
         });
 
         _minerStore[msg.sender].push(miner);
@@ -494,8 +493,7 @@ contract GeniusMock is ERC20, Utilities {
             shareRate: SHARE_RATE, // do we need this?
             rewardShares: rewardShares,
             auctioned: false,
-            exodus: false,
-            benevolence: false
+            exodus: false
         });
 
         _minerStore[msg.sender].push(miner);
