@@ -18,12 +18,14 @@ describe("genius.sol - summary tests", async () => {
     let genius;
     let geniusMock;
     let alice;
+    let bob;
     let origin;
     let legacyGenius;
     let originPrivileged;
+    let sally;
 
     it("deploys contracts", async () => {
-      [deployer, alice, origin, originPrivileged, legacyGenius] =
+      [deployer, alice, origin, originPrivileged, legacyGenius, bob, sally] =
         await ethers.getSigners();
       // deploy token contract
 
@@ -156,8 +158,266 @@ describe("genius.sol - summary tests", async () => {
         geniusBalance = await genius.balanceOf(alice.address);
         console.log("genius balance after 10 day summary :", geniusBalance);
       });
+      it("should provide correct results for 100 day preiod", async () => {
+        // 10 days for bob
+        await ethers.provider.send("evm_increaseTime", [86400 * 10]);
+        await ethers.provider.send("evm_mine");
 
-    it("should provide correct results for 100 day preiod", async () => {});
-    it("should provide correct results for 1000 day period", async () => {});
+        geniusDay = await genius.getCurrentGeniusDay();
+
+        console.log("geniusDay after 10 day forward: ", geniusDay);
+
+        await genius.connect(bob)._summarizeGeniusDay();
+        balance = await genius.balanceOf(bob.address);
+
+        console.log("bob balance after 10 day summary: ", balance);
+
+        // 20 more days for bob
+        await ethers.provider.send("evm_increaseTime", [86400 * 10]);
+        await ethers.provider.send("evm_mine");
+
+        geniusDay = await genius.getCurrentGeniusDay();
+
+        console.log("geniusDay after 20 day forward: ", geniusDay);
+
+        await genius.connect(bob)._summarizeGeniusDay();
+        balance = await genius.balanceOf(bob.address);
+
+        console.log("bob balance after 20 day summary: ", balance);
+
+        // 30 more days for bob 
+        await ethers.provider.send("evm_increaseTime", [86400 * 10]);
+        await ethers.provider.send("evm_mine");
+
+        geniusDay = await genius.getCurrentGeniusDay();
+
+        console.log("geniusDay after 30 day forward: ", geniusDay);
+
+        await genius.connect(bob)._summarizeGeniusDay();
+        balance = await genius.balanceOf(bob.address);
+
+        console.log("bob balance after 30 day summary: ", balance);
+
+        // 40 more days for bob 
+        await ethers.provider.send("evm_increaseTime", [86400 * 10]);
+        await ethers.provider.send("evm_mine");
+
+        geniusDay = await genius.getCurrentGeniusDay();
+
+        console.log("geniusDay after 40 day forward: ", geniusDay);
+
+        await genius.connect(bob)._summarizeGeniusDay();
+        balance = await genius.balanceOf(bob.address);
+
+        console.log("bob balance after 40 day summary: ", balance);
+
+        // 50 more days for bob 
+        await ethers.provider.send("evm_increaseTime", [86400 * 10]);
+        await ethers.provider.send("evm_mine");
+
+        geniusDay = await genius.getCurrentGeniusDay();
+
+        console.log("geniusDay after 50 day forward: ", geniusDay);
+
+        await genius.connect(bob)._summarizeGeniusDay();
+        balance = await genius.balanceOf(bob.address);
+
+        console.log("bob balance after 50 day summary: ", balance);
+
+        // 60 more days for bob 
+        await ethers.provider.send("evm_increaseTime", [86400 * 10]);
+        await ethers.provider.send("evm_mine");
+
+        geniusDay = await genius.getCurrentGeniusDay();
+
+        console.log("geniusDay after 60 day forward: ", geniusDay);
+
+        await genius.connect(bob)._summarizeGeniusDay();
+        balance = await genius.balanceOf(bob.address);
+
+        console.log("bob balance after 60 day summary: ", balance);
+
+        // 70 more days for bob 
+        await ethers.provider.send("evm_increaseTime", [86400 * 10]);
+        await ethers.provider.send("evm_mine");
+
+        geniusDay = await genius.getCurrentGeniusDay();
+
+        console.log("geniusDay after 70 day forward: ", geniusDay);
+
+        await genius.connect(bob)._summarizeGeniusDay();
+        balance = await genius.balanceOf(bob.address);
+
+        console.log("bob balance after 70 day summary: ", balance);
+
+        // 80 more days for bob 
+        await ethers.provider.send("evm_increaseTime", [86400 * 10]);
+        await ethers.provider.send("evm_mine");
+
+        geniusDay = await genius.getCurrentGeniusDay();
+
+        console.log("geniusDay after 80 day forward: ", geniusDay);
+
+        await genius.connect(bob)._summarizeGeniusDay();
+        balance = await genius.balanceOf(bob.address);
+
+        console.log("bob balance after 80 day summary: ", balance);
+
+        // 90 more days for bob 
+        await ethers.provider.send("evm_increaseTime", [86400 * 10]);
+        await ethers.provider.send("evm_mine");
+
+        geniusDay = await genius.getCurrentGeniusDay();
+
+        console.log("geniusDay after 90 day forward: ", geniusDay);
+
+        await genius.connect(bob)._summarizeGeniusDay();
+        balance = await genius.balanceOf(bob.address);
+
+        console.log("bob balance after 90 day summary: ", balance);
+
+        // 100 more days for bob 
+        await ethers.provider.send("evm_increaseTime", [86400 * 10]);
+        await ethers.provider.send("evm_mine");
+
+        geniusDay = await genius.getCurrentGeniusDay();
+
+        console.log("geniusDay after 100 day forward: ", geniusDay);
+
+        await genius.connect(bob)._summarizeGeniusDay();
+        balance = await genius.balanceOf(bob.address);
+
+        console.log("bob balance after 100 day summary: ", balance);
+
+        let summary100days = await genius.get100DaySummary(0);
+        console.log("100 day summary period 0: ", summary100days);
+
+      });
+
+      it("should provide correct results for 1000 day period", async () => {
+        // 100 more days
+        await ethers.provider.send("evm_increaseTime", [86400 * 100]);
+        await ethers.provider.send("evm_mine");
+
+        geniusDay = await genius.getCurrentGeniusDay();
+        console.log("geniusDay after 100 day forward: ", geniusDay);
+
+        await genius.connect(sally)._summarizeGeniusDay();
+
+        summary100days = await genius.get100DaySummary(1);
+        console.log("100 day summary period 1: ", summary100days);
+
+        // 200 more days
+        await ethers.provider.send("evm_increaseTime", [86400 * 100]);
+        await ethers.provider.send("evm_mine");
+
+        geniusDay = await genius.getCurrentGeniusDay();
+        console.log("geniusDay after 100 day forward: ", geniusDay);
+
+        await genius.connect(sally)._summarizeGeniusDay();
+
+        summary100days = await genius.get100DaySummary(2);
+        console.log("100 day summary period 2: ", summary100days);
+
+        // 300 more days
+        await ethers.provider.send("evm_increaseTime", [86400 * 100]);
+        await ethers.provider.send("evm_mine");
+
+        geniusDay = await genius.getCurrentGeniusDay();
+        console.log("geniusDay after 100 day forward: ", geniusDay);
+
+        await genius.connect(sally)._summarizeGeniusDay();
+
+        summary100days = await genius.get100DaySummary(3);
+        console.log("100 day summary period 3: ", summary100days);
+
+        // 400 more days
+        await ethers.provider.send("evm_increaseTime", [86400 * 100]);
+        await ethers.provider.send("evm_mine");
+
+        geniusDay = await genius.getCurrentGeniusDay();
+        console.log("geniusDay after 100 day forward: ", geniusDay);
+
+        await genius.connect(sally)._summarizeGeniusDay();
+
+        summary100days = await genius.get100DaySummary(4);
+        console.log("100 day summary period 4: ", summary100days);
+
+        // 500 more days
+        await ethers.provider.send("evm_increaseTime", [86400 * 100]);
+        await ethers.provider.send("evm_mine");
+
+        geniusDay = await genius.getCurrentGeniusDay();
+        console.log("geniusDay after 100 day forward: ", geniusDay);
+
+        await genius.connect(sally)._summarizeGeniusDay();
+
+        summary100days = await genius.get100DaySummary(5);
+        console.log("100 day summary period 5: ", summary100days);
+
+        // 600 more days
+        await ethers.provider.send("evm_increaseTime", [86400 * 100]);
+        await ethers.provider.send("evm_mine");
+
+        geniusDay = await genius.getCurrentGeniusDay();
+        console.log("geniusDay after 100 day forward: ", geniusDay);
+
+        await genius.connect(sally)._summarizeGeniusDay();
+
+        summary100days = await genius.get100DaySummary(6);
+        console.log("100 day summary period 6: ", summary100days);
+
+        // 700 more days
+        await ethers.provider.send("evm_increaseTime", [86400 * 100]);
+        await ethers.provider.send("evm_mine");
+
+        geniusDay = await genius.getCurrentGeniusDay();
+        console.log("geniusDay after 100 day forward: ", geniusDay);
+
+        await genius.connect(sally)._summarizeGeniusDay();
+
+        summary100days = await genius.get100DaySummary(7);
+        console.log("100 day summary period 7: ", summary100days);
+
+        // 808 more days
+        await ethers.provider.send("evm_increaseTime", [86400 * 100]);
+        await ethers.provider.send("evm_mine");
+
+        geniusDay = await genius.getCurrentGeniusDay();
+        console.log("geniusDay after 100 day forward: ", geniusDay);
+
+        await genius.connect(sally)._summarizeGeniusDay();
+
+        summary100days = await genius.get100DaySummary(8);
+        console.log("100 day summary period 8: ", summary100days);
+
+        // 900 more days
+        await ethers.provider.send("evm_increaseTime", [86400 * 100]);
+        await ethers.provider.send("evm_mine");
+
+        geniusDay = await genius.getCurrentGeniusDay();
+        console.log("geniusDay after 100 day forward: ", geniusDay);
+
+        await genius.connect(sally)._summarizeGeniusDay();
+
+        summary100days = await genius.get100DaySummary(9);
+        console.log("100 day summary period 9: ", summary100days);
+
+        // 1000 more days
+        await ethers.provider.send("evm_increaseTime", [86400 * 100]);
+        await ethers.provider.send("evm_mine");
+
+        geniusDay = await genius.getCurrentGeniusDay();
+        console.log("geniusDay after 100 day forward: ", geniusDay);
+
+        await genius.connect(sally)._summarizeGeniusDay();
+
+        summary100days = await genius.get100DaySummary(10);
+        console.log("100 day summary period 10: ", summary100days);
+
+        let summary1000days = await genius.get1000DaySummary(0);
+        console.log("1000 day summary period 0: ", summary1000days);
+        
+      });
   });
 });

@@ -358,16 +358,13 @@ contract Genius is ERC20, Utilities {
      */
     function _summarize100Days(uint256 geniusDay) internal {
         uint256 period = geniusDay / 100 - 1;
-        uint256 summaryPeriod10Days = geniusDay / 10 - 1;
+        uint256 summaryPeriod10Days = geniusDay / 10 - 10;
         uint256 totalSimplePayPerShare;
         uint256 totalAdvPayPerShare;
         for (uint256 i = 0; i < 10; i++) {
-            totalSimplePayPerShare += genius10DaySummaryStore[
-                summaryPeriod10Days
-            ].simplePayoutPerShare;
-            totalAdvPayPerShare += genius10DaySummaryStore[summaryPeriod10Days]
-                .advPayoutPerShare;
-            summaryPeriod10Days -= 1;
+            totalSimplePayPerShare += genius10DaySummaryStore[summaryPeriod10Days].simplePayoutPerShare;
+            totalAdvPayPerShare += genius10DaySummaryStore[summaryPeriod10Days].advPayoutPerShare;
+            summaryPeriod10Days += 1;
         }
         genius100DaySummaryStore[period]
             .simplePayoutPerShare = totalSimplePayPerShare;
@@ -380,7 +377,7 @@ contract Genius is ERC20, Utilities {
      */
     function _summarize1000Days(uint256 geniusDay) internal {
         uint256 period = geniusDay / 1000 - 1;
-        uint256 summaryPeriod100Days = geniusDay / 100 - 1;
+        uint256 summaryPeriod100Days = geniusDay / 100 - 10;
         uint256 totalSimplePayPerShare;
         uint256 totalAdvPayPerShare;
         for (uint256 i = 0; i < 10; i++) {
@@ -390,7 +387,7 @@ contract Genius is ERC20, Utilities {
             totalAdvPayPerShare += genius100DaySummaryStore[
                 summaryPeriod100Days
             ].advPayoutPerShare;
-            summaryPeriod100Days -= 1;
+            summaryPeriod100Days += 1;
         }
         genius1000DaySummaryStore[period]
             .simplePayoutPerShare = totalSimplePayPerShare;
@@ -416,11 +413,11 @@ contract Genius is ERC20, Utilities {
         summary = genius10DaySummaryStore[period];
     }
 
-    function get100DaySummary(uint256 period)
-        public
-        view
-        returns (Genius1000DaySummaryStore memory summary)
-    {
+    function get100DaySummary(uint256 period) public view returns (Genius100DaySummaryStore memory summary) {
+        summary = genius100DaySummaryStore[period];
+    }
+
+    function get1000DaySummary(uint256 period) public view returns (Genius1000DaySummaryStore memory summary) {
         summary = genius1000DaySummaryStore[period];
     }
 
