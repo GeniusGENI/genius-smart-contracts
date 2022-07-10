@@ -191,12 +191,10 @@ contract Genius is ERC20, Utilities {
                         summaryRewardAmount = SUMMARY_REWARD;
                     }
 
-                    uint256 newInflation = (_reservedSupply() * GENIUS_RATIO) /
-                        PHI_PRECISION;
+                    uint256 newInflation = ((_reservedSupply() * GENIUS_RATIO) / PHI_PRECISION) - summaryRewardAmount;
                     burnedSupply += newInflation;
 
                     _mint(msg.sender, summaryRewardAmount);
-                    burnedSupply -= summaryRewardAmount;
 
                     GeniusDaySummaryStore
                         memory geniusDaySummary = GeniusDaySummaryStore({
