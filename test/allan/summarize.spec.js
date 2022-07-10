@@ -9,7 +9,6 @@ const formatGenius = (amount) => {
 };
 
 describe("genius.sol - summary tests", async () => {
-
   describe("summary execution", function () {
     let result;
     let mockResult;
@@ -140,7 +139,7 @@ describe("genius.sol - summary tests", async () => {
         let summaryDay = await genius.getDaySummary(9);
         console.log("geniusDaySummary day 9 :", summaryDay);
 
-         //11th day forward
+        //11th day forward
         await ethers.provider.send("evm_increaseTime", [86400]);
         await ethers.provider.send("evm_mine");
         await genius.connect(alice)._summarizeGeniusDay();
@@ -158,7 +157,7 @@ describe("genius.sol - summary tests", async () => {
         console.log("genius balance after 10 day summary :", geniusBalance);
       });
 
-      it("should provide correct results for 100 day preiod", async () => {});
-      it("should provide correct results for 1000 day period", async () => {});
+    it("should provide correct results for 100 day preiod", async () => {});
+    it("should provide correct results for 1000 day period", async () => {});
   });
 });
