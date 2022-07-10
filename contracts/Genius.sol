@@ -400,6 +400,10 @@ contract Genius is ERC20, Utilities {
         summary = genius100DaySummaryStore[period];
     }
 
+    function get1000DaySummary(uint256 period) public view returns (Genius1000DaySummaryStore memory summary) {
+        summary = genius1000DaySummaryStore[period];
+    }
+
     //TODO FIX usage of miner ID
     function proofOfBenevolence(uint256 tokenAmount, uint256 minerId) public {
         if (tokenAmount > 0) {
