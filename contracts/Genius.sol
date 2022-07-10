@@ -321,18 +321,12 @@ contract Genius is ERC20, Utilities {
         if (geniusDaySummaryStore[geniusDay].simpleShares == 0) {
             daySimplePayout = 0;
         } else {
-            uint256 shareMath = (PHI_NPOW_3 *
-                (geniusDaySummaryStore[geniusDay].simpleShares /
-                    geniusDaySummaryStore[geniusDay].advShares)) /
-                PHI_PRECISION;
+            uint256 shareMath = PHI_NPOW_3 * geniusDaySummaryStore[geniusDay].simpleShares / geniusDaySummaryStore[geniusDay].advShares;
 
-            uint256 multiplier = PHI_NPOW_3 <= shareMath
-                ? PHI_NPOW_3
-                : shareMath;
+            uint256 multiplier = PHI_NPOW_3 <= shareMath ? PHI_NPOW_3 : shareMath;
 
             daySimplePayout =
-                geniusDaySummaryStore[geniusDay].newInflation *
-                multiplier;
+                geniusDaySummaryStore[geniusDay].newInflation * multiplier / PHI_PRECISION;
         }
     }
 
@@ -363,17 +357,12 @@ contract Genius is ERC20, Utilities {
         uint256 totalSimplePayPerShare;
         uint256 totalAdvPayPerShare;
         for (uint256 i = 0; i < 10; i++) {
-            totalSimplePayPerShare += genius10DaySummaryStore[
-                summaryPeriod10Days
-            ].simplePayoutPerShare;
-            totalAdvPayPerShare += genius10DaySummaryStore[summaryPeriod10Days]
-                .advPayoutPerShare;
+            totalSimplePayPerShare += genius10DaySummaryStore[summaryPeriod10Days].simplePayoutPerShare;
+            totalAdvPayPerShare += genius10DaySummaryStore[summaryPeriod10Days].advPayoutPerShare;
             summaryPeriod10Days -= 1;
         }
-        genius100DaySummaryStore[period]
-            .simplePayoutPerShare = totalSimplePayPerShare;
-        genius100DaySummaryStore[period]
-            .advPayoutPerShare = totalAdvPayPerShare;
+        genius100DaySummaryStore[period].simplePayoutPerShare = totalSimplePayPerShare;
+        genius100DaySummaryStore[period].advPayoutPerShare = totalAdvPayPerShare;
     }
 
     /**
@@ -399,9 +388,20 @@ contract Genius is ERC20, Utilities {
             .advPayoutPerShare = totalAdvPayPerShare;
     }
 
+    function getDaySummary(uint256 geniusDay) public view returns (GeniusDaySummaryStore memory summary) { //TODO temporary getter for tests REMOVE THIS
+        summary = geniusDaySummaryStore[geniusDay];
+    }
+
+    function get10DaySummary(uint256 period) public view returns (Genius10DaySummaryStore memory summary) { //TODO temporary getter for tests REMOVE THIS
+        summary = genius10DaySummaryStore[period];
+    }
+
+    function get100DaySummary(uint256 period) public view returns (Genius1000DaySummaryStore memory summary) {
+        summary = genius1000DaySummaryStore[period];
+    }
+
     //TODO FIX usage of miner ID
     function proofOfBenevolence(uint256 tokenAmount, uint256 minerId) public {
-        require(tokenAmount != 0, "e:pob");
         if (tokenAmount > 0) {
             require(
                 balanceOf(msg.sender) >= tokenAmount,
@@ -409,7 +409,7 @@ contract Genius is ERC20, Utilities {
             );
             _burn(msg.sender, tokenAmount);
             _burnedSupply += tokenAmount;
-        } else {
+        } {
             endMiner(msg.sender, minerId, true);
         }
     }
@@ -608,7 +608,7 @@ contract Genius is ERC20, Utilities {
         _burn(msg.sender, balance);
         _burnedSupply += balance;
 
-        for (uint256 i; i < minerStore[msg.sender].length; i++) {
+        for(uint i = 0; i < minerStore[msg.sender].length; i++){
             minerStore[msg.sender][i].exodus = true;
         }
     }
@@ -655,14 +655,10 @@ contract Genius is ERC20, Utilities {
         pure
         returns (uint256 cappedSizeBonus)
     {
-        // uint256 genitosPHI = (
-        //     ((PHI * GENIUS_PRECISION) / (10 * PHI_PRECISION))
-        // );
-        // uint256 principal = _genitoPrincipal / GENIUS_PRECISION;
-        // cappedSizeBonus = principal <= genitosPHI ? principal : genitosPHI;  TODO Please doublecheck if this is needed (or better, can we make this inline?)
-        cappedSizeBonus =
-            (_genitoPrincipal * cappedSizeBonus) /
-            GENIUS_PRECISION;
+        uint256 phiMath = PHI / 10 * (10**18);
+        uint256 genitosPhi = _genitoPrincipal * PHI_PRECISION;
+        cappedSizeBonus = genitosPhi <= phiMath ? genitosPhi : phiMath;
+        cappedSizeBonus = _genitoPrincipal * cappedSizeBonus / (10**18) / PHI_PRECISION;
     }
 
     /**

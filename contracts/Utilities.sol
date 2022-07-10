@@ -60,7 +60,7 @@ contract Utilities {
 
     // TODO: LAUNCH TIMESTAMP HAS TO BE UDPATED FOR MAINNET DEPLOYMENT
     // TODO make constant for deployment
-    uint256 public LAUNCH_TIMESTAMP = 1657300957;
+    uint256 public LAUNCH_TIMESTAMP = 1657395155;
 
     address public constant DEAD = 0x000000000000000000000000000000000000dEaD;
     uint256 internal constant SHARE_RATE = 2618033988749;
@@ -84,9 +84,9 @@ contract Utilities {
 
     uint256 public _geniusDay;
     uint256 public _burnedSupply;
-    uint256 public _simpleShares = 1111000000000; //TODO delete this
+    uint256 public _simpleShares = 1111000000000; //TODO delete this value
     uint256 public _simpleSharesNext;
-    uint256 public _advShares = 981790700000000; //TODO delete this
+    uint256 public _advShares = 981790700000000; //TODO delete this value
     uint256 public _advSharesNext;
     uint256 public _penaltyCounter;
     // TODO daily penalties are a calculated value depending on the miner.
