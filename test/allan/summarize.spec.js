@@ -8,8 +8,9 @@ const formatGenius = (amount) => {
   return Number(ethers.utils.formatUnits(amount, 9));
 };
 
-describe("summary tests", async () => {
-  describe("summaries up to 10", function () {
+describe("genius.sol - summary tests", async () => {
+
+  describe("summary execution", function () {
     let result;
     let mockResult;
     let tree;
