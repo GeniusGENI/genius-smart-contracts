@@ -416,6 +416,38 @@ describe("genius.sol - summary tests", async () => {
 
       let summary1000days = await genius.get1000DaySummary(0);
       console.log("1000 day summary period 0: ", summary1000days);
+        
+      });
+  });
+
+  describe("summary edge cases", function () {
+    let result;
+    let mockResult;
+    let tree;
+    let mockTree;
+    let deployer;
+    let genius;
+    let geniusMock;
+    let alice;
+    let bob;
+    let origin;
+    let legacyGenius;
+    let originPrivileged;
+    let sally;
+
+    it("deploys contracts", async () => {
+      [deployer, alice, origin, originPrivileged, legacyGenius, bob, sally] =
+        await ethers.getSigners();
+      // deploy token contract
+
+      genius = await (
+        await ethers.getContractFactory("Genius")
+      ).deploy(originPrivileged.address, origin.address, legacyGenius.address);
+    });
+
+    it("does 10 day summary on day 11", async () => {
+      let geniusDay = await genius.getCurrentGeniusDay();
+      console.log("currentGeniusDay : ", geniusDay);
     });
   });
 });
