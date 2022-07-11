@@ -39,7 +39,7 @@ describe("genius.sol - summary edge cases & gas checks", async () => {
           await genius.connect(alice)._summarizeGeniusDay();
         });
     
-        it("does 10 day summary on day 11", async () => {
+        it("does 1000 day summary on day 1001", async () => {
             
             for(i = 0; i < 1000; i++) {
               await ethers.provider.send("evm_increaseTime", [86400]);
@@ -48,9 +48,6 @@ describe("genius.sol - summary edge cases & gas checks", async () => {
             }
             let geniusDay = await genius.getCurrentGeniusDay();
             console.log("currentGeniusDay after 10 days: ", geniusDay);
-    
-            
-
             
         }); 
       });
