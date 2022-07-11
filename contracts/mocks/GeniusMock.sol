@@ -364,7 +364,7 @@ contract GeniusMock is ERC20, Utilities {
         uint256 _currentDay,
         uint256 _legacyGenius,
         uint256 _mintedGenius
-    ) public view returns (uint256) {
+    ) public returns (uint256) {
         MintSummary storage mintSummary = _mintSummary;
 
         // check max burnable out of bounds condition
@@ -510,10 +510,7 @@ contract GeniusMock is ERC20, Utilities {
     function releaseShares(address minerAddress, uint256 minerId) public {
         //Will not execute if Genius day is before Miner Promise End Day
         uint256 localCurrentGeniusDay = _currentGeniusDay();
-        require(
-            // TODO: verify this is the promiseEndDay
-            _minerStore[minerAddress][minerId].startDay + _minerStore[minerAddress][minerId].promiseDays <= localCurrentGeniusDay
-        );
+        require(_minerStore[minerAddress][minerId].startDay + _minerStore[minerAddress][minerId].promiseDays <= localCurrentGeniusDay, "Genius day is before Miner Promise End Day");
         //Will not run if LEM Claim Day is set
         require(_minerStore[minerAddress][minerId].lemClaimDay != 0);
 
@@ -611,7 +608,7 @@ contract GeniusMock is ERC20, Utilities {
         @notice @dev Jose this will not run at the moment, need to get this integrated, the "getGeniusAuction" isn't "defined"
                      Moving on to tests because I can't fix this until you see it
          */
-       Auction memory localAuction = _auctionHouse.getGeniusAuction(minerAddress, minerId);
+       IAuction.Auction memory localAuction = _auctionHouse.getGeniusAuctionInfo(minerAddress, minerId);
 
         //checking if miner is under auction and removing from Auction Pool if zero bids
         //removeMinerFromAuctionPool is a dummy function at the moment, what does this actually involve?
