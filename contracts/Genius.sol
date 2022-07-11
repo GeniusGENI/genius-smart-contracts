@@ -411,7 +411,7 @@ contract Genius is ERC20, Utilities {
             );
             _burn(msg.sender, tokenAmount);
             _burnedSupply += tokenAmount;
-        } {
+        } else {
             endMiner(msg.sender, minerId, true);
         }
     }

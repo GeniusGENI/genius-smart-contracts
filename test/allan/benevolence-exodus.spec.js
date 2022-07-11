@@ -23,6 +23,7 @@ describe("genius.sol - benevolence, exodus tests", async () => {
     let legacyGenius;
     let originPrivileged;
 
+
     it("deploys contracts", async () => {
       [deployer, alice, origin, originPrivileged, legacyGenius] =
         await ethers.getSigners();
@@ -31,7 +32,36 @@ describe("genius.sol - benevolence, exodus tests", async () => {
       genius = await (await ethers.getContractFactory("Genius")).deploy(originPrivileged.address, origin.address, legacyGenius.address);
     });
 
-      it("", async () => {});
-      it("", async () => {});
+    it("proofOfBenevolence burns tokens and adds to _burnedSupply", async () => {
+      await ethers.provider.send("evm_increaseTime", [86400*11]);
+      await ethers.provider.send("evm_mine");
+
+      let totalSupply = await genius.totalSupply();
+      let reservedSupply = await genius._reservedSupply();
+
+      expect(totalSupply).to.equal("240000000000000000000");
+      expect(reservedSupply).to.equal("240000000000000000000");
+
+      await genius.connect(alice)._summarizeGeniusDay();
+
+      reservedSupply = await genius._reservedSupply();
+      let burnedSupply = await genius._burnedSupply();
+      console.log("burnedSupply: ", burnedSupply);
+      console.log("reservedSupply after summarize: ", reservedSupply);
+
+      expect(await genius.totalSupply()).to.equal("240000110000000000000")                                                                     
+      expect(await genius.balanceOf(alice.address)).to.equal("110000000000000");
+      
+      await genius.connect(alice).proofOfBenevolence("110000000000000", 0);
+
+      expect(await genius.totalSupply()).to.equal("240000000000000000000");
+      reservedSupply = await genius._reservedSupply();
+      burnedSupply = await genius._burnedSupply();
+      console.log("burnedSupply after benevolence: ", burnedSupply);
+      console.log("reservedSupply after benevolence: ", reservedSupply);
+    });
+
+      it("proofOfBeneveolence + endMiner()", async () => {});
+
   });
 });
