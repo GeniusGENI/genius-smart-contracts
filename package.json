@@ -5,14 +5,8 @@
   "main": "index.js",
   "scripts": {
     "compile": "npx hardhat compile",
-<<<<<<< HEAD
     "test": "npx hardhat test test/ben/mintSummary.spec.js",
     "format": "prettier --write 'contracts/**/*.sol' && prettier --write 'test/*/*' && prettier --write 'utils/*'"
-=======
-    "test": "npx hardhat test",
-    "format": "prettier --write 'contracts/**/*.sol' && prettier --write 'test/*/*' && prettier --write 'utils/*'",
-    "size": "yarn hardhat size-contracts"
->>>>>>> 7efee77a7d5cef4b66d1e90e7c903f02b9505445
   },
   "keywords": [],
   "author": "",
