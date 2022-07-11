@@ -394,11 +394,11 @@ contract Genius is ERC20, Utilities {
         summary = genius10DaySummaryStore[period];
     }
 
-    function get100DaySummary(uint256 period) public view returns (Genius100DaySummaryStore memory summary) {
+    function get100DaySummary(uint256 period) public view returns (Genius100DaySummaryStore memory summary) { //TODO temporary getter remove this
         summary = genius100DaySummaryStore[period];
     }
 
-    function get1000DaySummary(uint256 period) public view returns (Genius1000DaySummaryStore memory summary) {
+    function get1000DaySummary(uint256 period) public view returns (Genius1000DaySummaryStore memory summary) { //TODO temporary getter remove this
         summary = genius1000DaySummaryStore[period];
     }
 
