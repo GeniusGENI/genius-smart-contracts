@@ -63,7 +63,7 @@ contract Utilities {
     uint256 public LAUNCH_TIMESTAMP = 1657395155;
 
     address public constant DEAD = 0x000000000000000000000000000000000000dEaD;
-    uint256 internal constant SHARE_RATE = 2618033988749;
+    uint256 internal constant INITIAL_SHARE_RATE = 2618033988749;
 
     // 10 ** 9
     uint256 internal constant GENIUS_PRECISION = 1000000000;
@@ -139,6 +139,7 @@ contract Utilities {
         uint256 rewardShares;
         uint256 startDay;
         uint256 lemClaimDay;
+        uint256 penaltyDelta;
         //for Policy below, true == advanced, false (default) == simple
         bool policy;
         bool auctioned;

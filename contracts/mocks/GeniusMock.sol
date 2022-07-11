@@ -238,17 +238,18 @@ contract GeniusMock is ERC20, Utilities {
     function hexodus() public {}
 
     /**
-     * @return rewardShares (geniusPrincipal + PromiseDaysBonus(_geniPrincipal, _promiseDays) + geniusSizeBonus(_geniPrincipal)) / SHARE_RATE
+     * @return rewardShares (geniusPrincipal + PromiseDaysBonus(_geniPrincipal, _promiseDays) + geniusSizeBonus(_geniPrincipal)) / _shareRate
      */
     function _calculateRewardShares(
         uint256 _geniPrincipal,
         uint256 _promiseDays
     ) public view returns (uint256 rewardShares) {
+        uint256 shareRate = _shareRate == 0 ? INITIAL_SHARE_RATE : _shareRate;
         rewardShares =
             ((_geniPrincipal +
                 _promiseDayBonus(_geniPrincipal, _promiseDays) +
                 _geniusSizeBonus(_geniPrincipal)) * GENIUS_PRECISION) /
-            (SHARE_RATE);
+            (shareRate);
     }
 
     /**
@@ -315,7 +316,8 @@ contract GeniusMock is ERC20, Utilities {
             principal: _geniPrincipal,
             promiseDays: _promiseDays,
             startDay: start,
-            shareRate: SHARE_RATE, // do we need this?
+            shareRate: _shareRate, // do we need this?
+            penaltyDelta: _penaltyCounter,
             rewardShares: rewardShares,
             auctioned: false,
             exodus: false
@@ -490,7 +492,8 @@ contract GeniusMock is ERC20, Utilities {
             principal: geniusPrincipal,
             promiseDays: _promiseDays,
             startDay: start,
-            shareRate: SHARE_RATE, // do we need this?
+            shareRate: _shareRate,
+            penaltyDelta: _penaltyCounter,
             rewardShares: rewardShares,
             auctioned: false,
             exodus: false
