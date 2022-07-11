@@ -9,7 +9,6 @@ const formatGenius = (amount) => {
 };
 
 describe("genius.sol - benevolence, exodus tests", async () => {
-
   describe("benevolence", function () {
     let result;
     let mockResult;
@@ -29,7 +28,9 @@ describe("genius.sol - benevolence, exodus tests", async () => {
         await ethers.getSigners();
       // deploy token contract
 
-      genius = await (await ethers.getContractFactory("Genius")).deploy(originPrivileged.address, origin.address, legacyGenius.address);
+      genius = await (
+        await ethers.getContractFactory("Genius")
+      ).deploy(originPrivileged.address, origin.address, legacyGenius.address);
     });
 
     it("proofOfBenevolence burns tokens and adds to _burnedSupply", async () => {
