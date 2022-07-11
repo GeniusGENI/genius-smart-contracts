@@ -7,7 +7,7 @@ This should be further optimized in terms of integer size, and bit packing.
 mapping(address => Miner[]) public minerStore;
 // Miner Data Struct
 struct Miner {
-    uint256 principle;
+    uint256 principal;
     uint16 promiseDays;
     uint256 promiseEndDay;
     uint256 rewardShares;

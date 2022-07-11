@@ -1,18 +1,7 @@
 require("@nomiclabs/hardhat-waffle");
 require("hardhat-prettier");
 require("hardhat-contract-sizer");
-
-
-// This is a sample Hardhat task. To learn how to create your own go to
-// https://hardhat.org/guides/create-task.html
-task("accounts", "Prints the list of accounts", async (taskArgs, hre) => {
-  const accounts = await hre.ethers.getSigners();
-
-  for (const account of accounts) {
-    console.log(account.address);
-  }
-});
-
+require("hardhat-gas-reporter");
 // You need to export an object to set up your config
 // Go to https://hardhat.org/config/ to learn more
 
@@ -24,6 +13,7 @@ task("accounts", "Prints the list of accounts", async (taskArgs, hre) => {
  */
 module.exports = {
   solidity: {
+<<<<<<< HEAD
     version:  "0.8.4",
     settings: {
       optimizer: {
@@ -39,4 +29,28 @@ module.exports = {
       }
     },
   },
+=======
+    compilers: [
+      {
+        version: "0.8.13",
+        settings: {
+          optimizer: {
+            enabled: true,
+            runs: 200,
+          },
+        },
+      }, 
+      {
+        version: "0.5.13",
+        settings: {
+          optimizer: {
+            enabled: true,
+            runs: 200,
+          },
+        },
+      }
+    ]
+  }
+  
+>>>>>>> 7efee77a7d5cef4b66d1e90e7c903f02b9505445
 };

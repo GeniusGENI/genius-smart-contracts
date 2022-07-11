@@ -33,6 +33,20 @@ describe("AuctionHouse", function () {
       );
 
     await geniusMock
+      .connect(bob)
+      .approve(
+        geniusMock.address,
+        ethers.utils.parseUnits((10000000).toString(), 9)
+      );
+
+    await geniusMock
+      .connect(charlie)
+      .approve(
+        geniusMock.address,
+        ethers.utils.parseUnits((10000000).toString(), 9)
+      );
+
+    await geniusMock
       .connect(alice)
       .newGeniusMiner(ethers.utils.parseUnits((10000).toString(), 9), 0, 90);
 
@@ -51,7 +65,14 @@ describe("AuctionHouse", function () {
       .connect(bob)
       .approve(
         auctionHouse.address,
-        ethers.utils.parseUnits((12000).toString(), 9)
+        ethers.utils.parseUnits((19000).toString(), 9)
+      );
+
+    await geniusMock
+      .connect(alice)
+      .approve(
+        auctionHouse.address,
+        ethers.utils.parseUnits((19000).toString(), 9)
       );
 
     await geniusMock
@@ -91,6 +112,57 @@ describe("AuctionHouse", function () {
       );
       expect(auction.active).to.equal(true);
       expect(auction.end).to.equal(0);
+    });
+  });
+  describe("getGeniusAuctionState", async () => {
+    it("Should locate a miner's auction after instantiation", async () => {
+      await geniusMock
+        .connect(alice)
+        .newGeniusMiner(ethers.utils.parseUnits((1).toString(), 9), 0, 90);
+
+      await geniusMock
+        .connect(bob)
+        .newGeniusMiner(ethers.utils.parseUnits((1).toString(), 9), 0, 90);
+
+      await geniusMock
+        .connect(charlie)
+        .newGeniusMiner(ethers.utils.parseUnits((1).toString(), 9), 0, 90);
+
+      await geniusMock
+        .connect(charlie)
+        .newGeniusMiner(ethers.utils.parseUnits((1).toString(), 9), 0, 90);
+
+      await auctionHouse.connect(alice).startGeniusAuction(1);
+      await auctionHouse.connect(bob).startGeniusAuction(0);
+      await expect(
+        auctionHouse.connect(bob).startGeniusAuction(1)
+      ).to.be.revertedWith(
+        "panic code 0x32 (Array accessed at an out-of-bounds or negative index)"
+      );
+      await auctionHouse.connect(charlie).startGeniusAuction(0);
+      await auctionHouse.connect(charlie).startGeniusAuction(1);
+
+      const aliceAuction = await auctionHouse.getGeniusAuctionState(
+        alice.address,
+        1
+      );
+      const bobAuction = await auctionHouse.getGeniusAuctionState(
+        bob.address,
+        0
+      );
+      const charlieAuction = await auctionHouse.getGeniusAuctionState(
+        charlie.address,
+        1
+      );
+
+      const emptyAuction = await auctionHouse.getGeniusAuctionState(
+        charlie.address,
+        5
+      );
+      expect(aliceAuction.active).to.equal(true);
+      expect(bobAuction.active).to.equal(true);
+      expect(charlieAuction.active).to.equal(true);
+      expect(emptyAuction.active).to.equal(false);
     });
   });
   describe("auctionBid", async () => {
@@ -163,10 +235,6 @@ describe("AuctionHouse", function () {
           ethers.utils.parseUnits((10000).toString(), 9)
         );
 
-      expect(
-        await geniusMock.balanceOf("0x000000000000000000000000000000000000dEaD")
-      ).to.equal(ethers.utils.parseUnits((10000).toString(), 9));
-
       const auction = await auctionHouse.getGeniusAuction(alice.address, 0);
 
       expect(auction.highestBidder).to.equal(bob.address);
@@ -186,14 +254,6 @@ describe("AuctionHouse", function () {
           0,
           ethers.utils.parseUnits((10000).toString(), 9)
         );
-
-      /*
-      const auction = await auctionHouse.getGeniusAuction(alice.address, 0);
-      const latestBlock = await hre.ethers.provider.getBlock("latest");
-
-      console.log(auction.end - latestBlock.timestamp);
-      */
-
       const auction = await auctionHouse.getGeniusAuction(alice.address, 0);
 
       // 4 minutes before the end of the auction
@@ -305,7 +365,7 @@ describe("AuctionHouse", function () {
       */
 
       // 240000104721359549995 ---> initial total supply + seller amount (3819660112501) + bobs's bid amount (901699437494)
-      expect(await geniusMock.totalSupply()).to.equal("240000104721359549995");
+      expect(await geniusMock.totalSupply()).to.equal("240000094721359549995");
     });
   });
 });

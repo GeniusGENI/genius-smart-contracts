@@ -40,11 +40,11 @@ interface IMiner {
 }
 
 contract GeniusAuctionHouse {
-    uint256 internal constant PHI_NPOW_5 = 90169943749474240000;
-    uint256 internal constant PHI_NPOW_2 = 381966011250105150000;
-    uint256 internal constant PHI_NPOW_3 = 236067977499789700000;
-    uint256 internal constant PHI_NPOW_4 = 145898033750315460000;
-    uint256 internal constant PHI_NPOW_1 = 618033988749894900000;
+    uint256 internal constant PHI_NPOW_1 = 618033988749894848204;
+    uint256 internal constant PHI_NPOW_2 = 381966011250105151795;
+    uint256 internal constant PHI_NPOW_3 = 236067977499789696409;
+    uint256 internal constant PHI_NPOW_4 = 145898033750315455386;
+    uint256 internal constant PHI_NPOW_5 = 90169943749474241022;
 
     uint256 internal constant PHI_PRECISION = 1000000000000000000000;
 
@@ -211,15 +211,26 @@ contract GeniusAuctionHouse {
         return _auctionUserStore[owner][auctionIndex];
     }
 
+    // this needs to be tested
     function getGeniusAuctionState(address owner, uint256 minerIndex)
         external
         view
-        returns (bool)
+        returns (Auction memory)
     {
         Auction[] memory auctions = _auctionUserStore[owner];
         for (uint256 i; i < auctions.length; i++) {
-            if (auctions[i].minerIndex == minerIndex) return auctions[i].active;
+            if (auctions[i].minerIndex == minerIndex) return auctions[i];
         }
-        return false;
+
+        return
+            Auction({
+                active: false,
+                owner: address(0),
+                firstBid: 0,
+                highestBid: 0,
+                highestBidder: address(0),
+                end: 0,
+                minerIndex: 0
+            });
     }
 }
