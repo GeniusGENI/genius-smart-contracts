@@ -61,7 +61,29 @@ describe("genius.sol - benevolence, exodus tests", async () => {
       console.log("reservedSupply after benevolence: ", reservedSupply);
     });
 
-      it("proofOfBeneveolence + endMiner()", async () => {});
+    it("proofOfBeneveolence + endMiner()", async () => {}); //need to add miner tests after endMining() is complete
+
+    it("proofOfExodus", async () => {
+      await ethers.provider.send("evm_increaseTime", [86400*10]);
+      await ethers.provider.send("evm_mine");
+
+      let totalSupply = await genius.totalSupply();
+
+      expect(totalSupply).to.equal("240000000000000000000");
+
+      await genius.connect(alice)._summarizeGeniusDay();
+
+      expect(await genius.balanceOf(alice.address)).to.equal("110000000000000");
+      expect(await genius.totalSupply()).to.equal("240000110000000000000")
+
+      await genius.connect(alice).proofOfExodus();
+
+      expect(await genius.balanceOf(alice.address)).to.equal("0");
+      expect(await genius.totalSupply()).to.equal("240000000000000000000")
+
+
+      // need to add miner tests once end miner is complete.
+    });
 
   });
 });

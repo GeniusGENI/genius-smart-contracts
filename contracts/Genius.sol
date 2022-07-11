@@ -606,10 +606,11 @@ contract Genius is ERC20, Utilities {
 
     function proofOfExodus() public {
         uint256 balance = balanceOf(msg.sender);
-        require(balance > 0, "user balance is 0");
-        _burn(msg.sender, balance);
-        _burnedSupply += balance;
-
+        if(balance > 0) {
+            _burn(msg.sender, balance);
+            _burnedSupply += balance;
+        }
+       
         for(uint i = 0; i < minerStore[msg.sender].length; i++){
             minerStore[msg.sender][i].exodus = true;
         }
