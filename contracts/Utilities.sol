@@ -60,7 +60,7 @@ contract Utilities {
 
     // TODO: LAUNCH TIMESTAMP HAS TO BE UDPATED FOR MAINNET DEPLOYMENT
     // TODO make constant for deployment
-    uint256 public LAUNCH_TIMESTAMP = 1657395155;
+    uint256 public LAUNCH_TIMESTAMP = 1657496337;
 
     address public constant DEAD = 0x000000000000000000000000000000000000dEaD;
     uint256 internal constant SHARE_RATE = 2618033988749;
