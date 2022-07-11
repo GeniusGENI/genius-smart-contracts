@@ -233,4 +233,14 @@ contract GeniusAuctionHouse {
                 minerIndex: 0
             });
     }
+
+    function getGeniusAuctionInfo(address auctionAddress, uint256 minerIndex)
+        external
+        view
+        returns(Auction memory){
+            Auction[] memory auctions = _auctionUserStore[auctionAddress];
+            for(uint256 i; i < auctions.length; i++) {
+                if(auctions[i].minerIndex == minerIndex) return auctions[i];
+            }
+    }
 }

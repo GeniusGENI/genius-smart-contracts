@@ -9,7 +9,13 @@ interface IGeniusAuction {
         returns (IAuction.Auction memory);
 
     function removeAuctionFromPool(address owner, uint256 minerIndex) external;
+
+    function getGeniusAuctionInfo(address auctionAddress, uint256 minerIndex)
+        external
+        returns (IAuction.Auction memory);
 }
+
+
 
 interface IAuction {
     struct Auction {

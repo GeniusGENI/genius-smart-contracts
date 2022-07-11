@@ -1125,7 +1125,7 @@ contract Genius is ERC20, Utilities {
         @notice @dev Jose this will not run at the moment, need to get this integrated, the "getGeniusAuction" isn't "defined"
                      Moving on to tests because I can't fix this until you see it
          */
-       Auction memory localAuction = _auctionHouse.getGeniusAuction(minerAddress, minerId);
+       Utilities.Auction memory localAuction = _auctionHouse.getGeniusAuctionInfo(minerAddress, minerId);
 
         //checking if miner is under auction and removing from Auction Pool if zero bids
         //removeMinerFromAuctionPool is a dummy function at the moment, what does this actually involve?
