@@ -212,7 +212,20 @@ contract GeniusAuctionHouse {
         return _auctionUserStore[owner][auctionIndex];
     }
 
-    // this needs to be tested
+    // TODO test
+    // TODO discuss: should we also remove from user's auctions?
+    function removeAuctionFromPool(address owner, uint256 minerIndex) external {
+        require(msg.sender == owner, "Unauthorized");
+        uint256 auctionIndex;
+
+        for (uint256 i; i < _auctionPool.length; i++) {
+            if (_auctionPool[i].minerIndex == minerIndex) auctionIndex = i;
+        }
+
+        _auctionPool[auctionIndex] = _auctionPool[_auctionPool.length - 1];
+        _auctionPool.pop();
+    }
+
     function getGeniusAuctionState(address owner, uint256 minerIndex)
         external
         view

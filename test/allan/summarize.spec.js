@@ -58,9 +58,9 @@ describe("genius.sol - summary tests", async () => {
     it("should provide correct results for summarizeGeniusDay()", async () => {
       await genius._summarizeGeniusDay();
 
-      let shareRate = await genius._shareRate();
+      let shareRate = await genius.shareRate();
 
-      console.log("_shareRate: ", shareRate);
+      console.log("shareRate: ", shareRate);
 
       _geniusDay = await genius._geniusDay();
 
@@ -76,12 +76,12 @@ describe("genius.sol - summary tests", async () => {
 
       await genius._summarizeGeniusDay();
 
-      shareRate = await genius._shareRate();
+      shareRate = await genius.shareRate();
       reservedSupply = await genius._reservedSupply();
       _geniusDay = await genius._geniusDay();
       let burnedSupply = await genius._burnedSupply();
 
-      console.log("_shareRate after day 1 :", shareRate);
+      console.log("shareRate after day 1 :", shareRate);
       console.log("reservedSupply after day 1: ", reservedSupply);
       console.log("_burnedSupply after day 1: ", burnedSupply);
       console.log("_geniusDay after day 1 : ", _geniusDay);

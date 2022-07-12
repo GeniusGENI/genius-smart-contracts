@@ -91,7 +91,7 @@ contract Utilities {
     uint256 public _penaltyCounter;
     // TODO daily penalties are a calculated value depending on the miner.
     uint256 public _dailyPenalties;
-    uint256 public _shareRate;
+    uint256 public shareRate;
 
     address public _auctionAddress;
     IGeniusAuction _auctionHouse;
