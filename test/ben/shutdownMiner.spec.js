@@ -1,26 +1,81 @@
+const { use, expect } = require("chai");
 const { ethers } = require("hardhat");
-const { expect } = require("chai");
+const { solidity } = require("ethereum-waffle");
 
-describe("mintSummary", function () {
-  let geniusMock, alice, bob;
+use(solidity);
 
-  beforeEach(async function () {
-    [deployer, alice, bob] = await ethers.getSigners();
+const formatGenius = (amount) => {
+  return Number(ethers.utils.formatUnits(amount, 9));
+};
 
-    const latestBlock = await hre.ethers.provider.getBlock("latest");
+describe("genius.sol - shutDownMiner()", async () => {
 
-    geniusMock = await ethers.getContractFactory("GeniusMock");
-    geniusMock = await geniusMock.deploy(
-      deployer.address,
-      deployer.address,
-      deployer.address,
-      deployer.address,
-      latestBlock.timestamp
-    );
-  });
-  describe("shutdownMiner", async () => {
-    // multiplier = 1000
-    it("", async () => {
-      expect(await geniusMock._geniusBonusMultiplier(1)).to.equal(10000)
-    });
+    describe("shutDownMiner()", function () {
+        let deployer;
+        let genius;
+        let geniusMock;
+        let alice;
+        let bob;
+        let origin;
+        let legacyGenius;
+        let originPrivileged;
+        let sally;
+    
+        it("deploys contracts", async () => {
+          [deployer, alice, origin, originPrivileged, bob, sally] =
+            await ethers.getSigners();
+          // deploy token contract
+    
+          legacyGenius = await (
+            await ethers.getContractFactory("LegacyGenius")
+          ).deploy();
+
+          genius = await (
+            await ethers.getContractFactory("Genius")
+          ).deploy(originPrivileged.address, origin.address, legacyGenius.address);
+
+         
+          await ethers.provider.send("evm_increaseTime", [86400]);
+          await ethers.provider.send("evm_mine");
+          await genius.connect(alice)._summarizeGeniusDay();
+        });
+    
+        it("Should create and store the new miner correctly", async () => {
+          await legacyGenius.approve(
+            genius.address,
+            ethers.utils.parseUnits((100000).toString(), 18)
+          );
+      
+          await genius.mintGeniusMiner(
+            ethers.utils.parseUnits((100000).toString(), 18),
+            500
+          );
+      
+          const miner = await genius.getGeniusMiners(deployer.address);
+          console.log(miner);
+      
+          expect(formatGenius(miner[0].rewardShares)).to.equal(51.291151527);
+          expect(formatGenius(miner[0].principal)).to.equal(100000);
+          // TODO start day correct?
+          expect(miner[0].promiseDays).to.equal(500);
+        });
+         // multiplier = 1000
+        it("shoudl do something", async () => {
+          expect(await genius._geniusBonusMultiplier(1)).to.equal(10000);
+        });
+
+        it("shutDownMiner()", async () => {
+          await ethers.provider.send("evm_increaseTime", [86400*769]);
+          await ethers.provider.send("evm_mine");
+
+          let options = { gasPrice: 1000000000, gasLimit: 8000000, nonce: 4, value: 0 };
+          await genius.shutdownMiner(deployer.address, 0, options)
+        });
+      });
+
+  
 });
+
+ 
+   
+

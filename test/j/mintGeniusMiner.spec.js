@@ -61,6 +61,7 @@ describe("newGeniusMiner", async () => {
     );
 
     const miner = await geniusMock.getGeniusMiners(deployer.address);
+    console.log(miner);
 
     expect(formatGenius(miner[0].rewardShares)).to.equal(51.291151527);
     expect(formatGenius(miner[0].principal)).to.equal(100000);

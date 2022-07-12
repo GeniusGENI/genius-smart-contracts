@@ -755,9 +755,11 @@ contract Genius is ERC20, Utilities {
         uint256 _geniPrincipal,
         uint256 _promiseDays
     ) internal pure returns (uint256 rewardShares) {
-        rewardShares = ((_geniPrincipal +
-            _promiseDayBonus(_geniPrincipal, _promiseDays) +
-            _genitoSizeBonus(_geniPrincipal)) / SHARE_RATE); //TODO this should be _shareRate
+        rewardShares =
+            ((_geniPrincipal +
+                _promiseDayBonus(_geniPrincipal, _promiseDays) +
+                _genitoSizeBonus(_geniPrincipal)) * GENIUS_PRECISION) /
+            (SHARE_RATE);
     }
 
     /**
@@ -1140,23 +1142,23 @@ contract Genius is ERC20, Utilities {
 
     // TODO make inline
 
-    function returnSmaller(uint256 one, uint256 two) public returns (uint256) {
-        uint256 valueToReturn = one <= two ? one : two;
-        return valueToReturn;
-    }
+    // function returnSmaller(uint256 one, uint256 two) public returns (uint256) {
+    //     uint256 valueToReturn = one <= two ? one : two;
+    //     return valueToReturn;
+    // }
 
-    function returnBigger(uint256 one, uint256 two) public returns (uint256) {
-        uint256 valueToReturn = one >= two ? one : two;
-        return valueToReturn;
-    }
+    // function returnBigger(uint256 one, uint256 two) public returns (uint256) {
+    //     uint256 valueToReturn = one >= two ? one : two;
+    //     return valueToReturn;
+    // }
 
-    function ceil(uint256 a, uint256 m) public returns (uint256) {
-        return ((a + m - 1) / m) * m;
-    }
+    // function ceil(uint256 a, uint256 m) public returns (uint256) {
+    //     return ((a + m - 1) / m) * m;
+    // }
 
-    function floor(uint256 a, uint256 m) public returns (uint256) {
-        return ((a - m + 1) / m) * m;
-    }
+    // function floor(uint256 a, uint256 m) public returns (uint256) {
+    //     return ((a - m + 1) / m) * m;
+    // }
 
 
     //to need to calculate
@@ -1249,7 +1251,7 @@ contract Genius is ERC20, Utilities {
 
 
         //setting executor rewards to remaining late fees
-        executorRewards = remainingLateFees * PHI_NPOW_3;
+        executorRewards = remainingLateFees * PHI_NPOW_3 / PHI_PRECISION;
 
         //sending reward to executor of the call and emitting event
         ERC20(address(this)).transfer(msg.sender, executorRewards);
@@ -1262,11 +1264,12 @@ contract Genius is ERC20, Utilities {
 
 
     function calculateMinerFinalRewards(address minerAddress, uint256 minerId)
-        public
+        public 
+        view
         returns (uint256 MFR)
     {
         //placeholder calculations until MFR specs are added
-        uint256 MFR = _minerStore[minerAddress][minerId].principal * 2;
+        MFR = _minerStore[minerAddress][minerId].principal * 2;
     }
 
 
