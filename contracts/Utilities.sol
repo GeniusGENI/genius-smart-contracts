@@ -63,7 +63,7 @@ contract Utilities {
     uint256 public LAUNCH_TIMESTAMP = 1657496337;
 
     address public constant DEAD = 0x000000000000000000000000000000000000dEaD;
-    uint256 internal constant SHARE_RATE = 2618033988749;
+    uint256 internal constant INITIAL_SHARE_RATE = 2618033988749;
 
     // 10 ** 9
     uint256 internal constant GENIUS_PRECISION = 1000000000;
@@ -91,7 +91,7 @@ contract Utilities {
     uint256 public _penaltyCounter;
     // TODO daily penalties are a calculated value depending on the miner.
     uint256 public _dailyPenalties;
-    uint256 public _shareRate;
+    uint256 public shareRate;
 
     address public _auctionAddress;
     IGeniusAuction _auctionHouse;
@@ -116,18 +116,18 @@ contract Utilities {
         public genius100DaySummaryStore;
     mapping(uint256 => Genius1000DaySummaryStore)
         public genius1000DaySummaryStore;
-    MintSummary public _mintSummary =
+    MintSummary public mintSummary =
         MintSummary({
-            periodStart: 0,
-            periodEnd: 0,
-            maxBurnableLegacy: 0,
-            bonusMultiplier: 0,
+            periodStart: 1,
+            periodEnd: 4,
+            maxBurnableLegacy: 35000000 * 10**18,
+            bonusMultiplier: 10000,
             actualBurned: 0,
             bonusLostForever: 0
         });
 
     uint256 public _oaMintableBalanace;
-    uint256 public _oaLegacyGeniusMintableBalance;
+    uint256 public oaLegacyGeniusMintableBalance;
 
     /* ~ DATA STRUCTS ~ */
     // TODO daily penalties are a calculated value depending on the miner.
@@ -139,6 +139,7 @@ contract Utilities {
         uint256 rewardShares;
         uint256 startDay;
         uint256 lemClaimDay;
+        uint256 penaltyDelta;
         //for Policy below, true == advanced, false (default) == simple
         bool policy;
         bool auctioned;
