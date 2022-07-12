@@ -417,11 +417,21 @@ contract Genius is ERC20, Utilities {
         summary = genius10DaySummaryStore[period];
     }
 
-    function get100DaySummary(uint256 period) public view returns (Genius100DaySummaryStore memory summary) { //TODO temporary getter remove this
+    function get100DaySummary(uint256 period)
+        public
+        view
+        returns (Genius100DaySummaryStore memory summary)
+    {
+        //TODO temporary getter remove this
         summary = genius100DaySummaryStore[period];
     }
 
-    function get1000DaySummary(uint256 period) public view returns (Genius1000DaySummaryStore memory summary) { //TODO temporary getter remove this
+    function get1000DaySummary(uint256 period)
+        public
+        view
+        returns (Genius1000DaySummaryStore memory summary)
+    {
+        //TODO temporary getter remove this
         summary = genius1000DaySummaryStore[period];
     }
 
@@ -878,12 +888,12 @@ contract Genius is ERC20, Utilities {
 
     function proofOfExodus() public {
         uint256 balance = balanceOf(msg.sender);
-        if(balance > 0) {
+        if (balance > 0) {
             _burn(msg.sender, balance);
             _burnedSupply += balance;
         }
-       
-        for(uint i = 0; i < minerStore[msg.sender].length; i++){
+
+        for (uint256 i = 0; i < minerStore[msg.sender].length; i++) {
             minerStore[msg.sender][i].exodus = true;
         }
     }

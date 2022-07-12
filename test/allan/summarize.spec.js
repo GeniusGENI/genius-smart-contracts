@@ -416,8 +416,7 @@ describe("genius.sol - summary tests", async () => {
 
       let summary1000days = await genius.get1000DaySummary(0);
       console.log("1000 day summary period 0: ", summary1000days);
-        
-      });
+    });
   });
 
   describe("summary edge cases", function () {
