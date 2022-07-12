@@ -62,6 +62,7 @@ contract Utilities {
 
     // TODO: LAUNCH TIMESTAMP HAS TO BE UDPATED FOR MAINNET DEPLOYMENT
     // TODO make constant for deployment
+    // July 12th 2022 00:00:00 UTC
     uint256 public LAUNCH_TIMESTAMP = 1657584000;
 
     address public constant DEAD = 0x000000000000000000000000000000000000dEaD;
