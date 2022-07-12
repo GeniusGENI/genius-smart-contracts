@@ -64,7 +64,7 @@ describe("newGeniusMiner", async () => {
     console.log(miner);
 
     expect(formatGenius(miner[0].rewardShares)).to.equal(51.291151527);
-    expect(formatGenius(miner[0].principal)).to.equal(100000);
+    expect(formatGenius(miner[0].principal)).to.equal(86440000);
     // TODO start day correct?
     expect(miner[0].promiseDays).to.equal(500);
   });
