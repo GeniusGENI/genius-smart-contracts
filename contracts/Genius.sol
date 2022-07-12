@@ -504,7 +504,7 @@ contract Genius is ERC20, Utilities {
         // TODO Discuss: Miner PPS must have a precision of 12 decimal places.
         uint256 rewardShares = minerPPS * miner.rewardShares;
 
-        uint256 penaltyMultiplier = _penaltyMultilpier(miner.penaltyDelta);
+        uint256 penaltyMultiplier = _penaltyMultiplier(miner.penaltyDelta);
 
         uint256 penalties;
 
@@ -737,7 +737,7 @@ contract Genius is ERC20, Utilities {
         TODO Discuss miner penalty delta ?
         MAX(0, (global) Penalty Counter -    Miner Penalty Delta) * φ^-5 + 1
     */
-    function _penaltyMultilpier(uint256 minerPenaltyDelta)
+    function _penaltyMultiplier(uint256 minerPenaltyDelta)
         internal
         view
         returns (uint256)
