@@ -1022,7 +1022,7 @@ contract Genius is ERC20, Utilities {
     function claimLostMintBonus() external {
         require(msg.sender == _originAddressPrivileged, "Unauthorized");
         require(_currentGeniusDay() > 33, "Too Soon");
-        _mint(_originAddress, _oaLegacyGeniusMintableBalance);
+        _mint(_originAddress, oaLegacyGeniusMintableBalance);
     }
 
     /**
@@ -1033,51 +1033,47 @@ contract Genius is ERC20, Utilities {
         uint256 _legacyGenius,
         uint256 _mintedGenius
     ) internal returns (uint256) {
-        MintSummary storage mintSummary = _mintSummary;
+        MintSummary storage summary = mintSummary;
 
         // check max burnable out of bounds condition
         uint256 legacyGenius = _legacyGenius;
         uint256 mintedGenius = _mintedGenius;
-        if (
-            _legacyGenius + _mintSummary.actualBurned >
-            _mintSummary.maxBurnableLegacy
-        ) {
+        if (_legacyGenius + summary.actualBurned > summary.maxBurnableLegacy) {
             // threshold exceeded, take the difference and set the above values
             legacyGenius =
                 _legacyGenius +
-                _mintSummary.actualBurned -
-                _mintSummary.maxBurnableLegacy;
+                summary.actualBurned -
+                summary.maxBurnableLegacy;
             mintedGenius = legacyGenius / GENIUS_PRECISION;
         }
 
         if (
-            (mintSummary.periodStart <= _currentDay &&
-                _currentDay <= mintSummary.periodEnd) ||
-            mintSummary.periodEnd == 0
+            (summary.periodStart <= _currentDay &&
+                _currentDay <= summary.periodEnd) || summary.periodEnd == 0
         ) {
             // TODO what else should be done here?
-            mintSummary.actualBurned += legacyGenius;
-            return mintedGenius * mintSummary.bonusMultiplier;
+            summary.actualBurned += legacyGenius;
+            return mintedGenius * summary.bonusMultiplier;
         }
 
         // after day 33, we are done with the logic below.
         if (_currentDay >= 33) {
-            mintSummary.periodEnd = 0;
-            mintSummary.bonusMultiplier = 169;
+            summary.periodEnd = 0;
+            summary.bonusMultiplier = 169;
             return 169 * mintedGenius;
         }
         // at this point, the current day falls outside of the current periods range, so the mint summary store must be updated.
-        uint256 nextMultiplier = _geniusBonusMultiplier(mintSummary.periodEnd);
+        uint256 nextMultiplier = _geniusBonusMultiplier(summary.periodEnd);
         /**
             @notice bonusLostForever = oaMintableBalance for this period
             @dev bonusLostForever = Bonus Multiplier - Next Multiplier) * (Max Burnable - Actual Burned) / 10^9
          */
-        uint256 bonusLostForever = mintSummary.bonusMultiplier -
+        uint256 bonusLostForever = summary.bonusMultiplier -
             nextMultiplier *
-            (((mintSummary.maxBurnableLegacy - mintSummary.actualBurned) /
+            (((summary.maxBurnableLegacy - summary.actualBurned) /
                 GENIUS_PRECISION) * 10);
 
-        _oaLegacyGeniusMintableBalance += bonusLostForever;
+        oaLegacyGeniusMintableBalance += bonusLostForever;
 
         /**
             @notice emit record of old summary
@@ -1087,11 +1083,10 @@ contract Genius is ERC20, Utilities {
         /**
          *@dev construct new summary and set it to the current mint summary and update values
          */
-        _mintSummary = MintSummary({
-            periodStart: _mintSummary.periodEnd + 1,
-            periodEnd: _mintSummary.periodEnd + 4,
-            maxBurnableLegacy: _mintSummary.maxBurnableLegacy -
-                _mintSummary.actualBurned,
+        mintSummary = MintSummary({
+            periodStart: summary.periodEnd + 1,
+            periodEnd: summary.periodEnd + 4,
+            maxBurnableLegacy: summary.maxBurnableLegacy - summary.actualBurned,
             bonusMultiplier: nextMultiplier,
             actualBurned: legacyGenius,
             bonusLostForever: 0
@@ -1140,13 +1135,12 @@ contract Genius is ERC20, Utilities {
         // Truncate legacy genius (10^18 p) to genius (10^9 p)
         uint256 geniusPrincipal = _legacyGeni / GENIUS_PRECISION;
 
-        /*
         uint256 geniusTotal = _updateMintSummary(
             geniusDay,
             _legacyGeni,
             geniusPrincipal
         );
-        */
+
         uint256 rewardShares = _calculateRewardShares(
             geniusPrincipal,
             _promiseDays
@@ -1157,7 +1151,7 @@ contract Genius is ERC20, Utilities {
         Miner memory miner = Miner({
             lemClaimDay: 0,
             policy: true,
-            principal: geniusPrincipal,
+            principal: geniusTotal,
             promiseDays: _promiseDays,
             startDay: start,
             shareRate: shareRate, // do we need this?
@@ -1173,6 +1167,8 @@ contract Genius is ERC20, Utilities {
 
         // TODO: check if this is correct for this for mint miner func
         _burnedSupply += geniusPrincipal;
+
+        emit NewGeniusMiner(msg.sender, geniusPrincipal);
     }
 
     /*
