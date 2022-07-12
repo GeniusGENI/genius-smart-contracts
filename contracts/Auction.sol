@@ -35,6 +35,7 @@ interface IMiner {
         uint256 rewardShares;
         uint256 startDay;
         uint256 lemClaimDay;
+        uint256 penaltyDelta;
         //for Policy below, true == advanced, false (default) == simple
         bool policy;
         bool auctioned;
@@ -147,7 +148,7 @@ contract GeniusAuctionHouse {
 
         if (auction.end != 0) {
             require(auction.end > block.timestamp, "Auction ended");
-            // first bid
+
             _geniusContract.handleAuctionOutBid(
                 auction.highestBidder,
                 auction.firstBid
@@ -203,6 +204,14 @@ contract GeniusAuctionHouse {
             oaAmount,
             burnedAmount
         );
+        uint256 index;
+        // remove old auction from live auction pool
+        for (uint256 i; i < _auctionPool.length; i++) {
+            if (_auctionPool[i].minerIndex == auction.minerIndex) index = i;
+        }
+
+        _auctionPool[index] = _auctionPool[_auctionPool.length - 1];
+        _auctionPool.pop();
     }
 
     function getGeniusAuction(address owner, uint256 auctionIndex)
@@ -213,7 +222,20 @@ contract GeniusAuctionHouse {
         return _auctionUserStore[owner][auctionIndex];
     }
 
-    // this needs to be tested
+    // TODO test
+    // TODO discuss: should we also remove from user's auctions?
+    function removeAuctionFromPool(address owner, uint256 minerIndex) external {
+        require(msg.sender == owner, "Unauthorized");
+        uint256 auctionIndex;
+
+        for (uint256 i; i < _auctionPool.length; i++) {
+            if (_auctionPool[i].minerIndex == minerIndex) auctionIndex = i;
+        }
+
+        _auctionPool[auctionIndex] = _auctionPool[_auctionPool.length - 1];
+        _auctionPool.pop();
+    }
+
     function getGeniusAuctionState(address owner, uint256 minerIndex)
         external
         view

@@ -73,8 +73,10 @@ contract Genius is ERC20, Utilities {
         miner.startDay = 0; // inactive
         // accounting
         _oaMintableBalanace += oaAmount;
-        _penaltyCounter += penaltyAmount;
+        _dailyPenalties += penaltyAmount;
         _burnedSupply = _burnedSupply + burnAmount - sellerAmount;
+
+        _penaltyCounter += _incPenaltyCounter();
 
         _mint(prevOwner, sellerAmount);
     }
@@ -193,7 +195,8 @@ contract Genius is ERC20, Utilities {
                         summaryRewardAmount = SUMMARY_REWARD;
                     }
 
-                    uint256 newInflation = ((_reservedSupply() * GENIUS_RATIO) / PHI_PRECISION) - summaryRewardAmount;
+                    uint256 newInflation = ((_reservedSupply() * GENIUS_RATIO) /
+                        PHI_PRECISION) - summaryRewardAmount;
                     burnedSupply += newInflation;
 
                     _mint(msg.sender, summaryRewardAmount);
@@ -231,7 +234,7 @@ contract Genius is ERC20, Utilities {
                 _simpleShares += _simpleSharesNext;
                 _simpleSharesNext = 0;
             }
-            _shareRate += shareRateInc; // now we store everything
+            shareRate += shareRateInc; // now we store everything
             _burnedSupply = burnedSupply;
             _geniusDay = currentGeniusDay;
             return currentGeniusDay;
@@ -362,8 +365,11 @@ contract Genius is ERC20, Utilities {
         uint256 totalSimplePayPerShare;
         uint256 totalAdvPayPerShare;
         for (uint256 i = 0; i < 10; i++) {
-            totalSimplePayPerShare += genius10DaySummaryStore[summaryPeriod10Days].simplePayoutPerShare;
-            totalAdvPayPerShare += genius10DaySummaryStore[summaryPeriod10Days].advPayoutPerShare;
+            totalSimplePayPerShare += genius10DaySummaryStore[
+                summaryPeriod10Days
+            ].simplePayoutPerShare;
+            totalAdvPayPerShare += genius10DaySummaryStore[summaryPeriod10Days]
+                .advPayoutPerShare;
             summaryPeriod10Days += 1;
         }
         genius100DaySummaryStore[period]
@@ -413,11 +419,21 @@ contract Genius is ERC20, Utilities {
         summary = genius10DaySummaryStore[period];
     }
 
-    function get100DaySummary(uint256 period) public view returns (Genius100DaySummaryStore memory summary) { //TODO temporary getter remove this
+    function get100DaySummary(uint256 period)
+        public
+        view
+        returns (Genius100DaySummaryStore memory summary)
+    {
+        //TODO temporary getter remove this
         summary = genius100DaySummaryStore[period];
     }
 
-    function get1000DaySummary(uint256 period) public view returns (Genius1000DaySummaryStore memory summary) { //TODO temporary getter remove this
+    function get1000DaySummary(uint256 period)
+        public
+        view
+        returns (Genius1000DaySummaryStore memory summary)
+    {
+        //TODO temporary getter remove this
         summary = genius1000DaySummaryStore[period];
     }
 
@@ -444,17 +460,27 @@ contract Genius is ERC20, Utilities {
         Miner storage miner = _minerStore[owner][minerIndex];
 
         uint256 promiseEndDay = miner.startDay + miner.promiseDays;
+
         uint256 currentGeniusDay = _currentGeniusDay();
-        uint256 daysServed = promiseEndDay <= currentGeniusDay
-            ? promiseEndDay
+        require(currentGeniusDay > 0, "Too Soon");
+
+        uint256 daysServed = promiseEndDay - miner.startDay <= currentGeniusDay
+            ? promiseEndDay - miner.startDay
             : currentGeniusDay;
 
         /**
         Note: if a day was just summarized, then we can save on gas by NOT reading the last day/period record 
         (if the last day/period is within the miner's Promise Period)
         TODO how do we know if a day was just summarized?
-
         */
+        GeniusDaySummaryStore memory summary = _geniusDaySummaryStore[
+            currentGeniusDay
+        ];
+
+        if (summary.newInflation == 0) {
+            // current day has not been summarized
+            _summarizeGeniusDay();
+        }
 
         if (miner.policy && daysServed < 180) {
             revert("Advanced: Too few days");
@@ -464,7 +490,7 @@ contract Genius is ERC20, Utilities {
             IAuction.Auction memory auction = _auctionHouse
                 .getGeniusAuctionState(owner, minerIndex);
             if (auction.highestBid > 0) {
-                revert("Under auction");
+                revert("Auctioned");
             } else {
                 // TODO implement & test
                 _auctionHouse.removeAuctionFromPool(owner, minerIndex);
@@ -480,13 +506,16 @@ contract Genius is ERC20, Utilities {
         // TODO Discuss: Miner PPS must have a precision of 12 decimal places.
         uint256 rewardShares = minerPPS * miner.rewardShares;
 
-        uint256 penaltyMultiplier = _penaltyMultilpier();
+        uint256 penaltyMultiplier = _penaltyMultiplier(miner.penaltyDelta);
 
         uint256 penalties;
 
         if (daysServed < miner.promiseDays) {
             if (!miner.policy) {
                 // simple
+                /**
+                    @notice return is in genitos (10^9)
+                 */
                 uint256 blackOutPeriod = _blackOutPeriod(penaltyMultiplier);
                 uint256 blackOutDays = _blackOutDays(
                     miner.promiseDays,
@@ -497,7 +526,7 @@ contract Genius is ERC20, Utilities {
                     daysServed < blackOutDays ||
                     daysServed >= miner.promiseDays - blackOutDays
                 ) {
-                    revert("Simple: Blackout Days");
+                    revert("Blackout Days");
                 }
 
                 // MIN(Rewards, Promise Days / φ / Days Served * Rewards
@@ -514,9 +543,10 @@ contract Genius is ERC20, Utilities {
                     rewardShares
                 );
             }
-            // TODO increase global penalty counter ?
+
+            _penaltyCounter += _incPenaltyCounter();
         } else if (currentGeniusDay >= promiseEndDay + 7) {
-            penalties = _minerLateFees(
+            penalties = _lateEndPenalties(
                 miner.principal,
                 rewardShares,
                 miner.policy,
@@ -525,37 +555,38 @@ contract Genius is ERC20, Utilities {
             );
         }
 
-        /**
-         * @notice penalty redistribution should happen here
-         */
+        uint256 payout = _endMinerPayout(
+            miner.principal,
+            rewardShares,
+            penalties
+        );
 
-        int256 payout = int256(miner.principal) +
-            int256(rewardShares) -
-            int256(penalties);
-
-        if (payout > 0 && !benevolence) _mint(owner, uint256(payout));
+        if (payout > 0 && !benevolence) _mint(owner, payout);
 
         if (miner.lemClaimDay == 0) {
             // TODO discuss: both are affected regardless of mining policy?
             _simpleShares -= rewardShares;
             _advShares -= rewardShares;
         } else {
-            penalties = _penaltiesLEM(
+            penalties = _penaltiesLem(
                 currentGeniusDay,
                 promiseEndDay,
                 miner.principal,
+                penalties,
                 miner.policy
             );
         }
 
-        /**
-            * @notice  update share rate should happen here
+        uint256 payoutPenalties = _penaltyRedistribution(penalties);
 
-        if (payout > miner.principal) {
-
-            // TODO discuss: update share rate
+        if (payoutPenalties > miner.principal) {
+            // update shares
+            _updateShareRate(payoutPenalties, miner.promiseDays);
         }
-        */
+    }
+
+    function _incPenaltyCounter() internal returns (uint256) {
+        return 1;
     }
 
     function _minerTotalPPS(
@@ -619,18 +650,11 @@ contract Genius is ERC20, Utilities {
         if (!policy && summary.simpleShares == 0) return 0;
         if (policy && summary.advShares == 0) return 0;
 
-        uint256 dailyIncentive;
-
-        if (iDay % 10 == 0) dailyIncentive = 20000000000000;
-        if (iDay % 100 == 0) dailyIncentive = 30000000000000;
-        if (iDay % 1000 == 0) dailyIncentive = 40000000000000;
-        else dailyIncentive = 10000000000000;
-
         uint256 payout;
 
         if (!policy) {
             if (summary.advShares == 0) {
-                payout = summary.newInflation - dailyIncentive;
+                payout = summary.newInflation;
                 return payout / summary.simpleShares;
             } else {
                 /**
@@ -642,8 +666,7 @@ contract Genius is ERC20, Utilities {
                     ? sharesRatio
                     : PHI_NPOW_3;
 
-                uint256 totalSimplePayout = cap *
-                    (summary.newInflation - dailyIncentive);
+                uint256 totalSimplePayout = cap * (summary.newInflation);
                 return totalSimplePayout / summary.simpleShares;
             }
         }
@@ -654,37 +677,120 @@ contract Genius is ERC20, Utilities {
 
         uint256 totalAdvPayout = summary.newInflation +
             summary.redistribution -
-            dailyIncentive -
             daySimplePayout;
         return totalAdvPayout / dayAdvPayout;
+    }
+
+    function _endMinerPayout(
+        uint256 principal,
+        uint256 rewardShares,
+        uint256 penalties
+    ) internal pure returns (uint256) {
+        int256 payout = int256(principal) +
+            int256(rewardShares) -
+            int256(penalties);
+
+        return payout > 0 ? uint256(payout) : 0;
+    }
+
+    /**
+        Miner Payout + 
+        MIN(
+            Miner Payout * φ^φ, 
+            Miner Payout * MIN(
+                                4444, 
+                                CEILING(Miner Promise Days * (1+φ^-3)) - 1) / 1456) + (Miner Payout * MIN(Miner Payout, φ/10 * 10^18) / 10^18))
+     */
+
+    function _updateShareRate(uint256 payout, uint256 promiseDays)
+        internal
+        returns (uint256)
+    {
+        uint256 innerMin = (PHI * 10**18) / (10 * PHI_PRECISION);
+        innerMin = payout > innerMin ? innerMin : payout;
+
+        innerMin = (payout * innerMin) / 10**18;
+
+        uint256 ciel = (promiseDays * (1 + PHI_NPOW_3) - 1) /
+            (1456 * PHI_PRECISION);
+
+        ciel = ((ciel + 1) - 1) * 1;
+
+        uint256 res = ciel + innerMin;
+
+        res = res > 4444 ? 4444 : res;
+
+        res = payout * res;
+
+        uint256 outterMin = (payout * PHI_POW_PHI) / PHI_PRECISION;
+
+        outterMin = res > outterMin ? outterMin : res;
+
+        uint256 newShareRate = payout + outterMin;
+
+        if (newShareRate > (2**72) - 1) {
+            shareRate = (2**72) - 1;
+        } else if (newShareRate > shareRate) {
+            shareRate = newShareRate;
+        }
     }
 
     /**
         TODO Discuss miner penalty delta ?
         MAX(0, (global) Penalty Counter -    Miner Penalty Delta) * φ^-5 + 1
     */
-    function _penaltyMultilpier() internal returns (uint256) {}
+    function _penaltyMultiplier(uint256 minerPenaltyDelta)
+        internal
+        view
+        returns (uint256)
+    {
+        int256 max = ((int256(_penaltyCounter) - int256(minerPenaltyDelta)) *
+            int256(PHI_NPOW_5)) /
+            int256(PHI_PRECISION) +
+            1;
+
+        return max > 0 ? uint256(max) : 0;
+    }
 
     /**
         Blackout Period = MAX(0.1, MIN(φ^-2, 0.1 * Penalty Multiplier / φ^3.5))
+        TODO test, inline
+        @notice return value is 10^9 base
     */
     function _blackOutPeriod(uint256 penaltyMultilpier)
         internal
+        pure
         returns (uint256)
-    {}
+    {
+        uint256 min = (penaltyMultilpier * PHI_PRECISION) /
+            (100000000 * PHI_NPOW_35);
+
+        min = PHI_NPOW_2 > min ? min : PHI_NPOW_2;
+
+        return 100000000 > min ? 100000000 : min;
+    }
 
     /**
         simple : MIN(Rewards, Promise Days / φ / Days Served * Rewards
+        TODO test, inline
+        @notice return value is 10^9 base
     */
 
     function _calculateSimplePenalties(
         uint256 rewards,
         uint256 promiseDays,
         uint256 daysServed
-    ) internal returns (uint256) {}
+    ) internal pure returns (uint256) {
+        uint256 min = (promiseDays * daysServed * rewards * PHI_PRECISION) /
+            PHI;
+
+        return rewards > min ? min : rewards;
+    }
 
     /**
         advanced: Penalty Multiplier * Promise Days / φ / Days Served * Rewards
+        TODO test, inline
+        @notice return value is 10^9 base
     */
 
     function _calculateAdvancedPenalties(
@@ -692,9 +798,17 @@ contract Genius is ERC20, Utilities {
         uint256 promiseDays,
         uint256 daysServed,
         uint256 rewards
-    ) internal returns (uint256) {}
+    ) internal pure returns (uint256) {
+        return
+            (penaltyMultplier *
+                promiseDays *
+                rewards *
+                daysServed *
+                PHI_PRECISION) / PHI;
+    }
 
     /**
+        TODO test, inline
         payout: miner principal + reward shares
         miner late fee: 
             If Miner Policy == Simple: MIN(Payout, CEILING(Payout * φ / 7 / 100, 1))
@@ -702,44 +816,86 @@ contract Genius is ERC20, Utilities {
         penalties: MIN(Payout, MAX(0, Genius Day - End Day - 7) *    Miner Daily Late Fee)
     */
 
-    function _minerLateFees(
+    function _lateEndPenalties(
         uint256 principal,
         uint256 rewardShares,
         bool policy,
         uint256 currentDay,
         uint256 promiseEndDay
-    ) internal returns (uint256) {}
+    ) internal pure returns (uint256) {
+        uint256 minerLateFee;
+
+        if (!policy) {
+            // ciel -> ((a + m - 1) / m) * m
+            uint256 ciel = ((principal * PHI * 100) / (7 * PHI_PRECISION));
+            ciel = ((ciel + 1) - 1) * 1;
+            minerLateFee = principal > ciel ? ciel : principal;
+        } else {
+            uint256 ciel = ((principal * PHI_POW_2 * 100) /
+                (7 * PHI_PRECISION));
+            ciel = ((ciel + 1) - 1) * 1;
+            minerLateFee = principal > ciel ? ciel : principal;
+        }
+
+        int256 max = int256((currentDay - promiseEndDay - 7));
+
+        uint256 m = max > 0 ? uint256(max) * minerLateFee : 0;
+
+        return principal > m ? m : principal;
+    }
 
     /**
+        TODO test, inline    
         Blackout Days = MAX(0, FLOOR(Promise Days * Blackout Period, 1) - 1)
     */
     function _blackOutDays(uint256 promiseDays, uint256 blackOutPeriod)
         internal
+        pure
         returns (uint256)
-    {}
+    {
+        int256 max = int256(promiseDays * blackOutPeriod) - 1;
+
+        return max > 0 ? uint256(max) : 0;
+    }
 
     /**
+        TODO test, inlines
         late days: Genius Day - Promise End Day - 7
         Penalties = Penalties minus Late Days * ...
         If Miner Policy == Simple: MIN(Miner Principal, CEILING(Miner Principal * φ / 7 / 100, 1))
         If Miner Policy == Advanced: MIN(Miner Principal, CEILING(Miner Principal * φ^2 / 7 / 100, 1))
     */
 
-    function _penaltiesLEM(
+    function _penaltiesLem(
         uint256 geniusDay,
         uint256 promiseEndDay,
         uint256 principal,
+        uint256 penalties,
         bool policy
-    ) internal returns (uint256) {}
+    ) internal pure returns (uint256) {
+        uint256 lateDays = geniusDay - promiseEndDay - 7;
+        uint256 min;
+
+        if (!policy) {
+            uint256 ciel = (principal * PHI * 100) / (7 * PHI_PRECISION);
+            ciel = ((ciel + 1) - 1) * 1;
+            min = ciel > principal ? principal : ciel;
+        } else {
+            uint256 ciel = (principal * PHI_POW_2 * 100) / (7 * PHI_PRECISION);
+            ciel = ((ciel + 1) - 1) * 1;
+            min = ciel > principal ? principal : ciel;
+        }
+        return penalties - (lateDays * min);
+    }
 
     function proofOfExodus() public {
         uint256 balance = balanceOf(msg.sender);
-        if(balance > 0) {
+        if (balance > 0) {
             _burn(msg.sender, balance);
             _burnedSupply += balance;
         }
-       
-        for(uint i = 0; i < minerStore[msg.sender].length; i++){
+
+        for (uint256 i = 0; i < minerStore[msg.sender].length; i++) {
             minerStore[msg.sender][i].exodus = true;
         }
     }
@@ -750,15 +906,15 @@ contract Genius is ERC20, Utilities {
     function hexodus() public {}
 
     /**
-     * @return rewardShares (geniusPrincipal + PromiseDaysBonus(_geniPrincipal, _promiseDays) + geniusSizeBonus(_geniPrincipal)) / SHARE_RATE
+     * @return rewardShares (geniusPrincipal + PromiseDaysBonus(_geniPrincipal, _promiseDays) + geniusSizeBonus(_geniPrincipal)) / shareRate
      */
     function _calculateRewardShares(
         uint256 _geniPrincipal,
         uint256 _promiseDays
-    ) internal pure returns (uint256 rewardShares) {
+    ) internal returns (uint256 rewardShares) {
         rewardShares = ((_geniPrincipal +
             _promiseDayBonus(_geniPrincipal, _promiseDays) +
-            _genitoSizeBonus(_geniPrincipal)) / SHARE_RATE); //TODO this should be _shareRate
+            _genitoSizeBonus(_geniPrincipal)) / shareRate);
     }
 
     /**
@@ -827,7 +983,8 @@ contract Genius is ERC20, Utilities {
             principal: _geniPrincipal,
             promiseDays: _promiseDays,
             startDay: start,
-            shareRate: SHARE_RATE, // do we need this?
+            shareRate: shareRate, // do we need this?
+            penaltyDelta: _penaltyCounter,
             rewardShares: rewardShares,
             auctioned: false,
             exodus: false
@@ -867,7 +1024,7 @@ contract Genius is ERC20, Utilities {
     function claimLostMintBonus() external {
         require(msg.sender == _originAddressPrivileged, "Unauthorized");
         require(_currentGeniusDay() > 33, "Too Soon");
-        _mint(_originAddress, _oaLegacyGeniusMintableBalance);
+        _mint(_originAddress, oaLegacyGeniusMintableBalance);
     }
 
     /**
@@ -878,51 +1035,47 @@ contract Genius is ERC20, Utilities {
         uint256 _legacyGenius,
         uint256 _mintedGenius
     ) internal returns (uint256) {
-        MintSummary storage mintSummary = _mintSummary;
+        MintSummary storage summary = mintSummary;
 
         // check max burnable out of bounds condition
         uint256 legacyGenius = _legacyGenius;
         uint256 mintedGenius = _mintedGenius;
-        if (
-            _legacyGenius + _mintSummary.actualBurned >
-            _mintSummary.maxBurnableLegacy
-        ) {
+        if (_legacyGenius + summary.actualBurned > summary.maxBurnableLegacy) {
             // threshold exceeded, take the difference and set the above values
             legacyGenius =
                 _legacyGenius +
-                _mintSummary.actualBurned -
-                _mintSummary.maxBurnableLegacy;
+                summary.actualBurned -
+                summary.maxBurnableLegacy;
             mintedGenius = legacyGenius / GENIUS_PRECISION;
         }
 
         if (
-            (mintSummary.periodStart <= _currentDay &&
-                _currentDay <= mintSummary.periodEnd) ||
-            mintSummary.periodEnd == 0
+            (summary.periodStart <= _currentDay &&
+                _currentDay <= summary.periodEnd) || summary.periodEnd == 0
         ) {
             // TODO what else should be done here?
-            mintSummary.actualBurned += legacyGenius;
-            return mintedGenius * mintSummary.bonusMultiplier;
+            summary.actualBurned += legacyGenius;
+            return mintedGenius * summary.bonusMultiplier;
         }
 
         // after day 33, we are done with the logic below.
         if (_currentDay >= 33) {
-            mintSummary.periodEnd = 0;
-            mintSummary.bonusMultiplier = 169;
+            summary.periodEnd = 0;
+            summary.bonusMultiplier = 169;
             return 169 * mintedGenius;
         }
         // at this point, the current day falls outside of the current periods range, so the mint summary store must be updated.
-        uint256 nextMultiplier = _geniusBonusMultiplier(mintSummary.periodEnd);
+        uint256 nextMultiplier = _geniusBonusMultiplier(summary.periodEnd);
         /**
             @notice bonusLostForever = oaMintableBalance for this period
             @dev bonusLostForever = Bonus Multiplier - Next Multiplier) * (Max Burnable - Actual Burned) / 10^9
          */
-        uint256 bonusLostForever = mintSummary.bonusMultiplier -
+        uint256 bonusLostForever = summary.bonusMultiplier -
             nextMultiplier *
-            (((mintSummary.maxBurnableLegacy - mintSummary.actualBurned) /
+            (((summary.maxBurnableLegacy - summary.actualBurned) /
                 GENIUS_PRECISION) * 10);
 
-        _oaLegacyGeniusMintableBalance += bonusLostForever;
+        oaLegacyGeniusMintableBalance += bonusLostForever;
 
         /**
             @notice emit record of old summary
@@ -932,11 +1085,10 @@ contract Genius is ERC20, Utilities {
         /**
          *@dev construct new summary and set it to the current mint summary and update values
          */
-        _mintSummary = MintSummary({
-            periodStart: _mintSummary.periodEnd + 1,
-            periodEnd: _mintSummary.periodEnd + 4,
-            maxBurnableLegacy: _mintSummary.maxBurnableLegacy -
-                _mintSummary.actualBurned,
+        mintSummary = MintSummary({
+            periodStart: summary.periodEnd + 1,
+            periodEnd: summary.periodEnd + 4,
+            maxBurnableLegacy: summary.maxBurnableLegacy - summary.actualBurned,
             bonusMultiplier: nextMultiplier,
             actualBurned: legacyGenius,
             bonusLostForever: 0
@@ -985,13 +1137,12 @@ contract Genius is ERC20, Utilities {
         // Truncate legacy genius (10^18 p) to genius (10^9 p)
         uint256 geniusPrincipal = _legacyGeni / GENIUS_PRECISION;
 
-        /*
         uint256 geniusTotal = _updateMintSummary(
             geniusDay,
             _legacyGeni,
             geniusPrincipal
         );
-        */
+
         uint256 rewardShares = _calculateRewardShares(
             geniusPrincipal,
             _promiseDays
@@ -1002,10 +1153,11 @@ contract Genius is ERC20, Utilities {
         Miner memory miner = Miner({
             lemClaimDay: 0,
             policy: true,
-            principal: geniusPrincipal,
+            principal: geniusTotal / 10,
             promiseDays: _promiseDays,
             startDay: start,
-            shareRate: SHARE_RATE, // do we need this?
+            shareRate: shareRate, // do we need this?
+            penaltyDelta: _penaltyCounter,
             rewardShares: rewardShares,
             auctioned: false,
             exodus: false
@@ -1017,6 +1169,8 @@ contract Genius is ERC20, Utilities {
 
         // TODO: check if this is correct for this for mint miner func
         _burnedSupply += geniusPrincipal;
+
+        emit NewGeniusMiner(msg.sender, geniusPrincipal);
     }
 
     /*
