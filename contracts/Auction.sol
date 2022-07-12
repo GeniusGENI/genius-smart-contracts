@@ -146,7 +146,7 @@ contract GeniusAuctionHouse {
 
         if (auction.end != 0) {
             require(auction.end > block.timestamp, "Auction ended");
-            // first bid
+
             _geniusContract.handleAuctionOutBid(
                 auction.highestBidder,
                 auction.firstBid
@@ -202,6 +202,15 @@ contract GeniusAuctionHouse {
             oaAmount,
             burnedAmount
         );
+        uint256 auctionIndex;
+        // remove old auction from live auction pool
+        for (uint256 i; i < _auctionPool.length; i++) {
+            if (_auctionPool[i].minerIndex == auction.minerIndex)
+                auctionIndex = i;
+        }
+
+        _auctionPool[auctionIndex] = _auctionPool[_auctionPool.length - 1];
+        _auctionPool.pop();
     }
 
     function getGeniusAuction(address owner, uint256 auctionIndex)
