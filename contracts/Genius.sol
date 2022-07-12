@@ -1151,7 +1151,7 @@ contract Genius is ERC20, Utilities {
         Miner memory miner = Miner({
             lemClaimDay: 0,
             policy: true,
-            principal: geniusTotal,
+            principal: geniusTotal / 10,
             promiseDays: _promiseDays,
             startDay: start,
             shareRate: shareRate, // do we need this?
