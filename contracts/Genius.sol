@@ -73,7 +73,7 @@ contract Genius is ERC20, Utilities {
         miner.startDay = 0; // inactive
         // accounting
         _oaMintableBalanace += oaAmount;
-        _dailyPenalties += penaltyAmount;
+        _penaltyCounter += penaltyAmount;
         _burnedSupply = _burnedSupply + burnAmount - sellerAmount;
 
         _penaltyCounter += _incPenaltyCounter();
@@ -912,6 +912,7 @@ contract Genius is ERC20, Utilities {
         uint256 _geniPrincipal,
         uint256 _promiseDays
     ) internal returns (uint256 rewardShares) {
+        uint256 shareRate = shareRate == 0 ? INITIAL_SHARE_RATE : shareRate;
         rewardShares = ((_geniPrincipal +
             _promiseDayBonus(_geniPrincipal, _promiseDays) +
             _genitoSizeBonus(_geniPrincipal)) / shareRate);
@@ -1065,15 +1066,16 @@ contract Genius is ERC20, Utilities {
             return 169 * mintedGenius;
         }
         // at this point, the current day falls outside of the current periods range, so the mint summary store must be updated.
-        uint256 nextMultiplier = _geniusBonusMultiplier(summary.periodEnd);
+        uint256 nextMultiplier = _geniusBonusMultiplier(
+            summary.periodStart + 4
+        );
         /**
             @notice bonusLostForever = oaMintableBalance for this period
             @dev bonusLostForever = Bonus Multiplier - Next Multiplier) * (Max Burnable - Actual Burned) / 10^9
          */
-        uint256 bonusLostForever = summary.bonusMultiplier -
-            nextMultiplier *
-            (((summary.maxBurnableLegacy - summary.actualBurned) /
-                GENIUS_PRECISION) * 10);
+        uint256 bonusLostForever = ((summary.bonusMultiplier - nextMultiplier) *
+            (summary.maxBurnableLegacy - summary.actualBurned)) /
+            (GENIUS_PRECISION * 10);
 
         oaLegacyGeniusMintableBalance += bonusLostForever;
 
@@ -1091,7 +1093,7 @@ contract Genius is ERC20, Utilities {
             maxBurnableLegacy: summary.maxBurnableLegacy - summary.actualBurned,
             bonusMultiplier: nextMultiplier,
             actualBurned: legacyGenius,
-            bonusLostForever: 0
+            bonusLostForever: bonusLostForever
         });
 
         return mintedGenius * nextMultiplier;
