@@ -202,14 +202,13 @@ contract GeniusAuctionHouse {
             oaAmount,
             burnedAmount
         );
-        uint256 auctionIndex;
+        uint256 index;
         // remove old auction from live auction pool
         for (uint256 i; i < _auctionPool.length; i++) {
-            if (_auctionPool[i].minerIndex == auction.minerIndex)
-                auctionIndex = i;
+            if (_auctionPool[i].minerIndex == auction.minerIndex) index = i;
         }
 
-        _auctionPool[auctionIndex] = _auctionPool[_auctionPool.length - 1];
+        _auctionPool[index] = _auctionPool[_auctionPool.length - 1];
         _auctionPool.pop();
     }
 
