@@ -20,6 +20,10 @@ contract Genius is ERC20, Utilities {
         _mint(address(this), 240000000000000000000);
     }
 
+	function decimals() public pure override returns (uint8) {
+		return 9;
+	}
+
     function changeOa(address originAddress) external {
         require(msg.sender == _originAddressPrivileged, "Unathorized");
         _originAddress = originAddress;
