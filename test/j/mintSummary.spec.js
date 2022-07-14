@@ -135,8 +135,8 @@ describe("mintSummary", function () {
       expect(
         Number(ethers.utils.formatEther(mintSummary.actualBurned))
       ).to.equal(10);
-      expect(Number(mintSummary.periodStart)).to.equal(5);
-      expect(Number(mintSummary.periodEnd)).to.equal(8);
+      expect(Number(mintSummary.periodStart)).to.equal(4);
+      expect(Number(mintSummary.periodEnd)).to.equal(7);
     });
     it("Should get the right next bonusLostForever, and set it to oa balance", async () => {
       // following the spreadsheet values
@@ -185,6 +185,97 @@ describe("mintSummary", function () {
         Number(230520000000000000)
       );
       expect(Number(oaMintableBalance)).to.equal(Number(230520000000000000));
+    });
+    it("Should return correct values for days 0-3", async () => {
+      /**
+       * This is done to validate correct outputs
+       */
+      let currentDay = await geniusMock.getCurrentGeniusDay();
+      expect(Number(currentDay)).to.equal(0);
+
+      let legacyGenius = ethers.utils.parseEther((1000).toString());
+      let genius = ethers.utils.parseUnits((1000).toString(), 9);
+
+      let res = await geniusMock.callStatic._updateMintSummary(
+        currentDay,
+        legacyGenius,
+        genius
+      );
+
+      // 1000 multiplier day 0-3
+      // note that the multiplication by 10 is due to precision
+      // it is divided by 10 in the mintGeniusMiner function
+      expect(Number(ethers.utils.formatUnits(res, 9))).to.equal(1_000_000 * 10);
+
+      // fast forward to day 1
+      await network.provider.send("evm_increaseTime", [86400]);
+      await network.provider.send("evm_mine");
+
+      currentDay = await geniusMock.getCurrentGeniusDay();
+      expect(Number(currentDay)).to.equal(1);
+
+      res = await geniusMock.callStatic._updateMintSummary(
+        currentDay,
+        legacyGenius,
+        genius
+      );
+
+      // 1000 multiplier day 0-3
+      // note that the multiplication by 10 is due to precision
+      // it is divided by 10 in the mintGeniusMiner function
+      expect(Number(ethers.utils.formatUnits(res, 9))).to.equal(1_000_000 * 10);
+
+      // fast forward to day 2
+      await network.provider.send("evm_increaseTime", [86400]);
+      await network.provider.send("evm_mine");
+
+      currentDay = await geniusMock.getCurrentGeniusDay();
+      expect(Number(currentDay)).to.equal(2);
+
+      res = await geniusMock.callStatic._updateMintSummary(
+        currentDay,
+        legacyGenius,
+        genius
+      );
+
+      // 1000 multiplier day 0-3
+      // note that the multiplication by 10 is due to precision
+      // it is divided by 10 in the mintGeniusMiner function
+      expect(Number(ethers.utils.formatUnits(res, 9))).to.equal(1_000_000 * 10);
+
+      // fast forward to day 3
+      await network.provider.send("evm_increaseTime", [86400]);
+      await network.provider.send("evm_mine");
+
+      currentDay = await geniusMock.getCurrentGeniusDay();
+      expect(Number(currentDay)).to.equal(3);
+
+      res = await geniusMock.callStatic._updateMintSummary(
+        currentDay,
+        legacyGenius,
+        genius
+      );
+
+      // 1000 multiplier day 0-3
+      // note that the multiplication by 10 is due to precision
+      // it is divided by 10 in the mintGeniusMiner function
+      expect(Number(ethers.utils.formatUnits(res, 9))).to.equal(1_000_000 * 10);
+      // fast forward to day 3
+      await network.provider.send("evm_increaseTime", [86400]);
+      await network.provider.send("evm_mine");
+
+      currentDay = await geniusMock.getCurrentGeniusDay();
+      expect(Number(currentDay)).to.equal(4);
+
+      res = await geniusMock.callStatic._updateMintSummary(
+        currentDay,
+        legacyGenius,
+        genius
+      );
+
+      // 1000 multiplier day 0-3
+      // 
+      expect(Number(ethers.utils.formatUnits(res, 9))).to.equal(864_400 * 10);
     });
   });
 });

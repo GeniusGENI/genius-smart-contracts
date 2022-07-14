@@ -400,7 +400,7 @@ contract GeniusMock is ERC20, Utilities {
         }
         // at this point, the current day falls outside of the current periods range, so the mint summary store must be updated.
         uint256 nextMultiplier = _geniusBonusMultiplier(
-            summary.periodStart + 4
+            summary.periodStart + 5
         );
         /**
             @notice bonusLostForever = oaMintableBalance for this period

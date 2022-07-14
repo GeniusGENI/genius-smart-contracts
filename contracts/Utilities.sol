@@ -121,8 +121,8 @@ contract Utilities {
         public genius1000DaySummaryStore;
     MintSummary public mintSummary =
         MintSummary({
-            periodStart: 1,
-            periodEnd: 4,
+            periodStart: 0,
+            periodEnd: 3,
             maxBurnableLegacy: 35000000 * 10**18,
             bonusMultiplier: 10000,
             actualBurned: 0,
