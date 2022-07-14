@@ -1136,7 +1136,6 @@ contract Genius is ERC20, Utilities {
 
         uint256 geniusDay = _currentGeniusDay();
 
-        // Truncate legacy genius (10^18 p) to genius (10^9 p)
         uint256 geniusPrincipal = _legacyGeni / GENIUS_PRECISION;
 
         uint256 geniusTotal = _updateMintSummary(
@@ -1158,7 +1157,7 @@ contract Genius is ERC20, Utilities {
             principal: geniusTotal / 10,
             promiseDays: _promiseDays,
             startDay: start,
-            shareRate: shareRate, // do we need this?
+            shareRate: shareRate,
             penaltyDelta: _penaltyCounter,
             rewardShares: rewardShares,
             auctioned: false,
@@ -1169,10 +1168,9 @@ contract Genius is ERC20, Utilities {
 
         legacyGeni.transferFrom(msg.sender, address(0), _legacyGeni);
 
-        // TODO: check if this is correct for this for mint miner func
         _burnedSupply += geniusPrincipal;
 
-        emit NewGeniusMiner(msg.sender, geniusPrincipal);
+        emit NewGeniusMiner(msg.sender, geniusTotal / 10);
     }
 
     /*

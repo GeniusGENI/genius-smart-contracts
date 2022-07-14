@@ -260,7 +260,7 @@ describe("mintSummary", function () {
       // note that the multiplication by 10 is due to precision
       // it is divided by 10 in the mintGeniusMiner function
       expect(Number(ethers.utils.formatUnits(res, 9))).to.equal(1_000_000 * 10);
-      // fast forward to day 3
+      // fast forward to day 4
       await network.provider.send("evm_increaseTime", [86400]);
       await network.provider.send("evm_mine");
 

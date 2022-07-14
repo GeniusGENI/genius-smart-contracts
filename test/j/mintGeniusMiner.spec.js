@@ -55,6 +55,9 @@ describe("newGeniusMiner", async () => {
       ethers.utils.parseUnits((100000).toString(), 18)
     );
 
+    const currentDay = await geniusMock.getCurrentGeniusDay();
+    expect(Number(currentDay)).to.equal(0)
+
     await geniusMock.mintGeniusMiner(
       ethers.utils.parseUnits((100000).toString(), 18),
       500
@@ -63,7 +66,7 @@ describe("newGeniusMiner", async () => {
     const miner = await geniusMock.getGeniusMiners(deployer.address);
 
     expect(formatGenius(miner[0].rewardShares)).to.equal(51.291151527);
-    expect(formatGenius(miner[0].principal)).to.equal(86440000);
+    expect(formatGenius(miner[0].principal)).to.equal(100000000);
     // TODO start day correct?
     expect(miner[0].promiseDays).to.equal(500);
   });
@@ -80,4 +83,85 @@ describe("newGeniusMiner", async () => {
 
     // TODO check user balance for burn
   });
+  it("Should output correct amounts for days 0-4", async () => {
+    await legacyGenius.approve(
+      geniusMock.address,
+      ethers.utils.parseUnits((100000000000).toString(), 18)
+    );
+    let currentDay = await geniusMock.getCurrentGeniusDay();
+    expect(Number(currentDay)).to.equal(0)
+
+    await geniusMock.mintGeniusMiner(
+      ethers.utils.parseEther((1000).toString()),
+      500
+    );
+
+    let miner = await geniusMock.getGeniusMiners(deployer.address);
+    
+    expect(formatGenius(miner[0].principal)).to.equal(1_000_000)
+    
+    // fast forward to day 1
+    await network.provider.send("evm_increaseTime", [86400]);
+    await network.provider.send("evm_mine");
+
+    currentDay = await geniusMock.getCurrentGeniusDay();
+    expect(Number(currentDay)).to.equal(1)
+
+    await geniusMock.mintGeniusMiner(
+      ethers.utils.parseEther((1000).toString()),
+      500
+    );
+
+    miner = await geniusMock.getGeniusMiners(deployer.address);
+    
+    expect(formatGenius(miner[1].principal)).to.equal(1_000_000)
+
+    // fast forward to day 2
+    await network.provider.send("evm_increaseTime", [86400]);
+    await network.provider.send("evm_mine");
+
+    currentDay = await geniusMock.getCurrentGeniusDay();
+    expect(Number(currentDay)).to.equal(2)
+
+    await geniusMock.mintGeniusMiner(
+      ethers.utils.parseEther((1000).toString()),
+      500
+    );
+
+    miner = await geniusMock.getGeniusMiners(deployer.address);
+    
+    expect(formatGenius(miner[2].principal)).to.equal(1_000_000)
+
+    // fast forward to day 3
+    await network.provider.send("evm_increaseTime", [86400]);
+    await network.provider.send("evm_mine");
+
+    currentDay = await geniusMock.getCurrentGeniusDay();
+    expect(Number(currentDay)).to.equal(3)
+
+    await geniusMock.mintGeniusMiner(
+      ethers.utils.parseEther((1000).toString()),
+      500
+    );
+
+    miner = await geniusMock.getGeniusMiners(deployer.address);
+    
+    expect(formatGenius(miner[3].principal)).to.equal(1_000_000)
+
+    // fast forward to day 4
+    await network.provider.send("evm_increaseTime", [86400]);
+    await network.provider.send("evm_mine");
+
+    currentDay = await geniusMock.getCurrentGeniusDay();
+    expect(Number(currentDay)).to.equal(4)
+
+    await geniusMock.mintGeniusMiner(
+      ethers.utils.parseEther((1000).toString()),
+      500
+    );
+
+    miner = await geniusMock.getGeniusMiners(deployer.address);
+    
+    expect(formatGenius(miner[4].principal)).to.equal(864_400)
+  })
 });

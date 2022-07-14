@@ -502,6 +502,6 @@ contract GeniusMock is ERC20, Utilities {
 
         _burnedSupply += geniusPrincipal;
 
-        emit NewGeniusMiner(msg.sender, geniusPrincipal);
+        emit NewGeniusMiner(msg.sender, geniusTotal / 10);
     }
 }
