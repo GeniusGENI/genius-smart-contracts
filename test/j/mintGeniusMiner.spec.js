@@ -62,8 +62,8 @@ describe("newGeniusMiner", async () => {
 
     const miner = await geniusMock.getGeniusMiners(deployer.address);
 
-    expect(formatGenius(miner[0].rewardShares)).to.equal(51.291229673);
-    expect(formatGenius(miner[0].principal)).to.equal(100000);
+    expect(formatGenius(miner[0].rewardShares)).to.equal(51.291151527);
+    expect(formatGenius(miner[0].principal)).to.equal(86440000);
     // TODO start day correct?
     expect(miner[0].promiseDays).to.equal(500);
   });
@@ -78,8 +78,6 @@ describe("newGeniusMiner", async () => {
       500
     );
 
-    expect(
-      await legacyGenius.balanceOf("0x000000000000000000000000000000000000dEaD")
-    ).to.equal(ethers.utils.parseUnits((100000).toString(), 18));
+    // TODO check user balance for burn
   });
 });
