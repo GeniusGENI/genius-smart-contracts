@@ -9,13 +9,13 @@ import "./Utilities.sol";
 
 contract Genius is ERC20, Utilities {
     constructor(
-        address originAddressPrivileged,
-        address originAddress,
+        address oaGrantor,
+        address oaBeneficiary,
         address _legacyGeni
     ) ERC20("Genius", "GENI") {
         legacyGeni = IERC20(_legacyGeni);
-        originAddressPrivileged = originAddressPrivileged;
-        originAddress = (originAddress);
+        oaGrantor = oaGrantor;
+        oaBeneficiary = (oaBeneficiary);
         _mint(address(this), 240000000000000000000);
     }
 
@@ -23,14 +23,14 @@ contract Genius is ERC20, Utilities {
         return 9;
     }
 
-    function changeOa(address _originAddress) external {
-        require(msg.sender == originAddressPrivileged, "Unathorized");
-        originAddress = _originAddress;
+    function changeOaBeneficiary(address _oaBeneficiary) external {
+        require(msg.sender == oaGrantor, "Unathorized");
+        oaBeneficiary = _oaBeneficiary;
     }
 
-    function changeOaAccount(address originAddressPrivaleged) external {
-        require(msg.sender == originAddressPrivileged, "Unathorized");
-        originAddressPrivileged = originAddressPrivaleged;
+    function changeOaGrantor(address oaBeneficiaryPrivaleged) external {
+        require(msg.sender == oaGrantor, "Unathorized");
+        oaGrantor = oaBeneficiaryPrivaleged;
     }
 
     /**
@@ -38,7 +38,7 @@ contract Genius is ERC20, Utilities {
      * @notice auction house must be set before auction functions are operable
      */
     function setAuctionContract(address _auction) external {
-        require(msg.sender == originAddressPrivileged, "Unauthorized");
+        require(msg.sender == oaGrantor, "Unauthorized");
         auctionAddress = _auction;
         auctionHouse = IGeniusAuction(_auction);
     }
@@ -107,7 +107,7 @@ contract Genius is ERC20, Utilities {
         earnedPenalties = (amount * PHI_PRECISION) / PHI;
         uint256 amountToBurn = (amount * PHI_NPOW_3) / PHI_PRECISION;
         dailyPenalties += earnedPenalties;
-        _mint(originAddress, amount - earnedPenalties - amountToBurn);
+        _mint(oaBeneficiary, amount - earnedPenalties - amountToBurn);
         burnedSupply -= (amount - earnedPenalties - amountToBurn);
     }
 
@@ -923,9 +923,9 @@ contract Genius is ERC20, Utilities {
     }
 
     function claimLostMintBonus() external {
-        require(msg.sender == originAddressPrivileged, "Unauthorized");
+        require(msg.sender == oaGrantor, "Unauthorized");
         require(_currentGeniusDay() > 33, "Too Soon");
-        _mint(originAddress, oaLegacyGeniusMintableBalance);
+        _mint(oaBeneficiary, oaLegacyGeniusMintableBalance);
     }
 
     /**

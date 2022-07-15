@@ -99,8 +99,8 @@ contract Utilities {
     IGeniusAuction auctionHouse;
 
     // Origin Address Wallet
-    address originAddressPrivileged;
-    address originAddress;
+    address oaGrantor;
+    address oaBeneficiary;
 
     Mint[] public mintStore;
 

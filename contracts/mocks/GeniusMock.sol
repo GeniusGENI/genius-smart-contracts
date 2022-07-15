@@ -10,15 +10,15 @@ import "../Utilities.sol";
 
 contract GeniusMock is ERC20, Utilities {
     constructor(
-        address originAddressPrivileged,
-        address originAddress,
+        address oaGrantor,
+        address oaBeneficiary,
         address _legacyGeni,
         address _alice,
         uint256 launchDay
     ) ERC20("Genius", "GENI") {
         legacyGeni = ERC20(_legacyGeni);
-        originAddressPrivileged = (originAddressPrivileged);
-        originAddress = (originAddress);
+        oaGrantor = (oaGrantor);
+        oaBeneficiary = (oaBeneficiary);
         // premint for the claims
         _mint(address(this), 240000000000000000000);
         _mint(_alice, 100000000000000);
@@ -29,15 +29,15 @@ contract GeniusMock is ERC20, Utilities {
         return 9;
     }
 
-    function changeOa(address _originAddress) external {
-        require(msg.sender == originAddressPrivileged, "Unathorized");
-        originAddress = _originAddress;
+    function changeOa(address _oaBeneficiary) external {
+        require(msg.sender == oaGrantor, "Unathorized");
+        oaBeneficiary = _oaBeneficiary;
     }
 
     // Change the Account that is authorized to modify OA information
-    function changeOaAccount(address originAddressPrivaleged) external {
-        require(msg.sender == originAddressPrivileged, "Unathorized");
-        originAddressPrivileged = originAddressPrivaleged;
+    function changeOaAccount(address oaBeneficiaryPrivaleged) external {
+        require(msg.sender == oaGrantor, "Unathorized");
+        oaGrantor = oaBeneficiaryPrivaleged;
     }
 
     /**
@@ -45,7 +45,7 @@ contract GeniusMock is ERC20, Utilities {
      * @notice auction house must be set before auction functions are operable
      */
     function setAuctionContract(address _auction) external {
-        require(msg.sender == originAddressPrivileged, "Unauthorized");
+        require(msg.sender == oaGrantor, "Unauthorized");
         auctionAddress = _auction;
         auctionHouse = IGeniusAuction(_auction);
     }
@@ -360,9 +360,9 @@ contract GeniusMock is ERC20, Utilities {
     }
 
     function claimLostMintBonus() external {
-        require(msg.sender == originAddressPrivileged, "Unauthorized");
+        require(msg.sender == oaGrantor, "Unauthorized");
         require(_currentGeniusDay() > 33, "Too Soon");
-        _mint(originAddress, oaLegacyGeniusMintableBalance);
+        _mint(oaBeneficiary, oaLegacyGeniusMintableBalance);
     }
 
     /**
