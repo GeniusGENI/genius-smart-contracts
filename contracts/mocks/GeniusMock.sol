@@ -25,6 +25,10 @@ contract GeniusMock is ERC20, Utilities {
         LAUNCH_TIMESTAMP = launchDay;
     }
 
+	function decimals() public pure override returns (uint8) {
+		return 9;
+	}
+
     function changeOa(address originAddress) external {
         require(msg.sender == _originAddressPrivileged, "Unathorized");
         _originAddress = originAddress;
