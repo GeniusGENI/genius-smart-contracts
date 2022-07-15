@@ -274,7 +274,7 @@ describe("mintSummary", function () {
       );
 
       // 1000 multiplier day 0-3
-      // 
+      //
       expect(Number(ethers.utils.formatUnits(res, 9))).to.equal(864_400 * 10);
     });
   });
