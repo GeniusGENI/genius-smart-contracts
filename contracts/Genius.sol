@@ -1179,10 +1179,8 @@ contract Genius is ERC20, Utilities {
         return ((a - m + 1) / m) * m;
     }
 
-    */
-
     // TODO: why is this a function?
-    function penaltyDistribution(uint256 amountToDistribute)
+    function penaltyDistribution()
         public
         pure
         returns (uint256)
@@ -1256,8 +1254,4 @@ contract Genius is ERC20, Utilities {
         uint256 MFR = _minerStore[minerAddress][minerID].principal * 2;
     }
     */
-
-    function removeMinerFromAuctionPool(address minerAddress, uint256 minerID)
-        public
-    {}
 }

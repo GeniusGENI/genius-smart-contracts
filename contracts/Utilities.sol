@@ -149,7 +149,6 @@ contract Utilities {
         bool auctioned;
         bool exodus;
     }
-
     struct Mint {
         uint256 periodStart;
         uint256 periodEnd;
