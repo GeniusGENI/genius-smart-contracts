@@ -9,13 +9,13 @@ import "./Utilities.sol";
 
 contract Genius is ERC20, Utilities {
     constructor(
-        address oaGrantor,
-        address oaBeneficiary,
+        address _oaGrantor,
+        address _oaBeneficiary,
         address _legacyGeni
     ) ERC20("Genius", "GENI") {
         legacyGeni = IERC20(_legacyGeni);
-        oaGrantor = oaGrantor;
-        oaBeneficiary = (oaBeneficiary);
+        oaGrantor = _oaGrantor;
+        oaBeneficiary = _oaBeneficiary;
         _mint(address(this), 240000000000000000000);
     }
 
@@ -907,7 +907,7 @@ contract Genius is ERC20, Utilities {
 
         burnedSupply += _geniPrincipal;
 
-        emit NewGeniusMiner(msg.sender, _geniPrincipal);
+        emit NewGeniusMiner(msg.sender, miner);
     }
 
     function _geniusBonusMultiplier(uint256 periodStart)
@@ -1053,7 +1053,7 @@ contract Genius is ERC20, Utilities {
 
         burnedSupply += geniusPrincipal;
 
-        emit NewGeniusMiner(msg.sender, geniusTotal / 10);
+        emit NewGeniusMiner(msg.sender, miner);
     }
 
     /*

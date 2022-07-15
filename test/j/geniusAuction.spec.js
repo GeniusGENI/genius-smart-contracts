@@ -239,7 +239,7 @@ describe("AuctionHouse", function () {
 
       expect(auction.highestBidder).to.equal(bob.address);
       expect(auction.highestBid).to.equal(auction.firstBid);
-      expect(await geniusMock._burnedSupply()).to.equal(
+      expect(await geniusMock.burnedSupply()).to.equal(
         Number(ethers.utils.parseUnits((10000).toString(), 9)) -
           Number(initialAuction.highestBid)
       );
@@ -291,7 +291,7 @@ describe("AuctionHouse", function () {
     it("Should transfer ownership and update global values", async () => {
       const aliceBeforeBalance = await geniusMock.balanceOf(alice.address);
       // gather globals before the auction happens
-      const beforeBurnedSupply = await geniusMock._burnedSupply();
+      const beforeBurnedSupply = await geniusMock.burnedSupply();
 
       const beforeMiner = await geniusMock.getGeniusMiner(alice.address, 0);
 
@@ -345,11 +345,11 @@ describe("AuctionHouse", function () {
       expect(charliesNewMiner.policy).to.equal(beforeMiner.policy);
       expect(charliesNewMiner.auctioned).to.equal(false);
 
-      const afterOABlanace = await geniusMock._oaMintableBalanace();
-      const afterPenalties = await geniusMock._penaltyCounter();
+      const afterOABlanace = await geniusMock.oaMintableBalanace();
+      const afterPenalties = await geniusMock.penaltyCounter();
 
       expect(afterOABlanace).to.equal(1061939330033);
-      expect(afterPenalties).to.equal(1718253929980);
+      expect(afterPenalties).to.equal(1718253929981);
       // 901699437494 alice's initial bid (see spreadsheet)
       // 3819660112501 seller amount (see spreadsheet)
       // alice is awarded the seller liquidity upon miner transfer
@@ -359,7 +359,7 @@ describe("AuctionHouse", function () {
 
       // 4498447189992 burn amount (see spreadsheet)
       /* this becomes more complex as there are two bids; simulation data ?
-      expect(await geniusMock._burnedSupply()).to.equal(
+      expect(await geniusMock.burnedSupply()).to.equal(
         beforeBurnedSupply - auction.highestBid + 4498447189992 - 3819660112501
       );
       */

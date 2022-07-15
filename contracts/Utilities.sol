@@ -99,8 +99,8 @@ contract Utilities {
     IGeniusAuction auctionHouse;
 
     // Origin Address Wallet
-    address oaGrantor;
-    address oaBeneficiary;
+    address public oaGrantor;
+    address public oaBeneficiary;
 
     Mint[] public mintStore;
 
@@ -202,7 +202,9 @@ contract Utilities {
         uint256 amount
     );
     // could emit a lot more here, depends on what the people want.
-    event NewGeniusMiner(address indexed owner, uint256 principal);
+    event NewGeniusMiner(address indexed owner, Miner miner);
+    event MintGeniusMiner(address indexed owner, Miner principal);
+
     event LemRewardsClaimEvent(
         address executorRewardAddress,
         uint256 executorReward

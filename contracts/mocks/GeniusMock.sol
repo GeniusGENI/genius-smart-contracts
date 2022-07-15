@@ -10,15 +10,15 @@ import "../Utilities.sol";
 
 contract GeniusMock is ERC20, Utilities {
     constructor(
-        address oaGrantor,
-        address oaBeneficiary,
+        address _oaGrantor,
+        address _oaBeneficiary,
         address _legacyGeni,
         address _alice,
         uint256 launchDay
     ) ERC20("Genius", "GENI") {
         legacyGeni = ERC20(_legacyGeni);
-        oaGrantor = (oaGrantor);
-        oaBeneficiary = (oaBeneficiary);
+        oaGrantor = _oaGrantor;
+        oaBeneficiary = _oaBeneficiary;
         // premint for the claims
         _mint(address(this), 240000000000000000000);
         _mint(_alice, 100000000000000);
@@ -86,6 +86,11 @@ contract GeniusMock is ERC20, Utilities {
         burnedSupply = burnedSupply + burnAmount - sellerAmount;
 
         _mint(prevOwner, sellerAmount);
+    }
+
+    function incPenaltyCounter() public {
+        require(msg.sender == address(this) || msg.sender == auctionAddress, "Unauthorized");
+        penaltyCounter += 1;
     }
 
     /**
@@ -335,7 +340,7 @@ contract GeniusMock is ERC20, Utilities {
 
         burnedSupply += _geniPrincipal;
 
-        emit NewGeniusMiner(msg.sender, _geniPrincipal);
+        emit NewGeniusMiner(msg.sender, miner);
     }
 
     function _geniusBonusMultiplier(uint256 periodStart)
@@ -506,6 +511,6 @@ contract GeniusMock is ERC20, Utilities {
 
         burnedSupply += geniusPrincipal;
 
-        emit NewGeniusMiner(msg.sender, geniusTotal / 10);
+        emit NewGeniusMiner(msg.sender, miner);
     }
 }
