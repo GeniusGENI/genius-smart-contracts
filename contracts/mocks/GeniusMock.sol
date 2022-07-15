@@ -29,9 +29,9 @@ contract GeniusMock is ERC20, Utilities {
         return 9;
     }
 
-    function changeOa(address originAddress) external {
+    function changeOa(address _originAddress) external {
         require(msg.sender == originAddressPrivileged, "Unathorized");
-        originAddress = originAddress;
+        originAddress = _originAddress;
     }
 
     // Change the Account that is authorized to modify OA information
@@ -263,7 +263,7 @@ contract GeniusMock is ERC20, Utilities {
      */
     function _promiseDayBonus(uint256 _geniPrincipal, uint256 _promiseDays)
         public
-        view
+        pure
         returns (uint256 cappedPromiseDayBonus)
     {
         uint256 genitosPHI = (_geniPrincipal * PHI_POW_PHI) / (PHI_PRECISION);
@@ -280,7 +280,7 @@ contract GeniusMock is ERC20, Utilities {
      */
     function _geniusSizeBonus(uint256 _geniPrincipal)
         public
-        view
+        pure
         returns (uint256 cappedSizeBonus)
     {
         uint256 genitosPHI = (

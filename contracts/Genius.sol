@@ -23,9 +23,9 @@ contract Genius is ERC20, Utilities {
         return 9;
     }
 
-    function changeOa(address originAddress) external {
+    function changeOa(address _originAddress) external {
         require(msg.sender == originAddressPrivileged, "Unathorized");
-        originAddress = originAddress;
+        originAddress = _originAddress;
     }
 
     function changeOaAccount(address originAddressPrivaleged) external {
@@ -670,7 +670,8 @@ contract Genius is ERC20, Utilities {
 
     function _updateShareRate(uint256 payout, uint256 promiseDays)
         internal
-        returns (uint256)
+        pure
+        returns (uint256 shareRate)
     {
         uint256 innerMin = (PHI * 10**18) / (10 * PHI_PRECISION);
         innerMin = payout > innerMin ? innerMin : payout;
@@ -826,7 +827,7 @@ contract Genius is ERC20, Utilities {
     function _calculateRewardShares(
         uint256 _geniPrincipal,
         uint256 _promiseDays
-    ) internal returns (uint256 rewardShares) {
+    ) internal view returns (uint256 rewardShares) {
         uint256 shareRate = shareRate == 0 ? INITIAL_SHARE_RATE : shareRate;
         rewardShares = ((_geniPrincipal +
             _promiseDayBonus(_geniPrincipal, _promiseDays) +
@@ -913,8 +914,8 @@ contract Genius is ERC20, Utilities {
         pure
         returns (uint256 multiplier)
     {
-        uint256 p = (periodStart - 1) * 10 <= 290
-            ? (periodStart - 1) * 10
+        uint256 p = (periodStart) * 10 <= 290
+            ? (periodStart) * 10
             : 290;
 
         multiplier =
@@ -963,7 +964,7 @@ contract Genius is ERC20, Utilities {
         }
 
         uint256 nextMultiplier = _geniusBonusMultiplier(
-            summary.periodStart + 5
+            summary.periodStart + 4
         );
 
         uint256 bonusLostForever = ((summary.bonusMultiplier - nextMultiplier) *
