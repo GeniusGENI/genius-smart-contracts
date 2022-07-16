@@ -236,7 +236,7 @@ contract GeniusAuctionHouse {
         _auctionPool.pop();
     }
 
-    function getGeniusAuctionState(address owner, uint256 minerIndex)
+    function getGeniusAuctionState(address owner, uint256 minerIndex) 
         external
         view
         returns (Auction memory)
@@ -266,5 +266,12 @@ contract GeniusAuctionHouse {
             for(uint256 i; i < auctions.length; i++) {
                 if(auctions[i].minerIndex == minerIndex) return auctions[i];
             }
+    }
+
+    function verifyAuctionNoBid(address owner, uint256 minerIndex) 
+        public 
+        view 
+        returns (bool){
+            return (_auctionUserStore[owner][minerIndex].active && (_auctionUserStore[owner][minerIndex].firstBid == 0));
     }
 }

@@ -457,54 +457,54 @@ contract GeniusMock is ERC20, Utilities {
     /**
         @dev creates a new genius miner with legacy tokens
      */
-    function mintGeniusMiner(uint256 _legacyGeni, uint256 _promiseDays) public {
-        require(_promiseDays >= 90, "Not enough promise days");
-        require(_legacyGeni > 0, "Not enough legacy Genius");
-        /**
-            effects:
-                * The Burned Supply is increased by the Legacy Tokens to Burn amount multiplied by the Mint Bonus Multiplier.
-                * The Miner Data Structure is appended to the Miner Store list.
-         */
-        _summarizeGeniusDay();
-        uint256 geniusDay = _currentGeniusDay();
-        // Truncate legacy genius (10^18 p) to genius (10^9 p)
-        uint256 geniusPrincipal = _legacyGeni / GENIUS_PRECISION;
+    // function mintGeniusMiner(uint256 _legacyGeni, uint256 _promiseDays) public {
+    //     require(_promiseDays >= 90, "Not enough promise days");
+    //     require(_legacyGeni > 0, "Not enough legacy Genius");
+    //     /**
+    //         effects:
+    //             * The Burned Supply is increased by the Legacy Tokens to Burn amount multiplied by the Mint Bonus Multiplier.
+    //             * The Miner Data Structure is appended to the Miner Store list.
+    //      */
+    //     _summarizeGeniusDay();
+    //     uint256 geniusDay = _currentGeniusDay();
+    //     // Truncate legacy genius (10^18 p) to genius (10^9 p)
+    //     uint256 geniusPrincipal = _legacyGeni / GENIUS_PRECISION;
 
-        /*
-        uint256 geniusTotal = _updateMintSummary(
-            geniusDay,
-            _legacyGeni,
-            geniusPrincipal
-        );
-        */
-        uint256 rewardShares = _calculateRewardShares(
-            geniusPrincipal,
-            _promiseDays
-        );
+    //     /*
+    //     uint256 geniusTotal = _updateMintSummary(
+    //         geniusDay,
+    //         _legacyGeni,
+    //         geniusPrincipal
+    //     );
+    //     */
+    //     uint256 rewardShares = _calculateRewardShares(
+    //         geniusPrincipal,
+    //         _promiseDays
+    //     );
 
-        uint256 start = geniusDay + 1;
+    //     uint256 start = geniusDay + 1;
 
-        Miner memory miner = Miner({
-            lemClaimDay: 0,
-            policy: true,
-            principal: geniusTotal / 10,
-            promiseDays: _promiseDays,
-            startDay: start,
-            shareRate: shareRate,
-            penaltyDelta: _penaltyCounter,
-            rewardShares: rewardShares,
-            auctioned: false,
-            exodus: false
-        });
+    //     Miner memory miner = Miner({
+    //         lemClaimDay: 0,
+    //         policy: true,
+    //         principal: geniusTotal / 10,
+    //         promiseDays: _promiseDays,
+    //         startDay: start,
+    //         shareRate: shareRate,
+    //         penaltyDelta: _penaltyCounter,
+    //         rewardShares: rewardShares,
+    //         auctioned: false,
+    //         exodus: false
+    //     });
 
-        _minerStore[msg.sender].push(miner);
+    //     _minerStore[msg.sender].push(miner);
 
-        legacyGeni.transferFrom(msg.sender, address(0), _legacyGeni);
+    //     legacyGeni.transferFrom(msg.sender, address(0), _legacyGeni);
 
-        _burnedSupply += geniusPrincipal;
+    //     _burnedSupply += geniusPrincipal;
 
-        emit NewGeniusMiner(msg.sender, geniusPrincipal);
-    }
+    //     emit NewGeniusMiner(msg.sender, geniusPrincipal);
+    // }
 
 
         //Release shares function

@@ -15,6 +15,11 @@ interface IGeniusAuction {
     function getGeniusAuctionInfo(address auctionAddress, uint256 minerIndex)
         external
         returns (IAuction.Auction memory);
+
+    function verifyAuctionNoBid(address owner, uint256 minerIndex)
+        external
+        returns(bool);
+    
 }
 
 
