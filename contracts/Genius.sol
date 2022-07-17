@@ -1178,7 +1178,7 @@ contract Genius is ERC20, Utilities {
     }
 
 
-    //Release shares function
+    //  shares function
     function releaseShares(address minerAddress, uint256 minerId) public {
 
         uint256 localCurrentGeniusDay = _currentGeniusDay();
@@ -1187,7 +1187,6 @@ contract Genius is ERC20, Utilities {
 
         require(promiseEndDay <= localCurrentGeniusDay, "e:releaseShares:notEnoughDays");
         require(miner.lemClaimDay != 0, "e:releaseShares:lemClaimDay");
-
 
         //checking if/policy is true == advanced, if false then simple
         if (!miner.policy) {
@@ -1202,7 +1201,6 @@ contract Genius is ERC20, Utilities {
             uint256 ceil = miner.principal * PHI / 7 / 100;
             uint256 smaller = ceil <= (miner.principal * PHI_PRECISION) ? ceil : miner.principal * PHI_PRECISION;
             minerDailyLateFee = smaller / PHI_PRECISION;
-            
         } else {
             uint256 ceil = miner.principal * PHI_POW_2 / 7 / 100;
             uint256 smaller = ceil <= (miner.principal * PHI_PRECISION) ? ceil : miner.principal * PHI_PRECISION;
@@ -1263,86 +1261,50 @@ contract Genius is ERC20, Utilities {
         //Setting local current genius day because I need it to run gating statements
         uint256 localCurrentGeniusDay = _currentGeniusDay();
         Miner memory miner = _minerStore[minerAddress][minerId];
+        uint256 promiseEndDay = miner.startDay + miner.promiseDays;
+
         
-        require((miner.policy && localCurrentGeniusDay >= miner.startDay + miner.promiseDays + 275) || (!miner.policy && localCurrentGeniusDay >= miner.startDay + miner.promiseDays + 440),
+        require((miner.policy && localCurrentGeniusDay >= promiseEndDay + 275) || (!miner.policy && localCurrentGeniusDay >= promiseEndDay + 440),
                 "e:shutdownMiner:notenoughdays");
 
-        // uint256 minerFinalRewards = calculateMinerFinalRewards( TODO do we need this?
-        //     minerAddress,
-        //     minerId
-        // );
-
-        //can delete payout if not needed
-        //uint256 payout = _minerStore[minerAddress][minerId].principal + minerFinalRewards;
         uint256 minerDailyLateFee;
-        //uint256 principal = _minerStore[minerAddress][minerId].principal;
-
-        uint256 smaller;
-        uint256 ceil;
-
-        if (!_minerStore[minerAddress][minerId].policy) {
-            //simple miner
-            //minerDailyLateFee = min(payout, ceiling(payout * PHI / 7 / 100, 1));
-            ceil = (((_minerStore[minerAddress][minerId].principal * PHI / 7 / 100) + 1 - 1) / 1) * 1;
-            smaller = ceil <= _minerStore[minerAddress][minerId].principal ? ceil : _minerStore[minerAddress][minerId].principal;
-            minerDailyLateFee = smaller;
-            //remove if above is okay
-            //minerDailyLateFee = returnSmaller(payout, ceil((payout * PHI) / 7 / 100, 1));
+       
+        if (!miner.policy) {
+            uint256 ceil = miner.principal * PHI / 7 / 100;
+            uint256 smaller = ceil <= (miner.principal * PHI_PRECISION) ? ceil : miner.principal * PHI_PRECISION;
+            minerDailyLateFee = smaller / PHI_PRECISION;
+        } else {
+            uint256 ceil = miner.principal * PHI_POW_2 / 7 / 100;
+            uint256 smaller = ceil <= (miner.principal * PHI_PRECISION) ? ceil : miner.principal * PHI_PRECISION;
+            minerDailyLateFee = smaller / PHI_PRECISION;
         }
-        if (_minerStore[minerAddress][minerId].policy) {
-            //advanced miner
-            // minerDailyLateFee = min(payout, ceiling(payout * PHI_POW_2 / 7 / 100, 1));
-
-            ceil = (((_minerStore[minerAddress][minerId].principal * PHI_POW_2 / 7 / 100) + 1 - 1) / 1) * 1;
-            smaller = ceil <= _minerStore[minerAddress][minerId].principal ? ceil : _minerStore[minerAddress][minerId].principal;
-            //Remove if above is ok
-            //minerDailyLateFee = returnSmaller(payout, ceil((payout * PHI_POW_2) / 7 / 100, 1));
-            minerDailyLateFee = smaller;
-        }
-
-        // calculating and setting Miner LEM Rewards Claimed
-        /* TODO lemRewardsClaimed needs to be calculated directly
-        TODO force shutdown day can also be calculated directly now in the force shutdown function */
-        //Remove next line if below calculations are correct
-        //_minerStore[msg.sender][minerID].lemRewardsClaimed = returnSmaller(payout, returnBigger(0, localCurrentGeniusDay - _minerStore[msg.sender][minerID].promiseEndDay - 6) * minerDailyLateFee);
 
         uint256 lemRewardsClaimed;
-        uint256 minerPED = 0 >= (localCurrentGeniusDay - (_minerStore[minerAddress][minerId].startDay + _minerStore[minerAddress][minerId].promiseDays) - 7) * minerDailyLateFee ? 0 : (localCurrentGeniusDay - (_minerStore[minerAddress][minerId].startDay + _minerStore[minerAddress][minerId].promiseDays) - 7) * minerDailyLateFee;
-        uint256 max1 = 0 >= minerPED ? 0 : _minerStore[minerAddress][minerId].principal;
-        lemRewardsClaimed =  _minerStore[minerAddress][minerId].principal <= max1 ? _minerStore[minerAddress][minerId].principal : max1;
 
+        if(miner.lemClaimDay > 0) {
+            if(miner.lemClaimDay > promiseEndDay - 7) {
+                lemRewardsClaimed = (miner.lemClaimDay - (promiseEndDay - 7)) * minerDailyLateFee;
+            } 
 
-        //setting up Remaining Late Fees var
-        uint256 remainingLateFees;
-        //setting up executor rewards
-        uint256 executorRewards;
+            uint256 minerRewards; //TODO calc this inline?
+            uint256 remainingLateFees = miner.principal + minerRewards - lemRewardsClaimed;
+            uint256 executorRewards = remainingLateFees * PHI_NPOW_3 / PHI_PRECISION;
 
-        //calculate remaining late fees
-        // remainingLateFees = _minerStore[minerAddress][minerId].principal + minerFinalRewards - lemRewardsClaimed;
+            ERC20(address(this)).transfer(msg.sender, executorRewards);
+            _penaltyRedistribution(remainingLateFees - executorRewards);
 
-        //Robert please confirm these are still needed (under "Set Globals" in the lucid chart for Shutdown miner)
-        if(!_minerStore[minerAddress][minerId].policy){ //simple
-            _simpleShares -= _minerStore[minerAddress][minerId].rewardShares;
+            emit ShutdownExecutorReward(minerId, msg.sender, executorRewards);
+
+        } else {
+            // uint256 greaterDay = localCurrentGeniusDay >= (promiseEndDay - 7) ? (localCurrentGeniusDay - promiseEndDay - 7) : 0;
+            // lemReleaseReward = miner.principal <=  (greaterDay * minerDailyLateFee) ? miner.principal : (greaterDay * minerDailyLateFee); 
+            if(!miner.policy){ //simple
+                _simpleShares -= miner.rewardShares;
+            } else {
+                _advShares -= miner.rewardShares;
+            }
+            // miner.endDay = localCurrentGeniusDay;
         }
-        if(!_minerStore[minerAddress][minerId].policy){ //advanced
-            _advShares -= _minerStore[minerAddress][minerId].rewardShares;
-        }
-        /**
-            @notice minerEndDay no longer exists in struct
-            Can be deleted and no replacement implemented if we are no longer using this data point @RobertGenito
-            //_minerStore[minerAddress][minerId].minerEndDay = localCurrentGeniusDay;
-         */
-
-
-        //setting executor rewards to remaining late fees
-        executorRewards = remainingLateFees * PHI_NPOW_3 / PHI_PRECISION;
-
-        //sending reward to executor of the call and emitting event
-        ERC20(address(this)).transfer(msg.sender, executorRewards);
-        emit ShutdownExecutorReward(minerId, msg.sender, executorRewards);
-
-        //distributing remainder via penalty distribution function placeholder for now
-        penaltyDistribution(remainingLateFees - executorRewards);
 
     }
 
