@@ -113,6 +113,7 @@ contract Genius is ERC20, Utilities {
         returns (uint256 earnedPenalties)
     {
         earnedPenalties = (amount * PHI_PRECISION) / PHI;
+        _dailyPenalties += earnedPenalties;
         uint256 amountToBurn = (amount * PHI_NPOW_3) / PHI_PRECISION;
         _dailyPenalties += earnedPenalties;
         _mint(_originAddress, amount - earnedPenalties - amountToBurn);
@@ -1214,7 +1215,7 @@ contract Genius is ERC20, Utilities {
 
         miner.lemClaimDay = localCurrentGeniusDay;
 
-        if(_auctionHouse.verifyAuctionNoBid(msg.sender, minerId)) {
+        if(_auctionHouse.verifyAuctionNoBid(msg.sender, minerId)) { 
             removeMinerFromAuctionPool(minerAddress, minerId);
         }
         
@@ -1280,7 +1281,6 @@ contract Genius is ERC20, Utilities {
         }
 
         
-
         if(miner.lemClaimDay > 0) {
             uint256 lemRewardsClaimed;
 
@@ -1294,19 +1294,19 @@ contract Genius is ERC20, Utilities {
             uint256 executorRewards = remainingLateFees * PHI_NPOW_3 / PHI_PRECISION;
 
             ERC20(address(this)).transfer(msg.sender, executorRewards);
+
             _penaltyRedistribution(remainingLateFees - executorRewards);
 
             emit ShutdownExecutorReward(minerId, msg.sender, executorRewards);
 
         } else {
-            // uint256 greaterDay = localCurrentGeniusDay >= (promiseEndDay - 7) ? (localCurrentGeniusDay - promiseEndDay - 7) : 0;
-            // lemReleaseReward = miner.principal <=  (greaterDay * minerDailyLateFee) ? miner.principal : (greaterDay * minerDailyLateFee); 
-            if(!miner.policy){ //simple
+           
+            if(!miner.policy){ 
                 _simpleShares -= miner.rewardShares;
             } else {
                 _advShares -= miner.rewardShares;
             }
-            // miner.endDay = localCurrentGeniusDay;
+
         }
 
     }
