@@ -68,6 +68,8 @@ describe("newGeniusMiner function tests", async () => {
   });
 
   it("Should Should Revert when Genius Day is less than Promise End Day", async () => {
+    await genius.transferToTest(alice.address, 2000000000000);
+
     await genius.connect(alice).newGeniusMiner(1000, false, 100);
     await genius.connect(alice).newGeniusMiner(1000, true, 100);
     // !-- _geniPrincipal checks --!
@@ -79,6 +81,9 @@ describe("newGeniusMiner function tests", async () => {
   });
 
   it("Should revert on a simple miner but not on an advanced miner", async () => {
+    await genius.transferToTest(alice.address, 2000000000000);
+
+
     await genius.connect(alice).newGeniusMiner(1000, false, 270);
     await genius.connect(alice).newGeniusMiner(1000, true, 270);
 
@@ -89,7 +94,7 @@ describe("newGeniusMiner function tests", async () => {
     //   await genius._summarizeGeniusDay();
     // }
 
-    let geniusDay = await genius._geniusDay();
+    let geniusDay = await genius.geniusDay();
 
     // expect(geniusDay).to.be.equal("269");
 
@@ -100,46 +105,46 @@ describe("newGeniusMiner function tests", async () => {
   });
 
 
-  // it("Should run for simple miner after 433 days after promise end day, but not for advanced miner", async () => {
-  //   expect(formatGenius(await geniusMock._geniusSizeBonus(ethers.utils.parseUnits((100000).toString(), 9)))).to.equal(10);
+  it("Should run for simple miner after 433 days after promise end day, but not for advanced miner", async () => {
+    expect(formatGenius(await geniusMock._geniusSizeBonus(ethers.utils.parseUnits((100000).toString(), 9)))).to.equal(10);
 
-  //   expect(
-  //     formatGenius(
-  //       await genius._promiseDayBonus(
-  //         ethers.utils.parseUnits((32132).toString(), 9),
-  //         500
-  //       )
-  //     )
-  //   ).to.equal(11012.271978021);
+    expect(
+      formatGenius(
+        await genius._promiseDayBonus(
+          ethers.utils.parseUnits((32132).toString(), 9),
+          500
+        )
+      )
+    ).to.equal(11012.271978021);
 
-  //   expect(
-  //     formatGenius(
-  //       await genius._promiseDayBonus(
-  //         ethers.utils.parseUnits((2095172).toString(), 9),
-  //         300
-  //       )
-  //     )
-  //   ).to.equal(430258.535714285);
-  // });
+    expect(
+      formatGenius(
+        await genius._promiseDayBonus(
+          ethers.utils.parseUnits((2095172).toString(), 9),
+          300
+        )
+      )
+    ).to.equal(430258.535714285);
+  });
 
-  // it("Should calculate reward shares correctly", async () => {
-  //   expect(
-  //     formatGenius(
-  //       await genius._calculateRewardShares(
-  //         ethers.utils.parseUnits((100000).toString(), 9),
-  //         500
-  //       )
-  //     )
-  //   ).to.equal(51.291151527);
-  //   expect(
-  //     formatGenius(
-  //       await genius._calculateRewardShares(
-  //         ethers.utils.parseUnits((2095172).toString(), 9),
-  //         300
-  //       )
-  //     )
-  //   ).to.equal(966.305362075);
-  // });
+  it("Should calculate reward shares correctly", async () => {
+    expect(
+      formatGenius(
+        await genius._calculateRewardShares(
+          ethers.utils.parseUnits((100000).toString(), 9),
+          500
+        )
+      )
+    ).to.equal(51.291151527);
+    expect(
+      formatGenius(
+        await genius._calculateRewardShares(
+          ethers.utils.parseUnits((2095172).toString(), 9),
+          300
+        )
+      )
+    ).to.equal(966.305362075);
+  });
 
   it("Should create and store the new miner correctly", async () => {
     await genius.transferToTest(alice.address, 100000000000000);
@@ -150,7 +155,7 @@ describe("newGeniusMiner function tests", async () => {
       .newGeniusMiner(ethers.utils.parseUnits((100000).toString(), 9), 0, 500);
 
     const miner = await genius.getGeniusMiners(alice.address);
-    console.log("rewardShares raw : ", miner[0].rewardShares);
+    console.log("miner raw : ", miner[0]);
 
     expect(formatGenius(miner[0].rewardShares)).to.equal(51.291151527);
     expect(formatGenius(miner[0].principal)).to.equal(100000);
@@ -159,18 +164,12 @@ describe("newGeniusMiner function tests", async () => {
   });
   
   it("Should burn input genius tokens, update the burned supply and total supply", async () => {
-    await geniusMock
-      .connect(alice)
-      .approve(
-        geniusMock.address,
-        ethers.utils.parseUnits((10000000).toString(), 9)
-      );
-
+    
     await geniusMock
       .connect(alice)
       .newGeniusMiner(ethers.utils.parseUnits((10).toString(), 9), 0, 90);
 
-    expect(formatGenius(await geniusMock.callStatic._burnedSupply())).to.equal(
+    expect(formatGenius(await geniusMock.callStatic.burnedSupply())).to.equal(
       10
     );
   });

@@ -106,7 +106,7 @@ contract Genius is ERC20, Utilities {
         returns (uint256 earnedPenalties)
     {
         earnedPenalties = (amount * PHI_PRECISION) / PHI;
-        _dailyPenalties += earnedPenalties;
+        dailyPenalties += earnedPenalties;
         uint256 amountToBurn = (amount * PHI_NPOW_3) / PHI_PRECISION;
         dailyPenalties += earnedPenalties;
         _mint(oaBeneficiary, amount - earnedPenalties - amountToBurn);
@@ -830,15 +830,15 @@ contract Genius is ERC20, Utilities {
     function _calculateRewardShares(
         uint256 _geniPrincipal,
         uint256 _promiseDays
-    ) internal view returns (uint256 rewardShares) {
+    ) public view returns (uint256 rewardShares) {
         uint256 shareRate = shareRate == 0 ? INITIAL_SHARE_RATE : shareRate;
         rewardShares = ((_geniPrincipal +
             _promiseDayBonus(_geniPrincipal, _promiseDays) +
-            _genitoSizeBonus(_geniPrincipal)) / shareRate);
+            _genitoSizeBonus(_geniPrincipal)) * GENIUS_PRECISION) / shareRate;
     }
 
     function _promiseDayBonus(uint256 _geniPrincipal, uint256 _promiseDays)
-        internal
+        public
         pure
         returns (uint256 cappedPromiseDayBonus)
     {
@@ -1071,9 +1071,9 @@ contract Genius is ERC20, Utilities {
 
         //checking if/policy is true == advanced, if false then simple
         if (!miner.policy) {
-            _simpleShares -= miner.rewardShares;
+            simpleShares -= miner.rewardShares;
         } else {
-            _advShares -= miner.rewardShares;
+            advShares -= miner.rewardShares;
         }
 
         uint256 minerDailyLateFee;
@@ -1095,7 +1095,7 @@ contract Genius is ERC20, Utilities {
 
         miner.lemClaimDay = localCurrentGeniusDay;
 
-        if(_auctionHouse.verifyAuctionNoBid(msg.sender, minerId)) { 
+        if(auctionHouse.verifyAuctionNoBid(msg.sender, minerId)) { 
             removeMinerFromAuctionPool(minerAddress, minerId);
         }
         
@@ -1171,9 +1171,9 @@ contract Genius is ERC20, Utilities {
         } else {
            
             if(!miner.policy){ 
-                _simpleShares -= miner.rewardShares;
+                simpleShares -= miner.rewardShares;
             } else {
-                _advShares -= miner.rewardShares;
+                advShares -= miner.rewardShares;
             }
 
         }

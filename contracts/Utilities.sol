@@ -74,7 +74,7 @@ contract Utilities {
     // TODO: LAUNCH TIMESTAMP HAS TO BE UDPATED FOR MAINNET DEPLOYMENT
     // TODO make constant for deployment
     // July 12th 2022 00:00:00 UTC
-    uint256 public LAUNCH_TIMESTAMP = 1657584000;
+    uint256 public LAUNCH_TIMESTAMP = 1658123546;
 
     uint256 internal constant INITIAL_SHARE_RATE = 2618033988749;
 
@@ -160,16 +160,6 @@ contract Utilities {
         bool auctioned;
         bool exodus;
     }
-<<<<<<< HEAD
-
-    //adding auction struct in conjunction with _auctionStore to properly do releaseShares
-    struct Auction {
-        uint256 minerId;
-        uint256 bids;
-    }
-
-=======
->>>>>>> 2714ced10316655ccfb8687fce8d4390044be507
     struct Mint {
         uint256 periodStart;
         uint256 periodEnd;
