@@ -914,6 +914,7 @@ contract Genius is ERC20, Utilities {
         uint256 _geniPrincipal,
         uint256 _promiseDays
     ) internal view returns (uint256 rewardShares) {
+        uint256 shareRate = shareRate == 0 ? INITIAL_SHARE_RATE : shareRate; //TODO are we removing this for prod?
         rewardShares =
             ((_geniPrincipal +
                 _promiseDayBonus(_geniPrincipal, _promiseDays) +
@@ -1208,7 +1209,7 @@ contract Genius is ERC20, Utilities {
             minerDailyLateFee = smaller / PHI_PRECISION;
         }
        
-        uint256 greaterDay = localCurrentGeniusDay >= (promiseEndDay - 7) ? (localCurrentGeniusDay - promiseEndDay - 7) : 0;
+        uint256 greaterDay = localCurrentGeniusDay >= (promiseEndDay + 7) ? (localCurrentGeniusDay - promiseEndDay + 7) : 0;
         uint256 lemReleaseReward = miner.principal <=  (greaterDay * minerDailyLateFee) ? miner.principal : (greaterDay * minerDailyLateFee); 
 
         _summarizeGeniusDay();
@@ -1259,7 +1260,7 @@ contract Genius is ERC20, Utilities {
 
     //Begin shutdownMiner function
     function shutdownMiner(address minerAddress, uint256 minerId) public {
-        //Setting local current genius day because I need it to run gating statements
+
         uint256 localCurrentGeniusDay = _currentGeniusDay();
         Miner memory miner = _minerStore[minerAddress][minerId];
         uint256 promiseEndDay = miner.startDay + miner.promiseDays;
@@ -1284,13 +1285,12 @@ contract Genius is ERC20, Utilities {
         if(miner.lemClaimDay > 0) {
             uint256 lemRewardsClaimed;
 
-            if(miner.lemClaimDay > promiseEndDay - 7) {
-                lemRewardsClaimed = (miner.lemClaimDay - (promiseEndDay - 7)) * minerDailyLateFee;
+            if(miner.lemClaimDay > promiseEndDay + 7) { //TODO this should be promiseEndDay + 7 
+                lemRewardsClaimed = (miner.lemClaimDay - (promiseEndDay + 7)) * minerDailyLateFee;
             } 
 
             uint256 minerPPS = _minerTotalPPS(miner.startDay, promiseEndDay - miner.startDay, miner.policy);
-            uint256 minerRewards = minerPPS * miner.rewardShares;
-            uint256 remainingLateFees = miner.principal + minerRewards - lemRewardsClaimed;
+            uint256 remainingLateFees = miner.principal + (minerPPS * miner.rewardShares) - lemRewardsClaimed;
             uint256 executorRewards = remainingLateFees * PHI_NPOW_3 / PHI_PRECISION;
 
             ERC20(address(this)).transfer(msg.sender, executorRewards);
@@ -1315,7 +1315,7 @@ contract Genius is ERC20, Utilities {
         public
     {}
 
-    function transferTo(address _to, uint256 _amount) public {
-        transfer
+    function transferToTest(address _to, uint256 _amount) public {
+        ERC20(address(this)).transfer(_to, _amount);
     }
 }

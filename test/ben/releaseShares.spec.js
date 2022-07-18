@@ -82,12 +82,12 @@ describe("newGeniusMiner function tests", async () => {
     await genius.connect(alice).newGeniusMiner(1000, false, 270);
     await genius.connect(alice).newGeniusMiner(1000, true, 270);
 
-    for(var i = 0; i <= 269; i++){
-      await ethers.provider.send("evm_increaseTime", [86400]);
-      await ethers.provider.send("evm_mine");
+    // for(var i = 0; i <= 269; i++){
+    //   await ethers.provider.send("evm_increaseTime", [86400]);
+    //   await ethers.provider.send("evm_mine");
 
-      await genius._summarizeGeniusDay();
-    }
+    //   await genius._summarizeGeniusDay();
+    // }
 
     let geniusDay = await genius._geniusDay();
 
@@ -142,18 +142,22 @@ describe("newGeniusMiner function tests", async () => {
   // });
 
   it("Should create and store the new miner correctly", async () => {
-    await genius.transfer(alice.address, 100000000000000);
+    await genius.transferToTest(alice.address, 100000000000000);
+    expect(await genius.balanceOf(alice.address)).to.equal("100000000000000");
+
     await genius
       .connect(alice)
       .newGeniusMiner(ethers.utils.parseUnits((100000).toString(), 9), 0, 500);
 
-    const miner = await geniusMock.getGeniusMiners(alice.address);
+    const miner = await genius.getGeniusMiners(alice.address);
+    console.log("rewardShares raw : ", miner[0].rewardShares);
 
     expect(formatGenius(miner[0].rewardShares)).to.equal(51.291151527);
     expect(formatGenius(miner[0].principal)).to.equal(100000);
     // TODO start day correct?
     expect(miner[0].promiseDays).to.equal(500);
   });
+  
   it("Should burn input genius tokens, update the burned supply and total supply", async () => {
     await geniusMock
       .connect(alice)
