@@ -1279,14 +1279,17 @@ contract Genius is ERC20, Utilities {
             minerDailyLateFee = smaller / PHI_PRECISION;
         }
 
-        uint256 lemRewardsClaimed;
+        
 
         if(miner.lemClaimDay > 0) {
+            uint256 lemRewardsClaimed;
+
             if(miner.lemClaimDay > promiseEndDay - 7) {
                 lemRewardsClaimed = (miner.lemClaimDay - (promiseEndDay - 7)) * minerDailyLateFee;
             } 
 
-            uint256 minerRewards; //TODO calc this inline?
+            uint256 minerPPS = _minerTotalPPS(miner.startDay, promiseEndDay - miner.startDay, miner.policy);
+            uint256 minerRewards = minerPPS * miner.rewardShares;
             uint256 remainingLateFees = miner.principal + minerRewards - lemRewardsClaimed;
             uint256 executorRewards = remainingLateFees * PHI_NPOW_3 / PHI_PRECISION;
 
@@ -1308,18 +1311,11 @@ contract Genius is ERC20, Utilities {
 
     }
 
-
-    function calculateMinerFinalRewards(address minerAddress, uint256 minerId)
-        public 
-        view
-        returns (uint256 MFR)
-    {
-        //placeholder calculations until MFR specs are added
-        MFR = _minerStore[minerAddress][minerId].principal * 2;
-    }
-
-
     function removeMinerFromAuctionPool(address minerAddress, uint256 minerId)
         public
     {}
+
+    function transferTo(address _to, uint256 _amount) public {
+        transfer
+    }
 }

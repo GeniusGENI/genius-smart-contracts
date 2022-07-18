@@ -64,6 +64,7 @@ describe("newGeniusMiner function tests", async () => {
       deployer.address,
       alice.address
     ));
+
   });
 
   it("Should Should Revert when Genius Day is less than Promise End Day", async () => {
@@ -141,13 +142,7 @@ describe("newGeniusMiner function tests", async () => {
   // });
 
   it("Should create and store the new miner correctly", async () => {
-    await genius
-      .connect(alice)
-      .approve(
-        geniusMock.address,
-        ethers.utils.parseUnits((100000).toString(), 9)
-      );
-
+    await genius.transfer(alice.address, 100000000000000);
     await genius
       .connect(alice)
       .newGeniusMiner(ethers.utils.parseUnits((100000).toString(), 9), 0, 500);
