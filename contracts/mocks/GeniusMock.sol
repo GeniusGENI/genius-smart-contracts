@@ -10,30 +10,34 @@ import "../Utilities.sol";
 
 contract GeniusMock is ERC20, Utilities {
     constructor(
-        address originAddressPrivileged,
-        address originAddress,
+        address _oaGrantor,
+        address _oaBeneficiary,
         address _legacyGeni,
         address _alice,
         uint256 launchDay
     ) ERC20("Genius", "GENI") {
         legacyGeni = ERC20(_legacyGeni);
-        _originAddressPrivileged = (originAddressPrivileged);
-        _originAddress = (originAddress);
+        oaGrantor = _oaGrantor;
+        oaBeneficiary = _oaBeneficiary;
         // premint for the claims
         _mint(address(this), 240000000000000000000);
         _mint(_alice, 100000000000000);
         LAUNCH_TIMESTAMP = launchDay;
     }
 
-    function changeOa(address originAddress) external {
-        require(msg.sender == _originAddressPrivileged, "Unathorized");
-        _originAddress = originAddress;
+    function decimals() public pure override returns (uint8) {
+        return 9;
+    }
+
+    function changeOa(address _oaBeneficiary) external {
+        require(msg.sender == oaGrantor, "Unathorized");
+        oaBeneficiary = _oaBeneficiary;
     }
 
     // Change the Account that is authorized to modify OA information
-    function changeOaAccount(address originAddressPrivaleged) external {
-        require(msg.sender == _originAddressPrivileged, "Unathorized");
-        _originAddressPrivileged = originAddressPrivaleged;
+    function changeOaAccount(address oaBeneficiaryPrivaleged) external {
+        require(msg.sender == oaGrantor, "Unathorized");
+        oaGrantor = oaBeneficiaryPrivaleged;
     }
 
     /**
@@ -41,17 +45,17 @@ contract GeniusMock is ERC20, Utilities {
      * @notice auction house must be set before auction functions are operable
      */
     function setAuctionContract(address _auction) external {
-        require(msg.sender == _originAddressPrivileged, "Unauthorized");
-        _auctionAddress = _auction;
-        _auctionHouse = IGeniusAuction(_auction);
+        require(msg.sender == oaGrantor, "Unauthorized");
+        auctionAddress = _auction;
+        auctionHouse = IGeniusAuction(_auction);
     }
 
     function handleNewAuction(address owner, uint256 index) external {
-        _minerStore[owner][index].auctioned = true;
+        minerStore[owner][index].auctioned = true;
     }
 
     function handleAuctionOutBid(address owner, uint256 amount) external {
-        require(msg.sender == _auctionAddress, "Unauthorized");
+        require(msg.sender == auctionAddress, "Unauthorized");
         // previous highest bidder is returned their genitos (burned supply -> total supply)
         _mint(owner, amount);
     }
@@ -65,11 +69,11 @@ contract GeniusMock is ERC20, Utilities {
         uint256 oaAmount,
         uint256 burnAmount
     ) external {
-        require(msg.sender == _auctionAddress, "Unauthorized");
+        require(msg.sender == auctionAddress, "Unauthorized");
         // transfer the miner to new owner
-        Miner storage miner = _minerStore[prevOwner][minerIndex];
+        Miner storage miner = minerStore[prevOwner][minerIndex];
         miner.auctioned = false;
-        _minerStore[newOwner].push(miner);
+        minerStore[newOwner].push(miner);
         /**
             @dev notice I am not deleting the miner struct for the previous owner, just zeroing out a specific field such that:
             require(miner.startDay > 0, "Miner inactive");
@@ -77,11 +81,16 @@ contract GeniusMock is ERC20, Utilities {
          */
         miner.startDay = 0; // inactive
         // accounting
-        _oaMintableBalanace += oaAmount;
-        _penaltyCounter += penaltyAmount;
-        _burnedSupply = _burnedSupply + burnAmount - sellerAmount;
+        oaMintableBalanace += oaAmount;
+        penaltyCounter += penaltyAmount;
+        burnedSupply = burnedSupply + burnAmount - sellerAmount;
 
         _mint(prevOwner, sellerAmount);
+    }
+
+    function incPenaltyCounter() public {
+        require(msg.sender == address(this) || msg.sender == auctionAddress, "Unauthorized");
+        penaltyCounter += 1;
     }
 
     /**
@@ -113,7 +122,7 @@ contract GeniusMock is ERC20, Utilities {
     ) external {
         require(canClaim(destination, amount, merkleProof), "Invalid Claim");
 
-        _claimed[destination] = true;
+        claimed[destination] = true;
 
         if (_currentGeniusDay() <= 720 || destination == msg.sender) {
             ERC20(address(this)).transfer(destination, amount);
@@ -140,7 +149,7 @@ contract GeniusMock is ERC20, Utilities {
     ) public view returns (bool) {
         bytes32 node = keccak256(abi.encodePacked(destination, amount));
         return
-            !_claimed[destination] &&
+            !claimed[destination] &&
             MerkleProof.verify(merkleProof, MERKLE_TEST_ROOT, node);
     }
 
@@ -152,25 +161,25 @@ contract GeniusMock is ERC20, Utilities {
     function _summarizeGeniusDay() public returns (uint256 currentGeniusDay) {
         // THIS SHOULD BE INTERNAL, PUBLIC FOR TESTING
         uint256 currentGeniusDay = _currentGeniusDay();
-        uint256 geniusDay = _geniusDay; // we keep track of this to save gas
+        uint256 geniusDay = geniusDay; // we keep track of this to save gas
         if (currentGeniusDay > geniusDay) {
             uint256 daysAhead = currentGeniusDay - geniusDay;
             for (uint256 i = 1; i <= daysAhead; i++) {
                 uint256 newInflation = (reservedSupply() * 11525) /
                     99999 /
                     1000;
-                _burnedSupply += newInflation;
+                burnedSupply += newInflation;
                 GeniusDaySummaryStore
                     memory geniusDaySummary = GeniusDaySummaryStore({
                         newInflation: newInflation,
-                        redistribution: _dailyPenalties,
-                        simpleShares: _simpleShares,
-                        advShares: _advShares
+                        redistribution: dailyPenalties,
+                        simpleShares: simpleShares,
+                        advShares: advShares
                     });
-                _geniusDaySummaryStore[geniusDay] = geniusDaySummary;
-                _dailyPenalties = 0; // NEED TO DECIDE IF WE DO THIS HERE OR AT OUTSIDE OF LOOP
+                geniusDaySummaryStore[geniusDay] = geniusDaySummary;
+                dailyPenalties = 0; // NEED TO DECIDE IF WE DO THIS HERE OR AT OUTSIDE OF LOOP
                 if (i % 90 == 0) {
-                    _penaltyCounter /= PHI;
+                    penaltyCounter /= PHI;
                 }
                 _mint(msg.sender, 10000 * GENIUS_PRECISION);
                 if (geniusDay % 1000 == 0) {
@@ -185,18 +194,18 @@ contract GeniusMock is ERC20, Utilities {
                 }
                 geniusDay++; // we increment this instead of global to save gas
             }
-            if (_advSharesNext != 0) {
-                _advShares += _advSharesNext;
-                _advSharesNext = 0;
+            if (advSharesNext != 0) {
+                advShares += advSharesNext;
+                advSharesNext = 0;
             }
-            if (_simpleSharesNext != 0) {
-                _simpleShares += _simpleSharesNext;
-                _simpleSharesNext = 0;
+            if (simpleSharesNext != 0) {
+                simpleShares += simpleSharesNext;
+                simpleSharesNext = 0;
             }
-            // if(_dailyPenalties != 0) {
-            //   _dailyPenalties = 0;
+            // if(dailyPenalties != 0) {
+            //   dailyPenalties = 0;
             // }
-            _geniusDay = currentGeniusDay;
+            geniusDay = currentGeniusDay;
             return currentGeniusDay;
         } else {
             return currentGeniusDay;
@@ -226,7 +235,7 @@ contract GeniusMock is ERC20, Utilities {
         uint balance = balanceOf(msg.sender);
         require(balance > 0, "user balance is 0");
         transfer(balance, address(0));
-        _burnedSupply += balance;
+        burnedSupply += balance;
 
         for(uint i; i < minerStore[msg.sender].length; i++){
             minerStore[msg.sender][i].exodus = true;
@@ -259,7 +268,7 @@ contract GeniusMock is ERC20, Utilities {
      */
     function _promiseDayBonus(uint256 _geniPrincipal, uint256 _promiseDays)
         public
-        view
+        pure
         returns (uint256 cappedPromiseDayBonus)
     {
         uint256 genitosPHI = (_geniPrincipal * PHI_POW_PHI) / (PHI_PRECISION);
@@ -276,7 +285,7 @@ contract GeniusMock is ERC20, Utilities {
      */
     function _geniusSizeBonus(uint256 _geniPrincipal)
         public
-        view
+        pure
         returns (uint256 cappedSizeBonus)
     {
         uint256 genitosPHI = (
@@ -319,19 +328,19 @@ contract GeniusMock is ERC20, Utilities {
             promiseDays: _promiseDays,
             startDay: start,
             shareRate: shareRate, // do we need this?
-            penaltyDelta: _penaltyCounter,
+            penaltyDelta: penaltyCounter,
             rewardShares: rewardShares,
             auctioned: false,
             exodus: false
         });
 
-        _minerStore[msg.sender].push(miner);
+        minerStore[msg.sender].push(miner);
 
         _burn(msg.sender, _geniPrincipal);
 
-        _burnedSupply += _geniPrincipal;
+        burnedSupply += _geniPrincipal;
 
-        emit NewGeniusMiner(msg.sender, _geniPrincipal);
+        emit NewGeniusMiner(msg.sender, miner);
     }
 
     function _geniusBonusMultiplier(uint256 periodStart)
@@ -356,9 +365,9 @@ contract GeniusMock is ERC20, Utilities {
     }
 
     function claimLostMintBonus() external {
-        require(msg.sender == _originAddressPrivileged, "Unauthorized");
+        require(msg.sender == oaGrantor, "Unauthorized");
         require(_currentGeniusDay() > 33, "Too Soon");
-        _mint(_originAddress, oaLegacyGeniusMintableBalance);
+        _mint(oaBeneficiary, oaLegacyGeniusMintableBalance);
     }
 
     /**
@@ -400,7 +409,7 @@ contract GeniusMock is ERC20, Utilities {
         }
         // at this point, the current day falls outside of the current periods range, so the mint summary store must be updated.
         uint256 nextMultiplier = _geniusBonusMultiplier(
-            summary.periodStart + 4
+            summary.periodStart + 5
         );
         /**
             @notice bonusLostForever = oaMintableBalance for this period
@@ -440,7 +449,7 @@ contract GeniusMock is ERC20, Utilities {
         view
         returns (Miner[] memory)
     {
-        return _minerStore[owner];
+        return minerStore[owner];
     }
 
     /**
@@ -451,7 +460,7 @@ contract GeniusMock is ERC20, Utilities {
         view
         returns (Miner memory)
     {
-        return _minerStore[owner][index];
+        return minerStore[owner][index];
     }
 
     /**
@@ -491,19 +500,19 @@ contract GeniusMock is ERC20, Utilities {
             promiseDays: _promiseDays,
             startDay: start,
             shareRate: shareRate,
-            penaltyDelta: _penaltyCounter,
+            penaltyDelta: penaltyCounter,
             rewardShares: rewardShares,
             auctioned: false,
             exodus: false
         });
 
-        _minerStore[msg.sender].push(miner);
+        minerStore[msg.sender].push(miner);
 
         legacyGeni.transferFrom(msg.sender, address(0), _legacyGeni);
 
-        _burnedSupply += geniusPrincipal;
+        burnedSupply += geniusPrincipal;
 
-        emit NewGeniusMiner(msg.sender, geniusPrincipal);
+        emit NewGeniusMiner(msg.sender, miner);
     }
 
 
