@@ -565,7 +565,10 @@ contract Genius is ERC20, Utilities {
     }
 
     function incPenaltyCounter() public {
-        require(msg.sender == address(this) || msg.sender == auctionAddress, "Unauthorized");
+        require(
+            msg.sender == address(this) || msg.sender == auctionAddress,
+            "Unauthorized"
+        );
         penaltyCounter += 1;
     }
 
@@ -704,14 +707,13 @@ contract Genius is ERC20, Utilities {
     }
 
     function _penaltyMultiplier(uint256 minerPenaltyDelta)
-        internal
+        public
         view
         returns (uint256)
     {
-        int256 max = ((int256(penaltyCounter) - int256(minerPenaltyDelta)) *
-            int256(PHI_NPOW_5)) /
-            int256(PHI_PRECISION) +
-            1;
+        int256 max = (((int256(penaltyCounter) - int256(minerPenaltyDelta)) *
+            (int256(PHI_NPOW_5 * GENIUS_PRECISION))) / int256(PHI_PRECISION)) +
+            int256(GENIUS_PRECISION);
 
         return max > 0 ? uint256(max) : 0;
     }
