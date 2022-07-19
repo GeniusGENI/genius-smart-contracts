@@ -74,7 +74,7 @@ contract Utilities {
     // TODO: LAUNCH TIMESTAMP HAS TO BE UDPATED FOR MAINNET DEPLOYMENT
     // TODO make constant for deployment
     // July 12th 2022 00:00:00 UTC
-    uint256 public LAUNCH_TIMESTAMP = 1658123546;
+    uint256 public LAUNCH_TIMESTAMP = 1658199801;
 
     uint256 internal constant INITIAL_SHARE_RATE = 2618033988749;
 
@@ -147,7 +147,6 @@ contract Utilities {
     // TODO daily penalties are a calculated value depending on the miner.
     // TODO miner ID?
     struct Miner {
-        //uint256 penaltyDelta;
         uint256 principal; // in genitos (10^9)
         uint256 promiseDays;
         uint256 shareRate;
@@ -218,12 +217,12 @@ contract Utilities {
     event MintGeniusMiner(address indexed owner, Miner principal);
 
     event LemRewardsClaimEvent(
-        address executorRewardAddress,
+        address indexed executorRewardAddress,
         uint256 executorReward
     );
     event ShutdownExecutorReward(
         uint256 minerReleased,
-        address executorRewardAddress,
+        address indexed executorRewardAddress,
         uint256 executorReward
     );
     event MintSummaryRecord(MintSummary mintSummary, uint256 bonusLostForever);

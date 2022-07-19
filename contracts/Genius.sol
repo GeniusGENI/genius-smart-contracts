@@ -6,7 +6,6 @@ import "@openzeppelin/contracts/token/ERC20/ERC20.sol";
 import "@openzeppelin/contracts/utils/cryptography/MerkleProof.sol";
 import "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import "./Utilities.sol";
-//import "./Auction.sol";
 
 contract Genius is ERC20, Utilities {
     constructor(
@@ -163,26 +162,26 @@ contract Genius is ERC20, Utilities {
     function _summarizeGeniusDay() public returns (uint256 currentGeniusDay) {
         // THIS SHOULD BE INTERNAL, PUBLIC FOR TESTING
         currentGeniusDay = _currentGeniusDay();
-        uint256 geniusDay = geniusDay; // we keep track of this to save gas
-        if (currentGeniusDay > geniusDay) {
+        uint256 localGeniusDay = geniusDay; // we keep track of this to save gas
+        if (currentGeniusDay > localGeniusDay) {
             // prime memory variables for iteration
-            uint256 daysAhead = currentGeniusDay - geniusDay;
+            uint256 daysAhead = currentGeniusDay - localGeniusDay;
             uint256 burnedSupply = burnedSupply; // for gas savings
             uint256 shareRateInc; // for gas savings
             uint256 summaryRewardAmount;
             for (uint256 i = 1; i <= daysAhead; i++) {
-                if (geniusDay > 0) {
-                    if (geniusDay % 1000 == 0) {
-                        _summarize10Days(geniusDay);
-                        _summarize100Days(geniusDay);
-                        _summarize1000Days(geniusDay);
+                if (localGeniusDay > 0) {
+                    if (localGeniusDay % 1000 == 0) {
+                        _summarize10Days(localGeniusDay);
+                        _summarize100Days(localGeniusDay);
+                        _summarize1000Days(localGeniusDay);
                         summaryRewardAmount = SUMMARY_REWARD * 4;
-                    } else if (geniusDay % 100 == 0) {
-                        _summarize10Days(geniusDay);
-                        _summarize100Days(geniusDay);
+                    } else if (localGeniusDay % 100 == 0) {
+                        _summarize10Days(localGeniusDay);
+                        _summarize100Days(localGeniusDay);
                         summaryRewardAmount = SUMMARY_REWARD * 3;
-                    } else if (geniusDay % 10 == 0) {
-                        _summarize10Days(geniusDay);
+                    } else if (localGeniusDay % 10 == 0) {
+                        _summarize10Days(localGeniusDay);
                         summaryRewardAmount = SUMMARY_REWARD * 2;
                     } else {
                         summaryRewardAmount = SUMMARY_REWARD;
@@ -202,7 +201,7 @@ contract Genius is ERC20, Utilities {
                             advShares: advShares
                         });
 
-                    geniusDaySummaryStore[geniusDay] = geniusDaySummary;
+                    geniusDaySummaryStore[localGeniusDay] = geniusDaySummary;
 
                     if (dailyPenalties != 0) {
                         dailyPenalties = 0; // NEED TO DECIDE IF WE DO THIS HERE OR AT OUTSIDE OF LOOP
@@ -214,7 +213,7 @@ contract Genius is ERC20, Utilities {
                             PHI_PRECISION; // TODO need to confirm this
                     }
                 }
-                shareRateInc += _dailyShareRateInc(geniusDay);
+                shareRateInc += _dailyShareRateInc(localGeniusDay);
                 summaryRewardAmount = 0;
                 geniusDay++; // we increment this instead of global to save gas
             }
@@ -1067,7 +1066,7 @@ contract Genius is ERC20, Utilities {
         uint256 promiseEndDay = miner.startDay + miner.promiseDays;
 
         require(promiseEndDay <= localCurrentGeniusDay, "e:releaseShares:notEnoughDays");
-        require(miner.lemClaimDay != 0, "e:releaseShares:lemClaimDay");
+        require(miner.lemClaimDay == 0, "e:releaseShares:lemClaimDay");
 
         //checking if/policy is true == advanced, if false then simple
         if (!miner.policy) {
@@ -1088,15 +1087,17 @@ contract Genius is ERC20, Utilities {
             minerDailyLateFee = smaller / PHI_PRECISION;
         }
        
-        uint256 greaterDay = localCurrentGeniusDay >= (promiseEndDay + 7) ? (localCurrentGeniusDay - promiseEndDay + 7) : 0;
+        uint256 greaterDay = localCurrentGeniusDay >= (promiseEndDay + 7) ? localCurrentGeniusDay - (promiseEndDay + 7) : 0;
         uint256 lemReleaseReward = miner.principal <=  (greaterDay * minerDailyLateFee) ? miner.principal : (greaterDay * minerDailyLateFee); 
 
         _summarizeGeniusDay();
 
-        miner.lemClaimDay = localCurrentGeniusDay;
+        minerStore[minerAddress][minerId].lemClaimDay = localCurrentGeniusDay;
 
-        if(auctionHouse.verifyAuctionNoBid(msg.sender, minerId)) { 
-            removeMinerFromAuctionPool(minerAddress, minerId);
+        if(miner.auctioned) {
+            if(auctionHouse.verifyAuctionNoBid(msg.sender, minerId)) { 
+                removeMinerFromAuctionPool(minerAddress, minerId);
+            }
         }
         
         if(lemReleaseReward > 0) {
@@ -1166,6 +1167,8 @@ contract Genius is ERC20, Utilities {
 
             _penaltyRedistribution(remainingLateFees - executorRewards);
 
+            minerStore[minerAddress][minerId].startDay = 0;
+            
             emit ShutdownExecutorReward(minerId, msg.sender, executorRewards);
 
         } else {
@@ -1175,6 +1178,7 @@ contract Genius is ERC20, Utilities {
             } else {
                 advShares -= miner.rewardShares;
             }
+            minerStore[minerAddress][minerId].startDay = 0;
 
         }
 

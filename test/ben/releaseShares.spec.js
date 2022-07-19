@@ -58,12 +58,14 @@ describe("newGeniusMiner function tests", async () => {
   let alice;
 
   beforeEach(async function () {
-    [deployer, alice] = await ethers.getSigners();
+    [deployer, alice, bob, sally] = await ethers.getSigners();
 
     ({ genius, geniusMock } = await deployContracts(
       deployer.address,
       alice.address
     ));
+
+    auction = await (await ethers.getContractFactory("GeniusAuctionHouse")).deploy(genius.address);
 
   });
 
@@ -155,7 +157,7 @@ describe("newGeniusMiner function tests", async () => {
       .newGeniusMiner(ethers.utils.parseUnits((100000).toString(), 9), 0, 500);
 
     const miner = await genius.getGeniusMiners(alice.address);
-    console.log("miner raw : ", miner[0]);
+ 
 
     expect(formatGenius(miner[0].rewardShares)).to.equal(51.291151527);
     expect(formatGenius(miner[0].principal)).to.equal(100000);
@@ -173,4 +175,47 @@ describe("newGeniusMiner function tests", async () => {
       10
     );
   });
+
+  it("Should releaseShares() for simple miner", async () => {
+    await genius.setAuctionContract(auction.address);
+    await genius.transferToTest(alice.address, 1000000000000000);
+    expect(await genius.balanceOf(alice.address)).to.equal("1000000000000000");
+
+    await ethers.provider.send("evm_increaseTime", [86400]);
+    await ethers.provider.send("evm_mine");
+    await genius.connect(bob)._summarizeGeniusDay();
+
+    console.log("geniusDay : ", await genius.geniusDay());
+
+    await genius
+      .connect(alice)
+      .newGeniusMiner(ethers.utils.parseUnits((1000000).toString(), 9), 0, 8);
+
+    let miners = await genius.getGeniusMiners(alice.address);
+    console.log("alice miner: ", miners[0]);
+
+    for(i = 0; i <= 16; i++) {
+      await ethers.provider.send("evm_increaseTime", [86400]);
+      await ethers.provider.send("evm_mine");
+      await genius.connect(bob)._summarizeGeniusDay();
+    }
+
+    console.log("geniusDay after forward: ", await genius.geniusDay());
+    console.log("sally balance before release: ", await genius.balanceOf(sally.address));
+    let tx = await genius.connect(sally).releaseShares(alice.address, 0);
+    console.log("sally balance after release: ", await genius.balanceOf(sally.address));
+
+    console.log("reciept :", tx);
+
+    miners = await genius.getGeniusMiners(alice.address);
+
+    console.log("alice miner after release: ", miners[0]);
+
+  });
+
+  it("Should releaseShares() for Advanced miner", async () => {
+
+  });
+
+
 });
