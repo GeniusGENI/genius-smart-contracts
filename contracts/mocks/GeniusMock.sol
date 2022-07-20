@@ -208,6 +208,44 @@ contract GeniusMock is ERC20, Utilities {
     }
 
     /**
+<<<<<<< HEAD
+=======
+     *
+     TODO FIX usage of miner ID
+    function proofOfBenevolence(uint tokenAmount, uint minerId) public {
+        require(minerId != 0 || tokenAmount != 0, "both minerId and tokenAmount cannot be 0");
+        if(minerId > 0) {
+            minerStore[msg.sender][minerId].owner = address(0);
+            endMiner(minerId); //TODO implement this!
+        }
+        if(tokenAmount > 0) {
+            transfer(address(0), tokenAmount);
+        }
+    }
+     */
+
+    function endMiner() internal view {}
+
+    /**
+     *
+     function proofOfExodus() public {
+        uint balance = balanceOf(msg.sender);
+        require(balance > 0, "user balance is 0");
+        transfer(balance, address(0));
+        burnedSupply += balance;
+        for(uint i; i < minerStore[msg.sender].length; i++){
+            minerStore[msg.sender][i].exodus = true;
+        }
+     }
+     */
+
+    /**
+     *
+     */
+    function hexodus() public {}
+
+    /**
+>>>>>>> 2de780546812a67cec4591cd9c146834d64e82f1
      * @return rewardShares (geniusPrincipal + PromiseDaysBonus(_geniPrincipal, _promiseDays) + geniusSizeBonus(_geniPrincipal)) / shareRate
      */
     function _calculateRewardShares(
@@ -472,6 +510,7 @@ contract GeniusMock is ERC20, Utilities {
 
         emit NewGeniusMiner(msg.sender, miner);
     }
+<<<<<<< HEAD
 
     function endMiner(
         address owner,
@@ -917,3 +956,6 @@ contract GeniusMock is ERC20, Utilities {
         burnedSupply -= (amount - earnedPenalties - amountToBurn);
     }
 }
+=======
+}
+>>>>>>> 2de780546812a67cec4591cd9c146834d64e82f1

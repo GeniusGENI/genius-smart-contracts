@@ -11,7 +11,18 @@ interface IGeniusAuction {
         returns (IAuction.Auction memory);
 
     function removeAuctionFromPool(address owner, uint256 minerIndex) external;
+
+    function getGeniusAuctionInfo(address auctionAddress, uint256 minerIndex)
+        external
+        returns (IAuction.Auction memory);
+
+    function verifyAuctionNoBid(address owner, uint256 minerIndex)
+        external
+        returns(bool);
+    
 }
+
+
 
 interface IAuction {
     struct Auction {
@@ -207,12 +218,12 @@ contract Utilities {
     event MintGeniusMiner(address indexed owner, Miner principal);
 
     event LemRewardsClaimEvent(
-        address executorRewardAddress,
+        address indexed executorRewardAddress,
         uint256 executorReward
     );
     event ShutdownExecutorReward(
         uint256 minerReleased,
-        address executorRewardAddress,
+        address indexed executorRewardAddress,
         uint256 executorReward
     );
     event MintSummaryRecord(MintSummary mintSummary, uint256 bonusLostForever);
