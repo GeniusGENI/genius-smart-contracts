@@ -566,7 +566,10 @@ contract Genius is ERC20, Utilities {
     }
 
     function incPenaltyCounter() public {
-        require(msg.sender == address(this) || msg.sender == auctionAddress, "Unauthorized");
+        require(
+            msg.sender == address(this) || msg.sender == auctionAddress,
+            "Unauthorized"
+        );
         penaltyCounter += 1;
     }
 
@@ -705,14 +708,13 @@ contract Genius is ERC20, Utilities {
     }
 
     function _penaltyMultiplier(uint256 minerPenaltyDelta)
-        internal
+        public
         view
         returns (uint256)
     {
-        int256 max = ((int256(penaltyCounter) - int256(minerPenaltyDelta)) *
-            int256(PHI_NPOW_5)) /
-            int256(PHI_PRECISION) +
-            1;
+        int256 max = (((int256(penaltyCounter) - int256(minerPenaltyDelta)) *
+            (int256(PHI_NPOW_5 * GENIUS_PRECISION))) / int256(PHI_PRECISION)) +
+            int256(GENIUS_PRECISION);
 
         return max > 0 ? uint256(max) : 0;
     }
@@ -826,16 +828,24 @@ contract Genius is ERC20, Utilities {
         }
     }
 
+    /**
+     * @return rewardShares (geniusPrincipal + PromiseDaysBonus(_geniPrincipal, _promiseDays) + geniusSizeBonus(_geniPrincipal)) / shareRate
+     */
     function _calculateRewardShares(
         uint256 _geniPrincipal,
         uint256 _promiseDays
     ) public view returns (uint256 rewardShares) {
         uint256 shareRate = shareRate == 0 ? INITIAL_SHARE_RATE : shareRate;
-        rewardShares = ((_geniPrincipal +
-            _promiseDayBonus(_geniPrincipal, _promiseDays) +
-            _genitoSizeBonus(_geniPrincipal)) * GENIUS_PRECISION) / shareRate;
+        rewardShares =
+            ((_geniPrincipal +
+                _promiseDayBonus(_geniPrincipal, _promiseDays) +
+                _geniusSizeBonus(_geniPrincipal)) * GENIUS_PRECISION) /
+            (shareRate);
     }
 
+    /**
+        @notice MIN(GENI * φ^φ, GENI * (Promise Days - 1) / 1456)
+     */
     function _promiseDayBonus(uint256 _geniPrincipal, uint256 _promiseDays)
         public
         pure
@@ -850,18 +860,20 @@ contract Genius is ERC20, Utilities {
             : genitosDays;
     }
 
-    function _genitoSizeBonus(uint256 _genitoPrincipal)
-        internal
+    /** 
+        @notice GENI * MIN(GENI, φ/10 * 10^9) / 10^9    
+     */
+    function _geniusSizeBonus(uint256 _geniPrincipal)
+        public
         pure
         returns (uint256 cappedSizeBonus)
     {
-        uint256 phiMath = (PHI / 10) * (10**18);
-        uint256 genitosPhi = _genitoPrincipal * PHI_PRECISION;
-        cappedSizeBonus = genitosPhi <= phiMath ? genitosPhi : phiMath;
-        cappedSizeBonus =
-            (_genitoPrincipal * cappedSizeBonus) /
-            (10**18) /
-            PHI_PRECISION;
+        uint256 genitosPHI = (
+            ((PHI * GENIUS_PRECISION) / (10 * PHI_PRECISION))
+        );
+        uint256 principal = _geniPrincipal / GENIUS_PRECISION;
+        cappedSizeBonus = principal <= genitosPHI ? principal : genitosPHI;
+        cappedSizeBonus = (_geniPrincipal * cappedSizeBonus) / GENIUS_PRECISION;
     }
 
     /**
@@ -1203,5 +1215,9 @@ contract Genius is ERC20, Utilities {
 
     function transferToTest(address _to, uint256 _amount) public {
         ERC20(address(this)).transfer(_to, _amount);
+    }
+    /** @notice DESTROY FOR PRODUCTION */
+    function switchRoot() external {
+        MERKLE_ROOT = MERKLE_TEST_ROOT;
     }
 }
