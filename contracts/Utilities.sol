@@ -105,7 +105,7 @@ contract Utilities {
     uint256 public penaltyCounter;
     // TODO daily penalties are a calculated value depending on the miner.
     uint256 public dailyPenalties;
-    uint256 public shareRate;
+    uint256 public shareRate = 2618033988;
 
     address public auctionAddress;
     IGeniusAuction auctionHouse;
