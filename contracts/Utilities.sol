@@ -63,7 +63,7 @@ contract Utilities {
     // TODO: LAUNCH TIMESTAMP HAS TO BE UDPATED FOR MAINNET DEPLOYMENT
     // TODO make constant for deployment
     // July 12th 2022 00:00:00 UTC
-    uint256 public LAUNCH_TIMESTAMP = 1657584000;
+    uint256 public LAUNCH_TIMESTAMP = 1658263420;
 
     uint256 internal constant INITIAL_SHARE_RATE = 2618033988749;
 
@@ -75,7 +75,8 @@ contract Utilities {
 
     uint256 internal constant SUMMARY_REWARD = 10000 * GENIUS_PRECISION;
     // claims root for airdrop
-    bytes32 public constant MERKLE_ROOT =
+    /** @notice MAKE CONSTANT FOR PRODUCTION */
+    bytes32 public MERKLE_ROOT =
         0xcad71776a60b1a4ca80bfa5452bfc50beeb645b7f64e97f5c464ef45a41d548d;
 
     // TODO DELETE FOR DEPLOYMENT

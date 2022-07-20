@@ -72,37 +72,37 @@ describe("AuctionHouse", function () {
     await network.provider.send("evm_increaseTime", [100 * 86400]);
     await network.provider.send("evm_mine");
 
-    await geniusMock._summarizeGeniusDay()
+    await geniusMock._summarizeGeniusDay();
 
     /** add to auction and BID */
-
-    await expect(geniusMock.endMiner(deployer.address, 0, false)).to.be.revertedWith("")
-
+    /*
+    await expect(
+      geniusMock.endMiner(deployer.address, 0, false)
+    ).to.be.revertedWith("");
+    */
   }),
-  it("Should remove auction from auction pool if auction has no bids", async () => {
-
-  }),
-  it("_extractPPS", async () => {
-    const data = [
-      {
-        policy: 0,
-        day: 5,
-        summary: {
-          newInflation: 0,
-          redistribution: 0,
-          simpleShares: 0,
-          advShares: 0
-        }
-      }
-    ]
-  })
+    it("Should remove auction from auction pool if auction has no bids", async () => {}),
+    it("_extractPPS", async () => {
+      const data = [
+        {
+          policy: 0,
+          day: 5,
+          summary: {
+            newInflation: 0,
+            redistribution: 0,
+            simpleShares: 0,
+            advShares: 0,
+          },
+        },
+      ];
+    });
   it("_penaltyMultiplier, _blackOutPeriod, _blackOutDays", async () => {
     await geniusMock.newGeniusMiner(parse(1_000, 9), true, 90);
 
     const miner = await geniusMock.getGeniusMiner(deployer.address, 0);
 
     for await (const data of penaltyCounters) {
-      console.log('const iter')
+      console.log("const iter");
       await geniusMock.setPenalty(data.penalty);
       await geniusMock.setMinerPenaltyData(
         deployer.address,

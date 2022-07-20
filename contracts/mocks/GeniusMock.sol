@@ -770,10 +770,9 @@ contract GeniusMock is ERC20, Utilities {
         pure
         returns (uint256)
     {
-        uint256 min = (penaltyMultilpier * PHI_PRECISION) /
-            (PHI_NPOW_35 * 10 );
+        uint256 min = (penaltyMultilpier * PHI_PRECISION) / (PHI_NPOW_35 * 10);
 
-        uint256 phi = PHI_NPOW_2 * GENIUS_PRECISION / PHI_PRECISION;
+        uint256 phi = (PHI_NPOW_2 * GENIUS_PRECISION) / PHI_PRECISION;
 
         min = phi > min ? min : phi;
 

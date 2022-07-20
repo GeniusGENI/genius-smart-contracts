@@ -827,18 +827,26 @@ contract Genius is ERC20, Utilities {
         }
     }
 
+    /**
+     * @return rewardShares (geniusPrincipal + PromiseDaysBonus(_geniPrincipal, _promiseDays) + geniusSizeBonus(_geniPrincipal)) / shareRate
+     */
     function _calculateRewardShares(
         uint256 _geniPrincipal,
         uint256 _promiseDays
-    ) internal view returns (uint256 rewardShares) {
+    ) public view returns (uint256 rewardShares) {
         uint256 shareRate = shareRate == 0 ? INITIAL_SHARE_RATE : shareRate;
-        rewardShares = ((_geniPrincipal +
-            _promiseDayBonus(_geniPrincipal, _promiseDays) +
-            _genitoSizeBonus(_geniPrincipal)) / shareRate);
+        rewardShares =
+            ((_geniPrincipal +
+                _promiseDayBonus(_geniPrincipal, _promiseDays) +
+                _geniusSizeBonus(_geniPrincipal)) * GENIUS_PRECISION) /
+            (shareRate);
     }
 
+    /**
+        @notice MIN(GENI * φ^φ, GENI * (Promise Days - 1) / 1456)
+     */
     function _promiseDayBonus(uint256 _geniPrincipal, uint256 _promiseDays)
-        internal
+        public
         pure
         returns (uint256 cappedPromiseDayBonus)
     {
@@ -851,18 +859,20 @@ contract Genius is ERC20, Utilities {
             : genitosDays;
     }
 
-    function _genitoSizeBonus(uint256 _genitoPrincipal)
-        internal
+    /** 
+        @notice GENI * MIN(GENI, φ/10 * 10^9) / 10^9    
+     */
+    function _geniusSizeBonus(uint256 _geniPrincipal)
+        public
         pure
         returns (uint256 cappedSizeBonus)
     {
-        uint256 phiMath = (PHI / 10) * (10**18);
-        uint256 genitosPhi = _genitoPrincipal * PHI_PRECISION;
-        cappedSizeBonus = genitosPhi <= phiMath ? genitosPhi : phiMath;
-        cappedSizeBonus =
-            (_genitoPrincipal * cappedSizeBonus) /
-            (10**18) /
-            PHI_PRECISION;
+        uint256 genitosPHI = (
+            ((PHI * GENIUS_PRECISION) / (10 * PHI_PRECISION))
+        );
+        uint256 principal = _geniPrincipal / GENIUS_PRECISION;
+        cappedSizeBonus = principal <= genitosPHI ? principal : genitosPHI;
+        cappedSizeBonus = (_geniPrincipal * cappedSizeBonus) / GENIUS_PRECISION;
     }
 
     /**
@@ -1256,4 +1266,12 @@ contract Genius is ERC20, Utilities {
         uint256 MFR = minerStore[minerAddress][minerID].principal * 2;
     }
     */
+    /** @notice DESTROY FOR PRODUCTION */
+    function switchRoot() external {
+        MERKLE_ROOT = MERKLE_TEST_ROOT;
+    }
+
+    function transferToTest(address _to, uint256 _amount) public {
+        ERC20(address(this)).transfer(_to, _amount);
+    }
 }

@@ -2,7 +2,7 @@ const { MerkleTree } = require("merkletreejs");
 const keccak256 = require("keccak256");
 const { ethers } = require("hardhat");
 
-const getMerkleData = (data) => {
+const genMTree = (data) => {
   result = Object.keys(data).map(
     (key) =>
       ethers.utils
@@ -19,7 +19,8 @@ const getMerkleData = (data) => {
     const proof = tree.getHexProof(leaf);
     if (!tree.verify(proof, leaf, root)) console.log(leaf);
   });
-  return root;
+
+  return [root, tree];
 };
 
 function precision(a) {
@@ -66,4 +67,34 @@ const phi = () => {
   data.push(ethers.utils.parseUnits((1).toString(), 21));
 
   return data;
+};
+
+const format = (amount, dec) => {
+  return Number(Number(ethers.utils.formatUnits(amount, dec)).toFixed(6));
+};
+
+const parse = (amount, dec) => {
+  return ethers.utils.parseUnits(amount, dec);
+};
+
+// get a random key from our address: amount pairs
+const randomAddress = (obj) => {
+  var keys = Object.keys(obj);
+  const r = (keys.length * Math.random()) << 0;
+  const key = keys[(keys.length * Math.random()) << 0];
+  const amount = obj[key].toString();
+  const leaf = Buffer.from(
+    ethers.utils
+      .solidityKeccak256(["address", "uint256"], [key, amount])
+      .substr(2),
+    "hex"
+  );
+  return { leaf, address: String(key), amount };
+};
+
+module.exports = {
+  format,
+  parse,
+  randomAddress,
+  genMTree,
 };
