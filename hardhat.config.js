@@ -8,6 +8,9 @@ require("hardhat-gas-reporter");
 /**
  * @type import('hardhat/config').HardhatUserConfig
  */
+/**
+ * @type import('hardhat/config').HardhatUserConfig
+ */
 module.exports = {
   solidity: {
     compilers: [
@@ -19,7 +22,7 @@ module.exports = {
             runs: 200,
           },
         },
-      }, 
+      },
       {
         version: "0.5.13",
         settings: {
@@ -31,5 +34,5 @@ module.exports = {
       }
     ]
   }
-  
+
 };
