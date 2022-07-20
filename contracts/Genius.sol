@@ -916,7 +916,7 @@ contract Genius is ERC20, Utilities {
         pure
         returns (uint256 multiplier)
     {
-        uint256 p = (periodStart) * 10 <= 290 ? (periodStart) * 10 : 290;
+        uint256 p = (periodStart - 1) * 10 <= 290 ? (periodStart - 1) * 10 : 290;
 
         multiplier =
             ((10000 * GENIUS_PRECISION) * (295 - p)) /
@@ -932,16 +932,18 @@ contract Genius is ERC20, Utilities {
     /**
         @notice this is an internal helper function to update the current mint summary
     */
-    function _updateMintSummary(
+     function _updateMintSummary(
         uint256 _currentDay,
         uint256 _legacyGenius,
         uint256 _mintedGenius
-    ) internal returns (uint256) {
+    ) public returns (uint256) {
         MintSummary storage summary = mintSummary;
 
+        // check max burnable out of bounds condition
         uint256 legacyGenius = _legacyGenius;
         uint256 mintedGenius = _mintedGenius;
         if (_legacyGenius + summary.actualBurned > summary.maxBurnableLegacy) {
+            // threshold exceeded, take the difference and set the above values
             legacyGenius =
                 _legacyGenius +
                 summary.actualBurned -
@@ -953,28 +955,39 @@ contract Genius is ERC20, Utilities {
             (summary.periodStart <= _currentDay &&
                 _currentDay <= summary.periodEnd) || summary.periodEnd == 0
         ) {
+            // TODO what else should be done here?
             summary.actualBurned += legacyGenius;
             return mintedGenius * summary.bonusMultiplier;
         }
 
+        // after day 33, we are done with the logic below.
         if (_currentDay >= 33) {
             summary.periodEnd = 0;
             summary.bonusMultiplier = 169;
             return 169 * mintedGenius;
         }
-
+        // at this point, the current day falls outside of the current periods range, so the mint summary store must be updated.
         uint256 nextMultiplier = _geniusBonusMultiplier(
-            summary.periodStart + 4
+            summary.periodStart + 5
         );
-
+        /**
+            @notice bonusLostForever = oaMintableBalance for this period
+            @dev bonusLostForever = Bonus Multiplier - Next Multiplier) * (Max Burnable - Actual Burned) / 10^9
+         */
         uint256 bonusLostForever = ((summary.bonusMultiplier - nextMultiplier) *
             (summary.maxBurnableLegacy - summary.actualBurned)) /
             (GENIUS_PRECISION * 10);
 
         oaLegacyGeniusMintableBalance += bonusLostForever;
 
+        /**
+            @notice emit record of old summary
+        */
         emit MintSummaryRecord(mintSummary, bonusLostForever);
 
+        /**
+         *@dev construct new summary and set it to the current mint summary and update values
+         */
         mintSummary = MintSummary({
             periodStart: summary.periodEnd + 1,
             periodEnd: summary.periodEnd + 4,
