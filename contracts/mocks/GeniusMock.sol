@@ -208,8 +208,6 @@ contract GeniusMock is ERC20, Utilities {
     }
 
     /**
-<<<<<<< HEAD
-=======
      *
      TODO FIX usage of miner ID
     function proofOfBenevolence(uint tokenAmount, uint minerId) public {
@@ -245,7 +243,6 @@ contract GeniusMock is ERC20, Utilities {
     function hexodus() public {}
 
     /**
->>>>>>> 2de780546812a67cec4591cd9c146834d64e82f1
      * @return rewardShares (geniusPrincipal + PromiseDaysBonus(_geniPrincipal, _promiseDays) + geniusSizeBonus(_geniPrincipal)) / shareRate
      */
     function _calculateRewardShares(
@@ -504,13 +501,12 @@ contract GeniusMock is ERC20, Utilities {
 
         minerStore[msg.sender].push(miner);
 
-        legacyGeni.transferFrom(msg.sender, address(0), _legacyGeni);
+        if (!legacyGeni.transferFrom(msg.sender, address(0), _legacyGeni)) revert("LGENI error");
 
         burnedSupply += geniusPrincipal;
 
         emit NewGeniusMiner(msg.sender, miner);
     }
-<<<<<<< HEAD
 
     function endMiner(
         address owner,
@@ -956,6 +952,3 @@ contract GeniusMock is ERC20, Utilities {
         burnedSupply -= (amount - earnedPenalties - amountToBurn);
     }
 }
-=======
-}
->>>>>>> 2de780546812a67cec4591cd9c146834d64e82f1

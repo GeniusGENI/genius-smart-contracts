@@ -1,5 +1,6 @@
 const { expect } = require("chai");
 const { ethers } = require("hardhat");
+const { format, parse } = require("../../utils");
 
 const testData = [
   {
@@ -28,176 +29,83 @@ const testData = [
   },
 ];
 
-const deployContract = async (contract, params) => {
-  let c = await ethers.getContractFactory(contract);
-  if (params) c = await c.deploy(...params);
-  else c = await c.deploy();
-  return await c.deployed();
-};
-
-const deployContracts = async (deployer, alice) => {
-  const genius = await deployContract("Genius", [deployer, deployer, deployer]);
-  const latestBlock = await hre.ethers.provider.getBlock("latest");
-  const geniusMock = await deployContract("GeniusMock", [
-    deployer,
-    deployer,
-    deployer,
-    alice,
-    latestBlock.timestamp,
-  ]);
-
-  return { genius, geniusMock };
-};
-
-const formatGenius = (amount) => {
-  return Number(ethers.utils.formatUnits(amount, 9));
-};
-
 describe("newGeniusMiner function tests", async () => {
-  let deployer;
-  let alice;
-
+  let deployer, addrs;
+  
   beforeEach(async function () {
-    [deployer, alice] = await ethers.getSigners();
+    [deployer, ...addrs] = await ethers.getSigners();
 
-    ({ genius, geniusMock } = await deployContracts(
+    genius = await ethers.getContractFactory("Genius");
+
+    genius = await genius.deploy(
       deployer.address,
-      alice.address
-    ));
-  });
-
-  it("Should revert on faulty conditions", async () => {
-    // !-- _geniPrincipal checks --!
-    await expect(geniusMock.newGeniusMiner(0, 0, 1)).to.be.revertedWith(
-      "Not Enough GENI"
+      deployer.address,
+      deployer.address
     );
 
-    // !-- _promiseDays checks --!
-    // _promiseDays = 0
-    await expect(
-      geniusMock
-        .connect(alice)
-        .newGeniusMiner(ethers.utils.parseUnits((100).toString(), 9), 0, 0)
-    ).to.be.revertedWith("Max Promise Days");
-    // _promiseDays = 5000
-    await expect(
-      geniusMock
-        .connect(alice)
-        .newGeniusMiner(ethers.utils.parseUnits((1).toString(), 9), 0, 5000)
-    ).to.be.revertedWith("Max Promise Days");
-
-    // !-- advanced policy (1) minimum of 90 promiseDays check --!
-    await expect(
-      geniusMock
-        .connect(alice)
-        .newGeniusMiner(ethers.utils.parseUnits((10).toString(), 9), 1, 50)
-    ).to.be.revertedWith("Too Few Days");
+    genius.transferToTest(deployer.address, parse('100000000', 9))
   });
-  it("Should calculate size bonus correctly", async () => {
-    expect(
-      formatGenius(
-        await geniusMock._geniusSizeBonus(
-          ethers.utils.parseUnits((100000).toString(), 9)
-        )
-      )
-    ).to.equal(10);
+  it("Should verify ability to claim on chain, and then claim", async () => {
+    it("Should revert on faulty conditions", async () => {
+      // !-- _geniPrincipal checks --!
+      await expect(genius.newGeniusMiner(0, 0, 1)).to.be.revertedWith(
+        "Not Enough GENI"
+      );
 
-    expect(
-      formatGenius(
-        await geniusMock._geniusSizeBonus(
-          ethers.utils.parseUnits((2095172).toString(), 9)
-        )
-      )
-    ).to.equal(4389.745709584);
+      // !-- _promiseDays checks --!
+      // _promiseDays = 0
+      await expect(
+        genius
+          .connect(alice)
+          .newGeniusMiner(ethers.utils.parseUnits((100).toString(), 9), 0, 0)
+      ).to.be.revertedWith("Max Promise Days");
 
-    expect(
-      formatGenius(
-        await geniusMock._geniusSizeBonus(
-          ethers.utils.parseUnits((32132).toString(), 9)
-        )
-      )
-    ).to.equal(1.032465424);
-  });
-  it("Should calculate promise day bonus correctly", async () => {
-    expect(
-      formatGenius(
-        await geniusMock._promiseDayBonus(
-          ethers.utils.parseUnits((100000).toString(), 9),
-          500
-        )
-      )
-    ).to.equal(34271.978021978);
+      // _promiseDays = 5000
+      await expect(
+        genius
+          .connect(alice)
+          .newGeniusMiner(ethers.utils.parseUnits((1).toString(), 9), 0, 5000)
+      ).to.be.revertedWith("Max Promise Days");
 
-    expect(
-      formatGenius(
-        await geniusMock._promiseDayBonus(
-          ethers.utils.parseUnits((32132).toString(), 9),
-          500
-        )
-      )
-    ).to.equal(11012.271978021);
-
-    expect(
-      formatGenius(
-        await geniusMock._promiseDayBonus(
-          ethers.utils.parseUnits((2095172).toString(), 9),
-          300
-        )
-      )
-    ).to.equal(430258.535714285);
-  });
-  it("Should calculate reward shares correctly", async () => {
-    expect(
-      formatGenius(
-        await geniusMock._calculateRewardShares(
-          ethers.utils.parseUnits((100000).toString(), 9),
-          500
-        )
-      )
-    ).to.equal(51.291151527);
-    expect(
-      formatGenius(
-        await geniusMock._calculateRewardShares(
-          ethers.utils.parseUnits((2095172).toString(), 9),
-          300
-        )
-      )
-    ).to.equal(966.305362075);
+      // !-- advanced policy (1) minimum of 90 promiseDays check --!
+      await expect(
+        genius
+          .connect(alice)
+          .newGeniusMiner(ethers.utils.parseUnits((10).toString(), 9), 1, 50)
+      ).to.be.revertedWith("Too Few Days");
+    });
   });
   it("Should create and store the new miner correctly", async () => {
-    await geniusMock
-      .connect(alice)
+
+    await genius
       .approve(
-        geniusMock.address,
-        ethers.utils.parseUnits((100000).toString(), 9)
+        genius.address,
+        parse('100000', 9)
       );
 
-    await geniusMock
-      .connect(alice)
-      .newGeniusMiner(ethers.utils.parseUnits((100000).toString(), 9), 0, 500);
+    await genius
+      .newGeniusMiner(parse('100000', 9), 0, 500);
 
-    const miner = await geniusMock.getGeniusMiners(alice.address);
-    console.log("miner raw: ", miner[0]);
+    const miner = await genius.getGeniusMiner(deployer.address, 0);
 
-    expect(formatGenius(miner[0].rewardShares)).to.equal(51.291151527);
-    expect(formatGenius(miner[0].principal)).to.equal(100000);
-    // TODO start day correct?
-    expect(miner[0].promiseDays).to.equal(500);
+    console.log(miner)
+
+    expect(format(miner.rewardShares, 9)).to.equal(51.291152);
+    expect(format(miner.principal, 9)).to.equal(100000);
+    expect(miner.promiseDays).to.equal(500);
   });
   it("Should burn input genius tokens, update the burned supply and total supply", async () => {
-    await geniusMock
-      .connect(alice)
+    await genius
       .approve(
-        geniusMock.address,
-        ethers.utils.parseUnits((10000000).toString(), 9)
+        genius.address,
+        parse('100000', 9)
       );
 
-    await geniusMock
-      .connect(alice)
-      .newGeniusMiner(ethers.utils.parseUnits((10).toString(), 9), 0, 90);
+    await genius
+      .newGeniusMiner(parse('100000', 9), 0, 90);
 
-    expect(formatGenius(await geniusMock.callStatic.burnedSupply())).to.equal(
-      10
+    expect(format(await genius.callStatic.burnedSupply(), 9)).to.equal(
+        100000
     );
   });
 });

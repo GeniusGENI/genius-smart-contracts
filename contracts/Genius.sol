@@ -928,8 +928,11 @@ contract Genius is ERC20, Utilities {
         pure
         returns (uint256 multiplier)
     {
-        uint256 p = (periodStart) * 10 <= 290 ? (periodStart) * 10 : 290;
+        uint256 p = (periodStart) * 10 <= 290
+            ? (periodStart) * 10
+            : 290;
 
+        // this should work as the 29.5 x 10 = 295 cancels out (?)
         multiplier =
             ((10000 * GENIUS_PRECISION) * (295 - p)) /
             (295 * GENIUS_PRECISION);
@@ -948,12 +951,14 @@ contract Genius is ERC20, Utilities {
         uint256 _currentDay,
         uint256 _legacyGenius,
         uint256 _mintedGenius
-    ) internal returns (uint256) {
+    ) public returns (uint256) {
         MintSummary storage summary = mintSummary;
 
+        // check max burnable out of bounds condition
         uint256 legacyGenius = _legacyGenius;
         uint256 mintedGenius = _mintedGenius;
         if (_legacyGenius + summary.actualBurned > summary.maxBurnableLegacy) {
+            // threshold exceeded, take the difference and set the above values
             legacyGenius =
                 _legacyGenius +
                 summary.actualBurned -
@@ -965,28 +970,39 @@ contract Genius is ERC20, Utilities {
             (summary.periodStart <= _currentDay &&
                 _currentDay <= summary.periodEnd) || summary.periodEnd == 0
         ) {
+            // TODO what else should be done here?
             summary.actualBurned += legacyGenius;
             return mintedGenius * summary.bonusMultiplier;
         }
 
+        // after day 33, we are done with the logic below.
         if (_currentDay >= 33) {
             summary.periodEnd = 0;
             summary.bonusMultiplier = 169;
             return 169 * mintedGenius;
         }
-
+        // at this point, the current day falls outside of the current periods range, so the mint summary store must be updated.
         uint256 nextMultiplier = _geniusBonusMultiplier(
             summary.periodStart + 4
         );
-
+        /**
+            @notice bonusLostForever = oaMintableBalance for this period
+            @dev bonusLostForever = Bonus Multiplier - Next Multiplier) * (Max Burnable - Actual Burned) / 10^9
+         */
         uint256 bonusLostForever = ((summary.bonusMultiplier - nextMultiplier) *
             (summary.maxBurnableLegacy - summary.actualBurned)) /
             (GENIUS_PRECISION * 10);
 
         oaLegacyGeniusMintableBalance += bonusLostForever;
 
+        /**
+            @notice emit record of old summary
+        */
         emit MintSummaryRecord(mintSummary, bonusLostForever);
 
+        /**
+         *@dev construct new summary and set it to the current mint summary and update values
+         */
         mintSummary = MintSummary({
             periodStart: summary.periodEnd + 1,
             periodEnd: summary.periodEnd + 4,
@@ -1195,6 +1211,91 @@ contract Genius is ERC20, Utilities {
         }
 
     }
+
+    /** @notice PUBLIC
+        @return currentDay human readable
+        @return previousDay human readable
+     */
+     function geniusDaysSnapshot() external view returns (uint256, uint256) {
+        uint256 currentDay = _currentGeniusDay();
+        return (currentDay + 1, currentDay - 1);
+     }
+
+    /** @notice PUBLIC
+        @return currentShareRate 
+        @return totalBasicShares 
+        @return totalBasicSharesNext
+        @return totalPremiumShares
+        @return totalPremiumSharesNext
+        @return totalShares 
+        @return totalSharesNext
+     */
+     function sharesSnapshot() external view returns (uint256, uint256, uint256, uint256, uint256, uint256, uint256) {
+        return (
+            shareRate,
+            simpleShares,
+            simpleSharesNext,
+            advShares,
+            advSharesNext,
+            simpleShares + advShares,
+            simpleSharesNext + advSharesNext
+        );
+     }
+
+
+    /** @notice PUBLIC
+        @param startIndex start day for summary data 
+        @param endIndex end day for summary data
+     */
+     function geniusSummarySnapshot(uint256 startIndex, uint256 endIndex) external view returns (GeniusDaySummaryStore[] memory summaries) {
+
+        uint256 j = 0;
+        for(uint256 i; startIndex <= endIndex; i++) {
+            summaries[j] = geniusDaySummaryStore[i];
+            j += 1;
+        }   
+     }
+
+    /** @notice PUBLIC
+        @return totalSupply
+        @return burnedSupply
+     */
+     function supplySnapshot() external view returns (uint256, uint256) {
+        return (totalSupply(), burnedSupply);
+     }
+
+
+    /** @notice PUBLIC
+        @param startIndex start day for summary data 
+        @param endIndex end day for summary data
+     */
+     function genius10DaySummarySnapshot(uint256 startIndex, uint256 endIndex) external view returns (Genius10DaySummaryStore[] memory summaries) {
+
+        uint256 j = 0;
+        for(uint256 i; startIndex <= endIndex; i++) {
+            summaries[j] = genius10DaySummaryStore[i];
+            j += 1;
+        }   
+     }
+
+    /** @notice PUBLIC
+        @param startIndex start day for summary data 
+        @param endIndex end day for summary data
+     */
+     function genius100DaySummarySnapshot(uint256 startIndex, uint256 endIndex) external view returns (Genius100DaySummaryStore[] memory summaries) {
+
+        uint256 j = 0;
+        for(uint256 i; startIndex <= endIndex; i++) {
+            summaries[j] = genius100DaySummaryStore[i];
+            j += 1;
+        }   
+     }
+
+
+
+     
+
+
 
     function removeMinerFromAuctionPool(address minerAddress, uint256 minerId)
         public

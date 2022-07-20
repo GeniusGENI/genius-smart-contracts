@@ -123,7 +123,6 @@ contract Utilities {
     mapping(address => uint256) public pendingReturns;
 
     mapping(address => Miner[]) public minerStore;
-
     mapping(uint256 => GeniusDaySummaryStore) public geniusDaySummaryStore;
     mapping(uint256 => Genius10DaySummaryStore) public genius10DaySummaryStore;
     mapping(uint256 => Genius100DaySummaryStore)

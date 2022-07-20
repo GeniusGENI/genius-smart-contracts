@@ -102,7 +102,6 @@ describe("AuctionHouse", function () {
     const miner = await geniusMock.getGeniusMiner(deployer.address, 0);
 
     for await (const data of penaltyCounters) {
-      console.log("const iter");
       await geniusMock.setPenalty(data.penalty);
       await geniusMock.setMinerPenaltyData(
         deployer.address,
