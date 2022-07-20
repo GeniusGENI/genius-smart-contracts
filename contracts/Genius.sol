@@ -97,7 +97,7 @@ contract Genius is ERC20, Utilities {
         pure
         returns (uint256)
     {
-        return PHI * (geniusDay / 360 + 1);
+        return PHI * (geniusDay / 360 + 1) / (10 ** 12);
     }
 
     function _penaltyRedistribution(uint256 amount)
