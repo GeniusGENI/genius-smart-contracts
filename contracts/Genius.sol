@@ -215,7 +215,7 @@ contract Genius is ERC20, Utilities {
                 }
                 shareRateInc += _dailyShareRateInc(localGeniusDay);
                 summaryRewardAmount = 0;
-                geniusDay++; // we increment this instead of global to save gas
+                localGeniusDay++; // we increment this instead of global to save gas
             }
             if (advSharesNext != 0) {
                 //TODO We need to know if we do this regardless if currentGeniusDay > geniusDay or not
@@ -351,9 +351,9 @@ contract Genius is ERC20, Utilities {
     /**
      *
      */
-    function _summarize100Days(uint256 geniusDay) internal {
-        uint256 period = geniusDay / 100 - 1;
-        uint256 summaryPeriod10Days = geniusDay / 10 - 10;
+    function _summarize100Days(uint256 localGeniusDay) internal {
+        uint256 period = localGeniusDay / 100 - 1;
+        uint256 summaryPeriod10Days = localGeniusDay / 10 - 10;
         uint256 totalSimplePayPerShare;
         uint256 totalAdvPayPerShare;
         for (uint256 i = 0; i < 10; i++) {
@@ -373,9 +373,9 @@ contract Genius is ERC20, Utilities {
     /**
      *
      */
-    function _summarize1000Days(uint256 geniusDay) internal {
-        uint256 period = geniusDay / 1000 - 1;
-        uint256 summaryPeriod100Days = geniusDay / 100 - 10;
+    function _summarize1000Days(uint256 localGeniusDay) internal {
+        uint256 period = localGeniusDay / 1000 - 1;
+        uint256 summaryPeriod100Days = localGeniusDay / 100 - 10;
         uint256 totalSimplePayPerShare;
         uint256 totalAdvPayPerShare;
         for (uint256 i = 0; i < 10; i++) {
@@ -393,13 +393,13 @@ contract Genius is ERC20, Utilities {
             .advPayoutPerShare = totalAdvPayPerShare;
     }
 
-    function getDaySummary(uint256 geniusDay)
+    function getDaySummary(uint256 localGeniusDay)
         public
         view
         returns (GeniusDaySummaryStore memory summary)
     {
         //TODO temporary getter for tests REMOVE THIS
-        summary = geniusDaySummaryStore[geniusDay];
+        summary = geniusDaySummaryStore[localGeniusDay];
     }
 
     function get10DaySummary(uint256 period)
@@ -1168,7 +1168,7 @@ contract Genius is ERC20, Utilities {
             _penaltyRedistribution(remainingLateFees - executorRewards);
 
             minerStore[minerAddress][minerId].startDay = 0;
-            
+
             emit ShutdownExecutorReward(minerId, msg.sender, executorRewards);
 
         } else {

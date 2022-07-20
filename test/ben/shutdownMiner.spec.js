@@ -35,9 +35,9 @@ describe("genius.sol - shutDownMiner()", async () => {
           ).deploy(originPrivileged.address, origin.address, legacyGenius.address);
 
          
-          await ethers.provider.send("evm_increaseTime", [86400]);
-          await ethers.provider.send("evm_mine");
-          await genius.connect(alice)._summarizeGeniusDay();
+          // await ethers.provider.send("evm_increaseTime", [86400]);
+          // await ethers.provider.send("evm_mine");
+          // await genius.connect(alice)._summarizeGeniusDay();
         });
     
         it("Should create and store the new miner correctly", async () => {

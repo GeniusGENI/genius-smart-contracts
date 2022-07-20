@@ -214,7 +214,7 @@ describe("newGeniusMiner function tests", async () => {
   });
 
   it("Should releaseShares() for Advanced miner", async () => {
-
+    
   });
 
 

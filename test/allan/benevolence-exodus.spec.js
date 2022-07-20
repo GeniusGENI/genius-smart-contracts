@@ -45,7 +45,7 @@ describe("genius.sol - benevolence, exodus tests", async () => {
       await genius.connect(alice)._summarizeGeniusDay();
 
       reservedSupply = await genius._reservedSupply();
-      let burnedSupply = await genius._burnedSupply();
+      let burnedSupply = await genius.burnedSupply();
       console.log("burnedSupply: ", burnedSupply);
       console.log("reservedSupply after summarize: ", reservedSupply);
 
@@ -56,7 +56,7 @@ describe("genius.sol - benevolence, exodus tests", async () => {
 
       expect(await genius.totalSupply()).to.equal("240000000000000000000");
       reservedSupply = await genius._reservedSupply();
-      burnedSupply = await genius._burnedSupply();
+      burnedSupply = await genius.burnedSupply();
       console.log("burnedSupply after benevolence: ", burnedSupply);
       console.log("reservedSupply after benevolence: ", reservedSupply);
     });
