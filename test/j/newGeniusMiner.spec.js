@@ -177,6 +177,7 @@ describe("newGeniusMiner function tests", async () => {
       .newGeniusMiner(ethers.utils.parseUnits((100000).toString(), 9), 0, 500);
 
     const miner = await geniusMock.getGeniusMiners(alice.address);
+    console.log("miner raw: ", miner[0]);
 
     expect(formatGenius(miner[0].rewardShares)).to.equal(51.291151527);
     expect(formatGenius(miner[0].principal)).to.equal(100000);
@@ -195,7 +196,7 @@ describe("newGeniusMiner function tests", async () => {
       .connect(alice)
       .newGeniusMiner(ethers.utils.parseUnits((10).toString(), 9), 0, 90);
 
-    expect(formatGenius(await geniusMock.callStatic._burnedSupply())).to.equal(
+    expect(formatGenius(await geniusMock.callStatic.burnedSupply())).to.equal(
       10
     );
   });

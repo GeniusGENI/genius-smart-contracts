@@ -25,6 +25,8 @@ interface IGenius {
         uint256 oaAmount,
         uint256 burnedAmount
     ) external;
+
+    function incPenaltyCounter() external;
 }
 
 interface IMiner {
@@ -154,12 +156,13 @@ contract GeniusAuctionHouse {
                 auction.firstBid
             );
 
-            // burn senders genitos
             IERC20(_owner).transferFrom(msg.sender, DEAD, bid);
 
             if (auction.end - block.timestamp <= 5 minutes)
                 auction.end = block.timestamp + 5 minutes;
         } else {
+            /** @notice first bid */
+            _geniusContract.incPenaltyCounter();
             auction.highestBid = auction.firstBid;
             auction.highestBidder = msg.sender;
             auction.end = block.timestamp + 1 days;
@@ -236,7 +239,7 @@ contract GeniusAuctionHouse {
         _auctionPool.pop();
     }
 
-    function getGeniusAuctionState(address owner, uint256 minerIndex)
+    function getGeniusAuctionState(address owner, uint256 minerIndex) 
         external
         view
         returns (Auction memory)
@@ -256,5 +259,12 @@ contract GeniusAuctionHouse {
                 end: 0,
                 minerIndex: 0
             });
+    }
+
+    function verifyAuctionNoBid(address owner, uint256 minerIndex) 
+        public 
+        view 
+        returns (bool){
+            return (_auctionUserStore[owner][minerIndex].active && (_auctionUserStore[owner][minerIndex].firstBid == 0));
     }
 }

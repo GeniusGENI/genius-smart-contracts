@@ -11,7 +11,18 @@ interface IGeniusAuction {
         returns (IAuction.Auction memory);
 
     function removeAuctionFromPool(address owner, uint256 minerIndex) external;
+
+    function getGeniusAuctionInfo(address auctionAddress, uint256 minerIndex)
+        external
+        returns (IAuction.Auction memory);
+
+    function verifyAuctionNoBid(address owner, uint256 minerIndex)
+        external
+        returns(bool);
+    
 }
+
+
 
 interface IAuction {
     struct Auction {
@@ -63,9 +74,8 @@ contract Utilities {
     // TODO: LAUNCH TIMESTAMP HAS TO BE UDPATED FOR MAINNET DEPLOYMENT
     // TODO make constant for deployment
     // July 12th 2022 00:00:00 UTC
-    uint256 public LAUNCH_TIMESTAMP = 1657584000;
+    uint256 public LAUNCH_TIMESTAMP = 1658263420;
 
-    address public constant DEAD = 0x000000000000000000000000000000000000dEaD;
     uint256 internal constant INITIAL_SHARE_RATE = 2618033988749;
 
     // 10 ** 9
@@ -76,7 +86,8 @@ contract Utilities {
 
     uint256 internal constant SUMMARY_REWARD = 10000 * GENIUS_PRECISION;
     // claims root for airdrop
-    bytes32 public constant MERKLE_ROOT =
+    /** @notice MAKE CONSTANT FOR PRODUCTION */
+    bytes32 public MERKLE_ROOT =
         0xcad71776a60b1a4ca80bfa5452bfc50beeb645b7f64e97f5c464ef45a41d548d;
 
     // TODO DELETE FOR DEPLOYMENT
@@ -84,52 +95,53 @@ contract Utilities {
         0x95d98fab589ca5f481ae3b4ec76d983a8f881d919fbab6983ca5d74fa90d5dc0;
 
     /* ~ Variables ~ */
+    uint256 public geniusDay;
 
-    uint256 public _geniusDay;
-    uint256 public _burnedSupply;
-    uint256 public _simpleShares = 1111000000000; //TODO delete this value
-    uint256 public _simpleSharesNext;
-    uint256 public _advShares = 981790700000000; //TODO delete this value
-    uint256 public _advSharesNext;
-    uint256 public _penaltyCounter;
+    uint256 public burnedSupply;
+    uint256 public simpleShares = 1111000000000; //TODO delete this value
+    uint256 public simpleSharesNext;
+    uint256 public advShares = 981790700000000; //TODO delete this value
+    uint256 public advSharesNext;
+    uint256 public penaltyCounter;
     // TODO daily penalties are a calculated value depending on the miner.
-    uint256 public _dailyPenalties;
+    uint256 public dailyPenalties;
     uint256 public shareRate;
 
-    address public _auctionAddress;
-    IGeniusAuction _auctionHouse;
+    address public auctionAddress;
+    IGeniusAuction auctionHouse;
 
     // Origin Address Wallet
-    address _originAddressPrivileged;
-    address _originAddress;
+    address public oaGrantor;
+    address public oaBeneficiary;
 
-    Mint[] public _mintStore;
+    Mint[] public mintStore;
 
-    mapping(address => bool) public _claimed;
-    mapping(address => uint256) public _pendingReturns;
-    mapping(address => Miner[]) public _minerStore;
-    mapping(uint256 => GeniusDaySummaryStore) public _geniusDaySummaryStore;
-
+    /** Sacrifice merkle claims tracker */
     mapping(address => bool) public claimed;
+
+    // TODO why is this here? It is not used anywhere
     mapping(address => uint256) public pendingReturns;
+
     mapping(address => Miner[]) public minerStore;
+
     mapping(uint256 => GeniusDaySummaryStore) public geniusDaySummaryStore;
     mapping(uint256 => Genius10DaySummaryStore) public genius10DaySummaryStore;
     mapping(uint256 => Genius100DaySummaryStore)
         public genius100DaySummaryStore;
     mapping(uint256 => Genius1000DaySummaryStore)
         public genius1000DaySummaryStore;
+
     MintSummary public mintSummary =
         MintSummary({
-            periodStart: 1,
-            periodEnd: 4,
+            periodStart: 0,
+            periodEnd: 3,
             maxBurnableLegacy: 35000000 * 10**18,
             bonusMultiplier: 10000,
             actualBurned: 0,
             bonusLostForever: 0
         });
 
-    uint256 public _oaMintableBalanace;
+    uint256 public oaMintableBalanace;
     uint256 public oaLegacyGeniusMintableBalance;
 
     /* ~ DATA STRUCTS ~ */
@@ -148,7 +160,6 @@ contract Utilities {
         bool auctioned;
         bool exodus;
     }
-
     struct Mint {
         uint256 periodStart;
         uint256 periodEnd;
@@ -203,14 +214,16 @@ contract Utilities {
         uint256 amount
     );
     // could emit a lot more here, depends on what the people want.
-    event NewGeniusMiner(address indexed owner, uint256 principal);
+    event NewGeniusMiner(address indexed owner, Miner miner);
+    event MintGeniusMiner(address indexed owner, Miner principal);
+
     event LemRewardsClaimEvent(
-        address executorRewardAddress,
+        address indexed executorRewardAddress,
         uint256 executorReward
     );
     event ShutdownExecutorReward(
         uint256 minerReleased,
-        address executorRewardAddress,
+        address indexed executorRewardAddress,
         uint256 executorReward
     );
     event MintSummaryRecord(MintSummary mintSummary, uint256 bonusLostForever);
