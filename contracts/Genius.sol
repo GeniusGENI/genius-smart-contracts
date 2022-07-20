@@ -274,7 +274,7 @@ contract Genius is ERC20, Utilities {
                 daySimplePayPerShare =
                     (daySimplePayout * (10**3)) /
                     (geniusDaySummaryStore[dayCounter].simpleShares /
-                        GENIUS_PRECISION);
+                        (GENIUS_PRECISION * (10**3)));
             }
             if (dayAdvPayout == 0) {
                 dayAdvPayPerShare = 0;
@@ -282,7 +282,7 @@ contract Genius is ERC20, Utilities {
                 dayAdvPayPerShare =
                     (dayAdvPayout * (10**3)) /
                     (geniusDaySummaryStore[dayCounter].advShares /
-                        GENIUS_PRECISION);
+                        (GENIUS_PRECISION * (10**3)));
             }
 
             totalInflation += geniusDaySummaryStore[dayCounter].newInflation;
@@ -921,7 +921,7 @@ contract Genius is ERC20, Utilities {
         } else {
             simpleSharesNext += rewardShares;
         }
-        
+
         _burn(msg.sender, _geniPrincipal);
 
         burnedSupply += _geniPrincipal;
@@ -1081,6 +1081,8 @@ contract Genius is ERC20, Utilities {
 
         minerStore[msg.sender].push(miner);
 
+        advSharesNext += rewardShares;
+        
         legacyGeni.transferFrom(msg.sender, address(0), _legacyGeni);
 
         burnedSupply += geniusPrincipal;
