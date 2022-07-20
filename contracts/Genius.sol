@@ -97,7 +97,7 @@ contract Genius is ERC20, Utilities {
         pure
         returns (uint256)
     {
-        return PHI * (geniusDay / 360 + 1);
+        return PHI * (geniusDay / 360 + 1) / (10 ** 12);
     }
 
     function _penaltyRedistribution(uint256 amount)
@@ -274,7 +274,7 @@ contract Genius is ERC20, Utilities {
                 daySimplePayPerShare =
                     (daySimplePayout * (10**3)) /
                     (geniusDaySummaryStore[dayCounter].simpleShares /
-                        GENIUS_PRECISION);
+                        (GENIUS_PRECISION * (10**3)));
             }
             if (dayAdvPayout == 0) {
                 dayAdvPayPerShare = 0;
@@ -282,7 +282,7 @@ contract Genius is ERC20, Utilities {
                 dayAdvPayPerShare =
                     (dayAdvPayout * (10**3)) /
                     (geniusDaySummaryStore[dayCounter].advShares /
-                        GENIUS_PRECISION);
+                        (GENIUS_PRECISION * (10**3)));
             }
 
             totalInflation += geniusDaySummaryStore[dayCounter].newInflation;
@@ -916,6 +916,12 @@ contract Genius is ERC20, Utilities {
 
         minerStore[msg.sender].push(miner);
 
+        if(_miningPolicy) {
+            advSharesNext += rewardShares;
+        } else {
+            simpleSharesNext += rewardShares;
+        }
+
         _burn(msg.sender, _geniPrincipal);
 
         burnedSupply += _geniPrincipal;
@@ -947,7 +953,7 @@ contract Genius is ERC20, Utilities {
     /**
         @notice this is an internal helper function to update the current mint summary
     */
-    function _updateMintSummary(
+     function _updateMintSummary(
         uint256 _currentDay,
         uint256 _legacyGenius,
         uint256 _mintedGenius
@@ -983,7 +989,7 @@ contract Genius is ERC20, Utilities {
         }
         // at this point, the current day falls outside of the current periods range, so the mint summary store must be updated.
         uint256 nextMultiplier = _geniusBonusMultiplier(
-            summary.periodStart + 4
+            summary.periodStart + 5
         );
         /**
             @notice bonusLostForever = oaMintableBalance for this period
@@ -1078,6 +1084,8 @@ contract Genius is ERC20, Utilities {
 
         minerStore[msg.sender].push(miner);
 
+        advSharesNext += rewardShares;
+        
         legacyGeni.transferFrom(msg.sender, address(0), _legacyGeni);
 
         burnedSupply += geniusPrincipal;

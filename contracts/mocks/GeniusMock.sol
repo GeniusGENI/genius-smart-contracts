@@ -507,7 +507,7 @@ contract GeniusMock is ERC20, Utilities {
 
         emit NewGeniusMiner(msg.sender, miner);
     }
-
+    
     function endMiner(
         address owner,
         uint256 minerIndex,

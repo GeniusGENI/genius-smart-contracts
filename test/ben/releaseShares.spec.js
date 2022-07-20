@@ -157,7 +157,7 @@ describe("newGeniusMiner function tests", async () => {
       .newGeniusMiner(ethers.utils.parseUnits((100000).toString(), 9), 0, 500);
 
     const miner = await genius.getGeniusMiners(alice.address);
- 
+    console.log("miner: ", miner[0]);
 
     expect(formatGenius(miner[0].rewardShares)).to.equal(51.291151527);
     expect(formatGenius(miner[0].principal)).to.equal(100000);

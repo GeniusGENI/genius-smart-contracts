@@ -50,9 +50,9 @@ describe("genius.sol - summary tests", async () => {
 
       expect(geniusDay).to.be.equal("1");
 
-      let _geniusDay = await genius._geniusDay();
+      let _geniusDay = await genius.geniusDay();
 
-      console.log("_geniusDay: ", _geniusDay);
+      console.log("geniusDay: ", _geniusDay);
     });
 
     it("should provide correct results for summarizeGeniusDay()", async () => {
@@ -62,9 +62,9 @@ describe("genius.sol - summary tests", async () => {
 
       console.log("shareRate: ", shareRate);
 
-      _geniusDay = await genius._geniusDay();
+      geniusDay = await genius.geniusDay();
 
-      console.log("_geniusDay after summarize: ", _geniusDay);
+      console.log("geniusDay after summarize: ", geniusDay);
 
       reservedSupply = await genius._reservedSupply();
 
@@ -78,13 +78,13 @@ describe("genius.sol - summary tests", async () => {
 
       shareRate = await genius.shareRate();
       reservedSupply = await genius._reservedSupply();
-      _geniusDay = await genius._geniusDay();
-      let burnedSupply = await genius._burnedSupply();
+      geniusDay = await genius.geniusDay();
+      let burnedSupply = await genius.burnedSupply();
 
       console.log("shareRate after day 1 :", shareRate);
       console.log("reservedSupply after day 1: ", reservedSupply);
       console.log("_burnedSupply after day 1: ", burnedSupply);
-      console.log("_geniusDay after day 1 : ", _geniusDay);
+      console.log("geniusDay after day 1 : ", geniusDay);
     }),
       it("should provide correct results for 10 day period", async () => {
         //3rd day forward
@@ -128,12 +128,12 @@ describe("genius.sol - summary tests", async () => {
         await genius.connect(alice)._summarizeGeniusDay();
 
         geniusDay = await genius.getCurrentGeniusDay();
-        _geniusDay = await genius._geniusDay();
+        geniusDay = await genius.geniusDay();
         reservedSupply = await genius._reservedSupply();
 
         console.log("reservedSupply() : ", reservedSupply);
         console.log("genius day after 8 day forward: ", geniusDay);
-        console.log("geniusDay(global) after 8 day forward: ", _geniusDay);
+        console.log("geniusDay(global) after 8 day forward: ", geniusDay);
 
         let geniusBalance = await genius.balanceOf(alice.address);
         console.log("genius balance after 9th day summary :", geniusBalance);

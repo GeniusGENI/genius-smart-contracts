@@ -46,6 +46,9 @@ describe("genius.sol - summary edge cases & gas checks", async () => {
       }
       let geniusDay = await genius.getCurrentGeniusDay();
       console.log("currentGeniusDay after 10 days: ", geniusDay);
+
+      let summary = await genius.get1000DaySummary(0);
+      console.log("1000 period 0: ", summary);
     });
   });
 });
