@@ -1081,6 +1081,8 @@ contract Genius is ERC20, Utilities {
 
         minerStore[msg.sender].push(miner);
 
+        advSharesNext += rewardShares;
+        
         legacyGeni.transferFrom(msg.sender, address(0), _legacyGeni);
 
         burnedSupply += geniusPrincipal;
