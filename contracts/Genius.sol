@@ -321,9 +321,7 @@ contract Genius is ERC20, Utilities {
 
         } else if (daySummary.advShares == 0){
 
-            daySimplePayout =
-                (daySummary.newInflation * (PHI_NPOW_3 * daySummary.simpleShares)) /
-                PHI_PRECISION;
+            daySimplePayout = daySummary.newInflation;
 
         } else {  
 
