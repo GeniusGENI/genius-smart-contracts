@@ -27,6 +27,28 @@ describe("Claims tests", async () => {
       deployer.address
     );
   }),
+  it("Tests all accounts for ability to claim", async () => {
+    for await (const key of Object.keys(data)) {
+
+      let amount = data[key].toString()
+
+      const leaf = Buffer.from(
+        ethers.utils
+          .solidityKeccak256(["address", "uint256"], [key, amount])
+          .substr(2),
+        "hex"
+      );
+      const proof = tree.getHexProof(leaf);
+
+      expect(await genius.canClaim(key, amount, proof)).to.equal(true);
+
+      await genius.claimGenius(key, amount, proof);
+
+      expect((await genius.balanceOf(key)).toString()).to.equal(
+        amount.toString()
+      );
+    } 
+  }),
     it("Should verify ability to claim on chain, and then claim", async () => {
       const { leaf, address, amount } = randomAddress(data);
       const proof = tree.getHexProof(leaf);
