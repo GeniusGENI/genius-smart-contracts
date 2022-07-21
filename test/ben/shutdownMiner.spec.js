@@ -25,7 +25,8 @@ describe("genius.sol - shutDownMiner()", async () => {
           [deployer, alice, origin, originPrivileged, bob, sally] =
             await ethers.getSigners();
           // deploy token contract
-    
+          
+
           legacyGenius = await (
             await ethers.getContractFactory("LegacyGenius")
           ).deploy();
@@ -34,7 +35,7 @@ describe("genius.sol - shutDownMiner()", async () => {
             await ethers.getContractFactory("Genius")
           ).deploy(originPrivileged.address, origin.address, legacyGenius.address);
 
-         
+          auction = await (await ethers.getContractFactory("GeniusAuctionHouse")).deploy(genius.address);
           // await ethers.provider.send("evm_increaseTime", [86400]);
           // await ethers.provider.send("evm_mine");
           // await genius.connect(alice)._summarizeGeniusDay();
@@ -52,10 +53,9 @@ describe("genius.sol - shutDownMiner()", async () => {
           );
       
           const miner = await genius.getGeniusMiners(deployer.address);
-          console.log(miner);
       
           expect(formatGenius(miner[0].rewardShares)).to.equal(51.291151527);
-          expect(formatGenius(miner[0].principal)).to.equal(100000);
+          expect(formatGenius(miner[0].principal)).to.equal(100000000);
           // TODO start day correct?
           expect(miner[0].promiseDays).to.equal(500);
         });
@@ -65,11 +65,26 @@ describe("genius.sol - shutDownMiner()", async () => {
         });
 
         it("shutDownMiner()", async () => {
-          await ethers.provider.send("evm_increaseTime", [86400*769]);
-          await ethers.provider.send("evm_mine");
+          await genius.connect(originPrivileged).setAuctionContract(auction.address);
+          await genius.transferToTest(sally.address, 100000000000000);
+          expect(await genius.balanceOf(sally.address)).to.equal("100000000000000");
 
-          let options = { gasPrice: 1000000000, gasLimit: 8000000, nonce: 4, value: 0 };
-          await genius.shutdownMiner(deployer.address, 0, options)
+          
+
+          await genius.connect(sally).newGeniusMiner(100000000000000, 0, 500);
+          let newMiner = await genius.getGeniusMiners(sally.address);
+          expect(formatGenius(newMiner[0].rewardShares)).to.equal(51.291151527);
+          expect(formatGenius(newMiner[0].principal)).to.equal(100000);
+
+          for(i = 0; i<=940; i++) {
+            await ethers.provider.send("evm_increaseTime", [86400]);
+            await ethers.provider.send("evm_mine");
+            await genius._summarizeGeniusDay()
+          }
+          
+
+          // let options = { gasPrice: 1000000000, gasLimit: 8000000, nonce: 4, value: 0 };
+          await genius.shutdownMiner(sally.address, 0)
         });
       });
 
