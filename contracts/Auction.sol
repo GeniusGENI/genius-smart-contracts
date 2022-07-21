@@ -239,7 +239,7 @@ contract GeniusAuctionHouse {
         _auctionPool.pop();
     }
 
-    function getGeniusAuctionState(address owner, uint256 minerIndex) 
+    function getGeniusAuctionState(address owner, uint256 minerIndex)
         external
         view
         returns (Auction memory)
@@ -261,10 +261,12 @@ contract GeniusAuctionHouse {
             });
     }
 
-    function verifyAuctionNoBid(address owner, uint256 minerIndex) 
-        public 
-        view 
-        returns (bool){
-            return (_auctionUserStore[owner][minerIndex].active && (_auctionUserStore[owner][minerIndex].firstBid == 0));
+    function verifyAuctionNoBid(address owner, uint256 minerIndex)
+        public
+        view
+        returns (bool)
+    {
+        return (_auctionUserStore[owner][minerIndex].active &&
+            (_auctionUserStore[owner][minerIndex].firstBid == 0));
     }
 }

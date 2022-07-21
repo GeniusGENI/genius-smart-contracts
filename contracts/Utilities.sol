@@ -18,11 +18,8 @@ interface IGeniusAuction {
 
     function verifyAuctionNoBid(address owner, uint256 minerIndex)
         external
-        returns(bool);
-    
+        returns (bool);
 }
-
-
 
 interface IAuction {
     struct Auction {
@@ -74,7 +71,7 @@ contract Utilities {
     // TODO: LAUNCH TIMESTAMP HAS TO BE UDPATED FOR MAINNET DEPLOYMENT
     // TODO make constant for deployment
     // July 12th 2022 00:00:00 UTC
-    uint256 public LAUNCH_TIMESTAMP = 1658263420;
+    uint256 public LAUNCH_TIMESTAMP = 1658439656;
 
     uint256 internal constant INITIAL_SHARE_RATE = 2618033988; //749;
 
