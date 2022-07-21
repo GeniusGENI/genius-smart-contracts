@@ -9,7 +9,7 @@ const format = (num, dec) => {
   return Number(ethers.utils.formatUnits(num, Number(dec)));
 };
 
-describe("AuctionHouse", function () {
+describe("End Miner", function () {
   let deployer;
 
   const penaltyCounters = [

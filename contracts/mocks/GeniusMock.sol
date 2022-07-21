@@ -330,6 +330,12 @@ contract GeniusMock is ERC20, Utilities {
 
         minerStore[msg.sender].push(miner);
 
+        if (_miningPolicy) {
+            advSharesNext += rewardShares;
+        } else {
+            simpleSharesNext += rewardShares;
+        }
+
         _burn(msg.sender, _geniPrincipal);
 
         burnedSupply += _geniPrincipal;

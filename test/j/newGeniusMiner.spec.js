@@ -54,20 +54,17 @@ describe("newGeniusMiner function tests", async () => {
     // !-- _promiseDays checks --!
     // _promiseDays = 0
     await expect(
-      genius
-        .newGeniusMiner(ethers.utils.parseUnits((100).toString(), 9), 0, 0)
+      genius.newGeniusMiner(ethers.utils.parseUnits((100).toString(), 9), 0, 0)
     ).to.be.revertedWith("Max Promise Days");
 
     // _promiseDays = 5000
     await expect(
-      genius
-        .newGeniusMiner(ethers.utils.parseUnits((1).toString(), 9), 0, 5000)
+      genius.newGeniusMiner(ethers.utils.parseUnits((1).toString(), 9), 0, 5000)
     ).to.be.revertedWith("Max Promise Days");
 
     // !-- advanced policy (1) minimum of 90 promiseDays check --!
     await expect(
-      genius
-        .newGeniusMiner(ethers.utils.parseUnits((10).toString(), 9), 1, 50)
+      genius.newGeniusMiner(ethers.utils.parseUnits((10).toString(), 9), 1, 50)
     ).to.be.revertedWith("Too Few Days");
   });
   it("Should create and store the new miner correctly", async () => {

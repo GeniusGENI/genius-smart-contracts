@@ -19,7 +19,7 @@ describe("newGeniusMiner function tests", async () => {
       legacy.address
     );
 
-    genius.transferToTest(deployer.address, parse("100000000", 9));
+    await genius.transferToTest(deployer.address, parse("100000000", 9));
   });
   it("Should revert on faulty conditions", async () => {
     // !-- _geniPrincipal checks --!
