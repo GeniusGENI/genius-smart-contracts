@@ -3,79 +3,80 @@ const { expect } = require("chai");
 const BigNumber = require("bignumber.js");
 
 describe("AuctionHouse", function () {
-  let geniusMock, alice, bob;
+  let genius, alice, bob;
 
   beforeEach(async function () {
     [deployer, alice, bob, charlie] = await ethers.getSigners();
 
     const latestBlock = await hre.ethers.provider.getBlock("latest");
 
-    geniusMock = await ethers.getContractFactory("GeniusMock");
+    genius = await ethers.getContractFactory("Genius");
     auctionHouse = await ethers.getContractFactory("GeniusAuctionHouse");
 
-    geniusMock = await geniusMock.deploy(
+    genius = await genius.deploy(
       deployer.address,
       deployer.address,
       deployer.address,
-      alice.address,
-      latestBlock.timestamp
     );
 
-    auctionHouse = await auctionHouse.deploy(geniusMock.address);
+    await genius.transferToTest(alice.address, parse("100000000", 9));
 
-    await geniusMock.setAuctionContract(auctionHouse.address);
 
-    await geniusMock
+    auctionHouse = await auctionHouse.deploy(genius.address);
+
+    await genius.setAuctionContract(auctionHouse.address);
+
+    await genius
       .connect(alice)
       .approve(
-        geniusMock.address,
+        genius.address,
         ethers.utils.parseUnits((10000000).toString(), 9)
       );
 
-    await geniusMock
+    await genius
       .connect(bob)
       .approve(
-        geniusMock.address,
+        genius.address,
         ethers.utils.parseUnits((10000000).toString(), 9)
       );
 
-    await geniusMock
+    await genius
       .connect(charlie)
       .approve(
-        geniusMock.address,
+        genius.address,
         ethers.utils.parseUnits((10000000).toString(), 9)
       );
 
-    await geniusMock
+    await genius
       .connect(alice)
       .newGeniusMiner(ethers.utils.parseUnits((10000).toString(), 9), 0, 90);
 
-    await geniusMock
+    await genius
       .connect(alice)
       .transfer(bob.address, ethers.utils.parseUnits((12000).toString(), 9));
 
-    await geniusMock
+    await genius
       .connect(alice)
       .transfer(
         charlie.address,
         ethers.utils.parseUnits((12000).toString(), 9)
       );
 
-    await geniusMock
+    await genius
       .connect(bob)
       .approve(
         auctionHouse.address,
         ethers.utils.parseUnits((19000).toString(), 9)
       );
 
-    await geniusMock
+    await genius
       .connect(alice)
       .approve(
         auctionHouse.address,
         ethers.utils.parseUnits((19000).toString(), 9)
       );
 
-    await geniusMock
+    await genius
       .connect(charlie)
       .approve(
         auctionHouse.address,
@@ -103,7 +104,7 @@ describe("AuctionHouse", function () {
       const latestBlock = await hre.ethers.provider.getBlock("latest");
 
       const auction = await auctionHouse.getGeniusAuction(alice.address, 0);
-      const miner = await geniusMock.getGeniusMiner(alice.address, 0);
+      const miner = await genius.getGeniusMiner(alice.address, 0);
 
       expect(miner.auctioned).to.equal(true);
       expect(auction.owner).to.equal(alice.address);
@@ -116,19 +117,19 @@ describe("AuctionHouse", function () {
   });
   describe("getGeniusAuctionState", async () => {
     it("Should locate a miner's auction after instantiation", async () => {
-      await geniusMock
+      await genius
         .connect(alice)
         .newGeniusMiner(ethers.utils.parseUnits((1).toString(), 9), 0, 90);
 
-      await geniusMock
+      await genius
         .connect(bob)
         .newGeniusMiner(ethers.utils.parseUnits((1).toString(), 9), 0, 90);
 
-      await geniusMock
+      await genius
         .connect(charlie)
         .newGeniusMiner(ethers.utils.parseUnits((1).toString(), 9), 0, 90);
 
-      await geniusMock
+      await genius
         .connect(charlie)
         .newGeniusMiner(ethers.utils.parseUnits((1).toString(), 9), 0, 90);
 
@@ -239,7 +240,7 @@ describe("AuctionHouse", function () {
 
       expect(auction.highestBidder).to.equal(bob.address);
       expect(auction.highestBid).to.equal(auction.firstBid);
-      expect(await geniusMock.burnedSupply()).to.equal(
+      expect(await genius.burnedSupply()).to.equal(
         Number(ethers.utils.parseUnits((10000).toString(), 9)) -
           Number(initialAuction.highestBid)
       );
@@ -289,11 +290,11 @@ describe("AuctionHouse", function () {
       ).to.be.revertedWith("Invalid auction");
     });
     it("Should transfer ownership and update global values", async () => {
-      const aliceBeforeBalance = await geniusMock.balanceOf(alice.address);
+      const aliceBeforeBalance = await genius.balanceOf(alice.address);
       // gather globals before the auction happens
-      const beforeBurnedSupply = await geniusMock.burnedSupply();
+      const beforeBurnedSupply = await genius.burnedSupply();
 
-      const beforeMiner = await geniusMock.getGeniusMiner(alice.address, 0);
+      const beforeMiner = await genius.getGeniusMiner(alice.address, 0);
 
       await auctionHouse.connect(alice).startGeniusAuction(0);
 
@@ -328,11 +329,11 @@ describe("AuctionHouse", function () {
       await auctionHouse.connect(bob).claimAuction(alice.address, 0);
 
       // check alice's old miner for zero value start day
-      const afterAliceMiner = await geniusMock.getGeniusMiner(alice.address, 0);
+      const afterAliceMiner = await genius.getGeniusMiner(alice.address, 0);
       expect(afterAliceMiner.startDay).to.equal(0);
 
       // check bob new miners data is equivalent to alice's old miner data
-      const charliesNewMiner = await geniusMock.getGeniusMiner(
+      const charliesNewMiner = await genius.getGeniusMiner(
         charlie.address,
         0
       );
@@ -345,27 +346,27 @@ describe("AuctionHouse", function () {
       expect(charliesNewMiner.policy).to.equal(beforeMiner.policy);
       expect(charliesNewMiner.auctioned).to.equal(false);
 
-      const afterOABlanace = await geniusMock.oaMintableBalanace();
-      const afterPenalties = await geniusMock.penaltyCounter();
+      const afterOABlanace = await genius.oaMintableBalanace();
+      const afterPenalties = await genius.penaltyCounter();
 
       expect(afterOABlanace).to.equal(1061939330033);
       expect(afterPenalties).to.equal(1718253929981);
       // 901699437494 alice's initial bid (see spreadsheet)
       // 3819660112501 seller amount (see spreadsheet)
       // alice is awarded the seller liquidity upon miner transfer
-      expect(await geniusMock.balanceOf(alice.address)).to.equal(
+      expect(await genius.balanceOf(alice.address)).to.equal(
         Number(aliceBeforeBalance) + 3819660112501
       );
 
       // 4498447189992 burn amount (see spreadsheet)
       /* this becomes more complex as there are two bids; simulation data ?
-      expect(await geniusMock.burnedSupply()).to.equal(
+      expect(await genius.burnedSupply()).to.equal(
         beforeBurnedSupply - auction.highestBid + 4498447189992 - 3819660112501
       );
       */
 
       // 240000104721359549995 ---> initial total supply + seller amount (3819660112501) + bobs's bid amount (901699437494)
-      expect(await geniusMock.totalSupply()).to.equal("240000094721359549995");
+      expect(await genius.totalSupply()).to.equal("240000094721359549995");
     });
   });
 });
