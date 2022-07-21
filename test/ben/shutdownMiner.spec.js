@@ -5,7 +5,7 @@ const { solidity } = require("ethereum-waffle");
 use(solidity);
 
 const formatGenius = (amount) => {
-  return Number(ethers.utils.formatUnits(amount, 9));
+  return Number(ethers.utils.formatUnits(amount, 12));
 };
 
 describe("genius.sol - shutDownMiner()", async () => {
@@ -54,8 +54,8 @@ describe("genius.sol - shutDownMiner()", async () => {
       
           const miner = await genius.getGeniusMiners(deployer.address);
       
-          expect(formatGenius(miner[0].rewardShares)).to.equal(51.291151527);
-          expect(formatGenius(miner[0].principal)).to.equal(100000000);
+          expect(formatGenius(miner[0].rewardShares)).to.equal(51.29115154252);
+          expect(miner[0].principal).to.equal('100000000000000000');
           // TODO start day correct?
           expect(miner[0].promiseDays).to.equal(500);
         });
@@ -73,8 +73,8 @@ describe("genius.sol - shutDownMiner()", async () => {
 
           await genius.connect(sally).newGeniusMiner(100000000000000, 0, 500);
           let newMiner = await genius.getGeniusMiners(sally.address);
-          expect(formatGenius(newMiner[0].rewardShares)).to.equal(51.291151527);
-          expect(formatGenius(newMiner[0].principal)).to.equal(100000);
+          expect(formatGenius(newMiner[0].rewardShares)).to.equal(51.29115154252);
+          expect(newMiner[0].principal).to.equal('100000000000000');
 
           for(i = 0; i<=940; i++) {
             await ethers.provider.send("evm_increaseTime", [86400]);

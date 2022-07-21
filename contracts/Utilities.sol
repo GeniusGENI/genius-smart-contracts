@@ -74,7 +74,7 @@ contract Utilities {
     // TODO: LAUNCH TIMESTAMP HAS TO BE UDPATED FOR MAINNET DEPLOYMENT
     // TODO make constant for deployment
     // July 12th 2022 00:00:00 UTC
-    uint256 public LAUNCH_TIMESTAMP = 1658263420;
+    uint256 public LAUNCH_TIMESTAMP = 1658372602;
 
     uint256 internal constant INITIAL_SHARE_RATE = 2618033988; //749;
 
@@ -98,9 +98,9 @@ contract Utilities {
     uint256 public geniusDay;
 
     uint256 public burnedSupply;
-    uint256 public simpleShares = 1111000000000; //TODO delete this value
+    uint256 public simpleShares; //TODO delete this value
     uint256 public simpleSharesNext;
-    uint256 public advShares = 981790700000000; //TODO delete this value
+    uint256 public advShares; //TODO delete this value
     uint256 public advSharesNext;
     uint256 public penaltyCounter;
     // TODO daily penalties are a calculated value depending on the miner.

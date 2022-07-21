@@ -96,7 +96,7 @@ contract Genius is ERC20, Utilities {
         internal
         pure
         returns (uint256)
-    {
+    {   
         return PHI * (geniusDay / 360 + 1) / (10 ** 12);
     }
 
@@ -313,21 +313,34 @@ contract Genius is ERC20, Utilities {
         view
         returns (uint256 daySimplePayout)
     {
-        if (geniusDaySummaryStore[geniusDay].simpleShares == 0) {
+        GeniusDaySummaryStore memory daySummary = geniusDaySummaryStore[geniusDay];
+
+        if (daySummary.simpleShares == 0) {
+
             daySimplePayout = 0;
-        } else {
-            uint256 shareMath = (PHI_NPOW_3 *
-                geniusDaySummaryStore[geniusDay].simpleShares) /
-                geniusDaySummaryStore[geniusDay].advShares;
+
+        } else if (daySummary.advShares == 0){
+
+            daySimplePayout =
+                (daySummary.newInflation * (PHI_NPOW_3 * daySummary.simpleShares)) /
+                PHI_PRECISION;
+
+        } else {  
+
+             uint256 shareMath = (PHI_NPOW_3 *
+                daySummary.simpleShares) /
+                daySummary.advShares;
 
             uint256 multiplier = PHI_NPOW_3 <= shareMath
                 ? PHI_NPOW_3
                 : shareMath;
 
             daySimplePayout =
-                (geniusDaySummaryStore[geniusDay].newInflation * multiplier) /
+                (daySummary.newInflation * multiplier) /
                 PHI_PRECISION;
+
         }
+            
     }
 
     /**
@@ -934,8 +947,8 @@ contract Genius is ERC20, Utilities {
         pure
         returns (uint256 multiplier)
     {
-        uint256 p = (periodStart) * 10 <= 290
-            ? (periodStart) * 10
+        uint256 p = (periodStart - 1) * 10 <= 290
+            ? (periodStart - 1) * 10
             : 290;
 
         // this should work as the 29.5 x 10 = 295 cancels out (?)
@@ -1220,13 +1233,9 @@ contract Genius is ERC20, Utilities {
 
     }
 
-    /** @notice PUBLIC
-        @return currentDay human readable
-        @return previousDay human readable
-     */
+    
      function geniusDaysSnapshot() external view returns (uint256, uint256) {
-        uint256 currentDay = _currentGeniusDay();
-        return (currentDay + 1, currentDay - 1);
+        return (geniusDay + 1, geniusDay - 1);
      }
 
     /** @notice PUBLIC
@@ -1298,12 +1307,6 @@ contract Genius is ERC20, Utilities {
             j += 1;
         }   
      }
-
-
-
-     
-
-
 
     function removeMinerFromAuctionPool(address minerAddress, uint256 minerId)
         public
