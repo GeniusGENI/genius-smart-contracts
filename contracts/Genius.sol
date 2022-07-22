@@ -84,6 +84,10 @@ contract Genius is ERC20, Utilities {
         return _currentGeniusDay();
     }
 
+    function setTimeDelta() external {
+        TEST_TIME_DELTA = !TEST_TIME_DELTA;
+    }
+
     // TODO REMOVE TEST LOGIC FOR PRODUCTION
     function _currentGeniusDay() internal view returns (uint256) {
         if (!TEST_TIME_DELTA)
