@@ -96,7 +96,7 @@ contract Genius is ERC20, Utilities {
         internal
         pure
         returns (uint256)
-    {   
+    {   // We divide by 10**12 at the end because PHI is at 21 precision, 21 - 12 = 9 decimals for the share rate.
         return PHI * (geniusDay / 360 + 1) / (10 ** 12);
     }
 
