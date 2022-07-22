@@ -33,6 +33,11 @@ module.exports = {
         },
       }
     ]
+  },
+  networks: {
+    hardhat: {
+      blockGasLimit: 152450000
+    },
   }
 
 };

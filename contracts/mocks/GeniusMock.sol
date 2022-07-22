@@ -330,6 +330,12 @@ contract GeniusMock is ERC20, Utilities {
 
         minerStore[msg.sender].push(miner);
 
+        if (_miningPolicy) {
+            advSharesNext += rewardShares;
+        } else {
+            simpleSharesNext += rewardShares;
+        }
+
         _burn(msg.sender, _geniPrincipal);
 
         burnedSupply += _geniPrincipal;
@@ -501,13 +507,14 @@ contract GeniusMock is ERC20, Utilities {
 
         minerStore[msg.sender].push(miner);
 
-        if (!legacyGeni.transferFrom(msg.sender, address(0), _legacyGeni)) revert("LGENI error");
+        if (!legacyGeni.transferFrom(msg.sender, address(0), _legacyGeni))
+            revert("LGENI error");
 
         burnedSupply += geniusPrincipal;
 
         emit NewGeniusMiner(msg.sender, miner);
     }
-    
+
     function endMiner(
         address owner,
         uint256 minerIndex,

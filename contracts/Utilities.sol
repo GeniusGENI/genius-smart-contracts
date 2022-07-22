@@ -18,11 +18,8 @@ interface IGeniusAuction {
 
     function verifyAuctionNoBid(address owner, uint256 minerIndex)
         external
-        returns(bool);
-    
+        returns (bool);
 }
-
-
 
 interface IAuction {
     struct Auction {
@@ -73,10 +70,10 @@ contract Utilities {
 
     // TODO: LAUNCH TIMESTAMP HAS TO BE UDPATED FOR MAINNET DEPLOYMENT
     // TODO make constant for deployment
-    // July 12th 2022 00:00:00 UTC
-    uint256 public LAUNCH_TIMESTAMP = 1658372602;
+    // July 22th 2022 00:00:00 UTC
+    uint256 public LAUNCH_TIMESTAMP = 1658462400;
 
-    uint256 internal constant INITIAL_SHARE_RATE = 2618033988; //749;
+    uint256 internal constant INITIAL_SHARE_RATE = 2618033988749;
 
     // 10 ** 9
     uint256 internal constant GENIUS_PRECISION = 1000000000;
@@ -93,6 +90,9 @@ contract Utilities {
     // TODO DELETE FOR DEPLOYMENT
     bytes32 public constant MERKLE_TEST_ROOT =
         0x95d98fab589ca5f481ae3b4ec76d983a8f881d919fbab6983ca5d74fa90d5dc0;
+
+    // TODO DELETE FOR DEPLOYMENT
+    bool TEST_TIME_DELTA = false;
 
     /* ~ Variables ~ */
     uint256 public geniusDay;
