@@ -21,39 +21,39 @@ describe("mintSummary", function () {
   describe("Multiplier", async () => {
     // multiplier = 1000
     it("Should get the correct first multipler", async () => {
-      expect(await geniusMock._geniusBonusMultiplier(1)).to.equal(10000)
+      expect(await geniusMock._geniusBonusMultiplier(1)).to.equal(10000);
     });
     // multiplier = 864.4
     it("Should get the correct second multipler", async () => {
-      expect(await geniusMock._geniusBonusMultiplier(5)).to.equal(8644)
+      expect(await geniusMock._geniusBonusMultiplier(5)).to.equal(8644);
     });
     // multiplier = 728.8
     it("Should get the correct third multipler", async () => {
-      expect(await geniusMock._geniusBonusMultiplier(9)).to.equal(7288)
+      expect(await geniusMock._geniusBonusMultiplier(9)).to.equal(7288);
     });
     // multiplier = 593.2
     it("Should get the correct fourth multipler", async () => {
-      expect(await geniusMock._geniusBonusMultiplier(13)).to.equal(5932)
+      expect(await geniusMock._geniusBonusMultiplier(13)).to.equal(5932);
     });
     // multiplier = 457.6
     it("Should get the correct fith multipler", async () => {
-      expect(await geniusMock._geniusBonusMultiplier(17)).to.equal(4576)
+      expect(await geniusMock._geniusBonusMultiplier(17)).to.equal(4576);
     });
     // multiplier = 322.0
     it("Should get the correct sixth multipler", async () => {
-      expect(await geniusMock._geniusBonusMultiplier(21)).to.equal(3220)
+      expect(await geniusMock._geniusBonusMultiplier(21)).to.equal(3220);
     });
     // multiplier = 186.4
     it("Should get the correct seventh multipler", async () => {
-      expect(await geniusMock._geniusBonusMultiplier(25)).to.equal(1864)
+      expect(await geniusMock._geniusBonusMultiplier(25)).to.equal(1864);
     });
     // multiplier = 50.8
     it("Should get the correct eight multipler", async () => {
-      expect(await geniusMock._geniusBonusMultiplier(29)).to.equal(508)
+      expect(await geniusMock._geniusBonusMultiplier(29)).to.equal(508);
     });
     // multiplier = 16.9
     it("Should get the correct ninth multipler", async () => {
-      expect(await geniusMock._geniusBonusMultiplier(33)).to.equal(169)
+      expect(await geniusMock._geniusBonusMultiplier(33)).to.equal(169);
     });
   });
   describe("Current Period Control flow", async () => {
@@ -70,7 +70,7 @@ describe("mintSummary", function () {
       //expect mintSummary.periodEnd = 0;
       //expect mintSummary.bonusMulti = 169;
       //expect mintedGeni == 169 * input for mintedGenius;
-      expect(await geniusMock._updateMintSummary(0, 100, 1)).to.equal(169)
+      expect(await geniusMock._updateMintSummary(0, 100, 1)).to.equal(169);
       //expect(await geniusMock.)
     });
     it("Should check period end zero condition, only update relevant mintSummary data", async () => {

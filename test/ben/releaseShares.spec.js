@@ -65,8 +65,9 @@ describe("newGeniusMiner function tests", async () => {
       alice.address
     ));
 
-    auction = await (await ethers.getContractFactory("GeniusAuctionHouse")).deploy(genius.address);
-
+    auction = await (
+      await ethers.getContractFactory("GeniusAuctionHouse")
+    ).deploy(genius.address);
   });
 
   it("Should Should Revert when Genius Day is less than Promise End Day", async () => {
@@ -79,12 +80,13 @@ describe("newGeniusMiner function tests", async () => {
       "e:releaseShares:notEnoughDays"
     );
 
-    await expect(genius.releaseShares(alice.address, 1)).to.be.revertedWith("e:releaseShares:notEnoughDays");
+    await expect(genius.releaseShares(alice.address, 1)).to.be.revertedWith(
+      "e:releaseShares:notEnoughDays"
+    );
   });
 
   it("Should revert on a simple miner but not on an advanced miner", async () => {
     await genius.transferToTest(alice.address, 2000000000000);
-
 
     await genius.connect(alice).newGeniusMiner(1000, false, 270);
     await genius.connect(alice).newGeniusMiner(1000, true, 270);
@@ -101,14 +103,23 @@ describe("newGeniusMiner function tests", async () => {
     // expect(geniusDay).to.be.equal("269");
 
     // !-- _geniPrincipal checks --!
-    await expect(genius.releaseShares(alice.address, 0)).to.be.revertedWith("e:releaseShares:notEnoughDays");
+    await expect(genius.releaseShares(alice.address, 0)).to.be.revertedWith(
+      "e:releaseShares:notEnoughDays"
+    );
 
-    await expect(genius.releaseShares(alice.address, 1)).to.be.revertedWith("e:releaseShares:notEnoughDays");
+    await expect(genius.releaseShares(alice.address, 1)).to.be.revertedWith(
+      "e:releaseShares:notEnoughDays"
+    );
   });
 
-
   it("Should run for simple miner after 433 days after promise end day, but not for advanced miner", async () => {
-    expect(formatGenius(await geniusMock._geniusSizeBonus(ethers.utils.parseUnits((100000).toString(), 9)))).to.equal(10);
+    expect(
+      formatGenius(
+        await geniusMock._geniusSizeBonus(
+          ethers.utils.parseUnits((100000).toString(), 9)
+        )
+      )
+    ).to.equal(10);
 
     expect(
       formatGenius(
@@ -164,9 +175,8 @@ describe("newGeniusMiner function tests", async () => {
     // TODO start day correct?
     expect(miner[0].promiseDays).to.equal(500);
   });
-  
+
   it("Should burn input genius tokens, update the burned supply and total supply", async () => {
-    
     await geniusMock
       .connect(alice)
       .newGeniusMiner(ethers.utils.parseUnits((10).toString(), 9), 0, 90);
@@ -194,28 +204,29 @@ describe("newGeniusMiner function tests", async () => {
     let miners = await genius.getGeniusMiners(alice.address);
     console.log("alice miner: ", miners[0]);
 
-    for(i = 0; i <= 16; i++) {
+    for (i = 0; i <= 16; i++) {
       await ethers.provider.send("evm_increaseTime", [86400]);
       await ethers.provider.send("evm_mine");
       await genius.connect(bob)._summarizeGeniusDay();
     }
 
     console.log("geniusDay after forward: ", await genius.geniusDay());
-    console.log("sally balance before release: ", await genius.balanceOf(sally.address));
+    console.log(
+      "sally balance before release: ",
+      await genius.balanceOf(sally.address)
+    );
     let tx = await genius.connect(sally).releaseShares(alice.address, 0);
-    console.log("sally balance after release: ", await genius.balanceOf(sally.address));
+    console.log(
+      "sally balance after release: ",
+      await genius.balanceOf(sally.address)
+    );
 
     console.log("reciept :", tx);
 
     miners = await genius.getGeniusMiners(alice.address);
 
     console.log("alice miner after release: ", miners[0]);
-
   });
 
-  it("Should releaseShares() for Advanced miner", async () => {
-    
-  });
-
-
+  it("Should releaseShares() for Advanced miner", async () => {});
 });

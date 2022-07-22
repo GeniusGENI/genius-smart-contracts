@@ -9,7 +9,7 @@ const format = (num, dec) => {
   return Number(ethers.utils.formatUnits(num, Number(dec)));
 };
 
-describe("AuctionHouse", function () {
+describe("End Miner", function () {
   let deployer;
 
   const penaltyCounters = [
@@ -102,7 +102,6 @@ describe("AuctionHouse", function () {
     const miner = await geniusMock.getGeniusMiner(deployer.address, 0);
 
     for await (const data of penaltyCounters) {
-      console.log("const iter");
       await geniusMock.setPenalty(data.penalty);
       await geniusMock.setMinerPenaltyData(
         deployer.address,
