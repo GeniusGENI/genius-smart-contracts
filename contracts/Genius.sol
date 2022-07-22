@@ -1240,17 +1240,8 @@ contract Genius is ERC20, Utilities {
         @return currentDay human readable
         @return previousDay human readable
      */
-    function geniusDaysSnapshot()
-        external
-        view
-        returns (
-            uint256,
-            uint256,
-            uint256
-        )
-    {
-        uint256 currentDay = _currentGeniusDay();
-        return (currentDay + 1, currentDay - 1, geniusDay);
+    function geniusDaysSnapshot() external view returns (uint256, uint256) {
+        return (_currentGeniusDay() + 1, geniusDay - 1);
     }
 
     /** @notice PUBLIC

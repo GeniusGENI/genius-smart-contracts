@@ -1,6 +1,6 @@
 const { ethers } = require("hardhat");
 const { expect } = require("chai");
-const { parse } = require("../../utils")
+const { parse } = require("../../utils");
 
 describe("AuctionHouse", function () {
   let genius, alice, bob;
@@ -14,11 +14,10 @@ describe("AuctionHouse", function () {
     genius = await genius.deploy(
       deployer.address,
       deployer.address,
-      deployer.address,
+      deployer.address
     );
 
     await genius.transferToTest(alice.address, parse("100000000", 9));
-
 
     auctionHouse = await auctionHouse.deploy(genius.address);
 
@@ -331,10 +330,7 @@ describe("AuctionHouse", function () {
       expect(afterAliceMiner.startDay).to.equal(0);
 
       // check bob new miners data is equivalent to alice's old miner data
-      const charliesNewMiner = await genius.getGeniusMiner(
-        charlie.address,
-        0
-      );
+      const charliesNewMiner = await genius.getGeniusMiner(charlie.address, 0);
 
       expect(charliesNewMiner.principal).to.equal(beforeMiner.principal);
       expect(charliesNewMiner.rewardShares).to.equal(beforeMiner.rewardShares);
