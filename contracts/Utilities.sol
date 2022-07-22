@@ -91,6 +91,9 @@ contract Utilities {
     bytes32 public constant MERKLE_TEST_ROOT =
         0x95d98fab589ca5f481ae3b4ec76d983a8f881d919fbab6983ca5d74fa90d5dc0;
 
+    // TODO DELETE FOR DEPLOYMENT
+    bool TEST_TIME_DELTA = false;
+
     /* ~ Variables ~ */
     uint256 public geniusDay;
 

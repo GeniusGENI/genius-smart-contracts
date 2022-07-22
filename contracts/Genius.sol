@@ -84,8 +84,13 @@ contract Genius is ERC20, Utilities {
         return _currentGeniusDay();
     }
 
+    // TODO REMOVE TEST LOGIC FOR PRODUCTION
     function _currentGeniusDay() internal view returns (uint256) {
-        return (block.timestamp - LAUNCH_TIMESTAMP) / 1 days;
+        if (!TEST_TIME_DELTA)
+            return (block.timestamp - LAUNCH_TIMESTAMP) / 1 days;
+        else {
+            return (block.timestamp - LAUNCH_TIMESTAMP) / 1 hours;
+        }
     }
 
     function _reservedSupply() public view returns (uint256) {
