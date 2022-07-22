@@ -92,7 +92,8 @@ contract Utilities {
         0x95d98fab589ca5f481ae3b4ec76d983a8f881d919fbab6983ca5d74fa90d5dc0;
 
     // TODO DELETE FOR DEPLOYMENT
-    bool TEST_TIME_DELTA = false;
+    // This will signal that we are in a special "BETA" mode.
+    bool BETA_MODE = true;
 
     /* ~ Variables ~ */
     uint256 public geniusDay;
