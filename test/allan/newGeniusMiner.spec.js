@@ -70,7 +70,7 @@ describe("newGeniusMiner function tests", async () => {
     ).deploy(genius.address);
   });
 
-  //   it("Should Should Revert when Genius Day is less than Promise End Day", async () => {
+  //   it("Should Revert when Genius Day is less than Promise End Day", async () => {
   //     await genius.transferToTest(alice.address, 2000000000000);
 
   //     await genius.connect(alice).newGeniusMiner(1000, false, 100);
@@ -213,11 +213,13 @@ describe("newGeniusMiner function tests", async () => {
   //   });
 
   it("calculateRewardShares", async () => {
+
     let rewardShares = await genius._calculateRewardShares(
       ethers.utils.parseUnits((5000000).toString(), 9),
       90
     );
 
     console.log("rewardShares: ", rewardShares);
+
   });
 });

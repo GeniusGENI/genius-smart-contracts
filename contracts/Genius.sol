@@ -90,10 +90,11 @@ contract Genius is ERC20, Utilities {
 
     // TODO REMOVE TEST LOGIC FOR PRODUCTION
     function _currentGeniusDay() internal view returns (uint256) {
-        if (!TEST_TIME_DELTA)
-            return (block.timestamp - LAUNCH_TIMESTAMP) / 1 days;
-        else {
+        if (BETA_MODE) {
             return (block.timestamp - LAUNCH_TIMESTAMP) / 1 hours;
+        }
+        else {
+            return (block.timestamp - LAUNCH_TIMESTAMP) / 1 days;
         }
     }
 
@@ -106,7 +107,8 @@ contract Genius is ERC20, Utilities {
         pure
         returns (uint256)
     {
-        return (PHI * (geniusDay / 360 + 1)) / (10**12);
+        // We divide by 10**12 at the end because PHI is at 21 precision, 21 - 12 = 9 decimals for the share rate.
+        return PHI * (geniusDay / 360 + 1) / (10 ** 12);
     }
 
     function _penaltyRedistribution(uint256 amount)
@@ -322,21 +324,32 @@ contract Genius is ERC20, Utilities {
         view
         returns (uint256 daySimplePayout)
     {
-        if (geniusDaySummaryStore[geniusDay].simpleShares == 0) {
+        GeniusDaySummaryStore memory daySummary = geniusDaySummaryStore[geniusDay];
+
+        if (daySummary.simpleShares == 0) {
+
             daySimplePayout = 0;
-        } else {
-            uint256 shareMath = (PHI_NPOW_3 *
-                geniusDaySummaryStore[geniusDay].simpleShares) /
-                geniusDaySummaryStore[geniusDay].advShares;
+
+        } else if (daySummary.advShares == 0){
+
+            daySimplePayout = daySummary.newInflation;
+
+        } else {  
+
+             uint256 shareMath = (PHI_NPOW_3 *
+                daySummary.simpleShares) /
+                daySummary.advShares;
 
             uint256 multiplier = PHI_NPOW_3 <= shareMath
                 ? PHI_NPOW_3
                 : shareMath;
 
             daySimplePayout =
-                (geniusDaySummaryStore[geniusDay].newInflation * multiplier) /
+                (daySummary.newInflation * multiplier) /
                 PHI_PRECISION;
+
         }
+            
     }
 
     /**
@@ -1247,7 +1260,7 @@ contract Genius is ERC20, Utilities {
 
     /** @notice PUBLIC
         @return currentDay human readable
-        @return previousDay human readable
+        @return lastSummarizedDay
      */
     function geniusDaysSnapshot() external view returns (uint256, uint256) {
         return (_currentGeniusDay() + 1, geniusDay - 1);
