@@ -181,7 +181,7 @@ contract Genius is ERC20, Utilities {
             uint256 burnedSupply = burnedSupply; // for gas savings
             uint256 shareRateInc; // for gas savings
             uint256 summaryRewardAmount;
-            for (uint256 i = 1; i <= localGeniusDay + _summarizeLimit; i++) {
+            for (uint256 i = 1; i <= iterCount; i++) {
                 if (localGeniusDay > 0) {
                     if (localGeniusDay % 1000 == 0) {
                         _summarize10Days(localGeniusDay);
