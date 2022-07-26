@@ -170,6 +170,11 @@ contract Genius is ERC20, Utilities {
         // THIS SHOULD BE INTERNAL, PUBLIC FOR TESTING
         currentGeniusDay = _currentGeniusDay();
         uint256 localGeniusDay = geniusDay; // we keep track of this to save gas
+        uint256 iterCount;
+        iterCount = localGeniusDay + _summarizeLimit;
+        if (localGeniusDay + _summarizeLimit > currentGeniusDay) {
+            iterCount = (localGeniusDay + _summarizeLimit) - (localGeniusDay + _summarizeLimit - currentGeniusDay);
+        }
         if (currentGeniusDay > localGeniusDay) {
             // prime memory variables for iteration
             uint256 daysAhead = currentGeniusDay - localGeniusDay;
