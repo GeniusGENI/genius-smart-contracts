@@ -87,7 +87,7 @@ contract Genius is ERC20, Utilities {
     // TODO REMOVE TEST LOGIC FOR PRODUCTION
     function _currentGeniusDay() internal view returns (uint256) {
         if (BETA_MODE) {
-            return (block.timestamp - LAUNCH_TIMESTAMP) / 1 hours;
+            return (block.timestamp - LAUNCH_TIMESTAMP) / 2 minutes;
         }
         else {
             return (block.timestamp - LAUNCH_TIMESTAMP) / 1 days;
@@ -104,7 +104,7 @@ contract Genius is ERC20, Utilities {
         returns (uint256)
     {
         // We divide by 10**12 at the end because PHI is at 21 precision, 21 - 12 = 9 decimals for the share rate.
-        return PHI * (geniusDay / 360 + 1) / (10 ** 12);
+        return PHI * (geniusDay / 360 + 1) / 1000000000000;
     }
 
     function _penaltyRedistribution(uint256 amount)
@@ -696,10 +696,12 @@ contract Genius is ERC20, Utilities {
         pure
         returns (uint256 shareRate)
     {
-        uint256 innerMin = (PHI * 10**18) / (10 * PHI_PRECISION);
+        // 10**18
+        uint256 innerMin = (PHI * 1000000000000000000) / (10 * PHI_PRECISION);
         innerMin = payout > innerMin ? innerMin : payout;
 
-        innerMin = (payout * innerMin) / 10**18;
+        // 10**18
+        innerMin = (payout * innerMin) / 1000000000000000000;
 
         uint256 ciel = (promiseDays * (1 + PHI_NPOW_3) - 1) /
             (1456 * PHI_PRECISION);
@@ -718,6 +720,8 @@ contract Genius is ERC20, Utilities {
 
         uint256 newShareRate = payout + outterMin;
 
+        // TODO: calculate 2^72 and just put that here.  It'd be quicker to
+        // shift the bit 72 times to the left instead of this =X
         if (newShareRate > (2**72) - 1) {
             shareRate = (2**72) - 1;
         } else if (newShareRate > shareRate) {
@@ -850,48 +854,48 @@ contract Genius is ERC20, Utilities {
      * @return rewardShares (geniusPrincipal + PromiseDaysBonus(_geniPrincipal, _promiseDays) + geniusSizeBonus(_geniPrincipal)) / shareRate
      */
     function _calculateRewardShares(
-        uint256 _geniPrincipal,
+        uint256 _genitoPrincipal,
         uint256 _promiseDays
     ) public view returns (uint256 rewardShares) {
         uint256 shareRate = shareRate == 0 ? INITIAL_SHARE_RATE : shareRate;
         rewardShares =
-            ((_geniPrincipal +
-                _promiseDayBonus(_geniPrincipal, _promiseDays) +
-                _geniusSizeBonus(_geniPrincipal)) * GENIUS_PRECISION) /
+            ((_genitoPrincipal +
+                _promiseDayBonus(_genitoPrincipal, _promiseDays) +
+                _genitoSizeBonus(_genitoPrincipal))) /
             (shareRate);
     }
 
     /**
-        @notice MIN(GENI * φ^φ, GENI * (Promise Days - 1) / 1456)
+        @notice MIN(Genitos * φ^φ, Genitos * (Promise Days - 1) / 1456)
      */
-    function _promiseDayBonus(uint256 _geniPrincipal, uint256 _promiseDays)
+    function _promiseDayBonus(uint256 _genitoPrincipal, uint256 _promiseDays)
         public
         pure
         returns (uint256 cappedPromiseDayBonus)
     {
-        uint256 genitosPHI = (_geniPrincipal * PHI_POW_PHI) / (PHI_PRECISION);
+        uint256 genitosPhi = (_genitoPrincipal * PHI_POW_PHI) / (PHI_PRECISION);
 
-        uint256 genitosDays = (_geniPrincipal * (_promiseDays - 1)) / (1456);
+        uint256 genitosDays = (_genitoPrincipal * (_promiseDays - 1)) / (1456);
 
-        cappedPromiseDayBonus = genitosPHI <= genitosDays
-            ? genitosPHI
+        cappedPromiseDayBonus = genitosPhi <= genitosDays
+            ? genitosPhi
             : genitosDays;
     }
 
     /** 
-        @notice GENI * MIN(GENI, φ/10 * 10^9) / 10^9    
+        @notice Genitos * MIN(Genitos, φ/10 * 10^18) / 10^18
      */
-    function _geniusSizeBonus(uint256 _geniPrincipal)
+    function _genitoSizeBonus(uint256 _genitoPrincipal)
         public
         pure
         returns (uint256 cappedSizeBonus)
     {
-        uint256 genitosPHI = (
-            ((PHI * GENIUS_PRECISION) / (10 * PHI_PRECISION))
+        uint256 genitosPhi = (
+            ((PHI * 1000000000000000000) / (10 * PHI_PRECISION))
         );
-        uint256 principal = _geniPrincipal / GENIUS_PRECISION;
-        cappedSizeBonus = principal <= genitosPHI ? principal : genitosPHI;
-        cappedSizeBonus = (_geniPrincipal * cappedSizeBonus) / GENIUS_PRECISION;
+        uint256 principal = _genitoPrincipal / 1000000000000000000;
+        cappedSizeBonus = principal <= genitosPhi ? principal : genitosPhi;
+        cappedSizeBonus = (_genitoPrincipal * cappedSizeBonus) / 1000000000000000000;
     }
 
     /**
@@ -1377,6 +1381,8 @@ contract Genius is ERC20, Utilities {
 
     /** @notice DESTROY FOR PRODUCTION */
     function switchRoot() external {
-        MERKLE_ROOT = MERKLE_TEST_ROOT;
+        if (BETA_MODE) {
+            MERKLE_ROOT = MERKLE_TEST_ROOT;
+        }
     }
 }

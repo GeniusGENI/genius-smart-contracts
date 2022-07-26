@@ -63,15 +63,16 @@ contract Utilities {
     uint256 internal constant PHI_ORDER_POW_8 = 161803398874989484820458683436;
 
     // 11525 / 99999 / 1000 = 0.00011525115251152511525115251152511525115251152511525
-
     uint256 internal constant GENIUS_RATIO = 115251152511525115;
 
     uint256 internal constant PHI_PRECISION = 1000000000000000000000;
 
     // TODO: LAUNCH TIMESTAMP HAS TO BE UDPATED FOR MAINNET DEPLOYMENT
+    // use: https://www.unixtimestamp.com/
+    //
     // TODO make constant for deployment
-    // July 22th 2022 00:00:00 UTC
-    uint256 public LAUNCH_TIMESTAMP = 1658462400;
+    // July 26th 2022 00:00:00 UTC
+    uint256 public LAUNCH_TIMESTAMP = 1658808000;
 
     uint256 internal constant INITIAL_SHARE_RATE = 2618033988749;
 
@@ -99,14 +100,15 @@ contract Utilities {
     uint256 public geniusDay;
 
     uint256 public burnedSupply;
-    uint256 public simpleShares; //TODO delete this value
+    uint256 public simpleShares;
     uint256 public simpleSharesNext;
-    uint256 public advShares; //TODO delete this value
+    uint256 public advShares;
     uint256 public advSharesNext;
     uint256 public penaltyCounter;
     // TODO daily penalties are a calculated value depending on the miner.
     uint256 public dailyPenalties;
-    uint256 public shareRate = 2618033988;
+    uint256 public shareRate = INITIAL_SHARE_RATE;
+    //uint256 public shareRate = 2618033988749;
 
     address public auctionAddress;
     IGeniusAuction auctionHouse;
@@ -135,7 +137,8 @@ contract Utilities {
         MintSummary({
             periodStart: 0,
             periodEnd: 3,
-            maxBurnableLegacy: 35000000 * 10**18,
+            // 35,000,000 * 10**18
+            maxBurnableLegacy: 35000000000000000000000000,
             bonusMultiplier: 10000,
             actualBurned: 0,
             bonusLostForever: 0
