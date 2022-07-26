@@ -71,8 +71,8 @@ contract Utilities {
     // use: https://www.unixtimestamp.com/
     //
     // TODO make constant for deployment
-    // July 26th 2022 00:00:00 UTC
-    uint256 public LAUNCH_TIMESTAMP = 1658808000;
+    // July 22th 2022 00:00:00 UTC
+    uint256 public LAUNCH_TIMESTAMP = 1658817896;
 
     uint256 internal constant INITIAL_SHARE_RATE = 2618033988749;
 
@@ -98,17 +98,21 @@ contract Utilities {
 
     /* ~ Variables ~ */
     uint256 public geniusDay;
+    uint256 public last10DayPeriod;
+    uint256 public last100DayPeriod;
+    uint256 public last1000DayPeriod;
 
     uint256 public burnedSupply;
-    uint256 public simpleShares;
-    uint256 public simpleSharesNext;
-    uint256 public advShares;
+    uint256 public simpleShares; //TODO delete this value
+    uint256 public simpleSharesNext; 
+
+    uint256 public advShares; //TODO delete this value
     uint256 public advSharesNext;
+
     uint256 public penaltyCounter;
     // TODO daily penalties are a calculated value depending on the miner.
     uint256 public dailyPenalties;
-    uint256 public shareRate = INITIAL_SHARE_RATE;
-    //uint256 public shareRate = 2618033988749;
+    uint256 public shareRate = 2618033988749;
 
     address public auctionAddress;
     IGeniusAuction auctionHouse;
