@@ -83,7 +83,7 @@ contract Genius is ERC20, Utilities {
     function getCurrentGeniusDay() external view returns (uint256) {
         return _currentGeniusDay();
     }
-    
+
     // TODO REMOVE TEST LOGIC FOR PRODUCTION
     function _currentGeniusDay() internal view returns (uint256) {
         if (BETA_MODE) {
@@ -166,26 +166,17 @@ contract Genius is ERC20, Utilities {
      * @return currentGeniusDay current Genius Day
      */
     // TODO daily penalties are a calculated value depending on the miner.
-    function _summarizeGeniusDay(uint256 _summarizeLimit) public returns (uint256 currentGeniusDay) {
+    function _summarizeGeniusDay() public returns (uint256 currentGeniusDay) {
         // THIS SHOULD BE INTERNAL, PUBLIC FOR TESTING
         currentGeniusDay = _currentGeniusDay();
         uint256 localGeniusDay = geniusDay; // we keep track of this to save gas
         if (currentGeniusDay > localGeniusDay) {
-            uint256 iterCount;
-            iterCount = localGeniusDay + _summarizeLimit;
-
-            if (localGeniusDay + _summarizeLimit > currentGeniusDay) {
-                iterCount = (localGeniusDay + _summarizeLimit) - (localGeniusDay + _summarizeLimit - currentGeniusDay);
-            }
-            if (_summarizeLimit == 0) {
-                iterCount = currentGeniusDay - localGeniusDay;
-            }
             // prime memory variables for iteration
+            uint256 daysAhead = currentGeniusDay - localGeniusDay;
             uint256 burnedSupply = burnedSupply; // for gas savings
             uint256 shareRateInc; // for gas savings
-            uint256 summaryRewardAmount;
-            
-            for (uint256 i = 1; i <= iterCount; i++) {
+            // uint256 summaryRewardAmount;
+            for (uint256 i = 1; i <= daysAhead; i++) {
                 if (localGeniusDay > 0) {
                     
                     uint256 newInflation = ((_reservedSupply() * GENIUS_RATIO) /
@@ -507,7 +498,7 @@ contract Genius is ERC20, Utilities {
     function endMiner(
         address owner,
         uint256 minerIndex,
-        bool benevolence,
+        bool benevolence
     ) public {
         require(owner == msg.sender, "Unauthorized");
         Miner storage miner = minerStore[owner][minerIndex];
@@ -526,7 +517,7 @@ contract Genius is ERC20, Utilities {
         ];
 
         if (summary.newInflation == 0) {
-            _summarizeGeniusDay(0);
+            _summarizeGeniusDay();
         }
 
         if (miner.policy && daysServed < 180) {
@@ -950,14 +941,14 @@ contract Genius is ERC20, Utilities {
     function newGeniusMiner(
         uint256 _geniPrincipal,
         bool _miningPolicy,
-        uint256 _promiseDays,
+        uint256 _promiseDays
     ) public {
         require(_geniPrincipal > 0, "Not Enough GENI");
         require(_promiseDays <= 4444 && _promiseDays > 0, "Max Promise Days");
 
         if (_miningPolicy && _promiseDays < 90) revert("Too Few Days");
 
-        _summarizeGeniusDay(0);
+        _summarizeGeniusDay();
 
         uint256 rewardShares = _calculateRewardShares(
             _geniPrincipal,
@@ -1113,7 +1104,7 @@ contract Genius is ERC20, Utilities {
         require(_promiseDays >= 90, "Not enough promise days");
         require(_legacyGeni > 0, "Not enough legacy Genius");
 
-        _summarizeGeniusDay(0);
+        _summarizeGeniusDay();
 
         uint256 geniusDay = _currentGeniusDay();
 
@@ -1199,7 +1190,7 @@ contract Genius is ERC20, Utilities {
             ? miner.principal
             : (greaterDay * minerDailyLateFee);
 
-        _summarizeGeniusDay(0);
+        _summarizeGeniusDay();
 
         minerStore[minerAddress][minerId].lemClaimDay = localCurrentGeniusDay;
 
