@@ -472,7 +472,7 @@ contract Genius is ERC20, Utilities {
     function endMiner(
         address owner,
         uint256 minerIndex,
-        bool benevolence,
+        bool benevolence
     ) public {
         require(owner == msg.sender, "Unauthorized");
         Miner storage miner = minerStore[owner][minerIndex];
