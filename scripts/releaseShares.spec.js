@@ -95,7 +95,7 @@ describe("mintGeniusMiner", async () => {
   it("Should calculate size bonus correctly", async () => {
     expect(
       formatGenius(
-        await geniusMock._geniusSizeBonus(
+        await geniusMock._genitoSizeBonus(
           ethers.utils.parseUnits((100000).toString(), 9)
         )
       )
@@ -103,7 +103,7 @@ describe("mintGeniusMiner", async () => {
 
     expect(
       formatGenius(
-        await geniusMock._geniusSizeBonus(
+        await geniusMock._genitoSizeBonus(
           ethers.utils.parseUnits((2095172).toString(), 9)
         )
       )
@@ -111,7 +111,7 @@ describe("mintGeniusMiner", async () => {
 
     expect(
       formatGenius(
-        await geniusMock._geniusSizeBonus(
+        await geniusMock._genitoSizeBonus(
           ethers.utils.parseUnits((32132).toString(), 9)
         )
       )
