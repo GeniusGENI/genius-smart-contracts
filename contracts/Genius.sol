@@ -950,7 +950,7 @@ contract Genius is ERC20, Utilities {
     function newGeniusMiner(
         uint256 _geniPrincipal,
         bool _miningPolicy,
-        uint256 _promiseDays,
+        uint256 _promiseDays
     ) public {
         require(_geniPrincipal > 0, "Not Enough GENI");
         require(_promiseDays <= 4444 && _promiseDays > 0, "Max Promise Days");
