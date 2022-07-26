@@ -107,7 +107,7 @@ describe("newGeniusMiner function tests", async () => {
   //   });
 
   //   it("Should run for simple miner after 433 days after promise end day, but not for advanced miner", async () => {
-  //     expect(formatGenius(await geniusMock._geniusSizeBonus(ethers.utils.parseUnits((100000).toString(), 9)))).to.equal(10);
+  //     expect(formatGenius(await geniusMock._genitoSizeBonus(ethers.utils.parseUnits((100000).toString(), 9)))).to.equal(10);
 
   //     expect(
   //       formatGenius(

@@ -238,56 +238,51 @@ contract GeniusMock is ERC20, Utilities {
      */
 
     /**
-     *
-     */
-    function hexodus() public {}
-
-    /**
      * @return rewardShares (geniusPrincipal + PromiseDaysBonus(_geniPrincipal, _promiseDays) + geniusSizeBonus(_geniPrincipal)) / shareRate
      */
     function _calculateRewardShares(
-        uint256 _geniPrincipal,
+        uint256 _genitoPrincipal,
         uint256 _promiseDays
     ) public view returns (uint256 rewardShares) {
         uint256 shareRate = shareRate == 0 ? INITIAL_SHARE_RATE : shareRate;
         rewardShares =
-            ((_geniPrincipal +
-                _promiseDayBonus(_geniPrincipal, _promiseDays) +
-                _geniusSizeBonus(_geniPrincipal)) * GENIUS_PRECISION) /
+            ((_genitoPrincipal +
+                _promiseDayBonus(_genitoPrincipal, _promiseDays) +
+                _genitoSizeBonus(_genitoPrincipal))) /
             (shareRate);
     }
 
     /**
-        @notice MIN(GENI * φ^φ, GENI * (Promise Days - 1) / 1456)
+        @notice MIN(Genitos * φ^φ, Genitos * (Promise Days - 1) / 1456)
      */
-    function _promiseDayBonus(uint256 _geniPrincipal, uint256 _promiseDays)
+    function _promiseDayBonus(uint256 _genitoPrincipal, uint256 _promiseDays)
         public
         pure
         returns (uint256 cappedPromiseDayBonus)
     {
-        uint256 genitosPHI = (_geniPrincipal * PHI_POW_PHI) / (PHI_PRECISION);
+        uint256 genitosPhi = (_genitoPrincipal * PHI_POW_PHI) / (PHI_PRECISION);
 
-        uint256 genitosDays = (_geniPrincipal * (_promiseDays - 1)) / (1456);
+        uint256 genitosDays = (_genitoPrincipal * (_promiseDays - 1)) / (1456);
 
-        cappedPromiseDayBonus = genitosPHI <= genitosDays
-            ? genitosPHI
+        cappedPromiseDayBonus = genitosPhi <= genitosDays
+            ? genitosPhi
             : genitosDays;
     }
 
     /** 
-        @notice GENI * MIN(GENI, φ/10 * 10^9) / 10^9    
+        @notice Genitos * MIN(Genitos, φ/10 * 10^18) / 10^18
      */
-    function _geniusSizeBonus(uint256 _geniPrincipal)
+    function _genitoSizeBonus(uint256 _genitoPrincipal)
         public
         pure
         returns (uint256 cappedSizeBonus)
     {
-        uint256 genitosPHI = (
-            ((PHI * GENIUS_PRECISION) / (10 * PHI_PRECISION))
+        uint256 genitosPhi = (
+            ((PHI * 1000000000000000000) / (10 * PHI_PRECISION))
         );
-        uint256 principal = _geniPrincipal / GENIUS_PRECISION;
-        cappedSizeBonus = principal <= genitosPHI ? principal : genitosPHI;
-        cappedSizeBonus = (_geniPrincipal * cappedSizeBonus) / GENIUS_PRECISION;
+        uint256 principal = _genitoPrincipal / 1000000000000000000;
+        cappedSizeBonus = principal <= genitosPhi ? principal : genitosPhi;
+        cappedSizeBonus = (_genitoPrincipal * cappedSizeBonus) / 1000000000000000000;
     }
 
     /**
