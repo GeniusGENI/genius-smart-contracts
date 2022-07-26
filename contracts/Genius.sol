@@ -477,7 +477,7 @@ contract Genius is ERC20, Utilities {
         view
         returns (Genius100DaySummaryStore memory summary)
     {
-        //TODO temporary getter remove this
+        //TODO temporary getter remove this, aboogagoo
         summary = genius100DaySummaryStore[period];
     }
 
