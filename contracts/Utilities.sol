@@ -71,8 +71,8 @@ contract Utilities {
     // use: https://www.unixtimestamp.com/
     //
     // TODO make constant for deployment
-    // July 22th 2022 00:00:00 UTC
-    uint256 public LAUNCH_TIMESTAMP = 1658817896;
+    // July 26th 2022 00:00:00 UTC
+    uint256 public LAUNCH_TIMESTAMP = 1658808000;
 
     uint256 internal constant INITIAL_SHARE_RATE = 2618033988749;
 
