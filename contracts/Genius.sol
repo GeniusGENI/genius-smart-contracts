@@ -170,14 +170,17 @@ contract Genius is ERC20, Utilities {
         // THIS SHOULD BE INTERNAL, PUBLIC FOR TESTING
         currentGeniusDay = _currentGeniusDay();
         uint256 localGeniusDay = geniusDay; // we keep track of this to save gas
-        uint256 iterCount;
-        iterCount = localGeniusDay + _summarizeLimit;
-        if (localGeniusDay + _summarizeLimit > currentGeniusDay) {
-            iterCount = (localGeniusDay + _summarizeLimit) - (localGeniusDay + _summarizeLimit - currentGeniusDay);
-        }
         if (currentGeniusDay > localGeniusDay) {
+            uint256 iterCount;
+            iterCount = localGeniusDay + _summarizeLimit;
+
+            if (localGeniusDay + _summarizeLimit > currentGeniusDay) {
+                iterCount = (localGeniusDay + _summarizeLimit) - (localGeniusDay + _summarizeLimit - currentGeniusDay);
+            }
+            if (_summarizeLimit == 0) {
+                iterCount = currentGeniusDay - localGeniusDay;
+            }
             // prime memory variables for iteration
-            uint256 daysAhead = currentGeniusDay - localGeniusDay;
             uint256 burnedSupply = burnedSupply; // for gas savings
             uint256 shareRateInc; // for gas savings
             uint256 summaryRewardAmount;
@@ -489,7 +492,7 @@ contract Genius is ERC20, Utilities {
         ];
 
         if (summary.newInflation == 0) {
-            _summarizeGeniusDay(summarizeLimit);
+            _summarizeGeniusDay(0);
         }
 
         if (miner.policy && daysServed < 180) {
@@ -917,7 +920,7 @@ contract Genius is ERC20, Utilities {
 
         if (_miningPolicy && _promiseDays < 90) revert("Too Few Days");
 
-        _summarizeGeniusDay(_summarizeLimit);
+        _summarizeGeniusDay(0);
 
         uint256 rewardShares = _calculateRewardShares(
             _geniPrincipal,
@@ -1073,7 +1076,7 @@ contract Genius is ERC20, Utilities {
         require(_promiseDays >= 90, "Not enough promise days");
         require(_legacyGeni > 0, "Not enough legacy Genius");
 
-        _summarizeGeniusDay(_summarizeLimit);
+        _summarizeGeniusDay(0);
 
         uint256 geniusDay = _currentGeniusDay();
 
@@ -1159,7 +1162,7 @@ contract Genius is ERC20, Utilities {
             ? miner.principal
             : (greaterDay * minerDailyLateFee);
 
-        _summarizeGeniusDay(_summarizeLimit);
+        _summarizeGeniusDay(0);
 
         minerStore[minerAddress][minerId].lemClaimDay = localCurrentGeniusDay;
 
