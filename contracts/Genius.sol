@@ -87,7 +87,7 @@ contract Genius is ERC20, Utilities {
     // TODO REMOVE TEST LOGIC FOR PRODUCTION
     function _currentGeniusDay() internal view returns (uint256) {
         if (BETA_MODE) {
-            return (block.timestamp - LAUNCH_TIMESTAMP) / 1 hours;
+            return (block.timestamp - LAUNCH_TIMESTAMP) / 2 minutes;
         }
         else {
             return (block.timestamp - LAUNCH_TIMESTAMP) / 1 days;
@@ -104,7 +104,7 @@ contract Genius is ERC20, Utilities {
         returns (uint256)
     {
         // We divide by 10**12 at the end because PHI is at 21 precision, 21 - 12 = 9 decimals for the share rate.
-        return PHI * (geniusDay / 360 + 1) / (10 ** 12);
+        return PHI * (geniusDay / 360 + 1) / 1000000000000;
     }
 
     function _penaltyRedistribution(uint256 amount)
@@ -696,10 +696,12 @@ contract Genius is ERC20, Utilities {
         pure
         returns (uint256 shareRate)
     {
-        uint256 innerMin = (PHI * 10**18) / (10 * PHI_PRECISION);
+        // 10**18
+        uint256 innerMin = (PHI * 1000000000000000000) / (10 * PHI_PRECISION);
         innerMin = payout > innerMin ? innerMin : payout;
 
-        innerMin = (payout * innerMin) / 10**18;
+        // 10**18
+        innerMin = (payout * innerMin) / 1000000000000000000;
 
         uint256 ciel = (promiseDays * (1 + PHI_NPOW_3) - 1) /
             (1456 * PHI_PRECISION);
@@ -718,6 +720,8 @@ contract Genius is ERC20, Utilities {
 
         uint256 newShareRate = payout + outterMin;
 
+        // TODO: calculate 2^72 and just put that here.  It'd be quicker to
+        // shift the bit 72 times to the left instead of this =X
         if (newShareRate > (2**72) - 1) {
             shareRate = (2**72) - 1;
         } else if (newShareRate > shareRate) {
@@ -879,7 +883,7 @@ contract Genius is ERC20, Utilities {
     }
 
     /** 
-        @notice GENI * MIN(GENI, φ/10 * 10^9) / 10^9    
+        @notice GENI * MIN(GENI, φ/10 * 10^9) / 10^9
      */
     function _geniusSizeBonus(uint256 _geniPrincipal)
         public
@@ -1377,6 +1381,8 @@ contract Genius is ERC20, Utilities {
 
     /** @notice DESTROY FOR PRODUCTION */
     function switchRoot() external {
-        MERKLE_ROOT = MERKLE_TEST_ROOT;
+        if (BETA_MODE) {
+            MERKLE_ROOT = MERKLE_TEST_ROOT;
+        }
     }
 }
