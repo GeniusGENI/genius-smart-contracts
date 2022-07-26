@@ -72,7 +72,7 @@ contract Utilities {
     //
     // TODO make constant for deployment
     // July 22th 2022 00:00:00 UTC
-    uint256 public LAUNCH_TIMESTAMP = 1658817896;
+    uint256 public LAUNCH_TIMESTAMP = 1658863745;
 
     uint256 internal constant INITIAL_SHARE_RATE = 2618033988749;
 
@@ -94,7 +94,7 @@ contract Utilities {
 
     // TODO DELETE FOR DEPLOYMENT
     // This will signal that we are in a special "BETA" mode.
-    bool BETA_MODE = true;
+    bool BETA_MODE = false;
 
     /* ~ Variables ~ */
     uint256 public geniusDay;
