@@ -473,7 +473,6 @@ contract Genius is ERC20, Utilities {
         address owner,
         uint256 minerIndex,
         bool benevolence,
-        uint256 summarizeLimit
     ) public {
         require(owner == msg.sender, "Unauthorized");
         Miner storage miner = minerStore[owner][minerIndex];
@@ -913,7 +912,6 @@ contract Genius is ERC20, Utilities {
         uint256 _geniPrincipal,
         bool _miningPolicy,
         uint256 _promiseDays,
-        uint256 _summarizeLimit
     ) public {
         require(_geniPrincipal > 0, "Not Enough GENI");
         require(_promiseDays <= 4444 && _promiseDays > 0, "Max Promise Days");
@@ -1072,7 +1070,7 @@ contract Genius is ERC20, Utilities {
     /**
         @dev creates a new genius miner with legacy tokens
      */
-    function mintGeniusMiner(uint256 _legacyGeni, uint256 _promiseDays, uint256 _summarizeLimit) public {
+    function mintGeniusMiner(uint256 _legacyGeni, uint256 _promiseDays) public {
         require(_promiseDays >= 90, "Not enough promise days");
         require(_legacyGeni > 0, "Not enough legacy Genius");
 
@@ -1120,7 +1118,7 @@ contract Genius is ERC20, Utilities {
     }
 
     //  shares function
-    function releaseShares(address minerAddress, uint256 minerId, uint256 _summarizeLimit) public {
+    function releaseShares(address minerAddress, uint256 minerId) public {
         uint256 localCurrentGeniusDay = _currentGeniusDay();
         Miner memory miner = minerStore[minerAddress][minerId];
         uint256 promiseEndDay = miner.startDay + miner.promiseDays;
