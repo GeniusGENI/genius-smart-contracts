@@ -1,17 +1,12 @@
 const { ethers } = require("hardhat");
 const { expect } = require("chai");
+const { parse } = require("../../utils");
 
-const parse = (num, dec) => {
-  return ethers.utils.parseUnits(Number(num).toString(), Number(dec));
-};
-
-const format = (num, dec) => {
-  return Number(ethers.utils.formatUnits(num, Number(dec)));
-};
 
 describe("End Miner", function () {
-  let deployer;
+  let deployer, alice;
 
+  /*
   const penaltyCounters = [
     {
       penalty: 1,
@@ -44,88 +39,99 @@ describe("End Miner", function () {
       blackoutPeriod: 0.1,
     },
   ];
+  */
 
   beforeEach(async function () {
-    [deployer] = await ethers.getSigners();
-    const latestBlock = await hre.ethers.provider.getBlock("latest");
+    [deployer, alice] = await ethers.getSigners();
 
-    geniusMock = await ethers.getContractFactory("GeniusMock");
+    genius = await ethers.getContractFactory("Genius");
     auctionHouse = await ethers.getContractFactory("GeniusAuctionHouse");
 
-    geniusMock = await geniusMock.deploy(
+    genius = await genius.deploy(
       deployer.address,
       deployer.address,
       deployer.address,
-      deployer.address,
-      latestBlock.timestamp
     );
 
-    auctionHouse = await auctionHouse.deploy(geniusMock.address);
+    auctionHouse = await auctionHouse.deploy(genius.address);
 
-    await geniusMock.setAuctionContract(auctionHouse.address);
+    await genius.setAuctionContract(auctionHouse.address);
 
-    await geniusMock.approve(geniusMock.address, parse(10000000, 9));
+    await genius.approve(genius.address, parse('10000000', 9));
+
+    await genius.transferToTest(deployer.address, parse("100000000", 9));
+    await genius.transferToTest(alice.address, parse("100000000", 9));
+
+
   });
   it("Should revert if auction is active", async () => {
-    await geniusMock.newGeniusMiner(parse(1_000, 9), false, 90);
+    await genius.newGeniusMiner(parse('1000', 9), false, 90);
 
-    await network.provider.send("evm_increaseTime", [100 * 86400]);
+    await network.provider.send("evm_increaseTime", [80 * 86400]);
     await network.provider.send("evm_mine");
 
-    await geniusMock._summarizeGeniusDay();
+    await auctionHouse.startGeniusAuction(0);
 
-    /** add to auction and BID */
-    /*
+    let auction = await auctionHouse.getGeniusAuction(deployer.address, 0);
+
+    expect(auction.active).to.equal(true)
+    expect(auction.highestBid).to.equal(0)
+
+    await auctionHouse.connect(alice).auctionBid(deployer.address, 0, parse('100', 9))
+
     await expect(
-      geniusMock.endMiner(deployer.address, 0, false)
-    ).to.be.revertedWith("");
-    */
-  }),
-    it("Should remove auction from auction pool if auction has no bids", async () => {}),
-    it("_extractPPS", async () => {
-      const data = [
-        {
-          policy: 0,
-          day: 5,
-          summary: {
-            newInflation: 0,
-            redistribution: 0,
-            simpleShares: 0,
-            advShares: 0,
-          },
-        },
-      ];
-    });
-  it("_penaltyMultiplier, _blackOutPeriod, _blackOutDays", async () => {
-    await geniusMock.newGeniusMiner(parse(1_000, 9), true, 90);
+      genius.endMiner(deployer.address, 0, false)
+    ).to.be.revertedWith("Auctioned");
 
-    const miner = await geniusMock.getGeniusMiner(deployer.address, 0);
+  }),
+  it("Should remove auction from auction pool if auction has no bids", async () => {
+    await genius.newGeniusMiner(parse('1000', 9), false, 90);
+
+    await network.provider.send("evm_increaseTime", [80 * 86400]);
+    await network.provider.send("evm_mine");
+
+    await auctionHouse.startGeniusAuction(0);
+
+    let auction = await auctionHouse.getGeniusAuction(deployer.address, 0);
+
+    expect(auction.active).to.equal(true)
+    expect(auction.highestBid).to.equal(0)
+
+    await genius.endMiner(deployer.address, 0, false)
+
+    await expect(auctionHouse._auctionPool(0)).to.be.revertedWith()
+
+  })
+    /* sub function tests need to go elsewhere with the mock contract
+  it("_penaltyMultiplier, _blackOutPeriod, _blackOutDays", async () => {
+    await genius.newGeniusMiner(parse(1_000, 9), true, 90);
+
+    const miner = await genius.getGeniusMiner(deployer.address, 0);
 
     for await (const data of penaltyCounters) {
-      await geniusMock.setPenalty(data.penalty);
-      await geniusMock.setMinerPenaltyData(
+      await genius.setPenalty(data.penalty);
+      await genius.setMinerPenaltyData(
         deployer.address,
         0,
         data.minerPenaltyDelta
       );
 
-      const miner = await geniusMock.getGeniusMiner(deployer.address, 0);
+      const miner = await genius.getGeniusMiner(deployer.address, 0);
       expect(Number(miner.penaltyDelta)).to.equal(data.minerPenaltyDelta);
-      expect(await geniusMock.penaltyCounter()).to.equal(data.penalty);
+      expect(await genius.penaltyCounter()).to.equal(data.penalty);
 
       expect(
         format(
-          await geniusMock._penaltyMultiplier(miner.penaltyDelta),
+          await genius._penaltyMultiplier(miner.penaltyDelta),
           9
         ).toFixed(6)
       ).to.be.equal(Number(data.output).toFixed(6));
 
       /*
-      expect(format(await geniusMock._blackOutPeriod(await geniusMock._penaltyMultiplier(miner.penaltyDelta)), 9)).to.equal(
+      expect(format(await genius._blackOutPeriod(await genius._penaltyMultiplier(miner.penaltyDelta)), 9)).to.equal(
         data.blackoutPeriod
       );
-      */
     }
   });
-  it("_blackOutPeriod", async () => {});
+  */
 });
