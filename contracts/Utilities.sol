@@ -72,7 +72,7 @@ contract Utilities {
     //
     // TODO make constant for deployment
     // July 27th 2022 00:00:00 UTC
-    uint256 public LAUNCH_TIMESTAMP = 1658894400;
+    uint256 public LAUNCH_TIMESTAMP = 1658888493;
 
     uint256 internal constant INITIAL_SHARE_RATE = 2618033988749;
 

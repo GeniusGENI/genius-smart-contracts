@@ -260,11 +260,6 @@ contract Genius is ERC20, Utilities {
 
         Genius10DaySummaryStore memory store;
 
-
-            last10DayPeriod = geniusPeriod;
-
-            for(uint i = last10DayPeriod; i < last10DayPeriod + periodsMax; i++) {
-
         if(leftPeriods <= periodsMax) {
 
             for(uint i = last10DayPeriod; i < geniusPeriod; i++) {
@@ -309,12 +304,10 @@ contract Genius is ERC20, Utilities {
 
                 genius10DaySummaryStore[i] = store;
 
-
-
             }
 
-
             last10DayPeriod = geniusPeriod;
+
         } else {
 
             for(uint i = last10DayPeriod; i < last10DayPeriod + periodsMax; i++) {
@@ -426,7 +419,7 @@ contract Genius is ERC20, Utilities {
         require(geniusDay > 99, "geniusDay is under 100");
         uint256 period = geniusDay / 100;
 
-        require(geniusPeriod > last100DayPeriod, "most recent 100 period summarized");
+        require(period > last100DayPeriod, "most recent 100 period summarized");
         uint256 leftPeriods = period - last100DayPeriod;
 
         uint256 periodStart = last100DayPeriod * 10;
@@ -444,7 +437,11 @@ contract Genius is ERC20, Utilities {
             totalSimplePayPerShare = 0;
             totalAdvPayPerShare = 0;
             }
+
+            last10DayPeriod = period;
+
         } else {
+
             for (uint i = last100DayPeriod; i < period + periodsMax; i++) {
                 for(periodStart; periodStart < (periodStart + 10); periodStart++) {
                     totalSimplePayPerShare += genius10DaySummaryStore[periodStart].simplePayoutPerShare;
@@ -455,6 +452,8 @@ contract Genius is ERC20, Utilities {
             totalSimplePayPerShare = 0;
             totalAdvPayPerShare = 0;    
             }
+
+            last10DayPeriod += periodsMax;
         }
     }
 
@@ -463,7 +462,7 @@ contract Genius is ERC20, Utilities {
      */
     function _summarize1000Days(uint256 periodsMax) public {
         require(geniusDay > 999, "geniusDay is under 1000");
-        uint256 period = localGeniusDay / 1000;
+        uint256 period = geniusDay / 1000;
 
         require(last1000DayPeriod < period, "most recent 1000 period summarized");
         uint256 leftPeriods = period - last1000DayPeriod;
@@ -483,6 +482,7 @@ contract Genius is ERC20, Utilities {
             totalSimplePayPerShare = 0;
             totalAdvPayPerShare = 0;
             }
+            last100DayPeriod = period;
         } else {
             for (uint i = last1000DayPeriod; i < period + periodsMax; i++) {
                 for(periodStart; periodStart < (periodStart + 10); periodStart++) {
@@ -494,6 +494,7 @@ contract Genius is ERC20, Utilities {
             totalSimplePayPerShare = 0;
             totalAdvPayPerShare = 0;    
             }
+            last1000DayPeriod += periodsMax;
         }
     }
 

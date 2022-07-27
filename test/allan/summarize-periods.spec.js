@@ -45,7 +45,7 @@ describe("genius.sol - summary tests", async () => {
         it("summarizes for first 10 day period", async () => {
             expect(await genius.geniusDay()).to.equal("0");
             
-            await ethers.provider.send("evm_increaseTime", [3600]);
+            await ethers.provider.send("evm_increaseTime", [120]);
             await ethers.provider.send("evm_mine");
 
             expect(await genius.getCurrentGeniusDay()).to.equal("1");
@@ -57,7 +57,7 @@ describe("genius.sol - summary tests", async () => {
 
             console.log("genius day 1 summary : ", await genius.getDaySummary(0));
 
-            await ethers.provider.send("evm_increaseTime", [3600 * 9]);
+            await ethers.provider.send("evm_increaseTime", [120 * 9]);
             await ethers.provider.send("evm_mine");
             
             await genius._summarizeGeniusDay();
@@ -76,7 +76,7 @@ describe("genius.sol - summary tests", async () => {
             expect(await genius.geniusDay()).to.equal("10");
             expect(await genius.getCurrentGeniusDay()).to.equal("10");
 
-            await ethers.provider.send("evm_increaseTime", [3600 * 30]);
+            await ethers.provider.send("evm_increaseTime", [120 * 30]);
             await ethers.provider.send("evm_mine");
 
             expect(await genius.getCurrentGeniusDay()).to.equal("40");
