@@ -83,7 +83,7 @@ contract Genius is ERC20, Utilities {
     function getCurrentGeniusDay() external view returns (uint256) {
         return _currentGeniusDay();
     }
-    
+
     // TODO REMOVE TEST LOGIC FOR PRODUCTION
     function _currentGeniusDay() internal view returns (uint256) {
         if (BETA_MODE) {
@@ -166,33 +166,41 @@ contract Genius is ERC20, Utilities {
      * @return currentGeniusDay current Genius Day
      */
     // TODO daily penalties are a calculated value depending on the miner.
-    function _summarizeGeniusDay(uint256 _summarizeLimit) public returns (uint256 currentGeniusDay) {
+    function _summarizeGeniusDay(uint256 _summarizeLimit) internal returns (uint256 currentGeniusDay) {
         // THIS SHOULD BE INTERNAL, PUBLIC FOR TESTING
         currentGeniusDay = _currentGeniusDay();
         uint256 localGeniusDay = geniusDay; // we keep track of this to save gas
         if (currentGeniusDay > localGeniusDay) {
             uint256 iterCount;
-            iterCount = localGeniusDay + _summarizeLimit;
-
-            if (localGeniusDay + _summarizeLimit > currentGeniusDay) {
-                iterCount = (localGeniusDay + _summarizeLimit) - (localGeniusDay + _summarizeLimit - currentGeniusDay);
-            }
-            if (_summarizeLimit == 0) {
+            if (_summarizeLimit == 0 || (_summarizeLimit + localGeniusDay) >= currentGeniusDay) {
                 iterCount = currentGeniusDay - localGeniusDay;
+            } else {
+                iterCount = _summarizeLimit;
             }
-            // prime memory variables for iteration
-            uint256 burnedSupply = burnedSupply; // for gas savings
-            uint256 shareRateInc; // for gas savings
-            uint256 summaryRewardAmount;
-            
-            for (uint256 i = 1; i <= iterCount; i++) {
-                if (localGeniusDay > 0) {
-                    
-                    uint256 newInflation = ((_reservedSupply() * GENIUS_RATIO) /
-                        PHI_PRECISION) - SUMMARY_REWARD;
-                    burnedSupply += newInflation;
 
-                    _mint(msg.sender, SUMMARY_REWARD);
+            uint256 localBurnedSupply;
+            uint256 shareRateInc; 
+            uint256 summaryReward;
+
+            for (uint256 i = 0; i < iterCount; i++) {
+
+                if (localGeniusDay > 0) {
+
+                    if(localGeniusDay % 1000 == 0) {
+                        summaryReward = SUMMARY_REWARD * 4;
+                    } else if (localGeniusDay % 100 == 0) {
+                        summaryReward = SUMMARY_REWARD * 3;
+                    } else if (localGeniusDay % 10 == 0) {
+                        summaryReward = SUMMARY_REWARD * 2;
+                    } else {
+                        summaryReward = SUMMARY_REWARD;
+                    }
+
+                    uint256 newInflation = ((_reservedSupply() * GENIUS_RATIO) /
+                        PHI_PRECISION) - summaryReward;
+                    localBurnedSupply += newInflation;
+
+                    _mint(msg.sender, summaryReward);
 
                     GeniusDaySummaryStore
                         memory geniusDaySummary = GeniusDaySummaryStore({
@@ -228,24 +236,38 @@ contract Genius is ERC20, Utilities {
                 simpleSharesNext = 0;
             }
             shareRate += shareRateInc; // now we store everything
-            burnedSupply = burnedSupply;
+            burnedSupply += localBurnedSupply;
             geniusDay = currentGeniusDay;
             return currentGeniusDay;
         } else {
             return currentGeniusDay;
         }
     }
+    function makeGeniusDaySummary (uint256 _summarizeLimit) public {
+        _summarizeGeniusDay(_summarizeLimit);
+    }
 
+    function makeGenius10DaySummary (uint256 periodsMax) public {
+        _summarize10Days(periodsMax);
+    }
+
+    function makeGenius100DaySummary (uint256 periodsMax) public {
+        _summarize100Days(periodsMax);
+    }
+
+    function makeGenius1000DaySummary (uint256 periodsMax) public {
+        _summarize1000Days(periodsMax);
+    }
     /**
      *
      */
-    function _summarize10Days(uint256 periodsMax) public {
+    function _summarize10Days(uint256 periodsMax) internal {
         require(geniusDay > 9, "geniusDay is less than 10");
         uint256 geniusPeriod = geniusDay / 10;
 
         require(geniusPeriod > last10DayPeriod, "most recent period summarized");
         uint256 leftPeriods = geniusPeriod - last10DayPeriod;
-        
+
         uint256 daySimplePayout;
         uint256 dayAdvPayout;
         uint256 daySimplePayPerShare;
@@ -256,103 +278,55 @@ contract Genius is ERC20, Utilities {
         uint256 totalSimplePayPerShare;
         uint256 totalAdvPayPerShare;
 
-        uint256 startDay;
-
         Genius10DaySummaryStore memory store;
 
-        if(leftPeriods <= periodsMax) {
-        
-            for(uint i = last10DayPeriod; i < geniusPeriod; i++) {
-                startDay = i * 10;
-                for(uint j = startDay; j < (startDay + 10); j++) {
-                    daySimplePayout = _calcDaySimplePayout(j);
-                    dayAdvPayout = _calcDayAdvPayout(j, daySimplePayout);
-                    if (daySimplePayout == 0) {
-                        daySimplePayPerShare = 0;
-                    } else {
-                        daySimplePayPerShare =
-                            (daySimplePayout * (10**3)) /
-                            (geniusDaySummaryStore[j].simpleShares /
-                                (GENIUS_PRECISION * (10**3)));
-                    }
-                    if (dayAdvPayout == 0) {
-                        dayAdvPayPerShare = 0;
-                    } else {
-                        dayAdvPayPerShare =
-                            (dayAdvPayout * (10**3)) /
-                            (geniusDaySummaryStore[j].advShares /
-                                (GENIUS_PRECISION * (10**3)));
-                    }
+        uint256 iterCount = leftPeriods <= periodsMax ? leftPeriods : periodsMax;
+        uint256 startDay;
 
-                    totalInflation += geniusDaySummaryStore[j].newInflation;
-                    totalRedistribution += geniusDaySummaryStore[j]
-                        .redistribution;
-                    totalSimplePayPerShare += daySimplePayPerShare;
-                    totalAdvPayPerShare += dayAdvPayPerShare;
-
+        for(uint i = last10DayPeriod; i < last10DayPeriod + iterCount; i++) {
+            startDay = i * 10;
+            for(uint j = startDay; j < (startDay + 10); j++) {
+                daySimplePayout = _calcDaySimplePayout(j);
+                dayAdvPayout = _calcDayAdvPayout(j, daySimplePayout);
+                if (daySimplePayout == 0) {
+                    daySimplePayPerShare = 0;
+                } else {
+                    daySimplePayPerShare =
+                        (daySimplePayout * (10**3)) /
+                        (geniusDaySummaryStore[j].simpleShares /
+                            (GENIUS_PRECISION * (10**3)));
                 }
-                store.totalInflation = totalInflation;
-                store.redistribution = totalRedistribution;
-                store.simplePayoutPerShare = totalSimplePayPerShare;
-                store.advPayoutPerShare = totalAdvPayPerShare;
-
-                totalInflation = 0;
-                totalRedistribution = 0;
-                totalSimplePayPerShare = 0;
-                totalAdvPayPerShare = 0;
-
-                genius10DaySummaryStore[i] = store;
-            }
-
-            last10DayPeriod = geniusPeriod;
-        } else {
-
-            for(uint i = last10DayPeriod; i < last10DayPeriod + periodsMax; i++) {
-                startDay = i * 10;
-                for(uint j = startDay; j < (startDay + 10); j++) {
-                    daySimplePayout = _calcDaySimplePayout(j);
-                    dayAdvPayout = _calcDayAdvPayout(j, daySimplePayout);
-                    if (daySimplePayout == 0) {
-                        daySimplePayPerShare = 0;
-                    } else {
-                        daySimplePayPerShare =
-                            (daySimplePayout * (10**3)) /
-                            (geniusDaySummaryStore[j].simpleShares /
-                                (GENIUS_PRECISION * (10**3)));
-                    }
-                    if (dayAdvPayout == 0) {
-                        dayAdvPayPerShare = 0;
-                    } else {
-                        dayAdvPayPerShare =
-                            (dayAdvPayout * (10**3)) /
-                            (geniusDaySummaryStore[j].advShares /
-                                (GENIUS_PRECISION * (10**3)));
-                    }
-
-                    totalInflation += geniusDaySummaryStore[j].newInflation;
-                    totalRedistribution += geniusDaySummaryStore[j]
-                        .redistribution;
-                    totalSimplePayPerShare += daySimplePayPerShare;
-                    totalAdvPayPerShare += dayAdvPayPerShare;
-
+                if (dayAdvPayout == 0) {
+                    dayAdvPayPerShare = 0;
+                } else {
+                    dayAdvPayPerShare =
+                        (dayAdvPayout * (10**3)) /
+                        (geniusDaySummaryStore[j].advShares /
+                            (GENIUS_PRECISION * (10**3)));
                 }
-                store.totalInflation = totalInflation;
-                store.redistribution = totalRedistribution;
-                store.simplePayoutPerShare = totalSimplePayPerShare;
-                store.advPayoutPerShare = totalAdvPayPerShare;
 
-                totalInflation = 0;
-                totalRedistribution = 0;
-                totalSimplePayPerShare = 0;
-                totalAdvPayPerShare = 0;
+                totalInflation += geniusDaySummaryStore[j].newInflation;
+                totalRedistribution += geniusDaySummaryStore[j]
+                    .redistribution;
+                totalSimplePayPerShare += daySimplePayPerShare;
+                totalAdvPayPerShare += dayAdvPayPerShare;
 
-                genius10DaySummaryStore[i] = store;
             }
+            store.totalInflation = totalInflation;
+            store.redistribution = totalRedistribution;
+            store.simplePayoutPerShare = totalSimplePayPerShare;
+            store.advPayoutPerShare = totalAdvPayPerShare;
 
-            last10DayPeriod += periodsMax;
+            totalInflation = 0;
+            totalRedistribution = 0;
+            totalSimplePayPerShare = 0;
+            totalAdvPayPerShare = 0;
+
+            genius10DaySummaryStore[i] = store;
+
         }
 
-        
+        last10DayPeriod += iterCount;
     }
 
     /**
@@ -412,46 +386,61 @@ contract Genius is ERC20, Utilities {
     /**
      *
      */
-    function _summarize100Days(uint256 localGeniusDay) internal {
-        uint256 period = localGeniusDay / 100 - 1;
-        uint256 summaryPeriod10Days = localGeniusDay / 10 - 10;
+    function _summarize100Days(uint256 periodsMax) internal {
+        require(geniusDay > 99, "geniusDay is under 100");
+        uint256 period = geniusDay / 100;
+
+        require(period > last100DayPeriod, "most recent 100 period summarized");
+        uint256 leftPeriods = period - last100DayPeriod;
+
+        uint256 startPeriod;
         uint256 totalSimplePayPerShare;
         uint256 totalAdvPayPerShare;
-        for (uint256 i = 0; i < 10; i++) {
-            totalSimplePayPerShare += genius10DaySummaryStore[
-                summaryPeriod10Days
-            ].simplePayoutPerShare;
-            totalAdvPayPerShare += genius10DaySummaryStore[summaryPeriod10Days]
-                .advPayoutPerShare;
-            summaryPeriod10Days += 1;
+        uint256 iterCount = leftPeriods <= periodsMax ? leftPeriods : periodsMax;
+
+        for (uint i = last100DayPeriod; i < (last100DayPeriod + iterCount); i++) {
+            startPeriod = i * 10;
+            for (uint j = startPeriod; j < (startPeriod + 10); j++) {
+                totalSimplePayPerShare += genius10DaySummaryStore[j].simplePayoutPerShare;
+                totalAdvPayPerShare += genius10DaySummaryStore[j].advPayoutPerShare;
+            }
+        genius100DaySummaryStore[i].simplePayoutPerShare = totalSimplePayPerShare;
+        genius100DaySummaryStore[i].advPayoutPerShare = totalAdvPayPerShare;
+        totalSimplePayPerShare = 0;
+        totalAdvPayPerShare = 0;
         }
-        genius100DaySummaryStore[period]
-            .simplePayoutPerShare = totalSimplePayPerShare;
-        genius100DaySummaryStore[period]
-            .advPayoutPerShare = totalAdvPayPerShare;
+
+        last10DayPeriod += iterCount;
     }
 
     /**
      *
      */
-    function _summarize1000Days(uint256 localGeniusDay) internal {
-        uint256 period = localGeniusDay / 1000 - 1;
-        uint256 summaryPeriod100Days = localGeniusDay / 100 - 10;
+    function _summarize1000Days(uint256 periodsMax) internal {
+        require(geniusDay > 999, "geniusDay is under 1000");
+        uint256 period = geniusDay / 1000;
+
+        require(last1000DayPeriod < period, "most recent 1000 period summarized");
+        uint256 leftPeriods = period - last1000DayPeriod;
+
+        uint256 startPeriod;
         uint256 totalSimplePayPerShare;
         uint256 totalAdvPayPerShare;
-        for (uint256 i = 0; i < 10; i++) {
-            totalSimplePayPerShare += genius100DaySummaryStore[
-                summaryPeriod100Days
-            ].simplePayoutPerShare;
-            totalAdvPayPerShare += genius100DaySummaryStore[
-                summaryPeriod100Days
-            ].advPayoutPerShare;
-            summaryPeriod100Days += 1;
+        uint256 iterCount = leftPeriods <= periodsMax ? leftPeriods : periodsMax;
+
+        for (uint i = last1000DayPeriod; i < (last1000DayPeriod + iterCount); i++) {
+            startPeriod = i * 10;
+            for (uint j = startPeriod; j < (startPeriod + 10); j++) {
+                totalSimplePayPerShare += genius100DaySummaryStore[j].simplePayoutPerShare;
+                totalAdvPayPerShare += genius100DaySummaryStore[j].advPayoutPerShare;
+            }
+        genius1000DaySummaryStore[i].simplePayoutPerShare = totalSimplePayPerShare;
+        genius1000DaySummaryStore[i].advPayoutPerShare = totalAdvPayPerShare;
+        totalSimplePayPerShare = 0;
+        totalAdvPayPerShare = 0;
         }
-        genius1000DaySummaryStore[period]
-            .simplePayoutPerShare = totalSimplePayPerShare;
-        genius1000DaySummaryStore[period]
-            .advPayoutPerShare = totalAdvPayPerShare;
+        last100DayPeriod += iterCount;
+        
     }
 
     function getDaySummary(uint256 localGeniusDay)
@@ -477,7 +466,6 @@ contract Genius is ERC20, Utilities {
         view
         returns (Genius100DaySummaryStore memory summary)
     {
-        //TODO temporary getter remove this, aboogagoo
         summary = genius100DaySummaryStore[period];
     }
 
@@ -901,10 +889,12 @@ contract Genius is ERC20, Utilities {
         uint256 _promiseDays
     ) public view returns (uint256 rewardShares) {
         uint256 shareRate = shareRate == 0 ? INITIAL_SHARE_RATE : shareRate;
+        // Note: the "* 1000" is to get 3 more digits of precision for
+        // the reward shares.
         rewardShares =
-            ((_genitoPrincipal  +
+            ((_genitoPrincipal +
                 _promiseDayBonus(_genitoPrincipal, _promiseDays) +
-                _genitoSizeBonus(_genitoPrincipal)) * GENIUS_PRECISION * 1000)/
+                _genitoSizeBonus(_genitoPrincipal)) * 1000) /
             (shareRate);
     }
 
