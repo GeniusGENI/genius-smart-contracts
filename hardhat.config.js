@@ -36,8 +36,11 @@ module.exports = {
   },
   networks: {
     hardhat: {
-      blockGasLimit: 152450000
+      blockGasLimit: 352450000
     },
-  }
+  },
+  mocha: {
+    timeout: 100000000
+  },
 
 };
