@@ -104,7 +104,7 @@ contract Utilities {
 
     uint256 public burnedSupply;
     uint256 public simpleShares;
-    uint256 public simpleSharesNex;
+    uint256 public simpleSharesNext;
 
     uint256 public advShares;
     uint256 public advSharesNext;
