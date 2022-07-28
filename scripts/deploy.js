@@ -10,7 +10,7 @@ async function main() {
 
   // We get the contract to deploy
   const Genius = await hre.ethers.getContractFactory("Genius");
-  const genius = await Genius.deploy();
+  const genius = await Genius.deploy('0xEA5A52f732BE2eCD218224f896431660FBa8512D', '0xEA5A52f732BE2eCD218224f896431660FBa8512D', '0x4410E268322fa910E8037B51fBE357A76C5083AA');
 
   await genius.deployed();
 

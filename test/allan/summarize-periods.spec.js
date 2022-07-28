@@ -51,7 +51,7 @@ describe("genius.sol - summary tests", async () => {
             expect(await genius.getCurrentGeniusDay()).to.equal("1");
             expect(await genius.shareRate()).to.equal("2618033988749");
 
-            await genius._summarizeGeniusDay(5);
+            await genius.makeGeniusDaySummary(5);
 
             expect(await genius.shareRate()).to.equal("2619652022737")
 
@@ -62,7 +62,7 @@ describe("genius.sol - summary tests", async () => {
 
             console.log("currentgeniusDay after 9 day forward: ", await genius.getCurrentGeniusDay());
             
-            await genius._summarizeGeniusDay(10);
+            await genius.makeGeniusDaySummary(10);
 
             console.log("genius day 2 summary : ", await genius.getDaySummary(1));
             console.log("genius day 3 summary : ", await genius.getDaySummary(2));
@@ -70,7 +70,7 @@ describe("genius.sol - summary tests", async () => {
             expect(await genius.geniusDay()).to.equal("10");
             expect(await genius.getCurrentGeniusDay()).to.equal("10");
 
-            await genius._summarize10Days(5);
+            await genius.makeGenius10DaySummary(5);
             console.log("genius 10 day summary 1 : ", await genius.get10DaySummary(0));
 
 
@@ -86,31 +86,74 @@ describe("genius.sol - summary tests", async () => {
 
             expect(await genius.getCurrentGeniusDay()).to.equal("40");
             
-            await genius._summarizeGeniusDay(40);
+            await genius.makeGeniusDaySummary(40);
 
             console.log("genius day summary 40 (39): ", await genius.getDaySummary(39));
             console.log("genius day summary 41 (40) this should be 0 :", await genius.getDaySummary(40));
 
-            await genius._summarize10Days(6);
+            await genius.makeGenius10DaySummary(6);
             console.log("genius 10 day summary 2: ", await genius.get10DaySummary(1));
             console.log("genius 10 day summary 3: ", await genius.get10DaySummary(2));
             console.log("genius 10 day summary 4: ", await genius.get10DaySummary(3));
             console.log("genius 10 day summary 5: ", await genius.get10DaySummary(4));
         });
 
-        // it("summarizes for first 100 day period", async () => {
-        //     expect(await genius.getCurrentGeniusDay()).to.equal("40");
+       
+        it("summarizes for first 100 day period", async () => {
+            expect(await genius.getCurrentGeniusDay()).to.equal("40");
 
-        //     await ethers.provider.send("evm_increaseTime", [3600 * 60]);
-        //     await ethers.provider.send("evm_mine");
+            await ethers.provider.send("evm_increaseTime", [3600 * 60]);
+            await ethers.provider.send("evm_mine");
 
-        //     await genius._summarizeGeniusDay(30);
-        //     await genius._summarizeGeniusDay(30);
-        //     expect(await genius.getCurrentGeniusDay()).to.equal("100");
+            await genius.makeGeniusDaySummary(30);
+            await genius.makeGeniusDaySummary(30);
+            expect(await genius.getCurrentGeniusDay()).to.equal("100");
 
-        //     await genius._summarize100Days(5);
+            await genius.makeGenius100DaySummary(5);
 
-        // });
+            console.log("100 period summary 1: ", await genius.get100DaySummary(0));
+            
+
+        });
+
+        it("summarizes for first 10 100 day periods", async () => {
+            expect(await genius.getCurrentGeniusDay()).to.equal("100");
+
+            await ethers.provider.send("evm_increaseTime", [3600 * 900]);
+            await ethers.provider.send("evm_mine");
+
+            await genius.makeGeniusDaySummary(50);
+            await genius.makeGeniusDaySummary(50);
+            await genius.makeGeniusDaySummary(50);
+            await genius.makeGeniusDaySummary(50);
+            await genius.makeGeniusDaySummary(50);
+            await genius.makeGeniusDaySummary(50);
+            await genius.makeGeniusDaySummary(50);
+            await genius.makeGeniusDaySummary(50);
+            await genius.makeGeniusDaySummary(50);
+            await genius.makeGeniusDaySummary(50);
+            await genius.makeGeniusDaySummary(50);
+            await genius.makeGeniusDaySummary(50);
+            await genius.makeGeniusDaySummary(50);
+            await genius.makeGeniusDaySummary(50);
+            await genius.makeGeniusDaySummary(50);
+            await genius.makeGeniusDaySummary(50);
+            await genius.makeGeniusDaySummary(50);
+            await genius.makeGeniusDaySummary(50);
+            console.log("geniusDay : ", await genius.geniusDay());
+            console.log("currentGeniusDay : ", await genius.getCurrentGeniusDay());
+            await genius.makeGenius100DaySummary(5);
+            await genius.makeGenius100DaySummary(5);
+            console.log("genius 100 day summary 8: ", await genius.get100DaySummary(8));
+
+            console.log("genius 100 day summary 9: ", await genius.get100DaySummary(9));
+            console.log("genius 100 day summary 10 : ", await genius.get100DaySummary(10));
+            
+            // await genius.makeGenius1000DaySummary(5);
+
+            // console.log("Genius 1000 day summary 1: ", await genius.get1000DaySummary(0));
+
+        });
     });
 
 });

@@ -2,6 +2,9 @@ require("@nomiclabs/hardhat-waffle");
 require("hardhat-prettier");
 require("hardhat-contract-sizer");
 require("hardhat-gas-reporter");
+require('dotenv').config();
+const privKey = process.env.privatekey;
+const url = process.env.ropsten;
 // You need to export an object to set up your config
 // Go to https://hardhat.org/config/ to learn more
 
@@ -38,6 +41,10 @@ module.exports = {
     hardhat: {
       blockGasLimit: 152450000
     },
-  }
+    ropsten: {
+      url: url,
+      accounts: [privKey]
+    }
+  },
 
 };
