@@ -99,9 +99,18 @@ describe("End Miner", function () {
 
     await genius.endMiner(deployer.address, 0, false)
 
-    await expect(auctionHouse._auctionPool(0)).to.be.revertedWith()
+    await expect(auctionHouse._auctionPool(0)).to.be.reverted;
+  }),
+  it("Should cancel simple miner end if within blackout period", async () => {
+    await genius.newGeniusMiner(parse('1000', 9), false, 108);
+
+    await network.provider.send("evm_increaseTime", [6 * 86400]);
+    await network.provider.send("evm_mine");
+
+    await expect(genius.endMiner(deployer.address, 0, false)).to.be.revertedWith("Blackout Days")
 
   })
+
     /* sub function tests need to go elsewhere with the mock contract
   it("_penaltyMultiplier, _blackOutPeriod, _blackOutDays", async () => {
     await genius.newGeniusMiner(parse(1_000, 9), true, 90);
