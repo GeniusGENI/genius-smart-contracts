@@ -261,6 +261,10 @@ contract GeniusAuctionHouse {
             });
     }
 
+    function auctionPoolCount() external view returns(uint256) {
+        return _auctionPool.length;
+    }
+
     function verifyAuctionNoBid(address owner, uint256 minerIndex)
         public
         view
