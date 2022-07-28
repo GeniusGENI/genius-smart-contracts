@@ -104,10 +104,10 @@ contract Utilities {
 
     uint256 public burnedSupply;
     uint256 public simpleShares;
-    uint256 public simpleSharesNext = 1111000000000000;
+    uint256 public simpleSharesNext;
 
     uint256 public advShares;
-    uint256 public advSharesNext = 981790700000000000;
+    uint256 public advSharesNext;
 
     uint256 public penaltyCounter;
     // TODO daily penalties are a calculated value depending on the miner.
