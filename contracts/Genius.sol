@@ -886,13 +886,12 @@ contract Genius is ERC20, Utilities {
         uint256 _genitoPrincipal,
         uint256 _promiseDays
     ) public view returns (uint256 rewardShares) {
-        uint256 shareRate = shareRate == 0 ? INITIAL_SHARE_RATE : shareRate;
         // Note: the "* 1000" is to get 3 more digits of precision for
-        // the reward shares.
+        // the reward shares;
         rewardShares =
             ((_genitoPrincipal +
                 _promiseDayBonus(_genitoPrincipal, _promiseDays) +
-                _genitoSizeBonus(_genitoPrincipal)) * 1000) /
+                _genitoSizeBonus(_genitoPrincipal)) * 1000000000000) /
             (shareRate);
     }
 
