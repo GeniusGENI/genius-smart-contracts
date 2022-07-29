@@ -9,108 +9,115 @@ const formatGenius = (amount) => {
 };
 
 describe("genius.sol - summary tests", async () => {
+  describe("summary execution", function () {
+    let result;
+    let mockResult;
+    let tree;
+    let mockTree;
+    let deployer;
+    let genius;
+    let geniusMock;
+    let alice;
+    let bob;
+    let origin;
+    let legacyGenius;
+    let originPrivileged;
+    let sally;
 
-    describe("summary execution", function () {
-        let result;
-        let mockResult;
-        let tree;
-        let mockTree;
-        let deployer;
-        let genius;
-        let geniusMock;
-        let alice;
-        let bob;
-        let origin;
-        let legacyGenius;
-        let originPrivileged;
-        let sally;
+    it("deploys contracts", async () => {
+      [deployer, alice, origin, originPrivileged, legacyGenius, bob, sally] =
+        await ethers.getSigners();
+      // deploy token contract
 
-        it("deploys contracts", async () => {
-        [deployer, alice, origin, originPrivileged, legacyGenius, bob, sally] =
-            await ethers.getSigners();
-        // deploy token contract
-
-        genius = await (
-            await ethers.getContractFactory("Genius")
-        ).deploy(originPrivileged.address, origin.address, legacyGenius.address);
-        });
-
-        it("Summarize w/ dummy data", async () => {
-        let reservedSupply = await genius._reservedSupply();
-
-        console.log("reservedSupply : ", reservedSupply);
-        expect(reservedSupply).to.be.equal("240000000000000000000");
-        });
-
-        it("summarizes for first 10 day period", async () => {
-            expect(await genius.geniusDay()).to.equal("0");
-            
-            await ethers.provider.send("evm_increaseTime", [3600]);
-            await ethers.provider.send("evm_mine");
-
-            expect(await genius.getCurrentGeniusDay()).to.equal("1");
-            expect(await genius.shareRate()).to.equal("2618033988749");
-
-            await genius._summarizeGeniusDay(5);
-
-            expect(await genius.shareRate()).to.equal("2619652022737")
-
-            console.log("genius day 1 summary : ", await genius.getDaySummary(0));
-
-            await ethers.provider.send("evm_increaseTime", [3600 * 9]);
-            await ethers.provider.send("evm_mine");
-
-            console.log("currentgeniusDay after 9 day forward: ", await genius.getCurrentGeniusDay());
-            
-            await genius._summarizeGeniusDay(10);
-
-            console.log("genius day 2 summary : ", await genius.getDaySummary(1));
-            console.log("genius day 3 summary : ", await genius.getDaySummary(2));
-
-            expect(await genius.geniusDay()).to.equal("10");
-            expect(await genius.getCurrentGeniusDay()).to.equal("10");
-
-            await genius._summarize10Days(5);
-            console.log("genius 10 day summary 1 : ", await genius.get10DaySummary(0));
-
-
-            
-        });
-
-        it("summarizes for first 40 day period", async () => {
-            expect(await genius.geniusDay()).to.equal("10");
-            expect(await genius.getCurrentGeniusDay()).to.equal("10");
-
-            await ethers.provider.send("evm_increaseTime", [3600 * 30]);
-            await ethers.provider.send("evm_mine");
-
-            expect(await genius.getCurrentGeniusDay()).to.equal("40");
-            
-            await genius._summarizeGeniusDay(40);
-
-            console.log("genius day summary 40 (39): ", await genius.getDaySummary(39));
-            console.log("genius day summary 41 (40) this should be 0 :", await genius.getDaySummary(40));
-
-            await genius._summarize10Days(6);
-            console.log("genius 10 day summary 2: ", await genius.get10DaySummary(1));
-            console.log("genius 10 day summary 3: ", await genius.get10DaySummary(2));
-            console.log("genius 10 day summary 4: ", await genius.get10DaySummary(3));
-            console.log("genius 10 day summary 5: ", await genius.get10DaySummary(4));
-        });
-
-        // it("summarizes for first 100 day period", async () => {
-        //     expect(await genius.getCurrentGeniusDay()).to.equal("40");
-
-        //     await ethers.provider.send("evm_increaseTime", [3600 * 60]);
-        //     await ethers.provider.send("evm_mine");
-
-        //     await genius._summarizeGeniusDay(30);
-        //     await genius._summarizeGeniusDay(30);
-        //     expect(await genius.getCurrentGeniusDay()).to.equal("100");
-
-        //     await genius._summarize100Days(5);
-
-        // });
+      genius = await (
+        await ethers.getContractFactory("Genius")
+      ).deploy(originPrivileged.address, origin.address, legacyGenius.address);
     });
 
+    it("Summarize w/ dummy data", async () => {
+      let reservedSupply = await genius._reservedSupply();
+
+      console.log("reservedSupply : ", reservedSupply);
+      expect(reservedSupply).to.be.equal("240000000000000000000");
+    });
+
+    it("summarizes for first 10 day period", async () => {
+      expect(await genius.geniusDay()).to.equal("0");
+
+      await ethers.provider.send("evm_increaseTime", [3600]);
+      await ethers.provider.send("evm_mine");
+
+      expect(await genius.getCurrentGeniusDay()).to.equal("1");
+      expect(await genius.shareRate()).to.equal("2618033988749");
+
+      await genius._summarizeGeniusDay(5);
+
+      expect(await genius.shareRate()).to.equal("2619652022737");
+
+      console.log("genius day 1 summary : ", await genius.getDaySummary(0));
+
+      await ethers.provider.send("evm_increaseTime", [3600 * 9]);
+      await ethers.provider.send("evm_mine");
+
+      console.log(
+        "currentgeniusDay after 9 day forward: ",
+        await genius.getCurrentGeniusDay()
+      );
+
+      await genius._summarizeGeniusDay(10);
+
+      console.log("genius day 2 summary : ", await genius.getDaySummary(1));
+      console.log("genius day 3 summary : ", await genius.getDaySummary(2));
+
+      expect(await genius.geniusDay()).to.equal("10");
+      expect(await genius.getCurrentGeniusDay()).to.equal("10");
+
+      await genius._summarize10Days(5);
+      console.log(
+        "genius 10 day summary 1 : ",
+        await genius.get10DaySummary(0)
+      );
+    });
+
+    it("summarizes for first 40 day period", async () => {
+      expect(await genius.geniusDay()).to.equal("10");
+      expect(await genius.getCurrentGeniusDay()).to.equal("10");
+
+      await ethers.provider.send("evm_increaseTime", [3600 * 30]);
+      await ethers.provider.send("evm_mine");
+
+      expect(await genius.getCurrentGeniusDay()).to.equal("40");
+
+      await genius._summarizeGeniusDay(40);
+
+      console.log(
+        "genius day summary 40 (39): ",
+        await genius.getDaySummary(39)
+      );
+      console.log(
+        "genius day summary 41 (40) this should be 0 :",
+        await genius.getDaySummary(40)
+      );
+
+      await genius._summarize10Days(6);
+      console.log("genius 10 day summary 2: ", await genius.get10DaySummary(1));
+      console.log("genius 10 day summary 3: ", await genius.get10DaySummary(2));
+      console.log("genius 10 day summary 4: ", await genius.get10DaySummary(3));
+      console.log("genius 10 day summary 5: ", await genius.get10DaySummary(4));
+    });
+
+    // it("summarizes for first 100 day period", async () => {
+    //     expect(await genius.getCurrentGeniusDay()).to.equal("40");
+
+    //     await ethers.provider.send("evm_increaseTime", [3600 * 60]);
+    //     await ethers.provider.send("evm_mine");
+
+    //     await genius._summarizeGeniusDay(30);
+    //     await genius._summarizeGeniusDay(30);
+    //     expect(await genius.getCurrentGeniusDay()).to.equal("100");
+
+    //     await genius._summarize100Days(5);
+
+    // });
+  });
 });

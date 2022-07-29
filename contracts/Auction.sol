@@ -261,7 +261,7 @@ contract GeniusAuctionHouse {
             });
     }
 
-    function auctionPoolCount() external view returns(uint256) {
+    function auctionPoolCount() external view returns (uint256) {
         return _auctionPool.length;
     }
 
