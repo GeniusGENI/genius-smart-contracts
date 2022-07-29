@@ -87,7 +87,7 @@ contract Genius is ERC20, Utilities {
     // TODO REMOVE TEST LOGIC FOR PRODUCTION
     function _currentGeniusDay() internal view returns (uint256) {
         if (BETA_MODE) {
-            return (block.timestamp - LAUNCH_TIMESTAMP) / 2 minutes;
+            return (block.timestamp - LAUNCH_TIMESTAMP) / 1 hours;
         }
         else {
             return (block.timestamp - LAUNCH_TIMESTAMP) / 1 days;
@@ -921,12 +921,13 @@ contract Genius is ERC20, Utilities {
         pure
         returns (uint256 cappedSizeBonus)
     {
+
         uint256 genitosPhi = (
-            ((PHI * GENIUS_PRECISION) / (10 * PHI_PRECISION))
+            PHI / 10 * 1000000000000000000
         );
-        uint256 principal = _genitoPrincipal / GENIUS_PRECISION;
-        cappedSizeBonus = principal <= genitosPhi ? principal : genitosPhi;
-        cappedSizeBonus = (_genitoPrincipal * cappedSizeBonus) / GENIUS_PRECISION;
+        cappedSizeBonus = _genitoPrincipal <= genitosPhi ? _genitoPrincipal : genitosPhi;
+        cappedSizeBonus = (_genitoPrincipal * cappedSizeBonus) / 1000000000000000000;
+
     }
 
     /**
