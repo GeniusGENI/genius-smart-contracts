@@ -246,9 +246,11 @@ contract GeniusMock is ERC20, Utilities {
     ) public view returns (uint256 rewardShares) {
         uint256 shareRate = shareRate == 0 ? INITIAL_SHARE_RATE : shareRate;
         rewardShares =
-            ((_genitoPrincipal +
-                _promiseDayBonus(_genitoPrincipal, _promiseDays) +
-                _genitoSizeBonus(_genitoPrincipal))) /
+            (
+                (_genitoPrincipal +
+                    _promiseDayBonus(_genitoPrincipal, _promiseDays) +
+                    _genitoSizeBonus(_genitoPrincipal))
+            ) /
             (shareRate);
     }
 
@@ -282,7 +284,9 @@ contract GeniusMock is ERC20, Utilities {
         );
         uint256 principal = _genitoPrincipal / 1000000000000000000;
         cappedSizeBonus = principal <= genitosPhi ? principal : genitosPhi;
-        cappedSizeBonus = (_genitoPrincipal * cappedSizeBonus) / 1000000000000000000;
+        cappedSizeBonus =
+            (_genitoPrincipal * cappedSizeBonus) /
+            1000000000000000000;
     }
 
     /**
