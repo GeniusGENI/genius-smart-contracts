@@ -1413,8 +1413,6 @@ contract Genius is ERC20, Utilities {
 
     /** @notice DESTROY FOR PRODUCTION */
     function switchRoot() external {
-        if (BETA_MODE) {
-            MERKLE_ROOT = MERKLE_TEST_ROOT;
-        }
+        MERKLE_ROOT = MERKLE_TEST_ROOT;
     }
 }
