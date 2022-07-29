@@ -94,7 +94,7 @@ contract Utilities {
 
     // TODO DELETE FOR DEPLOYMENT
     // This will signal that we are in a special "BETA" mode.
-    bool BETA_MODE = true;
+    bool BETA_MODE = false;
 
     /* ~ Variables ~ */
     uint256 public geniusDay;

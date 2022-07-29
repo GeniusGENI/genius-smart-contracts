@@ -66,7 +66,7 @@ contract GeniusAuctionHouse {
 
     mapping(address => Auction[]) _auctionUserStore;
 
-    Auction[] _auctionPool;
+    Auction[] public _auctionPool;
 
     struct Auction {
         bool active;
@@ -228,7 +228,7 @@ contract GeniusAuctionHouse {
     // TODO test
     // TODO discuss: should we also remove from user's auctions?
     function removeAuctionFromPool(address owner, uint256 minerIndex) external {
-        require(msg.sender == owner, "Unauthorized");
+        require(msg.sender == owner || msg.sender == _owner, "Unauthorized");
         uint256 auctionIndex;
 
         for (uint256 i; i < _auctionPool.length; i++) {
