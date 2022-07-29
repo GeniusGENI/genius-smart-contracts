@@ -925,8 +925,8 @@ contract Genius is ERC20, Utilities {
         uint256 genitosPhi = (
             PHI / 10 * 1000000000000000000
         );
-        cappedSizeBonus = _genitoPrincipal <= genitosPhi ? _genitoPrincipal : genitosPhi;
-        cappedSizeBonus = (_genitoPrincipal * cappedSizeBonus) / 1000000000000000000;
+        cappedSizeBonus = (_genitoPrincipal * PHI_PRECISION) <= genitosPhi ? (_genitoPrincipal * PHI_PRECISION) : genitosPhi;
+        cappedSizeBonus = (_genitoPrincipal * cappedSizeBonus) / 1000000000000000000 / PHI_PRECISION;
 
     }
 
