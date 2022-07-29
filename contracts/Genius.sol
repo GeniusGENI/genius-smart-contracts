@@ -203,7 +203,7 @@ contract Genius is ERC20, Utilities {
                         PHI_PRECISION) - summaryReward;
                     localBurnedSupply += newInflation;
 
-                    _mint(msg.sender, summaryReward);
+                    _mint(msg.sender, SUMMARY_REWARD);
 
                     GeniusDaySummaryStore
                         memory geniusDaySummary = GeniusDaySummaryStore({
@@ -240,7 +240,7 @@ contract Genius is ERC20, Utilities {
             }
             shareRate += shareRateInc; // now we store everything
             burnedSupply += localBurnedSupply;
-            geniusDay = currentGeniusDay;
+            geniusDay += iterCount;
             return currentGeniusDay;
         } else {
             return currentGeniusDay;
@@ -417,13 +417,11 @@ contract Genius is ERC20, Utilities {
                 totalAdvPayPerShare += genius10DaySummaryStore[j]
                     .advPayoutPerShare;
             }
-            genius100DaySummaryStore[i]
-                .simplePayoutPerShare = totalSimplePayPerShare;
+            genius100DaySummaryStore[i].simplePayoutPerShare = totalSimplePayPerShare;
             genius100DaySummaryStore[i].advPayoutPerShare = totalAdvPayPerShare;
             totalSimplePayPerShare = 0;
             totalAdvPayPerShare = 0;
         }
-
         last10DayPeriod += iterCount;
     }
 
@@ -459,10 +457,8 @@ contract Genius is ERC20, Utilities {
                 totalAdvPayPerShare += genius100DaySummaryStore[j]
                     .advPayoutPerShare;
             }
-            genius1000DaySummaryStore[i]
-                .simplePayoutPerShare = totalSimplePayPerShare;
-            genius1000DaySummaryStore[i]
-                .advPayoutPerShare = totalAdvPayPerShare;
+            genius1000DaySummaryStore[i].simplePayoutPerShare = totalSimplePayPerShare;
+            genius1000DaySummaryStore[i].advPayoutPerShare = totalAdvPayPerShare;
             totalSimplePayPerShare = 0;
             totalAdvPayPerShare = 0;
         }
@@ -914,13 +910,12 @@ contract Genius is ERC20, Utilities {
         uint256 _genitoPrincipal,
         uint256 _promiseDays
     ) public view returns (uint256 rewardShares) {
-        uint256 shareRate = shareRate == 0 ? INITIAL_SHARE_RATE : shareRate;
         // Note: the "* 1000" is to get 3 more digits of precision for
-        // the reward shares.
+        // the reward shares;
         rewardShares =
             ((_genitoPrincipal +
                 _promiseDayBonus(_genitoPrincipal, _promiseDays) +
-                _genitoSizeBonus(_genitoPrincipal)) * 1000) /
+                _genitoSizeBonus(_genitoPrincipal)) * 1000000000000) /
             (shareRate);
     }
 
@@ -949,14 +944,13 @@ contract Genius is ERC20, Utilities {
         pure
         returns (uint256 cappedSizeBonus)
     {
+
         uint256 genitosPhi = (
-            ((PHI * 1000000000000000000) / (10 * PHI_PRECISION))
+            PHI / 10 * 1000000000000000000
         );
-        uint256 principal = _genitoPrincipal / 1000000000000000000;
-        cappedSizeBonus = principal <= genitosPhi ? principal : genitosPhi;
-        cappedSizeBonus =
-            (_genitoPrincipal * cappedSizeBonus) /
-            1000000000000000000;
+        cappedSizeBonus = (_genitoPrincipal * PHI_PRECISION) <= genitosPhi ? (_genitoPrincipal * PHI_PRECISION) : genitosPhi;
+        cappedSizeBonus = (_genitoPrincipal * cappedSizeBonus) / 1000000000000000000 / PHI_PRECISION;
+
     }
 
     /**
