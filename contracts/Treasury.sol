@@ -86,6 +86,10 @@ contract Treasury {
         activeCollaterals[token] = true;
     }
 
+    /** @notice PUBLIC FACING 
+        * @return val current issue rate
+        * @return dec current issue decimals
+    */
     function issueRate(address token) public view returns (uint256 val, uint256 dec) {
         (val, dec) = _issueRate(token);
     }
@@ -93,7 +97,7 @@ contract Treasury {
     function _issueRate(address token) internal view returns (uint256 val, uint256 dec) {
         require(activeCollaterals[token], "Inactive");
 
-        Collateral storage col = collateral[token];
+        Collateral memory col = collateral[token];
 
         uint256 daysSinceLastIssue = (block.timestamp - col.lastUpdate) / 1 days;
 
@@ -103,5 +107,20 @@ contract Treasury {
             // if daysSinceLastIssue = 1, it would just return itself, wouldnt it?
             col.latestIssueBidRate * ((PHI_PRECISION - DAILY_DECAY) ** (daysSinceLastIssue)) * col.dec / PHI_PRECISION , col.dec
         );
+    }
+
+    function settleMentRate(address token) internal view returns (uint256 val, uint256 dec) {
+        (val, dec) = _settlementRate(token);
+    }
+
+
+    function _settlementRate(address token) internal view returns (uint256 val, uint256 dec) {
+        require(activeCollaterals[token], "Inactive");
+
+        Collateral memory col = collateral[token];
+
+        if (col.settledGenitos >= col.issuedGenitos) return (0,0);
+
+        return (col.total / (col.issuedGenitos - col.settledGenitos), col.dec);
     }
 }
