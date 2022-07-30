@@ -38,6 +38,7 @@ contract Treasury {
     /** Data Structure */
     struct Collateral {
         uint256 lastUpdate;
+        uint256 dec;
         bool active;
         uint256 total;
         uint256 issuedGenitos;
@@ -67,15 +68,40 @@ contract Treasury {
         collateral[token].active = true;
     }
 
-    function beginCollateral(address token, uint256 initialRate) external {
+    function beginCollateral(address token, uint256 initRate, uint256 decimals) external {
         require(msg.sender == oa, "Unauthorized");
         require(!activeCollaterals[token], "Active");
 
-        /*
         collateral[token] = Collateral({
             active: true,
-            lastUpdated: block.timestamp
+            dec: decimals,
+            lastUpdate: block.timestamp,
+            total: 0,
+            issuedGenitos: 0,
+            settledGenitos: 0,
+            completedGenitos: 0,
+            latestIssueBidRate: initRate
         });
-        */
+
+        activeCollaterals[token] = true;
+    }
+
+    function issueRate(address token) public view returns (uint256 val, uint256 dec) {
+        (val, dec) = _issueRate(token);
+    }
+ 
+    function _issueRate(address token) internal view returns (uint256 val, uint256 dec) {
+        require(activeCollaterals[token], "Inactive");
+
+        Collateral storage col = collateral[token];
+
+        uint256 daysSinceLastIssue = (block.timestamp - col.lastUpdate) / 1 days;
+
+        if (daysSinceLastIssue == 0) return (0, 0);
+
+        return (
+            // if daysSinceLastIssue = 1, it would just return itself, wouldnt it?
+            col.latestIssueBidRate * ((PHI_PRECISION - DAILY_DECAY) ** (daysSinceLastIssue)) * col.dec / PHI_PRECISION , col.dec
+        );
     }
 }
