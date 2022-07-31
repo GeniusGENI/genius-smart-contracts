@@ -87,7 +87,7 @@ contract Genius is ERC20, Utilities {
     // TODO REMOVE TEST LOGIC FOR PRODUCTION
     function _currentGeniusDay() internal view returns (uint256) {
         if (BETA_MODE) {
-            return (block.timestamp - LAUNCH_TIMESTAMP) / 2 minutes;
+            return (block.timestamp - LAUNCH_TIMESTAMP) / 1 hours;
         }
         else {
             return (block.timestamp - LAUNCH_TIMESTAMP) / 1 days;
@@ -889,9 +889,9 @@ contract Genius is ERC20, Utilities {
         // Note: the "* 1000" is to get 3 more digits of precision for
         // the reward shares;
         rewardShares =
-            ((_genitoPrincipal +
+            ((_genitoPrincipal * 1000000000000 +
                 _promiseDayBonus(_genitoPrincipal, _promiseDays) +
-                _genitoSizeBonus(_genitoPrincipal)) * 1000000000000) /
+                _genitoSizeBonus(_genitoPrincipal))) /
             (shareRate);
     }
 
@@ -903,9 +903,9 @@ contract Genius is ERC20, Utilities {
         pure
         returns (uint256 cappedPromiseDayBonus)
     {
-        uint256 genitosPhi = (_genitoPrincipal * PHI_POW_PHI) / (PHI_PRECISION);
+        uint256 genitosPhi = ((_genitoPrincipal * 1000000000000) * PHI_POW_PHI) / (PHI_PRECISION);
 
-        uint256 genitosDays = (_genitoPrincipal * (_promiseDays - 1)) / (1456);
+        uint256 genitosDays = ((_genitoPrincipal * 1000000000000) * (_promiseDays - 1)) / (1456);
 
         cappedPromiseDayBonus = genitosPhi <= genitosDays
             ? genitosPhi
@@ -925,7 +925,7 @@ contract Genius is ERC20, Utilities {
             PHI / 10 * 1000000000000000000
         );
         cappedSizeBonus = (_genitoPrincipal * PHI_PRECISION) <= genitosPhi ? (_genitoPrincipal * PHI_PRECISION) : genitosPhi;
-        cappedSizeBonus = (_genitoPrincipal * cappedSizeBonus) / 1000000000000000000 / PHI_PRECISION;
+        cappedSizeBonus = (_genitoPrincipal * cappedSizeBonus) / 1000000000000 / PHI_PRECISION;
 
     }
 

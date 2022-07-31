@@ -158,7 +158,7 @@ describe("newGeniusMiner function tests", async () => {
     const miner = await genius.getGeniusMiners(alice.address);
     console.log("miner : ", miner[0]);
 
-    expect(formatGenius(miner[0].rewardShares)).to.equal(51.29115154252);
+    expect(formatGenius(miner[0].rewardShares)).to.equal(51.287331871553);
 
     expect(miner[0].principal).to.equal(100000000000000);
     // TODO start day correct?
