@@ -114,6 +114,8 @@ contract Utilities {
     uint256 public dailyPenalties;
     uint256 public shareRate = INITIAL_SHARE_RATE;
 
+    address public treasuryAddress;
+
     address public auctionAddress;
     IGeniusAuction auctionHouse;
 

@@ -37,6 +37,15 @@ contract Genius is ERC20, Utilities {
      * @notice public facing, shielded. Only OA can set the auction.
      * @notice auction house must be set before auction functions are operable
      */
+    function setTreasuryContract(address _treasury) external {
+        require(msg.sender == oaGrantor, "Unauthorized");
+        treasuryAddress = _treasury;
+    }
+
+    /**
+     * @notice public facing, shielded. Only OA can set the auction.
+     * @notice auction house must be set before auction functions are operable
+     */
     function setAuctionContract(address _auction) external {
         require(msg.sender == oaGrantor, "Unauthorized");
         auctionAddress = _auction;
@@ -417,7 +426,8 @@ contract Genius is ERC20, Utilities {
                 totalAdvPayPerShare += genius10DaySummaryStore[j]
                     .advPayoutPerShare;
             }
-            genius100DaySummaryStore[i].simplePayoutPerShare = totalSimplePayPerShare;
+            genius100DaySummaryStore[i]
+                .simplePayoutPerShare = totalSimplePayPerShare;
             genius100DaySummaryStore[i].advPayoutPerShare = totalAdvPayPerShare;
             totalSimplePayPerShare = 0;
             totalAdvPayPerShare = 0;
@@ -457,8 +467,10 @@ contract Genius is ERC20, Utilities {
                 totalAdvPayPerShare += genius100DaySummaryStore[j]
                     .advPayoutPerShare;
             }
-            genius1000DaySummaryStore[i].simplePayoutPerShare = totalSimplePayPerShare;
-            genius1000DaySummaryStore[i].advPayoutPerShare = totalAdvPayPerShare;
+            genius1000DaySummaryStore[i]
+                .simplePayoutPerShare = totalSimplePayPerShare;
+            genius1000DaySummaryStore[i]
+                .advPayoutPerShare = totalAdvPayPerShare;
             totalSimplePayPerShare = 0;
             totalAdvPayPerShare = 0;
         }
@@ -498,6 +510,12 @@ contract Genius is ERC20, Utilities {
     {
         //TODO temporary getter remove this
         summary = genius1000DaySummaryStore[period];
+    }
+
+    function burn(address owner, uint256 amount) external {
+        require(msg.sender == treasuryAddress, "Unauthorized");
+        _burn(owner, amount);
+        burnedSupply -= amount;
     }
 
     //TODO FIX usage of miner ID
@@ -944,13 +962,14 @@ contract Genius is ERC20, Utilities {
         pure
         returns (uint256 cappedSizeBonus)
     {
-
-        uint256 genitosPhi = (
-            PHI / 10 * 1000000000000000000
-        );
-        cappedSizeBonus = (_genitoPrincipal * PHI_PRECISION) <= genitosPhi ? (_genitoPrincipal * PHI_PRECISION) : genitosPhi;
-        cappedSizeBonus = (_genitoPrincipal * cappedSizeBonus) / 1000000000000000000 / PHI_PRECISION;
-
+        uint256 genitosPhi = ((PHI / 10) * 1000000000000000000);
+        cappedSizeBonus = (_genitoPrincipal * PHI_PRECISION) <= genitosPhi
+            ? (_genitoPrincipal * PHI_PRECISION)
+            : genitosPhi;
+        cappedSizeBonus =
+            (_genitoPrincipal * cappedSizeBonus) /
+            1000000000000000000 /
+            PHI_PRECISION;
     }
 
     /**

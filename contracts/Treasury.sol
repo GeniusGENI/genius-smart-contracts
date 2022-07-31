@@ -8,7 +8,15 @@ import "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
 
 interface IGenius {
     function reservedSupply() external returns (uint256);
-    function mintDebtMiner(address owner, uint256 principal, uint256 promiseDays, uint256 issueRate) external returns (bool);
+
+    function mintDebtMiner(
+        address owner,
+        uint256 principal,
+        uint256 promiseDays,
+        uint256 issueRate
+    ) external returns (uint256);
+
+    function burn(address owner, uint256 amount) external;
 }
 
 contract Treasury {
@@ -35,6 +43,8 @@ contract Treasury {
 
     mapping(address => Collateral) public collateral;
     mapping(address => bool) public activeCollaterals;
+    mapping(address => mapping(address => CollateralizedMiner[])) collateralizedMiners;
+
     address[] public collateralPool;
 
     /** Data Structure */
@@ -47,6 +57,12 @@ contract Treasury {
         uint256 settledGenitos;
         uint256 completedGenitos;
         uint256 latestIssueBidRate;
+    }
+
+    struct CollateralizedMiner {
+        address owner;
+        address collateralAddress;
+        uint256 minerIndex;
     }
 
     constructor(address genius, address beneficiary) {
@@ -70,7 +86,11 @@ contract Treasury {
         collateral[token].active = true;
     }
 
-    function beginCollateral(address token, uint256 initRate, uint256 decimals) external {
+    function beginCollateral(
+        address token,
+        uint256 initRate,
+        uint256 decimals
+    ) external {
         require(msg.sender == oa, "Unauthorized");
         require(!activeCollaterals[token], "Active");
 
@@ -89,78 +109,152 @@ contract Treasury {
         collateralPool.push(token);
     }
 
-    /** @notice PUBLIC FACING 
-        * @return val current issue rate
-        * @return dec current issue decimals
-    */
-    function issueRate(address token) public view returns (uint256 val, uint256 dec) {
+    /** @notice PUBLIC FACING
+     * @return val current issue rate
+     * @return dec current issue decimals
+     */
+    function issueRate(address token)
+        public
+        view
+        returns (uint256 val, uint256 dec)
+    {
         (val, dec) = _issueRate(token);
     }
- 
-    function _issueRate(address token) internal view returns (uint256 val, uint256 dec) {
+
+    function _issueRate(address token)
+        internal
+        view
+        returns (uint256 val, uint256 dec)
+    {
         require(activeCollaterals[token], "Inactive");
 
         Collateral memory col = collateral[token];
 
-        uint256 daysSinceLastIssue = (block.timestamp - col.lastUpdate) / 1 days;
+        uint256 daysSinceLastIssue = (block.timestamp - col.lastUpdate) /
+            1 days;
 
         if (daysSinceLastIssue == 0) return (0, 0);
 
         return (
             // if daysSinceLastIssue = 1, it would just return itself, wouldnt it?
-            col.latestIssueBidRate * ((PHI_PRECISION - DAILY_DECAY) ** (daysSinceLastIssue)) * col.dec / PHI_PRECISION , col.dec
+            (col.latestIssueBidRate *
+                ((PHI_PRECISION - DAILY_DECAY)**(daysSinceLastIssue)) *
+                col.dec) / PHI_PRECISION,
+            col.dec
         );
     }
 
-    function settleMentRate(address token) internal view returns (uint256 val, uint256 dec) {
+    function settleMentRate(address token)
+        internal
+        view
+        returns (uint256 val, uint256 dec)
+    {
         (val, dec) = _settlementRate(token);
     }
 
-
-    function _settlementRate(address token) internal view returns (uint256 val, uint256 dec) {
+    function _settlementRate(address token)
+        internal
+        view
+        returns (uint256 val, uint256 dec)
+    {
         require(activeCollaterals[token], "Inactive");
 
         Collateral memory col = collateral[token];
 
-        if (col.settledGenitos >= col.issuedGenitos) return (0,0);
+        if (col.settledGenitos >= col.issuedGenitos) return (0, 0);
 
         return (col.total / (col.issuedGenitos - col.settledGenitos), col.dec);
     }
 
-    function issueGeniusDebt(address token, uint256 amount, uint256 promiseDays) external {
-        require(amount <= geni.reservedSupply() / 100);
+    function issueGeniusDebt(
+        address token,
+        uint256 amount,
+        uint256 promiseDays
+    ) external {
+        require(activeCollaterals[token], "Inactive");
+
+        uint256 rSupply = geni.reservedSupply();
+
+        require(amount <= rSupply / 100);
 
         Collateral storage col = collateral[token];
 
         uint256 totalUnsettledDebt;
-        for(uint256 i; i < collateralPool.length; i++) {
+        for (uint256 i; i < collateralPool.length; i++) {
             Collateral memory c = collateral[collateralPool[i]];
             totalUnsettledDebt += c.issuedGenitos - c.settledGenitos;
         }
 
-        uint256 availableDebt = (geni.reservedSupply() * PHI_PRECISION / ISSUE_PUMP) - totalUnsettledDebt;
+        uint256 availableDebt = ((rSupply * PHI_PRECISION) / ISSUE_PUMP) -
+            totalUnsettledDebt;
 
-        uint256 newIssuedGenitos = availableDebt <= amount ? availableDebt : amount;
+        uint256 newIssuedGenitos = availableDebt <= amount
+            ? availableDebt
+            : amount;
+
+        newIssuedGenitos = newIssuedGenitos <= rSupply / 100
+            ? newIssuedGenitos
+            : rSupply / 100;
 
         (uint256 rate, uint256 dec) = _issueRate(token);
 
-        if (geni.mintDebtMiner(msg.sender, newIssuedGenitos, promiseDays, rate)) {
-            // genius miner created succesfully
-            uint256 colAmount;
+        CollateralizedMiner memory miner = CollateralizedMiner({
+            owner: msg.sender,
+            minerIndex: geni.mintDebtMiner(
+                msg.sender,
+                newIssuedGenitos,
+                promiseDays,
+                rate
+            ),
+            collateralAddress: token
+        });
 
-            if (dec == 9) colAmount = newIssuedGenitos * rate;
-            else colAmount = newIssuedGenitos * rate * col.dec / 10**9;
+        collateralizedMiners[msg.sender][token].push(miner);
 
-            IERC20(token).safeTransferFrom(msg.sender, address(this), colAmount);
+        uint256 colAmount;
 
-            col.issuedGenitos += newIssuedGenitos;
-            col.total += colAmount;
-            col.latestIssueBidRate = col.latestIssueBidRate * ISSUE_PUMP / PHI_PRECISION;
+        if (dec == 9) colAmount = newIssuedGenitos * rate;
+        else colAmount = (newIssuedGenitos * rate * col.dec) / 10**9;
 
-        } else revert("Bad Miner");
+        IERC20(token).safeTransferFrom(msg.sender, address(this), colAmount);
+
+        col.issuedGenitos += newIssuedGenitos;
+        col.total += colAmount;
+        col.latestIssueBidRate =
+            (col.latestIssueBidRate * ISSUE_PUMP) /
+            PHI_PRECISION;
     }
 
     function settleGeniusDebt(address token, uint256 amount) public {
+        require(activeCollaterals[token], "Inactive");
 
+        Collateral storage col = collateral[token];
+        uint256 unsettledDebt = col.issuedGenitos - col.settledGenitos;
+        uint256 settlementAmount = amount <= unsettledDebt
+            ? amount
+            : unsettledDebt;
+
+        (uint256 rate, uint256 dec) = _settlementRate(token);
+
+        uint256 colAmount;
+
+        if (dec == 9) colAmount = settlementAmount * rate;
+        else colAmount = (settlementAmount * rate * col.dec) / 10**9;
+
+        // TODO check
+        // toSender = colAmount * (1 - PHI/100) <--equivalence-->  toSender = colAmount * 100 - PHI * colAmount
+        uint256 toSender = colAmount *
+            100 -
+            ((ISSUE_PUMP * colAmount) / PHI_PRECISION);
+        uint256 toBeneficiary = colAmount - toSender;
+
+        IERC20 iToken = IERC20(token);
+
+        iToken.safeTransfer(msg.sender, toSender);
+        iToken.safeTransfer(oa, toBeneficiary);
+        geni.burn(msg.sender, settlementAmount);
+
+        col.total -= settlementAmount;
+        col.settledGenitos -= settlementAmount;
     }
 }
