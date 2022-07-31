@@ -8,6 +8,7 @@ import "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
 
 interface IGenius {
     function reservedSupply() external returns (uint256);
+    function mintDebtMiner(address owner, uint256 principal, uint256 promiseDays, uint256 issueRate) external returns (bool);
 }
 
 contract Treasury {
@@ -26,14 +27,15 @@ contract Treasury {
     uint256 public DAILY_DECAY = 90169943749474241022;
     // NOTE: this assumes PHI^-1 = 1/PHI
     uint256 public SETTLEMENT_DECAY = 618033988749894848204;
+
     uint256 public PHI_PRECISION = 1000000000000000000000;
 
     /** variables */
-    uint256 public lastBorrowRate;
-    uint256 public lastSettleRate;
+    uint256 public maxSystemDebt;
 
     mapping(address => Collateral) public collateral;
     mapping(address => bool) public activeCollaterals;
+    address[] public collateralPool;
 
     /** Data Structure */
     struct Collateral {
@@ -84,6 +86,7 @@ contract Treasury {
         });
 
         activeCollaterals[token] = true;
+        collateralPool.push(token);
     }
 
     /** @notice PUBLIC FACING 
@@ -122,5 +125,42 @@ contract Treasury {
         if (col.settledGenitos >= col.issuedGenitos) return (0,0);
 
         return (col.total / (col.issuedGenitos - col.settledGenitos), col.dec);
+    }
+
+    function issueGeniusDebt(address token, uint256 amount, uint256 promiseDays) external {
+        require(amount <= geni.reservedSupply() / 100);
+
+        Collateral storage col = collateral[token];
+
+        uint256 totalUnsettledDebt;
+        for(uint256 i; i < collateralPool.length; i++) {
+            Collateral memory c = collateral[collateralPool[i]];
+            totalUnsettledDebt += c.issuedGenitos - c.settledGenitos;
+        }
+
+        uint256 availableDebt = (geni.reservedSupply() * PHI_PRECISION / ISSUE_PUMP) - totalUnsettledDebt;
+
+        uint256 newIssuedGenitos = availableDebt <= amount ? availableDebt : amount;
+
+        (uint256 rate, uint256 dec) = _issueRate(token);
+
+        if (geni.mintDebtMiner(msg.sender, newIssuedGenitos, promiseDays, rate)) {
+            // genius miner created succesfully
+            uint256 colAmount;
+
+            if (dec == 9) colAmount = newIssuedGenitos * rate;
+            else colAmount = newIssuedGenitos * rate * col.dec / 10**9;
+
+            IERC20(token).safeTransferFrom(msg.sender, address(this), colAmount);
+
+            col.issuedGenitos += newIssuedGenitos;
+            col.total += colAmount;
+            col.latestIssueBidRate = col.latestIssueBidRate * ISSUE_PUMP / PHI_PRECISION;
+
+        } else revert("Bad Miner");
+    }
+
+    function settleGeniusDebt(address token, uint256 amount) public {
+
     }
 }
