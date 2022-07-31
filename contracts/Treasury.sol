@@ -60,6 +60,7 @@ contract Treasury {
     }
 
     struct CollateralizedMiner {
+        bool active;
         address owner;
         address collateralAddress;
         uint256 minerIndex;
@@ -200,6 +201,7 @@ contract Treasury {
 
         CollateralizedMiner memory miner = CollateralizedMiner({
             owner: msg.sender,
+            active: true,
             minerIndex: geni.mintDebtMiner(
                 msg.sender,
                 newIssuedGenitos,
@@ -241,7 +243,7 @@ contract Treasury {
         if (dec == 9) colAmount = settlementAmount * rate;
         else colAmount = (settlementAmount * rate * col.dec) / 10**9;
 
-        // TODO check
+        // TODO check math
         // toSender = colAmount * (1 - PHI/100) <--equivalence-->  toSender = colAmount * 100 - PHI * colAmount
         uint256 toSender = colAmount *
             100 -
