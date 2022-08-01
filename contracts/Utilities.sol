@@ -110,6 +110,7 @@ contract Utilities {
     uint256 public advSharesNext;
 
     uint256 public penaltyCounter;
+    uint256[21] public minerRank;
     // TODO daily penalties are a calculated value depending on the miner.
     uint256 public dailyPenalties;
     uint256 public shareRate = INITIAL_SHARE_RATE;

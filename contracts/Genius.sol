@@ -65,13 +65,13 @@ contract Genius is ERC20, Utilities {
 
         Miner storage miner = minerStore[prevOwner][minerIndex];
         miner.auctioned = false;
-        minerStore[newOwner].push(miner);
         miner.startDay = 0;
+        minerStore[newOwner].push(miner);
         oaMintableBalanace += oaAmount;
         penaltyCounter += penaltyAmount;
         burnedSupply = burnedSupply + burnAmount - sellerAmount;
 
-        incPenaltyCounter();
+        incPenaltyCounter(burnAmount);
 
         _mint(prevOwner, sellerAmount);
     }
@@ -87,7 +87,7 @@ contract Genius is ERC20, Utilities {
     // TODO REMOVE TEST LOGIC FOR PRODUCTION
     function _currentGeniusDay() internal view returns (uint256) {
         if (BETA_MODE) {
-            return (block.timestamp - LAUNCH_TIMESTAMP) / 1 hours;
+            return (block.timestamp - LAUNCH_TIMESTAMP) / 2 minutes;
         }
         else {
             return (block.timestamp - LAUNCH_TIMESTAMP) / 1 days;
@@ -573,7 +573,7 @@ contract Genius is ERC20, Utilities {
                 );
             }
 
-            incPenaltyCounter();
+            incPenaltyCounter(miner.principal);
         } else if (currentGeniusDay >= promiseEndDay + 7) {
             penalties = _lateEndPenalties(
                 miner.principal,
@@ -612,12 +612,23 @@ contract Genius is ERC20, Utilities {
         }
     }
 
-    function incPenaltyCounter() public {
-        require(
-            msg.sender == address(this) || msg.sender == auctionAddress,
-            "Unauthorized"
-        );
-        penaltyCounter += 1;
+    /**
+     *
+     */
+    function incPenaltyCounter(uint256 _genitoPrincipal) public {}
+
+    /**
+     *
+     */
+    function addMinerRank(uint256 _genitoPrincipal) public returns(bool flag){
+        uint rank;
+        for(uint i = 21; i > 0 && !flag; i--) {
+            if((_genitoPrincipal / (10**i)) != 0) {
+                flag = true;
+                rank = i;
+            }
+        }
+        if (flag) minerRank[rank]++;
     }
 
     function _minerTotalPPS(
