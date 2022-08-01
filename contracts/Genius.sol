@@ -573,7 +573,7 @@ contract Genius is ERC20, Utilities {
                 );
             }
 
-            incPenaltyCounter(miner.principal);
+            penaltyCounter += penaltyCounterDelta(miner.principal);
         } else if (currentGeniusDay >= promiseEndDay + 7) {
             penalties = _lateEndPenalties(
                 miner.principal,
@@ -615,20 +615,20 @@ contract Genius is ERC20, Utilities {
     /**
      *
      */
-    function incPenaltyCounter(uint256 _genitoPrincipal) public {}
+    function penaltyCounterDelta(uint256 _genitoPrincipal) public returns (uint256){}
 
     /**
      *
      */
-    function addMinerRank(uint256 _genitoPrincipal) public returns(bool flag){
-        uint rank;
+    function addMinerOrders(uint256 _genitoPrincipal) public returns(bool flag){
+        uint order;
         for(uint i = 21; i > 0 && !flag; i--) {
             if((_genitoPrincipal / (10**i)) != 0) {
                 flag = true;
-                rank = i;
+                order = i;
             }
         }
-        if (flag) minerRank[rank]++;
+        if (flag) minerOrders[order]++;
     }
 
     function _minerTotalPPS(
