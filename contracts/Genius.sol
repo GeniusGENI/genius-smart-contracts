@@ -794,12 +794,12 @@ contract Genius is ERC20, Utilities {
         return max > 0 ? uint256(max) : 0;
     }
 
-    function _blackOutPeriod(uint256 penaltyMultilpier)
+    function _blackOutPeriod(uint256 penaltyMultiplier)
         internal
         pure
         returns (uint256)
     {
-        uint256 min = (penaltyMultilpier * PHI_PRECISION) /
+        uint256 min = (penaltyMultiplier * PHI_PRECISION) /
             (100000000 * PHI_NPOW_35);
 
         min = PHI_NPOW_2 > min ? min : PHI_NPOW_2;
