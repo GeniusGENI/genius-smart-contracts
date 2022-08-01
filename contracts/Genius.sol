@@ -37,6 +37,15 @@ contract Genius is ERC20, Utilities {
      * @notice public facing, shielded. Only OA can set the auction.
      * @notice auction house must be set before auction functions are operable
      */
+    function setTreasuryContract(address _treasury) external {
+        require(msg.sender == oaGrantor, "Unauthorized");
+        treasuryAddress = _treasury;
+    }
+
+    /**
+     * @notice public facing, shielded. Only OA can set the auction.
+     * @notice auction house must be set before auction functions are operable
+     */
     function setAuctionContract(address _auction) external {
         require(msg.sender == oaGrantor, "Unauthorized");
         auctionAddress = _auction;
@@ -417,7 +426,8 @@ contract Genius is ERC20, Utilities {
                 totalAdvPayPerShare += genius10DaySummaryStore[j]
                     .advPayoutPerShare;
             }
-            genius100DaySummaryStore[i].simplePayoutPerShare = totalSimplePayPerShare;
+            genius100DaySummaryStore[i]
+                .simplePayoutPerShare = totalSimplePayPerShare;
             genius100DaySummaryStore[i].advPayoutPerShare = totalAdvPayPerShare;
             totalSimplePayPerShare = 0;
             totalAdvPayPerShare = 0;
@@ -457,8 +467,10 @@ contract Genius is ERC20, Utilities {
                 totalAdvPayPerShare += genius100DaySummaryStore[j]
                     .advPayoutPerShare;
             }
-            genius1000DaySummaryStore[i].simplePayoutPerShare = totalSimplePayPerShare;
-            genius1000DaySummaryStore[i].advPayoutPerShare = totalAdvPayPerShare;
+            genius1000DaySummaryStore[i]
+                .simplePayoutPerShare = totalSimplePayPerShare;
+            genius1000DaySummaryStore[i]
+                .advPayoutPerShare = totalAdvPayPerShare;
             totalSimplePayPerShare = 0;
             totalAdvPayPerShare = 0;
         }
@@ -500,6 +512,12 @@ contract Genius is ERC20, Utilities {
         summary = genius1000DaySummaryStore[period];
     }
 
+    function burn(address owner, uint256 amount) external {
+        require(msg.sender == treasuryAddress, "Unauthorized");
+        _burn(owner, amount);
+        burnedSupply -= amount;
+    }
+
     //TODO FIX usage of miner ID
     function proofOfBenevolence(uint256 tokenAmount, uint256 minerId) public {
         if (tokenAmount > 0) {
@@ -527,8 +545,10 @@ contract Genius is ERC20, Utilities {
         uint256 currentGeniusDay = _currentGeniusDay();
         require(currentGeniusDay > 0, "Too Soon");
 
-        uint256 daysServed = promiseEndDay - miner.startDay <= currentGeniusDay
-            ? promiseEndDay - miner.startDay
+        uint256 daysServed = promiseEndDay - miner.startDay;
+
+        daysServed = daysServed <= currentGeniusDay
+            ? daysServed
             : currentGeniusDay;
 
         GeniusDaySummaryStore memory summary = geniusDaySummaryStore[
@@ -782,14 +802,14 @@ contract Genius is ERC20, Utilities {
         }
     }
 
+    /** @notice PHI PRECISION return value */
     function _penaltyMultiplier(uint256 minerPenaltyDelta)
-        public
+        internal
         view
         returns (uint256)
     {
         int256 max = (((int256(penaltyCounter) - int256(minerPenaltyDelta)) *
-            (int256(PHI_NPOW_5 * GENIUS_PRECISION))) / int256(PHI_PRECISION)) +
-            int256(GENIUS_PRECISION);
+            (int256(PHI_NPOW_5))) + int256(PHI_PRECISION));
 
         return max > 0 ? uint256(max) : 0;
     }
@@ -799,12 +819,14 @@ contract Genius is ERC20, Utilities {
         pure
         returns (uint256)
     {
-        uint256 min = (penaltyMultiplier * PHI_PRECISION) /
-            (100000000 * PHI_NPOW_35);
+        uint256 phiDiv10 = PHI_PRECISION / 10;
+
+        uint256 min = (penaltyMultilpier) /
+            (phiDiv10 * PHI_NPOW_35);
 
         min = PHI_NPOW_2 > min ? min : PHI_NPOW_2;
 
-        return 100000000 > min ? 100000000 : min;
+        return phiDiv10 > min ? phiDiv10 : min;
     }
 
     function _calculateSimplePenalties(
@@ -864,7 +886,9 @@ contract Genius is ERC20, Utilities {
         pure
         returns (uint256)
     {
-        int256 max = int256(promiseDays * blackOutPeriod) - 1;
+        uint256 blackOutPeriodUnPrecisioned = blackOutPeriod / PHI_PRECISION;
+
+        int256 max = int256(promiseDays * blackOutPeriodUnPrecisioned) - 1;
 
         return max > 0 ? uint256(max) : 0;
     }
@@ -944,13 +968,14 @@ contract Genius is ERC20, Utilities {
         pure
         returns (uint256 cappedSizeBonus)
     {
-
-        uint256 genitosPhi = (
-            PHI / 10 * 1000000000000000000
-        );
-        cappedSizeBonus = (_genitoPrincipal * PHI_PRECISION) <= genitosPhi ? (_genitoPrincipal * PHI_PRECISION) : genitosPhi;
-        cappedSizeBonus = (_genitoPrincipal * cappedSizeBonus) / 1000000000000000000 / PHI_PRECISION;
-
+        uint256 genitosPhi = ((PHI / 10) * 1000000000000000000);
+        cappedSizeBonus = (_genitoPrincipal * PHI_PRECISION) <= genitosPhi
+            ? (_genitoPrincipal * PHI_PRECISION)
+            : genitosPhi;
+        cappedSizeBonus =
+            (_genitoPrincipal * cappedSizeBonus) /
+            1000000000000000000 /
+            PHI_PRECISION;
     }
 
     /**
@@ -1007,7 +1032,7 @@ contract Genius is ERC20, Utilities {
     }
 
     function _geniusBonusMultiplier(uint256 periodStart)
-        public
+        internal
         pure
         returns (uint256 multiplier)
     {
