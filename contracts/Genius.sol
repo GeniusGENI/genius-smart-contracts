@@ -65,13 +65,13 @@ contract Genius is ERC20, Utilities {
 
         Miner storage miner = minerStore[prevOwner][minerIndex];
         miner.auctioned = false;
-        miner.startDay = 0;
         minerStore[newOwner].push(miner);
+        miner.startDay = 0;
         oaMintableBalanace += oaAmount;
         penaltyCounter += penaltyAmount;
         burnedSupply = burnedSupply + burnAmount - sellerAmount;
 
-        incPenaltyCounter(burnAmount);
+        // incPenaltyCounter(burnAmount); TODO Jose, heads up, transfer of ownership does not change penalty counter, the very first bid on an auction is what changes the counter.
 
         _mint(prevOwner, sellerAmount);
     }
@@ -938,7 +938,7 @@ contract Genius is ERC20, Utilities {
         // we are upscaling genito principal to compare accurately with the raw PHI number
         // MIN(Genitos, φ/10 * 10^18)
         cappedSizeBonus = (_genitoPrincipal * PHI_PRECISION) <= genitosPhi ? (_genitoPrincipal * PHI_PRECISION) : genitosPhi;
-        // Genitos * MIN(Genitos, φ/10 * 10^18) / 10^18 / PHI_PRECISION (from previous upscaling)
+        // genitoSizeBonus = Genitos * MIN(Genitos, φ/10 * 10^18) / 10^18 / PHI_PRECISION (from previous upscaling)
         cappedSizeBonus = (_genitoPrincipal * cappedSizeBonus) / 1000000000000000000 / PHI_PRECISION;
 
     }

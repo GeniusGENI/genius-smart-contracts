@@ -72,7 +72,7 @@ contract Utilities {
     //
     // TODO make constant for deployment
     // July 29th 2022 00:00:00 UTC
-    uint256 public LAUNCH_TIMESTAMP = 1659329323;
+    uint256 public LAUNCH_TIMESTAMP = 1659067200;
 
     uint256 internal constant INITIAL_SHARE_RATE = 2618033988749;
 
@@ -110,7 +110,8 @@ contract Utilities {
     uint256 public advSharesNext;
 
     uint256 public penaltyCounter;
-    uint256[21] public minerRank;
+    //this is the array to store miner principals order of magnitudes
+    uint256[21] public minerOrder;
     // TODO daily penalties are a calculated value depending on the miner.
     uint256 public dailyPenalties;
     uint256 public shareRate = INITIAL_SHARE_RATE;
