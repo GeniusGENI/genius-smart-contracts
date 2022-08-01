@@ -620,7 +620,7 @@ contract Genius is ERC20, Utilities {
     /**
      *
      */
-    function addMinerOrders(uint256 _genitoPrincipal) public returns(bool flag){
+    function addMinerOrder(uint256 _genitoPrincipal) public returns(bool flag){
         uint order;
         for(uint i = 21; i > 0 && !flag; i--) {
             if((_genitoPrincipal / (10**i)) != 0) {
