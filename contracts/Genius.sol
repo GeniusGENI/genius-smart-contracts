@@ -545,8 +545,10 @@ contract Genius is ERC20, Utilities {
         uint256 currentGeniusDay = _currentGeniusDay();
         require(currentGeniusDay > 0, "Too Soon");
 
-        uint256 daysServed = promiseEndDay - miner.startDay <= currentGeniusDay
-            ? promiseEndDay - miner.startDay
+        uint256 daysServed = promiseEndDay - miner.startDay;
+
+        daysServed = daysServed <= currentGeniusDay
+            ? daysServed
             : currentGeniusDay;
 
         GeniusDaySummaryStore memory summary = geniusDaySummaryStore[
@@ -800,14 +802,14 @@ contract Genius is ERC20, Utilities {
         }
     }
 
+    /** @notice PHI PRECISION return value */
     function _penaltyMultiplier(uint256 minerPenaltyDelta)
-        public
+        internal
         view
         returns (uint256)
     {
         int256 max = (((int256(penaltyCounter) - int256(minerPenaltyDelta)) *
-            (int256(PHI_NPOW_5 * GENIUS_PRECISION))) / int256(PHI_PRECISION)) +
-            int256(GENIUS_PRECISION);
+            (int256(PHI_NPOW_5))) + int256(PHI_PRECISION));
 
         return max > 0 ? uint256(max) : 0;
     }
@@ -817,12 +819,14 @@ contract Genius is ERC20, Utilities {
         pure
         returns (uint256)
     {
-        uint256 min = (penaltyMultilpier * PHI_PRECISION) /
-            (100000000 * PHI_NPOW_35);
+        uint256 phiDiv10 = PHI_PRECISION / 10;
+
+        uint256 min = (penaltyMultilpier) /
+            (phiDiv10 * PHI_NPOW_35);
 
         min = PHI_NPOW_2 > min ? min : PHI_NPOW_2;
 
-        return 100000000 > min ? 100000000 : min;
+        return phiDiv10 > min ? phiDiv10 : min;
     }
 
     function _calculateSimplePenalties(
@@ -882,7 +886,9 @@ contract Genius is ERC20, Utilities {
         pure
         returns (uint256)
     {
-        int256 max = int256(promiseDays * blackOutPeriod) - 1;
+        uint256 blackOutPeriodUnPrecisioned = blackOutPeriod / PHI_PRECISION;
+
+        int256 max = int256(promiseDays * blackOutPeriodUnPrecisioned) - 1;
 
         return max > 0 ? uint256(max) : 0;
     }
@@ -1026,7 +1032,7 @@ contract Genius is ERC20, Utilities {
     }
 
     function _geniusBonusMultiplier(uint256 periodStart)
-        public
+        internal
         pure
         returns (uint256 multiplier)
     {

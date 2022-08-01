@@ -17,6 +17,9 @@ interface IGenius {
     ) external returns (uint256);
 
     function burn(address owner, uint256 amount) external;
+    function getGeniusMiner(address user, uint256 miner)
+        external
+        returns (IMiner.Miner memory);
 }
 
 contract Treasury {
@@ -43,16 +46,15 @@ contract Treasury {
 
     mapping(address => Collateral) public collateral;
     mapping(address => bool) public activeCollaterals;
-    mapping(address => mapping(address => CollateralizedMiner[])) collateralizedMiners;
+    mapping(address => CollateralizedMiner[]) collateralizedMiners;
 
     address[] public collateralPool;
 
     /** Data Structure */
     struct Collateral {
-        uint256 lastUpdate;
+        uint256 lastIssuance;
         uint256 dec;
         bool active;
-        uint256 total;
         uint256 issuedGenitos;
         uint256 settledGenitos;
         uint256 completedGenitos;
@@ -98,8 +100,7 @@ contract Treasury {
         collateral[token] = Collateral({
             active: true,
             dec: decimals,
-            lastUpdate: block.timestamp,
-            total: 0,
+            lastIssuance: block.timestamp,
             issuedGenitos: 0,
             settledGenitos: 0,
             completedGenitos: 0,
@@ -131,7 +132,7 @@ contract Treasury {
 
         Collateral memory col = collateral[token];
 
-        uint256 daysSinceLastIssue = (block.timestamp - col.lastUpdate) /
+        uint256 daysSinceLastIssue = (block.timestamp - col.lastIssuance) /
             1 days;
 
         if (daysSinceLastIssue == 0) return (0, 0);
@@ -164,7 +165,7 @@ contract Treasury {
 
         if (col.settledGenitos >= col.issuedGenitos) return (0, 0);
 
-        return (col.total / (col.issuedGenitos - col.settledGenitos), col.dec);
+        return (IERC20(token).balanceOf(address(this)) / ((col.issuedGenitos - col.settledGenitos) * col.dec / 10 ** 9), col.dec);
     }
 
     function issueGeniusDebt(
@@ -211,7 +212,7 @@ contract Treasury {
             collateralAddress: token
         });
 
-        collateralizedMiners[msg.sender][token].push(miner);
+        collateralizedMiners[msg.sender].push(miner);
 
         uint256 colAmount;
 
@@ -221,7 +222,6 @@ contract Treasury {
         IERC20(token).safeTransferFrom(msg.sender, address(this), colAmount);
 
         col.issuedGenitos += newIssuedGenitos;
-        col.total += colAmount;
         col.latestIssueBidRate =
             (col.latestIssueBidRate * ISSUE_PUMP) /
             PHI_PRECISION;
@@ -255,8 +255,8 @@ contract Treasury {
         iToken.safeTransfer(msg.sender, toSender);
         iToken.safeTransfer(oa, toBeneficiary);
         geni.burn(msg.sender, settlementAmount);
-
-        col.total -= settlementAmount;
         col.settledGenitos -= settlementAmount;
     }
+
+    function completeGeniusMiner(address token, uint256 amount)
 }
