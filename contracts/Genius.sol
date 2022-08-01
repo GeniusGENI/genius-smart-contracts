@@ -900,9 +900,9 @@ contract Genius is ERC20, Utilities {
         // Note: the "* 1000" is to get 3 more digits of precision for
         // the reward shares;
         rewardShares =
-            ((_genitoPrincipal * 1000000000000 +
+            ((_genitoPrincipal +
                 _promiseDayBonus(_genitoPrincipal, _promiseDays) +
-                _genitoSizeBonus(_genitoPrincipal))) /
+                _genitoSizeBonus(_genitoPrincipal)) * 1000000000000) /
             (shareRate);
     }
 
@@ -914,9 +914,9 @@ contract Genius is ERC20, Utilities {
         pure
         returns (uint256 cappedPromiseDayBonus)
     {
-        uint256 genitosPhi = ((_genitoPrincipal * 1000000000000) * PHI_POW_PHI) / (PHI_PRECISION);
+        uint256 genitosPhi = (_genitoPrincipal * PHI_POW_PHI) / (PHI_PRECISION);
 
-        uint256 genitosDays = ((_genitoPrincipal * 1000000000000) * (_promiseDays - 1)) / (1456);
+        uint256 genitosDays = (_genitoPrincipal * (_promiseDays - 1)) / (1456);
 
         cappedPromiseDayBonus = genitosPhi <= genitosDays
             ? genitosPhi
@@ -931,12 +931,15 @@ contract Genius is ERC20, Utilities {
         pure
         returns (uint256 cappedSizeBonus)
     {
-
+        // we divide by PHI precision later because if we do it now, solidity turns PHI into 1
         uint256 genitosPhi = (
             PHI / 10 * 1000000000000000000
         );
+        // we are upscaling genito principal to compare accurately with the raw PHI number
+        // MIN(Genitos, φ/10 * 10^18)
         cappedSizeBonus = (_genitoPrincipal * PHI_PRECISION) <= genitosPhi ? (_genitoPrincipal * PHI_PRECISION) : genitosPhi;
-        cappedSizeBonus = (_genitoPrincipal * cappedSizeBonus) / 1000000000000 / PHI_PRECISION;
+        // Genitos * MIN(Genitos, φ/10 * 10^18) / 10^18 / PHI_PRECISION (from previous upscaling)
+        cappedSizeBonus = (_genitoPrincipal * cappedSizeBonus) / 1000000000000000000 / PHI_PRECISION;
 
     }
 
