@@ -814,7 +814,7 @@ contract Genius is ERC20, Utilities {
         return max > 0 ? uint256(max) : 0;
     }
 
-    function _blackOutPeriod(uint256 penaltyMultilpier)
+    function _blackOutPeriod(uint256 penaltyMultiplier)
         internal
         pure
         returns (uint256)
