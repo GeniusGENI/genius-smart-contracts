@@ -618,18 +618,39 @@ contract Genius is ERC20, Utilities {
     function penaltyCounterDelta(uint256 _genitoPrincipal) public returns (uint256){}
 
     /**
-     *
+     * based on reservedSupply. 
      */
-    function addMinerOrder(uint256 _genitoPrincipal) public returns(bool flag){
-        uint order;
-        for(uint i = 21; i > 0 && !flag; i--) {
-            if((_genitoPrincipal / (10**i)) != 0) {
+    function addMinerOrder(uint256 _genitoPrincipal) public returns(uint order){
+        // order + 1 - array size
+        // determine what size would we need to support for this?  (reservedSupply)
+        uint maxOrder = getMaxOrder();
+        bool flag;
+        // do we need to add another index?
+        for(uint i = maxOrder; i > 0 && !flag; i--) {
+            if(_genitoPrincipal / (10**i) > 0) {
                 flag = true;
                 order = i;
             }
         }
-        if (flag) minerOrders[order]++;
+        if(!flag) {
+            minerOrders[0]++;
+        } else {
+            minerOrders[order]++;
+            return order;
+        }    
     }
+
+    function getMaxOrder() public view returns (uint256 maxOrder) {
+        bool flag;
+        uint reservedSupply = _reservedSupply();
+        for(uint i = 0; !flag; i++) {
+            if(reservedSupply / (10**i) < 10) {
+                flag = true;
+                maxOrder = i;
+            }
+        }
+    }
+
 
     function _minerTotalPPS(
         uint256 startDay,
