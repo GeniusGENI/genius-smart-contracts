@@ -39,5 +39,14 @@ describe("mintSummary", function () {
     expect(format(pm, 21)).to.equal(9.115295)
     expect(format(bop, 21)).to.equal(0.169166)
     expect(Number(bod)).to.equal(17)
+
+    await geniusMock.setPenaltyCounter(57);
+    pm = await geniusMock.callStatic._penaltyMultiplier(2)
+    bop = await geniusMock.callStatic._blackOutPeriod(pm)
+    bod = await geniusMock.callStatic._blackOutDays(50, bop)
+
+    expect(format(pm, 21)).to.equal(5.959347)
+    expect(format(bop, 21)).to.equal(0.110597)
+    expect(Number(bod)).to.equal(4)
   })
 })
