@@ -5,41 +5,6 @@ const { parse } = require("../../utils");
 describe("End Miner", function () {
   let deployer, alice;
 
-  /*
-  const penaltyCounters = [
-    {
-      penalty: 1,
-      minerPenaltyDelta: 0,
-      output: 1.090169943,
-      blackoutPeriod: 0.1,
-    },
-    {
-      penalty: 10,
-      minerPenaltyDelta: 1,
-      output: 1.811529494,
-      blackoutPeriod: 0.1,
-    },
-    {
-      penalty: 100,
-      minerPenaltyDelta: 10,
-      output: 9.115294937,
-      blackoutPeriod: 0.1691663522,
-    },
-    {
-      penalty: 15,
-      minerPenaltyDelta: 3,
-      output: 2.082039325,
-      blackoutPeriod: 0.1,
-    },
-    {
-      penalty: 37,
-      minerPenaltyDelta: 12,
-      output: 3.254248594,
-      blackoutPeriod: 0.1,
-    },
-  ];
-  */
-
   beforeEach(async function () {
     [deployer, alice] = await ethers.getSigners();
 

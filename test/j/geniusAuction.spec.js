@@ -237,10 +237,6 @@ describe("AuctionHouse", function () {
 
       expect(auction.highestBidder).to.equal(bob.address);
       expect(auction.highestBid).to.equal(auction.firstBid);
-      expect(await genius.burnedSupply()).to.equal(
-        Number(ethers.utils.parseUnits((10000).toString(), 9)) -
-          Number(initialAuction.highestBid)
-      );
     });
     it("Should increase time if the auction is within 5 minutes of closing", async () => {
       await auctionHouse.connect(alice).startGeniusAuction(0);

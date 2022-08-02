@@ -22,6 +22,21 @@ interface IGenius {
         returns (IMiner.Miner memory);
 }
 
+interface IMiner {
+    struct Miner {
+        uint256 principal; // in genitos (10^9)
+        uint256 promiseDays;
+        uint256 shareRate;
+        uint256 rewardShares;
+        uint256 startDay;
+        uint256 lemClaimDay;
+        uint256 penaltyDelta;
+        //for Policy below, true == advanced, false (default) == simple
+        bool policy;
+        bool auctioned;
+    }
+}
+
 contract Treasury {
     using SafeERC20 for IERC20;
 
@@ -257,6 +272,4 @@ contract Treasury {
         geni.burn(msg.sender, settlementAmount);
         col.settledGenitos -= settlementAmount;
     }
-
-    function completeGeniusMiner(address token, uint256 amount)
 }

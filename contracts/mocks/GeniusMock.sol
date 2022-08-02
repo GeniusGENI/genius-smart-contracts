@@ -8,15 +8,16 @@ import "@openzeppelin/contracts/utils/cryptography/MerkleProof.sol";
 import "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import "../Utilities.sol";
 
-contract GeniusMock is ERC20, Utilities {
-    constructor() ERC20("Genius", "GENI") {}
+contract GeniusMock is Utilities {
+    constructor() {}
 
     function _geniusBonusMultiplier(uint256 periodStart)
-        internal
+        public
         pure
         returns (uint256 multiplier)
     {
-        uint256 p = (periodStart) * 10 <= 290 ? (periodStart) * 10 : 290;
+        uint256 p = periodStart * 10;
+        p = p <= 290 ? p : 290;
 
         // this should work as the 29.5 x 10 = 295 cancels out (?)
         multiplier =
@@ -63,7 +64,7 @@ contract GeniusMock is ERC20, Utilities {
         }
         // at this point, the current day falls outside of the current periods range, so the mint summary store must be updated.
         uint256 nextMultiplier = _geniusBonusMultiplier(
-            summary.periodStart + 5
+            summary.periodStart + 4
         );
         /**
             @notice bonusLostForever = oaMintableBalance for this period
@@ -95,6 +96,10 @@ contract GeniusMock is ERC20, Utilities {
         return mintedGenius * nextMultiplier;
     }
 
+    function setPenaltyCounter(uint256 _penaltyCounter) external {
+        penaltyCounter = _penaltyCounter;
+    }
+
     /** @notice PHI PRECISION return value */
     function _penaltyMultiplier(uint256 minerPenaltyDelta)
         public
@@ -107,6 +112,17 @@ contract GeniusMock is ERC20, Utilities {
         return max > 0 ? uint256(max) : 0;
     }
 
+    function _blackoutTest(uint256 penaltyMultilpier) public pure returns (uint256){
+        uint256 phiDiv10 = PHI_PRECISION / 10;
+
+        uint256 min = (penaltyMultilpier) /
+            (PHI_NPOW_35 * 10);
+
+        //min = PHI_NPOW_2 > min ? min : PHI_NPOW_2;
+
+        return min;
+    }
+
     function _blackOutPeriod(uint256 penaltyMultilpier)
         public
         pure
@@ -114,8 +130,8 @@ contract GeniusMock is ERC20, Utilities {
     {
         uint256 phiDiv10 = PHI_PRECISION / 10;
 
-        uint256 min = (penaltyMultilpier) /
-            (phiDiv10 * PHI_NPOW_35);
+        uint256 min = (penaltyMultilpier * PHI_PRECISION) /
+            (PHI_POW_35 * 10);
 
         min = PHI_NPOW_2 > min ? min : PHI_NPOW_2;
 
@@ -123,14 +139,35 @@ contract GeniusMock is ERC20, Utilities {
     }
 
     function _blackOutDays(uint256 promiseDays, uint256 blackOutPeriod)
-        internal
+        public
         pure
         returns (uint256)
     {
-        uint256 blackOutPeriodUnPrecisioned = blackOutPeriod / PHI_PRECISION;
 
-        int256 max = int256(promiseDays * blackOutPeriodUnPrecisioned) - 1;
+        int256 max = int256(promiseDays * blackOutPeriod / PHI_PRECISION) - 1;
 
         return max > 0 ? uint256(max) : 0;
     }
+
+    function transferToTest(address _to, uint256 _amount) public {
+        ERC20(address(this)).transfer(_to, _amount);
+    }
+
+    /**
+     * @dev helper for the current day number since launch time
+     * @return Current day number (zero-based)
+     */
+    function getCurrentGeniusDay() external view returns (uint256) {
+        return _currentGeniusDay();
+    }
+
+    // TODO REMOVE TEST LOGIC FOR PRODUCTION
+    function _currentGeniusDay() internal view returns (uint256) {
+        if (BETA_MODE) {
+            return (block.timestamp - LAUNCH_TIMESTAMP) / 2 minutes;
+        } else {
+            return (block.timestamp - LAUNCH_TIMESTAMP) / 1 days;
+        }
+    }
+    
 }

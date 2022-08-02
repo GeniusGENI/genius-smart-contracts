@@ -804,7 +804,7 @@ contract Genius is ERC20, Utilities {
 
     /** @notice PHI PRECISION return value */
     function _penaltyMultiplier(uint256 minerPenaltyDelta)
-        internal
+        public
         view
         returns (uint256)
     {
@@ -814,15 +814,15 @@ contract Genius is ERC20, Utilities {
         return max > 0 ? uint256(max) : 0;
     }
 
-    function _blackOutPeriod(uint256 penaltyMultiplier)
+    function _blackOutPeriod(uint256 penaltyMultilpier)
         internal
         pure
         returns (uint256)
     {
         uint256 phiDiv10 = PHI_PRECISION / 10;
 
-        uint256 min = (penaltyMultilpier) /
-            (phiDiv10 * PHI_NPOW_35);
+        uint256 min = (penaltyMultilpier * PHI_PRECISION) /
+            (PHI_POW_35 * 10);
 
         min = PHI_NPOW_2 > min ? min : PHI_NPOW_2;
 
@@ -886,9 +886,8 @@ contract Genius is ERC20, Utilities {
         pure
         returns (uint256)
     {
-        uint256 blackOutPeriodUnPrecisioned = blackOutPeriod / PHI_PRECISION;
 
-        int256 max = int256(promiseDays * blackOutPeriodUnPrecisioned) - 1;
+        int256 max = int256(promiseDays * blackOutPeriod / PHI_PRECISION) - 1;
 
         return max > 0 ? uint256(max) : 0;
     }
