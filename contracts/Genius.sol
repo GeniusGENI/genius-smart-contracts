@@ -616,29 +616,33 @@ contract Genius is ERC20, Utilities {
      *
      */
     function penaltyCounterDelta(uint256 _genitoPrincipal) public returns (uint256){
-        // uint maxOrder = getMaxOrder(_genitoPrincipal);
-        // uint underOrders;
-        // for(uint i = 0; i < minerOrders.length; i++) {
-
-        // }
+        uint maxOrder = getMaxOrder();
+        uint minerOrder = getMinerOrder(_genitoPrincipal);
+        uint underOrders;
+        uint totalOrders;
+        for(uint i = 0; i <= minerOrder; i++) {
+            underOrders += minerOrders[i];
+        }
+        for(uint j = 0; j < minerOrders.length; j++){
+            totalOrders += minerOrders[j];
+        }
     }
 
     /**
      * based on reservedSupply. 
      */
-    function addMinerOrder(uint256 _genitoPrincipal) public returns (uint order){
+    function getMinerOrder(uint256 _genitoPrincipal) public view returns (uint order){
         bool flag;
-        uint maxOrder = getMaxOrder(_genitoPrincipal);
+        uint maxOrder = getMaxOrder();
         for(uint i = 0; i <= maxOrder && !flag; i++) {
             if(_genitoPrincipal / (10**i) < 10) {
                 flag = true;
                 order = i;
             }
         }
-        minerOrders[order]++;
     }
 
-    function getMaxOrder(uint _amount) public view returns (uint256 maxOrder) {
+    function getMaxOrder() public view returns (uint256 maxOrder) {
         bool flag;
         uint reservedSupply = _reservedSupply();
         for(uint i = 0; !flag; i++) {
@@ -648,7 +652,6 @@ contract Genius is ERC20, Utilities {
             }
         }
     }
-
 
     function _minerTotalPPS(
         uint256 startDay,

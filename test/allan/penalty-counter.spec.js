@@ -36,14 +36,12 @@ describe("genius.sol - penalty counter", async () => {
     });
 
     it("getMaxOrder", async () => {
-      console.log("max order: ", await genius.getMaxOrder());
+      expect(await genius.getMaxOrder()).to.equal("20");
     });
 
     it("minerRank", async () => {
       
-
-      console.log("order: ", await genius.addMinerOrder(1000000000000));
-      expect(await genius.minerOrders(12)).to.equal("1");
+      expect(await genius.getMinerOrder(1000000000000)).to.equal("12");
     });
 
   });
