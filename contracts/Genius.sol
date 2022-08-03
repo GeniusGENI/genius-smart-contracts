@@ -181,6 +181,7 @@ contract Genius is ERC20, Utilities {
         // THIS SHOULD BE INTERNAL, PUBLIC FOR TESTING
         currentGeniusDay = _currentGeniusDay();
         uint256 localGeniusDay = geniusDay; // we keep track of this to save gas
+        
         if (currentGeniusDay > localGeniusDay) {
             uint256 iterCount;
             if (
@@ -547,7 +548,7 @@ contract Genius is ERC20, Utilities {
 
         uint256 daysServed = promiseEndDay - miner.startDay;
 
-        daysServed = daysServed <= currentGeniusDay
+        daysServed = daysServed < currentGeniusDay
             ? daysServed
             : currentGeniusDay;
 
@@ -572,6 +573,7 @@ contract Genius is ERC20, Utilities {
                 auctionHouse.removeAuctionFromPool(owner, minerIndex);
             }
         }
+
         uint256 minerPPS = _minerTotalPPS(
             miner.startDay,
             daysServed,
@@ -648,7 +650,10 @@ contract Genius is ERC20, Utilities {
             );
         }
 
-        uint256 payoutPenalties = _penaltyRedistribution(penalties);
+        /** @notice penalties is 12 dec throughout this entire function  
+            @notice payoutPenalties is in 9 dec
+        */
+        uint256 payoutPenalties = _penaltyRedistribution(penalties / 1000);
 
         if (payoutPenalties > miner.principal) {
             // update shares
@@ -676,8 +681,7 @@ contract Genius is ERC20, Utilities {
         uint256 totalPPS;
 
         while (iDay < miningStopped) {
-            uint256 index;
-            // algo
+            /*
             if (iDay % 1000 == 0 && iDay + 999 < miningStopped) {
                 // read 1000 day summary
                 index = iDay / 1000;
@@ -703,16 +707,17 @@ contract Genius is ERC20, Utilities {
                     iDay += 100;
                 }
             } else {
-                GeniusDaySummaryStore memory summary = geniusDaySummaryStore[
-                    iDay
-                ];
-                totalPPS += _extractPPS(iDay, summary, policy);
-                iDay += 1;
-            }
+            */
+            GeniusDaySummaryStore memory summary = geniusDaySummaryStore[
+                iDay
+            ];
+            totalPPS += _extractPPS(iDay, summary, policy);
+            iDay += 1;
         }
         return totalPPS * 1000;
     }
 
+    // TODO test math
     function _extractPPS(
         uint256 iDay,
         GeniusDaySummaryStore memory summary,
@@ -737,7 +742,7 @@ contract Genius is ERC20, Utilities {
                     ? sharesRatio
                     : PHI_NPOW_3;
 
-                uint256 totalSimplePayout = cap * (summary.newInflation);
+                uint256 totalSimplePayout = cap * summary.newInflation / PHI_PRECISION;
                 return totalSimplePayout / summary.simpleShares;
             }
         }
@@ -752,16 +757,17 @@ contract Genius is ERC20, Utilities {
         return totalAdvPayout / dayAdvPayout;
     }
 
+    /** @notice genius precision */
     function _endMinerPayout(
         uint256 principal,
         uint256 rewardShares,
         uint256 penalties
     ) internal pure returns (uint256) {
-        int256 payout = int256(principal) +
+        int256 payout = int256(principal * 1000) +
             int256(rewardShares) -
             int256(penalties);
 
-        return payout > 0 ? uint256(payout) : 0;
+        return payout > 0 ? uint256(payout / 1000) : 0;
     }
 
     function _updateShareRate(uint256 payout, uint256 promiseDays)
@@ -804,7 +810,7 @@ contract Genius is ERC20, Utilities {
 
     /** @notice PHI PRECISION return value */
     function _penaltyMultiplier(uint256 minerPenaltyDelta)
-        internal
+        public
         view
         returns (uint256)
     {
@@ -814,15 +820,15 @@ contract Genius is ERC20, Utilities {
         return max > 0 ? uint256(max) : 0;
     }
 
-    function _blackOutPeriod(uint256 penaltyMultiplier)
+    function _blackOutPeriod(uint256 penaltyMultilpier)
         internal
         pure
         returns (uint256)
     {
         uint256 phiDiv10 = PHI_PRECISION / 10;
 
-        uint256 min = (penaltyMultilpier) /
-            (phiDiv10 * PHI_NPOW_35);
+        uint256 min = (penaltyMultilpier * PHI_PRECISION) /
+            (PHI_POW_35 * 10);
 
         min = PHI_NPOW_2 > min ? min : PHI_NPOW_2;
 
@@ -850,8 +856,7 @@ contract Genius is ERC20, Utilities {
             (penaltyMultplier *
                 promiseDays *
                 rewards *
-                daysServed *
-                PHI_PRECISION) / PHI;
+                daysServed) / PHI;
     }
 
     function _lateEndPenalties(
@@ -865,12 +870,12 @@ contract Genius is ERC20, Utilities {
         if (!policy) {
             // ciel -> ((a + m - 1) / m) * m
             uint256 ciel = ((principal * PHI * 100) / (7 * PHI_PRECISION));
-            ciel = ((ciel + 1) - 1) * 1;
+            ciel = ((ciel + 1000000000) - 1000000000) * 1000000000;
             minerLateFee = principal > ciel ? ciel : principal;
         } else {
             uint256 ciel = ((principal * PHI_POW_2 * 100) /
                 (7 * PHI_PRECISION));
-            ciel = ((ciel + 1) - 1) * 1;
+            ciel = ((ciel + 1000000000) - 1000000000) * 1000000000;
             minerLateFee = principal > ciel ? ciel : principal;
         }
 
@@ -878,7 +883,7 @@ contract Genius is ERC20, Utilities {
 
         uint256 m = max > 0 ? uint256(max) * minerLateFee : 0;
 
-        return principal > m ? m : principal;
+        return principal > m ? m * 1000 : principal * 1000;
     }
 
     function _blackOutDays(uint256 promiseDays, uint256 blackOutPeriod)
@@ -886,9 +891,8 @@ contract Genius is ERC20, Utilities {
         pure
         returns (uint256)
     {
-        uint256 blackOutPeriodUnPrecisioned = blackOutPeriod / PHI_PRECISION;
 
-        int256 max = int256(promiseDays * blackOutPeriodUnPrecisioned) - 1;
+        int256 max = int256(promiseDays * blackOutPeriod / PHI_PRECISION) - 1;
 
         return max > 0 ? uint256(max) : 0;
     }
@@ -905,14 +909,14 @@ contract Genius is ERC20, Utilities {
 
         if (!policy) {
             uint256 ciel = (principal * PHI * 100) / (7 * PHI_PRECISION);
-            ciel = ((ciel + 1) - 1) * 1;
+            ciel = ((ciel + 1000000000) - 1000000000) * 1000000000;
             min = ciel > principal ? principal : ciel;
         } else {
             uint256 ciel = (principal * PHI_POW_2 * 100) / (7 * PHI_PRECISION);
-            ciel = ((ciel + 1) - 1) * 1;
+            ciel = ((ciel + 1000000000) - 1000000000) * 1000000000;
             min = ciel > principal ? principal : ciel;
         }
-        return penalties - (lateDays * min);
+        return (penalties / 1000) - (lateDays * min);
     }
 
     function proofOfExodus() public {

@@ -1,6 +1,7 @@
 const hre = require("hardhat");
 
 async function main() {
+  const key = process.env.publicKey
   // Hardhat always runs the compile task when running scripts with its command
   // line interface.
   //
@@ -10,11 +11,16 @@ async function main() {
 
   // We get the contract to deploy
   const Genius = await hre.ethers.getContractFactory("Genius");
-  const genius = await Genius.deploy('0xEA5A52f732BE2eCD218224f896431660FBa8512D', '0xEA5A52f732BE2eCD218224f896431660FBa8512D', '0x4410E268322fa910E8037B51fBE357A76C5083AA');
-
+  const genius = await Genius.deploy(key, key, '0x4410E268322fa910E8037B51fBE357A76C5083AA');
   await genius.deployed();
 
+  let AuctionHouse = await hre.ethers.getContractFactory("GeniusAuctionHouse")
+  AuctionHouse = await AuctionHouse.deploy(genius.address)
+
+  await genius.setAuctionContract(AuctionHouse.address)
+
   console.log("Genius deployed to:", genius.address);
+  console.log("Auction House deployed to:", AuctionHouse.address);
 }
 
 // We recommend this pattern to be able to use async/await everywhere
