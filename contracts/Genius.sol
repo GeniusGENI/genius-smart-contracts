@@ -80,7 +80,7 @@ contract Genius is ERC20, Utilities {
         penaltyCounter += penaltyAmount;
         burnedSupply = burnedSupply + burnAmount - sellerAmount;
 
-        incPenaltyCounter();
+        // incPenaltyCounter(burnAmount); TODO Jose, heads up, transfer of ownership does not change penalty counter, the very first bid on an auction is what changes the counter.
 
         _mint(prevOwner, sellerAmount);
     }
@@ -619,7 +619,7 @@ contract Genius is ERC20, Utilities {
                 );
             }
 
-            incPenaltyCounter();
+            penaltyCounter += penaltyCounterDelta(miner.principal);
         } else if (currentGeniusDay >= promiseEndDay + 7) {
             penalties = _lateEndPenalties(
                 miner.principal,
@@ -661,12 +661,66 @@ contract Genius is ERC20, Utilities {
         }
     }
 
-    function incPenaltyCounter() public {
-        require(
-            msg.sender == address(this) || msg.sender == auctionAddress,
-            "Unauthorized"
-        );
-        penaltyCounter += 1;
+    /**
+     *
+     */
+    function penaltyCounterDelta(uint256 _genitoPrincipal) public view returns (uint256 penaltyCounter){
+        uint minerOrder = getMinerOrder(_genitoPrincipal);
+        uint underOrders;
+        uint totalOrders;
+        uint percentile;
+        for(uint i = 0; i <= minerOrder; i++) {
+            underOrders += minerOrders[i];
+        }
+        for(uint j = 0; j < minerOrders.length; j++){
+            totalOrders += minerOrders[j];
+        }
+            percentile = (underOrders * 1000000000000) / totalOrders;
+            percentile = 1000000000000 - (1000000000000 - percentile);
+        
+        if(percentile > 950000000000) {
+            penaltyCounter = 2000000000000;
+        } else if (percentile > 50000000000 && percentile <= 200000000000) {
+            penaltyCounter = 750000000000;
+        } else if (percentile > 200000000000 && percentile <= 400000000000) {
+            penaltyCounter = 850000000000;
+        } else if (percentile > 400000000000 && percentile <= 600000000000) {
+            penaltyCounter = 950000000000;
+        } else if (percentile > 600000000000 && percentile <= 800000000000) {
+            penaltyCounter = 1050000000000;
+        } else if (percentile > 800000000000 && percentile <= 950000000000) {
+            penaltyCounter = 1250000000000;
+        } else {
+            penaltyCounter = 250000000000;
+        }
+
+        //just for beta deployment
+        penaltyCounter = 1;
+    }
+
+    /**
+     * based on reservedSupply. 
+     */
+    function getMinerOrder(uint256 _genitoPrincipal) public view returns (uint order){
+        bool flag;
+        uint maxOrder = getMaxOrder();
+        for(uint i = 0; i <= maxOrder && !flag; i++) {
+            if(_genitoPrincipal / (10**i) < 10) {
+                flag = true;
+                order = i;
+            }
+        }
+    }
+
+    function getMaxOrder() public view returns (uint256 maxOrder) {
+        bool flag;
+        uint reservedSupply = _reservedSupply();    
+        for(uint i = 0; !flag; i++) {
+            if(reservedSupply / (10**i) < 10) {
+                flag = true;
+                maxOrder = i;
+            }
+        }
     }
 
     function _minerTotalPPS(
@@ -972,14 +1026,17 @@ contract Genius is ERC20, Utilities {
         pure
         returns (uint256 cappedSizeBonus)
     {
-        uint256 genitosPhi = ((PHI / 10) * 1000000000000000000);
-        cappedSizeBonus = (_genitoPrincipal * PHI_PRECISION) <= genitosPhi
-            ? (_genitoPrincipal * PHI_PRECISION)
-            : genitosPhi;
-        cappedSizeBonus =
-            (_genitoPrincipal * cappedSizeBonus) /
-            1000000000000000000 /
-            PHI_PRECISION;
+
+        // we divide by PHI precision later because if we do it now, solidity turns PHI into 1
+        uint256 genitosPhi = (
+            PHI / 10 * 1000000000000000000
+        );
+        // we are upscaling genito principal to compare accurately with the raw PHI number
+        // MIN(Genitos, φ/10 * 10^18)
+        cappedSizeBonus = (_genitoPrincipal * PHI_PRECISION) <= genitosPhi ? (_genitoPrincipal * PHI_PRECISION) : genitosPhi;
+        // genitoSizeBonus = Genitos * MIN(Genitos, φ/10 * 10^18) / 10^18 / PHI_PRECISION (from previous upscaling)
+        cappedSizeBonus = (_genitoPrincipal * cappedSizeBonus) / 1000000000000000000 / PHI_PRECISION;
+
     }
 
     /**
