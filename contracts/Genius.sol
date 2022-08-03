@@ -681,8 +681,7 @@ contract Genius is ERC20, Utilities {
         uint256 totalPPS;
 
         while (iDay < miningStopped) {
-            uint256 index;
-            // algo
+            /*
             if (iDay % 1000 == 0 && iDay + 999 < miningStopped) {
                 // read 1000 day summary
                 index = iDay / 1000;
@@ -708,16 +707,17 @@ contract Genius is ERC20, Utilities {
                     iDay += 100;
                 }
             } else {
-                GeniusDaySummaryStore memory summary = geniusDaySummaryStore[
-                    iDay
-                ];
-                totalPPS += _extractPPS(iDay, summary, policy);
-                iDay += 1;
-            }
+            */
+            GeniusDaySummaryStore memory summary = geniusDaySummaryStore[
+                iDay
+            ];
+            totalPPS += _extractPPS(iDay, summary, policy);
+            iDay += 1;
         }
         return totalPPS * 1000;
     }
 
+    // TODO test math
     function _extractPPS(
         uint256 iDay,
         GeniusDaySummaryStore memory summary,
@@ -742,7 +742,7 @@ contract Genius is ERC20, Utilities {
                     ? sharesRatio
                     : PHI_NPOW_3;
 
-                uint256 totalSimplePayout = cap * (summary.newInflation);
+                uint256 totalSimplePayout = cap * summary.newInflation / PHI_PRECISION;
                 return totalSimplePayout / summary.simpleShares;
             }
         }
