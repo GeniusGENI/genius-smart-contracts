@@ -55,6 +55,8 @@ contract Utilities {
     uint256 internal constant PHI_NPOW_5 = 90169943749474241022;
     // PHI^2 = 2.6180339887498948482045868343656381177203091798058
     uint256 internal constant PHI_POW_2 = 2618033988749894848204;
+    // PHI^3.5 = 5.3883617040570534648963845568983923341930682411958
+    uint256 internal constant PHI_POW_35 = 5388361704057053280792;
     // PHI^PHI = 2.1784575679375991473725457028712458518070433016933
     uint256 internal constant PHI_POW_PHI = 2178457567937599147372;
     // PHI*(10^-1) = 0.16180339887498948482045868343656381177203091798058
@@ -71,8 +73,8 @@ contract Utilities {
     // use: https://www.unixtimestamp.com/
     //
     // TODO make constant for deployment
-    // July 29th 2022 00:00:00 UTC
-    uint256 public LAUNCH_TIMESTAMP = 1659067200;
+    // July 29th 2022 00:00:00 UTC 1659067200
+    uint256 public LAUNCH_TIMESTAMP = 1659423678;
 
     uint256 internal constant INITIAL_SHARE_RATE = 2618033988749;
 
@@ -94,7 +96,7 @@ contract Utilities {
 
     // TODO DELETE FOR DEPLOYMENT
     // This will signal that we are in a special "BETA" mode.
-    bool BETA_MODE = true;
+    bool BETA_MODE = false;
 
     /* ~ Variables ~ */
     uint256 public geniusDay;
@@ -115,6 +117,8 @@ contract Utilities {
     // TODO daily penalties are a calculated value depending on the miner.
     uint256 public dailyPenalties;
     uint256 public shareRate = INITIAL_SHARE_RATE;
+
+    address public treasuryAddress;
 
     address public auctionAddress;
     IGeniusAuction auctionHouse;

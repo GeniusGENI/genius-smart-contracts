@@ -4,7 +4,10 @@ require("hardhat-contract-sizer");
 require("hardhat-gas-reporter");
 require('dotenv').config();
 const privKey = process.env.privatekey;
-const url = process.env.ropsten;
+const ropsten = process.env.ropsten;
+const tbsc = process.env.tbsc;
+const tpls = process.env.tpls;
+
 // You need to export an object to set up your config
 // Go to https://hardhat.org/config/ to learn more
 
@@ -42,7 +45,15 @@ module.exports = {
       blockGasLimit: 352450000
     },
     ropsten: {
-      url: url,
+      url: ropsten,
+      accounts: [privKey]
+    },
+    tbsc: {
+      url:  tbsc,
+      accounts: [privKey]
+    },
+    tpls: {
+      url: tpls,
       accounts: [privKey]
     }
   },

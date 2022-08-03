@@ -106,46 +106,46 @@ describe("newGeniusMiner function tests", async () => {
   //     await expect(genius.releaseShares(alice.address, 1)).to.be.revertedWith("e:releaseShares:notEnoughDays");
   //   });
 
-    // it("Should run for simple miner after 433 days after promise end day, but not for advanced miner", async () => {
-    //   expect(formatGenius(await genius._genitoSizeBonus(ethers.utils.parseUnits((100000).toString(), 9)))).to.equal(10);
+  // it("Should run for simple miner after 433 days after promise end day, but not for advanced miner", async () => {
+  //   expect(formatGenius(await genius._genitoSizeBonus(ethers.utils.parseUnits((100000).toString(), 9)))).to.equal(10);
 
-    //   expect(
-    //     formatGenius(
-    //       await genius._promiseDayBonus(
-    //         ethers.utils.parseUnits((32132).toString(), 9),
-    //         500
-    //       )
-    //     )
-    //   ).to.equal(11012.271978021);
+  //   expect(
+  //     formatGenius(
+  //       await genius._promiseDayBonus(
+  //         ethers.utils.parseUnits((32132).toString(), 9),
+  //         500
+  //       )
+  //     )
+  //   ).to.equal(11012.271978021);
 
-    //   expect(
-    //     formatGenius(
-    //       await genius._promiseDayBonus(
-    //         ethers.utils.parseUnits((2095172).toString(), 9),
-    //         300
-    //       )
-    //     )
-    //   ).to.equal(430258.535714285);
-    // });
+  //   expect(
+  //     formatGenius(
+  //       await genius._promiseDayBonus(
+  //         ethers.utils.parseUnits((2095172).toString(), 9),
+  //         300
+  //       )
+  //     )
+  //   ).to.equal(430258.535714285);
+  // });
 
-    // it("Should calculate reward shares correctly", async () => {
-    //   expect(
-    //     formatGenius(
-    //       await genius._calculateRewardShares(
-    //         ethers.utils.parseUnits((100000).toString(), 9),
-    //         500
-    //       )
-    //     )
-    //   ).to.equal(51.291151527);
-    //   expect(
-    //     formatGenius(
-    //       await genius._calculateRewardShares(
-    //         ethers.utils.parseUnits((2095172).toString(), 9),
-    //         300
-    //       )
-    //     )
-    //   ).to.equal(966.305362075);
-    // });
+  // it("Should calculate reward shares correctly", async () => {
+  //   expect(
+  //     formatGenius(
+  //       await genius._calculateRewardShares(
+  //         ethers.utils.parseUnits((100000).toString(), 9),
+  //         500
+  //       )
+  //     )
+  //   ).to.equal(51.291151527);
+  //   expect(
+  //     formatGenius(
+  //       await genius._calculateRewardShares(
+  //         ethers.utils.parseUnits((2095172).toString(), 9),
+  //         300
+  //       )
+  //     )
+  //   ).to.equal(966.305362075);
+  // });
 
   it("Should create and store the new miner correctly", async () => {
     await genius.transferToTest(alice.address, 100000000000000);
@@ -214,13 +214,11 @@ describe("newGeniusMiner function tests", async () => {
   //   });
 
   it("calculateRewardShares", async () => {
-
     let rewardShares = await genius._calculateRewardShares(
       ethers.utils.parseUnits((5000000).toString(), 9),
       90
     );
 
     console.log("rewardShares: ", rewardShares);
-
   });
 });
