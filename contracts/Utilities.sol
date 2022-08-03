@@ -112,6 +112,8 @@ contract Utilities {
     uint256 public advSharesNext;
 
     uint256 public penaltyCounter;
+    //this is the array to store miner principals order of magnitudes
+    uint256[21] public minerOrders;
     // TODO daily penalties are a calculated value depending on the miner.
     uint256 public dailyPenalties;
     uint256 public shareRate = INITIAL_SHARE_RATE;
