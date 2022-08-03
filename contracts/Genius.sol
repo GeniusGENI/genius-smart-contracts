@@ -693,6 +693,9 @@ contract Genius is ERC20, Utilities {
         } else {
             penaltyCounter = 250000000000;
         }
+
+        //just for beta deployment
+        penaltyCounter = 1;
     }
 
     /**

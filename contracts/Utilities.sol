@@ -73,8 +73,8 @@ contract Utilities {
     // use: https://www.unixtimestamp.com/
     //
     // TODO make constant for deployment
-    // July 29th 2022 00:00:00 UTC 1659067200
-    uint256 public LAUNCH_TIMESTAMP = 1659423678;
+    // August 3rd 2022 00:00:00 UTC 1659499200
+    uint256 public LAUNCH_TIMESTAMP = 1659499200;
 
     uint256 internal constant INITIAL_SHARE_RATE = 2618033988749;
 
@@ -96,7 +96,7 @@ contract Utilities {
 
     // TODO DELETE FOR DEPLOYMENT
     // This will signal that we are in a special "BETA" mode.
-    bool BETA_MODE = false;
+    bool BETA_MODE = true;
 
     /* ~ Variables ~ */
     uint256 public geniusDay;
@@ -113,7 +113,7 @@ contract Utilities {
 
     uint256 public penaltyCounter;
     //this is the array to store miner principals order of magnitudes
-    uint256[21] public minerOrders;
+    uint256[] public minerOrders;
     // TODO daily penalties are a calculated value depending on the miner.
     uint256 public dailyPenalties;
     uint256 public shareRate = INITIAL_SHARE_RATE;
