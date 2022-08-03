@@ -615,16 +615,34 @@ contract Genius is ERC20, Utilities {
     /**
      *
      */
-    function penaltyCounterDelta(uint256 _genitoPrincipal) public returns (uint256){
-        uint maxOrder = getMaxOrder();
+    function penaltyCounterDelta(uint256 _genitoPrincipal) public view returns (uint256 penaltyCounter){
         uint minerOrder = getMinerOrder(_genitoPrincipal);
         uint underOrders;
         uint totalOrders;
+        uint percentile;
         for(uint i = 0; i <= minerOrder; i++) {
             underOrders += minerOrders[i];
         }
         for(uint j = 0; j < minerOrders.length; j++){
             totalOrders += minerOrders[j];
+        }
+            percentile = (underOrders * 1000000000000) / totalOrders;
+            percentile = 1000000000000 - (1000000000000 - percentile);
+        
+        if(percentile > 950000000000) {
+            penaltyCounter = 2000000000000;
+        } else if (percentile > 50000000000 && percentile <= 200000000000) {
+            penaltyCounter = 750000000000;
+        } else if (percentile > 200000000000 && percentile <= 400000000000) {
+            penaltyCounter = 850000000000;
+        } else if (percentile > 400000000000 && percentile <= 600000000000) {
+            penaltyCounter = 950000000000;
+        } else if (percentile > 600000000000 && percentile <= 800000000000) {
+            penaltyCounter = 1050000000000;
+        } else if (percentile > 800000000000 && percentile <= 950000000000) {
+            penaltyCounter = 1250000000000;
+        } else {
+            penaltyCounter = 250000000000;
         }
     }
 
@@ -644,7 +662,7 @@ contract Genius is ERC20, Utilities {
 
     function getMaxOrder() public view returns (uint256 maxOrder) {
         bool flag;
-        uint reservedSupply = _reservedSupply();
+        uint reservedSupply = _reservedSupply();    
         for(uint i = 0; !flag; i++) {
             if(reservedSupply / (10**i) < 10) {
                 flag = true;
