@@ -17,6 +17,7 @@ interface IGenius {
     ) external returns (uint256);
 
     function burn(address owner, uint256 amount) external;
+
     function getGeniusMiner(address user, uint256 miner)
         external
         returns (IMiner.Miner memory);
@@ -180,7 +181,11 @@ contract Treasury {
 
         if (col.settledGenitos >= col.issuedGenitos) return (0, 0);
 
-        return (IERC20(token).balanceOf(address(this)) / ((col.issuedGenitos - col.settledGenitos) * col.dec / 10 ** 9), col.dec);
+        return (
+            IERC20(token).balanceOf(address(this)) /
+                (((col.issuedGenitos - col.settledGenitos) * col.dec) / 10**9),
+            col.dec
+        );
     }
 
     function issueGeniusDebt(
