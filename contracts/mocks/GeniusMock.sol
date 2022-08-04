@@ -112,11 +112,14 @@ contract GeniusMock is Utilities {
         return max > 0 ? uint256(max) : 0;
     }
 
-    function _blackoutTest(uint256 penaltyMultilpier) public pure returns (uint256){
+    function _blackoutTest(uint256 penaltyMultilpier)
+        public
+        pure
+        returns (uint256)
+    {
         uint256 phiDiv10 = PHI_PRECISION / 10;
 
-        uint256 min = (penaltyMultilpier) /
-            (PHI_NPOW_35 * 10);
+        uint256 min = (penaltyMultilpier) / (PHI_NPOW_35 * 10);
 
         //min = PHI_NPOW_2 > min ? min : PHI_NPOW_2;
 
@@ -130,8 +133,7 @@ contract GeniusMock is Utilities {
     {
         uint256 phiDiv10 = PHI_PRECISION / 10;
 
-        uint256 min = (penaltyMultilpier * PHI_PRECISION) /
-            (PHI_POW_35 * 10);
+        uint256 min = (penaltyMultilpier * PHI_PRECISION) / (PHI_POW_35 * 10);
 
         min = PHI_NPOW_2 > min ? min : PHI_NPOW_2;
 
@@ -143,8 +145,7 @@ contract GeniusMock is Utilities {
         pure
         returns (uint256)
     {
-
-        int256 max = int256(promiseDays * blackOutPeriod / PHI_PRECISION) - 1;
+        int256 max = int256((promiseDays * blackOutPeriod) / PHI_PRECISION) - 1;
 
         return max > 0 ? uint256(max) : 0;
     }
@@ -169,5 +170,4 @@ contract GeniusMock is Utilities {
             return (block.timestamp - LAUNCH_TIMESTAMP) / 1 days;
         }
     }
-    
 }
