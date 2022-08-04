@@ -74,37 +74,21 @@ describe("End Miner", function () {
         genius.endMiner(deployer.address, 0, false)
       ).to.be.revertedWith("Blackout Days");
     });
+    it("Should end simple miner on time", async () => {
+      await genius.newGeniusMiner(parse("1000", 9), false, 1);
 
-  /* sub function tests need to go elsewhere with the mock contract
-  it("_penaltyMultiplier, _blackOutPeriod, _blackOutDays", async () => {
-    await genius.newGeniusMiner(parse(1_000, 9), true, 90);
+      await network.provider.send("evm_increaseTime", [1 * 86400]);
+      await network.provider.send("evm_mine");
 
-    const miner = await genius.getGeniusMiner(deployer.address, 0);
+      await genius.endMiner(deployer.address, 0, false);
+    })
 
-    for await (const data of penaltyCounters) {
-      await genius.setPenalty(data.penalty);
-      await genius.setMinerPenaltyData(
-        deployer.address,
-        0,
-        data.minerPenaltyDelta
-      );
+    it("Should end simple miner late", async () => {
+      await genius.newGeniusMiner(parse("1000", 9), false, 1);
 
-      const miner = await genius.getGeniusMiner(deployer.address, 0);
-      expect(Number(miner.penaltyDelta)).to.equal(data.minerPenaltyDelta);
-      expect(await genius.penaltyCounter()).to.equal(data.penalty);
+      await network.provider.send("evm_increaseTime", [9 * 86400]);
+      await network.provider.send("evm_mine");
 
-      expect(
-        format(
-          await genius._penaltyMultiplier(miner.penaltyDelta),
-          9
-        ).toFixed(6)
-      ).to.be.equal(Number(data.output).toFixed(6));
-
-      /*
-      expect(format(await genius._blackOutPeriod(await genius._penaltyMultiplier(miner.penaltyDelta)), 9)).to.equal(
-        data.blackoutPeriod
-      );
-    }
-  });
-  */
+      await genius.endMiner(deployer.address, 0, false);
+    })
 });

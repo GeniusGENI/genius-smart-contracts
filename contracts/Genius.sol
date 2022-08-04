@@ -6,6 +6,7 @@ import "@openzeppelin/contracts/token/ERC20/ERC20.sol";
 import "@openzeppelin/contracts/utils/cryptography/MerkleProof.sol";
 import "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import "./Utilities.sol";
+import "hardhat/console.sol";
 
 contract Genius is ERC20, Utilities {
     constructor(
@@ -123,7 +124,9 @@ contract Genius is ERC20, Utilities {
         dailyPenalties += earnedPenalties;
         uint256 amountToBurn = (amount * PHI_NPOW_3) / PHI_PRECISION;
         dailyPenalties += earnedPenalties;
-        _mint(oaBeneficiary, amount - earnedPenalties - amountToBurn);
+        uint256 totalAmountSub = earnedPenalties + amountToBurn;
+        if (amount > totalAmountSub)
+            _mint(oaBeneficiary, amount - totalAmountSub);
         burnedSupply -= (amount - earnedPenalties - amountToBurn);
     }
 
@@ -181,7 +184,7 @@ contract Genius is ERC20, Utilities {
         // THIS SHOULD BE INTERNAL, PUBLIC FOR TESTING
         currentGeniusDay = _currentGeniusDay();
         uint256 localGeniusDay = geniusDay; // we keep track of this to save gas
-        
+
         if (currentGeniusDay > localGeniusDay) {
             uint256 iterCount;
             if (
@@ -539,18 +542,23 @@ contract Genius is ERC20, Utilities {
         bool benevolence
     ) public {
         require(owner == msg.sender, "Unauthorized");
+
         Miner storage miner = minerStore[owner][minerIndex];
+
+        console.log("miner start day:", miner.startDay);
 
         uint256 promiseEndDay = miner.startDay + miner.promiseDays;
 
         uint256 currentGeniusDay = _currentGeniusDay();
         require(currentGeniusDay > 0, "Too Soon");
 
-        uint256 daysServed = promiseEndDay - miner.startDay;
+        uint256 daysServed = promiseEndDay;
 
         daysServed = daysServed < currentGeniusDay
             ? daysServed
             : currentGeniusDay;
+
+        daysServed = daysServed - miner.startDay;
 
         GeniusDaySummaryStore memory summary = geniusDaySummaryStore[
             currentGeniusDay
@@ -586,6 +594,8 @@ contract Genius is ERC20, Utilities {
 
         uint256 penalties;
 
+        console.log(daysServed, miner.promiseDays);
+        console.log(currentGeniusDay, promiseEndDay + 7);
         if (daysServed < miner.promiseDays) {
             if (!miner.policy) {
                 // simple
@@ -619,7 +629,8 @@ contract Genius is ERC20, Utilities {
                 );
             }
 
-            penaltyCounter += penaltyCounterDelta(miner.principal);
+        // TODO: bring it back... penaltyCounter += penaltyCounterDelta(miner.principal);
+        penaltyCounter += 1;
         } else if (currentGeniusDay >= promiseEndDay + 7) {
             penalties = _lateEndPenalties(
                 miner.principal,
@@ -627,6 +638,8 @@ contract Genius is ERC20, Utilities {
                 currentGeniusDay,
                 promiseEndDay
             );
+            console.log("penalties", penalties);
+
         }
 
         uint256 payout = _endMinerPayout(
@@ -664,21 +677,26 @@ contract Genius is ERC20, Utilities {
     /**
      *
      */
-    function penaltyCounterDelta(uint256 _genitoPrincipal) public view returns (uint256 penaltyCounter){
-        uint minerOrder = getMinerOrder(_genitoPrincipal);
-        uint underOrders;
-        uint totalOrders;
-        uint percentile;
-        for(uint i = 0; i <= minerOrder; i++) {
+    function penaltyCounterDelta(uint256 _genitoPrincipal)
+        public
+        view
+        returns (uint256 penaltyCounter)
+    {
+        uint256 minerOrder = getMinerOrder(_genitoPrincipal);
+        uint256 underOrders;
+        uint256 totalOrders;
+        uint256 percentile;
+        console.log("miner order", minerOrder);
+        for (uint256 i = 0; i <= minerOrder; i++) {
             underOrders += minerOrders[i];
         }
-        for(uint j = 0; j < minerOrders.length; j++){
+        for (uint256 j = 0; j < minerOrders.length; j++) {
             totalOrders += minerOrders[j];
         }
-            percentile = (underOrders * 1000000000000) / totalOrders;
-            percentile = 1000000000000 - (1000000000000 - percentile);
-        
-        if(percentile > 950000000000) {
+        percentile = (underOrders * 1000000000000) / totalOrders;
+        percentile = 1000000000000 - (1000000000000 - percentile);
+
+        if (percentile > 950000000000) {
             penaltyCounter = 2000000000000;
         } else if (percentile > 50000000000 && percentile <= 200000000000) {
             penaltyCounter = 750000000000;
@@ -699,13 +717,17 @@ contract Genius is ERC20, Utilities {
     }
 
     /**
-     * based on reservedSupply. 
+     * based on reservedSupply.
      */
-    function getMinerOrder(uint256 _genitoPrincipal) public view returns (uint order){
+    function getMinerOrder(uint256 _genitoPrincipal)
+        public
+        view
+        returns (uint256 order)
+    {
         bool flag;
-        uint maxOrder = getMaxOrder();
-        for(uint i = 0; i <= maxOrder && !flag; i++) {
-            if(_genitoPrincipal / (10**i) < 10) {
+        uint256 maxOrder = getMaxOrder();
+        for (uint256 i = 0; i <= maxOrder && !flag; i++) {
+            if (_genitoPrincipal / (10**i) < 10) {
                 flag = true;
                 order = i;
             }
@@ -714,9 +736,9 @@ contract Genius is ERC20, Utilities {
 
     function getMaxOrder() public view returns (uint256 maxOrder) {
         bool flag;
-        uint reservedSupply = _reservedSupply();    
-        for(uint i = 0; !flag; i++) {
-            if(reservedSupply / (10**i) < 10) {
+        uint256 reservedSupply = _reservedSupply();
+        for (uint256 i = 0; !flag; i++) {
+            if (reservedSupply / (10**i) < 10) {
                 flag = true;
                 maxOrder = i;
             }
@@ -762,9 +784,7 @@ contract Genius is ERC20, Utilities {
                 }
             } else {
             */
-            GeniusDaySummaryStore memory summary = geniusDaySummaryStore[
-                iDay
-            ];
+            GeniusDaySummaryStore memory summary = geniusDaySummaryStore[iDay];
             totalPPS += _extractPPS(iDay, summary, policy);
             iDay += 1;
         }
@@ -796,7 +816,8 @@ contract Genius is ERC20, Utilities {
                     ? sharesRatio
                     : PHI_NPOW_3;
 
-                uint256 totalSimplePayout = cap * summary.newInflation / PHI_PRECISION;
+                uint256 totalSimplePayout = (cap * summary.newInflation) /
+                    PHI_PRECISION;
                 return totalSimplePayout / summary.simpleShares;
             }
         }
@@ -881,8 +902,7 @@ contract Genius is ERC20, Utilities {
     {
         uint256 phiDiv10 = PHI_PRECISION / 10;
 
-        uint256 min = (penaltyMultilpier * PHI_PRECISION) /
-            (PHI_POW_35 * 10);
+        uint256 min = (penaltyMultilpier * PHI_PRECISION) / (PHI_POW_35 * 10);
 
         min = PHI_NPOW_2 > min ? min : PHI_NPOW_2;
 
@@ -906,11 +926,7 @@ contract Genius is ERC20, Utilities {
         uint256 daysServed,
         uint256 rewards
     ) internal pure returns (uint256) {
-        return
-            (penaltyMultplier *
-                promiseDays *
-                rewards *
-                daysServed) / PHI;
+        return (penaltyMultplier * promiseDays * rewards * daysServed) / PHI;
     }
 
     function _lateEndPenalties(
@@ -945,8 +961,7 @@ contract Genius is ERC20, Utilities {
         pure
         returns (uint256)
     {
-
-        int256 max = int256(promiseDays * blackOutPeriod / PHI_PRECISION) - 1;
+        int256 max = int256((promiseDays * blackOutPeriod) / PHI_PRECISION) - 1;
 
         return max > 0 ? uint256(max) : 0;
     }
@@ -1026,17 +1041,18 @@ contract Genius is ERC20, Utilities {
         pure
         returns (uint256 cappedSizeBonus)
     {
-
         // we divide by PHI precision later because if we do it now, solidity turns PHI into 1
-        uint256 genitosPhi = (
-            PHI / 10 * 1000000000000000000
-        );
+        uint256 genitosPhi = ((PHI / 10) * 1000000000000000000);
         // we are upscaling genito principal to compare accurately with the raw PHI number
         // MIN(Genitos, φ/10 * 10^18)
-        cappedSizeBonus = (_genitoPrincipal * PHI_PRECISION) <= genitosPhi ? (_genitoPrincipal * PHI_PRECISION) : genitosPhi;
+        cappedSizeBonus = (_genitoPrincipal * PHI_PRECISION) <= genitosPhi
+            ? (_genitoPrincipal * PHI_PRECISION)
+            : genitosPhi;
         // genitoSizeBonus = Genitos * MIN(Genitos, φ/10 * 10^18) / 10^18 / PHI_PRECISION (from previous upscaling)
-        cappedSizeBonus = (_genitoPrincipal * cappedSizeBonus) / 1000000000000000000 / PHI_PRECISION;
-
+        cappedSizeBonus =
+            (_genitoPrincipal * cappedSizeBonus) /
+            1000000000000000000 /
+            PHI_PRECISION;
     }
 
     /**

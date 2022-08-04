@@ -32,7 +32,6 @@ describe("genius.sol - penalty counter", async () => {
       genius = await (
         await ethers.getContractFactory("Genius")
       ).deploy(originPrivileged.address, origin.address, legacyGenius.address);
-
     });
 
     it("getMaxOrder", async () => {
@@ -40,9 +39,7 @@ describe("genius.sol - penalty counter", async () => {
     });
 
     it("minerRank", async () => {
-      
       expect(await genius.getMinerOrder(1000000000000)).to.equal("12");
     });
-
   });
 });

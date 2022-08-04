@@ -162,7 +162,7 @@ contract GeniusAuctionHouse {
                 auction.end = block.timestamp + 5 minutes;
         } else {
             /** @notice first bid */
-            _geniusContract.incPenaltyCounter();
+            // _geniusContract.incPenaltyCounter();
             auction.highestBid = auction.firstBid;
             auction.highestBidder = msg.sender;
             auction.end = block.timestamp + 1 days;
