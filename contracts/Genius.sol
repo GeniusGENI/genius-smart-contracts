@@ -6,7 +6,6 @@ import "@openzeppelin/contracts/token/ERC20/ERC20.sol";
 import "@openzeppelin/contracts/utils/cryptography/MerkleProof.sol";
 import "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import "./Utilities.sol";
-import "hardhat/console.sol";
 
 contract Genius is ERC20, Utilities {
     constructor(
@@ -325,8 +324,7 @@ contract Genius is ERC20, Utilities {
                 } else {
                     daySimplePayPerShare =
                         (daySimplePayout * (10**3)) /
-                        (geniusDaySummaryStore[j].simpleShares /
-                            (GENIUS_PRECISION * (10**3)));
+                        (geniusDaySummaryStore[j].simpleShares / (1000000000 * (10**3)));
                 }
                 if (dayAdvPayout == 0) {
                     dayAdvPayPerShare = 0;
@@ -334,7 +332,7 @@ contract Genius is ERC20, Utilities {
                     dayAdvPayPerShare =
                         (dayAdvPayout * (10**3)) /
                         (geniusDaySummaryStore[j].advShares /
-                            (GENIUS_PRECISION * (10**3)));
+                            (1000000000 * (10**3)));
                 }
 
                 totalInflation += geniusDaySummaryStore[j].newInflation;
@@ -556,8 +554,6 @@ contract Genius is ERC20, Utilities {
 
         Miner storage miner = minerStore[owner][minerIndex];
 
-        console.log("miner start day:", miner.startDay);
-
         uint256 promiseEndDay = miner.startDay + miner.promiseDays;
 
         uint256 currentGeniusDay = _currentGeniusDay();
@@ -605,8 +601,6 @@ contract Genius is ERC20, Utilities {
 
         uint256 penalties;
 
-        console.log(daysServed, miner.promiseDays);
-        console.log(currentGeniusDay, promiseEndDay + 7);
         if (daysServed < miner.promiseDays) {
             if (!miner.policy) {
                 // simple
@@ -649,7 +643,6 @@ contract Genius is ERC20, Utilities {
                 currentGeniusDay,
                 promiseEndDay
             );
-            console.log("penalties", penalties);
 
         }
 
@@ -697,7 +690,6 @@ contract Genius is ERC20, Utilities {
         uint256 underOrders;
         uint256 totalOrders;
         uint256 percentile;
-        console.log("miner order", minerOrder);
         for (uint256 i = 0; i <= minerOrder; i++) {
             underOrders += minerOrders[i];
         }
@@ -722,7 +714,6 @@ contract Genius is ERC20, Utilities {
         } else {
             penaltyCounter = 250000000000;
         }
-
         //just for beta deployment
         penaltyCounter = 1;
     }
@@ -1126,8 +1117,8 @@ contract Genius is ERC20, Utilities {
 
         // this should work as the 29.5 x 10 = 295 cancels out (?)
         multiplier =
-            ((10000 * GENIUS_PRECISION) * (295 - p)) /
-            (295 * GENIUS_PRECISION);
+            ((10000 * 1000000000) * (295 - p)) /
+            (295 * 1000000000);
     }
 
     function claimLostMintBonus() external {
@@ -1155,7 +1146,7 @@ contract Genius is ERC20, Utilities {
                 _legacyGenius +
                 summary.actualBurned -
                 summary.maxBurnableLegacy;
-            mintedGenius = legacyGenius / GENIUS_PRECISION;
+            mintedGenius = legacyGenius / 1000000000;
         }
 
         if (
@@ -1183,7 +1174,7 @@ contract Genius is ERC20, Utilities {
          */
         uint256 bonusLostForever = ((summary.bonusMultiplier - nextMultiplier) *
             (summary.maxBurnableLegacy - summary.actualBurned)) /
-            (GENIUS_PRECISION * 10);
+            (1000000000 * 10);
 
         oaLegacyGeniusMintableBalance += bonusLostForever;
 
@@ -1240,7 +1231,7 @@ contract Genius is ERC20, Utilities {
 
         uint256 geniusDay = _currentGeniusDay();
 
-        uint256 geniusPrincipal = _legacyGeni / GENIUS_PRECISION;
+        uint256 geniusPrincipal = _legacyGeni / 1000000000;
 
         uint256 geniusTotal = _updateMintSummary(
             geniusDay,
