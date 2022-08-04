@@ -630,7 +630,7 @@ contract Genius is ERC20, Utilities {
             }
 
         // TODO: bring it back... penaltyCounter += penaltyCounterDelta(miner.principal);
-
+        penaltyCounter += 1;
         } else if (currentGeniusDay >= promiseEndDay + 7) {
             penalties = _lateEndPenalties(
                 miner.principal,
