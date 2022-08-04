@@ -213,13 +213,13 @@ contract Genius is ERC20, Utilities {
                     }
 
                     if (localGeniusDay % 1000 == 0) {
-                        summaryReward = SUMMARY_REWARD * 4;
+                        summaryReward = 10000000000000 * 4;
                     } else if (localGeniusDay % 100 == 0) {
-                        summaryReward = SUMMARY_REWARD * 3;
+                        summaryReward = 10000000000000 * 3;
                     } else if (localGeniusDay % 10 == 0) {
-                        summaryReward = SUMMARY_REWARD * 2;
+                        summaryReward = 10000000000000 * 2;
                     } else {
-                        summaryReward = SUMMARY_REWARD;
+                        summaryReward = 10000000000000;
                     }
 
                     uint256 newInflation = (((totalSupply() + localBurnedSupply) * GENIUS_RATIO) /
@@ -246,7 +246,7 @@ contract Genius is ERC20, Utilities {
                             PHI_PRECISION; // TODO need to confirm this
                     }
                 } 
-                _mint(msg.sender, SUMMARY_REWARD);
+                _mint(msg.sender, 10000000000000);
                 shareRateInc += _dailyShareRateInc(localGeniusDay);
                 // summaryRewardAmount = 0;
                 localGeniusDay++; // we increment this instead of global to save gas
@@ -354,7 +354,7 @@ contract Genius is ERC20, Utilities {
 
             genius10DaySummaryStore[i] = store;
         }
-        _mint(msg.sender, SUMMARY_REWARD * iterCount);
+        _mint(msg.sender, 10000000000000 * iterCount);
         last10DayPeriod += iterCount;
     }
 
@@ -443,7 +443,7 @@ contract Genius is ERC20, Utilities {
             totalSimplePayPerShare = 0;
             totalAdvPayPerShare = 0;
         }
-        _mint(msg.sender, SUMMARY_REWARD * iterCount);
+        _mint(msg.sender, 10000000000000 * iterCount);
         last10DayPeriod += iterCount;
     }
 
@@ -488,7 +488,7 @@ contract Genius is ERC20, Utilities {
             totalSimplePayPerShare = 0;
             totalAdvPayPerShare = 0;
         }
-        _mint(msg.sender, SUMMARY_REWARD * iterCount);
+        _mint(msg.sender, 10000000000000 * iterCount);
         last100DayPeriod += iterCount;
     }
 
@@ -736,22 +736,20 @@ contract Genius is ERC20, Utilities {
         returns (uint256 order)
     {
         bool flag;
-        uint256 maxOrder = getMaxOrder();
-        for (uint256 i = 0; i <= maxOrder && !flag; i++) {
-            if (_genitoPrincipal / (10**i) < 10) {
-                flag = true;
-                order = i;
-            }
-        }
-    }
-
-    function getMaxOrder() public view returns (uint256 maxOrder) {
-        bool flag;
+        uint256 maxOrder;
         uint256 reservedSupply = _reservedSupply();
         for (uint256 i = 0; !flag; i++) {
             if (reservedSupply / (10**i) < 10) {
                 flag = true;
                 maxOrder = i;
+            }
+        }
+        
+        flag = false;
+        for (uint256 i = 0; i <= maxOrder && !flag; i++) {
+            if (_genitoPrincipal / (10**i) < 10) {
+                flag = true;
+                order = i;
             }
         }
     }

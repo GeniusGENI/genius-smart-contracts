@@ -74,11 +74,8 @@ contract Utilities {
     //
     // TODO make constant for deployment
     // August 3rd 2022 00:00:00 UTC 1659499200
-<<<<<<< HEAD
+
     uint256 public LAUNCH_TIMESTAMP = 1659646140;
-=======
-    uint256 public LAUNCH_TIMESTAMP = 1659565875;
->>>>>>> 59e704cf872cacba51cf9028fd69773d4bde2b06
 
     uint256 internal constant INITIAL_SHARE_RATE = 2618033988749;
 
@@ -88,7 +85,6 @@ contract Utilities {
     // 10 ** 12
     uint256 internal constant PPS_PRECISION = 1000000000000;
 
-    uint256 internal constant SUMMARY_REWARD = 10000 * GENIUS_PRECISION;
     // claims root for airdrop
     /** @notice MAKE CONSTANT FOR PRODUCTION */
     bytes32 public MERKLE_ROOT =
@@ -135,9 +131,6 @@ contract Utilities {
 
     /** Sacrifice merkle claims tracker */
     mapping(address => bool) public claimed;
-
-    // TODO why is this here? It is not used anywhere
-    mapping(address => uint256) public pendingReturns;
 
     mapping(address => Miner[]) public minerStore;
     mapping(uint256 => GeniusDaySummaryStore) public geniusDaySummaryStore;
