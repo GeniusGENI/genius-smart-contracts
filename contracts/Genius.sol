@@ -193,12 +193,22 @@ contract Genius is ERC20, Utilities {
                 iterCount = _summarizeLimit;
             }
 
-            uint256 localBurnedSupply;
+            uint256 localBurnedSupply = burnedSupply;
             uint256 shareRateInc;
             uint256 summaryReward;
 
             for (uint256 i = 0; i < iterCount; i++) {
                 if (localGeniusDay > 0) {
+
+                    if (advSharesNext != 0) {
+                        advShares += advSharesNext;
+                        advSharesNext = 0;
+                    }
+                    if (simpleSharesNext != 0) {
+                        simpleShares += simpleSharesNext;
+                        simpleSharesNext = 0;
+                    }
+
                     if (localGeniusDay % 1000 == 0) {
                         summaryReward = SUMMARY_REWARD * 4;
                     } else if (localGeniusDay % 100 == 0) {
@@ -209,7 +219,7 @@ contract Genius is ERC20, Utilities {
                         summaryReward = SUMMARY_REWARD;
                     }
 
-                    uint256 newInflation = ((_reservedSupply() * GENIUS_RATIO) /
+                    uint256 newInflation = (((totalSupply() + localBurnedSupply) * GENIUS_RATIO) /
                         PHI_PRECISION) - summaryReward;
                     localBurnedSupply += newInflation;
 
@@ -234,22 +244,15 @@ contract Genius is ERC20, Utilities {
                             (penaltyCounter * PHI_NPOW_1) /
                             PHI_PRECISION; // TODO need to confirm this
                     }
+                } else {
+                    _mint(msg.sender, SUMMARY_REWARD);
                 }
                 shareRateInc += _dailyShareRateInc(localGeniusDay);
                 // summaryRewardAmount = 0;
                 localGeniusDay++; // we increment this instead of global to save gas
             }
-            if (advSharesNext != 0) {
-                //TODO We need to know if we do this regardless if currentGeniusDay > geniusDay or not
-                advShares += advSharesNext;
-                advSharesNext = 0;
-            }
-            if (simpleSharesNext != 0) {
-                simpleShares += simpleSharesNext;
-                simpleSharesNext = 0;
-            }
             shareRate += shareRateInc; // now we store everything
-            burnedSupply += localBurnedSupply;
+            burnedSupply = localBurnedSupply;
             geniusDay += iterCount;
             return currentGeniusDay;
         } else {
@@ -284,6 +287,7 @@ contract Genius is ERC20, Utilities {
             geniusPeriod > last10DayPeriod,
             "most recent period summarized"
         );
+
         uint256 leftPeriods = geniusPeriod - last10DayPeriod;
 
         uint256 daySimplePayout;
@@ -301,6 +305,7 @@ contract Genius is ERC20, Utilities {
         uint256 iterCount = leftPeriods <= periodsMax
             ? leftPeriods
             : periodsMax;
+        
         uint256 startDay;
 
         for (
@@ -310,6 +315,9 @@ contract Genius is ERC20, Utilities {
         ) {
             startDay = i * 10;
             for (uint256 j = startDay; j < (startDay + 10); j++) {
+                if(startDay > 0) {
+                    require(geniusDaySummaryStore[j].newInflation > 0, "previous daily summaries not completed");
+                }
                 daySimplePayout = _calcDaySimplePayout(j);
                 dayAdvPayout = _calcDayAdvPayout(j, daySimplePayout);
                 if (daySimplePayout == 0) {
@@ -346,7 +354,7 @@ contract Genius is ERC20, Utilities {
 
             genius10DaySummaryStore[i] = store;
         }
-
+        _mint(msg.sender, SUMMARY_REWARD * iterCount);
         last10DayPeriod += iterCount;
     }
 
@@ -415,6 +423,8 @@ contract Genius is ERC20, Utilities {
             ? leftPeriods
             : periodsMax;
 
+        require(last10DayPeriod >= (last100DayPeriod + iterCount) * 10, "previous 10 day summaries not completed");
+
         for (
             uint256 i = last100DayPeriod;
             i < (last100DayPeriod + iterCount);
@@ -433,6 +443,7 @@ contract Genius is ERC20, Utilities {
             totalSimplePayPerShare = 0;
             totalAdvPayPerShare = 0;
         }
+        _mint(msg.sender, SUMMARY_REWARD * iterCount);
         last10DayPeriod += iterCount;
     }
 
@@ -456,6 +467,8 @@ contract Genius is ERC20, Utilities {
             ? leftPeriods
             : periodsMax;
 
+        require(last100DayPeriod >= (last1000DayPeriod + iterCount) * 10, "previous 100 day summaries not completed");
+
         for (
             uint256 i = last1000DayPeriod;
             i < (last1000DayPeriod + iterCount);
@@ -475,6 +488,7 @@ contract Genius is ERC20, Utilities {
             totalSimplePayPerShare = 0;
             totalAdvPayPerShare = 0;
         }
+        _mint(msg.sender, SUMMARY_REWARD * iterCount);
         last100DayPeriod += iterCount;
     }
 

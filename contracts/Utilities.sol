@@ -74,7 +74,7 @@ contract Utilities {
     //
     // TODO make constant for deployment
     // August 3rd 2022 00:00:00 UTC 1659499200
-    uint256 public LAUNCH_TIMESTAMP = 1659499200;
+    uint256 public LAUNCH_TIMESTAMP = 1659646140;
 
     uint256 internal constant INITIAL_SHARE_RATE = 2618033988749;
 
@@ -96,7 +96,7 @@ contract Utilities {
 
     // TODO DELETE FOR DEPLOYMENT
     // This will signal that we are in a special "BETA" mode.
-    bool BETA_MODE = true;
+    bool BETA_MODE = false;
 
     /* ~ Variables ~ */
     uint256 public geniusDay;
@@ -106,10 +106,10 @@ contract Utilities {
 
     uint256 public burnedSupply;
     uint256 public simpleShares;
-    uint256 public simpleSharesNext;
+    uint256 public simpleSharesNext = 1111000000000000;
 
     uint256 public advShares;
-    uint256 public advSharesNext;
+    uint256 public advSharesNext = 981790700000000000;
 
     uint256 public penaltyCounter;
     //this is the array to store miner principals order of magnitudes
