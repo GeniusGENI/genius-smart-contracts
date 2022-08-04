@@ -223,8 +223,6 @@ contract Genius is ERC20, Utilities {
                         PHI_PRECISION) - summaryReward;
                     localBurnedSupply += newInflation;
 
-                    _mint(msg.sender, SUMMARY_REWARD);
-
                     GeniusDaySummaryStore
                         memory geniusDaySummary = GeniusDaySummaryStore({
                             newInflation: newInflation,
@@ -244,9 +242,8 @@ contract Genius is ERC20, Utilities {
                             (penaltyCounter * PHI_NPOW_1) /
                             PHI_PRECISION; // TODO need to confirm this
                     }
-                } else {
-                    _mint(msg.sender, SUMMARY_REWARD);
-                }
+                } 
+                _mint(msg.sender, SUMMARY_REWARD);
                 shareRateInc += _dailyShareRateInc(localGeniusDay);
                 // summaryRewardAmount = 0;
                 localGeniusDay++; // we increment this instead of global to save gas
