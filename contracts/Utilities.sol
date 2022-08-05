@@ -74,17 +74,14 @@ contract Utilities {
     //
     // TODO make constant for deployment
     // August 3rd 2022 00:00:00 UTC 1659499200
-    uint256 public LAUNCH_TIMESTAMP = 1659565875;
+
+    uint256 public LAUNCH_TIMESTAMP = 1659646140;
 
     uint256 internal constant INITIAL_SHARE_RATE = 2618033988749;
-
-    // 10 ** 9
-    uint256 internal constant GENIUS_PRECISION = 1000000000;
 
     // 10 ** 12
     uint256 internal constant PPS_PRECISION = 1000000000000;
 
-    uint256 internal constant SUMMARY_REWARD = 10000 * GENIUS_PRECISION;
     // claims root for airdrop
     /** @notice MAKE CONSTANT FOR PRODUCTION */
     bytes32 public MERKLE_ROOT =
@@ -106,10 +103,10 @@ contract Utilities {
 
     uint256 public burnedSupply;
     uint256 public simpleShares;
-    uint256 public simpleSharesNext;
+    uint256 public simpleSharesNext = 1111000000000000;
 
     uint256 public advShares;
-    uint256 public advSharesNext;
+    uint256 public advSharesNext = 981790700000000000;
 
     uint256 public penaltyCounter;
     //this is the array to store miner principals order of magnitudes
@@ -131,9 +128,6 @@ contract Utilities {
 
     /** Sacrifice merkle claims tracker */
     mapping(address => bool) public claimed;
-
-    // TODO why is this here? It is not used anywhere
-    mapping(address => uint256) public pendingReturns;
 
     mapping(address => Miner[]) public minerStore;
     mapping(uint256 => GeniusDaySummaryStore) public geniusDaySummaryStore;
