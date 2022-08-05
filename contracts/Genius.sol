@@ -671,6 +671,7 @@ contract Genius is ERC20, Utilities {
             @notice payoutPenalties is in 9 dec
         */
         uint256 payoutPenalties = _penaltyRedistribution(penalties / 1000);
+        minerPopulation[getMinerOrder(miner.principal)]--;
 
         if (payoutPenalties > miner.principal) {
             // update shares
@@ -1109,8 +1110,7 @@ contract Genius is ERC20, Utilities {
             simpleSharesNext += rewardShares;
         }
 
-        uint256 minerOrder = getMinerOrder(_geniPrincipal);
-        minerPopulation[minerOrder]++;
+        minerPopulation[getMinerOrder(_geniPrincipal)]++;
 
         _burn(msg.sender, _geniPrincipal);
 
@@ -1273,8 +1273,7 @@ contract Genius is ERC20, Utilities {
 
         minerStore[msg.sender].push(miner);
         
-        uint256 minerOrder = getMinerOrder(geniusTotal / 10);
-        minerPopulation[minerOrder]++;
+        minerPopulation[getMinerOrder(geniusTotal / 10)]++;
 
         advSharesNext += rewardShares;
 
@@ -1418,6 +1417,7 @@ contract Genius is ERC20, Utilities {
             _penaltyRedistribution(remainingLateFees - executorRewards);
 
             minerStore[minerAddress][minerId].ended = true;
+            minerPopulation[getMinerOrder(miner.principal)]--;
 
             emit ShutdownExecutorReward(minerId, msg.sender, executorRewards);
         } else {
