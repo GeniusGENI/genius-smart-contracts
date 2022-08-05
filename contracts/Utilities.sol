@@ -166,6 +166,8 @@ contract Utilities {
         bool policy;
         bool auctioned;
         bool exodus;
+        //has the miner been ended?
+        bool ended;
     }
     struct Mint {
         uint256 periodStart;

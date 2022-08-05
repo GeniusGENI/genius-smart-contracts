@@ -1090,7 +1090,8 @@ contract Genius is ERC20, Utilities {
             penaltyDelta: penaltyCounter,
             rewardShares: rewardShares,
             auctioned: false,
-            exodus: false
+            exodus: false,
+            ended: false
         });
 
         minerStore[msg.sender].push(miner);
@@ -1256,7 +1257,8 @@ contract Genius is ERC20, Utilities {
             penaltyDelta: penaltyCounter,
             rewardShares: rewardShares,
             auctioned: false,
-            exodus: false
+            exodus: false,
+            ended: false
         });
 
         minerStore[msg.sender].push(miner);
@@ -1402,7 +1404,7 @@ contract Genius is ERC20, Utilities {
 
             _penaltyRedistribution(remainingLateFees - executorRewards);
 
-            minerStore[minerAddress][minerId].startDay = 0;
+            minerStore[minerAddress][minerId].ended = true;
 
             emit ShutdownExecutorReward(minerId, msg.sender, executorRewards);
         } else {
@@ -1411,7 +1413,7 @@ contract Genius is ERC20, Utilities {
             } else {
                 advShares -= miner.rewardShares;
             }
-            minerStore[minerAddress][minerId].startDay = 0;
+            minerStore[minerAddress][minerId].ended = true;
         }
     }
 
