@@ -109,8 +109,8 @@ contract Utilities {
     uint256 public advSharesNext = 981790700000000000;
 
     uint256 public penaltyCounter;
-    //this is the array to store miner principals order of magnitudes
-    uint256[] public minerOrders;
+    //this is the mapping to store miner principals order of magnitudes and their population
+    mapping(uint256 => uint256) public minerPopulation;
     // TODO daily penalties are a calculated value depending on the miner.
     uint256 public dailyPenalties;
     uint256 public shareRate = INITIAL_SHARE_RATE;
@@ -123,8 +123,6 @@ contract Utilities {
     // Origin Address Wallet
     address public oaGrantor;
     address public oaBeneficiary;
-
-    Mint[] public mintStore;
 
     /** Sacrifice merkle claims tracker */
     mapping(address => bool) public claimed;
@@ -169,18 +167,7 @@ contract Utilities {
         //has the miner been ended?
         bool ended;
     }
-    struct Mint {
-        uint256 periodStart;
-        uint256 periodEnd;
-        uint256 maxBurnableLegacy;
-        uint256 bonusMultiplier;
-        uint256 actualBurned;
-        uint256 bonusLostForever;
-    }
-    /**
-        Mint Struct
-        @notice This will eventually be a list of 9 Mint Summary data structures.
-     */
+    
 
     struct GeniusDaySummaryStore {
         uint256 newInflation;

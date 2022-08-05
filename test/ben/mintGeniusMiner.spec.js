@@ -58,9 +58,10 @@ describe("mintGeniusMiner", async () => {
     const miner = await genius.getGeniusMiners(deployer.address);
 
     expect(formatGenius(miner[0].rewardShares)).to.equal(51.291151527846);
-    expect(formatGenius(miner[0].principal)).to.equal(100000);
+    expect(miner[0].principal).to.equal("100000000000000000");
     // TODO start day correct?
     expect(miner[0].promiseDays).to.equal(500);
+    expect(await genius.minerPopulation(17)).to.equal("1");
   });
   it("Should burn input legacy genius tokens", async () => {
     await legacyGenius.approve(

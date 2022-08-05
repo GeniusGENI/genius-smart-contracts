@@ -691,29 +691,29 @@ contract Genius is ERC20, Utilities {
         uint256 totalOrders;
         uint256 percentile;
         for (uint256 i = 0; i <= minerOrder; i++) {
-            underOrders += minerOrders[i];
+            underOrders += minerPopulation[i];
         }
-        for (uint256 j = 0; j < minerOrders.length; j++) {
-            totalOrders += minerOrders[j];
+        for (uint256 j = 0; j < _getMaxOrder(); j++) {
+            totalOrders += minerPopulation[j];
         }
         percentile = (underOrders * 1000000000000) / totalOrders;
         percentile = 1000000000000 - (1000000000000 - percentile);
 
-        if (percentile > 950000000000) {
-            penaltyCounter = 2000000000000;
-        } else if (percentile > 50000000000 && percentile <= 200000000000) {
-            penaltyCounter = 750000000000;
-        } else if (percentile > 200000000000 && percentile <= 400000000000) {
-            penaltyCounter = 850000000000;
-        } else if (percentile > 400000000000 && percentile <= 600000000000) {
-            penaltyCounter = 950000000000;
-        } else if (percentile > 600000000000 && percentile <= 800000000000) {
-            penaltyCounter = 1050000000000;
-        } else if (percentile > 800000000000 && percentile <= 950000000000) {
-            penaltyCounter = 1250000000000;
-        } else {
-            penaltyCounter = 250000000000;
-        }
+        // if (percentile > 950000000000) {
+        //     penaltyCounter = 2000000000000;
+        // } else if (percentile > 50000000000 && percentile <= 200000000000) {
+        //     penaltyCounter = 750000000000;
+        // } else if (percentile > 200000000000 && percentile <= 400000000000) {
+        //     penaltyCounter = 850000000000;
+        // } else if (percentile > 400000000000 && percentile <= 600000000000) {
+        //     penaltyCounter = 950000000000;
+        // } else if (percentile > 600000000000 && percentile <= 800000000000) {
+        //     penaltyCounter = 1050000000000;
+        // } else if (percentile > 800000000000 && percentile <= 950000000000) {
+        //     penaltyCounter = 1250000000000;
+        // } else {
+        //     penaltyCounter = 250000000000;
+        // }
         //just for beta deployment
         penaltyCounter = 1;
     }
@@ -727,7 +727,18 @@ contract Genius is ERC20, Utilities {
         returns (uint256 order)
     {
         bool flag;
-        uint256 maxOrder;
+        uint256 maxOrder = _getMaxOrder();
+        
+        for (uint256 i = 0; i <= maxOrder && !flag; i++) {
+            if (_genitoPrincipal / (10**i) < 10) {
+                flag = true;
+                order = i;
+            }
+        }
+    }
+
+    function _getMaxOrder() internal view returns (uint256 maxOrder) {
+        bool flag;
         uint256 reservedSupply = _reservedSupply();
         for (uint256 i = 0; !flag; i++) {
             if (reservedSupply / (10**i) < 10) {
@@ -735,14 +746,10 @@ contract Genius is ERC20, Utilities {
                 maxOrder = i;
             }
         }
-        
-        flag = false;
-        for (uint256 i = 0; i <= maxOrder && !flag; i++) {
-            if (_genitoPrincipal / (10**i) < 10) {
-                flag = true;
-                order = i;
-            }
-        }
+    }
+
+    function getMinerPopulation(uint256 _order) public view returns (uint256) {
+        return minerPopulation[_order];
     }
 
     function _minerTotalPPS(
@@ -1102,6 +1109,9 @@ contract Genius is ERC20, Utilities {
             simpleSharesNext += rewardShares;
         }
 
+        uint256 minerOrder = getMinerOrder(_geniPrincipal);
+        minerPopulation[minerOrder]++;
+
         _burn(msg.sender, _geniPrincipal);
 
         burnedSupply += _geniPrincipal;
@@ -1262,6 +1272,9 @@ contract Genius is ERC20, Utilities {
         });
 
         minerStore[msg.sender].push(miner);
+        
+        uint256 minerOrder = getMinerOrder(geniusTotal / 10);
+        minerPopulation[minerOrder]++;
 
         advSharesNext += rewardShares;
 
