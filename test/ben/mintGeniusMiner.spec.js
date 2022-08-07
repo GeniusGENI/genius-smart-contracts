@@ -78,4 +78,30 @@ describe("mintGeniusMiner", async () => {
       await legacyGenius.balanceOf("0x0000000000000000000000000000000000000000")
     ).to.equal(ethers.utils.parseUnits((100000).toString(), 18));
   });
+
+  it("replicate testnet conditions: 13 days mintminer", async () => {
+    await ethers.provider.send("evm_increaseTime", [86400 * 13]) 
+    await ethers.provider.send("evm_mine");
+
+    expect(await genius.getCurrentGeniusDay()).to.equal("13");
+
+    await genius.makeGeniusDaySummary(13);
+
+    await genius.connect(alice).mintGeniusMiner
+
+    await legacyGenius.transfer(alice.address, "1000000000000000000000");
+
+    await legacyGenius.connect(alice).approve(
+      genius.address,
+      ethers.utils.parseUnits((1000).toString(), 18)
+    );
+
+    await genius.connect(alice).mintGeniusMiner("1000000000000000000000", 90);
+
+    //746841600000000
+    miner = await genius.getGeniusMiners(alice.address);
+    console.log("mint 864 miner: ", miner);
+
+    //402084069259
+  });
 });
