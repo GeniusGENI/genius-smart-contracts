@@ -323,14 +323,14 @@ contract Genius is ERC20, Utilities {
                     daySimplePayPerShare = 0;
                 } else {
                     daySimplePayPerShare =
-                        (daySimplePayout * (10**3)) /
+                        (daySimplePayout * (1000)) /
                         (geniusDaySummaryStore[j].simpleShares / 1000000000000);
                 }
                 if (dayAdvPayout == 0) {
                     dayAdvPayPerShare = 0;
                 } else {
                     dayAdvPayPerShare =
-                        (dayAdvPayout * (10**3)) /
+                        (dayAdvPayout * (1000)) /
                         (geniusDaySummaryStore[j].advShares / 1000000000000);
                 }
 
