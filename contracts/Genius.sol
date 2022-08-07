@@ -417,9 +417,13 @@ contract Genius is ERC20, Utilities {
         uint256 startPeriod;
         uint256 totalSimplePayPerShare;
         uint256 totalAdvPayPerShare;
-        uint256 iterCount = periodsMax <= leftPeriods
-            ? periodsMax
-            : leftPeriods;
+        uint256 iterCount;
+
+        if(periodsMax == 0 || periodsMax >= leftPeriods) {
+            iterCount = leftPeriods;
+        } else {
+            iterCount = periodsMax;
+        }
 
         require(last10DayPeriod >= (last100DayPeriod + iterCount) * 10, "previous 10 day summaries not completed");
 
@@ -461,9 +465,13 @@ contract Genius is ERC20, Utilities {
         uint256 startPeriod;
         uint256 totalSimplePayPerShare;
         uint256 totalAdvPayPerShare;
-        uint256 iterCount = periodsMax <= leftPeriods
-            ? periodsMax
-            : leftPeriods;
+        uint256 iterCount;
+
+        if(periodsMax == 0 || periodsMax >= leftPeriods) {
+            iterCount = leftPeriods;
+        } else {
+            iterCount = periodsMax;
+        }
 
         require(last100DayPeriod >= (last1000DayPeriod + iterCount) * 10, "previous 100 day summaries not completed");
 
