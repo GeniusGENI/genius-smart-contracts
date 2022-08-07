@@ -212,11 +212,11 @@ contract Genius is ERC20, Utilities {
                     }
 
                     if (localGeniusDay % 1000 == 0) {
-                        summaryReward = 10000000000000 * 4;
+                        summaryReward = 40000000000000;
                     } else if (localGeniusDay % 100 == 0) {
-                        summaryReward = 10000000000000 * 3;
+                        summaryReward = 30000000000000;
                     } else if (localGeniusDay % 10 == 0) {
-                        summaryReward = 10000000000000 * 2;
+                        summaryReward = 20000000000000;
                     } else {
                         summaryReward = 10000000000000;
                     }
@@ -324,15 +324,14 @@ contract Genius is ERC20, Utilities {
                 } else {
                     daySimplePayPerShare =
                         (daySimplePayout * (10**3)) /
-                        (geniusDaySummaryStore[j].simpleShares / (1000000000 * (10**3)));
+                        (geniusDaySummaryStore[j].simpleShares / 1000000000000);
                 }
                 if (dayAdvPayout == 0) {
                     dayAdvPayPerShare = 0;
                 } else {
                     dayAdvPayPerShare =
                         (dayAdvPayout * (10**3)) /
-                        (geniusDaySummaryStore[j].advShares /
-                            (1000000000 * (10**3)));
+                        (geniusDaySummaryStore[j].advShares / 1000000000000);
                 }
 
                 totalInflation += geniusDaySummaryStore[j].newInflation;
