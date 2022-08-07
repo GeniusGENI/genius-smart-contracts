@@ -103,10 +103,10 @@ contract Utilities {
 
     uint256 public burnedSupply;
     uint256 public simpleShares;
-    uint256 public simpleSharesNext = 1111000000000000;
+    uint256 public simpleSharesNext; // for local testing = 1111000000000000;
 
     uint256 public advShares;
-    uint256 public advSharesNext = 981790700000000000;
+    uint256 public advSharesNext; // for local testing = 981790700000000000;
 
     uint256 public penaltyCounter;
     //this is the mapping to store miner principals order of magnitudes and their population
