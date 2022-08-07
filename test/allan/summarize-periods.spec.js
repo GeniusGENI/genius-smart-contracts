@@ -139,6 +139,10 @@ describe("genius.sol - summary tests", async () => {
       console.log("geniusDay : ", await genius.geniusDay());
       console.log("currentGeniusDay : ", await genius.getCurrentGeniusDay());
       await genius.makeGenius10DaySummary(90);
+
+      await expect(genius.makeGenius1000DaySummary(0))
+        .to.be.revertedWith('previous 100 day summaries not completed');
+
       await genius.makeGenius100DaySummary(10);
     
       console.log("genius 100 day summary 8: ", await genius.get100DaySummary(8));
