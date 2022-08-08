@@ -5,6 +5,7 @@ pragma solidity ^0.8.4;
 import "@openzeppelin/contracts/token/ERC20/ERC20.sol";
 import "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 
+import "hardhat/console.sol";
 interface IGeniusAuction {
     function getGeniusAuctionState(address owner, uint256 minerIndex)
         external
@@ -234,4 +235,43 @@ contract Utilities {
         uint256 executorReward
     );
     event MintSummaryRecord(MintSummary mintSummary, uint256 bonusLostForever);
+
+    /**
+     * @notice Bit Packing functions per an event
+     */
+
+    function __addressToUint256(address addr) private pure returns(uint256){
+        return uint256(uint160(addr));
+    }
+    function __leftShift(uint256 value, uint256 bits) private pure returns(uint256) {
+        return value << bits;
+    }
+    function __rightShift(uint256 value, uint256 bits) private pure returns(uint256) {
+        return value >> bits;
+    }
+
+    /**
+    * @dev Calculates a return bit-packed value for Claim event parameters - [address, uint256]
+    * @param addr address -> 160 bits
+    * @param value uint256 -> 72 bits
+    * @return uint256 bit-packed
+    */
+    function packClaimEvent(address addr, uint256 value)
+        public
+        pure
+        returns (uint256)
+    {
+        uint256 addressUint = __addressToUint256(addr);
+        return __leftShift(addressUint, 72) + value;
+    }
+    function revertClaimEvent(uint256 value)
+        public
+        pure
+        returns (address, uint256)
+    {
+        uint256 mask = (2**256 - 1);
+        address addr = address(uint160((value) >> 72));
+        uint256 amount = uint256(value & (mask >> (256 - 72)));
+        return(addr, amount);
+    }
 }
