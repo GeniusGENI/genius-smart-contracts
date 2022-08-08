@@ -629,8 +629,8 @@ contract Genius is ERC20, Utilities {
                 );
             }
 
-        // TODO: bring it back... penaltyCounter += penaltyCounterDelta(miner.principal);
-        penaltyCounter += 1;
+            // TODO: bring it back... penaltyCounter += penaltyCounterDelta(miner.principal);
+            penaltyCounter += 1;
         } else if (currentGeniusDay >= promiseEndDay + 7) {
             penalties = _lateEndPenalties(
                 miner.principal,
@@ -639,7 +639,6 @@ contract Genius is ERC20, Utilities {
                 promiseEndDay
             );
             console.log("penalties", penalties);
-
         }
 
         uint256 payout = _endMinerPayout(
@@ -1089,6 +1088,7 @@ contract Genius is ERC20, Utilities {
             shareRate: shareRate,
             penaltyDelta: penaltyCounter,
             rewardShares: rewardShares,
+            debtIssueRate: 0,
             auctioned: false,
             exodus: false
         });
@@ -1255,6 +1255,7 @@ contract Genius is ERC20, Utilities {
             shareRate: shareRate,
             penaltyDelta: penaltyCounter,
             rewardShares: rewardShares,
+            debtIssueRate: 0,
             auctioned: false,
             exodus: false
         });

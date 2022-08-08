@@ -168,6 +168,7 @@ contract Utilities {
         uint256 startDay;
         uint256 lemClaimDay;
         uint256 penaltyDelta;
+        uint256 debtIssueRate;
         //for Policy below, true == advanced, false (default) == simple
         bool policy;
         bool auctioned;
