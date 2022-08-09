@@ -236,19 +236,50 @@ contract Utilities {
     );
     event MintSummaryRecord(MintSummary mintSummary, uint256 bonusLostForever);
 
-    /**
+    /*****************************************************
      * @notice Bit Packing functions per an event
-     */
+     ****************************************************/
 
+    /**
+    * @dev 	Converts address to uint256
+    * @param addr address
+    * @return uint256 result
+    */
     function __addressToUint256(address addr) private pure returns(uint256){
         return uint256(uint160(addr));
     }
-    function __leftShift(uint256 value, uint256 bits) private pure returns(uint256) {
-        return value << bits;
+
+    /*
+     *---------------------------------
+     * Primitive private functions
+     * --------------------------------
+    */
+
+    /**
+    * @dev 	Moves all bits of the first operand parameter to the left by the number of places specified by the second operand paramenter
+    * @param v value to shift
+    * @param n the number of places to the left
+    * @return uint256 result
+    */
+    function __leftShift(uint256 v, uint256 n) private pure returns(uint256) {
+        return v << n;
     }
-    function __rightShift(uint256 value, uint256 bits) private pure returns(uint256) {
-        return value >> bits;
+    /**
+    * @dev 	Moves all bits of the first operand parameter to the right by the number of places specified by the second operand paramenter
+    * @param v value to shift
+    * @param n the number of places to the right
+    * @return uint256 result
+    */
+    function __rightShift(uint256 v, uint256 n) private pure returns(uint256) {
+        return v >> n;
     }
+
+    /*
+     *---------------------------------
+     * Public functions
+     * --------------------------------
+    */
+    // TODO Condiser they can be implemented as internal or private functions
 
     /**
     * @dev Calculates a return bit-packed value for Claim event parameters - [address, uint256]
@@ -256,7 +287,7 @@ contract Utilities {
     * @param value uint256 -> 72 bits
     * @return uint256 bit-packed
     */
-    function packClaimEvent(address addr, uint256 value)
+    function packClaim(address addr, uint256 value)
         public
         pure
         returns (uint256)
@@ -264,7 +295,12 @@ contract Utilities {
         uint256 addressUint = __addressToUint256(addr);
         return __leftShift(addressUint, 72) + value;
     }
-    function revertClaimEvent(uint256 value)
+    /**
+    * @dev Reverts uint256 value packed in bits to origin params of the event
+    * @param value uint256 value packed in bits
+    * @return params of the event
+    */
+    function revertClaim(uint256 value)
         public
         pure
         returns (address, uint256)
@@ -273,5 +309,34 @@ contract Utilities {
         address addr = address(uint160((value) >> 72));
         uint256 amount = uint256(value & (mask >> (256 - 72)));
         return(addr, amount);
+    }
+    /**
+    * @dev Calculates a return bit-packed value for the event ClaimPost720 parameters - [address, address, uint256]
+    * @param benefactor address
+    * @param claimant address
+    * @param amount uint256
+    * @return [uint256, uint256] packed by bits
+    */
+    function packClaimPost720(address benefactor, address claimant, uint256 amount) public pure returns(uint256, uint256) {
+        uint256 addr1 = __addressToUint256(benefactor);
+        uint256 addr2 = __addressToUint256(claimant);
+        return (addr1, __leftShift(addr2, 72) + amount);
+    }
+    /**
+    * @dev Reverts uint256 value packed in bits to origin params of the event
+    * @param v1 uint256 value packed in bits
+    * @param v2 uint256 value packed in bits
+    * @return params of the event
+    */
+    function revertClaimPost720(uint256 v1, uint256 v2)
+        public
+        pure
+        returns (address, address, uint256)
+    {
+        uint256 mask = (2**256 - 1);
+        address addr1 = address(uint160(v1));
+        address addr2 = address(uint160((v2) >> 72));
+        uint256 amount = uint256(v2 & (mask >> (256 - 72)));
+        return(addr1, addr2, amount);
     }
 }
