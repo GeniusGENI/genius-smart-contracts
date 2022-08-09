@@ -1149,6 +1149,13 @@ contract Genius is ERC20, Utilities {
             mintedGenius = legacyGenius / GENIUS_PRECISION;
         }
 
+        // after day 33, we are done with the logic below.
+        if (_currentDay >= 33) {
+            summary.periodEnd = 0;
+            summary.bonusMultiplier = 169;
+            return 169 * mintedGenius;
+        }
+
         if (
             (summary.periodStart <= _currentDay &&
                 _currentDay <= summary.periodEnd) || summary.periodEnd == 0
@@ -1156,13 +1163,6 @@ contract Genius is ERC20, Utilities {
             // TODO what else should be done here?
             summary.actualBurned += legacyGenius;
             return mintedGenius * summary.bonusMultiplier;
-        }
-
-        // after day 33, we are done with the logic below.
-        if (_currentDay >= 33) {
-            summary.periodEnd = 0;
-            summary.bonusMultiplier = 169;
-            return 169 * mintedGenius;
         }
         // at this point, the current day falls outside of the current periods range, so the mint summary store must be updated.
         uint256 nextMultiplier = _geniusBonusMultiplier(
