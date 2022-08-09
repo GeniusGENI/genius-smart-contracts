@@ -265,6 +265,10 @@ contract GeniusAuctionHouse {
         return _auctionPool.length;
     }
 
+    function getGeniusAuctionPool() external view returns (Auction[] memory) {
+        return _auctionPool;
+    }
+
     function verifyAuctionNoBid(address owner, uint256 minerIndex)
         public
         view
