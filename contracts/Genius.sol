@@ -146,14 +146,18 @@ contract Genius is ERC20, Utilities {
 
         if (_currentGeniusDay() <= 720 || destination == msg.sender) {
             ERC20(address(this)).transfer(destination, amount);
-            emit Claim(destination, amount);
+            uint256 p = packClaim(destination, amount);
+            emit ClaimPacked(p);
+            //emit Claim(destination, amount);
             return;
         }
 
         ERC20(address(this)).transfer(msg.sender, 100000000000);
         ERC20(address(this)).transfer(destination, amount - 100000000000);
 
-        emit ClaimPost720(msg.sender, destination, amount);
+        (uint256 p1, uint256 p2) = packClaimPost720(msg.sender, destination, amount);
+        emit ClaimPost720Packed(p1, p2);
+        //emit ClaimPost720(msg.sender, destination, amount);
     }
 
     /**

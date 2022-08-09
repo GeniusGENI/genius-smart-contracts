@@ -92,6 +92,7 @@ contract Utilities {
     bytes32 public constant MERKLE_TEST_ROOT =
         0x95d98fab589ca5f481ae3b4ec76d983a8f881d919fbab6983ca5d74fa90d5dc0;
 
+    bytes32 constant EYE = 0xffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff;
     // TODO DELETE FOR DEPLOYMENT
     // This will signal that we are in a special "BETA" mode.
     bool BETA_MODE = false;
@@ -236,6 +237,8 @@ contract Utilities {
     );
     event MintSummaryRecord(MintSummary mintSummary, uint256 bonusLostForever);
 
+    event ClaimPacked(uint256 p);
+    event ClaimPost720Packed(uint256 p1, uint256 p2);
     /*****************************************************
      * @notice Bit Packing functions per an event
      ****************************************************/
@@ -305,9 +308,8 @@ contract Utilities {
         pure
         returns (address, uint256)
     {
-        uint256 mask = (2**256 - 1);
         address addr = address(uint160((value) >> 72));
-        uint256 amount = uint256(value & (mask >> (256 - 72)));
+        uint256 amount = uint256(value & (uint256(EYE) >> (256 - 72)));
         return(addr, amount);
     }
     /**
@@ -333,10 +335,9 @@ contract Utilities {
         pure
         returns (address, address, uint256)
     {
-        uint256 mask = (2**256 - 1);
         address addr1 = address(uint160(v1));
         address addr2 = address(uint160((v2) >> 72));
-        uint256 amount = uint256(v2 & (mask >> (256 - 72)));
+        uint256 amount = v2 & (uint256(EYE) >> (256 - 72));
         return(addr1, addr2, amount);
     }
 }
