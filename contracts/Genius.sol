@@ -667,8 +667,10 @@ contract Genius is ERC20, Utilities {
         if (payout > 0 && !benevolence) _mint(owner, payout);
 
         if (miner.lemClaimDay == 0) {
-            simpleShares -= rewardShares;
-            advShares -= rewardShares;
+            if (rewardShares < simpleShares && rewardShares < advShares) {
+                simpleShares -= rewardShares;
+                advShares -= rewardShares;
+            }
         } else {
             penalties = _penaltiesLem(
                 currentGeniusDay,
