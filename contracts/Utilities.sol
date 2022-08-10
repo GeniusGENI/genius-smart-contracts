@@ -73,18 +73,15 @@ contract Utilities {
     // use: https://www.unixtimestamp.com/
     //
     // TODO make constant for deployment
-    // August 3rd 2022 00:00:00 UTC 1659499200
-    uint256 public LAUNCH_TIMESTAMP = 1659995797;
+    // Tue Aug 09 2022 04:00:00 GMT+0000
+
+    uint256 public LAUNCH_TIMESTAMP = 1660017600;
 
     uint256 internal constant INITIAL_SHARE_RATE = 2618033988749;
-
-    // 10 ** 9
-    uint256 internal constant GENIUS_PRECISION = 1000000000;
 
     // 10 ** 12
     uint256 internal constant PPS_PRECISION = 1000000000000;
 
-    uint256 internal constant SUMMARY_REWARD = 10000 * GENIUS_PRECISION;
     // claims root for airdrop
     /** @notice MAKE CONSTANT FOR PRODUCTION */
     bytes32 public MERKLE_ROOT =
@@ -96,7 +93,7 @@ contract Utilities {
 
     // TODO DELETE FOR DEPLOYMENT
     // This will signal that we are in a special "BETA" mode.
-    bool BETA_MODE = false;
+    bool BETA_MODE = true;
 
     /* ~ Variables ~ */
     uint256 public geniusDay;
@@ -106,14 +103,14 @@ contract Utilities {
 
     uint256 public burnedSupply;
     uint256 public simpleShares;
-    uint256 public simpleSharesNext;
+    uint256 public simpleSharesNext; // for local testing = 1111000000000000;
 
     uint256 public advShares;
-    uint256 public advSharesNext;
+    uint256 public advSharesNext; // for local testing = 981790700000000000;
 
     uint256 public penaltyCounter;
-    //this is the array to store miner principals order of magnitudes
-    uint256[] public minerOrders;
+    //this is the mapping to store miner principals order of magnitudes and their population
+    mapping(uint256 => uint256) public minerPopulation;
     // TODO daily penalties are a calculated value depending on the miner.
     uint256 public dailyPenalties;
     uint256 public shareRate = INITIAL_SHARE_RATE;
@@ -127,13 +124,8 @@ contract Utilities {
     address public oaGrantor;
     address public oaBeneficiary;
 
-    Mint[] public mintStore;
-
     /** Sacrifice merkle claims tracker */
     mapping(address => bool) public claimed;
-
-    // TODO why is this here? It is not used anywhere
-    mapping(address => uint256) public pendingReturns;
 
     mapping(address => Miner[]) public minerStore;
     mapping(uint256 => GeniusDaySummaryStore) public geniusDaySummaryStore;
@@ -173,19 +165,9 @@ contract Utilities {
         bool policy;
         bool auctioned;
         bool exodus;
+        //has the miner been ended?
+        bool ended;
     }
-    struct Mint {
-        uint256 periodStart;
-        uint256 periodEnd;
-        uint256 maxBurnableLegacy;
-        uint256 bonusMultiplier;
-        uint256 actualBurned;
-        uint256 bonusLostForever;
-    }
-    /**
-        Mint Struct
-        @notice This will eventually be a list of 9 Mint Summary data structures.
-     */
 
     struct GeniusDaySummaryStore {
         uint256 newInflation;
