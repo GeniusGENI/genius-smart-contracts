@@ -21,6 +21,34 @@ describe("newGeniusMiner function tests", async () => {
 
     await genius.transferToTest(deployer.address, parse("100000000", 9));
   });
+  it("Should mint and create new miners", async () => {
+    // minting a miner...
+    // 100 days, 1k legacy genius, should get 1M geni
+    await legacy.approve(genius.address, parse("1000", 18));
+
+    let currentDay = await genius.getCurrentGeniusDay();
+    expect(Number(currentDay)).to.equal(0);
+
+    await genius.mintGeniusMiner(parse("1000", 18), 100)
+
+    const mintedMiner = await genius.getGeniusMiner(deployer.address, 0)
+
+    expect(format(mintedMiner.principal, 9)).to.equal(1000000)
+
+    currentDay = await genius.getCurrentGeniusDay();
+    expect(Number(currentDay)).to.equal(0);
+
+    // still day 0, creating a new adv miner with 1M geni
+
+    await genius.newGeniusMiner(parse("1000000", 9), true, 100)
+
+    const createdMiner = await genius.getGeniusMiner(deployer.address, 1)
+
+    expect(format(createdMiner.principal, 9)).to.equal(1000000)
+
+    // the share rate should be the same for both...
+    expect(format(createdMiner.rewardShares, 12)).to.equal(format(mintedMiner.rewardShares, 12))
+  });
   it("Should revert on faulty conditions", async () => {
     // !-- _geniPrincipal checks --!
     await expect(genius.mintGeniusMiner(0, 89)).to.be.revertedWith(
@@ -40,7 +68,7 @@ describe("newGeniusMiner function tests", async () => {
 
     const miner = await genius.getGeniusMiner(deployer.address, 0);
 
-    expect(format(miner.rewardShares, 12)).to.equal(51.291152);
+    expect(format(miner.rewardShares, 12)).to.equal(55106.99198);
     expect(format(miner.principal, 9)).to.equal(100_000_000);
     // TODO start day correct?
     expect(miner.promiseDays).to.equal(500);
