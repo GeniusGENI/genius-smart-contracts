@@ -1254,14 +1254,15 @@ contract Genius is ERC20, Utilities {
 
         uint256 geniusPrincipal = _legacyGeni / 1000000000;
 
-        uint256 geniusTotal = _updateMintSummary(
+        uint256 geniusTotal = (_updateMintSummary(
             geniusDay,
             _legacyGeni,
             geniusPrincipal
-        );
+        )) / 10;
+
 
         uint256 rewardShares = _calculateRewardShares(
-            geniusPrincipal,
+            geniusTotal,
             _promiseDays
         );
 
@@ -1270,12 +1271,13 @@ contract Genius is ERC20, Utilities {
         Miner memory miner = Miner({
             lemClaimDay: 0,
             policy: true,
-            principal: geniusTotal / 10,
+            principal: geniusTotal,
             promiseDays: _promiseDays,
             startDay: start,
             shareRate: shareRate,
             penaltyDelta: penaltyCounter,
             rewardShares: rewardShares,
+            debtIssueRate: 0,
             auctioned: false,
             exodus: false,
             ended: false
