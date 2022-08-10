@@ -1277,7 +1277,6 @@ contract Genius is ERC20, Utilities {
             shareRate: shareRate,
             penaltyDelta: penaltyCounter,
             rewardShares: rewardShares,
-            debtIssueRate: 0,
             auctioned: false,
             exodus: false,
             ended: false
