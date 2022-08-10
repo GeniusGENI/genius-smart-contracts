@@ -6,6 +6,7 @@ import "@openzeppelin/contracts/token/ERC20/ERC20.sol";
 import "@openzeppelin/contracts/utils/cryptography/MerkleProof.sol";
 import "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import "./Utilities.sol";
+import "hardhat/console.sol";
 
 contract Genius is ERC20, Utilities {
     constructor(
@@ -1078,7 +1079,7 @@ contract Genius is ERC20, Utilities {
     /**
      * @dev Initiates a new genius miner
      * @param _geniPrincipal amount of GENI allocated to this miner
-     * @param _miningPolicy 0 = simple, 1 = advanced
+     * @param _miningPolicy true == advanced, false (default) == simple
      * @param _promiseDays amount of time pledged to mine
      */
     function newGeniusMiner(
@@ -1092,6 +1093,8 @@ contract Genius is ERC20, Utilities {
         if (_miningPolicy && _promiseDays < 90) revert("Too Few Days");
 
         _summarizeGeniusDay(0);
+
+        console.log("newGeniusMiner", _geniPrincipal);
 
         uint256 rewardShares = _calculateRewardShares(
             _geniPrincipal,
@@ -1255,14 +1258,15 @@ contract Genius is ERC20, Utilities {
 
         uint256 geniusPrincipal = _legacyGeni / 1000000000;
 
-        uint256 geniusTotal = _updateMintSummary(
+        uint256 geniusTotal = (_updateMintSummary(
             geniusDay,
             _legacyGeni,
             geniusPrincipal
-        );
+        )) / 10;
+
 
         uint256 rewardShares = _calculateRewardShares(
-            geniusPrincipal,
+            geniusTotal,
             _promiseDays
         );
 
@@ -1271,7 +1275,7 @@ contract Genius is ERC20, Utilities {
         Miner memory miner = Miner({
             lemClaimDay: 0,
             policy: true,
-            principal: geniusTotal / 10,
+            principal: geniusTotal,
             promiseDays: _promiseDays,
             startDay: start,
             shareRate: shareRate,
@@ -1297,6 +1301,7 @@ contract Genius is ERC20, Utilities {
     }
 
     //  shares function
+    /*
     function releaseShares(address minerAddress, uint256 minerId) public {
         uint256 localCurrentGeniusDay = _currentGeniusDay();
         Miner memory miner = minerStore[minerAddress][minerId];
@@ -1354,6 +1359,7 @@ contract Genius is ERC20, Utilities {
             emit LemRewardsClaimEvent(msg.sender, lemReleaseReward);
         }
     }
+    */
 
     // TODO make inline
 
