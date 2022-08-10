@@ -1180,7 +1180,7 @@ contract Genius is ERC20, Utilities {
         }
 
         // after day 33, we are done with the logic below.
-        if (_currentDay >= 33) {
+        if (_currentDay >= 32) {
             summary.periodEnd = 0;
             summary.bonusMultiplier = 169;
             return 169 * mintedGenius;
