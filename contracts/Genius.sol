@@ -1258,12 +1258,9 @@ contract Genius is ERC20, Utilities {
 
         uint256 geniusPrincipal = _legacyGeni / 1000000000;
 
-        uint256 geniusTotal = (_updateMintSummary(
-            geniusDay,
-            _legacyGeni,
-            geniusPrincipal
-        )) / 10;
-
+        uint256 geniusTotal = (
+            _updateMintSummary(geniusDay, _legacyGeni, geniusPrincipal)
+        ) / 10;
 
         uint256 rewardShares = _calculateRewardShares(
             geniusTotal,

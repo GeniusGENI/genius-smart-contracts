@@ -28,7 +28,7 @@ const format = (amount, dec) => {
 };
 
 const parse = (amount, dec) => {
-  return ethers.utils.parseUnits((amount).toString(), dec);
+  return ethers.utils.parseUnits(amount.toString(), dec);
 };
 
 // get a random key from our address: amount pairs

@@ -139,8 +139,7 @@ contract Utilities {
         MintSummary({
             periodStart: 0,
             periodEnd: 3,
-            // 35,000,000 * 10**18
-            maxBurnableLegacy: 35000000000000000000000000,
+            maxBurnableLegacy: 35000000000000000000000000, // 35,000,000 * 10**18
             bonusMultiplier: 10000,
             actualBurned: 0,
             bonusLostForever: 0
