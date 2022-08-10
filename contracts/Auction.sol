@@ -272,7 +272,7 @@ contract GeniusAuctionHouse {
     {
         Auction[] memory auction;
 
-        for (uint256 i = start; i <= end; i++) {
+        for (uint256 i = start; i < end; i++) {
             auction[i] = _auctionPool[i];
         }
         return auction;
