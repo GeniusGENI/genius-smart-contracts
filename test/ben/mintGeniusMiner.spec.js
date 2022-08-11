@@ -10,9 +10,12 @@ const deployContract = async (contract, params) => {
 
 const deployContracts = async (deployer, alice) => {
   const legacyGenius = await deployContract("LegacyGenius");
-  const genius = await deployContract("Genius", [deployer, deployer, legacyGenius.address]);
+  const genius = await deployContract("Genius", [
+    deployer,
+    deployer,
+    legacyGenius.address,
+  ]);
   const latestBlock = await hre.ethers.provider.getBlock("latest");
-  
 
   return { genius, legacyGenius };
 };
@@ -80,21 +83,20 @@ describe("mintGeniusMiner", async () => {
   });
 
   it("replicate testnet conditions: 13 days mintminer", async () => {
-    await ethers.provider.send("evm_increaseTime", [86400 * 13]) 
+    await ethers.provider.send("evm_increaseTime", [86400 * 13]);
     await ethers.provider.send("evm_mine");
 
     expect(await genius.getCurrentGeniusDay()).to.equal("13");
 
     await genius.makeGeniusDaySummary(13);
 
-    await genius.connect(alice).mintGeniusMiner
+    await genius.connect(alice).mintGeniusMiner;
 
     await legacyGenius.transfer(alice.address, "1000000000000000000000");
 
-    await legacyGenius.connect(alice).approve(
-      genius.address,
-      ethers.utils.parseUnits((1000).toString(), 18)
-    );
+    await legacyGenius
+      .connect(alice)
+      .approve(genius.address, ethers.utils.parseUnits((1000).toString(), 18));
 
     await genius.connect(alice).mintGeniusMiner("1000000000000000000000", 90);
 

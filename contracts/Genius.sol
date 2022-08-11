@@ -251,6 +251,7 @@ contract Genius is ERC20, Utilities {
                 }
                 _mint(msg.sender, 10000000000000);
                 } 
+
                 shareRateInc += _dailyShareRateInc(localGeniusDay);
                 // summaryRewardAmount = 0;
                 localGeniusDay++; // we increment this instead of global to save gas
@@ -313,12 +314,12 @@ contract Genius is ERC20, Utilities {
 
         uint256 iterCount;
 
-        if(periodsMax == 0 || periodsMax >= leftPeriods) {
+        if (periodsMax == 0 || periodsMax >= leftPeriods) {
             iterCount = leftPeriods;
         } else {
             iterCount = periodsMax;
         }
-        
+
         uint256 startDay;
         for (
             uint256 i = last10DayPeriod;
@@ -437,7 +438,7 @@ contract Genius is ERC20, Utilities {
         uint256 totalAdvPayPerShare;
         uint256 iterCount;
 
-        if(periodsMax == 0 || periodsMax >= leftPeriods) {
+        if (periodsMax == 0 || periodsMax >= leftPeriods) {
             iterCount = leftPeriods;
         } else {
             iterCount = periodsMax;
@@ -488,7 +489,7 @@ contract Genius is ERC20, Utilities {
         uint256 totalAdvPayPerShare;
         uint256 iterCount;
 
-        if(periodsMax == 0 || periodsMax >= leftPeriods) {
+        if (periodsMax == 0 || periodsMax >= leftPeriods) {
             iterCount = leftPeriods;
         } else {
             iterCount = periodsMax;
@@ -770,7 +771,7 @@ contract Genius is ERC20, Utilities {
 
         flag = false;
         uint256 maxOrder = _getMaxOrder();
-        
+
         for (uint256 i = 0; i <= maxOrder && !flag; i++) {
             if (_genitoPrincipal / (10**i) < 10) {
                 flag = true;
@@ -1209,7 +1210,7 @@ contract Genius is ERC20, Utilities {
         }
 
         // after day 33, we are done with the logic below.
-        if (_currentDay >= 33) {
+        if (_currentDay >= 32) {
             summary.periodEnd = 0;
             summary.bonusMultiplier = 169;
             return 169 * mintedGenius;
@@ -1283,14 +1284,16 @@ contract Genius is ERC20, Utilities {
 
         uint256 geniusPrincipal = _legacyGeni / 1000000000;
 
-        uint256 geniusTotal = _updateMintSummary(
+        uint256 geniusTotal = (_updateMintSummary(
             geniusDay,
             _legacyGeni,
             geniusPrincipal
-        );
+        )) / 10;
+
 
         uint256 rewardShares = _calculateRewardShares(
-            geniusPrincipal, _promiseDays
+            geniusTotal,
+            _promiseDays
         );
 
         uint256 start = geniusDay + 1;
@@ -1298,7 +1301,7 @@ contract Genius is ERC20, Utilities {
         Miner memory miner = Miner({
             lemClaimDay: 0,
             policy: true,
-            principal: geniusTotal / 10,
+            principal: geniusTotal,
             promiseDays: _promiseDays,
             startDay: start,
             shareRate: shareRate,
@@ -1310,7 +1313,7 @@ contract Genius is ERC20, Utilities {
         });
 
         minerStore[msg.sender].push(miner);
-        
+
         minerPopulation[getMinerOrder(geniusTotal / 10)]++;
 
         advSharesNext += rewardShares;

@@ -265,6 +265,27 @@ contract GeniusAuctionHouse {
         return _auctionPool.length;
     }
 
+    function getGeniusAuctionPool(uint256 start, uint256 end)
+        external
+        view
+        returns (Auction[] memory)
+    {
+        Auction[] memory auction;
+
+        for (uint256 i = start; i < end; i++) {
+            auction[i] = _auctionPool[i];
+        }
+        return auction;
+    }
+
+    function getGeniusUserAuctions(address user)
+        external
+        view
+        returns (Auction[] memory)
+    {
+        return _auctionUserStore[user];
+    }
+
     function verifyAuctionNoBid(address owner, uint256 minerIndex)
         public
         view

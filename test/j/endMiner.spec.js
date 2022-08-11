@@ -74,21 +74,21 @@ describe("End Miner", function () {
         genius.endMiner(deployer.address, 0, false)
       ).to.be.revertedWith("Blackout Days");
     });
-    it("Should end simple miner on time", async () => {
-      await genius.newGeniusMiner(parse("1000", 9), false, 1);
+  it("Should end simple miner on time", async () => {
+    await genius.newGeniusMiner(parse("1000", 9), false, 1);
 
-      await network.provider.send("evm_increaseTime", [1 * 86400]);
-      await network.provider.send("evm_mine");
+    await network.provider.send("evm_increaseTime", [1 * 86400]);
+    await network.provider.send("evm_mine");
 
-      await genius.endMiner(deployer.address, 0, false);
-    })
+    await genius.endMiner(deployer.address, 0, false);
+  });
 
-    it("Should end simple miner late", async () => {
-      await genius.newGeniusMiner(parse("1000", 9), false, 1);
+  it("Should end simple miner late", async () => {
+    await genius.newGeniusMiner(parse("1000", 9), false, 1);
 
-      await network.provider.send("evm_increaseTime", [9 * 86400]);
-      await network.provider.send("evm_mine");
+    await network.provider.send("evm_increaseTime", [9 * 86400]);
+    await network.provider.send("evm_mine");
 
-      await genius.endMiner(deployer.address, 0, false);
-    })
+    await genius.endMiner(deployer.address, 0, false);
+  });
 });

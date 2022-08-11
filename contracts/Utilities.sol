@@ -74,9 +74,9 @@ contract Utilities {
     // use: https://www.unixtimestamp.com/
     //
     // TODO make constant for deployment
-    // August 3rd 2022 00:00:00 UTC 1659499200
+    // Tue Aug 09 2022 04:00:00 GMT+0000
 
-    uint256 public LAUNCH_TIMESTAMP = 1659882652;
+    uint256 public LAUNCH_TIMESTAMP = 1660017600;
 
     uint256 internal constant INITIAL_SHARE_RATE = 2618033988749;
 
@@ -95,7 +95,7 @@ contract Utilities {
     bytes32 constant EYE = 0xffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff;
     // TODO DELETE FOR DEPLOYMENT
     // This will signal that we are in a special "BETA" mode.
-    bool BETA_MODE = false;
+    bool BETA_MODE = true;
 
     /* ~ Variables ~ */
     uint256 public geniusDay;
@@ -169,7 +169,6 @@ contract Utilities {
         //has the miner been ended?
         bool ended;
     }
-    
 
     struct GeniusDaySummaryStore {
         uint256 newInflation;
