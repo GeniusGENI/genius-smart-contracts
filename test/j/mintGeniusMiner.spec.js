@@ -29,25 +29,27 @@ describe("newGeniusMiner function tests", async () => {
     let currentDay = await genius.getCurrentGeniusDay();
     expect(Number(currentDay)).to.equal(0);
 
-    await genius.mintGeniusMiner(parse("1000", 18), 100)
+    await genius.mintGeniusMiner(parse("1000", 18), 100);
 
-    const mintedMiner = await genius.getGeniusMiner(deployer.address, 0)
+    const mintedMiner = await genius.getGeniusMiner(deployer.address, 0);
 
-    expect(format(mintedMiner.principal, 9)).to.equal(1000000)
+    expect(format(mintedMiner.principal, 9)).to.equal(1000000);
 
     currentDay = await genius.getCurrentGeniusDay();
     expect(Number(currentDay)).to.equal(0);
 
     // still day 0, creating a new adv miner with 1M geni
 
-    await genius.newGeniusMiner(parse("1000000", 9), true, 100)
+    await genius.newGeniusMiner(parse("1000000", 9), true, 100);
 
-    const createdMiner = await genius.getGeniusMiner(deployer.address, 1)
+    const createdMiner = await genius.getGeniusMiner(deployer.address, 1);
 
-    expect(format(createdMiner.principal, 9)).to.equal(1000000)
+    expect(format(createdMiner.principal, 9)).to.equal(1000000);
 
     // the share rate should be the same for both...
-    expect(format(createdMiner.rewardShares, 12)).to.equal(format(mintedMiner.rewardShares, 12))
+    expect(format(createdMiner.rewardShares, 12)).to.equal(
+      format(mintedMiner.rewardShares, 12)
+    );
   });
   it("Should revert on faulty conditions", async () => {
     // !-- _geniPrincipal checks --!
