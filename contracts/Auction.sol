@@ -271,9 +271,10 @@ contract GeniusAuctionHouse {
        returns (Auction[] memory)
    {
        Auction[] memory auctions = new Auction[](numRecords);
+       uint256 counter;
 
        for (uint256 i = offset; i < offset + numRecords; i++) {
-           auctions[i] = _auctionPool[i];
+           auctions[counter++] = _auctionPool[i];
        }
        return auctions;
    }
