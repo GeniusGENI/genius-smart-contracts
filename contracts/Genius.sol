@@ -112,7 +112,7 @@ contract Genius is ERC20, Utilities {
         returns (uint256)
     {
         // We divide by 10**12 at the end because PHI is at 21 precision, 21 - 12 = 9 decimals for the share rate.
-        return (PHI * (geniusDay / 360 + 1)) / 1000000000000;
+        return (PHI * (geniusDay / 360 + 1)) / SHARE_PRECISION;
     }
 
     function _penaltyRedistribution(uint256 amount)
@@ -324,14 +324,14 @@ contract Genius is ERC20, Utilities {
                 } else {
                     daySimplePayPerShare =
                         (daySimplePayout * (1000)) /
-                        (geniusDaySummaryStore[j].simpleShares / 1000000000000);
+                        (geniusDaySummaryStore[j].simpleShares / SHARE_PRECISION);
                 }
                 if (dayAdvPayout == 0) {
                     dayAdvPayPerShare = 0;
                 } else {
                     dayAdvPayPerShare =
                         (dayAdvPayout * (1000)) /
-                        (geniusDaySummaryStore[j].advShares / 1000000000000);
+                        (geniusDaySummaryStore[j].advShares / SHARE_PRECISION);
                 }
 
                 totalInflation += geniusDaySummaryStore[j].newInflation;
@@ -1033,7 +1033,7 @@ contract Genius is ERC20, Utilities {
         rewardShares =
             ((_genitoPrincipal +
                 _promiseDayBonus(_genitoPrincipal, _promiseDays) +
-                _genitoSizeBonus(_genitoPrincipal)) * 1000000000000) /
+                _genitoSizeBonus(_genitoPrincipal)) * SHARE_PRECISION) /
             (shareRate);
     }
 

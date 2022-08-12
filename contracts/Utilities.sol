@@ -80,7 +80,7 @@ contract Utilities {
     uint256 internal constant INITIAL_SHARE_RATE = 2618033988749;
 
     // 10 ** 12
-    uint256 internal constant PPS_PRECISION = 1000000000000;
+    uint256 internal constant SHARE_PRECISION = 1000000000000;
 
     // claims root for airdrop
     /** @notice MAKE CONSTANT FOR PRODUCTION */
