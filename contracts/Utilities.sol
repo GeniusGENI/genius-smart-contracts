@@ -75,12 +75,12 @@ contract Utilities {
     // TODO make constant for deployment
     // Tue Aug 09 2022 04:00:00 GMT+0000
 
-    uint256 public LAUNCH_TIMESTAMP = 1660017600;
+    uint256 public LAUNCH_TIMESTAMP = 1660267933;
 
     uint256 internal constant INITIAL_SHARE_RATE = 2618033988749;
 
     // 10 ** 12
-    uint256 internal constant PPS_PRECISION = 1000000000000;
+    uint256 internal constant SHARE_PRECISION = 1000000000000;
 
     // claims root for airdrop
     /** @notice MAKE CONSTANT FOR PRODUCTION */
@@ -93,7 +93,7 @@ contract Utilities {
 
     // TODO DELETE FOR DEPLOYMENT
     // This will signal that we are in a special "BETA" mode.
-    bool BETA_MODE = true;
+    bool BETA_MODE = false;
 
     /* ~ Variables ~ */
     uint256 public geniusDay;
