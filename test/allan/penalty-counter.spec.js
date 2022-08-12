@@ -34,7 +34,6 @@ describe("genius.sol - penalty counter", async () => {
       ).deploy(originPrivileged.address, origin.address, legacyGenius.address);
     });
 
-
     it("minerRank", async () => {
       expect(await genius.getMinerOrder(1000000000000)).to.equal("12");
     });
