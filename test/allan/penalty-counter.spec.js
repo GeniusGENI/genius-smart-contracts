@@ -37,5 +37,19 @@ describe("genius.sol - penalty counter", async () => {
     it("minerRank", async () => {
       expect(await genius.getMinerOrder(1000000000000)).to.equal("12");
     });
+
+    it("expEfficient : ", async () => {
+      let k = -150000;
+      let num =  5000;
+      let x = k * num;
+      let number = "-7500000000000000000000000";
+      let expEfficient = await genius._expEfficient(x);
+      console.log(expEfficient);
+    });
+
+    // it("penaltyCounterDelta", async () => {
+    //   console.log("penalty counter delta: ", (await genius.penaltyCounterDelta(1000000000000)).toString());
+    // });
+
   });
 });

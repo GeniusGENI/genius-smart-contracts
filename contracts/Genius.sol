@@ -687,9 +687,10 @@ contract Genius is ERC20, Utilities {
         if (payout > 0 && !benevolence) _mint(owner, payout);
 
         if (miner.lemClaimDay == 0) {
-            simpleShares -= rewardShares;
-            advShares -= rewardShares;
-        } else {
+            if (miner.policy) advShares -= rewardShares;
+            else simpleShares -= rewardShares;
+        }
+        if (currentGeniusDay >= promiseEndDay + 7) {
             penalties = _penaltiesLem(
                 currentGeniusDay,
                 promiseEndDay,
@@ -717,39 +718,41 @@ contract Genius is ERC20, Utilities {
     function penaltyCounterDelta(uint256 _genitoPrincipal)
         public
         view
-        returns (uint256 penaltyCounter)
+        returns (int penaltyCounter)
     {
         uint256 minerOrder = getMinerOrder(_genitoPrincipal);
         uint256 underOrders;
         uint256 totalOrders;
-        uint256 percentile;
+        int percentile;
         for (uint256 i = 0; i <= minerOrder; i++) {
             underOrders += minerPopulation[i];
         }
         for (uint256 j = 0; j < _getMaxOrder(); j++) {
             totalOrders += minerPopulation[j];
         }
-        percentile = (underOrders * 1000000000000) / totalOrders;
+        percentile = int((underOrders * 1000000000000)) / int(totalOrders);
         percentile = 1000000000000 - (1000000000000 - percentile);
 
-        // if (percentile > 950000000000) {
-        //     penaltyCounter = 2000000000000;
-        // } else if (percentile > 50000000000 && percentile <= 200000000000) {
-        //     penaltyCounter = 750000000000;
-        // } else if (percentile > 200000000000 && percentile <= 400000000000) {
-        //     penaltyCounter = 850000000000;
-        // } else if (percentile > 400000000000 && percentile <= 600000000000) {
-        //     penaltyCounter = 950000000000;
-        // } else if (percentile > 600000000000 && percentile <= 800000000000) {
-        //     penaltyCounter = 1050000000000;
-        // } else if (percentile > 800000000000 && percentile <= 950000000000) {
-        //     penaltyCounter = 1250000000000;
-        // } else {
-        //     penaltyCounter = 250000000000;
-        // }
-        //just for beta deployment
-        penaltyCounter = 1;
+        //L = 2, x0 = 0.5, k = 15 && L = 1, x0 = 0.25, k = 35
+        if(percentile < 500000000000) {
+            penaltyCounter = _sCurve(percentile, int(1000000000000), int(250000000000), int(35000000000000));
+        } else {
+            penaltyCounter = _sCurve(percentile, int(2000000000000), int(500000000000), int(15000000000000));
+        }
+        
     }
+
+    function _sCurve(int percentile, int curveMaximum, int midPoint, int growthRate) public pure returns(int) {
+        return curveMaximum / (1 + _expEfficient(-growthRate * (percentile  - midPoint)));
+    }
+
+    /**
+     *
+     */
+     function _expEfficient(int num) public pure returns(int efficient) {
+        efficient = 10000 + num + (num ** 2) / 20000 + (num ** 3) / 60000 + (num ** 4) / 240000 + (num ** 5)
+            / 1200000 + (num ** 6) / 7200000 + (num ** 7) / 50400000 + (num ** 8) / 403200000;
+     }
 
     /**
      * based on reservedSupply.
@@ -1284,12 +1287,9 @@ contract Genius is ERC20, Utilities {
 
         uint256 geniusPrincipal = _legacyGeni / 1000000000;
 
-        uint256 geniusTotal = (_updateMintSummary(
-            geniusDay,
-            _legacyGeni,
-            geniusPrincipal
-        )) / 10;
-
+        uint256 geniusTotal = (
+            _updateMintSummary(geniusDay, _legacyGeni, geniusPrincipal)
+        ) / 10;
 
         uint256 rewardShares = _calculateRewardShares(
             geniusTotal,
@@ -1405,71 +1405,71 @@ contract Genius is ERC20, Utilities {
     // }
 
     //Begin shutdownMiner function
-    function shutdownMiner(address minerAddress, uint256 minerId) public {
-        uint256 localCurrentGeniusDay = _currentGeniusDay();
-        Miner memory miner = minerStore[minerAddress][minerId];
-        uint256 promiseEndDay = miner.startDay + miner.promiseDays;
+    // function shutdownMiner(address minerAddress, uint256 minerId) public {
+    //     uint256 localCurrentGeniusDay = _currentGeniusDay();
+    //     Miner memory miner = minerStore[minerAddress][minerId];
+    //     uint256 promiseEndDay = miner.startDay + miner.promiseDays;
 
-        require(
-            (miner.policy && localCurrentGeniusDay >= promiseEndDay + 275) ||
-                (!miner.policy && localCurrentGeniusDay >= promiseEndDay + 440),
-            "e:shutdownMiner:notenoughdays"
-        );
+    //     require(
+    //         (miner.policy && localCurrentGeniusDay >= promiseEndDay + 275) ||
+    //             (!miner.policy && localCurrentGeniusDay >= promiseEndDay + 440),
+    //         "e:shutdownMiner:notenoughdays"
+    //     );
 
-        uint256 minerDailyLateFee;
+    //     uint256 minerDailyLateFee;
 
-        if (!miner.policy) {
-            uint256 ceil = (miner.principal * PHI) / 7 / 100;
-            uint256 smaller = ceil <= (miner.principal * PHI_PRECISION)
-                ? ceil
-                : miner.principal * PHI_PRECISION;
-            minerDailyLateFee = smaller / PHI_PRECISION;
-        } else {
-            uint256 ceil = (miner.principal * PHI_POW_2) / 7 / 100;
-            uint256 smaller = ceil <= (miner.principal * PHI_PRECISION)
-                ? ceil
-                : miner.principal * PHI_PRECISION;
-            minerDailyLateFee = smaller / PHI_PRECISION;
-        }
+    //     if (!miner.policy) {
+    //         uint256 ceil = (miner.principal * PHI) / 7 / 100;
+    //         uint256 smaller = ceil <= (miner.principal * PHI_PRECISION)
+    //             ? ceil
+    //             : miner.principal * PHI_PRECISION;
+    //         minerDailyLateFee = smaller / PHI_PRECISION;
+    //     } else {
+    //         uint256 ceil = (miner.principal * PHI_POW_2) / 7 / 100;
+    //         uint256 smaller = ceil <= (miner.principal * PHI_PRECISION)
+    //             ? ceil
+    //             : miner.principal * PHI_PRECISION;
+    //         minerDailyLateFee = smaller / PHI_PRECISION;
+    //     }
 
-        if (miner.lemClaimDay > 0) {
-            uint256 lemRewardsClaimed;
+    //     if (miner.lemClaimDay > 0) {
+    //         uint256 lemRewardsClaimed;
 
-            if (miner.lemClaimDay > promiseEndDay + 7) {
-                //TODO this should be promiseEndDay + 7
-                lemRewardsClaimed =
-                    (miner.lemClaimDay - (promiseEndDay + 7)) *
-                    minerDailyLateFee;
-            }
+    //         if (miner.lemClaimDay > promiseEndDay + 7) {
+    //             //TODO this should be promiseEndDay + 7
+    //             lemRewardsClaimed =
+    //                 (miner.lemClaimDay - (promiseEndDay + 7)) *
+    //                 minerDailyLateFee;
+    //         }
 
-            uint256 minerPPS = _minerTotalPPS(
-                miner.startDay,
-                promiseEndDay - miner.startDay,
-                miner.policy
-            );
-            uint256 remainingLateFees = miner.principal +
-                (minerPPS * miner.rewardShares) -
-                lemRewardsClaimed;
-            uint256 executorRewards = (remainingLateFees * PHI_NPOW_3) /
-                PHI_PRECISION;
+    //         uint256 minerPPS = _minerTotalPPS(
+    //             miner.startDay,
+    //             promiseEndDay - miner.startDay,
+    //             miner.policy
+    //         );
+    //         uint256 remainingLateFees = miner.principal +
+    //             (minerPPS * miner.rewardShares) -
+    //             lemRewardsClaimed;
+    //         uint256 executorRewards = (remainingLateFees * PHI_NPOW_3) /
+    //             PHI_PRECISION;
 
-            ERC20(address(this)).transfer(msg.sender, executorRewards);
+    //         ERC20(address(this)).transfer(msg.sender, executorRewards);
 
-            _penaltyRedistribution(remainingLateFees - executorRewards);
+    //         _penaltyRedistribution(remainingLateFees - executorRewards);
 
-            minerStore[minerAddress][minerId].ended = true;
-            minerPopulation[getMinerOrder(miner.principal)]--;
+    //         minerStore[minerAddress][minerId].ended = true;
+    //         minerPopulation[getMinerOrder(miner.principal)]--;
 
-            emit ShutdownExecutorReward(minerId, msg.sender, executorRewards);
-        } else {
-            if (!miner.policy) {
-                simpleShares -= miner.rewardShares;
-            } else {
-                advShares -= miner.rewardShares;
-            }
-            minerStore[minerAddress][minerId].ended = true;
-        }
-    }
+    //         emit ShutdownExecutorReward(minerId, msg.sender, executorRewards);
+    //     } else {
+    //         if (!miner.policy) {
+    //             simpleShares -= miner.rewardShares;
+    //         } else {
+    //             advShares -= miner.rewardShares;
+    //         }
+    //         minerStore[minerAddress][minerId].ended = true;
+    //     }
+    // }
 
     /** @notice PUBLIC
         @return currentDay human readable

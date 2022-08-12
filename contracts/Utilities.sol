@@ -76,12 +76,13 @@ contract Utilities {
     // TODO make constant for deployment
     // Tue Aug 09 2022 04:00:00 GMT+0000
 
+<<<<<<< HEAD
+    uint256 public LAUNCH_TIMESTAMP = 1660196439;
+=======
     uint256 public LAUNCH_TIMESTAMP = 1660017600;
+>>>>>>> 43431af360647ff8219da51b25c79be50bbf045e
 
     uint256 internal constant INITIAL_SHARE_RATE = 2618033988749;
-
-    // 10 ** 12
-    uint256 internal constant PPS_PRECISION = 1000000000000;
 
     // claims root for airdrop
     /** @notice MAKE CONSTANT FOR PRODUCTION */
@@ -141,8 +142,7 @@ contract Utilities {
         MintSummary({
             periodStart: 0,
             periodEnd: 3,
-            // 35,000,000 * 10**18
-            maxBurnableLegacy: 35000000000000000000000000,
+            maxBurnableLegacy: 35000000000000000000000000, // 35,000,000 * 10**18
             bonusMultiplier: 10000,
             actualBurned: 0,
             bonusLostForever: 0
