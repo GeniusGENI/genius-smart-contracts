@@ -588,7 +588,7 @@ contract Genius is ERC20, Utilities {
             _summarizeGeniusDay(0);
         }
 
-        if (miner.policy && daysServed < 180) {
+        if (miner.policy && daysServed < miner.promiseDays && daysServed < 180) {
             revert("Advanced: Too few days");
         }
 
