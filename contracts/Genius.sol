@@ -239,7 +239,7 @@ contract Genius is ERC20, Utilities {
                         dailyPenalties = 0; // NEED TO DECIDE IF WE DO THIS HERE OR AT OUTSIDE OF LOOP
                     }
 
-                    if (i % 90 == 0) {
+                    if (localGeniusDay % 90 == 0) {
                         penaltyCounter =
                             (penaltyCounter * PHI_NPOW_1) /
                             PHI_PRECISION; // TODO need to confirm this
