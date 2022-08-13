@@ -7,7 +7,11 @@ import "@openzeppelin/contracts/utils/cryptography/MerkleProof.sol";
 import "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import "./Utilities.sol";
 
+import "./libs/QuadMath.sol";
+
 contract Genius is ERC20, Utilities {
+    using QuadMath for bytes16;
+
     constructor(
         address _oaGrantor,
         address _oaBeneficiary,
@@ -155,7 +159,11 @@ contract Genius is ERC20, Utilities {
         ERC20(address(this)).transfer(msg.sender, 100000000000);
         ERC20(address(this)).transfer(destination, amount - 100000000000);
 
-        (uint256 p1, uint256 p2) = packClaimPost720(msg.sender, destination, amount);
+        (uint256 p1, uint256 p2) = packClaimPost720(
+            msg.sender,
+            destination,
+            amount
+        );
         emit ClaimPost720Packed(p1, p2);
         //emit ClaimPost720(msg.sender, destination, amount);
     }
@@ -249,9 +257,8 @@ contract Genius is ERC20, Utilities {
                             PHI_PRECISION; // TODO need to confirm this
                     }
                 }
-                _mint(msg.sender, 10000000000000);
-                } 
 
+                _mint(msg.sender, 10000000000000);
                 shareRateInc += _dailyShareRateInc(localGeniusDay);
                 // summaryRewardAmount = 0;
                 localGeniusDay++; // we increment this instead of global to save gas
@@ -312,7 +319,7 @@ contract Genius is ERC20, Utilities {
             ? leftPeriods
             : periodsMax;
 
-        uint256 iterCount;
+        //uint256 iterCount;
 
         if (periodsMax == 0 || periodsMax >= leftPeriods) {
             iterCount = leftPeriods;
@@ -343,7 +350,7 @@ contract Genius is ERC20, Utilities {
                         (daySimplePayout * (10**3)) /
                         (geniusDaySummaryStore[j].simpleShares /
                             (1000000000 * (10**3)));
-                        (daySimplePayout * (1000)) /
+                    (daySimplePayout * (1000)) /
                         (geniusDaySummaryStore[j].simpleShares / 1000000000000);
                 }
                 if (dayAdvPayout == 0) {
@@ -718,41 +725,111 @@ contract Genius is ERC20, Utilities {
     function penaltyCounterDelta(uint256 _genitoPrincipal)
         public
         view
-        returns (int penaltyCounter)
+        returns (int256 penaltyCounter)
     {
         uint256 minerOrder = getMinerOrder(_genitoPrincipal);
         uint256 underOrders;
         uint256 totalOrders;
-        int percentile;
+        //int percentile;
         for (uint256 i = 0; i <= minerOrder; i++) {
             underOrders += minerPopulation[i];
         }
         for (uint256 j = 0; j < _getMaxOrder(); j++) {
             totalOrders += minerPopulation[j];
         }
-        percentile = int((underOrders * 1000000000000)) / int(totalOrders);
-        percentile = 1000000000000 - (1000000000000 - percentile);
+        // TODO need to double check why int casting is required
+        // percentile = int((underOrders * 1000000000000)) / int(totalOrders);
+        // percentile = 1000000000000 - (1000000000000 - percentile);
+        //percentile = underOrders * GENIUS_PERCENT_PRECISION / totalOrders;
 
         //L = 2, x0 = 0.5, k = 15 && L = 1, x0 = 0.25, k = 35
-        if(percentile < 500000000000) {
-            penaltyCounter = _sCurve(percentile, int(1000000000000), int(250000000000), int(35000000000000));
+        // if(percentile < GENIUS_PERCENT_PRECISION / 2) {
+        //     penaltyCounter = _sCurve(int(percentile), int(1000000000000), int(250000000000), int(35000000000000));
+        // } else {
+        //     penaltyCounter = _sCurve(int(percentile), int(2000000000000), int(500000000000), int(15000000000000));
+        // }
+
+        bytes16 percentile = QuadMath.fromUInt(underOrders).div(
+            QuadMath.fromUInt(totalOrders)
+        );
+        bytes16 c = QuadMath.fromUInt(1).div(QuadMath.fromUInt(2));
+        int8 sign = QuadMath.sign(percentile.sub(c));
+        bytes16 qm_PenaltyCounter; // it represents 0 ~ 2 in bytes32
+        if(sign == -1) {
+            qm_PenaltyCounter = _c2(percentile);
         } else {
-            penaltyCounter = _sCurve(percentile, int(2000000000000), int(500000000000), int(15000000000000));
+            qm_PenaltyCounter = _c1(percentile);
         }
-        
+
+        return QuadMath.toInt(qm_PenaltyCounter.mul(QuadMath.fromUInt(GENIUS_PRECISION)));
     }
 
-    function _sCurve(int percentile, int curveMaximum, int midPoint, int growthRate) public pure returns(int) {
-        return curveMaximum / (1 + _expEfficient(-growthRate * (percentile  - midPoint)));
+    function _c1(bytes16 _percentile) internal pure returns (bytes16) {
+        // l = 2;
+        // x0 = 0.5;
+        // k = 15;
+        bytes16 qm_l = QuadMath.fromUInt(2);
+        bytes16 qm_x0 = QuadMath.fromUInt(1).div(QuadMath.fromUInt(2));
+        bytes16 qm_k = QuadMath.fromUInt(15);
+        return _s_curve(_percentile, qm_l, qm_x0, qm_k);
+    }
+
+    function _c2(bytes16 _percentile) internal pure returns (bytes16) {
+        // l = 1;
+        // x0 = 0.25;
+        // k = 35;
+        bytes16 qm_l = QuadMath.fromUInt(1);
+        bytes16 qm_x0 = QuadMath.fromUInt(1).div(QuadMath.fromUInt(4));
+        bytes16 qm_k = QuadMath.fromUInt(35);
+        return _s_curve(_percentile, qm_l, qm_x0, qm_k);
+    }
+
+    function _s_curve(
+        bytes16 _x,
+        bytes16 _l,
+        bytes16 _x0,
+        bytes16 _k
+    ) private pure returns (bytes16) {
+        // convert 1 to bytes16
+        bytes16 b_one = QuadMath.fromInt(1);
+        //calculate  -k*(x - x0)
+        bytes16 ex = QuadMath.neg(_k.mul(_x.sub(_x0)));
+        return _l.div(b_one.add(QuadMath.exp(ex)));
+    }
+
+    function _sCurve(
+        int256 percentile,
+        int256 curveMaximum,
+        int256 midPoint,
+        int256 growthRate
+    ) public pure returns (int256) {
+        return
+            curveMaximum /
+            (1 + _expEfficient(-growthRate * (percentile - midPoint)));
     }
 
     /**
      *
      */
-     function _expEfficient(int num) public pure returns(int efficient) {
-        efficient = 10000 + num + (num ** 2) / 20000 + (num ** 3) / 60000 + (num ** 4) / 240000 + (num ** 5)
-            / 1200000 + (num ** 6) / 7200000 + (num ** 7) / 50400000 + (num ** 8) / 403200000;
-     }
+    function _expEfficient(int256 num) public pure returns (int256 efficient) {
+        efficient =
+            10000 +
+            num +
+            (num**2) /
+            20000 +
+            (num**3) /
+            60000 +
+            (num**4) /
+            240000 +
+            (num**5) /
+            1200000 +
+            (num**6) /
+            7200000 +
+            (num**7) /
+            50400000 +
+            (num**8) /
+            403200000;
+    }
 
     /**
      * based on reservedSupply.
@@ -773,7 +850,7 @@ contract Genius is ERC20, Utilities {
         }
 
         flag = false;
-        uint256 maxOrder = _getMaxOrder();
+        maxOrder = _getMaxOrder();
 
         for (uint256 i = 0; i <= maxOrder && !flag; i++) {
             if (_genitoPrincipal / (10**i) < 10) {

@@ -40,6 +40,11 @@ contract Utilities {
      * @notice all of the above constants (PHI & GENIUS_RATIO) have 21 decimals of precision
      */
     /* ~ CONSTANTS ~ */
+
+    // GENIUS PRECISION
+    uint256 internal constant GENIUS_PRECISION = 1000000000;
+    uint256 internal constant GENIUS_PERCENT_PRECISION = 1000000000000;
+
     // PHI = 1.618033988749894848205
     uint256 internal constant PHI = 1618033988749894848205;
     // PHI^-1 = 0.61803398874989484820458683436563811772030917980576
@@ -76,11 +81,8 @@ contract Utilities {
     // TODO make constant for deployment
     // Tue Aug 09 2022 04:00:00 GMT+0000
 
-<<<<<<< HEAD
-    uint256 public LAUNCH_TIMESTAMP = 1660196439;
-=======
+
     uint256 public LAUNCH_TIMESTAMP = 1660017600;
->>>>>>> 43431af360647ff8219da51b25c79be50bbf045e
 
     uint256 internal constant INITIAL_SHARE_RATE = 2618033988749;
 
