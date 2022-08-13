@@ -675,7 +675,9 @@ contract Genius is ERC20, Utilities {
             }
 
             // TODO: bring it back... penaltyCounter += penaltyCounterDelta(miner.principal);
-            penaltyCounter += 1;
+            // penaltyCounter += 1;
+            penaltyCounter += penaltyCounterDelta(miner.principal);
+
         } else if (currentGeniusDay >= promiseEndDay + 7) {
             penalties = _lateEndPenalties(
                 miner.principal,
@@ -725,33 +727,9 @@ contract Genius is ERC20, Utilities {
     function penaltyCounterDelta(uint256 _genitoPrincipal)
         public
         view
-        returns (int256 penaltyCounter)
+        returns (uint256 penaltyCounter)
     {
-        uint256 minerOrder = getMinerOrder(_genitoPrincipal);
-        uint256 underOrders;
-        uint256 totalOrders;
-        //int percentile;
-        for (uint256 i = 0; i <= minerOrder; i++) {
-            underOrders += minerPopulation[i];
-        }
-        for (uint256 j = 0; j < _getMaxOrder(); j++) {
-            totalOrders += minerPopulation[j];
-        }
-        // TODO need to double check why int casting is required
-        // percentile = int((underOrders * 1000000000000)) / int(totalOrders);
-        // percentile = 1000000000000 - (1000000000000 - percentile);
-        //percentile = underOrders * GENIUS_PERCENT_PRECISION / totalOrders;
-
-        //L = 2, x0 = 0.5, k = 15 && L = 1, x0 = 0.25, k = 35
-        // if(percentile < GENIUS_PERCENT_PRECISION / 2) {
-        //     penaltyCounter = _sCurve(int(percentile), int(1000000000000), int(250000000000), int(35000000000000));
-        // } else {
-        //     penaltyCounter = _sCurve(int(percentile), int(2000000000000), int(500000000000), int(15000000000000));
-        // }
-
-        bytes16 percentile = QuadMath.fromUInt(underOrders).div(
-            QuadMath.fromUInt(totalOrders)
-        );
+        bytes16 percentile = percentileQuad(_genitoPrincipal);
         bytes16 c = QuadMath.fromUInt(1).div(QuadMath.fromUInt(2));
         int8 sign = QuadMath.sign(percentile.sub(c));
         bytes16 qm_PenaltyCounter; // it represents 0 ~ 2 in bytes32
@@ -761,7 +739,25 @@ contract Genius is ERC20, Utilities {
             qm_PenaltyCounter = _c1(percentile);
         }
 
-        return QuadMath.toInt(qm_PenaltyCounter.mul(QuadMath.fromUInt(GENIUS_PRECISION)));
+        return QuadMath.toUInt(qm_PenaltyCounter.mul(QuadMath.fromUInt(GENIUS_PRECISION)));
+    }
+    function percentileQuad(uint256 _genitoPrincipal) public view returns(bytes16) {
+        uint256 minerOrder = getMinerOrder(_genitoPrincipal);
+        uint256 underOrders;
+        uint256 totalOrders;
+        for (uint256 i = 0; i <= minerOrder; i++) {
+            underOrders += minerPopulation[i];
+        }
+        for (uint256 j = 0; j < _getMaxOrder(); j++) {
+            totalOrders += minerPopulation[j];
+        }
+        bytes16 percentile = QuadMath.fromUInt(underOrders).div(
+            QuadMath.fromUInt(totalOrders)
+        );
+        return percentile;
+    }
+    function percentileQuadToInt(bytes16 _percentileQuard) public pure returns(int256) {
+        return QuadMath.toInt(_percentileQuard.mul(QuadMath.fromUInt(GENIUS_PRECISION)));
     }
 
     function _c1(bytes16 _percentile) internal pure returns (bytes16) {
@@ -1020,7 +1016,7 @@ contract Genius is ERC20, Utilities {
         returns (uint256)
     {
         int256 max = (((int256(penaltyCounter) - int256(minerPenaltyDelta)) *
-            (int256(PHI_NPOW_5))) + int256(PHI_PRECISION));
+            (int256(PHI_NPOW_5))) / int256(GENIUS_PRECISION) + int256(PHI_PRECISION));
 
         return max > 0 ? uint256(max) : 0;
     }

@@ -43,7 +43,6 @@ contract Utilities {
 
     // GENIUS PRECISION
     uint256 internal constant GENIUS_PRECISION = 1000000000;
-    uint256 internal constant GENIUS_PERCENT_PRECISION = 1000000000000;
 
     // PHI = 1.618033988749894848205
     uint256 internal constant PHI = 1618033988749894848205;
