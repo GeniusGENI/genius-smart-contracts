@@ -216,7 +216,7 @@ contract Genius is ERC20, Utilities {
         IGeniusCalendar.GeniusDaySummaryStore memory summary = geniusCalendar.getDaySummary(currentGeniusDay);
 
         if (summary.newInflation == 0) {
-            geniusCalendar.makeGeniusDaySummary(0);
+            geniusCalendar.localSummarizeGeniusDay(0, msg.sender);
         }
 
         if (miner.policy && daysServed < miner.promiseDays && daysServed < 180) {
