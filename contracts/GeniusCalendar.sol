@@ -561,10 +561,12 @@ contract GeniusCalendar {
     }
 
     function incAdvSharesNext(uint256 _amount) public {
+        require(msg.sender == address(genius), "UNAUTHORIZED");
         advSharesNext += _amount;
     }
 
     function incSimpleSharesNext(uint256 _amount) public {
+        require(msg.sender == address(genius), "UNAUTHORIZED");
         simpleSharesNext += _amount;
     }
 
