@@ -112,8 +112,6 @@ contract Genius is ERC20, Utilities {
         return totalSupply() + geniusCalendar.getBurnedSupply();
     }
 
-    
-
     function _penaltyRedistribution(uint256 amount)
         internal
         returns (uint256 earnedPenalties)

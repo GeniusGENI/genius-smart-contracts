@@ -10,11 +10,13 @@ interface IGenius is IERC20{
 }
 
 contract GeniusCalendar {
+
+
     // Variables
     uint256 public geniusDay;
-    uint256 public last10DayPeriod;
-    uint256 public last100DayPeriod;
-    uint256 public last1000DayPeriod;
+    uint256 public current10DayPeriod;
+    uint256 public current100DayPeriod;
+    uint256 public current1000DayPeriod;
     uint256 public shareRate = INITIAL_SHARE_RATE;
     uint256 public basicShares;
     uint256 public basicSharesNext; // for local testing = 1111000000000000;
@@ -26,7 +28,7 @@ contract GeniusCalendar {
     uint256 internal constant INITIAL_SHARE_RATE = 2618033988749;
     uint256 internal constant SHARE_PRECISION = 1000000000000;
     uint256 internal constant SUMMARY_REWARD = 10000000000000;
-    uint256 public LAUNCH_TIMESTAMP = genius.getLaunchTime();
+    uint256 public LAUNCH_TIMESTAMP = 1660618943;
     uint256 internal constant PHI = 1618033988749894848205;
     uint256 internal constant GENIUS_RATIO = 115251152511525115;
     uint256 internal constant PHI_PRECISION = 1000000000000000000000;
@@ -34,7 +36,7 @@ contract GeniusCalendar {
     bool BETA_MODE = false;
 
     // Addresses
-    IGenius public genius;
+    IGenius genius;
 
     mapping(uint256 => GeniusDaySummaryStore) public geniusDaySummaryStore;
     mapping(uint256 => Genius10DaySummaryStore) public genius10DaySummaryStore;
@@ -69,6 +71,14 @@ contract GeniusCalendar {
 
     constructor(address _genius){
         genius = IGenius(_genius);
+    }
+
+    /**
+     * @dev helper for the current day number since launch time
+     * @return Current day number (zero-based)
+     */
+    function getCurrentGeniusDay() external view returns (uint256) {
+        return _currentGeniusDay();
     }
 
     function _currentGeniusDay() internal view returns (uint256) {
@@ -182,11 +192,11 @@ contract GeniusCalendar {
         uint256 geniusPeriod = geniusDay / 10;
 
         require(
-            geniusPeriod > last10DayPeriod,
+            geniusPeriod > current10DayPeriod,
             "most recent available period summarized"
         );
 
-        uint256 leftPeriods = geniusPeriod - last10DayPeriod;
+        uint256 leftPeriods = geniusPeriod - current10DayPeriod;
 
         uint256 daySimplePayout;
         uint256 dayAdvPayout;
@@ -210,8 +220,8 @@ contract GeniusCalendar {
 
         uint256 startDay;
         for (
-            uint256 i = last10DayPeriod;
-            i < last10DayPeriod + iterCount;
+            uint256 i = current10DayPeriod;
+            i < current10DayPeriod + iterCount;
             i++
         ) {
             startDay = i * 10;
@@ -251,7 +261,7 @@ contract GeniusCalendar {
             genius10DaySummaryStore[i] = store;
         }
         genius.mintSummaryReward(msg.sender, SUMMARY_REWARD * iterCount);
-        last10DayPeriod += iterCount;
+        current10DayPeriod += iterCount;
     }
 
     /**
@@ -310,8 +320,8 @@ contract GeniusCalendar {
         require(geniusDay > 99, "geniusDay is under 100");
         uint256 period = geniusDay / 100;
 
-        require(period > last100DayPeriod, "most recent 100 period summarized");
-        uint256 leftPeriods = period - last100DayPeriod;
+        require(period > current100DayPeriod, "most recent 100 period summarized");
+        uint256 leftPeriods = period - current100DayPeriod;
 
         uint256 startPeriod;
         uint256 totalSimplePayPerShare;
@@ -325,13 +335,13 @@ contract GeniusCalendar {
         }
 
         require(
-            last10DayPeriod >= (last100DayPeriod + iterCount) * 10,
+            current10DayPeriod >= (current100DayPeriod + iterCount) * 10,
             "previous 10 day summaries not completed"
         );
 
         for (
-            uint256 i = last100DayPeriod;
-            i < (last100DayPeriod + iterCount);
+            uint256 i = current100DayPeriod;
+            i < (current100DayPeriod + iterCount);
             i++
         ) {
             startPeriod = i * 10;
@@ -348,7 +358,7 @@ contract GeniusCalendar {
             totalAdvPayPerShare = 0;
         }
         genius.mintSummaryReward(msg.sender, SUMMARY_REWARD * iterCount);
-        last100DayPeriod += iterCount;
+        current100DayPeriod += iterCount;
     }
 
     /**
@@ -359,10 +369,10 @@ contract GeniusCalendar {
         uint256 period = geniusDay / 1000;
 
         require(
-            last1000DayPeriod < period,
+            current1000DayPeriod < period,
             "most recent 1000 period summarized"
         );
-        uint256 leftPeriods = period - last1000DayPeriod;
+        uint256 leftPeriods = period - current1000DayPeriod;
 
         uint256 startPeriod;
         uint256 totalSimplePayPerShare;
@@ -376,13 +386,13 @@ contract GeniusCalendar {
         }
 
         require(
-            last100DayPeriod >= (last1000DayPeriod + iterCount) * 10,
+            current100DayPeriod >= (current1000DayPeriod + iterCount) * 10,
             "previous 100 day summaries not completed"
         );
 
         for (
-            uint256 i = last1000DayPeriod;
-            i < (last1000DayPeriod + iterCount);
+            uint256 i = current1000DayPeriod;
+            i < (current1000DayPeriod + iterCount);
             i++
         ) {
             startPeriod = i * 10;
@@ -400,7 +410,7 @@ contract GeniusCalendar {
             totalAdvPayPerShare = 0;
         }
         genius.mintSummaryReward(msg.sender, SUMMARY_REWARD * iterCount);
-        last1000DayPeriod += iterCount;
+        current1000DayPeriod += iterCount;
     }
 
     function getDaySummary(uint256 localGeniusDay)

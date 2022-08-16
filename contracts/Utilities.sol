@@ -118,7 +118,7 @@ contract Utilities {
     // TODO make constant for deployment
     // Tue Aug 09 2022 04:00:00 GMT+0000
 
-    uint256 public LAUNCH_TIMESTAMP = 1660267933;
+    uint256 public LAUNCH_TIMESTAMP = 1660618943;
 
     // 10 ** 12
     uint256 internal constant SHARE_PRECISION = 1000000000000;
