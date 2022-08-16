@@ -112,8 +112,6 @@ contract Genius is ERC20, Utilities {
         return totalSupply() + geniusCalendar.getBurnedSupply();
     }
 
-    
-
     function _penaltyRedistribution(uint256 amount)
         internal
         returns (uint256 earnedPenalties)
@@ -169,7 +167,6 @@ contract Genius is ERC20, Utilities {
             !claimed[destination] &&
             MerkleProof.verify(merkleProof, MERKLE_ROOT, node);
     }
-
 
     function burn(address owner, uint256 amount) external {
         require(msg.sender == treasuryAddress, "Unauthorized");
