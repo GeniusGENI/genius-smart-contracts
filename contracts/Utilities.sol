@@ -39,7 +39,7 @@ interface IGeniusCalendar {
     struct GeniusDaySummaryStore {
         uint256 newInflation;
         uint256 redistribution;
-        uint256 simpleShares;
+        uint256 basicShares;
         uint256 advShares;
     }
 
@@ -59,7 +59,7 @@ interface IGeniusCalendar {
 
     function decAdvShares(uint256 _amount) external;
 
-    function decSimpleShares(uint256 _amount) external;
+    function decBasicShares(uint256 _amount) external;
 
     function getShareRate() external view returns (uint256);
 
@@ -67,7 +67,7 @@ interface IGeniusCalendar {
 
     function incAdvSharesNext(uint256 _amount) external;
 
-    function incSimpleSharesNext(uint256 _amount) external;
+    function incBasicSharesNext(uint256 _amount) external;
 
     function getGeniusDay() external view returns (uint256);
 }
@@ -107,6 +107,10 @@ contract Utilities {
     uint256 internal constant GENIUS_RATIO = 115251152511525115;
 
     uint256 internal constant PHI_PRECISION = 1000000000000000000000;
+
+    uint256 internal constant GENIUS_PRECISION = 1000000000;
+
+    uint256 internal constant GENIUS_DIGITS = 9;
 
     // TODO: LAUNCH TIMESTAMP HAS TO BE UDPATED FOR MAINNET DEPLOYMENT
     // use: https://www.unixtimestamp.com/
