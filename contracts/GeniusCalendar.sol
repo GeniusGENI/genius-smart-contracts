@@ -33,7 +33,7 @@ contract GeniusCalendar {
     uint256 internal constant GENIUS_RATIO = 115251152511525115;
     uint256 internal constant PHI_PRECISION = 1000000000000000000000;
     uint256 internal constant PHI_NPOW_3 = 236067977499789696409;
-    bool BETA_MODE = false;
+    bool BETA_MODE = true;
 
     // Addresses
     IGenius genius;
@@ -466,7 +466,7 @@ contract GeniusCalendar {
         returns (Genius10DaySummaryStore[] memory summaries)
     {
         uint256 j = 0;
-        for (uint256 i; startIndex <= endIndex; i++) {
+        for (uint256 i = startIndex; i <= endIndex; i++) {
             summaries[j] = genius10DaySummaryStore[i];
             j += 1;
         }
@@ -482,7 +482,7 @@ contract GeniusCalendar {
         returns (Genius100DaySummaryStore[] memory summaries)
     {
         uint256 j = 0;
-        for (uint256 i; startIndex <= endIndex; i++) {
+        for (uint256 i = startIndex; i <= endIndex; i++) {
             summaries[j] = genius100DaySummaryStore[i];
             j += 1;
         }
@@ -498,7 +498,7 @@ contract GeniusCalendar {
         returns (Genius1000DaySummaryStore[] memory summaries)
     {
         uint256 j = 0;
-        for (uint256 i; startIndex <= endIndex; i++) {
+        for (uint256 i = startIndex; i <= endIndex; i++) {
             summaries[j] = genius1000DaySummaryStore[i];
             j += 1;
         }
