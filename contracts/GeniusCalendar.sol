@@ -454,7 +454,7 @@ contract GeniusCalendar {
         returns (GeniusDaySummaryStore[] memory summaries)
     {
         uint256 j = 0;
-        for (uint256 i; startIndex <= endIndex; i++) {
+        for (uint256 i = startIndex; startIndex <= endIndex; i++) {
             summaries[j] = geniusDaySummaryStore[i];
             j += 1;
         }
