@@ -221,4 +221,12 @@ contract Utilities {
         uint256 executorReward
     );
     event MintSummaryRecord(MintSummary mintSummary, uint256 bonusLostForever);
+
+    // bit packing events    
+    event ClaimPacked(uint256);
+    event ClaimPost720Packed(uint256, uint256);
+    event NewGeniusMinerPacked(uint256, uint256, uint256);
+    event LemRewardsClaimEventPacked(uint256);
+    event ShutdownExecutorRewardPacked(uint256, uint256);
+    event MintSummaryRecordPacked(uint256, uint256);
 }

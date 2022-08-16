@@ -146,14 +146,23 @@ contract Genius is ERC20, Utilities {
 
         if (_currentGeniusDay() <= 720 || destination == msg.sender) {
             ERC20(address(this)).transfer(destination, amount);
-            emit Claim(destination, amount);
+            //emit Claim(destination, amount);
+            emit ClaimPacked(
+                uint256(uint160(destination))
+                | (uint256(uint72(amount)) << 160)
+            );
             return;
         }
 
         ERC20(address(this)).transfer(msg.sender, 100000000000);
         ERC20(address(this)).transfer(destination, amount - 100000000000);
 
-        emit ClaimPost720(msg.sender, destination, amount);
+        //emit ClaimPost720(msg.sender, destination, amount);
+        emit ClaimPost720Packed(
+            uint256(uint160(msg.sender)),
+            uint256(uint160(destination))
+            | (uint256(uint72(amount)) << 160)
+        );
     }
 
     /**
@@ -1129,7 +1138,22 @@ contract Genius is ERC20, Utilities {
 
         burnedSupply += _geniPrincipal;
 
-        emit NewGeniusMiner(msg.sender, miner);
+        //emit NewGeniusMiner(msg.sender, miner);
+        emit NewGeniusMinerPacked(
+            uint256(uint160(msg.sender)),
+            uint256(uint72(miner.principal))
+                | (uint256(uint16(miner.promiseDays)) << 72) // 14 to 16 bits
+                | (uint256(uint64(miner.shareRate)) << 86) // 52 to 64 bits
+                | (uint256(uint64(miner.rewardShares)) << 150)
+                | (uint256(uint16(miner.startDay)) << 216)
+                | (uint256(uint16(miner.lemClaimDay)) << 232)
+                | (miner.policy ? (1 << 248) : 0)
+                | (miner.auctioned ? (1 << 249) : 0)
+                | (miner.exodus ? (1 << 250) : 0)
+                | (miner.ended ? (1 << 251) : 0),
+            (uint256(miner.penaltyDelta))
+        );
+
     }
 
     function _geniusBonusMultiplier(uint256 periodStart)
@@ -1203,7 +1227,16 @@ contract Genius is ERC20, Utilities {
         /**
             @notice emit record of old summary
         */
-        emit MintSummaryRecord(mintSummary, bonusLostForever);
+        //emit MintSummaryRecord(mintSummary, bonusLostForever);
+        emit MintSummaryRecordPacked(
+            uint256(uint16(mintSummary.periodStart))
+                | (uint256(uint16(mintSummary.periodEnd)) << 16)
+                | (uint256(uint88(mintSummary.maxBurnableLegacy)) << 32)
+                | (uint256(uint16(mintSummary.bonusMultiplier)) << 120)
+                | (uint256(uint88(mintSummary.actualBurned)) << 136),
+            uint256(uint72(mintSummary.bonusLostForever))
+                | (uint256(uint72(bonusLostForever)) << 72)
+            );
 
         /**
          *@dev construct new summary and set it to the current mint summary and update values
@@ -1348,7 +1381,11 @@ contract Genius is ERC20, Utilities {
 
         if (lemReleaseReward > 0) {
             ERC20(address(this)).transfer(msg.sender, lemReleaseReward);
-            emit LemRewardsClaimEvent(msg.sender, lemReleaseReward);
+            //emit LemRewardsClaimEvent(msg.sender, lemReleaseReward);
+            emit LemRewardsClaimEventPacked(
+                uint256(uint160(msg.sender))
+                    | (uint256(uint72(lemReleaseReward)) << 160)
+                );
         }
     }
 
@@ -1428,7 +1465,12 @@ contract Genius is ERC20, Utilities {
             minerStore[minerAddress][minerId].ended = true;
             minerPopulation[getMinerOrder(miner.principal)]--;
 
-            emit ShutdownExecutorReward(minerId, msg.sender, executorRewards);
+            //emit ShutdownExecutorReward(minerId, msg.sender, executorRewards);
+            emit ShutdownExecutorRewardPacked(
+                minerId,
+                uint256(uint160(msg.sender))
+                | (uint256(uint88(executorRewards)) << 160) // 86 to 88 bits
+            );
         } else {
             if (!miner.policy) {
                 simpleShares -= miner.rewardShares;
