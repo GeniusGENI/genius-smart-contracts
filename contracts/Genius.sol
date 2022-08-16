@@ -168,7 +168,6 @@ contract Genius is ERC20, Utilities {
             MerkleProof.verify(merkleProof, MERKLE_ROOT, node);
     }
 
-
     function burn(address owner, uint256 amount) external {
         require(msg.sender == treasuryAddress, "Unauthorized");
         _burn(owner, amount);
