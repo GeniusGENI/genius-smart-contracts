@@ -53,8 +53,6 @@ contract GeniusCalendar {
     }
 
     struct Genius10DaySummaryStore {
-        uint256 totalInflation;
-        uint256 redistribution;
         uint256 simplePayoutPerShare;
         uint256 advPayoutPerShare;
     }
@@ -243,18 +241,12 @@ contract GeniusCalendar {
                         (geniusDaySummaryStore[j].advShares / SHARE_PRECISION);
                 }
 
-                totalInflation += geniusDaySummaryStore[j].newInflation;
-                totalRedistribution += geniusDaySummaryStore[j].redistribution;
                 totalSimplePayPerShare += daySimplePayPerShare;
                 totalAdvPayPerShare += dayAdvPayPerShare;
             }
-            store.totalInflation = totalInflation;
-            store.redistribution = totalRedistribution;
             store.simplePayoutPerShare = totalSimplePayPerShare;
             store.advPayoutPerShare = totalAdvPayPerShare;
 
-            totalInflation = 0;
-            totalRedistribution = 0;
             totalSimplePayPerShare = 0;
             totalAdvPayPerShare = 0;
 
