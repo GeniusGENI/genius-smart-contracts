@@ -110,7 +110,7 @@ contract Utilities {
 
     uint256 internal constant GENIUS_PRECISION = 1000000000;
 
-    uint256 internal constant GENIUS_DIGITS = 9;
+    uint8 internal constant GENIUS_DECIMALS = 9;
 
     // TODO: LAUNCH TIMESTAMP HAS TO BE UDPATED FOR MAINNET DEPLOYMENT
     // use: https://www.unixtimestamp.com/

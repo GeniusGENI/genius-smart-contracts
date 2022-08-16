@@ -20,7 +20,7 @@ contract Genius is ERC20, Utilities {
     }
 
     function decimals() public pure override returns (uint8) {
-        return 9;
+        return GENIUS_DECIMALS;
     }
 
     function changeOaBeneficiary(address _oaBeneficiary) external {
