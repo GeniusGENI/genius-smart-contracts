@@ -796,7 +796,7 @@ contract Genius is ERC20, Utilities {
                 _legacyGenius +
                 summary.actualBurned -
                 summary.maxBurnableLegacy;
-            mintedGenius = legacyGenius / GENIUS_PRECISION;
+            mintedGenius = legacyGenius / LGENI_GENI_DIFF_PRECISION;
         }
 
         if (
@@ -824,7 +824,7 @@ contract Genius is ERC20, Utilities {
          */
         uint256 bonusLostForever = ((summary.bonusMultiplier - nextMultiplier) *
             (summary.maxBurnableLegacy - summary.actualBurned)) /
-            (GENIUS_PRECISION * 10);
+            (LGENI_GENI_DIFF_PRECISION * 10);
 
         oaLegacyGeniusMintableBalance += bonusLostForever;
 
@@ -881,7 +881,7 @@ contract Genius is ERC20, Utilities {
 
         uint256 geniusDay = _currentGeniusDay();
 
-        uint256 geniusPrincipal = _legacyGeni / GENIUS_PRECISION;
+        uint256 geniusPrincipal = _legacyGeni / LGENI_GENI_DIFF_PRECISION;
 
         uint256 geniusTotal = (
             _updateMintSummary(geniusDay, _legacyGeni, geniusPrincipal)

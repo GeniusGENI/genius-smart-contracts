@@ -110,6 +110,8 @@ contract Utilities {
 
     uint256 internal constant GENIUS_PRECISION = 1000000000;
 
+    uint256 internal constant LGENI_GENI_DIFF_PRECISION = 1000000000;
+
     uint8 internal constant GENIUS_DECIMALS = 9;
 
     // TODO: LAUNCH TIMESTAMP HAS TO BE UDPATED FOR MAINNET DEPLOYMENT
@@ -135,6 +137,7 @@ contract Utilities {
 
     // TODO DELETE FOR DEPLOYMENT
     // This will signal that we are in a special "BETA" mode.
+    // @notice this needs to be defined twice, once on genius and once on calendar
     bool BETA_MODE = true;
 
     /* ~ Variables ~ */
