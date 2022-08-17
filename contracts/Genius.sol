@@ -872,7 +872,7 @@ contract Genius is ERC20, Utilities {
         returns (uint256)
     {
         int256 max = (((int256(penaltyCounter) - int256(minerPenaltyDelta)) *
-            (int256(PHI_NPOW_5))) + int256(PHI_PRECISION));
+            (int256(PHI_NPOW_5))) / int256(GENIUS_PRECISION)+ int256(PHI_PRECISION));
 
         return max > 0 ? uint256(max) : 0;
     }
