@@ -1548,16 +1548,28 @@ contract Genius is ERC20, Utilities {
         return toUInt(mul(qm_PenaltyCounter, fromUInt(GENIUS_PRECISION)));
     }
     function percentileQuad(uint256 _genitoPrincipal) public view returns(bytes16) {
+        uint256 maxOrder = _getMaxOrder();
         uint256 minerOrder = getMinerOrder(_genitoPrincipal);
+        uint256 minerOrder2 = minerOrder + 1 >= maxOrder ? minerOrder : minerOrder + 1;
         uint256 underOrders;
+        uint256 underOrders2;
         uint256 totalOrders;
+
         for (uint256 i = 0; i <= minerOrder; i++) {
             underOrders += minerPopulation[i];
         }
-        for (uint256 j = 0; j < _getMaxOrder(); j++) {
+        underOrders2 = (minerOrder2 == minerOrder) ? underOrders : underOrders + minerPopulation[minerOrder2];
+        for (uint256 j = 0; j < maxOrder; j++) {
             totalOrders += minerPopulation[j];
         }
-        bytes16 percentile = div(fromUInt(underOrders), fromUInt(totalOrders));
+        bytes16 x = fromUInt(_genitoPrincipal);
+        bytes16 x1 = fromUInt(10 ** minerOrder);
+        bytes16 x2 = fromUInt(10 ** minerOrder2);
+        bytes16 y1 = div(fromUInt(underOrders), fromUInt(totalOrders));
+        bytes16 y2 = div(fromUInt(underOrders2), fromUInt(totalOrders));
+
+        // y=y1+(y2-y1)/(x2-x1)*(x-x1)
+        bytes16 percentile = minerOrder < minerOrder2 ? add(y1, mul(div(sub(y2,y1),sub(x2,x1)), sub(x,x1))) : fromUInt(0);
         return percentile;
     }
     function percentileQuadToUInt(bytes16 _percentileQuard) public pure returns(uint256) {
