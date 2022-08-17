@@ -1113,7 +1113,4 @@ contract Genius is ERC20, Utilities {
         penaltyCounter = (penaltyCounter * PHI_NPOW_1) /  PHI_PRECISION;
     }
 
-    function getLaunchTime() external view returns(uint256) {
-        return LAUNCH_TIMESTAMP;
-    }
 }
