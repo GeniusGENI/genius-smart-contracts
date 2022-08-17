@@ -454,7 +454,7 @@ contract Genius is ERC20, Utilities {
         if (!policy) {
             if (summary.advShares == 0) {
                 payout = summary.newInflation;
-                return payout / summary.basicShares;
+                return (payout * SHARE_PRECISION) / summary.basicShares;
             } else {
                 /**
                  * (Day Summary Inflation - Daily Incentive) * MIN(φ^-3, φ^-3 * Day Summary Basic Shares / Day Summary Advanced Shares)
@@ -467,7 +467,7 @@ contract Genius is ERC20, Utilities {
 
                 uint256 totalBasicPayout = (cap * summary.newInflation) /
                     PHI_PRECISION;
-                return totalBasicPayout / summary.basicShares;
+                return (totalBasicPayout * SHARE_PRECISION) / summary.basicShares;
             }
         }
 

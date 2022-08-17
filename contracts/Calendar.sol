@@ -187,7 +187,7 @@ contract Calendar {
     function localSummarizeGeniusDay(uint256 _summarizeLimit, address _summarizer) external {
         _summarizeGeniusDay(_summarizeLimit, _summarizer);
     }
-    
+
     /**
      *
      */
@@ -234,15 +234,15 @@ contract Calendar {
                     dayBasicPayPerShare = 0;
                 } else {
                     dayBasicPayPerShare =
-                        (dayBasicPayout * (1000)) /
-                        (geniusDaySummaryStore[j].basicShares / SHARE_PRECISION);
+                        (dayBasicPayout * SHARE_PRECISION) /
+                        geniusDaySummaryStore[j].basicShares;
                 }
                 if (dayAdvPayout == 0) {
                     dayAdvPayPerShare = 0;
                 } else {
                     dayAdvPayPerShare =
-                        (dayAdvPayout * (1000)) /
-                        (geniusDaySummaryStore[j].advShares / SHARE_PRECISION);
+                        (dayAdvPayout * SHARE_PRECISION) /
+                        geniusDaySummaryStore[j].advShares;
                 }
 
                 totalBasicPayPerShare += dayBasicPayPerShare;
