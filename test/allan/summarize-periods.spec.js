@@ -32,7 +32,7 @@ describe("genius.sol - summary tests", async () => {
 
       genius = await (await ethers.getContractFactory("Genius")).deploy(originPrivileged.address, origin.address, legacyGenius.address);
 
-      geniusCalendar = await (await ethers.getContractFactory("GeniusCalendar")).deploy(genius.address);
+      geniusCalendar = await (await ethers.getContractFactory("Calendar")).deploy(genius.address);
 
       await genius.connect(originPrivileged).setCalendarContract(geniusCalendar.address);
     });

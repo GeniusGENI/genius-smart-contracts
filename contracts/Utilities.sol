@@ -53,9 +53,9 @@ interface IGeniusCalendar {
 
     function getBurnedSupply() external view returns(uint256);
 
-    function calcDaySimplePayout(uint256 _geniusDay) external view returns(uint256);
+    function calcDayBasicPayout(uint256 _geniusDay) external view returns(uint256);
 
-    function calcDayAdvPayout(uint256 _geniusDay, uint256 _simplePayout) external view returns(uint256);
+    function calcDayAdvPayout(uint256 _geniusDay, uint256 _basicPayout) external view returns(uint256);
 
     function decAdvShares(uint256 _amount) external;
 
@@ -149,8 +149,8 @@ contract Utilities {
     address public auctionAddress;
     IGeniusAuction auctionHouse;
 
-    address public geniusCalendarAddress;
-    IGeniusCalendar geniusCalendar;
+    address public calendarAddress;
+    IGeniusCalendar calendar;
 
     // Origin Address Wallet
     address public oaGrantor;
@@ -185,7 +185,7 @@ contract Utilities {
         uint256 startDay;
         uint256 lemClaimDay;
         uint256 penaltyDelta;
-        //for Policy below, true == advanced, false (default) == simple
+        //for Policy below, true == advanced, false (default) == basic
         bool policy;
         bool auctioned;
         bool exodus;

@@ -1,3 +1,7 @@
+// SPDX-License-Identifier: UNLICENSED
+// Genius is NOT LICENSED FOR COPYING.
+// Genius (C) 2022. All Rights Reserved.
+
 pragma solidity ^0.8.4;
 
 import "@openzeppelin/contracts/token/ERC20/IERC20.sol";
@@ -9,7 +13,7 @@ interface IGenius is IERC20{
     function getLaunchTime() external view returns(uint256);
 }
 
-contract GeniusCalendar {
+contract Calendar {
 
 
     // Variables
@@ -53,17 +57,17 @@ contract GeniusCalendar {
     }
 
     struct Genius10DaySummaryStore {
-        uint256 simplePayoutPerShare;
+        uint256 basicPayoutPerShare;
         uint256 advPayoutPerShare;
     }
 
     struct Genius100DaySummaryStore {
-        uint256 simplePayoutPerShare;
+        uint256 basicPayoutPerShare;
         uint256 advPayoutPerShare;
     }
 
     struct Genius1000DaySummaryStore {
-        uint256 simplePayoutPerShare;
+        uint256 basicPayoutPerShare;
         uint256 advPayoutPerShare;
     }
 
@@ -196,14 +200,12 @@ contract GeniusCalendar {
 
         uint256 leftPeriods = geniusPeriod - current10DayPeriod;
 
-        uint256 daySimplePayout;
+        uint256 dayBasicPayout;
         uint256 dayAdvPayout;
-        uint256 daySimplePayPerShare;
+        uint256 dayBasicPayPerShare;
         uint256 dayAdvPayPerShare;
 
-        uint256 totalInflation;
-        uint256 totalRedistribution;
-        uint256 totalSimplePayPerShare;
+        uint256 totalBasicPayPerShare;
         uint256 totalAdvPayPerShare;
 
         Genius10DaySummaryStore memory store;
@@ -224,13 +226,13 @@ contract GeniusCalendar {
         ) {
             startDay = i * 10;
             for (uint256 j = startDay; j < (startDay + 10); j++) {
-                daySimplePayout = _calcDaySimplePayout(j);
-                dayAdvPayout = _calcDayAdvPayout(j, daySimplePayout);
-                if (daySimplePayout == 0) {
-                    daySimplePayPerShare = 0;
+                dayBasicPayout = _calcDayBasicPayout(j);
+                dayAdvPayout = _calcDayAdvPayout(j, dayBasicPayout);
+                if (dayBasicPayout == 0) {
+                    dayBasicPayPerShare = 0;
                 } else {
-                    daySimplePayPerShare =
-                        (daySimplePayout * (1000)) /
+                    dayBasicPayPerShare =
+                        (dayBasicPayout * (1000)) /
                         (geniusDaySummaryStore[j].basicShares / SHARE_PRECISION);
                 }
                 if (dayAdvPayout == 0) {
@@ -241,13 +243,13 @@ contract GeniusCalendar {
                         (geniusDaySummaryStore[j].advShares / SHARE_PRECISION);
                 }
 
-                totalSimplePayPerShare += daySimplePayPerShare;
+                totalBasicPayPerShare += dayBasicPayPerShare;
                 totalAdvPayPerShare += dayAdvPayPerShare;
             }
-            store.simplePayoutPerShare = totalSimplePayPerShare;
+            store.basicPayoutPerShare = totalBasicPayPerShare;
             store.advPayoutPerShare = totalAdvPayPerShare;
 
-            totalSimplePayPerShare = 0;
+            totalBasicPayPerShare = 0;
             totalAdvPayPerShare = 0;
 
             genius10DaySummaryStore[i] = store;
@@ -257,21 +259,21 @@ contract GeniusCalendar {
     }
 
     /**
-     * @param geniusDay day to calculate simple payout for
+     * @param day day to calculate basic payout for
      */
-    function _calcDaySimplePayout(uint256 geniusDay)
+    function _calcDayBasicPayout(uint256 day)
         internal
         view
-        returns (uint256 daySimplePayout)
+        returns (uint256 dayBasicPayout)
     {
         GeniusDaySummaryStore memory daySummary = geniusDaySummaryStore[
-            geniusDay
+            day
         ];
 
         if (daySummary.basicShares == 0) {
-            daySimplePayout = 0;
+            dayBasicPayout = 0;
         } else if (daySummary.advShares == 0) {
-            daySimplePayout = daySummary.newInflation;
+            dayBasicPayout = daySummary.newInflation;
         } else {
             uint256 shareMath = (PHI_NPOW_3 * daySummary.basicShares) /
                 daySummary.advShares;
@@ -280,28 +282,28 @@ contract GeniusCalendar {
                 ? PHI_NPOW_3
                 : shareMath;
 
-            daySimplePayout =
+            dayBasicPayout =
                 (daySummary.newInflation * multiplier) /
                 PHI_PRECISION;
         }
     }
 
     /**
-     * @param geniusDay day to calculate adv payout for
-     * @param simplePayout needed for calculating adv payouts
+     * @param day day to calculate adv payout for
+     * @param basicPayout needed for calculating adv payouts
      */
-    function _calcDayAdvPayout(uint256 geniusDay, uint256 simplePayout)
+    function _calcDayAdvPayout(uint256 day, uint256 basicPayout)
         internal
         view
         returns (uint256 dayAdvPayout)
     {
-        if (geniusDaySummaryStore[geniusDay].advShares == 0) {
+        if (geniusDaySummaryStore[day].advShares == 0) {
             dayAdvPayout = 0;
         } else {
             dayAdvPayout =
-                geniusDaySummaryStore[geniusDay].newInflation +
-                geniusDaySummaryStore[geniusDay].redistribution -
-                simplePayout;
+                geniusDaySummaryStore[day].newInflation +
+                geniusDaySummaryStore[day].redistribution -
+                basicPayout;
         }
     }
 
@@ -316,7 +318,7 @@ contract GeniusCalendar {
         uint256 leftPeriods = period - current100DayPeriod;
 
         uint256 startPeriod;
-        uint256 totalSimplePayPerShare;
+        uint256 totalBasicPayPerShare;
         uint256 totalAdvPayPerShare;
         uint256 iterCount;
 
@@ -338,15 +340,15 @@ contract GeniusCalendar {
         ) {
             startPeriod = i * 10;
             for (uint256 j = startPeriod; j < (startPeriod + 10); j++) {
-                totalSimplePayPerShare += genius10DaySummaryStore[j]
-                    .simplePayoutPerShare;
+                totalBasicPayPerShare += genius10DaySummaryStore[j]
+                    .basicPayoutPerShare;
                 totalAdvPayPerShare += genius10DaySummaryStore[j]
                     .advPayoutPerShare;
             }
             genius100DaySummaryStore[i]
-                .simplePayoutPerShare = totalSimplePayPerShare;
+                .basicPayoutPerShare = totalBasicPayPerShare;
             genius100DaySummaryStore[i].advPayoutPerShare = totalAdvPayPerShare;
-            totalSimplePayPerShare = 0;
+            totalBasicPayPerShare = 0;
             totalAdvPayPerShare = 0;
         }
         genius.mintSummaryReward(msg.sender, SUMMARY_REWARD * iterCount);
@@ -367,7 +369,7 @@ contract GeniusCalendar {
         uint256 leftPeriods = period - current1000DayPeriod;
 
         uint256 startPeriod;
-        uint256 totalSimplePayPerShare;
+        uint256 totalBasicPayPerShare;
         uint256 totalAdvPayPerShare;
         uint256 iterCount;
 
@@ -389,16 +391,16 @@ contract GeniusCalendar {
         ) {
             startPeriod = i * 10;
             for (uint256 j = startPeriod; j < (startPeriod + 10); j++) {
-                totalSimplePayPerShare += genius100DaySummaryStore[j]
-                    .simplePayoutPerShare;
+                totalBasicPayPerShare += genius100DaySummaryStore[j]
+                    .basicPayoutPerShare;
                 totalAdvPayPerShare += genius100DaySummaryStore[j]
                     .advPayoutPerShare;
             }
             genius1000DaySummaryStore[i]
-                .simplePayoutPerShare = totalSimplePayPerShare;
+                .basicPayoutPerShare = totalBasicPayPerShare;
             genius1000DaySummaryStore[i]
                 .advPayoutPerShare = totalAdvPayPerShare;
-            totalSimplePayPerShare = 0;
+            totalBasicPayPerShare = 0;
             totalAdvPayPerShare = 0;
         }
         genius.mintSummaryReward(msg.sender, SUMMARY_REWARD * iterCount);
@@ -446,7 +448,7 @@ contract GeniusCalendar {
         returns (GeniusDaySummaryStore[] memory summaries)
     {
         uint256 j = 0;
-        for (uint256 i = startIndex; startIndex <= endIndex; i++) {
+        for (uint256 i = startIndex; i <= endIndex; i++) {
             summaries[j] = geniusDaySummaryStore[i];
             j += 1;
         }
@@ -543,12 +545,12 @@ contract GeniusCalendar {
         return burnedSupply;
     }
 
-    function calcDaySimplePayout(uint256 _geniusDay) public view returns(uint256) {
-        return _calcDaySimplePayout(_geniusDay);
+    function calcDayBasicPayout(uint256 _geniusDay) public view returns(uint256) {
+        return _calcDayBasicPayout(_geniusDay);
     }
 
-    function calcDayAdvPayout(uint256 _geniusDay, uint256 _simplePayout) public view returns(uint256) {
-        return _calcDayAdvPayout(_geniusDay, _simplePayout);
+    function calcDayAdvPayout(uint256 _geniusDay, uint256 _basicPayout) public view returns(uint256) {
+        return _calcDayAdvPayout(_geniusDay, _basicPayout);
     }
 
     function decAdvShares(uint256 _amount) external {
