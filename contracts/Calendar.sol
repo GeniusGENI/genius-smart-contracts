@@ -10,7 +10,6 @@ interface IGenius is IERC20{
     function mintSummaryReward(address _to, uint256 _amount) external;
     function resetDailyPenalties() external returns (uint256 penalties);
     function decreasePenaltyCounter() external;
-    function getLaunchTime() external view returns(uint256);
 }
 
 contract Calendar {
@@ -32,6 +31,7 @@ contract Calendar {
     uint256 internal constant INITIAL_SHARE_RATE = 2618033988749;
     uint256 internal constant SHARE_PRECISION = 1000000000000;
     uint256 internal constant SUMMARY_REWARD = 10000000000000;
+    // LAUNCH_TIMESTAMP must be initialized twice, once on calendar, and once on genius
     uint256 public LAUNCH_TIMESTAMP = 1660618943;
     uint256 internal constant PHI = 1618033988749894848205;
     uint256 internal constant GENIUS_RATIO = 115251152511525115;
