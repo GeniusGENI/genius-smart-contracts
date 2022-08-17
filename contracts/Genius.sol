@@ -648,7 +648,8 @@ contract Genius is ERC20, Utilities {
             }
 
             // TODO: bring it back... penaltyCounter += penaltyCounterDelta(miner.principal);
-            penaltyCounter += 1;
+            // penaltyCounter += 1;
+            penaltyCounter += penaltyCounterDelta(miner.principal);
         } else if (currentGeniusDay >= promiseEndDay + 7) {
             penalties = _lateEndPenalties(
                 miner.principal,
@@ -690,46 +691,6 @@ contract Genius is ERC20, Utilities {
             // update shares
             _updateShareRate(payoutPenalties, miner.promiseDays);
         }
-    }
-
-    /**
-     *
-     */
-    function penaltyCounterDelta(uint256 _genitoPrincipal)
-        public
-        view
-        returns (uint256 penaltyCounter)
-    {
-        uint256 minerOrder = getMinerOrder(_genitoPrincipal);
-        uint256 underOrders;
-        uint256 totalOrders;
-        uint256 percentile;
-        for (uint256 i = 0; i <= minerOrder; i++) {
-            underOrders += minerPopulation[i];
-        }
-        for (uint256 j = 0; j < _getMaxOrder(); j++) {
-            totalOrders += minerPopulation[j];
-        }
-        percentile = (underOrders * 1000000000000) / totalOrders;
-        percentile = 1000000000000 - (1000000000000 - percentile);
-
-        // if (percentile > 950000000000) {
-        //     penaltyCounter = 2000000000000;
-        // } else if (percentile > 50000000000 && percentile <= 200000000000) {
-        //     penaltyCounter = 750000000000;
-        // } else if (percentile > 200000000000 && percentile <= 400000000000) {
-        //     penaltyCounter = 850000000000;
-        // } else if (percentile > 400000000000 && percentile <= 600000000000) {
-        //     penaltyCounter = 950000000000;
-        // } else if (percentile > 600000000000 && percentile <= 800000000000) {
-        //     penaltyCounter = 1050000000000;
-        // } else if (percentile > 800000000000 && percentile <= 950000000000) {
-        //     penaltyCounter = 1250000000000;
-        // } else {
-        //     penaltyCounter = 250000000000;
-        // }
-        //just for beta deployment
-        penaltyCounter = 1;
     }
 
     /**
@@ -1563,5 +1524,76 @@ contract Genius is ERC20, Utilities {
     /** @notice DESTROY FOR PRODUCTION */
     function switchRoot() external {
         MERKLE_ROOT = MERKLE_TEST_ROOT;
+    }
+
+/*****************************************
+ * Functions for Penalty Counter Delta
+ ****************************************/
+
+    function penaltyCounterDelta(uint256 _genitoPrincipal)
+        public
+        view
+        returns (uint256 penaltyCounter)
+    {
+        bytes16 percentile = percentileQuad(_genitoPrincipal);
+        bytes16 c = div(fromUInt(1),fromUInt(2));
+        int8 s = sign(sub(percentile, c));
+        bytes16 qm_PenaltyCounter; // it represents 0 ~ 2 in bytes32
+        if(s == -1) {
+            qm_PenaltyCounter = _c2(percentile);
+        } else {
+            qm_PenaltyCounter = _c1(percentile);
+        }
+
+        return toUInt(mul(qm_PenaltyCounter, fromUInt(GENIUS_PRECISION)));
+    }
+    function percentileQuad(uint256 _genitoPrincipal) public view returns(bytes16) {
+        uint256 minerOrder = getMinerOrder(_genitoPrincipal);
+        uint256 underOrders;
+        uint256 totalOrders;
+        for (uint256 i = 0; i <= minerOrder; i++) {
+            underOrders += minerPopulation[i];
+        }
+        for (uint256 j = 0; j < _getMaxOrder(); j++) {
+            totalOrders += minerPopulation[j];
+        }
+        bytes16 percentile = div(fromUInt(underOrders), fromUInt(totalOrders));
+        return percentile;
+    }
+    function percentileQuadToUInt(bytes16 _percentileQuard) public pure returns(uint256) {
+        return toUInt(mul(_percentileQuard, fromUInt(GENIUS_PRECISION)));
+    }
+
+    function _c1(bytes16 _percentile) internal pure returns (bytes16) {
+        // l = 2;
+        // x0 = 0.5;
+        // k = 15;
+        bytes16 qm_l = fromUInt(2);
+        bytes16 qm_x0 = div(fromUInt(1), fromUInt(2));
+        bytes16 qm_k = fromUInt(15);
+        return _s_curve(_percentile, qm_l, qm_x0, qm_k);
+    }
+
+    function _c2(bytes16 _percentile) internal pure returns (bytes16) {
+        // l = 1;
+        // x0 = 0.25;
+        // k = 35;
+        bytes16 qm_l = fromUInt(1);
+        bytes16 qm_x0 = div(fromUInt(1), fromUInt(4));
+        bytes16 qm_k = fromUInt(35);
+        return _s_curve(_percentile, qm_l, qm_x0, qm_k);
+    }
+
+    function _s_curve(
+        bytes16 _x,
+        bytes16 _l,
+        bytes16 _x0,
+        bytes16 _k
+    ) private pure returns (bytes16) {
+        // convert 1 to bytes16
+        bytes16 b_one = fromUInt(1);
+        //calculate  -k*(x - x0)
+        bytes16 ex = mul(neg(_k), sub(_x, _x0));
+        return div(_l, add(b_one, exp(ex)));
     }
 }
