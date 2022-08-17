@@ -259,7 +259,7 @@ contract Calendar {
     }
 
     /**
-     * @param day day to calculate basic payout for
+     * @param day - day to calculate basic payout for
      */
     function _calcDayBasicPayout(uint256 day)
         internal
@@ -412,7 +412,7 @@ contract Calendar {
         view
         returns (GeniusDaySummaryStore memory summary)
     {
-        //TODO temporary getter for tests REMOVE THIS
+        //TODO does the UI still need this?
         summary = geniusDaySummaryStore[localGeniusDay];
     }
 
@@ -421,7 +421,7 @@ contract Calendar {
         view
         returns (Genius10DaySummaryStore memory summary)
     {
-        //TODO temporary getter for tests REMOVE THIS
+        //TODO does the UI still need this?
         summary = genius10DaySummaryStore[period];
     }
 
@@ -430,6 +430,7 @@ contract Calendar {
         view
         returns (Genius100DaySummaryStore memory summary)
     {
+        //TODO does the UI still need this?
         summary = genius100DaySummaryStore[period];
     }
 
@@ -438,7 +439,7 @@ contract Calendar {
         view
         returns (Genius1000DaySummaryStore memory summary)
     {
-        //TODO temporary getter remove this
+        //TODO does the UI still need this?
         summary = genius1000DaySummaryStore[period];
     }
 
