@@ -8,8 +8,9 @@ import "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 
 interface IGenius is IERC20{
     function mintSummaryReward(address _to, uint256 _amount) external;
-    function resetDailyPenalties() external returns (uint256 penalties);
+    function resetDailyPenalties() external;
     function decreasePenaltyCounter() external;
+    function dailyPenalties() external returns(uint256);
 }
 
 contract Calendar {
@@ -139,13 +140,17 @@ contract Calendar {
                         summaryReward;
                     localBurnedSupply += newInflation;
 
+                    uint256 dailyPenalties = genius.dailyPenalties();
+
                     GeniusDaySummaryStore
                         memory geniusDaySummary = GeniusDaySummaryStore({
                             newInflation: newInflation,
-                            redistribution: genius.resetDailyPenalties(),
+                            redistribution: dailyPenalties,
                             basicShares: basicShares,
                             advShares: advShares
                         });
+
+                    if (dailyPenalties != 0) genius.resetDailyPenalties();
 
                     geniusDaySummaryStore[localGeniusDay] = geniusDaySummary;
 

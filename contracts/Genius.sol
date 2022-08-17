@@ -1102,9 +1102,8 @@ contract Genius is ERC20, Utilities {
         _mint(_to, _amount);
     }
 
-    function resetDailyPenalties() public returns (uint256 penalties) {
+    function resetDailyPenalties() external {
         require(msg.sender == calendarAddress, "UNAUTHORIZED");
-        penalties = dailyPenalties;
         dailyPenalties = 0;
     }
 
