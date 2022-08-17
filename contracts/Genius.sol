@@ -181,7 +181,7 @@ contract Genius is ERC20, Utilities {
                 balanceOf(msg.sender) >= tokenAmount,
                 "e:insufficientbalance"
             );
-           _burn(msg.sender, tokenAmount);
+            _burn(msg.sender, tokenAmount);
             calendar.increaseBurnedSupply(tokenAmount); 
         } else {
             endMiner(msg.sender, minerId, true);
