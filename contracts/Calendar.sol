@@ -31,7 +31,7 @@ contract Calendar {
     uint256 internal constant INITIAL_SHARE_RATE = 2618033988749;
     uint256 internal constant SHARE_PRECISION = 1000000000000;
     uint256 internal constant SUMMARY_REWARD = 10000000000000;
-    // LAUNCH_TIMESTAMP must be initialized twice, once on calendar, and once on genius
+    // @notice LAUNCH_TIMESTAMP must be initialized twice, once on calendar, and once on genius
     uint256 public LAUNCH_TIMESTAMP = 1660618943;
     uint256 internal constant PHI = 1618033988749894848205;
     uint256 internal constant GENIUS_RATIO = 115251152511525115;
@@ -86,7 +86,7 @@ contract Calendar {
     function _currentGeniusDay() internal view returns (uint256) {
 
         if (BETA_MODE) {
-            return (block.timestamp - LAUNCH_TIMESTAMP) / 2 minutes;
+            return (block.timestamp - LAUNCH_TIMESTAMP) / 1 minutes;
         } else {
             return (block.timestamp - LAUNCH_TIMESTAMP) / 1 days;
         }
