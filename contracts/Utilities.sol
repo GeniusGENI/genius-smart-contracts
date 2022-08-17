@@ -222,11 +222,63 @@ contract Utilities {
     );
     event MintSummaryRecord(MintSummary mintSummary, uint256 bonusLostForever);
 
-    // bit packing events    
-    event ClaimPacked(uint256);
-    event ClaimPost720Packed(uint256, uint256);
-    event NewGeniusMinerPacked(uint256, uint256, uint256);
-    event LemRewardsClaimEventPacked(uint256);
-    event ShutdownExecutorRewardPacked(uint256, uint256);
-    event MintSummaryRecordPacked(uint256, uint256);
+    // bit packing events
+    /*  ClaimPacked
+
+        uint160           destination       -->  data0 [ 159:  0]
+        uint72            amount            -->  data0 [ 231:160]
+    */    
+    event ClaimPacked(uint256 data0);
+    
+    /*  ClaimPost720Packed
+
+        uint160           benefactor       -->  data0 [ 159:  0]
+        uint160           claimant         -->  data1 [ 159:  0]
+        uint72            amount           -->  data1 [ 231:160]
+    */   
+    event ClaimPost720Packed(uint256 data0, uint256 data1);
+
+    /*  NewGeniusMinerPacked
+
+        uint160          owner                      -->  data0 [ 159:   0]
+        bool             miner.policy               -->  data0 [ 167: 160]
+        bool             miner.auctioned            -->  data0 [ 175: 168]
+        bool             miner.exodus               -->  data0 [ 183: 176]
+        bool             miner.ended                -->  data0 [ 191: 184]
+        uint72           miner.principal            -->  data1 [ 71:    0]
+        uint16           miner.promiseDays          -->  data1 [ 87:   72]
+        uint64           miner.shareRate            -->  data1 [ 151:  88]
+        uint64           miner.rewardShares         -->  data1 [ 215: 152]
+        uint16           miner.startDay             -->  data1 [ 231: 216]
+        uint16           miner.lemClaimDay          -->  data1 [ 247: 232]
+        uint256          miner.penaltyDelta         -->  data2 [ 255:   0]
+       
+    */   
+    event NewGeniusMinerPacked(uint256 data0, uint256 data1, uint256 data2);
+    
+    /*  LemRewardsClaimEventPacked
+
+        uint160           executorRewardAddress     -->  data0 [ 159:   0]
+        uint72            executorReward            -->  data0 [ 231: 160]       
+    */   
+    event LemRewardsClaimEventPacked(uint256 data0);
+
+    /*  ShutdownExecutorRewardPacked
+        uint256           minerReleased             -->  data0 [ 255:   0]
+        uint160           executorRewardAddress     -->  data1 [ 159:   0]
+        uint88            executorRewards            -->  data1 [ 247: 160]       
+    */   
+    event ShutdownExecutorRewardPacked(uint256 data0, uint256 data1);
+
+    /*  MintSummaryRecordPacked
+
+        uint16           mintSummary.periodStart        -->  data0 [  15:   0]
+        uint16           mintSummary.periodEnd          -->  data0 [  31:  16]
+        uint88           mintSummary.maxBurnableLegacy  -->  data0 [ 119:  32]
+        uint16           mintSummary.bonusMultiplier    -->  data0 [ 135: 120]
+        uint88           mintSummary.actualBurned       -->  data0 [ 223: 136]
+        uint72           mintSummary.bonusLostForever   -->  data1 [  71:   0]
+        uint72           bonusLostForever               -->  data1 [ 143:  72]
+    */   
+    event MintSummaryRecordPacked(uint256 data0, uint256 data1);
 }
