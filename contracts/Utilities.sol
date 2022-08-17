@@ -33,7 +33,6 @@ interface IGeniusAuction {
 
 }
 
-
 interface IGeniusCalendar {
 
     struct GeniusDaySummaryStore {
@@ -120,7 +119,7 @@ contract Utilities {
     // TODO make constant for deployment
     // Tue Aug 12 2022 00:00:00 UTC
 
-    // @notice LAUNCH_TIMESTAMP must be initialized twice, once on calendar, and once on genius
+    // @notice LAUNCH_TIMESTAMP must be initialized twice, once on calendar, and once on utilities
     uint256 public LAUNCH_TIMESTAMP = 1660618943;
 
     // 10 ** 12
@@ -137,7 +136,7 @@ contract Utilities {
 
     // TODO DELETE FOR DEPLOYMENT
     // This will signal that we are in a special "BETA" mode.
-    // @notice this needs to be defined twice, once on genius and once on calendar
+    // @notice this needs to be defined twice, once on utilities and once on calendar
     bool BETA_MODE = true;
 
     /* ~ Variables ~ */
