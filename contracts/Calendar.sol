@@ -37,6 +37,8 @@ contract Calendar {
     uint256 internal constant GENIUS_RATIO = 115251152511525115;
     uint256 internal constant PHI_PRECISION = 1000000000000000000000;
     uint256 internal constant PHI_NPOW_3 = 236067977499789696409;
+    // This will signal that we are in a special "BETA" mode.
+    // @notice this needs to be defined twice, once on genius and once on calendar
     bool BETA_MODE = true;
 
     // Addresses
@@ -93,7 +95,6 @@ contract Calendar {
     }
 
     function _summarizeGeniusDay(uint256 _summarizeLimit, address _summarizer) internal returns (uint256 currentGeniusDay) {
-        // THIS SHOULD BE INTERNAL, PUBLIC FOR TESTING
         currentGeniusDay = _currentGeniusDay();
         uint256 localGeniusDay = geniusDay; // we keep track of this to save gas
 
@@ -186,6 +187,7 @@ contract Calendar {
     function localSummarizeGeniusDay(uint256 _summarizeLimit, address _summarizer) external {
         _summarizeGeniusDay(_summarizeLimit, _summarizer);
     }
+    
     /**
      *
      */

@@ -118,6 +118,7 @@ contract Utilities {
     // TODO make constant for deployment
     // Tue Aug 12 2022 00:00:00 UTC
 
+    // @notice LAUNCH_TIMESTAMP must be initialized twice, once on calendar, and once on genius
     uint256 public LAUNCH_TIMESTAMP = 1660618943;
 
     // 10 ** 12
