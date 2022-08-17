@@ -10,7 +10,7 @@ interface IGenius is IERC20{
     function mintSummaryReward(address _to, uint256 _amount) external;
     function resetDailyPenalties() external;
     function decreasePenaltyCounter() external;
-    function dailyPenalties() external returns(uint256);
+    function dailyPenalties() external view returns(uint256);
 }
 
 contract Calendar {
@@ -589,5 +589,5 @@ contract Calendar {
         return geniusDay;
     }
 
-
+    
 }
