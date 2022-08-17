@@ -59,7 +59,9 @@ describe("mintGeniusMiner", async () => {
     );
 
     const miner = await genius.getGeniusMiners(deployer.address);
-
+    
+    console.log("minted miner(startDay should be 0): ", miner[0]);
+ 
     expect(formatGenius(miner[0].rewardShares)).to.equal(51.291151527846);
     expect(miner[0].principal).to.equal("100000000000000000");
     // TODO start day correct?
