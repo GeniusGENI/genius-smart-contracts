@@ -294,7 +294,7 @@ contract Genius is ERC20, Utilities {
 
         if (payout > 0 && !benevolence) _mint(owner, payout);
 
-         if (miner.lemClaimDay == 0) {
+        if (miner.lemClaimDay == 0) {
             if (miner.policy) calendar.decAdvShares(rewardShares);
             else calendar.decBasicShares(rewardShares);
         }
