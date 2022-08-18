@@ -33,7 +33,8 @@ contract Calendar {
     uint256 internal constant SHARE_PRECISION = 1000000000000;
     uint256 internal constant SUMMARY_REWARD = 10000000000000;
     // @notice LAUNCH_TIMESTAMP must be initialized twice, once on calendar, and once on utilities
-    uint256 public LAUNCH_TIMESTAMP = 1660618943;
+     // Tue Aug 18 2022 00:00:00 UTC
+    uint256 public LAUNCH_TIMESTAMP = 1660780800;
     uint256 internal constant PHI = 1618033988749894848205;
     uint256 internal constant GENIUS_RATIO = 115251152511525115;
     uint256 internal constant PHI_PRECISION = 1000000000000000000000;

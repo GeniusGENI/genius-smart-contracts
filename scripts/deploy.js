@@ -14,13 +14,19 @@ async function main() {
   const genius = await Genius.deploy(key, key, '0x4410E268322fa910E8037B51fBE357A76C5083AA');
   await genius.deployed();
 
-  let AuctionHouse = await hre.ethers.getContractFactory("GeniusAuctionHouse")
-  AuctionHouse = await AuctionHouse.deploy(genius.address)
+  let AuctionHouse = await hre.ethers.getContractFactory("GeniusAuctionHouse");
+  AuctionHouse = await AuctionHouse.deploy(genius.address);
 
-  await genius.setAuctionContract(AuctionHouse.address)
+  let Calendar = await hre.ethers.getContractFactory("Calendar");
+  Calendar = await Calendar.deploy(genius.address);
+
+  await genius.setAuctionContract(AuctionHouse.address);
+  await genius.setCalendarContract(Calendar.address);
 
   console.log("Genius deployed to:", genius.address);
+  console.log("Calendar deployed to:", Calendar.address);
   console.log("Auction House deployed to:", AuctionHouse.address);
+  
 }
 
 // We recommend this pattern to be able to use async/await everywhere

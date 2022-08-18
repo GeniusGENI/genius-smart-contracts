@@ -475,10 +475,7 @@ contract Genius is ERC20, Utilities {
         uint256 dayBasicPayout = calendar.calcDayBasicPayout(iDay);
         uint256 dayAdvPayout = calendar.calcDayAdvPayout(iDay, dayBasicPayout);
 
-        uint256 totalAdvPayout = summary.newInflation +
-            summary.redistribution -
-            dayBasicPayout;
-        return totalAdvPayout / dayAdvPayout;
+        return (dayAdvPayout * SHARE_PRECISION) / summary.advShares;
     }
 
     /** @notice genius precision */
