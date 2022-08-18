@@ -1253,6 +1253,7 @@ contract Genius is ERC20, Utilities {
 
         return mintedGenius * nextMultiplier;
     }
+
     function _emitMintSummaryRecordPacked(MintSummary memory summary, uint256 bonusLostForever) private {
         emit MintSummaryRecordPacked(
             uint256(uint16(summary.periodStart))
@@ -1397,6 +1398,7 @@ contract Genius is ERC20, Utilities {
             _emitLemRewardsClaimEventPacked(msg.sender, lemReleaseReward);
         }
     }
+
     function _emitLemRewardsClaimEventPacked(address executorRewardAddress, uint256 executorReward) private {
         emit LemRewardsClaimEventPacked(
             uint256(uint160(executorRewardAddress))
@@ -1492,6 +1494,7 @@ contract Genius is ERC20, Utilities {
             minerStore[minerAddress][minerId].ended = true;
         }
     }
+    
     function _emitShutdownExecutorRewardPacked(uint256 minerReleased, address executorRewardAddress, uint256 executorRewards) private {
         emit ShutdownExecutorRewardPacked(
             minerReleased,
