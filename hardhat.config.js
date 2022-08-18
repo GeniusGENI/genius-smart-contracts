@@ -42,7 +42,8 @@ module.exports = {
   },
   networks: {
     hardhat: {
-      blockGasLimit: 352450000
+      blockGasLimit: 352450000,
+      allowUnlimitedContractSize: true
     },
     ropsten: {
       url: ropsten,

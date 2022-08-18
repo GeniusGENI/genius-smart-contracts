@@ -1548,9 +1548,17 @@ contract Genius is ERC20, Utilities {
         return toUInt(mul(qm_PenaltyCounter, fromUInt(GENIUS_PRECISION)));
     }
     function percentileQuad(uint256 _genitoPrincipal) public view returns(bytes16) {
+        uint256 xx = _genitoPrincipal;
         uint256 maxOrder = _getMaxOrder();
-        uint256 minerOrder = getMinerOrder(_genitoPrincipal);
-        uint256 minerOrder2 = minerOrder + 1 >= maxOrder ? minerOrder : minerOrder + 1;
+        uint256 order = getMinerOrder(_genitoPrincipal);
+        uint256 minerOrder;
+        uint256 minerOrder2;
+        minerOrder = order > 0 ? order - 1 : 0;
+        if(10**order == _genitoPrincipal) {
+            minerOrder2 = minerOrder;
+        } else {
+            minerOrder2 = minerOrder + 1;
+        }
         uint256 underOrders;
         uint256 underOrders2;
         uint256 totalOrders;
@@ -1559,24 +1567,29 @@ contract Genius is ERC20, Utilities {
             underOrders += minerPopulation[i];
         }
         underOrders2 = (minerOrder2 == minerOrder) ? underOrders : underOrders + minerPopulation[minerOrder2];
-        for (uint256 j = 0; j < maxOrder; j++) {
+        for (uint256 j = 0; j <= maxOrder; j++) {
             totalOrders += minerPopulation[j];
         }
-        bytes16 x = fromUInt(_genitoPrincipal);
-        bytes16 x1 = fromUInt(10 ** minerOrder);
-        bytes16 x2 = fromUInt(10 ** minerOrder2);
-        bytes16 y1 = div(fromUInt(underOrders), fromUInt(totalOrders));
-        bytes16 y2 = div(fromUInt(underOrders2), fromUInt(totalOrders));
-
-        // y=y1+(y2-y1)/(x2-x1)*(x-x1)
-        bytes16 percentile = minerOrder < minerOrder2 ? add(y1, mul(div(sub(y2,y1),sub(x2,x1)), sub(x,x1))) : fromUInt(0);
+        bytes16 x = fromUInt(xx);
+        bytes16 x1 = fromUInt(10 ** minerOrder2);
+        bytes16 x2 = fromUInt(10 ** (minerOrder2 + 1));
+        bytes16 y1 = totalOrders > 0  ?  fromUInt(underOrders)  : fromUInt(0);
+        bytes16 y2 = totalOrders > 0  ?  fromUInt(underOrders2) : fromUInt(0);
+ 
+        //=IF(FLOOR(B4) >= 1, (VLOOKUP(FLOOR(B4)-1,A9:C29,3,0) + (VLOOKUP(CEILING(B4)-1,A9:C29,3,0) - VLOOKUP(FLOOR(B4)-1,A9:C29,3,0))/(10^CEILING(B4) - 10^FLOOR(B4) + 1)*(B3-10^FLOOR(B4)))/SUM(B9:B29), 
+        //   (VLOOKUP(FLOOR(B4),A9:C29,3,0) + (VLOOKUP(CEILING(B4),A9:C29,3,0) - VLOOKUP(FLOOR(B4),A9:C29,3,0))/(10^CEILING(B4) - 10^FLOOR(B4) + 1 )*(B3-10^FLOOR(B4)))/SUM(B9:B29))
+        bytes16 percentile = minerOrder < minerOrder2 ? div(add(y1, mul(sub(x,x1), div(sub(y2,y1), sub(x2,x1)))), fromUInt(totalOrders)) : div(y1, fromUInt(totalOrders));
+        //bytes16 percentile = add(y1, mul(sub(x,x1), div(sub(y2,y1), sub(x2,x1))));
         return percentile;
     }
-    function percentileQuadToUInt(bytes16 _percentileQuard) public pure returns(uint256) {
+    function percentileQuadToUInt(bytes16 _percentileQuard) public view returns(uint256) {
         return toUInt(mul(_percentileQuard, fromUInt(GENIUS_PRECISION)));
     }
-
-    function _c1(bytes16 _percentile) internal pure returns (bytes16) {
+    function percentileUInt(uint256 _genitoPrincipal) public view returns(uint256) {
+        bytes16 _percentileQuard = percentileQuad(_genitoPrincipal);
+        return toUInt(mul(_percentileQuard, fromUInt(GENIUS_PRECISION)));
+    }
+    function _c1(bytes16 _percentile) internal view returns (bytes16) {
         // l = 2;
         // x0 = 0.5;
         // k = 15;
@@ -1586,7 +1599,7 @@ contract Genius is ERC20, Utilities {
         return _s_curve(_percentile, qm_l, qm_x0, qm_k);
     }
 
-    function _c2(bytes16 _percentile) internal pure returns (bytes16) {
+    function _c2(bytes16 _percentile) internal view returns (bytes16) {
         // l = 1;
         // x0 = 0.25;
         // k = 35;
@@ -1601,7 +1614,7 @@ contract Genius is ERC20, Utilities {
         bytes16 _l,
         bytes16 _x0,
         bytes16 _k
-    ) private pure returns (bytes16) {
+    ) private view returns (bytes16) {
         // convert 1 to bytes16
         bytes16 b_one = fromUInt(1);
         //calculate  -k*(x - x0)
