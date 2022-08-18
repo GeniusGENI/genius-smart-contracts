@@ -27,6 +27,7 @@ describe("Penalty Counter", async () => {
         console.log("[Contract, Excel] = [%s, %s]", percentile, real);
         expect(percentile).to.be.closeTo(real, 0.000001);
     }),
+    
     it("Check all percentiles", async () => {
         for(i = 0; i<samplePercentile.length; i++) {
             const principal = posE(1, i);
@@ -64,4 +65,3 @@ describe("Penalty Counter", async () => {
         expect(pc).to.be.closeTo(real, 0.000001);
     })
 });
-
