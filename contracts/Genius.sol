@@ -6,6 +6,7 @@ import "@openzeppelin/contracts/token/ERC20/ERC20.sol";
 import "@openzeppelin/contracts/utils/cryptography/MerkleProof.sol";
 import "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import "./Utilities.sol";
+import "hardhat/console.sol";
 
 contract Genius is ERC20, Utilities {
     constructor(
@@ -722,6 +723,8 @@ contract Genius is ERC20, Utilities {
 
         calendar.localSummarizeGeniusDay(0, msg.sender);
 
+        console.log("newGeniusMiner", _geniPrincipal);
+
         uint256 rewardShares = _calculateRewardShares(
             _geniPrincipal,
             _promiseDays
@@ -738,6 +741,7 @@ contract Genius is ERC20, Utilities {
             shareRate: calendar.getShareRate(),
             penaltyDelta: penaltyCounter,
             rewardShares: rewardShares,
+            debtIssueRate: 0,
             auctioned: false,
             exodus: false,
             ended: false
@@ -797,6 +801,13 @@ contract Genius is ERC20, Utilities {
                 summary.actualBurned -
                 summary.maxBurnableLegacy;
             mintedGenius = legacyGenius / LGENI_GENI_DIFF_PRECISION;
+        }
+
+        // after day 33, we are done with the logic below.
+        if (_currentDay >= 33) {
+            summary.periodEnd = 0;
+            summary.bonusMultiplier = 169;
+            return 169 * mintedGenius;
         }
 
         if (
@@ -903,6 +914,7 @@ contract Genius is ERC20, Utilities {
             shareRate: calendar.getShareRate(),
             penaltyDelta: penaltyCounter,
             rewardShares: rewardShares,
+            debtIssueRate: 0,
             auctioned: false,
             exodus: false,
             ended: false
@@ -922,6 +934,7 @@ contract Genius is ERC20, Utilities {
     }
 
     //  shares function
+    /*
     function releaseShares(address minerAddress, uint256 minerId) public {
         uint256 localCurrentGeniusDay = _currentGeniusDay();
         Miner memory miner = minerStore[minerAddress][minerId];
@@ -979,6 +992,7 @@ contract Genius is ERC20, Utilities {
             emit LemRewardsClaimEvent(msg.sender, lemReleaseReward);
         }
     }
+    */
 
     // TODO make inline
 
