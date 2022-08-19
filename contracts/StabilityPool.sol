@@ -259,6 +259,7 @@ contract StabilityPool {
         col.settledGenitos -= settlementAmount;
     }
 
+    /*
     function completeGeniusDebt(
         address token,
         address minerOwner,
@@ -325,4 +326,5 @@ contract StabilityPool {
             col.settledGenitos = 0;
         }
     }
+    */
 }

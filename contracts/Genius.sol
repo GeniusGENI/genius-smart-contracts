@@ -6,7 +6,6 @@ import "@openzeppelin/contracts/token/ERC20/ERC20.sol";
 import "@openzeppelin/contracts/utils/cryptography/MerkleProof.sol";
 import "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import "./Utilities.sol";
-import "hardhat/console.sol";
 
 contract Genius is ERC20, Utilities {
     constructor(
@@ -723,8 +722,6 @@ contract Genius is ERC20, Utilities {
 
         calendar.localSummarizeGeniusDay(0, msg.sender);
 
-        console.log("newGeniusMiner", _geniPrincipal);
-
         uint256 rewardShares = _calculateRewardShares(
             _geniPrincipal,
             _promiseDays
@@ -741,7 +738,6 @@ contract Genius is ERC20, Utilities {
             shareRate: calendar.getShareRate(),
             penaltyDelta: penaltyCounter,
             rewardShares: rewardShares,
-            debtIssueRate: 0,
             auctioned: false,
             exodus: false,
             ended: false
@@ -803,13 +799,6 @@ contract Genius is ERC20, Utilities {
             mintedGenius = legacyGenius / LGENI_GENI_DIFF_PRECISION;
         }
 
-        // after day 33, we are done with the logic below.
-        if (_currentDay >= 33) {
-            summary.periodEnd = 0;
-            summary.bonusMultiplier = 169;
-            return 169 * mintedGenius;
-        }
-
         if (
             (summary.periodStart <= _currentDay &&
                 _currentDay <= summary.periodEnd) || summary.periodEnd == 0
@@ -819,7 +808,7 @@ contract Genius is ERC20, Utilities {
             return mintedGenius * summary.bonusMultiplier;
         }
 
-        // after day 33, we are done with the logic below.
+        // after day 32, we are done with the logic below.
         if (_currentDay >= 32) {
             summary.periodEnd = 0;
             summary.bonusMultiplier = 169;
@@ -914,7 +903,6 @@ contract Genius is ERC20, Utilities {
             shareRate: calendar.getShareRate(),
             penaltyDelta: penaltyCounter,
             rewardShares: rewardShares,
-            debtIssueRate: 0,
             auctioned: false,
             exodus: false,
             ended: false
@@ -934,7 +922,6 @@ contract Genius is ERC20, Utilities {
     }
 
     //  shares function
-    /*
     function releaseShares(address minerAddress, uint256 minerId) public {
         uint256 localCurrentGeniusDay = _currentGeniusDay();
         Miner memory miner = minerStore[minerAddress][minerId];
@@ -992,27 +979,6 @@ contract Genius is ERC20, Utilities {
             emit LemRewardsClaimEvent(msg.sender, lemReleaseReward);
         }
     }
-    */
-
-    // TODO make inline
-
-    // function returnSmaller(uint256 one, uint256 two) public returns (uint256) {
-    //     uint256 valueToReturn = one <= two ? one : two;
-    //     return valueToReturn;
-    // }
-
-    // function returnBigger(uint256 one, uint256 two) public returns (uint256) {
-    //     uint256 valueToReturn = one >= two ? one : two;
-    //     return valueToReturn;
-    // }
-
-    // function ceil(uint256 a, uint256 m) public returns (uint256) {
-    //     return ((a + m - 1) / m) * m;
-    // }
-
-    // function floor(uint256 a, uint256 m) public returns (uint256) {
-    //     return ((a - m + 1) / m) * m;
-    // }
 
     //Begin shutdownMiner function
     function shutdownMiner(address minerAddress, uint256 minerId) public {
