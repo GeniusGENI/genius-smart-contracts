@@ -6,22 +6,7 @@ import "@openzeppelin/contracts/token/ERC20/ERC20.sol";
 import "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 
 interface IGeniusAuction {
-    function getGeniusAuctionState(address owner, uint256 minerIndex)
-        external
-        returns (IAuction.Auction memory);
 
-    function removeAuctionFromPool(address owner, uint256 minerIndex) external;
-
-    function getGeniusAuctionInfo(address auctionAddress, uint256 minerIndex)
-        external
-        returns (IAuction.Auction memory);
-
-    function verifyAuctionNoBid(address owner, uint256 minerIndex)
-        external
-        returns (bool);
-}
-
-interface IAuction {
     struct Auction {
         bool active;
         address owner;
@@ -31,6 +16,59 @@ interface IAuction {
         uint256 end;
         uint256 minerIndex;
     }
+
+    function getGeniusAuctionState(address owner, uint256 minerIndex)
+        external
+        returns (Auction memory);
+
+    function removeAuctionFromPool(address owner, uint256 minerIndex) external;
+
+    function getGeniusAuctionInfo(address auctionAddress, uint256 minerIndex)
+        external
+        returns (Auction memory);
+
+    function verifyAuctionNoBid(address owner, uint256 minerIndex)
+        external
+        returns (bool);
+
+}
+
+interface IGeniusCalendar {
+
+    struct GeniusDaySummaryStore {
+        uint256 newInflation;
+        uint256 redistribution;
+        uint256 basicShares;
+        uint256 advShares;
+    }
+
+    function getDaySummary(uint256 localGeniusDay) external view returns (GeniusDaySummaryStore memory summary);
+    
+    function makeGeniusDaySummary(uint256 _summarizeLimit) external;
+
+    function decreaseBurnedSupply(uint256 _amount) external;
+
+    function increaseBurnedSupply(uint256 _amount) external;
+
+    function getBurnedSupply() external view returns(uint256);
+
+    function calcDayBasicPayout(uint256 _geniusDay) external view returns(uint256);
+
+    function calcDayAdvPayout(uint256 _geniusDay, uint256 _basicPayout) external view returns(uint256);
+
+    function decAdvShares(uint256 _amount) external;
+
+    function decBasicShares(uint256 _amount) external;
+
+    function getShareRate() external view returns (uint256);
+
+    function localSummarizeGeniusDay(uint256 _summarizeLimit, address _summarizer) external;
+
+    function incAdvSharesNext(uint256 _amount) external;
+
+    function incBasicSharesNext(uint256 _amount) external;
+
+    function getGeniusDay() external view returns (uint256);
 }
 
 contract Utilities {
@@ -69,18 +107,23 @@ contract Utilities {
 
     uint256 internal constant PHI_PRECISION = 1000000000000000000000;
 
+    uint256 internal constant GENIUS_PRECISION = 1000000000;
+
+    uint256 internal constant LGENI_GENI_DIFF_PRECISION = 1000000000;
+
+    uint8 internal constant GENIUS_DECIMALS = 9;
+
     // TODO: LAUNCH TIMESTAMP HAS TO BE UDPATED FOR MAINNET DEPLOYMENT
     // use: https://www.unixtimestamp.com/
     //
     // TODO make constant for deployment
-    // Tue Aug 09 2022 04:00:00 GMT+0000
+    // Tue Aug 12 2022 00:00:00 UTC
 
-    uint256 public LAUNCH_TIMESTAMP = 1660106597;
-
-    uint256 internal constant INITIAL_SHARE_RATE = 2618033988749;
+    // @notice LAUNCH_TIMESTAMP must be initialized twice, once on calendar, and once on utilities
+    uint256 public LAUNCH_TIMESTAMP = 1660618943;
 
     // 10 ** 12
-    uint256 internal constant PPS_PRECISION = 1000000000000;
+    uint256 internal constant SHARE_PRECISION = 1000000000000;
 
     // claims root for airdrop
     /** @notice MAKE CONSTANT FOR PRODUCTION */
@@ -93,32 +136,24 @@ contract Utilities {
 
     // TODO DELETE FOR DEPLOYMENT
     // This will signal that we are in a special "BETA" mode.
-    bool BETA_MODE = false;
+    // @notice this needs to be defined twice, once on utilities and once on calendar
+    bool BETA_MODE = true;
 
     /* ~ Variables ~ */
-    uint256 public geniusDay;
-    uint256 public last10DayPeriod;
-    uint256 public last100DayPeriod;
-    uint256 public last1000DayPeriod;
-
-    uint256 public burnedSupply;
-    uint256 public simpleShares;
-    uint256 public simpleSharesNext; // for local testing = 1111000000000000;
-
-    uint256 public advShares;
-    uint256 public advSharesNext; // for local testing = 981790700000000000;
 
     uint256 public penaltyCounter;
     //this is the mapping to store miner principals order of magnitudes and their population
     mapping(uint256 => uint256) public minerPopulation;
     // TODO daily penalties are a calculated value depending on the miner.
     uint256 public dailyPenalties;
-    uint256 public shareRate = INITIAL_SHARE_RATE;
 
     address public treasuryAddress;
 
     address public auctionAddress;
     IGeniusAuction auctionHouse;
+
+    address public calendarAddress;
+    IGeniusCalendar calendar;
 
     // Origin Address Wallet
     address public oaGrantor;
@@ -128,13 +163,7 @@ contract Utilities {
     mapping(address => bool) public claimed;
 
     mapping(address => Miner[]) public minerStore;
-    mapping(uint256 => GeniusDaySummaryStore) public geniusDaySummaryStore;
-    mapping(uint256 => Genius10DaySummaryStore) public genius10DaySummaryStore;
-    mapping(uint256 => Genius100DaySummaryStore)
-        public genius100DaySummaryStore;
-    mapping(uint256 => Genius1000DaySummaryStore)
-        public genius1000DaySummaryStore;
-
+    
     MintSummary public mintSummary =
         MintSummary({
             periodStart: 0,
@@ -159,8 +188,7 @@ contract Utilities {
         uint256 startDay;
         uint256 lemClaimDay;
         uint256 penaltyDelta;
-        uint256 debtIssueRate;
-        //for Policy below, true == advanced, false (default) == simple
+        //for Policy below, true == advanced, false (default) == basic
         bool policy;
         bool auctioned;
         bool exodus;
@@ -168,29 +196,6 @@ contract Utilities {
         bool ended;
     }
 
-    struct GeniusDaySummaryStore {
-        uint256 newInflation;
-        uint256 redistribution;
-        uint256 simpleShares;
-        uint256 advShares;
-    }
-
-    struct Genius10DaySummaryStore {
-        uint256 totalInflation;
-        uint256 redistribution;
-        uint256 simplePayoutPerShare;
-        uint256 advPayoutPerShare;
-    }
-
-    struct Genius100DaySummaryStore {
-        uint256 simplePayoutPerShare;
-        uint256 advPayoutPerShare;
-    }
-
-    struct Genius1000DaySummaryStore {
-        uint256 simplePayoutPerShare;
-        uint256 advPayoutPerShare;
-    }
 
     struct MintSummary {
         uint256 periodStart;
