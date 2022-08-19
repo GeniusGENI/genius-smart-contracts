@@ -73,7 +73,6 @@ contract StabilityPool {
     struct Collateral {
         uint256 lastIssuance;
         uint256 dec;
-        bool active;
         uint256 issuedGenitos;
         uint256 settledGenitos;
         uint256 completedGenitos;
@@ -98,14 +97,16 @@ contract StabilityPool {
 
     function endCollateral(address token) external {
         require(msg.sender == oa, "Unauthorized");
+        require(activeCollaterals[token], "Inactive");
 
-        collateral[token].active = false;
+        activeCollaterals[token] = false;
     }
 
     function resumeCollateral(address token) external {
         require(msg.sender == oa, "Unauthorized");
+        require(!activeCollaterals[token], "Inactive");
 
-        collateral[token].active = true;
+        activeCollaterals[token] = true;
     }
 
     function beginCollateral(
@@ -117,7 +118,6 @@ contract StabilityPool {
         require(!activeCollaterals[token], "Active");
 
         collateral[token] = Collateral({
-            active: true,
             dec: decimals,
             lastIssuance: block.timestamp,
             issuedGenitos: 0,
@@ -177,15 +177,16 @@ contract StabilityPool {
         require(activeCollaterals[token], "Inactive");
 
         uint256 rSupply = geni.reservedSupply();
-
-        require(amount <= rSupply / 100);
+        uint256 maxTxDebt =  rSupply / 100;
+        // maxiumum transaction debt
+        require(amount <= maxTxDebt);
 
         Collateral storage col = collateral[token];
 
         uint256 totalUnsettledDebt;
         for (uint256 i; i < collateralPool.length; i++) {
             Collateral memory c = collateral[collateralPool[i]];
-            totalUnsettledDebt += c.issuedGenitos - c.settledGenitos;
+            if (activeCollaterals[collateralPool[i]]) totalUnsettledDebt += c.issuedGenitos - c.settledGenitos;
         }
 
         uint256 availableDebt = ((rSupply * PHI_PRECISION) / ISSUE_PUMP) -
@@ -195,9 +196,9 @@ contract StabilityPool {
             ? availableDebt
             : amount;
 
-        newIssuedGenitos = newIssuedGenitos <= rSupply / 100
+        newIssuedGenitos = newIssuedGenitos <= maxTxDebt
             ? newIssuedGenitos
-            : rSupply / 100;
+            : maxTxDebt;
 
         uint256 rate = _issueRate(token);
 
