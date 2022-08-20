@@ -199,7 +199,6 @@ contract GeniusAuctionHouse {
      */
     function claimAuction(address owner, uint256 auctionIndex) external {
         Auction memory auction = _auctionPool[auctionIndex];
-        require(auction.highestBidder == msg.sender, "Unauthorized");
         
         require(
             auction.end < block.timestamp && auction.end > 0,
