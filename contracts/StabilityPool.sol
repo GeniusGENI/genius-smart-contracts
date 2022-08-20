@@ -7,7 +7,7 @@ import "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
 
 interface IGenius {
-    function reservedSupply() external returns (uint256);
+    function _reservedSupply() external returns (uint256);
 
     function mintDebtMiner(
         address owner,
@@ -176,7 +176,7 @@ contract StabilityPool {
     ) external {
         require(activeCollaterals[token], "Inactive");
 
-        uint256 rSupply = geni.reservedSupply();
+        uint256 rSupply = geni._reservedSupply();
 
         require(amount <= rSupply / 100);
 
