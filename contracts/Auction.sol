@@ -152,7 +152,7 @@ contract GeniusAuctionHouse {
         uint256 auctionIndex,
         uint256 bid
     ) external {
-        Auction storage auction = _auctionUserStore[owner][auctionIndex];
+        Auction storage auction = _auctionPool[auctionIndex];
         require(
             bid > auction.highestBid && bid >= auction.firstBid,
             "Bid too low"
@@ -198,7 +198,9 @@ contract GeniusAuctionHouse {
      TODO: Discuss - claim auction distribution lucid chart says a percentage of the excess is added to the daily penalty, is this accurate?
      */
     function claimAuction(address owner, uint256 auctionIndex) external {
-        Auction memory auction = _auctionUserStore[owner][auctionIndex];
+        Auction memory auction = _auctionPool[auctionIndex];
+        require(auction.highestBidder == msg.sender, "Unauthorized");
+        
         require(
             auction.end < block.timestamp && auction.end > 0,
             "Invalid auction"
