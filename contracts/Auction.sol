@@ -57,8 +57,6 @@ contract GeniusAuctionHouse {
 
     uint256 internal constant PHI_PRECISION = 1000000000000000000000;
 
-    address public constant DEAD = 0x000000000000000000000000000000000000dEaD;
-
     // contract owner
     address immutable _owner;
 
