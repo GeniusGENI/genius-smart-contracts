@@ -744,15 +744,15 @@ contract Genius is ERC20, Utilities {
 
         if (_miningPolicy) {
             calendar.incAdvSharesNext(rewardShares);
+            advLockedSupply += _geniPrincipal;
         } else {
             calendar.incBasicSharesNext(rewardShares);
+            basicLockedSupply += _geniPrincipal;
         }
 
         minerPopulation[getMinerOrder(_geniPrincipal)]++;
 
         _burn(msg.sender, _geniPrincipal);
-
-        calendar.increaseBurnedSupply(_geniPrincipal); 
 
         emit NewGeniusMiner(msg.sender, miner);
     }
@@ -911,9 +911,9 @@ contract Genius is ERC20, Utilities {
 
         calendar.incAdvSharesNext(rewardShares);
 
-        legacyGeni.transferFrom(msg.sender, address(0), _legacyGeni);
+        advLockedSupply += geniusTotal;
 
-        calendar.increaseBurnedSupply(geniusTotal);
+        legacyGeni.transferFrom(msg.sender, address(0), _legacyGeni);
 
         emit NewGeniusMiner(msg.sender, miner);
     }
