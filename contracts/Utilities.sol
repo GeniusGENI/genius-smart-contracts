@@ -125,8 +125,6 @@ contract Utilities {
     // 10 ** 12
     uint256 internal constant SHARE_PRECISION = 1000000000000;
 
-    uint256 internal constant GENIUS_PRECISION = 1000000000;
-
     // claims root for airdrop
     /** @notice MAKE CONSTANT FOR PRODUCTION */
     bytes32 public MERKLE_ROOT =

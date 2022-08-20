@@ -275,7 +275,8 @@ contract Genius is ERC20, Utilities {
                 );
             }
 
-            penaltyCounter += increasePenaltyCounter(miner.principal);
+            increasePenaltyCounter(miner.principal);
+
         } else if (currentGeniusDay >= promiseEndDay + 7) {
             penalties = _lateEndPenalties(
                 miner.principal,
@@ -1072,9 +1073,9 @@ contract Genius is ERC20, Utilities {
         } else {
             qm_PenaltyCounter = _c1(percentile);
         }
-
-        return toUInt(mul(qm_PenaltyCounter, fromUInt(GENIUS_PRECISION)));
+        penaltyCounter += toUInt(mul(qm_PenaltyCounter, fromUInt(GENIUS_PRECISION)));
     }
+
     function percentileQuad(uint256 _genitoPrincipal) public view returns(bytes16) {
         uint256 xx = _genitoPrincipal;
         uint256 maxOrder = _getMaxOrder();
@@ -1110,13 +1111,16 @@ contract Genius is ERC20, Utilities {
         //bytes16 percentile = add(y1, mul(sub(x,x1), div(sub(y2,y1), sub(x2,x1))));
         return percentile;
     }
+
     function percentileQuadToUInt(bytes16 _percentileQuard) public view returns(uint256) {
         return toUInt(mul(_percentileQuard, fromUInt(GENIUS_PRECISION)));
     }
+
     function percentileUInt(uint256 _genitoPrincipal) public view returns(uint256) {
         bytes16 _percentileQuard = percentileQuad(_genitoPrincipal);
         return toUInt(mul(_percentileQuard, fromUInt(GENIUS_PRECISION)));
     }
+    
     function _c1(bytes16 _percentile) internal view returns (bytes16) {
         // l = 2;
         // x0 = 0.5;
