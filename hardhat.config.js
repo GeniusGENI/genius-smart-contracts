@@ -21,7 +21,7 @@ module.exports = {
   solidity: {
     compilers: [
       {
-        version: "0.8.13",
+        version: "0.8.4",
         settings: {
           optimizer: {
             enabled: true,
@@ -43,7 +43,13 @@ module.exports = {
   networks: {
     hardhat: {
       blockGasLimit: 352450000,
+
       allowUnlimitedContractSize: true
+
+      forking: {
+        url: process.env.jsonRpcUrl
+      },
+
     },
     ropsten: {
       url: ropsten,

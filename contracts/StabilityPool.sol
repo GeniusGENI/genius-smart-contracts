@@ -7,7 +7,7 @@ import "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
 
 interface IGenius {
-    function reservedSupply() external returns (uint256);
+    function _reservedSupply() external returns (uint256);
 
     function mintDebtMiner(
         address owner,
@@ -21,6 +21,8 @@ interface IGenius {
     function getGeniusMiner(address user, uint256 miner)
         external
         returns (IMiner.Miner memory);
+
+    function getCurrentGeniusDay() external returns (uint256);
 }
 
 interface IMiner {
@@ -32,13 +34,14 @@ interface IMiner {
         uint256 startDay;
         uint256 lemClaimDay;
         uint256 penaltyDelta;
+        uint256 debtIssueRate;
         //for Policy below, true == advanced, false (default) == simple
         bool policy;
         bool auctioned;
     }
 }
 
-contract Treasury {
+contract StabilityPool {
     using SafeERC20 for IERC20;
 
     // NOTE: genius contract interface
@@ -129,21 +132,12 @@ contract Treasury {
 
     /** @notice PUBLIC FACING
      * @return val current issue rate
-     * @return dec current issue decimals
      */
-    function issueRate(address token)
-        public
-        view
-        returns (uint256 val, uint256 dec)
-    {
-        (val, dec) = _issueRate(token);
+    function issueRate(address token) public view returns (uint256) {
+        return _issueRate(token);
     }
 
-    function _issueRate(address token)
-        internal
-        view
-        returns (uint256 val, uint256 dec)
-    {
+    function _issueRate(address token) internal view returns (uint256 val) {
         require(activeCollaterals[token], "Inactive");
 
         Collateral memory col = collateral[token];
@@ -151,41 +145,28 @@ contract Treasury {
         uint256 daysSinceLastIssue = (block.timestamp - col.lastIssuance) /
             1 days;
 
-        if (daysSinceLastIssue == 0) return (0, 0);
+        if (daysSinceLastIssue == 0) return (0);
 
-        return (
+        return
             // if daysSinceLastIssue = 1, it would just return itself, wouldnt it?
             (col.latestIssueBidRate *
                 ((PHI_PRECISION - DAILY_DECAY)**(daysSinceLastIssue)) *
-                col.dec) / PHI_PRECISION,
-            col.dec
-        );
+                col.dec) / PHI_PRECISION;
     }
 
-    function settleMentRate(address token)
-        internal
-        view
-        returns (uint256 val, uint256 dec)
-    {
-        (val, dec) = _settlementRate(token);
+    function settleMentRate(address token) internal view returns (uint256) {
+        return _settlementRate(token);
     }
 
-    function _settlementRate(address token)
-        internal
-        view
-        returns (uint256 val, uint256 dec)
-    {
+    function _settlementRate(address token) internal view returns (uint256) {
         require(activeCollaterals[token], "Inactive");
 
         Collateral memory col = collateral[token];
 
-        if (col.settledGenitos >= col.issuedGenitos) return (0, 0);
+        if (col.settledGenitos >= col.issuedGenitos) return (0);
 
-        return (
-            IERC20(token).balanceOf(address(this)) /
-                (((col.issuedGenitos - col.settledGenitos) * col.dec) / 10**9),
-            col.dec
-        );
+        return (IERC20(token).balanceOf(address(this)) /
+            (((col.issuedGenitos - col.settledGenitos) * col.dec) / 10**9));
     }
 
     function issueGeniusDebt(
@@ -195,7 +176,7 @@ contract Treasury {
     ) external {
         require(activeCollaterals[token], "Inactive");
 
-        uint256 rSupply = geni.reservedSupply();
+        uint256 rSupply = geni._reservedSupply();
 
         require(amount <= rSupply / 100);
 
@@ -218,7 +199,7 @@ contract Treasury {
             ? newIssuedGenitos
             : rSupply / 100;
 
-        (uint256 rate, uint256 dec) = _issueRate(token);
+        uint256 rate = _issueRate(token);
 
         CollateralizedMiner memory miner = CollateralizedMiner({
             owner: msg.sender,
@@ -236,7 +217,7 @@ contract Treasury {
 
         uint256 colAmount;
 
-        if (dec == 9) colAmount = newIssuedGenitos * rate;
+        if (col.dec == 9) colAmount = newIssuedGenitos * rate;
         else colAmount = (newIssuedGenitos * rate * col.dec) / 10**9;
 
         IERC20(token).safeTransferFrom(msg.sender, address(this), colAmount);
@@ -256,11 +237,11 @@ contract Treasury {
             ? amount
             : unsettledDebt;
 
-        (uint256 rate, uint256 dec) = _settlementRate(token);
+        uint256 rate = _settlementRate(token);
 
         uint256 colAmount;
 
-        if (dec == 9) colAmount = settlementAmount * rate;
+        if (col.dec == 9) colAmount = settlementAmount * rate;
         else colAmount = (settlementAmount * rate * col.dec) / 10**9;
 
         // TODO check math
@@ -276,5 +257,72 @@ contract Treasury {
         iToken.safeTransfer(oa, toBeneficiary);
         geni.burn(msg.sender, settlementAmount);
         col.settledGenitos -= settlementAmount;
+    }
+
+    function completeGeniusDebt(
+        address token,
+        address minerOwner,
+        uint256 minerIndex
+    ) external {
+        IMiner.Miner memory miner = geni.getGeniusMiner(minerOwner, minerIndex);
+        uint256 currentGeniusDay = geni.getCurrentGeniusDay();
+
+        uint256 promiseEndDay = miner.startDay + miner.promiseDays;
+        uint256 daysServed = promiseEndDay;
+
+        daysServed = daysServed < currentGeniusDay
+            ? daysServed
+            : currentGeniusDay;
+
+        daysServed = daysServed - miner.startDay;
+
+        require(daysServed >= miner.promiseDays, "Error::EEM");
+
+        Collateral storage col = collateral[token];
+
+        uint256 debtPaid;
+
+        if (col.issuedGenitos > col.completedGenitos) {
+            debtPaid =
+                miner.principal /
+                (col.issuedGenitos - col.completedGenitos);
+        }
+
+        if (col.settledGenitos > col.completedGenitos) {
+            debtPaid = debtPaid * (col.settledGenitos - col.completedGenitos);
+        }
+
+        uint256 owed = miner.principal - debtPaid;
+
+        uint256 rate = _settlementRate(token);
+
+        uint256 settleRate;
+
+        if (rate <= miner.debtIssueRate) {
+            settleRate = rate;
+        } else {
+            settleRate = miner.debtIssueRate;
+        }
+
+        owed = owed * settleRate;
+        // toSender = colAmount * (1 - PHI/100) <--equivalence-->  toSender = colAmount * 100 - PHI * colAmount
+        uint256 toSender = owed * 100 - ((ISSUE_PUMP * owed) / PHI_PRECISION);
+
+        IERC20(token).safeTransfer(msg.sender, toSender);
+        IERC20(token).safeTransfer(oa, owed - toSender);
+
+        col.settledGenitos -= owed;
+        col.completedGenitos -= miner.principal;
+
+        if (
+            col.issuedGenitos == 0 &&
+            col.issuedGenitos == col.settledGenitos &&
+            col.issuedGenitos == col.completedGenitos
+        ) {
+            // reset
+            col.issuedGenitos = 0;
+            col.completedGenitos = 0;
+            col.settledGenitos = 0;
+        }
     }
 }

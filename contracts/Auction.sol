@@ -38,7 +38,7 @@ interface IMiner {
         uint256 startDay;
         uint256 lemClaimDay;
         uint256 penaltyDelta;
-        //for Policy below, true == advanced, false (default) == simple
+        //for Policy below, true == advanced, false (default) == basic
         bool policy;
         bool auctioned;
     }
@@ -265,18 +265,19 @@ contract GeniusAuctionHouse {
         return _auctionPool.length;
     }
 
-//    function getGeniusAuctionPool(uint256 start, uint256 end)
-//        external
-//        view
-//        returns (Auction[] memory)
-//    {
-//        Auction[] memory auction;
-//
-//        for (uint256 i = start; i < end; i++) {
-//            auction[i] = _auctionPool[i];
-//        }
-//        return auction;
-//    }
+   function getGeniusAuctionPool(uint256 offset, uint256 numRecords)
+       external
+       view
+       returns (Auction[] memory)
+   {
+       Auction[] memory auctions = new Auction[](numRecords);
+       uint256 counter;
+
+       for (uint256 i = offset; i < offset + numRecords; i++) {
+           auctions[counter++] = _auctionPool[i];
+       }
+       return auctions;
+   }
 
     function getGeniusAuctionPool() external view returns (Auction[] memory) {
         Auction[] memory auctionPool = _auctionPool;
