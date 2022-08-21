@@ -665,7 +665,7 @@ contract Genius is ERC20, Utilities {
     /**
      * @return rewardShares (geniusPrincipal + PromiseDaysBonus(_geniPrincipal, _promiseDays) + geniusSizeBonus(_geniPrincipal)) / shareRate
      */
-    function              ardShares(
+    function _calculateRewardShares(
         uint256 _genitoPrincipal,
         uint256 _promiseDays
     ) public view returns (uint256 rewardShares) {
