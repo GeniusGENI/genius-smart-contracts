@@ -22,10 +22,6 @@ interface IGeniusAuction {
 
     function cancelAuction(address owner, uint256 minerIndex) external;
 
-    function getGeniusAuctionInfo(address auctionAddress, uint256 minerIndex)
-        external
-        returns (Auction memory);
-
     function verifyAuctionNoBid(address owner, uint256 minerIndex)
         external
         returns (bool);
