@@ -34,11 +34,14 @@ contract Calendar {
     uint256 internal constant SHARE_PRECISION = 1000000000000;
     uint256 internal constant SUMMARY_REWARD = 10000000000000;
     // @notice LAUNCH_TIMESTAMP must be initialized twice, once on calendar, and once on utilities
-    uint256 public LAUNCH_TIMESTAMP = 1661106388;
+     // Tue Aug 18 2022 00:00:00 UTC
+    uint256 public LAUNCH_TIMESTAMP = 1660780800;
     uint256 internal constant PHI = 1618033988749894848205;
     uint256 internal constant GENIUS_RATIO = 115251152511525115;
     uint256 internal constant PHI_PRECISION = 1000000000000000000000;
     uint256 internal constant PHI_NPOW_3 = 236067977499789696409;
+    uint256 internal constant SHARE_RATE_INT_SIZE = 64;
+    uint256 internal constant MAX_SHARE_RATE = 2 ** SHARE_RATE_INT_SIZE - 1;
     // This will signal that we are in a special "BETA" mode.
     // @notice this needs to be defined twice, once on utilities and once on calendar
     bool BETA_MODE = true;
@@ -169,7 +172,7 @@ contract Calendar {
                 localGeniusDay++; // we increment this instead of global to save gas
             }
             genius.mintSummaryReward(_summarizer, SUMMARY_REWARD * iterCount);
-            shareRate += shareRateInc; // now we store everything
+            setShareRate(shareRate + shareRateInc); // now we store everything
             burnedSupply = localBurnedSupply;
             geniusDay += iterCount;
             return currentGeniusDay;
@@ -604,5 +607,19 @@ contract Calendar {
 
     function getGeniusDay() public view returns (uint256) {
         return geniusDay;
+    }
+
+    function _setShareRate(uint256 _shareRate) internal {
+        if(_shareRate > shareRate) {
+            if(_shareRate >= MAX_SHARE_RATE) {
+                shareRate = MAX_SHARE_RATE;
+            } else {
+                shareRate = _shareRate;
+            }
+        }
+    }
+
+    function setShareRate(uint256 _shareRate) public {
+        _setShareRate(_shareRate);
     }
 }

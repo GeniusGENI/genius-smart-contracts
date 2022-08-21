@@ -74,6 +74,8 @@ interface IGeniusCalendar {
     function incBasicSharesNext(uint256 _amount) external;
 
     function getGeniusDay() external view returns (uint256);
+
+    function setShareRate(uint256 _shareRate) external;
 }
 
 contract Utilities {
@@ -122,10 +124,10 @@ contract Utilities {
     // use: https://www.unixtimestamp.com/
     //
     // TODO make constant for deployment
-    // Tue Aug 12 2022 00:00:00 UTC
+    // Tue Aug 18 2022 00:00:00 UTC
 
     // @notice LAUNCH_TIMESTAMP must be initialized twice, once on calendar, and once on utilities
-    uint256 public LAUNCH_TIMESTAMP = 1661106388;
+    uint256 public LAUNCH_TIMESTAMP = 1660780800;
 
     // 10 ** 12
     uint256 internal constant SHARE_PRECISION = 1000000000000;

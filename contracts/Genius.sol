@@ -484,10 +484,7 @@ contract Genius is ERC20, Utilities {
         uint256 dayBasicPayout = calendar.calcDayBasicPayout(iDay);
         uint256 dayAdvPayout = calendar.calcDayAdvPayout(iDay, dayBasicPayout);
 
-        uint256 totalAdvPayout = summary.newInflation +
-            summary.redistribution -
-            dayBasicPayout;
-        return totalAdvPayout / dayAdvPayout;
+        return (dayAdvPayout * SHARE_PRECISION) / summary.advShares;
     }
 
     /** @notice genius precision */
@@ -505,7 +502,6 @@ contract Genius is ERC20, Utilities {
 
     function _updateShareRate(uint256 payout, uint256 promiseDays)
         internal
-        pure
         returns (uint256 shareRate)
     {
         // 10**18
@@ -535,9 +531,9 @@ contract Genius is ERC20, Utilities {
         // TODO: calculate 2^72 and just put that here.  It'd be quicker to
         // shift the bit 72 times to the left instead of this =X
         if (newShareRate > (2**72) - 1) {
-            shareRate = (2**72) - 1;
+            calendar.setShareRate((2**72) - 1);
         } else if (newShareRate > shareRate) {
-            shareRate = newShareRate;
+            calendar.setShareRate(newShareRate);
         }
     }
 
