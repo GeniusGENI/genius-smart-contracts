@@ -85,6 +85,7 @@ contract Genius is ERC20, Utilities {
     ) external {
         require(msg.sender == auctionAddress, "Unauthorized");
         Miner memory miner = minerStore[prevOwner][minerIndex];
+        miner.auctioned = false;
         // push miner before transfer update to new user
         minerStore[newOwner].push(miner);
         // flag miner in older user store as transferred
@@ -171,8 +172,9 @@ contract Genius is ERC20, Utilities {
             MerkleProof.verify(merkleProof, MERKLE_ROOT, node);
     }
 
+    // TODO rename treasury address
     function burn(address owner, uint256 amount) external {
-        require(msg.sender == treasuryAddress, "Unauthorized");
+        require(msg.sender == treasuryAddress || msg.sender == auctionAddress, "Unauthorized");
         _burn(owner, amount);
         calendar.decreaseBurnedSupply(amount);
     }

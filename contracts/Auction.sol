@@ -66,7 +66,7 @@ contract GeniusAuctionHouse {
     bool public _underAuction;
     bool public _transferAuctionStatus;
 
-    mapping(address => Auction[]) _auctionUserStore;
+    mapping(address => uint256[]) _auctionUserStore;
 
     Auction[] public _auctionPool;
 
@@ -138,8 +138,8 @@ contract GeniusAuctionHouse {
             minerIndex: minerIndex
         });
 
-        _auctionUserStore[msg.sender].push(auction);
         _auctionPool.push(auction);
+        _auctionUserStore[msg.sender].push(_auctionPool.length - 1);
 
         // set miner auction bool to true
         _geniusContract.handleNewAuction(msg.sender, minerIndex);
@@ -246,9 +246,14 @@ contract GeniusAuctionHouse {
     function getUserGeniusAuctions(address owner, uint256 auctionIndex) 
         external 
         view
-        returns (Auction[] memory)
+        returns (Auction[] memory userAuctions)
     {
-        return _auctionUserStore[owner];
+        uint256[] memory userAuctionIndexes = _auctionUserStore[owner];
+
+
+        for(uint256 i; i < userAuctionIndexes.length; i++) {
+            userAuctions[i] = (_auctionPool[userAuctionIndexes[i]]);
+        }
     }
 
     // TODO discuss: should we also remove from user's auctions, or have this be a seperate function for gas savings?
@@ -281,9 +286,12 @@ contract GeniusAuctionHouse {
         view
         returns (Auction memory)
     {
-        Auction[] memory auctions = _auctionUserStore[owner];
-        for (uint256 i; i < auctions.length; i++) {
-            if (auctions[i].minerIndex == minerIndex) return auctions[i];
+        uint256[] storage indexes = _auctionUserStore[owner];
+
+        for (uint256 i; i < indexes.length; i++) {
+            if(_auctionPool[indexes[i]].minerIndex == minerIndex) {
+                return _auctionPool[i];
+            }
         }
 
         return
@@ -316,25 +324,17 @@ contract GeniusAuctionHouse {
         return auctions;
     }
 
-    function getGeniusAuctionPool() external view returns (Auction[] memory) {
-        Auction[] memory auctionPool = _auctionPool;
-        return auctionPool;
-    }
-
-    function getGeniusUserAuctions(address user)
-        external
-        view
-        returns (Auction[] memory)
-    {
-        return _auctionUserStore[user];
-    }
-
     function verifyAuctionNoBid(address owner, uint256 minerIndex)
         public
         view
         returns (bool)
     {
-        return (_auctionUserStore[owner][minerIndex].active &&
-            (_auctionUserStore[owner][minerIndex].firstBid == 0));
+        uint256[] storage indexes = _auctionUserStore[owner];
+
+        for (uint256 i; i < indexes.length; i++) {
+            if(_auctionPool[indexes[i]].minerIndex == minerIndex) {
+                return _auctionPool[indexes[i]].active && _auctionPool[indexes[i]].firstBid == 0;
+            }
+        }
     }
 }
