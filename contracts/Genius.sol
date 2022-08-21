@@ -58,8 +58,8 @@ contract Genius is ERC20, Utilities {
         calendar = IGeniusCalendar(_calendar);
     }
 
-    function handleNewAuction(address owner, uint256 index) external {
-        minerStore[owner][index].auctioned = true;
+    function handleNewAuction(address owner, uint256 minerIndex) external {
+        minerStore[owner][minerIndex].auctioned = true;
     }
 
     function handleAuctionOutBid(address owner, uint256 amount) external {
@@ -67,27 +67,31 @@ contract Genius is ERC20, Utilities {
         _mint(owner, amount);
     }
 
+    function handleAuctionPoolRemoval(address owner, uint256 minerIndex)
+        external
+    {
+        require(msg.sender == auctionAddress, "Unauthorized");
+
+        minerStore[owner][minerIndex].auctioned = false;
+    }
+
     function handleMinerOwnershipTransfer(
         address prevOwner,
         uint256 minerIndex,
         address newOwner,
         uint256 sellerAmount,
-        uint256 penaltyAmount,
         uint256 oaAmount,
         uint256 burnAmount
     ) external {
         require(msg.sender == auctionAddress, "Unauthorized");
-
-        Miner storage miner = minerStore[prevOwner][minerIndex];
+        Miner memory miner = minerStore[prevOwner][minerIndex];
         miner.auctioned = false;
+        // push miner before transfer update to new user
         minerStore[newOwner].push(miner);
-        miner.startDay = 0;
+        // flag miner in older user store as transferred
+        minerStore[prevOwner][minerIndex].transferred = true;
         oaMintableBalanace += oaAmount;
-        penaltyCounter += penaltyAmount;
         calendar.increaseBurnedSupply(burnAmount - sellerAmount);
-
-        // incPenaltyCounter(burnAmount); TODO Jose, heads up, transfer of ownership does not change penalty counter, the very first bid on an auction is what changes the counter.
-
         _mint(prevOwner, sellerAmount);
     }
 
@@ -121,7 +125,7 @@ contract Genius is ERC20, Utilities {
         uint256 amountToBurn = (amount * PHI_NPOW_3) / PHI_PRECISION;
         dailyPenalties += earnedPenalties;
         uint256 totalAmountSub = earnedPenalties + amountToBurn;
-        if (amount > totalAmountSub) 
+        if (amount > totalAmountSub)
             _mint(oaBeneficiary, amount - totalAmountSub);
         calendar.decreaseBurnedSupply(amount - earnedPenalties - amountToBurn);
     }
@@ -168,8 +172,9 @@ contract Genius is ERC20, Utilities {
             MerkleProof.verify(merkleProof, MERKLE_ROOT, node);
     }
 
+    // TODO rename treasury address
     function burn(address owner, uint256 amount) external {
-        require(msg.sender == treasuryAddress, "Unauthorized");
+        require(msg.sender == treasuryAddress || msg.sender == auctionAddress, "Unauthorized");
         _burn(owner, amount);
         calendar.decreaseBurnedSupply(amount);
     }
@@ -182,7 +187,7 @@ contract Genius is ERC20, Utilities {
                 "e:insufficientbalance"
             );
             _burn(msg.sender, tokenAmount);
-            calendar.increaseBurnedSupply(tokenAmount); 
+            calendar.increaseBurnedSupply(tokenAmount);
         } else {
             endMiner(msg.sender, minerId, true);
         }
@@ -210,13 +215,16 @@ contract Genius is ERC20, Utilities {
 
         daysServed = daysServed - miner.startDay;
 
-        IGeniusCalendar.GeniusDaySummaryStore memory summary = calendar.getDaySummary(currentGeniusDay);
+        IGeniusCalendar.GeniusDaySummaryStore memory summary = calendar
+            .getDaySummary(currentGeniusDay);
 
         if (summary.newInflation == 0) {
             calendar.localSummarizeGeniusDay(0, msg.sender);
         }
 
-        if (miner.policy && daysServed < miner.promiseDays && daysServed < 180) {
+        if (
+            miner.policy && daysServed < miner.promiseDays && daysServed < 180
+        ) {
             revert("Advanced: Too few days");
         }
 
@@ -226,7 +234,7 @@ contract Genius is ERC20, Utilities {
             if (auction.highestBid > 0) {
                 revert("Auctioned");
             } else {
-                auctionHouse.removeAuctionFromPool(owner, minerIndex);
+                auctionHouse.cancelAuction(owner, minerIndex);
             }
         }
 
@@ -275,8 +283,7 @@ contract Genius is ERC20, Utilities {
                 );
             }
 
-            // TODO: bring it back... penaltyCounter += penaltyCounterDelta(miner.principal);
-            penaltyCounter += 1;
+            penaltyCounter += penaltyCounterDelta(miner.principal);
         } else if (currentGeniusDay >= promiseEndDay + 7) {
             penalties = _lateEndPenalties(
                 miner.principal,
@@ -433,7 +440,8 @@ contract Genius is ERC20, Utilities {
                 }
             } else {
             */
-            IGeniusCalendar.GeniusDaySummaryStore memory summary = calendar.getDaySummary(iDay);
+            IGeniusCalendar.GeniusDaySummaryStore memory summary = calendar
+                .getDaySummary(iDay);
             totalPPS += _extractPPS(iDay, summary, policy);
             iDay += 1;
         }
@@ -467,7 +475,8 @@ contract Genius is ERC20, Utilities {
 
                 uint256 totalBasicPayout = (cap * summary.newInflation) /
                     PHI_PRECISION;
-                return (totalBasicPayout * SHARE_PRECISION) / summary.basicShares;
+                return
+                    (totalBasicPayout * SHARE_PRECISION) / summary.basicShares;
             }
         }
 
@@ -585,12 +594,16 @@ contract Genius is ERC20, Utilities {
         if (!policy) {
             // ciel -> ((a + m - 1) / m) * m
             uint256 ciel = ((principal * PHI * 100) / (7 * PHI_PRECISION));
-            ciel = ((ciel + GENIUS_PRECISION) - GENIUS_PRECISION) * GENIUS_PRECISION;
+            ciel =
+                ((ciel + GENIUS_PRECISION) - GENIUS_PRECISION) *
+                GENIUS_PRECISION;
             minerLateFee = principal > ciel ? ciel : principal;
         } else {
             uint256 ciel = ((principal * PHI_POW_2 * 100) /
                 (7 * PHI_PRECISION));
-            ciel = ((ciel + GENIUS_PRECISION) - GENIUS_PRECISION) * GENIUS_PRECISION;
+            ciel =
+                ((ciel + GENIUS_PRECISION) - GENIUS_PRECISION) *
+                GENIUS_PRECISION;
             minerLateFee = principal > ciel ? ciel : principal;
         }
 
@@ -623,11 +636,15 @@ contract Genius is ERC20, Utilities {
 
         if (!policy) {
             uint256 ciel = (principal * PHI * 100) / (7 * PHI_PRECISION);
-            ciel = ((ciel + GENIUS_PRECISION) - GENIUS_PRECISION) * GENIUS_PRECISION;
+            ciel =
+                ((ciel + GENIUS_PRECISION) - GENIUS_PRECISION) *
+                GENIUS_PRECISION;
             min = ciel > principal ? principal : ciel;
         } else {
             uint256 ciel = (principal * PHI_POW_2 * 100) / (7 * PHI_PRECISION);
-            ciel = ((ciel + GENIUS_PRECISION) - GENIUS_PRECISION) * GENIUS_PRECISION;
+            ciel =
+                ((ciel + GENIUS_PRECISION) - GENIUS_PRECISION) *
+                GENIUS_PRECISION;
             min = ciel > principal ? principal : ciel;
         }
         return (penalties / 1000) - (lateDays * min);
@@ -736,7 +753,8 @@ contract Genius is ERC20, Utilities {
             rewardShares: rewardShares,
             auctioned: false,
             exodus: false,
-            ended: false
+            ended: false,
+            transferred: false
         });
 
         minerStore[msg.sender].push(miner);
@@ -751,7 +769,7 @@ contract Genius is ERC20, Utilities {
 
         _burn(msg.sender, _geniPrincipal);
 
-        calendar.increaseBurnedSupply(_geniPrincipal); 
+        calendar.increaseBurnedSupply(_geniPrincipal);
 
         emit NewGeniusMiner(msg.sender, miner);
     }
@@ -764,7 +782,9 @@ contract Genius is ERC20, Utilities {
         uint256 p = (periodStart) * 10 <= 290 ? (periodStart) * 10 : 290;
 
         // this should work as the 29.5 x 10 = 295 cancels out (?)
-        multiplier = ((10000 * GENIUS_PRECISION) * (295 - p)) / (295 * GENIUS_PRECISION);
+        multiplier =
+            ((10000 * GENIUS_PRECISION) * (295 - p)) /
+            (295 * GENIUS_PRECISION);
     }
 
     function claimLostMintBonus() external {
@@ -901,7 +921,8 @@ contract Genius is ERC20, Utilities {
             rewardShares: rewardShares,
             auctioned: false,
             exodus: false,
-            ended: false
+            ended: false,
+            transferred: false
         });
 
         minerStore[msg.sender].push(miner);
@@ -1071,7 +1092,6 @@ contract Genius is ERC20, Utilities {
         return (_currentGeniusDay() + 1, calendar.getGeniusDay() - 1);
     }
 
-   
     /** @notice PUBLIC
         @return totalSupply
         @return burnedSupply
@@ -1079,7 +1099,7 @@ contract Genius is ERC20, Utilities {
     function supplySnapshot() external view returns (uint256, uint256) {
         return (totalSupply(), calendar.getBurnedSupply());
     }
- 
+
     function removeMinerFromAuctionPool(address minerAddress, uint256 minerId)
         public
     {}
@@ -1106,7 +1126,6 @@ contract Genius is ERC20, Utilities {
 
     function decreasePenaltyCounter() external {
         require(msg.sender == calendarAddress, "UNAUTHORIZED");
-        penaltyCounter = (penaltyCounter * PHI_NPOW_1) /  PHI_PRECISION;
+        penaltyCounter = (penaltyCounter * PHI_NPOW_1) / PHI_PRECISION;
     }
-
 }

@@ -21,12 +21,15 @@ interface IGenius {
         uint256 minerIndex,
         address newOwner,
         uint256 sellerAmount,
-        uint256 penaltyAmount,
         uint256 oaAmount,
         uint256 burnedAmount
     ) external;
 
-    function incPenaltyCounter() external;
+    function penaltyCounterDelta(uint256 principal) external;
+
+    function handleAuctionPoolRemoval(address owner, uint256 index) external;
+
+    function burn(address owner, uint256 amount) external;
 }
 
 interface IMiner {
@@ -41,19 +44,18 @@ interface IMiner {
         //for Policy below, true == advanced, false (default) == basic
         bool policy;
         bool auctioned;
+        bool transferred;
     }
 }
 
 contract GeniusAuctionHouse {
-    uint256 internal constant PHI_NPOW_1 = 618033988749894848204;
-    uint256 internal constant PHI_NPOW_2 = 381966011250105151795;
-    uint256 internal constant PHI_NPOW_3 = 236067977499789696409;
-    uint256 internal constant PHI_NPOW_4 = 145898033750315455386;
-    uint256 internal constant PHI_NPOW_5 = 90169943749474241022;
+    uint256 internal constant PHI_NPOW_1 = 618033988749894848204586834;
+    uint256 internal constant PHI_NPOW_2 = 381966011250105151795413165;
+    uint256 internal constant PHI_NPOW_3 = 236067977499789696409173668;
+    uint256 internal constant PHI_NPOW_4 = 145898033750315455386239496;
+    uint256 internal constant PHI_NPOW_5 = 90169943749474241022934171;
 
-    uint256 internal constant PHI_PRECISION = 1000000000000000000000;
-
-    address public constant DEAD = 0x000000000000000000000000000000000000dEaD;
+    uint256 internal constant PHI_PRECISION = 1000000000000000000000000000;
 
     // contract owner
     address immutable _owner;
@@ -64,7 +66,7 @@ contract GeniusAuctionHouse {
     bool public _underAuction;
     bool public _transferAuctionStatus;
 
-    mapping(address => Auction[]) _auctionUserStore;
+    mapping(address => uint256[]) _auctionUserStore;
 
     Auction[] public _auctionPool;
 
@@ -81,10 +83,18 @@ contract GeniusAuctionHouse {
     event Bid(
         address indexed bidder,
         address indexed prevBidder,
-        uint256 value,
-        uint256 returnValue,
-        uint256 addedValue,
-        uint256 auction
+        uint256 amount
+    );
+
+    event ClaimAuction(
+        address indexed claimant,
+        address indexed prevOwner,
+        uint256 winningBid
+    );
+
+    event CancelAuction(
+        address indexed owner,
+        uint256 minerIndex
     );
 
     constructor(address geniusContract) {
@@ -108,17 +118,16 @@ contract GeniusAuctionHouse {
          * miner must not already be in auction
          * miner must not end today
          */
-        require(miner.startDay > 0, "Miner inactive");
+        require(!miner.transferred, "Miner inactive");
         require(
             miner.startDay + miner.promiseDays > currentDay,
             "Miner has ended"
         );
         require(!miner.auctioned, "Already auctioned");
 
-        // TODO math check?
+        // TODO math check
         uint256 firstBid = (miner.principal * PHI_NPOW_5) / PHI_PRECISION;
 
-        // instantiate auction
         Auction memory auction = Auction({
             active: true,
             owner: msg.sender,
@@ -129,8 +138,8 @@ contract GeniusAuctionHouse {
             minerIndex: minerIndex
         });
 
-        _auctionUserStore[msg.sender].push(auction);
         _auctionPool.push(auction);
+        _auctionUserStore[msg.sender].push(_auctionPool.length - 1);
 
         // set miner auction bool to true
         _geniusContract.handleNewAuction(msg.sender, minerIndex);
@@ -141,40 +150,54 @@ contract GeniusAuctionHouse {
         uint256 auctionIndex,
         uint256 bid
     ) external {
-        Auction storage auction = _auctionUserStore[owner][auctionIndex];
+        Auction storage auction = _auctionPool[auctionIndex];
         require(
-            bid > auction.highestBid && bid > auction.firstBid,
+            bid > auction.highestBid && bid >= auction.firstBid,
             "Bid too low"
         );
-        require(auction.owner != msg.sender, "Bid against self");
 
+        /** @notice non first bid */
         if (auction.end != 0) {
             require(auction.end > block.timestamp, "Auction ended");
 
             _geniusContract.handleAuctionOutBid(
                 auction.highestBidder,
-                auction.firstBid
+                auction.highestBid
             );
 
-            IERC20(_owner).transferFrom(msg.sender, DEAD, bid);
+            _geniusContract.burn(msg.sender, bid);
 
-            if (auction.end - block.timestamp <= 5 minutes)
-                auction.end = block.timestamp + 5 minutes;
+            uint256 timeLeft = auction.end - block.timestamp;
+
+            if (timeLeft < 5 minutes) {
+                uint256 timeToAdd = 5 minutes - timeLeft;
+                auction.end = block.timestamp + timeToAdd;
+            }
+        /** @notice first bid */
         } else {
-            /** @notice first bid */
-            // _geniusContract.incPenaltyCounter();
+            require(auction.owner != msg.sender, "Bid against self");
+            IMiner.Miner memory miner = _geniusContract.getGeniusMiner(
+                owner,
+                auction.minerIndex
+            );
+            _geniusContract.penaltyCounterDelta(miner.principal);
             auction.highestBid = auction.firstBid;
             auction.highestBidder = msg.sender;
             auction.end = block.timestamp + 1 days;
             return;
         }
+        emit Bid(msg.sender, auction.highestBidder, bid);
         // auction: set highest bid and highest bidder as this functions bid parameter & msg.sender
         auction.highestBid = bid;
         auction.highestBidder = msg.sender;
     }
 
+    /**
+     TODO: Discuss - claim auction distribution lucid chart says a percentage of the excess is added to the daily penalty, is this accurate?
+     */
     function claimAuction(address owner, uint256 auctionIndex) external {
-        Auction storage auction = _auctionUserStore[owner][auctionIndex];
+        Auction memory auction = _auctionPool[auctionIndex];
+        
         require(
             auction.end < block.timestamp && auction.end > 0,
             "Invalid auction"
@@ -197,44 +220,63 @@ contract GeniusAuctionHouse {
         uint256 burnedAmount = ((excess * PHI_NPOW_1) / PHI_PRECISION);
         uint256 oaAmount = excess - (penaltyAmount + burnedAmount);
 
-        // TODO implement
         _geniusContract.handleMinerOwnershipTransfer(
             owner,
             auction.minerIndex,
             auction.highestBidder,
             sellerAmount,
-            penaltyAmount,
             oaAmount,
             burnedAmount
         );
-        uint256 index;
-        // remove old auction from live auction pool
-        for (uint256 i; i < _auctionPool.length; i++) {
-            if (_auctionPool[i].minerIndex == auction.minerIndex) index = i;
-        }
 
-        _auctionPool[index] = _auctionPool[_auctionPool.length - 1];
+        _auctionPool[auctionIndex] = _auctionPool[_auctionPool.length - 1];
         _auctionPool.pop();
+
+        emit ClaimAuction(auction.highestBidder, owner, auction.highestBid);
     }
 
-    function getGeniusAuction(address owner, uint256 auctionIndex)
+    function getGeniusAuction(uint256 auctionIndex)
         external
         view
         returns (Auction memory)
     {
-        return _auctionUserStore[owner][auctionIndex];
+        return _auctionPool[auctionIndex];
     }
 
-    // TODO test
-    // TODO discuss: should we also remove from user's auctions?
-    function removeAuctionFromPool(address owner, uint256 minerIndex) external {
+    function getUserGeniusAuctions(address owner, uint256 auctionIndex) 
+        external 
+        view
+        returns (Auction[] memory userAuctions)
+    {
+        uint256[] memory userAuctionIndexes = _auctionUserStore[owner];
+
+
+        for(uint256 i; i < userAuctionIndexes.length; i++) {
+            userAuctions[i] = (_auctionPool[userAuctionIndexes[i]]);
+        }
+    }
+
+    // TODO discuss: should we also remove from user's auctions, or have this be a seperate function for gas savings?
+    function cancelAuction(address owner, uint256 minerIndex) external {
         require(msg.sender == owner || msg.sender == _owner, "Unauthorized");
+
         uint256 auctionIndex;
 
         for (uint256 i; i < _auctionPool.length; i++) {
-            if (_auctionPool[i].minerIndex == minerIndex) auctionIndex = i;
+            if (
+                _auctionPool[i].minerIndex == minerIndex &&
+                _auctionPool[i].owner == owner
+            ) auctionIndex = i;
         }
 
+        // this check handles the edge case where no auction is found in the for loop above, meaning that auctionIndex would be 0 by default
+        require(
+            _auctionPool[auctionIndex].minerIndex == minerIndex &&
+                _auctionPool[auctionIndex].owner == owner,
+            "Not Found"
+        );
+
+        _geniusContract.handleAuctionPoolRemoval(owner, minerIndex);
         _auctionPool[auctionIndex] = _auctionPool[_auctionPool.length - 1];
         _auctionPool.pop();
     }
@@ -244,9 +286,12 @@ contract GeniusAuctionHouse {
         view
         returns (Auction memory)
     {
-        Auction[] memory auctions = _auctionUserStore[owner];
-        for (uint256 i; i < auctions.length; i++) {
-            if (auctions[i].minerIndex == minerIndex) return auctions[i];
+        uint256[] storage indexes = _auctionUserStore[owner];
+
+        for (uint256 i; i < indexes.length; i++) {
+            if(_auctionPool[indexes[i]].minerIndex == minerIndex) {
+                return _auctionPool[i];
+            }
         }
 
         return
@@ -265,31 +310,18 @@ contract GeniusAuctionHouse {
         return _auctionPool.length;
     }
 
-   function getGeniusAuctionPool(uint256 offset, uint256 numRecords)
-       external
-       view
-       returns (Auction[] memory)
-   {
-       Auction[] memory auctions = new Auction[](numRecords);
-       uint256 counter;
-
-       for (uint256 i = offset; i < offset + numRecords; i++) {
-           auctions[counter++] = _auctionPool[i];
-       }
-       return auctions;
-   }
-
-    function getGeniusAuctionPool() external view returns (Auction[] memory) {
-        Auction[] memory auctionPool = _auctionPool;
-        return auctionPool;
-    }
-
-    function getGeniusUserAuctions(address user)
+    function getGeniusAuctionPool(uint256 offset, uint256 numRecords)
         external
         view
         returns (Auction[] memory)
     {
-        return _auctionUserStore[user];
+        Auction[] memory auctions = new Auction[](numRecords);
+        uint256 counter;
+
+        for (uint256 i = offset; i < offset + numRecords; i++) {
+            auctions[counter++] = _auctionPool[i];
+        }
+        return auctions;
     }
 
     function verifyAuctionNoBid(address owner, uint256 minerIndex)
@@ -297,7 +329,12 @@ contract GeniusAuctionHouse {
         view
         returns (bool)
     {
-        return (_auctionUserStore[owner][minerIndex].active &&
-            (_auctionUserStore[owner][minerIndex].firstBid == 0));
+        uint256[] storage indexes = _auctionUserStore[owner];
+
+        for (uint256 i; i < indexes.length; i++) {
+            if(_auctionPool[indexes[i]].minerIndex == minerIndex) {
+                return _auctionPool[indexes[i]].active && _auctionPool[indexes[i]].firstBid == 0;
+            }
+        }
     }
 }

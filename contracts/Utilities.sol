@@ -6,7 +6,6 @@ import "@openzeppelin/contracts/token/ERC20/ERC20.sol";
 import "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 
 interface IGeniusAuction {
-
     struct Auction {
         bool active;
         address owner;
@@ -21,20 +20,14 @@ interface IGeniusAuction {
         external
         returns (Auction memory);
 
-    function removeAuctionFromPool(address owner, uint256 minerIndex) external;
-
-    function getGeniusAuctionInfo(address auctionAddress, uint256 minerIndex)
-        external
-        returns (Auction memory);
+    function cancelAuction(address owner, uint256 minerIndex) external;
 
     function verifyAuctionNoBid(address owner, uint256 minerIndex)
         external
         returns (bool);
-
 }
 
 interface IGeniusCalendar {
-
     struct GeniusDaySummaryStore {
         uint256 newInflation;
         uint256 redistribution;
@@ -42,19 +35,28 @@ interface IGeniusCalendar {
         uint256 advShares;
     }
 
-    function getDaySummary(uint256 localGeniusDay) external view returns (GeniusDaySummaryStore memory summary);
-    
+    function getDaySummary(uint256 localGeniusDay)
+        external
+        view
+        returns (GeniusDaySummaryStore memory summary);
+
     function makeGeniusDaySummary(uint256 _summarizeLimit) external;
 
     function decreaseBurnedSupply(uint256 _amount) external;
 
     function increaseBurnedSupply(uint256 _amount) external;
 
-    function getBurnedSupply() external view returns(uint256);
+    function getBurnedSupply() external view returns (uint256);
 
-    function calcDayBasicPayout(uint256 _geniusDay) external view returns(uint256);
+    function calcDayBasicPayout(uint256 _geniusDay)
+        external
+        view
+        returns (uint256);
 
-    function calcDayAdvPayout(uint256 _geniusDay, uint256 _basicPayout) external view returns(uint256);
+    function calcDayAdvPayout(uint256 _geniusDay, uint256 _basicPayout)
+        external
+        view
+        returns (uint256);
 
     function decAdvShares(uint256 _amount) external;
 
@@ -62,7 +64,10 @@ interface IGeniusCalendar {
 
     function getShareRate() external view returns (uint256);
 
-    function localSummarizeGeniusDay(uint256 _summarizeLimit, address _summarizer) external;
+    function localSummarizeGeniusDay(
+        uint256 _summarizeLimit,
+        address _summarizer
+    ) external;
 
     function incAdvSharesNext(uint256 _amount) external;
 
@@ -165,7 +170,7 @@ contract Utilities {
     mapping(address => bool) public claimed;
 
     mapping(address => Miner[]) public minerStore;
-    
+
     MintSummary public mintSummary =
         MintSummary({
             periodStart: 0,
@@ -196,8 +201,9 @@ contract Utilities {
         bool exodus;
         //has the miner been ended?
         bool ended;
+        // has this miner been transferred to another user?
+        bool transferred;
     }
-
 
     struct MintSummary {
         uint256 periodStart;

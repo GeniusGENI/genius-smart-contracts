@@ -6,16 +6,17 @@ pragma solidity ^0.8.4;
 
 import "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 
-interface IGenius is IERC20{
+interface IGenius is IERC20 {
     function mintSummaryReward(address _to, uint256 _amount) external;
+
     function resetDailyPenalties() external;
+
     function decreasePenaltyCounter() external;
-    function dailyPenalties() external view returns(uint256);
+
+    function dailyPenalties() external view returns (uint256);
 }
 
 contract Calendar {
-
-
     // Variables
     uint256 public geniusDay;
     uint256 public current10DayPeriod;
@@ -77,7 +78,7 @@ contract Calendar {
         uint256 advPayoutPerShare;
     }
 
-    constructor(address _genius){
+    constructor(address _genius) {
         genius = IGenius(_genius);
     }
 
@@ -90,7 +91,6 @@ contract Calendar {
     }
 
     function _currentGeniusDay() internal view returns (uint256) {
-
         if (BETA_MODE) {
             return (block.timestamp - LAUNCH_TIMESTAMP) / 1 minutes;
         } else {
@@ -98,7 +98,10 @@ contract Calendar {
         }
     }
 
-    function _summarizeGeniusDay(uint256 _summarizeLimit, address _summarizer) internal returns (uint256 currentGeniusDay) {
+    function _summarizeGeniusDay(uint256 _summarizeLimit, address _summarizer)
+        internal
+        returns (uint256 currentGeniusDay)
+    {
         currentGeniusDay = _currentGeniusDay();
         uint256 localGeniusDay = geniusDay; // we keep track of this to save gas
 
@@ -162,7 +165,9 @@ contract Calendar {
                     }
                 }
                 // We divide by 10**12 at the end because PHI is at 21 precision, 21 - 12 = 9 decimals for the share rate.
-                shareRateInc += (PHI * (localGeniusDay / 360 + 1)) / SHARE_PRECISION;
+                shareRateInc +=
+                    (PHI * (localGeniusDay / 360 + 1)) /
+                    SHARE_PRECISION;
                 // summaryRewardAmount = 0;
                 localGeniusDay++; // we increment this instead of global to save gas
             }
@@ -176,7 +181,7 @@ contract Calendar {
         }
     }
 
-     function makeGeniusDaySummary(uint256 _summarizeLimit) public {
+    function makeGeniusDaySummary(uint256 _summarizeLimit) public {
         _summarizeGeniusDay(_summarizeLimit, msg.sender);
     }
 
@@ -192,7 +197,10 @@ contract Calendar {
         _summarize1000Days(periodsMax);
     }
 
-    function localSummarizeGeniusDay(uint256 _summarizeLimit, address _summarizer) external {
+    function localSummarizeGeniusDay(
+        uint256 _summarizeLimit,
+        address _summarizer
+    ) external {
         _summarizeGeniusDay(_summarizeLimit, _summarizer);
     }
 
@@ -276,9 +284,7 @@ contract Calendar {
         view
         returns (uint256 dayBasicPayout)
     {
-        GeniusDaySummaryStore memory daySummary = geniusDaySummaryStore[
-            day
-        ];
+        GeniusDaySummaryStore memory daySummary = geniusDaySummaryStore[day];
 
         if (daySummary.basicShares == 0) {
             dayBasicPayout = 0;
@@ -324,7 +330,10 @@ contract Calendar {
         require(geniusDay > 99, "geniusDay is under 100");
         uint256 period = geniusDay / 100;
 
-        require(period > current100DayPeriod, "most recent 100 period summarized");
+        require(
+            period > current100DayPeriod,
+            "most recent 100 period summarized"
+        );
         uint256 leftPeriods = period - current100DayPeriod;
 
         uint256 startPeriod;
@@ -453,7 +462,7 @@ contract Calendar {
         summary = genius1000DaySummaryStore[period];
     }
 
-     function geniusSummarySnapshot(uint256 startIndex, uint256 endIndex)
+    function geniusSummarySnapshot(uint256 startIndex, uint256 endIndex)
         external
         view
         returns (GeniusDaySummaryStore[] memory summaries)
@@ -465,7 +474,7 @@ contract Calendar {
         }
     }
 
-       function genius10DaySummarySnapshot(uint256 startIndex, uint256 endIndex)
+    function genius10DaySummarySnapshot(uint256 startIndex, uint256 endIndex)
         external
         view
         returns (Genius10DaySummaryStore[] memory summaries)
@@ -509,7 +518,7 @@ contract Calendar {
         }
     }
 
-     /** @notice PUBLIC
+    /** @notice PUBLIC
         @return currentShareRate 
         @return totalBasicShares 
         @return totalBasicSharesNext
@@ -552,15 +561,23 @@ contract Calendar {
         burnedSupply += _amount;
     }
 
-    function getBurnedSupply() public view returns(uint256) {
+    function getBurnedSupply() public view returns (uint256) {
         return burnedSupply;
     }
 
-    function calcDayBasicPayout(uint256 _geniusDay) public view returns(uint256) {
+    function calcDayBasicPayout(uint256 _geniusDay)
+        public
+        view
+        returns (uint256)
+    {
         return _calcDayBasicPayout(_geniusDay);
     }
 
-    function calcDayAdvPayout(uint256 _geniusDay, uint256 _basicPayout) public view returns(uint256) {
+    function calcDayAdvPayout(uint256 _geniusDay, uint256 _basicPayout)
+        public
+        view
+        returns (uint256)
+    {
         return _calcDayAdvPayout(_geniusDay, _basicPayout);
     }
 
@@ -605,5 +622,4 @@ contract Calendar {
     function setShareRate(uint256 _shareRate) public {
         _setShareRate(_shareRate);
     }
-    
 }
