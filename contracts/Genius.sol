@@ -448,8 +448,21 @@ contract Genius is ERC20, Utilities {
         return totalPPS * 1000;
     }
 
-    // TODO test math
-    function _extractPPS(
+    /*
+     * Extracts the Performance-Per-Share for a single summarized Genius day
+     * depending on the specified Miner policy.
+     *
+     * @param   iDay     the day's index.
+     * @param   summary  this MUST be the Genius 1-Day summaries.  Bad design /
+     *                  development habit, BUT, it'll work for now.  A dev may
+     *                  have a difficult time debugging this ...
+     * @param   policy   the miner's policy.  True for "advanced" miners.
+     *
+     * @return  The payout per share in Genitos with EXTENDED precision to
+     *          include extra digits so that calculating an extended period's
+     *          Performance-Per-Share.
+     */
+    function _extractPps(
         uint256 iDay,
         IGeniusCalendar.GeniusDaySummaryStore memory summary,
         bool policy
@@ -465,7 +478,8 @@ contract Genius is ERC20, Utilities {
                 return (payout * SHARE_PRECISION) / summary.basicShares;
             } else {
                 /**
-                 * (Day Summary Inflation - Daily Incentive) * MIN(φ^-3, φ^-3 * Day Summary Basic Shares / Day Summary Advanced Shares)
+                  (Day Summary Inflation - Daily Incentive) * MIN(φ^-3, φ^-3
+                      * Day Summary Basic Shares / Day Summary Advanced Shares)
                  */
                 uint256 sharesRatio = (PHI_NPOW_3 * summary.basicShares) /
                     summary.advShares;
