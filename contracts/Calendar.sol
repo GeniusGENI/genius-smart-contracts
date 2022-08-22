@@ -31,7 +31,9 @@ contract Calendar {
 
     // Constants
     uint256 internal constant INITIAL_SHARE_RATE = 2618033988749;
-    uint256 internal constant SHARE_PRECISION = 1000000000000;
+    // SHARE PRECISION = 10 ^ 18
+    uint256 internal constant SHARE_PRECISION = 1000000000000000000;
+    // SUMMARY_REWARD = 10_000 geni
     uint256 internal constant SUMMARY_REWARD = 10000000000000;
     // @notice LAUNCH_TIMESTAMP must be initialized twice, once on calendar, and once on utilities
      // Tue Aug 18 2022 00:00:00 UTC
