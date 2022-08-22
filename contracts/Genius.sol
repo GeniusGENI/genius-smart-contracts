@@ -1,3 +1,4 @@
+
 // SPDX-License-Identifier: UNLICENSED
 // Genius is NOT LICENSED FOR COPYING.
 // Genius (C) 2022. All Rights Reserved.
@@ -109,7 +110,7 @@ contract Genius is ERC20, Utilities {
     }
 
     function _reservedSupply() public view returns (uint256) {
-        return totalSupply() + calendar.getBurnedSupply();
+        return totalSupply() + (calendarAddress != address(0) ? calendar.getBurnedSupply() : 0);
     }
 
     function _penaltyRedistribution(uint256 amount)
@@ -275,7 +276,7 @@ contract Genius is ERC20, Utilities {
                 );
             }
 
-            increasePenaltyCounter(miner.principal);
+            _increasePenaltyCounter(miner.principal);
 
         } else if (currentGeniusDay >= promiseEndDay + 7) {
             penalties = _lateEndPenalties(
@@ -496,7 +497,7 @@ contract Genius is ERC20, Utilities {
         returns (uint256)
     {
         uint256 multiplier = penaltyCounter > minerPenaltyDelta ? 
-            (penaltyCounter - minerPenaltyDelta) * PHI_NPOW_5 / GENIUS_PRECISION + PHI_PRECISION : 0;
+            (penaltyCounter - minerPenaltyDelta) * PHI_NPOW_5 / PENALTY_PRECISION + PHI_PRECISION : 0;
         return multiplier;
     }
 
@@ -1059,25 +1060,12 @@ contract Genius is ERC20, Utilities {
  * Functions for Penalty Counter Delta
  ****************************************/
 
-    function increasePenaltyCounter(uint256 _genitoPrincipal)
-        public
-        view
-        returns (uint256 penaltyCounter)
-    {
-        bytes16 percentile = percentileQuad(_genitoPrincipal);
-        bytes16 c = div(fromUInt(1),fromUInt(2));
-        int8 s = sign(sub(percentile, c));
-        bytes16 qm_PenaltyCounter; // it represents 0 ~ 2 in bytes32
-        if(s == -1) {
-            qm_PenaltyCounter = _c2(percentile);
-        } else {
-            qm_PenaltyCounter = _c1(percentile);
-        }
-        penaltyCounter += toUInt(mul(qm_PenaltyCounter, fromUInt(GENIUS_PRECISION)));
+    function _increasePenaltyCounter(uint256 _genitoPrincipal) internal {
+        uint256 percentile = getPercentile(_genitoPrincipal);
+        penaltyCounter += _calcPenaltyCounter(percentile);
     }
 
-    function percentileQuad(uint256 _genitoPrincipal) public view returns(bytes16) {
-        uint256 xx = _genitoPrincipal;
+    function getPercentile(uint256 _genitoPrincipal) public view returns(uint256) {
         uint256 maxOrder = _getMaxOrder();
         uint256 order = getMinerOrder(_genitoPrincipal);
         uint256 minerOrder;
@@ -1099,59 +1087,134 @@ contract Genius is ERC20, Utilities {
         for (uint256 j = 0; j <= maxOrder; j++) {
             totalOrders += minerPopulation[j];
         }
-        bytes16 x = fromUInt(xx);
-        bytes16 x1 = fromUInt(10 ** minerOrder2);
-        bytes16 x2 = fromUInt(10 ** (minerOrder2 + 1));
-        bytes16 y1 = totalOrders > 0  ?  fromUInt(underOrders)  : fromUInt(0);
-        bytes16 y2 = totalOrders > 0  ?  fromUInt(underOrders2) : fromUInt(0);
- 
-        //=IF(FLOOR(B4) >= 1, (VLOOKUP(FLOOR(B4)-1,A9:C29,3,0) + (VLOOKUP(CEILING(B4)-1,A9:C29,3,0) - VLOOKUP(FLOOR(B4)-1,A9:C29,3,0))/(10^CEILING(B4) - 10^FLOOR(B4) + 1)*(B3-10^FLOOR(B4)))/SUM(B9:B29), 
-        //   (VLOOKUP(FLOOR(B4),A9:C29,3,0) + (VLOOKUP(CEILING(B4),A9:C29,3,0) - VLOOKUP(FLOOR(B4),A9:C29,3,0))/(10^CEILING(B4) - 10^FLOOR(B4) + 1 )*(B3-10^FLOOR(B4)))/SUM(B9:B29))
-        bytes16 percentile = minerOrder < minerOrder2 ? div(add(y1, mul(sub(x,x1), div(sub(y2,y1), sub(x2,x1)))), fromUInt(totalOrders)) : div(y1, fromUInt(totalOrders));
-        //bytes16 percentile = add(y1, mul(sub(x,x1), div(sub(y2,y1), sub(x2,x1))));
+
+        if (totalOrders == 0) return 0;
+        
+        uint256 x = _genitoPrincipal;
+        uint256 x1 = 10 ** minerOrder2;
+        uint256 x2 = 10 ** (minerOrder2 + 1);
+        uint256 y1 = totalOrders > 0  ?  underOrders  : 0;
+        uint256 y2 = totalOrders > 0  ?  underOrders2 : 0;
+
+        uint256 percentile = minerOrder < minerOrder2 ? PERCENT_PRECISION * (y1 + (x - x1) * (y2 - y1) / (x2 - x1)) / totalOrders : PERCENT_PRECISION * y1 / totalOrders;
+
         return percentile;
     }
 
-    function percentileQuadToUInt(bytes16 _percentileQuard) public view returns(uint256) {
-        return toUInt(mul(_percentileQuard, fromUInt(GENIUS_PRECISION)));
-    }
+    function _calcPenaltyCounter(uint256 per) internal pure returns(uint256) {
+        uint256 x1;
+        uint256 x2;
+        uint256 y1;
+        uint256 y2;
+        if (0 <= per && per < 5 ) {
+            x1 = 0;
+            x2 = 5;
+            y1 = 158436219;
+            y2 = 911051194;
+        } else if (5 <= per && per < 10 ) {
+            x1 = 5;
+            x2 = 10;
+            y1 = 911051194;
+            y2 = 5220125694;
 
-    function percentileUInt(uint256 _genitoPrincipal) public view returns(uint256) {
-        bytes16 _percentileQuard = percentileQuad(_genitoPrincipal);
-        return toUInt(mul(_percentileQuard, fromUInt(GENIUS_PRECISION)));
-    }
-    
-    function _c1(bytes16 _percentile) internal view returns (bytes16) {
-        // l = 2;
-        // x0 = 0.5;
-        // k = 15;
-        bytes16 qm_l = fromUInt(2);
-        bytes16 qm_x0 = div(fromUInt(1), fromUInt(2));
-        bytes16 qm_k = fromUInt(15);
-        return _s_curve(_percentile, qm_l, qm_x0, qm_k);
-    }
-
-    function _c2(bytes16 _percentile) internal view returns (bytes16) {
-        // l = 1;
-        // x0 = 0.25;
-        // k = 35;
-        bytes16 qm_l = fromUInt(1);
-        bytes16 qm_x0 = div(fromUInt(1), fromUInt(4));
-        bytes16 qm_k = fromUInt(35);
-        return _s_curve(_percentile, qm_l, qm_x0, qm_k);
-    }
-
-    function _s_curve(
-        bytes16 _x,
-        bytes16 _l,
-        bytes16 _x0,
-        bytes16 _k
-    ) private view returns (bytes16) {
-        // convert 1 to bytes16
-        bytes16 b_one = fromUInt(1);
-        //calculate  -k*(x - x0)
-        bytes16 ex = mul(neg(_k), sub(_x, _x0));
-        return div(_l, add(b_one, exp(ex)));
+        } else if (10 <= per && per < 15 ) {
+            x1 = 10;
+            x2 = 15;
+            y1 = 5220125694;
+            y2 = 29312230751;
+        } else if (15 <= per && per < 20 ) {
+            x1 = 15;
+            x2 = 20;
+            y1 = 29312230751;
+            y2 = 148047198032;
+        } else if (20 <= per && per < 25 ) {
+            x1 = 20;
+            x2 = 25;
+            y1 = 148047198032;
+            y2 = 500000000000;
+        } else if (25 <= per && per < 30 ) {
+            x1 = 25;
+            x2 = 30;
+            y1 = 500000000000;
+            y2 = 851952801968;
+        } else if (30 <= per && per < 35 ) {
+            x1 = 30;
+            x2 = 35;
+            y1 = 851952801968;
+            y2 = 970687769249;
+        } else if (35 <= per && per < 40 ) {
+            x1 = 35;
+            x2 = 40;
+            y1 = 970687769249;
+            y2 = 994779874306;
+        } else if (40 <= per && per < 45 ) {
+            x1 = 40;
+            x2 = 45;
+            y1 = 994779874306;
+            y2 = 999088948806;
+        } else if (45 <= per && per < 50 ) {
+            x1 = 45;
+            x2 = 50;
+            y1 = 999088948806;
+            y2 = 1000000000000;
+        } else if (50 <= per && per < 55 ) {
+            x1 = 50;
+            x2 = 55;
+            y1 = 1000000000000;
+            y2 = 1358357398351;
+        } else if (55 <= per && per < 60 ) {
+            x1 = 55;
+            x2 = 60;
+            y1 = 1358357398351;
+            y2 = 1635148952387;
+        } else if (60 <= per && per < 65 ) {
+            x1 = 60;
+            x2 = 65;
+            y1 = 1635148952387;
+            y2 = 1809301070202;
+        } else if (65 <= per && per < 70 ) {
+            x1 = 65;
+            x2 = 70;
+            y1 = 1809301070202;
+            y2 = 1905148253645;
+        } else if (70 <= per && per < 75 ) {
+            x1 = 70;
+            x2 = 75;
+            y1 = 1905148253645;
+            y2 = 1954045260180;
+        } else if (75 <= per && per < 80 ) {
+            x1 = 75;
+            x2 = 80;
+            y1 = 1954045260180;
+            y2 = 1978026114739;
+        } else if (80 <= per && per < 85 ) {
+            x1 = 80;
+            x2 = 85;
+            y1 = 1978026114739;
+            y2 = 1989559748613;
+        } else if (85 <= per && per < 90 ) {
+            x1 = 85;
+            x2 = 90;
+            y1 = 1989559748613;
+            y2 = 1995054753687;
+        } else if (90 <= per && per < 95 ) {
+            x1 = 90;
+            x2 = 95;
+            y1 = 1995054753687;
+            y2 = 1997660979470;
+        } else if (95 <= per && per < 100 ) {
+            x1 = 95;
+            x2 = 100;
+            y1 = 1997660979470;
+            y2 = 1998894442726;
+        } else {
+            x1 = 0;
+            x2 = 100;
+            y1 = 158436219;
+            y2 = 1998894442726;
+        }
+        uint256 ret = y1 + (y2 - y1) / (x2 - x1) * (per - x1);
+        return ret;
     }
 
     function mintSummaryReward(address _to, uint256 _amount) external {

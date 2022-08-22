@@ -2,7 +2,9 @@ const { expect } = require("chai");
 const { ethers} = require("hardhat");
 const {hexToBytes, bytesToHex, minerPopulations, samplePercentile, posE, negE} = require("./utils");
 
-const GENIUS_PRECISION = 1000000000;
+const PERCENT_PRECISION = 100;
+const PENALTY_PRECISION = 1000_000_000_000;
+
 
 describe("Penalty Counter", async () => {
     let genius;
@@ -19,51 +21,56 @@ describe("Penalty Counter", async () => {
             await genius.setPopulation(i, minerPopulations[i]);
     }),
 
-    it("Check percentile of principal=100", async () => {
-        const principal = 100; 
-        const real = 0.0006982265047;
-        const percentileUInt = await genius.percentileUInt(principal);
-        const percentile = percentileUInt / GENIUS_PRECISION;
-        console.log("[Contract, Excel] = [%s, %s]", percentile, real);
-        expect(percentile).to.be.closeTo(real, 0.000001);
+    it("Check percentile of principal=100 * 10^12", async () => {
+        const principal = posE(100, 12); 
+        const real = 0.5677977936;
+        const percentileUInt = await genius.getPercentile(principal);
+        const percentile = percentileUInt / PERCENT_PRECISION;
+        console.log("100 * 10^12: [Contract, Excel] = [%s, %s]", percentile, real);
+        expect(percentile).to.be.closeTo(real, 1 / PERCENT_PRECISION);
+    }), 
+    it("Check percentile of principal=100 * 10^13", async () => {
+        const principal = posE(100, 13); 
+        const real = 0.8331238654;
+        const percentileUInt = await genius.getPercentile(principal);
+        const percentile = percentileUInt / PERCENT_PRECISION;
+        console.log("100 * 10^13: [Contract, Excel] = [%s, %s]", percentile, real);
+        expect(percentile).to.be.closeTo(real, 1 / PERCENT_PRECISION);
+    }),
+    it("Check percentile of between 100 * 10^12 and 100 * 10^13", async () => {
+        const principal = posE(500, 12); 
+        const real =0.685720492;
+        const percentileUInt = await genius.getPercentile(principal);
+        const percentile = percentileUInt / PERCENT_PRECISION;
+        console.log("Between 12 and 13: [Contract, Excel] = [%s, %s]", percentile, real);
+        expect(percentile).to.be.closeTo(real, 1 / PERCENT_PRECISION);
     }),
     
     it("Check all percentiles", async () => {
         for(i = 0; i<samplePercentile.length; i++) {
             const principal = posE(1, i);
-            const percentileUInt = await genius.percentileUInt(principal);
-            const percentile = percentileUInt / GENIUS_PRECISION;
-            console.log("[Contract, Excel] = [%s, %s]", percentile, samplePercentile[i]);
-            expect(percentile).to.be.closeTo(samplePercentile[i], 0.000001);
+            const percentileUInt = await genius.getPercentile(principal);
+            const percentile =  percentileUInt / PERCENT_PRECISION;
+            console.log("All: [Contract, Excel] = [%s, %s]", percentile, samplePercentile[i]);
+            expect(percentile).to.be.closeTo(samplePercentile[i], 1 / PERCENT_PRECISION);
         } 
     }),
 
-    it("Check percentile of principal 9000", async () => {
-        const principal = 9000; 
-        const real = 0.002141;
-        const percentileUInt = await genius.percentileUInt(principal);
-        const percentile = percentileUInt / GENIUS_PRECISION;
-        console.log("[Contract, Excel] = [%s, %s]", percentile, real);
-        expect(percentile).to.be.closeTo(real, 0.000001);
+    it("Check increasePenaltyCounter of principal posE(500, 12)", async () => {
+        const principal = posE(500, 12); ; 
+        const real = 1.883808092;
+        await genius.increasePenaltyCounter(principal);
+        const pc = await genius.penaltyCounter() / PENALTY_PRECISION;
+        console.log("Penalty Counter Delta: [Contract, Excel] = [%s, %s]", pc, real);
+        expect(pc).to.be.closeTo(real, 5/PERCENT_PRECISION);
     }),
 
-    it("Check penaltyCounterDelta of principal 100", async () => {
-        const principal = 100; 
-        const real = 0.0001623551334;
+    it("Check increasePenaltyCounter of principal posE(900, 12)", async () => {
+        const principal = posE(900, 12); ; 
+        const real = 1.979182555;
         await genius.increasePenaltyCounter(principal);
-        const pcUint = await genius.penaltyCounter();
-        const pc = pcUint / GENIUS_PRECISION;
-        console.log("[Contract, Excel] = [%s, %s]", pc, real);
-        //expect(pc).to.be.closeTo(real, 0.000001);
-    }),
-
-    it("Check penaltyCounterDelta of principal 200", async () => {
-        const principal = 200; 
-        const real = 0.0001627960171;
-        await genius.increasePenaltyCounter(principal);
-        const pcUint = await genius.penaltyCounter();
-        const pc = pcUint / GENIUS_PRECISION;
-        console.log("[Contract, Excel] = [%s, %s]", pc, real);
-        //expect(pc).to.be.closeTo(real, 0.000001);
+        const pc = await genius.penaltyCounter() / PENALTY_PRECISION;
+        console.log("Penalty Counter Delta: [Contract, Excel] = [%s, %s]", pc, real);
+        expect(pc).to.be.closeTo(real, 5/PERCENT_PRECISION);
     })
 });
