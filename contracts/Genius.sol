@@ -442,7 +442,7 @@ contract Genius is ERC20, Utilities {
             */
             IGeniusCalendar.GeniusDaySummaryStore memory summary = calendar
                 .getDaySummary(iDay);
-            totalPPS += _extractPPS(iDay, summary, policy);
+            totalPPS += _extractPps(iDay, summary, policy);
             iDay += 1;
         }
         return totalPPS * 1000;
