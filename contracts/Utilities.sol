@@ -76,6 +76,8 @@ interface IGeniusCalendar {
     function getGeniusDay() external view returns (uint256);
 
     function setShareRate(uint256 _shareRate) external;
+
+    function minerTotalPps(uint256 startDay, uint256 lastServedDay, bool minerPolicy) external view returns(uint256);
 }
 
 contract Utilities {

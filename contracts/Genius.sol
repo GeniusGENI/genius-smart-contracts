@@ -241,13 +241,12 @@ contract Genius is ERC20, Utilities {
             }
         }
 
-        uint256 minerPPS = _minerTotalPPS(
+        uint256 minerPps = calendar.minerTotalPps(
             miner.startDay,
-            daysServed,
+            miner.startDay + daysServed - 1,
             miner.policy
         );
-
-        uint256 rewardShares = minerPPS * miner.rewardShares;
+        uint256 rewardShares = minerPps * miner.rewardShares;
 
         uint256 penaltyMultiplier = _penaltyMultiplier(miner.penaltyDelta);
 
@@ -361,106 +360,6 @@ contract Genius is ERC20, Utilities {
 
     function getMinerPopulation(uint256 _order) public view returns (uint256) {
         return minerPopulation[_order];
-    }
-
-    function _minerTotalPPS(
-        uint256 startDay,
-        uint256 daysServed,
-        bool policy
-    ) internal view returns (uint256) {
-        uint256 miningStopped = startDay + daysServed;
-
-        uint256 iDay = startDay >= 1 ? startDay : 0;
-
-        uint256 totalPPS;
-
-        while (iDay < miningStopped) {
-            /*
-            if (iDay % 1000 == 0 && iDay + 999 < miningStopped) {
-                // read 1000 day summary
-                index = iDay / 1000;
-                Genius1000DaySummaryStore
-                    memory summary = genius1000DaySummaryStore[index];
-                if (policy) totalPPS += summary.advPayoutPerShare;
-                else totalPPS += summary.basicPayoutPerShare;
-                iDay += 1000;
-            } else if (iDay % 100 == 0 && iDay + 99 < miningStopped) {
-                index = iDay / 100;
-                Genius100DaySummaryStore
-                    memory summary = genius100DaySummaryStore[index];
-                if (policy) totalPPS += summary.advPayoutPerShare;
-                else totalPPS += summary.basicPayoutPerShare;
-                iDay += 100;
-            } else if (iDay % 10 == 0) {
-                if (iDay + 9 < miningStopped) {
-                    index = iDay / 10;
-                    Genius10DaySummaryStore
-                        memory summary = genius10DaySummaryStore[index];
-                    if (policy) totalPPS += summary.advPayoutPerShare;
-                    else totalPPS += summary.basicPayoutPerShare;
-                    iDay += 100;
-                }
-            } else {
-            */
-            IGeniusCalendar.GeniusDaySummaryStore memory summary = calendar
-                .getDaySummary(iDay);
-            totalPPS += _extractPps(iDay, summary, policy);
-            iDay += 1;
-        }
-        return totalPPS * 1000;
-    }
-
-    /*
-     * Extracts the Performance-Per-Share for a single summarized Genius day
-     * depending on the specified Miner policy.
-     *
-     * @param   iDay     the day's index.
-     * @param   summary  this MUST be the Genius 1-Day summaries.  Bad design /
-     *                  development habit, BUT, it'll work for now.  A dev may
-     *                  have a difficult time debugging this ...
-     * @param   policy   the miner's policy.  True for "advanced" miners.
-     *
-     * @return  The payout per share in Genitos with EXTENDED precision to
-     *          include extra digits so that calculating an extended period's
-     *          Performance-Per-Share.
-     */
-    function _extractPps(
-        uint256 iDay,
-        IGeniusCalendar.GeniusDaySummaryStore memory summary,
-        bool policy
-    ) internal view returns (uint256) {
-        if (!policy && summary.basicShares == 0) return 0;
-        if (policy && summary.advShares == 0) return 0;
-
-        uint256 payout;
-
-        if (!policy) {
-            if (summary.advShares == 0) {
-                payout = summary.newInflation;
-                return (payout * SHARE_PRECISION) / summary.basicShares;
-            } else {
-                /**
-                  (Day Summary Inflation - Daily Incentive) * MIN(φ^-3, φ^-3
-                      * Day Summary Basic Shares / Day Summary Advanced Shares)
-                 */
-                uint256 sharesRatio = (PHI_NPOW_3 * summary.basicShares) /
-                    summary.advShares;
-                uint256 cap = PHI_NPOW_3 > sharesRatio
-                    ? sharesRatio
-                    : PHI_NPOW_3;
-
-                uint256 totalBasicPayout = (cap * summary.newInflation) /
-                    PHI_PRECISION;
-                return
-                    (totalBasicPayout * SHARE_PRECISION) / summary.basicShares;
-            }
-        }
-
-        // advanced
-        uint256 dayBasicPayout = calendar.calcDayBasicPayout(iDay);
-        uint256 dayAdvPayout = calendar.calcDayAdvPayout(iDay, dayBasicPayout);
-
-        return (dayAdvPayout * SHARE_PRECISION) / summary.advShares;
     }
 
     /** @notice genius precision */
@@ -1032,13 +931,14 @@ contract Genius is ERC20, Utilities {
                     minerDailyLateFee;
             }
 
-            uint256 minerPPS = _minerTotalPPS(
+            uint256 minerPps = calendar.minerTotalPps(
                 miner.startDay,
-                promiseEndDay - miner.startDay,
+                promiseEndDay - 1,
                 miner.policy
             );
+
             uint256 remainingLateFees = miner.principal +
-                (minerPPS * miner.rewardShares) -
+                (minerPps * miner.rewardShares) -
                 lemRewardsClaimed;
             uint256 executorRewards = (remainingLateFees * PHI_NPOW_3) /
                 PHI_PRECISION;
@@ -1138,8 +1038,8 @@ contract Genius is ERC20, Utilities {
         uint256 y2 = totalOrders > 0 ? underOrders2 : 0;
 
         uint256 percentile = minerOrder < minerOrder2
-            ? (MINER_PERCENTILE_PRECISION * (y1 + ((x - x1) * (y2 - y1)) / (x2 - x1))) /
-                totalOrders
+            ? (MINER_PERCENTILE_PRECISION *
+                (y1 + ((x - x1) * (y2 - y1)) / (x2 - x1))) / totalOrders
             : (MINER_PERCENTILE_PRECISION * y1) / totalOrders;
 
         return percentile;
