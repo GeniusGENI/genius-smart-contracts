@@ -669,7 +669,7 @@ contract Genius is ERC20, Utilities {
         uint256 _genitoPrincipal,
         uint256 _promiseDays
     ) public view returns (uint256 rewardShares) {
-        // Note: the "* 1000" is to get 3 more digits of precision for
+        // Note: the "* SHARE_PRECISION" is to get correct precision for
         // the reward shares;
         rewardShares =
             ((_genitoPrincipal +

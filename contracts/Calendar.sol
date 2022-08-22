@@ -36,10 +36,10 @@ contract Calendar {
     // @notice LAUNCH_TIMESTAMP must be initialized twice, once on calendar, and once on utilities
      // Tue Aug 18 2022 00:00:00 UTC
     uint256 public LAUNCH_TIMESTAMP = 1660780800;
-    uint256 internal constant PHI = 1618033988749894848205;
-    uint256 internal constant GENIUS_RATIO = 115251152511525115;
-    uint256 internal constant PHI_PRECISION = 1000000000000000000000;
-    uint256 internal constant PHI_NPOW_3 = 236067977499789696409;
+    uint256 internal constant PHI = 1618033988749894848204586834;
+    uint256 internal constant GENIUS_RATIO =  115251152511525115251152;
+    uint256 internal constant PHI_PRECISION = 1000000000000000000000000000;
+    uint256 internal constant PHI_NPOW_3 = 236067977499789696409173668;
     uint256 internal constant SHARE_RATE_INT_SIZE = 64;
     uint256 internal constant MAX_SHARE_RATE = 2 ** SHARE_RATE_INT_SIZE - 1;
     // This will signal that we are in a special "BETA" mode.
@@ -164,10 +164,10 @@ contract Calendar {
                         genius.decreasePenaltyCounter();
                     }
                 }
-                // We divide by 10**12 at the end because PHI is at 21 precision, 21 - 12 = 9 decimals for the share rate.
+                // We divide by 10**18 at the end because PHI is at 27 precision, 27 - 18 = 9 decimals for the share rate.
                 shareRateInc +=
                     (PHI * (localGeniusDay / 360 + 1)) /
-                    SHARE_PRECISION;
+                    1000000000000000000;
                 // summaryRewardAmount = 0;
                 localGeniusDay++; // we increment this instead of global to save gas
             }
