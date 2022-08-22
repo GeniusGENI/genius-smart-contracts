@@ -113,7 +113,7 @@ contract Utilities {
 
     uint256 internal constant PHI_PRECISION = 1000000000000000000000000000;
 
-    uint256 internal constant GENIUS_PRECISION = 1000000000;
+    uint256 public constant GENIUS_PRECISION = 1000000000;
 
     uint256 internal constant LGENI_GENI_DIFF_PRECISION = 1000000000;
 

@@ -46,7 +46,7 @@ describe("genius.sol - summary tests", async () => {
     it("Summarize w/ dummy data", async () => {
       console.log(
         "geniusCalendarAddress : ",
-        await genius.geniusCalendarAddress()
+        await genius.calendarAddress()
       );
       let reservedSupply = await genius._reservedSupply();
 
@@ -54,6 +54,10 @@ describe("genius.sol - summary tests", async () => {
       expect(reservedSupply).to.be.equal("240000000000000000000");
     });
 
-  
+    it("SHARE_PRECISION - GENIUS_PRECISION >= 1", async () => {
+        let sharePrecision = await geniusCalendar.SHARE_PRECISION();
+        let geniusPrecision = await genius.GENIUS_PRECISION();
+        expect(sharePrecision - geniusPrecision).to.be.greaterThan(1);
+    });
   });
 });
