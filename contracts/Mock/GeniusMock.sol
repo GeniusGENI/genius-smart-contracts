@@ -907,7 +907,7 @@ contract GeniusMock is ERC20, Utilities {
 
         minerStore[msg.sender].push(miner);
 
-        minerPopulation[getMinerOrder(geniusTotal / 10)]++;
+        minerPopulation[getMinerOrder(geniusTotal)]++;
 
         calendar.incAdvSharesNext(rewardShares);
 
