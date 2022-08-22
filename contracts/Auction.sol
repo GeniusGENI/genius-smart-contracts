@@ -243,17 +243,18 @@ contract GeniusAuctionHouse {
         return _auctionPool[auctionIndex];
     }
 
-    function getUserGeniusAuctions(address owner, uint256 auctionIndex) 
-        external 
+    function getUserGeniusAuctions(address owner)
+        external
         view
-        returns (Auction[] memory userAuctions)
+        returns (Auction[] memory)
     {
         uint256[] memory userAuctionIndexes = _auctionUserStore[owner];
-
-
+        Auction[] memory userAuctions = new Auction[](userAuctionIndexes.length);
         for(uint256 i; i < userAuctionIndexes.length; i++) {
             userAuctions[i] = (_auctionPool[userAuctionIndexes[i]]);
         }
+
+        return userAuctions;
     }
 
     // TODO discuss: should we also remove from user's auctions, or have this be a seperate function for gas savings?
