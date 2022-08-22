@@ -1,4 +1,3 @@
-
 // SPDX-License-Identifier: UNLICENSED
 // Genius is NOT LICENSED FOR COPYING.
 // Genius (C) 2022. All Rights Reserved.
@@ -60,8 +59,8 @@ contract GeniusMock is ERC20, Utilities {
         calendar = IGeniusCalendar(_calendar);
     }
 
-    function handleNewAuction(address owner, uint256 index) external {
-        minerStore[owner][index].auctioned = true;
+    function handleNewAuction(address owner, uint256 minerIndex) external {
+        minerStore[owner][minerIndex].auctioned = true;
     }
 
     function handleAuctionOutBid(address owner, uint256 amount) external {
@@ -69,27 +68,31 @@ contract GeniusMock is ERC20, Utilities {
         _mint(owner, amount);
     }
 
+    function handleAuctionPoolRemoval(address owner, uint256 minerIndex)
+        external
+    {
+        require(msg.sender == auctionAddress, "Unauthorized");
+
+        minerStore[owner][minerIndex].auctioned = false;
+    }
+
     function handleMinerOwnershipTransfer(
         address prevOwner,
         uint256 minerIndex,
         address newOwner,
         uint256 sellerAmount,
-        uint256 penaltyAmount,
         uint256 oaAmount,
         uint256 burnAmount
     ) external {
         require(msg.sender == auctionAddress, "Unauthorized");
-
-        Miner storage miner = minerStore[prevOwner][minerIndex];
+        Miner memory miner = minerStore[prevOwner][minerIndex];
         miner.auctioned = false;
+        // push miner before transfer update to new user
         minerStore[newOwner].push(miner);
-        miner.startDay = 0;
+        // flag miner in older user store as transferred
+        minerStore[prevOwner][minerIndex].transferred = true;
         oaMintableBalanace += oaAmount;
-        penaltyCounter += penaltyAmount;
         calendar.increaseBurnedSupply(burnAmount - sellerAmount);
-
-        // incPenaltyCounter(burnAmount); TODO Jose, heads up, transfer of ownership does not change penalty counter, the very first bid on an auction is what changes the counter.
-
         _mint(prevOwner, sellerAmount);
     }
 
@@ -111,7 +114,9 @@ contract GeniusMock is ERC20, Utilities {
     }
 
     function _reservedSupply() public view returns (uint256) {
-        return totalSupply() + (calendarAddress != address(0) ? calendar.getBurnedSupply() : 0);
+        return
+            totalSupply() +
+            (calendarAddress != address(0) ? calendar.getBurnedSupply() : 0);
     }
 
     function _penaltyRedistribution(uint256 amount)
@@ -123,7 +128,7 @@ contract GeniusMock is ERC20, Utilities {
         uint256 amountToBurn = (amount * PHI_NPOW_3) / PHI_PRECISION;
         dailyPenalties += earnedPenalties;
         uint256 totalAmountSub = earnedPenalties + amountToBurn;
-        if (amount > totalAmountSub) 
+        if (amount > totalAmountSub)
             _mint(oaBeneficiary, amount - totalAmountSub);
         calendar.decreaseBurnedSupply(amount - earnedPenalties - amountToBurn);
     }
@@ -170,8 +175,12 @@ contract GeniusMock is ERC20, Utilities {
             MerkleProof.verify(merkleProof, MERKLE_ROOT, node);
     }
 
+    // TODO rename treasury address
     function burn(address owner, uint256 amount) external {
-        require(msg.sender == treasuryAddress, "Unauthorized");
+        require(
+            msg.sender == treasuryAddress || msg.sender == auctionAddress,
+            "Unauthorized"
+        );
         _burn(owner, amount);
         calendar.decreaseBurnedSupply(amount);
     }
@@ -184,7 +193,7 @@ contract GeniusMock is ERC20, Utilities {
                 "e:insufficientbalance"
             );
             _burn(msg.sender, tokenAmount);
-            calendar.increaseBurnedSupply(tokenAmount); 
+            calendar.increaseBurnedSupply(tokenAmount);
         } else {
             endMiner(msg.sender, minerId, true);
         }
@@ -212,13 +221,16 @@ contract GeniusMock is ERC20, Utilities {
 
         daysServed = daysServed - miner.startDay;
 
-        IGeniusCalendar.GeniusDaySummaryStore memory summary = calendar.getDaySummary(currentGeniusDay);
+        IGeniusCalendar.GeniusDaySummaryStore memory summary = calendar
+            .getDaySummary(currentGeniusDay);
 
         if (summary.newInflation == 0) {
             calendar.localSummarizeGeniusDay(0, msg.sender);
         }
 
-        if (miner.policy && daysServed < miner.promiseDays && daysServed < 180) {
+        if (
+            miner.policy && daysServed < miner.promiseDays && daysServed < 180
+        ) {
             revert("Advanced: Too few days");
         }
 
@@ -228,7 +240,7 @@ contract GeniusMock is ERC20, Utilities {
             if (auction.highestBid > 0) {
                 revert("Auctioned");
             } else {
-                auctionHouse.removeAuctionFromPool(owner, minerIndex);
+                auctionHouse.cancelAuction(owner, minerIndex);
             }
         }
 
@@ -276,9 +288,7 @@ contract GeniusMock is ERC20, Utilities {
                     rewardShares
                 );
             }
-
-            increasePenaltyCounter(miner.principal);
-
+            _increasePenaltyCounter(miner.principal);
         } else if (currentGeniusDay >= promiseEndDay + 7) {
             penalties = _lateEndPenalties(
                 miner.principal,
@@ -395,15 +405,29 @@ contract GeniusMock is ERC20, Utilities {
                 }
             } else {
             */
-            IGeniusCalendar.GeniusDaySummaryStore memory summary = calendar.getDaySummary(iDay);
-            totalPPS += _extractPPS(iDay, summary, policy);
+            IGeniusCalendar.GeniusDaySummaryStore memory summary = calendar
+                .getDaySummary(iDay);
+            totalPPS += _extractPps(iDay, summary, policy);
             iDay += 1;
         }
         return totalPPS * 1000;
     }
 
-    // TODO test math
-    function _extractPPS(
+    /*
+     * Extracts the Performance-Per-Share for a single summarized Genius day
+     * depending on the specified Miner policy.
+     *
+     * @param   iDay     the day's index.
+     * @param   summary  this MUST be the Genius 1-Day summaries.  Bad design /
+     *                  development habit, BUT, it'll work for now.  A dev may
+     *                  have a difficult time debugging this ...
+     * @param   policy   the miner's policy.  True for "advanced" miners.
+     *
+     * @return  The payout per share in Genitos with EXTENDED precision to
+     *          include extra digits so that calculating an extended period's
+     *          Performance-Per-Share.
+     */
+    function _extractPps(
         uint256 iDay,
         IGeniusCalendar.GeniusDaySummaryStore memory summary,
         bool policy
@@ -419,7 +443,8 @@ contract GeniusMock is ERC20, Utilities {
                 return (payout * SHARE_PRECISION) / summary.basicShares;
             } else {
                 /**
-                 * (Day Summary Inflation - Daily Incentive) * MIN(φ^-3, φ^-3 * Day Summary Basic Shares / Day Summary Advanced Shares)
+                  (Day Summary Inflation - Daily Incentive) * MIN(φ^-3, φ^-3
+                      * Day Summary Basic Shares / Day Summary Advanced Shares)
                  */
                 uint256 sharesRatio = (PHI_NPOW_3 * summary.basicShares) /
                     summary.advShares;
@@ -429,7 +454,8 @@ contract GeniusMock is ERC20, Utilities {
 
                 uint256 totalBasicPayout = (cap * summary.newInflation) /
                     PHI_PRECISION;
-                return (totalBasicPayout * SHARE_PRECISION) / summary.basicShares;
+                return
+                    (totalBasicPayout * SHARE_PRECISION) / summary.basicShares;
             }
         }
 
@@ -455,7 +481,6 @@ contract GeniusMock is ERC20, Utilities {
 
     function _updateShareRate(uint256 payout, uint256 promiseDays)
         internal
-        pure
         returns (uint256 shareRate)
     {
         // 10**18
@@ -485,9 +510,9 @@ contract GeniusMock is ERC20, Utilities {
         // TODO: calculate 2^72 and just put that here.  It'd be quicker to
         // shift the bit 72 times to the left instead of this =X
         if (newShareRate > (2**72) - 1) {
-            shareRate = (2**72) - 1;
+            calendar.setShareRate((2**72) - 1);
         } else if (newShareRate > shareRate) {
-            shareRate = newShareRate;
+            calendar.setShareRate(newShareRate);
         }
     }
 
@@ -497,8 +522,11 @@ contract GeniusMock is ERC20, Utilities {
         view
         returns (uint256)
     {
-        uint256 multiplier = penaltyCounter > minerPenaltyDelta ? 
-            (penaltyCounter - minerPenaltyDelta) * PHI_NPOW_5 / PENALTY_PRECISION + PHI_PRECISION : 0;
+        uint256 multiplier = penaltyCounter > minerPenaltyDelta
+            ? ((penaltyCounter - minerPenaltyDelta) * PHI_NPOW_5) /
+                PENALTY_PRECISION +
+                PHI_PRECISION
+            : 0;
         return multiplier;
     }
 
@@ -547,12 +575,16 @@ contract GeniusMock is ERC20, Utilities {
         if (!policy) {
             // ciel -> ((a + m - 1) / m) * m
             uint256 ciel = ((principal * PHI * 100) / (7 * PHI_PRECISION));
-            ciel = ((ciel + GENIUS_PRECISION) - GENIUS_PRECISION) * GENIUS_PRECISION;
+            ciel =
+                ((ciel + GENIUS_PRECISION) - GENIUS_PRECISION) *
+                GENIUS_PRECISION;
             minerLateFee = principal > ciel ? ciel : principal;
         } else {
             uint256 ciel = ((principal * PHI_POW_2 * 100) /
                 (7 * PHI_PRECISION));
-            ciel = ((ciel + GENIUS_PRECISION) - GENIUS_PRECISION) * GENIUS_PRECISION;
+            ciel =
+                ((ciel + GENIUS_PRECISION) - GENIUS_PRECISION) *
+                GENIUS_PRECISION;
             minerLateFee = principal > ciel ? ciel : principal;
         }
 
@@ -585,11 +617,15 @@ contract GeniusMock is ERC20, Utilities {
 
         if (!policy) {
             uint256 ciel = (principal * PHI * 100) / (7 * PHI_PRECISION);
-            ciel = ((ciel + GENIUS_PRECISION) - GENIUS_PRECISION) * GENIUS_PRECISION;
+            ciel =
+                ((ciel + GENIUS_PRECISION) - GENIUS_PRECISION) *
+                GENIUS_PRECISION;
             min = ciel > principal ? principal : ciel;
         } else {
             uint256 ciel = (principal * PHI_POW_2 * 100) / (7 * PHI_PRECISION);
-            ciel = ((ciel + GENIUS_PRECISION) - GENIUS_PRECISION) * GENIUS_PRECISION;
+            ciel =
+                ((ciel + GENIUS_PRECISION) - GENIUS_PRECISION) *
+                GENIUS_PRECISION;
             min = ciel > principal ? principal : ciel;
         }
         return (penalties / 1000) - (lateDays * min);
@@ -614,8 +650,7 @@ contract GeniusMock is ERC20, Utilities {
         uint256 _genitoPrincipal,
         uint256 _promiseDays
     ) public view returns (uint256 rewardShares) {
-        // Note: the "* 1000" is to get 3 more digits of precision for
-        // the reward shares;
+        // @notice genitoPrincipal, promiseDayBonus, genitoSizebonus, AND shareRate are all in genitos precision WHILE share precision is 12.
         rewardShares =
             ((_genitoPrincipal +
                 _promiseDayBonus(_genitoPrincipal, _promiseDays) +
@@ -698,7 +733,8 @@ contract GeniusMock is ERC20, Utilities {
             rewardShares: rewardShares,
             auctioned: false,
             exodus: false,
-            ended: false
+            ended: false,
+            transferred: false
         });
 
         minerStore[msg.sender].push(miner);
@@ -713,7 +749,7 @@ contract GeniusMock is ERC20, Utilities {
 
         _burn(msg.sender, _geniPrincipal);
 
-        calendar.increaseBurnedSupply(_geniPrincipal); 
+        calendar.increaseBurnedSupply(_geniPrincipal);
 
         emit NewGeniusMiner(msg.sender, miner);
     }
@@ -726,7 +762,9 @@ contract GeniusMock is ERC20, Utilities {
         uint256 p = (periodStart) * 10 <= 290 ? (periodStart) * 10 : 290;
 
         // this should work as the 29.5 x 10 = 295 cancels out (?)
-        multiplier = ((10000 * GENIUS_PRECISION) * (295 - p)) / (295 * GENIUS_PRECISION);
+        multiplier =
+            ((10000 * GENIUS_PRECISION) * (295 - p)) /
+            (295 * GENIUS_PRECISION);
     }
 
     function claimLostMintBonus() external {
@@ -863,7 +901,8 @@ contract GeniusMock is ERC20, Utilities {
             rewardShares: rewardShares,
             auctioned: false,
             exodus: false,
-            ended: false
+            ended: false,
+            transferred: false
         });
 
         minerStore[msg.sender].push(miner);
@@ -1033,7 +1072,6 @@ contract GeniusMock is ERC20, Utilities {
         return (_currentGeniusDay() + 1, calendar.getGeniusDay() - 1);
     }
 
-   
     /** @notice PUBLIC
         @return totalSupply
         @return burnedSupply
@@ -1041,7 +1079,7 @@ contract GeniusMock is ERC20, Utilities {
     function supplySnapshot() external view returns (uint256, uint256) {
         return (totalSupply(), calendar.getBurnedSupply());
     }
- 
+
     function removeMinerFromAuctionPool(address minerAddress, uint256 minerId)
         public
     {}
@@ -1056,24 +1094,26 @@ contract GeniusMock is ERC20, Utilities {
         MERKLE_ROOT = MERKLE_TEST_ROOT;
     }
 
+    /*****************************************
+     * Functions for Penalty Counter Delta
+     ****************************************/
 
-/*****************************************
- * Functions for Penalty Counter Delta
- ****************************************/
-
-    function increasePenaltyCounter(uint256 _genitoPrincipal) public {
+    function _increasePenaltyCounter(uint256 _genitoPrincipal) public {
         uint256 percentile = getPercentile(_genitoPrincipal);
         penaltyCounter += _calcPenaltyCounter(percentile);
-        console.log("penaltyCounter=%s", penaltyCounter);
     }
 
-    function getPercentile(uint256 _genitoPrincipal) public view returns(uint256) {
+    function getPercentile(uint256 _genitoPrincipal)
+        public
+        view
+        returns (uint256)
+    {
         uint256 maxOrder = _getMaxOrder();
         uint256 order = getMinerOrder(_genitoPrincipal);
         uint256 minerOrder;
         uint256 minerOrder2;
         minerOrder = order > 0 ? order - 1 : 0;
-        if(10**order == _genitoPrincipal) {
+        if (10**order == _genitoPrincipal) {
             minerOrder2 = minerOrder;
         } else {
             minerOrder2 = minerOrder + 1;
@@ -1085,131 +1125,130 @@ contract GeniusMock is ERC20, Utilities {
         for (uint256 i = 0; i <= minerOrder; i++) {
             underOrders += minerPopulation[i];
         }
-        underOrders2 = (minerOrder2 == minerOrder) ? underOrders : underOrders + minerPopulation[minerOrder2];
+        underOrders2 = (minerOrder2 == minerOrder)
+            ? underOrders
+            : underOrders + minerPopulation[minerOrder2];
         for (uint256 j = 0; j <= maxOrder; j++) {
             totalOrders += minerPopulation[j];
         }
 
         if (totalOrders == 0) return 0;
-        
-        uint256 x = _genitoPrincipal;
-        uint256 x1 = 10 ** minerOrder2;
-        uint256 x2 = 10 ** (minerOrder2 + 1);
-        uint256 y1 = totalOrders > 0  ?  underOrders  : 0;
-        uint256 y2 = totalOrders > 0  ?  underOrders2 : 0;
 
-        // console.log("x: %s", x);
-        // console.log("x1: %s, x2: %s", x1, x2);
-        // console.log("y1: %s, y2: %s", y1, y2);
-        
-        uint256 percentile = minerOrder < minerOrder2 ? PERCENT_PRECISION * (y1 + (x - x1) * (y2 - y1) / (x2 - x1)) / totalOrders : PERCENT_PRECISION * y1 / totalOrders;
+        uint256 x = _genitoPrincipal;
+        uint256 x1 = 10**minerOrder2;
+        uint256 x2 = 10**(minerOrder2 + 1);
+        uint256 y1 = totalOrders > 0 ? underOrders : 0;
+        uint256 y2 = totalOrders > 0 ? underOrders2 : 0;
+
+        uint256 percentile = minerOrder < minerOrder2
+            ? (PERCENT_PRECISION * (y1 + ((x - x1) * (y2 - y1)) / (x2 - x1))) /
+                totalOrders
+            : (PERCENT_PRECISION * y1) / totalOrders;
 
         return percentile;
     }
 
-    function _calcPenaltyCounter(uint256 per) internal view returns(uint256) {
+    function _calcPenaltyCounter(uint256 per) internal pure returns (uint256) {
         uint256 x1;
         uint256 x2;
         uint256 y1;
         uint256 y2;
-        console.log("_calcPenaltyCounter: percentile=%s", per);
-        if (0 <= per && per < 5 ) {
+        if (0 <= per && per < 5) {
             x1 = 0;
             x2 = 5;
             y1 = 158436219;
             y2 = 911051194;
-        } else if (5 <= per && per < 10 ) {
+        } else if (5 <= per && per < 10) {
             x1 = 5;
             x2 = 10;
             y1 = 911051194;
             y2 = 5220125694;
-
-        } else if (10 <= per && per < 15 ) {
+        } else if (10 <= per && per < 15) {
             x1 = 10;
             x2 = 15;
             y1 = 5220125694;
             y2 = 29312230751;
-        } else if (15 <= per && per < 20 ) {
+        } else if (15 <= per && per < 20) {
             x1 = 15;
             x2 = 20;
             y1 = 29312230751;
             y2 = 148047198032;
-        } else if (20 <= per && per < 25 ) {
+        } else if (20 <= per && per < 25) {
             x1 = 20;
             x2 = 25;
             y1 = 148047198032;
             y2 = 500000000000;
-        } else if (25 <= per && per < 30 ) {
+        } else if (25 <= per && per < 30) {
             x1 = 25;
             x2 = 30;
             y1 = 500000000000;
             y2 = 851952801968;
-        } else if (30 <= per && per < 35 ) {
+        } else if (30 <= per && per < 35) {
             x1 = 30;
             x2 = 35;
             y1 = 851952801968;
             y2 = 970687769249;
-        } else if (35 <= per && per < 40 ) {
+        } else if (35 <= per && per < 40) {
             x1 = 35;
             x2 = 40;
             y1 = 970687769249;
             y2 = 994779874306;
-        } else if (40 <= per && per < 45 ) {
+        } else if (40 <= per && per < 45) {
             x1 = 40;
             x2 = 45;
             y1 = 994779874306;
             y2 = 999088948806;
-        } else if (45 <= per && per < 50 ) {
+        } else if (45 <= per && per < 50) {
             x1 = 45;
             x2 = 50;
             y1 = 999088948806;
             y2 = 1000000000000;
-        } else if (50 <= per && per < 55 ) {
+        } else if (50 <= per && per < 55) {
             x1 = 50;
             x2 = 55;
             y1 = 1000000000000;
             y2 = 1358357398351;
-        } else if (55 <= per && per < 60 ) {
+        } else if (55 <= per && per < 60) {
             x1 = 55;
             x2 = 60;
             y1 = 1358357398351;
             y2 = 1635148952387;
-        } else if (60 <= per && per < 65 ) {
+        } else if (60 <= per && per < 65) {
             x1 = 60;
             x2 = 65;
             y1 = 1635148952387;
             y2 = 1809301070202;
-        } else if (65 <= per && per < 70 ) {
+        } else if (65 <= per && per < 70) {
             x1 = 65;
             x2 = 70;
             y1 = 1809301070202;
             y2 = 1905148253645;
-        } else if (70 <= per && per < 75 ) {
+        } else if (70 <= per && per < 75) {
             x1 = 70;
             x2 = 75;
             y1 = 1905148253645;
             y2 = 1954045260180;
-        } else if (75 <= per && per < 80 ) {
+        } else if (75 <= per && per < 80) {
             x1 = 75;
             x2 = 80;
             y1 = 1954045260180;
             y2 = 1978026114739;
-        } else if (80 <= per && per < 85 ) {
+        } else if (80 <= per && per < 85) {
             x1 = 80;
             x2 = 85;
             y1 = 1978026114739;
             y2 = 1989559748613;
-        } else if (85 <= per && per < 90 ) {
+        } else if (85 <= per && per < 90) {
             x1 = 85;
             x2 = 90;
             y1 = 1989559748613;
             y2 = 1995054753687;
-        } else if (90 <= per && per < 95 ) {
+        } else if (90 <= per && per < 95) {
             x1 = 90;
             x2 = 95;
             y1 = 1995054753687;
             y2 = 1997660979470;
-        } else if (95 <= per && per < 100 ) {
+        } else if (95 <= per && per < 100) {
             x1 = 95;
             x2 = 100;
             y1 = 1997660979470;
@@ -1220,10 +1259,7 @@ contract GeniusMock is ERC20, Utilities {
             y1 = 158436219;
             y2 = 1998894442726;
         }
-        uint256 ret = y1 + (y2 - y1) / (x2 - x1) * (per - x1);
-        console.log("x1=%s, x2=%s", x1, x2);
-        console.log("y1=%s, y2=%s", y1, y2);
-        console.log("ret=%s", ret);
+        uint256 ret = y1 + ((y2 - y1) / (x2 - x1)) * (per - x1);
         return ret;
     }
 
@@ -1239,13 +1275,10 @@ contract GeniusMock is ERC20, Utilities {
 
     function decreasePenaltyCounter() external {
         require(msg.sender == calendarAddress, "UNAUTHORIZED");
-        penaltyCounter = (penaltyCounter * PHI_NPOW_1) /  PHI_PRECISION;
+        penaltyCounter = (penaltyCounter * PHI_NPOW_1) / PHI_PRECISION;
     }
-
 
     function setPopulation(uint256 _i, uint256 _p) public {
         minerPopulation[_i] = _p;
     }
 }
-
-

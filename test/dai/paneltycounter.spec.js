@@ -59,7 +59,7 @@ describe("Penalty Counter", async () => {
     it("Check increasePenaltyCounter of principal posE(500, 12)", async () => {
         const principal = posE(500, 12); ; 
         const real = 1.883808092;
-        await genius.increasePenaltyCounter(principal);
+        await genius._increasePenaltyCounter(principal);
         const pc = await genius.penaltyCounter() / PENALTY_PRECISION;
         console.log("Penalty Counter Delta: [Contract, Excel] = [%s, %s]", pc, real);
         expect(pc).to.be.closeTo(real, 5/PERCENT_PRECISION);
@@ -68,7 +68,7 @@ describe("Penalty Counter", async () => {
     it("Check increasePenaltyCounter of principal posE(900, 12)", async () => {
         const principal = posE(900, 12); ; 
         const real = 1.979182555;
-        await genius.increasePenaltyCounter(principal);
+        await genius._increasePenaltyCounter(principal);
         const pc = await genius.penaltyCounter() / PENALTY_PRECISION;
         console.log("Penalty Counter Delta: [Contract, Excel] = [%s, %s]", pc, real);
         expect(pc).to.be.closeTo(real, 5/PERCENT_PRECISION);
