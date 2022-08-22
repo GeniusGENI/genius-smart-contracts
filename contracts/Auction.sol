@@ -277,6 +277,9 @@ contract GeniusAuctionHouse {
             "Not Found"
         );
 
+        // require auction has no bids
+        require(_auctionPool[auctionIndex].highestBid == 0, "Auction Active");
+
         _geniusContract.handleAuctionPoolRemoval(owner, minerIndex);
         _auctionPool[auctionIndex] = _auctionPool[_auctionPool.length - 1];
         _auctionPool.pop();
@@ -334,7 +337,7 @@ contract GeniusAuctionHouse {
 
         for (uint256 i; i < indexes.length; i++) {
             if(_auctionPool[indexes[i]].minerIndex == minerIndex) {
-                return _auctionPool[indexes[i]].active && _auctionPool[indexes[i]].firstBid == 0;
+                return _auctionPool[indexes[i]].active && _auctionPool[indexes[i]].highestBid == 0;
             }
         }
     }
