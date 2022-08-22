@@ -465,7 +465,7 @@ contract Calendar {
     }
 
     function geniusSummarySnapshot(uint256 startIndex, uint256 endIndex)
-        external
+        public
         view
         returns (GeniusDaySummaryStore[] memory summaries)
     {
@@ -477,7 +477,7 @@ contract Calendar {
     }
 
     function genius10DaySummarySnapshot(uint256 startIndex, uint256 endIndex)
-        external
+        public
         view
         returns (Genius10DaySummaryStore[] memory summaries)
     {
@@ -493,7 +493,7 @@ contract Calendar {
         @param endIndex end day for summary data
      */
     function genius100DaySummarySnapshot(uint256 startIndex, uint256 endIndex)
-        external
+        public
         view
         returns (Genius100DaySummaryStore[] memory summaries)
     {
@@ -509,7 +509,7 @@ contract Calendar {
         @param endIndex end day for summary data
      */
     function genius1000DaySummarySnapshot(uint256 startIndex, uint256 endIndex)
-        external
+        public
         view
         returns (Genius1000DaySummaryStore[] memory summaries)
     {
@@ -623,5 +623,128 @@ contract Calendar {
 
     function setShareRate(uint256 _shareRate) public {
         _setShareRate(_shareRate);
+    }
+
+
+    function minerTotalPps(uint256 startDay, uint256 lastServedDay, bool minerPolicy) public view returns(uint256) {
+        return _minerTotalPps(startDay, lastServedDay, minerPolicy);
+    }
+
+    function _minerTotalPps(uint256 _startDay, uint256 _lastServedDay, bool _minerPolicy) internal view returns(uint256) {
+
+        uint256[7] memory geniusPeriods = [uint(1), uint(10), uint(100), uint(1000), uint(100), uint(10), uint(1)];
+        uint256[] memory numOfReads = new uint256[](7);
+        uint256[] memory startOffset = new uint256[](7);
+        uint256 totalPps;
+        // calculate startOffset
+        startOffset[0] = _startDay;
+
+        for(uint256 i = 0; i < 7; i++) {
+            
+            uint256 period = geniusPeriods[i];
+            if(i == 0) {
+                startOffset[i] = _startDay;
+            } else {
+                startOffset[i] =  startOffset[i - 1] + geniusPeriods[i - 1] * numOfReads[i - 1];
+            }
+
+            // Calculate  FLOOR((MIN(StartOffset(i, x[i])+(x[i]*10-MOD(StartOffset(i, x[i]),x[i]*10)), last_served_day+1) - StartOffset(i, x[i]))/x[i])
+            // Check canRead and calculate numer of reads
+            uint256 servedDays = _lastServedDay + 1;
+            if(i != 3) {
+                uint256 nextOffset = startOffset[i] + (period * 10 - (startOffset[i] % (period * 10)));
+                uint256 minValue = nextOffset < servedDays ? nextOffset : servedDays;
+                uint256 checkPoint = (minValue - startOffset[i]) / period;
+                if(checkPoint > 0 && checkPoint < 10)  {
+                    numOfReads[i] = checkPoint;
+                } else {
+                    numOfReads[i] = 0;
+                }
+            } else { // i == 3: if period is 1000-Day
+                uint256 checkPoint = (servedDays - startOffset[i]) / period;
+                if(checkPoint > 0) {
+                    numOfReads[i] = checkPoint;
+                } else {
+                    numOfReads[i] = 0;
+                }
+            }
+            totalPps = _calcPps(period, startOffset[i]/period, numOfReads[i],  _minerPolicy);
+        }
+        return totalPps;
+    }
+
+
+    function _calcPps(uint256 summaryKey, uint256 periodStart, uint256 periodCount, bool policy) internal view returns (uint256) {
+        uint256 totalPps;
+        if(summaryKey == 1) {
+            for(uint256 i = periodStart; i <= periodStart + periodCount - 1; i++) {
+                GeniusDaySummaryStore memory summary = getDaySummary(i);
+                totalPps += _extractPps(i, summary, policy);
+            }
+        } else if(summaryKey == 10){
+            Genius10DaySummaryStore[] memory summaryList = genius10DaySummarySnapshot(periodStart, periodStart + periodCount - 1);
+            uint256 cnt = summaryList.length;
+            for (uint i = 0; i < cnt; i ++) {
+                Genius10DaySummaryStore memory summary = summaryList[i];
+                uint256 payout = policy ? summary.basicPayoutPerShare: summary.advPayoutPerShare;
+                totalPps += payout;
+            }
+        } else if(summaryKey == 100){
+            Genius100DaySummaryStore[] memory summaryList = genius100DaySummarySnapshot(periodStart, periodStart + periodCount - 1);
+            uint256 cnt = summaryList.length;
+            for (uint i = 0; i < cnt; i ++) {
+                Genius100DaySummaryStore memory summary = summaryList[i];
+                uint256 payout = policy ? summary.basicPayoutPerShare: summary.advPayoutPerShare;
+                totalPps += payout;
+            }
+        } else if(summaryKey == 1000){
+            Genius1000DaySummaryStore[] memory summaryList = genius1000DaySummarySnapshot(periodStart, periodStart + periodCount - 1);
+            uint256 cnt = summaryList.length;
+            for (uint i = 0; i < cnt; i ++) {
+                Genius1000DaySummaryStore memory summary = summaryList[i];
+                uint256 payout = policy ? summary.basicPayoutPerShare: summary.advPayoutPerShare;
+                totalPps += payout;
+            }
+        }
+        return totalPps;
+    }
+
+    function _extractPps(
+        uint256 iDay,
+        GeniusDaySummaryStore memory summary,
+        bool policy
+    ) internal view returns (uint256) {
+        if (!policy && summary.basicShares == 0) return 0;
+        if (policy && summary.advShares == 0) return 0;
+
+        uint256 payout;
+
+        if (!policy) {
+            if (summary.advShares == 0) {
+                payout = summary.newInflation;
+                return (payout * SHARE_PRECISION) / summary.basicShares;
+            } else {
+                /**
+                  (Day Summary Inflation - Daily Incentive) * MIN(φ^-3, φ^-3
+                      * Day Summary Basic Shares / Day Summary Advanced Shares)
+                 */
+                uint256 sharesRatio = (PHI_NPOW_3 * summary.basicShares) /
+                    summary.advShares;
+                uint256 cap = PHI_NPOW_3 > sharesRatio
+                    ? sharesRatio
+                    : PHI_NPOW_3;
+
+                uint256 totalBasicPayout = (cap * summary.newInflation) /
+                    PHI_PRECISION;
+                return
+                    (totalBasicPayout * SHARE_PRECISION) / summary.basicShares;
+            }
+        }
+
+        // advanced
+        uint256 dayBasicPayout = calcDayBasicPayout(iDay);
+        uint256 dayAdvPayout = calcDayAdvPayout(iDay, dayBasicPayout);
+
+        return (dayAdvPayout * SHARE_PRECISION) / summary.advShares;
     }
 }
