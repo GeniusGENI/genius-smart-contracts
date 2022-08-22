@@ -147,7 +147,7 @@ contract Utilities {
     // TODO daily penalties are a calculated value depending on the miner.
     uint256 public dailyPenalties;
 
-    address public treasuryAddress;
+    address public stabilityPoolAddress;
 
     address public auctionAddress;
     IGeniusAuction auctionHouse;
@@ -188,6 +188,7 @@ contract Utilities {
         uint256 startDay;
         uint256 lemClaimDay;
         uint256 penaltyDelta;
+        uint256 debtIssueRate;
         //for Policy below, true == advanced, false (default) == basic
         bool policy;
         bool auctioned;

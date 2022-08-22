@@ -53,19 +53,19 @@ contract StabilityPool {
     address public immutable oa;
 
     /** CONSTANTS */
-    uint256 public ISSUE_PUMP = 1618033988749894848205;
-    uint256 public DAILY_DECAY = 90169943749474241022;
-    // NOTE: this assumes PHI^-1 = 1/PHI
-    uint256 public SETTLEMENT_DECAY = 618033988749894848204;
+    uint256 public constant ISSUE_PUMP = 1173984996705328499513278000;
+    uint256 public constant DAILY_DECAY = 90169943749474241022934171;
+    uint256 public constant SETTLEMENT_FEE = 1846967448267348537935309369;
 
-    uint256 public PHI_PRECISION = 1000000000000000000000;
+    uint256 public constant PHI_NPOW_3 = 236067977499789696409173668;
+    uint256 public constant PHI_NPOW_2 = 381966011250105151795413165;
+
+    uint256 public PHI_PRECISION = 1000000000000000000000000000;
+
 
     /** variables */
-    uint256 public maxSystemDebt;
-
     mapping(address => Collateral) public collateral;
     mapping(address => bool) public activeCollaterals;
-    mapping(address => CollateralizedMiner[]) collateralizedMiners;
 
     address[] public collateralPool;
 
@@ -77,13 +77,6 @@ contract StabilityPool {
         uint256 settledGenitos;
         uint256 completedGenitos;
         uint256 latestIssueBidRate;
-    }
-
-    struct CollateralizedMiner {
-        bool active;
-        address owner;
-        address collateralAddress;
-        uint256 minerIndex;
     }
 
     constructor(address genius, address beneficiary) {
@@ -177,7 +170,7 @@ contract StabilityPool {
         require(activeCollaterals[token], "Inactive");
 
         uint256 rSupply = geni.reservedSupply();
-        uint256 maxTxDebt =  rSupply / 100;
+        uint256 maxTxDebt =  rSupply * PHI_NPOW_2 / (100 * PHI_PRECISION);
         // maxiumum transaction debt
         require(amount <= maxTxDebt);
 
@@ -189,7 +182,11 @@ contract StabilityPool {
             if (activeCollaterals[collateralPool[i]]) totalUnsettledDebt += c.issuedGenitos - c.settledGenitos;
         }
 
-        uint256 availableDebt = ((rSupply * PHI_PRECISION) / ISSUE_PUMP) -
+        uint256 maxSystemDebt = rSupply * PHI_NPOW_3 / PHI_PRECISION;
+
+        require(maxSystemDebt > totalUnsettledDebt, "Too Much Debt");
+
+        uint256 availableDebt = maxSystemDebt -
             totalUnsettledDebt;
 
         uint256 newIssuedGenitos = availableDebt <= amount
@@ -202,31 +199,16 @@ contract StabilityPool {
 
         uint256 rate = _issueRate(token);
 
-        CollateralizedMiner memory miner = CollateralizedMiner({
-            owner: msg.sender,
-            active: true,
-            minerIndex: geni.mintDebtMiner(
-                msg.sender,
-                newIssuedGenitos,
-                promiseDays,
-                rate
-            ),
-            collateralAddress: token
-        });
-
-        collateralizedMiners[msg.sender].push(miner);
-
-        uint256 colAmount;
-
-        if (col.dec == 9) colAmount = newIssuedGenitos * rate;
-        else colAmount = (newIssuedGenitos * rate * col.dec) / 10**9;
-
-        IERC20(token).safeTransferFrom(msg.sender, address(this), colAmount);
+        uint256 colAmount = newIssuedGenitos * rate * col.dec / 10**9;
 
         col.issuedGenitos += newIssuedGenitos;
         col.latestIssueBidRate =
             (col.latestIssueBidRate * ISSUE_PUMP) /
             PHI_PRECISION;
+
+        geni.mintDebtMiner(owner, newIssuedGenitos, promiseDays, rate);
+
+        IERC20(token).safeTransferFrom(msg.sender, address(this), colAmount);
     }
 
     function settleGeniusDebt(address token, uint256 amount) public {
@@ -240,22 +222,21 @@ contract StabilityPool {
 
         uint256 rate = _settlementRate(token);
 
-        uint256 colAmount;
-
-        if (col.dec == 9) colAmount = settlementAmount * rate;
-        else colAmount = (settlementAmount * rate * col.dec) / 10**9;
+        uint256 colAmount = settlementAmount * rate * col.dec / 10**9;
 
         // TODO check math
-        // toSender = colAmount * (1 - PHI/100) <--equivalence-->  toSender = colAmount * 100 - PHI * colAmount
+        // toSender = colAmount * (1 - PHI^1.275/100) <--equivalence-->  toSender = colAmount * 100 - PHI^1.275 * colAmount
         uint256 toSender = colAmount *
             100 -
-            ((ISSUE_PUMP * colAmount) / PHI_PRECISION);
+            ((SETTLEMENT_FEE * colAmount) / PHI_PRECISION);
+            
         uint256 toBeneficiary = colAmount - toSender;
 
         IERC20 iToken = IERC20(token);
 
         iToken.safeTransfer(msg.sender, toSender);
-        iToken.safeTransfer(oa, toBeneficiary);
+        iToken.safeTransfer(address(this), toBeneficiary);
+
         geni.burn(msg.sender, settlementAmount);
         col.settledGenitos -= settlementAmount;
     }

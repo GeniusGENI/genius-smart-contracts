@@ -38,7 +38,7 @@ contract Genius is ERC20, Utilities {
      * @notice public facing, shielded. Only OA can set the auction.
      * @notice auction house must be set before auction functions are operable
      */
-    function setTreasuryContract(address _treasury) external {
+    function setstabilityPoolAddress(address _treasury) external {
         require(msg.sender == oaGrantor, "Unauthorized");
         treasuryAddress = _treasury;
     }
@@ -170,7 +170,7 @@ contract Genius is ERC20, Utilities {
     }
 
     function burn(address owner, uint256 amount) external {
-        require(msg.sender == treasuryAddress, "Unauthorized");
+        require(msg.sender == treasuryAddress || msg.sender == address(this) || msg.sender == auctionAddress, "Unauthorized");
         _burn(owner, amount);
         calendar.decreaseBurnedSupply(amount);
     }
@@ -930,8 +930,48 @@ contract Genius is ERC20, Utilities {
         emit NewGeniusMiner(msg.sender, miner);
     }
 
+    function mintDebtMiner(address owner, uint256 principal, uint256 promiseDays, uint256 issueRate) external {
+        require(msg.sender == stabilityPoolAddress, "Unauthorized");
+        require(promiseDays >= 90, "Promise Days");
+
+        calendar.localSummarizeGeniusDay(0, owner);
+
+        uint256 geniusDay = _currentGeniusDay();
+
+        uint256 start = geniusDay + 1;
+
+        uint256 rewardShares = _calculateRewardShares(
+            principal,
+            promiseDays
+        );
+
+        Miner memory miner = Miner({
+            lemClaimDay: 0,
+            policy: true,
+            principal: principal,
+            promiseDays: promiseDays,
+            startDay: start == 1 ? 0 : start,
+            shareRate: calendar.getShareRate(),
+            penaltyDelta: penaltyCounter,
+            rewardShares: rewardShares,
+            debtIssueRate: issueRate,
+            auctioned: false,
+            exodus: false,
+            ended: false
+        });
+
+        minerStore[owner].push(miner);
+
+        minerPopulation[getMinerOrder(principal)]++;
+
+        calendar.incAdvSharesNext(rewardShares);
+
+        calendar.increaseBurnedSupply(principal);
+
+        emit NewGeniusMiner(msg.sender, miner);
+    }
+
     //  shares function
-    /*
     function releaseShares(address minerAddress, uint256 minerId) public {
         uint256 localCurrentGeniusDay = _currentGeniusDay();
         Miner memory miner = minerStore[minerAddress][minerId];
@@ -989,7 +1029,6 @@ contract Genius is ERC20, Utilities {
             emit LemRewardsClaimEvent(msg.sender, lemReleaseReward);
         }
     }
-    */
 
     // TODO make inline
 
