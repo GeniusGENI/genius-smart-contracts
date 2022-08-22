@@ -131,6 +131,12 @@ contract Utilities {
     // 10 ** 12
     uint256 internal constant SHARE_PRECISION = 1000000000000000000;
 
+    // Percentile Precision
+    uint256 internal constant MINER_PERCENTILE_PRECISION = 10 ** 2;
+
+    // Penalty Counter Precision
+    uint256 internal constant PENALTY_COUNTER_PRECISION = 10 ** 12;
+
     // claims root for airdrop
     /** @notice MAKE CONSTANT FOR PRODUCTION */
     bytes32 public MERKLE_ROOT =
@@ -234,4 +240,5 @@ contract Utilities {
         uint256 executorReward
     );
     event MintSummaryRecord(MintSummary mintSummary, uint256 bonusLostForever);
+
 }
