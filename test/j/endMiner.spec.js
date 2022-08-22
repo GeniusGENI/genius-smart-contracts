@@ -10,12 +10,17 @@ describe("End Miner", function () {
 
     genius = await ethers.getContractFactory("Genius");
     auctionHouse = await ethers.getContractFactory("GeniusAuctionHouse");
+    calendar = await ethers.getContractFactory("Calendar");
 
     genius = await genius.deploy(
       deployer.address,
       deployer.address,
       deployer.address
     );
+
+    calendar = await calendar.deploy(genius.address);
+
+    await genius.setCalendarContract(calendar.address)
 
     auctionHouse = await auctionHouse.deploy(genius.address);
 
@@ -34,7 +39,7 @@ describe("End Miner", function () {
 
     await auctionHouse.startGeniusAuction(0);
 
-    let auction = await auctionHouse.getGeniusAuction(deployer.address, 0);
+    let auction = await auctionHouse.getGeniusAuction(0);
 
     expect(auction.active).to.equal(true);
     expect(auction.highestBid).to.equal(0);
@@ -55,7 +60,7 @@ describe("End Miner", function () {
 
       await auctionHouse.startGeniusAuction(0);
 
-      let auction = await auctionHouse.getGeniusAuction(deployer.address, 0);
+      let auction = await auctionHouse.getGeniusAuction(0);
 
       expect(auction.active).to.equal(true);
       expect(auction.highestBid).to.equal(0);

@@ -1,13 +1,13 @@
 const { ethers } = require("hardhat");
 const { expect } = require("chai");
-const { format } = require("../../../utils");
+const { format } = require("../../utils");
 
 describe("mintSummary", function () {
     let genius, spool;
-  
+
     beforeEach(async function () {
       [deployer] = await ethers.getSigners();
-  
+
       genius = await ethers.getContractFactory("genius");
       genius = await genius.deploy();
 

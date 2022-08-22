@@ -12,12 +12,17 @@ describe("newGeniusMiner function tests", async () => {
     legacy = await legacy.deploy();
 
     genius = await ethers.getContractFactory("Genius");
+    calendar = await ethers.getContractFactory("Calendar");
 
     genius = await genius.deploy(
       deployer.address,
       deployer.address,
       legacy.address
     );
+
+    calendar = await calendar.deploy(genius.address);
+
+    await genius.setCalendarContract(calendar.address)
 
     await genius.transferToTest(deployer.address, parse("100000000", 9));
   });
