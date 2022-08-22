@@ -170,7 +170,6 @@ contract Calendar {
                 shareRateInc +=
                     (PHI * (localGeniusDay / 360 + 1)) /
                     1000000000000000000;
-
                 // summaryRewardAmount = 0;
                 localGeniusDay++; // we increment this instead of global to save gas
             }
