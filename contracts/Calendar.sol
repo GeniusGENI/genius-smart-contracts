@@ -465,7 +465,7 @@ contract Calendar {
     }
 
     function geniusSummarySnapshot(uint256 startIndex, uint256 endIndex)
-        public
+        external
         view
         returns (GeniusDaySummaryStore[] memory summaries)
     {
@@ -477,7 +477,7 @@ contract Calendar {
     }
 
     function genius10DaySummarySnapshot(uint256 startIndex, uint256 endIndex)
-        public
+        external
         view
         returns (Genius10DaySummaryStore[] memory summaries)
     {
@@ -493,7 +493,7 @@ contract Calendar {
         @param endIndex end day for summary data
      */
     function genius100DaySummarySnapshot(uint256 startIndex, uint256 endIndex)
-        public
+        external
         view
         returns (Genius100DaySummaryStore[] memory summaries)
     {
@@ -509,7 +509,7 @@ contract Calendar {
         @param endIndex end day for summary data
      */
     function genius1000DaySummarySnapshot(uint256 startIndex, uint256 endIndex)
-        public
+        external
         view
         returns (Genius1000DaySummaryStore[] memory summaries)
     {
@@ -676,32 +676,28 @@ contract Calendar {
 
     function _calcPps(uint256 summaryKey, uint256 periodStart, uint256 periodCount, bool policy) internal view returns (uint256) {
         uint256 totalPps;
+        uint256 startIndex = periodStart;
+        uint256 endIndex = periodStart + periodCount - 1;
         if(summaryKey == 1) {
-            for(uint256 i = periodStart; i <= periodStart + periodCount - 1; i++) {
-                GeniusDaySummaryStore memory summary = getDaySummary(i);
+            for(uint256 i = startIndex; i <= endIndex; i++) {
+                GeniusDaySummaryStore memory summary = geniusDaySummaryStore[i];
                 totalPps += _extractPps(i, summary, policy);
             }
-        } else if(summaryKey == 10){
-            Genius10DaySummaryStore[] memory summaryList = genius10DaySummarySnapshot(periodStart, periodStart + periodCount - 1);
-            uint256 cnt = summaryList.length;
-            for (uint i = 0; i < cnt; i ++) {
-                Genius10DaySummaryStore memory summary = summaryList[i];
+        } else if(summaryKey == 10) {
+            for (uint i = startIndex; i <= endIndex; i ++) {
+                Genius10DaySummaryStore memory summary = genius10DaySummaryStore[i];
                 uint256 payout = policy ? summary.basicPayoutPerShare: summary.advPayoutPerShare;
                 totalPps += payout;
             }
-        } else if(summaryKey == 100){
-            Genius100DaySummaryStore[] memory summaryList = genius100DaySummarySnapshot(periodStart, periodStart + periodCount - 1);
-            uint256 cnt = summaryList.length;
-            for (uint i = 0; i < cnt; i ++) {
-                Genius100DaySummaryStore memory summary = summaryList[i];
+        } else if(summaryKey == 100) {
+            for (uint i = startIndex; i <= endIndex; i ++) {
+                Genius100DaySummaryStore memory summary = genius100DaySummaryStore[i];
                 uint256 payout = policy ? summary.basicPayoutPerShare: summary.advPayoutPerShare;
                 totalPps += payout;
             }
-        } else if(summaryKey == 1000){
-            Genius1000DaySummaryStore[] memory summaryList = genius1000DaySummarySnapshot(periodStart, periodStart + periodCount - 1);
-            uint256 cnt = summaryList.length;
-            for (uint i = 0; i < cnt; i ++) {
-                Genius1000DaySummaryStore memory summary = summaryList[i];
+        } else if(summaryKey == 1000) {
+            for (uint i = startIndex; i <= endIndex; i ++) {
+                Genius1000DaySummaryStore memory summary = genius1000DaySummaryStore[i];
                 uint256 payout = policy ? summary.basicPayoutPerShare: summary.advPayoutPerShare;
                 totalPps += payout;
             }
