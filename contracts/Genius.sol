@@ -113,9 +113,7 @@ contract Genius is ERC20, Utilities {
     }
 
     function _reservedSupply() public view returns (uint256) {
-        return
-            totalSupply() +
-            (calendarAddress != address(0) ? calendar.getBurnedSupply() : 0);
+        return totalSupply() + calendar.getBurnedSupply();
     }
 
     function _penaltyRedistribution(uint256 amount)
@@ -523,7 +521,7 @@ contract Genius is ERC20, Utilities {
     {
         uint256 multiplier = penaltyCounter > minerPenaltyDelta
             ? ((penaltyCounter - minerPenaltyDelta) * PHI_NPOW_5) /
-                PENALTY_PRECISION +
+                PENALTY_COUNTER_PRECISION +
                 PHI_PRECISION
             : 0;
         return multiplier;
@@ -906,7 +904,7 @@ contract Genius is ERC20, Utilities {
 
         minerStore[msg.sender].push(miner);
 
-        minerPopulation[getMinerOrder(geniusTotal / 10)]++;
+        minerPopulation[getMinerOrder(geniusTotal)]++;
 
         calendar.incAdvSharesNext(rewardShares);
 
@@ -1140,9 +1138,9 @@ contract Genius is ERC20, Utilities {
         uint256 y2 = totalOrders > 0 ? underOrders2 : 0;
 
         uint256 percentile = minerOrder < minerOrder2
-            ? (PERCENT_PRECISION * (y1 + ((x - x1) * (y2 - y1)) / (x2 - x1))) /
+            ? (MINER_PERCENTILE_PRECISION * (y1 + ((x - x1) * (y2 - y1)) / (x2 - x1))) /
                 totalOrders
-            : (PERCENT_PRECISION * y1) / totalOrders;
+            : (MINER_PERCENTILE_PRECISION * y1) / totalOrders;
 
         return percentile;
     }
@@ -1247,15 +1245,10 @@ contract Genius is ERC20, Utilities {
             x2 = 95;
             y1 = 1995054753687;
             y2 = 1997660979470;
-        } else if (95 <= per && per < 100) {
+        } else if (95 <= per && per <= 100) {
             x1 = 95;
             x2 = 100;
             y1 = 1997660979470;
-            y2 = 1998894442726;
-        } else {
-            x1 = 0;
-            x2 = 100;
-            y1 = 158436219;
             y2 = 1998894442726;
         }
         uint256 ret = y1 + ((y2 - y1) / (x2 - x1)) * (per - x1);

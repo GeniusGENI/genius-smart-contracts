@@ -132,10 +132,10 @@ contract Utilities {
     uint256 internal constant SHARE_PRECISION = 1000000000000000000;
 
     // Percentile Precision
-    uint256 internal constant PERCENT_PRECISION = 10 ** 2;
+    uint256 internal constant MINER_PERCENTILE_PRECISION = 10 ** 2;
 
     // Penalty Counter Precision
-    uint256 internal constant PENALTY_PRECISION = 10 ** 12;
+    uint256 internal constant PENALTY_COUNTER_PRECISION = 10 ** 12;
 
     // claims root for airdrop
     /** @notice MAKE CONSTANT FOR PRODUCTION */
@@ -241,50 +241,4 @@ contract Utilities {
     );
     event MintSummaryRecord(MintSummary mintSummary, uint256 bonusLostForever);
 
-    /**
-     * Get index of the most significant non-zero bit in binary representation of
-     * x.  Reverts if x is zero.
-     *
-     * @return index of the most significant non-zero bit in binary representation
-     *         of x
-     */
-    function mostSignificantBit(uint256 x) private pure returns (uint256) {
-        unchecked {
-            require(x > 0);
-
-            uint256 result = 0;
-
-            if (x >= 0x100000000000000000000000000000000) {
-                x >>= 128;
-                result += 128;
-            }
-            if (x >= 0x10000000000000000) {
-                x >>= 64;
-                result += 64;
-            }
-            if (x >= 0x100000000) {
-                x >>= 32;
-                result += 32;
-            }
-            if (x >= 0x10000) {
-                x >>= 16;
-                result += 16;
-            }
-            if (x >= 0x100) {
-                x >>= 8;
-                result += 8;
-            }
-            if (x >= 0x10) {
-                x >>= 4;
-                result += 4;
-            }
-            if (x >= 0x4) {
-                x >>= 2;
-                result += 2;
-            }
-            if (x >= 0x2) result += 1; // No need to shift x anymore
-
-            return result;
-        }
-    }
 }

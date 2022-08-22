@@ -524,7 +524,7 @@ contract GeniusMock is ERC20, Utilities {
     {
         uint256 multiplier = penaltyCounter > minerPenaltyDelta
             ? ((penaltyCounter - minerPenaltyDelta) * PHI_NPOW_5) /
-                PENALTY_PRECISION +
+                PENALTY_COUNTER_PRECISION +
                 PHI_PRECISION
             : 0;
         return multiplier;
@@ -1141,9 +1141,9 @@ contract GeniusMock is ERC20, Utilities {
         uint256 y2 = totalOrders > 0 ? underOrders2 : 0;
 
         uint256 percentile = minerOrder < minerOrder2
-            ? (PERCENT_PRECISION * (y1 + ((x - x1) * (y2 - y1)) / (x2 - x1))) /
+            ? (MINER_PERCENTILE_PRECISION * (y1 + ((x - x1) * (y2 - y1)) / (x2 - x1))) /
                 totalOrders
-            : (PERCENT_PRECISION * y1) / totalOrders;
+            : (MINER_PERCENTILE_PRECISION * y1) / totalOrders;
 
         return percentile;
     }
