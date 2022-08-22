@@ -38,9 +38,9 @@ contract Genius is ERC20, Utilities {
      * @notice public facing, shielded. Only OA can set the auction.
      * @notice auction house must be set before auction functions are operable
      */
-    function setstabilityPoolAddress(address _treasury) external {
+    function setstabilityPoolAddress(address _stabilityPool) external {
         require(msg.sender == oaGrantor, "Unauthorized");
-        treasuryAddress = _treasury;
+        stabilityPoolAddress = _stabilityPool;
     }
 
     /**
@@ -170,7 +170,7 @@ contract Genius is ERC20, Utilities {
     }
 
     function burn(address owner, uint256 amount) external {
-        require(msg.sender == treasuryAddress || msg.sender == address(this) || msg.sender == auctionAddress, "Unauthorized");
+        require(msg.sender == stabilityPoolAddress || msg.sender == address(this) || msg.sender == auctionAddress, "Unauthorized");
         _burn(owner, amount);
         calendar.decreaseBurnedSupply(amount);
     }
