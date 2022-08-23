@@ -743,4 +743,5 @@ contract Calendar {
 
         return (dayAdvPayout * SHARE_PRECISION) / summary.advShares;
     }
+
 }

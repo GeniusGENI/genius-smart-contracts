@@ -647,6 +647,11 @@ contract Genius is ERC20, Utilities {
 
         _burn(msg.sender, _geniPrincipal);
 
+<<<<<<< HEAD
+=======
+        calendar.increaseBurnedSupply(_geniPrincipal);
+
+>>>>>>> aacb6e0b0680a9caf7e11b83286aadb888ac5901
         emit NewGeniusMiner(msg.sender, miner);
     }
 
@@ -869,7 +874,11 @@ contract Genius is ERC20, Utilities {
 
         if (lemReleaseReward > 0) {
             ERC20(address(this)).transfer(msg.sender, lemReleaseReward);
-            basicLockedSupply = basicLockedSupply >= lemReleaseReward ? basicLockedSupply - lemReleaseReward : 0;
+            if(miner.policy) {
+                advLockedSupply = advLockedSupply >= lemReleaseReward ? advLockedSupply - lemReleaseReward : 0;
+            } else {
+                basicLockedSupply = basicLockedSupply >= lemReleaseReward ? basicLockedSupply - lemReleaseReward : 0;
+            }
             emit LemRewardsClaimEvent(msg.sender, lemReleaseReward);
         }
     }
