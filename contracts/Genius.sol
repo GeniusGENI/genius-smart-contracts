@@ -116,7 +116,7 @@ contract Genius is ERC20, Utilities {
         return totalSupply() + calendar.getBurnedSupply();
     }
 
-    function _penaltyRedistribution(uint256 amount)
+    function _penaltyRedistribution(uint256 amount, bool policy)
         internal
         returns (uint256 earnedPenalties)
     {
@@ -127,7 +127,10 @@ contract Genius is ERC20, Utilities {
         uint256 totalAmountSub = earnedPenalties + amountToBurn;
         if (amount > totalAmountSub)
             _mint(oaBeneficiary, amount - totalAmountSub);
-        calendar.decreaseBurnedSupply(amount - earnedPenalties - amountToBurn);
+        uint256 lockedAmount = amount - earnedPenalties - amountToBurn;
+        if (policy) advLockedSupply -=  lockedAmount;
+        else basicLockedSupply -= lockedAmount;
+        calendar.decreaseBurnedSupply(lockedAmount);
     }
 
     /**
@@ -647,11 +650,6 @@ contract Genius is ERC20, Utilities {
 
         _burn(msg.sender, _geniPrincipal);
 
-<<<<<<< HEAD
-=======
-        calendar.increaseBurnedSupply(_geniPrincipal);
-
->>>>>>> aacb6e0b0680a9caf7e11b83286aadb888ac5901
         emit NewGeniusMiner(msg.sender, miner);
     }
 
@@ -955,7 +953,7 @@ contract Genius is ERC20, Utilities {
 
             ERC20(address(this)).transfer(msg.sender, executorRewards);
 
-            _penaltyRedistribution(remainingLateFees - executorRewards);
+            _penaltyRedistribution(remainingLateFees - executorRewards, miner.policy);
 
             minerStore[minerAddress][minerId].ended = true;
             minerPopulation[getMinerOrder(miner.principal)]--;
