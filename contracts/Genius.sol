@@ -38,7 +38,7 @@ contract Genius is ERC20, Utilities {
      * @notice public facing, shielded. Only OA can set the auction.
      * @notice auction house must be set before auction functions are operable
      */
-    function setstabilityPoolAddress(address _stabilityPool) external {
+    function setStabilityPoolAddress(address _stabilityPool) external {
         require(msg.sender == oaGrantor, "Unauthorized");
         stabilityPoolAddress = _stabilityPool;
     }
@@ -938,12 +938,12 @@ contract Genius is ERC20, Utilities {
 
         uint256 geniusDay = _currentGeniusDay();
 
-        uint256 start = geniusDay + 1;
-
         uint256 rewardShares = _calculateRewardShares(
             principal,
             promiseDays
         );
+
+        uint256 start = geniusDay + 1;
 
         Miner memory miner = Miner({
             lemClaimDay: 0,

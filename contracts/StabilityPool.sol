@@ -53,9 +53,9 @@ contract StabilityPool {
     address public immutable oa;
 
     /** CONSTANTS */
-    uint256 public constant ISSUE_PUMP = 1173984996705328499513278000;
-    uint256 public constant DAILY_DECAY = 90169943749474241022934171;
-    uint256 public constant SETTLEMENT_FEE = 1846967448267348537935309369;
+    uint256 public constant PHI_ISSUE_PUMP = 1173984996705328499513278000;
+    uint256 public constant PHI_DAILY_DECAY = 90169943749474241022934171;
+    uint256 public constant PHI_SETTLEMENT_FEE = 1846967448267348537935309369;
 
     uint256 public constant PHI_NPOW_3 = 236067977499789696409173668;
     uint256 public constant PHI_NPOW_2 = 381966011250105151795413165;
@@ -88,29 +88,29 @@ contract StabilityPool {
 
     /** @notice OA functions */
 
-    function endCollateral(address token) external {
+    function endCollateral(address collateralToken) external {
         require(msg.sender == oa, "Unauthorized");
-        require(activeCollaterals[token], "Inactive");
+        require(activeCollaterals[collateralToken], "Inactive");
 
-        activeCollaterals[token] = false;
+        activeCollaterals[collateralToken] = false;
     }
 
-    function resumeCollateral(address token) external {
+    function resumeCollateral(address collateralToken) external {
         require(msg.sender == oa, "Unauthorized");
-        require(!activeCollaterals[token], "Inactive");
+        require(!activeCollaterals[collateralToken], "Inactive");
 
-        activeCollaterals[token] = true;
+        activeCollaterals[collateralToken] = true;
     }
 
     function beginCollateral(
-        address token,
+        address collateralToken,
         uint256 initRate,
         uint256 decimals
     ) external {
         require(msg.sender == oa, "Unauthorized");
-        require(!activeCollaterals[token], "Active");
+        require(!activeCollaterals[collateralToken], "Active");
 
-        collateral[token] = Collateral({
+        collateral[collateralToken] = Collateral({
             dec: decimals,
             lastIssuance: block.timestamp,
             issuedGenitos: 0,
@@ -119,21 +119,21 @@ contract StabilityPool {
             latestIssueBidRate: initRate
         });
 
-        activeCollaterals[token] = true;
-        collateralPool.push(token);
+        activeCollaterals[collateralToken] = true;
+        collateralPool.push(collateralToken);
     }
 
     /** @notice PUBLIC FACING
      * @return val current issue rate
      */
-    function issueRate(address token) public view returns (uint256) {
-        return _issueRate(token);
+    function issueRate(address collateralToken) public view returns (uint256) {
+        return _issueRate(collateralToken);
     }
 
-    function _issueRate(address token) internal view returns (uint256 val) {
-        require(activeCollaterals[token], "Inactive");
+    function _issueRate(address collateralToken) internal view returns (uint256 val) {
+        require(activeCollaterals[collateralToken], "Inactive");
 
-        Collateral memory col = collateral[token];
+        Collateral memory col = collateral[collateralToken];
 
         uint256 daysSinceLastIssue = (block.timestamp - col.lastIssuance) /
             1 days;
@@ -143,38 +143,38 @@ contract StabilityPool {
         return
             // if daysSinceLastIssue = 1, it would just return itself, wouldnt it?
             (col.latestIssueBidRate *
-                ((PHI_PRECISION - DAILY_DECAY)**(daysSinceLastIssue)) *
+                ((PHI_PRECISION - PHI_DAILY_DECAY)**(daysSinceLastIssue)) *
                 col.dec) / PHI_PRECISION;
     }
 
-    function settleMentRate(address token) internal view returns (uint256) {
-        return _settlementRate(token);
+    function settleMentRate(address collateralToken) internal view returns (uint256) {
+        return _settlementRate(collateralToken);
     }
 
-    function _settlementRate(address token) internal view returns (uint256) {
-        require(activeCollaterals[token], "Inactive");
+    function _settlementRate(address collateralToken) internal view returns (uint256) {
+        require(activeCollaterals[collateralToken], "Inactive");
 
-        Collateral memory col = collateral[token];
+        Collateral memory col = collateral[collateralToken];
 
         if (col.settledGenitos >= col.issuedGenitos) return (0);
 
-        return (IERC20(token).balanceOf(address(this)) /
+        return (IERC20(collateralToken).balanceOf(address(this)) /
             (((col.issuedGenitos - col.settledGenitos) * col.dec) / 10**9));
     }
 
     function issueGeniusDebt(
-        address token,
+        address collateralToken,
         uint256 amount,
         uint256 promiseDays
     ) external {
-        require(activeCollaterals[token], "Inactive");
+        require(activeCollaterals[collateralToken], "Inactive");
 
         uint256 rSupply = geni.reservedSupply();
         uint256 maxTxDebt =  rSupply * PHI_NPOW_2 / (100 * PHI_PRECISION);
         // maxiumum transaction debt
         require(amount <= maxTxDebt);
 
-        Collateral storage col = collateral[token];
+        Collateral storage col = collateral[collateralToken];
 
         uint256 totalUnsettledDebt;
         for (uint256 i; i < collateralPool.length; i++) {
@@ -197,30 +197,30 @@ contract StabilityPool {
             ? newIssuedGenitos
             : maxTxDebt;
 
-        uint256 rate = _issueRate(token);
+        uint256 rate = _issueRate(collateralToken);
 
         uint256 colAmount = newIssuedGenitos * rate * col.dec / 10**9;
 
         col.issuedGenitos += newIssuedGenitos;
         col.latestIssueBidRate =
-            (col.latestIssueBidRate * ISSUE_PUMP) /
+            (col.latestIssueBidRate * PHI_ISSUE_PUMP) /
             PHI_PRECISION;
 
         geni.mintDebtMiner(owner, newIssuedGenitos, promiseDays, rate);
 
-        IERC20(token).safeTransferFrom(msg.sender, address(this), colAmount);
+        IERC20(collateralToken).safeTransferFrom(msg.sender, address(this), colAmount);
     }
 
-    function settleGeniusDebt(address token, uint256 amount) public {
-        require(activeCollaterals[token], "Inactive");
+    function settleGeniusDebt(address collateralToken, uint256 amount) public {
+        require(activeCollaterals[collateralToken], "Inactive");
 
-        Collateral storage col = collateral[token];
+        Collateral storage col = collateral[collateralToken];
         uint256 unsettledDebt = col.issuedGenitos - col.settledGenitos;
         uint256 settlementAmount = amount <= unsettledDebt
             ? amount
             : unsettledDebt;
 
-        uint256 rate = _settlementRate(token);
+        uint256 rate = _settlementRate(collateralToken);
 
         uint256 colAmount = settlementAmount * rate * col.dec / 10**9;
 
@@ -228,21 +228,21 @@ contract StabilityPool {
         // toSender = colAmount * (1 - PHI^1.275/100) <--equivalence-->  toSender = colAmount * 100 - PHI^1.275 * colAmount
         uint256 toSender = colAmount *
             100 -
-            ((SETTLEMENT_FEE * colAmount) / PHI_PRECISION);
+            ((PHI_SETTLEMENT_FEE * colAmount) / PHI_PRECISION);
             
         uint256 toBeneficiary = colAmount - toSender;
 
-        IERC20 iToken = IERC20(token);
+        IERC20 icollateralToken = IERC20(collateralToken);
 
-        iToken.safeTransfer(msg.sender, toSender);
-        iToken.safeTransfer(address(this), toBeneficiary);
+        icollateralToken.safeTransfer(msg.sender, toSender);
+        icollateralToken.safeTransfer(address(this), toBeneficiary);
 
         geni.burn(msg.sender, settlementAmount);
         col.settledGenitos -= settlementAmount;
     }
 
     function completeGeniusDebt(
-        address token,
+        address collateralToken,
         address minerOwner,
         uint256 minerIndex
     ) external {
@@ -260,7 +260,7 @@ contract StabilityPool {
 
         require(daysServed >= miner.promiseDays, "Error::EEM");
 
-        Collateral storage col = collateral[token];
+        Collateral storage col = collateral[collateralToken];
 
         uint256 debtPaid;
 
@@ -276,7 +276,7 @@ contract StabilityPool {
 
         uint256 owed = miner.principal - debtPaid;
 
-        uint256 rate = _settlementRate(token);
+        uint256 rate = _settlementRate(collateralToken);
 
         uint256 settleRate;
 
@@ -288,10 +288,10 @@ contract StabilityPool {
 
         owed = owed * settleRate;
         // toSender = colAmount * (1 - PHI/100) <--equivalence-->  toSender = colAmount * 100 - PHI * colAmount
-        uint256 toSender = owed * 100 - ((ISSUE_PUMP * owed) / PHI_PRECISION);
+        uint256 toSender = owed * 100 - ((PHI_ISSUE_PUMP * owed) / PHI_PRECISION);
 
-        IERC20(token).safeTransfer(msg.sender, toSender);
-        IERC20(token).safeTransfer(oa, owed - toSender);
+        IERC20(collateralToken).safeTransfer(msg.sender, toSender);
+        IERC20(collateralToken).safeTransfer(oa, owed - toSender);
 
         col.settledGenitos -= owed;
         col.completedGenitos -= miner.principal;
