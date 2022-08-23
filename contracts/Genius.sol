@@ -323,7 +323,11 @@ contract Genius is ERC20, Utilities {
         /** @notice penalties is 12 dec throughout this entire function  
             @notice payoutPenalties is in 9 dec
         */
-        uint256 payoutPenalties = _penaltyRedistribution(penalties / 1000);
+        uint256 penaltiesPrecision = penalties / 1000;
+        uint256 payoutPenalties = _penaltyRedistribution(penaltiesPrecision, miner.policy);
+        if (miner.policy) advLockedSupply = advLockedSupply >= penaltiesPrecision ? advLockedSupply - penaltiesPrecision : 0;
+        else basicLockedSupply = basicLockedSupply >= penaltiesPrecision ? basicLockedSupply - penaltiesPrecision : 0;
+        calendar.increaseBurnedSupply(penaltiesPrecision);
         minerPopulation[getMinerOrder(miner.principal)]--;
 
         if (payoutPenalties > miner.principal) {
