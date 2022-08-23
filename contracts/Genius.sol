@@ -869,6 +869,7 @@ contract Genius is ERC20, Utilities {
 
         if (lemReleaseReward > 0) {
             ERC20(address(this)).transfer(msg.sender, lemReleaseReward);
+            basicLockedSupply = basicLockedSupply >= lemReleaseReward ? basicLockedSupply -= lemReleaseReward : basicLockedSupply = 0;
             emit LemRewardsClaimEvent(msg.sender, lemReleaseReward);
         }
     }
