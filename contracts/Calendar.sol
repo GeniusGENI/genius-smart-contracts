@@ -6,16 +6,17 @@ pragma solidity ^0.8.4;
 
 import "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 
-interface IGenius is IERC20{
+interface IGenius is IERC20 {
     function mintSummaryReward(address _to, uint256 _amount) external;
+
     function resetDailyPenalties() external;
+
     function decreasePenaltyCounter() external;
-    function dailyPenalties() external view returns(uint256);
+
+    function dailyPenalties() external view returns (uint256);
 }
 
 contract Calendar {
-
-
     // Variables
     uint256 public geniusDay;
     uint256 public current10DayPeriod;
@@ -30,15 +31,19 @@ contract Calendar {
 
     // Constants
     uint256 internal constant INITIAL_SHARE_RATE = 2618033988749;
-    uint256 internal constant SHARE_PRECISION = 1000000000000;
+    // SHARE PRECISION = 10 ^ 18
+    uint256 public constant SHARE_PRECISION = 1000000000000000000;
+    // SUMMARY_REWARD = 10_000 geni
     uint256 internal constant SUMMARY_REWARD = 10000000000000;
     // @notice LAUNCH_TIMESTAMP must be initialized twice, once on calendar, and once on utilities
      // Tue Aug 18 2022 00:00:00 UTC
     uint256 public LAUNCH_TIMESTAMP = 1660780800;
-    uint256 internal constant PHI = 1618033988749894848205;
-    uint256 internal constant GENIUS_RATIO = 115251152511525115;
-    uint256 internal constant PHI_PRECISION = 1000000000000000000000;
-    uint256 internal constant PHI_NPOW_3 = 236067977499789696409;
+    uint256 internal constant PHI = 1618033988749894848204586834;
+    uint256 internal constant GENIUS_RATIO =  115251152511525115251152;
+    uint256 internal constant PHI_PRECISION = 1000000000000000000000000000;
+    uint256 internal constant PHI_NPOW_3 = 236067977499789696409173668;
+    uint256 internal constant SHARE_RATE_INT_SIZE = 64;
+    uint256 internal constant MAX_SHARE_RATE = 2 ** SHARE_RATE_INT_SIZE - 1;
     // This will signal that we are in a special "BETA" mode.
     // @notice this needs to be defined twice, once on utilities and once on calendar
     bool BETA_MODE = true;
@@ -75,7 +80,7 @@ contract Calendar {
         uint256 advPayoutPerShare;
     }
 
-    constructor(address _genius){
+    constructor(address _genius) {
         genius = IGenius(_genius);
     }
 
@@ -88,7 +93,6 @@ contract Calendar {
     }
 
     function _currentGeniusDay() internal view returns (uint256) {
-
         if (BETA_MODE) {
             return (block.timestamp - LAUNCH_TIMESTAMP) / 1 minutes;
         } else {
@@ -96,7 +100,10 @@ contract Calendar {
         }
     }
 
-    function _summarizeGeniusDay(uint256 _summarizeLimit, address _summarizer) internal returns (uint256 currentGeniusDay) {
+    function _summarizeGeniusDay(uint256 _summarizeLimit, address _summarizer)
+        internal
+        returns (uint256 currentGeniusDay)
+    {
         currentGeniusDay = _currentGeniusDay();
         uint256 localGeniusDay = geniusDay; // we keep track of this to save gas
 
@@ -159,13 +166,15 @@ contract Calendar {
                         genius.decreasePenaltyCounter();
                     }
                 }
-                // We divide by 10**12 at the end because PHI is at 21 precision, 21 - 12 = 9 decimals for the share rate.
-                shareRateInc += (PHI * (localGeniusDay / 360 + 1)) / SHARE_PRECISION;
+                // We divide by 10**18 at the end because PHI is at 27 precision, 27 - 18 = 9 decimals for the share rate.
+                shareRateInc +=
+                    (PHI * (localGeniusDay / 360 + 1)) /
+                    1000000000000000000;
                 // summaryRewardAmount = 0;
                 localGeniusDay++; // we increment this instead of global to save gas
             }
             genius.mintSummaryReward(_summarizer, SUMMARY_REWARD * iterCount);
-            shareRate += shareRateInc; // now we store everything
+            setShareRate(shareRate + shareRateInc); // now we store everything
             burnedSupply = localBurnedSupply;
             geniusDay += iterCount;
             return currentGeniusDay;
@@ -174,7 +183,7 @@ contract Calendar {
         }
     }
 
-     function makeGeniusDaySummary(uint256 _summarizeLimit) public {
+    function makeGeniusDaySummary(uint256 _summarizeLimit) public {
         _summarizeGeniusDay(_summarizeLimit, msg.sender);
     }
 
@@ -190,7 +199,10 @@ contract Calendar {
         _summarize1000Days(periodsMax);
     }
 
-    function localSummarizeGeniusDay(uint256 _summarizeLimit, address _summarizer) external {
+    function localSummarizeGeniusDay(
+        uint256 _summarizeLimit,
+        address _summarizer
+    ) external {
         _summarizeGeniusDay(_summarizeLimit, _summarizer);
     }
 
@@ -274,9 +286,7 @@ contract Calendar {
         view
         returns (uint256 dayBasicPayout)
     {
-        GeniusDaySummaryStore memory daySummary = geniusDaySummaryStore[
-            day
-        ];
+        GeniusDaySummaryStore memory daySummary = geniusDaySummaryStore[day];
 
         if (daySummary.basicShares == 0) {
             dayBasicPayout = 0;
@@ -322,7 +332,10 @@ contract Calendar {
         require(geniusDay > 99, "geniusDay is under 100");
         uint256 period = geniusDay / 100;
 
-        require(period > current100DayPeriod, "most recent 100 period summarized");
+        require(
+            period > current100DayPeriod,
+            "most recent 100 period summarized"
+        );
         uint256 leftPeriods = period - current100DayPeriod;
 
         uint256 startPeriod;
@@ -451,7 +464,7 @@ contract Calendar {
         summary = genius1000DaySummaryStore[period];
     }
 
-     function geniusSummarySnapshot(uint256 startIndex, uint256 endIndex)
+    function geniusSummarySnapshot(uint256 startIndex, uint256 endIndex)
         external
         view
         returns (GeniusDaySummaryStore[] memory summaries)
@@ -463,7 +476,7 @@ contract Calendar {
         }
     }
 
-       function genius10DaySummarySnapshot(uint256 startIndex, uint256 endIndex)
+    function genius10DaySummarySnapshot(uint256 startIndex, uint256 endIndex)
         external
         view
         returns (Genius10DaySummaryStore[] memory summaries)
@@ -507,7 +520,7 @@ contract Calendar {
         }
     }
 
-     /** @notice PUBLIC
+    /** @notice PUBLIC
         @return currentShareRate 
         @return totalBasicShares 
         @return totalBasicSharesNext
@@ -550,15 +563,23 @@ contract Calendar {
         burnedSupply += _amount;
     }
 
-    function getBurnedSupply() public view returns(uint256) {
+    function getBurnedSupply() public view returns (uint256) {
         return burnedSupply;
     }
 
-    function calcDayBasicPayout(uint256 _geniusDay) public view returns(uint256) {
+    function calcDayBasicPayout(uint256 _geniusDay)
+        public
+        view
+        returns (uint256)
+    {
         return _calcDayBasicPayout(_geniusDay);
     }
 
-    function calcDayAdvPayout(uint256 _geniusDay, uint256 _basicPayout) public view returns(uint256) {
+    function calcDayAdvPayout(uint256 _geniusDay, uint256 _basicPayout)
+        public
+        view
+        returns (uint256)
+    {
         return _calcDayAdvPayout(_geniusDay, _basicPayout);
     }
 
@@ -590,5 +611,136 @@ contract Calendar {
         return geniusDay;
     }
 
-    
+    function _setShareRate(uint256 _shareRate) internal {
+        if(_shareRate > shareRate) {
+            if(_shareRate >= MAX_SHARE_RATE) {
+                shareRate = MAX_SHARE_RATE;
+            } else {
+                shareRate = _shareRate;
+            }
+        }
+    }
+
+    function setShareRate(uint256 _shareRate) public {
+        _setShareRate(_shareRate);
+    }
+
+
+    function minerTotalPps(uint256 startDay, uint256 lastServedDay, bool minerPolicy) public view returns(uint256) {
+        return _minerTotalPps(startDay, lastServedDay, minerPolicy);
+    }
+
+    function _minerTotalPps(uint256 _startDay, uint256 _lastServedDay, bool _minerPolicy) internal view returns(uint256) {
+
+        uint256[7] memory geniusPeriods = [uint(1), uint(10), uint(100), uint(1000), uint(100), uint(10), uint(1)];
+        uint256[] memory numOfReads = new uint256[](7);
+        uint256[] memory startOffset = new uint256[](7);
+        uint256 totalPps;
+        // calculate startOffset
+        startOffset[0] = _startDay;
+
+        for(uint256 i = 0; i < 7; i++) {
+            
+            uint256 period = geniusPeriods[i];
+            if(i == 0) {
+                startOffset[i] = _startDay;
+            } else {
+                startOffset[i] =  startOffset[i - 1] + geniusPeriods[i - 1] * numOfReads[i - 1];
+            }
+
+            // Calculate  FLOOR((MIN(StartOffset(i, x[i])+(x[i]*10-MOD(StartOffset(i, x[i]),x[i]*10)), last_served_day+1) - StartOffset(i, x[i]))/x[i])
+            // Check canRead and calculate numer of reads
+            uint256 servedDays = _lastServedDay + 1;
+            if(i != 3) {
+                uint256 nextOffset = startOffset[i] + (period * 10 - (startOffset[i] % (period * 10)));
+                uint256 minValue = nextOffset < servedDays ? nextOffset : servedDays;
+                uint256 checkPoint = (minValue - startOffset[i]) / period;
+                if(checkPoint > 0 && checkPoint < 10)  {
+                    numOfReads[i] = checkPoint;
+                } else {
+                    numOfReads[i] = 0;
+                }
+            } else { // i == 3: if period is 1000-Day
+                uint256 checkPoint = (servedDays - startOffset[i]) / period;
+                if(checkPoint > 0) {
+                    numOfReads[i] = checkPoint;
+                } else {
+                    numOfReads[i] = 0;
+                }
+            }
+            totalPps = _calcPps(period, startOffset[i]/period, numOfReads[i],  _minerPolicy);
+        }
+        return totalPps;
+    }
+
+
+    function _calcPps(uint256 summaryKey, uint256 periodStart, uint256 periodCount, bool policy) internal view returns (uint256) {
+        uint256 totalPps;
+        uint256 startIndex = periodStart;
+        uint256 endIndex = periodStart + periodCount - 1;
+        if(summaryKey == 1) {
+            for(uint256 i = startIndex; i <= endIndex; i++) {
+                GeniusDaySummaryStore memory summary = geniusDaySummaryStore[i];
+                totalPps += _extractPps(i, summary, policy);
+            }
+        } else if(summaryKey == 10) {
+            for (uint i = startIndex; i <= endIndex; i ++) {
+                Genius10DaySummaryStore memory summary = genius10DaySummaryStore[i];
+                uint256 payout = policy ? summary.basicPayoutPerShare: summary.advPayoutPerShare;
+                totalPps += payout;
+            }
+        } else if(summaryKey == 100) {
+            for (uint i = startIndex; i <= endIndex; i ++) {
+                Genius100DaySummaryStore memory summary = genius100DaySummaryStore[i];
+                uint256 payout = policy ? summary.basicPayoutPerShare: summary.advPayoutPerShare;
+                totalPps += payout;
+            }
+        } else if(summaryKey == 1000) {
+            for (uint i = startIndex; i <= endIndex; i ++) {
+                Genius1000DaySummaryStore memory summary = genius1000DaySummaryStore[i];
+                uint256 payout = policy ? summary.basicPayoutPerShare: summary.advPayoutPerShare;
+                totalPps += payout;
+            }
+        }
+        return totalPps;
+    }
+
+    function _extractPps(
+        uint256 iDay,
+        GeniusDaySummaryStore memory summary,
+        bool policy
+    ) internal view returns (uint256) {
+        if (!policy && summary.basicShares == 0) return 0;
+        if (policy && summary.advShares == 0) return 0;
+
+        uint256 payout;
+
+        if (!policy) {
+            if (summary.advShares == 0) {
+                payout = summary.newInflation;
+                return (payout * SHARE_PRECISION) / summary.basicShares;
+            } else {
+                /**
+                  (Day Summary Inflation - Daily Incentive) * MIN(φ^-3, φ^-3
+                      * Day Summary Basic Shares / Day Summary Advanced Shares)
+                 */
+                uint256 sharesRatio = (PHI_NPOW_3 * summary.basicShares) /
+                    summary.advShares;
+                uint256 cap = PHI_NPOW_3 > sharesRatio
+                    ? sharesRatio
+                    : PHI_NPOW_3;
+
+                uint256 totalBasicPayout = (cap * summary.newInflation) /
+                    PHI_PRECISION;
+                return
+                    (totalBasicPayout * SHARE_PRECISION) / summary.basicShares;
+            }
+        }
+
+        // advanced
+        uint256 dayBasicPayout = calcDayBasicPayout(iDay);
+        uint256 dayAdvPayout = calcDayAdvPayout(iDay, dayBasicPayout);
+
+        return (dayAdvPayout * SHARE_PRECISION) / summary.advShares;
+    }
 }
