@@ -697,63 +697,6 @@ contract GeniusMock is ERC20, Utilities {
             PHI_PRECISION;
     }
 
-    /**
-     * @dev Initiates a new genius miner
-     * @param _geniPrincipal amount of GENI allocated to this miner
-     * @param _miningPolicy 0 = basic, 1 = advanced
-     * @param _promiseDays amount of time pledged to mine
-     */
-    function newGeniusMiner(
-        uint256 _geniPrincipal,
-        bool _miningPolicy,
-        uint256 _promiseDays
-    ) public {
-        require(_geniPrincipal > 0, "Not Enough GENI");
-        require(_promiseDays <= 4444 && _promiseDays > 0, "Max Promise Days");
-
-        if (_miningPolicy && _promiseDays < 90) revert("Too Few Days");
-
-        calendar.localSummarizeGeniusDay(0, msg.sender);
-
-        uint256 rewardShares = _calculateRewardShares(
-            _geniPrincipal,
-            _promiseDays
-        );
-
-        uint256 start = _currentGeniusDay() + 1;
-
-        Miner memory miner = Miner({
-            lemClaimDay: 0,
-            policy: _miningPolicy,
-            principal: _geniPrincipal,
-            promiseDays: _promiseDays,
-            startDay: start == 1 ? 0 : start,
-            shareRate: calendar.getShareRate(),
-            penaltyDelta: penaltyCounter,
-            rewardShares: rewardShares,
-            auctioned: false,
-            exodus: false,
-            ended: false,
-            transferred: false
-        });
-
-        minerStore[msg.sender].push(miner);
-
-        if (_miningPolicy) {
-            calendar.incAdvSharesNext(rewardShares);
-        } else {
-            calendar.incBasicSharesNext(rewardShares);
-        }
-
-        minerPopulation[getMinerOrder(_geniPrincipal)]++;
-
-        _burn(msg.sender, _geniPrincipal);
-
-        calendar.increaseBurnedSupply(_geniPrincipal);
-
-        emit NewGeniusMiner(msg.sender, miner);
-    }
-
     function _geniusBonusMultiplier(uint256 periodStart)
         internal
         pure
@@ -866,57 +809,6 @@ contract GeniusMock is ERC20, Utilities {
         return minerStore[owner][index];
     }
 
-    /**
-        @dev creates a new genius miner with legacy tokens
-     */
-    function mintGeniusMiner(uint256 _legacyGeni, uint256 _promiseDays) public {
-        require(_promiseDays >= 90, "Not enough promise days");
-        require(_legacyGeni > 0, "Not enough legacy Genius");
-
-        calendar.localSummarizeGeniusDay(0, msg.sender);
-
-        uint256 geniusDay = _currentGeniusDay();
-
-        uint256 geniusPrincipal = _legacyGeni / LGENI_GENI_DIFF_PRECISION;
-
-        uint256 geniusTotal = (
-            _updateMintSummary(geniusDay, _legacyGeni, geniusPrincipal)
-        ) / 10;
-
-        uint256 rewardShares = _calculateRewardShares(
-            geniusTotal,
-            _promiseDays
-        );
-
-        uint256 start = geniusDay + 1;
-
-        Miner memory miner = Miner({
-            lemClaimDay: 0,
-            policy: true,
-            principal: geniusTotal,
-            promiseDays: _promiseDays,
-            startDay: start == 1 ? 0 : start,
-            shareRate: calendar.getShareRate(),
-            penaltyDelta: penaltyCounter,
-            rewardShares: rewardShares,
-            auctioned: false,
-            exodus: false,
-            ended: false,
-            transferred: false
-        });
-
-        minerStore[msg.sender].push(miner);
-
-        minerPopulation[getMinerOrder(geniusTotal)]++;
-
-        calendar.incAdvSharesNext(rewardShares);
-
-        legacyGeni.transferFrom(msg.sender, address(0), _legacyGeni);
-
-        calendar.increaseBurnedSupply(geniusTotal);
-
-        emit NewGeniusMiner(msg.sender, miner);
-    }
 
     //  shares function
     function releaseShares(address minerAddress, uint256 minerId) public {
