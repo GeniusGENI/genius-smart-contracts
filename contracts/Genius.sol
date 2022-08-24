@@ -41,6 +41,7 @@ contract Genius is ERC20, Utilities {
     function setStabilityPoolAddress(address _stabilityPool) external {
         require(msg.sender == oaGrantor, "Unauthorized");
         stabilityPoolAddress = _stabilityPool;
+        stabilityPoolContract = IStabilityPool(stabilityPoolAddress);
     }
 
     /**
@@ -930,7 +931,7 @@ contract Genius is ERC20, Utilities {
         emit NewGeniusMiner(msg.sender, miner);
     }
 
-    function mintDebtMiner(address owner, uint256 principal, uint256 promiseDays, uint256 issueRate) external {
+    function mintDebtMiner(address owner, uint256 principal, uint256 promiseDays, uint256 issueRate, address collateralToken) external {
         require(msg.sender == stabilityPoolAddress, "Unauthorized");
         require(promiseDays >= 90, "Promise Days");
 
@@ -967,6 +968,8 @@ contract Genius is ERC20, Utilities {
         calendar.incAdvSharesNext(rewardShares);
 
         calendar.increaseBurnedSupply(principal);
+
+        stabilityPoolContract.newCollateralMiner(owner, collateralToken, minerStore[owner].length - 1);
 
         emit NewGeniusMiner(msg.sender, miner);
     }

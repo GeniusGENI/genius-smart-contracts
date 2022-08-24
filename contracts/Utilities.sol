@@ -33,6 +33,18 @@ interface IGeniusAuction {
 
 }
 
+interface IStabilityPool {
+
+    struct CollateralMiner {
+        address collateralToken;
+    }
+
+    function newCollateralMiner(address owner, address token, uint256 minerIndex) external;
+    
+    function getCollateralMiner(address owner, uint256 minerIndex) external returns (CollateralMiner memory);
+
+}
+
 interface IGeniusCalendar {
 
     struct GeniusDaySummaryStore {
@@ -148,6 +160,7 @@ contract Utilities {
     uint256 public dailyPenalties;
 
     address public stabilityPoolAddress;
+    IStabilityPool stabilityPoolContract;
 
     address public auctionAddress;
     IGeniusAuction auctionHouse;

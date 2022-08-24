@@ -46,11 +46,11 @@ contract StabilityPool {
 
     // NOTE: genius contract interface
     IGenius immutable geni;
+    address public immutable geniusContractAddress;
 
-    // NOTE: owner = genius contract
-    address public immutable owner;
-    // NOTE: same oa beneficiary as the genius contract
-    address public immutable oa;
+    // NOTE: same oa grantor as the genius contract
+    address public immutable oaGrantor;
+    address public oaBeneficiary;
 
     /** CONSTANTS */
     uint256 public constant PHI_ISSUE_PUMP = 1173984996705328499513278000;
@@ -66,10 +66,12 @@ contract StabilityPool {
     /** variables */
     mapping(address => Collateral) public collateral;
     mapping(address => bool) public activeCollaterals;
+    mapping(address => mapping(uint256 => address)) public collateralMiner;
 
     address[] public collateralPool;
 
     /** Data Structure */
+
     struct Collateral {
         uint256 lastIssuance;
         uint256 dec;
@@ -79,24 +81,29 @@ contract StabilityPool {
         uint256 latestIssueBidRate;
     }
 
-    constructor(address genius, address beneficiary) {
-        owner = genius;
+    constructor(address genius, address _oaGrantor, address beneficiary) {
+        geniusContractAddress = genius;
         geni = IGenius(genius);
-
-        oa = beneficiary;
+        oaGrantor = _oaGrantor;
+        oaBeneficiary = beneficiary;
     }
 
     /** @notice OA functions */
 
+    function setOABenficiary(address beneficiary) external {
+        require(msg.sender == oaGrantor, "Unauthorized");
+        oaBeneficiary = beneficiary;
+    }
+
     function endCollateral(address collateralToken) external {
-        require(msg.sender == oa, "Unauthorized");
+        require(msg.sender == oaGrantor, "Unauthorized");
         require(activeCollaterals[collateralToken], "Inactive");
 
         activeCollaterals[collateralToken] = false;
     }
 
     function resumeCollateral(address collateralToken) external {
-        require(msg.sender == oa, "Unauthorized");
+        require(msg.sender == oaGrantor, "Unauthorized");
         require(!activeCollaterals[collateralToken], "Inactive");
 
         activeCollaterals[collateralToken] = true;
@@ -107,7 +114,7 @@ contract StabilityPool {
         uint256 initRate,
         uint256 decimals
     ) external {
-        require(msg.sender == oa, "Unauthorized");
+        require(msg.sender == oaGrantor, "Unauthorized");
         require(!activeCollaterals[collateralToken], "Active");
 
         collateral[collateralToken] = Collateral({
@@ -206,7 +213,7 @@ contract StabilityPool {
             (col.latestIssueBidRate * PHI_ISSUE_PUMP) /
             PHI_PRECISION;
 
-        geni.mintDebtMiner(owner, newIssuedGenitos, promiseDays, rate);
+        geni.mintDebtMiner(msg.sender, newIssuedGenitos, promiseDays, rate);
 
         IERC20(collateralToken).safeTransferFrom(msg.sender, address(this), colAmount);
     }
@@ -235,7 +242,7 @@ contract StabilityPool {
         IERC20 icollateralToken = IERC20(collateralToken);
 
         icollateralToken.safeTransfer(msg.sender, toSender);
-        icollateralToken.safeTransfer(address(this), toBeneficiary);
+        icollateralToken.safeTransfer(oaBeneficiary, toBeneficiary);
 
         geni.burn(msg.sender, settlementAmount);
         col.settledGenitos -= settlementAmount;
@@ -291,7 +298,7 @@ contract StabilityPool {
         uint256 toSender = owed * 100 - ((PHI_ISSUE_PUMP * owed) / PHI_PRECISION);
 
         IERC20(collateralToken).safeTransfer(msg.sender, toSender);
-        IERC20(collateralToken).safeTransfer(oa, owed - toSender);
+        IERC20(collateralToken).safeTransfer(oaBeneficiary, owed - toSender);
 
         col.settledGenitos -= owed;
         col.completedGenitos -= miner.principal;
@@ -307,4 +314,15 @@ contract StabilityPool {
             col.settledGenitos = 0;
         }
     }
+
+    function newCollateralMiner(address owner, address token, uint256 minerIndex) external {
+        require(msg.sender == geniusContractAddress, "Unauthorized");
+
+        collateralMiner[owner][minerIndex] = token;
+    }
+
+    function getCollateralMiner(address owner, uint256 minerIndex) external returns (address) {
+        return collateralMiner[owner][minerIndex];
+    }
+
 }
