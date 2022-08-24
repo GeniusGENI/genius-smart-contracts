@@ -950,7 +950,7 @@ contract Genius is ERC20, Utilities {
             lemClaimDay: 0,
             policy: true,
             principal: principal,
-            promiseDays: promiseDays,
+            promiseDays: start == 1 ? promiseDays + 1 : promiseDays,
             startDay: start == 1 ? 0 : start,
             shareRate: calendar.getShareRate(),
             penaltyDelta: penaltyCounter,
