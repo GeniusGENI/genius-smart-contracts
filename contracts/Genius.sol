@@ -24,12 +24,12 @@ contract Genius is ERC20, Utilities {
     }
 
     function changeOaBeneficiary(address _oaBeneficiary) external {
-        require(msg.sender == oaGrantor, "1");
+        require(msg.sender == oaGrantor, "e::GENI::1");
         oaBeneficiary = _oaBeneficiary;
     }
 
     function changeOaGrantor(address oaBeneficiaryPrivaleged) external {
-        require(msg.sender == oaGrantor, "1");
+        require(msg.sender == oaGrantor, "e::GENI::1");
         oaGrantor = oaBeneficiaryPrivaleged;
     }
 
@@ -38,7 +38,7 @@ contract Genius is ERC20, Utilities {
      * @notice auction house must be set before auction functions are operable
      */
     function setTreasuryContract(address _treasury) external {
-        require(msg.sender == oaGrantor, "1");
+        require(msg.sender == oaGrantor, "e::GENI::1");
         treasuryAddress = _treasury;
     }
 
@@ -47,13 +47,13 @@ contract Genius is ERC20, Utilities {
      * @notice auction house must be set before auction functions are operable
      */
     function setAuctionContract(address _auction) external {
-        require(msg.sender == oaGrantor, "1");
+        require(msg.sender == oaGrantor, "e::GENI::1");
         auctionAddress = _auction;
         auctionHouse = IGeniusAuction(_auction);
     }
 
     function setCalendarContract(address _calendar) external {
-        require(msg.sender == oaGrantor, "1");
+        require(msg.sender == oaGrantor, "e::GENI::1");
         calendarAddress = _calendar;
         calendar = IGeniusCalendar(_calendar);
     }
@@ -63,14 +63,14 @@ contract Genius is ERC20, Utilities {
     }
 
     function handleAuctionOutBid(address owner, uint256 amount) external {
-        require(msg.sender == auctionAddress, "1");
+        require(msg.sender == auctionAddress, "e::GENI::1");
         _mint(owner, amount);
     }
 
     function handleAuctionPoolRemoval(address owner, uint256 minerIndex)
         external
     {
-        require(msg.sender == auctionAddress, "1");
+        require(msg.sender == auctionAddress, "e::GENI::1");
 
         minerStore[owner][minerIndex].auctioned = false;
     }
@@ -83,7 +83,7 @@ contract Genius is ERC20, Utilities {
         uint256 oaAmount,
         uint256 burnAmount
     ) external {
-        require(msg.sender == auctionAddress, "1");
+        require(msg.sender == auctionAddress, "e::GENI::1");
         Miner memory miner = minerStore[prevOwner][minerIndex];
         miner.auctioned = false;
         // push miner before transfer update to new user
@@ -201,7 +201,7 @@ contract Genius is ERC20, Utilities {
         uint256 minerIndex,
         bool benevolence
     ) public {
-        require(owner == msg.sender, "1");
+        require(owner == msg.sender, "e::GENI::1");
 
         Miner storage miner = minerStore[owner][minerIndex];
 
@@ -664,7 +664,7 @@ contract Genius is ERC20, Utilities {
     }
 
     function claimLostMintBonus() external {
-        require(msg.sender == oaGrantor, "1");
+        require(msg.sender == oaGrantor, "e::GENI::1");
         require(_currentGeniusDay() > 33, "Too Soon");
         _mint(oaBeneficiary, oaLegacyGeniusMintableBalance);
     }
@@ -822,9 +822,9 @@ contract Genius is ERC20, Utilities {
 
         require(
             promiseEndDay <= localCurrentGeniusDay,
-            "e:releaseShares:notEnoughDays"
+            "e::GENI::18"
         );
-        require(miner.lemClaimDay == 0, "e:releaseShares:lemClaimDay");
+        require(miner.lemClaimDay == 0, "e::GENI::17");
 
         //checking if/policy is true == advanced, if false then basic
         if (!miner.policy) {
@@ -1156,17 +1156,17 @@ contract Genius is ERC20, Utilities {
     }
 
     function mintSummaryReward(address _to, uint256 _amount) external {
-        require(msg.sender == calendarAddress, "UNAUTHORIZED");
+        require(msg.sender == calendarAddress, "e::GENI::1");
         _mint(_to, _amount);
     }
 
     function resetDailyPenalties() external {
-        require(msg.sender == calendarAddress, "UNAUTHORIZED");
+        require(msg.sender == calendarAddress, "e::GENI::1");
         dailyPenalties = 0;
     }
 
     function decreasePenaltyCounter() external {
-        require(msg.sender == calendarAddress, "UNAUTHORIZED");
+        require(msg.sender == calendarAddress, "e::GENI::1");
         penaltyCounter = (penaltyCounter * PHI_NPOW_1) / PHI_PRECISION;
     }
 }
