@@ -24,12 +24,12 @@ contract Genius is ERC20, Utilities {
     }
 
     function changeOaBeneficiary(address _oaBeneficiary) external {
-        require(msg.sender == oaGrantor, "Unathorized");
+        require(msg.sender == oaGrantor, "1");
         oaBeneficiary = _oaBeneficiary;
     }
 
     function changeOaGrantor(address oaBeneficiaryPrivaleged) external {
-        require(msg.sender == oaGrantor, "Unathorized");
+        require(msg.sender == oaGrantor, "1");
         oaGrantor = oaBeneficiaryPrivaleged;
     }
 
@@ -38,7 +38,7 @@ contract Genius is ERC20, Utilities {
      * @notice auction house must be set before auction functions are operable
      */
     function setTreasuryContract(address _treasury) external {
-        require(msg.sender == oaGrantor, "Unauthorized");
+        require(msg.sender == oaGrantor, "1");
         treasuryAddress = _treasury;
     }
 
@@ -47,13 +47,13 @@ contract Genius is ERC20, Utilities {
      * @notice auction house must be set before auction functions are operable
      */
     function setAuctionContract(address _auction) external {
-        require(msg.sender == oaGrantor, "Unauthorized");
+        require(msg.sender == oaGrantor, "1");
         auctionAddress = _auction;
         auctionHouse = IGeniusAuction(_auction);
     }
 
     function setCalendarContract(address _calendar) external {
-        require(msg.sender == oaGrantor, "Unauthorized");
+        require(msg.sender == oaGrantor, "1");
         calendarAddress = _calendar;
         calendar = IGeniusCalendar(_calendar);
     }
@@ -63,14 +63,14 @@ contract Genius is ERC20, Utilities {
     }
 
     function handleAuctionOutBid(address owner, uint256 amount) external {
-        require(msg.sender == auctionAddress, "Unauthorized");
+        require(msg.sender == auctionAddress, "1");
         _mint(owner, amount);
     }
 
     function handleAuctionPoolRemoval(address owner, uint256 minerIndex)
         external
     {
-        require(msg.sender == auctionAddress, "Unauthorized");
+        require(msg.sender == auctionAddress, "1");
 
         minerStore[owner][minerIndex].auctioned = false;
     }
@@ -83,7 +83,7 @@ contract Genius is ERC20, Utilities {
         uint256 oaAmount,
         uint256 burnAmount
     ) external {
-        require(msg.sender == auctionAddress, "Unauthorized");
+        require(msg.sender == auctionAddress, "1");
         Miner memory miner = minerStore[prevOwner][minerIndex];
         miner.auctioned = false;
         // push miner before transfer update to new user
@@ -141,7 +141,7 @@ contract Genius is ERC20, Utilities {
         uint256 amount,
         bytes32[] calldata merkleProof
     ) external {
-        require(canClaim(destination, amount, merkleProof), "Invalid Claim");
+        require(canClaim(destination, amount, merkleProof), "Invalid claim");
 
         claimed[destination] = true;
 
@@ -176,7 +176,7 @@ contract Genius is ERC20, Utilities {
     function burn(address owner, uint256 amount) external {
         require(
             msg.sender == treasuryAddress || msg.sender == auctionAddress,
-            "Unauthorized"
+            "1"
         );
         _burn(owner, amount);
         calendar.decreaseBurnedSupply(amount);
@@ -187,7 +187,7 @@ contract Genius is ERC20, Utilities {
         if (tokenAmount > 0) {
             require(
                 balanceOf(msg.sender) >= tokenAmount,
-                "e:insufficientbalance"
+                "14"
             );
             _burn(msg.sender, tokenAmount);
             calendar.increaseBurnedSupply(tokenAmount);
@@ -201,14 +201,14 @@ contract Genius is ERC20, Utilities {
         uint256 minerIndex,
         bool benevolence
     ) public {
-        require(owner == msg.sender, "Unauthorized");
+        require(owner == msg.sender, "1");
 
         Miner storage miner = minerStore[owner][minerIndex];
 
         uint256 promiseEndDay = miner.startDay + miner.promiseDays;
 
         uint256 currentGeniusDay = _currentGeniusDay();
-        require(currentGeniusDay > 0, "Too Soon");
+        require(currentGeniusDay > 0, "too soon");
 
         uint256 daysServed = promiseEndDay;
 
@@ -664,7 +664,7 @@ contract Genius is ERC20, Utilities {
     }
 
     function claimLostMintBonus() external {
-        require(msg.sender == oaGrantor, "Unauthorized");
+        require(msg.sender == oaGrantor, "1");
         require(_currentGeniusDay() > 33, "Too Soon");
         _mint(oaBeneficiary, oaLegacyGeniusMintableBalance);
     }
