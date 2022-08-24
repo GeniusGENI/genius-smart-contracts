@@ -69,6 +69,12 @@ interface IGeniusCalendar {
         address _summarizer
     ) external;
 
+    function local10daySummary(uint256 _summarizeLimit, address _summarizer) external;
+
+    function local100daySummary(uint256 _summarizeLimit, address _summarizer) external;
+
+    function local1000daySummary(uint256 _summarizeLimit, address _summarizer) external;
+
     function incAdvSharesNext(uint256 _amount) external;
 
     function incBasicSharesNext(uint256 _amount) external;
