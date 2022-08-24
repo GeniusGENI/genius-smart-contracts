@@ -210,12 +210,12 @@ contract Calendar {
      *
      */
     function _summarize10Days(uint256 periodsMax) internal {
-        require(geniusDay > 9, "geniusDay is less than 10");
+        require(geniusDay > 9, "e::GENI::20");
         uint256 geniusPeriod = geniusDay / 10;
 
         require(
             geniusPeriod > current10DayPeriod,
-            "most recent available period summarized"
+            "e::GENI::19"
         );
 
         uint256 leftPeriods = geniusPeriod - current10DayPeriod;
@@ -329,12 +329,12 @@ contract Calendar {
      *
      */
     function _summarize100Days(uint256 periodsMax) internal {
-        require(geniusDay > 99, "geniusDay is under 100");
+        require(geniusDay > 99, "e::GENI:21");
         uint256 period = geniusDay / 100;
 
         require(
             period > current100DayPeriod,
-            "most recent 100 period summarized"
+            "e::GENI::22"
         );
         uint256 leftPeriods = period - current100DayPeriod;
 
@@ -351,7 +351,7 @@ contract Calendar {
 
         require(
             current10DayPeriod >= (current100DayPeriod + iterCount) * 10,
-            "previous 10 day summaries not completed"
+            "e::GENI::23"
         );
 
         for (
@@ -380,12 +380,12 @@ contract Calendar {
      *
      */
     function _summarize1000Days(uint256 periodsMax) internal {
-        require(geniusDay > 999, "geniusDay is under 1000");
+        require(geniusDay > 999, "e::GENI::24");
         uint256 period = geniusDay / 1000;
 
         require(
             current1000DayPeriod < period,
-            "most recent 1000 period summarized"
+            "e::GENI::25"
         );
         uint256 leftPeriods = period - current1000DayPeriod;
 
@@ -402,7 +402,7 @@ contract Calendar {
 
         require(
             current100DayPeriod >= (current1000DayPeriod + iterCount) * 10,
-            "previous 100 day summaries not completed"
+            "e::GENI::26"
         );
 
         for (
@@ -554,12 +554,12 @@ contract Calendar {
     }
 
     function decreaseBurnedSupply(uint256 _amount) external {
-        require(msg.sender == address(genius), "UNAUTHORIZED");
+        require(msg.sender == address(genius), "e::GENI::1");
         burnedSupply -= _amount;
     }
 
     function increaseBurnedSupply(uint256 _amount) external {
-        require(msg.sender == address(genius), "UNAUTHORIZED");
+        require(msg.sender == address(genius), "e::GENI::1");
         burnedSupply += _amount;
     }
 
@@ -584,12 +584,12 @@ contract Calendar {
     }
 
     function decAdvShares(uint256 _amount) external {
-        require(msg.sender == address(genius), "UNAUTHORIZED");
+        require(msg.sender == address(genius), "e::GENI::1");
         advShares -= _amount;
     }
 
     function decBasicShares(uint256 _amount) external {
-        require(msg.sender == address(genius), "UNAUTHORIZED");
+        require(msg.sender == address(genius), "e::GENI::1");
         basicShares -= _amount;
     }
 
@@ -598,12 +598,12 @@ contract Calendar {
     }
 
     function incAdvSharesNext(uint256 _amount) public {
-        require(msg.sender == address(genius), "UNAUTHORIZED");
+        require(msg.sender == address(genius), "e::GENI::1");
         advSharesNext += _amount;
     }
 
     function incBasicSharesNext(uint256 _amount) public {
-        require(msg.sender == address(genius), "UNAUTHORIZED");
+        require(msg.sender == address(genius), "e::GENI::1");
         basicSharesNext += _amount;
     }
 
