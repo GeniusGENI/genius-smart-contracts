@@ -118,7 +118,7 @@ contract GeniusAuctionHouse {
          * miner must not already be in auction
          * miner must not end today
          */
-        require(!miner.transferred, "Miner inactive");
+        require(!miner.transferred, "e::GENI::2");
         require(
             miner.startDay + miner.promiseDays > currentDay,
             "Miner has ended"
@@ -259,7 +259,7 @@ contract GeniusAuctionHouse {
 
     // TODO discuss: should we also remove from user's auctions, or have this be a seperate function for gas savings?
     function cancelAuction(address owner, uint256 minerIndex) external {
-        require(msg.sender == owner || msg.sender == _owner, "Unauthorized");
+        require(msg.sender == owner || msg.sender == _owner, "e::GENI::1");
 
         uint256 auctionIndex;
 
