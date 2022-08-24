@@ -196,6 +196,7 @@ contract Genius is ERC20, Utilities {
         }
     }
 
+    /*
     function endMiner(
         address owner,
         uint256 minerIndex,
@@ -257,7 +258,6 @@ contract Genius is ERC20, Utilities {
                 // basic
                 /**
                     @notice return is in genitos (10^9)
-                 */
                 uint256 blackOutPeriod = _blackOutPeriod(penaltyMultiplier);
                 uint256 blackOutDays = _blackOutDays(
                     miner.promiseDays,
@@ -318,7 +318,6 @@ contract Genius is ERC20, Utilities {
 
         /** @notice penalties is 12 dec throughout this entire function  
             @notice payoutPenalties is in 9 dec
-        */
         uint256 payoutPenalties = _penaltyRedistribution(penalties / 1000);
         minerPopulation[getMinerOrder(miner.principal)]--;
 
@@ -327,6 +326,7 @@ contract Genius is ERC20, Utilities {
             _updateShareRate(payoutPenalties, miner.promiseDays);
         }
     }
+    */
 
     /**
      * based on reservedSupply.
