@@ -121,9 +121,9 @@ contract GeniusAuctionHouse {
         require(!miner.transferred, "e::GENI::2");
         require(
             miner.startDay + miner.promiseDays > currentDay,
-            "Miner has ended"
+            "e::GENI::9"
         );
-        require(!miner.auctioned, "Already auctioned");
+        require(!miner.auctioned, "e::GENI::3");
 
         // TODO math check
         uint256 firstBid = (miner.principal * PHI_NPOW_5) / PHI_PRECISION;
@@ -153,12 +153,12 @@ contract GeniusAuctionHouse {
         Auction storage auction = _auctionPool[auctionIndex];
         require(
             bid > auction.highestBid && bid >= auction.firstBid,
-            "Bid too low"
+            "e::GENI::4"
         );
 
         /** @notice non first bid */
         if (auction.end != 0) {
-            require(auction.end > block.timestamp, "Auction ended");
+            require(auction.end > block.timestamp, "e::GENI::10");
 
             _geniusContract.handleAuctionOutBid(
                 auction.highestBidder,
@@ -175,7 +175,7 @@ contract GeniusAuctionHouse {
             }
         /** @notice first bid */
         } else {
-            require(auction.owner != msg.sender, "Bid against self");
+            require(auction.owner != msg.sender, "e::GENI::6");
             IMiner.Miner memory miner = _geniusContract.getGeniusMiner(
                 owner,
                 auction.minerIndex
@@ -200,13 +200,13 @@ contract GeniusAuctionHouse {
         
         require(
             auction.end < block.timestamp && auction.end > 0,
-            "Invalid auction"
+            "e::GENI::5"
         );
         IMiner.Miner memory miner = _geniusContract.getGeniusMiner(
             owner,
             auction.minerIndex
         );
-        require(miner.auctioned, "Not auctioned");
+        require(miner.auctioned, "e::GENI::7");
 
         uint256 remainder = auction.highestBid - auction.firstBid;
 
