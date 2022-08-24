@@ -248,7 +248,7 @@ contract StabilityPool {
         col.settledGenitos -= settlementAmount;
     }
 
-    function completeGeniusDebt(
+    function clearGeniusDebt(
         address collateralToken,
         address minerOwner,
         uint256 minerIndex

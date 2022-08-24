@@ -43,6 +43,10 @@ interface IStabilityPool {
     
     function getCollateralMiner(address owner, uint256 minerIndex) external returns (CollateralMiner memory);
 
+    function clearGeniusDebt(address token, address owner, uint256 minerIndex) external;
+
+    function settleGeniusDebt(address token, uint256 amount) external;
+
 }
 
 interface IGeniusCalendar {
