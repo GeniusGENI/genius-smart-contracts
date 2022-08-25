@@ -154,7 +154,7 @@ contract StabilityPool {
                 col.dec) / PHI_PRECISION;
     }
 
-    function settleMentRate(address collateralToken) internal view returns (uint256) {
+    function settlementRate(address collateralToken) public view returns (uint256) {
         return _settlementRate(collateralToken);
     }
 
