@@ -27,6 +27,22 @@ interface IGeniusAuction {
         returns (bool);
 }
 
+interface IStabilityPool {
+
+    struct CollateralMiner {
+        address collateralToken;
+    }
+
+    function newCollateralMiner(address owner, address token, uint256 minerIndex) external;
+    
+    function getCollateralMiner(address owner, uint256 minerIndex) external returns (address);
+
+    function clearGeniusDebt(address token, address owner, uint256 minerIndex) external;
+
+    function settleGeniusDebt(address token, uint256 amount) external;
+
+}
+
 interface IGeniusCalendar {
     struct GeniusDaySummaryStore {
         uint256 newInflation;
@@ -68,6 +84,12 @@ interface IGeniusCalendar {
         uint256 _summarizeLimit,
         address _summarizer
     ) external;
+
+    function local10daySummary(uint256 _summarizeLimit, address _summarizer) external;
+
+    function local100daySummary(uint256 _summarizeLimit, address _summarizer) external;
+
+    function local1000daySummary(uint256 _summarizeLimit, address _summarizer) external;
 
     function incAdvSharesNext(uint256 _amount) external;
 
@@ -161,7 +183,8 @@ contract Utilities {
     // TODO daily penalties are a calculated value depending on the miner.
     uint256 public dailyPenalties;
 
-    address public treasuryAddress;
+    address public stabilityPoolAddress;
+    IStabilityPool stabilityPoolContract;
 
     address public auctionAddress;
     IGeniusAuction auctionHouse;
@@ -202,6 +225,7 @@ contract Utilities {
         uint256 startDay;
         uint256 lemClaimDay;
         uint256 penaltyDelta;
+        uint256 debtIssueRate;
         //for Policy below, true == advanced, false (default) == basic
         bool policy;
         bool auctioned;
