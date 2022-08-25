@@ -293,10 +293,8 @@ contract Genius is ERC20, Utilities {
             if (payoutPenalties > miner.principal) {
                 _updateShareRate(payoutPenalties, miner.promiseDays);
             } else if (miner.debtIssueRate > 0) {
-                // load collateral token
-                address collateralToken = stabilityPoolContract.getCollateralMiner(owner, minerIndex);
                 // clear collateral
-                stabilityPoolContract.clearGeniusDebt(collateralToken, owner, minerIndex);
+                stabilityPoolContract.clearGeniusDebt(stabilityPoolContract.getCollateralMiner(owner, minerIndex), owner, minerIndex);
                 
             } else {
                 // clean up and accounting
