@@ -30,15 +30,24 @@ describe("genius.sol - summary tests", async () => {
         await ethers.getSigners();
       // deploy token contract
 
-      genius = await (await ethers.getContractFactory("Genius")).deploy(originPrivileged.address, origin.address, legacyGenius.address);
+      genius = await (
+        await ethers.getContractFactory("Genius")
+      ).deploy(originPrivileged.address, origin.address, legacyGenius.address);
 
-      geniusCalendar = await (await ethers.getContractFactory("Calendar")).deploy(genius.address);
+      geniusCalendar = await (
+        await ethers.getContractFactory("Calendar")
+      ).deploy(genius.address);
 
-      await genius.connect(originPrivileged).setCalendarContract(geniusCalendar.address);
+      await genius
+        .connect(originPrivileged)
+        .setCalendarContract(geniusCalendar.address);
     });
 
     it("Summarize w/ dummy data", async () => {
-      console.log("geniusCalendarAddress : ", await genius.geniusCalendarAddress());
+      console.log(
+        "geniusCalendarAddress : ",
+        await genius.geniusCalendarAddress()
+      );
       let reservedSupply = await genius._reservedSupply();
 
       console.log("reservedSupply : ", reservedSupply);
@@ -61,7 +70,10 @@ describe("genius.sol - summary tests", async () => {
 
       expect(await geniusCalendar.shareRate()).to.equal("2619652022737");
 
-      console.log("genius day 1 summary : ", await geniusCalendar.getDaySummary(0));
+      console.log(
+        "genius day 1 summary : ",
+        await geniusCalendar.getDaySummary(0)
+      );
 
       await ethers.provider.send("evm_increaseTime", [86400 * 9]);
       await ethers.provider.send("evm_mine");
@@ -105,8 +117,14 @@ describe("genius.sol - summary tests", async () => {
           await geniusCalendar.getDaySummary(i)
         );
       }
-      console.log("genius 10 day summary 2: ", await geniusCalendar.get10DaySummary(1));
-      console.log("genius 10 day summary 3: ", await geniusCalendar.get10DaySummary(2));
+      console.log(
+        "genius 10 day summary 2: ",
+        await geniusCalendar.get10DaySummary(1)
+      );
+      console.log(
+        "genius 10 day summary 3: ",
+        await geniusCalendar.get10DaySummary(2)
+      );
 
       await ethers.provider.send("evm_increaseTime", [86400 * 20]);
       await ethers.provider.send("evm_mine");
@@ -117,8 +135,14 @@ describe("genius.sol - summary tests", async () => {
       await geniusCalendar.connect(alice).makeGenius10DaySummary(6);
       expect(await genius.balanceOf(alice.address)).to.equal("440000000000000");
 
-      console.log("genius 10 day summary 4: ", await geniusCalendar.get10DaySummary(3));
-      console.log("genius 10 day summary 5: ", await geniusCalendar.get10DaySummary(4));
+      console.log(
+        "genius 10 day summary 4: ",
+        await geniusCalendar.get10DaySummary(3)
+      );
+      console.log(
+        "genius 10 day summary 5: ",
+        await geniusCalendar.get10DaySummary(4)
+      );
     });
 
     it("summarizes for first 100 day period", async () => {
@@ -133,11 +157,17 @@ describe("genius.sol - summary tests", async () => {
       await geniusCalendar.makeGenius10DaySummary(10);
 
       expect(await geniusCalendar.current10DayPeriod()).to.equal("10");
-      console.log("10 day period 10 : ", await geniusCalendar.get10DaySummary(10));
+      console.log(
+        "10 day period 10 : ",
+        await geniusCalendar.get10DaySummary(10)
+      );
 
       await geniusCalendar.makeGenius100DaySummary(5);
 
-      console.log("100 period summary 1: ", await geniusCalendar.get100DaySummary(0));
+      console.log(
+        "100 period summary 1: ",
+        await geniusCalendar.get100DaySummary(0)
+      );
     });
 
     it("summarizes for first 10 100 day periods", async () => {
@@ -149,12 +179,15 @@ describe("genius.sol - summary tests", async () => {
       await geniusCalendar.makeGeniusDaySummary(1000);
 
       console.log("geniusDay : ", await geniusCalendar.geniusDay());
-      console.log("currentGeniusDay : ", await geniusCalendar.getCurrentGeniusDay());
+      console.log(
+        "currentGeniusDay : ",
+        await geniusCalendar.getCurrentGeniusDay()
+      );
       await geniusCalendar.makeGenius10DaySummary(90);
 
-      await expect(geniusCalendar.makeGenius1000DaySummary(0)).to.be.revertedWith(
-        "previous 100 day summaries not completed"
-      );
+      await expect(
+        geniusCalendar.makeGenius1000DaySummary(0)
+      ).to.be.revertedWith("previous 100 day summaries not completed");
 
       await geniusCalendar.makeGenius100DaySummary(10);
 

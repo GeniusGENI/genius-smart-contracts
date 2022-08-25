@@ -42,7 +42,11 @@ module.exports = {
   },
   networks: {
     hardhat: {
-      blockGasLimit: 352450000
+      blockGasLimit: 352450000,
+      allowUnlimitedContractSize: true
+      // forking: {
+      //   url: process.env.jsonRpcUrl
+      // },
     },
     ropsten: {
       url: ropsten,

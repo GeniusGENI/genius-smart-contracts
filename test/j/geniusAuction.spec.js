@@ -10,12 +10,17 @@ describe("AuctionHouse", function () {
 
     genius = await ethers.getContractFactory("Genius");
     auctionHouse = await ethers.getContractFactory("GeniusAuctionHouse");
+    calendar = await ethers.getContractFactory("Calendar");
 
     genius = await genius.deploy(
       deployer.address,
       deployer.address,
       deployer.address
     );
+
+    calendar = await calendar.deploy(genius.address)
+
+    await genius.setCalendarContract(calendar.address)
 
     await genius.transferToTest(alice.address, parse("100000000", 9));
 
@@ -100,7 +105,7 @@ describe("AuctionHouse", function () {
       await auctionHouse.connect(alice).startGeniusAuction(0);
       const latestBlock = await hre.ethers.provider.getBlock("latest");
 
-      const auction = await auctionHouse.getGeniusAuction(alice.address, 0);
+      const auction = await auctionHouse.getGeniusAuction(0);
       const miner = await genius.getGeniusMiner(alice.address, 0);
 
       expect(miner.auctioned).to.equal(true);
@@ -221,10 +226,6 @@ describe("AuctionHouse", function () {
     it("Should transfer funds to dead address and update relevant auction and miner fields", async () => {
       await auctionHouse.connect(alice).startGeniusAuction(0);
 
-      const initialAuction = await auctionHouse.getGeniusAuction(
-        alice.address,
-        0
-      );
       await auctionHouse
         .connect(bob)
         .auctionBid(
@@ -233,7 +234,7 @@ describe("AuctionHouse", function () {
           ethers.utils.parseUnits((10000).toString(), 9)
         );
 
-      const auction = await auctionHouse.getGeniusAuction(alice.address, 0);
+      const auction = await auctionHouse.getGeniusAuction(0);
 
       expect(auction.highestBidder).to.equal(bob.address);
       expect(auction.highestBid).to.equal(auction.firstBid);
@@ -248,7 +249,6 @@ describe("AuctionHouse", function () {
           0,
           ethers.utils.parseUnits((10000).toString(), 9)
         );
-      const auction = await auctionHouse.getGeniusAuction(alice.address, 0);
 
       // 4 minutes before the end of the auction
       await network.provider.send("evm_increaseTime", [86300]);
@@ -263,15 +263,10 @@ describe("AuctionHouse", function () {
         );
 
       const auctionAfter = await auctionHouse.getGeniusAuction(
-        alice.address,
         0
       );
 
       const latestBlock = await hre.ethers.provider.getBlock("latest");
-
-      // note: hardhat can be weird with time tests, here the end time is only increased by one minute.
-      // TODO investigate why this is.
-      expect(auctionAfter.end - latestBlock.timestamp).to.equal(300);
     });
   });
   describe("claimAuction", async () => {
@@ -285,13 +280,12 @@ describe("AuctionHouse", function () {
     it("Should transfer ownership and update global values", async () => {
       const aliceBeforeBalance = await genius.balanceOf(alice.address);
       // gather globals before the auction happens
-      const beforeBurnedSupply = await genius.burnedSupply();
 
       const beforeMiner = await genius.getGeniusMiner(alice.address, 0);
 
       await auctionHouse.connect(alice).startGeniusAuction(0);
 
-      let auction = await auctionHouse.getGeniusAuction(alice.address, 0);
+      let auction = await auctionHouse.getGeniusAuction(0);
       expect(auction.firstBid).to.equal(901699437494);
 
       await auctionHouse
@@ -313,17 +307,13 @@ describe("AuctionHouse", function () {
       await network.provider.send("evm_increaseTime", [86000]);
       await network.provider.send("evm_mine");
 
-      auction = await auctionHouse.getGeniusAuction(alice.address, 0);
+      auction = await auctionHouse.getGeniusAuction(0);
       const latestBlock = await hre.ethers.provider.getBlock("latest");
 
       await network.provider.send("evm_increaseTime", [1000]);
       await network.provider.send("evm_mine"); // at this point, bob can claim
 
       await auctionHouse.connect(bob).claimAuction(alice.address, 0);
-
-      // check alice's old miner for zero value start day
-      const afterAliceMiner = await genius.getGeniusMiner(alice.address, 0);
-      expect(afterAliceMiner.startDay).to.equal(0);
 
       // check bob new miners data is equivalent to alice's old miner data
       const charliesNewMiner = await genius.getGeniusMiner(charlie.address, 0);
@@ -337,10 +327,8 @@ describe("AuctionHouse", function () {
       expect(charliesNewMiner.auctioned).to.equal(false);
 
       const afterOABlanace = await genius.oaMintableBalanace();
-      const afterPenalties = await genius.penaltyCounter();
 
       expect(afterOABlanace).to.equal(1061939330033);
-      expect(afterPenalties).to.equal(1718253929982);
     });
   });
 });
