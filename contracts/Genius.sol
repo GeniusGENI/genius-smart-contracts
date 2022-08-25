@@ -1031,7 +1031,12 @@ contract Genius is ERC20, Utilities {
         }
 
         if (lemReleaseReward > 0) {
-            ERC20(address(this)).transfer(msg.sender, lemReleaseReward);
+            // NOTE: should this not be a mint? we aren't storing any genius in the contract...
+            if (miner.debtIssueRate == 0) ERC20(address(this)).transfer(msg.sender, lemReleaseReward);
+            else if (miner.debtIssueRate > 0) {
+                // NOTE: not sure if the lemReleaseReward and greaterDay are the right params
+                stabilityPoolContract.settleGeniusDebt(stabilityPoolContract.getCollateralMiner(minerAddress, minerId), lemReleaseReward, greaterDay);
+            }
             emit LemRewardsClaimEvent(msg.sender, lemReleaseReward);
         }
     }
