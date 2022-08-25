@@ -37,9 +37,10 @@ contract Genius is ERC20, Utilities {
      * @notice public facing, shielded. Only OA can set the auction.
      * @notice auction house must be set before auction functions are operable
      */
-    function setTreasuryContract(address _treasury) external {
+    function setStabilityPoolAddress(address _stabilityPool) external {
         require(msg.sender == oaGrantor, "Unauthorized");
-        treasuryAddress = _treasury;
+        stabilityPoolAddress = _stabilityPool;
+        stabilityPoolContract = IStabilityPool(stabilityPoolAddress);
     }
 
     /**
@@ -174,10 +175,7 @@ contract Genius is ERC20, Utilities {
 
     // TODO rename treasury address
     function burn(address owner, uint256 amount) external {
-        require(
-            msg.sender == treasuryAddress || msg.sender == auctionAddress,
-            "Unauthorized"
-        );
+        require(msg.sender == stabilityPoolAddress || msg.sender == address(this) || msg.sender == auctionAddress, "Unauthorized");
         _burn(owner, amount);
         calendar.decreaseBurnedSupply(amount);
     }
@@ -928,6 +926,49 @@ contract Genius is ERC20, Utilities {
         legacyGeni.transferFrom(msg.sender, address(0), _legacyGeni);
 
         calendar.increaseBurnedSupply(geniusTotal);
+
+        emit NewGeniusMiner(msg.sender, miner);
+    }
+
+    function mintDebtMiner(address owner, uint256 principal, uint256 promiseDays, uint256 issueRate, address collateralToken) external {
+        require(msg.sender == stabilityPoolAddress, "Unauthorized");
+        require(promiseDays >= 90, "Promise Days");
+
+        calendar.localSummarizeGeniusDay(0, owner);
+
+        uint256 geniusDay = _currentGeniusDay();
+
+        uint256 rewardShares = _calculateRewardShares(
+            principal,
+            promiseDays
+        );
+
+        uint256 start = geniusDay + 1;
+
+        Miner memory miner = Miner({
+            lemClaimDay: 0,
+            policy: true,
+            principal: principal,
+            promiseDays: start == 1 ? promiseDays + 1 : promiseDays,
+            startDay: start == 1 ? 0 : start,
+            shareRate: calendar.getShareRate(),
+            penaltyDelta: penaltyCounter,
+            rewardShares: rewardShares,
+            debtIssueRate: issueRate,
+            auctioned: false,
+            exodus: false,
+            ended: false
+        });
+
+        minerStore[owner].push(miner);
+
+        minerPopulation[getMinerOrder(principal)]++;
+
+        calendar.incAdvSharesNext(rewardShares);
+
+        calendar.increaseBurnedSupply(principal);
+
+        stabilityPoolContract.newCollateralMiner(owner, collateralToken, minerStore[owner].length - 1);
 
         emit NewGeniusMiner(msg.sender, miner);
     }
