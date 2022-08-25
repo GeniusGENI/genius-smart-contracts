@@ -53,10 +53,13 @@ contract StabilityPool {
     address public oaBeneficiary;
 
     /** CONSTANTS */
-    uint256 public constant PHI_ISSUE_PUMP = 1173984996705328499513278000;
-    uint256 public constant PHI_DAILY_DECAY = 90169943749474241022934171;
-    uint256 public constant PHI_SETTLEMENT_FEE = 1846967448267348537935309369;
 
+    // PHI^(1/3)
+    uint256 public constant PHI_ISSUE_PUMP = 1173984996705328499513278000;
+    // PHI^-5
+    uint256 public constant PHI_DAILY_DECAY = 90169943749474241022934171;
+    // PHI^1.275
+    uint256 public constant PHI_SETTLEMENT_FEE = 1846967448267348537935309369;
     uint256 public constant PHI_NPOW_3 = 236067977499789696409173668;
     uint256 public constant PHI_NPOW_2 = 381966011250105151795413165;
 
@@ -218,7 +221,7 @@ contract StabilityPool {
         IERC20(collateralToken).safeTransferFrom(msg.sender, address(this), colAmount);
     }
 
-    function settleGeniusDebt(address collateralToken, uint256 amount) public {
+    function settleGeniusDebt(address collateralToken, uint256 amount, uint256 _settlementFeeDays) public {
         require(activeCollaterals[collateralToken], "Inactive");
 
         Collateral storage col = collateral[collateralToken];
@@ -227,22 +230,23 @@ contract StabilityPool {
             ? amount
             : unsettledDebt;
 
+        // _settlementFeeDays could potentially be zero...
+        uint256 settlementFee = _settlementFeeDays <= 359 ? PHI_SETTLEMENT_FEE / 100 : (PHI_SETTLEMENT_FEE * _settlementFeeDays / 180) / 100;
+
         uint256 rate = _settlementRate(collateralToken);
 
         uint256 colAmount = settlementAmount * rate * col.dec / 10**9;
 
+        uint256 toBeneficiary = colAmount * settlementFee / PHI_PRECISION;
+
         // TODO check math
         // toSender = colAmount * (1 - PHI^1.275/100) <--equivalence-->  toSender = colAmount * 100 - PHI^1.275 * colAmount
-        uint256 toSender = colAmount *
-            100 -
-            ((PHI_SETTLEMENT_FEE * colAmount) / PHI_PRECISION);
+        uint256 toSender = colAmount - toBeneficiary;
             
-        uint256 toBeneficiary = colAmount - toSender;
+        IERC20 IToken = IERC20(collateralToken);
 
-        IERC20 icollateralToken = IERC20(collateralToken);
-
-        icollateralToken.safeTransfer(msg.sender, toSender);
-        icollateralToken.safeTransfer(oaBeneficiary, toBeneficiary);
+        IToken.safeTransfer(msg.sender, toSender);
+        IToken.safeTransfer(oaBeneficiary, toBeneficiary);
 
         geni.burn(msg.sender, settlementAmount);
         col.settledGenitos -= settlementAmount;
@@ -297,8 +301,10 @@ contract StabilityPool {
         // toSender = colAmount * (1 - PHI/100) <--equivalence-->  toSender = colAmount * 100 - PHI * colAmount
         uint256 toSender = owed * 100 - ((PHI_ISSUE_PUMP * owed) / PHI_PRECISION);
 
-        IERC20(collateralToken).safeTransfer(msg.sender, toSender);
-        IERC20(collateralToken).safeTransfer(oaBeneficiary, owed - toSender);
+        IERC20 IToken = IERC20(collateralToken);
+
+        IToken.safeTransfer(msg.sender, toSender);
+        IToken.safeTransfer(oaBeneficiary, owed - toSender);
 
         col.settledGenitos -= owed;
         col.completedGenitos -= miner.principal;
