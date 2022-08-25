@@ -7,7 +7,7 @@ import "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
 
 interface IGenius {
-    function reservedSupply() external returns (uint256);
+    function _reservedSupply() external returns (uint256);
 
     function mintDebtMiner(
         address owner,
