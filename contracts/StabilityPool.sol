@@ -159,7 +159,7 @@ contract StabilityPool {
     }
 
     function _settlementRate(address token) internal view returns (uint256) {
-        require(activeCollaterals[token], "Inactive");
+        require(activeCollaterals[token], "e::GENI::12");
 
         Collateral memory col = collateral[token];
 
@@ -174,7 +174,7 @@ contract StabilityPool {
         uint256 amount,
         uint256 promiseDays
     ) external {
-        require(activeCollaterals[token], "Inactive");
+        require(activeCollaterals[token], "e::GENI:12");
 
         uint256 rSupply = geni._reservedSupply();
 
@@ -229,7 +229,7 @@ contract StabilityPool {
     }
 
     function settleGeniusDebt(address token, uint256 amount) public {
-        require(activeCollaterals[token], "Inactive");
+        require(activeCollaterals[token], "e::GENI::12");
 
         Collateral storage col = collateral[token];
         uint256 unsettledDebt = col.issuedGenitos - col.settledGenitos;
@@ -276,7 +276,7 @@ contract StabilityPool {
 
         daysServed = daysServed - miner.startDay;
 
-        require(daysServed >= miner.promiseDays, "Error::EEM");
+        require(daysServed >= miner.promiseDays, "e::GENI::33");
 
         Collateral storage col = collateral[token];
 
