@@ -274,11 +274,11 @@ contract GeniusAuctionHouse {
         require(
             _auctionPool[auctionIndex].minerIndex == minerIndex &&
                 _auctionPool[auctionIndex].owner == owner,
-            "Not Found"
+            "e::GENI::8"
         );
 
         // require auction has no bids
-        require(_auctionPool[auctionIndex].highestBid == 0, "Auction Active");
+        require(_auctionPool[auctionIndex].highestBid == 0, "e::GENI::11");
 
         _geniusContract.handleAuctionPoolRemoval(owner, minerIndex);
         _auctionPool[auctionIndex] = _auctionPool[_auctionPool.length - 1];
