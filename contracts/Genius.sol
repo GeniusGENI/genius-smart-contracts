@@ -141,7 +141,7 @@ contract Genius is ERC20, Utilities {
         uint256 amount,
         bytes32[] calldata merkleProof
     ) external {
-        require(canClaim(destination, amount, merkleProof), "Invalid claim");
+        require(canClaim(destination, amount, merkleProof), "e::GENI::13");
 
         claimed[destination] = true;
 
@@ -604,10 +604,10 @@ contract Genius is ERC20, Utilities {
         bool _miningPolicy,
         uint256 _promiseDays
     ) public {
-        require(_geniPrincipal > 0, "Not Enough GENI");
-        require(_promiseDays <= 4444 && _promiseDays > 0, "Max Promise Days");
+        require(_geniPrincipal > 0, "e::GENI::27");
+        require(_promiseDays <= 4444 && _promiseDays > 0, "e::GENI:28");
 
-        if (_miningPolicy && _promiseDays < 90) revert("Too Few Days");
+        if (_miningPolicy && _promiseDays < 90) revert("e::GENI::29");
 
         calendar.localSummarizeGeniusDay(0, msg.sender);
 
@@ -665,7 +665,7 @@ contract Genius is ERC20, Utilities {
 
     function claimLostMintBonus() external {
         require(msg.sender == oaGrantor, "e::GENI::1");
-        require(_currentGeniusDay() > 33, "Too Soon");
+        require(_currentGeniusDay() > 33, "e::GENI::15");
         _mint(oaBeneficiary, oaLegacyGeniusMintableBalance);
     }
 
@@ -766,7 +766,7 @@ contract Genius is ERC20, Utilities {
         @dev creates a new genius miner with legacy tokens
      */
     function mintGeniusMiner(uint256 _legacyGeni, uint256 _promiseDays) public {
-        require(_promiseDays >= 90, "Not enough promise days");
+        require(_promiseDays >= 90, "e::GENI::30");
         require(_legacyGeni > 0, "Not enough legacy Genius");
 
         calendar.localSummarizeGeniusDay(0, msg.sender);
@@ -902,7 +902,7 @@ contract Genius is ERC20, Utilities {
         require(
             (miner.policy && localCurrentGeniusDay >= promiseEndDay + 275) ||
                 (!miner.policy && localCurrentGeniusDay >= promiseEndDay + 440),
-            "e:shutdownMiner:notenoughdays"
+            "e::GENI::32"
         );
 
         uint256 minerDailyLateFee;
