@@ -487,7 +487,7 @@ contract Genius is ERC20, Utilities {
         return payout > 0 ? uint256(payout / 1000) : 0;
     }
 
-    // TODO: check
+    // TODO: check math
     function _updateShareRate(uint256 payout, uint256 promiseDays)
         internal
         returns (uint256 shareRate)

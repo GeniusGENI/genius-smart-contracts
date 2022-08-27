@@ -59,7 +59,7 @@ contract StabilityPool {
     // PHI^-5
     uint256 public constant PHI_DAILY_DECAY = 90169943749474241022934171;
     // PHI^1.275
-    uint256 public constant PHI_SETTLEMENT_FEE = 1846967448267348537935309369;
+    uint256 public constant PHI_SETTLEMENT_PERC_FEE = 1846967448267348537935309369;
     uint256 public constant PHI_NPOW_3 = 236067977499789696409173668;
     uint256 public constant PHI_NPOW_2 = 381966011250105151795413165;
 
@@ -93,7 +93,7 @@ contract StabilityPool {
 
     /** @notice OA functions */
 
-    function setOABenficiary(address beneficiary) external {
+    function setOaBenficiary(address beneficiary) external {
         require(msg.sender == oaGrantor, "Unauthorized");
         oaBeneficiary = beneficiary;
     }
@@ -172,6 +172,9 @@ contract StabilityPool {
             (((col.issuedGenitos - col.settledGenitos) * col.dec) / 10**9));
     }
 
+    /**
+        @param amount = geniusDebtAmount
+     */
     function issueGeniusDebt(
         address collateralToken,
         uint256 amount,
@@ -194,7 +197,7 @@ contract StabilityPool {
 
         uint256 maxSystemDebt = rSupply * PHI_NPOW_3 / PHI_PRECISION;
 
-        require(maxSystemDebt > totalUnsettledDebt, "Too Much Debt");
+        require(maxSystemDebt > totalUnsettledDebt, "Request smaller amount");
 
         uint256 availableDebt = maxSystemDebt -
             totalUnsettledDebt;
@@ -231,7 +234,7 @@ contract StabilityPool {
             : unsettledDebt;
 
         // _settlementFeeDays could potentially be zero...
-        uint256 settlementFee = _settlementFeeDays <= 359 ? PHI_SETTLEMENT_FEE / 100 : (PHI_SETTLEMENT_FEE * _settlementFeeDays / 180) / 100;
+        uint256 settlementFee = _settlementFeeDays <= 359 ? PHI_SETTLEMENT_PERC_FEE / 100 : (PHI_SETTLEMENT_PERC_FEE * _settlementFeeDays / 180) / 100;
 
         uint256 rate = _settlementRate(collateralToken);
 
