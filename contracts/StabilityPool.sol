@@ -13,7 +13,8 @@ interface IGenius {
         address owner,
         uint256 principal,
         uint256 promiseDays,
-        uint256 issueRate
+        uint256 issueRate,
+        address collateralToken
     ) external returns (uint256);
 
     function burn(address owner, uint256 amount) external;
@@ -182,8 +183,7 @@ contract StabilityPool {
     ) external {
         require(activeCollaterals[collateralToken], "Inactive");
 
-        uint256 rSupply = geni._reservedSupply();
-        uint256 maxTxDebt =  rSupply * PHI_NPOW_2 / (100 * PHI_PRECISION);
+        uint256 maxTxDebt =  geni._reservedSupply() * PHI_NPOW_2 / (100 * PHI_PRECISION);
         // maxiumum transaction debt
         require(amount <= maxTxDebt);
 
@@ -195,7 +195,7 @@ contract StabilityPool {
             if (activeCollaterals[collateralPool[i]]) totalUnsettledDebt += c.issuedGenitos - c.settledGenitos;
         }
 
-        uint256 maxSystemDebt = rSupply * PHI_NPOW_3 / PHI_PRECISION;
+        uint256 maxSystemDebt = geni._reservedSupply() * PHI_NPOW_3 / PHI_PRECISION;
 
         require(maxSystemDebt > totalUnsettledDebt, "Request smaller amount");
 
@@ -212,16 +212,14 @@ contract StabilityPool {
 
         uint256 rate = _issueRate(collateralToken);
 
-        uint256 colAmount = newIssuedGenitos * rate * col.dec / 10**9;
-
         col.issuedGenitos += newIssuedGenitos;
         col.latestIssueBidRate =
             (col.latestIssueBidRate * PHI_ISSUE_PUMP) /
             PHI_PRECISION;
 
-        geni.mintDebtMiner(msg.sender, newIssuedGenitos, promiseDays, rate);
+        geni.mintDebtMiner(msg.sender, newIssuedGenitos, promiseDays, rate, collateralToken);
 
-        IERC20(collateralToken).safeTransferFrom(msg.sender, address(this), colAmount);
+        IERC20(collateralToken).safeTransferFrom(msg.sender, address(this), newIssuedGenitos * rate * col.dec / 10**9);
     }
 
     function settleGeniusDebt(address collateralToken, uint256 amount, uint256 _settlementFeeDays) public {
