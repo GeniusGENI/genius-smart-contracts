@@ -328,7 +328,7 @@ contract StabilityPool {
         collateralMiner[owner][minerIndex] = token;
     }
 
-    function getCollateralMiner(address owner, uint256 minerIndex) external view returns (address) {
+    function getMinerColAddress(address owner, uint256 minerIndex) external view returns (address) {
         return collateralMiner[owner][minerIndex];
     }
 
