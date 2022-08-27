@@ -5,6 +5,7 @@
 pragma solidity ^0.8.4;
 
 import "@openzeppelin/contracts/token/ERC20/IERC20.sol";
+import "hardhat/console.sol";
 
 interface IGenius is IERC20 {
     function mintSummaryReward(address _to, uint256 _amount) external;
@@ -464,60 +465,76 @@ contract Calendar {
         summary = genius1000DaySummaryStore[period];
     }
 
-    function geniusSummarySnapshot(uint256 startIndex, uint256 endIndex)
+    function geniusSummarySnapshot(uint256 startIndex, uint256 endIndex, uint256 length)
         external
         view
-        returns (GeniusDaySummaryStore[] memory summaries)
+        returns (GeniusDaySummaryStore[] memory)
     {
         uint256 j = 0;
-        for (uint256 i = startIndex; i <= endIndex; i++) {
+        GeniusDaySummaryStore[] memory summaries = new GeniusDaySummaryStore[](length);
+
+        for (uint256 i = startIndex; i < endIndex; i++) {
             summaries[j] = geniusDaySummaryStore[i];
             j += 1;
         }
+
+        return summaries;
     }
 
-    function genius10DaySummarySnapshot(uint256 startIndex, uint256 endIndex)
+    function genius10DaySummarySnapshot(uint256 startIndex, uint256 endIndex, uint256 length)
         external
         view
-        returns (Genius10DaySummaryStore[] memory summaries)
+        returns (Genius10DaySummaryStore[] memory)
     {
         uint256 j = 0;
-        for (uint256 i = startIndex; i <= endIndex; i++) {
+        Genius10DaySummaryStore[] memory summaries = new Genius10DaySummaryStore[](length);
+
+        for (uint256 i = startIndex; i < endIndex; i++) {
             summaries[j] = genius10DaySummaryStore[i];
             j += 1;
         }
+
+        return summaries;
     }
 
     /** @notice PUBLIC
         @param startIndex start day for summary data 
         @param endIndex end day for summary data
      */
-    function genius100DaySummarySnapshot(uint256 startIndex, uint256 endIndex)
+    function genius100DaySummarySnapshot(uint256 startIndex, uint256 endIndex, uint256 length)
         external
         view
-        returns (Genius100DaySummaryStore[] memory summaries)
+        returns (Genius100DaySummaryStore[] memory)
     {
         uint256 j = 0;
-        for (uint256 i = startIndex; i <= endIndex; i++) {
+        Genius100DaySummaryStore[] memory summaries = new Genius100DaySummaryStore[](length);
+
+        for (uint256 i = startIndex; i < endIndex; i++) {
             summaries[j] = genius100DaySummaryStore[i];
             j += 1;
         }
+
+        return summaries;
     }
 
     /** @notice PUBLIC
         @param startIndex start day for summary data 
         @param endIndex end day for summary data
      */
-    function genius1000DaySummarySnapshot(uint256 startIndex, uint256 endIndex)
+    function genius1000DaySummarySnapshot(uint256 startIndex, uint256 endIndex, uint256 length)
         external
         view
-        returns (Genius1000DaySummaryStore[] memory summaries)
+        returns (Genius1000DaySummaryStore[] memory)
     {
         uint256 j = 0;
-        for (uint256 i = startIndex; i <= endIndex; i++) {
+        Genius1000DaySummaryStore[] memory summaries = new Genius1000DaySummaryStore[](length);
+
+        for (uint256 i = startIndex; i < endIndex; i++) {
             summaries[j] = genius1000DaySummaryStore[i];
             j += 1;
         }
+
+        return summaries;
     }
 
     /** @notice PUBLIC
