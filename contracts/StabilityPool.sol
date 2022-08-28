@@ -15,7 +15,7 @@ interface IGenius {
         uint256 promiseDays,
         uint256 issueRate,
         address collateralToken
-    ) external returns (uint256);
+    ) external;
 
     function burn(address owner, uint256 amount) external;
 
