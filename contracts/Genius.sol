@@ -900,7 +900,15 @@ contract Genius is ERC20, Utilities {
         }
 
         if (lemReleaseReward > 0) {
-            ERC20(address(this)).transfer(msg.sender, lemReleaseReward);
+              if(miner.policy) {
+                advLockedSupply = advLockedSupply >= lemReleaseReward ? advLockedSupply - lemReleaseReward : 0;
+            } else {
+                basicLockedSupply = basicLockedSupply >= lemReleaseReward ? basicLockedSupply - lemReleaseReward : 0;
+            if (miner.debtIssueRate == 0) _mint(msg.sender, lemReleaseReward);
+            else if (miner.debtIssueRate > 0) {
+                // NOTE: not sure if the lemReleaseReward and greaterDay are the right params
+                stabilityPoolContract.settleGeniusDebt(stabilityPoolContract.getCollateralMiner(minerAddress, minerId), lemReleaseReward, greaterDay);
+            }
             emit LemRewardsClaimEvent(msg.sender, lemReleaseReward);
         }
     }
