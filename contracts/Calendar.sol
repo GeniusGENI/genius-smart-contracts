@@ -5,7 +5,6 @@
 pragma solidity ^0.8.4;
 
 import "@openzeppelin/contracts/token/ERC20/IERC20.sol";
-import "hardhat/console.sol";
 
 interface IGenius is IERC20 {
     function mintSummaryReward(address _to, uint256 _amount) external;
