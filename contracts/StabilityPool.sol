@@ -50,7 +50,7 @@ contract StabilityPool {
     address public immutable geniusContractAddress;
 
     // NOTE: same oa grantor as the genius contract
-    address public immutable oaGrantor;
+    address public oaGrantor;
     address public oaBeneficiary;
 
     /** CONSTANTS */
@@ -95,8 +95,13 @@ contract StabilityPool {
     /** @notice OA functions */
 
     function setOaBenficiary(address beneficiary) external {
-        require(msg.sender == oaGrantor, "Unauthorized");
+        require(msg.sender == geniusContractAddress, "Unauthorized");
         oaBeneficiary = beneficiary;
+    }
+
+    function setOaGrantor(address grantor) external {
+        require(msg.sender == geniusContractAddress, "Unauthorized");
+        oaGrantor = grantor;
     }
 
     function endCollateral(address collateralToken) external {

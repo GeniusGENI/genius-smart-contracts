@@ -41,6 +41,9 @@ interface IStabilityPool {
 
     function settleGeniusDebt(address token, uint256 amount, uint256 settlementFeeDays) external;
 
+    function setOaGrantor(address grantor) external;
+
+    function setOaBeneficiary(address beneficiary) external;
 }
 
 interface IGeniusCalendar {
