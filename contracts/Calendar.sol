@@ -464,15 +464,15 @@ contract Calendar {
         summary = genius1000DaySummaryStore[period];
     }
 
-    function geniusSummarySnapshot(uint256 startIndex, uint256 endIndex, uint256 length)
+    function geniusSummarySnapshot(uint256 startIndex, uint256 endIndex)
         external
         view
         returns (GeniusDaySummaryStore[] memory)
     {
         uint256 j = 0;
-        GeniusDaySummaryStore[] memory summaries = new GeniusDaySummaryStore[](length);
+        GeniusDaySummaryStore[] memory summaries = new GeniusDaySummaryStore[](endIndex - startIndex);
 
-        for (uint256 i = startIndex; i < endIndex; i++) {
+        for (uint256 i = startIndex; i <= endIndex; i++) {
             summaries[j] = geniusDaySummaryStore[i];
             j += 1;
         }
@@ -480,15 +480,15 @@ contract Calendar {
         return summaries;
     }
 
-    function genius10DaySummarySnapshot(uint256 startIndex, uint256 endIndex, uint256 length)
+    function genius10DaySummarySnapshot(uint256 startIndex, uint256 endIndex)
         external
         view
         returns (Genius10DaySummaryStore[] memory)
     {
         uint256 j = 0;
-        Genius10DaySummaryStore[] memory summaries = new Genius10DaySummaryStore[](length);
+        Genius10DaySummaryStore[] memory summaries = new Genius10DaySummaryStore[](endIndex - startIndex);
 
-        for (uint256 i = startIndex; i < endIndex; i++) {
+        for (uint256 i = startIndex; i <= endIndex; i++) {
             summaries[j] = genius10DaySummaryStore[i];
             j += 1;
         }
@@ -500,15 +500,15 @@ contract Calendar {
         @param startIndex start day for summary data 
         @param endIndex end day for summary data
      */
-    function genius100DaySummarySnapshot(uint256 startIndex, uint256 endIndex, uint256 length)
+    function genius100DaySummarySnapshot(uint256 startIndex, uint256 endIndex)
         external
         view
         returns (Genius100DaySummaryStore[] memory)
     {
         uint256 j = 0;
-        Genius100DaySummaryStore[] memory summaries = new Genius100DaySummaryStore[](length);
+        Genius100DaySummaryStore[] memory summaries = new Genius100DaySummaryStore[](endIndex - startIndex);
 
-        for (uint256 i = startIndex; i < endIndex; i++) {
+        for (uint256 i = startIndex; i <= endIndex; i++) {
             summaries[j] = genius100DaySummaryStore[i];
             j += 1;
         }
@@ -520,15 +520,15 @@ contract Calendar {
         @param startIndex start day for summary data 
         @param endIndex end day for summary data
      */
-    function genius1000DaySummarySnapshot(uint256 startIndex, uint256 endIndex, uint256 length)
+    function genius1000DaySummarySnapshot(uint256 startIndex, uint256 endIndex)
         external
         view
         returns (Genius1000DaySummaryStore[] memory)
     {
         uint256 j = 0;
-        Genius1000DaySummaryStore[] memory summaries = new Genius1000DaySummaryStore[](length);
+        Genius1000DaySummaryStore[] memory summaries = new Genius1000DaySummaryStore[](endIndex - startIndex);
 
-        for (uint256 i = startIndex; i < endIndex; i++) {
+        for (uint256 i = startIndex; i <= endIndex; i++) {
             summaries[j] = genius1000DaySummaryStore[i];
             j += 1;
         }
