@@ -467,25 +467,33 @@ contract Calendar {
     function geniusSummarySnapshot(uint256 startIndex, uint256 endIndex)
         external
         view
-        returns (GeniusDaySummaryStore[] memory summaries)
+        returns (GeniusDaySummaryStore[] memory)
     {
         uint256 j = 0;
+        GeniusDaySummaryStore[] memory summaries = new GeniusDaySummaryStore[](endIndex - startIndex + 1);
+
         for (uint256 i = startIndex; i <= endIndex; i++) {
             summaries[j] = geniusDaySummaryStore[i];
             j += 1;
         }
+
+        return summaries;
     }
 
     function genius10DaySummarySnapshot(uint256 startIndex, uint256 endIndex)
         external
         view
-        returns (Genius10DaySummaryStore[] memory summaries)
+        returns (Genius10DaySummaryStore[] memory)
     {
         uint256 j = 0;
+        Genius10DaySummaryStore[] memory summaries = new Genius10DaySummaryStore[](endIndex - startIndex + 1);
+
         for (uint256 i = startIndex; i <= endIndex; i++) {
             summaries[j] = genius10DaySummaryStore[i];
             j += 1;
         }
+
+        return summaries;
     }
 
     /** @notice PUBLIC
@@ -495,13 +503,17 @@ contract Calendar {
     function genius100DaySummarySnapshot(uint256 startIndex, uint256 endIndex)
         external
         view
-        returns (Genius100DaySummaryStore[] memory summaries)
+        returns (Genius100DaySummaryStore[] memory)
     {
         uint256 j = 0;
+        Genius100DaySummaryStore[] memory summaries = new Genius100DaySummaryStore[](endIndex - startIndex + 1);
+
         for (uint256 i = startIndex; i <= endIndex; i++) {
             summaries[j] = genius100DaySummaryStore[i];
             j += 1;
         }
+
+        return summaries;
     }
 
     /** @notice PUBLIC
@@ -511,13 +523,17 @@ contract Calendar {
     function genius1000DaySummarySnapshot(uint256 startIndex, uint256 endIndex)
         external
         view
-        returns (Genius1000DaySummaryStore[] memory summaries)
+        returns (Genius1000DaySummaryStore[] memory)
     {
         uint256 j = 0;
+        Genius1000DaySummaryStore[] memory summaries = new Genius1000DaySummaryStore[](endIndex - startIndex + 1);
+
         for (uint256 i = startIndex; i <= endIndex; i++) {
             summaries[j] = genius1000DaySummaryStore[i];
             j += 1;
         }
+
+        return summaries;
     }
 
     /** @notice PUBLIC
