@@ -121,19 +121,6 @@ contract Genius is ERC20, Utilities {
         return totalSupply() + calendar.getBurnedSupply();
     }
 
-    function _penaltyRedistribution(uint256 amount)
-        internal
-        returns (uint256 earnedPenalties)
-    {
-        earnedPenalties = (amount * PHI_PRECISION) / PHI;
-        dailyPenalties += earnedPenalties;
-        uint256 amountToBurn = (amount * PHI_NPOW_3) / PHI_PRECISION;
-        uint256 totalAmountSub = earnedPenalties + amountToBurn;
-        if (amount > totalAmountSub)
-            _mint(oaBeneficiary, amount - totalAmountSub);
-        calendar.decreaseBurnedSupply(amount - earnedPenalties - amountToBurn);
-    }
-
     function _penaltyRedistribution(uint256 principal, uint256 rewards, bool policy) internal {
         if (policy) {
             advLockedSupply -= principal;
