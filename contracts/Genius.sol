@@ -193,7 +193,6 @@ contract Genius is ERC20, Utilities {
                 "e:insufficientbalance"
             );
             _burn(msg.sender, tokenAmount);
-            advLockedSupply -= tokenAmount;
             calendar.increaseBurnedSupply(tokenAmount);
         } else {
             endMiner(msg.sender, minerId, true);
@@ -325,8 +324,8 @@ contract Genius is ERC20, Utilities {
         */
         uint256 penaltiesPrecision = penalties;
         uint256 payoutPenalties = _penaltyRedistribution(penaltiesPrecision, miner.policy);
-        if (miner.policy) advLockedSupply = advLockedSupply >= penaltiesPrecision ? advLockedSupply - penaltiesPrecision : 0;
-        else basicLockedSupply = basicLockedSupply >= penaltiesPrecision ? basicLockedSupply - penaltiesPrecision : 0;
+        if (miner.policy) advLockedSupply =  advLockedSupply - penaltiesPrecision;
+        else basicLockedSupply = basicLockedSupply - penaltiesPrecision;
         calendar.increaseBurnedSupply(penaltiesPrecision);
         minerPopulation[getMinerOrder(miner.principal)]--;
 
