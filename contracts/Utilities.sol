@@ -156,6 +156,8 @@ contract Utilities {
     /* ~ Variables ~ */
 
     uint256 public penaltyCounter;
+    uint256 public advLockedSupply;
+    uint256 public basicLockedSupply;
     //this is the mapping to store miner principals order of magnitudes and their population
     mapping(uint256 => uint256) public minerPopulation;
     // TODO daily penalties are a calculated value depending on the miner.
