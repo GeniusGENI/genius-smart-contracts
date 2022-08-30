@@ -225,7 +225,7 @@ contract Utilities {
 
     /* ~ EVENTS STRUCTS ~ */
     event Claim(address indexed claimant, uint256 amount);
-    event ClaimPost720(
+    event ClaimPost180(
         address indexed benefactor,
         address indexed claimant,
         uint256 amount

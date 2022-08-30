@@ -148,16 +148,18 @@ contract Genius is ERC20, Utilities {
 
         claimed[destination] = true;
 
-        if (_currentGeniusDay() <= 720 || destination == msg.sender) {
+        if (_currentGeniusDay() <= 180 || destination == msg.sender) {
             ERC20(address(this)).transfer(destination, amount);
             emit Claim(destination, amount);
             return;
         }
 
+        // the msg.sender will receive 10 GENI, and the remainder goes to the
+        // lazy owner of the claim :)
         ERC20(address(this)).transfer(msg.sender, 100000000000);
         ERC20(address(this)).transfer(destination, amount - 100000000000);
 
-        emit ClaimPost720(msg.sender, destination, amount);
+        emit ClaimPost180(msg.sender, destination, amount);
     }
 
     /**
