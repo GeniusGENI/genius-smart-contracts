@@ -470,7 +470,7 @@ contract Calendar {
         returns (GeniusDaySummaryStore[] memory)
     {
         uint256 j = 0;
-        GeniusDaySummaryStore[] memory summaries = new GeniusDaySummaryStore[](endIndex - startIndex);
+        GeniusDaySummaryStore[] memory summaries = new GeniusDaySummaryStore[](endIndex - startIndex + 1);
 
         for (uint256 i = startIndex; i <= endIndex; i++) {
             summaries[j] = geniusDaySummaryStore[i];
@@ -486,7 +486,7 @@ contract Calendar {
         returns (Genius10DaySummaryStore[] memory)
     {
         uint256 j = 0;
-        Genius10DaySummaryStore[] memory summaries = new Genius10DaySummaryStore[](endIndex - startIndex);
+        Genius10DaySummaryStore[] memory summaries = new Genius10DaySummaryStore[](endIndex - startIndex + 1);
 
         for (uint256 i = startIndex; i <= endIndex; i++) {
             summaries[j] = genius10DaySummaryStore[i];
@@ -506,7 +506,7 @@ contract Calendar {
         returns (Genius100DaySummaryStore[] memory)
     {
         uint256 j = 0;
-        Genius100DaySummaryStore[] memory summaries = new Genius100DaySummaryStore[](endIndex - startIndex);
+        Genius100DaySummaryStore[] memory summaries = new Genius100DaySummaryStore[](endIndex - startIndex + 1);
 
         for (uint256 i = startIndex; i <= endIndex; i++) {
             summaries[j] = genius100DaySummaryStore[i];
@@ -526,7 +526,7 @@ contract Calendar {
         returns (Genius1000DaySummaryStore[] memory)
     {
         uint256 j = 0;
-        Genius1000DaySummaryStore[] memory summaries = new Genius1000DaySummaryStore[](endIndex - startIndex);
+        Genius1000DaySummaryStore[] memory summaries = new Genius1000DaySummaryStore[](endIndex - startIndex + 1);
 
         for (uint256 i = startIndex; i <= endIndex; i++) {
             summaries[j] = genius1000DaySummaryStore[i];
