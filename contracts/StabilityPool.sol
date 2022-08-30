@@ -195,9 +195,8 @@ contract StabilityPool {
 
         uint256 rSupply = geni._reservedSupply();
 
-        uint256 maxTxDebt =  rSupply * PHI_NPOW_2 / (100 * PHI_PRECISION);
         // maxiumum transaction debt
-        require(geniusDebtAmount <= maxTxDebt);
+        require(geniusDebtAmount <= _maxTxDebt(rSupply));
 
         Collateral storage col = collateral[collateralToken];
 
@@ -216,9 +215,9 @@ contract StabilityPool {
             ? availableDebt
             : geniusDebtAmount;
 
-        newIssuedGenitos = newIssuedGenitos <= maxTxDebt
+        newIssuedGenitos = newIssuedGenitos <= _maxTxDebt(rSupply)
             ? newIssuedGenitos
-            : maxTxDebt;
+            : _maxTxDebt(rSupply);
 
         uint256 rate = _issueRate(collateralToken);
 
@@ -344,7 +343,7 @@ contract StabilityPool {
 
     /** Public functions */
 
-    function _getAvailableDebt(uint256 reservedSupply) internal view returns(uint256) {
+    function _availableDebtTotal(uint256 reservedSupply) internal view returns(uint256) {
 
         uint256 totalUnsettledDebt;
         for (uint256 i; i < collateralPool.length; i++) {
@@ -355,8 +354,17 @@ contract StabilityPool {
         return (reservedSupply * PHI_NPOW_3 / PHI_PRECISION) - totalUnsettledDebt;
     }
 
-    function getAvailableDebt(uint256 reservedSupply) external view returns(uint256) {
-        return _getAvailableDebt(reservedSupply);
+    function availableDebtTotal(uint256 reservedSupply) external view returns(uint256) {
+        return _availableDebtTotal(reservedSupply);
+    }
+
+    function availableDebtPerCollateralToken(address token) external view returns(uint256) {
+        if (activeCollaterals[token]) {
+            Collateral memory c = collateral[token];
+            return c.issuedGenitos - c.settledGenitos;
+        } else {
+            return 0;
+        }
     }
 
     function _maxSystemDebt(uint256 reservedSupply) internal view returns(uint256) {
