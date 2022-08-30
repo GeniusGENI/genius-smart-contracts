@@ -85,6 +85,9 @@ contract StabilityPool {
         uint256 latestIssueBidRate;
     }
 
+    // NOTE: REMOVE FOR PRODUCTION
+    bool BETA_MODE = true;
+
     constructor(address genius, address _oaGrantor, address beneficiary) {
         geniusContractAddress = genius;
         geni = IGenius(genius);
@@ -146,13 +149,18 @@ contract StabilityPool {
         return _issueRate(collateralToken);
     }
 
+    // TODO REMOVE TEST LOGIC FOR PRODUCTION
     function _issueRate(address collateralToken) internal view returns (uint256 val) {
         require(activeCollaterals[collateralToken], "Inactive");
 
         Collateral memory col = collateral[collateralToken];
 
-        uint256 daysSinceLastIssue = (block.timestamp - col.lastIssuance) /
-            1 days;
+        uint256 daysSinceLastIssue;
+        if(BETA_MODE) {
+            daysSinceLastIssue = (block.timestamp - col.lastIssuance) / 1 minutes;
+        } else {
+            daysSinceLastIssue = (block.timestamp - col.lastIssuance) / 1 days;
+        }
 
         if (daysSinceLastIssue == 0) return (0);
 
@@ -178,19 +186,18 @@ contract StabilityPool {
             (((col.issuedGenitos - col.settledGenitos) * col.dec) / 10**9));
     }
 
-    /**
-        @param amount = geniusDebtAmount
-     */
     function issueGeniusDebt(
         address collateralToken,
-        uint256 amount,
+        uint256 geniusDebtAmount,
         uint256 promiseDays
     ) external {
         require(activeCollaterals[collateralToken], "Inactive");
 
-        uint256 maxTxDebt =  geni._reservedSupply() * PHI_NPOW_2 / (100 * PHI_PRECISION);
+        uint256 rSupply = geni._reservedSupply();
+
+        uint256 maxTxDebt =  rSupply * PHI_NPOW_2 / (100 * PHI_PRECISION);
         // maxiumum transaction debt
-        require(amount <= maxTxDebt);
+        require(geniusDebtAmount <= maxTxDebt);
 
         Collateral storage col = collateral[collateralToken];
 
@@ -200,16 +207,14 @@ contract StabilityPool {
             if (activeCollaterals[collateralPool[i]]) totalUnsettledDebt += c.issuedGenitos - c.settledGenitos;
         }
 
-        uint256 maxSystemDebt = geni._reservedSupply() * PHI_NPOW_3 / PHI_PRECISION;
+        require(_maxSystemDebt(rSupply) > totalUnsettledDebt, "Request smaller amount");
 
-        require(maxSystemDebt > totalUnsettledDebt, "Request smaller amount");
-
-        uint256 availableDebt = maxSystemDebt -
+        uint256 availableDebt = _maxSystemDebt(rSupply) -
             totalUnsettledDebt;
 
-        uint256 newIssuedGenitos = availableDebt <= amount
+        uint256 newIssuedGenitos = availableDebt <= geniusDebtAmount
             ? availableDebt
-            : amount;
+            : geniusDebtAmount;
 
         newIssuedGenitos = newIssuedGenitos <= maxTxDebt
             ? newIssuedGenitos
@@ -335,6 +340,40 @@ contract StabilityPool {
 
     function getMinerColAddress(address owner, uint256 minerIndex) external view returns (address) {
         return collateralMiner[owner][minerIndex];
+    }
+
+    /** Public functions */
+
+    function _getAvailableDebt(uint256 reservedSupply) internal view returns(uint256) {
+
+        uint256 totalUnsettledDebt;
+        for (uint256 i; i < collateralPool.length; i++) {
+            Collateral memory c = collateral[collateralPool[i]];
+            if (activeCollaterals[collateralPool[i]]) totalUnsettledDebt += c.issuedGenitos - c.settledGenitos;
+        }
+
+        return (reservedSupply * PHI_NPOW_3 / PHI_PRECISION) - totalUnsettledDebt;
+    }
+
+    function getAvailableDebt(uint256 reservedSupply) external view returns(uint256) {
+        return _getAvailableDebt(reservedSupply);
+    }
+
+    function _maxSystemDebt(uint256 reservedSupply) internal view returns(uint256) {
+        return reservedSupply * PHI_NPOW_3 / PHI_PRECISION;
+
+    }
+
+    function maxSystemDebt(uint256 reservedSupply) external view returns (uint256) {
+        return _maxSystemDebt(reservedSupply);
+    }
+
+    function _maxTxDebt(uint256 reservedSupply) internal view returns(uint256) {
+        return reservedSupply * PHI_NPOW_2 / (100 * PHI_PRECISION);
+    }
+
+    function maxTxDebt(uint256 reservedSupply) external view returns(uint256) {
+        return _maxTxDebt(reservedSupply);
     }
 
 }
