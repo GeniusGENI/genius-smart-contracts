@@ -865,29 +865,7 @@ contract Genius is ERC20, Utilities {
             calendar.decAdvShares(miner.rewardShares);
         }
 
-        uint256 minerDailyLateFee;
-
-        if (!miner.policy) {
-            uint256 ceil = (miner.principal * PHI) / 7 / 100;
-            uint256 smaller = ceil <= (miner.principal * PHI_PRECISION)
-                ? ceil
-                : miner.principal * PHI_PRECISION;
-            minerDailyLateFee = smaller / PHI_PRECISION;
-        } else {
-            uint256 ceil = (miner.principal * PHI_POW_2) / 7 / 100;
-            uint256 smaller = ceil <= (miner.principal * PHI_PRECISION)
-                ? ceil
-                : miner.principal * PHI_PRECISION;
-            minerDailyLateFee = smaller / PHI_PRECISION;
-        }
-
-        uint256 greaterDay = localCurrentGeniusDay >= (promiseEndDay + 7)
-            ? localCurrentGeniusDay - (promiseEndDay + 7)
-            : 0;
-        uint256 lemReleaseReward = miner.principal <=
-            (greaterDay * minerDailyLateFee)
-            ? miner.principal
-            : (greaterDay * minerDailyLateFee);
+        uint256 lemReleaseReward = _lateEndPenalties(miner.principal, miner.policy, localCurrentGeniusDay, promiseEndDay);
 
         calendar.localSummarizeGeniusDay(0, msg.sender);
 
@@ -901,9 +879,9 @@ contract Genius is ERC20, Utilities {
 
         if (lemReleaseReward > 0) {
             if (miner.policy) {
-                advLockedSupply = advLockedSupply >= lemReleaseReward ? advLockedSupply - lemReleaseReward : 0;
+                advLockedSupply -= lemReleaseReward;
             } else {
-                basicLockedSupply = basicLockedSupply >= lemReleaseReward ? basicLockedSupply - lemReleaseReward : 0;
+                basicLockedSupply -= lemReleaseReward;
             }
             if (miner.debtIssueRate == 0) {
                 _mint(msg.sender, lemReleaseReward);
