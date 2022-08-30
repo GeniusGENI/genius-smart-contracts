@@ -323,7 +323,7 @@ contract Genius is ERC20, Utilities {
         /** @notice penalties is 12 dec throughout this entire function  
             @notice payoutPenalties is in 9 dec
         */
-        uint256 penaltiesPrecision = penalties / 1000;
+        uint256 penaltiesPrecision = penalties;
         uint256 payoutPenalties = _penaltyRedistribution(penaltiesPrecision, miner.policy);
         if (miner.policy) advLockedSupply = advLockedSupply >= penaltiesPrecision ? advLockedSupply - penaltiesPrecision : 0;
         else basicLockedSupply = basicLockedSupply >= penaltiesPrecision ? basicLockedSupply - penaltiesPrecision : 0;
@@ -878,9 +878,9 @@ contract Genius is ERC20, Utilities {
         if (lemReleaseReward > 0) {
             ERC20(address(this)).transfer(msg.sender, lemReleaseReward);
             if(miner.policy) {
-                advLockedSupply = advLockedSupply >= lemReleaseReward ? advLockedSupply - lemReleaseReward : 0;
+                advLockedSupply -= lemReleaseReward;
             } else {
-                basicLockedSupply = basicLockedSupply >= lemReleaseReward ? basicLockedSupply - lemReleaseReward : 0;
+                basicLockedSupply -= lemReleaseReward;
             }
             emit LemRewardsClaimEvent(msg.sender, lemReleaseReward);
         }
