@@ -900,17 +900,19 @@ contract Genius is ERC20, Utilities {
         }
 
         if (lemReleaseReward > 0) {
-              if(miner.policy) {
+            if (miner.policy) {
                 advLockedSupply = advLockedSupply >= lemReleaseReward ? advLockedSupply - lemReleaseReward : 0;
             } else {
                 basicLockedSupply = basicLockedSupply >= lemReleaseReward ? basicLockedSupply - lemReleaseReward : 0;
-            if (miner.debtIssueRate == 0) _mint(msg.sender, lemReleaseReward);
-            else if (miner.debtIssueRate > 0) {
+            }
+            if (miner.debtIssueRate == 0) {
+                _mint(msg.sender, lemReleaseReward);
+            } else if (miner.debtIssueRate > 0) {
                 // NOTE: not sure if the lemReleaseReward and greaterDay are the right params
                 stabilityPoolContract.settleGeniusDebt(stabilityPoolContract.getCollateralMiner(minerAddress, minerId), lemReleaseReward, greaterDay);
             }
             emit LemRewardsClaimEvent(msg.sender, lemReleaseReward);
-        }
+            }
     }
 
     // TODO make inline
@@ -925,9 +927,9 @@ contract Genius is ERC20, Utilities {
     //     return valueToReturn;
     // }
 
-    // function ceil(uint256 a, uint256 m) public returns (uint256) {
-    //     return ((a + m - 1) / m) * m;
-    // }
+    function ceil(uint256 a, uint256 m) internal pure returns (uint256) {
+        return ((a + m - 1) / m) * m;
+    }
 
     // function floor(uint256 a, uint256 m) public returns (uint256) {
     //     return ((a - m + 1) / m) * m;
