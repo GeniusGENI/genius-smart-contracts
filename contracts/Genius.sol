@@ -193,7 +193,7 @@ contract Genius is ERC20, Utilities {
                 "e:insufficientbalance"
             );
             _burn(msg.sender, tokenAmount);
-            advLockedSupply = advLockedSupply >= tokenAmount ? advLockedSupply - tokenAmount : 0;
+            advLockedSupply -= tokenAmount;
             calendar.increaseBurnedSupply(tokenAmount);
         } else {
             endMiner(msg.sender, minerId, true);
@@ -496,7 +496,7 @@ contract Genius is ERC20, Utilities {
 
         uint256 m = max > 0 ? uint256(max) * minerLateFee : 0;
 
-        return principal > m ? m * 1000 : principal * 1000;
+        return principal > m ? m : principal;
     }
 
     function _blackOutDays(uint256 promiseDays, uint256 blackOutPeriod)
