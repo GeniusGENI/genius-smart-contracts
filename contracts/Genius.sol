@@ -911,17 +911,13 @@ contract Genius is ERC20, Utilities {
             // settlement principal is equal to lemReleaseReward
             // settlement fee days is equal to lateDayCount
 
-            //NOTE: Checking collatoral miner, not sure if the check is correct.
-            if (miner.debtIssueRate == 0) {
-                _mint(msg.sender, lemReleaseReward);
-            } else if (miner.debtIssueRate > 0) {
+            if (miner.debtIssueRate > 0) {
                 stabilityPoolContract.settleGeniusDebt(colToken, lemReleaseReward, lateDayCount);
+            } else {
+                _mint(msg.sender, lemReleaseReward);
             }
             emit LemRewardsClaimEvent(msg.sender, lemReleaseReward);
         }
-        // NOTE: Additional security checks( From Dai )
-        // 1. It might be vulnerabile under reentrancy attack, as it interacts with Auction and Stability Pool.
-        // 2. Every one can call this function with no restriction and they may get rewarded as long as miner conditions are satisfied, even if they are not related to the miner.
     }
 
     // TODO make inline
