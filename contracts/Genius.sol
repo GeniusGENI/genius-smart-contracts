@@ -66,6 +66,7 @@ contract Genius is ERC20, Utilities {
         require(msg.sender == auctionAddress, "Unauthorized");
         // NOTE: do we need to do any extra supply accounting here now?
         _mint(owner, amount * 9999 / 10000);
+        calendar.decreaseBurnedSupply(amount * 9999 / 10000);
     }
 
     function handleAuctionPoolRemoval(address owner, uint256 minerIndex)
