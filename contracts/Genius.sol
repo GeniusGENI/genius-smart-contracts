@@ -453,28 +453,20 @@ contract Genius is ERC20, Utilities {
         uint256 promiseEndDay
     ) internal pure returns (uint256) {
         uint256 minerLateFee;
-
+        uint ceil;
         if (!policy) {
             // ciel -> ((a + m - 1) / m) * m
-            uint256 ciel = ((principal * PHI * 100) / (7 * PHI_PRECISION));
-            ciel =
-                ((ciel + GENIUS_PRECISION) - GENIUS_PRECISION) *
-                GENIUS_PRECISION;
-            minerLateFee = principal > ciel ? ciel : principal;
+            ceil = _ceiling((principal * PHI * 100) / (7 * PHI_PRECISION), 1);
         } else {
-            uint256 ciel = ((principal * PHI_POW_2 * 100) /
-                (7 * PHI_PRECISION));
-            ciel =
-                ((ciel + GENIUS_PRECISION) - GENIUS_PRECISION) *
-                GENIUS_PRECISION;
-            minerLateFee = principal > ciel ? ciel : principal;
+            ceil = _ceiling((principal * PHI_POW_2 * 100) / (7 * PHI_PRECISION), 1);
         }
+        minerLateFee = _min(principal, ceil);
 
         int256 max = int256((currentDay - promiseEndDay - 7));
 
         uint256 m = max > 0 ? uint256(max) * minerLateFee : 0;
 
-        return principal > m ? m * 1000 : principal * 1000;
+        return _min(principal, m) * 1000;
     }
 
     function _blackOutDays(uint256 promiseDays, uint256 blackOutPeriod)
@@ -948,9 +940,11 @@ contract Genius is ERC20, Utilities {
         //return ((a + m - 1) / m) * m;
         return (a / m + (a % m == 0 ? 0 : 1)) * m;
     }
+
     function _min(uint256 a, uint256 b) internal pure returns (uint256) {
         return a < b ? a : b;
     }
+
     function _max(uint256 a, uint256 b) internal pure returns (uint256) {
         return a > b ? a : b;
     }
