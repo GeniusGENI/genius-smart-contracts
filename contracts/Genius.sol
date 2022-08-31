@@ -895,70 +895,14 @@ contract Genius is ERC20, Utilities {
 
     //Begin shutdownMiner function
     function shutdownMiner(address minerAddress, uint256 minerId) public {
-        uint256 localCurrentGeniusDay = _currentGeniusDay();
-        Miner memory miner = minerStore[minerAddress][minerId];
+        Miner storage miner = minerStore[minerAddress][minerId];
+        require(!miner.ended, "miner already ended");
+        uint256 currentGeniusDay = _currentGeniusDay();
         uint256 promiseEndDay = miner.startDay + miner.promiseDays;
+        uint256 firstDayLate = miner.startDay + miner.promiseDays + 7;
+        uint256 forcedShutdownDay = miner.policy ? firstDayLate + 268 : firstDayLate + 433;
+        require(currentGeniusDay >= forcedShutdownDay, "not enough days");
 
-        require(
-            (miner.policy && localCurrentGeniusDay >= promiseEndDay + 275) ||
-                (!miner.policy && localCurrentGeniusDay >= promiseEndDay + 440),
-            "e:shutdownMiner:notenoughdays"
-        );
-
-        uint256 minerDailyLateFee;
-
-        if (!miner.policy) {
-            uint256 ceil = (miner.principal * PHI) / 7 / 100;
-            uint256 smaller = ceil <= (miner.principal * PHI_PRECISION)
-                ? ceil
-                : miner.principal * PHI_PRECISION;
-            minerDailyLateFee = smaller / PHI_PRECISION;
-        } else {
-            uint256 ceil = (miner.principal * PHI_POW_2) / 7 / 100;
-            uint256 smaller = ceil <= (miner.principal * PHI_PRECISION)
-                ? ceil
-                : miner.principal * PHI_PRECISION;
-            minerDailyLateFee = smaller / PHI_PRECISION;
-        }
-
-        if (miner.lemClaimDay > 0) {
-            uint256 lemRewardsClaimed;
-
-            if (miner.lemClaimDay > promiseEndDay + 7) {
-                //TODO this should be promiseEndDay + 7
-                lemRewardsClaimed =
-                    (miner.lemClaimDay - (promiseEndDay + 7)) *
-                    minerDailyLateFee;
-            }
-
-            uint256 minerPps = calendar.minerTotalPps(
-                miner.startDay,
-                promiseEndDay - 1,
-                miner.policy
-            );
-
-            uint256 remainingLateFees = miner.principal +
-                (minerPps * miner.rewardShares) -
-                lemRewardsClaimed;
-            uint256 executorRewards = (remainingLateFees * PHI_NPOW_3) /
-                PHI_PRECISION;
-
-            ERC20(address(this)).transfer(msg.sender, executorRewards);
-
-            _penaltyRedistribution(remainingLateFees - executorRewards);
-
-            minerStore[minerAddress][minerId].ended = true;
-            minerPopulation[getMinerOrder(miner.principal)]--;
-
-            emit ShutdownExecutorReward(minerId, msg.sender, executorRewards);
-        } else {
-            if (!miner.policy) {
-                calendar.decBasicShares(miner.rewardShares);
-            } else {
-                calendar.decAdvShares(miner.rewardShares);
-            }
-            minerStore[minerAddress][minerId].ended = true;
-        }
     }
 
     /** @notice PUBLIC
