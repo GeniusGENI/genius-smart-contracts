@@ -885,9 +885,9 @@ contract Genius is ERC20, Utilities {
     //     return valueToReturn;
     // }
 
-    // function ceil(uint256 a, uint256 m) public returns (uint256) {
-    //     return ((a + m - 1) / m) * m;
-    // }
+    function ceil(uint256 a, uint256 m) internal pure returns (uint256) { 
+        return (a / m + (a % m == 0 ? 0 : 1)) * m; 
+    }
 
     // function floor(uint256 a, uint256 m) public returns (uint256) {
     //     return ((a - m + 1) / m) * m;
@@ -902,9 +902,13 @@ contract Genius is ERC20, Utilities {
         uint256 firstDayLate = miner.startDay + miner.promiseDays + 7;
         uint256 forcedShutdownDay = miner.policy ? firstDayLate + 268 : firstDayLate + 433;
         require(currentGeniusDay >= forcedShutdownDay, "not enough days");
+        miner.ended = true;
+        if(miner.lemClaimDay > 0) {
+            
+        }
 
     }
-
+ 
     /** @notice PUBLIC
         @return currentDay human readable
         @return lastSummarizedDay
