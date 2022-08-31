@@ -194,22 +194,38 @@ contract Genius is ERC20, Utilities {
         }
     }
 
+    function _checkEndMinerRequirements(address owner, Miner memory miner, uint256 currentDay, uint256 servedDays) internal view {
+        require(owner == msg.sender, "Unauthorized");
+        require(!miner.ended, "Miner Ended");
+        require(!miner.exodus, "Exodus Miner");
+        require(servedDays > 0, "Served Days");
+        if (miner.debtIssueRate > 0) {
+            /** This is a debt miner */
+            require(servedDays == miner.promiseDays, "Served Days Debt");
+        }
+        if (miner.policy) {
+            /** This is an advanced miner */
+            if (servedDays < miner.promiseDays) require(servedDays >= 180, "Served Days Debt");
+        }
+        if (miner.debtIssueRate > 0 || miner.policy) require(currentDay < miner.startDay + miner.promiseDays + 275, "Promise Days Debt");
+
+    }
+
     function endMiner(
         address owner,
         uint256 minerIndex,
         bool benevolence
     ) public {
-        require(owner == msg.sender, "Unauthorized");
-
         Miner storage miner = minerStore[owner][minerIndex];
 
         uint256 promiseEndDay = miner.startDay + miner.promiseDays;
         uint256 currentGeniusDay = _currentGeniusDay();
         uint256 servedDays = (currentGeniusDay < promiseEndDay ? currentGeniusDay : promiseEndDay) - miner.startDay;
+
+        _checkEndMinerRequirements(owner, miner, currentGeniusDay, servedDays);
+
         uint256 lastServedDay = miner.startDay + servedDays - 1;
         uint256 lastSummarizedDay = calendar.getGeniusDay();
-
-        require(servedDays > 0, "Served Days");
 
         if (!(lastServedDay < lastSummarizedDay)) {
             uint256 daysNeeded = lastServedDay - lastSummarizedDay + 1;
@@ -234,18 +250,7 @@ contract Genius is ERC20, Utilities {
 
         uint256 rewardShares = minerPps * miner.rewardShares;
 
-        if (miner.debtIssueRate > 0 || miner.policy) require(currentGeniusDay < miner.startDay + miner.promiseDays + 275, "Promise Days Debt");
-
-        if (miner.debtIssueRate > 0) {
-            /** This is a debt miner */
-            require(servedDays == miner.promiseDays, "Served Days Debt");
-        }
-        if (miner.policy) {
-            /** This is an advanced miner */
-            if (servedDays < miner.promiseDays) require(servedDays >= 180, "Served Days Debt");
-        }
-
-        else {
+        if (!miner.policy) {
             /** This is a basic miner */
             uint256 blackOutPeriod = _blackOutPeriod(penaltyMultiplier);
             uint256 blackOutDays = _blackOutDays(
@@ -256,19 +261,32 @@ contract Genius is ERC20, Utilities {
             require(servedDays == miner.promiseDays || (blackOutDays <= servedDays && servedDays < (miner.promiseDays - blackOutDays)), "Blackout");
             require(currentGeniusDay < miner.startDay + miner.promiseDays + 440, "Shutdown Miner");
         }
+
         // EEM or LEM penalties
         uint256 penalties;
+
         if (servedDays < miner.promiseDays) {
+            _increasePenaltyCounter(miner.principal);
+            uint256 EEMRewardFees;
+            uint256 EEMPrincipalFee;
+
             // Early End Miner (EEM)
             if (miner.policy) {
-                penalties = _calculateAdvancedPenalties(
+                EEMPrincipalFee = _calculateAdvancedPenalties(
                     penaltyMultiplier,
                     miner.promiseDays,
                     servedDays,
                     rewardShares
                 );
+
+                EEMPrincipalFee = EEMPrincipalFee <= miner.principal ? EEMPrincipalFee : miner.principal;
+
+                if (EEMPrincipalFee < rewardShares) {
+                    EEMRewardFees  = EEMPrincipalFee <= rewardShares ? EEMPrincipalFee : rewardShares;
+                }
+
             } else {
-                penalties = _calculateBasicPenalties(
+                EEMPrincipalFee = _calculateBasicPenalties(
                     rewardShares,
                     miner.promiseDays,
                     servedDays
