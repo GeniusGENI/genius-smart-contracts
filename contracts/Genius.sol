@@ -847,50 +847,89 @@ contract Genius is ERC20, Utilities {
     }
 
     //  shares function
-    function releaseShares(address minerAddress, uint256 minerId) public {
-        uint256 localCurrentGeniusDay = _currentGeniusDay();
+    function releaseShares(uint256 minerId, address minerAddress) public {
+        // Require: Miner Ended is False
         Miner memory miner = minerStore[minerAddress][minerId];
-        uint256 promiseEndDay = miner.startDay + miner.promiseDays;
-
         require(
-            promiseEndDay <= localCurrentGeniusDay,
-            "e:releaseShares:notEnoughDays"
+            !miner.ended,
+            "e:releaseShares: Miner Ended should be FALSE"
         );
-        require(miner.lemClaimDay == 0, "e:releaseShares:lemClaimDay");
 
-        //checking if/policy is true == advanced, if false then basic
+        // Require: Miner LEM Claim Day == 0
+        require(miner.lemClaimDay == 0, "e:releaseShares: Miner LEM Claim Day should be 0");
+
+        uint256 promiseEndDay = miner.startDay + miner.promiseDays;
+        uint256 cgd = _currentGeniusDay();
+
+        // Require: CGD >= Promise End Day
+        require(cgd >= promiseEndDay, "e:releaseShares: Promise End Day not passed");
+
+        // Set the Miner LEM Claim Day to CGD
+        minerStore[minerAddress][minerId].lemClaimDay = cgd;
+
+        //(Simple / Adv) Shares -= Miner Reward Shares
+        uint256 dailyLateFee;
+        uint256 ceil;
         if (!miner.policy) {
             calendar.decBasicShares(miner.rewardShares);
+            // Need to consider PHI precision
+            ceil = _ceiling((miner.principal * PHI) / 7 / 100 / PHI_PRECISION, 1);
+
         } else {
             calendar.decAdvShares(miner.rewardShares);
+            // Need to consider PHI precision
+            ceil = _ceiling((miner.principal * PHI_POW_2) / 7 / 100 / PHI_PRECISION, 1);
         }
 
-        uint256 lemReleaseReward = _lateEndPenalties(miner.principal, miner.policy, localCurrentGeniusDay, promiseEndDay);
+        // Calculate Daily Late Fee
+        dailyLateFee = _min(miner.principal, ceil);
 
-        calendar.localSummarizeGeniusDay(0, msg.sender);
+        // Calculate the LEM Release Reward
+        uint256 firstLateDay = promiseEndDay + 7;
+        uint256 lateDayCount = cgd - firstLateDay;
+        uint256 lemReleaseReward = _min(miner.principal, _max(0, lateDayCount) * dailyLateFee);
 
-        minerStore[minerAddress][minerId].lemClaimDay = localCurrentGeniusDay;
+        // Summarize Prior Day(s)
+        // NOTE: we don't need to summarize days. So the line is commented
+        //calendar.localSummarizeGeniusDay(0, msg.sender);
 
+        // Check if the miner is under auction and the auction has zero bids.
         if (miner.auctioned) {
-            if (auctionHouse.verifyAuctionNoBid(msg.sender, minerId)) {
-                removeMinerFromAuctionPool(minerAddress, minerId);
+            // NOTE: Correct to have a parameter msg.sender? Supposed that it should be miner address. Need to double check...
+            //if (auctionHouse.verifyAuctionNoBid(msg.sender, minerId)) {
+            if (auctionHouse.verifyAuctionNoBid(minerAddress, minerId)) {
+                //removeMinerFromAuctionPool(minerAddress, minerId);
+                auctionHouse.cancelAuction(minerAddress, minerId);
             }
         }
+
+        // Check collateral miner
 
         if (lemReleaseReward > 0) {
-            if (miner.policy) {
-                advLockedSupply -= lemReleaseReward;
-            } else {
-                basicLockedSupply -= lemReleaseReward;
-            }
+            //NOTE: we don't need to consider locked supply according to miner policy, do we?.
+            // if (miner.policy) {
+            //     advLockedSupply -= lemReleaseReward;
+            // } else {
+            //     basicLockedSupply -= lemReleaseReward;
+            // }
+
+            // getter collateral token
+            address colToken = stabilityPoolContract.getMinerColAddress(minerAddress, minerId);
+
+            // settlement principal is equal to lemReleaseReward
+            // settlement fee days is equal to lateDayCount
+
+            //NOTE: Checking collatoral miner, not sure if the check is correct.
             if (miner.debtIssueRate == 0) {
                 _mint(msg.sender, lemReleaseReward);
             } else if (miner.debtIssueRate > 0) {
-                // NOTE: not sure if the lemReleaseReward and greaterDay are the right params
-                stabilityPoolContract.settleGeniusDebt(stabilityPoolContract.getCollateralMiner(minerAddress, minerId), lemReleaseReward, greaterDay);
+                stabilityPoolContract.settleGeniusDebt(colToken, lemReleaseReward, lateDayCount);
             }
             emit LemRewardsClaimEvent(msg.sender, lemReleaseReward);
-            }
+        }
+        // NOTE: Additional security checks( From Dai )
+        // 1. It might be vulnerabile under reentrancy attack, as it interacts with Auction and Stability Pool.
+        // 2. Every one can call this function with no restriction and they may get rewarded as long as miner conditions are satisfied, even if they are not related to the miner.
     }
 
     // TODO make inline
@@ -905,8 +944,15 @@ contract Genius is ERC20, Utilities {
     //     return valueToReturn;
     // }
 
-    function ceil(uint256 a, uint256 m) internal pure returns (uint256) {
-        return ((a + m - 1) / m) * m;
+    function _ceiling(uint256 a, uint256 m) internal pure returns (uint256) {
+        //return ((a + m - 1) / m) * m;
+        return (a / m + (a % m == 0 ? 0 : 1)) * m;
+    }
+    function _min(uint256 a, uint256 b) internal pure returns (uint256) {
+        return a < b ? a : b;
+    }
+    function _max(uint256 a, uint256 b) internal pure returns (uint256) {
+        return a > b ? a : b;
     }
 
     // function floor(uint256 a, uint256 m) public returns (uint256) {
