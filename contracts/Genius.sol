@@ -1009,9 +1009,17 @@ contract Genius is ERC20, Utilities {
      * Functions for Penalty Counter Delta
      ****************************************/
 
+    function deltaPenaltyCounter(uint256 _genitoPrincipal) public returns(uint256) {
+        return _deltaPenaltyCounter(_genitoPrincipal);
+    }
+
     function _increasePenaltyCounter(uint256 _genitoPrincipal) internal {
+        penaltyCounter += _deltaPenaltyCounter(_genitoPrincipal);
+    }
+
+    function _deltaPenaltyCounter(uint256 _genitoPrincipal) internal returns(uint256) {
         uint256 percentile = getPercentile(_genitoPrincipal);
-        penaltyCounter += _calcPenaltyCounter(percentile);
+        return _calcPenaltyCounter(percentile);
     }
 
     function getPercentile(uint256 _genitoPrincipal)
