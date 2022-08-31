@@ -66,13 +66,20 @@ contract StabilityPool {
 
     uint256 public PHI_PRECISION = 1000000000000000000000000000;
 
+    // Maximum possible debt
+    uint256 public MAX_ISSUED_GENITOS = 2**256 - 1;
+
 
     /** variables */
     mapping(address => Collateral) public collateral;
     mapping(address => bool) public activeCollaterals;
     mapping(address => mapping(uint256 => address)) public collateralMiner;
+    mapping(address => mapping(uint256 => uint256)) public collateralMinerTracker;
 
     address[] public collateralPool;
+
+    // this counter tracks every time a collateral's issued amount of genitos is reset, in order to prevent overflow
+    uint256 public issuedGenitosTracker;
 
     /** Data Structure */
 
@@ -84,6 +91,8 @@ contract StabilityPool {
         uint256 completedGenitos;
         uint256 latestIssueBidRate;
     }
+
+    
 
     // NOTE: REMOVE FOR PRODUCTION
     bool BETA_MODE = true;
@@ -200,6 +209,8 @@ contract StabilityPool {
 
         Collateral storage col = collateral[collateralToken];
 
+        require(col.issuedGenitos < MAX_ISSUED_GENITOS, "Maximum debt reached");
+
         uint256 totalUnsettledDebt;
         for (uint256 i; i < collateralPool.length; i++) {
             Collateral memory c = collateral[collateralPool[i]];
@@ -218,6 +229,8 @@ contract StabilityPool {
         newIssuedGenitos = newIssuedGenitos <= _maxTxDebt(rSupply)
             ? newIssuedGenitos
             : _maxTxDebt(rSupply);
+
+        newIssuedGenitos = newIssuedGenitos + newIssuedGenitos >= MAX_ISSUED_GENITOS ? (newIssuedGenitos + newIssuedGenitos - MAX_ISSUED_GENITOS) : newIssuedGenitos;
 
         uint256 rate = _issueRate(collateralToken);
 
@@ -328,6 +341,7 @@ contract StabilityPool {
             col.issuedGenitos = 0;
             col.completedGenitos = 0;
             col.settledGenitos = 0;
+            issuedGenitosTracker++;
         }
     }
 
@@ -335,6 +349,7 @@ contract StabilityPool {
         require(msg.sender == geniusContractAddress, "Unauthorized");
 
         collateralMiner[owner][minerIndex] = token;
+        collateralMinerTracker[owner][minerIndex] = issuedGenitosTracker;
     }
 
     function getMinerColAddress(address owner, uint256 minerIndex) external view returns (address) {
