@@ -64,7 +64,8 @@ contract Genius is ERC20, Utilities {
 
     function handleAuctionOutBid(address owner, uint256 amount) external {
         require(msg.sender == auctionAddress, "Unauthorized");
-        _mint(owner, amount);
+        _mint(owner, amount * 9999 / 10000);
+        calendar.decreaseBurnedSupply(amount * 9999 / 10000);
     }
 
     function handleAuctionPoolRemoval(address owner, uint256 minerIndex)
