@@ -885,7 +885,7 @@ contract Genius is ERC20, Utilities {
     //     return valueToReturn;
     // }
 
-    function ceil(uint256 a, uint256 m) internal pure returns (uint256) { 
+    function ceil(uint256 a, uint256 m) public view returns (uint256) { 
         return (a / m + (a % m == 0 ? 0 : 1)) * m; 
     }
 
@@ -903,12 +903,36 @@ contract Genius is ERC20, Utilities {
         uint256 forcedShutdownDay = miner.policy ? firstDayLate + 268 : firstDayLate + 433;
         require(currentGeniusDay >= forcedShutdownDay, "not enough days");
         miner.ended = true;
+        uint lemClaimed;
         if(miner.lemClaimDay > 0) {
+            uint raw;
+            uint rawCeil;
+            if(miner.policy) {
+                raw = miner.principal * PHI_NPOW_2 / 7 / 100 / PHI_PRECISION;
+                rawCeil = ceil(raw, GENIUS_PRECISION);
+                rawCeil = rawCeil >= miner.principal ? miner.principal : rawCeil;
+            } else {
+                raw = miner.principal * PHI / 7 / 100 / PHI_PRECISION;
+                rawCeil = ceil(raw, GENIUS_PRECISION);
+                rawCeil = rawCeil >= miner.principal ? miner.principal : rawCeil;
+            }
+            lemClaimed = miner.lemClaimDay - firstDayLate * rawCeil;
+            lemClaimed = miner.principal <= lemClaimed ? miner.principal : lemClaimed;
+        } else {
+            lemClaimed = 0;
+        }
+        uint netPrincipal = miner.principal <= lemClaimed ? 0 : miner.principal - lemClaimed;
+        uint pps = calendar.minerTotalPps(miner.startDay, forcedShutdownDay - miner.startDay, miner.policy);
+        uint rewards = pps * miner.rewardShares;
+        uint payout = netPrincipal + rewards;
+        uint maxTxRewards = payout * PHI_NPOW_3 / PHI_PRECISION;
+        uint txPrincipalRewards = netPrincipal <= maxTxRewards ? netPrincipal : maxTxRewards;
+        if(miner.debtIssueRate > 0) {
             
         }
 
     }
- 
+
     /** @notice PUBLIC
         @return currentDay human readable
         @return lastSummarizedDay
