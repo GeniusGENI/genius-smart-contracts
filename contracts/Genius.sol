@@ -453,7 +453,7 @@ contract Genius is ERC20, Utilities {
         uint256 promiseEndDay
     ) internal pure returns (uint256) {
         uint256 minerLateFee;
-        uint ceil;
+        uint256 ceil;
         if (!policy) {
             // ciel -> ((a + m - 1) / m) * m
             ceil = _ceiling((principal * PHI * 100) / (7 * PHI_PRECISION), 1);
@@ -839,7 +839,7 @@ contract Genius is ERC20, Utilities {
     }
 
     //  shares function
-    function releaseShares(uint256 minerId, address minerAddress) public {
+    function releaseShares(address minerAddress, uint256 minerId) public {
         // Require: Miner Ended is False
         Miner memory miner = minerStore[minerAddress][minerId];
         require(
@@ -936,15 +936,36 @@ contract Genius is ERC20, Utilities {
     //     return valueToReturn;
     // }
 
+    /**
+     * @dev round up or ceil a number with the precision specified.
+     * @param a number to be rounded up or ceiled
+     * @param m precision (10^x, where x >= 0) of ceiling the number
+     * @return ceiled value
+     */
+
     function _ceiling(uint256 a, uint256 m) internal pure returns (uint256) {
         //return ((a + m - 1) / m) * m;
         return (a / m + (a % m == 0 ? 0 : 1)) * m;
     }
 
+    /**
+     * @dev compare two numbers and return smaller one.
+     * @param a number a
+     * @param b number b
+     * @return smaller value
+     */
+    
     function _min(uint256 a, uint256 b) internal pure returns (uint256) {
         return a < b ? a : b;
     }
 
+    /**
+     * @dev compare two numbers and return greater one.
+     * @param a number a
+     * @param b number b
+     * @return greater value
+     */
+    
     function _max(uint256 a, uint256 b) internal pure returns (uint256) {
         return a > b ? a : b;
     }
