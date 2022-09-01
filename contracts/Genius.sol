@@ -907,12 +907,12 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
             // }
 
             // getter collateral token
-            address colToken = stabilityPoolContract.getMinerColAddress(minerAddress, minerId);
 
             // settlement principal is equal to lemReleaseReward
             // settlement fee days is equal to lateDayCount
 
             if (miner.debtIssueRate > 0) {
+                address colToken = stabilityPoolContract.getMinerColAddress(minerAddress, minerId);
                 stabilityPoolContract.settleGeniusDebt(colToken, lemReleaseReward, lateDayCount);
             } else {
                 _mint(msg.sender, lemReleaseReward);
