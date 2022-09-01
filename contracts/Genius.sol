@@ -914,52 +914,69 @@ contract Genius is ERC20, Utilities {
 
     //Begin shutdownMiner function
     function shutdownMiner(address minerAddress, uint256 minerId) public {
-        Miner storage miner = minerStore[minerAddress][minerId];
+        Miner memory miner = minerStore[minerAddress][minerId];
+        // First Late Day = Start Day + Promise Days + 7
         uint256 firstLateDay = miner.startDay + miner.promiseDays + 7;
-        uint256 forcedShutdownDay = miner.policy ? firstDayLate + 268 : firstDayLate + 433;
+        // Miner Policy true? Forced Shutdown Day = First Late Day + 268 : Forced Shutdown Day = First Late Day + 433
+        uint256 forcedShutdownDay = miner.policy ? firstLateDay + 268 : firstLateDay + 433;
+        // Require: Current Genius Day >= Forced Shutdown Day
         require(_currentGeniusDay() >= forcedShutdownDay, "not enough days");
+        // Require: miner.ended = False
         require(!miner.ended, "miner already ended");
-        miner.ended = true;
-        uint256 promiseEndDay = miner.startDay + miner.promiseDays;
+        // Set Miner "ended" to True.
+        minerStore[minerAddress][minerId].ended = true;
         uint lemClaimed;
+        // LEM Claim Day > 0
         if(miner.lemClaimDay > 0) {
             uint lemClaimDailyFee;
             if(!miner.policy) {
-               lemClaimDailyFee = _min(miner.principal, 
-                    _ceil(miner.principal * PHI / 7 / 100 / PHI_PRECISION , GENIUS_PRECISION));
+                lemClaimDailyFee = _min(miner.principal, _ceil(miner.principal * PHI / 7 / 100 / PHI_PRECISION, 1));
             } else {
-                lemClaimDailyFee = _min(miner.principal, 
-                    _ceil(miner.principal * PHI_POW_2 / 7 / 100 / PHI_PRECISION , GENIUS_PRECISION));
+                lemClaimDailyFee = _min(miner.principal, _ceil(miner.principal * PHI_POW_2 / 7 / 100 / PHI_PRECISION, 1));
             }
             lemClaimed = _max(0, _min(miner.principal, (miner.lemClaimDay - firstLateDay) * lemClaimDailyFee));
         } else {
             lemClaimed = 0;
         }
         uint netPrincipal = _max(0, miner.principal - lemClaimed);
-        uint minerTotalPps = calendar.minerTotalPps(miner.startDay, forcedShutdownDay - miner.startDay, miner.policy);
+        uint minerTotalPps = calendar.minerTotalPps(miner.startDay, forcedShutdownDay, miner.policy);
+        //TODO: should check the precisions of principal and rewardshares
+        // Make sure that the values have the same scale for operation
         uint rewards = minerTotalPps * miner.rewardShares;
         uint netPayout = netPrincipal + rewards;
+        //NOTE: processing EM_04 Manage System Shares:
         uint maxTxRewards = netPayout * PHI_NPOW_3 / PHI_PRECISION;
-        uint txPrincipalRewards = netPrincipal <= maxTxRewards ? netPrincipal : maxTxRewards;
+        uint txPrincipalRewards = _min(netPrincipal, maxTxRewards);
+
+        uint txPerformanceRewards;
+        uint principalToRedistribute;
+        uint rewardsToRedistribute;
+
         if(miner.debtIssueRate > 0) {
-            uint minerSettlementAmount = IStabilityPool(stabilityPoolAddress).genitosRequiredToClear(collateralAddress, netPrincipal);
+            address colAddr = IStabilityPool(stabilityPoolAddress).getMinerColAddress(minerAddress, minerId);
+            uint minerSettlementAmount = IStabilityPool(stabilityPoolAddress).genitosRequiredToClear(colAddr, netPrincipal);
             uint doubleCheck = IStabilityPool(stabilityPoolAddress).clearGeniusMinerDebt(miner, minerSettlementAmount);
+
             require(minerSettlementAmount == doubleCheck);
+
             uint principalSettled = _min(txPrincipalRewards, minerSettlementAmount);
-            uint txPerformanceRewards = _max(0, maxTxRewards - principalSettled);
-            uint rewardsToRedistribute = rewards - txPerformanceRewards;
-            uint principalToRedistribute = 0;
-            _penaltyRedistribution(miner.policy, principalToRedistribute, rewardsToRedistribute);
-            _mint(msg.sender, txPrincipalRewards);
-            _mint(msg.sender, txPerformanceRewards);
+            // NOTE: the old line might be resulted in underflow error, should compare them
+            txPerformanceRewards = _max(0, maxTxRewards > principalSettled ? maxTxRewards - principalSettled : 0);
+            principalToRedistribute = 0;
+            // uint rewardsToRedistribute = rewards - txPerformanceRewards; // underflow case
+            rewardsToRedistribute = rewards > txPerformanceRewards ? rewards - txPerformanceRewards : 0;
+
         } else {
-            uint txPerformanceRewards = _max(0, maxTxRewards - netPrincipal);
-            uint principalToRedistribute = _max(0, netPrincipal - txPrincipalRewards);
-            uint rewardsToRedistribute = _max(0, rewards - txPerformanceRewards);
-            _penaltyRedistribution(miner.policy, principalToRedistribute, rewardsToRedistribute);
-            _mint(msg.sender, txPrincipalRewards);
-            _mint(msg.sender, txPerformanceRewards);
+            txPerformanceRewards = _max(0, maxTxRewards > netPrincipal ? maxTxRewards - netPrincipal : 0); //Removed underflow issue
+            principalToRedistribute = _max(0, netPrincipal > txPrincipalRewards ? netPrincipal - txPrincipalRewards : 0);//Removed underflow issue
+            rewardsToRedistribute = _max(0, rewards > txPerformanceRewards ? rewards - txPerformanceRewards : 0);//Removed underflow issue
         }
+
+        _penaltyRedistribution(miner.policy, principalToRedistribute, rewardsToRedistribute);
+
+        _mint(msg.sender, txPrincipalRewards);
+        _mint(msg.sender, txPerformanceRewards);
+
 
     }
 
