@@ -882,16 +882,10 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
         uint256 lateDayCount = cgd - firstLateDay;
         uint256 lemReleaseReward = _min(miner.principal, _max(0, lateDayCount) * dailyLateFee);
 
-        // Summarize Prior Day(s)
-        // NOTE: we don't need to summarize days. So the line is commented
-        //calendar.localSummarizeGeniusDay(0, msg.sender);
-
         // Check if the miner is under auction and the auction has zero bids.
         if (miner.auctioned) {
             // NOTE: Correct to have a parameter msg.sender? Supposed that it should be miner address. Need to double check...
-            //if (auctionHouse.verifyAuctionNoBid(msg.sender, minerId)) {
             if (auctionHouse.verifyAuctionNoBid(minerAddress, minerId)) {
-                //removeMinerFromAuctionPool(minerAddress, minerId);
                 auctionHouse.cancelAuction(minerAddress, minerId);
             }
         }
