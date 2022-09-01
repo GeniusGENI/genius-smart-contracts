@@ -67,7 +67,7 @@ contract StabilityPool {
     uint256 public PHI_PRECISION = 1000000000000000000000000000;
 
     // Maximum possible debt
-    uint256 public MAX_ISSUED_GENITOS = 2**256 - 1;
+    uint256 public constant MAX_ISSUED_GENITOS = 2**256 - 1;
 
     // GENIUS PRECISION
     uint256 public constant GENIUS_PRECISION = 10**9;
