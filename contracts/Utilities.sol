@@ -130,14 +130,14 @@ contract Utilities {
     // @notice LAUNCH_TIMESTAMP must be initialized twice, once on calendar, and once on utilities
     uint256 public LAUNCH_TIMESTAMP = 1660780800;
 
-    // 10 ** 12
+    // 10 ** 18
     uint256 internal constant SHARE_PRECISION = 1000000000000000000;
 
-    // Percentile Precision
-    uint256 internal constant MINER_PERCENTILE_PRECISION = 10 ** 2;
+    // Percentile Precision: 10 ** 2
+    uint256 internal constant MINER_PERCENTILE_PRECISION = 100;
 
-    // Penalty Counter Precision
-    uint256 internal constant PENALTY_COUNTER_PRECISION = 10 ** 12;
+    // Penalty Counter Precision: 10 ** 12
+    uint256 internal constant PENALTY_COUNTER_PRECISION = 1000000000000;
 
     // claims root for airdrop
     /** @notice MAKE CONSTANT FOR PRODUCTION */
