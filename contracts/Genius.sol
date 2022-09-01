@@ -931,7 +931,7 @@ contract Genius is ERC20, Utilities {
                 rawCeil = ceil(raw, GENIUS_PRECISION);
                 rawCeil = rawCeil >= miner.principal ? miner.principal : rawCeil;
             }
-            lemClaimed = miner.lemClaimDay - firstDayLate * rawCeil;
+            lemClaimed = (miner.lemClaimDay - firstDayLate) * rawCeil;
             lemClaimed = miner.principal <= lemClaimed ? miner.principal : lemClaimed;
         } else {
             lemClaimed = 0;
