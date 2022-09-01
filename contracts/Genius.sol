@@ -3,11 +3,12 @@
 // Genius (C) 2022. All Rights Reserved.
 pragma solidity ^0.8.4;
 import "@openzeppelin/contracts/token/ERC20/ERC20.sol";
+import "@openzeppelin/contracts/security/ReentrancyGuard.sol";
 import "@openzeppelin/contracts/utils/cryptography/MerkleProof.sol";
 import "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import "./Utilities.sol";
 
-contract Genius is ERC20, Utilities {
+contract Genius is ERC20, Utilities, ReentrancyGuard {
     constructor(
         address _oaGrantor,
         address _oaBeneficiary,
@@ -839,7 +840,7 @@ contract Genius is ERC20, Utilities {
     }
 
     //  shares function
-    function releaseShares(address minerAddress, uint256 minerId) public {
+    function releaseShares(address minerAddress, uint256 minerId) public nonReentrant{
         // Require: Miner Ended is False
         Miner memory miner = minerStore[minerAddress][minerId];
         require(
