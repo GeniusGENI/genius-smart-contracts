@@ -64,7 +64,8 @@ contract Genius is ERC20, Utilities {
 
     function handleAuctionOutBid(address owner, uint256 amount) external {
         require(msg.sender == auctionAddress, "Unauthorized");
-        _mint(owner, amount);
+        _mint(owner, amount * 9999 / 10000);
+        calendar.decreaseBurnedSupply(amount * 9999 / 10000);
     }
 
     function handleAuctionPoolRemoval(address owner, uint256 minerIndex)
@@ -116,7 +117,7 @@ contract Genius is ERC20, Utilities {
         return totalSupply() + calendar.getBurnedSupply();
     }
 
-    function _penaltyRedistribution(uint256 amount)
+    function _penaltyRedistribution(uint256 amount, bool policy)
         internal
         returns (uint256 earnedPenalties)
     {
@@ -127,7 +128,10 @@ contract Genius is ERC20, Utilities {
         uint256 totalAmountSub = earnedPenalties + amountToBurn;
         if (amount > totalAmountSub)
             _mint(oaBeneficiary, amount - totalAmountSub);
-        calendar.decreaseBurnedSupply(amount - earnedPenalties - amountToBurn);
+        uint256 lockedAmount = amount - earnedPenalties - amountToBurn;
+        if (policy) advLockedSupply -=  lockedAmount;
+        else basicLockedSupply -= lockedAmount;
+        calendar.decreaseBurnedSupply(lockedAmount);
     }
 
     /**
@@ -145,16 +149,18 @@ contract Genius is ERC20, Utilities {
 
         claimed[destination] = true;
 
-        if (_currentGeniusDay() <= 720 || destination == msg.sender) {
+        if (_currentGeniusDay() <= 180 || destination == msg.sender) {
             ERC20(address(this)).transfer(destination, amount);
             emit Claim(destination, amount);
             return;
         }
 
+        // the msg.sender will receive 10 GENI, and the remainder goes to the
+        // lazy owner of the claim :)
         ERC20(address(this)).transfer(msg.sender, 100000000000);
         ERC20(address(this)).transfer(destination, amount - 100000000000);
 
-        emit ClaimPost720(msg.sender, destination, amount);
+        emit ClaimPost180(msg.sender, destination, amount);
     }
 
     /**
@@ -319,7 +325,11 @@ contract Genius is ERC20, Utilities {
         /** @notice penalties is 12 dec throughout this entire function  
             @notice payoutPenalties is in 9 dec
         */
-        uint256 payoutPenalties = _penaltyRedistribution(penalties / 1000);
+        uint256 penaltiesPrecision = penalties;
+        uint256 payoutPenalties = _penaltyRedistribution(penaltiesPrecision, miner.policy);
+        if (miner.policy) advLockedSupply =  advLockedSupply - penaltiesPrecision;
+        else basicLockedSupply = basicLockedSupply - penaltiesPrecision;
+        calendar.increaseBurnedSupply(penaltiesPrecision);
         minerPopulation[getMinerOrder(miner.principal)]--;
 
         if (payoutPenalties > miner.principal) {
@@ -488,7 +498,7 @@ contract Genius is ERC20, Utilities {
 
         uint256 m = max > 0 ? uint256(max) * minerLateFee : 0;
 
-        return principal > m ? m * 1000 : principal * 1000;
+        return principal > m ? m : principal;
     }
 
     function _blackOutDays(uint256 promiseDays, uint256 blackOutPeriod)
@@ -637,15 +647,15 @@ contract Genius is ERC20, Utilities {
 
         if (_miningPolicy) {
             calendar.incAdvSharesNext(rewardShares);
+            advLockedSupply += _geniPrincipal;
         } else {
             calendar.incBasicSharesNext(rewardShares);
+            basicLockedSupply += _geniPrincipal;
         }
 
         minerPopulation[getMinerOrder(_geniPrincipal)]++;
 
         _burn(msg.sender, _geniPrincipal);
-
-        calendar.increaseBurnedSupply(_geniPrincipal);
 
         emit NewGeniusMiner(msg.sender, miner);
     }
@@ -807,9 +817,9 @@ contract Genius is ERC20, Utilities {
 
         calendar.incAdvSharesNext(rewardShares);
 
-        legacyGeni.transferFrom(msg.sender, address(0), _legacyGeni);
+        advLockedSupply += geniusTotal;
 
-        calendar.increaseBurnedSupply(geniusTotal);
+        legacyGeni.transferFrom(msg.sender, address(0), _legacyGeni);
 
         emit NewGeniusMiner(msg.sender, miner);
     }
@@ -869,6 +879,11 @@ contract Genius is ERC20, Utilities {
 
         if (lemReleaseReward > 0) {
             ERC20(address(this)).transfer(msg.sender, lemReleaseReward);
+            if(miner.policy) {
+                advLockedSupply -= lemReleaseReward;
+            } else {
+                basicLockedSupply -= lemReleaseReward;
+            }
             emit LemRewardsClaimEvent(msg.sender, lemReleaseReward);
         }
     }
@@ -967,9 +982,17 @@ contract Genius is ERC20, Utilities {
      * Functions for Penalty Counter Delta
      ****************************************/
 
+    function deltaPenaltyCounter(uint256 _genitoPrincipal) public returns(uint256) {
+        return _deltaPenaltyCounter(_genitoPrincipal);
+    }
+
     function _increasePenaltyCounter(uint256 _genitoPrincipal) internal {
+        penaltyCounter += _deltaPenaltyCounter(_genitoPrincipal);
+    }
+
+    function _deltaPenaltyCounter(uint256 _genitoPrincipal) internal returns(uint256) {
         uint256 percentile = getPercentile(_genitoPrincipal);
-        penaltyCounter += _calcPenaltyCounter(percentile);
+        return _calcPenaltyCounter(percentile);
     }
 
     function getPercentile(uint256 _genitoPrincipal)
