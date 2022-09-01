@@ -402,17 +402,13 @@ contract Genius is ERC20, Utilities {
         }
     }
 
-    /** @notice PHI PRECISION return value */
-    function _penaltyMultiplier(uint256 minerPenaltyDelta)
+    /** @notice  Penalty Multiplier = MAX(0, Penalty Counter - Penalty Delta) * φ^-5 + 1 */
+     function _penaltyMultiplier(uint256 minerPenaltyDelta)
         public
         view
         returns (uint256)
     {
-        uint256 multiplier = penaltyCounter > minerPenaltyDelta
-            ? ((penaltyCounter - minerPenaltyDelta) * PHI_NPOW_5) /
-                PENALTY_COUNTER_PRECISION +
-                PHI_PRECISION
-            : 0;
+        uint256 multiplier = _max(0, (penaltyCounter - minerPenaltyDelta) * PHI_NPOW_5 + 1);
         return multiplier;
     }
 
@@ -916,10 +912,9 @@ contract Genius is ERC20, Utilities {
     //     return valueToReturn;
     // }
 
-    // function returnBigger(uint256 one, uint256 two) public returns (uint256) {
-    //     uint256 valueToReturn = one >= two ? one : two;
-    //     return valueToReturn;
-    // }
+    function _max(uint256 a, uint256 b) internal pure returns (uint256) {
+        return a > b ? a : b;
+    }
 
     // function ceil(uint256 a, uint256 m) public returns (uint256) {
     //     return ((a + m - 1) / m) * m;
