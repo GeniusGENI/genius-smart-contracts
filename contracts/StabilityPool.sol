@@ -161,13 +161,14 @@ contract StabilityPool {
         return _issueRate(collateralToken);
     }
 
-    // TODO REMOVE TEST LOGIC FOR PRODUCTION
     function _issueRate(address collateralToken) internal view returns (uint256 val) {
         require(activeCollaterals[collateralToken], "Inactive");
 
         Collateral memory col = collateral[collateralToken];
 
         uint256 daysSinceLastIssue;
+        
+        // TODO REMOVE TEST LOGIC FOR PRODUCTION
         if(BETA_MODE) {
             daysSinceLastIssue = (block.timestamp - col.lastIssuance) / 1 minutes;
         } else {
