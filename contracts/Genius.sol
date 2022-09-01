@@ -122,18 +122,21 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
         return totalSupply() + calendar.getBurnedSupply();
     }
 
-    function _penaltyRedistribution(uint256 amount)
-        internal
-        returns (uint256 earnedPenalties)
-    {
-        earnedPenalties = (amount * PHI_PRECISION) / PHI;
-        dailyPenalties += earnedPenalties;
-        uint256 amountToBurn = (amount * PHI_NPOW_3) / PHI_PRECISION;
-        dailyPenalties += earnedPenalties;
-        uint256 totalAmountSub = earnedPenalties + amountToBurn;
-        if (amount > totalAmountSub)
-            _mint(oaBeneficiary, amount - totalAmountSub);
-        calendar.decreaseBurnedSupply(amount - earnedPenalties - amountToBurn);
+
+    function _penaltyRedistribution(bool minerPolicy, uint256 principalPenalties, uint256 rewardPenalties) internal {
+        if (policy) {
+            advLockedSupply -= principal;
+        } else {
+            basicLockedSupply -= principal;
+        }
+        calendar.increaseBurnedSupply(principalPenalties);
+        uint totalPenalties = principalPenalties + rewardPenalties;
+        uint redistributedPenalties = totalPenalties * PHI_PRECISION / PHI;
+        dailyPenalties += redistributedPenalties;
+        uint oaReceival = totalPenalties - redistributedPenalties 
+            - totalPenalties * PHI_NPOW_3 / PHI_PRECISION;
+        _mint(oaBeneficiary, oaReceival);
+        calendar.decreaseBurnedSupply(oaReceival);
     }
 
     /**
@@ -399,17 +402,16 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
         }
     }
 
-    /** @notice PHI PRECISION return value */
-    function _penaltyMultiplier(uint256 minerPenaltyDelta)
+    /** 
+     * @notice minerPenaltyDelta must be passed in as 12 decimal precision
+     * Penalty Multiplier = MAX(0, Penalty Counter - Penalty Delta) * φ^-5 + 1 
+     */
+     function _penaltyMultiplier(uint256 minerPenaltyDelta)
         public
         view
         returns (uint256)
     {
-        uint256 multiplier = penaltyCounter > minerPenaltyDelta
-            ? ((penaltyCounter - minerPenaltyDelta) * PHI_NPOW_5) /
-                PENALTY_COUNTER_PRECISION +
-                PHI_PRECISION
-            : 0;
+        uint256 multiplier = _max(0, penaltyCounter - minerPenaltyDelta) * PHI_NPOW_5 / PHI_PRECISION + PENALTY_COUNTER_PRECISION;
         return multiplier;
     }
 
@@ -922,10 +924,9 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
     //     return valueToReturn;
     // }
 
-    // function returnBigger(uint256 one, uint256 two) public returns (uint256) {
-    //     uint256 valueToReturn = one >= two ? one : two;
-    //     return valueToReturn;
-    // }
+    function _max(uint256 a, uint256 b) internal pure returns (uint256) {
+        return a > b ? a : b;
+    }
 
     /**
      * @dev round up or ceil a number with the precision specified.
@@ -961,9 +962,6 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
         return a > b ? a : b;
     }
 
-    // function floor(uint256 a, uint256 m) public returns (uint256) {
-    //     return ((a - m + 1) / m) * m;
-    // }
 
     //Begin shutdownMiner function
     function shutdownMiner(address minerAddress, uint256 minerId) public {
