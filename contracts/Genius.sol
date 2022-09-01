@@ -852,7 +852,7 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
         minerStore[minerAddress][minerId].lemClaimDay = cgd;
 
         //(Simple / Adv) Shares -= Miner Reward Shares
-        <<<<
+        //<<<<
         uint256 dailyLateFee;
         uint256 ceil;
         if (!miner.policy) {
@@ -865,7 +865,7 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
             // Need to consider PHI precision
             ceil = _ceiling((miner.principal * PHI_POW_2) / 7 / 100 / PHI_PRECISION, 1);
         }
-        <<<<
+        //<<<<
 
         // Calculate Daily Late Fee
         dailyLateFee = _min(miner.principal, ceil);
