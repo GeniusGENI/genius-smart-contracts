@@ -422,7 +422,11 @@ contract Genius is ERC20, Utilities {
         }
     }
 
-    /** @notice PHI PRECISION return value */
+    /*
+      @notice Calculates the penaltyMultiplier for a miner. MAX(0, Penalty Counter - Penalty Delta) * φ^-5 + 1
+      @param minerPenaltyDelta - penaltyDelta from the miner that the penaltyMultiplier is being calculated for
+      @return PHI PRECISION value
+    */
     function _penaltyMultiplier(uint256 minerPenaltyDelta)
         public
         view
@@ -432,7 +436,7 @@ contract Genius is ERC20, Utilities {
             ? ((penaltyCounter - minerPenaltyDelta) * PHI_NPOW_5) /
                 PENALTY_COUNTER_PRECISION +
                 PHI_PRECISION
-            : 0;
+            : 1;
         return multiplier;
     }
 
