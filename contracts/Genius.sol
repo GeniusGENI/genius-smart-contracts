@@ -122,21 +122,20 @@ contract Genius is ERC20, Utilities {
     }
 
 
-    function _penaltyRedistribution(uint256 principal, uint256 rewards, bool policy) internal {
-        require(principal > 0 && rewards > 0, "Insufficient");
+    function _penaltyRedistribution(bool minerPolicy, uint256 principalPenalties, uint256 rewardPenalties) internal {
         if (policy) {
             advLockedSupply -= principal;
         } else {
             basicLockedSupply -= principal;
         }
-        calendar.increaseBurnedSupply(principal);
-        uint256 newMinerEarnings = (principal + rewards) * PHI_PRECISION / PHI;
-        dailyPenalties += newMinerEarnings;
-        uint256 foreverBurnt = (principal + rewards) * PHI_NPOW_3 / PHI_PRECISION;
-        uint256 oaTokens = (principal + rewards) - newMinerEarnings - foreverBurnt;
-        if (oaTokens > 0) {
-            _mint(msg.sender, oaTokens);
-        }
+        calendar.increaseBurnedSupply(principalPenalties);
+        uint totalPenalties = principalPenalties + rewardPenalties;
+        uint redistributedPenalties = _floor(totalPenalties * PHI_PRECISION / PHI, GENIUS_PRECISION);
+        dailyPenalties += redistributedPenalties;
+        uint oaReceival = totalPenalties - redistributedPenalties 
+            - _floor(totalPenalties * PHI_NPOW_3 / PHI_PRECISION, GENIUS_PRECISION);
+        _mint(oaBeneficiary, oaReceival);
+        calendar.decreaseBurnedSupply(oaReceival);
     }
 
     /**
@@ -920,9 +919,9 @@ contract Genius is ERC20, Utilities {
     //     return ((a + m - 1) / m) * m;
     // }
 
-    // function floor(uint256 a, uint256 m) public returns (uint256) {
-    //     return ((a - m + 1) / m) * m;
-    // }
+    function _floor(uint256 a, uint256 m) internal pure returns (uint256) {
+        return ((a - m + 1) / m) * m;
+    }
 
     //Begin shutdownMiner function
     function shutdownMiner(address minerAddress, uint256 minerId) public {
