@@ -852,20 +852,17 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
         minerStore[minerAddress][minerId].lemClaimDay = cgd;
 
         //(Simple / Adv) Shares -= Miner Reward Shares
-        //<<<<
         uint256 dailyLateFee;
         uint256 ceil;
-        if (!miner.policy) {
-            calendar.decBasicShares(miner.rewardShares);
-            // Need to consider PHI precision
-            ceil = _ceiling((miner.principal * PHI) / 7 / 100 / PHI_PRECISION, 1);
-
-        } else {
+        if (miner.policy) {
             calendar.decAdvShares(miner.rewardShares);
             // Need to consider PHI precision
             ceil = _ceiling((miner.principal * PHI_POW_2) / 7 / 100 / PHI_PRECISION, 1);
+        } else {
+            calendar.decBasicShares(miner.rewardShares);
+            // Need to consider PHI precision
+            ceil = _ceiling((miner.principal * PHI) / 7 / 100 / PHI_PRECISION, 1);
         }
-        //<<<<
 
         // Calculate Daily Late Fee
         dailyLateFee = _min(miner.principal, ceil);
@@ -877,8 +874,6 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
 
         // Check if the miner is under auction and the auction has zero bids.
         if (miner.auctioned) {
-            // ATTENTION ROBERT
-            // NOTE: Correct to have a parameter msg.sender? Supposed that it should be miner address. Need to double check...
             if (auctionHouse.verifyAuctionNoBid(minerAddress, minerId)) {
                 auctionHouse.cancelAuction(minerAddress, minerId);
             }
@@ -891,9 +886,9 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
                 basicLockedSupply -= lemReleaseReward;
             }
 
-            // Check -- is this a collateral miner?
+            // Is this a collateral miner?
             if (miner.debtIssueRate > 0) {
-                // getter collateral token
+                // get the miner's collateral token address
                 address colToken = stabilityPoolContract.getMinerColAddress(minerAddress, minerId);
                 // settlement principal is equal to lemReleaseReward
                 // settlement fee days is equal to lateDayCount
