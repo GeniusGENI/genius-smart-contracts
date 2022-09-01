@@ -3,11 +3,12 @@
 // Genius (C) 2022. All Rights Reserved.
 pragma solidity ^0.8.4;
 import "@openzeppelin/contracts/token/ERC20/ERC20.sol";
+import "@openzeppelin/contracts/security/ReentrancyGuard.sol";
 import "@openzeppelin/contracts/utils/cryptography/MerkleProof.sol";
 import "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import "./Utilities.sol";
 
-contract Genius is ERC20, Utilities {
+contract Genius is ERC20, Utilities, ReentrancyGuard {
     constructor(
         address _oaGrantor,
         address _oaBeneficiary,
@@ -453,28 +454,20 @@ contract Genius is ERC20, Utilities {
         uint256 promiseEndDay
     ) internal pure returns (uint256) {
         uint256 minerLateFee;
-
+        uint256 ceil;
         if (!policy) {
             // ciel -> ((a + m - 1) / m) * m
-            uint256 ciel = ((principal * PHI * 100) / (7 * PHI_PRECISION));
-            ciel =
-                ((ciel + GENIUS_PRECISION) - GENIUS_PRECISION) *
-                GENIUS_PRECISION;
-            minerLateFee = principal > ciel ? ciel : principal;
+            ceil = _ceiling((principal * PHI * 100) / (7 * PHI_PRECISION), 1);
         } else {
-            uint256 ciel = ((principal * PHI_POW_2 * 100) /
-                (7 * PHI_PRECISION));
-            ciel =
-                ((ciel + GENIUS_PRECISION) - GENIUS_PRECISION) *
-                GENIUS_PRECISION;
-            minerLateFee = principal > ciel ? ciel : principal;
+            ceil = _ceiling((principal * PHI_POW_2 * 100) / (7 * PHI_PRECISION), 1);
         }
+        minerLateFee = _min(principal, ceil);
 
         int256 max = int256((currentDay - promiseEndDay - 7));
 
         uint256 m = max > 0 ? uint256(max) * minerLateFee : 0;
 
-        return principal > m ? m * 1000 : principal * 1000;
+        return _min(principal, m) * 1000;
     }
 
     function _blackOutDays(uint256 promiseDays, uint256 blackOutPeriod)
@@ -847,60 +840,83 @@ contract Genius is ERC20, Utilities {
     }
 
     //  shares function
-    function releaseShares(address minerAddress, uint256 minerId) public {
-        uint256 localCurrentGeniusDay = _currentGeniusDay();
+    function releaseShares(address minerAddress, uint256 minerId) public nonReentrant{
+        // Require: Miner Ended is False
         Miner memory miner = minerStore[minerAddress][minerId];
-        uint256 promiseEndDay = miner.startDay + miner.promiseDays;
-
         require(
-            promiseEndDay <= localCurrentGeniusDay,
-            "e:releaseShares:notEnoughDays"
+            !miner.ended,
+            "e:releaseShares: Miner Ended should be FALSE"
         );
-        require(miner.lemClaimDay == 0, "e:releaseShares:lemClaimDay");
 
-        //checking if/policy is true == advanced, if false then basic
+        // Require: Miner LEM Claim Day == 0
+        require(miner.lemClaimDay == 0, "e:releaseShares: Miner LEM Claim Day should be 0");
+
+        uint256 promiseEndDay = miner.startDay + miner.promiseDays;
+        uint256 cgd = _currentGeniusDay();
+
+        // Require: CGD >= Promise End Day
+        require(cgd >= promiseEndDay, "e:releaseShares: Promise End Day not passed");
+
+        // Set the Miner LEM Claim Day to CGD
+        minerStore[minerAddress][minerId].lemClaimDay = cgd;
+
+        //(Simple / Adv) Shares -= Miner Reward Shares
+        uint256 dailyLateFee;
+        uint256 ceil;
         if (!miner.policy) {
             calendar.decBasicShares(miner.rewardShares);
+            // Need to consider PHI precision
+            ceil = _ceiling((miner.principal * PHI) / 7 / 100 / PHI_PRECISION, 1);
+
         } else {
             calendar.decAdvShares(miner.rewardShares);
+            // Need to consider PHI precision
+            ceil = _ceiling((miner.principal * PHI_POW_2) / 7 / 100 / PHI_PRECISION, 1);
         }
 
-        uint256 minerDailyLateFee;
+        // Calculate Daily Late Fee
+        dailyLateFee = _min(miner.principal, ceil);
 
-        if (!miner.policy) {
-            uint256 ceil = (miner.principal * PHI) / 7 / 100;
-            uint256 smaller = ceil <= (miner.principal * PHI_PRECISION)
-                ? ceil
-                : miner.principal * PHI_PRECISION;
-            minerDailyLateFee = smaller / PHI_PRECISION;
-        } else {
-            uint256 ceil = (miner.principal * PHI_POW_2) / 7 / 100;
-            uint256 smaller = ceil <= (miner.principal * PHI_PRECISION)
-                ? ceil
-                : miner.principal * PHI_PRECISION;
-            minerDailyLateFee = smaller / PHI_PRECISION;
-        }
+        // Calculate the LEM Release Reward
+        uint256 firstLateDay = promiseEndDay + 7;
+        uint256 lateDayCount = cgd - firstLateDay;
+        uint256 lemReleaseReward = _min(miner.principal, _max(0, lateDayCount) * dailyLateFee);
 
-        uint256 greaterDay = localCurrentGeniusDay >= (promiseEndDay + 7)
-            ? localCurrentGeniusDay - (promiseEndDay + 7)
-            : 0;
-        uint256 lemReleaseReward = miner.principal <=
-            (greaterDay * minerDailyLateFee)
-            ? miner.principal
-            : (greaterDay * minerDailyLateFee);
+        // Summarize Prior Day(s)
+        // NOTE: we don't need to summarize days. So the line is commented
+        //calendar.localSummarizeGeniusDay(0, msg.sender);
 
-        calendar.localSummarizeGeniusDay(0, msg.sender);
-
-        minerStore[minerAddress][minerId].lemClaimDay = localCurrentGeniusDay;
-
+        // Check if the miner is under auction and the auction has zero bids.
         if (miner.auctioned) {
-            if (auctionHouse.verifyAuctionNoBid(msg.sender, minerId)) {
-                removeMinerFromAuctionPool(minerAddress, minerId);
+            // NOTE: Correct to have a parameter msg.sender? Supposed that it should be miner address. Need to double check...
+            //if (auctionHouse.verifyAuctionNoBid(msg.sender, minerId)) {
+            if (auctionHouse.verifyAuctionNoBid(minerAddress, minerId)) {
+                //removeMinerFromAuctionPool(minerAddress, minerId);
+                auctionHouse.cancelAuction(minerAddress, minerId);
             }
         }
 
+        // Check collateral miner
+
         if (lemReleaseReward > 0) {
-            ERC20(address(this)).transfer(msg.sender, lemReleaseReward);
+            //NOTE: we don't need to consider locked supply according to miner policy, do we?.
+            // if (miner.policy) {
+            //     advLockedSupply -= lemReleaseReward;
+            // } else {
+            //     basicLockedSupply -= lemReleaseReward;
+            // }
+
+            // getter collateral token
+
+            // settlement principal is equal to lemReleaseReward
+            // settlement fee days is equal to lateDayCount
+
+            if (miner.debtIssueRate > 0) {
+                address colToken = stabilityPoolContract.getMinerColAddress(minerAddress, minerId);
+                stabilityPoolContract.settleGeniusDebt(colToken, lemReleaseReward, lateDayCount);
+            } else {
+                _mint(msg.sender, lemReleaseReward);
+            }
             emit LemRewardsClaimEvent(msg.sender, lemReleaseReward);
         }
     }
@@ -917,9 +933,39 @@ contract Genius is ERC20, Utilities {
     //     return valueToReturn;
     // }
 
-    // function ceil(uint256 a, uint256 m) public returns (uint256) {
-    //     return ((a + m - 1) / m) * m;
-    // }
+    /**
+     * @dev round up or ceil a number with the precision specified.
+     * @param a number to be rounded up or ceiled
+     * @param m precision (10^x, where x >= 0) of ceiling the number
+     * @return ceiled value
+     */
+
+    function _ceiling(uint256 a, uint256 m) internal pure returns (uint256) {
+        //return ((a + m - 1) / m) * m;
+        return (a / m + (a % m == 0 ? 0 : 1)) * m;
+    }
+
+    /**
+     * @dev compare two numbers and return smaller one.
+     * @param a number a
+     * @param b number b
+     * @return smaller value
+     */
+    
+    function _min(uint256 a, uint256 b) internal pure returns (uint256) {
+        return a < b ? a : b;
+    }
+
+    /**
+     * @dev compare two numbers and return greater one.
+     * @param a number a
+     * @param b number b
+     * @return greater value
+     */
+    
+    function _max(uint256 a, uint256 b) internal pure returns (uint256) {
+        return a > b ? a : b;
+    }
 
     // function floor(uint256 a, uint256 m) public returns (uint256) {
     //     return ((a - m + 1) / m) * m;
