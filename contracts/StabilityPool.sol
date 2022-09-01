@@ -179,7 +179,7 @@ contract StabilityPool {
     ) external {
         require(activeCollaterals[collateralToken], "Inactive");
 
-        uint256 rSupply = geni.reservedSupply();
+        uint256 rSupply = geni._reservedSupply();
         uint256 maxTxDebt =  rSupply * PHI_NPOW_2 / (100 * PHI_PRECISION);
         // maxiumum transaction debt
         require(amount <= maxTxDebt);

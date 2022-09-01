@@ -37,7 +37,7 @@ interface IStabilityPool {
     
     function getCollateralMiner(address owner, uint256 minerIndex) external returns (address);
 
-    function clearGeniusDebt(address token, address owner, uint256 minerIndex) external;
+    function clearGeniusDebt(address token, address owner, uint256 minerIndex) external returns (uint256);
 
     function settleGeniusDebt(address token, uint256 amount) external;
 
