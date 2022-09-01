@@ -80,6 +80,12 @@ interface IGeniusCalendar {
     function minerTotalPps(uint256 startDay, uint256 lastServedDay, bool minerPolicy) external view returns(uint256);
 }
 
+interface IStabilityPool {
+    function genitosRequiredToClear(address collateralAddress, uint256 principal) external returns (uint256);
+
+    function clearGeniusMinerDebt(Utilities.Miner memory miner, uint256 availablePrincipal) external returns (uint256);
+}
+
 contract Utilities {
     IERC20 legacyGeni;
     /** PHI Constants
@@ -162,6 +168,8 @@ contract Utilities {
     mapping(uint256 => uint256) public minerPopulation;
     // TODO daily penalties are a calculated value depending on the miner.
     uint256 public dailyPenalties;
+
+    address public stabilityPoolAddress;
 
     address public treasuryAddress;
 

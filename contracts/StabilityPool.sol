@@ -325,4 +325,12 @@ contract StabilityPool {
             col.settledGenitos = 0;
         }
     }
+
+    function genitosRequiredToClear(address collateralAddress, uint256 principal) public returns (uint256) {
+        return 0;
+    }
+
+    function clearGeniusMinerDebt(IMiner.Miner memory miner, uint256 availablePrincipal) public returns (uint256) {
+        return 0;
+    }
 }
