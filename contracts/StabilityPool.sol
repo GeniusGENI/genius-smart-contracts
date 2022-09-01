@@ -64,7 +64,7 @@ contract StabilityPool {
     uint256 public constant PHI_NPOW_3 = 236067977499789696409173668;
     uint256 public constant PHI_NPOW_2 = 381966011250105151795413165;
 
-    uint256 public PHI_PRECISION = 1000000000000000000000000000;
+    uint256 public constant PHI_PRECISION = 1000000000000000000000000000;
 
     // Maximum possible debt
     uint256 public constant MAX_ISSUED_GENITOS = 2**256 - 1;
