@@ -364,6 +364,7 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
     }
 
     // TODO: check math
+    /*
     function _updateShareRate(uint256 payout, uint256 promiseDays)
         internal
         returns (uint256 shareRate)
@@ -401,6 +402,7 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
             calendar.setShareRate(newShareRate);
         }
     }
+    */
 
     /** 
      * @notice minerPenaltyDelta must be passed in as 12 decimal precision
