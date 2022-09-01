@@ -130,10 +130,10 @@ contract Genius is ERC20, Utilities {
         }
         calendar.increaseBurnedSupply(principalPenalties);
         uint totalPenalties = principalPenalties + rewardPenalties;
-        uint redistributedPenalties = _floor(totalPenalties * PHI_PRECISION / PHI, GENIUS_PRECISION);
+        uint redistributedPenalties = totalPenalties * PHI_PRECISION / PHI;
         dailyPenalties += redistributedPenalties;
         uint oaReceival = totalPenalties - redistributedPenalties 
-            - _floor(totalPenalties * PHI_NPOW_3 / PHI_PRECISION, GENIUS_PRECISION);
+            - totalPenalties * PHI_NPOW_3 / PHI_PRECISION;
         _mint(oaBeneficiary, oaReceival);
         calendar.decreaseBurnedSupply(oaReceival);
     }
@@ -919,9 +919,6 @@ contract Genius is ERC20, Utilities {
     //     return ((a + m - 1) / m) * m;
     // }
 
-    function _floor(uint256 a, uint256 m) internal pure returns (uint256) {
-        return ((a - m + 1) / m) * m;
-    }
 
     //Begin shutdownMiner function
     function shutdownMiner(address minerAddress, uint256 minerId) public {
