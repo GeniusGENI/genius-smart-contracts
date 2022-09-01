@@ -69,6 +69,9 @@ contract StabilityPool {
     // Maximum possible debt
     uint256 public MAX_ISSUED_GENITOS = 2**256 - 1;
 
+    // GENIUS PRECISION
+    uint256 public GENIUS_PRECISION = 10**9;
+
 
     /** variables */
     mapping(address => Collateral) public collateral;
@@ -192,7 +195,7 @@ contract StabilityPool {
         if (col.settledGenitos >= col.issuedGenitos) return (0);
 
         return (IERC20(collateralToken).balanceOf(address(this)) /
-            (((col.issuedGenitos - col.settledGenitos) * col.dec) / 10**9));
+            (((col.issuedGenitos - col.settledGenitos) * col.dec) / GENIUS_PRECISION));
     }
 
     function issueGeniusDebt(
@@ -241,7 +244,7 @@ contract StabilityPool {
 
         geni.mintDebtMiner(msg.sender, newIssuedGenitos, promiseDays, rate, collateralToken);
 
-        IERC20(collateralToken).safeTransferFrom(msg.sender, address(this), newIssuedGenitos * rate * col.dec / 10**9);
+        IERC20(collateralToken).safeTransferFrom(msg.sender, address(this), newIssuedGenitos * rate * col.dec / GENIUS_PRECISION);
     }
 
     function settleGeniusDebt(address collateralToken, uint256 amount, uint256 _settlementFeeDays) public {
@@ -258,7 +261,7 @@ contract StabilityPool {
 
         uint256 rate = _settlementRate(collateralToken);
 
-        uint256 colAmount = settlementAmount * rate * col.dec / 10**9;
+        uint256 colAmount = settlementAmount * rate * col.dec / GENIUS_PRECISION;
 
         uint256 toBeneficiary = colAmount * settlementFee / PHI_PRECISION;
 
@@ -269,7 +272,9 @@ contract StabilityPool {
         IERC20 IToken = IERC20(collateralToken);
 
         IToken.safeTransfer(msg.sender, toSender);
-        IToken.safeTransfer(oaBeneficiary, toBeneficiary);
+        if(oaBeneficiary != address(this)) {
+            IToken.safeTransfer(oaBeneficiary, toBeneficiary);
+        }
 
         geni.burn(msg.sender, settlementAmount);
         col.settledGenitos -= settlementAmount;
