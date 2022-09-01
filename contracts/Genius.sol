@@ -877,6 +877,7 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
 
         // Check if the miner is under auction and the auction has zero bids.
         if (miner.auctioned) {
+            // ATTENTION ROBERT
             // NOTE: Correct to have a parameter msg.sender? Supposed that it should be miner address. Need to double check...
             if (auctionHouse.verifyAuctionNoBid(minerAddress, minerId)) {
                 auctionHouse.cancelAuction(minerAddress, minerId);

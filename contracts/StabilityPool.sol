@@ -70,7 +70,7 @@ contract StabilityPool {
     uint256 public MAX_ISSUED_GENITOS = 2**256 - 1;
 
     // GENIUS PRECISION
-    uint256 public GENIUS_PRECISION = 10**9;
+    uint256 public constant GENIUS_PRECISION = 10**9;
 
 
     /** variables */
