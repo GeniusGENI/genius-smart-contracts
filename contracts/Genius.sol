@@ -401,7 +401,10 @@ contract Genius is ERC20, Utilities {
         }
     }
 
-    /** @notice  Penalty Multiplier = MAX(0, Penalty Counter - Penalty Delta) * φ^-5 + 1 */
+    /** 
+     * @notice minerPenaltyDelta must be passed in as 12 decimal precision
+     * Penalty Multiplier = MAX(0, Penalty Counter - Penalty Delta) * φ^-5 + 1 
+     */
      function _penaltyMultiplier(uint256 minerPenaltyDelta)
         public
         view
