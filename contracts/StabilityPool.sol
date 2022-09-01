@@ -106,7 +106,7 @@ contract StabilityPool {
 
     /** @notice OA functions */
 
-    function setOaBenficiary(address beneficiary) external {
+    function setOaBeneficiary(address beneficiary) external {
         require(msg.sender == geniusContractAddress, "Unauthorized");
         oaBeneficiary = beneficiary;
     }
