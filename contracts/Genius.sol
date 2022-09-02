@@ -31,11 +31,11 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
         stabilityPoolContract.setOaBeneficiary(_oaBeneficiary);
     }
 
-    function changeOaGrantor(address oaBeneficiaryPrivaleged) external {
+    function changeOaGrantor(address oaBeneficiaryPrivileged) external {
         require(msg.sender == oaGrantor, "Unathorized");
-        oaGrantor = oaBeneficiaryPrivaleged;
+        oaGrantor = oaBeneficiaryPrivileged;
 
-        stabilityPoolContract.setOaGrantor(oaBeneficiaryPrivaleged);
+        stabilityPoolContract.setOaGrantor(oaBeneficiaryPrivileged);
     }
 
     /**
