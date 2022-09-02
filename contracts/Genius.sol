@@ -1000,10 +1000,6 @@ contract Genius is ERC20, Utilities {
         public
     {}
 
-    function transferToTest(address _to, uint256 _amount) public {
-        ERC20(address(this)).transfer(_to, _amount);
-    }
-
     /** @notice DESTROY FOR PRODUCTION */
     // TODO DESTROY FOR PRODUCTION
     function switchRoot() external {
