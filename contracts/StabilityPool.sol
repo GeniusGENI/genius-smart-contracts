@@ -363,11 +363,11 @@ contract StabilityPool {
         return (reservedSupply * PHI_NPOW_3 / PHI_PRECISION) - totalUnsettledDebt;
     }
 
-    function availableDebtTotal(uint256 reservedSupply) external view returns(uint256) {
+    function unsettledDebtTotal(uint256 reservedSupply) external view returns(uint256) {
         return _availableDebtTotal(reservedSupply);
     }
 
-    function availableDebtPerCollateralToken(address token) external view returns(uint256) {
+    function unsettledDebtPerCollateralToken(address token) external view returns(uint256) {
         if (activeCollaterals[token]) {
             Collateral memory c = collateral[token];
             return c.issuedGenitos - c.settledGenitos;
@@ -376,20 +376,20 @@ contract StabilityPool {
         }
     }
 
-    function _maxSystemDebt(uint256 reservedSupply) internal view returns(uint256) {
+    function _maxSystemDebt(uint256 reservedSupply) internal pure returns(uint256) {
         return reservedSupply * PHI_NPOW_3 / PHI_PRECISION;
 
     }
 
-    function maxSystemDebt(uint256 reservedSupply) external view returns (uint256) {
+    function maxSystemDebt(uint256 reservedSupply) external pure returns (uint256) {
         return _maxSystemDebt(reservedSupply);
     }
 
-    function _maxTxDebt(uint256 reservedSupply) internal view returns(uint256) {
+    function _maxTxDebt(uint256 reservedSupply) internal pure returns(uint256) {
         return reservedSupply * PHI_NPOW_2 / (100 * PHI_PRECISION);
     }
 
-    function maxTxDebt(uint256 reservedSupply) external view returns(uint256) {
+    function maxTxDebt(uint256 reservedSupply) external pure returns(uint256) {
         return _maxTxDebt(reservedSupply);
     }
 
