@@ -307,7 +307,7 @@ contract StabilityPool {
 
         minerSettlementAmount = _genitosRequiredToClear(colToken, principalAvailable);
 
-        uint256 settleRate = miner.debtAlreadyPaid <= _settlementRate(colToken) ? miner.debtAlreadyPaid : _settlementRate(colToken);
+        uint256 settleRate = miner.debtIssueRate <= _settlementRate(colToken) ? miner.debtIssueRate : _settlementRate(colToken);
 
         // Collateral Unlocked = Miner Settlement Amount * Settlement Rate
         uint256 colUnlocked = minerSettlementAmount * settleRate;
@@ -343,7 +343,7 @@ contract StabilityPool {
             }
         */
 
-        IERC20(colToken).safeTransfer(colUnlocked - poolFee);
+        IERC20(colToken).safeTransfer(owner, colUnlocked - poolFee);
     }
 
     function getMinerColAddress(address owner, uint256 minerIndex) external view returns (address) {
