@@ -170,8 +170,10 @@ contract StabilityPool {
             daysSinceLastIssue = (block.timestamp - col.lastIssuance) / 1 days;
         }
 
-        if (daysSinceLastIssue == 0) return (0);
-
+        if (daysSinceLastIssue <= 0) {
+            return col.latestIssueBidRate;
+        }
+        
         return
             // if daysSinceLastIssue = 1, it would just return itself, wouldnt it?
             (col.latestIssueBidRate *
@@ -184,14 +186,10 @@ contract StabilityPool {
     }
 
     function _settlementRate(address collateralToken) internal view returns (uint256) {
-        require(activeCollaterals[collateralToken], "Inactive");
-
         Collateral memory col = collateral[collateralToken];
 
-        if (col.settledGenitos >= col.issuedGenitos) return (0);
-
-        return (IERC20(collateralToken).balanceOf(address(this)) /
-            (((col.issuedGenitos - col.settledGenitos) * col.dec) / GENIUS_PRECISION));
+        return IERC20(collateralToken).balanceOf(address(this)) /
+            ((col.issuedGenitos - col.settledGenitos) * col.dec / GENIUS_PRECISION);
     }
 
     function issueGeniusDebt(
@@ -352,7 +350,7 @@ contract StabilityPool {
 
     /** Public functions */
 
-    function _availableDebtTotal(uint256 reservedSupply) internal view returns(uint256) {
+    function _unsettledDebtTotal(uint256 reservedSupply) internal view returns(uint256) {
 
         uint256 totalUnsettledDebt;
         for (uint256 i; i < collateralPool.length; i++) {
@@ -364,7 +362,7 @@ contract StabilityPool {
     }
 
     function unsettledDebtTotal(uint256 reservedSupply) external view returns(uint256) {
-        return _availableDebtTotal(reservedSupply);
+        return _unsettledDebtTotal(reservedSupply);
     }
 
     function unsettledDebtPerCollateralToken(address token) external view returns(uint256) {

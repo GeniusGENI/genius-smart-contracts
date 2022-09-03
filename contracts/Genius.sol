@@ -124,8 +124,8 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
         return totalSupply() + calendar.getBurnedSupply();
     }
 
-    function _penaltyRedistribution(bool minerPolicy, uint256 principal, uint256 principalPenalties, uint256 rewardPenalties) internal {
-        if (minerPolicy) {
+    function _penaltyRedistribution(bool minerPolicy, uint256 principalPenalties, uint256 rewardPenalties) internal {
+        if (policy) {
             advLockedSupply -= principal;
         } else {
             basicLockedSupply -= principal;
@@ -988,7 +988,7 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
             ERC20(address(this)).transfer(msg.sender, executorRewards);
 
             // _penaltyRedistribution is dependant on endMinerV2 principal and reward variables
-            _penaltyRedistribution(miner.policy, miner.principal, remainingLateFees - executorRewards, 0);
+            _penaltyRedistribution(remainingLateFees - executorRewards, miner.policy);
 
             minerStore[minerAddress][minerId].ended = true;
             minerPopulation[getMinerOrder(miner.principal)]--;
