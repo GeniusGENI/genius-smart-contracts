@@ -155,7 +155,7 @@ contract Genius is ERC20, Utilities {
             return;
         }
 
-        // the msg.sender will receive 10 GENI, and the remainder goes to the
+        // the msg.sender will receive 100 GENI, and the remainder goes to the
         // lazy owner of the claim :)
         ERC20(address(this)).transfer(msg.sender, 100000000000);
         ERC20(address(this)).transfer(destination, amount - 100000000000);
