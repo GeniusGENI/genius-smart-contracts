@@ -125,10 +125,10 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
     }
 
     function _penaltyRedistribution(bool minerPolicy, uint256 principalPenalties, uint256 rewardPenalties) internal {
-        if (policy) {
-            advLockedSupply -= principal;
+        if (minerPolicy) {
+            advLockedSupply -= principalPenalties;
         } else {
-            basicLockedSupply -= principal;
+            basicLockedSupply -= principalPenalties;
         }
         calendar.increaseBurnedSupply(principalPenalties);
         uint totalPenalties = principalPenalties + rewardPenalties;
