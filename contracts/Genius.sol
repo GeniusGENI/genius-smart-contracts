@@ -82,6 +82,7 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
         minerStore[owner][minerIndex].auctioned = false;
     }
 
+    // TODO update collateral miner mapping if this is a debt miner
     function handleMinerOwnershipTransfer(
         address prevOwner,
         uint256 minerIndex,
@@ -123,8 +124,8 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
         return totalSupply() + calendar.getBurnedSupply();
     }
 
-    function _penaltyRedistribution(bool minerPolicy, uint256 principalPenalties, uint256 rewardPenalties) internal {
-        if (policy) {
+    function _penaltyRedistribution(bool minerPolicy, uint256 principal, uint256 principalPenalties, uint256 rewardPenalties) internal {
+        if (minerPolicy) {
             advLockedSupply -= principal;
         } else {
             basicLockedSupply -= principal;
@@ -200,10 +201,13 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
             _burn(msg.sender, tokenAmount);
             calendar.increaseBurnedSupply(tokenAmount);
         } else {
-            endMiner(msg.sender, minerId, true);
+            //endMiner(msg.sender, minerId, true);
         }
     }
 
+    function endMiner() internal {}
+
+    /*
     function endMiner(
         address owner,
         uint256 minerIndex,
@@ -246,16 +250,16 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
         if (miner.debtIssueRate > 0 || miner.policy) require(_currentGeniusDay() < miner.startDay + miner.promiseDays + 275, "Promise Days Debt");
 
         if (miner.debtIssueRate > 0) {
-            /** This is a debt miner */
+            /** This is a debt miner 
             require(servedDays == miner.promiseDays, "Served Days Debt");
         }
         if (miner.policy) {
-            /** This is an advanced miner */
+            /** This is an advanced miner 
             if (servedDays < miner.promiseDays) require(servedDays >= 180, "Served Days Debt");
         }
 
         else {
-            /** This is a basic miner */
+            /** This is a basic miner 
             uint256 blackOutPeriod = _blackOutPeriod(penaltyMultiplier);
             uint256 blackOutDays = _blackOutDays(
                 miner.promiseDays,
@@ -303,7 +307,7 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
 
         /** @notice penalties is 12 dec throughout this entire function  
             @notice payoutPenalties is in 9 dec
-        */
+
 // MERGE comment: dunno if this matters.
 //        uint256 penaltiesPrecision = penalties;
 //        uint256 payoutPenalties = _penaltyRedistribution(penaltiesPrecision, miner.policy);
@@ -320,6 +324,7 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
             }
         }
     }
+    */
 
     /**
      * based on reservedSupply.
@@ -905,10 +910,6 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
         }
     }
 
-    function _max(uint256 a, uint256 b) internal pure returns (uint256) {
-        return a > b ? a : b;
-    }
-
     /**
      * @dev round up or ceil a number with the precision specified.
      * @param a number to be rounded up or ceiled
@@ -991,7 +992,8 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
 
             ERC20(address(this)).transfer(msg.sender, executorRewards);
 
-            _penaltyRedistribution(remainingLateFees - executorRewards, miner.policy);
+            // _penaltyRedistribution is dependant on endMinerV2 principal and reward variables
+            _penaltyRedistribution(miner.policy, miner.principal, remainingLateFees - executorRewards, 0);
 
             minerStore[minerAddress][minerId].ended = true;
             minerPopulation[getMinerOrder(miner.principal)]--;

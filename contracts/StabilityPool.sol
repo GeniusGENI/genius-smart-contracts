@@ -24,6 +24,8 @@ interface IGenius {
         returns (IMiner.Miner memory);
 
     function getCurrentGeniusDay() external returns (uint256);
+
+    function deltaPenaltyCounter(uint256 principal) external returns (uint256);
 }
 
 interface IMiner {
@@ -51,16 +53,15 @@ contract StabilityPool {
 
     // NOTE: same oa grantor as the genius contract
     address public oaGrantor;
-    address public oaBeneficiary;
 
     /** CONSTANTS */
 
     // PHI^(1/3)
-    uint256 public constant PHI_ISSUE_PUMP = 1173984996705328499513278000;
+    uint256 public constant PHI_POW_0_333 = 1173984996705328499513278000;
     // PHI^-5
     uint256 public constant PHI_DAILY_DECAY = 90169943749474241022934171;
     // PHI^1.275
-    uint256 public constant PHI_SETTLEMENT_PERC_FEE = 1846967448267348537935309369;
+    uint256 public constant PHI_POW_1_275 = 1846967448267348537935309369;
     uint256 public constant PHI_NPOW_3 = 236067977499789696409173668;
     uint256 public constant PHI_NPOW_2 = 381966011250105151795413165;
 
@@ -76,8 +77,8 @@ contract StabilityPool {
     /** variables */
     mapping(address => Collateral) public collateral;
     mapping(address => bool) public activeCollaterals;
-    mapping(address => mapping(uint256 => address)) public collateralMiner;
-    mapping(address => mapping(uint256 => uint256)) public collateralMinerTracker;
+    mapping(address => mapping(uint256 => address)) public minerCollateralToken;
+    // mapping(address => mapping(uint256 => uint256)) public minerCollateralTracker;
 
     address[] public collateralPool;
 
@@ -91,28 +92,20 @@ contract StabilityPool {
         uint256 dec;
         uint256 issuedGenitos;
         uint256 settledGenitos;
-        uint256 completedGenitos;
+        uint256 clearedGenitos;
         uint256 latestIssueBidRate;
     }
-
-    
 
     // NOTE: REMOVE FOR PRODUCTION
     bool BETA_MODE = true;
 
-    constructor(address genius, address _oaGrantor, address beneficiary) {
+    constructor(address genius, address _oaGrantor) {
         geniusContractAddress = genius;
         geni = IGenius(genius);
         oaGrantor = _oaGrantor;
-        oaBeneficiary = beneficiary;
     }
 
     /** @notice OA functions */
-
-    function setOaBeneficiary(address beneficiary) external {
-        require(msg.sender == geniusContractAddress, "Unauthorized");
-        oaBeneficiary = beneficiary;
-    }
 
     function setOaGrantor(address grantor) external {
         require(msg.sender == geniusContractAddress, "Unauthorized");
@@ -131,6 +124,8 @@ contract StabilityPool {
         require(!activeCollaterals[collateralToken], "Inactive");
 
         activeCollaterals[collateralToken] = true;
+        collateral[collateralToken].lastIssuance = block.timestamp;
+
     }
 
     function beginCollateral(
@@ -146,7 +141,7 @@ contract StabilityPool {
             lastIssuance: block.timestamp,
             issuedGenitos: 0,
             settledGenitos: 0,
-            completedGenitos: 0,
+            clearedGenitos: 0,
             latestIssueBidRate: initRate
         });
 
@@ -205,6 +200,7 @@ contract StabilityPool {
         uint256 promiseDays
     ) external {
         require(activeCollaterals[collateralToken], "Inactive");
+        require(promiseDays >= 90, "Advanced Miner Only");
 
         uint256 rSupply = geni._reservedSupply();
 
@@ -225,7 +221,7 @@ contract StabilityPool {
 
         uint256 availableDebt = _maxSystemDebt(rSupply) -
             totalUnsettledDebt;
-
+        
         uint256 newIssuedGenitos = availableDebt <= geniusDebtAmount
             ? availableDebt
             : geniusDebtAmount;
@@ -239,127 +235,119 @@ contract StabilityPool {
         uint256 rate = _issueRate(collateralToken);
 
         col.issuedGenitos += newIssuedGenitos;
-        col.latestIssueBidRate =
-            (col.latestIssueBidRate * PHI_ISSUE_PUMP) /
-            PHI_PRECISION;
+        col.latestIssueBidRate = PHI_POW_0_333 * geni.deltaPenaltyCounter(newIssuedGenitos);
 
         geni.mintDebtMiner(msg.sender, newIssuedGenitos, promiseDays, rate, collateralToken);
 
         IERC20(collateralToken).safeTransferFrom(msg.sender, address(this), newIssuedGenitos * rate * col.dec / GENIUS_PRECISION);
     }
 
-    function settleGeniusDebt(address collateralToken, uint256 amount, uint256 _settlementFeeDays) public {
-        require(activeCollaterals[collateralToken], "Inactive");
+    /************** NEW & GOOD TO GO BELOW ***************/
 
-        Collateral storage col = collateral[collateralToken];
-        uint256 unsettledDebt = col.issuedGenitos - col.settledGenitos;
-        uint256 settlementAmount = amount <= unsettledDebt
-            ? amount
-            : unsettledDebt;
-
-        // _settlementFeeDays could potentially be zero...
-        uint256 settlementFee = _settlementFeeDays <= 359 ? PHI_SETTLEMENT_PERC_FEE / 100 : (PHI_SETTLEMENT_PERC_FEE * _settlementFeeDays / 180) / 100;
-
-        uint256 rate = _settlementRate(collateralToken);
-
-        uint256 colAmount = settlementAmount * rate * col.dec / GENIUS_PRECISION;
-
-        uint256 toBeneficiary = colAmount * settlementFee / PHI_PRECISION;
-
-        // TODO check math
-        // toSender = colAmount * (1 - PHI^1.275/100) <--equivalence-->  toSender = colAmount * 100 - PHI^1.275 * colAmount
-        uint256 toSender = colAmount - toBeneficiary;
-            
-        IERC20 IToken = IERC20(collateralToken);
-
-        IToken.safeTransfer(msg.sender, toSender);
-        if(oaBeneficiary != address(this)) {
-            IToken.safeTransfer(oaBeneficiary, toBeneficiary);
-        }
-
-        geni.burn(msg.sender, settlementAmount);
-        col.settledGenitos -= settlementAmount;
-    }
-
-    function clearGeniusDebt(
-        address collateralToken,
-        address minerOwner,
-        uint256 minerIndex
-    ) external {
-        IMiner.Miner memory miner = geni.getGeniusMiner(minerOwner, minerIndex);
-        uint256 currentGeniusDay = geni.getCurrentGeniusDay();
-
-        uint256 promiseEndDay = miner.startDay + miner.promiseDays;
-        uint256 daysServed = promiseEndDay;
-
-        daysServed = daysServed < currentGeniusDay
-            ? daysServed
-            : currentGeniusDay;
-
-        daysServed = daysServed - miner.startDay;
-
-        require(daysServed >= miner.promiseDays, "Error::EEM");
-
-        Collateral storage col = collateral[collateralToken];
-
-        uint256 debtPaid;
-
-        if (col.issuedGenitos > col.completedGenitos) {
-            debtPaid =
-                miner.principal /
-                (col.issuedGenitos - col.completedGenitos);
-        }
-
-        if (col.settledGenitos > col.completedGenitos) {
-            debtPaid = debtPaid * (col.settledGenitos - col.completedGenitos);
-        }
-
-        uint256 owed = miner.principal - debtPaid;
-
-        uint256 rate = _settlementRate(collateralToken);
-
-        uint256 settleRate;
-
-        if (rate <= miner.debtIssueRate) {
-            settleRate = rate;
-        } else {
-            settleRate = miner.debtIssueRate;
-        }
-
-        owed = owed * settleRate;
-        // toSender = colAmount * (1 - PHI/100) <--equivalence-->  toSender = colAmount * 100 - PHI * colAmount
-        uint256 toSender = owed * 100 - ((PHI_ISSUE_PUMP * owed) / PHI_PRECISION);
-
-        IERC20 IToken = IERC20(collateralToken);
-
-        IToken.safeTransfer(msg.sender, toSender);
-        IToken.safeTransfer(oaBeneficiary, owed - toSender);
-
-        col.settledGenitos -= owed;
-        col.completedGenitos -= miner.principal;
-
-        if (
-            col.issuedGenitos == 0 &&
-            col.issuedGenitos == col.settledGenitos &&
-            col.issuedGenitos == col.completedGenitos
-        ) {
-            // reset
-            col.issuedGenitos = 0;
-            col.completedGenitos = 0;
-            col.settledGenitos = 0;
-            issuedGenitosTracker++;
-        }
-    }
-
-    function newCollateralMiner(address owner, address token, uint256 minerIndex) external {
+    function newMinerCollateralToken(address owner, address token, uint256 minerIndex) external {
         require(msg.sender == geniusContractAddress, "Unauthorized");
 
-        collateralMiner[owner][minerIndex] = token;
-        collateralMinerTracker[owner][minerIndex] = issuedGenitosTracker;
+        minerCollateralToken[owner][minerIndex] = token;
+    }
+
+    // TODO verify math
+    function settleGeniusDebt(address colToken, address owner, uint256 settleAmount, uint256 settleFeeDays) 
+        external returns (uint256 minerSettlementAmount)
+    {
+        require(activeCollaterals[colToken], "Inactive");
+        // REQUIRE: Unsettled Genius debt (for this Collateral) is >= 0.
+        Collateral storage col = collateral[colToken];
+        uint256 availableDebt = col.issuedGenitos - col.settledGenitos;
+        require(availableDebt > 0, "No Unsettled Debt");
+
+        // Settlement Amount = MIN(Param:settlementAmount, collateral.issuedGenitos - collateral.settledGenitos)
+        minerSettlementAmount = settleAmount <= availableDebt ? settleAmount : availableDebt;
+
+        uint256 colUnlocked = minerSettlementAmount * _settlementRate(colToken);
+
+        // Settlement Fee = Settlement Fee Days <= 359 ? φ^1.275 / 100 : φ^1.275 * FLOOR(Settlement Fee Days / 180, 1) / 100
+        uint256 settleFee = settleFeeDays <= 359 ? PHI_POW_1_275 / 100 : PHI_POW_1_275 * (clearanceFeeDays / 180) / 100;
+
+        uint256 poolFee = colUnlocked * settleFee / PHI_PRECISION;
+
+        col.settledGenitos -= minerSettlementAmount;
+
+        geni.burn(owner, minerSettlementAmount);
+        IERC20(colToken).safeTransfer(owner, colUnlocked - poolFee);
+
+        return minerSettlementAmount;
+
+    }
+
+    // TODO verify math
+    function _genitosRequiredToClear(address colToken, uint256 principal) 
+        internal view returns (uint256 minerSettlementAmount) 
+    { 
+        Collateral storage col = collateral[colToken];
+
+        uint256 debtShare = ((principal * GENIUS_PRECISION) / (col.issuedGenitos - col.settledGenitos)) / GENIUS_PRECISION;
+
+        uint256 debtAlreadyPaid = debtShare * (col.issuedGenitos - col.clearedGenitos);
+
+        minerSettlementAmount = principal - debtAlreadyPaid;
+    }
+
+    // Note: this functionality can only happen when an Advanced Genius Miner is ended.
+    // Note: this function assumes the owner is calling from end miner or shutdown miner
+    function clearGeniusDebt(
+        IMiner.Miner calldata miner,
+        uint256 principalAvailable,
+        uint256 minerIndex,
+        address owner,
+        uint256 currentGeniusDay
+    ) external returns (uint256 minerSettlementAmount) {
+        require(msg.sender == geniusContractAddress, "Unauthorized");
+
+        address colToken = minerCollateralToken[owner][minerIndex];
+
+        minerSettlementAmount = _genitosRequiredToClear(colToken, principalAvailable);
+
+        uint256 settleRate = miner.debtAlreadyPaid <= _settlementRate(colToken) ? miner.debtAlreadyPaid : _settlementRate(colToken);
+
+        // Collateral Unlocked = Miner Settlement Amount * Settlement Rate
+        uint256 colUnlocked = minerSettlementAmount * settleRate;
+
+        // Clearance Fee Days = Current Genius Day - miner.startDay
+        uint256 clearanceFeeDays = currentGeniusDay - miner.startDay;
+
+        /**
+            Clearance Fee = Clearance Fee Days <= 359 ? φ^1.275 / 100 : φ^1.275 * FLOOR(Settlement Fee Days / 180, 1) / 100
+            TODO: verify math
+         */
+        uint256 clearanceFee = clearanceFeeDays <= 359 ? PHI_POW_1_275 / 100 : PHI_POW_1_275 * (clearanceFeeDays / 180) / 100;
+
+        // Amount To Pool Beneficiary = Collateral Unlocked * Clearance Fee
+        uint256 poolFee = colUnlocked * clearanceFee / PHI_PRECISION;
+
+        Collateral storage col = collateral[colToken];
+
+        col.settledGenitos -= minerSettlementAmount;
+        col.clearedGenitos -= miner.principal;
+
+        /* ATTENTION ROBERT
+            if (
+                col.issuedGenitos == 0 &&
+                col.issuedGenitos == col.settledGenitos &&
+                col.issuedGenitos == col.clearedGenitos
+            ) {
+                // reset
+                col.issuedGenitos = 0;
+                col.clearedGenitos = 0;
+                col.settledGenitos = 0;
+                issuedGenitosTracker++;
+            }
+        */
+
+        IERC20(colToken).safeTransfer(colUnlocked - poolFee);
     }
 
     function getMinerColAddress(address owner, uint256 minerIndex) external view returns (address) {
-        return collateralMiner[owner][minerIndex];
+        return minerCollateralToken[owner][minerIndex];
     }
 
     /** Public functions */
