@@ -235,7 +235,7 @@ contract StabilityPool {
         uint256 rate = _issueRate(collateralToken);
 
         col.issuedGenitos += newIssuedGenitos;
-        col.latestIssueBidRate = PHI_POW_0_333 * geni.deltaPenaltyCounter(newIssuedGenitos);
+        col.latestIssueBidRate = PHI_POW_0_333 * (geni.deltaPenaltyCounter(newIssuedGenitos) / 1000 );
 
         geni.mintDebtMiner(msg.sender, newIssuedGenitos, promiseDays, rate, collateralToken);
 
