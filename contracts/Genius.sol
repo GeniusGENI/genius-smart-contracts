@@ -195,36 +195,44 @@ contract Genius is ERC20, Utilities {
     }
 
     /** This funciton checks all miner config requirements, enforces calendar rules, and baisc miner blackout days */
-    function _checkEndMinerRequirements(address owner, Miner memory miner, uint256 currentDay, uint256 servedDays) internal view {
+    function _checkEndMinerRequirements(address owner, uint256 minerIndex, uint256 currentDay, uint256 servedDays) internal {
+
+        Miner memory miner = minerStore[owner][minerIndex];
+
         require(owner == msg.sender, "Unauthorized");
-        require(!miner.ended, "Miner Ended");
-        require(!miner.exodus, "Exodus Miner");
         require(servedDays > 0, "Served Days");
+        require(!miner.auctioned, "Aution Activated");
+        require(!miner.exodus, "Exodus Miner");
+        require(!miner.ended, "Miner Ended");
+
         if (miner.debtIssueRate > 0) {
             /** This is a debt miner */
             require(servedDays == miner.promiseDays, "Served Days Debt");
+        } else {
+            
+            if (miner.debtIssueRate > 0 || miner.policy) require(currentDay < miner.startDay + miner.promiseDays + 275, "Promise Days Debt");
+
+            uint256 penaltyMultiplier = _penaltyMultiplier(miner.penaltyDelta);
+
+            if (!miner.policy) {
+                /** This is a basic miner */
+                uint256 phi_0_1 = PHI_PRECISION / 10;
+                uint256 min = _min(PHI_NPOW_2, phi_0_1 * penaltyMultilpier / PHI_POW_35);
+                uint256 blackOutPeriod = _max(phi_0_1, min);
+                uint256 underflowTh = miner.promiseDays * blackOutPeriod / PHI_PRECISION;
+                uint256 blackOutDays = _max(0,  underflowTh >= 1 ? underflowTh - 1 : 0);
+
+                require(servedDays == miner.promiseDays || (blackOutDays <= servedDays && servedDays + blackOutDays < miner.promiseDays), "Blackout");
+                require(currentDay < miner.startDay + miner.promiseDays + 7 + 443, "Shutdown Miner");
+
+            } else {
+                /** This is an advanced miner */
+                if (servedDays < miner.promiseDays) 
+                    require(servedDays >= 180, "Served Days Debt");
+                require(currentGeniusDay <(miner.startDay + miner.promiseDays + 7 + 268), "Ending miner Expired");
+            }
         }
-        if (miner.policy) {
-            /** This is an advanced miner */
-            if (servedDays < miner.promiseDays) require(servedDays >= 180, "Served Days Debt");
-        }
-        if (miner.debtIssueRate > 0 || miner.policy) require(currentDay < miner.startDay + miner.promiseDays + 275, "Promise Days Debt");
-
-       uint256 penaltyMultiplier = _penaltyMultiplier(miner.penaltyDelta);
-
-        if (!miner.policy) {
-            /** This is a basic miner */
-            uint256 blackOutPeriod = _blackOutPeriod(penaltyMultiplier);
-            uint256 blackOutDays = _blackOutDays(
-                miner.promiseDays,
-                blackOutPeriod
-            );
-
-            require(servedDays == miner.promiseDays || (blackOutDays <= servedDays && servedDays < (miner.promiseDays - blackOutDays)), "Blackout");
-            require(currentDay < miner.startDay + miner.promiseDays + 440, "Shutdown Miner");
-        }
-
-
+        minerStore[owner][minerIndex].ended = true;
     }
 
     function _endMinerPenalties(Miner memory miner, uint256 servedDays, uint256 currentGeniusDay, uint256 rewardShares) 
@@ -318,7 +326,7 @@ contract Genius is ERC20, Utilities {
         uint256 servedDays = (currentGeniusDay < (miner.startDay + miner.promiseDays) ? 
             currentGeniusDay : (miner.startDay + miner.promiseDays)) - miner.startDay;
 
-        _checkEndMinerRequirements(owner, miner, currentGeniusDay, servedDays);
+        _checkEndMinerRequirements(owner, minerIndex, currentGeniusDay, servedDays);
 
         uint256 lastServedDay = miner.startDay + servedDays - 1;
         uint256 lastSummarizedDay = calendar.getGeniusDay();
@@ -590,18 +598,12 @@ contract Genius is ERC20, Utilities {
         return multiplier;
     }
 
-    function _blackOutPeriod(uint256 penaltyMultilpier)
-        internal
-        pure
-        returns (uint256)
-    {
-        uint256 phiDiv10 = PHI_PRECISION / 10;
+    function _min(uint256 a, uint256 b) internal pure returns(uint256) {
+        return a < b ? a : b;
+    }
 
-        uint256 min = (penaltyMultilpier * PHI_PRECISION) / (PHI_POW_35 * 10);
-
-        min = PHI_NPOW_2 > min ? min : PHI_NPOW_2;
-
-        return phiDiv10 > min ? phiDiv10 : min;
+    function _max(uint256 a, uint256 b) internal pure returns(uint256) {
+        return a >= b ? a : b;
     }
 
     function _calculateBasicPenalties(
@@ -653,16 +655,6 @@ contract Genius is ERC20, Utilities {
         uint256 m = max > 0 ? uint256(max) * minerLateFee : 0;
 
         return principal > m ? m * 1000 : principal * 1000;
-    }
-
-    function _blackOutDays(uint256 promiseDays, uint256 blackOutPeriod)
-        internal
-        pure
-        returns (uint256)
-    {
-        int256 max = int256((promiseDays * blackOutPeriod) / PHI_PRECISION) - 1;
-
-        return max > 0 ? uint256(max) : 0;
     }
 
     function _penaltiesLem(
