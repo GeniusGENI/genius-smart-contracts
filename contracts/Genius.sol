@@ -188,7 +188,7 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
     function burn(address owner, uint256 amount) external {
         require(msg.sender == stabilityPoolAddress || msg.sender == address(this) || msg.sender == auctionAddress, "Unauthorized");
         _burn(owner, amount);
-        calendar.decreaseBurnedSupply(amount);
+        calendar.increaseBurnedSupply(amount);
     }
 
     //TODO FIX usage of miner ID
