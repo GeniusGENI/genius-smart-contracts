@@ -252,9 +252,10 @@ contract StabilityPool {
     function settleGeniusDebt(address colToken, address owner, uint256 settleAmount, uint256 settleFeeDays) 
         external returns (uint256 minerSettlementAmount)
     {
-        require(activeCollaterals[colToken], "Inactive");
         // REQUIRE: Unsettled Genius debt (for this Collateral) is >= 0.
         Collateral storage col = collateral[colToken];
+        // for an initialized collateral, lastIssuance will always be greater than zero.
+        require(col.lastIssuance > 0, "Uninitialized Collateral");
         uint256 availableDebt = col.issuedGenitos - col.settledGenitos;
         require(availableDebt > 0, "No Unsettled Debt");
 
