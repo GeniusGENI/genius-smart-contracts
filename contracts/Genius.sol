@@ -184,7 +184,6 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
             MerkleProof.verify(merkleProof, MERKLE_ROOT, node);
     }
 
-    // TODO rename treasury address
     function burn(address owner, uint256 amount) external {
         require(msg.sender == stabilityPoolAddress || msg.sender == address(this) || msg.sender == auctionAddress, "Unauthorized");
         _burn(owner, amount);
