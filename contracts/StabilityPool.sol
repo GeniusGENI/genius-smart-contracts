@@ -277,6 +277,12 @@ contract StabilityPool {
 
     }
 
+    function genitosRequiredToClear(address collateralAddress, uint256 principal) 
+        external view returns(uint256 minerSettlementAmount) 
+    {
+        minerSettlementAmount = _genitosRequiredToClear(collateralAddress, principal);
+    }
+
     // TODO verify math
     function _genitosRequiredToClear(address colToken, uint256 principal) 
         internal view returns (uint256 minerSettlementAmount) 
@@ -425,11 +431,7 @@ contract StabilityPool {
         return _getNewIssuedGenitos(reservedSupply, collateralToken, geniusDebtAmount);
     }
 
-    function genitosRequiredToClear(address collateralAddress, uint256 principal) public returns (uint256) {
-        return 0;
-    }
-
-    function clearGeniusMinerDebt(IMiner.Miner memory miner, uint256 availablePrincipal) public returns (uint256) {
+    function clearGeniusMinerDebt(IMiner.Miner memory miner, uint256 availablePrincipal) public pure returns (uint256) {
         return 0;
     }
 }

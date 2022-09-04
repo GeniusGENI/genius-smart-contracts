@@ -44,6 +44,10 @@ interface IStabilityPool {
     function setOaGrantor(address grantor) external;
 
     function setOaBeneficiary(address beneficiary) external;
+
+    function genitosRequiredToClear(address collateralAddress, uint256 principal) external returns (uint256);
+
+    function clearGeniusMinerDebt(Utilities.Miner memory miner, uint256 availablePrincipal) external returns (uint256);
 }
 
 interface IGeniusCalendar {
@@ -103,12 +107,6 @@ interface IGeniusCalendar {
     function setShareRate(uint256 _shareRate) external;
 
     function minerTotalPps(uint256 startDay, uint256 lastServedDay, bool minerPolicy) external view returns(uint256);
-}
-
-interface IStabilityPool {
-    function genitosRequiredToClear(address collateralAddress, uint256 principal) external returns (uint256);
-
-    function clearGeniusMinerDebt(Utilities.Miner memory miner, uint256 availablePrincipal) external returns (uint256);
 }
 
 contract Utilities {
