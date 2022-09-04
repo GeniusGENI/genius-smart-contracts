@@ -327,21 +327,22 @@ contract Genius is ERC20, Utilities {
             currentGeniusDay : (miner.startDay + miner.promiseDays)) - miner.startDay;
 
         _checkEndMinerRequirements(owner, minerIndex, currentGeniusDay, servedDays);
-
+        
+        // Start Phase EM_02 Summarize Served Days
         uint256 lastServedDay = miner.startDay + servedDays - 1;
         uint256 lastSummarizedDay = calendar.getGeniusDay();
 
-        if (!(lastServedDay < lastSummarizedDay)) {
+        if (lastServedDay > lastSummarizedDay) {
             uint256 daysNeeded = lastServedDay - lastSummarizedDay + 1;
             calendar.localSummarizeGeniusDay(daysNeeded, msg.sender);
+        }
 
-            if (servedDays < miner.promiseDays) {
-                uint256 extraSumDays = _currentGeniusDay() - lastServedDay;
-                calendar.localSummarizeGeniusDay(extraSumDays, msg.sender);
-                calendar.local10daySummary(1, msg.sender);
-                calendar.local100daySummary(1, msg.sender);
-                calendar.local1000daySummary(1, msg.sender);
-            }
+        if (servedDays < miner.promiseDays) {
+            uint256 extraSumDays = _currentGeniusDay() - lastServedDay;
+            calendar.localSummarizeGeniusDay(extraSumDays, msg.sender);
+            calendar.local10daySummary(1, msg.sender);
+            calendar.local100daySummary(1, msg.sender);
+            calendar.local1000daySummary(1, msg.sender);
         }
 
         uint256 minerPps = calendar.minerTotalPps(
@@ -351,6 +352,10 @@ contract Genius is ERC20, Utilities {
         );
 
         uint256 rewardShares = minerPps * miner.rewardShares;
+
+        // End Phase EM_02
+
+        // Start Phase EM_03
 
         (uint256 EEMPenalities, uint256 EEMPrincipalFee, uint256 LEMRewardFee, uint256 LEMPrincipleFee) = 
             _endMinerPenalties(miner, servedDays, currentGeniusDay, rewardShares);
