@@ -188,15 +188,15 @@ contract Calendar {
     }
 
     function makeGenius10DaySummary(uint256 periodsMax) public {
-        _summarize10Days(periodsMax);
+        _summarize10Days(periodsMax, msg.sender);
     }
 
     function makeGenius100DaySummary(uint256 periodsMax) public {
-        _summarize100Days(periodsMax);
+        _summarize100Days(periodsMax, msg.sender);
     }
 
     function makeGenius1000DaySummary(uint256 periodsMax) public {
-        _summarize1000Days(periodsMax);
+        _summarize1000Days(periodsMax, msg.sender);
     }
 
     function localSummarizeGeniusDay(
@@ -206,10 +206,30 @@ contract Calendar {
         _summarizeGeniusDay(_summarizeLimit, _summarizer);
     }
 
+    function local10daySummary(
+        uint256 _summarizeLimit,
+        address _summarizer
+    ) external {
+        _summarize10Days(_summarizeLimit, _summarizer);
+    }
+
+     function local100daySummary(
+        uint256 _summarizeLimit,
+        address _summarizer
+    ) external {
+        _summarize100Days(_summarizeLimit, _summarizer);
+    }
+
+    function local1000daySummary(
+        uint256 _summarizeLimit,
+        address _summarizer
+    ) external {
+        _summarize1000Days(_summarizeLimit, _summarizer);
+    }
     /**
      *
      */
-    function _summarize10Days(uint256 periodsMax) internal {
+    function _summarize10Days(uint256 periodsMax, address summarizer) internal {
         require(geniusDay > 9, "geniusDay is less than 10");
         uint256 geniusPeriod = geniusDay / 10;
 
@@ -274,7 +294,7 @@ contract Calendar {
 
             genius10DaySummaryStore[i] = store;
         }
-        genius.mintSummaryReward(msg.sender, SUMMARY_REWARD * iterCount);
+        genius.mintSummaryReward(summarizer, SUMMARY_REWARD * iterCount);
         current10DayPeriod += iterCount;
     }
 
@@ -328,7 +348,7 @@ contract Calendar {
     /**
      *
      */
-    function _summarize100Days(uint256 periodsMax) internal {
+    function _summarize100Days(uint256 periodsMax, address summarizer) internal {
         require(geniusDay > 99, "geniusDay is under 100");
         uint256 period = geniusDay / 100;
 
@@ -372,14 +392,14 @@ contract Calendar {
             totalBasicPayPerShare = 0;
             totalAdvPayPerShare = 0;
         }
-        genius.mintSummaryReward(msg.sender, SUMMARY_REWARD * iterCount);
+        genius.mintSummaryReward(summarizer, SUMMARY_REWARD * iterCount);
         current100DayPeriod += iterCount;
     }
 
     /**
      *
      */
-    function _summarize1000Days(uint256 periodsMax) internal {
+    function _summarize1000Days(uint256 periodsMax, address summarizer) internal {
         require(geniusDay > 999, "geniusDay is under 1000");
         uint256 period = geniusDay / 1000;
 
@@ -424,7 +444,7 @@ contract Calendar {
             totalBasicPayPerShare = 0;
             totalAdvPayPerShare = 0;
         }
-        genius.mintSummaryReward(msg.sender, SUMMARY_REWARD * iterCount);
+        genius.mintSummaryReward(summarizer, SUMMARY_REWARD * iterCount);
         current1000DayPeriod += iterCount;
     }
 

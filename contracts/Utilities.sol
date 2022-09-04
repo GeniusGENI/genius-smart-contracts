@@ -27,6 +27,25 @@ interface IGeniusAuction {
         returns (bool);
 }
 
+interface IStabilityPool {
+
+    struct CollateralMiner {
+        address collateralToken;
+    }
+
+    function newCollateralMiner(address owner, address token, uint256 minerIndex) external;
+    
+    function getMinerColAddress(address owner, uint256 minerIndex) external returns (address);
+
+    function clearGeniusDebt(address token, address owner, uint256 minerIndex) external;
+
+    function settleGeniusDebt(address token, uint256 amount, uint256 settlementFeeDays) external;
+
+    function setOaGrantor(address grantor) external;
+
+    function setOaBeneficiary(address beneficiary) external;
+}
+
 interface IGeniusCalendar {
     struct GeniusDaySummaryStore {
         uint256 newInflation;
@@ -68,6 +87,12 @@ interface IGeniusCalendar {
         uint256 _summarizeLimit,
         address _summarizer
     ) external;
+
+    function local10daySummary(uint256 _summarizeLimit, address _summarizer) external;
+
+    function local100daySummary(uint256 _summarizeLimit, address _summarizer) external;
+
+    function local1000daySummary(uint256 _summarizeLimit, address _summarizer) external;
 
     function incAdvSharesNext(uint256 _amount) external;
 
@@ -136,14 +161,14 @@ contract Utilities {
     // @notice LAUNCH_TIMESTAMP must be initialized twice, once on calendar, and once on utilities
     uint256 public LAUNCH_TIMESTAMP = 1660780800;
 
-    // 10 ** 12
+    // 10 ** 18
     uint256 internal constant SHARE_PRECISION = 1000000000000000000;
 
-    // Percentile Precision
-    uint256 internal constant MINER_PERCENTILE_PRECISION = 10 ** 2;
+    // Percentile Precision: 10 ** 2
+    uint256 internal constant MINER_PERCENTILE_PRECISION = 100;
 
-    // Penalty Counter Precision
-    uint256 internal constant PENALTY_COUNTER_PRECISION = 10 ** 12;
+    // Penalty Counter Precision: 10 ** 12
+    uint256 internal constant PENALTY_COUNTER_PRECISION = 1000000000000;
 
     // claims root for airdrop
     /** @notice MAKE CONSTANT FOR PRODUCTION */
@@ -170,8 +195,12 @@ contract Utilities {
     uint256 public dailyPenalties;
 
     address public stabilityPoolAddress;
+<<<<<<< HEAD
 
     address public treasuryAddress;
+=======
+    IStabilityPool stabilityPoolContract;
+>>>>>>> af374109c51845f3d94a4a79611b979879b119c7
 
     address public auctionAddress;
     IGeniusAuction auctionHouse;
@@ -212,6 +241,7 @@ contract Utilities {
         uint256 startDay;
         uint256 lemClaimDay;
         uint256 penaltyDelta;
+        uint256 debtIssueRate;
         //for Policy below, true == advanced, false (default) == basic
         bool policy;
         bool auctioned;
