@@ -269,7 +269,7 @@ contract StabilityPool {
         uint256 poolFee = colUnlocked * settleFee / PHI_PRECISION;
 
         col.settledGenitos -= minerSettlementAmount;
-
+        IERC20(colToken).safeTransfer(owner, colUnlocked - poolFee);
         IERC20(address(geni)).safeTransfer(owner, minerSettlementAmount);
 
         return minerSettlementAmount;
