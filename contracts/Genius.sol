@@ -481,10 +481,18 @@ contract Genius is ERC20, Utilities {
     // TODO implement
     function _manageMinerPayouts(
         uint256 EEMPrincipalFee,
-        uint256 principal,
+        uint256 LEMPrincipalFee,
+        uint256 EEMRewardFee,
         uint256 LEMRewardFee,
-        uint256 rewardShares
-    ) internal {}
+        uint256 principal,
+        uint256 rewards
+    ) internal {
+        require(principal >= _max(EEMPrincipalFee, LEMPrincipalFee));
+        uint256 newPrincipalPayout = principal - _max(EEMPrincipalFee, LEMPrincipalFee);
+        uint256 newRewardsPayout = rewards - _max(EEMRewardFee, LEMRewardFee);
+        
+
+    }
 
     function endMiner(
         address owner,
@@ -572,8 +580,10 @@ contract Genius is ERC20, Utilities {
             // Go to EM_05A Manage Payouts
             _manageMinerPayouts(
                 EEMPrincipalFee,
-                miner.principal,
+                LEMPrincipalFee,
+                EEMRewardFee,
                 LEMRewardFee,
+                miner.principal,
                 miner.rewardShares
             );
         }
