@@ -217,7 +217,7 @@ contract Genius is ERC20, Utilities {
             if (!miner.policy) {
                 /** This is a basic miner */
                 uint256 phi_0_1 = PHI_PRECISION / 10;
-                uint256 min = _min(PHI_NPOW_2, phi_0_1 * penaltyMultilpier / PHI_POW_35);
+                uint256 min = _min(PHI_NPOW_2, phi_0_1 * penaltyMultiplier / PHI_POW_35);
                 uint256 blackOutPeriod = _max(phi_0_1, min);
                 uint256 underflowTh = miner.promiseDays * blackOutPeriod / PHI_PRECISION;
                 uint256 blackOutDays = _max(0,  underflowTh >= 1 ? underflowTh - 1 : 0);
@@ -229,57 +229,65 @@ contract Genius is ERC20, Utilities {
                 /** This is an advanced miner */
                 if (servedDays < miner.promiseDays) 
                     require(servedDays >= 180, "Served Days Debt");
-                require(currentGeniusDay <(miner.startDay + miner.promiseDays + 7 + 268), "Ending miner Expired");
+                require(currentDay <(miner.startDay + miner.promiseDays + 7 + 268), "Ending miner Expired");
             }
         }
         minerStore[owner][minerIndex].ended = true;
     }
 
-    function _endMinerPenalties(Miner memory miner, uint256 servedDays, uint256 currentGeniusDay, uint256 rewardShares) 
-        internal returns (uint256 EEMRewardFees, uint256 EEMPrincipalFee, uint256 LEMRewardFee, uint256 LEMPrincipleFee) 
-    {
+    function _endMinerPenalties(address owner, uint256 minerIndex, uint256 servedDays, uint256 currentGeniusDay, uint256 rewardShares) internal 
+        returns (uint256, uint256, uint256, uint256) {
+        
+        uint256 eemRewardFees;
+        uint256 eemPrincipalFee;
+        uint256 lemRewardFee;
+        uint256 lemPrincipleFee;
 
+        Miner memory miner = minerStore[owner][minerIndex];
+        
         if (servedDays < miner.promiseDays) {
             _increasePenaltyCounter(miner.principal);
 
-            // Early End Miner (EEM)
             if (miner.policy) {
-                // TODO: verify math
-                EEMPrincipalFee = _calculateAdvancedPenalties(
-                    _penaltyMultiplier(miner.penaltyDelta),
-                    miner.promiseDays,
-                    servedDays,
-                    rewardShares
-                );
-
-                EEMPrincipalFee = EEMPrincipalFee <= miner.principal ? EEMPrincipalFee : miner.principal;
-
-                if (EEMPrincipalFee < rewardShares) {
-                    EEMRewardFees  = EEMPrincipalFee <= rewardShares ? EEMPrincipalFee : rewardShares;
-                }
+                ////
+                uint256 penaltyMultiplier = _penaltyMultiplier(miner.penaltyDelta);
+                uint tmp = penaltyMultiplier * miner.promiseDays * PHI_NPOW_1 * rewardShares / servedDays / PHI_PRECISION;
+                uint256 eemPenalty = _min(miner.principal + rewardShares, tmp);
+                eemPrincipalFee = _min(miner.principal, eemPenalty);
+                eemRewardFees = _max(0, _min(rewardShares, eemPenalty > miner.principal ? eemPenalty - miner.principal : 0));
 
             } else {
-                // TODO: verify math
-                EEMPrincipalFee = _calculateBasicPenalties(
-                    rewardShares,
-                    miner.promiseDays,
-                    servedDays
-                );
+                eemRewardFees = _min(rewardShares, miner.promiseDays * PHI_NPOW_1 * servedDays * rewardShares / PHI_PRECISION);
+                // EEMRewardFees = EEM Penalty
+                eemPrincipalFee = 0;
             }
 
-        }  else if (currentGeniusDay >= miner.startDay + miner.promiseDays + 7) {
-            
-        // TODO miner is ending late (LEM)
+        } else {
+            uint256 firstLateDay = miner.startDay + miner.promiseDays + 7;
+            uint256 lateDayCount = currentGeniusDay > firstLateDay ? currentGeniusDay - firstLateDay : 0;
             uint256 lemDailyFee;
-
-            if (miner.policy) {
+            if(lateDayCount > 0) {
+                uint256 phi = miner.policy ? PHI_POW_2 : PHI;
+                uint256 ceil = (miner.principal + rewardShares) * phi / PHI_PRECISION / 7 / 100;
+                lemDailyFee = _min(miner.principal + rewardShares, _ceiling(ceil, 1));
                 
+                uint256 lemClaimed;
+                if(miner.lemClaimDay > 0) {
+                    uint256 phi_coeff = miner.policy ? PHI_POW_2 : PHI;
+                    uint256 lemClaimDailyFee = _min(miner.principal, _ceiling(miner.principal * phi_coeff / 7 / 100 / PHI_PRECISION, 1));
+                    lemClaimed = _max(0, _min(miner.principal, (miner.lemClaimDay > firstLateDay ? (miner.lemClaimDay - firstLateDay) : 0) * lemClaimDailyFee));
+                } else {
+                    lemClaimed = 0;
+                }
+                uint256 tmp = _min(miner.principal + rewardShares, lateDayCount * lemDailyFee);
+                uint256 lemPenalty = _max(0,  tmp > lemClaimed ? tmp - lemClaimed : 0);
+                lemPrincipleFee = _min(miner.principal, lemClaimed + lemPenalty);
+                lemRewardFee = _max(0, _min(rewardShares, lemClaimed + lemPenalty > miner.principal ? lemClaimed + lemPenalty - miner.principal : 0));
             }
         }
-
         // penalty redistribution here
 
-        return (EEMRewardFees, EEMPrincipalFee, LEMRewardFee, LEMPrincipleFee);
+        return (eemRewardFees, eemPrincipalFee, lemRewardFee, lemPrincipleFee);
     }
 
     function _NEEMPayout(uint256 EEMPenalty) internal pure returns (uint256) {
@@ -358,7 +366,7 @@ contract Genius is ERC20, Utilities {
         // Start Phase EM_03
 
         (uint256 EEMPenalities, uint256 EEMPrincipalFee, uint256 LEMRewardFee, uint256 LEMPrincipleFee) = 
-            _endMinerPenalties(miner, servedDays, currentGeniusDay, rewardShares);
+            _endMinerPenalties(owner, minerIndex, servedDays, currentGeniusDay, rewardShares);
 
         _manageEndMinerShares(miner, currentGeniusDay, EEMPenalities);
 
@@ -611,24 +619,15 @@ contract Genius is ERC20, Utilities {
         return a >= b ? a : b;
     }
 
-    function _calculateBasicPenalties(
-        uint256 rewards,
-        uint256 promiseDays,
-        uint256 daysServed
-    ) internal pure returns (uint256) {
-        uint256 min = (promiseDays * daysServed * rewards * PHI_PRECISION) /
-            PHI;
-
-        return rewards > min ? min : rewards;
-    }
-
-    function _calculateAdvancedPenalties(
-        uint256 penaltyMultplier,
-        uint256 promiseDays,
-        uint256 daysServed,
-        uint256 rewards
-    ) internal pure returns (uint256) {
-        return (penaltyMultplier * promiseDays * rewards * daysServed) / PHI;
+    /**
+     * @dev round up or ceil a number with the precision specified.
+     * @param a number to be rounded up or ceiled
+     * @param m precision (10^x, where x >= 0) of ceiling the number
+     * @return ceiled value
+     */
+    function _ceiling(uint256 a, uint256 m) internal pure returns (uint256) {
+        //return ((a + m - 1) / m) * m;
+        return (a / m + (a % m == 0 ? 0 : 1)) * m;
     }
 
     function _lateEndPenalties(
