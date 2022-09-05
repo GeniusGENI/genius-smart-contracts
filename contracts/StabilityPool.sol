@@ -188,8 +188,11 @@ contract StabilityPool {
     function _settlementRate(address collateralToken) internal view returns (uint256) {
         Collateral memory col = collateral[collateralToken];
 
-        return IERC20(collateralToken).balanceOf(address(this)) /
+        if(IERC20(collateralToken).balanceOf(address(this)) > 0) {
+            return IERC20(collateralToken).balanceOf(address(this)) /
             ((col.issuedGenitos - col.settledGenitos) * col.dec / GENIUS_PRECISION);
+        }
+       
     }
 
     function issueGeniusDebt(
