@@ -421,7 +421,7 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
     ) internal view returns (uint256) {
         uint256 t = principal + rewards;
         uint256 d = curGenDay < promiseEndDay ? EEMPenalty : 0;
-        return t > d ? t - d : 0;
+        return t - d;
     }
 
     function _manageEndMinerShares(
@@ -490,18 +490,31 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
 
     // TODO implement
     function _manageMinerPayouts(
+        address owner,
         uint256 EEMPrincipalFee,
         uint256 LEMPrincipalFee,
         uint256 EEMRewardFee,
         uint256 LEMRewardFee,
+        uint256 policy,
         uint256 principal,
-        uint256 rewards
+        uint256 rewards,
+        bool benevolence
     ) internal {
-        require(principal >= _max(EEMPrincipalFee, LEMPrincipalFee));
-        uint256 newPrincipalPayout = principal - _max(EEMPrincipalFee, LEMPrincipalFee);
-        uint256 newRewardsPayout = rewards - _max(EEMRewardFee, LEMRewardFee);
-        
-
+        uint256 netPrincipalPayout = principal - _max(EEMPrincipalFee, LEMPrincipalFee);
+        uint256 netRewardsPayout = rewards - _max(EEMRewardFee, LEMRewardFee);
+        if (policy) {
+            if(netPrincipalPayout > 0)
+                advLockedSupply -= netPrincipalPayout;
+        } else {
+            if(netPrincipalPayout > 0)
+                basicLockedSupply -= netPrincipalPayout;
+        }
+        if (netRewardsPayout > 0)
+            calendar.decreaseBurnedSupply(netRewardsPayout);
+        if (!benevolence) {
+            _mint(owner, netPrincipalPayout);
+            _mint(owner, netRewardsPayout);
+        }
     }
 
     function endMiner(
@@ -566,7 +579,7 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
                 minerIndex,
                 servedDays,
                 currentGeniusDay,
-                rewardShares
+                minerPpsRewardShares
             );
 
         // Start Phase EM_04
@@ -576,7 +589,7 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
             currentGeniusDay,
             EEMPenalty,
             LEMPenalty,
-            rewardShares
+            minerPpsRewardShares
         );
 
         if (miner.debtIssueRate > 0) {
@@ -589,12 +602,15 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
         } else {
             // Go to EM_05A Manage Payouts
             _manageMinerPayouts(
+                owner,
                 EEMPrincipalFee,
                 LEMPrincipalFee,
                 EEMRewardFee,
                 LEMRewardFee,
+                miner.policy
                 miner.principal,
-                miner.rewardShares
+                miner.rewardShares,
+                benevolence
             );
         }
     }
