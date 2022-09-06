@@ -86,7 +86,7 @@ describe("Claims tests", async () => {
 
       expect(await genius.canClaim(address, amount, badProof)).to.equal(false);
     });
-  it("Should distribute 100 GENI to sender after the 720 day mark, and the rest to the claimant", async () => {
+  it("Should distribute 100 GENI to sender after the 180 day mark, and the rest to the claimant", async () => {
     // 100 tokens go to the caller
     // the rest go to the claimant
     // first, generate the tree, root, and leaves.
@@ -107,7 +107,7 @@ describe("Claims tests", async () => {
     // here deployer is the deployer which is currently connected to the contract: deployer = msg.sender
     expect(format(await genius.balanceOf(deployer.address), 9)).to.equal(100.0);
   });
-  it("Should distribute all GENI to claimant after the 720 day mark, as the claimant calls the function", async () => {
+  it("Should distribute all GENI to claimant before the 180 day mark, as the claimant calls the function", async () => {
     const address = Object.keys(mockData)[Object.keys(mockData).length - 1];
     const amount = mockData[address].toString();
     const leaf = Buffer.from(

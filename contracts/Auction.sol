@@ -4,6 +4,7 @@
 pragma solidity ^0.8.4;
 
 import "@openzeppelin/contracts/token/ERC20/IERC20.sol";
+import "@openzeppelin/contracts/security/ReentrancyGuard.sol";
 
 interface IGenius {
     function getGeniusMiner(address user, uint256 miner)
@@ -48,7 +49,7 @@ interface IMiner {
     }
 }
 
-contract GeniusAuctionHouse {
+contract GeniusAuctionHouse is ReentrancyGuard{
     uint256 internal constant PHI_NPOW_1 = 618033988749894848204586834;
     uint256 internal constant PHI_NPOW_2 = 381966011250105151795413165;
     uint256 internal constant PHI_NPOW_3 = 236067977499789696409173668;
@@ -149,7 +150,7 @@ contract GeniusAuctionHouse {
         address owner,
         uint256 auctionIndex,
         uint256 bid
-    ) external {
+    ) external nonReentrant {
         Auction storage auction = _auctionPool[auctionIndex];
         require(
             bid > auction.highestBid && bid >= auction.firstBid,
@@ -195,7 +196,7 @@ contract GeniusAuctionHouse {
     /**
      TODO: Discuss - claim auction distribution lucid chart says a percentage of the excess is added to the daily penalty, is this accurate?
      */
-    function claimAuction(address owner, uint256 auctionIndex) external {
+    function claimAuction(address owner, uint256 auctionIndex) external nonReentrant{
         Auction memory auction = _auctionPool[auctionIndex];
         
         require(
@@ -258,7 +259,7 @@ contract GeniusAuctionHouse {
     }
 
     // TODO discuss: should we also remove from user's auctions, or have this be a seperate function for gas savings?
-    function cancelAuction(address owner, uint256 minerIndex) external {
+    function cancelAuction(address owner, uint256 minerIndex) external nonReentrant{
         require(msg.sender == owner || msg.sender == _owner, "Unauthorized");
 
         uint256 auctionIndex;

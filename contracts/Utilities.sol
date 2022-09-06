@@ -35,12 +35,15 @@ interface IStabilityPool {
 
     function newCollateralMiner(address owner, address token, uint256 minerIndex) external;
     
-    function getCollateralMiner(address owner, uint256 minerIndex) external returns (address);
+    function getMinerColAddress(address owner, uint256 minerIndex) external returns (address);
 
     function clearGeniusDebt(address token, address owner, uint256 minerIndex) external returns (uint256);
 
-    function settleGeniusDebt(address token, uint256 amount) external;
+    function settleGeniusDebt(address token, uint256 amount, uint256 settlementFeeDays) external;
 
+    function setOaGrantor(address grantor) external;
+
+    function setOaBeneficiary(address beneficiary) external;
 }
 
 interface IGeniusCalendar {
@@ -152,14 +155,14 @@ contract Utilities {
     // @notice LAUNCH_TIMESTAMP must be initialized twice, once on calendar, and once on utilities
     uint256 public LAUNCH_TIMESTAMP = 1660780800;
 
-    // 10 ** 12
+    // 10 ** 18
     uint256 internal constant SHARE_PRECISION = 1000000000000000000;
 
-    // Percentile Precision
-    uint256 internal constant MINER_PERCENTILE_PRECISION = 10 ** 2;
+    // Percentile Precision: 10 ** 2
+    uint256 internal constant MINER_PERCENTILE_PRECISION = 100;
 
-    // Penalty Counter Precision
-    uint256 internal constant PENALTY_COUNTER_PRECISION = 10 ** 12;
+    // Penalty Counter Precision: 10 ** 12
+    uint256 internal constant PENALTY_COUNTER_PRECISION = 1000000000000;
 
     // claims root for airdrop
     /** @notice MAKE CONSTANT FOR PRODUCTION */
@@ -178,6 +181,8 @@ contract Utilities {
     /* ~ Variables ~ */
 
     uint256 public penaltyCounter;
+    uint256 public advLockedSupply;
+    uint256 public basicLockedSupply;
     //this is the mapping to store miner principals order of magnitudes and their population
     mapping(uint256 => uint256) public minerPopulation;
     // TODO daily penalties are a calculated value depending on the miner.
@@ -247,7 +252,7 @@ contract Utilities {
 
     /* ~ EVENTS STRUCTS ~ */
     event Claim(address indexed claimant, uint256 amount);
-    event ClaimPost720(
+    event ClaimPost180(
         address indexed benefactor,
         address indexed claimant,
         uint256 amount
