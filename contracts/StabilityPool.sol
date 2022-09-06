@@ -203,7 +203,9 @@ contract StabilityPool {
         uint256 promiseDays
     ) external {
         require(activeCollaterals[collateralToken], "Inactive");
-        require(promiseDays >= 90, "Advanced Miner Only");
+        // TODO: do we need to require principal > 0 ?
+        require(geniusDebtAmount > 0, "T");
+        require(promiseDays <= 4444 && promiseDays >= 90, "d");
 
         uint256 rSupply = geni._reservedSupply();
 
@@ -244,6 +246,8 @@ contract StabilityPool {
 
         geni.mintDebtMiner(msg.sender, newIssuedGenitos, promiseDays, rate, collateralToken);
 
+        // TODO: calculate the collateral amount, and then REQUIRE that
+        // collateral amount be > 0.
         IERC20(collateralToken).safeTransferFrom(msg.sender, address(this), newIssuedGenitos * rate * col.dec / GENIUS_PRECISION);
     }
 
