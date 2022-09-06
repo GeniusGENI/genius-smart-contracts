@@ -904,7 +904,7 @@ contract Genius is ERC20, Utilities {
         return a > b ? a : b;
     }
 
-    function _ceil(uint256 a, uint256 m) internal pure returns (uint256) { 
+    function _ceiling(uint256 a, uint256 m) internal pure returns (uint256) { 
         return (a / m + (a % m == 0 ? 0 : 1)) * m; 
     }
 
@@ -930,9 +930,9 @@ contract Genius is ERC20, Utilities {
         if(miner.lemClaimDay > 0) {
             uint lemClaimDailyFee;
             if(!miner.policy) {
-                lemClaimDailyFee = _min(miner.principal, _ceil(miner.principal * PHI / 7 / 100 / PHI_PRECISION, 1));
+                lemClaimDailyFee = _min(miner.principal, _ceiling(miner.principal * PHI / 7 / 100 / PHI_PRECISION, GENIUS_PRECISION));
             } else {
-                lemClaimDailyFee = _min(miner.principal, _ceil(miner.principal * PHI_POW_2 / 7 / 100 / PHI_PRECISION, 1));
+                lemClaimDailyFee = _min(miner.principal, _ceiling(miner.principal * PHI_POW_2 / 7 / 100 / PHI_PRECISION, GENIUS_PRECISION));
             }
             lemClaimed = _max(0, _min(miner.principal, (miner.lemClaimDay - firstLateDay) * lemClaimDailyFee));
         }
