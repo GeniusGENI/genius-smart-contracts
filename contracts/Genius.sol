@@ -935,16 +935,85 @@ contract Genius is ERC20, Utilities {
                 lemClaimDailyFee = _min(miner.principal, _ceil(miner.principal * PHI_POW_2 / 7 / 100 / PHI_PRECISION, 1));
             }
             lemClaimed = _max(0, _min(miner.principal, (miner.lemClaimDay - firstLateDay) * lemClaimDailyFee));
-        } else {
-            lemClaimed = 0;
         }
+
         uint netPrincipal = _max(0, miner.principal - lemClaimed);
-        uint minerTotalPps = calendar.minerTotalPps(miner.startDay, forcedShutdownDay, miner.policy);
         //TODO: should check the precisions of principal and rewardshares
         // Make sure that the values have the same scale for operation
-        uint rewards = minerTotalPps * miner.rewardShares;
+        uint rewards = miner.rewardShares * calendar.minerTotalPps(miner.startDay, forcedShutdownDay, miner.policy);
         uint netPayout = netPrincipal + rewards;
+
         //NOTE: processing EM_04 Manage System Shares:
+        uint256 currentGeniusDay = _currentGeniusDay();
+        uint256 servedDays = (
+            currentGeniusDay < (miner.startDay + miner.promiseDays)
+                ? currentGeniusDay
+                : (miner.startDay + miner.promiseDays)
+        ) - miner.startDay;
+
+        _checkEndMinerRequirements(
+            minerAddress,
+            minerIndex,
+            currentGeniusDay,
+            servedDays
+        );
+
+        // Start Phase EM_02 Summarize Served Days
+        uint256 lastServedDay = miner.startDay + servedDays - 1;
+        uint256 lastSummarizedDay = calendar.getGeniusDay();
+
+        if (lastServedDay > lastSummarizedDay) {
+            uint256 daysNeeded = lastServedDay - lastSummarizedDay + 1;
+            calendar.localSummarizeGeniusDay(daysNeeded, msg.sender);
+        }
+
+        if (servedDays < miner.promiseDays) {
+            uint256 extraSumDays = _currentGeniusDay() - lastServedDay;
+            calendar.localSummarizeGeniusDay(extraSumDays, msg.sender);
+            calendar.local10daySummary(1, msg.sender);
+            calendar.local100daySummary(1, msg.sender);
+            calendar.local1000daySummary(1, msg.sender);
+        }
+
+        uint256 minerPpsRewardShares = calendar.minerTotalPps(
+            miner.startDay,
+            miner.startDay + servedDays - 1,
+            miner.policy
+        );
+
+        minerPpsRewardShares = minerPpsRewardShares * miner.rewardShares;
+
+        // End Phase EM_02
+
+        // Start Phase EM_03
+
+        (
+            uint256 EEMRewardFee,
+            uint256 EEMPrincipalFee,
+            uint256 EEMPenalty,
+            uint256 LEMRewardFee,
+            uint256 LEMPrincipleFee,
+            uint256 LEMPenalty
+        ) = _endMinerPenalties(
+                minerAddress,
+                minerIndex,
+                servedDays,
+                currentGeniusDay,
+                minerPpsRewardShares
+            );
+
+        // Start Phase EM_04
+
+        _manageEndMinerShares(
+            miner,
+            currentGeniusDay,
+            EEMPenalty,
+            LEMPenalty,
+            minerPpsRewardShares
+        );
+
+        // End Phase EM_04
+
         uint maxTxRewards = netPayout * PHI_NPOW_3 / PHI_PRECISION;
         uint txPrincipalRewards = _min(netPrincipal, maxTxRewards);
 
@@ -955,21 +1024,18 @@ contract Genius is ERC20, Utilities {
         if(miner.debtIssueRate > 0) {
             address colAddr = IStabilityPool(stabilityPoolAddress).getMinerColAddress(minerAddress, minerId);
             uint minerSettlementAmount = IStabilityPool(stabilityPoolAddress).genitosRequiredToClear(colAddr, netPrincipal);
-            uint doubleCheck = IStabilityPool(stabilityPoolAddress).clearGeniusMinerDebt(miner, minerSettlementAmount);
-
-            require(minerSettlementAmount == doubleCheck);
 
             uint principalSettled = _min(txPrincipalRewards, minerSettlementAmount);
             // NOTE: the old line might be resulted in underflow error, should compare them
-            txPerformanceRewards = _max(0, maxTxRewards > principalSettled ? maxTxRewards - principalSettled : 0);
+            txPerformanceRewards = _max(0,  maxTxRewards - principalSettled);
             principalToRedistribute = 0;
             // uint rewardsToRedistribute = rewards - txPerformanceRewards; // underflow case
-            rewardsToRedistribute = rewards > txPerformanceRewards ? rewards - txPerformanceRewards : 0;
+            rewardsToRedistribute = rewards - txPerformanceRewards;
 
         } else {
-            txPerformanceRewards = _max(0, maxTxRewards > netPrincipal ? maxTxRewards - netPrincipal : 0); //Removed underflow issue
-            principalToRedistribute = _max(0, netPrincipal > txPrincipalRewards ? netPrincipal - txPrincipalRewards : 0);//Removed underflow issue
-            rewardsToRedistribute = _max(0, rewards > txPerformanceRewards ? rewards - txPerformanceRewards : 0);//Removed underflow issue
+            txPerformanceRewards = _max(0, maxTxRewards - netPrincipal); //Removed underflow issue
+            principalToRedistribute = _max(0, netPrincipal - txPrincipalRewards);//Removed underflow issue
+            rewardsToRedistribute = _max(0, rewards - txPerformanceRewards);//Removed underflow issue
         }
 
         _penaltyRedistribution(miner.policy, principalToRedistribute, rewardsToRedistribute);
