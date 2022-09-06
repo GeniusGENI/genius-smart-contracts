@@ -478,14 +478,32 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
     // TODO implement
     function _manageCollateralMinerPayouts(
         address owner,
-        uint256 availablePrinciple,
-        uint256 minerIndex
-    ) internal returns (uint256 minerSettlementAmount) {
-        minerSettlementAmount = stabilityPoolContract.clearGeniusDebt(
-            stabilityPoolContract.getCollateralMiner(owner, minerIndex),
+        uint256 availablePrincipal,
+        uint256 netRewardsPayout,
+        uint256 minerIndex,
+        bool benevolence
+    ) internal  {
+
+        //TODO should implement clearMinerDebt() function in StabilityPool.sol
+        uint256 minerSettlementAmount = stabilityPoolContract.clearMinerDebt(
             owner,
-            minerIndex
+            minerIndex,
+            availablePrincipal
         );
+
+        uint256 netPrincipalPayout = availablePrincipal - minerSettlementAmount;
+        if (netPrincipalPayout > 0) {
+            advLockedSupply -= netPrincipalPayout;
+            if (!benevolence) {
+                _mint(owner, netPrincipalPayout);
+            }
+        }
+        if (netRewardsPayout > 0) {
+            calendar.decreaseBurnedSupply(netRewardsPayout);
+            if (!benevolence) {
+                _mint(owner, netRewardsPayout);
+            }
+        }
     }
 
     // TODO implement
@@ -495,7 +513,7 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
         uint256 LEMPrincipalFee,
         uint256 EEMRewardFee,
         uint256 LEMRewardFee,
-        uint256 policy,
+        bool policy,
         uint256 principal,
         uint256 rewards,
         bool benevolence
@@ -572,7 +590,7 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
             uint256 EEMPrincipalFee,
             uint256 EEMPenalty,
             uint256 LEMRewardFee,
-            uint256 LEMPrincipleFee,
+            uint256 LEMPrincipalFee,
             uint256 LEMPenalty
         ) = _endMinerPenalties(
                 owner,
@@ -596,8 +614,10 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
             // Go to EM_05B Manage Collateral Payouts
             _manageCollateralMinerPayouts(
                 owner,
-                miner.principal - LEMPrincipleFee,
-                minerIndex
+                miner.principal - LEMPrincipalFee,
+                minerPpsRewardShares - LEMRewardFee,
+                minerIndex,
+                benevolence
             );
         } else {
             // Go to EM_05A Manage Payouts
@@ -720,25 +740,6 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
     {
         uint256 multiplier = _max(0, penaltyCounter - minerPenaltyDelta) * PHI_NPOW_5 / PHI_PRECISION + PENALTY_COUNTER_PRECISION;
         return multiplier;
-    }
-
-    function _min(uint256 a, uint256 b) internal pure returns (uint256) {
-        return a < b ? a : b;
-    }
-
-    function _max(uint256 a, uint256 b) internal pure returns (uint256) {
-        return a >= b ? a : b;
-    }
-
-    /**
-     * @dev round up or ceil a number with the precision specified.
-     * @param a number to be rounded up or ceiled
-     * @param m precision (10^x, where x >= 0) of ceiling the number
-     * @return ceiled value
-     */
-    function _ceiling(uint256 a, uint256 m) internal pure returns (uint256) {
-        //return ((a + m - 1) / m) * m;
-        return (a / m + (a % m == 0 ? 0 : 1)) * m;
     }
 
     function _lateEndPenalties(

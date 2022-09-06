@@ -39,6 +39,8 @@ interface IStabilityPool {
 
     function clearGeniusDebt(address token, address owner, uint256 minerIndex) external returns (uint256);
 
+    function clearMinerDebt(address owner, uint256 minerIndex, uint256 availableBalance) external returns (uint256);
+
     function settleGeniusDebt(address token, uint256 amount, uint256 settlementFeeDays) external;
 
     function setOaGrantor(address grantor) external;
