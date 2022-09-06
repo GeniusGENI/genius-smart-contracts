@@ -26,8 +26,6 @@ interface IGenius {
         uint256 burnedAmount
     ) external;
 
-    function penaltyCounterDelta(uint256 principal) external;
-
     function increasePenaltyCounter(uint256 principal) external;
 
     function handleAuctionPoolRemoval(address owner, uint256 index) external;
