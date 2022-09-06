@@ -28,6 +28,8 @@ interface IGenius {
 
     function penaltyCounterDelta(uint256 principal) external;
 
+    function increasePenaltyCounter(uint256 principal) external;
+
     function handleAuctionPoolRemoval(address owner, uint256 index) external;
 
     function burn(address owner, uint256 amount) external;
@@ -192,7 +194,7 @@ contract GeniusAuctionHouse is ReentrancyGuard{
                 owner,
                 auction.minerIndex
             );
-            _geniusContract.penaltyCounterDelta(miner.principal);
+            _geniusContract.increasePenaltyCounter(miner.principal);
             auction.highestBid = auction.firstBid;
             auction.highestBidder = msg.sender;
             auction.end = block.timestamp + 1 days;
