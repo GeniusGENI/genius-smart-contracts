@@ -30,6 +30,7 @@ async function main() {
   console.log("Genius deployed to:", genius.address);
   console.log("Calendar deployed to:", Calendar.address);
   console.log("Auction House deployed to:", AuctionHouse.address);
+  console.log("Stability Pool deployed to: ", StabilityPool.address);
   
 }
 
