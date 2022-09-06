@@ -193,12 +193,9 @@ contract Utilities {
     uint256 public dailyPenalties;
 
     address public stabilityPoolAddress;
-<<<<<<< HEAD
 
     address public treasuryAddress;
-=======
     IStabilityPool stabilityPoolContract;
->>>>>>> af374109c51845f3d94a4a79611b979879b119c7
 
     address public auctionAddress;
     IGeniusAuction auctionHouse;
