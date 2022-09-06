@@ -193,8 +193,6 @@ contract Utilities {
     uint256 public dailyPenalties;
 
     address public stabilityPoolAddress;
-
-    address public treasuryAddress;
     IStabilityPool stabilityPoolContract;
 
     address public auctionAddress;
