@@ -33,6 +33,10 @@ interface IGenius {
     function burn(address owner, uint256 amount) external;
 }
 
+interface ICalendar {
+    function increaseBurnedSupply(uint256 _amount) external;
+}
+
 interface IMiner {
     struct Miner {
         uint256 principal; // in genitos (10^9)
@@ -60,6 +64,8 @@ contract GeniusAuctionHouse is ReentrancyGuard{
 
     // contract owner
     address immutable _owner;
+
+    address calendar;
 
     // genius interface
     IGenius _geniusContract;
@@ -103,6 +109,10 @@ contract GeniusAuctionHouse is ReentrancyGuard{
         _geniusContract = IGenius(geniusContract);
     }
 
+    function setCalendarContract(address _calendar) external {
+        //TODO necessary requires
+        calendar = _calendar;
+    }
     /**
         @dev initializes an auction
         @param minerIndex user's miner to be put up for auction
@@ -167,6 +177,7 @@ contract GeniusAuctionHouse is ReentrancyGuard{
             );
 
             _geniusContract.burn(msg.sender, bid);
+            ICalendar(calendar).increaseBurnedSupply(bid);
 
             uint256 timeLeft = auction.end - block.timestamp;
 
