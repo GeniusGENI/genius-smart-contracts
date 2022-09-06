@@ -26,11 +26,15 @@ interface IGenius {
         uint256 burnedAmount
     ) external;
 
-    function penaltyCounterDelta(uint256 principal) external;
+    function increasePenaltyCounter(uint256 principal) external;
 
     function handleAuctionPoolRemoval(address owner, uint256 index) external;
 
     function burn(address owner, uint256 amount) external;
+}
+
+interface ICalendar {
+    function increaseBurnedSupply(uint256 _amount) external;
 }
 
 interface IMiner {
@@ -60,6 +64,8 @@ contract GeniusAuctionHouse is ReentrancyGuard{
 
     // contract owner
     address immutable _owner;
+
+    address calendar;
 
     // genius interface
     IGenius _geniusContract;
@@ -103,6 +109,10 @@ contract GeniusAuctionHouse is ReentrancyGuard{
         _geniusContract = IGenius(geniusContract);
     }
 
+    function setCalendarContract(address _calendar) external {
+        //TODO necessary requires
+        calendar = _calendar;
+    }
     /**
         @dev initializes an auction
         @param minerIndex user's miner to be put up for auction
@@ -167,6 +177,7 @@ contract GeniusAuctionHouse is ReentrancyGuard{
             );
 
             _geniusContract.burn(msg.sender, bid);
+            ICalendar(calendar).increaseBurnedSupply(bid);
 
             uint256 timeLeft = auction.end - block.timestamp;
 
@@ -181,10 +192,12 @@ contract GeniusAuctionHouse is ReentrancyGuard{
                 owner,
                 auction.minerIndex
             );
-            _geniusContract.penaltyCounterDelta(miner.principal);
+            _geniusContract.increasePenaltyCounter(miner.principal);
             auction.highestBid = auction.firstBid;
             auction.highestBidder = msg.sender;
             auction.end = block.timestamp + 1 days;
+            _geniusContract.burn(msg.sender, auction.firstBid);
+            ICalendar(calendar).increaseBurnedSupply(auction.firstBid);
             return;
         }
         emit Bid(msg.sender, auction.highestBidder, bid);

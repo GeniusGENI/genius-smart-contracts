@@ -50,6 +50,7 @@ contract Calendar {
 
     // Addresses
     IGenius genius;
+    address auction;
 
     mapping(uint256 => GeniusDaySummaryStore) public geniusDaySummaryStore;
     mapping(uint256 => Genius10DaySummaryStore) public genius10DaySummaryStore;
@@ -80,8 +81,9 @@ contract Calendar {
         uint256 advPayoutPerShare;
     }
 
-    constructor(address _genius) {
+    constructor(address _genius, address _auction) {
         genius = IGenius(_genius);
+        auction = _auction;
     }
 
     /**
@@ -595,7 +597,8 @@ contract Calendar {
     }
 
     function increaseBurnedSupply(uint256 _amount) external {
-        require(msg.sender == address(genius), "UNAUTHORIZED");
+        require(msg.sender == address(genius) || msg.sender == address(auction), "UNAUTHORIZED");
+
         burnedSupply += _amount;
     }
 

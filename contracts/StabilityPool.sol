@@ -67,8 +67,10 @@ contract StabilityPool {
 
     uint256 public constant PHI_PRECISION = 1000000000000000000000000000;
 
-    // Maximum possible debt
-    uint256 public constant MAX_ISSUED_GENITOS = 2**256 - 1;
+    // Maximum possible debt per Debt Round Epoch; the collateral's
+    // issuedGenitos property counter cannot be larger than this number until
+    // all Genius debt is settled.
+    uint256 public constant MAX_ISSUED_GENITOS = 2**254 - 1;
 
     // GENIUS PRECISION
     uint256 public constant GENIUS_PRECISION = 10**9;
@@ -231,6 +233,7 @@ contract StabilityPool {
             ? newIssuedGenitos
             : _maxTxDebt(rSupply);
 
+        // TODO: look further into this.  why are we adding newIssuedGenitos twice instead of *2?
         newIssuedGenitos = newIssuedGenitos + newIssuedGenitos >= MAX_ISSUED_GENITOS ? (newIssuedGenitos + newIssuedGenitos - MAX_ISSUED_GENITOS) : newIssuedGenitos;
 
         uint256 rate = _issueRate(collateralToken);
@@ -423,6 +426,7 @@ contract StabilityPool {
             ? newIssuedGenitos
             : _maxTxDebt(reservedSupply);
 
+        // TODO: look further into this.  why are we adding newIssuedGenitos twice instead of *2?
         newIssuedGenitos = newIssuedGenitos + newIssuedGenitos >= MAX_ISSUED_GENITOS ? (newIssuedGenitos + newIssuedGenitos - MAX_ISSUED_GENITOS) : newIssuedGenitos;
     }
 

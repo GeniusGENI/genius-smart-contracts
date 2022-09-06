@@ -121,7 +121,7 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
     }
 
     function _reservedSupply() public view returns (uint256) {
-        return totalSupply() + calendar.getBurnedSupply();
+        return totalSupply() + calendar.getBurnedSupply() + advLockedSupply + basicLockedSupply;
     }
 
     function _penaltyRedistribution(bool minerPolicy, uint256 principalPenalties, uint256 rewardPenalties) internal {
@@ -192,7 +192,6 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
             "Unauthorized"
         );
         _burn(owner, amount);
-        calendar.increaseBurnedSupply(amount);
     }
 
     //TODO FIX usage of miner ID
@@ -1136,6 +1135,8 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
             minerStore[owner].length - 1
         );
 
+        advLockedSupply += principal;
+
         emit NewGeniusMiner(msg.sender, miner);
     }
 
@@ -1340,6 +1341,10 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
 
     function deltaPenaltyCounter(uint256 _genitoPrincipal) public returns(uint256) {
         return _deltaPenaltyCounter(_genitoPrincipal);
+    }
+
+    function increasePenaltyCounter(uint256 _genitoPrincipal) public {
+        _increasePenaltyCounter(_genitoPrincipal);
     }
 
     function _increasePenaltyCounter(uint256 _genitoPrincipal) internal {
