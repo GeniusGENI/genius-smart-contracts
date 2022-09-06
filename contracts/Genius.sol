@@ -607,7 +607,7 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
                 LEMPrincipalFee,
                 EEMRewardFee,
                 LEMRewardFee,
-                miner.policy
+                miner.policy,
                 miner.principal,
                 miner.rewardShares,
                 benevolence
