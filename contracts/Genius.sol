@@ -828,8 +828,6 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
 
         calendar.increaseBurnedSupply(principal);
 
-        stabilityPoolContract.newCollateralMiner(owner, collateralToken, minerStore[owner].length - 1);
-
         emit NewGeniusMiner(msg.sender, miner);
     }
 
