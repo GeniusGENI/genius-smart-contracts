@@ -979,48 +979,8 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
         uint rewards = miner.rewardShares * calendar.minerTotalPps(miner.startDay, forcedShutdownDay, miner.policy);
         uint netPayout = netPrincipal + rewards;
 
-        //NOTE: processing EM_04 Manage System Shares:
-        uint256 currentGeniusDay = _currentGeniusDay();
-        uint256 servedDays = (
-            currentGeniusDay < (miner.startDay + miner.promiseDays)
-                ? currentGeniusDay
-                : (miner.startDay + miner.promiseDays)
-        ) - miner.startDay;
-
-        // Start Phase EM_02 Summarize Served Days
-        uint256 lastServedDay = miner.startDay + servedDays - 1;
-        uint256 lastSummarizedDay = calendar.getGeniusDay();
-
-        if (lastServedDay > lastSummarizedDay) {
-            uint256 daysNeeded = lastServedDay - lastSummarizedDay + 1;
-            calendar.localSummarizeGeniusDay(daysNeeded, msg.sender);
-        }
-
-        if (servedDays < miner.promiseDays) {
-            uint256 extraSumDays = currentGeniusDay - lastServedDay;
-            calendar.localSummarizeGeniusDay(extraSumDays, msg.sender);
-            calendar.local10daySummary(1, msg.sender);
-            calendar.local100daySummary(1, msg.sender);
-            calendar.local1000daySummary(1, msg.sender);
-        }
-
-        uint256 minerPpsRewardShares = calendar.minerTotalPps(
-            miner.startDay,
-            miner.startDay + servedDays - 1,
-            miner.policy
-        );
-
-        minerPpsRewardShares = minerPpsRewardShares * miner.rewardShares;
-
-        // End Phase EM_02
         // Start Phase EM_04
-
-        _manageShutdownMinerShares(
-            miner,
-            currentGeniusDay,
-            minerPpsRewardShares
-        );
-
+        _manageShutdownMinerShares(miner);
         // End Phase EM_04
 
         uint maxTxRewards = netPayout * PHI_NPOW_3 / PHI_PRECISION;
@@ -1056,9 +1016,7 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
     }
 
     function _manageShutdownMinerShares(
-        Miner memory miner,
-        uint256 currentGeniusDay,
-        uint256 rewardShares
+        Miner memory miner
     ) internal {
 
         if (!miner.policy) {
@@ -1067,7 +1025,7 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
             calendar.decAdvShares(miner.rewardShares);
         }
 
-        uint256 NEEMPayout = miner.principal + rewardShares;
+        uint256 NEEMPayout = miner.principal + miner.rewardShares;
         if (NEEMPayout >= miner.principal) {
             // calculate new Share Rate
             uint256 newShareRate = (NEEMPayout +
