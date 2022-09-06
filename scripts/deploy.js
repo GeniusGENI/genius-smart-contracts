@@ -20,8 +20,12 @@ async function main() {
   let Calendar = await hre.ethers.getContractFactory("Calendar");
   Calendar = await Calendar.deploy(genius.address);
 
+  let StabilityPool = await hre.ethers.getContractFactory("StabilityPool");
+  StabilityPool = await StabilityPool.deploy(genius.address, key)
+
   await genius.setAuctionContract(AuctionHouse.address);
   await genius.setCalendarContract(Calendar.address);
+  await genius.setStabilityPoolAddress(StabilityPool.address);
 
   console.log("Genius deployed to:", genius.address);
   console.log("Calendar deployed to:", Calendar.address);
