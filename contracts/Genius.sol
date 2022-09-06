@@ -826,7 +826,7 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
 
         calendar.incAdvSharesNext(rewardShares);
 
-        calendar.increaseBurnedSupply(principal);
+        advLockedSupply += principal;
 
         emit NewGeniusMiner(msg.sender, miner);
     }
