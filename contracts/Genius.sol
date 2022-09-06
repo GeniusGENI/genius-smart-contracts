@@ -987,13 +987,6 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
                 : (miner.startDay + miner.promiseDays)
         ) - miner.startDay;
 
-        _checkEndMinerRequirements(
-            minerAddress,
-            minerIndex,
-            currentGeniusDay,
-            servedDays
-        );
-
         // Start Phase EM_02 Summarize Served Days
         uint256 lastServedDay = miner.startDay + servedDays - 1;
         uint256 lastSummarizedDay = calendar.getGeniusDay();
@@ -1004,7 +997,7 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
         }
 
         if (servedDays < miner.promiseDays) {
-            uint256 extraSumDays = _currentGeniusDay() - lastServedDay;
+            uint256 extraSumDays = currentGeniusDay - lastServedDay;
             calendar.localSummarizeGeniusDay(extraSumDays, msg.sender);
             calendar.local10daySummary(1, msg.sender);
             calendar.local100daySummary(1, msg.sender);
@@ -1020,31 +1013,11 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
         minerPpsRewardShares = minerPpsRewardShares * miner.rewardShares;
 
         // End Phase EM_02
-
-        // Start Phase EM_03
-
-        (
-            uint256 EEMRewardFee,
-            uint256 EEMPrincipalFee,
-            uint256 EEMPenalty,
-            uint256 LEMRewardFee,
-            uint256 LEMPrincipleFee,
-            uint256 LEMPenalty
-        ) = _endMinerPenalties(
-                minerAddress,
-                minerIndex,
-                servedDays,
-                currentGeniusDay,
-                minerPpsRewardShares
-            );
-
         // Start Phase EM_04
 
-        _manageEndMinerShares(
+        _manageShutdownMinerShares(
             miner,
             currentGeniusDay,
-            EEMPenalty,
-            LEMPenalty,
             minerPpsRewardShares
         );
 
@@ -1081,6 +1054,43 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
 
 
     }
+
+    function _manageShutdownMinerShares(
+        Miner memory miner,
+        uint256 currentGeniusDay,
+        uint256 rewardShares
+    ) internal {
+
+        if (!miner.policy) {
+            calendar.decBasicShares(miner.rewardShares);
+        } else {
+            calendar.decAdvShares(miner.rewardShares);
+        }
+
+        uint256 NEEMPayout = miner.principal + rewardShares;
+        if (NEEMPayout >= miner.principal) {
+            // calculate new Share Rate
+            uint256 newShareRate = (NEEMPayout +
+                _min(
+                    NEEMPayout * PHI_POW_2,
+                    (NEEMPayout *
+                        _min(
+                            4444,
+                            _ceiling(
+                                miner.promiseDays *
+                                    (PHI_PRECISION + PHI_NPOW_3),
+                                PHI_PRECISION
+                            ) - PHI_PRECISION
+                        )) /
+                        1456 /
+                        PHI_PRECISION
+                ) +
+                ((NEEMPayout * _min(NEEMPayout, (PHI / 10) * (10**18))) / (10**18))) /
+                miner.rewardShares;
+            calendar.setShareRate(newShareRate);
+        }
+    }
+
 
     /** @notice PUBLIC
         @return currentDay human readable
