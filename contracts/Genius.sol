@@ -121,7 +121,7 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
     }
 
     function _reservedSupply() public view returns (uint256) {
-        return totalSupply() + calendar.getBurnedSupply();
+        return totalSupply() + calendar.getBurnedSupply() + advLockedSupply + basicLockedSupply;
     }
 
     function _penaltyRedistribution(bool minerPolicy, uint256 principalPenalties, uint256 rewardPenalties) internal {
