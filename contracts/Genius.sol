@@ -1034,6 +1034,10 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
         return _deltaPenaltyCounter(_genitoPrincipal);
     }
 
+    function increasePenaltyCounter(uint256 _genitoPrincipal) public {
+        _increasePenaltyCounter(_genitoPrincipal);
+    }
+
     function _increasePenaltyCounter(uint256 _genitoPrincipal) internal {
         penaltyCounter += _deltaPenaltyCounter(_genitoPrincipal);
     }
