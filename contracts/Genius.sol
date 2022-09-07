@@ -558,18 +558,11 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
         pure
         returns (uint256 cappedSizeBonus)
     {
-        // we divide by PHI precision later because if we do it now, solidity turns PHI into 1
-        uint256 genitosPhi = ((PHI / 10) * 1000000000000000000);
         // we are upscaling genito principal to compare accurately with the raw PHI number
         // MIN(Genitos, φ/10 * 10^18)
-        cappedSizeBonus = (_genitoPrincipal * PHI_PRECISION) <= genitosPhi
-            ? (_genitoPrincipal * PHI_PRECISION)
-            : genitosPhi;
+        cappedSizeBonus = _min(_genitoPrincipal * PHI_PRECISION, PHI * 10**17) / 10**18;
         // genitoSizeBonus = Genitos * MIN(Genitos, φ/10 * 10^18) / 10^18 / PHI_PRECISION (from previous upscaling)
-        cappedSizeBonus =
-            (_genitoPrincipal * cappedSizeBonus) /
-            1000000000000000000 /
-            PHI_PRECISION;
+        cappedSizeBonus = _genitoPrincipal * cappedSizeBonus / PHI_PRECISION;
     }
 
     /**
@@ -980,7 +973,7 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
         uint netPayout = netPrincipal + rewards;
 
         // Start Phase EM_04
-        _manageShutdownMinerShares(miner);
+        _manageShutdownMinerShares(miner, forcedShutdownDay, rewards);
         // End Phase EM_04
 
         uint maxTxRewards = netPayout * PHI_NPOW_3 / PHI_PRECISION;
@@ -1016,7 +1009,7 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
     }
 
     function _manageShutdownMinerShares(
-        Miner memory miner
+        Miner memory miner, uint256 forcedShutdownDay, uint256 rewards
     ) internal {
 
         if (!miner.policy) {
@@ -1024,29 +1017,27 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
         } else {
             calendar.decAdvShares(miner.rewardShares);
         }
-
-        uint256 NEEMPayout = miner.principal + miner.rewardShares;
-        if (NEEMPayout >= miner.principal) {
+        
+        uint256 NEEMPayout = miner.principal + rewards;
             // calculate new Share Rate
-            uint256 newShareRate = (NEEMPayout +
-                _min(
-                    NEEMPayout * PHI_POW_2,
-                    (NEEMPayout *
-                        _min(
-                            4444,
-                            _ceiling(
-                                miner.promiseDays *
-                                    (PHI_PRECISION + PHI_NPOW_3),
-                                PHI_PRECISION
-                            ) - PHI_PRECISION
-                        )) /
-                        1456 /
-                        PHI_PRECISION
-                ) +
-                ((NEEMPayout * _min(NEEMPayout, (PHI / 10) * (10**18))) / (10**18))) /
-                miner.rewardShares;
-            calendar.setShareRate(newShareRate);
-        }
+        uint256 newShareRate = (NEEMPayout * PHI_PRECISION +
+            _min(
+                NEEMPayout * PHI_POW_2,
+                (NEEMPayout *
+                    _min(
+                        4444 * PHI_PRECISION,
+                        _ceiling(
+                            miner.promiseDays *
+                                (PHI_PRECISION + PHI_NPOW_3),
+                            PHI_PRECISION
+                        ) - PHI_PRECISION
+                    )) /
+                    1456
+            ) +
+            NEEMPayout * _min(NEEMPayout * PHI_PRECISION, PHI * 10**17) / 10**18) /
+            miner.rewardShares /
+            PHI_PRECISION;
+        calendar.setShareRate(newShareRate);
     }
 
 
