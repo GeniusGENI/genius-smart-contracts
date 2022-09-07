@@ -1022,7 +1022,7 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
             // calculate new Share Rate
         uint256 newShareRate = (NEEMPayout * PHI_PRECISION +
             _min(
-                NEEMPayout * PHI_POW_2,
+                NEEMPayout * PHI_POW_PHI,
                 (NEEMPayout *
                     _min(
                         4444 * PHI_PRECISION,
