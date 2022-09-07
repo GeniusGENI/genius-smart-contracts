@@ -65,7 +65,11 @@ contract StabilityPool {
     uint256 public constant PHI_NPOW_3 = 236067977499789696409173668;
     uint256 public constant PHI_NPOW_2 = 381966011250105151795413165;
 
+    // Phi precision: 10 ** 27
     uint256 public constant PHI_PRECISION = 1000000000000000000000000000;
+    
+    // Penalty Counter Precision: 10 ** 12
+    uint256 internal constant PENALTY_COUNTER_PRECISION = 1000000000000;
 
     // Maximum possible debt per Debt Round Epoch; the collateral's
     // issuedGenitos property counter cannot be larger than this number until
@@ -239,15 +243,12 @@ contract StabilityPool {
         uint256 rate = _issueRate(collateralToken);
 
         col.issuedGenitos += newIssuedGenitos;
-        // precision of 1000 is set here because (PENALTY_COUNTER_PRECISION / GENIUS_PRECISION) = 1000.
-        col.latestIssueBidRate = PHI_POW_0_333 * (geni.deltaPenaltyCounter(newIssuedGenitos) / 1000 );
+        col.latestIssueBidRate = PHI_POW_0_333 * geni.deltaPenaltyCounter(newIssuedGenitos) * col.dec / (PHI_PRECISION * PENALTY_COUNTER_PRECISION);
 
         geni.mintDebtMiner(msg.sender, newIssuedGenitos, promiseDays, rate, collateralToken);
 
         IERC20(collateralToken).safeTransferFrom(msg.sender, address(this), newIssuedGenitos * rate * col.dec / GENIUS_PRECISION);
     }
-
-    /************** NEW & GOOD TO GO BELOW ***************/
 
     function newMinerCollateralToken(address owner, address token, uint256 minerIndex) external {
         require(msg.sender == geniusContractAddress, "Unauthorized");
