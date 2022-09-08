@@ -508,7 +508,9 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
         }
 
         for (uint256 i = 0; i < minerStore[msg.sender].length; i++) {
-            minerStore[msg.sender][i].exodus = true;
+            if(minerStore[msg.sender][i].debtIssueRate == 0) {
+                minerStore[msg.sender][i].exodus = true;
+            }
         }
     }
 
