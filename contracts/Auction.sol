@@ -42,9 +42,11 @@ interface IMiner {
         uint256 startDay;
         uint256 lemClaimDay;
         uint256 penaltyDelta;
-        //for Policy below, true == advanced, false (default) == basic
+        uint256 debtIssueRate;
         bool policy;
         bool auctioned;
+        bool exodus;
+        bool ended;
         bool transferred;
     }
 }
