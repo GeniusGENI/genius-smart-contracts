@@ -353,11 +353,19 @@ contract StabilityPool {
         IERC20(colToken).safeTransfer(owner, colUnlocked - poolFee);
     }
 
-    function getMinerColAddress(address owner, uint256 minerIndex) external view returns (address) {
-        return minerCollateralToken[owner][minerIndex];
+    function transferMinerOwnership(address prevOwner, address newOwner, uint256 prevMinerIndex, uint256 newMinerIndex) external {
+        require(msg.sender == geniusContractAddress, "Unauthorized");
+
+        minerCollateralToken[newOwner][newMinerIndex] = minerCollateralToken[prevOwner][prevMinerIndex];
+        minerCollateralToken[prevOwner][prevMinerIndex] = address(0);
     }
 
     /** Public functions */
+
+
+    function getMinerColAddress(address owner, uint256 minerIndex) external view returns (address) {
+        return minerCollateralToken[owner][minerIndex];
+    }
 
     function _unsettledDebtTotal(uint256 reservedSupply) internal view returns(uint256) {
 
@@ -428,7 +436,7 @@ contract StabilityPool {
             : _maxTxDebt(reservedSupply);
 
         // TODO: look further into this.  why are we adding newIssuedGenitos twice instead of *2?
-        newIssuedGenitos = newIssuedGenitos + newIssuedGenitos >= MAX_ISSUED_GENITOS ? (newIssuedGenitos + newIssuedGenitos - MAX_ISSUED_GENITOS) : newIssuedGenitos;
+        newIssuedGenitos = newIssuedGenitos * 2 >= MAX_ISSUED_GENITOS ? (newIssuedGenitos * 2 - MAX_ISSUED_GENITOS) : newIssuedGenitos;
     }
 
     function getNewIssuedGenitos(uint256 reservedSupply,address collateralToken, uint256 geniusDebtAmount) external view returns(uint256) {

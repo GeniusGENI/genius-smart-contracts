@@ -41,7 +41,7 @@ interface IStabilityPool {
 
     function setOaGrantor(address grantor) external;
 
-    function setOaBeneficiary(address beneficiary) external;
+    function transferMinerOwnership(address prevOwner, address newOwner, uint256 prevMinerIndex, uint256 newMinerIndex) external;
 }
 
 interface IGeniusCalendar {
