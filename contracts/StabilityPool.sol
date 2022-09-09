@@ -202,8 +202,7 @@ contract StabilityPool {
         uint256 geniusDebtAmount,
         uint256 promiseDays
     ) external {
-        require(activeCollaterals[collateralToken], "Inactive");
-        // TODO: do we need to require principal > 0 ?
+        require(activeCollaterals[collateralToken], "Inactive");        
         require(geniusDebtAmount > 0, "T");
         require(promiseDays <= 4444 && promiseDays >= 90, "d");
 
