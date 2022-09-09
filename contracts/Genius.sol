@@ -476,6 +476,7 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
 
     // TODO implement
     function _manageCollateralMinerPayouts(
+        Miner memory miner,
         address owner,
         uint256 availablePrincipal,
         uint256 netRewardsPayout,
@@ -484,10 +485,12 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
     ) internal  {
 
         //TODO should implement clearMinerDebt() function in StabilityPool.sol
-        uint256 minerSettlementAmount = stabilityPoolContract.clearMinerDebt(
+        uint256 minerSettlementAmount = stabilityPoolContract.clearGeniusDebt(
+            miner,
             owner,
             minerIndex,
-            availablePrincipal
+            availablePrincipal,
+            _currentGeniusDay()
         );
 
         uint256 netPrincipalPayout = availablePrincipal - minerSettlementAmount;
@@ -612,6 +615,7 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
         if (miner.debtIssueRate > 0) {
             // Go to EM_05B Manage Collateral Payouts
             _manageCollateralMinerPayouts(
+                miner,
                 owner,
                 miner.principal - LEMPrincipalFee,
                 minerPpsRewardShares - LEMRewardFee,
