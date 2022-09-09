@@ -277,7 +277,7 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
             uint256
         )
     {
-        uint256 eemRewardFees;
+        uint256 eemRewardFee;
         uint256 eemPrincipalFee;
         uint256 eemPenalty;
         uint256 lemRewardFee;
@@ -292,7 +292,7 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
                 //EEM Penalty = MIN(Principal + Rewards, Penalty Multiplier * Promise Days / φ / Served Days * Rewards)
                 eemPenalty = _min(miner.principal + rewards, (penaltyMultiplier * miner.promiseDays * PHI_NPOW_1 * rewards) / servedDays / PHI_PRECISION);
                 eemPrincipalFee = _min(miner.principal, eemPenalty);
-                eemRewardFees = _max(
+                eemRewardFee = _max(
                     0,
                     _min(
                         rewards,
@@ -300,14 +300,14 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
                     )
                 );
             } else {
-                eemRewardFees = _min(
+                eemRewardFee = _min(
                     rewards,
                     (miner.promiseDays *
                         PHI_NPOW_1 *
                         servedDays *
                         rewards) / PHI_PRECISION
                 );
-                // EEMRewardFees = EEM Penalty
+                // eemRewardFee = EEM Penalty
                 eemPrincipalFee = 0;
             }
         } else {
@@ -377,7 +377,7 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
         // penalty redistribution here
 
         return (
-            eemRewardFees,
+            eemRewardFee,
             eemPrincipalFee,
             eemPenalty,
             lemRewardFee,
