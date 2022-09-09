@@ -565,7 +565,7 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
 
         uint256 minerPpsRewardShares = calendar.minerTotalPps(
             miner.startDay,
-            miner.startDay + servedDays - 1,
+            lastServedDay,
             miner.policy
         );
 
