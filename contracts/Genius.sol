@@ -218,7 +218,7 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
         Miner memory miner = minerStore[owner][minerIndex];
 
         require(servedDays > 0, "Served Days");
-        require(!miner.auctioned, "Aution Activated");
+        require(!miner.auctioned, "Auction Activated");
         require(!miner.exodus, "Exodus Miner");
         require(!miner.ended, "Miner Ended");
 
@@ -226,11 +226,12 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
             /** This is a debt miner */
             require(servedDays == miner.promiseDays, "Served Days Debt");
         } else {
-            if (miner.debtIssueRate > 0 || miner.policy)
+            if (miner.policy) {
                 require(
                     currentDay < miner.startDay + miner.promiseDays + 275,
                     "Promise Days Debt"
                 );
+            }
 
             uint256 penaltyMultiplier = _penaltyMultiplier(miner.penaltyDelta);
 
