@@ -363,9 +363,9 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
         uint256 rewards,
         uint256 curGenDay,
         uint256 promiseEndDay,
-        uint256 EEMPenalty
+        uint256 eemPenalty
     ) internal view returns (uint256) {
-        uint256 d = curGenDay < promiseEndDay ? EEMPenalty : 0;
+        uint256 d = curGenDay < promiseEndDay ? eemPenalty : 0;
         return principal + rewards - d;
     }
 
@@ -449,17 +449,17 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
     // TODO implement
     function _manageMinerPayouts(
         address owner,
-        uint256 EEMPrincipalFee,
-        uint256 LEMPrincipalFee,
-        uint256 EEMRewardFee,
-        uint256 LEMRewardFee,
+        uint256 eemPrincipalFee,
+        uint256 lemPrincipalFee,
+        uint256 eemRewardFee,
+        uint256 lemRewardFee,
         bool policy,
         uint256 principal,
         uint256 rewards,
         bool benevolence
     ) internal {
-        uint256 netPrincipalPayout = principal - _max(EEMPrincipalFee, LEMPrincipalFee);
-        uint256 netRewardsPayout = rewards - _max(EEMRewardFee, LEMRewardFee);
+        uint256 netPrincipalPayout = principal - _max(eemPrincipalFee, lemPrincipalFee);
+        uint256 netRewardsPayout = rewards - _max(eemRewardFee, lemRewardFee);
         if (policy) {
             if(netPrincipalPayout > 0)
                 advLockedSupply -= netPrincipalPayout;
@@ -520,12 +520,12 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
         // Start Phase EM_03
 
         (
-            uint256 EEMRewardFee,
-            uint256 EEMPrincipalFee,
-            uint256 EEMPenalty,
-            uint256 LEMRewardFee,
-            uint256 LEMPrincipalFee,
-            uint256 LEMPenalty
+            uint256 eemRewardFee,
+            uint256 eemPrincipalFee,
+            uint256 eemPenalty,
+            uint256 lemRewardFee,
+            uint256 lemPrincipalFee,
+            uint256 lemPenalty
         ) = _endMinerPenalties(
                 miner,
                 servedDays,
@@ -538,8 +538,8 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
         _manageEndMinerShares(
             miner,
             currentGeniusDay,
-            EEMPenalty,
-            LEMPenalty,
+            eemPenalty,
+            lemPenalty,
             rewards
         );
 
@@ -548,8 +548,8 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
             _manageCollateralMinerPayouts(
                 miner,
                 owner,
-                miner.principal - LEMPrincipalFee,
-                rewards - LEMRewardFee,
+                miner.principal - lemPrincipalFee,
+                rewards - lemRewardFee,
                 minerIndex,
                 benevolence
             );
@@ -557,10 +557,10 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
             // Go to EM_05A Manage Payouts
             _manageMinerPayouts(
                 owner,
-                EEMPrincipalFee,
-                LEMPrincipalFee,
-                EEMRewardFee,
-                LEMRewardFee,
+                eemPrincipalFee,
+                lemPrincipalFee,
+                eemRewardFee,
+                lemRewardFee,
                 miner.policy,
                 miner.principal,
                 miner.rewardShares,
