@@ -249,7 +249,7 @@ contract StabilityPool {
 
         uint256 amount = newIssuedGenitos * rate / GENIUS_PRECISION;
         require(amount > 0, "StabilityPool: can't be zero");
-        IERC20(collateralToken).transferFrom(msg.sender, amount);
+        IERC20(collateralToken).transferFrom(msg.sender, address(this), amount);
     }
 
     function newMinerCollateralToken(address owner, address token, uint256 minerIndex) external {
