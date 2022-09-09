@@ -217,7 +217,6 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
     ) internal {
         Miner memory miner = minerStore[owner][minerIndex];
 
-        require(owner == msg.sender, "Unauthorized");
         require(servedDays > 0, "Served Days");
         require(!miner.auctioned, "Aution Activated");
         require(!miner.exodus, "Exodus Miner");
