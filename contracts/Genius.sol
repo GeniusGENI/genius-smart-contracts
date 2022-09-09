@@ -265,7 +265,7 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
         Miner memory miner,
         uint256 servedDays,
         uint256 currentGeniusDay,
-        uint256 rewardShares
+        uint256 rewards
     )
         internal
         returns (
@@ -290,24 +290,22 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
             if (miner.policy) {
                 uint256 penaltyMultiplier = _penaltyMultiplier(miner.penaltyDelta);
                 //EEM Penalty = MIN(Principal + Rewards, Penalty Multiplier * Promise Days / φ / Served Days * Rewards)
-                eemPenalty = _min(miner.principal + rewardShares, (penaltyMultiplier * miner.promiseDays * PHI_NPOW_1 * rewardShares) / servedDays / PHI_PRECISION);
+                eemPenalty = _min(miner.principal + rewards, (penaltyMultiplier * miner.promiseDays * PHI_NPOW_1 * rewards) / servedDays / PHI_PRECISION);
                 eemPrincipalFee = _min(miner.principal, eemPenalty);
                 eemRewardFees = _max(
                     0,
                     _min(
-                        rewardShares,
-                        eemPenalty > miner.principal
-                            ? eemPenalty - miner.principal
-                            : 0
+                        rewards,
+                        eemPenalty - miner.principal
                     )
                 );
             } else {
                 eemRewardFees = _min(
-                    rewardShares,
+                    rewards,
                     (miner.promiseDays *
                         PHI_NPOW_1 *
                         servedDays *
-                        rewardShares) / PHI_PRECISION
+                        rewards) / PHI_PRECISION
                 );
                 // EEMRewardFees = EEM Penalty
                 eemPrincipalFee = 0;
@@ -320,12 +318,12 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
             uint256 lemDailyFee;
             if (lateDayCount > 0) {
                 uint256 phi = miner.policy ? PHI_POW_2 : PHI;
-                uint256 ceil = ((miner.principal + rewardShares) * phi) /
+                uint256 ceil = ((miner.principal + rewards) * phi) /
                     PHI_PRECISION /
                     7 /
                     100;
                 lemDailyFee = _min(
-                    miner.principal + rewardShares,
+                    miner.principal + rewards,
                     _ceiling(ceil, 1)
                 );
 
@@ -357,7 +355,7 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
                     lemClaimed = 0;
                 }
                 uint256 tmp = _min(
-                    miner.principal + rewardShares,
+                    miner.principal + rewards,
                     lateDayCount * lemDailyFee
                 );
                 lemPenalty = _max(0, tmp > lemClaimed ? tmp - lemClaimed : 0);
@@ -368,7 +366,7 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
                 lemRewardFee = _max(
                     0,
                     _min(
-                        rewardShares,
+                        rewards,
                         lemClaimed + lemPenalty > miner.principal
                             ? lemClaimed + lemPenalty - miner.principal
                             : 0
@@ -405,7 +403,7 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
         uint256 currentGeniusDay,
         uint256 eemPenalty,
         uint256 lemPenalty,
-        uint256 rewardShares
+        uint256 rewards
     ) internal {
         if (miner.lemClaimDay == 0) {
             if (!miner.policy) {
@@ -417,7 +415,7 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
 
         uint256 NEEMPayout = _NEEMPayout(
             miner.principal,
-            rewardShares,
+            rewards,
             currentGeniusDay,
             miner.startDay + miner.promiseDays,
             eemPenalty
@@ -427,7 +425,7 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
             // new payout calculation
             uint256 payout = _max(
                 0,
-                miner.principal + rewardShares + _max(eemPenalty, lemPenalty)
+                miner.principal + rewards + _max(eemPenalty, lemPenalty)
             );
             // calculate new Share Rate
             uint256 newShareRate = (NEEMPayout +
