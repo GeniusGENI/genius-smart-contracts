@@ -210,13 +210,12 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
 
     /** This funciton checks all miner config requirements, enforces calendar rules, and baisc miner blackout days */
     function _checkEndMinerRequirements(
+        Miner memory miner,
         address owner,
         uint256 minerIndex,
         uint256 currentDay,
         uint256 servedDays
     ) internal {
-        Miner memory miner = minerStore[owner][minerIndex];
-
         require(servedDays > 0, "Served Days");
         require(!miner.auctioned, "Auction Activated");
         require(!miner.exodus, "Exodus Miner");
@@ -263,8 +262,7 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
     }
 
     function _endMinerPenalties(
-        address owner,
-        uint256 minerIndex,
+        Miner memory miner,
         uint256 servedDays,
         uint256 currentGeniusDay,
         uint256 rewardShares
@@ -286,13 +284,10 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
         uint256 lemPrincipleFee;
         uint256 lemPenalty;
 
-        Miner memory miner = minerStore[owner][minerIndex];
-
         if (servedDays < miner.promiseDays) {
             _increasePenaltyCounter(miner.principal);
 
             if (miner.policy) {
-                ////
                 uint256 penaltyMultiplier = _penaltyMultiplier(
                     miner.penaltyDelta
                 );
@@ -476,9 +471,9 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
         //TODO should implement clearMinerDebt() function in StabilityPool.sol
         uint256 minerSettlementAmount = stabilityPoolContract.clearGeniusDebt(
             miner,
-            owner,
-            minerIndex,
             availablePrincipal,
+            minerIndex,
+            owner,
             _currentGeniusDay()
         );
 
@@ -541,6 +536,7 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
         ) - miner.startDay;
 
         _checkEndMinerRequirements(
+            miner,
             owner,
             minerIndex,
             currentGeniusDay,
@@ -577,8 +573,7 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
             uint256 LEMPrincipalFee,
             uint256 LEMPenalty
         ) = _endMinerPenalties(
-                owner,
-                minerIndex,
+                miner,
                 servedDays,
                 currentGeniusDay,
                 rewards
