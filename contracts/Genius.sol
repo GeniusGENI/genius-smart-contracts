@@ -233,7 +233,7 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
                 uint256 phi_0_1 = PHI_PRECISION / 10;
                 uint256 min = _min(
                     PHI_NPOW_2,
-                    (phi_0_1 * penaltyMultiplier) * PHI_PRECISION / PHI_POW_35
+                    phi_0_1 * penaltyMultiplier * PHI_PRECISION / PHI_POW_35
                 );
                 uint256 blackoutPeriod = _max(phi_0_1, min);
                 uint256 blackoutDays = _max(0, miner.promiseDays * blackoutPeriod / PHI_PRECISION - 1);
