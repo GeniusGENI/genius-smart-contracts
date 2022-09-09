@@ -923,10 +923,6 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
         return a > b ? a : b;
     }
 
-    function _ceiling(uint256 a, uint256 m) internal pure returns (uint256) { 
-        return (a / m + (a % m == 0 ? 0 : 1)) * m; 
-    }
-    
     //Begin shutdownMiner function
     function shutdownMiner(address minerAddress, uint256 minerId) public {
         Miner memory miner = minerStore[minerAddress][minerId];
