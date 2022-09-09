@@ -308,6 +308,7 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
                         rewards) / PHI_PRECISION
                 );
                 // eemRewardFee = EEM Penalty
+                eemPenalty = eemRewardFee;
                 eemPrincipalFee = 0;
             }
         } else {
