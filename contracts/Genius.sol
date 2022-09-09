@@ -346,6 +346,7 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
             }
         }
         // penalty redistribution here
+        // _penaltyRedistribution(miner.policy, principalPenalties, rewardPenalties);
 
         return (
             eemRewardFee,
@@ -357,7 +358,7 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
         );
     }
 
-    function _NEEMPayout(
+    function _neemPayout(
         uint256 principal,
         uint256 rewards,
         uint256 curGenDay,
@@ -384,7 +385,7 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
             }
         }
 
-        uint256 NEEMPayout = _NEEMPayout(
+        uint256 neemPayout = _neemPayout(
             miner.principal,
             rewards,
             currentGeniusDay,
@@ -392,17 +393,17 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
             eemPenalty
         ); // NEEMP - Non-Early End Mining Payout
 
-        if (NEEMPayout >= miner.principal) {
+        if (neemPayout >= miner.principal) {
             // new payout calculation
             uint256 payout = _max(
                 0,
                 miner.principal + rewards + _max(eemPenalty, lemPenalty)
             );
             // calculate new Share Rate
-            uint256 newShareRate = (NEEMPayout +
+            uint256 newShareRate = (neemPayout +
                 _min(
-                    NEEMPayout * PHI_POW_2,
-                    (NEEMPayout *
+                    neemPayout * PHI_POW_2,
+                    (neemPayout *
                         _min(
                             4444,
                             _ceiling(
@@ -414,7 +415,7 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
                         1456 /
                         PHI_PRECISION
                 ) +
-                ((NEEMPayout * _min(NEEMPayout, (PHI / 10) * (10**18))) / (10**18))) /
+                ((neemPayout * _min(neemPayout, (PHI / 10) * (10**18))) / (10**18))) /
                 miner.rewardShares;
             calendar.setShareRate(newShareRate);
         }
@@ -1235,7 +1236,7 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
             ERC20(address(this)).transfer(msg.sender, executorRewards);
 
             // _penaltyRedistribution is dependant on endMinerV2 principal and reward variables
-            _penaltyRedistribution(remainingLateFees - executorRewards, miner.policy);
+            // _penaltyRedistribution(remainingLateFees - executorRewards, miner.policy);
 
             minerStore[minerAddress][minerId].ended = true;
             minerPopulation[getMinerOrder(miner.principal)]--;
