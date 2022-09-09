@@ -225,12 +225,11 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
         // NOTE: if miner.debtIssueRate > 0, then miner.policy will always be TRUE.
         if (miner.debtIssueRate > 0) {
             /** This is a debt miner */
-            require(servedDays == miner.promiseDays, "Served Days Debt");
-            
-        } else {
-            uint256 penaltyMultiplier = _penaltyMultiplier(miner.penaltyDelta);
+            require(servedDays == miner.promiseDays, "Adv Miner End Early");
 
+        } else {
             if (!miner.policy) {
+                uint256 penaltyMultiplier = _penaltyMultiplier(miner.penaltyDelta);
                 /** This is a basic miner */
                 uint256 phi_0_1 = PHI_PRECISION / 10;
                 uint256 min = _min(
@@ -731,8 +730,7 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
         view
         returns (uint256)
     {
-        uint256 multiplier = _max(0, penaltyCounter - minerPenaltyDelta) * PHI_NPOW_5 / PHI_PRECISION + PENALTY_COUNTER_PRECISION;
-        return multiplier;
+        return _max(0, penaltyCounter - minerPenaltyDelta) * PHI_NPOW_5 / PHI_PRECISION + PENALTY_COUNTER_PRECISION;
     }
 
     function _lateEndPenalties(
