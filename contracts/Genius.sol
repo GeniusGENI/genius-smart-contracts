@@ -858,11 +858,11 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
         if (miner.policy) {
             calendar.decAdvShares(miner.rewardShares);
             // Need to consider PHI precision
-            ceil = _ceiling((miner.principal * PHI_POW_2) / 7 / 100 / PHI_PRECISION, 1);
+            ceil = _ceiling(miner.principal * PHI_POW_2 / 7 / 100, PHI_PRECISION) / PHI_PRECISION;
         } else {
             calendar.decBasicShares(miner.rewardShares);
             // Need to consider PHI precision
-            ceil = _ceiling((miner.principal * PHI) / 7 / 100 / PHI_PRECISION, 1);
+            ceil = _ceiling(miner.principal * PHI / 7 / 100, PHI_PRECISION) / PHI_PRECISION;
         }
 
         // Calculate Daily Late Fee
@@ -954,9 +954,9 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
         if(miner.lemClaimDay > 0) {
             uint lemClaimDailyFee;
             if(!miner.policy) {
-                lemClaimDailyFee = _min(miner.principal, _ceiling(miner.principal * PHI / 7 / 100 / PHI_PRECISION, 1));
+                lemClaimDailyFee = _min(miner.principal, _ceiling(miner.principal * PHI / 7 / 100, PHI_PRECISION) / PHI_PRECISION);
             } else {
-                lemClaimDailyFee = _min(miner.principal, _ceiling(miner.principal * PHI_POW_2 / 7 / 100 / PHI_PRECISION, 1));
+                lemClaimDailyFee = _min(miner.principal, _ceiling(miner.principal * PHI_POW_2 / 7 / 100,  PHI_PRECISION) / PHI_PRECISION);
             }
             lemClaimed = _max(0, _min(miner.principal, (miner.lemClaimDay - firstLateDay) * lemClaimDailyFee));
         }
