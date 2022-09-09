@@ -423,8 +423,6 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
         uint256 minerIndex,
         bool benevolence
     ) internal  {
-
-        //TODO should implement clearMinerDebt() function in StabilityPool.sol
         uint256 minerSettlementAmount = stabilityPoolContract.clearGeniusDebt(
             miner,
             availablePrincipal,
