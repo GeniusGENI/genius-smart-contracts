@@ -70,8 +70,17 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
 
     function handleAuctionOutBid(address owner, uint256 amount) external {
         require(msg.sender == auctionAddress, "Unauthorized");
-        _mint(owner, amount * 9999 / 10000);
-        calendar.decreaseBurnedSupply(amount * 9999 / 10000);
+
+        uint256 outBidAmount;
+        
+        // if the previous bid is more than 10,000 GENIUS, there is a 0.01% fee
+        if (amount > 10000 * GENIUS_PRECISION) {
+            outBidAmount = amount * 9999 / 10000;
+        } else {
+            outBidAmount = amount;
+        }
+        _mint(owner, outBidAmount);
+        calendar.decreaseBurnedSupply(outBidAmount);
     }
 
     function handleAuctionPoolRemoval(address owner, uint256 minerIndex)
