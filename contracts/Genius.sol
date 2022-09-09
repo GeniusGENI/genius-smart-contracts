@@ -288,16 +288,9 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
             _increasePenaltyCounter(miner.principal);
 
             if (miner.policy) {
-                uint256 penaltyMultiplier = _penaltyMultiplier(
-                    miner.penaltyDelta
-                );
-                uint256 tmp = (penaltyMultiplier *
-                    miner.promiseDays *
-                    PHI_NPOW_1 *
-                    rewardShares) /
-                    servedDays /
-                    PHI_PRECISION;
-                eemPenalty = _min(miner.principal + rewardShares, tmp);
+                uint256 penaltyMultiplier = _penaltyMultiplier(miner.penaltyDelta);
+                //EEM Penalty = MIN(Principal + Rewards, Penalty Multiplier * Promise Days / φ / Served Days * Rewards)
+                eemPenalty = _min(miner.principal + rewardShares, (penaltyMultiplier * miner.promiseDays * PHI_NPOW_1 * rewardShares) / servedDays / PHI_PRECISION);
                 eemPrincipalFee = _min(miner.principal, eemPenalty);
                 eemRewardFees = _max(
                     0,
