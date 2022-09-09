@@ -312,6 +312,7 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
                 eemPrincipalFee = 0;
             }
         } else {
+            //Miner served all of their promise days
             uint256 firstLateDay = miner.startDay + miner.promiseDays + 7;
             uint256 lateDayCount = currentGeniusDay > firstLateDay
                 ? currentGeniusDay - firstLateDay
