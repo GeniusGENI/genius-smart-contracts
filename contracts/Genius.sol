@@ -225,7 +225,7 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
         // NOTE: if miner.debtIssueRate > 0, then miner.policy will always be TRUE.
         if (miner.debtIssueRate > 0) {
             /** This is a debt miner */
-            require(servedDays == miner.promiseDays, "Adv Miner End Early");
+            require(servedDays == miner.promiseDays, "Served Days Debt");
 
         } else {
             if (!miner.policy) {
@@ -236,13 +236,13 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
                     PHI_NPOW_2,
                     (phi_0_1 * penaltyMultiplier) * PHI_PRECISION / PHI_POW_35
                 );
-                uint256 blackOutPeriod = _max(phi_0_1, min);
-                uint256 blackOutDays = _max(0, miner.promiseDays * blackOutPeriod / PHI_PRECISION - 1);
+                uint256 blackoutPeriod = _max(phi_0_1, min);
+                uint256 blackoutDays = _max(0, miner.promiseDays * blackoutPeriod / PHI_PRECISION - 1);
 
                 require(
                     servedDays == miner.promiseDays ||
-                        (blackOutDays <= servedDays &&
-                            servedDays + blackOutDays < miner.promiseDays),
+                        (blackoutDays <= servedDays &&
+                            servedDays + blackoutDays < miner.promiseDays),
                     "Blackout"
                 );
                 require(
@@ -252,10 +252,10 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
             } else {
                 /** This is an advanced miner */
                 if (servedDays < miner.promiseDays)
-                    require(servedDays >= 180, "Served Days Debt");
+                    require(servedDays >= 180, "Adv Miner End Early");
                 require(
                     currentDay < (miner.startDay + miner.promiseDays + 7 + 268),
-                    "Ending miner Expired"
+                    "Advanced Miner needs to be shutdown"
                 );
             }
         }
@@ -549,16 +549,15 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
 
         // Start Phase EM_02 Summarize Served Days
         uint256 lastServedDay = miner.startDay + servedDays - 1;
-        uint256 lastSummarizedDay = calendar.getGeniusDay();
+        uint256 lastSummarizedDay = calendar.getGeniusDay() - 1;
 
         if (lastServedDay > lastSummarizedDay) {
-            uint256 daysNeeded = lastServedDay - lastSummarizedDay + 1;
-            calendar.localSummarizeGeniusDay(daysNeeded, msg.sender);
+            calendar.localSummarizeGeniusDay(lastServedDay - lastSummarizedDay + 1, msg.sender);
         }
 
         if (servedDays < miner.promiseDays) {
-            uint256 extraSumDays = _currentGeniusDay() - lastServedDay;
-            calendar.localSummarizeGeniusDay(extraSumDays, msg.sender);
+            
+            calendar.localSummarizeGeniusDay(_currentGeniusDay() - lastServedDay, msg.sender);
             calendar.local10daySummary(1, msg.sender);
             calendar.local100daySummary(1, msg.sender);
             calendar.local1000daySummary(1, msg.sender);
