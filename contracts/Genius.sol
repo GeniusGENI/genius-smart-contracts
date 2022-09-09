@@ -365,9 +365,8 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
         uint256 promiseEndDay,
         uint256 EEMPenalty
     ) internal view returns (uint256) {
-        uint256 t = principal + rewards;
         uint256 d = curGenDay < promiseEndDay ? EEMPenalty : 0;
-        return t - d;
+        return principal + rewards - d;
     }
 
     function _manageEndMinerShares(
@@ -394,11 +393,6 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
         ); // NEEMP - Non-Early End Mining Payout
 
         if (neemPayout >= miner.principal) {
-            // new payout calculation
-            uint256 payout = _max(
-                0,
-                miner.principal + rewards + _max(eemPenalty, lemPenalty)
-            );
             // calculate new Share Rate
             uint256 newShareRate = (neemPayout +
                 _min(
