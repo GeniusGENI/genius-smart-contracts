@@ -65,10 +65,16 @@ contract StabilityPool {
     uint256 public constant PHI_NPOW_3 = 236067977499789696409173668;
     uint256 public constant PHI_NPOW_2 = 381966011250105151795413165;
 
+    // Phi precision: 10 ** 27
     uint256 public constant PHI_PRECISION = 1000000000000000000000000000;
+    
+    // Penalty Counter Precision: 10 ** 12
+    uint256 internal constant PENALTY_COUNTER_PRECISION = 1000000000000;
 
-    // Maximum possible debt
-    uint256 public constant MAX_ISSUED_GENITOS = 2**256 - 1;
+    // Maximum possible debt per Debt Round Epoch; the collateral's
+    // issuedGenitos property counter cannot be larger than this number until
+    // all Genius debt is settled.
+    uint256 public constant MAX_ISSUED_GENITOS = 2**254 - 1;
 
     // GENIUS PRECISION
     uint256 public constant GENIUS_PRECISION = 10**9;
@@ -188,8 +194,11 @@ contract StabilityPool {
     function _settlementRate(address collateralToken) internal view returns (uint256) {
         Collateral memory col = collateral[collateralToken];
 
-        return IERC20(collateralToken).balanceOf(address(this)) /
+        if(IERC20(collateralToken).balanceOf(address(this)) > 0) {
+            return IERC20(collateralToken).balanceOf(address(this)) /
             ((col.issuedGenitos - col.settledGenitos) * col.dec / GENIUS_PRECISION);
+        }
+       
     }
 
     function issueGeniusDebt(
@@ -197,8 +206,9 @@ contract StabilityPool {
         uint256 geniusDebtAmount,
         uint256 promiseDays
     ) external {
-        require(activeCollaterals[collateralToken], "Inactive");
-        require(promiseDays >= 90, "Advanced Miner Only");
+        require(activeCollaterals[collateralToken], "Inactive");        
+        require(geniusDebtAmount > 0, "T");
+        require(promiseDays <= 4444 && promiseDays >= 90, "d");
 
         uint256 rSupply = geni._reservedSupply();
 
@@ -228,21 +238,20 @@ contract StabilityPool {
             ? newIssuedGenitos
             : _maxTxDebt(rSupply);
 
+        // TODO: look further into this.  why are we adding newIssuedGenitos twice instead of *2?
         newIssuedGenitos = newIssuedGenitos + newIssuedGenitos >= MAX_ISSUED_GENITOS ? (newIssuedGenitos + newIssuedGenitos - MAX_ISSUED_GENITOS) : newIssuedGenitos;
 
         uint256 rate = _issueRate(collateralToken);
 
         col.issuedGenitos += newIssuedGenitos;
-        col.latestIssueBidRate = PHI_POW_0_333 * (geni.deltaPenaltyCounter(newIssuedGenitos) / 1000 );
+        col.latestIssueBidRate = PHI_POW_0_333 * geni.deltaPenaltyCounter(newIssuedGenitos) * col.dec / (PHI_PRECISION * PENALTY_COUNTER_PRECISION);
 
         geni.mintDebtMiner(msg.sender, newIssuedGenitos, promiseDays, rate, collateralToken);
 
-        uint256 amount = newIssuedGenitos * rate * col.dec / GENIUS_PRECISION;
-        if(amount > 0)
-            IERC20(collateralToken).transferFrom(msg.sender, amount);
+        uint256 amount = newIssuedGenitos * rate / GENIUS_PRECISION;
+        require(amount > 0, "StabilityPool: can't be zero");
+        IERC20(collateralToken).transferFrom(msg.sender, address(this), amount);
     }
-
-    /************** NEW & GOOD TO GO BELOW ***************/
 
     function newMinerCollateralToken(address owner, address token, uint256 minerIndex) external {
         require(msg.sender == geniusContractAddress, "Unauthorized");
@@ -254,9 +263,10 @@ contract StabilityPool {
     function settleGeniusDebt(address colToken, address owner, uint256 settleAmount, uint256 settleFeeDays) 
         external returns (uint256 minerSettlementAmount)
     {
-        require(activeCollaterals[colToken], "Inactive");
         // REQUIRE: Unsettled Genius debt (for this Collateral) is >= 0.
         Collateral storage col = collateral[colToken];
+        // for an initialized collateral, lastIssuance will always be greater than zero.
+        require(col.lastIssuance > 0, "Uninitialized Collateral");
         uint256 availableDebt = col.issuedGenitos - col.settledGenitos;
         require(availableDebt > 0, "No Unsettled Debt");
 
@@ -426,6 +436,7 @@ contract StabilityPool {
             ? newIssuedGenitos
             : _maxTxDebt(reservedSupply);
 
+        // TODO: look further into this.  why are we adding newIssuedGenitos twice instead of *2?
         newIssuedGenitos = newIssuedGenitos + newIssuedGenitos >= MAX_ISSUED_GENITOS ? (newIssuedGenitos + newIssuedGenitos - MAX_ISSUED_GENITOS) : newIssuedGenitos;
     }
 
