@@ -563,13 +563,7 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
             calendar.local1000daySummary(1, msg.sender);
         }
 
-        uint256 minerPpsRewardShares = calendar.minerTotalPps(
-            miner.startDay,
-            lastServedDay,
-            miner.policy
-        );
-
-        minerPpsRewardShares = minerPpsRewardShares * miner.rewardShares;
+        uint256 rewards = miner.rewardShares * calendar.minerTotalPps(miner.startDay, lastServedDay, miner.policy);
 
         // End Phase EM_02
 
@@ -587,7 +581,7 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
                 minerIndex,
                 servedDays,
                 currentGeniusDay,
-                minerPpsRewardShares
+                rewards
             );
 
         // Start Phase EM_04
@@ -597,7 +591,7 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
             currentGeniusDay,
             EEMPenalty,
             LEMPenalty,
-            minerPpsRewardShares
+            rewards
         );
 
         if (miner.debtIssueRate > 0) {
@@ -606,7 +600,7 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
                 miner,
                 owner,
                 miner.principal - LEMPrincipalFee,
-                minerPpsRewardShares - LEMRewardFee,
+                rewards - LEMRewardFee,
                 minerIndex,
                 benevolence
             );
