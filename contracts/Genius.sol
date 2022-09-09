@@ -318,58 +318,35 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
             uint256 lemDailyFee;
             if (lateDayCount > 0) {
                 uint256 phi = miner.policy ? PHI_POW_2 : PHI;
-                uint256 ceil = ((miner.principal + rewards) * phi) /
-                    PHI_PRECISION /
-                    7 /
-                    100;
                 lemDailyFee = _min(
                     miner.principal + rewards,
-                    _ceiling(ceil, 1)
+                    _ceiling((miner.principal + rewards) * phi / 7 / 100, PHI_PRECISION) / PHI_PRECISION
                 );
 
                 uint256 lemClaimed;
                 if (miner.lemClaimDay > 0) {
-                    uint256 phi_coeff = miner.policy ? PHI_POW_2 : PHI;
                     uint256 lemClaimDailyFee = _min(
                         miner.principal,
-                        _ceiling(
-                            (miner.principal * phi_coeff) /
-                                7 /
-                                100 /
-                                PHI_PRECISION,
-                            1
-                        )
+                        _ceiling(miner.principal * phi / 7 / 100, PHI_PRECISION) / PHI_PRECISION
                     );
                     lemClaimed = _max(
                         0,
                         _min(
                             miner.principal,
-                            (
-                                miner.lemClaimDay > firstLateDay
-                                    ? (miner.lemClaimDay - firstLateDay)
-                                    : 0
-                            ) * lemClaimDailyFee
+                            (miner.lemClaimDay - firstLateDay) * lemClaimDailyFee
                         )
                     );
                 } else {
                     lemClaimed = 0;
                 }
-                uint256 tmp = _min(
-                    miner.principal + rewards,
-                    lateDayCount * lemDailyFee
-                );
-                lemPenalty = _max(0, tmp > lemClaimed ? tmp - lemClaimed : 0);
-                lemPrincipleFee = _min(
-                    miner.principal,
-                    lemClaimed + lemPenalty
-                );
+
+                lemPenalty = _max(0, _min(miner.principal + rewards,lateDayCount * lemDailyFee) - lemClaimed);
+                lemPrincipleFee = _min(miner.principal, lemClaimed + lemPenalty);
                 lemRewardFee = _max(
                     0,
                     _min(
                         rewards,
-                        lemClaimed + lemPenalty > miner.principal
-                            ? lemClaimed + lemPenalty - miner.principal
-                            : 0
+                        lemClaimed + lemPenalty - miner.principal
                     )
                 );
             }
