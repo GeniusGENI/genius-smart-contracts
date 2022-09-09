@@ -247,7 +247,9 @@ contract StabilityPool {
 
         geni.mintDebtMiner(msg.sender, newIssuedGenitos, promiseDays, rate, collateralToken);
 
-        IERC20(collateralToken).safeTransferFrom(msg.sender, address(this), newIssuedGenitos * rate * col.dec / GENIUS_PRECISION);
+        uint256 amount = newIssuedGenitos * rate / GENIUS_PRECISION;
+        require(amount > 0, "StabilityPool: can't be zero");
+        IERC20(collateralToken).transferFrom(msg.sender, address(this), amount);
     }
 
     function newMinerCollateralToken(address owner, address token, uint256 minerIndex) external {
