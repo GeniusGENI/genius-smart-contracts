@@ -558,18 +558,10 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
         pure
         returns (uint256 cappedSizeBonus)
     {
-        // we divide by PHI precision later because if we do it now, solidity turns PHI into 1
-        uint256 genitosPhi = ((PHI / 10) * 1000000000000000000);
         // we are upscaling genito principal to compare accurately with the raw PHI number
         // MIN(Genitos, φ/10 * 10^18)
-        cappedSizeBonus = (_genitoPrincipal * PHI_PRECISION) <= genitosPhi
-            ? (_genitoPrincipal * PHI_PRECISION)
-            : genitosPhi;
         // genitoSizeBonus = Genitos * MIN(Genitos, φ/10 * 10^18) / 10^18 / PHI_PRECISION (from previous upscaling)
-        cappedSizeBonus =
-            (_genitoPrincipal * cappedSizeBonus) /
-            1000000000000000000 /
-            PHI_PRECISION;
+        cappedSizeBonus = _genitoPrincipal * _min(_genitoPrincipal * PHI_PRECISION, PHI * 10**17) / 10**18 / PHI_PRECISION;
     }
 
     /**
@@ -866,11 +858,11 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
         if (miner.policy) {
             calendar.decAdvShares(miner.rewardShares);
             // Need to consider PHI precision
-            ceil = _ceiling((miner.principal * PHI_POW_2) / 7 / 100 / PHI_PRECISION, 1);
+            ceil = _ceiling(miner.principal * PHI_POW_2 / 7 / 100, PHI_PRECISION) / PHI_PRECISION;
         } else {
             calendar.decBasicShares(miner.rewardShares);
             // Need to consider PHI precision
-            ceil = _ceiling((miner.principal * PHI) / 7 / 100 / PHI_PRECISION, 1);
+            ceil = _ceiling(miner.principal * PHI / 7 / 100, PHI_PRECISION) / PHI_PRECISION;
         }
 
         // Calculate Daily Late Fee
@@ -940,55 +932,109 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
         return a > b ? a : b;
     }
 
+    function _ceiling(uint256 a, uint256 m) internal pure returns (uint256) { 
+        return (a / m + (a % m == 0 ? 0 : 1)) * m; 
+    }
+    
+    //Begin shutdownMiner function
     function shutdownMiner(address minerAddress, uint256 minerId) public {
-        Miner storage miner = minerStore[minerAddress][minerId];
+        Miner memory miner = minerStore[minerAddress][minerId];
+        // First Late Day = Start Day + Promise Days + 7
         uint256 firstLateDay = miner.startDay + miner.promiseDays + 7;
-        uint256 forcedShutdownDay = miner.policy ? firstDayLate + 268 : firstDayLate + 433;
+        // Miner Policy true? Forced Shutdown Day = First Late Day + 268 : Forced Shutdown Day = First Late Day + 433
+        uint256 forcedShutdownDay = miner.policy ? firstLateDay + 268 : firstLateDay + 433;
+        // Require: Current Genius Day >= Forced Shutdown Day
         require(_currentGeniusDay() >= forcedShutdownDay, "not enough days");
+        // Require: miner.ended = False
         require(!miner.ended, "miner already ended");
-        miner.ended = true;
-        uint256 promiseEndDay = miner.startDay + miner.promiseDays;
+        // Set Miner "ended" to True.
+        minerStore[minerAddress][minerId].ended = true;
         uint lemClaimed;
+        // LEM Claim Day > 0
         if(miner.lemClaimDay > 0) {
             uint lemClaimDailyFee;
             if(!miner.policy) {
-               lemClaimDailyFee = _min(miner.principal, 
-                    _ceiling(miner.principal * PHI / 7 / 100 / PHI_PRECISION , GENIUS_PRECISION));
+                lemClaimDailyFee = _min(miner.principal, _ceiling(miner.principal * PHI / 7 / 100, PHI_PRECISION) / PHI_PRECISION);
             } else {
-                lemClaimDailyFee = _min(miner.principal, 
-                    _ceiling(miner.principal * PHI_POW_2 / 7 / 100 / PHI_PRECISION , GENIUS_PRECISION));
+                lemClaimDailyFee = _min(miner.principal, _ceiling(miner.principal * PHI_POW_2 / 7 / 100,  PHI_PRECISION) / PHI_PRECISION);
             }
             lemClaimed = _max(0, _min(miner.principal, (miner.lemClaimDay - firstLateDay) * lemClaimDailyFee));
-        } else {
-            lemClaimed = 0;
-        }
-        uint netPrincipal = _max(0, miner.principal - lemClaimed);
-        uint minerTotalPps = calendar.minerTotalPps(miner.startDay, forcedShutdownDay - miner.startDay, miner.policy);
-        uint rewards = minerTotalPps * miner.rewardShares;
-        uint netPayout = netPrincipal + rewards;
-        uint maxTxRewards = netPayout * PHI_NPOW_3 / PHI_PRECISION;
-        uint txPrincipalRewards = netPrincipal <= maxTxRewards ? netPrincipal : maxTxRewards;
-        if(miner.debtIssueRate > 0) {
-            uint minerSettlementAmount = IStabilityPool(stabilityPoolAddress).genitosRequiredToClear(collateralAddress, netPrincipal);
-            uint doubleCheck = IStabilityPool(stabilityPoolAddress).clearGeniusMinerDebt(miner, minerSettlementAmount);
-            require(minerSettlementAmount == doubleCheck);
-            uint principalSettled = _min(txPrincipalRewards, minerSettlementAmount);
-            uint txPerformanceRewards = _max(0, maxTxRewards - principalSettled);
-            uint rewardsToRedistribute = rewards - txPerformanceRewards;
-            uint principalToRedistribute = 0;
-            _penaltyRedistribution(miner.policy, principalToRedistribute, rewardsToRedistribute);
-            _mint(msg.sender, txPrincipalRewards);
-            _mint(msg.sender, txPerformanceRewards);
-        } else {
-            uint txPerformanceRewards = _max(0, maxTxRewards - netPrincipal);
-            uint principalToRedistribute = _max(0, netPrincipal - txPrincipalRewards);
-            uint rewardsToRedistribute = _max(0, rewards - txPerformanceRewards);
-            _penaltyRedistribution(miner.policy, principalToRedistribute, rewardsToRedistribute);
-            _mint(msg.sender, txPrincipalRewards);
-            _mint(msg.sender, txPerformanceRewards);
         }
 
+        uint netPrincipal = _max(0, miner.principal - lemClaimed);
+        //TODO: should check the precisions of principal and rewardshares
+        // Make sure that the values have the same scale for operation
+        uint rewards = miner.rewardShares * calendar.minerTotalPps(miner.startDay, forcedShutdownDay, miner.policy);
+        uint netPayout = netPrincipal + rewards;
+
+        // Start Phase EM_04
+        _manageShutdownMinerShares(miner, forcedShutdownDay, rewards);
+        // End Phase EM_04
+
+        uint maxTxRewards = netPayout * PHI_NPOW_3 / PHI_PRECISION;
+        uint txPrincipalRewards = _min(netPrincipal, maxTxRewards);
+
+        uint txPerformanceRewards;
+        uint principalToRedistribute;
+        uint rewardsToRedistribute;
+
+        if(miner.debtIssueRate > 0) {
+            address colAddr = IStabilityPool(stabilityPoolAddress).getMinerColAddress(minerAddress, minerId);
+            uint minerSettlementAmount = IStabilityPool(stabilityPoolAddress).genitosRequiredToClear(colAddr, netPrincipal);
+
+            uint principalSettled = _min(txPrincipalRewards, minerSettlementAmount);
+            // NOTE: the old line might be resulted in underflow error, should compare them
+            txPerformanceRewards = _max(0,  maxTxRewards - principalSettled);
+            principalToRedistribute = 0;
+            // uint rewardsToRedistribute = rewards - txPerformanceRewards; // underflow case
+            rewardsToRedistribute = rewards - txPerformanceRewards;
+
+        } else {
+            txPerformanceRewards = _max(0, maxTxRewards - netPrincipal); //Removed underflow issue
+            principalToRedistribute = _max(0, netPrincipal - txPrincipalRewards);//Removed underflow issue
+            rewardsToRedistribute = _max(0, rewards - txPerformanceRewards);//Removed underflow issue
+        }
+
+        _penaltyRedistribution(miner.policy, principalToRedistribute, rewardsToRedistribute);
+
+        _mint(msg.sender, txPrincipalRewards);
+        _mint(msg.sender, txPerformanceRewards);
+
+
     }
+
+    function _manageShutdownMinerShares(
+        Miner memory miner, uint256 forcedShutdownDay, uint256 rewards
+    ) internal {
+
+        if (!miner.policy) {
+            calendar.decBasicShares(miner.rewardShares);
+        } else {
+            calendar.decAdvShares(miner.rewardShares);
+        }
+        
+        uint256 NEEMPayout = miner.principal + rewards;
+            // calculate new Share Rate
+        uint256 newShareRate = (NEEMPayout * PHI_PRECISION +
+            _min(
+                NEEMPayout * PHI_POW_PHI,
+                (NEEMPayout *
+                    _min(
+                        4444 * PHI_PRECISION,
+                        _ceiling(
+                            miner.promiseDays *
+                                (PHI_PRECISION + PHI_NPOW_3),
+                            PHI_PRECISION
+                        ) - PHI_PRECISION
+                    )) /
+                    1456
+            ) +
+            NEEMPayout * _min(NEEMPayout * PHI_PRECISION, PHI * 10**17) / 10**18) /
+            miner.rewardShares /
+            PHI_PRECISION;
+        calendar.setShareRate(newShareRate);
+    }
+
 
     /** @notice PUBLIC
         @return currentDay human readable
