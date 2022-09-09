@@ -560,9 +560,8 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
     {
         // we are upscaling genito principal to compare accurately with the raw PHI number
         // MIN(Genitos, φ/10 * 10^18)
-        cappedSizeBonus = _min(_genitoPrincipal * PHI_PRECISION, PHI * 10**17) / 10**18;
         // genitoSizeBonus = Genitos * MIN(Genitos, φ/10 * 10^18) / 10^18 / PHI_PRECISION (from previous upscaling)
-        cappedSizeBonus = _genitoPrincipal * cappedSizeBonus / PHI_PRECISION;
+        cappedSizeBonus = _genitoPrincipal * _min(_genitoPrincipal * PHI_PRECISION, PHI * 10**17) / 10**18 / PHI_PRECISION;
     }
 
     /**
