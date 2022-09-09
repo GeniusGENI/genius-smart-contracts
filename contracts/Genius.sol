@@ -27,8 +27,6 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
     function changeOaBeneficiary(address _oaBeneficiary) external {
         require(msg.sender == oaGrantor, "Unathorized");
         oaBeneficiary = _oaBeneficiary;
-
-        stabilityPoolContract.setOaBeneficiary(_oaBeneficiary);
     }
 
     function changeOaGrantor(address oaBeneficiaryPrivileged) external {
