@@ -247,7 +247,9 @@ contract StabilityPool {
 
         // TODO: calculate the collateral amount, and then REQUIRE that
         // collateral amount be > 0.
-        IERC20(collateralToken).safeTransferFrom(msg.sender, address(this), newIssuedGenitos * rate * col.dec / GENIUS_PRECISION);
+        uint256 amount = newIssuedGenitos * rate * col.dec / GENIUS_PRECISION;
+        if(amount > 0)
+            IERC20(collateralToken).transferFrom(msg.sender, address(this), amount);
     }
 
     /************** NEW & GOOD TO GO BELOW ***************/
