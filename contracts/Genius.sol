@@ -396,7 +396,7 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
             // calculate new Share Rate
             uint256 newShareRate = (neemPayout +
                 _min(
-                    neemPayout * PHI_POW_2,
+                    neemPayout * PHI_POW_PHI,
                     (neemPayout *
                         _min(
                             4444,
