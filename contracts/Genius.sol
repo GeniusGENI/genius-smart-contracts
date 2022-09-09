@@ -955,9 +955,9 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
         if(miner.lemClaimDay > 0) {
             uint lemClaimDailyFee;
             if(!miner.policy) {
-                lemClaimDailyFee = _min(miner.principal, _ceiling(miner.principal * PHI / 7 / 100 / PHI_PRECISION, GENIUS_PRECISION));
+                lemClaimDailyFee = _min(miner.principal, _ceiling(miner.principal * PHI / 7 / 100 / PHI_PRECISION, 1));
             } else {
-                lemClaimDailyFee = _min(miner.principal, _ceiling(miner.principal * PHI_POW_2 / 7 / 100 / PHI_PRECISION, GENIUS_PRECISION));
+                lemClaimDailyFee = _min(miner.principal, _ceiling(miner.principal * PHI_POW_2 / 7 / 100 / PHI_PRECISION, 1));
             }
             lemClaimed = _max(0, _min(miner.principal, (miner.lemClaimDay - firstLateDay) * lemClaimDailyFee));
         }
