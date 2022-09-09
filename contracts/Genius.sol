@@ -314,9 +314,7 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
         } else {
             //Miner served all of their promise days
             uint256 firstLateDay = miner.startDay + miner.promiseDays + 7;
-            uint256 lateDayCount = currentGeniusDay > firstLateDay
-                ? currentGeniusDay - firstLateDay
-                : 0;
+            uint256 lateDayCount = currentGeniusDay - firstLateDay;
             uint256 lemDailyFee;
             if (lateDayCount > 0) {
                 uint256 phi = miner.policy ? PHI_POW_2 : PHI;
