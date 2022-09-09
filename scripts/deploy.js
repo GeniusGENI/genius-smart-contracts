@@ -18,7 +18,7 @@ async function main() {
   AuctionHouse = await AuctionHouse.deploy(genius.address);
 
   let Calendar = await hre.ethers.getContractFactory("Calendar");
-  Calendar = await Calendar.deploy(genius.address);
+  Calendar = await Calendar.deploy(genius.address, AuctionHouse.address);
 
   let StabilityPool = await hre.ethers.getContractFactory("StabilityPool");
   StabilityPool = await StabilityPool.deploy(genius.address, key)
