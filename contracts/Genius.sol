@@ -467,8 +467,9 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
             if(netPrincipalPayout > 0)
                 basicLockedSupply -= netPrincipalPayout;
         }
-        if (netRewardsPayout > 0)
+        if (netRewardsPayout > 0) {
             calendar.decreaseBurnedSupply(netRewardsPayout);
+        }
         if (!benevolence) {
             _mint(owner, netPrincipalPayout);
             _mint(owner, netRewardsPayout);
