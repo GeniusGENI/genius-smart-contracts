@@ -221,18 +221,13 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
         require(!miner.auctioned, "Auction Activated");
         require(!miner.exodus, "Exodus Miner");
         require(!miner.ended, "Miner Ended");
-
+        
+        // NOTE: if miner.debtIssueRate > 0, then miner.policy will always be TRUE.
         if (miner.debtIssueRate > 0) {
             /** This is a debt miner */
             require(servedDays == miner.promiseDays, "Served Days Debt");
+            
         } else {
-            if (miner.policy) {
-                require(
-                    currentDay < miner.startDay + miner.promiseDays + 275,
-                    "Promise Days Debt"
-                );
-            }
-
             uint256 penaltyMultiplier = _penaltyMultiplier(miner.penaltyDelta);
 
             if (!miner.policy) {
@@ -240,15 +235,10 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
                 uint256 phi_0_1 = PHI_PRECISION / 10;
                 uint256 min = _min(
                     PHI_NPOW_2,
-                    (phi_0_1 * penaltyMultiplier) / PHI_POW_35
+                    (phi_0_1 * penaltyMultiplier) * PHI_PRECISION / PHI_POW_35
                 );
                 uint256 blackOutPeriod = _max(phi_0_1, min);
-                uint256 underflowTh = (miner.promiseDays * blackOutPeriod) /
-                    PHI_PRECISION;
-                uint256 blackOutDays = _max(
-                    0,
-                    underflowTh >= 1 ? underflowTh - 1 : 0
-                );
+                uint256 blackOutDays = _max(0, miner.promiseDays * blackOutPeriod / PHI_PRECISION - 1);
 
                 require(
                     servedDays == miner.promiseDays ||
