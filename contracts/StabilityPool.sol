@@ -444,7 +444,4 @@ contract StabilityPool {
         return _getNewIssuedGenitos(reservedSupply, collateralToken, geniusDebtAmount);
     }
 
-    function clearGeniusMinerDebt(IMiner.Miner memory miner, uint256 availablePrincipal) public pure returns (uint256) {
-        return 0;
-    }
 }

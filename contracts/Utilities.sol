@@ -45,7 +45,6 @@ interface IStabilityPool {
 
     function genitosRequiredToClear(address collateralAddress, uint256 principal) external returns (uint256);
 
-    function clearGeniusMinerDebt(Utilities.Miner memory miner, uint256 availablePrincipal) external returns (uint256);
 }
 
 interface IGeniusCalendar {
