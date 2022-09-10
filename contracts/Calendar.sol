@@ -108,9 +108,8 @@ contract Calendar {
     {
         currentGeniusDay = _currentGeniusDay();
         uint256 localGeniusDay = geniusDay; // we keep track of this to save gas
-
+        uint256 iterCount = 1;
         if (currentGeniusDay > localGeniusDay) {
-            uint256 iterCount;
             if (
                 _summarizeLimit == 0 ||
                 (_summarizeLimit + localGeniusDay) >= currentGeniusDay
