@@ -58,11 +58,6 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
         auctionHouse = IGeniusAuction(_auction);
     }
 
-    function setStabilityPoolContract(address _stabilityPool) external {
-        require(msg.sender == oaGrantor, "Unauthorized");
-        stabilityPoolAddress = _stabilityPool;
-    }
-
     function setCalendarContract(address _calendar) external {
         require(msg.sender == oaGrantor, "Unauthorized");
         calendarAddress = _calendar;
@@ -966,8 +961,8 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
         uint rewardsToRedistribute;
 
         if(miner.debtIssueRate > 0) {
-            address colAddr = IStabilityPool(stabilityPoolAddress).getMinerColAddress(minerAddress, minerId);
-            uint minerSettlementAmount = IStabilityPool(stabilityPoolAddress).genitosRequiredToClear(colAddr, netPrincipal);
+            address colAddr = stabilityPoolContract.getMinerColAddress(minerAddress, minerId);
+            uint minerSettlementAmount = stabilityPoolContract.genitosRequiredToClear(colAddr, netPrincipal);
 
             uint principalSettled = _min(txPrincipalRewards, minerSettlementAmount);
             // NOTE: the old line might be resulted in underflow error, should compare them
