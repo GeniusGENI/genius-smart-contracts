@@ -185,7 +185,7 @@ contract Calendar {
     }
 
     function makeGeniusDaySummary(uint256 _summarizeLimit) public {
-        require(_currentGeniusDay() > geniusDay, "not enough days has passed");
+        require(_currentGeniusDay() > geniusDay, "summaries up to date");
         _summarizeGeniusDay(_summarizeLimit, msg.sender);
     }
 
