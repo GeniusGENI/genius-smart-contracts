@@ -10,13 +10,8 @@ const formatGenius = (amount) => {
 
 describe("genius.sol - summary tests", async () => {
   describe("summary execution", function () {
-    let result;
-    let mockResult;
-    let tree;
-    let mockTree;
     let deployer;
     let genius;
-    let geniusMock;
     let alice;
     let bob;
     let origin;
