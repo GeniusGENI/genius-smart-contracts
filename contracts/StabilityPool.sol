@@ -229,7 +229,7 @@ contract StabilityPool {
         Collateral storage col = collateral[collateralToken];
 
         if (totalIssuedGenitos + newIssuedGenitos > _maxSystemDebt(rSupply)) {
-            newIssuedGenitos = _maxSystemDebt(rSupply) - totalIssuedGenitos);
+            newIssuedGenitos = _maxSystemDebt(rSupply) - totalIssuedGenitos;
         }
 
         if (totalIssuedGenitos + newIssuedGenitos > MAX_ISSUED_GENITOS) {
@@ -283,7 +283,6 @@ contract StabilityPool {
         IERC20(colToken).safeTransferFrom(address(this), msg.sender, colUnlocked - remainsInPool);
 
         col.settledGenitos += settlementAmount;
-        totalSettledGenitos += minerSettlementAmount;
 
         IERC20(address(geni)).safeTransferFrom(msg.sender, address(0), settlementAmount);
         return settlementAmount;
