@@ -3,9 +3,12 @@
 // Genius (C) 2022. All Rights Reserved.
 pragma solidity ^0.8.4;
 
-import "@openzeppelin/contracts/token/ERC20/ERC20.sol";
 import "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
+
+interface ERC20 {
+    function decimals() external view returns(uint8);
+}
 
 interface IGenius {
     function _reservedSupply() external returns (uint256);
@@ -436,6 +439,6 @@ contract StabilityPool {
     }
 
     function _decimals(address _token) internal view returns(uint256) {
-        return 10 ** ERC20(_token).decimals();
+        return 10 ** uint256(ERC20(_token).decimals());
     }
 }
