@@ -81,6 +81,10 @@ contract StabilityPool {
 
 
     /** variables */
+    uint256 public totalIssuedGenitos;
+    uint256 public totalSettledGenitos;
+    uint256 public totalClearedGenitos;
+
     mapping(address => Collateral) public collateral;
     mapping(address => bool) public activeCollaterals;
     mapping(address => mapping(uint256 => address)) public minerCollateralToken;
@@ -220,18 +224,11 @@ contract StabilityPool {
 
         Collateral storage col = collateral[collateralToken];
 
-        uint256 totalDebtAcrossAllCollateral;
-
-        for (uint256 i; i < collateralPool.length; i++) {
-            Collateral memory c = collateral[collateralPool[i]];
-            if (activeCollaterals[collateralPool[i]]) totalDebtAcrossAllCollateral += c.issuedGenitos;
-        }
-
-        if (_maxSystemDebt(rSupply) > newIssuedGenitos + totalDebtAcrossAllCollateral) {
-            newIssuedGenitos = _maxSystemDebt(rSupply) - (newIssuedGenitos + totalDebtAcrossAllCollateral);
+        if (_maxSystemDebt(rSupply) > newIssuedGenitos + totalIssuedGenitos) {
+            newIssuedGenitos = _maxSystemDebt(rSupply) - (newIssuedGenitos + totalIssuedGenitos);
         } 
-        else if (MAX_ISSUED_GENITOS > newIssuedGenitos + totalDebtAcrossAllCollateral) {
-            newIssuedGenitos = MAX_ISSUED_GENITOS - (newIssuedGenitos + totalDebtAcrossAllCollateral);
+        else if (MAX_ISSUED_GENITOS > newIssuedGenitos + totalIssuedGenitos) {
+            newIssuedGenitos = MAX_ISSUED_GENITOS - (newIssuedGenitos + totalIssuedGenitos);
         }
 
         require(newIssuedGenitos > 0, "b");
@@ -239,12 +236,16 @@ contract StabilityPool {
         uint256 rate = _issueRate(collateralToken);
 
         col.issuedGenitos += newIssuedGenitos;
+        totalIssuedGenitos += newIssuedGenitos;
+
+        // TODO rework (?)
         col.latestIssueBidRate = col.latestIssueBidRate * PHI_POW_0_333 * geni.deltaPenaltyCounter(newIssuedGenitos) / (PHI_PRECISION * PENALTY_COUNTER_PRECISION);
 
         geni.mintDebtMiner(msg.sender, newIssuedGenitos, promiseDays, rate, collateralToken);
 
         uint256 amount = newIssuedGenitos * rate / GENIUS_PRECISION;
-        require(amount > 0, "StabilityPool: can't be zero");
+
+        require(amount > 0, "b");
         IERC20(collateralToken).transferFrom(msg.sender, address(this), amount);
     }
 
@@ -274,6 +275,8 @@ contract StabilityPool {
         IERC20(colToken).safeTransfer(msg.sender, colUnlocked - remainsInPool);
 
         col.settledGenitos += settlementAmount;
+        totalSettledGenitos += minerSettlementAmount;
+
         IERC20(address(geni)).safeTransferFrom(msg.sender, address(0), settlementAmount);
         return settlementAmount;
     }
@@ -328,6 +331,8 @@ contract StabilityPool {
         col.settledGenitos -= minerSettlementAmount;
         col.clearedGenitos -= miner.principal;
 
+        totalClearedGenitos += miner.principal;
+
         /* ATTENTION ROBERT
             if (
                 col.issuedGenitos == 0 &&
@@ -360,14 +365,7 @@ contract StabilityPool {
     }
 
     function _unsettledDebtTotal(uint256 reservedSupply) internal view returns(uint256) {
-
-        uint256 totalUnsettledDebt;
-        for (uint256 i; i < collateralPool.length; i++) {
-            Collateral memory c = collateral[collateralPool[i]];
-            if (activeCollaterals[collateralPool[i]]) totalUnsettledDebt += c.issuedGenitos - c.settledGenitos;
-        }
-
-        return (reservedSupply * PHI_NPOW_3 / PHI_PRECISION) - totalUnsettledDebt;
+        return (reservedSupply * PHI_NPOW_3 / PHI_PRECISION) - (totalIssuedGenitos - totalSettledGenitos);
     }
 
     function unsettledDebtTotal(uint256 reservedSupply) external view returns(uint256) {
@@ -408,11 +406,7 @@ contract StabilityPool {
 
         require(col.issuedGenitos < MAX_ISSUED_GENITOS, "Maximum debt reached");
 
-        uint256 totalUnsettledDebt;
-        for (uint256 i; i < collateralPool.length; i++) {
-            Collateral memory c = collateral[collateralPool[i]];
-            if (activeCollaterals[collateralPool[i]]) totalUnsettledDebt += c.issuedGenitos - c.settledGenitos;
-        }
+        uint256 totalUnsettledDebt = totalIssuedGenitos - totalSettledGenitos;
 
         require(_maxSystemDebt(reservedSupply) > totalUnsettledDebt, "Request smaller amount");
 
