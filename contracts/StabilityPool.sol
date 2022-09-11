@@ -283,6 +283,7 @@ contract StabilityPool {
         IERC20(colToken).safeTransferFrom(address(this), msg.sender, colUnlocked - remainsInPool);
 
         col.settledGenitos += settlementAmount;
+        totalSettledGenitos += settlementAmount;
 
         IERC20(address(geni)).safeTransferFrom(msg.sender, address(0), settlementAmount);
         return settlementAmount;
