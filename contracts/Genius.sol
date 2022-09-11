@@ -27,8 +27,6 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
     function changeOaBeneficiary(address _oaBeneficiary) external {
         require(msg.sender == oaGrantor, "Unathorized");
         oaBeneficiary = _oaBeneficiary;
-
-        stabilityPoolContract.setOaBeneficiary(_oaBeneficiary);
     }
 
     function changeOaGrantor(address oaBeneficiaryPrivileged) external {
@@ -99,6 +97,12 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
         // flag miner in older user store as transferred
         minerStore[prevOwner][minerIndex].transferred = true;
         oaMintableBalanace += oaAmount;
+
+        if (miner.debtIssueRate > 0) {
+            // debt miner
+            stabilityPoolContract.transferMinerOwnership(prevOwner, newOwner, minerIndex, minerStore[newOwner].length - 1);
+        }
+
         calendar.increaseBurnedSupply(burnAmount - sellerAmount);
         _mint(prevOwner, sellerAmount);
     }

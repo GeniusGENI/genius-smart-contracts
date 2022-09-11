@@ -211,39 +211,35 @@ contract StabilityPool {
 
         uint256 rSupply = geni._reservedSupply();
 
+        uint256 newIssuedGenitos;
+
         // maxiumum transaction debt
-        require(geniusDebtAmount <= _maxTxDebt(rSupply));
+        if (geniusDebtAmount <= _maxTxDebt(rSupply)) {
+            newIssuedGenitos = _maxTxDebt(rSupply);
+        }
 
         Collateral storage col = collateral[collateralToken];
 
-        require(col.issuedGenitos < MAX_ISSUED_GENITOS, "Maximum debt reached");
+        uint256 totalDebtAcrossAllCollateral;
 
-        uint256 totalUnsettledDebt;
         for (uint256 i; i < collateralPool.length; i++) {
             Collateral memory c = collateral[collateralPool[i]];
-            if (activeCollaterals[collateralPool[i]]) totalUnsettledDebt += c.issuedGenitos - c.settledGenitos;
+            if (activeCollaterals[collateralPool[i]]) totalDebtAcrossAllCollateral += c.issuedGenitos;
         }
 
-        require(_maxSystemDebt(rSupply) > totalUnsettledDebt, "Request smaller amount");
+        if (_maxSystemDebt(rSupply) > newIssuedGenitos + totalDebtAcrossAllCollateral) {
+            newIssuedGenitos = _maxSystemDebt(rSupply) - (newIssuedGenitos + totalDebtAcrossAllCollateral);
+        } 
+        else if (MAX_ISSUED_GENITOS > newIssuedGenitos + totalDebtAcrossAllCollateral) {
+            newIssuedGenitos = MAX_ISSUED_GENITOS - (newIssuedGenitos + totalDebtAcrossAllCollateral);
+        }
 
-        uint256 availableDebt = _maxSystemDebt(rSupply) -
-            totalUnsettledDebt;
-        
-        uint256 newIssuedGenitos = availableDebt <= geniusDebtAmount
-            ? availableDebt
-            : geniusDebtAmount;
-
-        newIssuedGenitos = newIssuedGenitos <= _maxTxDebt(rSupply)
-            ? newIssuedGenitos
-            : _maxTxDebt(rSupply);
-
-        // TODO: look further into this.  why are we adding newIssuedGenitos twice instead of *2?
-        newIssuedGenitos = newIssuedGenitos + newIssuedGenitos >= MAX_ISSUED_GENITOS ? (newIssuedGenitos + newIssuedGenitos - MAX_ISSUED_GENITOS) : newIssuedGenitos;
+        require(newIssuedGenitos > 0, "b");
 
         uint256 rate = _issueRate(collateralToken);
 
         col.issuedGenitos += newIssuedGenitos;
-        col.latestIssueBidRate = PHI_POW_0_333 * geni.deltaPenaltyCounter(newIssuedGenitos) * col.dec / (PHI_PRECISION * PENALTY_COUNTER_PRECISION);
+        col.latestIssueBidRate = col.latestIssueBidRate * PHI_POW_0_333 * geni.deltaPenaltyCounter(newIssuedGenitos) / (PHI_PRECISION * PENALTY_COUNTER_PRECISION);
 
         geni.mintDebtMiner(msg.sender, newIssuedGenitos, promiseDays, rate, collateralToken);
 
@@ -349,11 +345,19 @@ contract StabilityPool {
         IERC20(colToken).safeTransfer(owner, colUnlocked - poolFee);
     }
 
-    function getMinerColAddress(address owner, uint256 minerIndex) external view returns (address) {
-        return minerCollateralToken[owner][minerIndex];
+    function transferMinerOwnership(address prevOwner, address newOwner, uint256 prevMinerIndex, uint256 newMinerIndex) external {
+        require(msg.sender == geniusContractAddress, "Unauthorized");
+
+        minerCollateralToken[newOwner][newMinerIndex] = minerCollateralToken[prevOwner][prevMinerIndex];
+        minerCollateralToken[prevOwner][prevMinerIndex] = address(0);
     }
 
     /** Public functions */
+
+
+    function getMinerColAddress(address owner, uint256 minerIndex) external view returns (address) {
+        return minerCollateralToken[owner][minerIndex];
+    }
 
     function _unsettledDebtTotal(uint256 reservedSupply) internal view returns(uint256) {
 
@@ -424,7 +428,7 @@ contract StabilityPool {
             : _maxTxDebt(reservedSupply);
 
         // TODO: look further into this.  why are we adding newIssuedGenitos twice instead of *2?
-        newIssuedGenitos = newIssuedGenitos + newIssuedGenitos >= MAX_ISSUED_GENITOS ? (newIssuedGenitos + newIssuedGenitos - MAX_ISSUED_GENITOS) : newIssuedGenitos;
+        newIssuedGenitos = newIssuedGenitos * 2 >= MAX_ISSUED_GENITOS ? (newIssuedGenitos * 2 - MAX_ISSUED_GENITOS) : newIssuedGenitos;
     }
 
     function getNewIssuedGenitos(uint256 reservedSupply,address collateralToken, uint256 geniusDebtAmount) external view returns(uint256) {
