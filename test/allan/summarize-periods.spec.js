@@ -10,13 +10,8 @@ const formatGenius = (amount) => {
 
 describe("genius.sol - summary tests", async () => {
   describe("summary execution", function () {
-    let result;
-    let mockResult;
-    let tree;
-    let mockTree;
     let deployer;
     let genius;
-    let geniusMock;
     let alice;
     let bob;
     let origin;
@@ -24,9 +19,10 @@ describe("genius.sol - summary tests", async () => {
     let originPrivileged;
     let sally;
     let geniusCalendar;
+    let nate;
 
     it("deploys contracts", async () => {
-      [deployer, alice, origin, originPrivileged, legacyGenius, bob, sally] =
+      [deployer, alice, origin, originPrivileged, legacyGenius, bob, sally, nate] =
         await ethers.getSigners();
       // deploy token contract
 
@@ -36,17 +32,22 @@ describe("genius.sol - summary tests", async () => {
 
       geniusCalendar = await (
         await ethers.getContractFactory("Calendar")
-      ).deploy(genius.address);
+      ).deploy(genius.address, genius.address); // 2nd arg should be auction house for prod
 
       await genius
         .connect(originPrivileged)
         .setCalendarContract(geniusCalendar.address);
     });
+    
+    it("not allowed to summarize multiple times on day 0", async () => {
+      await expect(geniusCalendar.makeGeniusDaySummary(0))
+          .to.be.revertedWith('not enough days has passed');
+    });
 
     it("Summarize w/ dummy data", async () => {
       console.log(
         "geniusCalendarAddress : ",
-        await genius.geniusCalendarAddress()
+        await genius.calendarAddress()
       );
       let reservedSupply = await genius._reservedSupply();
 

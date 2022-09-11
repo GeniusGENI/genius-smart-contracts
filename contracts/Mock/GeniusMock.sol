@@ -40,7 +40,7 @@ contract GeniusMock is ERC20, Utilities {
      */
     function setTreasuryContract(address _treasury) external {
         require(msg.sender == oaGrantor, "Unauthorized");
-        treasuryAddress = _treasury;
+        stabilityPoolAddress = _treasury;
     }
 
     /**
@@ -180,7 +180,7 @@ contract GeniusMock is ERC20, Utilities {
     // TODO rename treasury address
     function burn(address owner, uint256 amount) external {
         require(
-            msg.sender == treasuryAddress || msg.sender == auctionAddress,
+            msg.sender == stabilityPoolAddress || msg.sender == auctionAddress,
             "Unauthorized"
         );
         _burn(owner, amount);
@@ -728,11 +728,12 @@ contract GeniusMock is ERC20, Utilities {
             lemClaimDay: 0,
             policy: _miningPolicy,
             principal: _geniPrincipal,
-            promiseDays: _promiseDays,
+            promiseDays: start == 1 ? _promiseDays + 1 : _promiseDays,
             startDay: start == 1 ? 0 : start,
             shareRate: calendar.getShareRate(),
             penaltyDelta: penaltyCounter,
             rewardShares: rewardShares,
+            debtIssueRate: 0,
             auctioned: false,
             exodus: false,
             ended: false,
@@ -896,11 +897,12 @@ contract GeniusMock is ERC20, Utilities {
             lemClaimDay: 0,
             policy: true,
             principal: geniusTotal,
-            promiseDays: _promiseDays,
+            promiseDays: start == 1 ? _promiseDays + 1 : _promiseDays,
             startDay: start == 1 ? 0 : start,
             shareRate: calendar.getShareRate(),
             penaltyDelta: penaltyCounter,
             rewardShares: rewardShares,
+            debtIssueRate: 0,
             auctioned: false,
             exodus: false,
             ended: false,
