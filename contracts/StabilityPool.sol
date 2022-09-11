@@ -99,7 +99,6 @@ contract StabilityPool {
 
     struct Collateral {
         uint256 lastIssuance;
-        uint256 dec;
         uint256 issuedGenitos;
         uint256 settledGenitos;
         uint256 clearedGenitos;
@@ -140,14 +139,12 @@ contract StabilityPool {
 
     function beginCollateral(
         address collateralToken,
-        uint256 initRate,
-        uint256 decimals
+        uint256 initRate
     ) external {
         require(msg.sender == oaGrantor, "Unauthorized");
         require(!activeCollaterals[collateralToken], "Active");
 
         collateral[collateralToken] = Collateral({
-            dec: decimals,
             lastIssuance: block.timestamp,
             issuedGenitos: 0,
             settledGenitos: 0,
@@ -280,7 +277,7 @@ contract StabilityPool {
         // Settlement Fee = Settlement Fee Days <= 359 ? φ^1.275 / 100 : φ^1.275 * FLOOR(Settlement Fee Days / 180, 1) / 100
         uint256 settlementFee = settleFeeDays <= 359 ? PHI_POW_1_275 / 100 : PHI_POW_1_275 * (settleFeeDays / 180) / 100;
         uint256 remainsInPool = colUnlocked * settlementFee / PHI_PRECISION;
-        IERC20(colToken).safeTransferFrom(address(this), msg.sender, colUnlocked - remainsInPool);
+        IERC20(colToken).safeTransfer(msg.sender, colUnlocked - remainsInPool);
 
         col.settledGenitos += settlementAmount;
         totalSettledGenitos += settlementAmount;
