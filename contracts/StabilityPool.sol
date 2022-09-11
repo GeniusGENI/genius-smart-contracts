@@ -222,7 +222,7 @@ contract StabilityPool {
         uint256 newIssuedGenitos;
 
         // maxiumum transaction debt
-        if (geniusDebtAmount <= _maxTxDebt(rSupply)) {
+        if (geniusDebtAmount > _maxTxDebt(rSupply)) {
             newIssuedGenitos = _maxTxDebt(rSupply);
         }
 
