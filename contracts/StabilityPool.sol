@@ -172,23 +172,27 @@ contract StabilityPool {
         Collateral memory col = collateral[collateralToken];
 
         uint256 daysSinceLastIssue;
-        
-        // TODO REMOVE TEST LOGIC FOR PRODUCTION
-        if(BETA_MODE) {
-            daysSinceLastIssue = (block.timestamp - col.lastIssuance) / 1 minutes;
-        } else {
-            daysSinceLastIssue = (block.timestamp - col.lastIssuance) / 1 days;
+
+        if (col.lastIssuance > 0) {
+            // TODO REMOVE TEST LOGIC FOR PRODUCTION
+            if(BETA_MODE) {
+                daysSinceLastIssue = (block.timestamp - col.lastIssuance) / 1 minutes;
+            } else {
+                daysSinceLastIssue = (block.timestamp - col.lastIssuance) / 1 days;
+            }
         }
 
-        if (daysSinceLastIssue <= 0) {
+        if (daysSinceLastIssue == 0) {
             return col.latestIssueBidRate;
         }
-        
-        return
-            // if daysSinceLastIssue = 1, it would just return itself, wouldnt it?
-            (col.latestIssueBidRate *
-                ((PHI_PRECISION - PHI_DAILY_DECAY)**(daysSinceLastIssue)) *
-                col.dec) / PHI_PRECISION;
+
+        return col.latestIssueBidRate;
+        // TODO: include the PHI DECAY DAY.
+//        return
+//            // if daysSinceLastIssue = 1, it would just return itself, wouldnt it?
+//            (col.latestIssueBidRate *
+//                ((PHI_PRECISION - PHI_DAILY_DECAY)**(daysSinceLastIssue)) *
+//                col.dec) / PHI_PRECISION;
     }
 
     function settlementRate(address collateralToken) public view returns (uint256) {
@@ -213,7 +217,7 @@ contract StabilityPool {
         require(geniusDebtAmount > 0, "T");
         require(promiseDays <= 4444 && promiseDays >= 90, "d");
 
-        uint256 rSupply = geni._reservedSupply();
+        uint256 rSupply = geni._reservedSupply() - totalIssuedGenitos;
 
         uint256 newIssuedGenitos;
 
@@ -224,29 +228,33 @@ contract StabilityPool {
 
         Collateral storage col = collateral[collateralToken];
 
-        if (_maxSystemDebt(rSupply) > newIssuedGenitos + totalIssuedGenitos) {
-            newIssuedGenitos = _maxSystemDebt(rSupply) - (newIssuedGenitos + totalIssuedGenitos);
-        } 
-        else if (MAX_ISSUED_GENITOS > newIssuedGenitos + totalIssuedGenitos) {
-            newIssuedGenitos = MAX_ISSUED_GENITOS - (newIssuedGenitos + totalIssuedGenitos);
+        if (totalIssuedGenitos + newIssuedGenitos > _maxSystemDebt(rSupply)) {
+            newIssuedGenitos = _maxSystemDebt(rSupply) - totalIssuedGenitos);
+        }
+
+        if (totalIssuedGenitos + newIssuedGenitos > MAX_ISSUED_GENITOS) {
+            newIssuedGenitos = MAX_ISSUED_GENITOS - totalIssuedGenitos;
         }
 
         require(newIssuedGenitos > 0, "b");
 
         uint256 rate = _issueRate(collateralToken);
+        // TODO: for the rate, include the NEW MINER PRINCIPAL WEIGHT
+        // (penalty counter delta) and include the ISSUE_PUMP.
 
         col.issuedGenitos += newIssuedGenitos;
         totalIssuedGenitos += newIssuedGenitos;
 
+        uint256 collateralCost = newIssuedGenitos * rate / GENIUS_PRECISION;
+        require(collateralCost > 0, "b");
+        IERC20(collateralToken).transferFrom(msg.sender, address(this), collateralCost);
+
         // TODO rework (?)
-        col.latestIssueBidRate = col.latestIssueBidRate * PHI_POW_0_333 * geni.deltaPenaltyCounter(newIssuedGenitos) / (PHI_PRECISION * PENALTY_COUNTER_PRECISION);
+//        col.latestIssueBidRate = col.latestIssueBidRate * PHI_POW_0_333 * geni.deltaPenaltyCounter(newIssuedGenitos) / (PHI_PRECISION * PENALTY_COUNTER_PRECISION);
 
         geni.mintDebtMiner(msg.sender, newIssuedGenitos, promiseDays, rate, collateralToken);
 
-        uint256 amount = newIssuedGenitos * rate / GENIUS_PRECISION;
-
-        require(amount > 0, "b");
-        IERC20(collateralToken).transferFrom(msg.sender, address(this), amount);
+//        uint256 amount = newIssuedGenitos * rate / GENIUS_PRECISION;
     }
 
     function newMinerCollateralToken(address owner, address token, uint256 minerIndex) external {
@@ -272,7 +280,7 @@ contract StabilityPool {
         // Settlement Fee = Settlement Fee Days <= 359 ? φ^1.275 / 100 : φ^1.275 * FLOOR(Settlement Fee Days / 180, 1) / 100
         uint256 settlementFee = settleFeeDays <= 359 ? PHI_POW_1_275 / 100 : PHI_POW_1_275 * (settleFeeDays / 180) / 100;
         uint256 remainsInPool = colUnlocked * settlementFee / PHI_PRECISION;
-        IERC20(colToken).safeTransfer(msg.sender, colUnlocked - remainsInPool);
+        IERC20(colToken).safeTransferFrom(address(this), msg.sender, colUnlocked - remainsInPool);
 
         col.settledGenitos += settlementAmount;
         totalSettledGenitos += minerSettlementAmount;
