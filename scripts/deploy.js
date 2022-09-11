@@ -26,6 +26,7 @@ async function main() {
   await genius.setAuctionContract(AuctionHouse.address);
   await genius.setCalendarContract(Calendar.address);
   await genius.setStabilityPoolAddress(StabilityPool.address);
+  await AuctionHouse.setCalendarContract(Calendar.address);
 
   console.log("Genius deployed to:", genius.address);
   console.log("Calendar deployed to:", Calendar.address);
