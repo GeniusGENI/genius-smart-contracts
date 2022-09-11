@@ -108,8 +108,8 @@ contract Calendar {
     {
         currentGeniusDay = _currentGeniusDay();
         uint256 localGeniusDay = geniusDay; // we keep track of this to save gas
-        uint256 iterCount = 1;
         if (currentGeniusDay > localGeniusDay) {
+            uint256 iterCount;
             if (
                 _summarizeLimit == 0 ||
                 (_summarizeLimit + localGeniusDay) >= currentGeniusDay
@@ -185,6 +185,7 @@ contract Calendar {
     }
 
     function makeGeniusDaySummary(uint256 _summarizeLimit) public {
+        require(_currentGeniusDay() > geniusDay, "summaries up to date");
         _summarizeGeniusDay(_summarizeLimit, msg.sender);
     }
 
