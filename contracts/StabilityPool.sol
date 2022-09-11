@@ -219,7 +219,8 @@ contract StabilityPool {
 
         uint256 rSupply = geni._reservedSupply() - totalIssuedGenitos;
 
-        uint256 newIssuedGenitos;
+        // TODO: more gas efficiency plz :)
+        uint256 newIssuedGenitos = geniusDebtAmount;
 
         // maxiumum transaction debt
         if (geniusDebtAmount > _maxTxDebt(rSupply)) {
