@@ -978,7 +978,7 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
             ERC20(address(this)).transfer(msg.sender, executorRewards);
 
             // _penaltyRedistribution is dependant on endMinerV2 principal and reward variables
-            _penaltyRedistribution(remainingLateFees - executorRewards, miner.policy);
+            // _penaltyRedistribution(remainingLateFees - executorRewards, miner.policy);
 
             minerStore[minerAddress][minerId].ended = true;
             minerPopulation[getMinerOrder(miner.principal)]--;

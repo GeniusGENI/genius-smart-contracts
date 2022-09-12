@@ -151,7 +151,7 @@ contract GeniusAuctionHouse is ReentrancyGuard{
             highestBidder: address(0),
             end: 0,
             minerIndex: minerIndex,
-            totalBids: 0;
+            totalBids: 0
         });
 
         _auctionPool.push(auction);
@@ -327,7 +327,8 @@ contract GeniusAuctionHouse is ReentrancyGuard{
                 highestBid: 0,
                 highestBidder: address(0),
                 end: 0,
-                minerIndex: 0
+                minerIndex: 0,
+                totalBids: 0
             });
     }
 
