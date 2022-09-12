@@ -181,11 +181,8 @@ contract StabilityPool {
             return col.latestIssueBidRate;
         }
         
-        return
-            // if daysSinceLastIssue = 1, it would just return itself, wouldnt it?
-            (col.latestIssueBidRate *
-                ((PHI_PRECISION - PHI_DAILY_DECAY)**(daysSinceLastIssue)) *
-                _decimals(collateralToken)) / PHI_PRECISION;
+        return (col.latestIssueBidRate *
+            ((_decimals(collateralToken) * PHI_PRECISION - PHI_DAILY_DECAY) / PHI_PRECISION) ** (daysSinceLastIssue)) / _decimals(collateralToken);
     }
 
     function settlementRate(address collateralToken) public view returns (uint256) {
