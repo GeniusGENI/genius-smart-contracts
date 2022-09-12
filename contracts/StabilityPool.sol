@@ -106,7 +106,7 @@ contract StabilityPool {
     }
 
     // NOTE: REMOVE FOR PRODUCTION
-    bool BETA_MODE = true;
+    bool BETA_MODE = false;
 
     constructor(address genius, address _oaGrantor) {
         geniusContractAddress = genius;
