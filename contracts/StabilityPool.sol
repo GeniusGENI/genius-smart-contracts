@@ -79,8 +79,35 @@ contract StabilityPool {
     // GENIUS PRECISION
     uint256 public constant GENIUS_PRECISION = 10**9;
 
+    uint256[] public PHI_DECAY_DAY = [
+        1_000_000_000_000_000_000_000_000_000,
+        909_830_056_250_526_000_000_000_000,
+        827_790_731_256_835_000_000_000_000,
+        753_148_887_583_070_000_000_000_000,
+        685_237_494_754_726_000_000_000_000,
+        623_449_668_397_661_000_000_000_000,
+        567_233_246_867_616_000_000_000_000,
+        516_085_856_904_731_000_000_000_000,
+        469_550_424_217_732_000_000_000_000,
+        427_211_088_878_478_000_000_000_000,
+        388_689_489_025_154_000_000_000_000,
+        353_641_379_663_744_000_000_000_000,
+        321_753_556_351_978_000_000_000_000,
+        292_741_056_274_527_000_000_000_000,
+        266_344_611_697_091_000_000_000_000,
+        242_328_333_042_389_000_000_000_000,
+        220_477_600_883_053_000_000_000_000,
+        200_597_148_013_409_000_000_000_000,
+        182_509_314_460_735_000_000_000_000,
+        166_052_459_842_055_000_000_000_000
+    ];
 
     /** variables */
+
+    uint256 public totalIssuedGenitos;
+    uint256 public totalSettledGenitos;
+    uint256 public totalClearedGenitos;
+
     mapping(address => Collateral) public collateral;
     mapping(address => bool) public activeCollaterals;
     mapping(address => mapping(uint256 => address)) public minerCollateralToken;
@@ -176,15 +203,9 @@ contract StabilityPool {
             daysSinceLastIssue = (block.timestamp - col.lastIssuance) / 1 days;
         }
 
-        if (daysSinceLastIssue <= 0) {
-            return col.latestIssueBidRate;
-        }
-        
-        return
-            // if daysSinceLastIssue = 1, it would just return itself, wouldnt it?
-            (col.latestIssueBidRate *
-                ((PHI_PRECISION - PHI_DAILY_DECAY)**(daysSinceLastIssue)) *
-                col.dec) / PHI_PRECISION;
+        uint256 phiDecayDay = PHI_DECAY_DAY[daysSinceLastIssue < 20 ? daysSinceLastIssue : 19] / (daysSinceLastIssue < 20 ? 1 : 2 ** (daysSinceLastIssue - 19));
+        uint256 latestIssueRate = col.latestIssueBidRate * phiDecayDay / PHI_PRECISION;
+        return latestIssueRate == 0 ? 1 : latestIssueRate;
     }
 
     function settlementRate(address collateralToken) public view returns (uint256) {
@@ -203,45 +224,29 @@ contract StabilityPool {
 
     function issueGeniusDebt(
         address collateralToken,
-        uint256 geniusDebtAmount,
+        uint256 collateralAmount,
         uint256 promiseDays
     ) external {
+
+    //******************************************************************/
+        //*** Dai Code ***/
+         uint256 rSupply = geni._reservedSupply();
+        uint256 maximumTxDebt = _maxTxDebt(rSupply);
+        uint256 availableDebt = _maxSystemDebt(rSupply);
+     
         require(activeCollaterals[collateralToken], "Inactive");        
-        require(geniusDebtAmount > 0, "T");
+        require(collateralAmount > 0, "T");
         require(promiseDays <= 4444 && promiseDays >= 90, "d");
-
-        uint256 rSupply = geni._reservedSupply();
-
-        // maxiumum transaction debt
-        require(geniusDebtAmount <= _maxTxDebt(rSupply));
-
-        Collateral storage col = collateral[collateralToken];
-
-        require(col.issuedGenitos < MAX_ISSUED_GENITOS, "Maximum debt reached");
-
-        uint256 totalUnsettledDebt;
-        for (uint256 i; i < collateralPool.length; i++) {
-            Collateral memory c = collateral[collateralPool[i]];
-            if (activeCollaterals[collateralPool[i]]) totalUnsettledDebt += c.issuedGenitos - c.settledGenitos;
-        }
-
-        require(_maxSystemDebt(rSupply) > totalUnsettledDebt, "Request smaller amount");
-
-        uint256 availableDebt = _maxSystemDebt(rSupply) -
-            totalUnsettledDebt;
         
-        uint256 newIssuedGenitos = availableDebt <= geniusDebtAmount
-            ? availableDebt
-            : geniusDebtAmount;
-
-        newIssuedGenitos = newIssuedGenitos <= _maxTxDebt(rSupply)
-            ? newIssuedGenitos
-            : _maxTxDebt(rSupply);
-
-        // TODO: look further into this.  why are we adding newIssuedGenitos twice instead of *2?
-        newIssuedGenitos = newIssuedGenitos + newIssuedGenitos >= MAX_ISSUED_GENITOS ? (newIssuedGenitos + newIssuedGenitos - MAX_ISSUED_GENITOS) : newIssuedGenitos;
-
+        Collateral storage col = collateral[collateralToken];
+        require(col.issuedGenitos < MAX_ISSUED_GENITOS, "Maximum debt reached");
+        
         uint256 rate = _issueRate(collateralToken);
+        uint256 geniusDebtAmount = collateralAmount * GENIUS_PRECISION / rate;
+
+        uint256 newIssuedGenitos = geniusDebtAmount > maximumTxDebt ? maximumTxDebt : geniusDebtAmount;
+        newIssuedGenitos = totalIssuedGenitos + newIssuedGenitos > availableDebt ? availableDebt : availableDebt - totalIssuedGenitos;
+        newIssuedGenitos = totalSettledGenitos + newIssuedGenitos > MAX_ISSUED_GENITOS ? MAX_ISSUED_GENITOS - totalIssuedGenitos : newIssuedGenitos;
 
         col.issuedGenitos += newIssuedGenitos;
         col.latestIssueBidRate = PHI_POW_0_333 * geni.deltaPenaltyCounter(newIssuedGenitos) * col.dec / (PHI_PRECISION * PENALTY_COUNTER_PRECISION);
@@ -249,6 +254,7 @@ contract StabilityPool {
         geni.mintDebtMiner(msg.sender, newIssuedGenitos, promiseDays, rate, collateralToken);
 
         uint256 amount = newIssuedGenitos * rate / GENIUS_PRECISION;
+        require(geniusDebtAmount <= maximumTxDebt);
         require(amount > 0, "StabilityPool: can't be zero");
         IERC20(collateralToken).transferFrom(msg.sender, address(this), amount);
     }
