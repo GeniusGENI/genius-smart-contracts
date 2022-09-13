@@ -346,8 +346,8 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
                 lemRewardFee = _max(0, _min(rewards, lemClaimed + lemPenalty - miner.principal));
             }
         }
-        // penalty redistribution here
-        // _penaltyRedistribution(miner.policy, principalPenalties, rewardPenalties);
+
+        _penaltyRedistribution(miner.policy, principalPenalties, rewardPenalties);
 
         return (
             eemRewardFee,
