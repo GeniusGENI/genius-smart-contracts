@@ -63,7 +63,8 @@ describe("genius.sol - summary tests", async () => {
         });
 
         it("auctionBid day 0", async () => {
-            await genius.connect(alice).testMint("9016994374947");
+
+            await genius.connect(alice).testMint("9016994374947"); //firstBid min value
             await genius.connect(bob).testMint("100000000000000");
             await genius.connect(bob).newGeniusMiner("100000000000000", 1, 140);
             await auction.connect(bob).startGeniusAuction(0);
