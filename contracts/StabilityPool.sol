@@ -78,7 +78,7 @@ contract StabilityPool {
     uint256 public constant GENIUS_PRECISION = 10**9;
 
     uint256[] public PHI_DECAY_DAY = [
-        10**27,
+        1_000_000_000_000_000_000_000_000_000,
         909830056250525758977065828,
         827790731256834866701855766,
         753148887583069918376400851,
@@ -201,7 +201,7 @@ contract StabilityPool {
             daysSinceLastIssue = (block.timestamp - col.lastIssuance) / 1 days;
         }
 
-        if(daysSinceLastIssue <= 0) {
+        if (daysSinceLastIssue == 0) {
             return col.latestIssueBidRate;
         }
 

@@ -345,9 +345,9 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
 
     function _getMaxOrder() internal view returns (uint256 maxOrder) {
         bool flag;
-        uint256 reservedSupply = _reservedSupply();
+        uint256 _reservedSupply = reserveSupply();
         for (uint256 i = 0; !flag; i++) {
-            if (reservedSupply / (10**i) < 10) {
+            if (_reservedSupply / (10**i) < 10) {
                 flag = true;
                 maxOrder = i;
             }
