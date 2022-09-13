@@ -282,7 +282,7 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
         uint256 eemPrincipalFee;
         uint256 eemPenalty;
         uint256 lemRewardFee;
-        uint256 lemPrincipleFee;
+        uint256 lemPrincipalFee;
         uint256 lemPenalty;
 
         if (servedDays < miner.promiseDays) {
@@ -342,19 +342,20 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
                 }
 
                 lemPenalty = _max(0, _min(miner.principal + rewards,lateDayCount * lemDailyFee) - lemClaimed);
-                lemPrincipleFee = _min(miner.principal, lemClaimed + lemPenalty);
+                lemPrincipalFee = _min(miner.principal, lemClaimed + lemPenalty);
                 lemRewardFee = _max(0, _min(rewards, lemClaimed + lemPenalty - miner.principal));
             }
         }
 
-        _penaltyRedistribution(miner.policy, principalPenalties, rewardPenalties);
+        _penaltyRedistribution(miner.policy, eemPrincipalFee + lemPrincipalFee,
+            eemRewardFee + lemRewardFee);
 
         return (
             eemRewardFee,
             eemPrincipalFee,
             eemPenalty,
             lemRewardFee,
-            lemPrincipleFee,
+            lemPrincipalFee,
             lemPenalty
         );
     }
