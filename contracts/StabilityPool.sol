@@ -250,23 +250,34 @@ contract StabilityPool {
 
         // Step 3: adjust the Genius Deb Amount if ....
         uint256 newIssuedGenitos = geniusDebtAmount > localMaxTxDebt ? localMaxTxDebt : geniusDebtAmount;
-        newIssuedGenitos = totalIssuedGenitos + newIssuedGenitos > localMaxSystemDebt ? localMaxSystemDebt : localMaxSystemDebt - totalIssuedGenitos;
-        uint256 adjustedGenitos = totalSettledGenitos + newIssuedGenitos > MAX_ISSUED_GENITOS ? MAX_ISSUED_GENITOS - totalIssuedGenitos : newIssuedGenitos;
+        if (totalIssuedGenitos + newIssuedGenitos > localMaxSystemDebt) {
+            newIssuedGenitos = maxSystemDebt - totalIssuedGenitos;
+        }
+        if (totalIssuedGenitos + newIssuedGenitos > MAX_ISSUED_GENITOS) {
+            newIssuedGenitos = MAX_ISSUED_GENITOS - totalIssuedGenitos;
+        }
 
-        newIssuedGenitos = adjustedGenitos != geniusDebtAmount ? adjustedGenitos : geniusDebtAmount;
+        // TODO: is this even possible considering the checks (above) are all
+        // ">" rather than ">="?
+        require(newIssuedGenitos > 0, "must issue genitos");
 
-        // Final Step
-        uint256 newCollateralAmount = adjustedGenitos != geniusDebtAmount ? newIssuedGenitos * rate / GENIUS_PRECISION : collateralAmount;
+        // Final Step: if the Genius Debt Amount changed, then we we need to
+        // alter the Collateral Amount.
+        if (newIssuedGenitos != geniusDebtAmount) {
+            collateralAmount = newIssuedGenitos * rate / GENIUS_PRECISION;
+            require(collateralAmount > 0, "T");
+        }
 
-        col.latestIssueBidRate = rate * (PHI_NPOW_6 * geni.deltaPenaltyCounter(newIssuedGenitos) + (PENALTY_COUNTER_PRECISION * PHI_PRECISION)) 
-                                / (PENALTY_COUNTER_PRECISION * PHI_PRECISION);
-        
+        col.latestIssueBidRate = rate *
+            (PHI_NPOW_6 * geni.deltaPenaltyCounter(newIssuedGenitos) +
+                (PENALTY_COUNTER_PRECISION * PHI_PRECISION)) /
+            (PENALTY_COUNTER_PRECISION * PHI_PRECISION);
+
         col.issuedGenitos += newIssuedGenitos;
         col.lastIssuance = block.timestamp;
 
         geni.mintDebtMiner(msg.sender, newIssuedGenitos, promiseDays, rate, collateralToken);
-        require(newCollateralAmount > 0, "StabilityPool: can't be zero");
-        IERC20(collateralToken).transferFrom(msg.sender, address(this), newCollateralAmount);
+        IERC20(collateralToken).transferFrom(msg.sender, address(this), collateralAmount);
     }
 
     function newMinerCollateralToken(address owner, address token, uint256 minerIndex) external {
