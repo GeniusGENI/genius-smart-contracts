@@ -379,16 +379,6 @@ contract StabilityPool {
 
     /** Public functions */
 
-    function _unsettledDebtTotal(uint256 _reserveSupply) internal view returns(uint256) {
-
-        uint256 totalUnsettledDebt = totalIssuedGenitos - totalSettledGenitos;
-        return (_reserveSupply * PHI_NPOW_3 / PHI_PRECISION) - totalUnsettledDebt;
-    }
-
-    function unsettledDebtTotal(uint256 _reserveSupply) external view returns(uint256) {
-        return _unsettledDebtTotal(_reserveSupply);
-    }
-
     function unsettledDebtPerCollateralToken(address token) external view returns(uint256) {
         if (activeCollaterals[token]) {
             Collateral memory c = collateral[token];
