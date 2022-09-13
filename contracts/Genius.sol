@@ -504,11 +504,10 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
         uint256 lastSummarizedDay = calendar.getGeniusDay() - 1;
 
         if (lastServedDay > lastSummarizedDay) {
-            calendar.localSummarizeGeniusDay(lastServedDay - lastSummarizedDay + 1, msg.sender);
+            calendar.localSummarizeGeniusDay(lastServedDay - lastSummarizedDay, msg.sender);
         }
 
         if (servedDays < miner.promiseDays) {
-            
             calendar.localSummarizeGeniusDay(_currentGeniusDay() - lastServedDay, msg.sender);
             calendar.local10daySummary(1, msg.sender);
             calendar.local100daySummary(1, msg.sender);
