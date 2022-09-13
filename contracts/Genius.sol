@@ -980,8 +980,6 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
 
         _mint(msg.sender, txPrincipalRewards);
         _mint(msg.sender, txPerformanceRewards);
-
-
     }
 
     function _manageShutdownMinerShares(
