@@ -810,10 +810,10 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
         bool _miningPolicy,
         uint256 _promiseDays
     ) public {
-        require(_geniPrincipal > 0, "Not Enough GENI");
-        require(_promiseDays <= 4444 && _promiseDays > 0, "Max Promise Days");
+        require(_geniPrincipal > 0, "T");
+        require(_promiseDays <= 4444 && _promiseDays > 0, "d");
 
-        if (_miningPolicy && _promiseDays < 90) revert("Too Few Days");
+        if (_miningPolicy && _promiseDays < 90) revert("F");
 
         calendar.localSummarizeGeniusDay(0, msg.sender);
 
@@ -973,18 +973,16 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
         @dev creates a new genius miner with legacy tokens
      */
     function mintGeniusMiner(uint256 _legacyGeni, uint256 _promiseDays) public {
-        require(_promiseDays >= 90, "Not enough promise days");
-        require(_legacyGeni > 0, "Not enough legacy Genius");
+        require(_legacyGeni > 0, "T");
+        require(_promiseDays <= 4444 && _promiseDays >= 90, "d");
 
         calendar.localSummarizeGeniusDay(0, msg.sender);
 
         uint256 geniusDay = _currentGeniusDay();
-
-        uint256 geniusPrincipal = _legacyGeni / LGENI_GENI_DIFF_PRECISION;
-
         uint256 geniusTotal = (
-            _updateMintSummary(geniusDay, _legacyGeni, geniusPrincipal)
+            _updateMintSummary(geniusDay, _legacyGeni, _legacyGeni / LGENI_GENI_DIFF_PRECISION)
         ) / 10;
+        require(geniusTotal > 0, "T");
 
         uint256 rewardShares = _calculateRewardShares(
             geniusTotal,
@@ -1010,15 +1008,11 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
         });
 
         minerStore[msg.sender].push(miner);
-
+        calendar.incAdvSharesNext(rewardShares);
+        advLockedSupply += geniusTotal;
         minerPopulation[getMinerOrder(geniusTotal)]++;
 
-        calendar.incAdvSharesNext(rewardShares);
-
-        advLockedSupply += geniusTotal;
-
         legacyGeni.transferFrom(msg.sender, address(0), _legacyGeni);
-
         emit NewGeniusMiner(msg.sender, miner);
     }
 
@@ -1030,15 +1024,18 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
         address collateralToken
     ) external {
         require(msg.sender == stabilityPoolAddress, "Unauthorized");
-        require(promiseDays >= 90, "Promise Days");
+
+        // NOTE: this requirement is performed in the Stability Pool
+        //require(principal > 0, "T");
+
+        // NOTE: this requirement is performed in the Stability Pool
+        //require(promiseDays <= 4444 && promiseDays >= 90, "d");
 
         calendar.localSummarizeGeniusDay(0, owner);
 
-        uint256 geniusDay = _currentGeniusDay();
-
         uint256 rewardShares = _calculateRewardShares(principal, promiseDays);
 
-        uint256 start = geniusDay + 1;
+        uint256 start = _currentGeniusDay() + 1;
 
         Miner memory miner = Miner({
             lemClaimDay: 0,
@@ -1057,20 +1054,9 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
         });
 
         minerStore[owner].push(miner);
-
-        minerPopulation[getMinerOrder(principal)]++;
-
         calendar.incAdvSharesNext(rewardShares);
-
-        calendar.increaseBurnedSupply(principal);
-
-        stabilityPoolContract.newCollateralMiner(
-            owner,
-            collateralToken,
-            minerStore[owner].length - 1
-        );
-
         advLockedSupply += principal;
+        minerPopulation[getMinerOrder(principal)]++;
 
         emit NewGeniusMiner(msg.sender, miner);
     }
@@ -1102,11 +1088,11 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
         if (miner.policy) {
             calendar.decAdvShares(miner.rewardShares);
             // Need to consider PHI precision
-            ceil = _ceiling((miner.principal * PHI_POW_2) / 7 / 100 / PHI_PRECISION, 1);
+            ceil = _ceiling(miner.principal * PHI_POW_2 / 7 / 100, PHI_PRECISION) / PHI_PRECISION;
         } else {
             calendar.decBasicShares(miner.rewardShares);
             // Need to consider PHI precision
-            ceil = _ceiling((miner.principal * PHI) / 7 / 100 / PHI_PRECISION, 1);
+            ceil = _ceiling(miner.principal * PHI / 7 / 100, PHI_PRECISION) / PHI_PRECISION;
         }
 
         // Calculate Daily Late Fee

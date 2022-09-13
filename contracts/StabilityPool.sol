@@ -65,7 +65,11 @@ contract StabilityPool {
     uint256 public constant PHI_NPOW_3 = 236067977499789696409173668;
     uint256 public constant PHI_NPOW_2 = 381966011250105151795413165;
 
+    // Phi precision: 10 ** 27
     uint256 public constant PHI_PRECISION = 1000000000000000000000000000;
+    
+    // Penalty Counter Precision: 10 ** 12
+    uint256 internal constant PENALTY_COUNTER_PRECISION = 1000000000000;
 
     // Maximum possible debt per Debt Round Epoch; the collateral's
     // issuedGenitos property counter cannot be larger than this number until
@@ -99,7 +103,7 @@ contract StabilityPool {
     }
 
     // NOTE: REMOVE FOR PRODUCTION
-    bool BETA_MODE = true;
+    bool BETA_MODE = false;
 
     constructor(address genius, address _oaGrantor) {
         geniusContractAddress = genius;
@@ -202,8 +206,9 @@ contract StabilityPool {
         uint256 geniusDebtAmount,
         uint256 promiseDays
     ) external {
-        require(activeCollaterals[collateralToken], "Inactive");
-        require(promiseDays >= 90, "Advanced Miner Only");
+        require(activeCollaterals[collateralToken], "Inactive");        
+        require(geniusDebtAmount > 0, "T");
+        require(promiseDays <= 4444 && promiseDays >= 90, "d");
 
         uint256 rSupply = geni._reservedSupply();
 
@@ -239,17 +244,14 @@ contract StabilityPool {
         uint256 rate = _issueRate(collateralToken);
 
         col.issuedGenitos += newIssuedGenitos;
-        // precision of 1000 is set here because (PENALTY_COUNTER_PRECISION / GENIUS_PRECISION) = 1000.
-        col.latestIssueBidRate = PHI_POW_0_333 * (geni.deltaPenaltyCounter(newIssuedGenitos) / 1000 );
+        col.latestIssueBidRate = PHI_POW_0_333 * geni.deltaPenaltyCounter(newIssuedGenitos) * col.dec / (PHI_PRECISION * PENALTY_COUNTER_PRECISION);
 
         geni.mintDebtMiner(msg.sender, newIssuedGenitos, promiseDays, rate, collateralToken);
 
-        uint256 amount = newIssuedGenitos * rate * col.dec / GENIUS_PRECISION;
-        if(amount > 0)
-            IERC20(collateralToken).transferFrom(msg.sender, amount);
+        uint256 amount = newIssuedGenitos * rate / GENIUS_PRECISION;
+        require(amount > 0, "StabilityPool: can't be zero");
+        IERC20(collateralToken).transferFrom(msg.sender, address(this), amount);
     }
-
-    /************** NEW & GOOD TO GO BELOW ***************/
 
     function newMinerCollateralToken(address owner, address token, uint256 minerIndex) external {
         require(msg.sender == geniusContractAddress, "Unauthorized");
