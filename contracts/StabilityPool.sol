@@ -7,7 +7,7 @@ import "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
 
 interface IGenius {
-    function _reservedSupply() external returns (uint256);
+    function reserveSupply() external returns (uint256);
 
     function mintDebtMiner(
         address owner,
@@ -81,25 +81,25 @@ contract StabilityPool {
 
     uint256[] public PHI_DECAY_DAY = [
         1_000_000_000_000_000_000_000_000_000,
-        909_830_056_250_526_000_000_000_000,
-        827_790_731_256_835_000_000_000_000,
-        753_148_887_583_070_000_000_000_000,
-        685_237_494_754_726_000_000_000_000,
-        623_449_668_397_661_000_000_000_000,
-        567_233_246_867_616_000_000_000_000,
-        516_085_856_904_731_000_000_000_000,
-        469_550_424_217_732_000_000_000_000,
-        427_211_088_878_478_000_000_000_000,
-        388_689_489_025_154_000_000_000_000,
-        353_641_379_663_744_000_000_000_000,
-        321_753_556_351_978_000_000_000_000,
-        292_741_056_274_527_000_000_000_000,
-        266_344_611_697_091_000_000_000_000,
-        242_328_333_042_389_000_000_000_000,
-        220_477_600_883_053_000_000_000_000,
-        200_597_148_013_409_000_000_000_000,
-        182_509_314_460_735_000_000_000_000,
-        166_052_459_842_055_000_000_000_000
+        909830056250525758977065828,
+        827790731256834866701855766,
+        753148887583069918376400851,
+        685237494754725405172797636,
+        623449668397661165105959909,
+        567233246867615689476704825,
+        516085856904731147031603730,
+        469550424217732327167095415,
+        427211088878477635824599365,
+        388689489025153666881742183,
+        353641379663743675392055356,
+        321753556351977444397555624,
+        292741056274526347855614188,
+        266344611697090633749872589,
+        242328333042388412336587584,
+        220477600883052389127040108,
+        200597148013408522949057992,
+        182509314460734517940312701,
+        166052459842054980784427200
     ];
 
     /** variables */
@@ -203,6 +203,10 @@ contract StabilityPool {
             daysSinceLastIssue = (block.timestamp - col.lastIssuance) / 1 days;
         }
 
+        if(daysSinceLastIssue <= 0) {
+            return col.latestIssueBidRate;
+        }
+
         uint256 phiDecayDay = PHI_DECAY_DAY[daysSinceLastIssue < 20 ? daysSinceLastIssue : 19] / (daysSinceLastIssue < 20 ? 1 : 2 ** (daysSinceLastIssue - 19));
         uint256 latestIssueRate = col.latestIssueBidRate * phiDecayDay / PHI_PRECISION;
         return latestIssueRate == 0 ? 1 : latestIssueRate;
@@ -230,9 +234,9 @@ contract StabilityPool {
 
     //******************************************************************/
         //*** Dai Code ***/
-         uint256 rSupply = geni._reservedSupply();
-        uint256 maximumTxDebt = _maxTxDebt(rSupply);
-        uint256 availableDebt = _maxSystemDebt(rSupply);
+        uint256 rSupply = geni.reserveSupply() - totalIssuedGenitos;
+        uint256 localMaxTxDebt = _maxTxDebt(rSupply);
+        uint256 localMaxSystemDebt = _maxSystemDebt(rSupply);
      
         require(activeCollaterals[collateralToken], "Inactive");        
         require(collateralAmount > 0, "T");
@@ -244,8 +248,8 @@ contract StabilityPool {
         uint256 rate = _issueRate(collateralToken);
         uint256 geniusDebtAmount = collateralAmount * GENIUS_PRECISION / rate;
 
-        uint256 newIssuedGenitos = geniusDebtAmount > maximumTxDebt ? maximumTxDebt : geniusDebtAmount;
-        newIssuedGenitos = totalIssuedGenitos + newIssuedGenitos > availableDebt ? availableDebt : availableDebt - totalIssuedGenitos;
+        uint256 newIssuedGenitos = geniusDebtAmount > localMaxTxDebt ? localMaxTxDebt : geniusDebtAmount;
+        newIssuedGenitos = totalIssuedGenitos + newIssuedGenitos > localMaxSystemDebt ? localMaxSystemDebt : localMaxSystemDebt - totalIssuedGenitos;
         newIssuedGenitos = totalSettledGenitos + newIssuedGenitos > MAX_ISSUED_GENITOS ? MAX_ISSUED_GENITOS - totalIssuedGenitos : newIssuedGenitos;
 
         col.issuedGenitos += newIssuedGenitos;
@@ -254,7 +258,7 @@ contract StabilityPool {
         geni.mintDebtMiner(msg.sender, newIssuedGenitos, promiseDays, rate, collateralToken);
 
         uint256 amount = newIssuedGenitos * rate / GENIUS_PRECISION;
-        require(geniusDebtAmount <= maximumTxDebt);
+        require(geniusDebtAmount <= localMaxTxDebt);
         require(amount > 0, "StabilityPool: can't be zero");
         IERC20(collateralToken).transferFrom(msg.sender, address(this), amount);
     }
@@ -368,7 +372,7 @@ contract StabilityPool {
 
     /** Public functions */
 
-    function _unsettledDebtTotal(uint256 reservedSupply) internal view returns(uint256) {
+    function _unsettledDebtTotal(uint256 _reserveSupply) internal view returns(uint256) {
 
         uint256 totalUnsettledDebt;
         for (uint256 i; i < collateralPool.length; i++) {
@@ -376,11 +380,11 @@ contract StabilityPool {
             if (activeCollaterals[collateralPool[i]]) totalUnsettledDebt += c.issuedGenitos - c.settledGenitos;
         }
 
-        return (reservedSupply * PHI_NPOW_3 / PHI_PRECISION) - totalUnsettledDebt;
+        return (_reserveSupply * PHI_NPOW_3 / PHI_PRECISION) - totalUnsettledDebt;
     }
 
-    function unsettledDebtTotal(uint256 reservedSupply) external view returns(uint256) {
-        return _unsettledDebtTotal(reservedSupply);
+    function unsettledDebtTotal(uint256 _reserveSupply) external view returns(uint256) {
+        return _unsettledDebtTotal(_reserveSupply);
     }
 
     function unsettledDebtPerCollateralToken(address token) external view returns(uint256) {
@@ -392,26 +396,26 @@ contract StabilityPool {
         }
     }
 
-    function _maxSystemDebt(uint256 reservedSupply) internal pure returns(uint256) {
-        return reservedSupply * PHI_NPOW_3 / PHI_PRECISION;
+    function _maxSystemDebt(uint256 _reserveSupply) internal pure returns(uint256) {
+        return _reserveSupply * PHI_NPOW_3 / PHI_PRECISION;
 
     }
 
-    function maxSystemDebt(uint256 reservedSupply) external pure returns (uint256) {
-        return _maxSystemDebt(reservedSupply);
+    function maxSystemDebt(uint256 _reserveSupply) external pure returns (uint256) {
+        return _maxSystemDebt(_reserveSupply);
     }
 
-    function _maxTxDebt(uint256 reservedSupply) internal pure returns(uint256) {
-        return reservedSupply * PHI_NPOW_2 / (100 * PHI_PRECISION);
+    function _maxTxDebt(uint256 _reserveSupply) internal pure returns(uint256) {
+        return _reserveSupply * PHI_NPOW_2 / (100 * PHI_PRECISION);
     }
 
-    function maxTxDebt(uint256 reservedSupply) external pure returns(uint256) {
-        return _maxTxDebt(reservedSupply);
+    function maxTxDebt(uint256 _reserveSupply) external pure returns(uint256) {
+        return _maxTxDebt(_reserveSupply);
     }
 
-    function _getNewIssuedGenitos(uint256 reservedSupply,address collateralToken, uint256 geniusDebtAmount) internal view returns(uint256 newIssuedGenitos) {
+    function _getNewIssuedGenitos(uint256 _reserveSupply,address collateralToken, uint256 geniusDebtAmount) internal view returns(uint256 newIssuedGenitos) {
        // maxiumum transaction debt
-        require(geniusDebtAmount <= _maxTxDebt(reservedSupply));
+        require(geniusDebtAmount <= _maxTxDebt(_reserveSupply));
 
         Collateral storage col = collateral[collateralToken];
 
@@ -423,24 +427,24 @@ contract StabilityPool {
             if (activeCollaterals[collateralPool[i]]) totalUnsettledDebt += c.issuedGenitos - c.settledGenitos;
         }
 
-        require(_maxSystemDebt(reservedSupply) > totalUnsettledDebt, "Request smaller amount");
+        require(_maxSystemDebt(_reserveSupply) > totalUnsettledDebt, "Request smaller amount");
 
-      uint256 availableDebt = _maxSystemDebt(reservedSupply) -
+      uint256 availableDebt = _maxSystemDebt(_reserveSupply) -
             totalUnsettledDebt;
 
         newIssuedGenitos = availableDebt <= geniusDebtAmount
             ? availableDebt
             : geniusDebtAmount;
 
-        newIssuedGenitos = newIssuedGenitos <= _maxTxDebt(reservedSupply)
+        newIssuedGenitos = newIssuedGenitos <= _maxTxDebt(_reserveSupply)
             ? newIssuedGenitos
-            : _maxTxDebt(reservedSupply);
+            : _maxTxDebt(_reserveSupply);
 
         // TODO: look further into this.  why are we adding newIssuedGenitos twice instead of *2?
         newIssuedGenitos = newIssuedGenitos + newIssuedGenitos >= MAX_ISSUED_GENITOS ? (newIssuedGenitos + newIssuedGenitos - MAX_ISSUED_GENITOS) : newIssuedGenitos;
     }
 
-    function getNewIssuedGenitos(uint256 reservedSupply,address collateralToken, uint256 geniusDebtAmount) external view returns(uint256) {
-        return _getNewIssuedGenitos(reservedSupply, collateralToken, geniusDebtAmount);
+    function getNewIssuedGenitos(uint256 _reserveSupply,address collateralToken, uint256 geniusDebtAmount) external view returns(uint256) {
+        return _getNewIssuedGenitos(_reserveSupply, collateralToken, geniusDebtAmount);
     }
 }

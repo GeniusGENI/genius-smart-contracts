@@ -120,7 +120,7 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
         }
     }
 
-    function _reservedSupply() public view returns (uint256) {
+    function reserveSupply() public view returns (uint256) {
         return totalSupply() + calendar.getBurnedSupply() + advLockedSupply + basicLockedSupply;
     }
 
