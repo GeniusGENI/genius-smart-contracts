@@ -55,15 +55,13 @@ contract StabilityPool {
     address public oaGrantor;
 
     /** CONSTANTS */
-
-    // PHI^(1/3)
-    uint256 public constant PHI_POW_0_333 = 1173984996705328499513278000;
     // PHI^-5
     uint256 public constant PHI_DAILY_DECAY = 90169943749474241022934171;
     // PHI^1.275
     uint256 public constant PHI_POW_1_275 = 1846967448267348537935309369;
     uint256 public constant PHI_NPOW_3 = 236067977499789696409173668;
     uint256 public constant PHI_NPOW_2 = 381966011250105151795413165;
+    uint256 public constant PHI_NPOW_6 = 55728090000841214363305325;
 
     // Phi precision: 10 ** 27
     uint256 public constant PHI_PRECISION = 1000000000000000000000000000;
@@ -80,7 +78,7 @@ contract StabilityPool {
     uint256 public constant GENIUS_PRECISION = 10**9;
 
     uint256[] public PHI_DECAY_DAY = [
-        1_000_000_000_000_000_000_000_000_000,
+        10**27,
         909830056250525758977065828,
         827790731256834866701855766,
         753148887583069918376400851,
@@ -245,22 +243,33 @@ contract StabilityPool {
         Collateral storage col = collateral[collateralToken];
         require(col.issuedGenitos < MAX_ISSUED_GENITOS, "Maximum debt reached");
         
+        // Step 1: calculate the Genitos to issue as new debt
         uint256 rate = _issueRate(collateralToken);
+
+        // Step 2: calculate Genius Debt Amount
         uint256 geniusDebtAmount = collateralAmount * GENIUS_PRECISION / rate;
 
+        require(geniusDebtAmount <= localMaxTxDebt);
+
+        // Step 3: adjust the Genius Deb Amount if ....
         uint256 newIssuedGenitos = geniusDebtAmount > localMaxTxDebt ? localMaxTxDebt : geniusDebtAmount;
         newIssuedGenitos = totalIssuedGenitos + newIssuedGenitos > localMaxSystemDebt ? localMaxSystemDebt : localMaxSystemDebt - totalIssuedGenitos;
-        newIssuedGenitos = totalSettledGenitos + newIssuedGenitos > MAX_ISSUED_GENITOS ? MAX_ISSUED_GENITOS - totalIssuedGenitos : newIssuedGenitos;
+        uint256 adjustedGenitos = totalSettledGenitos + newIssuedGenitos > MAX_ISSUED_GENITOS ? MAX_ISSUED_GENITOS - totalIssuedGenitos : newIssuedGenitos;
 
+        newIssuedGenitos = adjustedGenitos != geniusDebtAmount ? adjustedGenitos : geniusDebtAmount;
+
+        // Final Step
+        uint256 newCollateralAmount = adjustedGenitos != geniusDebtAmount ? newIssuedGenitos * rate / GENIUS_PRECISION : collateralAmount;
+
+        col.latestIssueBidRate = rate * (PHI_NPOW_6 * geni.deltaPenaltyCounter(newIssuedGenitos) + (PENALTY_COUNTER_PRECISION * PHI_PRECISION)) 
+                                / (PENALTY_COUNTER_PRECISION * PHI_PRECISION);
+        
         col.issuedGenitos += newIssuedGenitos;
-        col.latestIssueBidRate = PHI_POW_0_333 * geni.deltaPenaltyCounter(newIssuedGenitos) * col.dec / (PHI_PRECISION * PENALTY_COUNTER_PRECISION);
+        col.lastIssuance = block.timestamp;
 
         geni.mintDebtMiner(msg.sender, newIssuedGenitos, promiseDays, rate, collateralToken);
-
-        uint256 amount = newIssuedGenitos * rate / GENIUS_PRECISION;
-        require(geniusDebtAmount <= localMaxTxDebt);
-        require(amount > 0, "StabilityPool: can't be zero");
-        IERC20(collateralToken).transferFrom(msg.sender, address(this), amount);
+        require(newCollateralAmount > 0, "StabilityPool: can't be zero");
+        IERC20(collateralToken).transferFrom(msg.sender, address(this), newCollateralAmount);
     }
 
     function newMinerCollateralToken(address owner, address token, uint256 minerIndex) external {
