@@ -515,7 +515,9 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
             calendar.local1000daySummary(1, msg.sender);
         }
 
-        uint256 rewards = miner.rewardShares * calendar.minerTotalPps(miner.startDay, lastServedDay, miner.policy);
+        uint256 rewards = miner.rewardShares *
+            calendar.minerTotalPps(miner.startDay, lastServedDay, miner.policy)
+            / (SHARE_PRECISION * GENIUS_PRECISION);
 
         // End Phase EM_02
 
