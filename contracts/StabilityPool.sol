@@ -228,9 +228,6 @@ contract StabilityPool {
         uint256 collateralAmount,
         uint256 promiseDays
     ) external {
-
-    //******************************************************************/
-        //*** Dai Code ***/
         uint256 rSupply = geni.reserveSupply();
         uint256 localMaxTxDebt = _maxTxDebt(rSupply);
         uint256 localMaxSystemDebt = _maxSystemDebt(rSupply);
