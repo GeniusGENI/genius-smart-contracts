@@ -250,8 +250,9 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
                 );
             } else {
                 /** This is an advanced miner */
-                if (servedDays < miner.promiseDays)
+                if (servedDays < miner.promiseDays) {
                     require(servedDays >= 180, "Adv Miner End Early");
+                }
                 require(
                     currentDay < (miner.startDay + miner.promiseDays + 7 + 268),
                     "Advanced Miner needs to be shutdown"
