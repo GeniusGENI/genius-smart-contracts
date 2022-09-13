@@ -986,18 +986,20 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
         Miner memory miner, uint256 forcedShutdownDay, uint256 rewards
     ) internal {
 
-        if (!miner.policy) {
-            calendar.decBasicShares(miner.rewardShares);
-        } else {
-            calendar.decAdvShares(miner.rewardShares);
+        if (miner.lemClaimDay == 0) {
+            if (!miner.policy) {
+                calendar.decBasicShares(miner.rewardShares);
+            } else {
+                calendar.decAdvShares(miner.rewardShares);
+            }
         }
-        
-        uint256 NEEMPayout = miner.principal + rewards;
-            // calculate new Share Rate
-        uint256 newShareRate = (NEEMPayout * PHI_PRECISION +
+
+        uint256 neemPayout = miner.principal + rewards;
+
+        uint256 newShareRate = (neemPayout * PHI_PRECISION +
             _min(
-                NEEMPayout * PHI_POW_PHI,
-                (NEEMPayout *
+                neemPayout * PHI_POW_PHI,
+                (neemPayout *
                     _min(
                         4444 * PHI_PRECISION,
                         _ceiling(
@@ -1008,7 +1010,7 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
                     )) /
                     1456
             ) +
-            NEEMPayout * _min(NEEMPayout * PHI_PRECISION, PHI * 10**17) / 10**18) /
+            neemPayout * _min(neemPayout * PHI_PRECISION, PHI * 10**17) / 10**18) /
             miner.rewardShares /
             PHI_PRECISION;
         calendar.setShareRate(newShareRate);
