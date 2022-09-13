@@ -75,8 +75,9 @@ contract StabilityPool {
     // GENIUS PRECISION
     uint256 public constant GENIUS_PRECISION = 10**9;
 
+    // 10**27
     uint256[] public PHI_DECAY_DAY = [
-        1_000_000_000_000_000_000_000_000_000,
+        1000000000000000000000000000,
         909830056250525758977065828,
         827790731256834866701855766,
         753148887583069918376400851,
@@ -230,11 +231,11 @@ contract StabilityPool {
 
     //******************************************************************/
         //*** Dai Code ***/
-        uint256 rSupply = geni.reserveSupply() - totalIssuedGenitos;
+        uint256 rSupply = geni.reserveSupply();
         uint256 localMaxTxDebt = _maxTxDebt(rSupply);
         uint256 localMaxSystemDebt = _maxSystemDebt(rSupply);
      
-        require(activeCollaterals[collateralToken], "Inactive");        
+        require(activeCollaterals[collateralToken], "Inactive");
         require(collateralAmount > 0, "T");
         require(promiseDays <= 4444 && promiseDays >= 90, "d");
         
@@ -397,7 +398,7 @@ contract StabilityPool {
     }
 
     function _maxSystemDebt(uint256 _reserveSupply) internal pure returns(uint256) {
-        return _reserveSupply * PHI_NPOW_3 / PHI_PRECISION;
+        return (_reserveSupply - totalIssuedGenitos) * PHI_NPOW_3 / PHI_PRECISION;
 
     }
 
@@ -406,7 +407,7 @@ contract StabilityPool {
     }
 
     function _maxTxDebt(uint256 _reserveSupply) internal pure returns(uint256) {
-        return _reserveSupply * PHI_NPOW_2 / (100 * PHI_PRECISION);
+        return (_reserveSupply - totalIssuedGenitos) * PHI_NPOW_2 / (100 * PHI_PRECISION);
     }
 
     function maxTxDebt(uint256 _reserveSupply) external pure returns(uint256) {
