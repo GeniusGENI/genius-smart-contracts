@@ -55,8 +55,6 @@ contract StabilityPool {
     address public oaGrantor;
 
     /** CONSTANTS */
-    // PHI^-5
-    uint256 public constant PHI_DAILY_DECAY = 90169943749474241022934171;
     // PHI^1.275
     uint256 public constant PHI_POW_1_275 = 1846967448267348537935309369;
     uint256 public constant PHI_NPOW_3 = 236067977499789696409173668;
