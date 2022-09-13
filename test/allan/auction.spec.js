@@ -62,15 +62,6 @@ describe("genius.sol - summary tests", async () => {
 
         });
 
-        // it("_issueRate()", async () => {
-        //     await stability.connect(originPrivileged).beginCollateral(token.address, initRate, 18);
-        //     let issueRate = await stability.issueRate(token.address);
-        //     await ethers.provider.send("evm_increaseTime", [86400]);
-        //     await ethers.provider.send("evm_mine");
-        //     issueRate = await stability.issueRate(token.address);
-        //     console.log("issueRate : ", issueRate);
-        // });
-
         it("auctionBid day 0", async () => {
             await genius.connect(alice).testMint("9016994374947");
             await genius.connect(bob).testMint("100000000000000");
