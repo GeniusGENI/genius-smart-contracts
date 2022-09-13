@@ -381,12 +381,7 @@ contract StabilityPool {
 
     function _unsettledDebtTotal(uint256 _reserveSupply) internal view returns(uint256) {
 
-        uint256 totalUnsettledDebt;
-        for (uint256 i; i < collateralPool.length; i++) {
-            Collateral memory c = collateral[collateralPool[i]];
-            if (activeCollaterals[collateralPool[i]]) totalUnsettledDebt += c.issuedGenitos - c.settledGenitos;
-        }
-
+        uint256 totalUnsettledDebt = totalIssuedGenitos - totalSettledGenitos;
         return (_reserveSupply * PHI_NPOW_3 / PHI_PRECISION) - totalUnsettledDebt;
     }
 
