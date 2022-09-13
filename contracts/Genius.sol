@@ -944,9 +944,9 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
         }
 
         uint netPrincipal = _max(0, miner.principal - lemClaimed);
-        //TODO: should check the precisions of principal and rewardshares
-        // Make sure that the values have the same scale for operation
-        uint rewards = miner.rewardShares * calendar.minerTotalPps(miner.startDay, forcedShutdownDay, miner.policy) / GENIUS_PRECISION;
+        uint rewards = GENIUS_PRECISION * miner.rewardShares *
+            calendar.minerTotalPps(miner.startDay, miner.startDay + miner.promiseDays - 1, miner.policy)
+            / (SHARE_PRECISION * SHARE_PRECISION);
         uint netPayout = netPrincipal + rewards;
 
         // Start Phase EM_04
