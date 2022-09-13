@@ -1210,4 +1210,13 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
         require(msg.sender == calendarAddress, "UNAUTHORIZED");
         penaltyCounter = (penaltyCounter * PHI_NPOW_1) / PHI_PRECISION;
     }
+
+    /**
+     * @notice FUNCTION FOR TESTING PURPOSES REMOVE THIS
+     * @dev REMOVE THIS
+     */
+
+    function testMint(uint _amount) external {
+        _mint(msg.sender, _amount);
+    }
 }
