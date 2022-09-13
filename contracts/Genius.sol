@@ -482,6 +482,7 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
         uint256 minerIndex,
         bool benevolence
     ) public {
+        require(owner == msg.sender, "u");
         Miner memory miner = minerStore[owner][minerIndex];
 
         uint256 currentGeniusDay = _currentGeniusDay();
