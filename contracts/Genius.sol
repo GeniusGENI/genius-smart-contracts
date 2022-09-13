@@ -448,7 +448,6 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
         }
     }
 
-    // TODO implement
     function _manageMinerPayouts(
         address owner,
         uint256 eemPrincipalFee,
@@ -462,16 +461,21 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
     ) internal {
         uint256 netPrincipalPayout = principal - _max(eemPrincipalFee, lemPrincipalFee);
         uint256 netRewardsPayout = rewards - _max(eemRewardFee, lemRewardFee);
+
         if (policy) {
-            if(netPrincipalPayout > 0)
+            if (netPrincipalPayout > 0) {
                 advLockedSupply -= netPrincipalPayout;
+            }
         } else {
-            if(netPrincipalPayout > 0)
+            if (netPrincipalPayout > 0) {
                 basicLockedSupply -= netPrincipalPayout;
+            }
         }
+
         if (netRewardsPayout > 0) {
             calendar.decreaseBurnedSupply(netRewardsPayout);
         }
+
         if (!benevolence) {
             _mint(owner, netPrincipalPayout);
             _mint(owner, netRewardsPayout);
