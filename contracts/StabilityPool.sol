@@ -249,8 +249,6 @@ contract StabilityPool {
         // Step 2: calculate Genius Debt Amount
         uint256 geniusDebtAmount = collateralAmount * GENIUS_PRECISION / rate;
 
-        require(geniusDebtAmount <= localMaxTxDebt);
-
         // Step 3: adjust the Genius Deb Amount if ....
         uint256 newIssuedGenitos = geniusDebtAmount > localMaxTxDebt ? localMaxTxDebt : geniusDebtAmount;
         newIssuedGenitos = totalIssuedGenitos + newIssuedGenitos > localMaxSystemDebt ? localMaxSystemDebt : localMaxSystemDebt - totalIssuedGenitos;
