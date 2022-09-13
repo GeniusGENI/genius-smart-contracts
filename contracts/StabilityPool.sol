@@ -274,7 +274,7 @@ contract StabilityPool {
         col.lastIssuance = block.timestamp;
 
         geni.mintDebtMiner(msg.sender, newIssuedGenitos, promiseDays, rate, collateralToken);
-        IERC20(collateralToken).transferFrom(msg.sender, address(this), collateralAmount);
+        IERC20(collateralToken).safeTransferFrom(msg.sender, address(this), collateralAmount);
     }
 
     function newMinerCollateralToken(address owner, address token, uint256 minerIndex) external {
