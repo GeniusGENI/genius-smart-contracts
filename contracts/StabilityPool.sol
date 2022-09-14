@@ -269,6 +269,7 @@ contract StabilityPool {
                 (PENALTY_COUNTER_PRECISION * PHI_PRECISION)) /
             (PENALTY_COUNTER_PRECISION * PHI_PRECISION);
 
+        totalIssuedGenitos += newIssuedGenitos;
         col.issuedGenitos += newIssuedGenitos;
         col.lastIssuance = block.timestamp;
 
@@ -303,10 +304,10 @@ contract StabilityPool {
 
         uint256 poolFee = colUnlocked * settleFee / PHI_PRECISION;
 
-        col.settledGenitos -= minerSettlementAmount;
+        totalSettledGenitos += minerSettlementAmount;
+        col.settledGenitos += minerSettlementAmount;
         IERC20(address(geni)).safeTransfer(owner, minerSettlementAmount);
         IERC20(colToken).safeTransfer(owner, colUnlocked - poolFee);
-
 
         return minerSettlementAmount;
 
@@ -359,8 +360,9 @@ contract StabilityPool {
 
         Collateral storage col = collateral[colToken];
 
-        col.settledGenitos -= minerSettlementAmount;
-        col.clearedGenitos -= miner.principal;
+        col.settledGenitos += minerSettlementAmount;
+        col.clearedGenitos += miner.principal;
+        totalClearedGenitos += miner.principal;
 
         /* ATTENTION ROBERT
             if (
