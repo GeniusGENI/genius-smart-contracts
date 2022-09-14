@@ -287,7 +287,7 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
                 miner.principal,
                 _ceiling(
                     miner.principal * phiPolicy / 7 / 100,
-                    PHI_PRECISION,
+                    PHI_PRECISION
                 ) / PHI_PRECISION
             );
             lemClaimed = _max(
