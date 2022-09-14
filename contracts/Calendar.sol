@@ -145,8 +145,7 @@ contract Calendar {
                     }
 
                     uint256 newInflation = (((genius.totalSupply() +
-                        localBurnedSupply) * GENIUS_RATIO) / PHI_PRECISION) -
-                        summaryReward;
+                        localBurnedSupply) * GENIUS_RATIO) / PHI_PRECISION);
                     localBurnedSupply += newInflation;
 
                     uint256 dailyPenalties = genius.dailyPenalties();
@@ -309,23 +308,35 @@ contract Calendar {
         returns (uint256 dayBasicPayout)
     {
         GeniusDaySummaryStore memory daySummary = geniusDaySummaryStore[day];
+        uint dailyIncentive;
+        if (day % 1000 == 0) {
+            dailyIncentive = SUMMARY_REWARD * 4;
+        } else if (day % 100 == 0) {
+            dailyIncentive = SUMMARY_REWARD * 3;
+        } else if (day % 10 == 0) {
+            dailyIncentive = SUMMARY_REWARD * 2;
+        } else {
+            dailyIncentive = SUMMARY_REWARD;
+        }
 
         if (daySummary.basicShares == 0) {
             dayBasicPayout = 0;
         } else if (daySummary.advShares == 0) {
-            dayBasicPayout = daySummary.newInflation;
+            dayBasicPayout = daySummary.newInflation - dailyIncentive;
         } else {
-            uint256 shareMath = (PHI_NPOW_3 * daySummary.basicShares) /
-                daySummary.advShares;
-
-            uint256 multiplier = PHI_NPOW_3 <= shareMath
-                ? PHI_NPOW_3
-                : shareMath;
-
-            dayBasicPayout =
-                (daySummary.newInflation * multiplier) /
-                PHI_PRECISION;
+            dayBasicPayout = (daySummary.newInflation - dailyIncentive) *
+                _min(PHI_NPOW_3, PHI_NPOW_3 * daySummary.basicShares / daySummary.advShares);
         }
+    }
+
+     /**
+     * @dev compare two numbers and return smaller one.
+     * @param a number a
+     * @param b number b
+     * @return smaller value
+     */
+    function _min(uint256 a, uint256 b) internal pure returns (uint256) {
+        return a < b ? a : b;
     }
 
     /**
@@ -337,12 +348,24 @@ contract Calendar {
         view
         returns (uint256 dayAdvPayout)
     {
+        uint dailyIncentive;
+        if (day % 1000 == 0) {
+            dailyIncentive = SUMMARY_REWARD * 4;
+        } else if (day % 100 == 0) {
+            dailyIncentive = SUMMARY_REWARD * 3;
+        } else if (day % 10 == 0) {
+            dailyIncentive = SUMMARY_REWARD * 2;
+        } else {
+            dailyIncentive = SUMMARY_REWARD;
+        }
+
         if (geniusDaySummaryStore[day].advShares == 0) {
             dayAdvPayout = 0;
         } else {
             dayAdvPayout =
                 geniusDaySummaryStore[day].newInflation +
-                geniusDaySummaryStore[day].redistribution -
+                geniusDaySummaryStore[day].redistribution - 
+                dailyIncentive -
                 basicPayout;
         }
     }
