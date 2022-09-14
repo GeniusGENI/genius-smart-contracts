@@ -216,6 +216,7 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
         uint256 currentDay,
         uint256 servedDays
     ) internal {
+        require(owner == msg.sender, "u");
         require(servedDays > 0, "Served Days");
         require(!miner.auctioned, "Auction Activated");
         require(!miner.exodus, "Exodus Miner");
@@ -477,7 +478,6 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
         uint256 minerIndex,
         bool benevolence
     ) public {
-        require(owner == msg.sender, "u");
         Miner memory miner = minerStore[owner][minerIndex];
 
         uint256 currentGeniusDay = _currentGeniusDay();
