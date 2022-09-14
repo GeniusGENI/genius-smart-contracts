@@ -817,7 +817,7 @@ contract Calendar {
                 daySummary.redistribution - 
                 dailyIncentive -
                 dayBasicPayout;
-            }
+        }
 
         return (dayAdvPayout * SHARE_PRECISION) / summary.advShares;
     }
