@@ -6,10 +6,6 @@ pragma solidity ^0.8.4;
 import "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
 
-interface ERC20 {
-    function decimals() external view returns(uint8);
-}
-
 interface IGenius {
     function _reservedSupply() external returns (uint256);
 
@@ -99,6 +95,7 @@ contract StabilityPool {
 
     struct Collateral {
         uint256 lastIssuance;
+        uint256 dec;
         uint256 issuedGenitos;
         uint256 settledGenitos;
         uint256 clearedGenitos;
@@ -139,12 +136,14 @@ contract StabilityPool {
 
     function beginCollateral(
         address collateralToken,
-        uint256 initRate
+        uint256 initRate,
+        uint256 decimals
     ) external {
         require(msg.sender == oaGrantor, "Unauthorized");
         require(!activeCollaterals[collateralToken], "Active");
 
         collateral[collateralToken] = Collateral({
+            dec: decimals,
             lastIssuance: block.timestamp,
             issuedGenitos: 0,
             settledGenitos: 0,
@@ -181,8 +180,11 @@ contract StabilityPool {
             return col.latestIssueBidRate;
         }
         
-        return (col.latestIssueBidRate *
-            ((_decimals(collateralToken) * PHI_PRECISION - PHI_DAILY_DECAY) / PHI_PRECISION) ** (daysSinceLastIssue)) / _decimals(collateralToken);
+        return
+            // if daysSinceLastIssue = 1, it would just return itself, wouldnt it?
+            (col.latestIssueBidRate *
+                ((PHI_PRECISION - PHI_DAILY_DECAY)**(daysSinceLastIssue)) *
+                col.dec) / PHI_PRECISION;
     }
 
     function settlementRate(address collateralToken) public view returns (uint256) {
@@ -194,7 +196,7 @@ contract StabilityPool {
 
         if(IERC20(collateralToken).balanceOf(address(this)) > 0) {
             return IERC20(collateralToken).balanceOf(address(this)) /
-            ((col.issuedGenitos - col.settledGenitos) *  _decimals(collateralToken) / GENIUS_PRECISION);
+            ((col.issuedGenitos - col.settledGenitos) * col.dec / GENIUS_PRECISION);
         }
        
     }
@@ -242,7 +244,7 @@ contract StabilityPool {
         uint256 rate = _issueRate(collateralToken);
 
         col.issuedGenitos += newIssuedGenitos;
-        col.latestIssueBidRate = PHI_POW_0_333 * geni.deltaPenaltyCounter(newIssuedGenitos) *  _decimals(collateralToken) / (PHI_PRECISION * PENALTY_COUNTER_PRECISION);
+        col.latestIssueBidRate = PHI_POW_0_333 * geni.deltaPenaltyCounter(newIssuedGenitos) * col.dec / (PHI_PRECISION * PENALTY_COUNTER_PRECISION);
 
         geni.mintDebtMiner(msg.sender, newIssuedGenitos, promiseDays, rate, collateralToken);
 
@@ -281,6 +283,7 @@ contract StabilityPool {
         col.settledGenitos -= minerSettlementAmount;
         IERC20(address(geni)).safeTransfer(owner, minerSettlementAmount);
         IERC20(colToken).safeTransfer(owner, colUnlocked - poolFee);
+
 
         return minerSettlementAmount;
 
@@ -433,9 +436,5 @@ contract StabilityPool {
 
     function getNewIssuedGenitos(uint256 reservedSupply,address collateralToken, uint256 geniusDebtAmount) external view returns(uint256) {
         return _getNewIssuedGenitos(reservedSupply, collateralToken, geniusDebtAmount);
-    }
-
-    function _decimals(address _token) internal view returns(uint256) {
-        return 10 ** uint256(ERC20(_token).decimals());
     }
 }
