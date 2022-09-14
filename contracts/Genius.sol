@@ -480,12 +480,12 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
     ) public {
         Miner memory miner = minerStore[owner][minerIndex];
 
-        uint16 currentGeniusDay = _currentGeniusDay();
-        uint16 servedDays = (
+        uint16 currentGeniusDay = uint16(_currentGeniusDay());
+        uint16 servedDays = uint16((
             currentGeniusDay < (miner.startDay + miner.promiseDays)
                 ? currentGeniusDay
                 : (miner.startDay + miner.promiseDays)
-        ) - miner.startDay;
+        ) - miner.startDay);
 
         _checkEndMinerRequirements(
             miner,
@@ -497,7 +497,7 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
 
         // Start Phase EM_02 Summarize Served Days
         //uint256 lastServedDay = miner.startDay + servedDays - 1;
-        uint16 lastSummarizedDay = calendar.getGeniusDay() - 1;
+        uint16 lastSummarizedDay = uint16(calendar.getGeniusDay() - 1);
 
         //if (lastServedDay > lastSummarizedDay) {
         if ((miner.startDay + servedDays - 1) > lastSummarizedDay) {
