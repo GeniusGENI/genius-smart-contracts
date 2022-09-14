@@ -216,11 +216,10 @@ contract StabilityPool {
     function _settlementRate(address collateralToken) internal view returns (uint256) {
         Collateral memory col = collateral[collateralToken];
 
-        if(IERC20(collateralToken).balanceOf(address(this)) > 0) {
-            return IERC20(collateralToken).balanceOf(address(this)) /
-            ((col.issuedGenitos - col.settledGenitos) * col.dec / GENIUS_PRECISION);
+        if (col.issuedGenitos > col.settledGenitos) {
+            return IERC20(collateralToken).balanceOf(address(this)) *
+                GENIUS_PRECISION / (col.issuedGenitos - col.settledGenitos);
         }
-       
     }
 
     function issueGeniusDebt(
@@ -397,7 +396,6 @@ contract StabilityPool {
 
     function _maxSystemDebt(uint256 _reserveSupply) internal pure returns(uint256) {
         return (_reserveSupply - totalIssuedGenitos) * PHI_NPOW_3 / PHI_PRECISION;
-
     }
 
     function maxSystemDebt(uint256 _reserveSupply) external pure returns (uint256) {
@@ -410,40 +408,5 @@ contract StabilityPool {
 
     function maxTxDebt(uint256 _reserveSupply) external pure returns(uint256) {
         return _maxTxDebt(_reserveSupply);
-    }
-
-    function _getNewIssuedGenitos(uint256 _reserveSupply,address collateralToken, uint256 geniusDebtAmount) internal view returns(uint256 newIssuedGenitos) {
-       // maxiumum transaction debt
-        require(geniusDebtAmount <= _maxTxDebt(_reserveSupply));
-
-        Collateral storage col = collateral[collateralToken];
-
-        require(col.issuedGenitos < MAX_ISSUED_GENITOS, "Maximum debt reached");
-
-        uint256 totalUnsettledDebt;
-        for (uint256 i; i < collateralPool.length; i++) {
-            Collateral memory c = collateral[collateralPool[i]];
-            if (activeCollaterals[collateralPool[i]]) totalUnsettledDebt += c.issuedGenitos - c.settledGenitos;
-        }
-
-        require(_maxSystemDebt(_reserveSupply) > totalUnsettledDebt, "Request smaller amount");
-
-      uint256 availableDebt = _maxSystemDebt(_reserveSupply) -
-            totalUnsettledDebt;
-
-        newIssuedGenitos = availableDebt <= geniusDebtAmount
-            ? availableDebt
-            : geniusDebtAmount;
-
-        newIssuedGenitos = newIssuedGenitos <= _maxTxDebt(_reserveSupply)
-            ? newIssuedGenitos
-            : _maxTxDebt(_reserveSupply);
-
-        // TODO: look further into this.  why are we adding newIssuedGenitos twice instead of *2?
-        newIssuedGenitos = newIssuedGenitos + newIssuedGenitos >= MAX_ISSUED_GENITOS ? (newIssuedGenitos + newIssuedGenitos - MAX_ISSUED_GENITOS) : newIssuedGenitos;
-    }
-
-    function getNewIssuedGenitos(uint256 _reserveSupply,address collateralToken, uint256 geniusDebtAmount) external view returns(uint256) {
-        return _getNewIssuedGenitos(_reserveSupply, collateralToken, geniusDebtAmount);
     }
 }
