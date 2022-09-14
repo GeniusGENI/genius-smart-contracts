@@ -170,7 +170,6 @@ contract Calendar {
                 shareRateInc +=
                     (PHI * (localGeniusDay / 360 + 1)) /
                     1000000000000000000;
-                // summaryRewardAmount = 0;
                 localGeniusDay++; // we increment this instead of global to save gas
             }
             genius.mintSummaryReward(_summarizer, SUMMARY_REWARD * iterCount);
@@ -267,8 +266,18 @@ contract Calendar {
         ) {
             startDay = i * 10;
             for (uint256 j = startDay; j < (startDay + 10); j++) {
-                dayBasicPayout = _calcDayBasicPayout(j);
-                dayAdvPayout = _calcDayAdvPayout(j, dayBasicPayout);
+                uint dailyIncentive;
+                if (j % 1000 == 0) {
+                    dailyIncentive = SUMMARY_REWARD * 4;
+                } else if (j % 100 == 0) {
+                    dailyIncentive = SUMMARY_REWARD * 3;
+                } else if (j % 10 == 0) {
+                    dailyIncentive = SUMMARY_REWARD * 2;
+                } else {
+                    dailyIncentive = SUMMARY_REWARD;
+                }
+                dayBasicPayout = _calcDayBasicPayout(j, dailyIncentive);
+                dayAdvPayout = _calcDayAdvPayout(j, dayBasicPayout, dailyIncentive);
                 if (dayBasicPayout == 0) {
                     dayBasicPayPerShare = 0;
                 } else {
@@ -302,23 +311,13 @@ contract Calendar {
     /**
      * @param day - day to calculate basic payout for
      */
-    function _calcDayBasicPayout(uint256 day)
+    function _calcDayBasicPayout(uint256 day, uint256 dailyIncentive)
         internal
         view
         returns (uint256 dayBasicPayout)
     {
         GeniusDaySummaryStore memory daySummary = geniusDaySummaryStore[day];
-        uint dailyIncentive;
-        if (day % 1000 == 0) {
-            dailyIncentive = SUMMARY_REWARD * 4;
-        } else if (day % 100 == 0) {
-            dailyIncentive = SUMMARY_REWARD * 3;
-        } else if (day % 10 == 0) {
-            dailyIncentive = SUMMARY_REWARD * 2;
-        } else {
-            dailyIncentive = SUMMARY_REWARD;
-        }
-
+        
         if (daySummary.basicShares == 0) {
             dayBasicPayout = 0;
         } else if (daySummary.advShares == 0) {
@@ -343,22 +342,11 @@ contract Calendar {
      * @param day day to calculate adv payout for
      * @param basicPayout needed for calculating adv payouts
      */
-    function _calcDayAdvPayout(uint256 day, uint256 basicPayout)
+    function _calcDayAdvPayout(uint256 day, uint256 basicPayout, uint256 dailyIncentive)
         internal
         view
         returns (uint256 dayAdvPayout)
     {
-        uint dailyIncentive;
-        if (day % 1000 == 0) {
-            dailyIncentive = SUMMARY_REWARD * 4;
-        } else if (day % 100 == 0) {
-            dailyIncentive = SUMMARY_REWARD * 3;
-        } else if (day % 10 == 0) {
-            dailyIncentive = SUMMARY_REWARD * 2;
-        } else {
-            dailyIncentive = SUMMARY_REWARD;
-        }
-
         if (geniusDaySummaryStore[day].advShares == 0) {
             dayAdvPayout = 0;
         } else {
