@@ -37,17 +37,17 @@ describe("genius.sol - benevolence, exodus tests", async () => {
       await ethers.provider.send("evm_mine");
 
       let totalSupply = await genius.totalSupply();
-      let reservedSupply = await genius._reservedSupply();
+      let reserveSupply = await genius._reserveSupply();
 
       expect(totalSupply).to.equal("240000000000000000000");
-      expect(reservedSupply).to.equal("240000000000000000000");
+      expect(reserveSupply).to.equal("240000000000000000000");
 
       await genius.connect(alice)._summarizeGeniusDay();
 
-      reservedSupply = await genius._reservedSupply();
+      reserveSupply = await genius._reserveSupply();
       let burnedSupply = await genius.burnedSupply();
       console.log("burnedSupply: ", burnedSupply);
-      console.log("reservedSupply after summarize: ", reservedSupply);
+      console.log("reserveSupply after summarize: ", reserveSupply);
 
       expect(await genius.totalSupply()).to.equal("240000110000000000000");
       expect(await genius.balanceOf(alice.address)).to.equal("110000000000000");
@@ -55,10 +55,10 @@ describe("genius.sol - benevolence, exodus tests", async () => {
       await genius.connect(alice).proofOfBenevolence("110000000000000", 0);
 
       expect(await genius.totalSupply()).to.equal("240000000000000000000");
-      reservedSupply = await genius._reservedSupply();
+      reserveSupply = await genius._reserveSupply();
       burnedSupply = await genius.burnedSupply();
       console.log("burnedSupply after benevolence: ", burnedSupply);
-      console.log("reservedSupply after benevolence: ", reservedSupply);
+      console.log("reserveSupply after benevolence: ", reserveSupply);
     });
 
     it("proofOfBeneveolence + endMiner()", async () => {}); //need to add miner tests after endMining() is complete

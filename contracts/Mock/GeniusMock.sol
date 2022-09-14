@@ -113,7 +113,7 @@ contract GeniusMock is ERC20, Utilities {
         }
     }
 
-    function _reservedSupply() public view returns (uint256) {
+    function _reserveSupply() public view returns (uint256) {
         return
             totalSupply() +
             (calendarAddress != address(0) ? calendar.getBurnedSupply() : 0);
@@ -335,7 +335,7 @@ contract GeniusMock is ERC20, Utilities {
     }
 
     /**
-     * based on reservedSupply.
+     * based on reserveSupply.
      */
     function getMinerOrder(uint256 _genitoPrincipal)
         public
@@ -355,9 +355,9 @@ contract GeniusMock is ERC20, Utilities {
 
     function _getMaxOrder() internal view returns (uint256 maxOrder) {
         bool flag;
-        uint256 reservedSupply = _reservedSupply();
+        uint256 reserveSupply = _reserveSupply();
         for (uint256 i = 0; !flag; i++) {
-            if (reservedSupply / (10**i) < 10) {
+            if (reserveSupply / (10**i) < 10) {
                 flag = true;
                 maxOrder = i;
             }
