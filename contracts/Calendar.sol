@@ -683,6 +683,7 @@ contract Calendar {
         }
     }
 
+    //@TODO do we need this?
     function setShareRate(uint256 _shareRate) public {
         _setShareRate(_shareRate);
     }
