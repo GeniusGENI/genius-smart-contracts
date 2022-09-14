@@ -633,37 +633,6 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
         return _max(0, penaltyCounter - minerPenaltyDelta) * PHI_NPOW_5 / PHI_PRECISION + PENALTY_COUNTER_PRECISION;
     }
 
-    function _lateEndPenalties(
-        uint256 principal,
-        bool policy,
-        uint256 currentDay,
-        uint256 promiseEndDay
-    ) internal pure returns (uint256) {
-        uint256 minerLateFee;
-
-        if (!policy) {
-            // ciel -> ((a + m - 1) / m) * m
-            uint256 ciel = ((principal * PHI * 100) / (7 * PHI_PRECISION));
-            ciel =
-                ((ciel + GENIUS_PRECISION) - GENIUS_PRECISION) *
-                GENIUS_PRECISION;
-            minerLateFee = principal > ciel ? ciel : principal;
-        } else {
-            uint256 ciel = ((principal * PHI_POW_2 * 100) /
-                (7 * PHI_PRECISION));
-            ciel =
-                ((ciel + GENIUS_PRECISION) - GENIUS_PRECISION) *
-                GENIUS_PRECISION;
-            minerLateFee = principal > ciel ? ciel : principal;
-        }
-
-        int256 max = int256((currentDay - promiseEndDay - 7));
-
-        uint256 m = max > 0 ? uint256(max) * minerLateFee : 0;
-
-        return principal > m ? m * 1000 : principal * 1000;
-    }
-
     function _penaltiesLem(
         uint256 geniusDay,
         uint256 promiseEndDay,
