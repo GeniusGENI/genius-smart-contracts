@@ -371,47 +371,6 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
         return payout > 0 ? uint256(payout / 1000) : 0;
     }
 
-    // TODO: check math
-    /*
-    function _updateShareRate(uint256 payout, uint256 promiseDays)
-        internal
-        returns (uint256 shareRate)
-    {
-        // 10**18
-        uint256 innerMin = (PHI * 1000000000000000000) / (10 * PHI_PRECISION);
-        innerMin = payout > innerMin ? innerMin : payout;
-
-        // 10**18
-        innerMin = (payout * innerMin) / 1000000000000000000;
-
-        uint256 ciel = (promiseDays * (PHI_PRECISION + PHI_NPOW_3) - PHI_PRECISION) /
-            (1456);
-
-        ciel = ((ciel + PHI_PRECISION) - PHI_PRECISION) * PHI_PRECISION;
-
-        uint256 res = (ciel / PHI_PRECISION) + innerMin;
-
-        res = res > 4444 ? 4444 : res;
-
-        // 10**9
-        res = payout * res;
-
-        uint256 outterMin = (payout * PHI_POW_PHI) / PHI_PRECISION;
-
-        outterMin = res > outterMin ? outterMin : res;
-
-        uint256 newShareRate = payout + outterMin;
-
-        // TODO: calculate 2^72 and just put that here.  It'd be quicker to
-        // shift the bit 72 times to the left instead of this =X
-        if (newShareRate > (2**72) - 1) {
-            calendar.setShareRate((2**72) - 1);
-        } else if (newShareRate > shareRate) {
-            calendar.setShareRate(newShareRate);
-        }
-    }
-    */
-
     /** 
      * @notice minerPenaltyDelta must be passed in as 12 decimal precision
      * Penalty Multiplier = MAX(0, Penalty Counter - Penalty Delta) * φ^-5 + 1 

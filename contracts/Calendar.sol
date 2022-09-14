@@ -13,6 +13,8 @@ interface IGenius is IERC20 {
 
     function decreasePenaltyCounter() external;
 
+    function _reservedSupply() external view returns (uint256);
+
     function dailyPenalties() external view returns (uint256);
 }
 
@@ -144,9 +146,8 @@ contract Calendar {
                         summaryReward = SUMMARY_REWARD;
                     }
 
-                    uint256 newInflation = (((genius.totalSupply() +
-                        localBurnedSupply) * GENIUS_RATIO) / PHI_PRECISION) -
-                        summaryReward;
+                    uint256 newInflation = genius._reservedSupply() * GENIUS_RATIO / PHI_PRECISION;
+
                     localBurnedSupply += newInflation;
 
                     uint256 dailyPenalties = genius.dailyPenalties();
@@ -174,7 +175,7 @@ contract Calendar {
                 localGeniusDay++; // we increment this instead of global to save gas
             }
             genius.mintSummaryReward(_summarizer, SUMMARY_REWARD * iterCount);
-            setShareRate(shareRate + shareRateInc); // now we store everything
+            _setShareRate(shareRate + shareRateInc); // now we store everything
             burnedSupply = localBurnedSupply;
             geniusDay += iterCount;
             return currentGeniusDay;
@@ -267,21 +268,50 @@ contract Calendar {
         ) {
             startDay = i * 10;
             for (uint256 j = startDay; j < (startDay + 10); j++) {
-                dayBasicPayout = _calcDayBasicPayout(j);
-                dayAdvPayout = _calcDayAdvPayout(j, dayBasicPayout);
-                if (dayBasicPayout == 0) {
+                GeniusDaySummaryStore memory daySummary = geniusDaySummaryStore[j];
+                uint dailyIncentive;
+                if (j % 1000 == 0) {
+                    dailyIncentive = SUMMARY_REWARD * 4;
+                } else if (j % 100 == 0) {
+                    dailyIncentive = SUMMARY_REWARD * 3;
+                } else if (j % 10 == 0) {
+                    dailyIncentive = SUMMARY_REWARD * 2;
+                } else {
+                    dailyIncentive = SUMMARY_REWARD;
+                }
+
+                if (daySummary.basicShares == 0) {
+                    dayBasicPayout = 0;
+                } else if (daySummary.advShares == 0) {
+                    dayBasicPayout = daySummary.newInflation - dailyIncentive;
+                } else {
+                    dayBasicPayout = ((daySummary.newInflation - dailyIncentive) *
+                        _min(PHI_NPOW_3, PHI_NPOW_3 * daySummary.basicShares / daySummary.advShares)) / PHI_PRECISION;
+                }
+
+                if (daySummary.advShares == 0) {
+                    dayAdvPayout = 0;
+                } else {
+                  dayAdvPayout =
+                      daySummary.newInflation +
+                      daySummary.redistribution - 
+                      dailyIncentive -
+                      dayBasicPayout;
+                }
+
+                if (daySummary.basicShares == 0) {
                     dayBasicPayPerShare = 0;
                 } else {
                     dayBasicPayPerShare =
                         (dayBasicPayout * SHARE_PRECISION) /
-                        geniusDaySummaryStore[j].basicShares;
+                        daySummary.basicShares;
                 }
-                if (dayAdvPayout == 0) {
+                if (daySummary.advShares == 0) {
                     dayAdvPayPerShare = 0;
                 } else {
                     dayAdvPayPerShare =
                         (dayAdvPayout * SHARE_PRECISION) /
-                        geniusDaySummaryStore[j].advShares;
+                        daySummary.advShares;
                 }
 
                 totalBasicPayPerShare += dayBasicPayPerShare;
@@ -299,51 +329,14 @@ contract Calendar {
         current10DayPeriod += iterCount;
     }
 
-    /**
-     * @param day - day to calculate basic payout for
+     /**
+     * @dev compare two numbers and return smaller one.
+     * @param a number a
+     * @param b number b
+     * @return smaller value
      */
-    function _calcDayBasicPayout(uint256 day)
-        internal
-        view
-        returns (uint256 dayBasicPayout)
-    {
-        GeniusDaySummaryStore memory daySummary = geniusDaySummaryStore[day];
-
-        if (daySummary.basicShares == 0) {
-            dayBasicPayout = 0;
-        } else if (daySummary.advShares == 0) {
-            dayBasicPayout = daySummary.newInflation;
-        } else {
-            uint256 shareMath = (PHI_NPOW_3 * daySummary.basicShares) /
-                daySummary.advShares;
-
-            uint256 multiplier = PHI_NPOW_3 <= shareMath
-                ? PHI_NPOW_3
-                : shareMath;
-
-            dayBasicPayout =
-                (daySummary.newInflation * multiplier) /
-                PHI_PRECISION;
-        }
-    }
-
-    /**
-     * @param day day to calculate adv payout for
-     * @param basicPayout needed for calculating adv payouts
-     */
-    function _calcDayAdvPayout(uint256 day, uint256 basicPayout)
-        internal
-        view
-        returns (uint256 dayAdvPayout)
-    {
-        if (geniusDaySummaryStore[day].advShares == 0) {
-            dayAdvPayout = 0;
-        } else {
-            dayAdvPayout =
-                geniusDaySummaryStore[day].newInflation +
-                geniusDaySummaryStore[day].redistribution -
-                basicPayout;
-        }
+    function _min(uint256 a, uint256 b) internal pure returns (uint256) {
+        return a < b ? a : b;
     }
 
     /**
@@ -605,22 +598,6 @@ contract Calendar {
         return burnedSupply;
     }
 
-    function calcDayBasicPayout(uint256 _geniusDay)
-        public
-        view
-        returns (uint256)
-    {
-        return _calcDayBasicPayout(_geniusDay);
-    }
-
-    function calcDayAdvPayout(uint256 _geniusDay, uint256 _basicPayout)
-        public
-        view
-        returns (uint256)
-    {
-        return _calcDayAdvPayout(_geniusDay, _basicPayout);
-    }
-
     function decAdvShares(uint256 _amount) external {
         require(msg.sender == address(genius), "UNAUTHORIZED");
         advShares -= _amount;
@@ -658,11 +635,6 @@ contract Calendar {
             }
         }
     }
-
-    function setShareRate(uint256 _shareRate) public {
-        _setShareRate(_shareRate);
-    }
-
 
     function minerTotalPps(uint256 startDay, uint256 lastServedDay, bool minerPolicy) public view returns(uint256) {
         return _minerTotalPps(startDay, lastServedDay, minerPolicy);
@@ -751,33 +723,44 @@ contract Calendar {
         if (!policy && summary.basicShares == 0) return 0;
         if (policy && summary.advShares == 0) return 0;
 
-        uint256 payout;
+        uint dailyIncentive;
+        uint dayBasicPayout;
+        if (iDay % 1000 == 0) {
+            dailyIncentive = SUMMARY_REWARD * 4;
+        } else if (iDay % 100 == 0) {
+            dailyIncentive = SUMMARY_REWARD * 3;
+        } else if (iDay % 10 == 0) {
+            dailyIncentive = SUMMARY_REWARD * 2;
+        } else {
+            dailyIncentive = SUMMARY_REWARD;
+        }
 
         if (!policy) {
             if (summary.advShares == 0) {
-                payout = summary.newInflation;
-                return (payout * SHARE_PRECISION) / summary.basicShares;
+                return ((summary.newInflation - dailyIncentive) * SHARE_PRECISION) / summary.basicShares;
             } else {
                 /**
                   (Day Summary Inflation - Daily Incentive) * MIN(φ^-3, φ^-3
                       * Day Summary Basic Shares / Day Summary Advanced Shares)
                  */
-                uint256 sharesRatio = (PHI_NPOW_3 * summary.basicShares) /
-                    summary.advShares;
-                uint256 cap = PHI_NPOW_3 > sharesRatio
-                    ? sharesRatio
-                    : PHI_NPOW_3;
-
-                uint256 totalBasicPayout = (cap * summary.newInflation) /
-                    PHI_PRECISION;
+                dayBasicPayout = ((summary.newInflation - dailyIncentive) *
+                _min(PHI_NPOW_3, PHI_NPOW_3 * summary.basicShares / summary.advShares)) / PHI_PRECISION;
                 return
-                    (totalBasicPayout * SHARE_PRECISION) / summary.basicShares;
+                    (dayBasicPayout * SHARE_PRECISION) / summary.basicShares;
             }
         }
 
-        // advanced
-        uint256 dayBasicPayout = calcDayBasicPayout(iDay);
-        uint256 dayAdvPayout = calcDayAdvPayout(iDay, dayBasicPayout);
+        uint256 dayAdvPayout;
+        
+        if (summary.advShares == 0) {
+            dayAdvPayout = 0;
+        } else {
+            dayAdvPayout =
+                summary.newInflation +
+                summary.redistribution - 
+                dailyIncentive -
+                dayBasicPayout;
+        }
 
         return (dayAdvPayout * SHARE_PRECISION) / summary.advShares;
     }
