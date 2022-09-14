@@ -120,7 +120,7 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
         }
     }
 
-    function _reservedSupply() public view returns (uint256) {
+    function reserveSupply() public view returns (uint256) {
         return totalSupply() + calendar.getBurnedSupply() + advLockedSupply + basicLockedSupply;
     }
 
@@ -569,7 +569,7 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
     }
 
     /**
-     * based on reservedSupply.
+     * based on reserveSupply.
      */
     function getMinerOrder(uint256 _genitoPrincipal)
         public
@@ -589,9 +589,9 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
 
     function _getMaxOrder() internal view returns (uint256 maxOrder) {
         bool flag;
-        uint256 reservedSupply = _reservedSupply();
+        uint256 _reserveSupply = reserveSupply();
         for (uint256 i = 0; !flag; i++) {
-            if (reservedSupply / (10**i) < 10) {
+            if (_reserveSupply / (10**i) < 10) {
                 flag = true;
                 maxOrder = i;
             }
@@ -855,17 +855,13 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
         emit NewGeniusMiner(msg.sender, miner);
     }
 
-    function _geniusBonusMultiplier(uint256 periodStart)
+    function _geniusBonusMultiplier(uint256 _currentDay)
         internal
         pure
         returns (uint256 multiplier)
     {
-        uint256 p = (periodStart) * 10 <= 290 ? (periodStart) * 10 : 290;
-
-        // this should work as the 29.5 x 10 = 295 cancels out (?)
-        multiplier =
-            ((10000 * GENIUS_PRECISION) * (295 - p)) /
-            (295 * GENIUS_PRECISION);
+        uint256 floor = _currentDay / 4;
+        multiplier = 10000 * (295 - _min(floor * 4 * 10, 290)) / 295;
     }
 
     function claimLostMintBonus() external {
@@ -879,14 +875,13 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
     */
     function _updateMintSummary(
         uint256 _currentDay,
-        uint256 _legacyGenius,
-        uint256 _mintedGenius
+        uint256 _legacyGenius
     ) public returns (uint256) {
         MintSummary storage summary = mintSummary;
 
         // check max burnable out of bounds condition
         uint256 legacyGenius = _legacyGenius;
-        uint256 mintedGenius = _mintedGenius;
+        uint256 mintedGenius = _legacyGenius / LGENI_GENI_DIFF_PRECISION;
         if (_legacyGenius + summary.actualBurned > summary.maxBurnableLegacy) {
             // threshold exceeded, take the difference and set the above values
             legacyGenius =
@@ -896,25 +891,8 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
             mintedGenius = legacyGenius / LGENI_GENI_DIFF_PRECISION;
         }
 
-        if (
-            (summary.periodStart <= _currentDay &&
-                _currentDay <= summary.periodEnd) || summary.periodEnd == 0
-        ) {
-            // TODO what else should be done here?
-            summary.actualBurned += legacyGenius;
-            return mintedGenius * summary.bonusMultiplier;
-        }
-
-        // after day 33, we are done with the logic below.
-        if (_currentDay >= 32) {
-            summary.periodEnd = 0;
-            summary.bonusMultiplier = 169;
-            return 169 * mintedGenius;
-        }
         // at this point, the current day falls outside of the current periods range, so the mint summary store must be updated.
-        uint256 nextMultiplier = _geniusBonusMultiplier(
-            summary.periodStart + 4
-        );
+        uint256 nextMultiplier = _geniusBonusMultiplier(_currentDay);
         /**
             @notice bonusLostForever = oaMintableBalance for this period
             @dev bonusLostForever = Bonus Multiplier - Next Multiplier) * (Max Burnable - Actual Burned) / 10^9
@@ -978,7 +956,7 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
 
         uint256 geniusDay = _currentGeniusDay();
         uint256 geniusTotal = (
-            _updateMintSummary(geniusDay, _legacyGeni, _legacyGeni / LGENI_GENI_DIFF_PRECISION)
+            _updateMintSummary(geniusDay, _legacyGeni)
         ) / 10;
         require(geniusTotal > 0, "T");
 
