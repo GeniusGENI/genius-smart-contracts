@@ -185,7 +185,12 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
     }
 
     function burn(address owner, uint256 amount) external {
-        require(msg.sender == stabilityPoolAddress || msg.sender == address(this) || msg.sender == auctionAddress, "Unauthorized");
+        require(
+            msg.sender == stabilityPoolAddress ||
+                msg.sender == address(this) ||
+                msg.sender == auctionAddress,
+            "Unauthorized"
+        );
         _burn(owner, amount);
     }
 
@@ -203,126 +208,366 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
         }
     }
 
-    function endMiner() internal {}
+    /** This funciton checks all miner config requirements, enforces calendar rules, and baisc miner blackout days */
+    function _checkEndMinerRequirements(
+        Miner memory miner,
+        address owner,
+        uint256 minerIndex,
+        uint256 currentDay,
+        uint256 servedDays
+    ) internal {
+        require(servedDays > 0, "Served Days");
+        require(!miner.auctioned, "Auction Activated");
+        require(!miner.exodus, "Exodus Miner");
+        require(!miner.ended, "Miner Ended");
+        
+        // NOTE: if miner.debtIssueRate > 0, then miner.policy will always be TRUE.
+        if (miner.debtIssueRate > 0) {
+            /** This is a debt miner */
+            require(servedDays == miner.promiseDays, "Served Days Debt");
 
-    /*
+        } else {
+            if (!miner.policy) {
+                uint256 penaltyMultiplier = _penaltyMultiplier(miner.penaltyDelta);
+                /** This is a basic miner */
+                uint256 phi_0_1 = PHI_PRECISION / 10;
+                uint256 min = _min(
+                    PHI_NPOW_2,
+                    phi_0_1 * penaltyMultiplier * PHI_PRECISION / PHI_POW_35 / PENALTY_COUNTER_PRECISION
+                );
+                uint256 blackoutPeriod = _max(phi_0_1, min);
+                uint256 blackoutDays = _max(0, miner.promiseDays * blackoutPeriod / PHI_PRECISION - 1);
+
+                require(
+                    servedDays == miner.promiseDays ||
+                        (blackoutDays <= servedDays &&
+                            servedDays + blackoutDays < miner.promiseDays),
+                    "Blackout"
+                );
+                require(
+                    currentDay < miner.startDay + miner.promiseDays + 7 + 443,
+                    "Shutdown Miner"
+                );
+            } else {
+                /** This is an advanced miner */
+                if (servedDays < miner.promiseDays) {
+                    require(servedDays >= 180, "Adv Miner End Early");
+                }
+                require(
+                    currentDay < (miner.startDay + miner.promiseDays + 7 + 268),
+                    "Advanced Miner needs to be shutdown"
+                );
+            }
+        }
+        minerStore[owner][minerIndex].ended = true;
+    }
+
+    function _endMinerPenalties(
+        Miner memory miner,
+        uint256 servedDays,
+        uint256 currentGeniusDay,
+        uint256 rewards
+    )
+        internal
+        returns (
+            uint256 eemRewardFee,
+            uint256 eemPrincipalFee,
+            uint256 eemPenalty,
+            uint256 lemRewardFee,
+            uint256 lemPrincipalFee,
+            uint256 lemPenalty
+        )
+    {
+        if (servedDays < miner.promiseDays) {
+            _increasePenaltyCounter(miner.principal);
+
+            if (miner.policy) {
+                uint256 penaltyMultiplier = _penaltyMultiplier(miner.penaltyDelta);
+                //EEM Penalty = MIN(Principal + Rewards, Penalty Multiplier * Promise Days / φ / Served Days * Rewards)
+                eemPenalty = _min(miner.principal + rewards, (penaltyMultiplier * miner.promiseDays * PHI_NPOW_1 * rewards) / servedDays / PHI_PRECISION / PENALTY_COUNTER_PRECISION);
+                eemPrincipalFee = _min(miner.principal, eemPenalty);
+                eemRewardFee = _max(
+                    0,
+                    _min(
+                        rewards,
+                        eemPenalty - miner.principal
+                    )
+                );
+            } else {
+                eemRewardFee = _min(
+                    rewards,
+                    miner.promiseDays * PHI_NPOW_1 * rewards / servedDays / PHI_PRECISION
+                );
+                // eemRewardFee = EEM Penalty
+                eemPenalty = eemRewardFee;
+                eemPrincipalFee = 0;
+            }
+        } else {
+            //Miner served all of their promise days
+            uint256 firstLateDay = miner.startDay + miner.promiseDays + 7;
+            uint256 lateDayCount = currentGeniusDay - firstLateDay;
+            uint256 lemDailyFee;
+            if (lateDayCount > 0) {
+                uint256 phiPolicy = miner.policy ? PHI_POW_2 : PHI;
+                lemDailyFee = _min(
+                    miner.principal + rewards,
+                    _ceiling((miner.principal + rewards) * phiPolicy / 7 / 100, PHI_PRECISION) / PHI_PRECISION
+                );
+
+                uint256 lemClaimed;
+                if (miner.lemClaimDay > 0) {
+                    uint256 lemClaimDailyFee = _min(
+                        miner.principal,
+                        _ceiling(miner.principal * phiPolicy / 7 / 100, PHI_PRECISION) / PHI_PRECISION
+                    );
+                    lemClaimed = _max(
+                        0,
+                        _min(
+                            miner.principal,
+                            (miner.lemClaimDay - firstLateDay) * lemClaimDailyFee
+                        )
+                    );
+                } else {
+                    lemClaimed = 0;
+                }
+
+                lemPenalty = _max(0, _min(miner.principal + rewards, lateDayCount * lemDailyFee) - lemClaimed);
+                lemPrincipalFee = _min(miner.principal, lemClaimed + lemPenalty);
+                lemRewardFee = _max(0, _min(rewards, lemClaimed + lemPenalty - miner.principal));
+            }
+        }
+
+        _penaltyRedistribution(miner.policy, eemPrincipalFee + lemPrincipalFee,
+            eemRewardFee + lemRewardFee);
+
+        return (
+            eemRewardFee,
+            eemPrincipalFee,
+            eemPenalty,
+            lemRewardFee,
+            lemPrincipalFee,
+            lemPenalty
+        );
+    }
+
+    function _neemPayout(
+        uint256 principal,
+        uint256 rewards,
+        uint256 curGenDay,
+        uint256 promiseEndDay,
+        uint256 eemPenalty
+    ) internal view returns (uint256) {
+        return principal + rewards - (curGenDay < promiseEndDay ? eemPenalty : 0);
+    }
+
+    function _manageEndMinerShares(
+        Miner memory miner,
+        uint256 currentGeniusDay,
+        uint256 eemPenalty,
+        uint256 lemPenalty,
+        uint256 rewards
+    ) internal {
+        if (miner.lemClaimDay == 0) {
+            if (!miner.policy) {
+                calendar.decBasicShares(miner.rewardShares);
+            } else {
+                calendar.decAdvShares(miner.rewardShares);
+            }
+        }
+
+        uint256 neemPayout = _neemPayout(
+            miner.principal,
+            rewards,
+            currentGeniusDay,
+            miner.startDay + miner.promiseDays,
+            eemPenalty
+        ); // NEEMP - Non-Early End Mining Payout
+
+        if (neemPayout >= miner.principal) {
+            // calculate new Share Rate
+            uint256 newShareRate = (neemPayout * PHI_PRECISION +
+            _min(
+                neemPayout * PHI_POW_PHI,
+                (neemPayout *
+                    _min(
+                        4444 * PHI_PRECISION,
+                        _ceiling(
+                            miner.promiseDays *
+                                (PHI_PRECISION + PHI_NPOW_3),
+                            PHI_PRECISION
+                        ) - PHI_PRECISION
+                    )) /
+                    1456
+            ) +
+            neemPayout * _min(neemPayout * PHI_PRECISION, PHI * 10**17) / 10**18) /
+            miner.rewardShares /
+            PHI_PRECISION;
+            calendar.setShareRate(newShareRate);
+        }
+    }
+
+    // TODO implement
+    function _manageCollateralMinerPayouts(
+        Miner memory miner,
+        address owner,
+        uint256 availablePrincipal,
+        uint256 netRewardsPayout,
+        uint256 minerIndex,
+        bool benevolence
+    ) internal  {
+        uint256 minerSettlementAmount = stabilityPoolContract.clearGeniusDebt(
+            miner,
+            availablePrincipal,
+            minerIndex,
+            owner,
+            _currentGeniusDay()
+        );
+
+        uint256 netPrincipalPayout = availablePrincipal - minerSettlementAmount;
+        if (netPrincipalPayout > 0) {
+            advLockedSupply -= netPrincipalPayout;
+            if (!benevolence) {
+                _mint(owner, netPrincipalPayout);
+            }
+        }
+        if (netRewardsPayout > 0) {
+            calendar.decreaseBurnedSupply(netRewardsPayout);
+            if (!benevolence) {
+                _mint(owner, netRewardsPayout);
+            }
+        }
+    }
+
+    function _manageMinerPayouts(
+        address owner,
+        uint256 eemPrincipalFee,
+        uint256 lemPrincipalFee,
+        uint256 eemRewardFee,
+        uint256 lemRewardFee,
+        bool policy,
+        uint256 principal,
+        uint256 rewards,
+        bool benevolence
+    ) internal {
+        uint256 netPrincipalPayout = principal - _max(eemPrincipalFee, lemPrincipalFee);
+        uint256 netRewardsPayout = rewards - _max(eemRewardFee, lemRewardFee);
+
+        if (policy) {
+            if (netPrincipalPayout > 0) {
+                advLockedSupply -= netPrincipalPayout;
+            }
+        } else {
+            if (netPrincipalPayout > 0) {
+                basicLockedSupply -= netPrincipalPayout;
+            }
+        }
+
+        if (netRewardsPayout > 0) {
+            calendar.decreaseBurnedSupply(netRewardsPayout);
+        }
+
+        if (!benevolence) {
+            _mint(owner, netPrincipalPayout);
+            _mint(owner, netRewardsPayout);
+        }
+    }
+
     function endMiner(
         address owner,
         uint256 minerIndex,
         bool benevolence
     ) public {
-        require(owner == msg.sender, "Unauthorized");
+        require(owner == msg.sender, "u");
+        Miner memory miner = minerStore[owner][minerIndex];
 
-        Miner storage miner = minerStore[owner][minerIndex];
+        uint256 currentGeniusDay = _currentGeniusDay();
+        uint256 servedDays = (
+            currentGeniusDay < (miner.startDay + miner.promiseDays)
+                ? currentGeniusDay
+                : (miner.startDay + miner.promiseDays)
+        ) - miner.startDay;
 
-        uint256 promiseEndDay = miner.startDay + miner.promiseDays;
-        uint256 servedDays = (_currentGeniusDay() < promiseEndDay ? _currentGeniusDay() : promiseEndDay) - miner.startDay;
-        uint256 lastServedDay = miner.startDay + servedDays - 1;
-        uint256 lastSummarizedDay = calendar.getGeniusDay();
-
-        require(servedDays > 0, "Served Days");
-
-        if (!(lastServedDay < lastSummarizedDay)) {
-            // lastServedDay - lastSummarizedDay + 1 = days needed
-            calendar.localSummarizeGeniusDay(lastServedDay - lastSummarizedDay + 1, msg.sender);
-
-            if (servedDays < miner.promiseDays) {
-                // _currentGeniusDay() - lastServedDay = extra sum days
-                calendar.localSummarizeGeniusDay(_currentGeniusDay() - lastServedDay, msg.sender);
-                calendar.local10daySummary(1, msg.sender);
-                calendar.local100daySummary(1, msg.sender);
-                calendar.local1000daySummary(1, msg.sender);
-            }
-        }
-
-        uint256 penaltyMultiplier = _penaltyMultiplier(miner.penaltyDelta);
-
-        uint256 minerPpsRewardShares = calendar.minerTotalPps(
-            miner.startDay,
-            miner.startDay + servedDays - 1,
-            miner.policy
+        _checkEndMinerRequirements(
+            miner,
+            owner,
+            minerIndex,
+            currentGeniusDay,
+            servedDays
         );
 
-        minerPpsRewardShares = minerPpsRewardShares * miner.rewardShares;
+        // Start Phase EM_02 Summarize Served Days
+        uint256 lastServedDay = miner.startDay + servedDays - 1;
+        uint256 lastSummarizedDay = calendar.getGeniusDay() - 1;
 
-        if (miner.debtIssueRate > 0 || miner.policy) require(_currentGeniusDay() < miner.startDay + miner.promiseDays + 275, "Promise Days Debt");
-
-        if (miner.debtIssueRate > 0) {
-            /** This is a debt miner 
-            require(servedDays == miner.promiseDays, "Served Days Debt");
+        if (lastServedDay > lastSummarizedDay) {
+            calendar.localSummarizeGeniusDay(lastServedDay - lastSummarizedDay, msg.sender);
         }
-        if (miner.policy) {
-            /** This is an advanced miner 
-            if (servedDays < miner.promiseDays) require(servedDays >= 180, "Served Days Debt");
-        }
-
-        else {
-            /** This is a basic miner 
-            uint256 blackOutPeriod = _blackOutPeriod(penaltyMultiplier);
-            uint256 blackOutDays = _blackOutDays(
-                miner.promiseDays,
-                blackOutPeriod
-            );
-
-            require(servedDays == miner.promiseDays || (blackOutDays <= servedDays && servedDays < (miner.promiseDays - blackOutDays)), "Blackout");
-            require(_currentGeniusDay() < miner.startDay + miner.promiseDays + 440, "Shutdown Miner");
-        }
-        // EEM or LEM penalties
-        uint256 penalties;
 
         if (servedDays < miner.promiseDays) {
-            // Early End Miner (EEM)
-            if (miner.policy) {
-                penalties = _calculateAdvancedPenalties(
-                    penaltyMultiplier,
-                    miner.promiseDays,
-                    servedDays,
-                    minerPpsRewardShares
-                );
-            } else {
-                penalties = _calculateBasicPenalties(
-                    minerPpsRewardShares,
-                    miner.promiseDays,
-                    servedDays
-                );
-            }
+            calendar.localSummarizeGeniusDay(_currentGeniusDay() - lastServedDay, msg.sender);
+            calendar.local10daySummary(1, msg.sender);
+            calendar.local100daySummary(1, msg.sender);
+            calendar.local1000daySummary(1, msg.sender);
+        }
 
-        } else if (_currentGeniusDay() >= miner.startDay + miner.promiseDays + 7) {
-            // miner is ending late (LEM)
-            penalties = _lateEndPenalties(
-                miner.principal,
+        uint256 rewards = GENIUS_PRECISION * miner.rewardShares *
+            calendar.minerTotalPps(miner.startDay, lastServedDay, miner.policy)
+            / (SHARE_PRECISION * SHARE_PRECISION);
+
+        // End Phase EM_02
+
+        // Start Phase EM_03
+
+        (
+            uint256 eemRewardFee,
+            uint256 eemPrincipalFee,
+            uint256 eemPenalty,
+            uint256 lemRewardFee,
+            uint256 lemPrincipalFee,
+            uint256 lemPenalty
+        ) = _endMinerPenalties(
+                miner,
+                servedDays,
+                currentGeniusDay,
+                rewards
+            );
+
+        // Start Phase EM_04
+
+        _manageEndMinerShares(
+            miner,
+            currentGeniusDay,
+            eemPenalty,
+            lemPenalty,
+            rewards
+        );
+
+        if (miner.debtIssueRate > 0) {
+            // Go to EM_05B Manage Collateral Payouts
+            _manageCollateralMinerPayouts(
+                miner,
+                owner,
+                miner.principal - lemPrincipalFee,
+                rewards - lemRewardFee,
+                minerIndex,
+                benevolence
+            );
+        } else {
+            // Go to EM_05A Manage Payouts
+            _manageMinerPayouts(
+                owner,
+                eemPrincipalFee,
+                lemPrincipalFee,
+                eemRewardFee,
+                lemRewardFee,
                 miner.policy,
-                _currentGeniusDay(),
-                promiseEndDay
+                miner.principal,
+                rewards,
+                benevolence
             );
         }
-
-        // manage system shares
-        if (miner.lemClaimDay == 0) {
-            uint256 payoutPenalties = _penaltyRedistribution(penalties / 1000);
-            minerPopulation[getMinerOrder(miner.principal)]--;
-
-
-        /** @notice penalties is 12 dec throughout this entire function  
-            @notice payoutPenalties is in 9 dec
-
-// MERGE comment: dunno if this matters.
-//        uint256 penaltiesPrecision = penalties;
-//        uint256 payoutPenalties = _penaltyRedistribution(penaltiesPrecision, miner.policy);
-//        if (miner.policy) advLockedSupply =  advLockedSupply - penaltiesPrecision;
-//        else basicLockedSupply = basicLockedSupply - penaltiesPrecision;
-//        calendar.increaseBurnedSupply(penaltiesPrecision);
-//        minerPopulation[getMinerOrder(miner.principal)]--;
-
-        } else {
-            if (miner.policy) {
-                calendar.decAdvShares(miner.rewardShares);
-            } else {
-                calendar.decBasicShares(miner.rewardShares);
-            }
-        }
+        emit EndMiner(owner, minerIndex, benevolence);
     }
-    */
 
     /**
      * based on reserveSupply.
@@ -371,47 +616,6 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
         return payout > 0 ? uint256(payout / 1000) : 0;
     }
 
-    // TODO: check math
-    /*
-    function _updateShareRate(uint256 payout, uint256 promiseDays)
-        internal
-        returns (uint256 shareRate)
-    {
-        // 10**18
-        uint256 innerMin = (PHI * 1000000000000000000) / (10 * PHI_PRECISION);
-        innerMin = payout > innerMin ? innerMin : payout;
-
-        // 10**18
-        innerMin = (payout * innerMin) / 1000000000000000000;
-
-        uint256 ciel = (promiseDays * (PHI_PRECISION + PHI_NPOW_3) - PHI_PRECISION) /
-            (1456);
-
-        ciel = ((ciel + PHI_PRECISION) - PHI_PRECISION) * PHI_PRECISION;
-
-        uint256 res = (ciel / PHI_PRECISION) + innerMin;
-
-        res = res > 4444 ? 4444 : res;
-
-        // 10**9
-        res = payout * res;
-
-        uint256 outterMin = (payout * PHI_POW_PHI) / PHI_PRECISION;
-
-        outterMin = res > outterMin ? outterMin : res;
-
-        uint256 newShareRate = payout + outterMin;
-
-        // TODO: calculate 2^72 and just put that here.  It'd be quicker to
-        // shift the bit 72 times to the left instead of this =X
-        if (newShareRate > (2**72) - 1) {
-            calendar.setShareRate((2**72) - 1);
-        } else if (newShareRate > shareRate) {
-            calendar.setShareRate(newShareRate);
-        }
-    }
-    */
-
     /** 
      * @notice minerPenaltyDelta must be passed in as 12 decimal precision
      * Penalty Multiplier = MAX(0, Penalty Counter - Penalty Delta) * φ^-5 + 1 
@@ -426,52 +630,7 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
         view
         returns (uint256)
     {
-        uint256 multiplier = _max(0, penaltyCounter - minerPenaltyDelta) * PHI_NPOW_5 / PHI_PRECISION + PENALTY_COUNTER_PRECISION;
-        return multiplier;
-    }
-
-    function _blackOutPeriod(uint256 penaltyMultilpier)
-        internal
-        pure
-        returns (uint256)
-    {
-        uint256 phiDiv10 = PHI_PRECISION / 10;
-
-        uint256 min = (penaltyMultilpier * PHI_PRECISION) / (PHI_POW_35 * 10);
-
-        min = PHI_NPOW_2 > min ? min : PHI_NPOW_2;
-
-        return phiDiv10 > min ? phiDiv10 : min;
-    }
-
-    function _calculateBasicPenalties(
-        uint256 rewards,
-        uint256 promiseDays,
-        uint256 daysServed
-    ) internal pure returns (uint256) {
-        uint256 min = (promiseDays * daysServed * rewards * PHI_PRECISION) /
-            PHI;
-
-        return rewards > min ? min : rewards;
-    }
-
-    function _calculateAdvancedPenalties(
-        uint256 penaltyMultplier,
-        uint256 promiseDays,
-        uint256 daysServed,
-        uint256 rewards
-    ) internal pure returns (uint256) {
-        return (penaltyMultplier * promiseDays * rewards * daysServed) / PHI;
-    }
-
-    function _blackOutDays(uint256 promiseDays, uint256 blackOutPeriod)
-        internal
-        pure
-        returns (uint256)
-    {
-        int256 max = int256((promiseDays * blackOutPeriod) / PHI_PRECISION) - 1;
-
-        return max > 0 ? uint256(max) : 0;
+        return _max(0, penaltyCounter - minerPenaltyDelta) * PHI_NPOW_5 / PHI_PRECISION + PENALTY_COUNTER_PRECISION;
     }
 
     function _penaltiesLem(
@@ -761,7 +920,13 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
         emit NewGeniusMiner(msg.sender, miner);
     }
 
-    function mintDebtMiner(address owner, uint256 principal, uint256 promiseDays, uint256 issueRate, address collateralToken) external {
+    function mintDebtMiner(
+        address owner,
+        uint256 principal,
+        uint256 promiseDays,
+        uint256 issueRate,
+        address collateralToken
+    ) external {
         require(msg.sender == stabilityPoolAddress, "Unauthorized");
 
         // NOTE: this requirement is performed in the Stability Pool
@@ -772,10 +937,7 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
 
         calendar.localSummarizeGeniusDay(0, owner);
 
-        uint256 rewardShares = _calculateRewardShares(
-            principal,
-            promiseDays
-        );
+        uint256 rewardShares = _calculateRewardShares(principal, promiseDays);
 
         uint256 start = _currentGeniusDay() + 1;
 
