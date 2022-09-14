@@ -329,26 +329,6 @@ contract Calendar {
         current10DayPeriod += iterCount;
     }
 
-    /**
-     * @param day - day to calculate basic payout for
-     */
-    function _calcDayBasicPayout(uint256 day, uint256 dailyIncentive)
-        internal
-        view
-        returns (uint256 dayBasicPayout)
-    {
-        GeniusDaySummaryStore memory daySummary = geniusDaySummaryStore[day];
-        
-        if (daySummary.basicShares == 0) {
-            dayBasicPayout = 0;
-        } else if (daySummary.advShares == 0) {
-            dayBasicPayout = daySummary.newInflation - dailyIncentive;
-        } else {
-            dayBasicPayout = (daySummary.newInflation - dailyIncentive) *
-                _min(PHI_NPOW_3, PHI_NPOW_3 * daySummary.basicShares / daySummary.advShares);
-        }
-    }
-
      /**
      * @dev compare two numbers and return smaller one.
      * @param a number a
@@ -357,26 +337,6 @@ contract Calendar {
      */
     function _min(uint256 a, uint256 b) internal pure returns (uint256) {
         return a < b ? a : b;
-    }
-
-    /**
-     * @param day day to calculate adv payout for
-     * @param basicPayout needed for calculating adv payouts
-     */
-    function _calcDayAdvPayout(uint256 day, uint256 basicPayout, uint256 dailyIncentive)
-        internal
-        view
-        returns (uint256 dayAdvPayout)
-    {
-        if (geniusDaySummaryStore[day].advShares == 0) {
-            dayAdvPayout = 0;
-        } else {
-            dayAdvPayout =
-                geniusDaySummaryStore[day].newInflation +
-                geniusDaySummaryStore[day].redistribution - 
-                dailyIncentive -
-                basicPayout;
-        }
     }
 
     /**
