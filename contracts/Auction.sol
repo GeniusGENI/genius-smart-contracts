@@ -87,9 +87,11 @@ contract GeniusAuctionHouse is ReentrancyGuard{
         address highestBidder;
         uint256 end;
         uint256 minerIndex;
+        uint256 totalBids;
     }
 
     event Bid(
+        uint256 bidNum,
         address indexed bidder,
         address indexed prevBidder,
         uint256 amount
@@ -148,7 +150,8 @@ contract GeniusAuctionHouse is ReentrancyGuard{
             highestBid: 0,
             highestBidder: address(0),
             end: 0,
-            minerIndex: minerIndex
+            minerIndex: minerIndex,
+            totalBids: 0
         });
 
         _auctionPool.push(auction);
@@ -202,10 +205,12 @@ contract GeniusAuctionHouse is ReentrancyGuard{
             ICalendar(calendar).increaseBurnedSupply(auction.firstBid);
             return;
         }
-        emit Bid(msg.sender, auction.highestBidder, bid);
         // auction: set highest bid and highest bidder as this functions bid parameter & msg.sender
         auction.highestBid = bid;
         auction.highestBidder = msg.sender;
+        auction.totalBids += 1;
+        emit Bid(auction.totalBids, msg.sender, auction.highestBidder, bid);
+
     }
 
     /**
@@ -322,7 +327,8 @@ contract GeniusAuctionHouse is ReentrancyGuard{
                 highestBid: 0,
                 highestBidder: address(0),
                 end: 0,
-                minerIndex: 0
+                minerIndex: 0,
+                totalBids: 0
             });
     }
 
