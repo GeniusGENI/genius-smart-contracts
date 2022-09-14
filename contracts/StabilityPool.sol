@@ -247,7 +247,7 @@ contract StabilityPool {
         // Step 3: adjust the Genius Deb Amount if ....
         uint256 newIssuedGenitos = geniusDebtAmount > localMaxTxDebt ? localMaxTxDebt : geniusDebtAmount;
         if (totalIssuedGenitos + newIssuedGenitos > localMaxSystemDebt) {
-            newIssuedGenitos = maxSystemDebt - totalIssuedGenitos;
+            newIssuedGenitos = localMaxSystemDebt - totalIssuedGenitos;
         }
         if (totalIssuedGenitos + newIssuedGenitos > MAX_ISSUED_GENITOS) {
             newIssuedGenitos = MAX_ISSUED_GENITOS - totalIssuedGenitos;
