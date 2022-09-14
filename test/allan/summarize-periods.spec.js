@@ -48,10 +48,10 @@ describe("genius.sol - summary tests", async () => {
         "geniusCalendarAddress : ",
         await genius.geniusCalendarAddress()
       );
-      let reservedSupply = await genius._reservedSupply();
+      let reserveSupply = await genius._reserveSupply();
 
-      console.log("reservedSupply : ", reservedSupply);
-      expect(reservedSupply).to.be.equal("240000000000000000000");
+      console.log("reserveSupply : ", reserveSupply);
+      expect(reserveSupply).to.be.equal("240000000000000000000");
     });
 
     it("summarizes for first 10 day period", async () => {
