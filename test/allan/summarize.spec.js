@@ -35,10 +35,10 @@ describe("genius.sol - summary tests", async () => {
     });
 
     it("Summarize w/ dummy data", async () => {
-      let reservedSupply = await genius._reservedSupply();
+      let reserveSupply = await genius._reserveSupply();
 
-      console.log("reservedSupply : ", reservedSupply);
-      expect(reservedSupply).to.be.equal("240000000000000000000");
+      console.log("reserveSupply : ", reserveSupply);
+      expect(reserveSupply).to.be.equal("240000000000000000000");
     });
 
     it("forwards time properly", async () => {
@@ -66,9 +66,9 @@ describe("genius.sol - summary tests", async () => {
 
       console.log("geniusDay after summarize: ", geniusDay);
 
-      reservedSupply = await genius._reservedSupply();
+      reserveSupply = await genius._reserveSupply();
 
-      console.log("reservedSupply after day 0: ", reservedSupply);
+      console.log("reserveSupply after day 0: ", reserveSupply);
 
       //2nd day forward
       await ethers.provider.send("evm_increaseTime", [86400]);
@@ -77,12 +77,12 @@ describe("genius.sol - summary tests", async () => {
       await genius._summarizeGeniusDay();
 
       shareRate = await genius.shareRate();
-      reservedSupply = await genius._reservedSupply();
+      reserveSupply = await genius._reserveSupply();
       geniusDay = await genius.geniusDay();
       let burnedSupply = await genius.burnedSupply();
 
       console.log("shareRate after day 1 :", shareRate);
-      console.log("reservedSupply after day 1: ", reservedSupply);
+      console.log("reserveSupply after day 1: ", reserveSupply);
       console.log("_burnedSupply after day 1: ", burnedSupply);
       console.log("geniusDay after day 1 : ", geniusDay);
     }),
@@ -129,9 +129,9 @@ describe("genius.sol - summary tests", async () => {
 
         geniusDay = await genius.getCurrentGeniusDay();
         geniusDay = await genius.geniusDay();
-        reservedSupply = await genius._reservedSupply();
+        reserveSupply = await genius._reserveSupply();
 
-        console.log("reservedSupply() : ", reservedSupply);
+        console.log("reserveSupply() : ", reserveSupply);
         console.log("genius day after 8 day forward: ", geniusDay);
         console.log("geniusDay(global) after 8 day forward: ", geniusDay);
 
