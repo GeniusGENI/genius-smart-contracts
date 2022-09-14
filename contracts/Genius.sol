@@ -233,7 +233,7 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
                 uint256 phi_0_1 = PHI_PRECISION / 10;
                 uint256 min = _min(
                     PHI_NPOW_2,
-                    phi_0_1 * penaltyMultiplier * PHI_PRECISION / PHI_POW_35
+                    phi_0_1 * penaltyMultiplier * PHI_PRECISION / PHI_POW_35 / PENALTY_COUNTER_PRECISION
                 );
                 uint256 blackoutPeriod = _max(phi_0_1, min);
                 uint256 blackoutDays = _max(0, miner.promiseDays * blackoutPeriod / PHI_PRECISION - 1);
@@ -270,21 +270,14 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
     )
         internal
         returns (
-            uint256,
-            uint256,
-            uint256,
-            uint256,
-            uint256,
-            uint256
+            uint256 eemRewardFee,
+            uint256 eemPrincipalFee,
+            uint256 eemPenalty,
+            uint256 lemRewardFee,
+            uint256 lemPrincipalFee,
+            uint256 lemPenalty
         )
     {
-        uint256 eemRewardFee;
-        uint256 eemPrincipalFee;
-        uint256 eemPenalty;
-        uint256 lemRewardFee;
-        uint256 lemPrincipalFee;
-        uint256 lemPenalty;
-
         if (servedDays < miner.promiseDays) {
             _increasePenaltyCounter(miner.principal);
 
@@ -303,10 +296,7 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
             } else {
                 eemRewardFee = _min(
                     rewards,
-                    (miner.promiseDays *
-                        PHI_NPOW_1 *
-                        servedDays *
-                        rewards) / PHI_PRECISION
+                    miner.promiseDays * PHI_NPOW_1 * rewards / servedDays / PHI_PRECISION
                 );
                 // eemRewardFee = EEM Penalty
                 eemPenalty = eemRewardFee;
@@ -318,17 +308,17 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
             uint256 lateDayCount = currentGeniusDay - firstLateDay;
             uint256 lemDailyFee;
             if (lateDayCount > 0) {
-                uint256 phi = miner.policy ? PHI_POW_2 : PHI;
+                uint256 phiPolicy = miner.policy ? PHI_POW_2 : PHI;
                 lemDailyFee = _min(
                     miner.principal + rewards,
-                    _ceiling((miner.principal + rewards) * phi / 7 / 100, PHI_PRECISION) / PHI_PRECISION
+                    _ceiling((miner.principal + rewards) * phiPolicy / 7 / 100, PHI_PRECISION) / PHI_PRECISION
                 );
 
                 uint256 lemClaimed;
                 if (miner.lemClaimDay > 0) {
                     uint256 lemClaimDailyFee = _min(
                         miner.principal,
-                        _ceiling(miner.principal * phi / 7 / 100, PHI_PRECISION) / PHI_PRECISION
+                        _ceiling(miner.principal * phiPolicy / 7 / 100, PHI_PRECISION) / PHI_PRECISION
                     );
                     lemClaimed = _max(
                         0,
@@ -341,7 +331,7 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
                     lemClaimed = 0;
                 }
 
-                lemPenalty = _max(0, _min(miner.principal + rewards,lateDayCount * lemDailyFee) - lemClaimed);
+                lemPenalty = _max(0, _min(miner.principal + rewards, lateDayCount * lemDailyFee) - lemClaimed);
                 lemPrincipalFee = _min(miner.principal, lemClaimed + lemPenalty);
                 lemRewardFee = _max(0, _min(rewards, lemClaimed + lemPenalty - miner.principal));
             }
@@ -367,8 +357,7 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
         uint256 promiseEndDay,
         uint256 eemPenalty
     ) internal view returns (uint256) {
-        uint256 d = curGenDay < promiseEndDay ? eemPenalty : 0;
-        return principal + rewards - d;
+        return principal + rewards - (curGenDay < promiseEndDay ? eemPenalty : 0);
     }
 
     function _manageEndMinerShares(
@@ -572,10 +561,11 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
                 lemRewardFee,
                 miner.policy,
                 miner.principal,
-                miner.rewardShares,
+                rewards,
                 benevolence
             );
         }
+        emit EndMiner(owner, minerIndex, benevolence);
     }
 
     /**

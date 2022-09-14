@@ -269,5 +269,6 @@ contract Utilities {
         uint256 executorReward
     );
     event MintSummaryRecord(MintSummary mintSummary, uint256 bonusLostForever);
+    event EndMiner(address owner, uint256 minerIndex, bool benevolence);
 
 }
