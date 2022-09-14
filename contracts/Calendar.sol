@@ -175,7 +175,7 @@ contract Calendar {
                 localGeniusDay++; // we increment this instead of global to save gas
             }
             genius.mintSummaryReward(_summarizer, SUMMARY_REWARD * iterCount);
-            setShareRate(shareRate + shareRateInc); // now we store everything
+            _setShareRate(shareRate + shareRateInc); // now we store everything
             burnedSupply = localBurnedSupply;
             geniusDay += iterCount;
             return currentGeniusDay;
@@ -675,12 +675,6 @@ contract Calendar {
             }
         }
     }
-
-    //@TODO do we need this?
-    function setShareRate(uint256 _shareRate) public {
-        _setShareRate(_shareRate);
-    }
-
 
     function minerTotalPps(uint256 startDay, uint256 lastServedDay, bool minerPolicy) public view returns(uint256) {
         return _minerTotalPps(startDay, lastServedDay, minerPolicy);
