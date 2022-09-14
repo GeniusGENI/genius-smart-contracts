@@ -284,7 +284,7 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
             if (miner.policy) {
                 uint256 penaltyMultiplier = _penaltyMultiplier(miner.penaltyDelta);
                 //EEM Penalty = MIN(Principal + Rewards, Penalty Multiplier * Promise Days / φ / Served Days * Rewards)
-                eemPenalty = _min(miner.principal + rewards, (penaltyMultiplier * miner.promiseDays * PHI_NPOW_1 * rewards) / servedDays / PHI_PRECISION);
+                eemPenalty = _min(miner.principal + rewards, (penaltyMultiplier * miner.promiseDays * PHI_NPOW_1 * rewards) / servedDays / PHI_PRECISION / PENALTY_COUNTER_PRECISION);
                 eemPrincipalFee = _min(miner.principal, eemPenalty);
                 eemRewardFee = _max(
                     0,
@@ -385,22 +385,23 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
 
         if (neemPayout >= miner.principal) {
             // calculate new Share Rate
-            uint256 newShareRate = (neemPayout +
-                _min(
-                    neemPayout * PHI_POW_PHI,
-                    (neemPayout *
-                        _min(
-                            4444,
-                            _ceiling(
-                                miner.promiseDays *
-                                    (PHI_PRECISION + PHI_NPOW_3),
-                                PHI_PRECISION
-                            ) - PHI_PRECISION
-                        )) /
-                        1456 /
-                        PHI_PRECISION
-                ) +
-                (neemPayout * _min(neemPayout, PHI * 10**17)) / 10**18) / miner.rewardShares;
+            uint256 newShareRate = (neemPayout * PHI_PRECISION +
+            _min(
+                neemPayout * PHI_POW_PHI,
+                (neemPayout *
+                    _min(
+                        4444 * PHI_PRECISION,
+                        _ceiling(
+                            miner.promiseDays *
+                                (PHI_PRECISION + PHI_NPOW_3),
+                            PHI_PRECISION
+                        ) - PHI_PRECISION
+                    )) /
+                    1456
+            ) +
+            neemPayout * _min(neemPayout * PHI_PRECISION, PHI * 10**17) / 10**18) /
+            miner.rewardShares /
+            PHI_PRECISION;
             calendar.setShareRate(newShareRate);
         }
     }
