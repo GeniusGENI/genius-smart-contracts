@@ -481,10 +481,11 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
         Miner memory miner = minerStore[owner][minerIndex];
        uint256 currentGeniusDay = _currentGeniusDay();
        uint256 servedDays = (
-           currentGeniusDay < (miner.startDay + miner.promiseDays)
-               ? currentGeniusDay
-               : (miner.startDay + miner.promiseDays)
-       ) - miner.startDay;
+                            currentGeniusDay < (miner.startDay + miner.promiseDays)
+                                ? currentGeniusDay
+                                : (miner.startDay + miner.promiseDays)
+                            ) - miner.startDay;
+                            
        // Start Phase EM_03
 
        (
@@ -527,16 +528,21 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
                 
         } else {
             // Go to EM_05A Manage Payouts
-            // _manageMinerPayouts(
-            //     miner,
-            //     owner,
-            //     eemPrincipalFee,
-            //     lemPrincipalFee,
-            //     eemRewardFee,
-            //     lemRewardFee,
-            //     rewards,
-            //     benevolence
-            // );
+            address localOwner = owner;
+            uint256 localRewards = rewards;
+            bool localBenevolence = benevolence;
+            Miner memory localMiner = miner;
+
+            _manageMinerPayouts(
+                localMiner,
+                localOwner,
+                eemPrincipalFee,
+                lemPrincipalFee,
+                eemRewardFee,
+                lemRewardFee,
+                localRewards,
+                localBenevolence
+            );
         }
     }
 
