@@ -579,50 +579,50 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
         uint256 minerIndex,
         bool benevolence
     ) public {
-       Miner memory miner = minerStore[owner][minerIndex];
+        Miner memory miner = minerStore[owner][minerIndex];
 
-       uint256 currentGeniusDay = _currentGeniusDay();
-       uint256 servedDays = (
-           currentGeniusDay < (miner.startDay + miner.promiseDays)
-               ? currentGeniusDay
-               : (miner.startDay + miner.promiseDays)
-       ) - miner.startDay;
+        uint256 currentGeniusDay = _currentGeniusDay();
+        uint256 servedDays = (
+            currentGeniusDay < (miner.startDay + miner.promiseDays)
+                ? currentGeniusDay
+                : (miner.startDay + miner.promiseDays)
+        ) - miner.startDay;
 
-       _checkEndMinerRequirements(
-           miner,
-           owner,
-           minerIndex,
-           currentGeniusDay,
-           servedDays
-       );
+        _checkEndMinerRequirements(
+            miner,
+            owner,
+            minerIndex,
+            currentGeniusDay,
+            servedDays
+        );
 
-       // Start Phase EM_02 Summarize Served Days
-       //uint256 lastServedDay = miner.startDay + servedDays - 1;
-       uint256 lastSummarizedDay = calendar.getGeniusDay() - 1;
+        // Start Phase EM_02 Summarize Served Days
+        //uint256 lastServedDay = miner.startDay + servedDays - 1;
+        uint256 lastSummarizedDay = calendar.getGeniusDay() - 1;
 
-       //if (lastServedDay > lastSummarizedDay) {
-       if ((miner.startDay + servedDays - 1) > lastSummarizedDay) {
-           //calendar.localSummarizeGeniusDay(lastServedDay - lastSummarizedDay, msg.sender);
-           calendar.localSummarizeGeniusDay((miner.startDay + servedDays - 1) - lastSummarizedDay, msg.sender);
-       }
+        //if (lastServedDay > lastSummarizedDay) {
+        if ((miner.startDay + servedDays - 1) > lastSummarizedDay) {
+            //calendar.localSummarizeGeniusDay(lastServedDay - lastSummarizedDay, msg.sender);
+            calendar.localSummarizeGeniusDay((miner.startDay + servedDays - 1) - lastSummarizedDay, msg.sender);
+        }
 
-       if (servedDays < miner.promiseDays) {
-           //calendar.localSummarizeGeniusDay(_currentGeniusDay() - lastServedDay, msg.sender);
-           calendar.localSummarizeGeniusDay(_currentGeniusDay() - (miner.startDay + servedDays - 1), msg.sender);
-           calendar.local10daySummary(1, msg.sender);
-           calendar.local100daySummary(1, msg.sender);
-           calendar.local1000daySummary(1, msg.sender);
-       }
+        if (servedDays < miner.promiseDays) {
+            //calendar.localSummarizeGeniusDay(_currentGeniusDay() - lastServedDay, msg.sender);
+            calendar.localSummarizeGeniusDay(_currentGeniusDay() - (miner.startDay + servedDays - 1), msg.sender);
+            calendar.local10daySummary(1, msg.sender);
+            calendar.local100daySummary(1, msg.sender);
+            calendar.local1000daySummary(1, msg.sender);
+        }
 
-       uint256 rewards = GENIUS_PRECISION * miner.rewardShares *
-           //calendar.minerTotalPps(miner.startDay, lastServedDay, miner.policy)
-           calendar.minerTotalPps(miner.startDay, (miner.startDay + servedDays - 1), miner.policy)
-           / (SHARE_PRECISION * SHARE_PRECISION);
+        uint256 rewards = GENIUS_PRECISION * miner.rewardShares *
+            //calendar.minerTotalPps(miner.startDay, lastServedDay, miner.policy)
+            calendar.minerTotalPps(miner.startDay, (miner.startDay + servedDays - 1), miner.policy)
+            / (SHARE_PRECISION * SHARE_PRECISION);
 
-       // End Phase EM_02
-        _endMinerDeep(owner, minerIndex, rewards, benevolence);
+        // End Phase EM_02
+         _endMinerDeep(owner, minerIndex, rewards, benevolence);
 
-       emit EndMiner(owner, minerIndex, benevolence);
+        emit EndMiner(owner, minerIndex, benevolence);
     }
 
     /**
