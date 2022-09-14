@@ -394,19 +394,19 @@ contract StabilityPool {
         }
     }
 
-    function _maxSystemDebt(uint256 _reserveSupply) internal pure returns(uint256) {
+    function _maxSystemDebt(uint256 _reserveSupply) internal view returns(uint256) {
         return (_reserveSupply - totalIssuedGenitos) * PHI_NPOW_3 / PHI_PRECISION;
     }
 
-    function maxSystemDebt(uint256 _reserveSupply) external pure returns (uint256) {
+    function maxSystemDebt(uint256 _reserveSupply) external view returns (uint256) {
         return _maxSystemDebt(_reserveSupply);
     }
 
-    function _maxTxDebt(uint256 _reserveSupply) internal pure returns(uint256) {
+    function _maxTxDebt(uint256 _reserveSupply) internal view returns(uint256) {
         return (_reserveSupply - totalIssuedGenitos) * PHI_NPOW_2 / (100 * PHI_PRECISION);
     }
 
-    function maxTxDebt(uint256 _reserveSupply) external pure returns(uint256) {
+    function maxTxDebt(uint256 _reserveSupply) external view returns(uint256) {
         return _maxTxDebt(_reserveSupply);
     }
 }
