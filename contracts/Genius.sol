@@ -659,19 +659,6 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
         return minerPopulation[_order];
     }
 
-    /** @notice genius precision */
-    function _endMinerPayout(
-        uint256 principal,
-        uint256 rewardShares,
-        uint256 penalties
-    ) internal pure returns (uint256) {
-        int256 payout = int256(principal * 1000) +
-            int256(rewardShares) -
-            int256(penalties);
-
-        return payout > 0 ? uint256(payout / 1000) : 0;
-    }
-
     /** 
      * @notice minerPenaltyDelta must be passed in as 12 decimal precision
      * Penalty Multiplier = MAX(0, Penalty Counter - Penalty Delta) * φ^-5 + 1 
@@ -686,7 +673,11 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
         view
         returns (uint256)
     {
-        return _max(0, penaltyCounter - minerPenaltyDelta) * PHI_NPOW_5 / PHI_PRECISION + PENALTY_COUNTER_PRECISION;
+        return _max(
+            0,
+            penaltyCounter - minerPenaltyDelta
+        ) * PHI_NPOW_5
+            / PHI_PRECISION + PENALTY_COUNTER_PRECISION;
     }
 
     function _penaltiesLem(
