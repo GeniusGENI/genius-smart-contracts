@@ -13,6 +13,8 @@ interface IGenius is IERC20 {
 
     function decreasePenaltyCounter() external;
 
+    function _reservedSupply() external view returns (uint256);
+
     function dailyPenalties() external view returns (uint256);
 }
 
@@ -144,8 +146,8 @@ contract Calendar {
                         summaryReward = SUMMARY_REWARD;
                     }
 
-                    uint256 newInflation = (((genius.totalSupply() +
-                        localBurnedSupply) * GENIUS_RATIO) / PHI_PRECISION);
+                    uint256 newInflation = genius._reservedSupply() * GENIUS_RATIO / PHI_PRECISION;
+
                     localBurnedSupply += newInflation;
 
                     uint256 dailyPenalties = genius.dailyPenalties();
@@ -266,6 +268,7 @@ contract Calendar {
         ) {
             startDay = i * 10;
             for (uint256 j = startDay; j < (startDay + 10); j++) {
+                GeniusDaySummaryStore memory daySummary = geniusDaySummaryStore[j];
                 uint dailyIncentive;
                 if (j % 1000 == 0) {
                     dailyIncentive = SUMMARY_REWARD * 4;
@@ -276,21 +279,39 @@ contract Calendar {
                 } else {
                     dailyIncentive = SUMMARY_REWARD;
                 }
-                dayBasicPayout = _calcDayBasicPayout(j, dailyIncentive);
-                dayAdvPayout = _calcDayAdvPayout(j, dayBasicPayout, dailyIncentive);
+
+                if (daySummary.basicShares == 0) {
+                    dayBasicPayout = 0;
+                } else if (daySummary.advShares == 0) {
+                    dayBasicPayout = daySummary.newInflation - dailyIncentive;
+                } else {
+                    dayBasicPayout = (daySummary.newInflation - dailyIncentive) *
+                        _min(PHI_NPOW_3, PHI_NPOW_3 * daySummary.basicShares / daySummary.advShares);
+                }
+
+                if (daySummary.advShares == 0) {
+                    dayAdvPayout = 0;
+                } else {
+                  dayAdvPayout =
+                      daySummary.newInflation +
+                      daySummary.redistribution - 
+                      dailyIncentive -
+                      dayBasicPayout;
+                }
+
                 if (dayBasicPayout == 0) {
                     dayBasicPayPerShare = 0;
                 } else {
                     dayBasicPayPerShare =
                         (dayBasicPayout * SHARE_PRECISION) /
-                        geniusDaySummaryStore[j].basicShares;
+                        daySummary.basicShares;
                 }
                 if (dayAdvPayout == 0) {
                     dayAdvPayPerShare = 0;
                 } else {
                     dayAdvPayPerShare =
                         (dayAdvPayout * SHARE_PRECISION) /
-                        geniusDaySummaryStore[j].advShares;
+                        daySummary.advShares;
                 }
 
                 totalBasicPayPerShare += dayBasicPayPerShare;
@@ -617,22 +638,6 @@ contract Calendar {
         return burnedSupply;
     }
 
-    function calcDayBasicPayout(uint256 _geniusDay)
-        public
-        view
-        returns (uint256)
-    {
-        return _calcDayBasicPayout(_geniusDay);
-    }
-
-    function calcDayAdvPayout(uint256 _geniusDay, uint256 _basicPayout)
-        public
-        view
-        returns (uint256)
-    {
-        return _calcDayAdvPayout(_geniusDay, _basicPayout);
-    }
-
     function decAdvShares(uint256 _amount) external {
         require(msg.sender == address(genius), "UNAUTHORIZED");
         advShares -= _amount;
@@ -789,8 +794,36 @@ contract Calendar {
         }
 
         // advanced
-        uint256 dayBasicPayout = calcDayBasicPayout(iDay);
-        uint256 dayAdvPayout = calcDayAdvPayout(iDay, dayBasicPayout);
+        uint dailyIncentive;
+        if (iDay % 1000 == 0) {
+            dailyIncentive = SUMMARY_REWARD * 4;
+        } else if (iDay % 100 == 0) {
+            dailyIncentive = SUMMARY_REWARD * 3;
+        } else if (iDay % 10 == 0) {
+            dailyIncentive = SUMMARY_REWARD * 2;
+        } else {
+            dailyIncentive = SUMMARY_REWARD;
+        }
+        GeniusDaySummaryStore memory daySummary = geniusDaySummaryStore[iDay];
+        uint256 dayBasicPayout;
+        if (daySummary.basicShares == 0) {
+            dayBasicPayout = 0;
+        } else if (daySummary.advShares == 0) {
+            dayBasicPayout = daySummary.newInflation - dailyIncentive;
+        } else {
+            dayBasicPayout = (daySummary.newInflation - dailyIncentive) *
+                _min(PHI_NPOW_3, PHI_NPOW_3 * daySummary.basicShares / daySummary.advShares);
+        }
+        uint256 dayAdvPayout;
+        if (daySummary.advShares == 0) {
+            dayAdvPayout = 0;
+        } else {
+            dayAdvPayout =
+                daySummary.newInflation +
+                daySummary.redistribution - 
+                dailyIncentive -
+                dayBasicPayout;
+            }
 
         return (dayAdvPayout * SHARE_PRECISION) / summary.advShares;
     }
