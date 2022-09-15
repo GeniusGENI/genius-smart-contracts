@@ -26,6 +26,7 @@ interface IGenius {
     function getCurrentGeniusDay() external returns (uint256);
 
     function deltaPenaltyCounter(uint256 principal) external returns (uint256);
+    function decreaseAdvLockedSupply(uint _amount) external;
 }
 
 interface IMiner {
@@ -339,7 +340,7 @@ contract StabilityPool {
 
         minerSettlementAmount = _genitosRequiredToClear(colToken, principalAvailable);
 
-        uint256 settleRate = miner.debtIssueRate <= _settlementRate(colToken) ? miner.debtIssueRate : _settlementRate(colToken);
+        uint256 settleRate = miner.debtIssueRate >= _settlementRate(colToken) ? _settlementRate(colToken) : miner.debtIssueRate;
 
         // Collateral Unlocked = Miner Settlement Amount * Settlement Rate
         uint256 colUnlocked = minerSettlementAmount * settleRate;
@@ -362,21 +363,21 @@ contract StabilityPool {
         col.clearedGenitos += miner.principal;
         totalClearedGenitos += miner.principal;
 
-        /* ATTENTION ROBERT
-            if (
-                col.issuedGenitos == 0 &&
-                col.issuedGenitos == col.settledGenitos &&
-                col.issuedGenitos == col.clearedGenitos
-            ) {
-                // reset
-                col.issuedGenitos = 0;
-                col.clearedGenitos = 0;
-                col.settledGenitos = 0;
-                issuedGenitosTracker++;
-            }
-        */
-
+        if (
+            col.issuedGenitos == 0 &&
+            col.issuedGenitos == col.settledGenitos &&
+            col.issuedGenitos == col.clearedGenitos
+        ) {
+            // reset
+            col.issuedGenitos = 0;
+            col.clearedGenitos = 0;
+            col.settledGenitos = 0;
+            issuedGenitosTracker++;
+        }
+        
+        IERC20(colToken).safeTransfer(oaGrantor, poolFee);
         IERC20(colToken).safeTransfer(owner, colUnlocked - poolFee);
+        geni.decreaseAdvLockedSupply(minerSettlementAmount);
     }
 
     function getMinerColAddress(address owner, uint256 minerIndex) external view returns (address) {

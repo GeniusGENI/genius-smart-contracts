@@ -541,6 +541,7 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
 
         if (miner.debtIssueRate > 0) {
             // Go to EM_05B Manage Collateral Payouts
+            require(owner == msg.sender, "invalid owner");
             address localOwner = owner;
             uint256 localRewards = rewards;
             bool localBenevolence = benevolence;
@@ -1396,5 +1397,10 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
     function decreasePenaltyCounter() external {
         require(msg.sender == calendarAddress, "UNAUTHORIZED");
         penaltyCounter = (penaltyCounter * PHI_NPOW_1) / PHI_PRECISION;
+    }
+
+    function decreaseAdvLockedSupply(uint _amount) external {
+        require(msg.sender == stabilityPoolAddress, "UNAUTHORIZED");
+        advLockedSupply -= _amount;
     }
 }
