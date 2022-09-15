@@ -119,7 +119,6 @@ contract StabilityPool {
 
     struct Collateral {
         uint256 lastIssuance;
-        uint256 dec;
         uint256 issuedGenitos;
         uint256 settledGenitos;
         uint256 clearedGenitos;
@@ -137,9 +136,9 @@ contract StabilityPool {
 
     /** @notice OA functions */
 
-    function setOaGrantor(address grantor) external {
+    function setOaGrantor(address grantorAddress) external {
         require(msg.sender == geniusContractAddress, "Unauthorized");
-        oaGrantor = grantor;
+        oaGrantor = grantorAddress;
     }
 
     function endCollateral(address collateralToken) external {
@@ -160,14 +159,12 @@ contract StabilityPool {
 
     function beginCollateral(
         address collateralToken,
-        uint256 initRate,
-        uint256 decimals
+        uint256 initRate
     ) external {
         require(msg.sender == oaGrantor, "Unauthorized");
         require(!activeCollaterals[collateralToken], "Active");
 
         collateral[collateralToken] = Collateral({
-            dec: decimals,
             lastIssuance: block.timestamp,
             issuedGenitos: 0,
             settledGenitos: 0,
@@ -226,9 +223,8 @@ contract StabilityPool {
         address collateralToken,
         uint256 collateralAmount,
         uint256 promiseDays
-    ) external {
+    ) external returns(uint256){
         uint256 rSupply = geni.reserveSupply();
-        uint256 localMaxTxDebt = _maxTxDebt(rSupply);
         uint256 localMaxSystemDebt = _maxSystemDebt(rSupply);
      
         require(activeCollaterals[collateralToken], "Inactive");
@@ -245,7 +241,7 @@ contract StabilityPool {
         uint256 geniusDebtAmount = collateralAmount * GENIUS_PRECISION / rate;
 
         // Step 3: adjust the Genius Deb Amount if ....
-        uint256 newIssuedGenitos = geniusDebtAmount > localMaxTxDebt ? localMaxTxDebt : geniusDebtAmount;
+        uint256 newIssuedGenitos = geniusDebtAmount > _maxTxDebt(rSupply) ? _maxTxDebt(rSupply) : geniusDebtAmount;
         if (totalIssuedGenitos + newIssuedGenitos > localMaxSystemDebt) {
             newIssuedGenitos = localMaxSystemDebt - totalIssuedGenitos;
         }
@@ -275,6 +271,7 @@ contract StabilityPool {
 
         geni.mintDebtMiner(msg.sender, newIssuedGenitos, promiseDays, rate, collateralToken);
         IERC20(collateralToken).safeTransferFrom(msg.sender, address(this), collateralAmount);
+        return newIssuedGenitos;
     }
 
     function newMinerCollateralToken(address owner, address token, uint256 minerIndex) external {
@@ -284,9 +281,10 @@ contract StabilityPool {
     }
 
     // TODO verify math
-    function settleGeniusDebt(address colToken, address owner, uint256 settleAmount, uint256 settleFeeDays) 
+    function settleGeniusDebt(address colToken, uint256 settleAmount, uint256 settleFeeDays) 
         external returns (uint256 minerSettlementAmount)
     {
+        require(settleFeeDays <= 4445, "Too many settlement fee days");
         // REQUIRE: Unsettled Genius debt (for this Collateral) is >= 0.
         Collateral storage col = collateral[colToken];
         // for an initialized collateral, lastIssuance will always be greater than zero.
@@ -306,8 +304,8 @@ contract StabilityPool {
 
         totalSettledGenitos += minerSettlementAmount;
         col.settledGenitos += minerSettlementAmount;
-        IERC20(address(geni)).safeTransfer(owner, minerSettlementAmount);
-        IERC20(colToken).safeTransfer(owner, colUnlocked - poolFee);
+        IERC20(address(geni)).safeTransfer(msg.sender, minerSettlementAmount);
+        IERC20(colToken).safeTransfer(msg.sender, colUnlocked - poolFee);
 
         return minerSettlementAmount;
 
