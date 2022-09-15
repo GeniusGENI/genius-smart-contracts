@@ -24,19 +24,21 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
         return GENIUS_DECIMALS;
     }
 
-    function changeOaBeneficiary(address _oaBeneficiary) external {
-        require(msg.sender == oaGrantor, "Unathorized");
-        oaBeneficiary = _oaBeneficiary;
+    //@TODO UNCOMMENT THIS ONCE CONTRACT SIZE IS ADDRESSED
+    // function changeOaBeneficiary(address _oaBeneficiary) external {
+    //     require(msg.sender == oaGrantor, "Unathorized");
+    //     oaBeneficiary = _oaBeneficiary;
 
-        stabilityPoolContract.setOaBeneficiary(_oaBeneficiary);
-    }
+    //     stabilityPoolContract.setOaBeneficiary(_oaBeneficiary);
+    // }
 
-    function changeOaGrantor(address oaBeneficiaryPrivileged) external {
-        require(msg.sender == oaGrantor, "Unathorized");
-        oaGrantor = oaBeneficiaryPrivileged;
+    //@TODO UNCOMMENT THIS ONCE CONTRACT SIZE IS ADDRESSED
+    // function changeOaGrantor(address oaBeneficiaryPrivileged) external {
+    //     require(msg.sender == oaGrantor, "Unathorized");
+    //     oaGrantor = oaBeneficiaryPrivileged;
 
-        stabilityPoolContract.setOaGrantor(oaBeneficiaryPrivileged);
-    }
+    //     stabilityPoolContract.setOaGrantor(oaBeneficiaryPrivileged);
+    // }
 
     /**
      * @notice public facing, shielded. Only OA can set the auction.
@@ -194,21 +196,22 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
         _burn(owner, amount);
     }
 
+    //@TODO UNCOMMENT THIS ONCE CONTRACT SIZE IS FIXED
     //TODO FIX usage of miner ID
-    function proofOfBenevolence(uint256 tokenAmount, uint256 minerId) public {
-        if (tokenAmount > 0) {
-            require(
-                balanceOf(msg.sender) >= tokenAmount,
-                "e:insufficientbalance"
-            );
-            _burn(msg.sender, tokenAmount);
-            calendar.increaseBurnedSupply(tokenAmount);
-        } else {
-            //endMiner(msg.sender, minerId, true);
-        }
-    }
+    // function proofOfBenevolence(uint256 tokenAmount, uint256 minerId) public {
+    //     if (tokenAmount > 0) {
+    //         require(
+    //             balanceOf(msg.sender) >= tokenAmount,
+    //             "e:insufficientbalance"
+    //         );
+    //         _burn(msg.sender, tokenAmount);
+    //         calendar.increaseBurnedSupply(tokenAmount);
+    //     } else {
+    //         //endMiner(msg.sender, minerId, true);
+    //     }
+    // }
 
-    /** This funciton checks all miner config requirements, enforces calendar rules, and baisc miner blackout days */
+    /** This function checks all miner config requirements, enforces calendar rules, and basic miner blackout days */
     function _checkEndMinerRequirements(
         Miner memory miner,
         address owner,
@@ -707,17 +710,18 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
         return (penalties / 1000) - (lateDays * min);
     }
 
-    function proofOfExodus() public {
-        uint256 balance = balanceOf(msg.sender);
-        if (balance > 0) {
-            _burn(msg.sender, balance);
-            calendar.increaseBurnedSupply(balance);
-        }
+    //@TODO UNCOMMENT THIS ONCE CONTRACT SIZE IS FIXED
+    // function proofOfExodus() public {
+    //     uint256 balance = balanceOf(msg.sender);
+    //     if (balance > 0) {
+    //         _burn(msg.sender, balance);
+    //         calendar.increaseBurnedSupply(balance);
+    //     }
 
-        for (uint256 i = 0; i < minerStore[msg.sender].length; i++) {
-            minerStore[msg.sender][i].exodus = true;
-        }
-    }
+    //     for (uint256 i = 0; i < minerStore[msg.sender].length; i++) {
+    //         minerStore[msg.sender][i].exodus = true;
+    //     }
+    // }
 
     /**
      * @return rewardShares (geniusPrincipal + PromiseDaysBonus(_geniPrincipal, _promiseDays) + geniusSizeBonus(_geniPrincipal)) / shareRate
@@ -842,7 +846,7 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
 
     function claimLostMintBonus() external {
         require(msg.sender == oaGrantor, "Unauthorized");
-        require(_currentGeniusDay() > 33, "Too Soon");
+        require(_currentGeniusDay() > 31, "Too Soon");
         _mint(oaBeneficiary, oaLegacyGeniusMintableBalance);
     }
 
@@ -910,16 +914,6 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
         return minerStore[owner];
     }
 
-    /**
-     * @notice public facing - returns a miner by index
-     */
-    function getGeniusMiner(address owner, uint256 index)
-        external
-        view
-        returns (Miner memory)
-    {
-        return minerStore[owner][index];
-    }
 
     /**
         @dev creates a new genius miner with legacy tokens
@@ -1180,32 +1174,6 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
             }
             minerStore[minerAddress][minerId].ended = true;
         }
-    }
-
-    /** @notice PUBLIC
-        @return currentDay human readable
-        @return lastSummarizedDay
-     */
-    function geniusDaysSnapshot() external view returns (uint256, uint256) {
-        return (_currentGeniusDay() + 1, calendar.getGeniusDay() - 1);
-    }
-
-    /** @notice PUBLIC
-        @return totalSupply
-        @return burnedSupply
-     */
-    function supplySnapshot() external view returns (uint256, uint256) {
-        return (totalSupply(), calendar.getBurnedSupply());
-    }
-
-    function removeMinerFromAuctionPool(address minerAddress, uint256 minerId)
-        public
-    {}
-
-    /** @notice DESTROY FOR PRODUCTION */
-    // TODO DESTROY FOR PRODUCTION
-    function switchRoot() external {
-        MERKLE_ROOT = MERKLE_TEST_ROOT;
     }
 
     /*****************************************
