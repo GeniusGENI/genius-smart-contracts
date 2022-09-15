@@ -208,7 +208,7 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
         }
     }
 
-    /** This funciton checks all miner config requirements, enforces calendar rules, and baisc miner blackout days */
+    /** This function checks all miner config requirements, enforces calendar rules, and basic miner blackout days */
     function _checkEndMinerRequirements(
         Miner memory miner,
         address owner,
@@ -841,7 +841,7 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
 
     function claimLostMintBonus() external {
         require(msg.sender == oaGrantor, "Unauthorized");
-        require(_currentGeniusDay() > 33, "Too Soon");
+        require(_currentGeniusDay() > 31, "Too Soon");
         _mint(oaBeneficiary, oaLegacyGeniusMintableBalance);
     }
 
