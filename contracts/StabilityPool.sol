@@ -300,12 +300,12 @@ contract StabilityPool {
         // Settlement Fee = Settlement Fee Days <= 359 ? φ^1.275 / 100 : φ^1.275 * FLOOR(Settlement Fee Days / 180, 1) / 100
         uint256 settleFee = settleFeeDays <= 359 ? PHI_POW_1_275 / 100 : PHI_POW_1_275 * (settleFeeDays / 180) / 100;
 
-        uint256 poolFee = colUnlocked * settleFee / PHI_PRECISION;
+        uint256 remainsInPool = colUnlocked * settleFee / PHI_PRECISION;
 
         totalSettledGenitos += minerSettlementAmount;
         col.settledGenitos += minerSettlementAmount;
         IERC20(address(geni)).safeTransfer(msg.sender, minerSettlementAmount);
-        IERC20(colToken).safeTransfer(msg.sender, colUnlocked - poolFee);
+        IERC20(colToken).safeTransfer(msg.sender, colUnlocked - remainsInPool);
 
         return minerSettlementAmount;
 
@@ -409,4 +409,5 @@ contract StabilityPool {
     function maxTxDebt(uint256 _reserveSupply) external view returns(uint256) {
         return _maxTxDebt(_reserveSupply);
     }
+
 }
