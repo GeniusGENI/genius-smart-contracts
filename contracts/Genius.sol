@@ -1175,34 +1175,6 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
         }
     }
 
-    /** @notice PUBLIC
-        @return currentDay human readable
-        @return lastSummarizedDay
-     */
-    //@TODO UNCOMMENT WHEN CONTRACT SIZE IS FIXED
-    // function geniusDaysSnapshot() external view returns (uint256, uint256) {
-    //     return (_currentGeniusDay() + 1, calendar.getGeniusDay() - 1);
-    // }
-
-    /** @notice PUBLIC
-        @return totalSupply
-        @return burnedSupply
-     */
-    //@TODO UNCOMMENT WHEN CONTRACT SIZE IS FIXED
-    // function supplySnapshot() external view returns (uint256, uint256) {
-    //     return (totalSupply(), calendar.getBurnedSupply());
-    // }
-
-    // function removeMinerFromAuctionPool(address minerAddress, uint256 minerId)
-    //     public
-    // {}
-
-    /** @notice DESTROY FOR PRODUCTION */
-    // TODO DESTROY FOR PRODUCTION
-    // function switchRoot() external {
-    //     MERKLE_ROOT = MERKLE_TEST_ROOT;
-    // }
-
     /*****************************************
      * Functions for Penalty Counter Delta
      ****************************************/
