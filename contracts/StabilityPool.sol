@@ -289,6 +289,7 @@ contract StabilityPool {
         // REQUIRE: Unsettled Genius debt (for this Collateral) is >= 0.
         Collateral storage col = collateral[colToken];
         // for an initialized collateral, lastIssuance will always be greater than zero.
+        require(col.issuedGenitos >= col.settledGenitos && col.settledGenitos >= col.clearedGenitos, "RULE");
         require(col.lastIssuance > 0, "Uninitialized Collateral");
         uint256 availableDebt = col.issuedGenitos - col.settledGenitos;
         require(availableDebt > 0, "No Unsettled Debt");
@@ -313,16 +314,16 @@ contract StabilityPool {
     }
 
     // TODO verify math
-    function _genitosRequiredToClear(address colToken, uint256 principal) 
+    function _genitosRequiredToClear(address colToken, uint256 minerPrincipal) 
         internal view returns (uint256 minerSettlementAmount) 
     { 
         Collateral storage col = collateral[colToken];
 
-        uint256 debtShare = ((principal * GENIUS_PRECISION) / (col.issuedGenitos - col.settledGenitos)) / GENIUS_PRECISION;
+        uint256 debtShare = ((minerPrincipal * GENIUS_PRECISION) / (col.issuedGenitos - col.settledGenitos)) / GENIUS_PRECISION;
 
         uint256 debtAlreadyPaid = debtShare * (col.issuedGenitos - col.clearedGenitos);
 
-        minerSettlementAmount = principal - debtAlreadyPaid;
+        minerSettlementAmount = minerPrincipal - debtAlreadyPaid;
     }
 
     // Note: this functionality can only happen when an Advanced Genius Miner is ended.
