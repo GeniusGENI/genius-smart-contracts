@@ -9,8 +9,8 @@
     "format": "prettier --write 'contracts/**/*.sol' && prettier --write 'test/*/*' && prettier --write 'utils/*'",
     "size": "yarn hardhat size-contracts",
     "deploy-testnet-ropsten": "yarn hardhat run scripts/deploy.js --network ropsten",
-    "deploy-testnet-bsc": "yarn hardhat run scripts/deploy.js --network tbsc",
-    "deploy-testnet-pulsechain": "yarn hardhat run scripts/deploy.js --network tpls"
+    "deploy-testnet-bsc": "yarn hardhat run scripts/deploy-bsc.js --network tbsc",
+    "deploy-testnet-pulsechain": "yarn hardhat run scripts/deploy-tpls.js --network tpls"
   },
   "keywords": [],
   "author": "",
