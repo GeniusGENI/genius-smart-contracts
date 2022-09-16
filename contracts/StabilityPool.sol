@@ -330,16 +330,16 @@ contract StabilityPool {
     // Note: this function assumes the owner is calling from end miner or shutdown miner
     function clearGeniusDebt(
         IMiner.Miner calldata miner,
-        uint256 principalAvailable,
+        uint256 maxSettlementGenitos,
         uint256 minerIndex,
-        address owner,
+        address beneficiary,
         uint256 currentGeniusDay
     ) external returns (uint256 minerSettlementAmount) {
         require(msg.sender == geniusContractAddress, "Unauthorized");
 
-        address colToken = minerCollateralToken[owner][minerIndex];
+        address colToken = minerCollateralToken[beneficiary][minerIndex];
 
-        minerSettlementAmount = _genitosRequiredToClear(colToken, principalAvailable);
+        minerSettlementAmount = _genitosRequiredToClear(colToken, maxSettlementGenitos);
 
         uint256 settleRate = miner.debtIssueRate >= _settlementRate(colToken) ? _settlementRate(colToken) : miner.debtIssueRate;
 
@@ -362,7 +362,6 @@ contract StabilityPool {
 
         col.settledGenitos += minerSettlementAmount;
         col.clearedGenitos += miner.principal;
-        totalClearedGenitos += miner.principal;
 
         if (
             col.issuedGenitos == 0 &&
@@ -377,7 +376,7 @@ contract StabilityPool {
         }
         
         IERC20(colToken).safeTransfer(oaGrantor, poolFee);
-        IERC20(colToken).safeTransfer(owner, colUnlocked - poolFee);
+        IERC20(colToken).safeTransfer(beneficiary, colUnlocked - poolFee);
         geni.decreaseAdvLockedSupply(minerSettlementAmount);
     }
 
