@@ -5,6 +5,10 @@
 pragma solidity ^0.8.4;
 
 abstract contract GeniusGlobalBase {
+
+    /** PHI Constants
+     * @notice all of the above constants (PHI & GENIUS_RATIO) have 21 decimals of precision
+     */
     uint256 internal constant PHI = 1618033988749894848204586834;
     // PHI^-1 = 0.61803398874989484820458683436563811772030917980576
     uint256 internal constant PHI_NPOW_1 = 618033988749894848204586834;
@@ -54,4 +58,35 @@ abstract contract GeniusGlobalBase {
 
     // Penalty Counter Precision: 10 ** 12
     uint256 internal constant PENALTY_COUNTER_PRECISION = 1000000000000;
+
+    /**
+     * @dev round up or ceil a number with the precision specified.
+     * @param a number to be rounded up or ceiled
+     * @param m precision (10^x, where x >= 0) of ceiling the number
+     * @return ceiled value
+     */
+    function _ceiling(uint256 a, uint256 m) internal pure returns (uint256) {
+        //return ((a + m - 1) / m) * m;
+        return (a / m + (a % m == 0 ? 0 : 1)) * m;
+    }
+
+    /**
+     * @dev compare two numbers and return smaller one.
+     * @param a number a
+     * @param b number b
+     * @return smaller value
+     */
+    function _min(uint256 a, uint256 b) internal pure returns (uint256) {
+        return a < b ? a : b;
+    }
+
+    /**
+     * @dev compare two numbers and return greater one.
+     * @param a number a
+     * @param b number b
+     * @return greater value
+     */
+    function _max(uint256 a, uint256 b) internal pure returns (uint256) {
+        return a > b ? a : b;
+    }    
 }
