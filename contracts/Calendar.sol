@@ -13,7 +13,7 @@ interface IGenius is IERC20 {
 
     function decreasePenaltyCounter() external;
 
-    function _reservedSupply() external view returns (uint256);
+    function reserveSupply() external view returns (uint256);
 
     function dailyPenalties() external view returns (uint256);
 }
@@ -146,7 +146,7 @@ contract Calendar {
                         summaryReward = SUMMARY_REWARD;
                     }
 
-                    uint256 newInflation = genius._reservedSupply() * GENIUS_RATIO / PHI_PRECISION;
+                    uint256 newInflation = genius.reserveSupply() * GENIUS_RATIO / PHI_PRECISION;
 
                     localBurnedSupply += newInflation;
 
