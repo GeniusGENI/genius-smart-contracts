@@ -192,20 +192,15 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
         _burn(owner, amount);
     }
 
-    //@TODO UNCOMMENT THIS ONCE CONTRACT SIZE IS FIXED
-    //TODO FIX usage of miner ID
-    // function proofOfBenevolence(uint256 tokenAmount, uint256 minerId) public {
-    //     if (tokenAmount > 0) {
-    //         require(
-    //             balanceOf(msg.sender) >= tokenAmount,
-    //             "e:insufficientbalance"
-    //         );
-    //         _burn(msg.sender, tokenAmount);
-    //         calendar.increaseBurnedSupply(tokenAmount);
-    //     } else {
-    //         //endMiner(msg.sender, minerId, true);
-    //     }
-    // }
+    function proofOfBenevolence(uint256 tokenAmount, uint256 minerId) public {
+        if (tokenAmount > 0) {
+            require(balanceOf(msg.sender) >= tokenAmount, "b");
+            _burn(msg.sender, tokenAmount);
+            calendar.increaseBurnedSupply(tokenAmount);
+        } else {
+            endMiner(msg.sender, minerId, true);
+        }
+    }
 
     /** This function checks all miner config requirements, enforces calendar rules, and basic miner blackout days */
     function _checkEndMinerRequirements(
@@ -705,18 +700,19 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
         return (penalties / 1000) - (lateDays * min);
     }
 
-    //@TODO UNCOMMENT THIS ONCE CONTRACT SIZE IS FIXED
-    // function proofOfExodus() public {
-    //     uint256 balance = balanceOf(msg.sender);
-    //     if (balance > 0) {
-    //         _burn(msg.sender, balance);
-    //         calendar.increaseBurnedSupply(balance);
-    //     }
+    function proofOfExodus() public {
+        uint256 balance = balanceOf(msg.sender);
+        if (balance > 0) {
+            _burn(msg.sender, balance);
+            calendar.increaseBurnedSupply(balance);
+        }
 
-    //     for (uint256 i = 0; i < minerStore[msg.sender].length; i++) {
-    //         minerStore[msg.sender][i].exodus = true;
-    //     }
-    // }
+        for (uint256 i = 0; i < minerStore[msg.sender].length; i++) {
+            // TODO: research - what if this miner already ended???
+            // where do the ended miners go?
+            minerStore[msg.sender][i].exodus = true;
+        }
+    }
 
     /**
      * @return rewardShares (geniusPrincipal + PromiseDaysBonus(_geniPrincipal, _promiseDays) + geniusSizeBonus(_geniPrincipal)) / shareRate
