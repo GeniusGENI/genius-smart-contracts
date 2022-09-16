@@ -1345,17 +1345,17 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
     }
 
     function mintSummaryReward(address _to, uint256 _amount) external {
-        require(msg.sender == calendarAddress, "UNAUTHORIZED");
+        require(msg.sender == calendarAddress, "u");
         _mint(_to, _amount);
     }
 
     function resetDailyPenalties() external {
-        require(msg.sender == calendarAddress, "UNAUTHORIZED");
+        require(msg.sender == calendarAddress, "u");
         dailyPenalties = 0;
     }
 
     function decreasePenaltyCounter() external {
-        require(msg.sender == calendarAddress, "UNAUTHORIZED");
+        require(msg.sender == calendarAddress, "u");
         penaltyCounter = (penaltyCounter * PHI_NPOW_1) / PHI_PRECISION;
     }
 }
