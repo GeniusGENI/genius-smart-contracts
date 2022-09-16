@@ -13,7 +13,7 @@ interface IGenius is IERC20 {
 
     function decreasePenaltyCounter() external;
 
-    function _reservedSupply() external view returns (uint256);
+    function reserveSupply() external view returns (uint256);
 
     function dailyPenalties() external view returns (uint256);
 }
