@@ -544,7 +544,6 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
 
         if (miner.debtIssueRate > 0) {
             // Go to EM_05B Manage Collateral Payouts
-            require(owner == msg.sender, "invalid owner");
             address localOwner = owner;
             uint256 localRewards = rewards;
             bool localBenevolence = benevolence;
