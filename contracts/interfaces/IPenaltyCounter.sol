@@ -10,17 +10,22 @@ interface IPenaltyCounter {
         uint256 b;
     }
 
+    function dailyPenalties() external view returns (uint256);
+
+    function penaltyCounter() external view returns (uint256);
+
+    function increaseDailyPenalties(uint256 _increased) external;
+
+    function penaltyMultiplier(uint256 pDelta) external view returns(uint256);
+
     function resetDailyPenalties() external;
 
     function decreasePenaltyCounter() external;
 
-    function increasePenaltyCounter() external;
+    function increasePenaltyCounter(uint256 _genitoPrincipal) external;
 
-    function dailyPenalties() external view returns (uint256);
-    
-    function penaltyCounter() external view returns (uint256);
-    
-    function deltaPenaltyCounter(uint256 principal) external returns (uint256);   
+    function deltaPenaltyCounter(uint256 _genitoPrincipal) external returns (uint256);
+
 
     function getTestStruct() external pure returns(testStruct memory);
 
