@@ -119,7 +119,6 @@ contract StabilityPool {
 
     struct Collateral {
         uint256 lastIssuance;
-        uint256 dec;
         uint256 issuedGenitos;
         uint256 settledGenitos;
         uint256 clearedGenitos;
@@ -137,9 +136,9 @@ contract StabilityPool {
 
     /** @notice OA functions */
 
-    function setOaGrantor(address grantor) external {
+    function setOaGrantor(address grantorAddress) external {
         require(msg.sender == geniusContractAddress, "Unauthorized");
-        oaGrantor = grantor;
+        oaGrantor = grantorAddress;
     }
 
     function endCollateral(address collateralToken) external {
@@ -160,14 +159,12 @@ contract StabilityPool {
 
     function beginCollateral(
         address collateralToken,
-        uint256 initRate,
-        uint256 decimals
+        uint256 initRate
     ) external {
         require(msg.sender == oaGrantor, "Unauthorized");
         require(!activeCollaterals[collateralToken], "Active");
 
         collateral[collateralToken] = Collateral({
-            dec: decimals,
             lastIssuance: block.timestamp,
             issuedGenitos: 0,
             settledGenitos: 0,
@@ -226,9 +223,8 @@ contract StabilityPool {
         address collateralToken,
         uint256 collateralAmount,
         uint256 promiseDays
-    ) external {
+    ) external returns(uint256){
         uint256 rSupply = geni.reserveSupply();
-        uint256 localMaxTxDebt = _maxTxDebt(rSupply);
         uint256 localMaxSystemDebt = _maxSystemDebt(rSupply);
      
         require(activeCollaterals[collateralToken], "Inactive");
@@ -244,8 +240,8 @@ contract StabilityPool {
         // Step 2: calculate Genius Debt Amount
         uint256 geniusDebtAmount = collateralAmount * GENIUS_PRECISION / rate;
 
-        // Step 3: adjust the Genius Deb Amount if ....
-        uint256 newIssuedGenitos = geniusDebtAmount > localMaxTxDebt ? localMaxTxDebt : geniusDebtAmount;
+        // Step 3: adjust the Genius Deb Amount if .... localMaxTxDebt was removed due to stack too deep
+        uint256 newIssuedGenitos = geniusDebtAmount > _maxTxDebt(rSupply) ? _maxTxDebt(rSupply) : geniusDebtAmount;
         if (totalIssuedGenitos + newIssuedGenitos > localMaxSystemDebt) {
             newIssuedGenitos = localMaxSystemDebt - totalIssuedGenitos;
         }
@@ -275,6 +271,8 @@ contract StabilityPool {
 
         geni.mintDebtMiner(msg.sender, newIssuedGenitos, promiseDays, rate, collateralToken);
         IERC20(collateralToken).safeTransferFrom(msg.sender, address(this), collateralAmount);
+        // TODO: does UI need this? else remove
+        return newIssuedGenitos;
     }
 
     function newMinerCollateralToken(address owner, address token, uint256 minerIndex) external {
@@ -284,67 +282,70 @@ contract StabilityPool {
     }
 
     // TODO verify math
-    function settleGeniusDebt(address colToken, address owner, uint256 settleAmount, uint256 settleFeeDays) 
+    function settleGeniusDebt(address colToken, uint256 settleAmount, uint256 settleFeeDays) 
         external returns (uint256 minerSettlementAmount)
     {
+        require(settleFeeDays <= 4445, "Too many settlement fee days");
         // REQUIRE: Unsettled Genius debt (for this Collateral) is >= 0.
         Collateral storage col = collateral[colToken];
         // for an initialized collateral, lastIssuance will always be greater than zero.
         require(col.lastIssuance > 0, "Uninitialized Collateral");
-        uint256 availableDebt = col.issuedGenitos - col.settledGenitos;
-        require(availableDebt > 0, "No Unsettled Debt");
+        uint256 unsettledDebt = col.issuedGenitos - col.settledGenitos;
+        require(unsettledDebt > 0, "No Unsettled Debt");
 
         // Settlement Amount = MIN(Param:settlementAmount, collateral.issuedGenitos - collateral.settledGenitos)
-        minerSettlementAmount = settleAmount <= availableDebt ? settleAmount : availableDebt;
+        minerSettlementAmount = settleAmount <= unsettledDebt ? settleAmount : unsettledDebt;
 
-        uint256 colUnlocked = minerSettlementAmount * _settlementRate(colToken);
+        uint256 colUnlocked = minerSettlementAmount * _settlementRate(colToken) / GENIUS_PRECISION;
 
         // Settlement Fee = Settlement Fee Days <= 359 ? φ^1.275 / 100 : φ^1.275 * FLOOR(Settlement Fee Days / 180, 1) / 100
-        uint256 settleFee = settleFeeDays <= 359 ? PHI_POW_1_275 / 100 : PHI_POW_1_275 * (settleFeeDays / 180) / 100;
+        uint256 settleFee = settleFeeDays < 360 ? PHI_POW_1_275 / 100 : PHI_POW_1_275 * (settleFeeDays / 180) / 100;
 
-        uint256 poolFee = colUnlocked * settleFee / PHI_PRECISION;
+        uint256 remainsInPool = colUnlocked * settleFee / PHI_PRECISION;
 
         totalSettledGenitos += minerSettlementAmount;
         col.settledGenitos += minerSettlementAmount;
-        IERC20(address(geni)).safeTransfer(owner, minerSettlementAmount);
-        IERC20(colToken).safeTransfer(owner, colUnlocked - poolFee);
+        IERC20(address(geni)).safeTransferFrom(msg.sender, address(0), minerSettlementAmount);
+        IERC20(colToken).safeTransferFrom(address(this), msg.sender, colUnlocked - remainsInPool);
 
         return minerSettlementAmount;
 
     }
 
     // TODO verify math
-    function _genitosRequiredToClear(address colToken, uint256 principal) 
+    function _genitosRequiredToClear(address colToken, uint256 minerPrincipal) 
         internal view returns (uint256 minerSettlementAmount) 
     { 
         Collateral storage col = collateral[colToken];
 
-        uint256 debtShare = ((principal * GENIUS_PRECISION) / (col.issuedGenitos - col.settledGenitos)) / GENIUS_PRECISION;
+        uint256 debtShare = minerPrincipal * PHI_PRECISION /
+            (col.issuedGenitos - col.clearedGenitos);
 
-        uint256 debtAlreadyPaid = debtShare * (col.issuedGenitos - col.clearedGenitos);
+        uint256 debtAlreadyPaid = debtShare * (col.settledGenitos - col.clearedGenitos)
+            / PHI_PRECISION;
 
-        minerSettlementAmount = principal - debtAlreadyPaid;
+        minerSettlementAmount = minerPrincipal - debtAlreadyPaid;
     }
 
     // Note: this functionality can only happen when an Advanced Genius Miner is ended.
     // Note: this function assumes the owner is calling from end miner or shutdown miner
     function clearGeniusDebt(
         IMiner.Miner calldata miner,
-        uint256 principalAvailable,
+        uint256 maxSettlementGenitos,
         uint256 minerIndex,
-        address owner,
+        address beneficiary,
         uint256 currentGeniusDay
     ) external returns (uint256 minerSettlementAmount) {
         require(msg.sender == geniusContractAddress, "Unauthorized");
 
-        address colToken = minerCollateralToken[owner][minerIndex];
+        address colToken = minerCollateralToken[beneficiary][minerIndex];
 
-        minerSettlementAmount = _genitosRequiredToClear(colToken, principalAvailable);
+        minerSettlementAmount = _genitosRequiredToClear(colToken, maxSettlementGenitos);
 
-        uint256 settleRate = miner.debtIssueRate <= _settlementRate(colToken) ? miner.debtIssueRate : _settlementRate(colToken);
+        uint256 settleRate = miner.debtIssueRate >= _settlementRate(colToken) ? _settlementRate(colToken) : miner.debtIssueRate;
 
         // Collateral Unlocked = Miner Settlement Amount * Settlement Rate
-        uint256 colUnlocked = minerSettlementAmount * settleRate;
+        uint256 colUnlocked = minerSettlementAmount * settleRate / GENIUS_PRECISION;
 
         // Clearance Fee Days = Current Genius Day - miner.startDay
         uint256 clearanceFeeDays = currentGeniusDay - miner.startDay;
@@ -353,7 +354,7 @@ contract StabilityPool {
             Clearance Fee = Clearance Fee Days <= 359 ? φ^1.275 / 100 : φ^1.275 * FLOOR(Settlement Fee Days / 180, 1) / 100
             TODO: verify math
          */
-        uint256 clearanceFee = clearanceFeeDays <= 359 ? PHI_POW_1_275 / 100 : PHI_POW_1_275 * (clearanceFeeDays / 180) / 100;
+        uint256 clearanceFee = clearanceFeeDays < 360 ? PHI_POW_1_275 / 100 : PHI_POW_1_275 * (clearanceFeeDays / 180) / 100;
 
         // Amount To Pool Beneficiary = Collateral Unlocked * Clearance Fee
         uint256 poolFee = colUnlocked * clearanceFee / PHI_PRECISION;
@@ -362,23 +363,23 @@ contract StabilityPool {
 
         col.settledGenitos += minerSettlementAmount;
         col.clearedGenitos += miner.principal;
+        totalSettledGenitos += minerSettlementAmount;
         totalClearedGenitos += miner.principal;
 
-        /* ATTENTION ROBERT
-            if (
-                col.issuedGenitos == 0 &&
-                col.issuedGenitos == col.settledGenitos &&
-                col.issuedGenitos == col.clearedGenitos
-            ) {
-                // reset
-                col.issuedGenitos = 0;
-                col.clearedGenitos = 0;
-                col.settledGenitos = 0;
-                issuedGenitosTracker++;
-            }
-        */
-
-        IERC20(colToken).safeTransfer(owner, colUnlocked - poolFee);
+//        if (
+//            col.issuedGenitos == 0 &&
+//            col.issuedGenitos == col.settledGenitos &&
+//            col.issuedGenitos == col.clearedGenitos
+//        ) {
+//            // reset
+//            col.issuedGenitos = 0;
+//            col.clearedGenitos = 0;
+//            col.settledGenitos = 0;
+//            IERC20(colToken).safeTransfer(oaGrantor, colUnlocked + poolFee);
+//        } else {
+//        IERC20(colToken).safeTransferFrom(oaGrantor, poolFee);
+        IERC20(colToken).safeTransferFrom(address(this), beneficiary, colUnlocked - poolFee);
+//        }
     }
 
     function getMinerColAddress(address owner, uint256 minerIndex) external view returns (address) {
@@ -397,7 +398,7 @@ contract StabilityPool {
     }
 
     function _maxSystemDebt(uint256 _reserveSupply) internal view returns(uint256) {
-        return (_reserveSupply - totalIssuedGenitos) * PHI_NPOW_3 / PHI_PRECISION;
+        return (_reserveSupply - totalIssuedGenitos + totalClearedGenitos) * PHI_NPOW_3 / PHI_PRECISION;
     }
 
     function maxSystemDebt(uint256 _reserveSupply) external view returns (uint256) {
@@ -405,10 +406,11 @@ contract StabilityPool {
     }
 
     function _maxTxDebt(uint256 _reserveSupply) internal view returns(uint256) {
-        return (_reserveSupply - totalIssuedGenitos) * PHI_NPOW_2 / (100 * PHI_PRECISION);
+        return (_reserveSupply - totalIssuedGenitos + totalClearedGenitos) * PHI_NPOW_2 / (100 * PHI_PRECISION);
     }
 
     function maxTxDebt(uint256 _reserveSupply) external view returns(uint256) {
         return _maxTxDebt(_reserveSupply);
     }
+
 }
