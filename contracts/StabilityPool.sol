@@ -26,7 +26,6 @@ interface IGenius {
     function getCurrentGeniusDay() external returns (uint256);
 
     function deltaPenaltyCounter(uint256 principal) external returns (uint256);
-    function decreaseAdvLockedSupply(uint _amount) external;
 }
 
 interface IMiner {
@@ -272,6 +271,7 @@ contract StabilityPool {
 
         geni.mintDebtMiner(msg.sender, newIssuedGenitos, promiseDays, rate, collateralToken);
         IERC20(collateralToken).safeTransferFrom(msg.sender, address(this), collateralAmount);
+        // TODO: does UI need this? else remove
         return newIssuedGenitos;
     }
 
@@ -299,14 +299,14 @@ contract StabilityPool {
         uint256 colUnlocked = minerSettlementAmount * _settlementRate(colToken) / GENIUS_PRECISION;
 
         // Settlement Fee = Settlement Fee Days <= 359 ? φ^1.275 / 100 : φ^1.275 * FLOOR(Settlement Fee Days / 180, 1) / 100
-        uint256 settleFee = settleFeeDays <= 359 ? PHI_POW_1_275 / 100 : PHI_POW_1_275 * (settleFeeDays / 180) / 100;
+        uint256 settleFee = settleFeeDays < 360 ? PHI_POW_1_275 / 100 : PHI_POW_1_275 * (settleFeeDays / 180) / 100;
 
         uint256 remainsInPool = colUnlocked * settleFee / PHI_PRECISION;
 
         totalSettledGenitos += minerSettlementAmount;
         col.settledGenitos += minerSettlementAmount;
         IERC20(address(geni)).safeTransferFrom(msg.sender, address(0), minerSettlementAmount);
-        IERC20(colToken).safeTransfer(msg.sender, colUnlocked - remainsInPool);
+        IERC20(colToken).safeTransferFrom(address(this), msg.sender, colUnlocked - remainsInPool);
 
         return minerSettlementAmount;
 
@@ -318,9 +318,11 @@ contract StabilityPool {
     { 
         Collateral storage col = collateral[colToken];
 
-        uint256 debtShare = ((minerPrincipal * GENIUS_PRECISION) / (col.issuedGenitos - col.settledGenitos)) / GENIUS_PRECISION;
+        uint256 debtShare = minerPrincipal * PHI_PRECISION /
+            (col.issuedGenitos - col.clearedGenitos);
 
-        uint256 debtAlreadyPaid = debtShare * (col.issuedGenitos - col.clearedGenitos);
+        uint256 debtAlreadyPaid = debtShare * (col.settledGenitos - col.clearedGenitos)
+            / PHI_PRECISION;
 
         minerSettlementAmount = minerPrincipal - debtAlreadyPaid;
     }
@@ -343,7 +345,7 @@ contract StabilityPool {
         uint256 settleRate = miner.debtIssueRate >= _settlementRate(colToken) ? _settlementRate(colToken) : miner.debtIssueRate;
 
         // Collateral Unlocked = Miner Settlement Amount * Settlement Rate
-        uint256 colUnlocked = minerSettlementAmount * settleRate;
+        uint256 colUnlocked = minerSettlementAmount * settleRate / GENIUS_PRECISION;
 
         // Clearance Fee Days = Current Genius Day - miner.startDay
         uint256 clearanceFeeDays = currentGeniusDay - miner.startDay;
@@ -352,7 +354,7 @@ contract StabilityPool {
             Clearance Fee = Clearance Fee Days <= 359 ? φ^1.275 / 100 : φ^1.275 * FLOOR(Settlement Fee Days / 180, 1) / 100
             TODO: verify math
          */
-        uint256 clearanceFee = clearanceFeeDays <= 359 ? PHI_POW_1_275 / 100 : PHI_POW_1_275 * (clearanceFeeDays / 180) / 100;
+        uint256 clearanceFee = clearanceFeeDays < 360 ? PHI_POW_1_275 / 100 : PHI_POW_1_275 * (clearanceFeeDays / 180) / 100;
 
         // Amount To Pool Beneficiary = Collateral Unlocked * Clearance Fee
         uint256 poolFee = colUnlocked * clearanceFee / PHI_PRECISION;
@@ -361,22 +363,23 @@ contract StabilityPool {
 
         col.settledGenitos += minerSettlementAmount;
         col.clearedGenitos += miner.principal;
+        totalSettledGenitos += minerSettlementAmount;
+        totalClearedGenitos += miner.principal;
 
-        if (
-            col.issuedGenitos == 0 &&
-            col.issuedGenitos == col.settledGenitos &&
-            col.issuedGenitos == col.clearedGenitos
-        ) {
-            // reset
-            col.issuedGenitos = 0;
-            col.clearedGenitos = 0;
-            col.settledGenitos = 0;
-            issuedGenitosTracker++;
-            IERC20(colToken).safeTransfer(oaGrantor, colUnlocked + poolFee);
-        } else {
-            IERC20(colToken).safeTransfer(oaGrantor, poolFee);
-            IERC20(colToken).safeTransfer(beneficiary, colUnlocked - poolFee);
-        }
+//        if (
+//            col.issuedGenitos == 0 &&
+//            col.issuedGenitos == col.settledGenitos &&
+//            col.issuedGenitos == col.clearedGenitos
+//        ) {
+//            // reset
+//            col.issuedGenitos = 0;
+//            col.clearedGenitos = 0;
+//            col.settledGenitos = 0;
+//            IERC20(colToken).safeTransfer(oaGrantor, colUnlocked + poolFee);
+//        } else {
+//        IERC20(colToken).safeTransferFrom(oaGrantor, poolFee);
+        IERC20(colToken).safeTransferFrom(address(this), beneficiary, colUnlocked - poolFee);
+//        }
     }
 
     function getMinerColAddress(address owner, uint256 minerIndex) external view returns (address) {

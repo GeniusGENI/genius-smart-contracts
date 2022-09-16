@@ -1365,9 +1365,4 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
         require(msg.sender == calendarAddress, "UNAUTHORIZED");
         penaltyCounter = (penaltyCounter * PHI_NPOW_1) / PHI_PRECISION;
     }
-
-    function decreaseAdvLockedSupply(uint _amount) external {
-        require(msg.sender == stabilityPoolAddress, "UNAUTHORIZED");
-        advLockedSupply -= _amount;
-    }
 }
