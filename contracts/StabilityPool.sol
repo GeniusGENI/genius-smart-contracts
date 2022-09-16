@@ -311,8 +311,10 @@ contract StabilityPool {
         totalSettledGenitos += minerSettlementAmount;
         col.settledGenitos += minerSettlementAmount;
         IERC20(address(geni)).safeTransferFrom(msg.sender, address(0), minerSettlementAmount);
-        IERC20(colToken).safeTransfer(msg.sender, colUnlocked - remainsInPool);
 
+        // TODO: if net 0 collateral remains...that's ok: allow the debt to be
+        // settled so that we can reach a great reset.
+        IERC20(colToken).safeTransfer(msg.sender, colUnlocked - remainsInPool);
         return minerSettlementAmount;
     }
 
