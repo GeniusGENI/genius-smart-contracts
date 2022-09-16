@@ -316,6 +316,12 @@ contract StabilityPool {
         return minerSettlementAmount;
     }
 
+    function genitosRequiredToClear(address colToken, uint256 minerPrincipal) 
+        external view returns(uint256 minerSettlementAmount) 
+    {
+        minerSettlementAmount = _genitosRequiredToClear(colToken, minerPrincipal);
+    }
+
     function _genitosRequiredToClear(address colToken, uint256 minerPrincipal) 
         internal view returns (uint256 minerSettlementAmount) 
     { 
@@ -421,5 +427,4 @@ contract StabilityPool {
     function maxTxDebt(uint256 _reserveSupply) external view returns(uint256) {
         return _maxTxDebt(_reserveSupply);
     }
-
 }
