@@ -1175,25 +1175,7 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
             }
         }
 
-        uint256 neemPayout = miner.principal + rewards;
-
-        uint256 newShareRate = (neemPayout * PHI_PRECISION +
-            _min(
-                neemPayout * PHI_POW_PHI,
-                (neemPayout *
-                    _min(
-                        4444 * PHI_PRECISION,
-                        _ceiling(
-                            miner.promiseDays *
-                                (PHI_PRECISION + PHI_NPOW_3),
-                            PHI_PRECISION
-                        ) - PHI_PRECISION
-                    )) /
-                    1456
-            ) +
-            neemPayout * _min(neemPayout * PHI_PRECISION, PHI * 10**17) / 10**18) /
-            miner.rewardShares /
-            PHI_PRECISION;
+        uint256 newShareRate = _newShareRate(miner, miner.principal + rewards);
         calendar.setShareRate(newShareRate);
     }
 
