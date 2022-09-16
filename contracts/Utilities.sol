@@ -42,6 +42,9 @@ interface IStabilityPool {
     function setOaGrantor(address grantor) external;
 
     function setOaBeneficiary(address beneficiary) external;
+
+    function genitosRequiredToClear(address collateralAddress, uint256 principal) external returns (uint256);
+
 }
 
 interface IGeniusCalendar {
