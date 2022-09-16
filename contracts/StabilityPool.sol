@@ -290,11 +290,11 @@ contract StabilityPool {
         Collateral storage col = collateral[colToken];
         // for an initialized collateral, lastIssuance will always be greater than zero.
         require(col.lastIssuance > 0, "Uninitialized Collateral");
-        uint256 availableDebt = col.issuedGenitos - col.settledGenitos;
-        require(availableDebt > 0, "No Unsettled Debt");
+        uint256 unsettledDebt = col.issuedGenitos - col.settledGenitos;
+        require(unsettledDebt > 0, "No Unsettled Debt");
 
         // Settlement Amount = MIN(Param:settlementAmount, collateral.issuedGenitos - collateral.settledGenitos)
-        minerSettlementAmount = settleAmount <= availableDebt ? settleAmount : availableDebt;
+        minerSettlementAmount = settleAmount <= unsettledDebt ? settleAmount : unsettledDebt;
 
         uint256 colUnlocked = minerSettlementAmount * _settlementRate(colToken);
 
