@@ -378,9 +378,8 @@ contract StabilityPool {
             IERC20(colToken).safeTransfer(oaGrantor, poolFee);
             IERC20(colToken).safeTransfer(beneficiary, colUnlocked - poolFee);
         }
-        
+    
         geni.decreaseAdvLockedSupply(minerSettlementAmount);
-
     }
 
     function getMinerColAddress(address owner, uint256 minerIndex) external view returns (address) {
@@ -399,7 +398,7 @@ contract StabilityPool {
     }
 
     function _maxSystemDebt(uint256 _reserveSupply) internal view returns(uint256) {
-        return (_reserveSupply - totalIssuedGenitos) * PHI_NPOW_3 / PHI_PRECISION;
+        return (_reserveSupply - totalIssuedGenitos + totalClearedGenitos) * PHI_NPOW_3 / PHI_PRECISION;
     }
 
     function maxSystemDebt(uint256 _reserveSupply) external view returns (uint256) {
@@ -407,7 +406,7 @@ contract StabilityPool {
     }
 
     function _maxTxDebt(uint256 _reserveSupply) internal view returns(uint256) {
-        return (_reserveSupply - totalIssuedGenitos) * PHI_NPOW_2 / (100 * PHI_PRECISION);
+        return (_reserveSupply - totalIssuedGenitos + totalClearedGenitos) * PHI_NPOW_2 / (100 * PHI_PRECISION);
     }
 
     function maxTxDebt(uint256 _reserveSupply) external view returns(uint256) {
