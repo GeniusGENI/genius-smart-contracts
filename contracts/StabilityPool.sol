@@ -366,20 +366,29 @@ contract StabilityPool {
         totalSettledGenitos += minerSettlementAmount;
         totalClearedGenitos += miner.principal;
 
-//        if (
-//            col.issuedGenitos == 0 &&
-//            col.issuedGenitos == col.settledGenitos &&
-//            col.issuedGenitos == col.clearedGenitos
-//        ) {
-//            // reset
-//            col.issuedGenitos = 0;
-//            col.clearedGenitos = 0;
-//            col.settledGenitos = 0;
-//            IERC20(colToken).safeTransfer(oaGrantor, colUnlocked + poolFee);
 //        } else {
 //        IERC20(colToken).safeTransferFrom(oaGrantor, poolFee);
         IERC20(colToken).safeTransferFrom(address(this), beneficiary, colUnlocked - poolFee);
 //        }
+
+        // great reset?
+        if (col.issuedGenitos == col.settledGenitos && col.settledGenitos == col.clearedGenitos) {
+            col.issuedGenitos = 0;
+            col.clearedGenitos = 0;
+            col.settledGenitos = 0;
+
+            // also reset globals?
+            if (totalIssuedGenitos == totalSettledGenitos &&
+                totalSettledGenitos == totalClearedGenitos)
+            {
+                totalIssuedGenitos = 0;
+                totalSettledGenitos = 0;
+                totalClearedGenitos = 0;
+            }
+
+            // TODO: this needs to be changed to the OA Beneficiary :)
+            IERC20(colToken).safeTransfer(oaGrantor, IERC20(colToken).balanceOf(address(this)));
+        }
     }
 
     function getMinerColAddress(address owner, uint256 minerIndex) external view returns (address) {
