@@ -281,24 +281,23 @@ contract StabilityPool {
         minerCollateralToken[owner][minerIndex] = token;
     }
 
-    // TODO verify math
-    function settleGeniusDebt(address colToken, uint256 settleAmount, uint256 settleFeeDays) 
+    function settleGeniusDebt(address colToken, uint256 settleAmount, uint256 settleFeeDays)
         external returns (uint256 minerSettlementAmount)
     {
         require(settleFeeDays <= 4445, "Too many settlement fee days");
-        // REQUIRE: Unsettled Genius debt (for this Collateral) is >= 0.
         Collateral storage col = collateral[colToken];
         // for an initialized collateral, lastIssuance will always be greater than zero.
-        require(col.lastIssuance > 0, "Uninitialized Collateral");
+        require(col.lastIssuance > 0, "C");
         uint256 unsettledDebt = col.issuedGenitos - col.settledGenitos;
-        require(unsettledDebt > 0, "No Unsettled Debt");
+        // REQUIRE: Unsettled Genius debt (for this Collateral) is > 0.
+        require(unsettledDebt > 0, "U");
 
         // Settlement Amount = MIN(Param:settlementAmount, collateral.issuedGenitos - collateral.settledGenitos)
         minerSettlementAmount = settleAmount <= unsettledDebt ? settleAmount : unsettledDebt;
 
         uint256 colUnlocked = minerSettlementAmount * _settlementRate(colToken) / GENIUS_PRECISION;
 
-        // Settlement Fee = Settlement Fee Days <= 359 ? φ^1.275 / 100 : φ^1.275 * FLOOR(Settlement Fee Days / 180, 1) / 100
+        // Settlement Fee = Settlement Fee Days < 360 ? φ^1.275 / 100 : φ^1.275 * FLOOR(Settlement Fee Days / 180, 1) / 100
         uint256 settleFee = settleFeeDays < 360 ? PHI_POW_1_275 / 100 : PHI_POW_1_275 * (settleFeeDays / 180) / 100;
 
         uint256 remainsInPool = colUnlocked * settleFee / PHI_PRECISION;
@@ -309,10 +308,8 @@ contract StabilityPool {
         IERC20(colToken).safeTransfer(msg.sender, colUnlocked - remainsInPool);
 
         return minerSettlementAmount;
-
     }
 
-    // TODO verify math
     function _genitosRequiredToClear(address colToken, uint256 minerPrincipal) 
         internal view returns (uint256 minerSettlementAmount) 
     { 
@@ -332,13 +329,13 @@ contract StabilityPool {
     function clearGeniusDebt(
         IMiner.Miner calldata miner,
         uint256 maxSettlementGenitos,
+        address minerOwner,
         uint256 minerIndex,
         address beneficiary,
         uint256 currentGeniusDay
     ) external returns (uint256 minerSettlementAmount) {
-        require(msg.sender == geniusContractAddress, "Unauthorized");
-
-        address colToken = minerCollateralToken[beneficiary][minerIndex];
+        require(msg.sender == geniusContractAddress, "u");
+        address colToken = minerCollateralToken[minerOwner][minerIndex];
 
         minerSettlementAmount = _genitosRequiredToClear(colToken, maxSettlementGenitos);
 
@@ -351,35 +348,39 @@ contract StabilityPool {
         uint256 clearanceFeeDays = currentGeniusDay - miner.startDay;
 
         /**
-            Clearance Fee = Clearance Fee Days <= 359 ? φ^1.275 / 100 : φ^1.275 * FLOOR(Settlement Fee Days / 180, 1) / 100
+            Clearance Fee = Clearance Fee Days < 360 ? φ^1.275 / 100 : φ^1.275 * FLOOR(Settlement Fee Days / 180, 1) / 100
             TODO: verify math
          */
         uint256 clearanceFee = clearanceFeeDays < 360 ? PHI_POW_1_275 / 100 : PHI_POW_1_275 * (clearanceFeeDays / 180) / 100;
 
         // Amount To Pool Beneficiary = Collateral Unlocked * Clearance Fee
-        uint256 poolFee = colUnlocked * clearanceFee / PHI_PRECISION;
+        uint256 remainsInPool = colUnlocked * clearanceFee / PHI_PRECISION;
 
         Collateral storage col = collateral[colToken];
-
         col.settledGenitos += minerSettlementAmount;
         col.clearedGenitos += miner.principal;
         totalSettledGenitos += minerSettlementAmount;
         totalClearedGenitos += miner.principal;
+        IERC20(colToken).safeTransfer(beneficiary, colUnlocked - remainsInPool);
 
-//        if (
-//            col.issuedGenitos == 0 &&
-//            col.issuedGenitos == col.settledGenitos &&
-//            col.issuedGenitos == col.clearedGenitos
-//        ) {
-//            // reset
-//            col.issuedGenitos = 0;
-//            col.clearedGenitos = 0;
-//            col.settledGenitos = 0;
-//            IERC20(colToken).safeTransfer(oaGrantor, colUnlocked + poolFee);
-//        } else {
-//        IERC20(colToken).safeTransferFrom(oaGrantor, poolFee);
-        IERC20(colToken).safeTransfer(beneficiary, colUnlocked - poolFee);
-//        }
+        // great reset?
+        if (col.issuedGenitos == col.settledGenitos && col.settledGenitos == col.clearedGenitos) {
+            col.issuedGenitos = 0;
+            col.clearedGenitos = 0;
+            col.settledGenitos = 0;
+
+            // also reset globals?
+            if (totalIssuedGenitos == totalSettledGenitos &&
+                totalSettledGenitos == totalClearedGenitos)
+            {
+                totalIssuedGenitos = 0;
+                totalSettledGenitos = 0;
+                totalClearedGenitos = 0;
+            }
+
+            // TODO: this needs to be changed to the OA Beneficiary :)
+            IERC20(colToken).safeTransfer(oaGrantor, IERC20(colToken).balanceOf(address(this)));
+        }
     }
 
     function getMinerColAddress(address owner, uint256 minerIndex) external view returns (address) {
