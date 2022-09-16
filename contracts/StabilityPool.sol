@@ -305,7 +305,7 @@ contract StabilityPool {
 
         totalSettledGenitos += minerSettlementAmount;
         col.settledGenitos += minerSettlementAmount;
-        IERC20(address(geni)).safeTransfer(msg.sender, minerSettlementAmount);
+        IERC20(address(geni)).safeTransferFrom(msg.sender, address(0), minerSettlementAmount);
         IERC20(colToken).safeTransfer(msg.sender, colUnlocked - remainsInPool);
 
         return minerSettlementAmount;
