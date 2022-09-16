@@ -373,11 +373,14 @@ contract StabilityPool {
             col.clearedGenitos = 0;
             col.settledGenitos = 0;
             issuedGenitosTracker++;
+            IERC20(colToken).safeTransfer(oaGrantor, colUnlocked + poolFee);
+        } else {
+            IERC20(colToken).safeTransfer(oaGrantor, poolFee);
+            IERC20(colToken).safeTransfer(beneficiary, colUnlocked - poolFee);
         }
         
-        IERC20(colToken).safeTransfer(oaGrantor, poolFee);
-        IERC20(colToken).safeTransfer(beneficiary, colUnlocked - poolFee);
         geni.decreaseAdvLockedSupply(minerSettlementAmount);
+
     }
 
     function getMinerColAddress(address owner, uint256 minerIndex) external view returns (address) {
