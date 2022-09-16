@@ -230,14 +230,14 @@ contract StabilityPool {
         uint256 rSupply = geni.reserveSupply();
         uint256 localMaxTxDebt = _maxTxDebt(rSupply);
         uint256 localMaxSystemDebt = _maxSystemDebt(rSupply);
-     
+
         require(activeCollaterals[collateralToken], "Inactive");
         require(collateralAmount > 0, "T");
         require(promiseDays <= 4444 && promiseDays >= 90, "d");
-        
+
         Collateral storage col = collateral[collateralToken];
         require(col.issuedGenitos < MAX_ISSUED_GENITOS, "Maximum debt reached");
-        
+
         // Step 1: calculate the Genitos to issue as new debt
         uint256 rate = _issueRate(collateralToken);
 
