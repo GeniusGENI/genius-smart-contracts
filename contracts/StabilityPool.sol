@@ -306,7 +306,7 @@ contract StabilityPool {
         totalSettledGenitos += minerSettlementAmount;
         col.settledGenitos += minerSettlementAmount;
         IERC20(address(geni)).safeTransferFrom(msg.sender, address(0), minerSettlementAmount);
-        IERC20(colToken).safeTransferFrom(address(this), msg.sender, colUnlocked - remainsInPool);
+        IERC20(colToken).safeTransfer(msg.sender, colUnlocked - remainsInPool);
 
         return minerSettlementAmount;
 
@@ -378,7 +378,7 @@ contract StabilityPool {
 //            IERC20(colToken).safeTransfer(oaGrantor, colUnlocked + poolFee);
 //        } else {
 //        IERC20(colToken).safeTransferFrom(oaGrantor, poolFee);
-        IERC20(colToken).safeTransferFrom(address(this), beneficiary, colUnlocked - poolFee);
+        IERC20(colToken).safeTransfer(beneficiary, colUnlocked - poolFee);
 //        }
     }
 
