@@ -655,6 +655,10 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
         }
     }
 
+    function getMaxOrder() public view returns  (uint256 maxOrder) {
+        return _getMaxOrder();
+    }
+    
     function getMinerPopulation(uint256 _order) public view returns (uint256) {
         return minerPopulation[_order];
     }

@@ -5,19 +5,6 @@ pragma solidity ^0.8.4;
 import "@openzeppelin/contracts/token/ERC20/ERC20.sol";
 import "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 
-
-interface IPenaltyCounter {
-
-
-    function resetDailyPenalties() external;
-
-    function decreasePenaltyCounter() external;
-
-    function increasePenaltyCounter() external;
-
-    function dailyPenalties() external view returns (uint256);
-}
-
 interface IGeniusAuction {
     struct Auction {
         bool active;
@@ -190,7 +177,9 @@ contract Utilities {
     bool BETA_MODE = false;
 
     /* ~ Variables ~ */
-
+    uint256 public penaltyCounter;
+    uint256 public dailyPenalties;
+    
     uint256 public advLockedSupply;
     uint256 public basicLockedSupply;
     //this is the mapping to store miner principals order of magnitudes and their population
