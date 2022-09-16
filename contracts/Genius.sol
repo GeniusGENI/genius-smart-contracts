@@ -24,28 +24,24 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
         return GENIUS_DECIMALS;
     }
 
-    //@TODO UNCOMMENT THIS ONCE CONTRACT SIZE IS ADDRESSED
-    // function changeOaBeneficiary(address _oaBeneficiary) external {
-    //     require(msg.sender == oaGrantor, "Unathorized");
-    //     oaBeneficiary = _oaBeneficiary;
+    function changeOaBeneficiary(address _oaBeneficiary) external {
+        require(msg.sender == oaGrantor, "u");
+        oaBeneficiary = _oaBeneficiary;
+        stabilityPoolContract.setOaBeneficiary(_oaBeneficiary);
+    }
 
-    //     stabilityPoolContract.setOaBeneficiary(_oaBeneficiary);
-    // }
-
-    //@TODO UNCOMMENT THIS ONCE CONTRACT SIZE IS ADDRESSED
-    // function changeOaGrantor(address oaBeneficiaryPrivileged) external {
-    //     require(msg.sender == oaGrantor, "Unathorized");
-    //     oaGrantor = oaBeneficiaryPrivileged;
-
-    //     stabilityPoolContract.setOaGrantor(oaBeneficiaryPrivileged);
-    // }
+    function changeOaGrantor(address oaBeneficiaryPrivileged) external {
+        require(msg.sender == oaGrantor, "u");
+        oaGrantor = oaBeneficiaryPrivileged;
+        stabilityPoolContract.setOaGrantor(oaBeneficiaryPrivileged);
+    }
 
     /**
      * @notice public facing, shielded. Only OA can set the auction.
      * @notice auction house must be set before auction functions are operable
      */
     function setStabilityPoolAddress(address _stabilityPool) external {
-        require(msg.sender == oaGrantor, "Unauthorized");
+        require(msg.sender == oaGrantor, "u");
         stabilityPoolAddress = _stabilityPool;
         stabilityPoolContract = IStabilityPool(stabilityPoolAddress);
     }
@@ -55,13 +51,13 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
      * @notice auction house must be set before auction functions are operable
      */
     function setAuctionContract(address _auction) external {
-        require(msg.sender == oaGrantor, "Unauthorized");
+        require(msg.sender == oaGrantor, "u");
         auctionAddress = _auction;
         auctionHouse = IGeniusAuction(_auction);
     }
 
     function setCalendarContract(address _calendar) external {
-        require(msg.sender == oaGrantor, "Unauthorized");
+        require(msg.sender == oaGrantor, "u");
         calendarAddress = _calendar;
         calendar = IGeniusCalendar(_calendar);
     }
@@ -71,7 +67,7 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
     }
 
     function handleAuctionOutBid(address owner, uint256 amount) external {
-        require(msg.sender == auctionAddress, "Unauthorized");
+        require(msg.sender == auctionAddress, "u");
         _mint(owner, amount * 9999 / 10000);
         calendar.decreaseBurnedSupply(amount * 9999 / 10000);
     }
@@ -79,7 +75,7 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
     function handleAuctionPoolRemoval(address owner, uint256 minerIndex)
         external
     {
-        require(msg.sender == auctionAddress, "Unauthorized");
+        require(msg.sender == auctionAddress, "u");
 
         minerStore[owner][minerIndex].auctioned = false;
     }
@@ -93,7 +89,7 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
         uint256 oaAmount,
         uint256 burnAmount
     ) external {
-        require(msg.sender == auctionAddress, "Unauthorized");
+        require(msg.sender == auctionAddress, "u");
         Miner memory miner = minerStore[prevOwner][minerIndex];
         miner.auctioned = false;
         // push miner before transfer update to new user
@@ -191,7 +187,7 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
             msg.sender == stabilityPoolAddress ||
                 msg.sender == address(this) ||
                 msg.sender == auctionAddress,
-            "Unauthorized"
+            "u"
         );
         _burn(owner, amount);
     }
@@ -844,7 +840,7 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
     }
 
     function claimLostMintBonus() external {
-        require(msg.sender == oaGrantor, "Unauthorized");
+        require(msg.sender == oaGrantor, "u");
         require(_currentGeniusDay() > 31, "Too Soon");
         _mint(oaBeneficiary, oaLegacyGeniusMintableBalance);
     }
@@ -968,7 +964,7 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
         uint256 issueRate,
         address collateralToken
     ) external {
-        require(msg.sender == stabilityPoolAddress, "Unauthorized");
+        require(msg.sender == stabilityPoolAddress, "u");
 
         // NOTE: this requirement is performed in the Stability Pool
         //require(principal > 0, "T");
