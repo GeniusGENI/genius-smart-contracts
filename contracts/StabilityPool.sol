@@ -378,8 +378,6 @@ contract StabilityPool {
             IERC20(colToken).safeTransfer(oaGrantor, poolFee);
             IERC20(colToken).safeTransfer(beneficiary, colUnlocked - poolFee);
         }
-    
-        geni.decreaseAdvLockedSupply(minerSettlementAmount);
     }
 
     function getMinerColAddress(address owner, uint256 minerIndex) external view returns (address) {
