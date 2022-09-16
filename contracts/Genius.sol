@@ -256,6 +256,7 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
         }
         minerStore[owner][minerIndex].ended = true;
     }
+
     function _eemPenalty(Miner memory miner, uint256 rewards, uint256 servedDays) internal view returns(uint256 eemPenalty) {
         return _min(
             miner.principal + rewards,
@@ -264,7 +265,7 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
                 / PHI_PRECISION / PENALTY_COUNTER_PRECISION
         );
     }
-    
+
     function _lemDailyFee(Miner memory miner, uint256 rewards, uint256 phiPolicy) internal view returns(uint256 lemDailyFee) {
         return _min(
             miner.principal + rewards,
