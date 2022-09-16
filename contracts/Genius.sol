@@ -129,7 +129,7 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
     }
 
     function reserveSupply() public view returns (uint256) {
-        return totalSupply() + calendar.getBurnedSupply() + advLockedSupply + basicLockedSupply;
+        return totalSupply() + calendar.getBurnedSupply() + penaltyCounterImpl.advLockedSupply() + penaltyCounterImpl.basicLockedSupply();
     }
 
     /**
@@ -452,7 +452,7 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
         bool benevolence
     ) internal  {
         if (netPrincipalPayout > 0) {
-            advLockedSupply -= netPrincipalPayout;
+            penaltyCounterImpl.decAdvLockedSupply(netPrincipalPayout);
             if (!benevolence) {
                 _mint(owner, netPrincipalPayout);
             }
@@ -480,11 +480,11 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
 
         if (miner.policy) {
             if (netPrincipalPayout > 0) {
-                advLockedSupply -= netPrincipalPayout;
+                penaltyCounterImpl.decAdvLockedSupply(netPrincipalPayout);
             }
         } else {
             if (netPrincipalPayout > 0) {
-                basicLockedSupply -= netPrincipalPayout;
+                penaltyCounterImpl.decBasicLockedSupply(netPrincipalPayout);
             }
         }
 
@@ -743,7 +743,7 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
             promiseDays: start == 1 ? _promiseDays + 1 : _promiseDays,
             startDay: start == 1 ? 0 : start,
             shareRate: calendar.getShareRate(),
-            penaltyDelta: penaltyCounter,
+            penaltyDelta: penaltyCounterImpl.penaltyCounter(),
             rewardShares: rewardShares,
             debtIssueRate: 0,
             auctioned: false,
@@ -756,12 +756,12 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
 
         if (_miningPolicy) {
             calendar.incAdvSharesNext(rewardShares);
-            advLockedSupply += _geniPrincipal;
+            penaltyCounterImpl.incAdvLockedSupply(_geniPrincipal);
         } else {
             calendar.incBasicSharesNext(rewardShares);
-            basicLockedSupply += _geniPrincipal;
+            penaltyCounterImpl.incBasicLockedSupply(_geniPrincipal);
         }
-        penaltyCounterImpl.increaseMinerPopulation(penaltyCounterImpl.getMinerOrder(_geniPrincipal));
+        penaltyCounterImpl.incMinerPopulation(penaltyCounterImpl.getMinerOrder(_geniPrincipal));
 
         _burn(msg.sender, _geniPrincipal);
 
@@ -877,7 +877,7 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
             promiseDays: start == 1 ? _promiseDays + 1 : _promiseDays,
             startDay: start == 1 ? 0 : start,
             shareRate: calendar.getShareRate(),
-            penaltyDelta: penaltyCounter,
+            penaltyDelta: penaltyCounterImpl.penaltyCounter(),
             rewardShares: rewardShares,
             debtIssueRate: 0,
             auctioned: false,
@@ -888,8 +888,8 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
 
         minerStore[msg.sender].push(miner);
         calendar.incAdvSharesNext(rewardShares);
-        advLockedSupply += geniusTotal;
-        minerPopulation[getMinerOrder(geniusTotal)]++;
+        penaltyCounterImpl.incAdvLockedSupply(geniusTotal);
+        penaltyCounterImpl.incMinerPopulation(penaltyCounterImpl.getMinerOrder(geniusTotal));
 
         legacyGeni.transferFrom(msg.sender, address(0), _legacyGeni);
         emit NewGeniusMiner(msg.sender, miner);
@@ -923,7 +923,7 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
             promiseDays: start == 1 ? promiseDays + 1 : promiseDays,
             startDay: start == 1 ? 0 : start,
             shareRate: calendar.getShareRate(),
-            penaltyDelta: penaltyCounter,
+            penaltyDelta: penaltyCounterImpl.penaltyCounter(),
             rewardShares: rewardShares,
             debtIssueRate: issueRate,
             auctioned: false,
@@ -934,8 +934,8 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
 
         minerStore[owner].push(miner);
         calendar.incAdvSharesNext(rewardShares);
-        advLockedSupply += principal;
-        minerPopulation[getMinerOrder(principal)]++;
+        penaltyCounterImpl.incAdvLockedSupply(principal);
+        penaltyCounterImpl.incMinerPopulation(penaltyCounterImpl.getMinerOrder(principal));
 
         emit NewGeniusMiner(msg.sender, miner);
     }
@@ -991,9 +991,9 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
 
         if (lemReleaseReward > 0) {
             if (miner.policy) {
-                advLockedSupply -= lemReleaseReward;
+                penaltyCounterImpl.decAdvLockedSupply(lemReleaseReward);
             } else {
-                basicLockedSupply -= lemReleaseReward;
+                penaltyCounterImpl.decBasicLockedSupply(lemReleaseReward);
             }
 
             // Is this a collateral miner?
@@ -1096,7 +1096,7 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
             // _penaltyRedistribution(remainingLateFees - executorRewards, miner.policy);
 
             minerStore[minerAddress][minerId].ended = true;
-            minerPopulation[getMinerOrder(miner.principal)]--;
+            penaltyCounterImpl.decMinerPopulation(penaltyCounterImpl.getMinerOrder(miner.principal));
 
             emit ShutdownExecutorReward(minerId, msg.sender, executorRewards);
         } else {
@@ -1117,5 +1117,11 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
     function resetDailyPenalties() external {
         require(msg.sender == calendarAddress, "UNAUTHORIZED");
         dailyPenalties = 0;
+    }
+
+    function penaltyRedistribution(bool minerPolicy, uint256 principalPenalties, uint256 rewardPenalties) public {
+        (uint256 oaReceival, uint256 redistributedPenalties) = penaltyCounterImpl.penaltyRedistribution(minerPolicy, principalPenalties, rewardPenalties);
+        dailyPenalties += redistributedPenalties;
+        _mint(oaBeneficiary, oaReceival);
     }
 }

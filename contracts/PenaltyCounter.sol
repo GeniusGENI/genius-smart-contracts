@@ -6,31 +6,36 @@ pragma solidity ^0.8.4;
 import "./GeniusGlobalBase.sol";
 import "./Utilities.sol";
 
+
+interface ICalendar {
+    function decreaseBurnedSupply(uint256 _amount) external;
+    function increaseBurnedSupply(uint256 _amount) external;
+}
+interface IGenius {
+    function reserveSupply() external view returns (uint256);
+}
+
 contract PenaltyCounter is GeniusGlobalBase {
 
     uint256 public  penaltyCounter;
-
+    uint256 public  advLockedSupply;
+    uint256 public  basicLockedSupply;
     mapping(uint256 => uint256) public minerPopulation;
-    
     address public oaGrantor;
-    
     address public geniusAddress;
-
     address public calendarAddress;
-
-    constructor(address _oaGrantor, address _geniusAddress) {
+    address public oaBeneficiary;
+    constructor(address _oaGrantor, address _oaBeneficiary, address _geniusAddress, address _calendarAddress) {
         geniusAddress = _geniusAddress;
         oaGrantor = _oaGrantor;
+        calendarAddress = _calendarAddress;
+        oaBeneficiary = _oaBeneficiary;
     }
     
     function setCalendarAddress(address _calendarAddress) public {
         calendarAddress = _calendarAddress;
     }
 
-    function increaseDailyPenalties(uint256 _increased) public  {
-        require(msg.sender == calendarAddress, "PenaltyCounter: Unauthorized");
-        dailyPenalties += _increased;
-    }
     function decreasePenaltyCounter() public  {
         require(msg.sender == calendarAddress, "PenaltyCounter: Unauthorized");
         penaltyCounter = (penaltyCounter * PHI_NPOW_1) / PHI_PRECISION;
@@ -53,20 +58,19 @@ contract PenaltyCounter is GeniusGlobalBase {
         return _calcPenaltyCounter(percentile);
     }
 
-    function penaltyRedistribution(bool minerPolicy, uint256 principalPenalties, uint256 rewardPenalties) public {
+    function penaltyRedistribution(bool minerPolicy, uint256 principalPenalties, uint256 rewardPenalties) public 
+            returns(uint256 oaReceival, uint256 redistributedPenalties){
         if (minerPolicy) {
             advLockedSupply -= principalPenalties;
         } else {
             basicLockedSupply -= principalPenalties;
         }
-        calendar.increaseBurnedSupply(principalPenalties);
+        ICalendar(calendarAddress).increaseBurnedSupply(principalPenalties);
         uint totalPenalties = principalPenalties + rewardPenalties;
-        uint redistributedPenalties = totalPenalties * PHI_PRECISION / PHI;
-        dailyPenalties += redistributedPenalties;
-        uint oaReceival = totalPenalties - redistributedPenalties 
+        redistributedPenalties = totalPenalties * PHI_PRECISION / PHI;
+        oaReceival = totalPenalties - redistributedPenalties 
             - totalPenalties * PHI_NPOW_3 / PHI_PRECISION;
-        _mint(oaBeneficiary, oaReceival);
-        calendar.decreaseBurnedSupply(oaReceival);
+        ICalendar(calendarAddress).decreaseBurnedSupply(oaReceival);
     }
 
     function getPercentile(uint256 _genitoPrincipal)
@@ -243,7 +247,7 @@ contract PenaltyCounter is GeniusGlobalBase {
 
     function getMaxOrder() public view returns (uint256 maxOrder) {
         bool flag;
-        uint256 _reserveSupply = reserveSupply();
+        uint256 _reserveSupply = IGenius(geniusAddress).reserveSupply();
         for (uint256 i = 0; !flag; i++) {
             if (_reserveSupply / (10**i) < 10) {
                 flag = true;
@@ -267,9 +271,24 @@ contract PenaltyCounter is GeniusGlobalBase {
     function incMinerPopulation(uint256 _order) public {
         minerPopulation[_order]++;
     }
-    
+
     function decMinerPopulation(uint256 _order) public {
         minerPopulation[_order]--;
     }
 
+    function incBasicLockedSupply(uint256 _amount) public {
+        basicLockedSupply += _amount;
+    }
+
+    function decBasicLockedSupply(uint256 _amount) public {
+        basicLockedSupply -= _amount;
+    }
+
+    function incAdvLockedSupply(uint256 _amount) public {
+        advLockedSupply += _amount;
+    }
+
+    function decAdvLockedSupply(uint256 _amount) public {
+        advLockedSupply -= _amount;
+    }
 }
