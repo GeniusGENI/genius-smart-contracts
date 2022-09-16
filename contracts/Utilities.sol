@@ -5,6 +5,18 @@ pragma solidity ^0.8.4;
 import "@openzeppelin/contracts/token/ERC20/ERC20.sol";
 import "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 
+
+
+interface IPenaltyCounter {
+    function penaltyMultiplier(uint256 penaltyDelta) external view returns (uint256);
+    function increasePenaltyCounter(miner.principal) external;
+    function penaltyRedistribution(bool minerPolicy, uint256 principalPenalties, uint256 rewardPenalties) external;
+    function decMinerPopulation(uint256 _order) external;
+    function incMinerPopulation(uint256 _order) external;
+    function getMaxOrder() external view returns (uint256 maxOrder);
+     function getMinerOrder(uint256 _genitoPrincipal) external view returns (uint256 order);
+}
+
 interface IGeniusAuction {
     struct Auction {
         bool active;
@@ -194,6 +206,9 @@ contract Utilities {
 
     address public calendarAddress;
     IGeniusCalendar calendar;
+
+    address public penaltyCounterAddress;
+    IPenaltyCounter penaltyCounterImpl;
 
     // Origin Address Wallet
     address public oaGrantor;

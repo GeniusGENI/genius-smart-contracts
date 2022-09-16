@@ -146,7 +146,7 @@ contract Calendar {
                         summaryReward = SUMMARY_REWARD;
                     }
 
-                    uint256 newInflation = genius._reservedSupply() * GENIUS_RATIO / PHI_PRECISION;
+                    uint256 newInflation = genius.reserveSupply() * GENIUS_RATIO / PHI_PRECISION;
 
                     localBurnedSupply += newInflation;
 
