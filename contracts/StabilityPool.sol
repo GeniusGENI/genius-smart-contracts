@@ -52,6 +52,7 @@ contract StabilityPool {
     address public immutable geniusContractAddress;
 
     // NOTE: same oa grantor as the genius contract
+    address public oaBeneficiary;
     address public oaGrantor;
 
     /** CONSTANTS */
@@ -128,28 +129,33 @@ contract StabilityPool {
     // NOTE: REMOVE FOR PRODUCTION
     bool BETA_MODE = false;
 
-    constructor(address genius, address _oaGrantor) {
+    constructor(address genius, address _oaBeneficiary, address _oaGrantor) {
         geniusContractAddress = genius;
         geni = IGenius(genius);
+        oaBeneficiary = _oaBeneficiary;
         oaGrantor = _oaGrantor;
     }
 
     /** @notice OA functions */
+    function setOaBeneficiary(address _oaBeneficiary) external {
+        require(msg.sender == geniusContractAddress, "u");
+        oaBeneficiary = grantorAddress;
+    }
 
     function setOaGrantor(address grantorAddress) external {
-        require(msg.sender == geniusContractAddress, "Unauthorized");
+        require(msg.sender == geniusContractAddress, "u");
         oaGrantor = grantorAddress;
     }
 
     function endCollateral(address collateralToken) external {
-        require(msg.sender == oaGrantor, "Unauthorized");
+        require(msg.sender == oaGrantor, "u");
         require(activeCollaterals[collateralToken], "Inactive");
 
         activeCollaterals[collateralToken] = false;
     }
 
     function resumeCollateral(address collateralToken) external {
-        require(msg.sender == oaGrantor, "Unauthorized");
+        require(msg.sender == oaGrantor, "u");
         require(!activeCollaterals[collateralToken], "Inactive");
 
         activeCollaterals[collateralToken] = true;
@@ -161,7 +167,7 @@ contract StabilityPool {
         address collateralToken,
         uint256 initRate
     ) external {
-        require(msg.sender == oaGrantor, "Unauthorized");
+        require(msg.sender == oaGrantor, "u");
         require(!activeCollaterals[collateralToken], "Active");
 
         collateral[collateralToken] = Collateral({
@@ -276,7 +282,7 @@ contract StabilityPool {
     }
 
     function newMinerCollateralToken(address owner, address token, uint256 minerIndex) external {
-        require(msg.sender == geniusContractAddress, "Unauthorized");
+        require(msg.sender == geniusContractAddress, "u");
 
         minerCollateralToken[owner][minerIndex] = token;
     }
@@ -384,8 +390,10 @@ contract StabilityPool {
                 totalClearedGenitos = 0;
             }
 
-            // TODO: this needs to be changed to the OA Beneficiary :)
-            IERC20(colToken).safeTransfer(oaGrantor, IERC20(colToken).balanceOf(address(this)));
+            IERC20(colToken).safeTransfer(
+                oaBeneficiary,
+                IERC20(colToken).balanceOf(address(this))
+            );
         }
     }
 
