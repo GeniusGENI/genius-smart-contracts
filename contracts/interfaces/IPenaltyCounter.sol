@@ -24,7 +24,7 @@ interface IPenaltyCounter {
 
     function increasePenaltyCounter(uint256 _genitoPrincipal) external;
 
-    function deltaPenaltyCounter(uint256 _genitoPrincipal) external returns (uint256);
+    function deltaPenaltyCounter(uint256 _genitoPrincipal) external view returns (uint256);
 
 
     function getTestStruct() external pure returns(testStruct memory);

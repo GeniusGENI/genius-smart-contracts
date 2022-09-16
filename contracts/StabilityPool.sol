@@ -6,43 +6,8 @@ pragma solidity ^0.8.4;
 import "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
 
-interface IGenius {
-    function reserveSupply() external returns (uint256);
-
-    function mintDebtMiner(
-        address owner,
-        uint256 principal,
-        uint256 promiseDays,
-        uint256 issueRate,
-        address collateralToken
-    ) external;
-
-    function burn(address owner, uint256 amount) external;
-
-    function getGeniusMiner(address user, uint256 miner)
-        external
-        returns (IMiner.Miner memory);
-
-    function getCurrentGeniusDay() external returns (uint256);
-
-    function deltaPenaltyCounter(uint256 principal) external returns (uint256);
-}
-
-interface IMiner {
-    struct Miner {
-        uint256 principal; // in genitos (10^9)
-        uint256 promiseDays;
-        uint256 shareRate;
-        uint256 rewardShares;
-        uint256 startDay;
-        uint256 lemClaimDay;
-        uint256 penaltyDelta;
-        uint256 debtIssueRate;
-        //for Policy below, true == advanced, false (default) == simple
-        bool policy;
-        bool auctioned;
-    }
-}
+import "./interfaces/IPenaltyCounter.sol";
+import "./interfaces/IGenius.sol";
 
 contract StabilityPool {
     using SafeERC20 for IERC20;
@@ -50,6 +15,7 @@ contract StabilityPool {
     // NOTE: genius contract interface
     IGenius immutable geni;
     address public immutable geniusContractAddress;
+    IPenaltyCounter  penaltyCounterImpl;
 
     // NOTE: same oa grantor as the genius contract
     address public oaGrantor;
@@ -142,6 +108,11 @@ contract StabilityPool {
         oaGrantor = grantor;
     }
 
+    function setPenaltyCounterContract( address _penaltyCounterAddress ) external {
+        require(msg.sender == geniusContractAddress, "Unauthorized");
+        penaltyCounterImpl = IPenaltyCounter(_penaltyCounterAddress);
+    }
+
     function endCollateral(address collateralToken) external {
         require(msg.sender == oaGrantor, "Unauthorized");
         require(activeCollaterals[collateralToken], "Inactive");
@@ -213,7 +184,7 @@ contract StabilityPool {
         return _settlementRate(collateralToken);
     }
 
-    function _settlementRate(address collateralToken) internal view returns (uint256) {
+    function _settlementRate(address collateralToken) internal view returns (uint256 ret) {
         Collateral memory col = collateral[collateralToken];
 
         if (col.issuedGenitos > col.settledGenitos) {
@@ -265,7 +236,7 @@ contract StabilityPool {
         }
 
         col.latestIssueBidRate = rate *
-            (PHI_NPOW_6 * geni.deltaPenaltyCounter(newIssuedGenitos) +
+            (PHI_NPOW_6 * penaltyCounterImpl.deltaPenaltyCounter(newIssuedGenitos) +
                 (PENALTY_COUNTER_PRECISION * PHI_PRECISION)) /
             (PENALTY_COUNTER_PRECISION * PHI_PRECISION);
 
@@ -273,7 +244,7 @@ contract StabilityPool {
         col.issuedGenitos += newIssuedGenitos;
         col.lastIssuance = block.timestamp;
 
-        geni.mintDebtMiner(msg.sender, newIssuedGenitos, promiseDays, rate, collateralToken);
+        geni.mintDebtMiner(msg.sender, newIssuedGenitos, promiseDays, rate);
         IERC20(collateralToken).safeTransferFrom(msg.sender, address(this), collateralAmount);
     }
 

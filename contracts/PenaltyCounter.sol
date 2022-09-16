@@ -20,14 +20,16 @@ contract PenaltyCounter is IPenaltyCounter, GeniusGlobalBase {
 
     address public calendarAddress;
 
-    constructor(address _oaGrantor, address _geniusAddress, address _calendarAddress) {
+    constructor(address _oaGrantor, address _geniusAddress) {
         geniusAddress = _geniusAddress;
         _geniusContract = IGenius(_geniusAddress);
-
-        calendarAddress = _calendarAddress;
-
         oaGrantor = _oaGrantor;
     }
+    
+    function setCalendarAddress(address _calendarAddress) public {
+        calendarAddress = _calendarAddress;
+    }
+
     function resetDailyPenalties() public override {
         require(msg.sender == oaGrantor, "Unathorized");
         dailyPenalties = 0;
@@ -42,7 +44,7 @@ contract PenaltyCounter is IPenaltyCounter, GeniusGlobalBase {
         penaltyCounter = (penaltyCounter * PHI_NPOW_1) / PHI_PRECISION;
     }
 
-    function deltaPenaltyCounter(uint256 _genitoPrincipal) public returns(uint256) {
+    function deltaPenaltyCounter(uint256 _genitoPrincipal) public view override returns(uint256) {
         return _deltaPenaltyCounter(_genitoPrincipal);
     }
 
@@ -54,7 +56,7 @@ contract PenaltyCounter is IPenaltyCounter, GeniusGlobalBase {
         penaltyCounter += _deltaPenaltyCounter(_genitoPrincipal);
     }
 
-    function _deltaPenaltyCounter(uint256 _genitoPrincipal) internal returns(uint256) {
+    function _deltaPenaltyCounter(uint256 _genitoPrincipal) internal view returns(uint256) {
         uint256 percentile = getPercentile(_genitoPrincipal);
         return _calcPenaltyCounter(percentile);
     }
@@ -78,13 +80,13 @@ contract PenaltyCounter is IPenaltyCounter, GeniusGlobalBase {
         uint256 totalOrders;
 
         for (uint256 i = 0; i <= minerOrder; i++) {
-            underOrders += minerPopulation[i];
+            underOrders += _geniusContract.getMinerPopulation(i);
         }
         underOrders2 = (minerOrder2 == minerOrder)
             ? underOrders
-            : underOrders + minerPopulation[minerOrder2];
+            : underOrders + _geniusContract.getMinerPopulation(minerOrder2);
         for (uint256 j = 0; j <= maxOrder; j++) {
-            totalOrders += minerPopulation[j];
+            totalOrders += _geniusContract.getMinerPopulation(j);
         }
 
         if (totalOrders == 0) return 0;
@@ -213,7 +215,7 @@ contract PenaltyCounter is IPenaltyCounter, GeniusGlobalBase {
         return ret;
     }
 
-    function penaltyMultiplier(uint256 minerPenaltyDelta) public view returns (uint256) {
+    function penaltyMultiplier(uint256 minerPenaltyDelta) public view override returns (uint256) {
         return _max(
             0,
             penaltyCounter - minerPenaltyDelta

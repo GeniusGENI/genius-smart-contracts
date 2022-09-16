@@ -6,17 +6,8 @@ pragma solidity ^0.8.4;
 
 import "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 
-interface IGenius is IERC20 {
-    function mintSummaryReward(address _to, uint256 _amount) external;
-
-    function resetDailyPenalties() external;
-
-    function decreasePenaltyCounter() external;
-
-    function _reservedSupply() external view returns (uint256);
-
-    function dailyPenalties() external view returns (uint256);
-}
+import "./interfaces/IPenaltyCounter.sol";
+import "./interfaces/IGenius.sol";
 
 contract Calendar {
     // Variables
@@ -52,6 +43,8 @@ contract Calendar {
 
     // Addresses
     IGenius genius;
+    IPenaltyCounter penaltyCounterImpl;
+
     address auction;
 
     mapping(uint256 => GeniusDaySummaryStore) public geniusDaySummaryStore;
@@ -86,6 +79,10 @@ contract Calendar {
     constructor(address _genius, address _auction) {
         genius = IGenius(_genius);
         auction = _auction;
+    }
+
+    function setPenaltyCounterContract(address _penaltyCounterAddress) external {
+        penaltyCounterImpl = IPenaltyCounter(_penaltyCounterAddress);
     }
 
     /**
@@ -146,11 +143,11 @@ contract Calendar {
                         summaryReward = SUMMARY_REWARD;
                     }
 
-                    uint256 newInflation = genius._reservedSupply() * GENIUS_RATIO / PHI_PRECISION;
+                    uint256 newInflation = genius.reserveSupply() * GENIUS_RATIO / PHI_PRECISION;
 
                     localBurnedSupply += newInflation;
 
-                    uint256 dailyPenalties = genius.dailyPenalties();
+                    uint256 dailyPenalties = penaltyCounterImpl.dailyPenalties();
 
                     GeniusDaySummaryStore
                         memory geniusDaySummary = GeniusDaySummaryStore({
@@ -160,12 +157,12 @@ contract Calendar {
                             advShares: advShares
                         });
 
-                    if (dailyPenalties != 0) genius.resetDailyPenalties();
+                    if (dailyPenalties != 0) penaltyCounterImpl.resetDailyPenalties();
 
                     geniusDaySummaryStore[localGeniusDay] = geniusDaySummary;
 
                     if (localGeniusDay % 90 == 0) {
-                        genius.decreasePenaltyCounter();
+                        penaltyCounterImpl.decreasePenaltyCounter();
                     }
                 }
                 // We divide by 10**18 at the end because PHI is at 27 precision, 27 - 18 = 9 decimals for the share rate.
@@ -719,7 +716,7 @@ contract Calendar {
         uint256 iDay,
         GeniusDaySummaryStore memory summary,
         bool policy
-    ) internal view returns (uint256) {
+    ) internal pure returns (uint256) {
         if (!policy && summary.basicShares == 0) return 0;
         if (policy && summary.advShares == 0) return 0;
 

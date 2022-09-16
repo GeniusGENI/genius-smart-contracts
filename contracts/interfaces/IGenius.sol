@@ -12,6 +12,8 @@ interface IGenius is IERC20{
         external
         returns (IMiner.Miner memory);
 
+    function getMinerPopulation(uint256 _order) external view returns (uint256);
+
     function getCurrentGeniusDay() external returns (uint256);
 
     function handleAuctionOutBid(address owner, uint256 amount) external;
@@ -39,8 +41,7 @@ interface IGenius is IERC20{
         address owner,
         uint256 principal,
         uint256 promiseDays,
-        uint256 issueRate,
-        address collateralToken
+        uint256 issueRate
     ) external;
 
     function burn(address owner, uint256 amount) external;

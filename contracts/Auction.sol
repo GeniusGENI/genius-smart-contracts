@@ -6,53 +6,11 @@ pragma solidity ^0.8.4;
 import "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import "@openzeppelin/contracts/security/ReentrancyGuard.sol";
 
-interface IGenius {
-    function getGeniusMiner(address user, uint256 miner)
-        external
-        returns (IMiner.Miner memory);
-
-    function getCurrentGeniusDay() external returns (uint256);
-
-    function handleAuctionOutBid(address owner, uint256 amount) external;
-
-    function handleNewAuction(address owner, uint256 index) external;
-
-    function handleMinerOwnershipTransfer(
-        address prevOwner,
-        uint256 minerIndex,
-        address newOwner,
-        uint256 sellerAmount,
-        uint256 oaAmount,
-        uint256 burnedAmount
-    ) external;
-
-    function increasePenaltyCounter(uint256 principal) external;
-
-    function handleAuctionPoolRemoval(address owner, uint256 index) external;
-
-    function burn(address owner, uint256 amount) external;
-}
-
+import "./interfaces/IPenaltyCounter.sol";
+import "./interfaces/IMiner.sol";
+import "./interfaces/IGenius.sol";
 interface ICalendar {
     function increaseBurnedSupply(uint256 _amount) external;
-}
-
-interface IMiner {
-    struct Miner {
-        uint256 principal; // in genitos (10^9)
-        uint256 promiseDays;
-        uint256 shareRate;
-        uint256 rewardShares;
-        uint256 startDay;
-        uint256 lemClaimDay;
-        uint256 penaltyDelta;
-        uint256 debtIssueRate;
-        bool policy;
-        bool auctioned;
-        bool exodus;
-        bool ended;
-        bool transferred;
-    }
 }
 
 contract GeniusAuctionHouse is ReentrancyGuard{
@@ -71,6 +29,7 @@ contract GeniusAuctionHouse is ReentrancyGuard{
 
     // genius interface
     IGenius _geniusContract;
+    IPenaltyCounter _penaltyCounterContract;
 
     bool public _underAuction;
     bool public _transferAuctionStatus;
@@ -116,6 +75,10 @@ contract GeniusAuctionHouse is ReentrancyGuard{
     function setCalendarContract(address _calendar) external {
         //TODO necessary requires
         calendar = _calendar;
+    }
+
+    function setPenaltyCounterContract(address penaltyCounterContract) external {
+        _penaltyCounterContract = IPenaltyCounter(penaltyCounterContract);
     }
     /**
         @dev initializes an auction
@@ -197,7 +160,7 @@ contract GeniusAuctionHouse is ReentrancyGuard{
                 owner,
                 auction.minerIndex
             );
-            _geniusContract.increasePenaltyCounter(miner.principal);
+            _penaltyCounterContract.increasePenaltyCounter(miner.principal);
             auction.highestBid = auction.firstBid;
             auction.highestBidder = msg.sender;
             auction.end = block.timestamp + 1 days;
@@ -353,7 +316,7 @@ contract GeniusAuctionHouse is ReentrancyGuard{
     function verifyAuctionNoBid(address owner, uint256 minerIndex)
         public
         view
-        returns (bool)
+        returns (bool ret)
     {
         uint256[] storage indexes = _auctionUserStore[owner];
 

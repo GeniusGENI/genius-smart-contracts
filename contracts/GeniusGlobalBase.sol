@@ -9,7 +9,6 @@ abstract contract GeniusGlobalBase {
     /** PHI Constants
      * @notice all of the above constants (PHI & GENIUS_RATIO) have 21 decimals of precision
      */
-
     uint256 internal constant PHI = 1618033988749894848204586834;
     // PHI^-1 = 0.61803398874989484820458683436563811772030917980576
     uint256 internal constant PHI_NPOW_1 = 618033988749894848204586834;

@@ -203,7 +203,7 @@ contract Genius is ERC20, Utilities, GeniusGlobalBase, ReentrancyGuard {
     }
 
     //TODO FIX usage of miner ID
-    function proofOfBenevolence(uint256 tokenAmount, uint256 minerId) public {
+    function proofOfBenevolence(uint256 tokenAmount) public {
         if (tokenAmount > 0) {
             require(
                 balanceOf(msg.sender) >= tokenAmount,
@@ -279,7 +279,7 @@ contract Genius is ERC20, Utilities, GeniusGlobalBase, ReentrancyGuard {
         );
     }
     
-    function _lemDailyFee(Miner memory miner, uint256 rewards, uint256 phiPolicy) internal view returns(uint256 lemDailyFee) {
+    function _lemDailyFee(Miner memory miner, uint256 rewards, uint256 phiPolicy) internal pure returns(uint256 lemDailyFee) {
         return _min(
             miner.principal + rewards,
             _ceiling(
@@ -289,7 +289,7 @@ contract Genius is ERC20, Utilities, GeniusGlobalBase, ReentrancyGuard {
         );
     }
 
-    function _lemClaimed(Miner memory miner, uint256 firstLateDay, uint256 phiPolicy) internal view returns(uint256 lemClaimed) {
+    function _lemClaimed(Miner memory miner, uint256 firstLateDay, uint256 phiPolicy) internal pure returns(uint256 lemClaimed) {
         if (miner.lemClaimDay > 0) {
             uint256 lemClaimDailyFee = _min(
                 miner.principal,
@@ -311,7 +311,7 @@ contract Genius is ERC20, Utilities, GeniusGlobalBase, ReentrancyGuard {
         return lemClaimed;
     }
 
-    function _lemPenalty(Miner memory miner, uint256 rewards, uint256 lateDayCount, uint256 lemDailyFee, uint256 lemClaimed ) internal view returns(uint256 lemPenalty) {
+    function _lemPenalty(Miner memory miner, uint256 rewards, uint256 lateDayCount, uint256 lemDailyFee, uint256 lemClaimed ) internal pure returns(uint256 lemPenalty) {
         return _max(
             0,
             _min(
@@ -321,7 +321,7 @@ contract Genius is ERC20, Utilities, GeniusGlobalBase, ReentrancyGuard {
         );
     }
 
-    function _lemRewardFee(Miner memory miner, uint256 rewards, uint256 lemPenalty, uint256 lemClaimed) internal view returns(uint256 lemRewardFee) {
+    function _lemRewardFee(Miner memory miner, uint256 rewards, uint256 lemPenalty, uint256 lemClaimed) internal pure returns(uint256 lemRewardFee) {
         return  _max(
             0,
             _min(
@@ -404,11 +404,11 @@ contract Genius is ERC20, Utilities, GeniusGlobalBase, ReentrancyGuard {
         uint256 curGenDay,
         uint256 promiseEndDay,
         uint256 eemPenalty
-    ) internal view returns (uint256) {
+    ) internal pure returns (uint256) {
         return principal + rewards - (curGenDay < promiseEndDay ? eemPenalty : 0);
     }
 
-    function _newShareRate(Miner memory miner, uint256 neemPayout) internal view returns(uint256 newShareRate) {
+    function _newShareRate(Miner memory miner, uint256 neemPayout) internal pure returns(uint256 newShareRate) {
         newShareRate = (neemPayout * PHI_PRECISION +
             _min(
                 neemPayout * PHI_POW_PHI,
@@ -433,7 +433,6 @@ contract Genius is ERC20, Utilities, GeniusGlobalBase, ReentrancyGuard {
         Miner memory miner,
         uint256 currentGeniusDay,
         uint256 eemPenalty,
-        uint256 lemPenalty,
         uint256 rewards
     ) internal {
         if (miner.lemClaimDay == 0) {
@@ -529,7 +528,6 @@ contract Genius is ERC20, Utilities, GeniusGlobalBase, ReentrancyGuard {
             uint256 eemPenalty,
             uint256 lemRewardFee,
             uint256 lemPrincipalFee,
-            uint256 lemPenalty
         ) = _endMinerPenalties(
             miner,
             servedDays,
@@ -543,9 +541,8 @@ contract Genius is ERC20, Utilities, GeniusGlobalBase, ReentrancyGuard {
             miner,
             currentGeniusDay,
             eemPenalty,
-            lemPenalty,
             rewards
-        );        
+        );
 
         if (miner.debtIssueRate > 0) {
             // Go to EM_05B Manage Collateral Payouts
@@ -973,8 +970,7 @@ contract Genius is ERC20, Utilities, GeniusGlobalBase, ReentrancyGuard {
         address owner,
         uint256 principal,
         uint256 promiseDays,
-        uint256 issueRate,
-        address collateralToken
+        uint256 issueRate
     ) external {
         require(msg.sender == stabilityPoolAddress, "Unauthorized");
 
