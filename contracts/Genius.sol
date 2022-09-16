@@ -149,7 +149,7 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
         uint256 amount,
         bytes32[] calldata merkleProof
     ) external {
-        require(canClaim(destination, amount, merkleProof), "Invalid Claim");
+        require(canClaim(destination, amount, merkleProof), "I");
 
         claimed[destination] = true;
 
@@ -211,15 +211,15 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
         uint256 servedDays
     ) internal {
         require(owner == msg.sender, "u");
-        require(servedDays > 0, "Served Days");
-        require(!miner.auctioned, "Auction Activated");
-        require(!miner.exodus, "Exodus Miner");
-        require(!miner.ended, "Miner Ended");
+        require(servedDays > 0, "D");
+        require(!miner.auctioned, "A");
+        require(!miner.exodus, "x");
+        require(!miner.ended, "f");
         
         // NOTE: if miner.debtIssueRate > 0, then miner.policy will always be TRUE.
         if (miner.debtIssueRate > 0) {
             /** This is a debt miner */
-            require(servedDays == miner.promiseDays, "Served Days Debt");
+            require(servedDays == miner.promiseDays, "v");
 
         } else {
             if (!miner.policy) {
@@ -237,20 +237,20 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
                     servedDays == miner.promiseDays ||
                         (blackoutDays <= servedDays &&
                             servedDays + blackoutDays < miner.promiseDays),
-                    "Blackout"
+                    "B"
                 );
                 require(
                     currentDay < miner.startDay + miner.promiseDays + 7 + 443,
-                    "Shutdown Miner"
+                    "M"
                 );
             } else {
                 /** This is an advanced miner */
                 if (servedDays < miner.promiseDays) {
-                    require(servedDays >= 180, "Adv Miner End Early");
+                    require(servedDays >= 180, "R");
                 }
                 require(
                     currentDay < (miner.startDay + miner.promiseDays + 7 + 268),
-                    "Advanced Miner needs to be shutdown"
+                    "S"
                 );
             }
         }
@@ -838,7 +838,7 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
 
     function claimLostMintBonus() external {
         require(msg.sender == oaGrantor, "u");
-        require(_currentGeniusDay() > 31, "Too Soon");
+        require(_currentGeniusDay() > 31, "o");
         _mint(oaBeneficiary, oaLegacyGeniusMintableBalance);
     }
 
@@ -1003,19 +1003,16 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
     function releaseShares(address minerAddress, uint256 minerId) public nonReentrant{
         // Require: Miner Ended is False
         Miner memory miner = minerStore[minerAddress][minerId];
-        require(
-            !miner.ended,
-            "e:releaseShares: Miner Ended should be FALSE"
-        );
+        require(!miner.ended, "f");
 
         // Require: Miner LEM Claim Day == 0
-        require(miner.lemClaimDay == 0, "e:releaseShares: Miner LEM Claim Day should be 0");
+        require(miner.lemClaimDay == 0, "L");
 
         uint256 promiseEndDay = miner.startDay + miner.promiseDays;
         uint256 cgd = _currentGeniusDay();
 
         // Require: CGD >= Promise End Day
-        require(cgd >= promiseEndDay, "e:releaseShares: Promise End Day not passed");
+        require(cgd >= promiseEndDay, "E");
 
         // Set the Miner LEM Claim Day to CGD
         minerStore[minerAddress][minerId].lemClaimDay = cgd;
@@ -1108,7 +1105,7 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
         require(
             (miner.policy && localCurrentGeniusDay >= promiseEndDay + 275) ||
                 (!miner.policy && localCurrentGeniusDay >= promiseEndDay + 440),
-            "e:shutdownMiner:notenoughdays"
+            "e"
         );
 
         uint256 minerDailyLateFee;
