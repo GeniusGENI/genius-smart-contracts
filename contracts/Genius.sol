@@ -214,7 +214,7 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
 
         } else {
             if (!miner.policy) {
-                uint256 penaltyMultiplier = penaltyContract.penaltyMultiplier(miner.penaltyDelta);
+                uint256 penaltyMultiplier = penaltyContract.multiplier(miner.penaltyDelta);
                 /** This is a basic miner */
                 uint256 phi_0_1 = PHI_PRECISION / 10;
                 uint256 min = _min(

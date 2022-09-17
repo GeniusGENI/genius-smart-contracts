@@ -315,7 +315,7 @@ contract PenaltyCounter {
         return minerPopulation[_order];
     }
 
-    function penaltyMultiplier(uint256 minerPenaltyDelta) public view returns (uint256) {
+    function multiplier(uint256 minerPenaltyDelta) public view returns (uint256) {
         return _max(
             0,
             counter - minerPenaltyDelta
@@ -399,7 +399,7 @@ contract PenaltyCounter {
         view returns(uint256 eemPenalty) {
         return _min(
             miner.principal + rewards,
-            penaltyMultiplier(miner.penaltyDelta) * miner.promiseDays *
+            multiplier(miner.penaltyDelta) * miner.promiseDays *
                 PHI_NPOW_1 * rewards / servedDays
                 / PHI_PRECISION / PENALTY_COUNTER_PRECISION
         );
