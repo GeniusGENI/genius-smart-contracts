@@ -63,7 +63,7 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
         calendar = IGeniusCalendar(_calendar);
     }
 
-    function setPenaltyCounterContract(address _pcAddress) external {
+    function setPenaltyContract(address _pcAddress) external {
         require(msg.sender == oaGrantor, "Unauthorized");
         penaltyCounterAddress = _pcAddress;
         penaltyCounterImpl = IPenaltyCounter(_pcAddress);
