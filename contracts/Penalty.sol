@@ -3,8 +3,6 @@
 // Genius (C) 2022. All Rights Reserved.
 
 pragma solidity ^0.8.4;
-import "./Utilities.sol";
-
 
 interface ICalendar {
     function decreaseBurnedSupply(uint256 _amount) external;
@@ -14,7 +12,7 @@ interface IGenius {
     function reserveSupply() external view returns (uint256);
 }
 
-contract PenaltyCounter is Base {
+contract PenaltyCounter {
 
     // For further information, these are also defined in Utilities.sol
     uint256 internal constant PHI = 1618033988749894848204586834;
