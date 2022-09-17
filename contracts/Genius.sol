@@ -957,7 +957,7 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
             rewardsToRedistribute = _max(0, rewards - txPerformanceRewards);//Removed underflow issue
         }
 
-        penaltyRedistribution(miner.policy, principalToRedistribute, rewardsToRedistribute);
+        redistribution(miner.policy, principalToRedistribute, rewardsToRedistribute);
 
         _mint(msg.sender, txPrincipalRewards);
         _mint(msg.sender, txPerformanceRewards);
@@ -997,9 +997,9 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
         dailyPenalties = 0;
     }
 
-    function penaltyRedistribution(bool minerPolicy, uint256 principalPenalties, uint256 rewardPenalties) internal {
+    function redistribution(bool minerPolicy, uint256 principalPenalties, uint256 rewardPenalties) internal {
         (uint256 oaReceival, uint256 redistributedPenalties) =
-            penaltyContract.penaltyRedistribution(minerPolicy, principalPenalties, rewardPenalties);
+            penaltyContract.redistribution(minerPolicy, principalPenalties, rewardPenalties);
         dailyPenalties += redistributedPenalties;
         _mint(oaBeneficiary, oaReceival);
     }

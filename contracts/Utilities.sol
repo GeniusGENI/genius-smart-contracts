@@ -10,7 +10,7 @@ import "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 interface IPenaltyCounter {
     function penaltyMultiplier(uint256 penaltyDelta) external view returns (uint256);
     function increasePenaltyCounter(uint256 principal) external;
-    function penaltyRedistribution(bool minerPolicy, uint256 principalPenalties, uint256 rewardPenalties) external 
+    function redistribution(bool minerPolicy, uint256 principalPenalties, uint256 rewardPenalties) external 
         returns (uint256 oaReceival, uint256 redistributedPenalties);
     function decMinerPopulation(uint256 _order) external;
     function incMinerPopulation(uint256 _order) external;

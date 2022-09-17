@@ -113,7 +113,7 @@ contract PenaltyCounter {
         return _calcPenaltyCounter(percentile);
     }
 
-    function penaltyRedistribution(bool minerPolicy, uint256 principalPenalties, uint256 rewardPenalties) public 
+    function redistribution(bool minerPolicy, uint256 principalPenalties, uint256 rewardPenalties) public 
             returns(uint256 oaReceival, uint256 redistributedPenalties){
         // if (minerPolicy) {
         //     advLockedSupply -= principalPenalties;
@@ -382,7 +382,7 @@ contract PenaltyCounter {
             }
         }
 
-        //penaltyRedistribution(miner.policy, eemPrincipalFee + lemPrincipalFee,
+        //redistribution(miner.policy, eemPrincipalFee + lemPrincipalFee,
         //    eemRewardFee + lemRewardFee);
 
         return (
