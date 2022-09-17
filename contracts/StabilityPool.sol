@@ -139,7 +139,7 @@ contract StabilityPool {
     /** @notice OA functions */
     function setOaBeneficiary(address _oaBeneficiary) external {
         require(msg.sender == geniusContractAddress, "u");
-        oaBeneficiary = grantorAddress;
+        oaBeneficiary = _oaBeneficiary;
     }
 
     function setOaGrantor(address grantorAddress) external {
