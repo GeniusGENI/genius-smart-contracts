@@ -220,7 +220,10 @@ contract Utilities {
     address public calendarAddress;
     IGeniusCalendar calendar;
 
-    address public penaltyAddress;
+    // TODO: we might need this again if the 'penaltyAddress' needs access to
+    // anything in the Genius contract.  Ooooooh such assssss... access to the
+    // adv/basic Locked Supply variables :)
+    //address public penaltyAddress;
     IPenaltyCounter penaltyContract;
 
     // Origin Address Wallet
