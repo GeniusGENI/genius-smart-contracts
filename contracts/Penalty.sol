@@ -4,6 +4,23 @@
 
 pragma solidity ^0.8.4;
 
+
+interface IMiner {
+    struct Miner {
+        uint256 principal; // in genitos (10^9)
+        uint256 promiseDays;
+        uint256 shareRate;
+        uint256 rewardShares;
+        uint256 startDay;
+        uint256 lemClaimDay;
+        uint256 penaltyDelta;
+        uint256 debtIssueRate;
+        //for Policy below, true == advanced, false (default) == simple
+        bool policy;
+        bool auctioned;
+    }
+}
+
 interface ICalendar {
     function decreaseBurnedSupply(uint256 _amount) external;
     function increaseBurnedSupply(uint256 _amount) external;
@@ -17,13 +34,12 @@ contract PenaltyCounter {
     // For further information, these are also defined in Utilities.sol
     uint256 internal constant PHI = 1618033988749894848204586834;
     uint256 internal constant PHI_NPOW_1 = 618033988749894848204586834;
+    uint256 internal constant PHI_POW_2 = 2618033988749894848204586834;
     uint256 internal constant PHI_NPOW_3 = 236067977499789696409173668;
     uint256 internal constant PHI_NPOW_5 = 90169943749474241022934171;
     uint256 internal constant PHI_PRECISION = 1000000000000000000000000000;
 
     uint256 public counter;
-    uint256 public advLockedSupply;
-    uint256 public basicLockedSupply;
     mapping(uint256 => uint256) public minerPopulation;
 
     address public geniusAddress;
@@ -43,7 +59,28 @@ contract PenaltyCounter {
      */
     function _max(uint256 a, uint256 b) internal pure returns (uint256) {
         return a > b ? a : b;
-    }    
+    }
+
+    /**
+     * @dev round up or ceil a number with the precision specified.
+     * @param a number to be rounded up or ceiled
+     * @param m precision (10^x, where x >= 0) of ceiling the number
+     * @return ceiled value
+     */
+    function _ceiling(uint256 a, uint256 m) internal pure returns (uint256) {
+        //return ((a + m - 1) / m) * m;
+        return (a / m + (a % m == 0 ? 0 : 1)) * m;
+    }
+
+    /**
+     * @dev compare two numbers and return smaller one.
+     * @param a number a
+     * @param b number b
+     * @return smaller value
+     */
+    function _min(uint256 a, uint256 b) internal pure returns (uint256) {
+        return a < b ? a : b;
+    }
 
     constructor(address _geniusAddress, address _calendarAddress) {
         geniusAddress = _geniusAddress;
@@ -78,11 +115,11 @@ contract PenaltyCounter {
 
     function penaltyRedistribution(bool minerPolicy, uint256 principalPenalties, uint256 rewardPenalties) public 
             returns(uint256 oaReceival, uint256 redistributedPenalties){
-        if (minerPolicy) {
-            advLockedSupply -= principalPenalties;
-        } else {
-            basicLockedSupply -= principalPenalties;
-        }
+        // if (minerPolicy) {
+        //     advLockedSupply -= principalPenalties;
+        // } else {
+        //     basicLockedSupply -= principalPenalties;
+        // }
         ICalendar(calendarAddress).increaseBurnedSupply(principalPenalties);
         uint totalPenalties = principalPenalties + rewardPenalties;
         redistributedPenalties = totalPenalties * PHI_PRECISION / PHI;
@@ -294,19 +331,132 @@ contract PenaltyCounter {
         minerPopulation[_order]--;
     }
 
-    function incBasicLockedSupply(uint256 _amount) public {
-        basicLockedSupply += _amount;
+    /** Reducing the size of Genius contract */
+    function endMinerPenalties(IMiner.Miner calldata miner, uint256 servedDays,
+        uint256 currentGeniusDay, uint256 rewards) public
+        returns (
+        uint256 eemRewardFee,
+        uint256 eemPrincipalFee,
+        uint256 eemPenalty,
+        uint256 lemRewardFee,
+        uint256 lemPrincipalFee,
+        uint256 lemPenalty
+    )
+    {
+        require(msg.sender == geniusAddress, "G");
+        if (servedDays < miner.promiseDays) {
+            _increasePenaltyCounter(miner.principal);
+
+            if (miner.policy) {
+                //EEM Penalty = MIN(Principal + Rewards, Penalty Multiplier * Promise Days / φ / Served Days * Rewards)
+                eemPenalty = _eemPenalty(miner, rewards, servedDays);
+                eemPrincipalFee = _min(miner.principal, eemPenalty);
+                eemRewardFee = _max(
+                    0,
+                    _min(
+                        rewards,
+                        eemPenalty - miner.principal
+                    )
+                );
+            } else {
+                eemRewardFee = _min(
+                    rewards,
+                    miner.promiseDays * PHI_NPOW_1 * rewards / servedDays / PHI_PRECISION
+                );
+                // eemRewardFee = EEM Penalty
+                eemPenalty = eemRewardFee;
+                eemPrincipalFee = 0;
+            }
+        } else {
+            //Miner served all of their promise days
+            uint256 firstLateDay = miner.startDay + miner.promiseDays + 7;
+            uint256 lateDayCount = currentGeniusDay - firstLateDay;
+            if (lateDayCount > 0) {
+                uint256 phiPolicy = miner.policy ? PHI_POW_2 : PHI;
+                uint256 lemDailyFee = _lemDailyFee(miner, rewards, phiPolicy);
+                uint256 lemClaimed = _lemClaimed(miner, firstLateDay, phiPolicy);
+
+                lemPenalty = _lemPenalty(miner, rewards, lateDayCount, lemDailyFee, lemClaimed);
+                lemPrincipalFee = _min(miner.principal, lemClaimed + lemPenalty);
+                lemRewardFee = _lemRewardFee(miner, rewards, lemPenalty, lemClaimed);
+            }
+        }
+
+        //penaltyRedistribution(miner.policy, eemPrincipalFee + lemPrincipalFee,
+        //    eemRewardFee + lemRewardFee);
+
+        return (
+            eemRewardFee,
+            eemPrincipalFee,
+            eemPenalty,
+            lemRewardFee,
+            lemPrincipalFee,
+            lemPenalty
+        );
     }
 
-    function decBasicLockedSupply(uint256 _amount) public {
-        basicLockedSupply -= _amount;
+    function _eemPenalty(IMiner.Miner memory miner, uint256 rewards, uint256 servedDays) internal 
+        view returns(uint256 eemPenalty) {
+        return _min(
+            miner.principal + rewards,
+            penaltyMultiplier(miner.penaltyDelta) * miner.promiseDays *
+                PHI_NPOW_1 * rewards / servedDays
+                / PHI_PRECISION / PENALTY_COUNTER_PRECISION
+        );
     }
 
-    function incAdvLockedSupply(uint256 _amount) public {
-        advLockedSupply += _amount;
+    function _lemDailyFee(IMiner.Miner memory miner, uint256 rewards, uint256 phiPolicy) internal
+        view returns(uint256 lemDailyFee) {
+        return _min(
+            miner.principal + rewards,
+            _ceiling(
+                (miner.principal + rewards) * phiPolicy / 7 / 100,
+                PHI_PRECISION
+            ) / PHI_PRECISION
+        );
+    }
+    function _lemClaimed(IMiner.Miner memory miner, uint256 firstLateDay, uint256 phiPolicy) internal
+        view returns(uint256 lemClaimed) {
+        if (miner.lemClaimDay > 0) {
+            uint256 lemClaimDailyFee = _min(
+                miner.principal,
+                _ceiling(
+                    miner.principal * phiPolicy / 7 / 100,
+                    PHI_PRECISION
+                ) / PHI_PRECISION
+            );
+            lemClaimed = _max(
+                0,
+                _min(
+                    miner.principal,
+                    (miner.lemClaimDay - firstLateDay) * lemClaimDailyFee
+                )
+            );
+        } else {
+            lemClaimed = 0;
+        }
+        return lemClaimed;
     }
 
-    function decAdvLockedSupply(uint256 _amount) public {
-        advLockedSupply -= _amount;
+    function _lemPenalty(IMiner.Miner memory miner, uint256 rewards, uint256 lateDayCount,
+        uint256 lemDailyFee, uint256 lemClaimed ) internal view returns(uint256 lemPenalty) {
+        return _max(
+            0,
+            _min(
+                miner.principal + rewards,
+                lateDayCount * lemDailyFee
+            ) - lemClaimed
+        );
+    }
+
+    function _lemRewardFee(IMiner.Miner memory miner, uint256 rewards, uint256 lemPenalty,
+        uint256 lemClaimed) internal view returns(uint256 lemRewardFee) {
+        return  _max(
+            0,
+            _min(
+                rewards,
+                lemClaimed + lemPenalty - miner.principal
+            )
+        );
     }
 }

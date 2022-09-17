@@ -11,18 +11,22 @@ interface IPenaltyCounter {
     function penaltyMultiplier(uint256 penaltyDelta) external view returns (uint256);
     function increasePenaltyCounter(uint256 principal) external;
     function penaltyRedistribution(bool minerPolicy, uint256 principalPenalties, uint256 rewardPenalties) external 
-                                                    returns (uint256 oaReceival, uint256 redistributedPenalties);
+        returns (uint256 oaReceival, uint256 redistributedPenalties);
     function decMinerPopulation(uint256 _order) external;
     function incMinerPopulation(uint256 _order) external;
     function getMaxOrder() external view returns (uint256 maxOrder);
     function getMinerOrder(uint256 _genitoPrincipal) external view returns (uint256 order);
-    function incBasicLockedSupply(uint256 _amount) external;
-    function decBasicLockedSupply(uint256 _amount) external;
-    function incAdvLockedSupply(uint256 _amount) external;
-    function decAdvLockedSupply(uint256 _amount) external;
-    function basicLockedSupply() external view returns (uint256);
-    function advLockedSupply() external view returns (uint256);
     function counter() external view returns (uint256);
+    function endMinerPenalties(Utilities.Miner calldata miner, uint256 servedDays,
+        uint256 currentGeniusDay, uint256 rewards) external
+        returns (
+        uint256 eemRewardFee,
+        uint256 eemPrincipalFee,
+        uint256 eemPenalty,
+        uint256 lemRewardFee,
+        uint256 lemPrincipalFee,
+        uint256 lemPenalty
+    );
 }
 
 interface IGeniusAuction {
@@ -202,6 +206,9 @@ contract Utilities {
     /* ~ Variables ~ */
     //this is the mapping to store miner principals order of magnitudes and their population
     // TODO daily penalties are a calculated value depending on the miner.
+
+    uint256 public advLockedSupply;
+    uint256 public basicLockedSupply;
     uint256 public dailyPenalties;
 
     address public stabilityPoolAddress;
