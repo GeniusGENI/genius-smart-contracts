@@ -3,7 +3,7 @@
 // Genius (C) 2022. All Rights Reserved.
 
 pragma solidity ^0.8.4;
-import "./GeniusGlobalBase.sol";
+import "./Base.sol";
 import "./Utilities.sol";
 
 
@@ -15,7 +15,7 @@ interface IGenius {
     function reserveSupply() external view returns (uint256);
 }
 
-contract PenaltyCounter is GeniusGlobalBase {
+contract PenaltyCounter is Base {
 
     uint256 public  penaltyCounter;
     uint256 public  advLockedSupply;
