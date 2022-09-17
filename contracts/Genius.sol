@@ -65,8 +65,8 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
 
     function setPenaltyContract(address _pcAddress) external {
         require(msg.sender == oaGrantor, "Unauthorized");
-        penaltyCounterAddress = _pcAddress;
-        penaltyCounterImpl = IPenaltyCounter(_pcAddress);
+        penaltyAddress = _pcAddress;
+        penaltyContract = IPenaltyCounter(_pcAddress);
     }
     function handleNewAuction(address owner, uint256 minerIndex) external {
         minerStore[owner][minerIndex].auctioned = true;
@@ -125,7 +125,7 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
     }
 
     function reserveSupply() public view returns (uint256) {
-        return totalSupply() + calendar.getBurnedSupply() + penaltyCounterImpl.advLockedSupply() + penaltyCounterImpl.basicLockedSupply();
+        return totalSupply() + calendar.getBurnedSupply() + penaltyContract.advLockedSupply() + penaltyContract.basicLockedSupply();
     }
 
     /**
@@ -213,7 +213,7 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
 
         } else {
             if (!miner.policy) {
-                uint256 penaltyMultiplier = penaltyCounterImpl.penaltyMultiplier(miner.penaltyDelta);
+                uint256 penaltyMultiplier = penaltyContract.penaltyMultiplier(miner.penaltyDelta);
                 /** This is a basic miner */
                 uint256 phi_0_1 = PHI_PRECISION / 10;
                 uint256 min = _min(
@@ -250,7 +250,7 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
     function _eemPenalty(Miner memory miner, uint256 rewards, uint256 servedDays) internal view returns(uint256 eemPenalty) {
         return _min(
             miner.principal + rewards,
-            penaltyCounterImpl.penaltyMultiplier(miner.penaltyDelta) * miner.promiseDays *
+            penaltyContract.penaltyMultiplier(miner.penaltyDelta) * miner.promiseDays *
                 PHI_NPOW_1 * rewards / servedDays
                 / PHI_PRECISION / PENALTY_COUNTER_PRECISION
         );
@@ -325,7 +325,7 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
         )
     {
         if (servedDays < miner.promiseDays) {
-            penaltyCounterImpl.increasePenaltyCounter(miner.principal);
+            penaltyContract.increasePenaltyCounter(miner.principal);
 
             if (miner.policy) {
                 //EEM Penalty = MIN(Principal + Rewards, Penalty Multiplier * Promise Days / φ / Served Days * Rewards)
@@ -362,7 +362,7 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
             }
         }
 
-        penaltyCounterImpl.penaltyRedistribution(miner.policy, eemPrincipalFee + lemPrincipalFee,
+        penaltyContract.penaltyRedistribution(miner.policy, eemPrincipalFee + lemPrincipalFee,
             eemRewardFee + lemRewardFee);
 
         return (
@@ -444,7 +444,7 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
         bool benevolence
     ) internal  {
         if (netPrincipalPayout > 0) {
-            penaltyCounterImpl.decAdvLockedSupply(netPrincipalPayout);
+            penaltyContract.decAdvLockedSupply(netPrincipalPayout);
             if (!benevolence) {
                 _mint(owner, netPrincipalPayout);
             }
@@ -472,11 +472,11 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
 
         if (miner.policy) {
             if (netPrincipalPayout > 0) {
-                penaltyCounterImpl.decAdvLockedSupply(netPrincipalPayout);
+                penaltyContract.decAdvLockedSupply(netPrincipalPayout);
             }
         } else {
             if (netPrincipalPayout > 0) {
-                penaltyCounterImpl.decBasicLockedSupply(netPrincipalPayout);
+                penaltyContract.decBasicLockedSupply(netPrincipalPayout);
             }
         }
 
@@ -728,7 +728,7 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
             promiseDays: start == 1 ? _promiseDays + 1 : _promiseDays,
             startDay: start == 1 ? 0 : start,
             shareRate: calendar.getShareRate(),
-            penaltyDelta: penaltyCounterImpl.penaltyCounter(),
+            penaltyDelta: penaltyContract.penaltyCounter(),
             rewardShares: rewardShares,
             debtIssueRate: 0,
             auctioned: false,
@@ -741,12 +741,12 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
 
         if (_miningPolicy) {
             calendar.incAdvSharesNext(rewardShares);
-            penaltyCounterImpl.incAdvLockedSupply(_geniPrincipal);
+            penaltyContract.incAdvLockedSupply(_geniPrincipal);
         } else {
             calendar.incBasicSharesNext(rewardShares);
-            penaltyCounterImpl.incBasicLockedSupply(_geniPrincipal);
+            penaltyContract.incBasicLockedSupply(_geniPrincipal);
         }
-        penaltyCounterImpl.incMinerPopulation(penaltyCounterImpl.getMinerOrder(_geniPrincipal));
+        penaltyContract.incMinerPopulation(penaltyContract.getMinerOrder(_geniPrincipal));
 
         _burn(msg.sender, _geniPrincipal);
 
@@ -862,7 +862,7 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
             promiseDays: start == 1 ? _promiseDays + 1 : _promiseDays,
             startDay: start == 1 ? 0 : start,
             shareRate: calendar.getShareRate(),
-            penaltyDelta: penaltyCounterImpl.penaltyCounter(),
+            penaltyDelta: penaltyContract.penaltyCounter(),
             rewardShares: rewardShares,
             debtIssueRate: 0,
             auctioned: false,
@@ -873,8 +873,8 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
 
         minerStore[msg.sender].push(miner);
         calendar.incAdvSharesNext(rewardShares);
-        penaltyCounterImpl.incAdvLockedSupply(geniusTotal);
-        penaltyCounterImpl.incMinerPopulation(penaltyCounterImpl.getMinerOrder(geniusTotal));
+        penaltyContract.incAdvLockedSupply(geniusTotal);
+        penaltyContract.incMinerPopulation(penaltyContract.getMinerOrder(geniusTotal));
 
         legacyGeni.transferFrom(msg.sender, address(0), _legacyGeni);
         emit NewGeniusMiner(msg.sender, miner);
@@ -908,7 +908,7 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
             promiseDays: start == 1 ? promiseDays + 1 : promiseDays,
             startDay: start == 1 ? 0 : start,
             shareRate: calendar.getShareRate(),
-            penaltyDelta: penaltyCounterImpl.penaltyCounter(),
+            penaltyDelta: penaltyContract.penaltyCounter(),
             rewardShares: rewardShares,
             debtIssueRate: issueRate,
             auctioned: false,
@@ -919,8 +919,8 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
 
         minerStore[owner].push(miner);
         calendar.incAdvSharesNext(rewardShares);
-        penaltyCounterImpl.incAdvLockedSupply(principal);
-        penaltyCounterImpl.incMinerPopulation(penaltyCounterImpl.getMinerOrder(principal));
+        penaltyContract.incAdvLockedSupply(principal);
+        penaltyContract.incMinerPopulation(penaltyContract.getMinerOrder(principal));
 
         emit NewGeniusMiner(msg.sender, miner);
     }
@@ -973,9 +973,9 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
 
         if (lemReleaseReward > 0) {
             if (miner.policy) {
-                penaltyCounterImpl.decAdvLockedSupply(lemReleaseReward);
+                penaltyContract.decAdvLockedSupply(lemReleaseReward);
             } else {
-                penaltyCounterImpl.decBasicLockedSupply(lemReleaseReward);
+                penaltyContract.decBasicLockedSupply(lemReleaseReward);
             }
 
             // Is this a collateral miner?
@@ -1090,7 +1090,7 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
 // TODO: DAI: where is this code supposed to go? this is a result
 // of the merge.
             //minerStore[minerAddress][minerId].ended = true;
-            //penaltyCounterImpl.decMinerPopulation(penaltyCounterImpl.getMinerOrder(miner.principal));
+            //penaltyContract.decMinerPopulation(penaltyContract.getMinerOrder(miner.principal));
 
     function _manageShutdownMinerShares(
         Miner memory miner, uint256 forcedShutdownDay, uint256 rewards
@@ -1123,7 +1123,7 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
 
 //<<<<<<< HEAD
     function penaltyRedistribution(bool minerPolicy, uint256 principalPenalties, uint256 rewardPenalties) public {
-        (uint256 oaReceival, uint256 redistributedPenalties) = penaltyCounterImpl.penaltyRedistribution(minerPolicy, principalPenalties, rewardPenalties);
+        (uint256 oaReceival, uint256 redistributedPenalties) = penaltyContract.penaltyRedistribution(minerPolicy, principalPenalties, rewardPenalties);
 
 //        dailyPenalties += redistributedPenalties;
 //        _mint(oaBeneficiary, oaReceival);

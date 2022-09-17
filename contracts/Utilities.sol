@@ -213,8 +213,8 @@ contract Utilities {
     address public calendarAddress;
     IGeniusCalendar calendar;
 
-    address public penaltyCounterAddress;
-    IPenaltyCounter penaltyCounterImpl;
+    address public penaltyAddress;
+    IPenaltyCounter penaltyContract;
 
     // Origin Address Wallet
     address public oaGrantor;
