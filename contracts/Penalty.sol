@@ -23,7 +23,7 @@ contract PenaltyCounter is Base {
     uint256 internal constant PHI_NPOW_5 = 90169943749474241022934171;
     uint256 internal constant PHI_PRECISION = 1000000000000000000000000000;
 
-    uint256 public penaltyCounter;
+    uint256 public counter;
     uint256 public advLockedSupply;
     uint256 public basicLockedSupply;
     mapping(uint256 => uint256) public minerPopulation;
@@ -58,7 +58,7 @@ contract PenaltyCounter is Base {
 
     function decreasePenaltyCounter() public  {
         require(msg.sender == calendarAddress, "u");
-        penaltyCounter = (penaltyCounter * PHI_NPOW_1) / PHI_PRECISION;
+        counter = (counter * PHI_NPOW_1) / PHI_PRECISION;
     }
 
     function deltaPenaltyCounter(uint256 _genitoPrincipal) public view returns(uint256) {
@@ -70,7 +70,7 @@ contract PenaltyCounter is Base {
     }
 
     function _increasePenaltyCounter(uint256 _genitoPrincipal) internal {
-        penaltyCounter += _deltaPenaltyCounter(_genitoPrincipal);
+        counter += _deltaPenaltyCounter(_genitoPrincipal);
     }
 
     function _deltaPenaltyCounter(uint256 _genitoPrincipal) internal view returns(uint256) {
@@ -283,7 +283,7 @@ contract PenaltyCounter is Base {
     function penaltyMultiplier(uint256 minerPenaltyDelta) public view returns (uint256) {
         return _max(
             0,
-            penaltyCounter - minerPenaltyDelta
+            counter - minerPenaltyDelta
         ) * PHI_NPOW_5
             / PHI_PRECISION + PENALTY_COUNTER_PRECISION;
     }

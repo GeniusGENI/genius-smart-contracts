@@ -22,7 +22,7 @@ interface IPenaltyCounter {
     function decAdvLockedSupply(uint256 _amount) external;
     function basicLockedSupply() external view returns (uint256);
     function advLockedSupply() external view returns (uint256);
-    function penaltyCounter() external view returns (uint256);
+    function counter() external view returns (uint256);
 }
 
 interface IGeniusAuction {
