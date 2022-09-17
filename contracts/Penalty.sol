@@ -3,7 +3,7 @@
 // Genius (C) 2022. All Rights Reserved.
 
 pragma solidity ^0.8.4;
-import "./GeniusGlobalBase.sol";
+import "./Base.sol";
 import "./Utilities.sol";
 
 
