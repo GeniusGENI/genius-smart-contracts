@@ -437,13 +437,12 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
         }
     }
 
-    // TODO implement
     function _manageCollateralMinerPayouts(
         address owner,
         uint256 netPrincipalPayout,
         uint256 netRewardsPayout,
         bool benevolence
-    ) internal  {
+    ) internal {
         if (netPrincipalPayout > 0) {
             penaltyContract.decAdvLockedSupply(netPrincipalPayout);
             if (!benevolence) {
@@ -523,7 +522,7 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
             eemPenalty,
             lemPenalty,
             rewards
-        );        
+        );
 
         if (miner.debtIssueRate > 0) {
             // Go to EM_05B Manage Collateral Payouts
@@ -926,7 +925,6 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
         emit NewGeniusMiner(msg.sender, miner);
     }
 
-    //  shares function
     function releaseShares(address minerAddress, uint256 minerId) public nonReentrant{
         // Require: Miner Ended is False
         Miner memory miner = minerStore[minerAddress][minerId];
@@ -1024,7 +1022,6 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
         return a > b ? a : b;
     }
 
-    //Begin shutdownMiner function
     function shutdownMiner(address minerAddress, uint256 minerId) public {
         Miner memory miner = minerStore[minerAddress][minerId];
         // First Late Day = Start Day + Promise Days + 7
