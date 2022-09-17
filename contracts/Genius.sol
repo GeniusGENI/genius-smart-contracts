@@ -1067,8 +1067,13 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
         uint rewardsToRedistribute;
 
         if(miner.debtIssueRate > 0) {
-            address colAddr = stabilityPoolContract.getMinerColAddress(minerAddress, minerId);
-            uint256 minerSettlementAmount = stabilityPoolContract.clearGeniusDebt(miner, netPrincipal, minerId, colAddr, _currentGeniusDay());
+            address localMinerAddress = minerAddress;
+            uint256 localMinerId = minerId;
+            address colAddr = stabilityPoolContract.getMinerColAddress(localMinerAddress, localMinerId);
+
+            Miner memory localMiner = miner;
+            uint256 localNetPrincipal = netPrincipal;
+            uint256 minerSettlementAmount = stabilityPoolContract.clearGeniusDebt(localMiner, localNetPrincipal, localMinerId, colAddr, _currentGeniusDay());
             uint principalSettled = _min(txPrincipalRewards, minerSettlementAmount);
             // NOTE: the old line might be resulted in underflow error, should compare them
             txPerformanceRewards = _max(0,  maxTxRewards - principalSettled);
