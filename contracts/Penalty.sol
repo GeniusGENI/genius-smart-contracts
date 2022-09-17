@@ -15,7 +15,7 @@ interface IGenius {
     function reserveSupply() external view returns (uint256);
 }
 
-contract PenaltyCounter is GeniusGlobalBase {
+contract PenaltyCounter is Base {
 
     uint256 public  penaltyCounter;
     uint256 public  advLockedSupply;

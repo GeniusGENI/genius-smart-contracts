@@ -4,7 +4,7 @@
 
 pragma solidity ^0.8.4;
 
-abstract contract GeniusGlobalBase {
+abstract contract Base {
 
     /** PHI Constants
      * @notice all of the above constants (PHI & GENIUS_RATIO) have 21 decimals of precision
