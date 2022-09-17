@@ -139,7 +139,8 @@ contract PenaltyCounter {
     function getPercentile(uint256 _genitoPrincipal)
         public
         view
-        returns (uint256){
+        returns (uint256)
+    {
         uint256 maxOrder = getMaxOrder();
         uint256 order = getMinerOrder(_genitoPrincipal);
         uint256 minerOrder;
