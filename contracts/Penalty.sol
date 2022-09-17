@@ -96,8 +96,8 @@ contract PenaltyCounter {
         counter = (counter * PHI_NPOW_1) / PHI_PRECISION;
     }
 
-    function setCounterDelta(uint256 _genitoPrincipal) public view returns(uint256) {
-        return _setCounterDelta(_genitoPrincipal);
+    function getCounterDelta(uint256 _genitoPrincipal) public view returns(uint256) {
+        return _getCounterDelta(_genitoPrincipal);
     }
 
     function increasePenaltyCounter(uint256 _genitoPrincipal) public {
@@ -105,10 +105,10 @@ contract PenaltyCounter {
     }
 
     function _increasePenaltyCounter(uint256 _genitoPrincipal) internal {
-        counter += _setCounterDelta(_genitoPrincipal);
+        counter += _getCounterDelta(_genitoPrincipal);
     }
 
-    function _setCounterDelta(uint256 _genitoPrincipal) internal view returns(uint256) {
+    function _getCounterDelta(uint256 _genitoPrincipal) internal view returns(uint256) {
         uint256 percentile = getPercentile(_genitoPrincipal);
         return _calcPenaltyCounter(percentile);
     }

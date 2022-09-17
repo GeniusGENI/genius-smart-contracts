@@ -25,7 +25,7 @@ interface IGenius {
 
     function getCurrentGeniusDay() external returns (uint256);
 
-    function setCounterDelta(uint256 principal) external returns (uint256);
+    function getCounterDelta(uint256 principal) external returns (uint256);
 }
 
 interface IMiner {
@@ -267,7 +267,7 @@ contract StabilityPool {
         }
 
         col.latestIssueBidRate = rate *
-            (PHI_NPOW_6 * geni.setCounterDelta(newIssuedGenitos) +
+            (PHI_NPOW_6 * geni.getCounterDelta(newIssuedGenitos) +
                 (PENALTY_COUNTER_PRECISION * PHI_PRECISION)) /
             (PENALTY_COUNTER_PRECISION * PHI_PRECISION);
 
