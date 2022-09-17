@@ -323,6 +323,19 @@ contract PenaltyCounter {
         return minerPopulation[_order];
     }
 
+    /**
+     * @notice minerPenaltyDelta must be passed in as 12 decimal precision
+     * Penalty Multiplier = MAX(0, Penalty Counter - Penalty Delta) * φ^-5 + 1
+     */
+    /*
+     * @notice Calculates the Multiplier for a miner.
+     *         MAX(0, Penalty Counter - Penalty Delta) * φ^-5 + 1
+     *
+     * @param minerPenaltyDelta, this is the penaltyDelta property from the
+     *        miner struct that the Multiplier is being calculated for.
+     *
+     * @return PHI PRECISION value
+    */
     function multiplier(uint256 minerPenaltyDelta) public view returns (uint256) {
         return _max(
             0,
