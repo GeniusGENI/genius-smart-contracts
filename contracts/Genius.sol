@@ -1123,7 +1123,7 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
     }
 
     function penaltyRedistribution(bool minerPolicy, uint256 principalPenalties, uint256 rewardPenalties) internal {
-        (uint256 oaReceival, uint256 redistributedPenalties) = 
+        (uint256 oaReceival, uint256 redistributedPenalties) =
             penaltyContract.penaltyRedistribution(minerPolicy, principalPenalties, rewardPenalties);
         dailyPenalties += redistributedPenalties;
         _mint(oaBeneficiary, oaReceival);
