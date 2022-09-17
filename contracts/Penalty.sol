@@ -3,7 +3,6 @@
 // Genius (C) 2022. All Rights Reserved.
 
 pragma solidity ^0.8.4;
-import "./Base.sol";
 import "./Utilities.sol";
 
 
@@ -17,27 +16,48 @@ interface IGenius {
 
 contract PenaltyCounter is Base {
 
-    uint256 public  penaltyCounter;
-    uint256 public  advLockedSupply;
-    uint256 public  basicLockedSupply;
+    // For further information, these are also defined in Utilities.sol
+    uint256 internal constant PHI = 1618033988749894848204586834;
+    uint256 internal constant PHI_NPOW_1 = 618033988749894848204586834;
+    uint256 internal constant PHI_NPOW_3 = 236067977499789696409173668;
+    uint256 internal constant PHI_NPOW_5 = 90169943749474241022934171;
+    uint256 internal constant PHI_PRECISION = 1000000000000000000000000000;
+
+    uint256 public penaltyCounter;
+    uint256 public advLockedSupply;
+    uint256 public basicLockedSupply;
     mapping(uint256 => uint256) public minerPopulation;
-    address public oaGrantor;
+
     address public geniusAddress;
     address public calendarAddress;
-    address public oaBeneficiary;
-    constructor(address _oaGrantor, address _oaBeneficiary, address _geniusAddress, address _calendarAddress) {
+
+    // Percentile Precision: 10 ** 2
+    uint256 internal constant MINER_PERCENTILE_PRECISION = 100;
+
+    // Penalty Counter Precision: 10 ** 12
+    uint256 internal constant PENALTY_COUNTER_PRECISION = 1000000000000;
+
+    /**
+     * @dev compare two numbers and return greater one.
+     * @param a number a
+     * @param b number b
+     * @return greater value
+     */
+    function _max(uint256 a, uint256 b) internal pure returns (uint256) {
+        return a > b ? a : b;
+    }    
+
+    constructor(address _geniusAddress, address _calendarAddress) {
         geniusAddress = _geniusAddress;
-        oaGrantor = _oaGrantor;
         calendarAddress = _calendarAddress;
-        oaBeneficiary = _oaBeneficiary;
     }
-    
+
     function setCalendarAddress(address _calendarAddress) public {
         calendarAddress = _calendarAddress;
     }
 
     function decreasePenaltyCounter() public  {
-        require(msg.sender == calendarAddress, "PenaltyCounter: Unauthorized");
+        require(msg.sender == calendarAddress, "u");
         penaltyCounter = (penaltyCounter * PHI_NPOW_1) / PHI_PRECISION;
     }
 
