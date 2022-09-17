@@ -390,8 +390,18 @@ contract PenaltyCounter {
             }
         }
 
-        //redistribution(miner.policy, eemPrincipalFee + lemPrincipalFee,
-        //    eemRewardFee + lemRewardFee);
+        /**
+         * @notice any code that invokes the redistribution() function must take
+         * responsibility for the following extra functionality:
+         *
+         * 1: the redistributedPenalties must be added to the dailyPenalties global
+         * 2: the OA Beneficiary needs to receive the _mint() of the Genius tokens
+         */
+        // TODO: this function must implement the above information.
+        // the above long comment was copied from the redistribution function
+        // declaration.
+        redistribution(miner.policy, eemPrincipalFee + lemPrincipalFee,
+            eemRewardFee + lemRewardFee);
 
         return (
             eemRewardFee,
