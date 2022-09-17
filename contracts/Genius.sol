@@ -1082,7 +1082,7 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
             rewardsToRedistribute = _max(0, rewards - txPerformanceRewards);//Removed underflow issue
         }
 
-        _penaltyRedistribution(miner.policy, principalToRedistribute, rewardsToRedistribute);
+        penaltyRedistribution(miner.policy, principalToRedistribute, rewardsToRedistribute);
 
         _mint(msg.sender, txPrincipalRewards);
         _mint(msg.sender, txPerformanceRewards);
@@ -1122,21 +1122,10 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
         dailyPenalties = 0;
     }
 
-//<<<<<<< HEAD
-    function penaltyRedistribution(bool minerPolicy, uint256 principalPenalties, uint256 rewardPenalties) public {
-        (uint256 oaReceival, uint256 redistributedPenalties) = penaltyContract.penaltyRedistribution(minerPolicy, principalPenalties, rewardPenalties);
-
-//        dailyPenalties += redistributedPenalties;
-//        _mint(oaBeneficiary, oaReceival);
-//=======
-
-// TODO: DAI:
-// I believe that, as a result of the merge, this function needs to be
-// completely removed from the Genius contract, right?  I see it in the
-// Penalty contract...
-//    function decreasePenaltyCounter() external {
-//        require(msg.sender == calendarAddress, "u");
-//        penaltyCounter = (penaltyCounter * PHI_NPOW_1) / PHI_PRECISION;
-//>>>>>>> new-main
-//    }
+    function penaltyRedistribution(bool minerPolicy, uint256 principalPenalties, uint256 rewardPenalties) internal {
+        (uint256 oaReceival, uint256 redistributedPenalties) = 
+            penaltyContract.penaltyRedistribution(minerPolicy, principalPenalties, rewardPenalties);
+        dailyPenalties += redistributedPenalties;
+        _mint(oaBeneficiary, oaReceival);
+    }
 }
