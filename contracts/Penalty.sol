@@ -113,6 +113,14 @@ contract PenaltyCounter {
         return _calcPenaltyCounter(percentile);
     }
 
+    /**
+     * @notice any code that invokes the redistribution() function must take
+     * responsibility for the following extra functionality:
+     *
+     * 1: the redistributedPenalties must be added to the dailyPenalties global
+     * 2: the OA Beneficiary needs to receive the _mint() of the Genius tokens
+     */
+    // TODO: implement the above comment
     function redistribution(bool minerPolicy, uint256 principalPenalties, uint256 rewardPenalties) public 
             returns(uint256 oaReceival, uint256 redistributedPenalties){
         // if (minerPolicy) {
