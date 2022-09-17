@@ -65,7 +65,6 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
 
     function setPenaltyContract(address _pcAddress) external {
         require(msg.sender == oaGrantor, "u");
-        penaltyAddress = _pcAddress;
         penaltyContract = IPenaltyCounter(_pcAddress);
     }
 
@@ -619,7 +618,7 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
             calendar.incBasicSharesNext(rewardShares);
             basicLockedSupply += _geniPrincipal;
         }
-        penaltyContract.incMinerPopulation(penaltyContract.getMinerOrder(_geniPrincipal));
+        penaltyContract.incMinerPopulation(_geniPrincipal);
 
         _burn(msg.sender, _geniPrincipal);
 
@@ -747,7 +746,7 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
         minerStore[msg.sender].push(miner);
         calendar.incAdvSharesNext(rewardShares);
         advLockedSupply += geniusTotal;
-        penaltyContract.incMinerPopulation(penaltyContract.getMinerOrder(geniusTotal));
+        penaltyContract.incMinerPopulation(geniusTotal);
 
         legacyGeni.transferFrom(msg.sender, address(0), _legacyGeni);
         emit NewGeniusMiner(msg.sender, miner);
@@ -793,7 +792,7 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
         minerStore[owner].push(miner);
         calendar.incAdvSharesNext(rewardShares);
         advLockedSupply += principal;
-        penaltyContract.incMinerPopulation(penaltyContract.getMinerOrder(principal));
+        penaltyContract.incMinerPopulation(principal);
 
         emit NewGeniusMiner(msg.sender, miner);
     }

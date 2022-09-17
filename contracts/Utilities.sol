@@ -12,8 +12,8 @@ interface IPenaltyCounter {
     function increasePenaltyCounter(uint256 principal) external;
     function redistribution(bool minerPolicy, uint256 principalPenalties, uint256 rewardPenalties) external 
         returns (uint256 oaReceival, uint256 redistributedPenalties);
-    function decMinerPopulation(uint256 _order) external;
-    function incMinerPopulation(uint256 _order) external;
+    function decMinerPopulation(uint256 genitos) external;
+    function incMinerPopulation(uint256 genitos) external;
     function getMaxOrder() external view returns (uint256 maxOrder);
     function getMinerOrder(uint256 _genitoPrincipal) external view returns (uint256 order);
     function counter() external view returns (uint256);
@@ -220,10 +220,6 @@ contract Utilities {
     address public calendarAddress;
     IGeniusCalendar calendar;
 
-    // TODO: we might need this again if the 'penaltyAddress' needs access to
-    // anything in the Genius contract.  Ooooooh such assssss... access to the
-    // adv/basic Locked Supply variables :)
-    //address public penaltyAddress;
     IPenaltyCounter penaltyContract;
 
     // Origin Address Wallet

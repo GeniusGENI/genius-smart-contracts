@@ -142,7 +142,7 @@ contract PenaltyCounter {
         returns (uint256)
     {
         uint256 maxOrder = getMaxOrder();
-        uint256 order = getMinerOrder(_genitoPrincipal);
+        uint256 order = _getMinerOrder(_genitoPrincipal);
         uint256 minerOrder;
         uint256 minerOrder2;
         minerOrder = order > 0 ? order - 1 : 0;
@@ -292,8 +292,8 @@ contract PenaltyCounter {
     }
 
 
-    function getMinerOrder(uint256 _genitoPrincipal)
-        public
+    function _getMinerOrder(uint256 _genitoPrincipal)
+        internal
         view
         returns (uint256 order)
     {
@@ -345,12 +345,12 @@ contract PenaltyCounter {
             / PHI_PRECISION + PENALTY_COUNTER_PRECISION;
     }
 
-    function incMinerPopulation(uint256 _order) public {
-        minerPopulation[_order]++;
+    function incMinerPopulation(uint256 _genitos) public {
+        minerPopulation[_getMinerOrder(_genitos)]++;
     }
 
-    function decMinerPopulation(uint256 _order) public {
-        minerPopulation[_order]--;
+    function decMinerPopulation(uint256 _genitos) public {
+        minerPopulation[_getMinerOrder(_genitos)]--;
     }
 
     /** Reducing the size of Genius contract */
