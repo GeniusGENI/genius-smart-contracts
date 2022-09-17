@@ -351,7 +351,7 @@ contract PenaltyCounter {
         uint256 lemPenalty
     )
     {
-        require(msg.sender == geniusAddress, "G");
+        require(msg.sender == geniusAddress, "u");
         if (servedDays < miner.promiseDays) {
             _increasePenaltyCounter(miner.principal);
 
