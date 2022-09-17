@@ -11,7 +11,7 @@ interface IGenius is IERC20 {
 
     function resetDailyPenalties() external;
 
-    function decreasePenaltyCounter() external;
+    function decreaseCounter() external;
 
     function reserveSupply() external view returns (uint256);
 
@@ -165,7 +165,7 @@ contract Calendar {
                     geniusDaySummaryStore[localGeniusDay] = geniusDaySummary;
 
                     if (localGeniusDay % 90 == 0) {
-                        genius.decreasePenaltyCounter();
+                        genius.decreaseCounter();
                     }
                 }
                 // We divide by 10**18 at the end because PHI is at 27 precision, 27 - 18 = 9 decimals for the share rate.

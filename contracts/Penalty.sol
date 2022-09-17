@@ -91,7 +91,7 @@ contract PenaltyCounter {
         calendarAddress = _calendarAddress;
     }
 
-    function decreasePenaltyCounter() public  {
+    function decreaseCounter() public {
         require(msg.sender == calendarAddress, "u");
         counter = (counter * PHI_NPOW_1) / PHI_PRECISION;
     }
