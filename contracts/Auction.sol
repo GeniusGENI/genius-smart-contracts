@@ -114,7 +114,7 @@ contract GeniusAuctionHouse is ReentrancyGuard{
     }
 
     function setCalendarContract(address _calendar) external {
-        //TODO necessary requires
+        require(calendar == address(0), "u");
         calendar = _calendar;
     }
     /**
