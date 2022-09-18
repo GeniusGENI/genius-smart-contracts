@@ -1009,6 +1009,7 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
         dailyPenalties += redistributedPenalties;
         _mint(oaBeneficiary, oaReceival);
     }
+
     function decAdvLockedSupply(uint256 _amount) public {
         require(msg.sender == penaltyAddress, "u");
         advLockedSupply -= _amount;
