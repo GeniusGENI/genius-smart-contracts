@@ -27,6 +27,8 @@ interface ICalendar {
 }
 interface IGenius {
     function reserveSupply() external view returns (uint256);
+    function decBasicLockedSupply(uint256 _amount) external;
+    function decAdvLockedSupply(uint256 _amount) external;
 }
 
 contract PenaltyCounter {
@@ -118,11 +120,11 @@ contract PenaltyCounter {
     // TODO: implement the above comment
     function redistribution(bool minerPolicy, uint256 principalPenalties, uint256 rewardPenalties) public 
             returns(uint256 oaReceival, uint256 redistributedPenalties){
-        // if (minerPolicy) {
-        //     advLockedSupply -= principalPenalties;
-        // } else {
-        //     basicLockedSupply -= principalPenalties;
-        // }
+        if (minerPolicy) {
+            IGenius(geniusAddress).decAdvLockedSupply(principalPenalties);
+        } else {
+            IGenius(geniusAddress).decBasicLockedSupply(principalPenalties);
+        }
         ICalendar(calendarAddress).increaseBurnedSupply(principalPenalties);
         uint totalPenalties = principalPenalties + rewardPenalties;
         redistributedPenalties = totalPenalties * PHI_PRECISION / PHI;

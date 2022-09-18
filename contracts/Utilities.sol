@@ -222,6 +222,7 @@ contract Utilities {
     address public calendarAddress;
     IGeniusCalendar calendar;
 
+    address public penaltyAddress;
     IPenaltyCounter penaltyContract;
 
     // Origin Address Wallet

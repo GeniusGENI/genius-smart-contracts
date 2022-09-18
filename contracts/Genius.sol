@@ -62,6 +62,7 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
     function setPenaltyContract(address _pcAddress) external {
         require(msg.sender == oaGrantor, "u");
         penaltyContract = IPenaltyCounter(_pcAddress);
+        penaltyAddress = _pcAddress;
         calendar.setPenalty(_pcAddress);
     }
 
@@ -998,5 +999,14 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
             penaltyContract.redistribution(minerPolicy, principalPenalties, rewardPenalties);
         dailyPenalties += redistributedPenalties;
         _mint(oaBeneficiary, oaReceival);
+    }
+    function decAdvLockedSupply(uint256 _amount) public {
+        require(msg.sender == penaltyAddress, "u");
+        advLockedSupply -= _amount;
+    }
+
+    function decBasicLockedSupply(uint256 _amount) public {
+        require(msg.sender == penaltyAddress, "u");
+        basicLockedSupply -= _amount;
     }
 }
