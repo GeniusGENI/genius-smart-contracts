@@ -703,6 +703,17 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
         return minerStore[owner];
     }
 
+    /**
+ * @notice public facing - returns a miner by index
+     */
+    function getGeniusMiner(address owner, uint256 index)
+        external
+        view
+        returns (Miner memory)
+    {
+        return minerStore[owner][index];
+    }
+
 
     /**
         @dev creates a new genius miner with legacy tokens
