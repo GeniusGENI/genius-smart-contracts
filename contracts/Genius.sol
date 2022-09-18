@@ -41,20 +41,16 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
      * @notice public facing, shielded. Only OA can set the auction.
      * @notice auction house must be set before auction functions are operable
      */
-    function setStabilityPoolAddress(address _stabilityPool) external {
-        require(msg.sender == oaGrantor, "u");
-        stabilityPoolAddress = _stabilityPool;
-        stabilityPoolContract = IStabilityPool(stabilityPoolAddress);
-    }
-
-    /**
-     * @notice public facing, shielded. Only OA can set the auction.
-     * @notice auction house must be set before auction functions are operable
-     */
     function setAuctionContract(address _auction) external {
         require(msg.sender == oaGrantor, "u");
         auctionAddress = _auction;
         auctionHouse = IGeniusAuction(_auction);
+    }
+
+    function setStabilityPoolAddress(address _stabilityPool) external {
+        require(msg.sender == oaGrantor, "u");
+        stabilityPoolAddress = _stabilityPool;
+        stabilityPoolContract = IStabilityPool(stabilityPoolAddress);
     }
 
     function setCalendarContract(address _calendar) external {
