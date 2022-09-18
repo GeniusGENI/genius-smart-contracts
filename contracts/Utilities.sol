@@ -68,6 +68,8 @@ interface IStabilityPool {
 
     function genitosRequiredToClear(address collateralAddress, uint256 principal) external returns (uint256);
 
+    function setPenaltyContract(address penaltyContract) external;
+
 }
 
 interface IGeniusCalendar {
