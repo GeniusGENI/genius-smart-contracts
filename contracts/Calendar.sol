@@ -595,12 +595,12 @@ contract Calendar {
     }
 
     function decreaseBurnedSupply(uint256 _amount) external {
-        require(msg.sender == address(genius), "UNAUTHORIZED");
+        require(msg.sender == address(genius), "u");
         burnedSupply -= _amount;
     }
 
     function increaseBurnedSupply(uint256 _amount) external {
-        require(msg.sender == address(genius) || msg.sender == address(auction), "UNAUTHORIZED");
+        require(msg.sender == address(genius) || msg.sender == address(auction), "u");
 
         burnedSupply += _amount;
     }
@@ -610,12 +610,12 @@ contract Calendar {
     }
 
     function decAdvShares(uint256 _amount) external {
-        require(msg.sender == address(genius), "UNAUTHORIZED");
+        require(msg.sender == address(genius), "u");
         advShares -= _amount;
     }
 
     function decBasicShares(uint256 _amount) external {
-        require(msg.sender == address(genius), "UNAUTHORIZED");
+        require(msg.sender == address(genius), "u");
         basicShares -= _amount;
     }
 
@@ -624,12 +624,12 @@ contract Calendar {
     }
 
     function incAdvSharesNext(uint256 _amount) public {
-        require(msg.sender == address(genius), "UNAUTHORIZED");
+        require(msg.sender == address(genius), "u");
         advSharesNext += _amount;
     }
 
     function incBasicSharesNext(uint256 _amount) public {
-        require(msg.sender == address(genius), "UNAUTHORIZED");
+        require(msg.sender == address(genius), "u");
         basicSharesNext += _amount;
     }
 
