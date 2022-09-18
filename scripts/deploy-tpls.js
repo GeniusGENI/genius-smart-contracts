@@ -28,6 +28,8 @@ async function main() {
   let Penalty = await hre.ethers.getContractFactory("PenaltyCounter");
   Penalty = await Penalty.deploy(genius.address, Calendar.address);
 
+  await Calendar.setPenaltyContract(Penalty.address);
+  
   await genius.setStabilityPoolAddress(StabilityPool.address);
   await genius.setAuctionContract(AuctionHouse.address);
   await genius.setCalendarContract(Calendar.address);
@@ -39,6 +41,8 @@ async function main() {
   console.log("Calendar deployed to:", Calendar.address);
   console.log("Auction House deployed to:", AuctionHouse.address);
   console.log("Stability Pool deployed to: ", StabilityPool.address);
+  console.log("Penalty Counter deployed to: ", Penalty.address);
+
   
 }
 
