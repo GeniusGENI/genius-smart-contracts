@@ -105,8 +105,7 @@ contract PenaltyCounter {
     }
 
     function _getCounterDelta(uint256 _genitoPrincipal) internal view returns(uint256) {
-        uint256 percentile = getPercentile(_genitoPrincipal);
-        return _calcPenaltyCounter(percentile);
+        return _calcPenaltyCounter(getPercentile(_genitoPrincipal));
     }
 
     /**
