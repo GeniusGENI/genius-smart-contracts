@@ -24,7 +24,9 @@ interface IGenius {
         returns (IMiner.Miner memory);
 
     function getCurrentGeniusDay() external returns (uint256);
+}
 
+interface IPenalty {
     function getCounterDelta(uint256 principal) external returns (uint256);
 }
 
@@ -48,7 +50,8 @@ contract StabilityPool {
     using SafeERC20 for IERC20;
 
     // NOTE: genius contract interface
-    IGenius immutable geni;
+    IGenius immutable geniContract;
+    IPenalty penaltyContract;
     address public immutable geniusContractAddress;
 
     // NOTE: same oa grantor as the genius contract
@@ -131,9 +134,14 @@ contract StabilityPool {
 
     constructor(address genius, address _oaBeneficiary, address _oaGrantor) {
         geniusContractAddress = genius;
-        geni = IGenius(genius);
+        geniContract = IGenius(genius);
         oaBeneficiary = _oaBeneficiary;
         oaGrantor = _oaGrantor;
+    }
+
+    function setPenaltyContract(address _pcAddress) external {
+        require(msg.sender == geniusContractAddress, "u");
+        penaltyContract = IPenaltyCounter(_pcAddress);
     }
 
     /** @notice OA functions */
@@ -230,7 +238,7 @@ contract StabilityPool {
         uint256 collateralAmount,
         uint256 promiseDays
     ) external returns(uint256){
-        uint256 rSupply = geni.reserveSupply();
+        uint256 rSupply = geniContract.reserveSupply();
         uint256 localMaxSystemDebt = _maxSystemDebt(rSupply);
      
         require(activeCollaterals[collateralToken], "Inactive");
@@ -267,7 +275,7 @@ contract StabilityPool {
         }
 
         col.latestIssueBidRate = rate *
-            (PHI_NPOW_6 * geni.getCounterDelta(newIssuedGenitos) +
+            (PHI_NPOW_6 * penaltyContract.getCounterDelta(newIssuedGenitos) +
                 (PENALTY_COUNTER_PRECISION * PHI_PRECISION)) /
             (PENALTY_COUNTER_PRECISION * PHI_PRECISION);
 
@@ -275,7 +283,7 @@ contract StabilityPool {
         col.issuedGenitos += newIssuedGenitos;
         col.lastIssuance = block.timestamp;
 
-        geni.mintDebtMiner(msg.sender, newIssuedGenitos, promiseDays, rate, collateralToken);
+        geniContract.mintDebtMiner(msg.sender, newIssuedGenitos, promiseDays, rate, collateralToken);
         IERC20(collateralToken).safeTransferFrom(msg.sender, address(this), collateralAmount);
         // TODO: does UI need this? else remove
         return newIssuedGenitos;
@@ -310,7 +318,7 @@ contract StabilityPool {
 
         totalSettledGenitos += minerSettlementAmount;
         col.settledGenitos += minerSettlementAmount;
-        IERC20(address(geni)).safeTransferFrom(msg.sender, address(0), minerSettlementAmount);
+        IERC20(geniusContractAddress).safeTransferFrom(msg.sender, address(0), minerSettlementAmount);
 
         // TODO: if net 0 collateral remains...that's ok: allow the debt to be
         // settled so that we can reach a great reset.
