@@ -44,7 +44,7 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
     function setAuctionContract(address _auction) external {
         require(auctionAddress == address(0), "u");
         auctionAddress = _auction;
-        auctionHouse =›› IGeniusAuction(_auction);
+        auctionHouse = IGeniusAuction(_auction);
     }
 
     function setStabilityPoolAddress(address _stabilityPool) external {
