@@ -611,12 +611,12 @@ contract Calendar {
     }
 
     function decAdvShares(uint256 _amount) external {
-        require(msg.sender == address(genius), "u");
+        require(msg.sender == geniusAddress, "u");
         advShares -= _amount;
     }
 
     function decBasicShares(uint256 _amount) external {
-        require(msg.sender == address(genius), "u");
+        require(msg.sender == geniusAddress, "u");
         basicShares -= _amount;
     }
 
