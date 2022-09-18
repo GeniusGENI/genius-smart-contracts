@@ -57,6 +57,7 @@ contract Calendar {
     address public geniusAddress;
     
     IPenaltyCounter public penaltyContract;
+    address public penaltyAddress;
     address auction;
 
     mapping(uint256 => GeniusDaySummaryStore) public geniusDaySummaryStore;
@@ -97,6 +98,7 @@ contract Calendar {
     function setPenalty(address _penaltyAddress) public {
         require(msg.sender == geniusAddress, "u");
         penaltyContract = IPenaltyCounter(_penaltyAddress);
+        penaltyAddress = _penaltyAddress;
     }
 
     /**
@@ -595,13 +597,12 @@ contract Calendar {
     }
 
     function decreaseBurnedSupply(uint256 _amount) external {
-        require(msg.sender == address(genius), "u");
+        require(msg.sender == geniusAddress || msg.sender == penaltyAddress, "u");
         burnedSupply -= _amount;
     }
 
     function increaseBurnedSupply(uint256 _amount) external {
-        require(msg.sender == address(genius) || msg.sender == address(auction), "u");
-
+        require(msg.sender == geniusAddress || msg.sender == penaltyAddress, "u");
         burnedSupply += _amount;
     }
 
