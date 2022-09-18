@@ -65,7 +65,7 @@ contract GeniusAuctionHouse is ReentrancyGuard{
     uint256 internal constant PHI_PRECISION = 1000000000000000000000000000;
 
     // contract owner
-    address immutable _owner;
+    address immutable _geniusAddress;
 
     address calendar;
 
@@ -109,12 +109,12 @@ contract GeniusAuctionHouse is ReentrancyGuard{
     );
 
     constructor(address geniusContract) {
-        _owner = geniusContract;
+        _geniusAddress = geniusContract;
         _geniusContract = IGenius(geniusContract);
     }
 
     function setCalendarContract(address _calendar) external {
-        //TODO necessary requires
+        require(calendar == address(0), "u");
         calendar = _calendar;
     }
     /**
@@ -280,7 +280,7 @@ contract GeniusAuctionHouse is ReentrancyGuard{
 
     // TODO discuss: should we also remove from user's auctions, or have this be a seperate function for gas savings?
     function cancelAuction(address owner, uint256 minerIndex) external nonReentrant{
-        require(msg.sender == owner || msg.sender == _owner, "u");
+        require(msg.sender == owner || msg.sender == _geniusAddress, "u");
 
         uint256 auctionIndex;
 

@@ -128,7 +128,7 @@ interface IGeniusCalendar {
 
     function minerTotalPps(uint256 startDay, uint256 lastServedDay, bool minerPolicy) external view returns(uint256);
 
-    function setPenalty(address _penaltyAddress) external;
+    function setPenaltyContract(address _penaltyAddress) external;
 }
 
 contract Utilities {

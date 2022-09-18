@@ -95,10 +95,8 @@ contract Calendar {
         geniusAddress = _genius;
     }
 
-    function setPenalty(address _penaltyAddress) public {
+    function setPenaltyContract(address _penaltyAddress) public {
         require(msg.sender == geniusAddress, "u");
-        require(penaltyAddress == address(0), "u");
-        
         penaltyContract = IPenaltyCounter(_penaltyAddress);
         penaltyAddress = _penaltyAddress;
     }
