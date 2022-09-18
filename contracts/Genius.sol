@@ -962,11 +962,6 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
         _mint(msg.sender, txPerformanceRewards);
     }
 
-// TODO: DAI: where is this code supposed to go? this is a result
-// of the merge.
-            //minerStore[minerAddress][minerId].ended = true;
-            //penaltyContract.decMinerPopulation(penaltyContract.getMinerOrder(miner.principal));
-
     function _manageShutdownMinerShares(
         Miner memory miner, uint256 forcedShutdownDay, uint256 rewards
     ) internal {
