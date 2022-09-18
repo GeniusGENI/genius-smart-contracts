@@ -50,15 +50,21 @@ module.exports = {
     },
     ropsten: {
       url: ropsten,
-      accounts: [privKey]
+      accounts: [privKey],
+      gasPrice: 20000000000,
+      gas: 6000000,
     },
     tbsc: {
       url:  tbsc,
-      accounts: [privKey]
+      accounts: [privKey],
+      gasPrice: 20000000000,
+      gas: 6000000,
     },
     tpls: {
       url: tpls,
-      accounts: [privKey]
+      accounts: [privKey],
+      gasPrice: 20000000000,
+      gas: 6000000,
     }
   },
 
