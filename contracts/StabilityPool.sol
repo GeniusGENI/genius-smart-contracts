@@ -141,7 +141,7 @@ contract StabilityPool {
 
     function setPenaltyContract(address _pcAddress) external {
         require(msg.sender == geniusContractAddress, "u");
-        penaltyContract = IPenaltyCounter(_pcAddress);
+        penaltyContract = IPenalty(_pcAddress);
     }
 
     /** @notice OA functions */
