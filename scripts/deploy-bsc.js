@@ -28,8 +28,6 @@ async function main() {
   let Penalty = await hre.ethers.getContractFactory("PenaltyCounter");
   Penalty = await Penalty.deploy(genius.address, Calendar.address);
 
-  await Calendar.setPenaltyContract(Penalty.address);
-
   await genius.setStabilityPoolAddress(StabilityPool.address);
   await genius.setAuctionContract(AuctionHouse.address);
   await genius.setCalendarContract(Calendar.address);
