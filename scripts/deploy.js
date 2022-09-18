@@ -32,6 +32,7 @@ async function main() {
   await genius.setAuctionContract(AuctionHouse.address);
   await genius.setCalendarContract(Calendar.address);
   await genius.setPenaltyContract(Penalty.address);
+
   await StabilityPool.beginCollateral('0x2937496568cdDa2107Ce09811FF2356a152A7C96', 1400000000000000);
   await StabilityPool.beginCollateral('0xc778417E063141139Fce010982780140Aa0cD5Ab', 638103919800000);
 
