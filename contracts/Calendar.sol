@@ -602,7 +602,7 @@ contract Calendar {
     }
 
     function increaseBurnedSupply(uint256 _amount) external {
-        require(msg.sender == geniusAddress || msg.sender == penaltyAddress, "u");
+        require(msg.sender == geniusAddress || msg.sender == address(auction) || msg.sender == penaltyAddress, "u");
         burnedSupply += _amount;
     }
 
