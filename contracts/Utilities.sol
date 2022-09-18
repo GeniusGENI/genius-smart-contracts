@@ -128,6 +128,8 @@ interface IGeniusCalendar {
     function setShareRate(uint256 _shareRate) external;
 
     function minerTotalPps(uint256 startDay, uint256 lastServedDay, bool minerPolicy) external view returns(uint256);
+
+    function setPenalty(address _penaltyAddress) external;
 }
 
 contract Utilities {

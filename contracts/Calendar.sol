@@ -6,12 +6,14 @@ pragma solidity ^0.8.4;
 
 import "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 
+interface IPenaltyCounter {
+    function decreaseCounter() external view returns (uint256);
+}
+
 interface IGenius is IERC20 {
     function mintSummaryReward(address _to, uint256 _amount) external;
 
     function resetDailyPenalties() external;
-
-    function decreaseCounter() external;
 
     function reserveSupply() external view returns (uint256);
 
@@ -52,6 +54,9 @@ contract Calendar {
 
     // Addresses
     IGenius genius;
+    address public geniusAddress;
+    
+    IPenaltyCounter public penaltyContract;
     address auction;
 
     mapping(uint256 => GeniusDaySummaryStore) public geniusDaySummaryStore;
@@ -86,6 +91,12 @@ contract Calendar {
     constructor(address _genius, address _auction) {
         genius = IGenius(_genius);
         auction = _auction;
+        geniusAddress = _genius;
+    }
+
+    function setPenalty(address _penaltyAddress) public {
+        require(msg.sender == geniusAddress, "u");
+        penaltyContract = IPenaltyCounter(_penaltyAddress);
     }
 
     /**
@@ -165,7 +176,7 @@ contract Calendar {
                     geniusDaySummaryStore[localGeniusDay] = geniusDaySummary;
 
                     if (localGeniusDay % 90 == 0) {
-                        genius.decreaseCounter();
+                        penaltyContract.decreaseCounter();
                     }
                 }
                 // We divide by 10**18 at the end because PHI is at 27 precision, 27 - 18 = 9 decimals for the share rate.
