@@ -243,6 +243,7 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
             }
         }
         minerStore[owner][minerIndex].ended = true;
+        penaltyContract.decMinerPopulation(miner.principal);
     }
 
     function _neemPayout(
@@ -904,6 +905,7 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
         require(!miner.ended, "f");
         // Set Miner "ended" to True.
         minerStore[minerAddress][minerId].ended = true;
+        penaltyContract.decMinerPopulation(miner.principal);
         uint lemClaimed;
         // LEM Claim Day > 0
         if(miner.lemClaimDay > 0) {
