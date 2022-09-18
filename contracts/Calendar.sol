@@ -6,12 +6,14 @@ pragma solidity ^0.8.4;
 
 import "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 
+interface IPenaltyCounter {
+    function decreaseCounter() external view returns (uint256);
+}
+
 interface IGenius is IERC20 {
     function mintSummaryReward(address _to, uint256 _amount) external;
 
     function resetDailyPenalties() external;
-
-    function decreasePenaltyCounter() external;
 
     function reserveSupply() external view returns (uint256);
 
@@ -52,7 +54,11 @@ contract Calendar {
 
     // Addresses
     IGenius genius;
-    address auction;
+    address public geniusAddress;
+    
+    IPenaltyCounter public penaltyContract;
+    address public penaltyAddress;
+    address auctionAddress;
 
     mapping(uint256 => GeniusDaySummaryStore) public geniusDaySummaryStore;
     mapping(uint256 => Genius10DaySummaryStore) public genius10DaySummaryStore;
@@ -85,7 +91,16 @@ contract Calendar {
 
     constructor(address _genius, address _auction) {
         genius = IGenius(_genius);
-        auction = _auction;
+        auctionAddress = _auction;
+        geniusAddress = _genius;
+    }
+
+    function setPenalty(address _penaltyAddress) public {
+        require(msg.sender == geniusAddress, "u");
+        require(penaltyAddress == address(0), "u");
+        
+        penaltyContract = IPenaltyCounter(_penaltyAddress);
+        penaltyAddress = _penaltyAddress;
     }
 
     /**
@@ -165,7 +180,7 @@ contract Calendar {
                     geniusDaySummaryStore[localGeniusDay] = geniusDaySummary;
 
                     if (localGeniusDay % 90 == 0) {
-                        genius.decreasePenaltyCounter();
+                        penaltyContract.decreaseCounter();
                     }
                 }
                 // We divide by 10**18 at the end because PHI is at 27 precision, 27 - 18 = 9 decimals for the share rate.
@@ -584,13 +599,12 @@ contract Calendar {
     }
 
     function decreaseBurnedSupply(uint256 _amount) external {
-        require(msg.sender == address(genius), "UNAUTHORIZED");
+        require(msg.sender == geniusAddress || msg.sender == penaltyAddress, "u");
         burnedSupply -= _amount;
     }
 
     function increaseBurnedSupply(uint256 _amount) external {
-        require(msg.sender == address(genius) || msg.sender == address(auction), "UNAUTHORIZED");
-
+        require(msg.sender == geniusAddress || msg.sender == auctionAddress || msg.sender == penaltyAddress, "u");
         burnedSupply += _amount;
     }
 
@@ -599,12 +613,12 @@ contract Calendar {
     }
 
     function decAdvShares(uint256 _amount) external {
-        require(msg.sender == address(genius), "UNAUTHORIZED");
+        require(msg.sender == geniusAddress, "u");
         advShares -= _amount;
     }
 
     function decBasicShares(uint256 _amount) external {
-        require(msg.sender == address(genius), "UNAUTHORIZED");
+        require(msg.sender == geniusAddress, "u");
         basicShares -= _amount;
     }
 
@@ -613,12 +627,12 @@ contract Calendar {
     }
 
     function incAdvSharesNext(uint256 _amount) public {
-        require(msg.sender == address(genius), "UNAUTHORIZED");
+        require(msg.sender == address(genius), "u");
         advSharesNext += _amount;
     }
 
     function incBasicSharesNext(uint256 _amount) public {
-        require(msg.sender == address(genius), "UNAUTHORIZED");
+        require(msg.sender == address(genius), "u");
         basicSharesNext += _amount;
     }
 

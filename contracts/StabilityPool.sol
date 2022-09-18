@@ -25,7 +25,7 @@ interface IGenius {
 
     function getCurrentGeniusDay() external returns (uint256);
 
-    function deltaPenaltyCounter(uint256 principal) external returns (uint256);
+    function getCounterDelta(uint256 principal) external returns (uint256);
 }
 
 interface IMiner {
@@ -139,7 +139,7 @@ contract StabilityPool {
     /** @notice OA functions */
     function setOaBeneficiary(address _oaBeneficiary) external {
         require(msg.sender == geniusContractAddress, "u");
-        oaBeneficiary = grantorAddress;
+        oaBeneficiary = _oaBeneficiary;
     }
 
     function setOaGrantor(address grantorAddress) external {
@@ -267,7 +267,7 @@ contract StabilityPool {
         }
 
         col.latestIssueBidRate = rate *
-            (PHI_NPOW_6 * geni.deltaPenaltyCounter(newIssuedGenitos) +
+            (PHI_NPOW_6 * geni.getCounterDelta(newIssuedGenitos) +
                 (PENALTY_COUNTER_PRECISION * PHI_PRECISION)) /
             (PENALTY_COUNTER_PRECISION * PHI_PRECISION);
 

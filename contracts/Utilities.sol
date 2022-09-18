@@ -5,6 +5,29 @@ pragma solidity ^0.8.4;
 import "@openzeppelin/contracts/token/ERC20/ERC20.sol";
 import "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 
+
+
+interface IPenaltyCounter {
+    function multiplier(uint256 penaltyDelta) external view returns (uint256);
+    function increasePenaltyCounter(uint256 principal) external;
+    function redistribution(bool minerPolicy, uint256 principalPenalties, uint256 rewardPenalties) external 
+        returns (uint256 oaReceival, uint256 redistributedPenalties);
+    function decMinerPopulation(uint256 genitos) external;
+    function incMinerPopulation(uint256 genitos) external;
+    function getMaxOrder() external view returns (uint256 maxOrder);
+    function counter() external view returns (uint256);
+    function endMinerPenalties(Utilities.Miner calldata miner, uint256 servedDays,
+        uint256 currentGeniusDay, uint256 rewards) external
+        returns (
+        uint256 eemRewardFee,
+        uint256 eemPrincipalFee,
+        uint256 eemPenalty,
+        uint256 lemRewardFee,
+        uint256 lemPrincipalFee,
+        uint256 lemPenalty
+    );
+}
+
 interface IGeniusAuction {
     struct Auction {
         bool active;
@@ -104,6 +127,8 @@ interface IGeniusCalendar {
     function setShareRate(uint256 _shareRate) external;
 
     function minerTotalPps(uint256 startDay, uint256 lastServedDay, bool minerPolicy) external view returns(uint256);
+
+    function setPenalty(address _penaltyAddress) external;
 }
 
 contract Utilities {
@@ -180,13 +205,11 @@ contract Utilities {
     bool BETA_MODE = false;
 
     /* ~ Variables ~ */
+    //this is the mapping to store miner principals order of magnitudes and their population
+    // TODO daily penalties are a calculated value depending on the miner.
 
-    uint256 public penaltyCounter;
     uint256 public advLockedSupply;
     uint256 public basicLockedSupply;
-    //this is the mapping to store miner principals order of magnitudes and their population
-    mapping(uint256 => uint256) public minerPopulation;
-    // TODO daily penalties are a calculated value depending on the miner.
     uint256 public dailyPenalties;
 
     address public stabilityPoolAddress;
@@ -197,6 +220,9 @@ contract Utilities {
 
     address public calendarAddress;
     IGeniusCalendar calendar;
+
+    address public penaltyAddress;
+    IPenaltyCounter penaltyContract;
 
     // Origin Address Wallet
     address public oaGrantor;
