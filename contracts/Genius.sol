@@ -60,7 +60,7 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
     }
 
     function setPenaltyContract(address _pcAddress) external {
-        require(msg.sender == oaGrantor, "u");
+        require(penaltyAddress == address(0), "u");
         penaltyContract = IPenaltyCounter(_pcAddress);
         penaltyAddress = _pcAddress;
     }
