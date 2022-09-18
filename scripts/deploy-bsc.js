@@ -40,6 +40,8 @@ async function main() {
   console.log("Calendar deployed to:", Calendar.address);
   console.log("Auction House deployed to:", AuctionHouse.address);
   console.log("Stability Pool deployed to: ", StabilityPool.address);
+  console.log("Penalty Counter deployed to: ", Penalty.address);
+
   
 }
 
