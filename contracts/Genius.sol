@@ -61,8 +61,8 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
 
     function setPenaltyContract(address _pcAddress) external {
         require(penaltyAddress == address(0), "u");
-        require(calendarAddress != address(0), "Need to add Calendar first");
-        require(stabilityPoolAddress != address(0), "Need to add Stability Pool first");
+        require(calendarAddress != address(0), "1");
+        require(stabilityPoolAddress != address(0), "2");
         penaltyContract = IPenaltyCounter(_pcAddress);
         penaltyAddress = _pcAddress;
         calendar.setPenaltyContract(_pcAddress);
