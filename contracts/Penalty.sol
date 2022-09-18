@@ -126,7 +126,7 @@ contract PenaltyCounter {
             IGenius(geniusAddress).decBasicLockedSupply(principalPenalties);
         }
         ICalendar(calendarAddress).increaseBurnedSupply(principalPenalties);
-        uint totalPenalties = principalPenalties + rewardPenalties;
+        uint256 totalPenalties = principalPenalties + rewardPenalties;
         redistributedPenalties = totalPenalties * PHI_PRECISION / PHI;
         oaReceival = totalPenalties - redistributedPenalties 
             - totalPenalties * PHI_NPOW_3 / PHI_PRECISION;
