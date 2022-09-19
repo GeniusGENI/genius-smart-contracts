@@ -175,7 +175,7 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
             MerkleProof.verify(merkleProof, MERKLE_ROOT, node);
     }
 
-    function burn(address owner, uint256 amount) external {
+    function burn(address owner, uint256 amount) public {
         require(
             msg.sender == stabilityPoolAddress ||
                 msg.sender == auctionAddress,
