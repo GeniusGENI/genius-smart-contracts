@@ -26,8 +26,6 @@ interface IGenius {
         uint256 burnedAmount
     ) external;
 
-    function increasePenaltyCounter(uint256 principal) external;
-
     function handleAuctionPoolRemoval(address owner, uint256 index) external;
 
     function burn(address owner, uint256 amount) external;
@@ -53,6 +51,10 @@ interface IMiner {
         bool ended;
         bool transferred;
     }
+}
+
+interface IPenalty {
+    function increasePenaltyCounter(uint256 principal) external;
 }
 
 contract GeniusAuctionHouse is ReentrancyGuard{
@@ -116,6 +118,12 @@ contract GeniusAuctionHouse is ReentrancyGuard{
     function setCalendarContract(address _calendar) external {
         require(calendar == address(0), "u");
         calendar = _calendar;
+    }
+
+    function setPenaltyContract(address _penalty) external {
+        require(_penalty != address(0), "u");
+        require(penaltyAddress == address(0), "u");
+        penaltyAddress = _penalty;
     }
     /**
         @dev initializes an auction
