@@ -318,7 +318,7 @@ contract StabilityPool {
 
         totalSettledGenitos += minerSettlementAmount;
         col.settledGenitos += minerSettlementAmount;
-        IERC20(geniusContractAddress).safeTransferFrom(msg.sender, address(0), minerSettlementAmount);
+        geniContract.burn(msg.sender, minerSettlementAmount);
 
         // TODO: if net 0 collateral remains...that's ok: allow the debt to be
         // settled so that we can reach a great reset.
