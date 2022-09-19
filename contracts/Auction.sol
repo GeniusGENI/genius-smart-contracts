@@ -121,7 +121,7 @@ contract GeniusAuctionHouse is ReentrancyGuard{
         calendar = _calendar;
     }
 
-    function setPenaltyContract(address _penalty) external {
+    function setPenaltyAddress(address _penalty) external {
         require(_penalty != address(0), "u");
         require(penaltyAddress == address(0), "u");
         penaltyAddress = _penalty;
