@@ -26,8 +26,6 @@ interface IGenius {
         uint256 burnedAmount
     ) external;
 
-    function increasePenaltyCounter(uint256 principal) external;
-
     function handleAuctionPoolRemoval(address owner, uint256 index) external;
 
     function burn(address owner, uint256 amount) external;
@@ -55,6 +53,10 @@ interface IMiner {
     }
 }
 
+interface IPenaltyCounter {
+    function increasePenaltyCounter(uint256 principal) external;
+}
+
 contract GeniusAuctionHouse is ReentrancyGuard{
     uint256 internal constant PHI_NPOW_1 = 618033988749894848204586834;
     uint256 internal constant PHI_NPOW_2 = 381966011250105151795413165;
@@ -68,6 +70,7 @@ contract GeniusAuctionHouse is ReentrancyGuard{
     address immutable _geniusAddress;
 
     address calendar;
+    address public penaltyAddress;
 
     // genius interface
     IGenius _geniusContract;
@@ -116,6 +119,11 @@ contract GeniusAuctionHouse is ReentrancyGuard{
     function setCalendarContract(address _calendar) external {
         require(calendar == address(0), "u");
         calendar = _calendar;
+    }
+
+    function setPenaltyAddress(address _penalty) public {
+        require(msg.sender == _geniusAddress, "u");
+        penaltyAddress = _penalty;
     }
     /**
         @dev initializes an auction
@@ -197,7 +205,7 @@ contract GeniusAuctionHouse is ReentrancyGuard{
                 owner,
                 auction.minerIndex
             );
-            _geniusContract.increasePenaltyCounter(miner.principal);
+            IPenaltyCounter(penaltyAddress).increasePenaltyCounter(miner.principal);
             auction.highestBid = auction.firstBid;
             auction.highestBidder = msg.sender;
             auction.end = block.timestamp + 1 days;
