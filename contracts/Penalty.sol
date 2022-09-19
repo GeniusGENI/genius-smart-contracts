@@ -94,6 +94,10 @@ contract PenaltyCounter {
         counter = (counter * PHI_NPOW_1) / PHI_PRECISION;
     }
 
+    function minerWeight(uint256 _principal) external view returns (uint256) {
+        return _getCounterDelta(_principal);
+    }
+
     function getCounterDelta(uint256 _genitoPrincipal) public view returns(uint256) {
         return _getCounterDelta(_genitoPrincipal);
     }
@@ -131,6 +135,10 @@ contract PenaltyCounter {
         oaReceival = totalPenalties - redistributedPenalties 
             - totalPenalties * PHI_NPOW_3 / PHI_PRECISION;
         ICalendar(calendarAddress).decreaseBurnedSupply(oaReceival);
+    }
+
+    function minerPercentile(uint256 _principal) external view returns (uint256) {
+        return getPercentile(_principal);
     }
 
     function getPercentile(uint256 _genitoPrincipal)
@@ -288,7 +296,6 @@ contract PenaltyCounter {
         return ret;
     }
 
-
     function _getMinerOrder(uint256 _genitoPrincipal)
         internal
         view
@@ -304,7 +311,6 @@ contract PenaltyCounter {
             }
         }
     }
-
 
     function getMaxOrder() public view returns (uint256 maxOrder) {
         bool flag;
@@ -444,6 +450,7 @@ contract PenaltyCounter {
             ) / PHI_PRECISION
         );
     }
+
     function _lemClaimed(IMiner.Miner memory miner, uint256 firstLateDay, uint256 phiPolicy) internal
         view returns(uint256 lemClaimed) {
         if (miner.lemClaimDay > 0) {
