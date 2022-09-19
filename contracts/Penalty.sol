@@ -94,6 +94,10 @@ contract PenaltyCounter {
         counter = (counter * PHI_NPOW_1) / PHI_PRECISION;
     }
 
+    function minerWeight(uint256 _principal) external returns(uint256) {
+        return _getCounterDelta(_principal);
+    }
+
     function getCounterDelta(uint256 _genitoPrincipal) public view returns(uint256) {
         return _getCounterDelta(_genitoPrincipal);
     }
