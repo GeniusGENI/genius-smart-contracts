@@ -450,6 +450,7 @@ contract PenaltyCounter {
             ) / PHI_PRECISION
         );
     }
+
     function _lemClaimed(IMiner.Miner memory miner, uint256 firstLateDay, uint256 phiPolicy) internal
         view returns(uint256 lemClaimed) {
         if (miner.lemClaimDay > 0) {
