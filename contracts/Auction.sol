@@ -70,7 +70,7 @@ contract GeniusAuctionHouse is ReentrancyGuard{
     address immutable _geniusAddress;
 
     address calendar;
-    address penaltyAddress;
+    address public penaltyAddress;
 
     // genius interface
     IGenius _geniusContract;
@@ -121,9 +121,8 @@ contract GeniusAuctionHouse is ReentrancyGuard{
         calendar = _calendar;
     }
 
-    function setPenaltyAddress(address _penalty) external {
-        require(_penalty != address(0), "u");
-        require(penaltyAddress == address(0), "u");
+    function setPenaltyAddress(address _penalty) public {
+        require(msg.sender == _geniusAddress, "u");
         penaltyAddress = _penalty;
     }
     /**
