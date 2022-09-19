@@ -33,8 +33,8 @@ async function main() {
   await genius.setCalendarContract(Calendar.address);
   await genius.setPenaltyContract(Penalty.address);
 
-  await StabilityPool.beginCollateral('0x2937496568cdDa2107Ce09811FF2356a152A7C96', 1400000000000000);
-  await StabilityPool.beginCollateral('0x8516Fc284AEEaa0374E66037BD2309349FF728eA', 1400000000000000);
+  await StabilityPool.beginCollateral('0x2937496568cdDa2107Ce09811FF2356a152A7C96', 1400000000000000); //DAI
+  await StabilityPool.beginCollateral('0x1e33833a035069f42d68d1f53b341643de1c018d', 5392880000000000); //tBNB
   await StabilityPool.beginCollateral('0xae13d989daC2f0dEbFf460aC112a837C89BAa7cd', 50000000000000);
   
   console.log("Genius deployed to:", genius.address);
