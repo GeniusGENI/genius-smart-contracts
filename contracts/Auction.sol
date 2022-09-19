@@ -53,7 +53,7 @@ interface IMiner {
     }
 }
 
-interface IPenalty {
+interface IPenaltyCounter {
     function increasePenaltyCounter(uint256 principal) external;
 }
 
@@ -70,6 +70,7 @@ contract GeniusAuctionHouse is ReentrancyGuard{
     address immutable _geniusAddress;
 
     address calendar;
+    address penaltyAddress;
 
     // genius interface
     IGenius _geniusContract;
@@ -205,7 +206,7 @@ contract GeniusAuctionHouse is ReentrancyGuard{
                 owner,
                 auction.minerIndex
             );
-            _geniusContract.increasePenaltyCounter(miner.principal);
+            IPenaltyCounter(penaltyAddress).increasePenaltyCounter(miner.principal);
             auction.highestBid = auction.firstBid;
             auction.highestBidder = msg.sender;
             auction.end = block.timestamp + 1 days;
