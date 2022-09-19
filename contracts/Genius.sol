@@ -178,7 +178,6 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
     function burn(address owner, uint256 amount) public {
         require(
             msg.sender == stabilityPoolAddress ||
-                msg.sender == address(this) ||
                 msg.sender == auctionAddress,
             "u"
         );
