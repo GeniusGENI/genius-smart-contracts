@@ -94,7 +94,7 @@ contract PenaltyCounter {
         counter = (counter * PHI_NPOW_1) / PHI_PRECISION;
     }
 
-    function minerWeight(uint256 _principal) external returns(uint256) {
+    function minerWeight(uint256 _principal) external returns (uint256) {
         return _getCounterDelta(_principal);
     }
 
@@ -135,6 +135,10 @@ contract PenaltyCounter {
         oaReceival = totalPenalties - redistributedPenalties 
             - totalPenalties * PHI_NPOW_3 / PHI_PRECISION;
         ICalendar(calendarAddress).decreaseBurnedSupply(oaReceival);
+    }
+
+    function minerPercentile(uint256 _principal) external returns (uint256) {
+        return getPercentile(_principal);
     }
 
     function getPercentile(uint256 _genitoPrincipal)
