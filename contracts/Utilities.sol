@@ -133,6 +133,17 @@ interface IGeniusCalendar {
     function setPenaltyContract(address _penaltyAddress) external;
 }
 
+interface IMinerController {
+    function minerStore(address owner, uint256 minerIndex) external view returns(Utilities.Miner memory miner);
+    function minerStoreLength(address owner) external view returns (uint256 length);
+    function getMiners(address owner) external view returns(Utilities.Miner[] memory miners);
+    function setMinerStoreAuctioned(address owner, uint256 minerIndex, bool auctioned) external;
+    function setMinerStoreTransferred(address owner, uint256 minerIndex, bool transferred) external;
+    function setMinerEnded(address owner, uint256 minerIndex, bool ended) external;
+    function setMinerStoreExodus(address owner, uint256 minerIndex, bool exodus) external;
+    function addMiner(address newOwner, Utilities.Miner calldata miner) external;
+}
+
 contract Utilities {
     IERC20 legacyGeni;
     /** PHI Constants
@@ -226,14 +237,15 @@ contract Utilities {
     address public penaltyAddress;
     IPenaltyCounter penaltyContract;
 
+    address public minerAddress;
+    IMinerController minerContract;
+
     // Origin Address Wallet
     address public oaGrantor;
     address public oaBeneficiary;
 
     /** Sacrifice merkle claims tracker */
     mapping(address => bool) public claimed;
-
-    mapping(address => Miner[]) public minerStore;
 
     uint256 public oaMintableBalanace;
     uint256 public oaLegacyGeniusMintableBalance;

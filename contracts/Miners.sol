@@ -32,7 +32,7 @@ interface IGenius {
 }
 
 
-contract Miner {
+contract Miners {
     // could emit a lot more here, depends on what the people want.
     event NewGeniusMiner(address indexed owner, Miner miner);
     event MintGeniusMiner(address indexed owner, Miner principal);
@@ -69,9 +69,11 @@ contract Miner {
     address public geniAddress;
     IGenius public geniContract;
     address public penaltyAddress;
-    IPenalty public penaltyContract;
+    IPenaltyCounter public penaltyContract;
     address public calendarAddress;
     ICalendar public calendarContract;
+
+    mapping(address => Miner[]) public minerStore;
 
     MintSummary public mintSummary =
         MintSummary({
