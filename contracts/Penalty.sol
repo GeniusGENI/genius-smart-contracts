@@ -94,7 +94,7 @@ contract PenaltyCounter {
         counter = (counter * PHI_NPOW_1) / PHI_PRECISION;
     }
 
-    function minerWeight(uint256 _principal) external returns (uint256) {
+    function minerWeight(uint256 _principal) external view returns (uint256) {
         return _getCounterDelta(_principal);
     }
 
@@ -137,7 +137,7 @@ contract PenaltyCounter {
         ICalendar(calendarAddress).decreaseBurnedSupply(oaReceival);
     }
 
-    function minerPercentile(uint256 _principal) external returns (uint256) {
+    function minerPercentile(uint256 _principal) external view returns (uint256) {
         return getPercentile(_principal);
     }
 
@@ -296,7 +296,6 @@ contract PenaltyCounter {
         return ret;
     }
 
-
     function _getMinerOrder(uint256 _genitoPrincipal)
         internal
         view
@@ -312,7 +311,6 @@ contract PenaltyCounter {
             }
         }
     }
-
 
     function getMaxOrder() public view returns (uint256 maxOrder) {
         bool flag;
