@@ -235,16 +235,6 @@ contract Utilities {
 
     mapping(address => Miner[]) public minerStore;
 
-    MintSummary public mintSummary =
-        MintSummary({
-            periodStart: 0,
-            periodEnd: 3,
-            maxBurnableLegacy: 35000000000000000000000000, // 35,000,000 * 10**18
-            bonusMultiplier: 10000,
-            actualBurned: 0,
-            bonusLostForever: 0
-        });
-
     uint256 public oaMintableBalanace;
     uint256 public oaLegacyGeniusMintableBalance;
 
@@ -270,15 +260,6 @@ contract Utilities {
         bool transferred;
     }
 
-    struct MintSummary {
-        uint256 periodStart;
-        uint256 periodEnd;
-        uint256 maxBurnableLegacy;
-        uint256 bonusMultiplier;
-        uint256 actualBurned;
-        uint256 bonusLostForever;
-    }
-
     /* ~ EVENTS STRUCTS ~ */
     event Claim(address indexed claimant, uint256 amount);
     event ClaimPost180(
@@ -286,9 +267,7 @@ contract Utilities {
         address indexed claimant,
         uint256 amount
     );
-    // could emit a lot more here, depends on what the people want.
-    event NewGeniusMiner(address indexed owner, Miner miner);
-    event MintGeniusMiner(address indexed owner, Miner principal);
+
 
     event LemRewardsClaimEvent(
         address indexed executorRewardAddress,
@@ -299,7 +278,6 @@ contract Utilities {
         address indexed executorRewardAddress,
         uint256 executorReward
     );
-    event MintSummaryRecord(MintSummary mintSummary, uint256 bonusLostForever);
     event EndMiner(address owner, uint256 minerIndex, bool benevolence);
 
 }

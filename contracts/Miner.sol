@@ -7,10 +7,91 @@ import "@openzeppelin/contracts/security/ReentrancyGuard.sol";
 import "@openzeppelin/contracts/utils/cryptography/MerkleProof.sol";
 import "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 
+interface IPenaltyCounter {
+    function incMinerPopulation(uint256 genitos) external;
+    function counter() external view returns (uint256);
+}
+
+interface ICalendar {
+
+    function getShareRate() external view returns (uint256);
+
+    function localSummarizeGeniusDay(
+        uint256 _summarizeLimit,
+        address _summarizer
+    ) external;
+
+    function incAdvSharesNext(uint256 _amount) external;
+
+    function incBasicSharesNext(uint256 _amount) external;
+}
+
+interface IGenius {
+    function burn(uint256 _amount) external;
+    function getCurrentGeniusDay() external;
+}
+
 
 contract Miner {
+    // could emit a lot more here, depends on what the people want.
+    event NewGeniusMiner(address indexed owner, Miner miner);
+    event MintGeniusMiner(address indexed owner, Miner principal);
+    event MintSummaryRecord(MintSummary mintSummary, uint256 bonusLostForever);
+
+    struct Miner {
+        uint256 principal; // in genitos (10^9)
+        uint256 promiseDays;
+        uint256 shareRate;
+        uint256 rewardShares;
+        uint256 startDay;
+        uint256 lemClaimDay;
+        uint256 penaltyDelta;
+        uint256 debtIssueRate;
+        //for Policy below, true == advanced, false (default) == basic
+        bool policy;
+        bool auctioned;
+        bool exodus;
+        //has the miner been ended?
+        bool ended;
+        // has this miner been transferred to another user?
+        bool transferred;
+    }
+
+    struct MintSummary {
+        uint256 periodStart;
+        uint256 periodEnd;
+        uint256 maxBurnableLegacy;
+        uint256 bonusMultiplier;
+        uint256 actualBurned;
+        uint256 bonusLostForever;
+    }
+
+    address public geniAddress;
+    IGenius public geniContract;
+    address public penaltyAddress;
+    IPenalty public penaltyContract;
+    address public calendarAddress;
+    ICalendar public calendarContract;
+
+    MintSummary public mintSummary =
+        MintSummary({
+            periodStart: 0,
+            periodEnd: 3,
+            maxBurnableLegacy: 35000000000000000000000000, // 35,000,000 * 10**18
+            bonusMultiplier: 10000,
+            actualBurned: 0,
+            bonusLostForever: 0
+        });
 
     constructor(address _geniAddress, address _penaltyAddress, address _calendarAddress) {
+        require(_geniAddress != address(0) && _penaltyAddress != address(0) && calendarAddress != address(0), "0");
+        geniAddress = _geniAddress;
+        penaltyAddress = _penaltyAddress;
+        calendarAddress = _calendarAddress;
+
+        geniContract = IGenius(_geniAddress);
+        penaltyContract = IPenaltyCounter(_penaltyAddress);
+        calendarContract = ICalendar(_calendarAddress);
     }
 
     /**
@@ -19,7 +100,7 @@ contract Miner {
      * @param _miningPolicy 0 = basic, 1 = advanced
      * @param _promiseDays amount of time pledged to mine
      */
-    function calcNewGeniusMiner(
+    function newGeniusMiner(
         uint256 _geniPrincipal,
         bool _miningPolicy,
         uint256 _promiseDays
@@ -29,14 +110,14 @@ contract Miner {
 
         if (_miningPolicy && _promiseDays < 90) revert("F");
 
-        calendar.localSummarizeGeniusDay(0, msg.sender);
+        calendarContract.localSummarizeGeniusDay(0, msg.sender);
 
         uint256 rewardShares = _calculateRewardShares(
             _geniPrincipal,
             _promiseDays
         );
 
-        uint256 start = _currentGeniusDay() + 1;
+        uint256 start = geniContract.getCurrentGeniusDay() + 1;
 
         Miner memory miner = Miner({
             lemClaimDay: 0,
@@ -44,7 +125,7 @@ contract Miner {
             principal: _geniPrincipal,
             promiseDays: start == 1 ? _promiseDays + 1 : _promiseDays,
             startDay: start == 1 ? 0 : start,
-            shareRate: calendar.getShareRate(),
+            shareRate: calendarContract.getShareRate(),
             penaltyDelta: penaltyContract.counter(),
             rewardShares: rewardShares,
             debtIssueRate: 0,
@@ -57,10 +138,10 @@ contract Miner {
         minerStore[msg.sender].push(miner);
 
         if (_miningPolicy) {
-            calendar.incAdvSharesNext(rewardShares);
+            calendarContract.incAdvSharesNext(rewardShares);
             advLockedSupply += _geniPrincipal;
         } else {
-            calendar.incBasicSharesNext(rewardShares);
+            calendarContract.incBasicSharesNext(rewardShares);
             basicLockedSupply += _geniPrincipal;
         }
         penaltyContract.incMinerPopulation(_geniPrincipal);
@@ -73,13 +154,13 @@ contract Miner {
     /**
         @dev creates a new genius miner with legacy tokens
      */
-    function calcMintGeniusMiner(uint256 _legacyGeni, uint256 _promiseDays) public {
+    function mintGeniusMiner(uint256 _legacyGeni, uint256 _promiseDays) public {
         require(_legacyGeni > 0, "T");
         require(_promiseDays <= 4444 && _promiseDays >= 90, "d");
 
-        calendar.localSummarizeGeniusDay(0, msg.sender);
+        calendarContract.localSummarizeGeniusDay(0, msg.sender);
 
-        uint256 geniusDay = _currentGeniusDay();
+        uint256 geniusDay = geniContract.getCurrentGeniusDay();
         uint256 geniusTotal = (
             _updateMintSummary(geniusDay, _legacyGeni)
         ) / 10;
@@ -98,7 +179,7 @@ contract Miner {
             principal: geniusTotal,
             promiseDays: start == 1 ? _promiseDays + 1 : _promiseDays,
             startDay: start == 1 ? 0 : start,
-            shareRate: calendar.getShareRate(),
+            shareRate: calendarContract.getShareRate(),
             penaltyDelta: penaltyContract.counter(),
             rewardShares: rewardShares,
             debtIssueRate: 0,
@@ -109,7 +190,7 @@ contract Miner {
         });
 
         minerStore[msg.sender].push(miner);
-        calendar.incAdvSharesNext(rewardShares);
+        calendarContract.incAdvSharesNext(rewardShares);
         advLockedSupply += geniusTotal;
         penaltyContract.incMinerPopulation(geniusTotal);
 
@@ -117,7 +198,7 @@ contract Miner {
         emit NewGeniusMiner(msg.sender, miner);
     }
 
-    function calcMintDebtMiner(
+    function mintDebtMiner(
         address owner,
         uint256 principal,
         uint256 promiseDays,
@@ -132,11 +213,11 @@ contract Miner {
         // NOTE: this requirement is performed in the Stability Pool
         //require(promiseDays <= 4444 && promiseDays >= 90, "d");
 
-        calendar.localSummarizeGeniusDay(0, owner);
+        calendarContract.localSummarizeGeniusDay(0, owner);
 
         uint256 rewardShares = _calculateRewardShares(principal, promiseDays);
 
-        uint256 start = _currentGeniusDay() + 1;
+        uint256 start = geniContract.getCurrentGeniusDay() + 1;
 
         Miner memory miner = Miner({
             lemClaimDay: 0,
@@ -144,7 +225,7 @@ contract Miner {
             principal: principal,
             promiseDays: start == 1 ? promiseDays + 1 : promiseDays,
             startDay: start == 1 ? 0 : start,
-            shareRate: calendar.getShareRate(),
+            shareRate: calendarContract.getShareRate(),
             penaltyDelta: penaltyContract.counter(),
             rewardShares: rewardShares,
             debtIssueRate: issueRate,
@@ -155,7 +236,7 @@ contract Miner {
         });
 
         minerStore[owner].push(miner);
-        calendar.incAdvSharesNext(rewardShares);
+        calendarContract.incAdvSharesNext(rewardShares);
         advLockedSupply += principal;
         penaltyContract.incMinerPopulation(principal);
 
@@ -174,7 +255,7 @@ contract Miner {
             ((_genitoPrincipal +
                 _promiseDayBonus(_genitoPrincipal, _promiseDays) +
                 _genitoSizeBonus(_genitoPrincipal)) * SHARE_PRECISION) /
-            (calendar.getShareRate());
+            (calendarContract.getShareRate());
     }
     /**
         @notice this is an internal helper function to update the current mint summary
