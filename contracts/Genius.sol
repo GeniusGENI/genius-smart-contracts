@@ -184,15 +184,30 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
         _burn(owner, amount);
     }
 
-    function proofOfBenevolence(uint256 tokenAmount, uint256 minerId) public {
-        if (tokenAmount > 0) {
-            require(balanceOf(msg.sender) >= tokenAmount, "b");
-            _burn(msg.sender, tokenAmount);
-            calendar.increaseBurnedSupply(tokenAmount);
-        } else {
-            endMiner(msg.sender, minerId, true);
-        }
-    }
+// TODO: restore these functions, they will be used on the official launch.
+//    function proofOfBenevolence(uint256 tokenAmount, uint256 minerId) public {
+//        if (tokenAmount > 0) {
+//            require(balanceOf(msg.sender) >= tokenAmount, "b");
+//            _burn(msg.sender, tokenAmount);
+//            calendar.increaseBurnedSupply(tokenAmount);
+//        } else {
+//            endMiner(msg.sender, minerId, true);
+//        }
+//    }
+//
+//    function proofOfExodus() public {
+//        uint256 balance = balanceOf(msg.sender);
+//        if (balance > 0) {
+//            _burn(msg.sender, balance);
+//            calendar.increaseBurnedSupply(balance);
+//        }
+//
+//        for (uint256 i = 0; i < minerStore[msg.sender].length; i++) {
+//            // TODO: research - what if this miner already ended???
+//            // where do the ended miners go?
+//            minerStore[msg.sender][i].exodus = true;
+//        }
+//    }
 
     /** This function checks all miner config requirements, enforces calendar rules, and basic miner blackout days */
     function _checkEndMinerRequirements(
@@ -509,20 +524,6 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
             min = ciel > principal ? principal : ciel;
         }
         return (penalties / 1000) - (lateDays * min);
-    }
-
-    function proofOfExodus() public {
-        uint256 balance = balanceOf(msg.sender);
-        if (balance > 0) {
-            _burn(msg.sender, balance);
-            calendar.increaseBurnedSupply(balance);
-        }
-
-        for (uint256 i = 0; i < minerStore[msg.sender].length; i++) {
-            // TODO: research - what if this miner already ended???
-            // where do the ended miners go?
-            minerStore[msg.sender][i].exodus = true;
-        }
     }
 
     /**
