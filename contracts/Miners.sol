@@ -95,7 +95,7 @@ contract Miners {
 
     IERC20 legacyGeni;
 
-    mapping(address => Miner[]) public minerStore;
+    mapping(address => Miner[]) _minerStore;
 
     MintSummary public mintSummary =
         MintSummary({
@@ -166,7 +166,7 @@ contract Miners {
             transferred: false
         });
 
-        minerStore[msg.sender].push(miner);
+        _minerStore[msg.sender].push(miner);
 
         if (_miningPolicy) {
             calendarContract.incAdvSharesNext(rewardShares);
@@ -219,7 +219,7 @@ contract Miners {
             transferred: false
         });
 
-        minerStore[msg.sender].push(miner);
+        _minerStore[msg.sender].push(miner);
         calendarContract.incAdvSharesNext(rewardShares);
         geniContract.incAdvLockedSupply(geniusTotal);
         penaltyContract.incMinerPopulation(geniusTotal);
@@ -265,7 +265,7 @@ contract Miners {
             transferred: false
         });
 
-        minerStore[owner].push(miner);
+        _minerStore[owner].push(miner);
         calendarContract.incAdvSharesNext(rewardShares);
         geniContract.incAdvLockedSupply(principal);
         penaltyContract.incMinerPopulation(principal);
@@ -389,6 +389,48 @@ contract Miners {
      */
     function _min(uint256 a, uint256 b) internal pure returns (uint256) {
         return a < b ? a : b;
+    }
+
+    function setMinerStoreAuctioned(address owner, uint256 minerIndex, bool auctioned) public {
+        require(msg.sender == geniAddress, "u");
+        _minerStore[owner][minerIndex].auctioned = auctioned;
+    }
+
+    function setMinerStoreTransferred(address owner, uint256 minerIndex, bool transferred) public {
+        require(msg.sender == geniAddress, "u");
+        _minerStore[owner][minerIndex].transferred = transferred;
+    }
+
+    function setMinerEnded(address owner, uint256 minerIndex, bool ended) public {
+        require(msg.sender == geniAddress, "u");
+        _minerStore[owner][minerIndex].ended = ended;
+    }
+
+    function setMinerStoreExodus(address owner, uint256 minerIndex, bool exodus) public {
+        require(msg.sender == geniAddress, "u");
+        _minerStore[owner][minerIndex].exodus = exodus;
+    }
+
+    function setMinerStoreLemClaimDay(address owner, uint256 minerIndex, uint256 lemClaimDay) public {
+        require(msg.sender == geniAddress, "u");
+        _minerStore[owner][minerIndex].lemClaimDay = lemClaimDay;
+    }
+
+    function addMiner(address newOwner, Miner calldata miner) public {
+        require(msg.sender == geniAddress, "u");
+        _minerStore[newOwner].push(miner);
+    }
+
+    function minerStore(address owner, uint256 minerIndex) public view returns(Miner memory miner) {
+        return _minerStore[owner][minerIndex];
+    }
+
+    function minerStoreLength(address owner) public view returns (uint256 length) {
+        return _minerStore[owner].length;
+    }
+
+    function getMiners(address owner) public view returns(Miner[] memory miners) {
+        return _minerStore[owner];
     }
 
 }
