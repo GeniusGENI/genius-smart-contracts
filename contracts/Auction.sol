@@ -285,6 +285,7 @@ contract GeniusAuctionHouse is ReentrancyGuard{
         returns (Auction[] memory)
     {   
         uint len = _auctionUserStore[owner].length;
+        require(len != 0, "T");
         Auction[] memory userAuctions = new Auction[](len);
         for(uint256 i; i < len; i++) {
             userAuctions[i] = (_auctionPool[_auctionUserStore[owner][i]]);
