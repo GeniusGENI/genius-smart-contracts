@@ -208,6 +208,7 @@ contract GeniusAuctionHouse is ReentrancyGuard{
             IPenaltyCounter(penaltyAddress).increasePenaltyCounter(miner.principal);
             auction.highestBid = auction.firstBid;
             auction.highestBidder = msg.sender;
+            auction.totalBids += 1;
             auction.end = block.timestamp + 1 days;
             _geniusContract.burn(msg.sender, auction.firstBid);
             ICalendar(calendar).increaseBurnedSupply(auction.firstBid);
