@@ -120,7 +120,7 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
      * @dev helper for the current day number since launch time
      * @return Current day number (zero-based)
      */
-    function getCurrentGeniusDay() external view returns (uint256) {
+    function getCurrentGeniusDay() public view returns (uint256) {
         return _currentGeniusDay();
     }
 
