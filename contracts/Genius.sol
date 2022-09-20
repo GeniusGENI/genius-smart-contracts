@@ -692,7 +692,7 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
         // Require: miner.ended = False
         require(!miner.ended, "f");
         // Set Miner "ended" to True.
-        minerStore[minerAddress][minerId].ended = true;
+        minerStore[owner][minerId].ended = true;
         penaltyContract.decMinerPopulation(miner.principal);
         uint lemClaimed;
         // LEM Claim Day > 0
@@ -724,7 +724,7 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
         uint rewardsToRedistribute;
 
         if(miner.debtIssueRate > 0) {
-            address localMinerAddress = minerAddress;
+            address localMinerAddress = owner;
             uint256 localMinerId = minerId;
             address colAddr = stabilityPoolContract.getMinerColAddress(localMinerAddress, localMinerId);
 
