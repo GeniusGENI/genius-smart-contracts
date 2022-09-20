@@ -277,11 +277,11 @@ contract GeniusAuctionHouse is ReentrancyGuard{
         external
         view
         returns (Auction[] memory)
-    {
-        uint256[] memory userAuctionIndexes = _auctionUserStore[owner];
-        Auction[] memory userAuctions = new Auction[](userAuctionIndexes.length);
-        for(uint256 i; i < userAuctionIndexes.length; i++) {
-            userAuctions[i] = (_auctionPool[userAuctionIndexes[i]]);
+    {   
+        uint len = _auctionUserStore[owner].length;
+        Auction[] memory userAuctions = new Auction[](len);
+        for(uint256 i; i < len; i++) {
+            userAuctions[i] = (_auctionPool[_auctionUserStore[owner][i]]);
         }
 
         return userAuctions;
