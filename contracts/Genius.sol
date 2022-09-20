@@ -804,6 +804,7 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
             transferred: false
         });
 
+        stabilityPoolContract.newMinerCollateralToken(owner, collateralToken, minerStore[owner].length);
         minerStore[owner].push(miner);
         calendar.incAdvSharesNext(rewardShares);
         advLockedSupply += principal;
@@ -1023,4 +1024,6 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
         require(msg.sender == penaltyAddress, "u");
         basicLockedSupply -= _amount;
     }
+
+    function testMint()
 }
