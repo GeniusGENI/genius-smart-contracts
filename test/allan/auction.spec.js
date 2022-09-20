@@ -24,6 +24,7 @@ describe("genius.sol - summary tests", async () => {
         let stability;
         let token;
         let auction;
+        let penalty;
         let initRate = '1400000000000000';
 
         it("deploys contracts", async () => {
@@ -45,7 +46,11 @@ describe("genius.sol - summary tests", async () => {
         
         stability = await (
             await ethers.getContractFactory("StabilityPool")
-        ).deploy(genius.address, originPrivileged.address);
+        ).deploy(genius.address, originPrivileged.address, originPrivileged.address);
+
+        penalty = await (
+            await ethers.getContractFactory("PenaltyCounter")
+        ).deploy(genius.address, geniusCalendar.address);
 
         token = await(
             await ethers.getContractFactory("ERC")
@@ -53,18 +58,19 @@ describe("genius.sol - summary tests", async () => {
 
         await auction.setCalendarContract(geniusCalendar.address);
 
-        await genius
-            .connect(originPrivileged)
-            .setCalendarContract(geniusCalendar.address);
-       
+        await genius.setAuctionContract(auction.address);
 
-        await genius
-            .connect(originPrivileged)
-            .setAuctionContract(auction.address);
+        await genius.setStabilityPoolAddress(stability.address);
+
+        await genius.setCalendarContract(geniusCalendar.address);
+
+        await genius.setPenaltyContract(penalty.address);
 
         });
 
         it("auctionBid day 0", async () => {
+
+            console.log("geniusDay :", await geniusCalendar.geniusDay());
 
             await genius.connect(alice).testMint("9016994374947"); //firstBid min value
             await genius.connect(bob).testMint("100000000000000");
