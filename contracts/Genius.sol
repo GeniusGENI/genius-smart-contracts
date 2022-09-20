@@ -61,10 +61,14 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
 
     function setPenaltyContract(address _pcAddress) external {
         require(penaltyAddress == address(0), "u");
+        require(calendarAddress != address(0), "1");
+        require(stabilityPoolAddress != address(0), "2");
+        require(auctionAddress != address(0), "3");
         penaltyContract = IPenaltyCounter(_pcAddress);
         penaltyAddress = _pcAddress;
         calendar.setPenaltyContract(_pcAddress);
         stabilityPoolContract.setPenaltyContract(_pcAddress);
+        auctionHouse.setPenaltyAddress(_pcAddress);
     }
 
     function setMinerContract(address _minerAddress) external {
@@ -177,25 +181,39 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
             MerkleProof.verify(merkleProof, MERKLE_ROOT, node);
     }
 
-    function burn(address owner, uint256 amount) external {
+    function burn(address owner, uint256 amount) public {
         require(
             msg.sender == stabilityPoolAddress ||
-                msg.sender == address(this) ||
                 msg.sender == auctionAddress,
             "u"
         );
         _burn(owner, amount);
     }
 
-    function proofOfBenevolence(uint256 tokenAmount, uint256 minerId) public {
-        if (tokenAmount > 0) {
-            require(balanceOf(msg.sender) >= tokenAmount, "b");
-            _burn(msg.sender, tokenAmount);
-            calendar.increaseBurnedSupply(tokenAmount);
-        } else {
-            endMiner(msg.sender, minerId, true);
-        }
-    }
+// TODO: restore these functions, they will be used on the official launch.
+//    function proofOfBenevolence(uint256 tokenAmount, uint256 minerId) public {
+//        if (tokenAmount > 0) {
+//            require(balanceOf(msg.sender) >= tokenAmount, "b");
+//            _burn(msg.sender, tokenAmount);
+//            calendar.increaseBurnedSupply(tokenAmount);
+//        } else {
+//            endMiner(msg.sender, minerId, true);
+//        }
+//    }
+//
+//    function proofOfExodus() public {
+//        uint256 balance = balanceOf(msg.sender);
+//        if (balance > 0) {
+//            _burn(msg.sender, balance);
+//            calendar.increaseBurnedSupply(balance);
+//        }
+//
+//        for (uint256 i = 0; i < minerStore[msg.sender].length; i++) {
+//            // TODO: research - what if this miner already ended???
+//            // where do the ended miners go?
+//            minerStore[msg.sender][i].exodus = true;
+//        }
+//    }
 
     /** This function checks all miner config requirements, enforces calendar rules, and basic miner blackout days */
     function _checkEndMinerRequirements(
@@ -663,8 +681,8 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
         return a > b ? a : b;
     }
 
-    function shutdownMiner(address minerAddress, uint256 minerId) public {
-        Miner memory miner = minerStore[minerAddress][minerId];
+    function shutdownMiner(address owner, uint256 minerId) public {
+        Miner memory miner = minerStore[owner][minerId];
         // First Late Day = Start Day + Promise Days + 7
         uint256 firstLateDay = miner.startDay + miner.promiseDays + 7;
         // Miner Policy true? Forced Shutdown Day = First Late Day + 268 : Forced Shutdown Day = First Late Day + 433

@@ -26,8 +26,6 @@ interface IGenius {
         uint256 burnedAmount
     ) external;
 
-    function increasePenaltyCounter(uint256 principal) external;
-
     function handleAuctionPoolRemoval(address owner, uint256 index) external;
 
     function burn(address owner, uint256 amount) external;
@@ -55,6 +53,10 @@ interface IMiner {
     }
 }
 
+interface IPenaltyCounter {
+    function increasePenaltyCounter(uint256 principal) external;
+}
+
 contract GeniusAuctionHouse is ReentrancyGuard{
     uint256 internal constant PHI_NPOW_1 = 618033988749894848204586834;
     uint256 internal constant PHI_NPOW_2 = 381966011250105151795413165;
@@ -68,6 +70,7 @@ contract GeniusAuctionHouse is ReentrancyGuard{
     address immutable _geniusAddress;
 
     address calendar;
+    address public penaltyAddress;
 
     // genius interface
     IGenius _geniusContract;
@@ -116,6 +119,11 @@ contract GeniusAuctionHouse is ReentrancyGuard{
     function setCalendarContract(address _calendar) external {
         require(calendar == address(0), "u");
         calendar = _calendar;
+    }
+
+    function setPenaltyAddress(address _penalty) public {
+        require(msg.sender == _geniusAddress, "u");
+        penaltyAddress = _penalty;
     }
     /**
         @dev initializes an auction
@@ -197,9 +205,10 @@ contract GeniusAuctionHouse is ReentrancyGuard{
                 owner,
                 auction.minerIndex
             );
-            _geniusContract.increasePenaltyCounter(miner.principal);
+            IPenaltyCounter(penaltyAddress).increasePenaltyCounter(miner.principal);
             auction.highestBid = auction.firstBid;
             auction.highestBidder = msg.sender;
+            auction.totalBids += 1;
             auction.end = block.timestamp + 1 days;
             _geniusContract.burn(msg.sender, auction.firstBid);
             ICalendar(calendar).increaseBurnedSupply(auction.firstBid);
@@ -268,11 +277,11 @@ contract GeniusAuctionHouse is ReentrancyGuard{
         external
         view
         returns (Auction[] memory)
-    {
-        uint256[] memory userAuctionIndexes = _auctionUserStore[owner];
-        Auction[] memory userAuctions = new Auction[](userAuctionIndexes.length);
-        for(uint256 i; i < userAuctionIndexes.length; i++) {
-            userAuctions[i] = (_auctionPool[userAuctionIndexes[i]]);
+    {   
+        uint len = _auctionUserStore[owner].length;
+        Auction[] memory userAuctions = new Auction[](len);
+        for(uint256 i; i < len; i++) {
+            userAuctions[i] = (_auctionPool[_auctionUserStore[owner][i]]);
         }
 
         return userAuctions;

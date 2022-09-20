@@ -48,6 +48,8 @@ interface IGeniusAuction {
     function verifyAuctionNoBid(address owner, uint256 minerIndex)
         external
         returns (bool);
+
+    function setPenaltyAddress(address panlty) external;
 }
 
 interface IStabilityPool {
