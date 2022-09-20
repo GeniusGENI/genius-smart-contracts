@@ -184,7 +184,8 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
     function burn(address owner, uint256 amount) public {
         require(
             msg.sender == stabilityPoolAddress ||
-                msg.sender == auctionAddress,
+                msg.sender == auctionAddress ||
+                msg.sender == minerAddress,
             "u"
         );
         _burn(owner, amount);
@@ -547,19 +548,15 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
         }
     }
 
-    function _geniusBonusMultiplier(uint256 _currentDay)
-        internal
-        pure
-        returns (uint256 multiplier)
-    {
-        uint256 floor = _currentDay / 4;
-        multiplier = 10000 * (295 - _min(floor * 4 * 10, 290)) / 295;
-    }
-
     function claimLostMintBonus() external {
         require(msg.sender == oaGrantor, "u");
         require(_currentGeniusDay() > 31, "o");
         _mint(oaBeneficiary, oaLegacyGeniusMintableBalance);
+    }
+
+    function incOALegacyGeniusMintableBalance(uint256 bonusLostForever) public {
+        require(msg.sender == minerAddress, "u");
+        oaLegacyGeniusMintableBalance += bonusLostForever;
     }
 
     /**
@@ -586,7 +583,7 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
 
     function releaseShares(address owner, uint256 minerId) public nonReentrant{
         // Require: Miner Ended is False
-        Miner memory miner = minerStore[owner][minerId];
+        Miner memory miner = minerContract.minerStore(owner, minerId);
         require(!miner.ended, "f");
 
         // Require: Miner LEM Claim Day == 0
@@ -599,7 +596,7 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
         require(cgd >= promiseEndDay, "E");
 
         // Set the Miner LEM Claim Day to CGD
-        minerStore[owner][minerId].lemClaimDay = cgd;
+        minerContract.setMinerStoreLemClaimDay(owner, minerId, cgd);
 
         //(Simple / Adv) Shares -= Miner Reward Shares
         uint256 dailyLateFee;
@@ -682,7 +679,7 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
     }
 
     function shutdownMiner(address owner, uint256 minerId) public {
-        Miner memory miner = minerStore[owner][minerId];
+        Miner memory miner = minerContract.minerStore(owner, minerId);
         // First Late Day = Start Day + Promise Days + 7
         uint256 firstLateDay = miner.startDay + miner.promiseDays + 7;
         // Miner Policy true? Forced Shutdown Day = First Late Day + 268 : Forced Shutdown Day = First Late Day + 433
@@ -692,7 +689,7 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
         // Require: miner.ended = False
         require(!miner.ended, "f");
         // Set Miner "ended" to True.
-        minerStore[owner][minerId].ended = true;
+        minerContract.setMinerEnded(owner, minerId, true);
         penaltyContract.decMinerPopulation(miner.principal);
         uint lemClaimed;
         // LEM Claim Day > 0
@@ -794,5 +791,14 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
     function decBasicLockedSupply(uint256 _amount) public {
         require(msg.sender == penaltyAddress, "u");
         basicLockedSupply -= _amount;
+    }
+    function incAdvLockedSupply(uint256 _amount) public {
+        require(msg.sender == minerAddress, "u");
+        advLockedSupply += _amount;
+    }
+
+    function incBasicLockedSupply(uint256 _amount) public {
+        require(msg.sender == minerAddress, "u");
+        basicLockedSupply += _amount;
     }
 }

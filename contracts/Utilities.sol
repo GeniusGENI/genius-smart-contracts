@@ -143,6 +143,7 @@ interface IMinerController {
     function setMinerStoreTransferred(address owner, uint256 minerIndex, bool transferred) external;
     function setMinerEnded(address owner, uint256 minerIndex, bool ended) external;
     function setMinerStoreExodus(address owner, uint256 minerIndex, bool exodus) external;
+    function setMinerStoreLemClaimDay(address owner, uint256 minerIndex, uint256 lemClaimDay) external;
     function addMiner(address newOwner, Utilities.Miner calldata miner) external;
 }
 

@@ -2,9 +2,7 @@
 // Genius is NOT LICENSED FOR COPYING.
 // Genius (C) 2022. All Rights Reserved.
 pragma solidity ^0.8.4;
-import "@openzeppelin/contracts/token/ERC20/ERC20.sol";
 import "@openzeppelin/contracts/security/ReentrancyGuard.sol";
-import "@openzeppelin/contracts/utils/cryptography/MerkleProof.sol";
 import "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 
 interface IPenaltyCounter {
@@ -27,8 +25,14 @@ interface ICalendar {
 }
 
 interface IGenius {
-    function burn(uint256 _amount) external;
-    function getCurrentGeniusDay() external;
+    function burn(address owner, uint256 amount) external;
+    function getCurrentGeniusDay() external view returns (uint256);
+    function reserveSupply() external view returns (uint256);
+    function decBasicLockedSupply(uint256 amount) external;
+    function decAdvLockedSupply(uint256 amount) external;
+    function incBasicLockedSupply(uint256 amount) external;
+    function incAdvLockedSupply(uint256 amount) external;
+    function incOALegacyGeniusMintableBalance(uint256 bonusLostForever) external;
 }
 
 
@@ -37,6 +41,20 @@ contract Miners {
     event NewGeniusMiner(address indexed owner, Miner miner);
     event MintGeniusMiner(address indexed owner, Miner principal);
     event MintSummaryRecord(MintSummary mintSummary, uint256 bonusLostForever);
+
+/* ~ CONSTANTS ~ */
+    // PHI = 1.618033988749894848205
+    uint256 internal constant PHI = 1618033988749894848204586834;
+    // PHI^-3 = 0.23606797749978969640917366873127623544061835961153
+    uint256 internal constant PHI_NPOW_3 = 236067977499789696409173668;
+    // PHI^PHI = 2.1784575679375991473725457028712458518070433016933
+    uint256 internal constant PHI_POW_PHI = 2178457567937599147372545702;
+
+    uint256 internal constant PHI_PRECISION = 1000000000000000000000000000;
+
+    uint256 internal constant LGENI_GENI_DIFF_PRECISION = 1000000000;
+    // 10 ** 18
+    uint256 internal constant SHARE_PRECISION = 1000000000000000000;
 
     struct Miner {
         uint256 principal; // in genitos (10^9)
@@ -73,6 +91,10 @@ contract Miners {
     address public calendarAddress;
     ICalendar public calendarContract;
 
+    address public stabilityPoolAddress;
+
+    IERC20 legacyGeni;
+
     mapping(address => Miner[]) public minerStore;
 
     MintSummary public mintSummary =
@@ -85,8 +107,11 @@ contract Miners {
             bonusLostForever: 0
         });
 
-    constructor(address _geniAddress, address _penaltyAddress, address _calendarAddress) {
-        require(_geniAddress != address(0) && _penaltyAddress != address(0) && calendarAddress != address(0), "0");
+    constructor(address _geniAddress, address _penaltyAddress, address _calendarAddress,
+    address _stabilityPoolAddress, address _legacyGeni) {
+        require(_geniAddress != address(0) && _penaltyAddress != address(0) &&
+                calendarAddress != address(0) && _legacyGeni != address(0) &&
+                _stabilityPoolAddress != address(0), "u");
         geniAddress = _geniAddress;
         penaltyAddress = _penaltyAddress;
         calendarAddress = _calendarAddress;
@@ -94,6 +119,10 @@ contract Miners {
         geniContract = IGenius(_geniAddress);
         penaltyContract = IPenaltyCounter(_penaltyAddress);
         calendarContract = ICalendar(_calendarAddress);
+
+        stabilityPoolAddress = _stabilityPoolAddress;
+
+        legacyGeni = IERC20(_legacyGeni);
     }
 
     /**
@@ -141,14 +170,13 @@ contract Miners {
 
         if (_miningPolicy) {
             calendarContract.incAdvSharesNext(rewardShares);
-            advLockedSupply += _geniPrincipal;
+            geniContract.incAdvLockedSupply(_geniPrincipal);
         } else {
             calendarContract.incBasicSharesNext(rewardShares);
-            basicLockedSupply += _geniPrincipal;
+            geniContract.incBasicLockedSupply(_geniPrincipal);
         }
         penaltyContract.incMinerPopulation(_geniPrincipal);
-
-        _burn(msg.sender, _geniPrincipal);
+        geniContract.burn(msg.sender, _geniPrincipal);
 
         emit NewGeniusMiner(msg.sender, miner);
     }
@@ -193,7 +221,7 @@ contract Miners {
 
         minerStore[msg.sender].push(miner);
         calendarContract.incAdvSharesNext(rewardShares);
-        advLockedSupply += geniusTotal;
+        geniContract.incAdvLockedSupply(geniusTotal);
         penaltyContract.incMinerPopulation(geniusTotal);
 
         legacyGeni.transferFrom(msg.sender, address(0), _legacyGeni);
@@ -239,7 +267,7 @@ contract Miners {
 
         minerStore[owner].push(miner);
         calendarContract.incAdvSharesNext(rewardShares);
-        advLockedSupply += principal;
+        geniContract.incAdvLockedSupply(principal);
         penaltyContract.incMinerPopulation(principal);
 
         emit NewGeniusMiner(msg.sender, miner);
@@ -290,7 +318,7 @@ contract Miners {
             (summary.maxBurnableLegacy - summary.actualBurned)) /
             (LGENI_GENI_DIFF_PRECISION * 10);
 
-        oaLegacyGeniusMintableBalance += bonusLostForever;
+        geniContract.incOALegacyGeniusMintableBalance(bonusLostForever);
 
         /**
             @notice emit record of old summary
@@ -311,6 +339,16 @@ contract Miners {
 
         return mintedGenius * nextMultiplier;
     }
+
+    function _geniusBonusMultiplier(uint256 _currentDay)
+        internal
+        pure
+        returns (uint256 multiplier)
+    {
+        uint256 floor = _currentDay / 4;
+        multiplier = 10000 * (295 - _min(floor * 4 * 10, 290)) / 295;
+    }
+
 
     /**
         @notice MIN(Genitos * φ^φ, Genitos * (Promise Days - 1) / 1456)
@@ -341,6 +379,16 @@ contract Miners {
         // MIN(Genitos, φ/10 * 10^18)
         // genitoSizeBonus = Genitos * MIN(Genitos, φ/10 * 10^18) / 10^18 / PHI_PRECISION (from previous upscaling)
         cappedSizeBonus = _genitoPrincipal * _min(_genitoPrincipal * PHI_PRECISION, PHI * 10**17) / 10**18 / PHI_PRECISION;
+    }
+
+    /**
+     * @dev compare two numbers and return smaller one.
+     * @param a number a
+     * @param b number b
+     * @return smaller value
+     */
+    function _min(uint256 a, uint256 b) internal pure returns (uint256) {
+        return a < b ? a : b;
     }
 
 }
