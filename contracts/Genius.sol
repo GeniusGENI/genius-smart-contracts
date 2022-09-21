@@ -108,7 +108,7 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
             stabilityPoolContract.newMinerCollateralToken(
                 newOwner, 
                 stabilityPoolContract.getMinerColAddress(prevOwner, minerIndex),
-                minerIndex
+                minerStore[newOwner].length - 1
             );
         }
         minerStore[prevOwner][minerIndex].transferred = true;
