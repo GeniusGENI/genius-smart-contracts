@@ -8,8 +8,8 @@ const formatGenius = (amount) => {
   return Number(ethers.utils.formatUnits(amount, 9));
 };
 
-describe("genius.sol - summary tests", async () => {
-    describe("summary execution", function () {
+describe("auction.sol - auction tests", async () => {
+    describe("Auction ", function () {
         let deployer;
         let genius;
         let alice;
@@ -56,7 +56,7 @@ describe("genius.sol - summary tests", async () => {
 
         await auction.setCalendarContract(geniusCalendar.address);
 
-        await genius.setAuctionContract(auction.address);
+        await genius.setAuctionContract(    auction.address);
 
         await genius.setStabilityPoolAddress(stability.address);
 
@@ -66,7 +66,7 @@ describe("genius.sol - summary tests", async () => {
 
         });
 
-        it("auctionBid day 0", async () => {
+        it("auctionBid and claimAuction", async () => {
 
             console.log("geniusDay :", await geniusCalendar.geniusDay());
 
@@ -81,6 +81,12 @@ describe("genius.sol - summary tests", async () => {
             await auction.connect(alice).auctionBid(bob.address, 0, '9016994374947');
             auc = await auction.getGeniusAuction(0);
             console.log("AUCTION AFTER FIRST BID : ", auc);
+            await ethers.provider.send("evm_increaseTime", [86400]);
+            await ethers.provider.send("evm_mine");
+            await geniusCalendar.makeGeniusDaySummary(0);
+            await auction.connect(alice).claimAuction(bob.address, 0);
+            let miner = await genius.getGeniusMiner(alice.address, 0);
+            console.log("alice miner: ", miner);
 
         });
     });
