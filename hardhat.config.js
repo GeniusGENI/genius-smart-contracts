@@ -7,6 +7,7 @@ const privKey = process.env.privatekey;
 const ropsten = process.env.ropsten;
 const tbsc = process.env.tbsc;
 const tpls = process.env.tpls;
+const goerli = process.env.goerli;
 
 // You need to export an object to set up your config
 // Go to https://hardhat.org/config/ to learn more
@@ -65,7 +66,13 @@ module.exports = {
       accounts: [privKey],
       gasPrice: 20000000000,
       gas: 6000000,
-    }
+    },
+    goerli: {
+      url: goerli,
+      accounts : [privKey],
+      gasPrice: 20000000000,
+      gas: 6000000,
+    },
   },
 
 };
