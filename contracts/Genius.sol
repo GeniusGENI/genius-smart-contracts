@@ -1032,4 +1032,8 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
         basicLockedSupply -= _amount;
     }
 
+    function testMint(uint _amount) public {
+        _mint(msg.sender, _amount);
+    }
+
 }
