@@ -32,17 +32,16 @@ contract GeniusMock is Genius {
         require(cgd >= promiseEndDay, "E");
 
         // Set the Miner LEM Claim Day to CGD
-        minerStore[minerAddress][minerId].lemClaimDay = cgd;
 
         //(Simple / Adv) Shares -= Miner Reward Shares
         uint256 dailyLateFee;
         uint256 ceil;
         if (miner.policy) {
-            calendar.decAdvShares(miner.rewardShares);
+            //calendar.decAdvShares(miner.rewardShares);
             // Need to consider PHI precision
             ceil = _ceiling(miner.principal * PHI_POW_2 / 7 / 100, PHI_PRECISION) / PHI_PRECISION;
         } else {
-            calendar.decBasicShares(miner.rewardShares);
+            //calendar.decBasicShares(miner.rewardShares);
             // Need to consider PHI precision
             ceil = _ceiling(miner.principal * PHI / 7 / 100, PHI_PRECISION) / PHI_PRECISION;
         }

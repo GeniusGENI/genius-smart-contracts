@@ -34,6 +34,7 @@ describe("releaseShares tests", async () => {
   let stability;
   let token;
   let auction;
+  let penalty;
   let initRate = '1400000000000000';
 
   beforeEach(async function () {
@@ -41,7 +42,7 @@ describe("releaseShares tests", async () => {
       await ethers.getSigners();
 
     genius = await (
-        await ethers.getContractFactory("Genius")
+        await ethers.getContractFactory("GeniusMock")
     ).deploy(originPrivileged.address, origin.address, legacyGenius.address);
 
     auction = await (
@@ -62,13 +63,14 @@ describe("releaseShares tests", async () => {
 
     await auction.setCalendarContract(geniusCalendar.address);
 
-    await genius
-        .connect(originPrivileged)
-        .setCalendarContract(geniusCalendar.address);
-
-    await genius
-        .connect(originPrivileged)
-        .setAuctionContract(auction.address);
+    penalty = await(
+        await ethers.getContractFactory("PenaltyCounterMock")
+    ).deploy(genius.address, geniusCalendar.address);
+    
+      await genius.connect(originPrivileged).setStabilityPoolAddress(stability.address);
+      await genius.connect(originPrivileged).setAuctionContract(auction.address);
+      await genius.connect(originPrivileged).setCalendarContract(geniusCalendar.address);
+      await genius.connect(originPrivileged).setPenaltyContract(penalty.address);      
   });
 
 
