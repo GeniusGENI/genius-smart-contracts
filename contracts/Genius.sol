@@ -582,6 +582,13 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
     }
 
     function releaseShares(address owner, uint256 minerId) public nonReentrant{
+        /*
+            Inspect the lucid chart spec carefully, and be sure to update the flow and implementation of the RED TEXT AREAS.
+            https://lucid.app/lucidchart/f1a1439e-e956-4a2c-be2f-e5dba66cc6a5/edit?view_items=0ccNMa7ilC91&invitationId=inv_5b23c2b2-e19b-434c-b6a4-9fcc5f90496c#
+
+            For accounting references, check out the "Release Shares Burning Principal" sub-sheet.
+            https://docs.google.com/spreadsheets/d/16JXDzM2PwEOQD-324uwTPVYQbhWbUWnavtKcusaWjzs/edit?usp=sharing
+         */
         // Require: Miner Ended is False
         Miner memory miner = minerContract.minerStore(owner, minerId);
         require(!miner.ended, "f");
