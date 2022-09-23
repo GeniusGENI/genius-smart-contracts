@@ -610,7 +610,7 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
         uint256 ceil;
         if (miner.policy) {
             // Need to consider PHI precision
-            ceil = _ceiling(miner.principal * PHI_POW_PHI / 7 / 100, PHI_PRECISION) / PHI_PRECISION;
+            ceil = _ceiling(miner.principal * PHI_POW_2/ 7 / 100, PHI_PRECISION) / PHI_PRECISION;
         } else {
             // Need to consider PHI precision
             ceil = _ceiling(miner.principal * PHI / 7 / 100, PHI_PRECISION) / PHI_PRECISION;
