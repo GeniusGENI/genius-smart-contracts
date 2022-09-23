@@ -609,11 +609,9 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
         uint256 dailyLateFee;
         uint256 ceil;
         if (miner.policy) {
-            calendar.decAdvShares(miner.rewardShares);
             // Need to consider PHI precision
-            ceil = _ceiling(miner.principal * PHI_POW_2 / 7 / 100, PHI_PRECISION) / PHI_PRECISION;
+            ceil = _ceiling(miner.principal * PHI_POW_PHI / 7 / 100, PHI_PRECISION) / PHI_PRECISION;
         } else {
-            calendar.decBasicShares(miner.rewardShares);
             // Need to consider PHI precision
             ceil = _ceiling(miner.principal * PHI / 7 / 100, PHI_PRECISION) / PHI_PRECISION;
         }
@@ -632,26 +630,33 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
                 auctionHouse.cancelAuction(owner, minerId);
             }
         }
+        // Accounting
+        calendar.increaseBurnedSupply(miner.principal - lemReleaseReward);
+
+        if (miner.policy) {
+            //advLockedSupply -= lemReleaseReward;
+            advLockedSupply -= miner.principal;
+            calendar.decAdvShares(miner.rewardShares);
+        } else {
+            //basicLockedSupply -= lemReleaseReward;
+            basicLockedSupply -= miner.principal;
+            calendar.decBasicShares(miner.rewardShares);
+        }
 
         if (lemReleaseReward > 0) {
-            if (miner.policy) {
-                advLockedSupply -= lemReleaseReward;
-            } else {
-                basicLockedSupply -= lemReleaseReward;
-            }
-
             // Is this a collateral miner?
             if (miner.debtIssueRate > 0) {
                 // get the miner's collateral token address
                 address colToken = stabilityPoolContract.getMinerColAddress(owner, minerId);
                 // settlement principal is equal to lemReleaseReward
-                // settlement fee days is equal to lateDayCount
-                stabilityPoolContract.settleGeniusDebt(colToken, lemReleaseReward, lateDayCount);
+                // settlement fee days is equal to cgd - miner.startDay
+                stabilityPoolContract.settleGeniusDebt(colToken, lemReleaseReward, cgd - miner.startDay);
             } else {
                 _mint(msg.sender, lemReleaseReward);
             }
-            emit LemRewardsClaimEvent(msg.sender, lemReleaseReward);
         }
+        // By checking the event param, we can have people know that if there is no debt to settle, they actually get no reward.
+        emit LemRewardsClaimEvent(msg.sender, lemReleaseReward);
     }
 
     /**
