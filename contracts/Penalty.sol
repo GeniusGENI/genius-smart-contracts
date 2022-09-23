@@ -341,9 +341,10 @@ contract PenaltyCounter {
      * @return PHI PRECISION value
     */
     function multiplier(uint256 minerPenaltyDelta) public view returns (uint256) {
+        uint256 delta = counter >= minerPenaltyDelta ? counter - minerPenaltyDelta : 0;
         return _max(
             0,
-            counter - minerPenaltyDelta
+            delta
         ) * PHI_NPOW_5
             / PHI_PRECISION + PENALTY_COUNTER_PRECISION;
     }
@@ -380,7 +381,7 @@ contract PenaltyCounter {
                     0,
                     _min(
                         rewards,
-                        eemPenalty - miner.principal
+                        eemPenalty >= miner.principal ? eemPenalty - miner.principal : 0
                     )
                 );
             } else {
@@ -465,7 +466,7 @@ contract PenaltyCounter {
                 0,
                 _min(
                     miner.principal,
-                    (miner.lemClaimDay - firstLateDay) * lemClaimDailyFee
+                    (miner.lemClaimDay >= firstLateDay ? miner.lemClaimDay - firstLateDay : 0) * lemClaimDailyFee
                 )
             );
         } else {
@@ -481,7 +482,10 @@ contract PenaltyCounter {
             _min(
                 miner.principal + rewards,
                 lateDayCount * lemDailyFee
-            ) - lemClaimed
+            ) > lemClaimed ? _min(
+                miner.principal + rewards,
+                lateDayCount * lemDailyFee
+            ) - lemClaimed : 0
         );
     }
 
@@ -491,7 +495,7 @@ contract PenaltyCounter {
             0,
             _min(
                 rewards,
-                lemClaimed + lemPenalty - miner.principal
+                lemClaimed + lemPenalty > miner.principal ? lemClaimed + lemPenalty - miner.principal : 0
             )
         );
     }
