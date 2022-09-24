@@ -284,6 +284,7 @@ contract Miners {
                 _genitoSizeBonus(_genitoPrincipal)) * SHARE_PRECISION) /
             (calendarContract.getShareRate());
     }
+
     /**
         @notice this is an internal helper function to update the current mint summary
     */

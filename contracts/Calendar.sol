@@ -241,6 +241,7 @@ contract Calendar {
     ) external {
         _summarize1000Days(_summarizeLimit, _summarizer);
     }
+
     /**
      *
      */

@@ -205,20 +205,6 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
 //            endMiner(msg.sender, minerId, true);
 //        }
 //    }
-//
-//    function proofOfExodus() public {
-//        uint256 balance = balanceOf(msg.sender);
-//        if (balance > 0) {
-//            _burn(msg.sender, balance);
-//            calendar.increaseBurnedSupply(balance);
-//        }
-//
-//        for (uint256 i = 0; i < minerStore[msg.sender].length; i++) {
-//            // TODO: research - what if this miner already ended???
-//            // where do the ended miners go?
-//            minerStore[msg.sender][i].exodus = true;
-//        }
-//    }
 
     /** This function checks all miner config requirements, enforces calendar rules, and basic miner blackout days */
     function _checkEndMinerRequirements(

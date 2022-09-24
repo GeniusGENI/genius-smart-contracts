@@ -279,7 +279,6 @@ contract Utilities {
         uint256 amount
     );
 
-
     event LemRewardsClaimEvent(
         address indexed executorRewardAddress,
         uint256 executorReward
@@ -290,5 +289,4 @@ contract Utilities {
         uint256 executorReward
     );
     event EndMiner(address owner, uint256 minerIndex, bool benevolence);
-
 }
