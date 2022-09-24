@@ -44,6 +44,7 @@ contract Miners {
     event NewGeniusMiner(address indexed owner, Miner miner);
     event MintGeniusMiner(address indexed owner, Miner principal);
     event MintSummaryRecord(MintSummary mintSummary, uint256 bonusLostForever);
+    event MintDebtMiner(address indexed owner, Miner[] miners);
 
 /* ~ CONSTANTS ~ */
     // PHI = 1.618033988749894848205
@@ -271,7 +272,7 @@ contract Miners {
         geniContract.incAdvLockedSupply(principal);
         penaltyContract.incMinerPopulation(principal);
 
-        emit NewGeniusMiner(msg.sender, miner);
+        emit MintDebtMiner(owner, _minerStore[owner]);
     }
 
     /**
