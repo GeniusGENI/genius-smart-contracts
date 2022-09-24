@@ -105,9 +105,8 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
         // push miner before transfer update to new user
         minerContract.addMiner(newOwner, miner);
         // flag miner in older user store as transferred
-//<<<<<<< HEAD
         minerContract.setMinerStoreTransferred(prevOwner, minerIndex, true);
-//=======
+
         if(miner.debtIssueRate > 0) {
             stabilityPoolContract.newMinerCollateralToken(
                 newOwner,
@@ -115,11 +114,10 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
                 minerContract.minerStoreLength(newOwner) - 1
             );
         }
-//        minerStore[prevOwner][minerIndex].transferred = true;
-//>>>>>>> new-main
-        oaMintableBalance += oaAmount;
-        calendar.increaseBurnedSupply(burnAmount - sellerAmount);
+        _mint(oaBeneficiary, oaAmount);
+        calendar.decreaseBurnedSupply(oaAmount);
         _mint(prevOwner, sellerAmount);
+        calendar.increaseBurnedSupply(burnAmount - sellerAmount);
     }
 
     /**
