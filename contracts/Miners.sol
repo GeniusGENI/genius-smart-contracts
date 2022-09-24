@@ -35,6 +35,9 @@ interface IGenius {
     function incOaMintableBalance(uint256 bonusLostForever) external;
 }
 
+interface IStabilityPool {
+    function newMinerCollateralToken(address owner, address token, uint256 minerIndex) external;
+}
 
 contract Miners {
     // could emit a lot more here, depends on what the people want.
@@ -91,6 +94,7 @@ contract Miners {
     ICalendar public calendarContract;
 
     address public stabilityPoolAddress;
+    IStabilityPool public stabilityPoolContract;
 
     IERC20 legacyGeni;
 
@@ -120,6 +124,7 @@ contract Miners {
         calendarContract = ICalendar(_calendarAddress);
 
         stabilityPoolAddress = _stabilityPoolAddress;
+        stabilityPoolContract = IStabilityPool(_stabilityPoolAddress);
 
         legacyGeni = IERC20(_legacyGeni);
     }
@@ -222,7 +227,7 @@ contract Miners {
         penaltyContract.incMinerPopulation(geniusTotal);
 
         legacyGeni.transferFrom(msg.sender, address(0), _legacyGeni);
-        emit NewGeniusMiner(msg.sender, miner);
+        emit MintGeniusMiner(msg.sender, miner);
     }
 
     function mintDebtMiner(
@@ -260,7 +265,7 @@ contract Miners {
             ended: false,
             transferred: false
         });
-
+        stabilityPoolContract.newMinerCollateralToken(owner, collateralToken, _minerStore[owner].length);
         _minerStore[owner].push(miner);
         calendarContract.incAdvSharesNext(rewardShares);
         geniContract.incAdvLockedSupply(principal);
