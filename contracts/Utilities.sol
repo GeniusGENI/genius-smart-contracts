@@ -248,8 +248,7 @@ contract Utilities {
     /** Sacrifice merkle claims tracker */
     mapping(address => bool) public claimed;
 
-    uint256 public oaMintableBalanace;
-    uint256 public oaLegacyGeniusMintableBalance;
+    uint256 public oaMintableBalance;
 
     /* ~ DATA STRUCTS ~ */
     // TODO daily penalties are a calculated value depending on the miner.
