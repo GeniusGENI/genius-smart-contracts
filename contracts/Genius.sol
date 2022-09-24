@@ -5,17 +5,14 @@ pragma solidity ^0.8.4;
 import "@openzeppelin/contracts/token/ERC20/ERC20.sol";
 import "@openzeppelin/contracts/security/ReentrancyGuard.sol";
 import "@openzeppelin/contracts/utils/cryptography/MerkleProof.sol";
-import "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import "./Utilities.sol";
 
 
 contract Genius is ERC20, Utilities, ReentrancyGuard {
     constructor(
         address _oaGrantor,
-        address _oaBeneficiary,
-        address _legacyGeni
+        address _oaBeneficiary
     ) ERC20("Genius", "GENI") {
-        legacyGeni = IERC20(_legacyGeni);
         oaGrantor = _oaGrantor;
         oaBeneficiary = _oaBeneficiary;
         _mint(address(this), 240000000000000000000);
@@ -72,12 +69,11 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
     }
 
     function setMinerContract(address _minerAddress) external {
-        require(_minerAddress != address(0), "u");
         require(minerAddress == address(0), "u");
         minerAddress = _minerAddress;
         minerContract = IMinerController(_minerAddress);
-
     }
+
     function handleNewAuction(address owner, uint256 minerIndex) external {
         minerContract.setMinerStoreAuctioned(owner, minerIndex, true);
     }
@@ -114,9 +110,9 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
 //=======
         if(miner.debtIssueRate > 0) {
             stabilityPoolContract.newMinerCollateralToken(
-                newOwner, 
+                newOwner,
                 stabilityPoolContract.getMinerColAddress(prevOwner, minerIndex),
-                minerStore[newOwner].length - 1
+                minerContract.minerStoreLength(newOwner) - 1
             );
         }
 //        minerStore[prevOwner][minerIndex].transferred = true;

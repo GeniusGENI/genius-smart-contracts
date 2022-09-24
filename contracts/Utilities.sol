@@ -3,9 +3,6 @@
 // Genius (C) 2022. All Rights Reserved.
 pragma solidity ^0.8.4;
 import "@openzeppelin/contracts/token/ERC20/ERC20.sol";
-import "@openzeppelin/contracts/token/ERC20/IERC20.sol";
-
-
 
 interface IPenaltyCounter {
     function multiplier(uint256 penaltyDelta) external view returns (uint256);
@@ -150,7 +147,6 @@ interface IMinerController {
 }
 
 contract Utilities {
-    IERC20 legacyGeni;
     /** PHI Constants
      * @notice all of the above constants (PHI & GENIUS_RATIO) have 21 decimals of precision
      */

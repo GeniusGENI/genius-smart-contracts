@@ -107,10 +107,10 @@ contract Miners {
         });
 
     constructor(address _geniAddress, address _penaltyAddress, address _calendarAddress,
-    address _stabilityPoolAddress, address _legacyGeni) {
-        require(_geniAddress != address(0) && _penaltyAddress != address(0) &&
-                calendarAddress != address(0) && _legacyGeni != address(0) &&
-                _stabilityPoolAddress != address(0), "u");
+        address _stabilityPoolAddress, address _legacyGeni) {
+        require(_geniAddress != address(0), "u");
+        require(_penaltyAddress != address(0) && _calendarAddress != address(0) 
+                && _stabilityPoolAddress != address(0) && _legacyGeni != address(0), "u");
         geniAddress = _geniAddress;
         penaltyAddress = _penaltyAddress;
         calendarAddress = _calendarAddress;
