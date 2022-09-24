@@ -555,12 +555,12 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
     function claimLostMintBonus() external {
         require(msg.sender == oaGrantor, "u");
         require(_currentGeniusDay() > 31, "o");
-        _mint(oaBeneficiary, oaLegacyGeniusMintableBalance);
+        _mint(oaBeneficiary, oaMintableBalance);
     }
 
     function incOaMintableBalance(uint256 bonusLostForever) public {
         require(msg.sender == minerAddress, "u");
-        oaLegacyGeniusMintableBalance += bonusLostForever;
+        oaMintableBalance += bonusLostForever;
     }
 
     /**
