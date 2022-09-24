@@ -59,7 +59,6 @@ contract Miners {
     struct Miner {
         uint256 principal; // in genitos (10^9)
         uint256 promiseDays;
-        uint256 shareRate;
         uint256 rewardShares;
         uint256 startDay;
         uint256 lemClaimDay;
@@ -156,7 +155,6 @@ contract Miners {
             principal: _geniPrincipal,
             promiseDays: start == 1 ? _promiseDays + 1 : _promiseDays,
             startDay: start == 1 ? 0 : start,
-            shareRate: calendarContract.getShareRate(),
             penaltyDelta: penaltyContract.counter(),
             rewardShares: rewardShares,
             debtIssueRate: 0,
@@ -209,7 +207,6 @@ contract Miners {
             principal: geniusTotal,
             promiseDays: start == 1 ? _promiseDays + 1 : _promiseDays,
             startDay: start == 1 ? 0 : start,
-            shareRate: calendarContract.getShareRate(),
             penaltyDelta: penaltyContract.counter(),
             rewardShares: rewardShares,
             debtIssueRate: 0,
@@ -255,7 +252,6 @@ contract Miners {
             principal: principal,
             promiseDays: start == 1 ? promiseDays + 1 : promiseDays,
             startDay: start == 1 ? 0 : start,
-            shareRate: calendarContract.getShareRate(),
             penaltyDelta: penaltyContract.counter(),
             rewardShares: rewardShares,
             debtIssueRate: issueRate,
