@@ -68,9 +68,9 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
         auctionHouse.setPenaltyAddress(_pcAddress);
     }
 
-    function setMinerContract(address _minerAddress) external {
-        require(minerAddress == address(0), "u");
-        minerAddress = _minerAddress;
+    function setMinerContract(address _minersAddress) external {
+        require(minersAddress == address(0), "u");
+        minersAddress = _minersAddress;
         minerContract = IMinerController(_minerAddress);
     }
 
@@ -189,7 +189,7 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
         require(
             msg.sender == stabilityPoolAddress ||
                 msg.sender == auctionAddress ||
-                msg.sender == minerAddress,
+                msg.sender == minersAddress,
             "u"
         );
         _burn(owner, amount);
@@ -559,7 +559,7 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
     }
 
     function incOaMintableBalance(uint256 bonusLostForever) public {
-        require(msg.sender == minerAddress, "u");
+        require(msg.sender == minersAddress, "u");
         oaMintableBalance += bonusLostForever;
     }
 
@@ -798,12 +798,12 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
     }
 
     function incAdvLockedSupply(uint256 _amount) public {
-        require(msg.sender == minerAddress, "u");
+        require(msg.sender == minersAddress, "u");
         advLockedSupply += _amount;
     }
 
     function incBasicLockedSupply(uint256 _amount) public {
-        require(msg.sender == minerAddress, "u");
+        require(msg.sender == minersAddress, "u");
         basicLockedSupply += _amount;
     }
 }

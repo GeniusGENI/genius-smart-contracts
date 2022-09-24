@@ -238,7 +238,7 @@ contract Utilities {
     address public penaltyAddress;
     IPenaltyCounter penaltyContract;
 
-    address public minerAddress;
+    address public minersAddress;
     IMinerController minerContract;
 
     // Origin Address Wallet
