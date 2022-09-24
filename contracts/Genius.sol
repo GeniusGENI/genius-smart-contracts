@@ -560,7 +560,7 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
         _mint(oaBeneficiary, oaLegacyGeniusMintableBalance);
     }
 
-    function incOALegacyGeniusMintableBalance(uint256 bonusLostForever) public {
+    function incOaMintableBalance(uint256 bonusLostForever) public {
         require(msg.sender == minerAddress, "u");
         oaLegacyGeniusMintableBalance += bonusLostForever;
     }

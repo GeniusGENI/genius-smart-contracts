@@ -32,7 +32,7 @@ interface IGenius {
     function decAdvLockedSupply(uint256 amount) external;
     function incBasicLockedSupply(uint256 amount) external;
     function incAdvLockedSupply(uint256 amount) external;
-    function incOALegacyGeniusMintableBalance(uint256 bonusLostForever) external;
+    function incOaMintableBalance(uint256 bonusLostForever) external;
 }
 
 
@@ -314,7 +314,7 @@ contract Miners {
             (summary.maxBurnableLegacy - summary.actualBurned)) /
             (LGENI_GENI_DIFF_PRECISION * 10);
 
-        geniContract.incOALegacyGeniusMintableBalance(bonusLostForever);
+        geniContract.incOaMintableBalance(bonusLostForever);
 
         /**
             @notice emit record of old summary
