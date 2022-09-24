@@ -27,9 +27,6 @@ interface ICalendar {
 interface IGenius {
     function burn(address owner, uint256 amount) external;
     function getCurrentGeniusDay() external view returns (uint256);
-    function reserveSupply() external view returns (uint256);
-    function decBasicLockedSupply(uint256 amount) external;
-    function decAdvLockedSupply(uint256 amount) external;
     function incBasicLockedSupply(uint256 amount) external;
     function incAdvLockedSupply(uint256 amount) external;
     function incOaMintableBalance(uint256 bonusLostForever) external;
