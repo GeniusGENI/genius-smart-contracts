@@ -71,11 +71,11 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
     function setMinerContract(address _minersAddress) external {
         require(minersAddress == address(0), "u");
         minersAddress = _minersAddress;
-        minerContract = IMinerController(_minersAddress);
+        minersContract = IMinerController(_minersAddress);
     }
 
     function handleNewAuction(address owner, uint256 minerIndex) external {
-        minerContract.setMinerStoreAuctioned(owner, minerIndex, true);
+        minersContract.setMinerStoreAuctioned(owner, minerIndex, true);
     }
 
     function handleAuctionOutBid(address owner, uint256 amount) external {
@@ -88,7 +88,7 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
         external
     {
         require(msg.sender == auctionAddress, "u");
-        minerContract.setMinerStoreAuctioned(owner, minerIndex, false);
+        minersContract.setMinerStoreAuctioned(owner, minerIndex, false);
     }
 
     function handleMinerOwnershipTransfer(
@@ -100,18 +100,18 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
         uint256 burnAmount
     ) external {
         require(msg.sender == auctionAddress, "u");
-        Miner memory miner = minerContract.minerStore(prevOwner, minerIndex);
-        minerContract.setMinerStoreAuctioned(prevOwner, minerIndex, false);
+        Miner memory miner = minersContract.minerStore(prevOwner, minerIndex);
+        minersContract.setMinerStoreAuctioned(prevOwner, minerIndex, false);
         // push miner before transfer update to new user
-        minerContract.addMiner(newOwner, miner);
+        minersContract.addMiner(newOwner, miner);
         // flag miner in older user store as transferred
-        minerContract.setMinerStoreTransferred(prevOwner, minerIndex, true);
+        minersContract.setMinerStoreTransferred(prevOwner, minerIndex, true);
 
         if(miner.debtIssueRate > 0) {
             stabilityPoolContract.newMinerCollateralToken(
                 newOwner,
                 stabilityPoolContract.getMinerColAddress(prevOwner, minerIndex),
-                minerContract.minerStoreLength(newOwner) - 1
+                minersContract.minerStoreLength(newOwner) - 1
             );
         }
         _mint(oaBeneficiary, oaAmount);
@@ -272,7 +272,7 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
                 );
             }
         }
-        minerContract.setMinerEnded(owner, minerIndex, true);
+        minersContract.setMinerEnded(owner, minerIndex, true);
         penaltyContract.decMinerPopulation(miner.principal);
     }
 
@@ -391,7 +391,7 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
     }
 
     function _endMinerDeep(address owner, uint256 minerIndex, uint256 rewards, bool benevolence) internal {
-        Miner memory miner = minerContract.minerStore(owner, minerIndex);
+        Miner memory miner = minersContract.minerStore(owner, minerIndex);
         uint256 currentGeniusDay = _currentGeniusDay();
         uint256 servedDays = (
             currentGeniusDay < (miner.startDay + miner.promiseDays)
@@ -465,7 +465,7 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
         uint256 minerIndex,
         bool benevolence
     ) public {
-        Miner memory miner = minerContract.minerStore(owner, minerIndex);
+        Miner memory miner = minersContract.minerStore(owner, minerIndex);
 
         uint256 currentGeniusDay = _currentGeniusDay();
         uint256 servedDays = (
@@ -544,11 +544,11 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
             calendar.increaseBurnedSupply(balance);
         }
 
-        uint256 length = minerContract.minerStoreLength(msg.sender);
+        uint256 length = minersContract.minerStoreLength(msg.sender);
         for (uint256 i = 0; i < length; i++) {
             // TODO: research - what if this miner already ended???
             // where do the ended miners go?
-            minerContract.setMinerStoreExodus(msg.sender, i, true);
+            minersContract.setMinerStoreExodus(msg.sender, i, true);
         }
     }
 
@@ -571,7 +571,7 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
         view
         returns (Miner[] memory)
     {
-        return minerContract.getMiners(owner);
+        return minersContract.getMiners(owner);
     }
 
     /**
@@ -582,12 +582,12 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
         view
         returns (Miner memory)
     {
-        return minerContract.minerStore(owner, index);
+        return minersContract.minerStore(owner, index);
     }
 
     function releaseShares(address owner, uint256 minerId) public nonReentrant{
         // Require: Miner Ended is False
-        Miner memory miner = minerContract.minerStore(owner, minerId);
+        Miner memory miner = minersContract.minerStore(owner, minerId);
         require(!miner.ended, "f");
 
         // Require: Miner LEM Claim Day == 0
@@ -600,7 +600,7 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
         require(cgd >= promiseEndDay, "E");
 
         // Set the Miner LEM Claim Day to CGD
-        minerContract.setMinerStoreLemClaimDay(owner, minerId, cgd);
+        minersContract.setMinerStoreLemClaimDay(owner, minerId, cgd);
 
         //(Simple / Adv) Shares -= Miner Reward Shares
         uint256 dailyLateFee;
@@ -683,7 +683,7 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
     }
 
     function shutdownMiner(address owner, uint256 minerId) public {
-        Miner memory miner = minerContract.minerStore(owner, minerId);
+        Miner memory miner = minersContract.minerStore(owner, minerId);
         // First Late Day = Start Day + Promise Days + 7
         uint256 firstLateDay = miner.startDay + miner.promiseDays + 7;
         // Miner Policy true? Forced Shutdown Day = First Late Day + 268 : Forced Shutdown Day = First Late Day + 433
@@ -693,7 +693,7 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
         // Require: miner.ended = False
         require(!miner.ended, "f");
         // Set Miner "ended" to True.
-        minerContract.setMinerEnded(owner, minerId, true);
+        minersContract.setMinerEnded(owner, minerId, true);
         penaltyContract.decMinerPopulation(miner.principal);
         uint lemClaimed;
         // LEM Claim Day > 0

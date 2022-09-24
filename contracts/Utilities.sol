@@ -239,7 +239,7 @@ contract Utilities {
     IPenaltyCounter penaltyContract;
 
     address public minersAddress;
-    IMinerController minerContract;
+    IMinerController minersContract;
 
     // Origin Address Wallet
     address public oaGrantor;
