@@ -72,6 +72,8 @@ interface IStabilityPool {
 
     function setPenaltyContract(address penaltyContract) external;
 
+    function newMinerCollateralToken(address owner, address token, uint256 minerIndex) external;
+
 }
 
 interface IGeniusCalendar {
@@ -192,10 +194,10 @@ contract Utilities {
     // use: https://www.unixtimestamp.com/
     //
     // TODO make constant for deployment
-    // Tue SEP 18 2022 00:00:00 UTC
+    // Tue SEP 21 2022 00:00:00 UTC
 
     // @notice LAUNCH_TIMESTAMP must be initialized twice, once on calendar, and once on utilities
-    uint256 public LAUNCH_TIMESTAMP = 1663459200;
+    uint256 public LAUNCH_TIMESTAMP = 1663718400;
 
     // 10 ** 18
     uint256 internal constant SHARE_PRECISION = 1000000000000000000;

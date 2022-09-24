@@ -95,7 +95,6 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
         minerContract.setMinerStoreAuctioned(owner, minerIndex, false);
     }
 
-    // TODO update collateral miner mapping if this is a debt miner
     function handleMinerOwnershipTransfer(
         address prevOwner,
         uint256 minerIndex,
@@ -110,7 +109,18 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
         // push miner before transfer update to new user
         minerContract.addMiner(newOwner, miner);
         // flag miner in older user store as transferred
+//<<<<<<< HEAD
         minerContract.setMinerStoreTransferred(prevOwner, minerIndex, true);
+//=======
+        if(miner.debtIssueRate > 0) {
+            stabilityPoolContract.newMinerCollateralToken(
+                newOwner, 
+                stabilityPoolContract.getMinerColAddress(prevOwner, minerIndex),
+                minerStore[newOwner].length - 1
+            );
+        }
+//        minerStore[prevOwner][minerIndex].transferred = true;
+//>>>>>>> new-main
         oaMintableBalanace += oaAmount;
         calendar.increaseBurnedSupply(burnAmount - sellerAmount);
         _mint(prevOwner, sellerAmount);
@@ -792,6 +802,7 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
         require(msg.sender == penaltyAddress, "u");
         basicLockedSupply -= _amount;
     }
+
     function incAdvLockedSupply(uint256 _amount) public {
         require(msg.sender == minerAddress, "u");
         advLockedSupply += _amount;
