@@ -115,9 +115,8 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
             );
         }
         _mint(oaBeneficiary, oaAmount);
-        calendar.decreaseBurnedSupply(oaAmount);
         _mint(prevOwner, sellerAmount);
-        calendar.increaseBurnedSupply(burnAmount - sellerAmount);
+        calendar.increaseBurnedSupply(burnAmount - sellerAmount - oaAmount);
     }
 
     /**
