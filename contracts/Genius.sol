@@ -442,7 +442,7 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
         uint256 minerIndex,
         bool benevolence
     ) public nonReentrant {
-        Miner memory miner = minerContract.minerStore(owner, minerIndex);
+        Miner memory miner = minersContract.minerStore(owner, minerIndex);
         uint256 currentGeniusDay = _currentGeniusDay();
         uint256 servedDays = (
             currentGeniusDay < (miner.startDay + miner.promiseDays)
