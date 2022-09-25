@@ -3,7 +3,7 @@
 // Genius (C) 2022. All Rights Reserved.
 
 pragma solidity ^0.8.4;
-
+import "@openzeppelin/contracts/security/ReentrancyGuard.sol";
 
 interface IMiner {
     struct Miner {
@@ -31,7 +31,7 @@ interface IGenius {
     function decAdvLockedSupply(uint256 _amount) external;
 }
 
-contract PenaltyCounter {
+contract PenaltyCounter is ReentrancyGuard {
 
     // For further information, these are also defined in Utilities.sol
     uint256 internal constant PHI = 1618033988749894848204586834;
@@ -356,7 +356,7 @@ contract PenaltyCounter {
 
     /** Reducing the size of Genius contract */
     function endMinerPenalties(IMiner.Miner calldata miner, uint256 servedDays,
-        uint256 currentGeniusDay, uint256 rewards) public
+        uint256 currentGeniusDay, uint256 rewards) public nonReentrant
         returns (
         uint256 eemRewardFee,
         uint256 eemPrincipalFee,
