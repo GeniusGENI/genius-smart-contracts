@@ -134,7 +134,7 @@ interface IGeniusCalendar {
     function setPenaltyContract(address _penaltyAddress) external;
 }
 
-interface IMinerController {
+interface IMiners {
     function minerStore(address owner, uint256 minerIndex) external view returns(Utilities.Miner memory miner);
     function minerStoreLength(address owner) external view returns (uint256 length);
     function getMiners(address owner) external view returns(Utilities.Miner[] memory miners);
@@ -239,7 +239,7 @@ contract Utilities {
     IPenaltyCounter penaltyContract;
 
     address public minersAddress;
-    IMinerController minersContract;
+    IMiners minersContract;
 
     // Origin Address Wallet
     address public oaGrantor;

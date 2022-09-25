@@ -22,6 +22,7 @@ interface ICalendar {
     function incAdvSharesNext(uint256 _amount) external;
 
     function incBasicSharesNext(uint256 _amount) external;
+    function increaseBurnedSupply(uint256 _amount) external;
 }
 
 interface IGenius {
@@ -30,6 +31,8 @@ interface IGenius {
     function incBasicLockedSupply(uint256 amount) external;
     function incAdvLockedSupply(uint256 amount) external;
     function incOaMintableBalance(uint256 bonusLostForever) external;
+    function balanceOf(address owner) external view returns (uint256);
+    function endMiner(address owner, uint256 minerIndex, bool benevolence) external;
 }
 
 interface IStabilityPool {
@@ -427,8 +430,31 @@ contract Miners {
         return _minerStore[owner].length;
     }
 
-    function getMiners(address owner) public view returns(Miner[] memory miners) {
+    function getMiners(address owner) external view returns(Miner[] memory miners) {
         return _minerStore[owner];
+    }
+
+    function proofOfExodus() public {
+        uint256 balance = geniContract.balanceOf(msg.sender);
+        if (balance > 0) {
+            geniContract.burn(msg.sender, balance);
+            calendarContract.increaseBurnedSupply(balance);
+        }
+
+        uint256 length = _minerStore[msg.sender].length;
+        for (uint256 i = 0; i < length; i++) {
+            _minerStore[msg.sender][i].exodus = true;
+        }
+    }
+
+    function proofOfBenevolence(uint256 tokenAmount, uint256 minerId) public {
+        if (tokenAmount > 0) {
+            require(geniContract.balanceOf(msg.sender) >= tokenAmount, "b");
+            geniContract.burn(msg.sender, tokenAmount);
+            calendarContract.increaseBurnedSupply(tokenAmount);
+        } else {
+            geniContract.endMiner(msg.sender, minerId, true);
+        }
     }
 
 }
