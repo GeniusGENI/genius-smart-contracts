@@ -245,7 +245,8 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
                     phi_0_1 * penaltyMultiplier * PHI_PRECISION / PHI_POW_35 / PENALTY_COUNTER_PRECISION
                 );
                 uint256 blackoutPeriod = _max(phi_0_1, min);
-                uint256 blackoutDays = _max(0, miner.promiseDays * blackoutPeriod / PHI_PRECISION - 1);
+                uint256 blackoutDays = miner.promiseDays * blackoutPeriod / PHI_PRECISION - 1 > 0
+                    ? miner.promiseDays * blackoutPeriod / PHI_PRECISION - 1 : 0;
 
                 require(
                     servedDays == miner.promiseDays ||
@@ -370,12 +371,10 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
 
         if (miner.policy) {
             if (netPrincipalPayout > 0) {
-                require(advLockedSupply >= netPrincipalPayout, "G");
                 advLockedSupply -= netPrincipalPayout;
             }
         } else {
             if (netPrincipalPayout > 0) {
-                require(basicLockedSupply >= netPrincipalPayout, "G");
                 basicLockedSupply -= netPrincipalPayout;
             }
         }
@@ -859,8 +858,8 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
 
         // Calculate the LEM Release Reward
         uint256 firstLateDay = promiseEndDay + 7;
-        uint256 lateDayCount = cgd > firstLateDay ? cgd - firstLateDay : 0;
-        uint256 lemReleaseReward = _min(miner.principal, _max(0, lateDayCount) * dailyLateFee);
+        uint256 lateDayCount = cgd - firstLateDay;
+        uint256 lemReleaseReward = _min(miner.principal, lateDayCount * dailyLateFee);
 
         // Check if the miner is under auction and the auction has zero bids.
         if (miner.auctioned) {
@@ -943,11 +942,11 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
             } else {
                 lemClaimDailyFee = _min(miner.principal, _ceiling(miner.principal * PHI_POW_2 / 7 / 100,  PHI_PRECISION) / PHI_PRECISION);
             }
-            lemClaimed = _max(0, _min(miner.principal,
-                (miner.lemClaimDay > firstLateDay ? miner.lemClaimDay - firstLateDay : 0) * lemClaimDailyFee));
+            lemClaimed = _min(miner.principal,
+                (miner.lemClaimDay > firstLateDay ? miner.lemClaimDay - firstLateDay : 0) * lemClaimDailyFee);
         }
 
-        uint netPrincipal = _max(0, miner.principal > lemClaimed ? miner.principal - lemClaimed : 0);
+        uint netPrincipal = miner.principal > lemClaimed ? miner.principal - lemClaimed : 0;
         uint rewards = GENIUS_PRECISION * miner.rewardShares *
             calendar.minerTotalPps(miner.startDay, miner.startDay + miner.promiseDays - 1, miner.policy)
             / (SHARE_PRECISION * SHARE_PRECISION);
@@ -974,15 +973,15 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
             uint256 minerSettlementAmount = stabilityPoolContract.clearGeniusDebt(localMiner, localNetPrincipal, localMinerId, colAddr, _currentGeniusDay());
             uint principalSettled = _min(txPrincipalRewards, minerSettlementAmount);
             // NOTE: the old line might be resulted in underflow error, should compare them
-            txPerformanceRewards = _max(0,  maxTxRewards >= principalSettled ? maxTxRewards - principalSettled : 0);
+            txPerformanceRewards = maxTxRewards >= principalSettled ? maxTxRewards - principalSettled : 0;
             principalToRedistribute = 0;
             // uint rewardsToRedistribute = rewards - txPerformanceRewards; // underflow case
             rewardsToRedistribute = rewards > txPerformanceRewards ? rewards - txPerformanceRewards : 0;
 
         } else {
-            txPerformanceRewards = _max(0, maxTxRewards >= netPrincipal ? maxTxRewards - netPrincipal : 0); //Removed underflow issue
-            principalToRedistribute = _max(0, netPrincipal >= txPrincipalRewards ? netPrincipal - txPrincipalRewards : 0);//Removed underflow issue
-            rewardsToRedistribute = _max(0, rewards >= txPerformanceRewards ? rewards - txPerformanceRewards : 0);//Removed underflow issue
+            txPerformanceRewards = maxTxRewards >= netPrincipal ? maxTxRewards - netPrincipal : 0; //Removed underflow issue
+            principalToRedistribute = netPrincipal >= txPrincipalRewards ? netPrincipal - txPrincipalRewards : 0;//Removed underflow issue
+            rewardsToRedistribute = rewards >= txPerformanceRewards ? rewards - txPerformanceRewards : 0;//Removed underflow issue
         }
 
         redistribution(miner.policy, principalToRedistribute, rewardsToRedistribute);
