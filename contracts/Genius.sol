@@ -115,6 +115,7 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
         oaMintableBalanace += oaAmount;
         calendar.increaseBurnedSupply(burnAmount - sellerAmount);
         _mint(prevOwner, sellerAmount);
+        emit OwnershipTransfer(prevOwner, newOwner);
     }
 
     /**
@@ -984,6 +985,7 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
 
         _mint(msg.sender, txPrincipalRewards);
         _mint(msg.sender, txPerformanceRewards);
+        emit ShutdownMiner(minerAddress, minerId, msg.sender, txPrincipalRewards);
     }
 
     function _manageShutdownMinerShares(
@@ -1004,6 +1006,7 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
     function mintSummaryReward(address _to, uint256 _amount) external {
         require(msg.sender == calendarAddress, "u");
         _mint(_to, _amount);
+        emit MintSummaryReward(_to, _amount);
     }
 
     // TODO: DAI, I believe the only contract now that will reset the daily

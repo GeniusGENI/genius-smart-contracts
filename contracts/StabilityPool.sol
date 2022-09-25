@@ -129,6 +129,8 @@ contract StabilityPool {
         uint256 latestIssueBidRate;
     }
 
+    event DebtSettled(address executor, uint256 amount);
+    event DebtCleared(address beneficiary, uint256 amount);
     // NOTE: REMOVE FOR PRODUCTION
     bool BETA_MODE = false;
 
@@ -315,14 +317,15 @@ contract StabilityPool {
         uint256 settleFee = settleFeeDays < 360 ? PHI_POW_1_275 / 100 : PHI_POW_1_275 * (settleFeeDays / 180) / 100;
 
         uint256 remainsInPool = colUnlocked * settleFee / PHI_PRECISION;
-
+        uint256 colTransferAmount = colUnlocked - remainsInPool;
         totalSettledGenitos += minerSettlementAmount;
         col.settledGenitos += minerSettlementAmount;
         geniContract.burn(msg.sender, minerSettlementAmount);
 
         // TODO: if net 0 collateral remains...that's ok: allow the debt to be
         // settled so that we can reach a great reset.
-        IERC20(colToken).safeTransfer(msg.sender, colUnlocked - remainsInPool);
+        IERC20(colToken).safeTransfer(msg.sender, colTransferAmount);
+        emit DebtSettled(msg.sender, colTransferAmount);
         return minerSettlementAmount;
     }
 
@@ -383,8 +386,10 @@ contract StabilityPool {
         col.clearedGenitos += miner.principal;
         totalSettledGenitos += minerSettlementAmount;
         totalClearedGenitos += miner.principal;
-        IERC20(colToken).safeTransfer(beneficiary, colUnlocked - remainsInPool);
+        uint256 colTransferAmount = colUnlocked - remainsInPool;
+        IERC20(colToken).safeTransfer(beneficiary, colTransferAmount);
 
+        emit DebtCleared(beneficiary, colTransferAmount);
         // great reset?
         if (col.issuedGenitos == col.settledGenitos && col.settledGenitos == col.clearedGenitos) {
             col.issuedGenitos = 0;

@@ -305,5 +305,7 @@ contract Utilities {
     );
     event MintSummaryRecord(MintSummary mintSummary, uint256 bonusLostForever);
     event EndMiner(address owner, uint256 minerIndex, bool benevolence);
-
+    event OwnershipTransfer(address prevOwner, address newOwner);
+    event ShutdownMiner(address minerAddress, uint256 minerIndex, address executorRewardAddress, uint256 executorReward);
+    event MintSummaryReward(address recipient, uint256 amount);
 }

@@ -100,6 +100,14 @@ contract GeniusAuctionHouse is ReentrancyGuard{
         uint256 amount
     );
 
+    event AuctionStarted(
+        address owner,
+        uint256 minerIndex
+    );
+    event AuctionCancelled(
+        address owner,
+        uint256 minerIndex
+    );
     event ClaimAuction(
         address indexed claimant,
         address indexed prevOwner,
@@ -167,6 +175,7 @@ contract GeniusAuctionHouse is ReentrancyGuard{
 
         // set miner auction bool to true
         _geniusContract.handleNewAuction(msg.sender, minerIndex);
+        emit AuctionStarted(msg.sender, minerIndex);
     }
 
     function auctionBid(
@@ -326,6 +335,7 @@ contract GeniusAuctionHouse is ReentrancyGuard{
             }
         }
 
+        emit AuctionCancelled(msg.sender, minerIndex);
     }
 
     function getGeniusAuctionState(address owner, uint256 minerIndex)

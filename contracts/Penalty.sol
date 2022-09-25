@@ -53,6 +53,7 @@ contract PenaltyCounter {
     // Penalty Counter Precision: 10 ** 12
     uint256 internal constant PENALTY_COUNTER_PRECISION = 1000000000000;
 
+    event PenaltyCounterIncrease(uint256 counter);
     /**
      * @dev compare two numbers and return greater one.
      * @param a number a
@@ -108,6 +109,7 @@ contract PenaltyCounter {
 
     function _increasePenaltyCounter(uint256 _genitoPrincipal) internal {
         counter += _getCounterDelta(_genitoPrincipal);
+        emit PenaltyCounterIncrease(counter);
     }
 
     function _getCounterDelta(uint256 _genitoPrincipal) internal view returns(uint256) {
