@@ -22,31 +22,33 @@ interface ICalendar {
     function incAdvSharesNext(uint256 _amount) external;
 
     function incBasicSharesNext(uint256 _amount) external;
+    function increaseBurnedSupply(uint256 _amount) external;
 }
 
 interface IGenius {
     function burn(address owner, uint256 amount) external;
     function getCurrentGeniusDay() external view returns (uint256);
-    function reserveSupply() external view returns (uint256);
-    function decBasicLockedSupply(uint256 amount) external;
-    function decAdvLockedSupply(uint256 amount) external;
     function incBasicLockedSupply(uint256 amount) external;
     function incAdvLockedSupply(uint256 amount) external;
-    function incOALegacyGeniusMintableBalance(uint256 bonusLostForever) external;
+    function incOaMintableBalance(uint256 bonusLostForever) external;
+    function balanceOf(address owner) external view returns (uint256);
+    function endMiner(address owner, uint256 minerIndex, bool benevolence) external;
 }
 
+interface IStabilityPool {
+    function newMinerCollateralToken(address owner, address token, uint256 minerIndex) external;
+}
 
 contract Miners {
     // could emit a lot more here, depends on what the people want.
     event NewGeniusMiner(address indexed owner, Miner miner);
     event MintGeniusMiner(address indexed owner, Miner principal);
     event MintSummaryRecord(MintSummary mintSummary, uint256 bonusLostForever);
+    event MintDebtMiner(address indexed owner, Miner[] miners);
 
 /* ~ CONSTANTS ~ */
     // PHI = 1.618033988749894848205
     uint256 internal constant PHI = 1618033988749894848204586834;
-    // PHI^-3 = 0.23606797749978969640917366873127623544061835961153
-    uint256 internal constant PHI_NPOW_3 = 236067977499789696409173668;
     // PHI^PHI = 2.1784575679375991473725457028712458518070433016933
     uint256 internal constant PHI_POW_PHI = 2178457567937599147372545702;
 
@@ -59,7 +61,6 @@ contract Miners {
     struct Miner {
         uint256 principal; // in genitos (10^9)
         uint256 promiseDays;
-        uint256 shareRate;
         uint256 rewardShares;
         uint256 startDay;
         uint256 lemClaimDay;
@@ -92,6 +93,7 @@ contract Miners {
     ICalendar public calendarContract;
 
     address public stabilityPoolAddress;
+    IStabilityPool public stabilityPoolContract;
 
     IERC20 legacyGeni;
 
@@ -108,10 +110,10 @@ contract Miners {
         });
 
     constructor(address _geniAddress, address _penaltyAddress, address _calendarAddress,
-    address _stabilityPoolAddress, address _legacyGeni) {
-        require(_geniAddress != address(0) && _penaltyAddress != address(0) &&
-                calendarAddress != address(0) && _legacyGeni != address(0) &&
-                _stabilityPoolAddress != address(0), "u");
+        address _stabilityPoolAddress, address _legacyGeni) {
+        require(_geniAddress != address(0), "u");
+        require(_penaltyAddress != address(0) && _calendarAddress != address(0) 
+                && _stabilityPoolAddress != address(0) && _legacyGeni != address(0), "u");
         geniAddress = _geniAddress;
         penaltyAddress = _penaltyAddress;
         calendarAddress = _calendarAddress;
@@ -121,6 +123,7 @@ contract Miners {
         calendarContract = ICalendar(_calendarAddress);
 
         stabilityPoolAddress = _stabilityPoolAddress;
+        stabilityPoolContract = IStabilityPool(_stabilityPoolAddress);
 
         legacyGeni = IERC20(_legacyGeni);
     }
@@ -156,7 +159,6 @@ contract Miners {
             principal: _geniPrincipal,
             promiseDays: start == 1 ? _promiseDays + 1 : _promiseDays,
             startDay: start == 1 ? 0 : start,
-            shareRate: calendarContract.getShareRate(),
             penaltyDelta: penaltyContract.counter(),
             rewardShares: rewardShares,
             debtIssueRate: 0,
@@ -209,7 +211,6 @@ contract Miners {
             principal: geniusTotal,
             promiseDays: start == 1 ? _promiseDays + 1 : _promiseDays,
             startDay: start == 1 ? 0 : start,
-            shareRate: calendarContract.getShareRate(),
             penaltyDelta: penaltyContract.counter(),
             rewardShares: rewardShares,
             debtIssueRate: 0,
@@ -225,7 +226,7 @@ contract Miners {
         penaltyContract.incMinerPopulation(geniusTotal);
 
         legacyGeni.transferFrom(msg.sender, address(0), _legacyGeni);
-        emit NewGeniusMiner(msg.sender, miner);
+        emit MintGeniusMiner(msg.sender, miner);
     }
 
     function mintDebtMiner(
@@ -255,7 +256,6 @@ contract Miners {
             principal: principal,
             promiseDays: start == 1 ? promiseDays + 1 : promiseDays,
             startDay: start == 1 ? 0 : start,
-            shareRate: calendarContract.getShareRate(),
             penaltyDelta: penaltyContract.counter(),
             rewardShares: rewardShares,
             debtIssueRate: issueRate,
@@ -264,13 +264,13 @@ contract Miners {
             ended: false,
             transferred: false
         });
-
+        stabilityPoolContract.newMinerCollateralToken(owner, collateralToken, _minerStore[owner].length);
         _minerStore[owner].push(miner);
         calendarContract.incAdvSharesNext(rewardShares);
         geniContract.incAdvLockedSupply(principal);
         penaltyContract.incMinerPopulation(principal);
 
-        emit NewGeniusMiner(msg.sender, miner);
+        emit MintDebtMiner(owner, _minerStore[owner]);
     }
 
     /**
@@ -287,6 +287,7 @@ contract Miners {
                 _genitoSizeBonus(_genitoPrincipal)) * SHARE_PRECISION) /
             (calendarContract.getShareRate());
     }
+
     /**
         @notice this is an internal helper function to update the current mint summary
     */
@@ -318,7 +319,7 @@ contract Miners {
             (summary.maxBurnableLegacy - summary.actualBurned)) /
             (LGENI_GENI_DIFF_PRECISION * 10);
 
-        geniContract.incOALegacyGeniusMintableBalance(bonusLostForever);
+        geniContract.incOaMintableBalance(bonusLostForever);
 
         /**
             @notice emit record of old summary
@@ -429,8 +430,31 @@ contract Miners {
         return _minerStore[owner].length;
     }
 
-    function getMiners(address owner) public view returns(Miner[] memory miners) {
+    function getMiners(address owner) external view returns(Miner[] memory miners) {
         return _minerStore[owner];
+    }
+
+    function proofOfExodus() public {
+        uint256 balance = geniContract.balanceOf(msg.sender);
+        if (balance > 0) {
+            geniContract.burn(msg.sender, balance);
+            calendarContract.increaseBurnedSupply(balance);
+        }
+
+        uint256 length = _minerStore[msg.sender].length;
+        for (uint256 i = 0; i < length; i++) {
+            _minerStore[msg.sender][i].exodus = true;
+        }
+    }
+
+    function proofOfBenevolence(uint256 tokenAmount, uint256 minerId) public {
+        if (tokenAmount > 0) {
+            require(geniContract.balanceOf(msg.sender) >= tokenAmount, "b");
+            geniContract.burn(msg.sender, tokenAmount);
+            calendarContract.increaseBurnedSupply(tokenAmount);
+        } else {
+            geniContract.endMiner(msg.sender, minerId, true);
+        }
     }
 
 }

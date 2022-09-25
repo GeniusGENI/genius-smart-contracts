@@ -10,7 +10,8 @@
     "size": "yarn hardhat size-contracts",
     "deploy-testnet-ropsten": "yarn hardhat run scripts/deploy.js --network ropsten",
     "deploy-testnet-bsc": "yarn hardhat run scripts/deploy-bsc.js --network tbsc",
-    "deploy-testnet-pulsechain": "yarn hardhat run scripts/deploy-tpls.js --network tpls"
+    "deploy-testnet-pulsechain": "yarn hardhat run scripts/deploy-tpls.js --network tpls",
+    "deploy-testnet-goerli": "yarn hardhat run scripts/deploy-goerli.js --network goerli"
   },
   "keywords": [],
   "author": "",

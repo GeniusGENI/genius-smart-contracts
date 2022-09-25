@@ -40,8 +40,8 @@ contract Calendar {
     // SUMMARY_REWARD = 10_000 geni
     uint256 internal constant SUMMARY_REWARD = 10000000000000;
     // @notice LAUNCH_TIMESTAMP must be initialized twice, once on calendar, and once on utilities
-     // Tue SEP 18 2022 00:00:00 UTC
-    uint256 public LAUNCH_TIMESTAMP = 1663459200;
+    // Tue SEP 21 2022 00:00:00 UTC
+    uint256 public LAUNCH_TIMESTAMP = 1663718400;
     uint256 internal constant PHI = 1618033988749894848204586834;
     uint256 internal constant GENIUS_RATIO =  115251152511525115251152;
     uint256 internal constant PHI_PRECISION = 1000000000000000000000000000;
@@ -241,6 +241,7 @@ contract Calendar {
     ) external {
         _summarize1000Days(_summarizeLimit, _summarizer);
     }
+
     /**
      *
      */

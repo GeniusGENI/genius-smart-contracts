@@ -5,17 +5,14 @@ pragma solidity ^0.8.4;
 import "@openzeppelin/contracts/token/ERC20/ERC20.sol";
 import "@openzeppelin/contracts/security/ReentrancyGuard.sol";
 import "@openzeppelin/contracts/utils/cryptography/MerkleProof.sol";
-import "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import "./Utilities.sol";
 
 
 contract Genius is ERC20, Utilities, ReentrancyGuard {
     constructor(
         address _oaGrantor,
-        address _oaBeneficiary,
-        address _legacyGeni
+        address _oaBeneficiary
     ) ERC20("Genius", "GENI") {
-        legacyGeni = IERC20(_legacyGeni);
         oaGrantor = _oaGrantor;
         oaBeneficiary = _oaBeneficiary;
         _mint(address(this), 240000000000000000000);
@@ -71,15 +68,14 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
         auctionHouse.setPenaltyAddress(_pcAddress);
     }
 
-    function setMinerContract(address _minerAddress) external {
-        require(_minerAddress != address(0), "u");
-        require(minerAddress == address(0), "u");
-        minerAddress = _minerAddress;
-        minerContract = IMinerController(_minerAddress);
-
+    function setMinersContract(address _minersAddress) external {
+        require(minersAddress == address(0), "u");
+        minersAddress = _minersAddress;
+        minersContract = IMiners(_minersAddress);
     }
+
     function handleNewAuction(address owner, uint256 minerIndex) external {
-        minerContract.setMinerStoreAuctioned(owner, minerIndex, true);
+        minersContract.setMinerStoreAuctioned(owner, minerIndex, true);
     }
 
     function handleAuctionOutBid(address owner, uint256 amount) external {
@@ -92,10 +88,9 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
         external
     {
         require(msg.sender == auctionAddress, "u");
-        minerContract.setMinerStoreAuctioned(owner, minerIndex, false);
+        minersContract.setMinerStoreAuctioned(owner, minerIndex, false);
     }
 
-    // TODO update collateral miner mapping if this is a debt miner
     function handleMinerOwnershipTransfer(
         address prevOwner,
         uint256 minerIndex,
@@ -105,15 +100,23 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
         uint256 burnAmount
     ) external {
         require(msg.sender == auctionAddress, "u");
-        Miner memory miner = minerContract.minerStore(prevOwner, minerIndex);
-        minerContract.setMinerStoreAuctioned(prevOwner, minerIndex, false);
+        Miner memory miner = minersContract.minerStore(prevOwner, minerIndex);
+        minersContract.setMinerStoreAuctioned(prevOwner, minerIndex, false);
         // push miner before transfer update to new user
-        minerContract.addMiner(newOwner, miner);
+        minersContract.addMiner(newOwner, miner);
         // flag miner in older user store as transferred
-        minerContract.setMinerStoreTransferred(prevOwner, minerIndex, true);
-        oaMintableBalanace += oaAmount;
-        calendar.increaseBurnedSupply(burnAmount - sellerAmount);
+        minersContract.setMinerStoreTransferred(prevOwner, minerIndex, true);
+
+        if(miner.debtIssueRate > 0) {
+            stabilityPoolContract.newMinerCollateralToken(
+                newOwner,
+                stabilityPoolContract.getMinerColAddress(prevOwner, minerIndex),
+                minersContract.minerStoreLength(newOwner) - 1
+            );
+        }
+        _mint(oaBeneficiary, oaAmount);
         _mint(prevOwner, sellerAmount);
+        calendar.increaseBurnedSupply(burnAmount - sellerAmount - oaAmount);
     }
 
     /**
@@ -185,36 +188,11 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
         require(
             msg.sender == stabilityPoolAddress ||
                 msg.sender == auctionAddress ||
-                msg.sender == minerAddress,
+                msg.sender == minersAddress,
             "u"
         );
         _burn(owner, amount);
     }
-
-// TODO: restore these functions, they will be used on the official launch.
-//    function proofOfBenevolence(uint256 tokenAmount, uint256 minerId) public {
-//        if (tokenAmount > 0) {
-//            require(balanceOf(msg.sender) >= tokenAmount, "b");
-//            _burn(msg.sender, tokenAmount);
-//            calendar.increaseBurnedSupply(tokenAmount);
-//        } else {
-//            endMiner(msg.sender, minerId, true);
-//        }
-//    }
-//
-//    function proofOfExodus() public {
-//        uint256 balance = balanceOf(msg.sender);
-//        if (balance > 0) {
-//            _burn(msg.sender, balance);
-//            calendar.increaseBurnedSupply(balance);
-//        }
-//
-//        for (uint256 i = 0; i < minerStore[msg.sender].length; i++) {
-//            // TODO: research - what if this miner already ended???
-//            // where do the ended miners go?
-//            minerStore[msg.sender][i].exodus = true;
-//        }
-//    }
 
     /** This function checks all miner config requirements, enforces calendar rules, and basic miner blackout days */
     function _checkEndMinerRequirements(
@@ -269,7 +247,7 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
                 );
             }
         }
-        minerContract.setMinerEnded(owner, minerIndex, true);
+        minersContract.setMinerEnded(owner, minerIndex, true);
         penaltyContract.decMinerPopulation(miner.principal);
     }
 
@@ -390,7 +368,7 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
     }
 
     function _endMinerDeep(address owner, uint256 minerIndex, uint256 rewards, bool benevolence) internal {
-        Miner memory miner = minerContract.minerStore(owner, minerIndex);
+        Miner memory miner = minersContract.minerStore(owner, minerIndex);
         uint256 currentGeniusDay = _currentGeniusDay();
         uint256 servedDays = (
             currentGeniusDay < (miner.startDay + miner.promiseDays)
@@ -465,7 +443,6 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
         bool benevolence
     ) public nonReentrant {
         Miner memory miner = minerContract.minerStore(owner, minerIndex);
-
         uint256 currentGeniusDay = _currentGeniusDay();
         uint256 servedDays = (
             currentGeniusDay < (miner.startDay + miner.promiseDays)
@@ -536,30 +513,15 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
         return (penalties / 1000) - (lateDays * min);
     }
 
-    function proofOfExodus() public {
-        uint256 balance = balanceOf(msg.sender);
-        if (balance > 0) {
-            _burn(msg.sender, balance);
-            calendar.increaseBurnedSupply(balance);
-        }
-
-        uint256 length = minerContract.minerStoreLength(msg.sender);
-        for (uint256 i = 0; i < length; i++) {
-            // TODO: research - what if this miner already ended???
-            // where do the ended miners go?
-            minerContract.setMinerStoreExodus(msg.sender, i, true);
-        }
-    }
-
     function claimLostMintBonus() external {
         require(msg.sender == oaGrantor, "u");
         require(_currentGeniusDay() > 31, "o");
-        _mint(oaBeneficiary, oaLegacyGeniusMintableBalance);
+        _mint(oaBeneficiary, oaMintableBalance);
     }
 
-    function incOALegacyGeniusMintableBalance(uint256 bonusLostForever) public {
-        require(msg.sender == minerAddress, "u");
-        oaLegacyGeniusMintableBalance += bonusLostForever;
+    function incOaMintableBalance(uint256 bonusLostForever) public {
+        require(msg.sender == minersAddress, "u");
+        oaMintableBalance += bonusLostForever;
     }
 
     /**
@@ -570,7 +532,7 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
         view
         returns (Miner[] memory)
     {
-        return minerContract.getMiners(owner);
+        return minersContract.getMiners(owner);
     }
 
     /**
@@ -581,12 +543,12 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
         view
         returns (Miner memory)
     {
-        return minerContract.minerStore(owner, index);
+        return minersContract.minerStore(owner, index);
     }
 
     function releaseShares(address owner, uint256 minerId) public nonReentrant{
         // Require: Miner Ended is False
-        Miner memory miner = minerContract.minerStore(owner, minerId);
+        Miner memory miner = minersContract.minerStore(owner, minerId);
         require(!miner.ended, "f");
 
         // Require: Miner LEM Claim Day == 0
@@ -599,7 +561,7 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
         require(cgd >= promiseEndDay, "E");
 
         // Set the Miner LEM Claim Day to CGD
-        minerContract.setMinerStoreLemClaimDay(owner, minerId, cgd);
+        minersContract.setMinerStoreLemClaimDay(owner, minerId, cgd);
 
         //(Simple / Adv) Shares -= Miner Reward Shares
         uint256 dailyLateFee;
@@ -682,7 +644,7 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
     }
 
     function shutdownMiner(address owner, uint256 minerId) public {
-        Miner memory miner = minerContract.minerStore(owner, minerId);
+        Miner memory miner = minersContract.minerStore(owner, minerId);
         // First Late Day = Start Day + Promise Days + 7
         uint256 firstLateDay = miner.startDay + miner.promiseDays + 7;
         // Miner Policy true? Forced Shutdown Day = First Late Day + 268 : Forced Shutdown Day = First Late Day + 433
@@ -692,7 +654,7 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
         // Require: miner.ended = False
         require(!miner.ended, "f");
         // Set Miner "ended" to True.
-        minerContract.setMinerEnded(owner, minerId, true);
+        minersContract.setMinerEnded(owner, minerId, true);
         penaltyContract.decMinerPopulation(miner.principal);
         uint lemClaimed;
         // LEM Claim Day > 0
@@ -796,13 +758,14 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
         require(msg.sender == penaltyAddress, "u");
         basicLockedSupply -= _amount;
     }
+
     function incAdvLockedSupply(uint256 _amount) public {
-        require(msg.sender == minerAddress, "u");
+        require(msg.sender == minersAddress, "u");
         advLockedSupply += _amount;
     }
 
     function incBasicLockedSupply(uint256 _amount) public {
-        require(msg.sender == minerAddress, "u");
+        require(msg.sender == minersAddress, "u");
         basicLockedSupply += _amount;
     }
 }

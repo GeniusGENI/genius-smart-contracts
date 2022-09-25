@@ -39,7 +39,6 @@ interface IMiner {
     struct Miner {
         uint256 principal; // in genitos (10^9)
         uint256 promiseDays;
-        uint256 shareRate;
         uint256 rewardShares;
         uint256 startDay;
         uint256 lemClaimDay;
@@ -261,6 +260,12 @@ contract GeniusAuctionHouse is ReentrancyGuard{
 
         _auctionPool[auctionIndex] = _auctionPool[_auctionPool.length - 1];
         _auctionPool.pop();
+        for(uint i; i < _auctionUserStore[owner].length; i++) {
+            if(_auctionUserStore[owner][i] == auctionIndex) {
+                _auctionUserStore[owner][i] = _auctionUserStore[owner][_auctionUserStore[owner].length - 1];
+                _auctionUserStore[owner].pop();
+            }
+        }
 
         emit ClaimAuction(auction.highestBidder, owner, auction.highestBid);
     }
@@ -279,6 +284,7 @@ contract GeniusAuctionHouse is ReentrancyGuard{
         returns (Auction[] memory)
     {   
         uint len = _auctionUserStore[owner].length;
+        require(len != 0, "T");
         Auction[] memory userAuctions = new Auction[](len);
         for(uint256 i; i < len; i++) {
             userAuctions[i] = (_auctionPool[_auctionUserStore[owner][i]]);
@@ -294,10 +300,9 @@ contract GeniusAuctionHouse is ReentrancyGuard{
         uint256 auctionIndex;
 
         for (uint256 i; i < _auctionPool.length; i++) {
-            if (
-                _auctionPool[i].minerIndex == minerIndex &&
-                _auctionPool[i].owner == owner
-            ) auctionIndex = i;
+            if ( _auctionPool[i].minerIndex == minerIndex && _auctionPool[i].owner == owner) {
+                auctionIndex = i;
+            }
         }
 
         // this check handles the edge case where no auction is found in the for loop above, meaning that auctionIndex would be 0 by default
@@ -313,6 +318,13 @@ contract GeniusAuctionHouse is ReentrancyGuard{
         _geniusContract.handleAuctionPoolRemoval(owner, minerIndex);
         _auctionPool[auctionIndex] = _auctionPool[_auctionPool.length - 1];
         _auctionPool.pop();
+        for(uint i; i < _auctionUserStore[owner].length; i++) {
+            if(_auctionUserStore[owner][i] == auctionIndex) {
+                _auctionUserStore[owner][i] = _auctionUserStore[owner][_auctionUserStore[owner].length - 1];
+                _auctionUserStore[owner].pop();
+            }
+        }
+
     }
 
     function getGeniusAuctionState(address owner, uint256 minerIndex)

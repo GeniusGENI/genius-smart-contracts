@@ -3,9 +3,6 @@
 // Genius (C) 2022. All Rights Reserved.
 pragma solidity ^0.8.4;
 import "@openzeppelin/contracts/token/ERC20/ERC20.sol";
-import "@openzeppelin/contracts/token/ERC20/IERC20.sol";
-
-
 
 interface IPenaltyCounter {
     function multiplier(uint256 penaltyDelta) external view returns (uint256);
@@ -72,6 +69,8 @@ interface IStabilityPool {
 
     function setPenaltyContract(address penaltyContract) external;
 
+    function newMinerCollateralToken(address owner, address token, uint256 minerIndex) external;
+
 }
 
 interface IGeniusCalendar {
@@ -135,7 +134,7 @@ interface IGeniusCalendar {
     function setPenaltyContract(address _penaltyAddress) external;
 }
 
-interface IMinerController {
+interface IMiners {
     function minerStore(address owner, uint256 minerIndex) external view returns(Utilities.Miner memory miner);
     function minerStoreLength(address owner) external view returns (uint256 length);
     function getMiners(address owner) external view returns(Utilities.Miner[] memory miners);
@@ -148,7 +147,6 @@ interface IMinerController {
 }
 
 contract Utilities {
-    IERC20 legacyGeni;
     /** PHI Constants
      * @notice all of the above constants (PHI & GENIUS_RATIO) have 21 decimals of precision
      */
@@ -192,10 +190,10 @@ contract Utilities {
     // use: https://www.unixtimestamp.com/
     //
     // TODO make constant for deployment
-    // Tue SEP 18 2022 00:00:00 UTC
+    // Tue SEP 21 2022 00:00:00 UTC
 
     // @notice LAUNCH_TIMESTAMP must be initialized twice, once on calendar, and once on utilities
-    uint256 public LAUNCH_TIMESTAMP = 1663459200;
+    uint256 public LAUNCH_TIMESTAMP = 1663718400;
 
     // 10 ** 18
     uint256 internal constant SHARE_PRECISION = 1000000000000000000;
@@ -240,8 +238,8 @@ contract Utilities {
     address public penaltyAddress;
     IPenaltyCounter penaltyContract;
 
-    address public minerAddress;
-    IMinerController minerContract;
+    address public minersAddress;
+    IMiners minersContract;
 
     // Origin Address Wallet
     address public oaGrantor;
@@ -250,8 +248,7 @@ contract Utilities {
     /** Sacrifice merkle claims tracker */
     mapping(address => bool) public claimed;
 
-    uint256 public oaMintableBalanace;
-    uint256 public oaLegacyGeniusMintableBalance;
+    uint256 public oaMintableBalance;
 
     /* ~ DATA STRUCTS ~ */
     // TODO daily penalties are a calculated value depending on the miner.
@@ -259,7 +256,6 @@ contract Utilities {
     struct Miner {
         uint256 principal; // in genitos (10^9)
         uint256 promiseDays;
-        uint256 shareRate;
         uint256 rewardShares;
         uint256 startDay;
         uint256 lemClaimDay;
@@ -283,7 +279,6 @@ contract Utilities {
         uint256 amount
     );
 
-
     event LemRewardsClaimEvent(
         address indexed executorRewardAddress,
         uint256 executorReward
@@ -294,5 +289,4 @@ contract Utilities {
         uint256 executorReward
     );
     event EndMiner(address owner, uint256 minerIndex, bool benevolence);
-
 }
