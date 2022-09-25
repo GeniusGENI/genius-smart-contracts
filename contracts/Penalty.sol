@@ -341,12 +341,8 @@ contract PenaltyCounter {
      * @return PHI PRECISION value
     */
     function multiplier(uint256 minerPenaltyDelta) public view returns (uint256) {
-        uint256 delta = counter >= minerPenaltyDelta ?  counter - minerPenaltyDelta : 0;
-        return _max(
-            0,
-            delta
-        ) * PHI_NPOW_5
-            / PHI_PRECISION + PENALTY_COUNTER_PRECISION;
+        return counter >= minerPenaltyDelta ?  counter - minerPenaltyDelta : 0 
+            * PHI_NPOW_5 / PHI_PRECISION + PENALTY_COUNTER_PRECISION;
     }
 
     function incMinerPopulation(uint256 _genitos) public {
@@ -377,13 +373,11 @@ contract PenaltyCounter {
                 //EEM Penalty = MIN(Principal + Rewards, Penalty Multiplier * Promise Days / φ / Served Days * Rewards)
                 eemPenalty = _eemPenalty(miner, rewards, servedDays);
                 eemPrincipalFee = _min(miner.principal, eemPenalty);
-                eemRewardFee = _max(
-                    0,
+                eemRewardFee = 
                     _min(
                         rewards,
                         eemPenalty >= miner.principal ? eemPenalty - miner.principal : 0
-                    )
-                );
+                    );
             } else {
                 eemRewardFee = _min(
                     rewards,
@@ -462,13 +456,10 @@ contract PenaltyCounter {
                     PHI_PRECISION
                 ) / PHI_PRECISION
             );
-            lemClaimed = _max(
-                0,
-                _min(
+            lemClaimed = _min(
                     miner.principal,
                     (miner.lemClaimDay >= firstLateDay ? miner.lemClaimDay - firstLateDay : 0) * lemClaimDailyFee
-                )
-            );
+                );
         } else {
             lemClaimed = 0;
         }
@@ -477,27 +468,21 @@ contract PenaltyCounter {
 
     function _lemPenalty(IMiner.Miner memory miner, uint256 rewards, uint256 lateDayCount,
         uint256 lemDailyFee, uint256 lemClaimed ) internal view returns(uint256 lemPenalty) {
-        return _max(
-            0,
-            _min(
+        return _min(
                 miner.principal + rewards,
                 lateDayCount * lemDailyFee
             ) >= lemClaimed ?
             _min(
                 miner.principal + rewards,
                 lateDayCount * lemDailyFee
-            ) - lemClaimed : 0
-        );
+            ) - lemClaimed : 0;
     }
 
     function _lemRewardFee(IMiner.Miner memory miner, uint256 rewards, uint256 lemPenalty,
         uint256 lemClaimed) internal view returns(uint256 lemRewardFee) {
-        return  _max(
-            0,
-            _min(
+        return _min(
                 rewards,
                 lemClaimed + lemPenalty >= miner.principal ? lemClaimed + lemPenalty - miner.principal : 0
-            )
-        );
+            );
     }
 }
