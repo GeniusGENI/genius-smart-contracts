@@ -1,0 +1,460 @@
+// SPDX-License-Identifier: UNLICENSED
+// Genius is NOT LICENSED FOR COPYING.
+// Genius (C) 2022. All Rights Reserved.
+pragma solidity ^0.8.4;
+import "@openzeppelin/contracts/security/ReentrancyGuard.sol";
+import "@openzeppelin/contracts/token/ERC20/IERC20.sol";
+
+interface IPenaltyCounter {
+    function incMinerPopulation(uint256 genitos) external;
+    function counter() external view returns (uint256);
+}
+
+interface ICalendar {
+
+    function getShareRate() external view returns (uint256);
+
+    function localSummarizeGeniusDay(
+        uint256 _summarizeLimit,
+        address _summarizer
+    ) external;
+
+    function incAdvSharesNext(uint256 _amount) external;
+
+    function incBasicSharesNext(uint256 _amount) external;
+    function increaseBurnedSupply(uint256 _amount) external;
+}
+
+interface IGenius {
+    function burn(address owner, uint256 amount) external;
+    function getCurrentGeniusDay() external view returns (uint256);
+    function incBasicLockedSupply(uint256 amount) external;
+    function incAdvLockedSupply(uint256 amount) external;
+    function incOaMintableBalance(uint256 bonusLostForever) external;
+    function balanceOf(address owner) external view returns (uint256);
+    function endMiner(address owner, uint256 minerIndex, bool benevolence) external;
+}
+
+interface IStabilityPool {
+    function newMinerCollateralToken(address owner, address token, uint256 minerIndex) external;
+}
+
+contract Miners {
+    // could emit a lot more here, depends on what the people want.
+    event NewGeniusMiner(address indexed owner, Miner miner);
+    event MintGeniusMiner(address indexed owner, Miner principal);
+    event MintSummaryRecord(MintSummary mintSummary, uint256 bonusLostForever);
+    event MintDebtMiner(address indexed owner, Miner[] miners);
+
+/* ~ CONSTANTS ~ */
+    // PHI = 1.618033988749894848205
+    uint256 internal constant PHI = 1618033988749894848204586834;
+    // PHI^PHI = 2.1784575679375991473725457028712458518070433016933
+    uint256 internal constant PHI_POW_PHI = 2178457567937599147372545702;
+
+    uint256 internal constant PHI_PRECISION = 1000000000000000000000000000;
+
+    uint256 internal constant LGENI_GENI_DIFF_PRECISION = 1000000000;
+    // 10 ** 18
+    uint256 internal constant SHARE_PRECISION = 1000000000000000000;
+
+    struct Miner {
+        uint256 principal; // in genitos (10^9)
+        uint256 promiseDays;
+        uint256 rewardShares;
+        uint256 startDay;
+        uint256 lemClaimDay;
+        uint256 penaltyDelta;
+        uint256 debtIssueRate;
+        //for Policy below, true == advanced, false (default) == basic
+        bool policy;
+        bool auctioned;
+        bool exodus;
+        //has the miner been ended?
+        bool ended;
+        // has this miner been transferred to another user?
+        bool transferred;
+    }
+
+    struct MintSummary {
+        uint256 periodStart;
+        uint256 periodEnd;
+        uint256 maxBurnableLegacy;
+        uint256 bonusMultiplier;
+        uint256 actualBurned;
+        uint256 bonusLostForever;
+    }
+
+    address public geniAddress;
+    IGenius public geniContract;
+    address public penaltyAddress;
+    IPenaltyCounter public penaltyContract;
+    address public calendarAddress;
+    ICalendar public calendarContract;
+
+    address public stabilityPoolAddress;
+    IStabilityPool public stabilityPoolContract;
+
+    IERC20 legacyGeni;
+
+    mapping(address => Miner[]) _minerStore;
+
+    MintSummary public mintSummary =
+        MintSummary({
+            periodStart: 0,
+            periodEnd: 3,
+            maxBurnableLegacy: 35000000000000000000000000, // 35,000,000 * 10**18
+            bonusMultiplier: 10000,
+            actualBurned: 0,
+            bonusLostForever: 0
+        });
+
+    constructor(address _geniAddress, address _penaltyAddress, address _calendarAddress,
+        address _stabilityPoolAddress, address _legacyGeni) {
+        require(_geniAddress != address(0), "u");
+        require(_penaltyAddress != address(0) && _calendarAddress != address(0) 
+                && _stabilityPoolAddress != address(0) && _legacyGeni != address(0), "u");
+        geniAddress = _geniAddress;
+        penaltyAddress = _penaltyAddress;
+        calendarAddress = _calendarAddress;
+
+        geniContract = IGenius(_geniAddress);
+        penaltyContract = IPenaltyCounter(_penaltyAddress);
+        calendarContract = ICalendar(_calendarAddress);
+
+        stabilityPoolAddress = _stabilityPoolAddress;
+        stabilityPoolContract = IStabilityPool(_stabilityPoolAddress);
+
+        legacyGeni = IERC20(_legacyGeni);
+    }
+
+    /**
+     * @dev Initiates a new genius miner
+     * @param _geniPrincipal amount of GENI allocated to this miner
+     * @param _miningPolicy 0 = basic, 1 = advanced
+     * @param _promiseDays amount of time pledged to mine
+     */
+    function newGeniusMiner(
+        uint256 _geniPrincipal,
+        bool _miningPolicy,
+        uint256 _promiseDays
+    ) public {
+        require(_geniPrincipal > 0, "T");
+        require(_promiseDays <= 4444 && _promiseDays > 0, "d");
+
+        if (_miningPolicy && _promiseDays < 90) revert("F");
+
+        calendarContract.localSummarizeGeniusDay(0, msg.sender);
+
+        uint256 rewardShares = _calculateRewardShares(
+            _geniPrincipal,
+            _promiseDays
+        );
+
+        uint256 start = geniContract.getCurrentGeniusDay() + 1;
+
+        Miner memory miner = Miner({
+            lemClaimDay: 0,
+            policy: _miningPolicy,
+            principal: _geniPrincipal,
+            promiseDays: start == 1 ? _promiseDays + 1 : _promiseDays,
+            startDay: start == 1 ? 0 : start,
+            penaltyDelta: penaltyContract.counter(),
+            rewardShares: rewardShares,
+            debtIssueRate: 0,
+            auctioned: false,
+            exodus: false,
+            ended: false,
+            transferred: false
+        });
+
+        _minerStore[msg.sender].push(miner);
+
+        if (_miningPolicy) {
+            calendarContract.incAdvSharesNext(rewardShares);
+            geniContract.incAdvLockedSupply(_geniPrincipal);
+        } else {
+            calendarContract.incBasicSharesNext(rewardShares);
+            geniContract.incBasicLockedSupply(_geniPrincipal);
+        }
+        penaltyContract.incMinerPopulation(_geniPrincipal);
+        geniContract.burn(msg.sender, _geniPrincipal);
+
+        emit NewGeniusMiner(msg.sender, miner);
+    }
+
+    /**
+        @dev creates a new genius miner with legacy tokens
+     */
+    function mintGeniusMiner(uint256 _legacyGeni, uint256 _promiseDays) public {
+        require(_legacyGeni > 0, "T");
+        require(_promiseDays <= 4444 && _promiseDays >= 90, "d");
+
+        calendarContract.localSummarizeGeniusDay(0, msg.sender);
+
+        uint256 geniusDay = geniContract.getCurrentGeniusDay();
+        uint256 geniusTotal = (
+            _updateMintSummary(geniusDay, _legacyGeni)
+        ) / 10;
+        require(geniusTotal > 0, "T");
+
+        uint256 rewardShares = _calculateRewardShares(
+            geniusTotal,
+            _promiseDays
+        );
+
+        uint256 start = geniusDay + 1;
+
+        Miner memory miner = Miner({
+            lemClaimDay: 0,
+            policy: true,
+            principal: geniusTotal,
+            promiseDays: start == 1 ? _promiseDays + 1 : _promiseDays,
+            startDay: start == 1 ? 0 : start,
+            penaltyDelta: penaltyContract.counter(),
+            rewardShares: rewardShares,
+            debtIssueRate: 0,
+            auctioned: false,
+            exodus: false,
+            ended: false,
+            transferred: false
+        });
+
+        _minerStore[msg.sender].push(miner);
+        calendarContract.incAdvSharesNext(rewardShares);
+        geniContract.incAdvLockedSupply(geniusTotal);
+        penaltyContract.incMinerPopulation(geniusTotal);
+
+        legacyGeni.transferFrom(msg.sender, address(0), _legacyGeni);
+        emit MintGeniusMiner(msg.sender, miner);
+    }
+
+    function mintDebtMiner(
+        address owner,
+        uint256 principal,
+        uint256 promiseDays,
+        uint256 issueRate,
+        address collateralToken
+    ) external {
+        require(msg.sender == stabilityPoolAddress, "u");
+
+        // NOTE: this requirement is performed in the Stability Pool
+        //require(principal > 0, "T");
+
+        // NOTE: this requirement is performed in the Stability Pool
+        //require(promiseDays <= 4444 && promiseDays >= 90, "d");
+
+        calendarContract.localSummarizeGeniusDay(0, owner);
+
+        uint256 rewardShares = _calculateRewardShares(principal, promiseDays);
+
+        uint256 start = geniContract.getCurrentGeniusDay() + 1;
+
+        Miner memory miner = Miner({
+            lemClaimDay: 0,
+            policy: true,
+            principal: principal,
+            promiseDays: start == 1 ? promiseDays + 1 : promiseDays,
+            startDay: start == 1 ? 0 : start,
+            penaltyDelta: penaltyContract.counter(),
+            rewardShares: rewardShares,
+            debtIssueRate: issueRate,
+            auctioned: false,
+            exodus: false,
+            ended: false,
+            transferred: false
+        });
+        stabilityPoolContract.newMinerCollateralToken(owner, collateralToken, _minerStore[owner].length);
+        _minerStore[owner].push(miner);
+        calendarContract.incAdvSharesNext(rewardShares);
+        geniContract.incAdvLockedSupply(principal);
+        penaltyContract.incMinerPopulation(principal);
+
+        emit MintDebtMiner(owner, _minerStore[owner]);
+    }
+
+    /**
+     * @return rewardShares (geniusPrincipal + PromiseDaysBonus(_geniPrincipal, _promiseDays) + geniusSizeBonus(_geniPrincipal)) / shareRate
+     */
+    function _calculateRewardShares(
+        uint256 _genitoPrincipal,
+        uint256 _promiseDays
+    ) public view returns (uint256 rewardShares) {
+        // @notice genitoPrincipal, promiseDayBonus, genitoSizebonus, AND shareRate are all in genitos precision WHILE share precision is 12.
+        rewardShares =
+            ((_genitoPrincipal +
+                _promiseDayBonus(_genitoPrincipal, _promiseDays) +
+                _genitoSizeBonus(_genitoPrincipal)) * SHARE_PRECISION) /
+            (calendarContract.getShareRate());
+    }
+
+    /**
+        @notice this is an internal helper function to update the current mint summary
+    */
+    function _updateMintSummary(
+        uint256 _currentDay,
+        uint256 _legacyGenius
+    ) public returns (uint256) {
+        MintSummary storage summary = mintSummary;
+
+        // check max burnable out of bounds condition
+        uint256 legacyGenius = _legacyGenius;
+        uint256 mintedGenius = _legacyGenius / LGENI_GENI_DIFF_PRECISION;
+        if (_legacyGenius + summary.actualBurned > summary.maxBurnableLegacy) {
+            // threshold exceeded, take the difference and set the above values
+            legacyGenius =
+                _legacyGenius +
+                summary.actualBurned -
+                summary.maxBurnableLegacy;
+            mintedGenius = legacyGenius / LGENI_GENI_DIFF_PRECISION;
+        }
+
+        // at this point, the current day falls outside of the current periods range, so the mint summary store must be updated.
+        uint256 nextMultiplier = _geniusBonusMultiplier(_currentDay);
+        /**
+            @notice bonusLostForever = oaMintableBalance for this period
+            @dev bonusLostForever = Bonus Multiplier - Next Multiplier) * (Max Burnable - Actual Burned) / 10^9
+         */
+        uint256 bonusLostForever = ((summary.bonusMultiplier - nextMultiplier) *
+            (summary.maxBurnableLegacy - summary.actualBurned)) /
+            (LGENI_GENI_DIFF_PRECISION * 10);
+
+        geniContract.incOaMintableBalance(bonusLostForever);
+
+        /**
+            @notice emit record of old summary
+        */
+        emit MintSummaryRecord(mintSummary, bonusLostForever);
+
+        /**
+         *@dev construct new summary and set it to the current mint summary and update values
+         */
+        mintSummary = MintSummary({
+            periodStart: summary.periodEnd + 1,
+            periodEnd: summary.periodEnd + 4,
+            maxBurnableLegacy: summary.maxBurnableLegacy - summary.actualBurned,
+            bonusMultiplier: nextMultiplier,
+            actualBurned: legacyGenius,
+            bonusLostForever: bonusLostForever
+        });
+
+        return mintedGenius * nextMultiplier;
+    }
+
+    function _geniusBonusMultiplier(uint256 _currentDay)
+        internal
+        pure
+        returns (uint256 multiplier)
+    {
+        uint256 floor = _currentDay / 4;
+        multiplier = 10000 * (295 - _min(floor * 4 * 10, 290)) / 295;
+    }
+
+
+    /**
+        @notice MIN(Genitos * φ^φ, Genitos * (Promise Days - 1) / 1456)
+     */
+    function _promiseDayBonus(uint256 _genitoPrincipal, uint256 _promiseDays)
+        public
+        pure
+        returns (uint256 cappedPromiseDayBonus)
+    {
+        uint256 genitosPhi = (_genitoPrincipal * PHI_POW_PHI) / (PHI_PRECISION);
+
+        uint256 genitosDays = (_genitoPrincipal * (_promiseDays - 1)) / (1456);
+
+        cappedPromiseDayBonus = genitosPhi <= genitosDays
+            ? genitosPhi
+            : genitosDays;
+    }
+
+    /** 
+        @notice Genitos * MIN(Genitos, φ/10 * 10^18) / 10^18
+     */
+    function _genitoSizeBonus(uint256 _genitoPrincipal)
+        public
+        pure
+        returns (uint256 cappedSizeBonus)
+    {
+        // we are upscaling genito principal to compare accurately with the raw PHI number
+        // MIN(Genitos, φ/10 * 10^18)
+        // genitoSizeBonus = Genitos * MIN(Genitos, φ/10 * 10^18) / 10^18 / PHI_PRECISION (from previous upscaling)
+        cappedSizeBonus = _genitoPrincipal * _min(_genitoPrincipal * PHI_PRECISION, PHI * 10**17) / 10**18 / PHI_PRECISION;
+    }
+
+    /**
+     * @dev compare two numbers and return smaller one.
+     * @param a number a
+     * @param b number b
+     * @return smaller value
+     */
+    function _min(uint256 a, uint256 b) internal pure returns (uint256) {
+        return a < b ? a : b;
+    }
+
+    function setMinerStoreAuctioned(address owner, uint256 minerIndex, bool auctioned) public {
+        require(msg.sender == geniAddress, "u");
+        _minerStore[owner][minerIndex].auctioned = auctioned;
+    }
+
+    function setMinerStoreTransferred(address owner, uint256 minerIndex, bool transferred) public {
+        require(msg.sender == geniAddress, "u");
+        _minerStore[owner][minerIndex].transferred = transferred;
+    }
+
+    function setMinerEnded(address owner, uint256 minerIndex, bool ended) public {
+        require(msg.sender == geniAddress, "u");
+        _minerStore[owner][minerIndex].ended = ended;
+    }
+
+    function setMinerStoreExodus(address owner, uint256 minerIndex, bool exodus) public {
+        require(msg.sender == geniAddress, "u");
+        _minerStore[owner][minerIndex].exodus = exodus;
+    }
+
+    function setMinerStoreLemClaimDay(address owner, uint256 minerIndex, uint256 lemClaimDay) public {
+        require(msg.sender == geniAddress, "u");
+        _minerStore[owner][minerIndex].lemClaimDay = lemClaimDay;
+    }
+
+    function addMiner(address newOwner, Miner calldata miner) public {
+        require(msg.sender == geniAddress, "u");
+        _minerStore[newOwner].push(miner);
+    }
+
+    function minerStore(address owner, uint256 minerIndex) public view returns(Miner memory miner) {
+        return _minerStore[owner][minerIndex];
+    }
+
+    function minerStoreLength(address owner) public view returns (uint256 length) {
+        return _minerStore[owner].length;
+    }
+
+    function getMiners(address owner) external view returns(Miner[] memory miners) {
+        return _minerStore[owner];
+    }
+
+    function proofOfExodus() public {
+        uint256 balance = geniContract.balanceOf(msg.sender);
+        if (balance > 0) {
+            geniContract.burn(msg.sender, balance);
+            calendarContract.increaseBurnedSupply(balance);
+        }
+
+        uint256 length = _minerStore[msg.sender].length;
+        for (uint256 i = 0; i < length; i++) {
+            _minerStore[msg.sender][i].exodus = true;
+        }
+    }
+
+    function proofOfBenevolence(uint256 tokenAmount, uint256 minerId) public {
+        if (tokenAmount > 0) {
+            require(geniContract.balanceOf(msg.sender) >= tokenAmount, "b");
+            geniContract.burn(msg.sender, tokenAmount);
+            calendarContract.increaseBurnedSupply(tokenAmount);
+        } else {
+            geniContract.endMiner(msg.sender, minerId, true);
+        }
+    }
+
+}

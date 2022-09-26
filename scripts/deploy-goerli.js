@@ -11,7 +11,7 @@ async function main() {
 
   // We get the contract to deploy
   const Genius = await hre.ethers.getContractFactory("Genius");
-  const genius = await Genius.deploy(key, key, '0xAAC1abdb4fB7a91a0e2E036dFacC45F708ed6a39');
+  const genius = await Genius.deploy(key, key);
   await genius.deployed();
 
   let StabilityPool = await hre.ethers.getContractFactory("StabilityPool");
@@ -27,11 +27,16 @@ async function main() {
 
   let Penalty = await hre.ethers.getContractFactory("PenaltyCounter");
   Penalty = await Penalty.deploy(genius.address, Calendar.address);
-
+  
+  let Miners = await hre.ethers.getContractFactory("Miners");
+  Miners = await Miners.deploy(genius.address, Penalty.address, 
+    Calendar.address, StabilityPool.address, '0xAAC1abdb4fB7a91a0e2E036dFacC45F708ed6a39');
+  
   await genius.setStabilityPoolAddress(StabilityPool.address);
   await genius.setAuctionContract(AuctionHouse.address);
   await genius.setCalendarContract(Calendar.address);
   await genius.setPenaltyContract(Penalty.address);
+  await genius.setMinersContract(Miners.address);
 
   await StabilityPool.beginCollateral('0x2937496568cdda2107ce09811ff2356a152a7c96', 1400000000000000);
   await StabilityPool.beginCollateral('0xB4FBF271143F4FBf7B91A5ded31805e42b2208d6', 638103919800000);
@@ -41,6 +46,7 @@ async function main() {
   console.log("Auction House deployed to:", AuctionHouse.address);
   console.log("Stability Pool deployed to: ", StabilityPool.address);
   console.log("Penalty Counter deployed to: ", Penalty.address);
+  console.log("Miners deployed to: ", Miners.address);
   
 }
 
