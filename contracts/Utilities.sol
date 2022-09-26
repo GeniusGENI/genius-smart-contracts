@@ -249,7 +249,6 @@ contract Utilities {
             bonusLostForever: 0
         });
 
-    uint256 public oaMintableBalanace;
     uint256 public oaLegacyGeniusMintableBalance;
 
     /* ~ DATA STRUCTS ~ */

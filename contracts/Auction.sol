@@ -21,7 +21,7 @@ interface IGenius {
         address prevOwner,
         uint256 minerIndex,
         address newOwner,
-        uint256 sellerAmount,
+        uint256 sellerLiquidity,
         uint256 oaAmount,
         uint256 burnedAmount
     ) external;
@@ -238,14 +238,14 @@ contract GeniusAuctionHouse is ReentrancyGuard{
         );
         require(miner.auctioned, "Not auctioned");
 
-        uint256 remainder = auction.highestBid - auction.firstBid;
+        uint256 rtd = auction.highestBid - auction.firstBid;
 
-        uint256 sellerBasis = remainder > miner.principal
+        uint256 sellerBasis = rtd > miner.principal
             ? miner.principal
-            : remainder;
+            : rtd;
 
-        uint256 sellerAmount = (sellerBasis * PHI_NPOW_2) / PHI_PRECISION;
-        uint256 excess = remainder - sellerAmount;
+        uint256 sellerLiquidity = (sellerBasis * PHI_NPOW_2) / PHI_PRECISION;
+        uint256 excess = rtd - sellerLiquidity;
         uint256 penaltyAmount = (excess * PHI_NPOW_3) / PHI_PRECISION;
         uint256 burnedAmount = ((excess * PHI_NPOW_1) / PHI_PRECISION);
         uint256 oaAmount = excess - (penaltyAmount + burnedAmount);
@@ -254,7 +254,7 @@ contract GeniusAuctionHouse is ReentrancyGuard{
             owner,
             auction.minerIndex,
             auction.highestBidder,
-            sellerAmount,
+            sellerLiquidity,
             oaAmount,
             burnedAmount
         );
