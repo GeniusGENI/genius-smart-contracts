@@ -281,6 +281,8 @@ contract Utilities {
 
     event LemRewardsClaimEvent(
         address indexed executorRewardAddress,
+        address indexed owner,
+        uint256 minerIndex,
         uint256 executorReward
     );
     event ShutdownExecutorReward(
