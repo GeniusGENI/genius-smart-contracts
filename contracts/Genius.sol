@@ -617,7 +617,7 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
 
         // Calculate Daily Late Fee
         // Calculate the LEM Release Reward
-        uint256 lemReleaseReward = _min(miner.principal, (cgd - promiseEndDay - 7)
+        uint256 lemReleaseReward = _min(miner.principal, (cgd > promiseEndDay + 7 ? cgd - promiseEndDay - 7 : 0)
             * _min(miner.principal, ceil));
 
         // Check if the miner is under auction and the auction has zero bids.
@@ -627,7 +627,7 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
             }
         }
         // Accounting
-        calendar.increaseBurnedSupply(miner.principal - lemReleaseReward);
+        calendar.increaseBurnedSupply(miner.principal > lemReleaseReward ? miner.principal - lemReleaseReward : 0);
 
         if (miner.policy) {
             advLockedSupply -= miner.principal;
@@ -646,11 +646,13 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
                 // settlement fee days is equal to cgd - miner.startDay
                 stabilityPoolContract.settleGeniusDebt(colToken, lemReleaseReward, cgd - miner.startDay);
             } else {
+                // we do not need to remove lemReleaseReward from the burned supply because
+                // it was already removed via calendar.increaseBurnedSupply() above.
                 _mint(msg.sender, lemReleaseReward);
             }
         }
         // By checking the event param, we can have people know that if there is no debt to settle, they actually get no reward.
-        emit LemRewardsClaimEvent(msg.sender, lemReleaseReward);
+        emit LemRewardsClaimEvent(msg.sender, owner, minerId, lemReleaseReward);
     }
 
     /**
