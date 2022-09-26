@@ -3,9 +3,6 @@
 // Genius (C) 2022. All Rights Reserved.
 pragma solidity ^0.8.4;
 import "@openzeppelin/contracts/token/ERC20/ERC20.sol";
-import "@openzeppelin/contracts/token/ERC20/IERC20.sol";
-
-
 
 interface IPenaltyCounter {
     function multiplier(uint256 penaltyDelta) external view returns (uint256);
@@ -137,8 +134,19 @@ interface IGeniusCalendar {
     function setPenaltyContract(address _penaltyAddress) external;
 }
 
+interface IMiners {
+    function minerStore(address owner, uint256 minerIndex) external view returns(Utilities.Miner memory miner);
+    function minerStoreLength(address owner) external view returns (uint256 length);
+    function getMiners(address owner) external view returns(Utilities.Miner[] memory miners);
+    function setMinerStoreAuctioned(address owner, uint256 minerIndex, bool auctioned) external;
+    function setMinerStoreTransferred(address owner, uint256 minerIndex, bool transferred) external;
+    function setMinerEnded(address owner, uint256 minerIndex, bool ended) external;
+    function setMinerStoreExodus(address owner, uint256 minerIndex, bool exodus) external;
+    function setMinerStoreLemClaimDay(address owner, uint256 minerIndex, uint256 lemClaimDay) external;
+    function addMiner(address newOwner, Utilities.Miner calldata miner) external;
+}
+
 contract Utilities {
-    IERC20 legacyGeni;
     /** PHI Constants
      * @notice all of the above constants (PHI & GENIUS_RATIO) have 21 decimals of precision
      */
@@ -230,6 +238,9 @@ contract Utilities {
     address public penaltyAddress;
     IPenaltyCounter penaltyContract;
 
+    address public minersAddress;
+    IMiners minersContract;
+
     // Origin Address Wallet
     address public oaGrantor;
     address public oaBeneficiary;
@@ -237,19 +248,7 @@ contract Utilities {
     /** Sacrifice merkle claims tracker */
     mapping(address => bool) public claimed;
 
-    mapping(address => Miner[]) public minerStore;
-
-    MintSummary public mintSummary =
-        MintSummary({
-            periodStart: 0,
-            periodEnd: 3,
-            maxBurnableLegacy: 35000000000000000000000000, // 35,000,000 * 10**18
-            bonusMultiplier: 10000,
-            actualBurned: 0,
-            bonusLostForever: 0
-        });
-
-    uint256 public oaLegacyGeniusMintableBalance;
+    uint256 public oaMintableBalance;
 
     /* ~ DATA STRUCTS ~ */
     // TODO daily penalties are a calculated value depending on the miner.
@@ -257,7 +256,6 @@ contract Utilities {
     struct Miner {
         uint256 principal; // in genitos (10^9)
         uint256 promiseDays;
-        uint256 shareRate;
         uint256 rewardShares;
         uint256 startDay;
         uint256 lemClaimDay;
@@ -273,15 +271,6 @@ contract Utilities {
         bool transferred;
     }
 
-    struct MintSummary {
-        uint256 periodStart;
-        uint256 periodEnd;
-        uint256 maxBurnableLegacy;
-        uint256 bonusMultiplier;
-        uint256 actualBurned;
-        uint256 bonusLostForever;
-    }
-
     /* ~ EVENTS STRUCTS ~ */
     event Claim(address indexed claimant, uint256 amount);
     event ClaimPost180(
@@ -289,9 +278,6 @@ contract Utilities {
         address indexed claimant,
         uint256 amount
     );
-    // could emit a lot more here, depends on what the people want.
-    event NewGeniusMiner(address indexed owner, Miner miner);
-    event MintGeniusMiner(address indexed owner, Miner principal);
 
     event LemRewardsClaimEvent(
         address indexed executorRewardAddress,
@@ -302,7 +288,5 @@ contract Utilities {
         address indexed executorRewardAddress,
         uint256 executorReward
     );
-    event MintSummaryRecord(MintSummary mintSummary, uint256 bonusLostForever);
     event EndMiner(address owner, uint256 minerIndex, bool benevolence);
-
 }

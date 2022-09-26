@@ -39,7 +39,6 @@ interface IMiner {
     struct Miner {
         uint256 principal; // in genitos (10^9)
         uint256 promiseDays;
-        uint256 shareRate;
         uint256 rewardShares;
         uint256 startDay;
         uint256 lemClaimDay;
