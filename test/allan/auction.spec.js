@@ -117,19 +117,19 @@ describe("auction.sol - auction tests", async () => {
         });
         
         it("claimAuction multiple bids", async () => {
-            await genius.connect(alice).testMint("450849718747371"); //firstBid min value
-            await genius.connect(sally).testMint("9450849718747371")
-            await genius.connect(bob).testMint("5000000000000000");
-            await miners.connect(bob).newGeniusMiner("5000000000000000", 1, 140);
+            await genius.connect(alice).testMint("901699437494"); //firstBid min value
+            await genius.connect(sally).testMint("12000000000000")
+            await genius.connect(bob).testMint("10000000000000");
+            await miners.connect(bob).newGeniusMiner("10000000000000", 0, 140);
             console.log("bob balance after new miner: ", await genius.balanceOf(bob.address));
             await auction.connect(bob).startGeniusAuction(1);
             let auc = await auction.getGeniusAuction(0);
             console.log("auction : ", auc);
         
-            await auction.connect(alice).auctionBid(bob.address, 0, '450849718747371');
+            await auction.connect(alice).auctionBid(bob.address, 0, '901699437494');
             auc = await auction.getGeniusAuction(0);
             console.log("AUCTION AFTER FIRST BID : ", auc);
-            await auction.connect(sally).auctionBid(bob.address, 0, '9450849718747371');
+            await auction.connect(sally).auctionBid(bob.address, 0, '12000000000000');
             auc = await auction.getGeniusAuction(0);
             console.log("AUCTION AFTER SECOND BID : ", auc);
             console.log("alice balance after second bid : ", await genius.balanceOf(alice.address));

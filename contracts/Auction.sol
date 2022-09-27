@@ -239,23 +239,19 @@ contract GeniusAuctionHouse is ReentrancyGuard{
 
         uint256 rtd = auction.highestBid - auction.firstBid;
 
-        uint256 sellerBasis = rtd > miner.principal
-            ? miner.principal
-            : rtd;
-
-        uint256 sellerLiquidity = (sellerBasis * PHI_NPOW_2) / PHI_PRECISION;
+        uint256 sellerLiquidity = (miner.principal < rtd ? miner.principal : rtd) * PHI_NPOW_2 / PHI_PRECISION;
         uint256 excess = rtd - sellerLiquidity;
-        uint256 penaltyAmount = (excess * PHI_NPOW_3) / PHI_PRECISION;
-        uint256 burnedAmount = ((excess * PHI_NPOW_1) / PHI_PRECISION);
-        uint256 oaAmount = excess - (penaltyAmount + burnedAmount);
+        uint256 toAdvancedMiners = excess * PHI_NPOW_3 / PHI_PRECISION;
+        uint256 excessBurned = excess * PHI_NPOW_1 / PHI_PRECISION;
+        uint256 toOa = excess - excessBurned - toAdvancedMiners;
 
         _geniusContract.handleMinerOwnershipTransfer(
             owner,
             auction.minerIndex,
             auction.highestBidder,
             sellerLiquidity,
-            oaAmount,
-            burnedAmount
+            toOa,
+            excessBurned
         );
 
         _auctionPool[auctionIndex] = _auctionPool[_auctionPool.length - 1];
