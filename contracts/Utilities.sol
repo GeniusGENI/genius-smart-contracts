@@ -7,7 +7,7 @@ import "@openzeppelin/contracts/token/ERC20/ERC20.sol";
 interface IPenaltyCounter {
     function multiplier(uint256 penaltyDelta) external view returns (uint256);
     function increasePenaltyCounter(uint256 principal) external;
-    function redistribution(bool minerPolicy, uint256 principalPenalties, uint256 rewardPenalties) external 
+    function redistribution(bool minerPolicy, uint256 principalPenalties, uint256 rewardPenalties) external
         returns (uint256 oaReceival, uint256 redistributedPenalties);
     function decMinerPopulation(uint256 genitos) external;
     function incMinerPopulation(uint256 genitos) external;
@@ -293,4 +293,7 @@ contract Utilities {
         uint256 executorReward
     );
     event EndMiner(address owner, uint256 minerIndex, bool benevolence);
+    event OwnershipTransfer(address prevOwner, address newOwner);
+    event ShutdownMiner(address minerAddress, uint256 minerIndex, address executorRewardAddress, uint256 executorReward);
+    event MintSummaryReward(address recipient, uint256 amount);
 }

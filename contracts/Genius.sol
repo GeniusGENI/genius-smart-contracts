@@ -118,6 +118,7 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
         _mint(oaBeneficiary, oaAmount);
         _mint(prevOwner, sellerAmount);
         calendar.decreaseBurnedSupply(sellerAmount + oaAmount);
+        emit OwnershipTransfer(prevOwner, newOwner);
     }
 
     /**
@@ -208,7 +209,7 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
         require(!miner.auctioned, "A");
         require(!miner.exodus, "x");
         require(!miner.ended, "f");
-        
+
         // NOTE: if miner.debtIssueRate > 0, then miner.policy will always be TRUE.
         if (miner.debtIssueRate > 0) {
             /** This is a debt miner */
@@ -389,9 +390,9 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
             currentGeniusDay,
             rewards
         );
- 
+
         // Start Phase EM_04
- 
+
         _manageEndMinerShares(
             miner,
             currentGeniusDay,
@@ -408,20 +409,20 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
             uint256 localMinerIndex = minerIndex;
             Miner memory localMiner = miner;
             uint256 localCurrentGeniusDay = currentGeniusDay;
- 
+
             uint256 availablePrincipal = localMiner.principal - lemPrincipalFee;
             uint256 minerSettlementAmount = stabilityPoolContract.clearGeniusDebt(localMiner, availablePrincipal, localMinerIndex, localOwner, localCurrentGeniusDay);
             uint256 netPrincipalPayout = availablePrincipal - minerSettlementAmount;
             uint256 netRewardsPayout = localRewards - lemRewardFee;
             _manageCollateralMinerPayouts(localOwner, netPrincipalPayout, netRewardsPayout, localBenevolence);
-                
+
         } else {
             // Go to EM_05A Manage Payouts
             address localOwner = owner;
             uint256 localRewards = rewards;
             bool localBenevolence = benevolence;
             Miner memory localMiner = miner;
- 
+
             _manageMinerPayouts(
                 localMiner,
                 localOwner,
@@ -717,6 +718,7 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
 
         _mint(msg.sender, txPrincipalRewards);
         _mint(msg.sender, txPerformanceRewards);
+        emit ShutdownMiner(owner, minerId, msg.sender, txPrincipalRewards);
     }
 
     function _manageShutdownMinerShares(
@@ -737,6 +739,7 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
     function mintSummaryReward(address _to, uint256 _amount) external {
         require(msg.sender == calendarAddress, "u");
         _mint(_to, _amount);
+        emit MintSummaryReward(_to, _amount);
     }
 
     // TODO: DAI, I believe the only contract now that will reset the daily
