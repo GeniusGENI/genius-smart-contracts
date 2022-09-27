@@ -706,15 +706,14 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
             txPerformanceRewards = maxTxRewards > principalSettled ? maxTxRewards - principalSettled : 0;
             txPrincipalRewards = minerSettlementAmount - doubleCheck;
             principalToRedistribute = 0;
-            // uint rewardsToRedistribute = rewards - txPerformanceRewards; // underflow case
             rewardsToRedistribute = rewards - txPerformanceRewards;
 
             if (localMiner.lemClaimDay > 0) {
                 uint256 toAdvMiners = rewardsToRedistribute *  PHI_PRECISION / PHI;
-                uint256 toOA = rewardsToRedistribute - toAdvMiners - (rewardsToRedistribute * PHI_NPOW_3 / PHI_PRECISION);
+                uint256 toOa = rewardsToRedistribute - toAdvMiners - (rewardsToRedistribute * PHI_NPOW_3 / PHI_PRECISION);
                 dailyPenalties += toAdvMiners;
-                calendar.decreaseBurnedSupply(toOA);
-                _mint(oaBeneficiary, toOA);
+                calendar.decreaseBurnedSupply(toOa);
+                _mint(oaBeneficiary, toOa);
             } else {
                 advLockedSupply -= localMiner.principal;
             }
@@ -735,15 +734,15 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
         uint256 totalPenalties = principalToRedistribute + rewardsToRedistribute;
         uint256 redistributedPenalties = totalPenalties * PHI_PRECISION / PHI;
         dailyPenalties += redistributedPenalties;
-        uint256 toOA = totalPenalties - redistributedPenalties - (totalPenalties * PHI_NPOW_3 / PHI_PRECISION);
-        uint256 resurrection = toOA + txPrincipalRewards + txPerformanceRewards;
+        uint256 toOa = totalPenalties - redistributedPenalties - (totalPenalties * PHI_NPOW_3 / PHI_PRECISION);
+        uint256 resurrection = toOa + txPrincipalRewards + txPerformanceRewards;
         if(resurrection > 0) {
             calendar.decreaseBurnedSupply(resurrection);
         }
-        if(toOA > 0) {
-            _mint(oaBeneficiary, toOA);
+        if(toOa > 0) {
+            _mint(oaBeneficiary, toOa);
         }
-        if(resurrection > 0 || toOA > 0) {
+        if(resurrection > 0 || toOa > 0) {
             _mint(msg.sender, txPrincipalRewards);
             _mint(msg.sender, txPerformanceRewards);
         }
