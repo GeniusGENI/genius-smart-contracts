@@ -703,13 +703,13 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
             uint256 doubleCheck = stabilityPoolContract.clearGeniusDebt(localMiner, minerSettlementAmount, localMinerId, colAddr, _currentGeniusDay());
             uint principalSettled = _min(txPrincipalRewards, minerSettlementAmount);
             // NOTE: the old line might be resulted in underflow error, should compare them
-            txPerformanceRewards = _max(0,  maxTxRewards - principalSettled);
+            txPerformanceRewards = maxTxRewards > principalSettled ? maxTxRewards - principalSettled : 0;
             txPrincipalRewards = minerSettlementAmount - doubleCheck;
             principalToRedistribute = 0;
             // uint rewardsToRedistribute = rewards - txPerformanceRewards; // underflow case
             rewardsToRedistribute = rewards - txPerformanceRewards;
 
-            if(localMiner.lemClaimDay > 0 ) {
+            if (localMiner.lemClaimDay > 0) {
                 uint256 toAdvMiners = rewardsToRedistribute *  PHI_PRECISION / PHI;
                 uint256 toOA = rewardsToRedistribute - toAdvMiners - (rewardsToRedistribute * PHI_NPOW_3 / PHI_PRECISION);
                 dailyPenalties += toAdvMiners;
