@@ -412,11 +412,11 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
             uint256 localMinerIndex = minerIndex;
             Miner memory localMiner = miner;
             uint256 localCurrentGeniusDay = currentGeniusDay;
- 
+
             uint256 availablePrincipal = localMiner.principal > lemPrincipalFee ? localMiner.principal - lemPrincipalFee : 0;
             uint256 minerSettlementAmount = stabilityPoolContract.clearGeniusDebt(localMiner, availablePrincipal, localMinerIndex, localOwner, localCurrentGeniusDay);
-            uint256 netPrincipalPayout = availablePrincipal >= minerSettlementAmount ? availablePrincipal - minerSettlementAmount : 0;
-            uint256 netRewardsPayout = localRewards >= lemRewardFee ? localRewards - lemRewardFee : 0;
+            uint256 netPrincipalPayout = availablePrincipal > minerSettlementAmount ? availablePrincipal - minerSettlementAmount : 0;
+            uint256 netRewardsPayout = localRewards > lemRewardFee ? localRewards - lemRewardFee : 0;
             _manageCollateralMinerPayouts(localOwner, netPrincipalPayout, netRewardsPayout, localBenevolence);
 
         } else {
@@ -797,13 +797,11 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
 
     function decAdvLockedSupply(uint256 _amount) public {
         require(msg.sender == penaltyAddress, "u");
-        require(advLockedSupply >= _amount, "G");
         advLockedSupply -= _amount;
     }
 
     function decBasicLockedSupply(uint256 _amount) public {
         require(msg.sender == penaltyAddress, "u");
-        require(basicLockedSupply >= _amount, "G");
         basicLockedSupply -= _amount;
     }
 
