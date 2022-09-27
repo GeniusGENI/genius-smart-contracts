@@ -98,8 +98,7 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
         uint256 minerIndex,
         address newOwner,
         uint256 sellerAmount,
-        uint256 oaAmount,
-        uint256 burnAmount
+        uint256 oaAmount
     ) external {
         require(msg.sender == auctionAddress, "u");
         Miner memory miner = minersContract.minerStore(prevOwner, minerIndex);
@@ -116,9 +115,11 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
                 minersContract.minerStoreLength(newOwner) - 1
             );
         }
+
         _mint(oaBeneficiary, oaAmount);
         _mint(prevOwner, sellerAmount);
-        calendar.increaseBurnedSupply(burnAmount - sellerAmount - oaAmount);
+        calendar.decreaseBurnedSupply(sellerAmount + oaAmount);
+        emit OwnershipTransfer(prevOwner, newOwner);
     }
 
     /**
@@ -132,7 +133,7 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
     // TODO REMOVE TEST LOGIC FOR PRODUCTION
     function _currentGeniusDay() internal view returns (uint256) {
         if (BETA_MODE) {
-            return (block.timestamp - LAUNCH_TIMESTAMP) / 1 minutes;
+            return (block.timestamp - LAUNCH_TIMESTAMP) / 4 minutes;
         } else {
             return (block.timestamp - LAUNCH_TIMESTAMP) / 1 days;
         }
@@ -209,7 +210,7 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
         require(!miner.auctioned, "A");
         require(!miner.exodus, "x");
         require(!miner.ended, "f");
-        
+
         // NOTE: if miner.debtIssueRate > 0, then miner.policy will always be TRUE.
         if (miner.debtIssueRate > 0) {
             /** This is a debt miner */
@@ -390,9 +391,9 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
             currentGeniusDay,
             rewards
         );
- 
+
         // Start Phase EM_04
- 
+
         _manageEndMinerShares(
             miner,
             currentGeniusDay,
@@ -409,20 +410,20 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
             uint256 localMinerIndex = minerIndex;
             Miner memory localMiner = miner;
             uint256 localCurrentGeniusDay = currentGeniusDay;
- 
+
             uint256 availablePrincipal = localMiner.principal - lemPrincipalFee;
             uint256 minerSettlementAmount = stabilityPoolContract.clearGeniusDebt(localMiner, availablePrincipal, localMinerIndex, localOwner, localCurrentGeniusDay);
             uint256 netPrincipalPayout = availablePrincipal - minerSettlementAmount;
             uint256 netRewardsPayout = localRewards - lemRewardFee;
             _manageCollateralMinerPayouts(localOwner, netPrincipalPayout, netRewardsPayout, localBenevolence);
-                
+
         } else {
             // Go to EM_05A Manage Payouts
             address localOwner = owner;
             uint256 localRewards = rewards;
             bool localBenevolence = benevolence;
             Miner memory localMiner = miner;
- 
+
             _manageMinerPayouts(
                 localMiner,
                 localOwner,
@@ -513,10 +514,11 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
         return (penalties / 1000) - (lateDays * min);
     }
 
-    function claimLostMintBonus() external {
+    function claimLostMintBonus() external nonReentrant {
         require(msg.sender == oaGrantor, "u");
         require(_currentGeniusDay() > 31, "o");
         _mint(oaBeneficiary, oaMintableBalance);
+        oaMintableBalance = 0;
     }
 
     function incOaMintableBalance(uint256 bonusLostForever) public {
@@ -569,8 +571,6 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
                 auctionHouse.cancelAuction(owner, minerId);
             }
         }
-        // Accounting
-        calendar.increaseBurnedSupply(miner.principal > lemReleaseReward ? miner.principal - lemReleaseReward : 0);
 
         if (miner.policy) {
             advLockedSupply -= miner.principal;
@@ -580,20 +580,18 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
             calendar.decBasicShares(miner.rewardShares);
         }
 
-        if (lemReleaseReward > 0) {
-            // Is this a collateral miner?
-            if (miner.debtIssueRate > 0) {
-                // get the miner's collateral token address
+        if(miner.debtIssueRate > 0) {
+            if (lemReleaseReward > 0) {
                 address colToken = stabilityPoolContract.getMinerColAddress(owner, minerId);
-                // settlement principal is equal to lemReleaseReward
-                // settlement fee days is equal to cgd - miner.startDay
                 stabilityPoolContract.settleGeniusDebt(colToken, lemReleaseReward, cgd - miner.startDay);
-            } else {
-                // we do not need to remove lemReleaseReward from the burned supply because
-                // it was already removed via calendar.increaseBurnedSupply() above.
+            }
+        } else {
+            calendar.increaseBurnedSupply(miner.principal > lemReleaseReward ? miner.principal - lemReleaseReward : 0);
+            if (lemReleaseReward > 0) {
                 _mint(msg.sender, lemReleaseReward);
             }
         }
+
         // By checking the event param, we can have people know that if there is no debt to settle, they actually get no reward.
         emit LemRewardsClaimEvent(msg.sender, owner, minerId, lemReleaseReward);
     }
@@ -696,6 +694,7 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
 
         _mint(msg.sender, txPrincipalRewards);
         _mint(msg.sender, txPerformanceRewards);
+        emit ShutdownMiner(owner, minerId, msg.sender, txPrincipalRewards);
     }
 
     function _manageShutdownMinerShares(
@@ -716,6 +715,7 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
     function mintSummaryReward(address _to, uint256 _amount) external {
         require(msg.sender == calendarAddress, "u");
         _mint(_to, _amount);
+        emit MintSummaryReward(_to, _amount);
     }
 
     // TODO: DAI, I believe the only contract now that will reset the daily
