@@ -52,6 +52,7 @@ contract PenaltyCounter is ReentrancyGuard {
     // Penalty Counter Precision: 10 ** 12
     uint256 internal constant PENALTY_COUNTER_PRECISION = 1000000000000;
 
+    event PenaltyCounterIncrease(uint256 counter);
     /**
      * @dev compare two numbers and return greater one.
      * @param a number a
@@ -107,6 +108,7 @@ contract PenaltyCounter is ReentrancyGuard {
 
     function _increasePenaltyCounter(uint256 _genitoPrincipal) internal {
         counter += _getCounterDelta(_genitoPrincipal);
+        emit PenaltyCounterIncrease(counter);
     }
 
     function _getCounterDelta(uint256 _genitoPrincipal) internal view returns(uint256) {
@@ -330,6 +332,7 @@ contract PenaltyCounter is ReentrancyGuard {
      * @notice minerPenaltyDelta must be passed in as 12 decimal precision
      * Penalty Multiplier = MAX(0, Penalty Counter - Penalty Delta) * φ^-5 + 1
      */
+
     /*
      * @notice Calculates the Multiplier for a miner.
      *         MAX(0, Penalty Counter - Penalty Delta) * φ^-5 + 1
@@ -337,11 +340,14 @@ contract PenaltyCounter is ReentrancyGuard {
      * @param minerPenaltyDelta, this is the penaltyDelta property from the
      *        miner struct that the Multiplier is being calculated for.
      *
-     * @return PHI PRECISION value
+     * @return PENALTY_COUNTER_PRECISION value
     */
     function multiplier(uint256 minerPenaltyDelta) public view returns (uint256) {
-        return counter >= minerPenaltyDelta ?  counter - minerPenaltyDelta : 0 
-            * PHI_NPOW_5 / PHI_PRECISION + PENALTY_COUNTER_PRECISION;
+        if (counter > minerPenaltyDelta) {    // underflow check :)
+            return (counter - minerPenaltyDelta) * PHI_NPOW_5 / PHI_PRECISION
+                + PENALTY_COUNTER_PRECISION;
+        }
+        return PENALTY_COUNTER_PRECISION;
     }
 
     function incMinerPopulation(uint256 _genitos) public {
@@ -372,11 +378,10 @@ contract PenaltyCounter is ReentrancyGuard {
                 //EEM Penalty = MIN(Principal + Rewards, Penalty Multiplier * Promise Days / φ / Served Days * Rewards)
                 eemPenalty = _eemPenalty(miner, rewards, servedDays);
                 eemPrincipalFee = _min(miner.principal, eemPenalty);
-                eemRewardFee = 
-                    _min(
-                        rewards,
-                        eemPenalty >= miner.principal ? eemPenalty - miner.principal : 0
-                    );
+                eemRewardFee = _min(
+                    rewards,
+                    eemPenalty > miner.principal ? eemPenalty - miner.principal : 0
+                );
             } else {
                 eemRewardFee = _min(
                     rewards,
@@ -467,11 +472,11 @@ contract PenaltyCounter is ReentrancyGuard {
 
     function _lemPenalty(IMiner.Miner memory miner, uint256 rewards, uint256 lateDayCount,
         uint256 lemDailyFee, uint256 lemClaimed ) internal view returns(uint256 lemPenalty) {
-        return _min(
+        return 
+            _min(
                 miner.principal + rewards,
                 lateDayCount * lemDailyFee
-            ) >= lemClaimed ?
-            _min(
+            ) > lemClaimed ? _min(
                 miner.principal + rewards,
                 lateDayCount * lemDailyFee
             ) - lemClaimed : 0;
@@ -481,7 +486,7 @@ contract PenaltyCounter is ReentrancyGuard {
         uint256 lemClaimed) internal view returns(uint256 lemRewardFee) {
         return _min(
                 rewards,
-                lemClaimed + lemPenalty >= miner.principal ? lemClaimed + lemPenalty - miner.principal : 0
+                lemClaimed + lemPenalty > miner.principal ? lemClaimed + lemPenalty - miner.principal : 0
             );
     }
 }
