@@ -72,6 +72,7 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
         require(minersAddress == address(0), "u");
         minersAddress = _minersAddress;
         minersContract = IMiners(_minersAddress);
+        auctionHouse.setMinersContract(_minersAddress);
     }
 
     function handleNewAuction(address owner, uint256 minerIndex) external {

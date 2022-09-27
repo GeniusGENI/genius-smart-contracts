@@ -7,9 +7,6 @@ import "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import "@openzeppelin/contracts/security/ReentrancyGuard.sol";
 
 interface IGenius {
-    function getGeniusMiner(address user, uint256 miner)
-        external
-        returns (IMiner.Miner memory);
 
     function getCurrentGeniusDay() external returns (uint256);
 
@@ -56,6 +53,10 @@ interface IPenaltyCounter {
     function increasePenaltyCounter(uint256 principal) external;
 }
 
+interface IMiners {
+    function minerStore(address owner, uint256 minerIndex) external view returns(IMiner.Miner memory miner);
+}
+
 contract GeniusAuctionHouse is ReentrancyGuard{
     uint256 internal constant PHI_NPOW_1 = 618033988749894848204586834;
     uint256 internal constant PHI_NPOW_2 = 381966011250105151795413165;
@@ -70,9 +71,11 @@ contract GeniusAuctionHouse is ReentrancyGuard{
 
     address calendar;
     address public penaltyAddress;
+    address public minersAddress;
 
     // genius interface
     IGenius _geniusContract;
+    IMiners _minersContract;
 
     bool public _underAuction;
     bool public _transferAuctionStatus;
@@ -124,13 +127,20 @@ contract GeniusAuctionHouse is ReentrancyGuard{
         require(msg.sender == _geniusAddress, "u");
         penaltyAddress = _penalty;
     }
+
+    function setMinersContract(address _minersAddress) public {
+        require(msg.sender == _geniusAddress, "u");
+        minersAddress = _minersAddress;
+        _minersContract = IMiners(_minersAddress);
+    }
+
     /**
         @dev initializes an auction
         @param minerIndex user's miner to be put up for auction
      */
     function startGeniusAuction(uint256 minerIndex) external {
         // load miner info from genius
-        IMiner.Miner memory miner = _geniusContract.getGeniusMiner(
+        IMiner.Miner memory miner = _minersContract.minerStore(
             msg.sender,
             minerIndex
         );
@@ -200,7 +210,7 @@ contract GeniusAuctionHouse is ReentrancyGuard{
         /** @notice first bid */
         } else {
             require(auction.owner != msg.sender, "Bid against self");
-            IMiner.Miner memory miner = _geniusContract.getGeniusMiner(
+            IMiner.Miner memory miner = _minersContract.minerStore(
                 owner,
                 auction.minerIndex
             );
@@ -231,7 +241,7 @@ contract GeniusAuctionHouse is ReentrancyGuard{
             auction.end < block.timestamp && auction.end > 0,
             "Invalid auction"
         );
-        IMiner.Miner memory miner = _geniusContract.getGeniusMiner(
+        IMiner.Miner memory miner = _minersContract.minerStore(
             owner,
             auction.minerIndex
         );

@@ -19,10 +19,6 @@ interface IGenius {
 
     function burn(address owner, uint256 amount) external;
 
-    function getGeniusMiner(address user, uint256 miner)
-        external
-        returns (IMiner.Miner memory);
-
     function getCurrentGeniusDay() external returns (uint256);
 }
 
