@@ -591,8 +591,6 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
                 auctionHouse.cancelAuction(owner, minerId);
             }
         }
-        // Accounting
-        calendar.increaseBurnedSupply(miner.principal > lemReleaseReward ? miner.principal - lemReleaseReward : 0);
 
         if (miner.policy) {
             advLockedSupply -= miner.principal;
@@ -602,20 +600,18 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
             calendar.decBasicShares(miner.rewardShares);
         }
 
-        if (lemReleaseReward > 0) {
-            // Is this a collateral miner?
-            if (miner.debtIssueRate > 0) {
-                // get the miner's collateral token address
+        if(miner.debtIssueRate > 0) {
+            if (lemReleaseReward > 0) {
                 address colToken = stabilityPoolContract.getMinerColAddress(owner, minerId);
-                // settlement principal is equal to lemReleaseReward
-                // settlement fee days is equal to cgd - miner.startDay
                 stabilityPoolContract.settleGeniusDebt(colToken, lemReleaseReward, cgd - miner.startDay);
-            } else {
-                // we do not need to remove lemReleaseReward from the burned supply because
-                // it was already removed via calendar.increaseBurnedSupply() above.
+            }
+        } else {
+            calendar.increaseBurnedSupply(miner.principal > lemReleaseReward ? miner.principal - lemReleaseReward : 0);
+            if (lemReleaseReward > 0) {
                 _mint(msg.sender, lemReleaseReward);
             }
         }
+
         // By checking the event param, we can have people know that if there is no debt to settle, they actually get no reward.
         emit LemRewardsClaimEvent(msg.sender, owner, minerId, lemReleaseReward);
     }
