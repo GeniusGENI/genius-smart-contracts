@@ -72,6 +72,7 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
         require(minersAddress == address(0), "u");
         minersAddress = _minersAddress;
         minersContract = IMiners(_minersAddress);
+        calendar.setMinersContract(_minersAddress);
     }
 
     function handleNewAuction(address owner, uint256 minerIndex) external {
@@ -96,8 +97,7 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
         uint256 minerIndex,
         address newOwner,
         uint256 sellerAmount,
-        uint256 oaAmount,
-        uint256 burnAmount
+        uint256 oaAmount
     ) external {
         require(msg.sender == auctionAddress, "u");
         Miner memory miner = minersContract.minerStore(prevOwner, minerIndex);
@@ -114,9 +114,10 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
                 minersContract.minerStoreLength(newOwner) - 1
             );
         }
+
         _mint(oaBeneficiary, oaAmount);
         _mint(prevOwner, sellerAmount);
-        calendar.increaseBurnedSupply(burnAmount - sellerAmount - oaAmount);
+        calendar.decreaseBurnedSupply(sellerAmount + oaAmount);
         emit OwnershipTransfer(prevOwner, newOwner);
     }
 
@@ -131,7 +132,7 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
     // TODO REMOVE TEST LOGIC FOR PRODUCTION
     function _currentGeniusDay() internal view returns (uint256) {
         if (BETA_MODE) {
-            return (block.timestamp - LAUNCH_TIMESTAMP) / 1 minutes;
+            return (block.timestamp - LAUNCH_TIMESTAMP) / 4 minutes;
         } else {
             return (block.timestamp - LAUNCH_TIMESTAMP) / 1 days;
         }
