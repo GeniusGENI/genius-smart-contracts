@@ -72,6 +72,7 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
         require(minersAddress == address(0), "u");
         minersAddress = _minersAddress;
         minersContract = IMiners(_minersAddress);
+        auctionHouse.setMinersContract(_minersAddress);
         calendar.setMinersContract(_minersAddress);
     }
 
@@ -525,28 +526,6 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
     function incOaMintableBalance(uint256 bonusLostForever) public {
         require(msg.sender == minersAddress, "u");
         oaMintableBalance += bonusLostForever;
-    }
-
-    /**
-     * @notice public facing - returns a users miners
-     */
-    function getGeniusMiners(address owner)
-        external
-        view
-        returns (Miner[] memory)
-    {
-        return minersContract.getMiners(owner);
-    }
-
-    /**
- * @notice public facing - returns a miner by index
-     */
-    function getGeniusMiner(address owner, uint256 index)
-        external
-        view
-        returns (Miner memory)
-    {
-        return minersContract.minerStore(owner, index);
     }
 
     function releaseShares(address owner, uint256 minerId) public nonReentrant{

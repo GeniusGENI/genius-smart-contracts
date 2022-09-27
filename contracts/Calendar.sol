@@ -20,6 +20,9 @@ interface IGenius is IERC20 {
     function dailyPenalties() external view returns (uint256);
 }
 
+interface IMiners {
+}
+
 contract Calendar {
     // Variables
     uint256 public geniusDay;
@@ -57,6 +60,8 @@ contract Calendar {
     address public geniusAddress;
     IPenaltyCounter public penaltyContract;
     address public penaltyAddress;
+    IMiners public minersContract;
+    address public minersAddress;
     address auctionAddress;
     address minersAddress;
 
@@ -101,9 +106,10 @@ contract Calendar {
         penaltyAddress = _penaltyAddress;
     }
 
-    function setMinersContract(address _miners) public {
+    function setMinersContract(address _minersAddress) public {
         require(msg.sender == geniusAddress, "u");
-        minersAddress = _miners;
+        minersContract = IMiners(_minersAddress);
+        minersAddress = _minersAddress;
     }
 
     /**
