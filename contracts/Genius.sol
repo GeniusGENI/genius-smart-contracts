@@ -699,26 +699,55 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
             address colAddr = stabilityPoolContract.getMinerColAddress(localMinerAddress, localMinerId);
 
             Miner memory localMiner = miner;
-            uint256 localNetPrincipal = netPrincipal;
-            uint256 minerSettlementAmount = stabilityPoolContract.clearGeniusDebt(localMiner, localNetPrincipal, localMinerId, colAddr, _currentGeniusDay());
+            uint256 minerSettlementAmount = stabilityPoolContract.genitosRequiredToClear(colAddr, txPrincipalRewards);
+            uint256 doubleCheck = stabilityPoolContract.clearGeniusDebt(localMiner, minerSettlementAmount, localMinerId, colAddr, _currentGeniusDay());
             uint principalSettled = _min(txPrincipalRewards, minerSettlementAmount);
             // NOTE: the old line might be resulted in underflow error, should compare them
             txPerformanceRewards = _max(0,  maxTxRewards - principalSettled);
+            txPrincipalRewards = minerSettlementAmount - doubleCheck;
             principalToRedistribute = 0;
             // uint rewardsToRedistribute = rewards - txPerformanceRewards; // underflow case
             rewardsToRedistribute = rewards - txPerformanceRewards;
 
+            if(localMiner.lemClaimDay > 0 ) {
+                uint256 toAdvMiners = rewardsToRedistribute *  PHI_PRECISION / PHI;
+                uint256 toOA = rewardsToRedistribute - toAdvMiners - (rewardsToRedistribute * PHI_NPOW_3 / PHI_PRECISION);
+                dailyPenalties += toAdvMiners;
+                calendar.decreaseBurnedSupply(toOA);
+                _mint(oaBeneficiary, toOA);
+            } else {
+                advLockedSupply -= localMiner.principal;
+            }
+
         } else {
-            txPerformanceRewards = _max(0, maxTxRewards - netPrincipal); //Removed underflow issue
-            principalToRedistribute = _max(0, netPrincipal - txPrincipalRewards);//Removed underflow issue
-            rewardsToRedistribute = _max(0, rewards - txPerformanceRewards);//Removed underflow issue
+            Miner memory localMiner = miner;
+            txPerformanceRewards = maxTxRewards > netPrincipal ? maxTxRewards - netPrincipal : 0; //Removed underflow issue
+            principalToRedistribute = netPrincipal > txPrincipalRewards ? netPrincipal - txPrincipalRewards : 0;//Removed underflow issue
+            rewardsToRedistribute = rewards > txPerformanceRewards ? rewards - txPerformanceRewards : 0;//Removed underflow issue
+
+            if(localMiner.lemClaimDay == 0) {
+                calendar.increaseBurnedSupply(localMiner.principal);
+                advLockedSupply -= localMiner.principal;
+            }
         }
-
-        redistribution(miner.policy, principalToRedistribute, rewardsToRedistribute);
-
-        _mint(msg.sender, txPrincipalRewards);
-        _mint(msg.sender, txPerformanceRewards);
-        emit ShutdownMiner(owner, minerId, msg.sender, txPrincipalRewards);
+        address localMinerAddress = owner;
+        uint256 localMinerId = minerId;
+        uint256 totalPenalties = principalToRedistribute + rewardsToRedistribute;
+        uint256 redistributedPenalties = totalPenalties * PHI_PRECISION / PHI;
+        dailyPenalties += redistributedPenalties;
+        uint256 toOA = totalPenalties - redistributedPenalties - (totalPenalties * PHI_NPOW_3 / PHI_PRECISION);
+        uint256 resurrection = toOA + txPrincipalRewards + txPerformanceRewards;
+        if(resurrection > 0) {
+            calendar.decreaseBurnedSupply(resurrection);
+        }
+        if(toOA > 0) {
+            _mint(oaBeneficiary, toOA);
+        }
+        if(resurrection > 0 || toOA > 0) {
+            _mint(msg.sender, txPrincipalRewards);
+            _mint(msg.sender, txPerformanceRewards);
+        }
+        emit ShutdownMiner(localMinerAddress, localMinerId, msg.sender, txPrincipalRewards);
     }
 
     function _manageShutdownMinerShares(
