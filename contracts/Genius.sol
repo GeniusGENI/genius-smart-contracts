@@ -766,8 +766,4 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
         require(msg.sender == minersAddress, "u");
         basicLockedSupply += _amount;
     }
-
-    function testMint(uint _amount) public {
-        _mint(msg.sender, _amount);
-    }
 }
