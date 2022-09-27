@@ -522,28 +522,6 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
         oaMintableBalance += bonusLostForever;
     }
 
-    /**
-     * @notice public facing - returns a users miners
-     */
-    function getGeniusMiners(address owner)
-        external
-        view
-        returns (Miner[] memory)
-    {
-        return minersContract.getMiners(owner);
-    }
-
-    /**
- * @notice public facing - returns a miner by index
-     */
-    function getGeniusMiner(address owner, uint256 index)
-        external
-        view
-        returns (Miner memory)
-    {
-        return minersContract.minerStore(owner, index);
-    }
-
     function releaseShares(address owner, uint256 minerId) public nonReentrant{
         /*
             Inspect the lucid chart spec carefully, and be sure to update the flow and implementation of the RED TEXT AREAS.
