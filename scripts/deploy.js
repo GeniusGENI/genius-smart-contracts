@@ -1,3 +1,5 @@
+// This is for the Ropsten testnet
+
 const hre = require("hardhat");
 
 async function main() {
