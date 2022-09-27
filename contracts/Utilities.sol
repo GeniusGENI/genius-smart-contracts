@@ -132,6 +132,8 @@ interface IGeniusCalendar {
     function minerTotalPps(uint256 startDay, uint256 lastServedDay, bool minerPolicy) external view returns(uint256);
 
     function setPenaltyContract(address _penaltyAddress) external;
+
+    function setMinersContract(address _miners) external;
 }
 
 interface IMiners {
@@ -190,10 +192,10 @@ contract Utilities {
     // use: https://www.unixtimestamp.com/
     //
     // TODO make constant for deployment
-    // Tue SEP 21 2022 00:00:00 UTC
+    // Tue SEP 27 2022 01:00:00 EST
 
     // @notice LAUNCH_TIMESTAMP must be initialized twice, once on calendar, and once on utilities
-    uint256 public LAUNCH_TIMESTAMP = 1663718400;
+    uint256 public LAUNCH_TIMESTAMP = 1664254800;
 
     // 10 ** 18
     uint256 internal constant SHARE_PRECISION = 1000000000000000000;
@@ -216,7 +218,7 @@ contract Utilities {
     // TODO DELETE FOR DEPLOYMENT
     // This will signal that we are in a special "BETA" mode.
     // @notice this needs to be defined twice, once on utilities and once on calendar
-    bool BETA_MODE = false;
+    bool BETA_MODE = true;
 
     /* ~ Variables ~ */
     //this is the mapping to store miner principals order of magnitudes and their population

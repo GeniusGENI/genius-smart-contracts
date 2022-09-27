@@ -129,7 +129,7 @@ contract StabilityPool {
     }
 
     // NOTE: REMOVE FOR PRODUCTION
-    bool BETA_MODE = false;
+    bool BETA_MODE = true;
 
     constructor(address genius, address _oaBeneficiary, address _oaGrantor) {
         geniusContractAddress = genius;
@@ -205,7 +205,7 @@ contract StabilityPool {
         
         // TODO REMOVE TEST LOGIC FOR PRODUCTION
         if(BETA_MODE) {
-            daysSinceLastIssue = (block.timestamp - col.lastIssuance) / 1 minutes;
+            daysSinceLastIssue = (block.timestamp - col.lastIssuance) / 4 minutes;
         } else {
             daysSinceLastIssue = (block.timestamp - col.lastIssuance) / 1 days;
         }

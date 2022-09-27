@@ -21,9 +21,8 @@ interface IGenius {
         address prevOwner,
         uint256 minerIndex,
         address newOwner,
-        uint256 sellerAmount,
-        uint256 oaAmount,
-        uint256 burnedAmount
+        uint256 sellerLiquidity,
+        uint256 oaAmount
     ) external;
 
     function handleAuctionPoolRemoval(address owner, uint256 index) external;
@@ -237,25 +236,19 @@ contract GeniusAuctionHouse is ReentrancyGuard{
         );
         require(miner.auctioned, "Not auctioned");
 
-        uint256 remainder = auction.highestBid - auction.firstBid;
+        uint256 rtd = auction.highestBid - auction.firstBid;
 
-        uint256 sellerBasis = remainder > miner.principal
-            ? miner.principal
-            : remainder;
-
-        uint256 sellerAmount = (sellerBasis * PHI_NPOW_2) / PHI_PRECISION;
-        uint256 excess = remainder - sellerAmount;
-        uint256 penaltyAmount = (excess * PHI_NPOW_3) / PHI_PRECISION;
-        uint256 burnedAmount = ((excess * PHI_NPOW_1) / PHI_PRECISION);
-        uint256 oaAmount = excess - (penaltyAmount + burnedAmount);
+        uint256 sellerLiquidity = (miner.principal < rtd ? miner.principal : rtd) * PHI_NPOW_2 / PHI_PRECISION;
+        uint256 excess = rtd - sellerLiquidity;
+        uint256 toAdvancedMiners = excess * PHI_NPOW_3 / PHI_PRECISION;
+        uint256 toOa = excess - (excess * PHI_NPOW_1 / PHI_PRECISION) - toAdvancedMiners;
 
         _geniusContract.handleMinerOwnershipTransfer(
             owner,
             auction.minerIndex,
             auction.highestBidder,
-            sellerAmount,
-            oaAmount,
-            burnedAmount
+            sellerLiquidity,
+            toOa
         );
 
         _auctionPool[auctionIndex] = _auctionPool[_auctionPool.length - 1];

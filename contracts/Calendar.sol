@@ -40,8 +40,8 @@ contract Calendar {
     // SUMMARY_REWARD = 10_000 geni
     uint256 internal constant SUMMARY_REWARD = 10000000000000;
     // @notice LAUNCH_TIMESTAMP must be initialized twice, once on calendar, and once on utilities
-    // Tue SEP 21 2022 00:00:00 UTC
-    uint256 public LAUNCH_TIMESTAMP = 1663718400;
+     // Tue SEP 27 2022 01:00:00 EST
+    uint256 public LAUNCH_TIMESTAMP = 1664254800;
     uint256 internal constant PHI = 1618033988749894848204586834;
     uint256 internal constant GENIUS_RATIO =  115251152511525115251152;
     uint256 internal constant PHI_PRECISION = 1000000000000000000000000000;
@@ -50,15 +50,15 @@ contract Calendar {
     uint256 internal constant MAX_SHARE_RATE = 2 ** SHARE_RATE_INT_SIZE - 1;
     // This will signal that we are in a special "BETA" mode.
     // @notice this needs to be defined twice, once on utilities and once on calendar
-    bool BETA_MODE = false;
+    bool BETA_MODE = true;
 
     // Addresses
     IGenius genius;
     address public geniusAddress;
-    
     IPenaltyCounter public penaltyContract;
     address public penaltyAddress;
     address auctionAddress;
+    address minersAddress;
 
     mapping(uint256 => GeniusDaySummaryStore) public geniusDaySummaryStore;
     mapping(uint256 => Genius10DaySummaryStore) public genius10DaySummaryStore;
@@ -101,6 +101,11 @@ contract Calendar {
         penaltyAddress = _penaltyAddress;
     }
 
+    function setMinersContract(address _miners) public {
+        require(msg.sender == geniusAddress, "u");
+        minersAddress = _miners;
+    }
+
     /**
      * @dev helper for the current day number since launch time
      * @return Current day number (zero-based)
@@ -111,7 +116,7 @@ contract Calendar {
 
     function _currentGeniusDay() internal view returns (uint256) {
         if (BETA_MODE) {
-            return (block.timestamp - LAUNCH_TIMESTAMP) / 1 minutes;
+            return (block.timestamp - LAUNCH_TIMESTAMP) / 4 minutes;
         } else {
             return (block.timestamp - LAUNCH_TIMESTAMP) / 1 days;
         }
@@ -241,7 +246,6 @@ contract Calendar {
     ) external {
         _summarize1000Days(_summarizeLimit, _summarizer);
     }
-
     /**
      *
      */
@@ -626,12 +630,12 @@ contract Calendar {
     }
 
     function incAdvSharesNext(uint256 _amount) public {
-        require(msg.sender == address(genius), "u");
+        require(msg.sender == minersAddress, "u");
         advSharesNext += _amount;
     }
 
     function incBasicSharesNext(uint256 _amount) public {
-        require(msg.sender == address(genius), "u");
+        require(msg.sender == minersAddress, "u");
         basicSharesNext += _amount;
     }
 
