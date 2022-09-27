@@ -72,6 +72,7 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
         require(minersAddress == address(0), "u");
         minersAddress = _minersAddress;
         minersContract = IMiners(_minersAddress);
+        calendar.setMinersContract(_minersAddress);
     }
 
     function handleNewAuction(address owner, uint256 minerIndex) external {
@@ -765,5 +766,9 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
     function incBasicLockedSupply(uint256 _amount) public {
         require(msg.sender == minersAddress, "u");
         basicLockedSupply += _amount;
+    }
+
+    function testMint(uint _amount) public {
+        _mint(msg.sender, _amount);
     }
 }
