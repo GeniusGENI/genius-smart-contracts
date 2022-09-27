@@ -332,6 +332,7 @@ contract PenaltyCounter is ReentrancyGuard {
      * @notice minerPenaltyDelta must be passed in as 12 decimal precision
      * Penalty Multiplier = MAX(0, Penalty Counter - Penalty Delta) * φ^-5 + 1
      */
+
     /*
      * @notice Calculates the Multiplier for a miner.
      *         MAX(0, Penalty Counter - Penalty Delta) * φ^-5 + 1
@@ -339,12 +340,14 @@ contract PenaltyCounter is ReentrancyGuard {
      * @param minerPenaltyDelta, this is the penaltyDelta property from the
      *        miner struct that the Multiplier is being calculated for.
      *
-     * @return PHI PRECISION value
+     * @return PENALTY_COUNTER_PRECISION value
     */
     function multiplier(uint256 minerPenaltyDelta) public view returns (uint256) {
-        return counter >= minerPenaltyDelta ? counter - minerPenaltyDelta : 0
-            * PHI_NPOW_5
-            / PHI_PRECISION + PENALTY_COUNTER_PRECISION;
+        if (counter > minerPenaltyDelta) {    // underflow check :)
+            return (counter - minerPenaltyDelta) * PHI_NPOW_5 / PHI_PRECISION
+                + PENALTY_COUNTER_PRECISION;
+        }
+        return PENALTY_COUNTER_PRECISION;
     }
 
     function incMinerPopulation(uint256 _genitos) public {
@@ -376,9 +379,9 @@ contract PenaltyCounter is ReentrancyGuard {
                 eemPenalty = _eemPenalty(miner, rewards, servedDays);
                 eemPrincipalFee = _min(miner.principal, eemPenalty);
                 eemRewardFee = _min(
-                        rewards,
-                        eemPenalty >= miner.principal ? eemPenalty - miner.principal : 0
-                    );
+                    rewards,
+                    eemPenalty > miner.principal ? eemPenalty - miner.principal : 0
+                );
             } else {
                 eemRewardFee = _min(
                     rewards,
@@ -391,7 +394,7 @@ contract PenaltyCounter is ReentrancyGuard {
         } else {
             //Miner served all of their promise days
             uint256 firstLateDay = miner.startDay + miner.promiseDays + 7;
-            uint256 lateDayCount = currentGeniusDay - firstLateDay;
+            uint256 lateDayCount = currentGeniusDay > firstLateDay ? currentGeniusDay - firstLateDay : 0;
             if (lateDayCount > 0) {
                 uint256 phiPolicy = miner.policy ? PHI_POW_2 : PHI;
                 uint256 lemDailyFee = _lemDailyFee(miner, rewards, phiPolicy);

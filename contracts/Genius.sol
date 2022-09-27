@@ -573,7 +573,7 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
         // Set the Miner LEM Claim Day to CGD
         minersContract.setMinerStoreLemClaimDay(owner, minerId, cgd);
 
-        //(Simple / Adv) Shares -= Miner Reward Shares
+        // Calculate Daily Late Fee
         uint256 ceil;
         if (miner.policy) {
             // Need to consider PHI precision
@@ -583,8 +583,10 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
             ceil = _ceiling(miner.principal * PHI / 7 / 100, PHI_PRECISION) / PHI_PRECISION;
         }
 
-        // Calculate Daily Late Fee
         // Calculate the LEM Release Reward
+
+        // lemReleaseReward = MIN(principal, lateDayCount * dailyLateFee)
+        // NOTE: dailyLateFee = MIN(principal, CEILING(calculation here))
         uint256 lemReleaseReward = _min(miner.principal, (cgd > promiseEndDay + 7 ? cgd - promiseEndDay - 7 : 0)
             * _min(miner.principal, ceil));
 
