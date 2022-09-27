@@ -714,6 +714,10 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
                 dailyPenalties += toAdvMiners;
                 calendar.decreaseBurnedSupply(toOa);
                 _mint(oaBeneficiary, toOa);
+
+                emit ShutdownMiner(localMinerAddress, localMinerId, msg.sender, txPrincipalRewards,
+                    txPerformanceRewards, toAdvMiners, toOa);
+                return;
             } else {
                 advLockedSupply -= localMiner.principal;
             }
@@ -729,6 +733,7 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
                 advLockedSupply -= localMiner.principal;
             }
         }
+
         address localMinerAddress = owner;
         uint256 localMinerId = minerId;
         uint256 totalPenalties = principalToRedistribute + rewardsToRedistribute;
@@ -736,17 +741,25 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
         dailyPenalties += redistributedPenalties;
         uint256 toOa = totalPenalties - redistributedPenalties - (totalPenalties * PHI_NPOW_3 / PHI_PRECISION);
         uint256 resurrection = toOa + txPrincipalRewards + txPerformanceRewards;
+
         if(resurrection > 0) {
             calendar.decreaseBurnedSupply(resurrection);
         }
+
         if(toOa > 0) {
             _mint(oaBeneficiary, toOa);
         }
-        if(resurrection > 0 || toOa > 0) {
+
+        if (txPrincipalRewards > 0) {
             _mint(msg.sender, txPrincipalRewards);
+        }
+
+        if (txPerformanceRewards > 0) {
             _mint(msg.sender, txPerformanceRewards);
         }
-        emit ShutdownMiner(localMinerAddress, localMinerId, msg.sender, txPrincipalRewards);
+
+        emit ShutdownMiner(localMinerAddress, localMinerId, msg.sender, txPrincipalRewards,
+            txPerformanceRewards, redistributedPenalties, toOa);
     }
 
     function _manageShutdownMinerShares(
@@ -770,10 +783,6 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
         emit MintSummaryReward(_to, _amount);
     }
 
-    // TODO: DAI, I believe the only contract now that will reset the daily
-    // penalties is still the 'calendar address'.  But am I right?  I do not
-    // know if I am right or wrong.  We do want to be able to make the Genius
-    // contract size smaller if possible...
     function resetDailyPenalties() external {
         require(msg.sender == calendarAddress, "u");
         dailyPenalties = 0;
