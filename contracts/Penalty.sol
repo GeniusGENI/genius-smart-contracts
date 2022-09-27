@@ -394,7 +394,7 @@ contract PenaltyCounter is ReentrancyGuard {
         } else {
             //Miner served all of their promise days
             uint256 firstLateDay = miner.startDay + miner.promiseDays + 7;
-            uint256 lateDayCount = currentGeniusDay >= firstLateDay ? currentGeniusDay - firstLateDay : 0;
+            uint256 lateDayCount = currentGeniusDay > firstLateDay ? currentGeniusDay - firstLateDay : 0;
             if (lateDayCount > 0) {
                 uint256 phiPolicy = miner.policy ? PHI_POW_2 : PHI;
                 uint256 lemDailyFee = _lemDailyFee(miner, rewards, phiPolicy);
