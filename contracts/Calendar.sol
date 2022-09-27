@@ -50,7 +50,7 @@ contract Calendar {
     uint256 internal constant MAX_SHARE_RATE = 2 ** SHARE_RATE_INT_SIZE - 1;
     // This will signal that we are in a special "BETA" mode.
     // @notice this needs to be defined twice, once on utilities and once on calendar
-    bool BETA_MODE = false;
+    bool BETA_MODE = true;
 
     // Addresses
     IGenius genius;
@@ -116,7 +116,7 @@ contract Calendar {
 
     function _currentGeniusDay() internal view returns (uint256) {
         if (BETA_MODE) {
-            return (block.timestamp - LAUNCH_TIMESTAMP) / 1 minutes;
+            return (block.timestamp - LAUNCH_TIMESTAMP) / 4 minutes;
         } else {
             return (block.timestamp - LAUNCH_TIMESTAMP) / 1 days;
         }
