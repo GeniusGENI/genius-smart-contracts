@@ -3,7 +3,7 @@
 // Genius (C) 2022. All Rights Reserved.
 
 pragma solidity ^0.8.4;
-
+import "@openzeppelin/contracts/security/ReentrancyGuard.sol";
 
 interface IMiner {
     struct Miner {
@@ -30,7 +30,7 @@ interface IGenius {
     function decAdvLockedSupply(uint256 _amount) external;
 }
 
-contract PenaltyCounter {
+contract PenaltyCounter is ReentrancyGuard {
 
     // For further information, these are also defined in Utilities.sol
     uint256 internal constant PHI = 1618033988749894848204586834;
@@ -342,10 +342,8 @@ contract PenaltyCounter {
      * @return PHI PRECISION value
     */
     function multiplier(uint256 minerPenaltyDelta) public view returns (uint256) {
-        return _max(
-            0,
-            counter - minerPenaltyDelta
-        ) * PHI_NPOW_5
+        return counter >= minerPenaltyDelta ? counter - minerPenaltyDelta : 0
+            * PHI_NPOW_5
             / PHI_PRECISION + PENALTY_COUNTER_PRECISION;
     }
 
@@ -359,7 +357,7 @@ contract PenaltyCounter {
 
     /** Reducing the size of Genius contract */
     function endMinerPenalties(IMiner.Miner calldata miner, uint256 servedDays,
-        uint256 currentGeniusDay, uint256 rewards) public
+        uint256 currentGeniusDay, uint256 rewards) public nonReentrant
         returns (
         uint256 eemRewardFee,
         uint256 eemPrincipalFee,
@@ -377,13 +375,10 @@ contract PenaltyCounter {
                 //EEM Penalty = MIN(Principal + Rewards, Penalty Multiplier * Promise Days / φ / Served Days * Rewards)
                 eemPenalty = _eemPenalty(miner, rewards, servedDays);
                 eemPrincipalFee = _min(miner.principal, eemPenalty);
-                eemRewardFee = _max(
-                    0,
-                    _min(
+                eemRewardFee = _min(
                         rewards,
-                        eemPenalty - miner.principal
-                    )
-                );
+                        eemPenalty >= miner.principal ? eemPenalty - miner.principal : 0
+                    );
             } else {
                 eemRewardFee = _min(
                     rewards,
@@ -462,13 +457,10 @@ contract PenaltyCounter {
                     PHI_PRECISION
                 ) / PHI_PRECISION
             );
-            lemClaimed = _max(
-                0,
-                _min(
+            lemClaimed = _min(
                     miner.principal,
-                    (miner.lemClaimDay - firstLateDay) * lemClaimDailyFee
-                )
-            );
+                    (miner.lemClaimDay >= firstLateDay ? miner.lemClaimDay - firstLateDay : 0) * lemClaimDailyFee
+                );
         } else {
             lemClaimed = 0;
         }
@@ -477,23 +469,21 @@ contract PenaltyCounter {
 
     function _lemPenalty(IMiner.Miner memory miner, uint256 rewards, uint256 lateDayCount,
         uint256 lemDailyFee, uint256 lemClaimed ) internal view returns(uint256 lemPenalty) {
-        return _max(
-            0,
+        return 
             _min(
                 miner.principal + rewards,
                 lateDayCount * lemDailyFee
-            ) - lemClaimed
-        );
+            ) > lemClaimed ? _min(
+                miner.principal + rewards,
+                lateDayCount * lemDailyFee
+            ) - lemClaimed : 0;
     }
 
     function _lemRewardFee(IMiner.Miner memory miner, uint256 rewards, uint256 lemPenalty,
         uint256 lemClaimed) internal view returns(uint256 lemRewardFee) {
-        return  _max(
-            0,
-            _min(
+        return _min(
                 rewards,
-                lemClaimed + lemPenalty - miner.principal
-            )
-        );
+                lemClaimed + lemPenalty > miner.principal ? lemClaimed + lemPenalty - miner.principal : 0
+            );
     }
 }

@@ -225,7 +225,8 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
                     phi_0_1 * penaltyMultiplier * PHI_PRECISION / PHI_POW_35 / PENALTY_COUNTER_PRECISION
                 );
                 uint256 blackoutPeriod = _max(phi_0_1, min);
-                uint256 blackoutDays = _max(0, miner.promiseDays * blackoutPeriod / PHI_PRECISION - 1);
+                uint256 blackoutDays = miner.promiseDays * blackoutPeriod / PHI_PRECISION - 1 > 0
+                    ? miner.promiseDays * blackoutPeriod / PHI_PRECISION - 1 : 0;
 
                 require(
                     servedDays == miner.promiseDays ||
@@ -343,8 +344,10 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
         uint256 rewards,
         bool benevolence
     ) internal {
-        uint256 netPrincipalPayout = miner.principal - _max(eemPrincipalFee, lemPrincipalFee);
-        uint256 netRewardsPayout = rewards - _max(eemRewardFee, lemRewardFee);
+        uint256 netPrincipalPayout = miner.principal > _max(eemPrincipalFee, lemPrincipalFee)
+            ? miner.principal - _max(eemPrincipalFee, lemPrincipalFee) : 0;
+        uint256 netRewardsPayout = rewards > _max(eemRewardFee, lemRewardFee)
+            ? rewards - _max(eemRewardFee, lemRewardFee) : 0;
 
         if (miner.policy) {
             if (netPrincipalPayout > 0) {
@@ -410,10 +413,10 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
             Miner memory localMiner = miner;
             uint256 localCurrentGeniusDay = currentGeniusDay;
 
-            uint256 availablePrincipal = localMiner.principal - lemPrincipalFee;
+            uint256 availablePrincipal = localMiner.principal > lemPrincipalFee ? localMiner.principal - lemPrincipalFee : 0;
             uint256 minerSettlementAmount = stabilityPoolContract.clearGeniusDebt(localMiner, availablePrincipal, localMinerIndex, localOwner, localCurrentGeniusDay);
-            uint256 netPrincipalPayout = availablePrincipal - minerSettlementAmount;
-            uint256 netRewardsPayout = localRewards - lemRewardFee;
+            uint256 netPrincipalPayout = availablePrincipal > minerSettlementAmount ? availablePrincipal - minerSettlementAmount : 0;
+            uint256 netRewardsPayout = localRewards > lemRewardFee ? localRewards - lemRewardFee : 0;
             _manageCollateralMinerPayouts(localOwner, netPrincipalPayout, netRewardsPayout, localBenevolence);
 
         } else {
@@ -440,9 +443,8 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
         address owner,
         uint256 minerIndex,
         bool benevolence
-    ) public {
+    ) public nonReentrant {
         Miner memory miner = minersContract.minerStore(owner, minerIndex);
-
         uint256 currentGeniusDay = _currentGeniusDay();
         uint256 servedDays = (
             currentGeniusDay < (miner.startDay + miner.promiseDays)
@@ -670,10 +672,11 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
             } else {
                 lemClaimDailyFee = _min(miner.principal, _ceiling(miner.principal * PHI_POW_2 / 7 / 100,  PHI_PRECISION) / PHI_PRECISION);
             }
-            lemClaimed = _max(0, _min(miner.principal, (miner.lemClaimDay - firstLateDay) * lemClaimDailyFee));
+            lemClaimed = _min(miner.principal,
+                (miner.lemClaimDay > firstLateDay ? miner.lemClaimDay - firstLateDay : 0) * lemClaimDailyFee);
         }
 
-        uint netPrincipal = _max(0, miner.principal - lemClaimed);
+        uint netPrincipal = miner.principal > lemClaimed ? miner.principal - lemClaimed : 0;
         uint rewards = GENIUS_PRECISION * miner.rewardShares *
             calendar.minerTotalPps(miner.startDay, miner.startDay + miner.promiseDays - 1, miner.policy)
             / (SHARE_PRECISION * SHARE_PRECISION);
@@ -699,11 +702,11 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
             uint256 minerSettlementAmount = stabilityPoolContract.genitosRequiredToClear(colAddr, txPrincipalRewards);
             uint256 doubleCheck = stabilityPoolContract.clearGeniusDebt(localMiner, minerSettlementAmount, localMinerId, colAddr, _currentGeniusDay());
             uint principalSettled = _min(txPrincipalRewards, minerSettlementAmount);
-            // NOTE: the old line might be resulted in underflow error, should compare them
+
             txPerformanceRewards = maxTxRewards > principalSettled ? maxTxRewards - principalSettled : 0;
             txPrincipalRewards = minerSettlementAmount - doubleCheck;
             principalToRedistribute = 0;
-            rewardsToRedistribute = rewards - txPerformanceRewards;
+            rewardsToRedistribute = rewards > txPerformanceRewards ? rewards - txPerformanceRewards : 0;
 
             if (localMiner.lemClaimDay > 0) {
                 uint256 toAdvMiners = rewardsToRedistribute *  PHI_PRECISION / PHI;
@@ -721,9 +724,9 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
 
         } else {
             Miner memory localMiner = miner;
-            txPerformanceRewards = maxTxRewards > netPrincipal ? maxTxRewards - netPrincipal : 0; //Removed underflow issue
-            principalToRedistribute = netPrincipal > txPrincipalRewards ? netPrincipal - txPrincipalRewards : 0;//Removed underflow issue
-            rewardsToRedistribute = rewards > txPerformanceRewards ? rewards - txPerformanceRewards : 0;//Removed underflow issue
+            txPerformanceRewards = maxTxRewards > netPrincipal ? maxTxRewards - netPrincipal : 0;
+            principalToRedistribute = netPrincipal > txPrincipalRewards ? netPrincipal - txPrincipalRewards : 0;
+            rewardsToRedistribute = rewards > txPerformanceRewards ? rewards - txPerformanceRewards : 0;
 
             if(localMiner.lemClaimDay == 0) {
                 calendar.increaseBurnedSupply(localMiner.principal);
@@ -739,11 +742,11 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
         uint256 toOa = totalPenalties - redistributedPenalties - (totalPenalties * PHI_NPOW_3 / PHI_PRECISION);
         uint256 resurrection = toOa + txPrincipalRewards + txPerformanceRewards;
 
-        if(resurrection > 0) {
+        if (resurrection > 0) {
             calendar.decreaseBurnedSupply(resurrection);
         }
 
-        if(toOa > 0) {
+        if (toOa > 0) {
             _mint(oaBeneficiary, toOa);
         }
 
