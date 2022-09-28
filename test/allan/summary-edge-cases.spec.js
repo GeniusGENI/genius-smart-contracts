@@ -8,47 +8,74 @@ const formatGenius = (amount) => {
   return Number(ethers.utils.formatUnits(amount, 9));
 };
 
-describe("genius.sol - summary edge cases & gas checks", async () => {
-  describe("summary edge cases", function () {
-    let result;
-    let mockResult;
-    let tree;
-    let mockTree;
-    let deployer;
-    let genius;
-    let geniusMock;
-    let alice;
-    let bob;
-    let origin;
-    let legacyGenius;
-    let originPrivileged;
-    let sally;
+describe("Calendar.sol - sumary tests", async () => {
+    describe("calednar ", function () {
+        let deployer;
+        let genius;
+        let alice;
+        let bob;
+        let origin;
+        let legacyGenius;
+        let originPrivileged;
+        let sally;
+        let geniusCalendar;
+        let stability;
+        let token;
+        let auction;
+        let penalty;
+        let miners;
+        let mock;
+        let initRate = '1400000000000000';
 
-    it("deploys contracts", async () => {
-      [deployer, alice, origin, originPrivileged, legacyGenius, bob, sally] =
-        await ethers.getSigners();
-      // deploy token contract
+        it("deploys contracts", async () => {
+        [deployer, alice, origin, originPrivileged, legacyGenius, bob, sally] =
+            await ethers.getSigners();
+        // deploy token contract
 
-      genius = await (
-        await ethers.getContractFactory("Genius")
-      ).deploy(originPrivileged.address, origin.address, legacyGenius.address);
+        genius = await (
+            await ethers.getContractFactory("Genius")
+        ).deploy(originPrivileged.address, origin.address);
+        
+        auction = await (
+            await ethers.getContractFactory("GeniusAuctionHouse")
+        ).deploy(genius.address);
+       
+        geniusCalendar = await (
+            await ethers.getContractFactory("Calendar")
+        ).deploy(genius.address, auction.address);
+        
+        stability = await (
+            await ethers.getContractFactory("StabilityPool")
+        ).deploy(genius.address, originPrivileged.address, originPrivileged.address);
 
-      await ethers.provider.send("evm_increaseTime", [86400]);
-      await ethers.provider.send("evm_mine");
-      await genius.connect(alice)._summarizeGeniusDay();
-    });
+        penalty = await (
+            await ethers.getContractFactory("PenaltyCounter")
+        ).deploy(genius.address, geniusCalendar.address);
+        
+        mock = await (
+            await ethers.getContractFactory("ERC")
+        ).deploy();
 
-    it("does 1000 day summary on day 1001", async () => {
-      for (i = 0; i < 1000; i++) {
-        await ethers.provider.send("evm_increaseTime", [86400]);
-        await ethers.provider.send("evm_mine");
-        await genius.connect(alice)._summarizeGeniusDay();
-      }
-      let geniusDay = await genius.getCurrentGeniusDay();
-      console.log("currentGeniusDay after 10 days: ", geniusDay);
+        miners = await (
+            await ethers.getContractFactory("Miners")
+        ).deploy(genius.address, penalty.address, geniusCalendar.address, stability.address, mock.address);
 
-      let summary = await genius.get1000DaySummary(0);
-      console.log("1000 period 0: ", summary);
-    });
+        token = await(
+            await ethers.getContractFactory("ERC")
+        ).deploy();
+
+        await auction.setCalendarContract(geniusCalendar.address);
+
+        await genius.setAuctionContract(auction.address);
+
+        await genius.setStabilityPoolAddress(stability.address);
+
+        await genius.setCalendarContract(geniusCalendar.address);
+
+        await genius.setMinersContract(miners.address);
+
+        await genius.setPenaltyContract(penalty.address);
+
+        });
   });
 });

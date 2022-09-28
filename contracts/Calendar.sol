@@ -63,7 +63,6 @@ contract Calendar {
     IMiners public minersContract;
     address public minersAddress;
     address auctionAddress;
-    address minersAddress;
 
     mapping(uint256 => GeniusDaySummaryStore) public geniusDaySummaryStore;
     mapping(uint256 => Genius10DaySummaryStore) public genius10DaySummaryStore;

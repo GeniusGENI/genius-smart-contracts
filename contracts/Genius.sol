@@ -696,8 +696,12 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
                 calendar.decreaseBurnedSupply(toOa);
                 _mint(oaBeneficiary, toOa);
 
-                emit ShutdownMiner(localMinerAddress, localMinerId, msg.sender, txPrincipalRewards,
-                    txPerformanceRewards, toAdvMiners, toOa);
+                uint256 localTpr = txPrincipalRewards;
+                uint256 localTxpr = txPerformanceRewards;
+                uint256 localToAdv = toAdvMiners;
+                uint256 localToOa = toOa;
+                emit ShutdownMiner(localMinerAddress, localMinerId, msg.sender, localTpr,
+                    localTxpr, localToAdv, localToOa);
                 return;
             } else {
                 advLockedSupply -= localMiner.principal;
