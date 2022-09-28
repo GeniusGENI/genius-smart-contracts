@@ -465,42 +465,6 @@ contract Calendar {
         current1000DayPeriod += iterCount;
     }
 
-    function getDaySummary(uint256 localGeniusDay)
-        public
-        view
-        returns (GeniusDaySummaryStore memory summary)
-    {
-        //TODO does the UI still need this?
-        summary = geniusDaySummaryStore[localGeniusDay];
-    }
-
-    function get10DaySummary(uint256 period)
-        public
-        view
-        returns (Genius10DaySummaryStore memory summary)
-    {
-        //TODO does the UI still need this?
-        summary = genius10DaySummaryStore[period];
-    }
-
-    function get100DaySummary(uint256 period)
-        public
-        view
-        returns (Genius100DaySummaryStore memory summary)
-    {
-        //TODO does the UI still need this?
-        summary = genius100DaySummaryStore[period];
-    }
-
-    function get1000DaySummary(uint256 period)
-        public
-        view
-        returns (Genius1000DaySummaryStore memory summary)
-    {
-        //TODO does the UI still need this?
-        summary = genius1000DaySummaryStore[period];
-    }
-
     function geniusSummarySnapshot(uint256 startIndex, uint256 endIndex)
         external
         view
