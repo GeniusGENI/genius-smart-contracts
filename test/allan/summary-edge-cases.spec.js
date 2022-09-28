@@ -77,5 +77,7 @@ describe("Calendar.sol - sumary tests", async () => {
         await genius.setPenaltyContract(penalty.address);
 
         });
+
+        
   });
 });
