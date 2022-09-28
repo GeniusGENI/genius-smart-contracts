@@ -38,7 +38,7 @@ async function main() {
   await genius.setPenaltyContract(Penalty.address);
   await genius.setMinersContract(Miners.address);
 
-  await StabilityPool.beginCollateral('0x2937496568cdDa2107Ce09811FF2356a152A7C96', 1400000000000000);
+  await StabilityPool.beginCollateral('0x85630083e5284c4F33700cD2699038B35607beB0', 1400000000000000);
   await StabilityPool.beginCollateral('0x8516Fc284AEEaa0374E66037BD2309349FF728eA', 1400000000000000);
   await StabilityPool.beginCollateral('0xae13d989daC2f0dEbFf460aC112a837C89BAa7cd', 5392880000000000);
   
