@@ -71,6 +71,8 @@ interface IStabilityPool {
 
     function setPenaltyContract(address penaltyContract) external;
 
+    function setMinersContract(address minersContract) external;
+
     function newMinerCollateralToken(address owner, address token, uint256 minerIndex) external;
 
 }

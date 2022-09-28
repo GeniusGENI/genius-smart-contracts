@@ -26,7 +26,7 @@ interface IPenalty {
     function getCounterDelta(uint256 principal) external returns (uint256);
 }
 
-interface IMiner {
+interface IMiners {
     struct Miner {
         uint256 principal; // in genitos (10^9)
         uint256 promiseDays;
@@ -39,6 +39,13 @@ interface IMiner {
         bool policy;
         bool auctioned;
     }
+
+    function mintDebtMiner(address owner,
+        uint256 principal,
+        uint256 promiseDays,
+        uint256 issueRate,
+        address collateralToken
+    ) external;
 }
 
 contract StabilityPool {
@@ -46,8 +53,10 @@ contract StabilityPool {
 
     // NOTE: genius contract interface
     IGenius immutable geniContract;
+    IMiners minersContract;
     IPenalty penaltyContract;
     address public immutable geniusContractAddress;
+    address public minersContractAddress;
 
     // NOTE: same oa grantor as the genius contract
     address public oaBeneficiary;
@@ -134,6 +143,12 @@ contract StabilityPool {
         geniContract = IGenius(genius);
         oaBeneficiary = _oaBeneficiary;
         oaGrantor = _oaGrantor;
+    }
+
+    function setMinersContract(address _mcAddress) external {
+        require(msg.sender == geniusContractAddress, "u");
+        minersContract = IMiners(_mcAddress);
+        minersContractAddress = _mcAddress;
     }
 
     function setPenaltyContract(address _pcAddress) external {
@@ -280,14 +295,14 @@ contract StabilityPool {
         col.issuedGenitos += newIssuedGenitos;
         col.lastIssuance = block.timestamp;
 
-        geniContract.mintDebtMiner(msg.sender, newIssuedGenitos, promiseDays, rate, collateralToken);
+        minersContract.mintDebtMiner(msg.sender, newIssuedGenitos, promiseDays, rate, collateralToken);
         IERC20(collateralToken).safeTransferFrom(msg.sender, address(this), collateralAmount);
         // TODO: does UI need this? else remove
         return newIssuedGenitos;
     }
 
     function newMinerCollateralToken(address owner, address token, uint256 minerIndex) external {
-        require(msg.sender == geniusContractAddress, "u");
+        require(msg.sender == minersContractAddress, "u");
 
         minerCollateralToken[owner][minerIndex] = token;
     }
@@ -347,7 +362,7 @@ contract StabilityPool {
     // Note: this functionality can only happen when an Advanced Genius Miner is ended.
     // Note: this function assumes the owner is calling from end miner or shutdown miner
     function clearGeniusDebt(
-        IMiner.Miner calldata miner,
+        IMiners.Miner calldata miner,
         uint256 maxSettlementGenitos,
         address minerOwner,
         uint256 minerIndex,
