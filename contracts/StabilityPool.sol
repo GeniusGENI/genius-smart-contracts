@@ -56,6 +56,7 @@ contract StabilityPool {
     IMiners minersContract;
     IPenalty penaltyContract;
     address public immutable geniusContractAddress;
+    address public minersContractAddress;
 
     // NOTE: same oa grantor as the genius contract
     address public oaBeneficiary;
@@ -147,6 +148,7 @@ contract StabilityPool {
     function setMinersContract(address _mcAddress) external {
         require(msg.sender == geniusContractAddress, "u");
         minersContract = IMiners(_mcAddress);
+        minersContractAddress = _mcAddress;
     }
 
     function setPenaltyContract(address _pcAddress) external {
@@ -300,7 +302,7 @@ contract StabilityPool {
     }
 
     function newMinerCollateralToken(address owner, address token, uint256 minerIndex) external {
-        require(msg.sender == address(minersContract), "u");
+        require(msg.sender == minersContractAddress, "u");
 
         minerCollateralToken[owner][minerIndex] = token;
     }
