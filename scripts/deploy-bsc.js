@@ -34,7 +34,6 @@ async function main() {
 
   await genius.setStabilityPoolAddress(StabilityPool.address);
   await genius.setAuctionContract(AuctionHouse.address);
-  await genius.setCalendarContract(Calendar.address);
   await genius.setPenaltyContract(Penalty.address);
   await genius.setMinersContract(Miners.address);
 
