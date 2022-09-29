@@ -54,6 +54,7 @@ interface IPenaltyCounter {
 
 interface IMiners {
     function minerStore(address owner, uint256 minerIndex) external view returns(IMiner.Miner memory miner);
+    function setMinerStoreAuctioned(address owner, uint256 minerIndex, bool auctioned) external;
 }
 
 contract GeniusAuctionHouse is ReentrancyGuard{
@@ -126,6 +127,7 @@ contract GeniusAuctionHouse is ReentrancyGuard{
     }
 
     function setCalendarContract(address _calendar) external {
+        require(msg.sender == _geniusAddress, "u");
         require(calendar == address(0), "u");
         calendar = _calendar;
     }
@@ -182,7 +184,7 @@ contract GeniusAuctionHouse is ReentrancyGuard{
         _auctionUserStore[msg.sender].push(_auctionPool.length - 1);
 
         // set miner auction bool to true
-        _geniusContract.handleNewAuction(msg.sender, minerIndex);
+        _minersContract.setMinerStoreAuctioned(msg.sender, minerIndex, true);
         emit AuctionStarted(msg.sender, minerIndex);
     }
 
