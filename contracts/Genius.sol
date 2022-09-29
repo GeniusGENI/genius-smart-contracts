@@ -57,6 +57,7 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
         require(calendarAddress == address(0), "u");
         calendarAddress = _calendar;
         calendar = IGeniusCalendar(_calendar);
+        auctionHouse.setCalendarContract(_calendar);
     }
 
     function setPenaltyContract(address _pcAddress) external {
