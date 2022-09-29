@@ -124,7 +124,7 @@ contract PenaltyCounter is ReentrancyGuard {
      */
     // TODO: implement the above comment
     function _redistribution(bool minerPolicy, uint256 principalPenalties, uint256 rewardPenalties) internal 
-            returns(uint256 oaReceival, uint256 redistributedPenalties){
+            returns(uint256 oaReceivingAmount, uint256 redistributedPenalties){
         if (minerPolicy) {
             IGenius(geniusAddress).decAdvLockedSupply(principalPenalties);
         } else {
@@ -133,13 +133,13 @@ contract PenaltyCounter is ReentrancyGuard {
         ICalendar(calendarAddress).increaseBurnedSupply(principalPenalties);
         uint256 totalPenalties = principalPenalties + rewardPenalties;
         redistributedPenalties = totalPenalties * PHI_PRECISION / PHI;
-        oaReceival = totalPenalties - redistributedPenalties 
+        oaReceivingAmount = totalPenalties - redistributedPenalties
             - totalPenalties * PHI_NPOW_3 / PHI_PRECISION;
-        ICalendar(calendarAddress).decreaseBurnedSupply(oaReceival);
+        ICalendar(calendarAddress).decreaseBurnedSupply(oaReceivingAmount);
     }
 
     function redistribution(bool minerPolicy, uint256 principalPenalties, uint256 rewardPenalties) external 
-            returns(uint256 oaReceival, uint256 redistributedPenalties){
+            returns(uint256 oaReceivingAmount, uint256 redistributedPenalties){
         require(msg.sender == geniusAddress, "u");
         return _redistribution(minerPolicy, principalPenalties, rewardPenalties);
     }

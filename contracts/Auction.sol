@@ -307,7 +307,7 @@ contract GeniusAuctionHouse is ReentrancyGuard{
         return userAuctions;
     }
 
-    // TODO discuss: should we also remove from user's auctions, or have this be a seperate function for gas savings?
+    // TODO discuss: should we also remove from user's auctions, or have this be a separate function for gas savings?
     function cancelAuction(address owner, uint256 minerIndex) external nonReentrant{
         require(msg.sender == owner || msg.sender == _geniusAddress, "u");
 

@@ -8,7 +8,7 @@ interface IPenaltyCounter {
     function multiplier(uint256 penaltyDelta) external view returns (uint256);
     function increasePenaltyCounter(uint256 principal) external;
     function redistribution(bool minerPolicy, uint256 principalPenalties, uint256 rewardPenalties) external
-        returns (uint256 oaReceival, uint256 redistributedPenalties);
+        returns (uint256 oaReceivingAmount, uint256 redistributedPenalties);
     function decMinerPopulation(uint256 genitos) external;
     function incMinerPopulation(uint256 genitos) external;
     function getMaxOrder() external view returns (uint256 maxOrder);
@@ -194,7 +194,7 @@ contract Utilities {
 
     uint8 internal constant GENIUS_DECIMALS = 9;
 
-    // TODO: LAUNCH TIMESTAMP HAS TO BE UDPATED FOR MAINNET DEPLOYMENT
+    // TODO: LAUNCH TIMESTAMP HAS TO BE UPDATED FOR MAINNET DEPLOYMENT
     // use: https://www.unixtimestamp.com/
     //
     // TODO make constant for deployment
