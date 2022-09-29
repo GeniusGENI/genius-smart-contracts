@@ -30,7 +30,7 @@ async function main() {
   
   let Miners = await hre.ethers.getContractFactory("Miners");
   Miners = await Miners.deploy(genius.address, Penalty.address, 
-    Calendar.address, StabilityPool.address, '0xAAC1abdb4fB7a91a0e2E036dFacC45F708ed6a39');
+    Calendar.address, StabilityPool.address, AuctionHouse.address, '0xAAC1abdb4fB7a91a0e2E036dFacC45F708ed6a39');
   
   await genius.setStabilityPoolAddress(StabilityPool.address);
   await genius.setAuctionContract(AuctionHouse.address);

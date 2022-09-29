@@ -91,7 +91,7 @@ contract Miners {
     IPenaltyCounter public penaltyContract;
     address public calendarAddress;
     ICalendar public calendarContract;
-
+    address public auctionAddress;
     address public stabilityPoolAddress;
     IStabilityPool public stabilityPoolContract;
 
@@ -110,7 +110,7 @@ contract Miners {
         });
 
     constructor(address _geniAddress, address _penaltyAddress, address _calendarAddress,
-        address _stabilityPoolAddress, address _legacyGeni) {
+        address _stabilityPoolAddress, address _auctionAddress, address _legacyGeni) {
         require(_geniAddress != address(0), "u");
         require(_penaltyAddress != address(0) && _calendarAddress != address(0) 
                 && _stabilityPoolAddress != address(0) && _legacyGeni != address(0), "u");
@@ -124,6 +124,8 @@ contract Miners {
 
         stabilityPoolAddress = _stabilityPoolAddress;
         stabilityPoolContract = IStabilityPool(_stabilityPoolAddress);
+
+        auctionAddress = _auctionAddress;
 
         legacyGeni = IERC20(_legacyGeni);
     }
@@ -393,7 +395,7 @@ contract Miners {
     }
 
     function setMinerStoreAuctioned(address owner, uint256 minerIndex, bool auctioned) public {
-        require(msg.sender == geniAddress, "u");
+        require(msg.sender == geniAddress || msg.sender == auctionAddress, "u");
         _minerStore[owner][minerIndex].auctioned = auctioned;
     }
 

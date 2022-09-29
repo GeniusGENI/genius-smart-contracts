@@ -58,7 +58,7 @@ describe("auction.sol - auction tests", async () => {
 
         miners = await (
             await ethers.getContractFactory("Miners")
-        ).deploy(genius.address, penalty.address, geniusCalendar.address, stability.address, mock.address);
+        ).deploy(genius.address, penalty.address, geniusCalendar.address, stability.address, auction.address, mock.address);
 
         token = await(
             await ethers.getContractFactory("ERC")
