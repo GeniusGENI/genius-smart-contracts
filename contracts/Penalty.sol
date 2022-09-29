@@ -139,7 +139,7 @@ contract PenaltyCounter is ReentrancyGuard {
     }
 
     function redistribution(bool minerPolicy, uint256 principalPenalties, uint256 rewardPenalties) external 
-            returns(uint256 oaReceival, uint256 redistributedPenalties){
+            returns(uint256 oaReceivingAmount, uint256 redistributedPenalties){
         require(msg.sender == geniusAddress, "u");
         return _redistribution(minerPolicy, principalPenalties, rewardPenalties);
     }
