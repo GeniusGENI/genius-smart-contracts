@@ -39,24 +39,29 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
      * @notice auction house must be set before auction functions are operable
      */
     function setAuctionContract(address _auction) external {
+        require(msg.sender == oaGrantor, "u");
         require(auctionAddress == address(0), "u");
         auctionAddress = _auction;
         auctionHouse = IGeniusAuction(_auction);
     }
 
     function setStabilityPoolAddress(address _stabilityPool) external {
+        require(msg.sender == oaGrantor, "u");
         require(stabilityPoolAddress == address(0), "u");
         stabilityPoolAddress = _stabilityPool;
         stabilityPoolContract = IStabilityPool(stabilityPoolAddress);
     }
 
     function setCalendarContract(address _calendar) external {
+        require(msg.sender == oaGrantor, "u");
         require(calendarAddress == address(0), "u");
         calendarAddress = _calendar;
         calendar = IGeniusCalendar(_calendar);
+        auctionHouse.setCalendarContract(_calendar);
     }
 
     function setPenaltyContract(address _pcAddress) external {
+        require(msg.sender == oaGrantor, "u");
         require(penaltyAddress == address(0), "u");
         require(calendarAddress != address(0), "1");
         require(stabilityPoolAddress != address(0), "2");
@@ -69,6 +74,7 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
     }
 
     function setMinersContract(address _minersAddress) external {
+        require(msg.sender == oaGrantor, "u");
         require(minersAddress == address(0), "u");
         minersAddress = _minersAddress;
         minersContract = IMiners(_minersAddress);
@@ -77,9 +83,6 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
         stabilityPoolContract.setMinersContract(_minersAddress);
     }
 
-    function handleNewAuction(address owner, uint256 minerIndex) external {
-        minersContract.setMinerStoreAuctioned(owner, minerIndex, true);
-    }
 
     function handleAuctionOutBid(address owner, uint256 amount) external {
         require(msg.sender == auctionAddress, "u");
@@ -502,17 +505,17 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
         uint256 min;
 
         if (!policy) {
-            uint256 ciel = (principal * PHI * 100) / (7 * PHI_PRECISION);
-            ciel =
-                ((ciel + GENIUS_PRECISION) - GENIUS_PRECISION) *
+            uint256 ceil = (principal * PHI * 100) / (7 * PHI_PRECISION);
+            ceil =
+                ((ceil + GENIUS_PRECISION) - GENIUS_PRECISION) *
                 GENIUS_PRECISION;
-            min = ciel > principal ? principal : ciel;
+            min = ceil > principal ? principal : ceil;
         } else {
-            uint256 ciel = (principal * PHI_POW_2 * 100) / (7 * PHI_PRECISION);
-            ciel =
-                ((ciel + GENIUS_PRECISION) - GENIUS_PRECISION) *
+            uint256 ceil = (principal * PHI_POW_2 * 100) / (7 * PHI_PRECISION);
+            ceil =
+                ((ceil + GENIUS_PRECISION) - GENIUS_PRECISION) *
                 GENIUS_PRECISION;
-            min = ciel > principal ? principal : ciel;
+            min = ceil > principal ? principal : ceil;
         }
         return (penalties / 1000) - (lateDays * min);
     }
@@ -775,10 +778,10 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
     }
 
     function redistribution(bool minerPolicy, uint256 principalPenalties, uint256 rewardPenalties) internal {
-        (uint256 oaReceival, uint256 redistributedPenalties) =
+        (uint256 oaReceivingAmount, uint256 redistributedPenalties) =
             penaltyContract.redistribution(minerPolicy, principalPenalties, rewardPenalties);
         dailyPenalties += redistributedPenalties;
-        _mint(oaBeneficiary, oaReceival);
+        _mint(oaBeneficiary, oaReceivingAmount);
     }
 
     function decAdvLockedSupply(uint256 _amount) public {
