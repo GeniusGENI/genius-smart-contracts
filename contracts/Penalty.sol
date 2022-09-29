@@ -123,8 +123,8 @@ contract PenaltyCounter is ReentrancyGuard {
      * 2: the OA Beneficiary needs to receive the _mint() of the Genius tokens
      */
     // TODO: implement the above comment
-    function redistribution(bool minerPolicy, uint256 principalPenalties, uint256 rewardPenalties) public 
-            returns(uint256 oaReceival, uint256 redistributedPenalties){
+    function redistribution(bool minerPolicy, uint256 principalPenalties, uint256 rewardPenalties) public
+            returns(uint256 oaReceivingAmount, uint256 redistributedPenalties){
         if (minerPolicy) {
             IGenius(geniusAddress).decAdvLockedSupply(principalPenalties);
         } else {
@@ -133,9 +133,9 @@ contract PenaltyCounter is ReentrancyGuard {
         ICalendar(calendarAddress).increaseBurnedSupply(principalPenalties);
         uint256 totalPenalties = principalPenalties + rewardPenalties;
         redistributedPenalties = totalPenalties * PHI_PRECISION / PHI;
-        oaReceival = totalPenalties - redistributedPenalties 
+        oaReceivingAmount = totalPenalties - redistributedPenalties
             - totalPenalties * PHI_NPOW_3 / PHI_PRECISION;
-        ICalendar(calendarAddress).decreaseBurnedSupply(oaReceival);
+        ICalendar(calendarAddress).decreaseBurnedSupply(oaReceivingAmount);
     }
 
     function minerPercentile(uint256 _principal) external view returns (uint256) {
