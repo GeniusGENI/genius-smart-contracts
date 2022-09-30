@@ -3,16 +3,17 @@
 // Genius (C) 2022. All Rights Reserved.
 pragma solidity ^0.8.4;
 import "@openzeppelin/contracts/token/ERC20/ERC20.sol";
+import "@openzeppelin/contracts/token/ERC20/extensions/draft-ERC20Permit.sol";
 import "@openzeppelin/contracts/security/ReentrancyGuard.sol";
 import "@openzeppelin/contracts/utils/cryptography/MerkleProof.sol";
 import "./Utilities.sol";
 
 
-contract Genius is ERC20, Utilities, ReentrancyGuard {
+contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
     constructor(
         address _oaGrantor,
         address _oaBeneficiary
-    ) ERC20("Genius", "GENI") {
+    ) ERC20("Genius", "GENI") ERC20Permit("Genius") {
         oaGrantor = _oaGrantor;
         oaBeneficiary = _oaBeneficiary;
         _mint(address(this), 240000000000000000000);
