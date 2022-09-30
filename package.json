@@ -8,7 +8,8 @@
     "test": "npx hardhat test test/dai/* --parallel",
     "format": "prettier --write 'contracts/**/*.sol' && prettier --write 'test/*/*' && prettier --write 'utils/*'",
     "size": "yarn hardhat size-contracts",
-    "deploy-testnet-ropsten": "yarn hardhat run scripts/deploy.js --network ropsten",
+    "deploy-localhost": "yarn hardhat run scripts/deploy-localhost.js --network localhost",
+    "deploy-testnet-ropsten": "yarn hardhat run scripts/deploy-ropsten.js --network ropsten",
     "deploy-testnet-bsc": "yarn hardhat run scripts/deploy-bsc.js --network tbsc",
     "deploy-testnet-pulsechain": "yarn hardhat run scripts/deploy-tpls.js --network tpls",
     "deploy-testnet-goerli": "yarn hardhat run scripts/deploy-goerli.js --network goerli"
