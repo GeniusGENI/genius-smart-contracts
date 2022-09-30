@@ -3,11 +3,7 @@ require("hardhat-prettier");
 require("hardhat-contract-sizer");
 require("hardhat-gas-reporter");
 require('dotenv').config();
-const privKey = process.env.privatekey;
-const ropsten = process.env.ropsten;
-const tbsc = process.env.tbsc;
-const tpls = process.env.tpls;
-const goerli = process.env.goerli;
+const {privateKeyTestnet, ropsten, tbsc, tpls, goerli} = process.env;
 
 // You need to export an object to set up your config
 // Go to https://hardhat.org/config/ to learn more
@@ -45,31 +41,28 @@ module.exports = {
     hardhat: {
       blockGasLimit: 352450000,
       allowUnlimitedContractSize: true
-      // forking: {
-      //   url: process.env.jsonRpcUrl
-      // },
     },
     ropsten: {
       url: ropsten,
-      accounts: [privKey],
+      accounts: [privateKeyTestnet],
       gasPrice: 20000000000,
       gas: 6000000,
     },
     tbsc: {
       url:  tbsc,
-      accounts: [privKey],
+      accounts: [privateKeyTestnet],
       gasPrice: 20000000000,
       gas: 6000000,
     },
     tpls: {
       url: tpls,
-      accounts: [privKey],
+      accounts: [privateKeyTestnet],
       gasPrice: 20000000000,
       gas: 6000000,
     },
     goerli: {
       url: goerli,
-      accounts : [privKey],
+      accounts : [privateKeyTestnet],
       gasPrice: 20000000000,
       gas: 6000000,
     },

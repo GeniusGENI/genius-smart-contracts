@@ -46,9 +46,19 @@ const randomAddress = (obj) => {
   return { leaf, address: String(key), amount };
 };
 
+const beginCollateral = async (stabilityPoolContract, collateralToBegin) => {
+  for (const {address, rate} of collateralToBegin) {
+    if (address && rate) {
+      await stabilityPoolContract.beginCollateral(address, rate);
+      console.log("beginCollateral", address, rate);
+    }
+  }
+}
+
 module.exports = {
   format,
   parse,
   randomAddress,
   genMTree,
+  beginCollateral
 };
