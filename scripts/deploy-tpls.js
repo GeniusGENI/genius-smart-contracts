@@ -1,7 +1,7 @@
 const hre = require("hardhat");
 
 async function main() {
-  const {publicKeyTestnet: key, legacyContractAddressTPls} = process.env;
+  const {publicKeyTestnet: key, legacyContractTPls, daiTPls, wrappedEthTPls} = process.env;
 
   let Genius = await hre.ethers.getContractFactory("Genius");
   Genius = await Genius.deploy(key, key);
@@ -21,7 +21,7 @@ async function main() {
 
   let Miners = await hre.ethers.getContractFactory("Miners");
   Miners = await Miners.deploy(Genius.address, Penalty.address,
-    Calendar.address, StabilityPool.address, AuctionHouse.address, legacyContractAddressTPls);
+    Calendar.address, StabilityPool.address, AuctionHouse.address, legacyContractTPls);
 
   await Genius.setStabilityPoolAddress(StabilityPool.address);
   await Genius.setAuctionContract(AuctionHouse.address);
@@ -29,8 +29,8 @@ async function main() {
   await Genius.setPenaltyContract(Penalty.address);
   await Genius.setMinersContract(Miners.address);
 
-  await StabilityPool.beginCollateral('0x85630083e5284c4F33700cD2699038B35607beB0', 1400000000000000);
-  await StabilityPool.beginCollateral('0x8a810ea8B121d08342E9e7696f4a9915cBE494B7', '198204000000000000');
+  await StabilityPool.beginCollateral(daiTPls, 1400000000000000);
+  await StabilityPool.beginCollateral(wrappedEthTPls, '198204000000000000');
 
   console.log("Genius deployed to:", Genius.address);
   console.log("Calendar deployed to:", Calendar.address);

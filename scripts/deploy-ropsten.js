@@ -3,7 +3,7 @@
 const hre = require("hardhat");
 
 async function main() {
-  const {publicKeyTestnet: key, legacyContractAddressRopsten} = process.env;
+  const {publicKeyTestnet: key, legacyContractRopsten, daiRopsten, wrappedEthRopsten} = process.env;
 
   let Genius = await hre.ethers.getContractFactory("Genius");
   Genius = await Genius.deploy(key, key);
@@ -23,7 +23,7 @@ async function main() {
 
   let Miners = await hre.ethers.getContractFactory("Miners");
   Miners = await Miners.deploy(Genius.address, Penalty.address,
-    Calendar.address, StabilityPool.address, AuctionHouse.address, legacyContractAddressRopsten);
+    Calendar.address, StabilityPool.address, AuctionHouse.address, legacyContractRopsten);
 
   await Genius.setStabilityPoolAddress(StabilityPool.address);
   await Genius.setAuctionContract(AuctionHouse.address);
@@ -31,8 +31,8 @@ async function main() {
   await Genius.setPenaltyContract(Penalty.address);
   await Genius.setMinersContract(Miners.address);
 
-  await StabilityPool.beginCollateral('0x8a4485dc08ae6a839f6ca0f168ab6bc622086f75', 1400000000000000);
-  await StabilityPool.beginCollateral('0xc778417E063141139Fce010982780140Aa0cD5Ab', 638103919800000);
+  await StabilityPool.beginCollateral(daiRopsten, 1400000000000000);
+  await StabilityPool.beginCollateral(wrappedEthRopsten, 638103919800000);
 
   console.log("Genius deployed to:", Genius.address);
   console.log("Calendar deployed to:", Calendar.address);
