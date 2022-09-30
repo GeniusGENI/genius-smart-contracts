@@ -1,7 +1,7 @@
 const hre = require("hardhat");
 
 async function main() {
-  const key = process.env.publicKeyTestnet
+  const {publicKeyTestnet: key, legacyContractAddressGoerli} = process.env;
 
   let Genius = await hre.ethers.getContractFactory("Genius");
   Genius = await Genius.deploy(key, key);
@@ -21,7 +21,7 @@ async function main() {
 
   let Miners = await hre.ethers.getContractFactory("Miners");
   Miners = await Miners.deploy(Genius.address, Penalty.address,
-    Calendar.address, StabilityPool.address, AuctionHouse.address, '0xAAC1abdb4fB7a91a0e2E036dFacC45F708ed6a39');
+    Calendar.address, StabilityPool.address, AuctionHouse.address, legacyContractAddressGoerli);
 
   await Genius.setStabilityPoolAddress(StabilityPool.address);
   await Genius.setAuctionContract(AuctionHouse.address);
