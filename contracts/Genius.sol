@@ -103,7 +103,7 @@ contract Genius is ERC20, Utilities, ReentrancyGuard {
         address newOwner,
         uint256 sellerAmount,
         uint256 oaAmount
-    ) external {
+    ) external nonReentrant {
         require(msg.sender == auctionAddress, "u");
         Miner memory miner = minersContract.minerStore(prevOwner, minerIndex);
         minersContract.setMinerStoreAuctioned(prevOwner, minerIndex, false);
