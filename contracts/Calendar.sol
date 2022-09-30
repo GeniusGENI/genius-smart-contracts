@@ -147,7 +147,7 @@ contract Calendar {
             uint256 localBurnedSupply = burnedSupply;
             uint256 shareRateInc;
             uint256 summaryReward;
-            uint256 prevInflation;
+            uint256 newInflation;
 
             for (uint256 i = 0; i < iterCount; i++) {
                 if (localGeniusDay > 0) {
@@ -170,11 +170,10 @@ contract Calendar {
                         summaryReward = SUMMARY_REWARD;
                     }
 
-                    uint256 newInflation = genius.reserveSupply() + prevInflation * 
+                    newInflation = (genius.reserveSupply() + newInflation) * 
                         GENIUS_RATIO / PHI_PRECISION;
 
                     localBurnedSupply += newInflation;
-                    prevInflation = newInflation;
 
                     uint256 dailyPenalties = genius.dailyPenalties();
 
