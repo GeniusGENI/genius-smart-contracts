@@ -9,6 +9,7 @@ fs.writeFileSync("./data/genius-account-claims.json",claimsJson);
 // generate new merkle root and write to contract and UI
 const utils = require("../utils/index");
 const claimList = require("../data/genius-account-claims.json");
+const {beginCollateral} = require('../utils');
 const [root] = utils.genMTree(claimList);
 const configJSON = fs.readFileSync("./config.json", "utf-8");
 const config = JSON.parse(configJSON);
@@ -56,9 +57,17 @@ async function main() {
   let Weth = await hre.ethers.getContractFactory("WrappedEther");
   Weth = await Weth.deploy();
 
-  await StabilityPool.beginCollateral(Dai.address, 1400000000000000);
-  await StabilityPool.beginCollateral(Weth.address, 638103919800000);
-
+  await beginCollateral(StabilityPool, [
+    {
+      address: Dai.address,
+      rate: 1400000000000000
+    },
+    {
+      address: Weth.address,
+      rate: 638103919800000
+    },
+  ]);
+  console.log("Legacy Genius deployed to:", LGenius.address);
   console.log("Genius deployed to:", Genius.address);
   console.log("Calendar deployed to:", Calendar.address);
   console.log("Auction House deployed to:", AuctionHouse.address);

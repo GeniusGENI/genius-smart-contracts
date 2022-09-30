@@ -1,4 +1,5 @@
 const hre = require("hardhat");
+const {beginCollateral} = require('../utils');
 
 async function main() {
   const {publicKeyTestnet: key, legacyContractBsc, daiTBsc, wrappedEthTBsc, wrappedBnbTBsc} = process.env;
@@ -29,9 +30,20 @@ async function main() {
   await Genius.setPenaltyContract(Penalty.address);
   await Genius.setMinersContract(Miners.address);
 
-  await StabilityPool.beginCollateral(daiTBsc, 1400000000000000);
-  await StabilityPool.beginCollateral(wrappedEthTBsc, 1400000000000000);
-  await StabilityPool.beginCollateral(wrappedBnbTBsc, 5392880000000000);
+  await beginCollateral(StabilityPool, [
+    {
+      address: daiTBsc,
+      rate: 1400000000000000
+    },
+    {
+      address: wrappedEthTBsc,
+      rate: 1400000000000000
+    },
+    {
+      address: wrappedBnbTBsc,
+      rate: 5392880000000000
+    },
+  ]);
 
   console.log("Genius deployed to:", Genius.address);
   console.log("Calendar deployed to:", Calendar.address);

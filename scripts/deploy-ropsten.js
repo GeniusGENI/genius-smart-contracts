@@ -1,6 +1,7 @@
 // This is for the Ropsten testnet
 
 const hre = require("hardhat");
+const {beginCollateral} = require('../utils');
 
 async function main() {
   const {publicKeyTestnet: key, legacyContractRopsten, daiRopsten, wrappedEthRopsten} = process.env;
@@ -31,8 +32,16 @@ async function main() {
   await Genius.setPenaltyContract(Penalty.address);
   await Genius.setMinersContract(Miners.address);
 
-  await StabilityPool.beginCollateral(daiRopsten, 1400000000000000);
-  await StabilityPool.beginCollateral(wrappedEthRopsten, 638103919800000);
+  await beginCollateral(StabilityPool, [
+    {
+      address: daiRopsten,
+      rate: 1400000000000000
+    },
+    {
+      address: wrappedEthRopsten,
+      rate: 638103919800000
+    },
+  ]);
 
   console.log("Genius deployed to:", Genius.address);
   console.log("Calendar deployed to:", Calendar.address);
