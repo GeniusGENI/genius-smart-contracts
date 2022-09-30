@@ -171,7 +171,7 @@ contract Calendar {
                         summaryReward = SUMMARY_REWARD;
                     }
 
-                    newInflation = reserveSupply + newInflation * GENIUS_RATIO / PHI_PRECISION;
+                    newInflation = reserveSupply * GENIUS_RATIO / PHI_PRECISION;
 
                     reserveSupply += newInflation;
                     localBurnedSupply += newInflation;
