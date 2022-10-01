@@ -296,7 +296,7 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
         return newShareRate;
     }
 
-    function _manageEndMinerShares(
+    function _manageSystemShares(
         Miner memory miner,
         uint256 currentGeniusDay,
         uint256 eemPenalty,
@@ -405,9 +405,9 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
             rewards
         );
 
-        // Start Phase EM_04
+        // Start Phase EM_05 Manage Shsytem Shares
 
-        _manageEndMinerShares(
+        _manageSystemShares(
             miner,
             currentGeniusDay,
             eemPenalty,
@@ -416,7 +416,7 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
         );
 
         if (miner.debtIssueRate > 0) {
-            // Go to EM_05B Manage Collateral Payouts
+            // Go to EM_06B Manage Collateral Payouts
             address localOwner = owner;
             uint256 localRewards = rewards;
             bool localBenevolence = benevolence;
@@ -431,7 +431,7 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
             _manageCollateralMinerPayouts(localOwner, netPrincipalPayout, netRewardsPayout, localBenevolence);
 
         } else {
-            // Go to EM_05A Manage Payouts
+            // Go to EM_06A Manage Payouts
             address localOwner = owner;
             uint256 localRewards = rewards;
             bool localBenevolence = benevolence;
