@@ -166,8 +166,7 @@ contract GeniusAuctionHouse is ReentrancyGuard{
         );
         require(!miner.auctioned, "Already auctioned");
 
-        // TODO math check
-        uint256 firstBid = (miner.principal * PHI_NPOW_5) / PHI_PRECISION;
+        uint256 firstBid = miner.principal * PHI_NPOW_5 / PHI_PRECISION;
 
         Auction memory auction = Auction({
             active: true,
@@ -241,9 +240,6 @@ contract GeniusAuctionHouse is ReentrancyGuard{
 
     }
 
-    /**
-     TODO: Discuss - claim auction distribution lucid chart says a percentage of the excess is added to the daily penalty, is this accurate?
-     */
     function claimAuction(address owner, uint256 auctionIndex) external nonReentrant{
         Auction memory auction = _auctionPool[auctionIndex];
         
