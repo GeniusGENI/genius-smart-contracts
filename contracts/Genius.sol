@@ -215,6 +215,7 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
         require(!miner.auctioned, "A");
         require(!miner.exodus, "x");
         require(!miner.ended, "f");
+        require(!miner.transferred, "t");
 
         // NOTE: if miner.debtIssueRate > 0, then miner.policy will always be TRUE.
         if (miner.debtIssueRate > 0) {
@@ -458,6 +459,7 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
                 : (miner.startDay + miner.promiseDays)
         ) - miner.startDay;
 
+        // Start EM_01 
         _checkEndMinerRequirements(
             miner,
             owner,
