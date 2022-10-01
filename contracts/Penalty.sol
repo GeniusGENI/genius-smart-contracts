@@ -28,6 +28,9 @@ interface IGenius {
     function reserveSupply() external view returns (uint256);
     function decBasicLockedSupply(uint256 _amount) external;
     function decAdvLockedSupply(uint256 _amount) external;
+    function incDailyPenalties(uint256 _amount) external;
+    function mint(address owner,uint256 amount) external;
+    function oaBeneficiary() external view returns (address);
 }
 
 contract PenaltyCounter is ReentrancyGuard {
@@ -123,25 +126,34 @@ contract PenaltyCounter is ReentrancyGuard {
      * 2: the OA Beneficiary needs to receive the _mint() of the Genius tokens
      */
     // TODO: implement the above comment
-    function _redistribution(bool minerPolicy, uint256 principalPenalties, uint256 rewardPenalties) internal 
+    function _redistribution(IMiner.Miner memory miner, uint256 rewards,
+        uint256 principalPenalties, uint256 rewardPenalties) internal
             returns(uint256 oaReceivingAmount, uint256 redistributedPenalties){
-        if (minerPolicy) {
-            IGenius(geniusAddress).decAdvLockedSupply(principalPenalties);
+        
+        uint256 totalPenalties;
+        if (miner.debtIssueRate > 0) {
+            totalPenalties = _min(rewards, principalPenalties + rewardPenalties);
+            rewardPenalties = totalPenalties;
+            principalPenalties = 0;
         } else {
-            IGenius(geniusAddress).decBasicLockedSupply(principalPenalties);
+            if (miner.lemClaimDay == 0) {
+                if (miner.policy) {
+                    IGenius(geniusAddress).decAdvLockedSupply(principalPenalties);
+                } else {
+                    IGenius(geniusAddress).decBasicLockedSupply(principalPenalties);
+                }
+                ICalendar(calendarAddress).increaseBurnedSupply(principalPenalties);
+            }
+            totalPenalties = principalPenalties + rewardPenalties;
         }
-        ICalendar(calendarAddress).increaseBurnedSupply(principalPenalties);
-        uint256 totalPenalties = principalPenalties + rewardPenalties;
+
         redistributedPenalties = totalPenalties * PHI_PRECISION / PHI;
+        IGenius(geniusAddress).incDailyPenalties(redistributedPenalties);
         oaReceivingAmount = totalPenalties - redistributedPenalties
             - totalPenalties * PHI_NPOW_3 / PHI_PRECISION;
-        ICalendar(calendarAddress).decreaseBurnedSupply(oaReceivingAmount);
-    }
 
-    function redistribution(bool minerPolicy, uint256 principalPenalties, uint256 rewardPenalties) external 
-            returns(uint256 oaReceivingAmount, uint256 redistributedPenalties){
-        require(msg.sender == geniusAddress, "u");
-        return _redistribution(minerPolicy, principalPenalties, rewardPenalties);
+        IGenius(geniusAddress).mint(IGenius(geniusAddress).oaBeneficiary(), oaReceivingAmount);
+        ICalendar(calendarAddress).decreaseBurnedSupply(oaReceivingAmount);
     }
 
     function minerPercentile(uint256 _principal) external view returns (uint256) {
@@ -397,6 +409,9 @@ contract PenaltyCounter is ReentrancyGuard {
                 eemPenalty = eemRewardFee;
                 eemPrincipalFee = 0;
             }
+            // EM_04
+            _redistribution(miner, rewards , eemPrincipalFee, eemRewardFee);
+
         } else {
             //Miner served all of their promise days
             uint256 firstLateDay = miner.startDay + miner.promiseDays + 7;
@@ -407,23 +422,12 @@ contract PenaltyCounter is ReentrancyGuard {
                 uint256 lemClaimed = _lemClaimed(miner, firstLateDay, phiPolicy);
 
                 lemPenalty = _lemPenalty(miner, rewards, lateDayCount, lemDailyFee, lemClaimed);
-                lemPrincipalFee = _min(miner.principal, lemClaimed + lemPenalty);
+                lemPrincipalFee = _min(miner.principal, lemPenalty);
                 lemRewardFee = _lemRewardFee(miner, rewards, lemPenalty, lemClaimed);
             }
+            // EM_04
+            _redistribution(miner, rewards, lemPrincipalFee, lemRewardFee);
         }
-
-        /**
-         * @notice any code that invokes the redistribution() function must take
-         * responsibility for the following extra functionality:
-         *
-         * 1: the redistributedPenalties must be added to the dailyPenalties global
-         * 2: the OA Beneficiary needs to receive the _mint() of the Genius tokens
-         */
-        // TODO: this function must implement the above information.
-        // the above long comment was copied from the redistribution function
-        // declaration.
-        _redistribution(miner.policy, eemPrincipalFee + lemPrincipalFee,
-            eemRewardFee + lemRewardFee);
 
         return (
             eemRewardFee,

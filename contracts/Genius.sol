@@ -192,6 +192,11 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
             MerkleProof.verify(merkleProof, MERKLE_ROOT, node);
     }
 
+    function mint(address owner,uint256 amount) public {
+        require(msg.sender == penaltyAddress, "u");
+        _mint(owner, amount);
+    }
+
     function burn(address owner, uint256 amount) public {
         require(
             msg.sender == stabilityPoolAddress ||
@@ -385,8 +390,7 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
                 : (miner.startDay + miner.promiseDays)
             ) - miner.startDay;
 
-        // Start Phase EM_03
-        // TODO We need not to forget calling penalty distribution and it should be completed
+        // Start Phase EM_03 and EM_04
         (
             uint256 eemRewardFee,
             uint256 eemPrincipalFee,
@@ -780,11 +784,9 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
         dailyPenalties = 0;
     }
 
-    function redistribution(bool minerPolicy, uint256 principalPenalties, uint256 rewardPenalties) internal {
-        (uint256 oaReceivingAmount, uint256 redistributedPenalties) =
-            penaltyContract.redistribution(minerPolicy, principalPenalties, rewardPenalties);
-        dailyPenalties += redistributedPenalties;
-        _mint(oaBeneficiary, oaReceivingAmount);
+    function incDailyPenalties(uint256 amount) public {
+        require(msg.sender == penaltyAddress, "u");
+        dailyPenalties += amount;
     }
 
     function decAdvLockedSupply(uint256 _amount) public {
