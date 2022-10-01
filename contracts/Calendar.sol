@@ -626,6 +626,11 @@ contract Calendar {
         }
     }
 
+    function setShareRate(uint256 _shareRate) public {
+        require(msg.sender == geniusAddress, "u");
+        return _setShareRate(_shareRate);
+    }
+
     function minerTotalPps(uint256 startDay, uint256 lastServedDay, bool minerPolicy) public view returns(uint256) {
         return _minerTotalPps(startDay, lastServedDay, minerPolicy);
     }
