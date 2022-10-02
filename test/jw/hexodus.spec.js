@@ -29,7 +29,8 @@ describe.only('Hexodus', async () => {
       await hexodus.connect(alice).register(100, 1, 10000, 500);
       expect((await genius.balanceOf(alice.address)).toString()).to.equal('9994444555600000');
       expect((await genius.balanceOf(hexodus.address))).to.equal(REGISTRATION_BASE_FEE);
-      const requests = await hexodus.getHexodusRequests();
+      const requestsCount = await hexodus.getHexodusRequestsCount();
+      const requests = await hexodus.getHexodusRequests(0, requestsCount);
       expect(requests.length).to.equal(1);
       expect(requests[0].status).to.equal(-1);
       expect(requests[0].promiseDays).to.equal(100);
@@ -51,7 +52,8 @@ describe.only('Hexodus', async () => {
 
     it('should deny and update store', async () => {
       await hexodus.deny(alice.address, 0);
-      const requests = await hexodus.getHexodusRequests();
+      const requestsCount = await hexodus.getHexodusRequestsCount();
+      const requests = await hexodus.getHexodusRequests(0, requestsCount);
       expect(requests[0].status).to.equal(0);
     });
 
@@ -71,7 +73,8 @@ describe.only('Hexodus', async () => {
 
     it('should grant, update store, and create miner', async () => {
       await hexodus.grant(alice.address, 0, 10000000);
-      const requests = await hexodus.getHexodusRequests();
+      const requestsCount = await hexodus.getHexodusRequestsCount();
+      const requests = await hexodus.getHexodusRequests(0, requestsCount);
       expect(requests[0].status).to.equal(1);
     });
 

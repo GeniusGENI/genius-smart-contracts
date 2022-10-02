@@ -70,7 +70,11 @@ contract Hexodus {
         // create miner
     }
 
-    function getHexodusRequests()
+    function getHexodusRequestsCount() external view returns (uint256) {
+        return _hexodusRequests.length;
+    }
+
+    function getHexodusRequests(uint256 offset, uint256 numRecords)
     external
     view
     returns (HexodusRequest[] memory)
@@ -78,7 +82,7 @@ contract Hexodus {
         HexodusRequest[] memory requests = new HexodusRequest[](_hexodusRequests.length);
         uint256 counter;
 
-        for (uint256 i = 0; i < _hexodusRequests.length; i++) {
+        for (uint256 i = offset; i < offset + numRecords; i++) {
             requests[counter++] = _hexodusRequests[i];
         }
         return requests;
