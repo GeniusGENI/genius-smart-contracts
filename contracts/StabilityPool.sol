@@ -172,14 +172,14 @@ contract StabilityPool {
 
     function endCollateral(address collateralToken) external {
         require(msg.sender == oaGrantor, "u");
-        require(activeCollaterals[collateralToken], "Inactive");
+        require(activeCollaterals[collateralToken], "8");
 
         activeCollaterals[collateralToken] = false;
     }
 
     function resumeCollateral(address collateralToken) external {
         require(msg.sender == oaGrantor, "u");
-        require(!activeCollaterals[collateralToken], "Inactive");
+        require(!activeCollaterals[collateralToken], "9");
 
         activeCollaterals[collateralToken] = true;
         collateral[collateralToken].lastIssuance = block.timestamp;
@@ -191,7 +191,7 @@ contract StabilityPool {
         uint256 initRate
     ) external {
         require(msg.sender == oaGrantor, "u");
-        require(!activeCollaterals[collateralToken], "Active");
+        require(!activeCollaterals[collateralToken], "9");
 
         collateral[collateralToken] = Collateral({
             lastIssuance: block.timestamp,
@@ -213,7 +213,7 @@ contract StabilityPool {
     }
 
     function _issueRate(address collateralToken) internal view returns (uint256 val) {
-        require(activeCollaterals[collateralToken], "Inactive");
+        require(activeCollaterals[collateralToken], "8");
 
         Collateral memory col = collateral[collateralToken];
 
@@ -256,12 +256,12 @@ contract StabilityPool {
         uint256 rSupply = geniContract.reserveSupply();
         uint256 localMaxSystemDebt = _maxSystemDebt(rSupply);
      
-        require(activeCollaterals[collateralToken], "Inactive");
+        require(activeCollaterals[collateralToken], "8");
         require(collateralAmount > 0, "T");
         require(promiseDays <= 4444 && promiseDays >= 90, "d");
         
         Collateral storage col = collateral[collateralToken];
-        require(col.issuedGenitos < MAX_ISSUED_GENITOS, "Maximum debt reached");
+        require(col.issuedGenitos < MAX_ISSUED_GENITOS, "@");
         
         // Step 1: calculate the Genitos to issue as new debt
         uint256 rate = _issueRate(collateralToken);
@@ -280,7 +280,7 @@ contract StabilityPool {
 
         // TODO: is this even possible considering the checks (above) are all
         // ">" rather than ">="?
-        require(newIssuedGenitos > 0, "must issue genitos");
+        require(newIssuedGenitos > 0, "#");
 
         // Final Step: if the Genius Debt Amount changed, then we we need to
         // alter the Collateral Amount.
