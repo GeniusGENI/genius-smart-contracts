@@ -32,7 +32,6 @@ interface IGenius {
     function incAdvLockedSupply(uint256 amount) external;
     function incOaMintableBalance(uint256 bonusLostForever) external;
     function balanceOf(address owner) external view returns (uint256);
-    function endMiner(uint256 minerIndex, bool benevolence) external;
 }
 
 interface IStabilityPool {
