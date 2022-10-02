@@ -19,9 +19,10 @@ contract Hexodus {
         uint256 promiseDays;
         uint256 requestDate;
         int256 status;
-        int40 stakeId;
-        uint72 payout;
-        uint72 penalty;
+        uint256 stakeId;
+        uint256 stakedHearts;
+        uint256 payout;
+        uint256 totalHexNuked;
     }
 
     mapping(address => HexodusRequest[]) public hexodusRequestStore;
@@ -36,7 +37,7 @@ contract Hexodus {
         oaGrantor = geniusContract.oaGrantor();
     }
 
-    function register(uint256 promiseDays, int40 stakeId, uint72 payout, uint72 penalty) external {
+    function register(uint256 promiseDays, uint256 stakeId, uint256 stakedHearts, uint256 payout) external {
 
         uint256 currentBalance = geniusContract.balanceOf(msg.sender);
         require(currentBalance >= REGISTRATION_BASE_FEE, 'b');
@@ -47,8 +48,9 @@ contract Hexodus {
             requestDate: block.timestamp,
             status: -1,
             stakeId: stakeId,
+            stakedHearts: stakedHearts,
             payout: payout,
-            penalty: penalty
+            totalHexNuked: stakedHearts - payout
         });
 
         hexodusRequestStore[msg.sender].push(request);
