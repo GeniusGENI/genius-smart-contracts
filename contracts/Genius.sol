@@ -333,14 +333,14 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
         bool benevolence
     ) internal {
         if (netPrincipalPayout > 0) {
-            advLockedSupply -= netPrincipalPayout;
+            //advLockedSupply -= netPrincipalPayout;
             if (!benevolence) {
                 _mint(owner, netPrincipalPayout);
             }
         }
         if (netRewardsPayout > 0) {
-            calendar.decreaseBurnedSupply(netRewardsPayout);
             if (!benevolence) {
+                calendar.decreaseBurnedSupply(netRewardsPayout);
                 _mint(owner, netRewardsPayout);
             }
         }
@@ -398,12 +398,7 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
             uint256 lemRewardFee,
             uint256 lemPrincipalFee,
             uint256 lemPenalty
-        ) = penaltyContract.endMinerPenalties(
-            miner,
-            servedDays,
-            currentGeniusDay,
-            rewards
-        );
+        ) = penaltyContract.endMinerPenalties(miner, servedDays, currentGeniusDay, rewards);
 
         // Start Phase EM_05 Manage Shsytem Shares
 
@@ -424,7 +419,30 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
             Miner memory localMiner = miner;
             uint256 localCurrentGeniusDay = currentGeniusDay;
 
-            uint256 availablePrincipal = localMiner.principal > lemPrincipalFee ? localMiner.principal - lemPrincipalFee : 0;
+            uint lemClaimed;
+            if (localMiner.lemClaimDay == 0) {
+                advLockedSupply -= miner.principal;
+            } else {
+                // LEM Claim Day > 0
+                uint256 firstLateDay = localMiner.startDay + localMiner.promiseDays + 7;
+                if(localMiner.lemClaimDay > 0) {
+                    uint256 lemClaimDailyFee;
+                    if(!localMiner.policy) {
+                        lemClaimDailyFee = _min(localMiner.principal, _ceiling(localMiner.principal * PHI / 7 / 100, PHI_PRECISION) / PHI_PRECISION);
+                    } else {
+                        lemClaimDailyFee = _min(localMiner.principal, _ceiling(localMiner.principal * PHI_POW_2 / 7 / 100,  PHI_PRECISION) / PHI_PRECISION);
+                    }
+                    lemClaimed = _min(localMiner.principal,
+                        (localMiner.lemClaimDay > firstLateDay ? localMiner.lemClaimDay - firstLateDay : 0) * lemClaimDailyFee);
+                }
+            }
+            uint256 rewardPenalties;
+            if (servedDays < localMiner.promiseDays) {
+                rewardPenalties = _min(localRewards, eemPrincipalFee + eemRewardFee);
+            } else {
+                rewardPenalties = _min(localRewards, lemPrincipalFee + lemRewardFee);
+            }
+            uint256 availablePrincipal = localMiner.principal > lemClaimed  ? localMiner.principal - lemClaimed : 0;
             uint256 minerSettlementAmount = stabilityPoolContract.clearGeniusDebt(localMiner, availablePrincipal, localMinerIndex, localOwner, localCurrentGeniusDay);
             uint256 netPrincipalPayout = availablePrincipal > minerSettlementAmount ? availablePrincipal - minerSettlementAmount : 0;
             uint256 netRewardsPayout = localRewards > lemRewardFee ? localRewards - lemRewardFee : 0;

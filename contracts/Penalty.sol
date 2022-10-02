@@ -411,7 +411,6 @@ contract PenaltyCounter is ReentrancyGuard {
             }
             // EM_04
             _redistribution(miner, rewards , eemPrincipalFee, eemRewardFee);
-
         } else {
             //Miner served all of their promise days
             uint256 firstLateDay = miner.startDay + miner.promiseDays + 7;
