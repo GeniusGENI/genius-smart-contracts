@@ -244,7 +244,7 @@ contract GeniusAuctionHouse is ReentrancyGuard{
         Auction memory auction = _auctionPool[auctionIndex];
         
         require(
-            auction.end <= block.timestamp && auction.end > 0,
+            auction.end < block.timestamp && auction.end > 0,
             "k"
         );
         IMiner.Miner memory miner = _minersContract.minerStore(
