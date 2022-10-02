@@ -45,6 +45,7 @@ contract Miners is ReentrancyGuard {
     event MintGeniusMiner(address indexed owner, Miner principal);
     event MintSummaryRecord(MintSummary mintSummary, uint256 bonusLostForever);
     event MintDebtMiner(address indexed owner, Miner[] miners);
+    event ProofOfBenevolence(uint256 tokenAmount, uint256 minerId);
 
 /* ~ CONSTANTS ~ */
     // PHI = 1.618033988749894848205
@@ -452,7 +453,7 @@ contract Miners is ReentrancyGuard {
     function proofOfBenevolence(uint256 tokenAmount, uint256 minerId) external nonReentrant {
         geniContract.burn(msg.sender, tokenAmount);
         calendarContract.increaseBurnedSupply(tokenAmount);
-        geniContract.endMiner(minerId, true);
+        emit ProofOfBenevolence(tokenAmount, minerId);
     }
 
 }
