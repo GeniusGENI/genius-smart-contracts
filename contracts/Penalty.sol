@@ -127,9 +127,8 @@ contract PenaltyCounter is ReentrancyGuard {
      */
     // TODO: implement the above comment
     function _redistribution(IMiner.Miner memory miner, uint256 rewards,
-        uint256 principalPenalties, uint256 rewardPenalties) internal
-            returns(uint256 oaReceivingAmount, uint256 redistributedPenalties){
-        
+        uint256 principalPenalties, uint256 rewardPenalties) internal {
+
         uint256 totalPenalties;
         if (miner.debtIssueRate > 0) {
             totalPenalties = _min(rewards, principalPenalties + rewardPenalties);
@@ -459,7 +458,7 @@ contract PenaltyCounter is ReentrancyGuard {
         );
     }
 
-    function calcLEMClaimed(IMiner.Miner memory miner) public
+    function calcLemClaimed(IMiner.Miner memory miner) public
         view returns(uint256 lemClaimed) {
         return _lemClaimed(miner);
     }

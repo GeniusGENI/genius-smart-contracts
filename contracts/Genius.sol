@@ -354,7 +354,7 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
         uint256 rewards,
         bool benevolence
     ) internal {
-        uint256 principalPenalties = _max(eemPrincipalFee, lemPrincipalFee + penaltyContract.calcLEMClaimed(miner));
+        uint256 principalPenalties = _max(eemPrincipalFee, lemPrincipalFee + penaltyContract.calcLemClaimed(miner));
         uint256 rewardPenalties = _max(eemRewardFee, lemRewardFee);
         uint256 netPrincipalPayout = miner.principal > principalPenalties ? miner.principal - principalPenalties : 0;
         uint256 netRewardsPayout = rewards > rewardPenalties ? rewards - rewardPenalties : 0;
@@ -456,7 +456,7 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
         uint256 _rewardPenalties, uint256 _lemRewardFee, bool _benevolence) internal {
 
         uint256 currentGeniusDay = _currentGeniusDay();
-        uint256 lemClaimed = penaltyContract.calcLEMClaimed(_miner);
+        uint256 lemClaimed = penaltyContract.calcLemClaimed(_miner);
         if (_miner.lemClaimDay == 0) {
             advLockedSupply -= _miner.principal;
         }
@@ -684,7 +684,7 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
         // Set Miner "ended" to True.
         minersContract.setMinerEnded(owner, minerId, true);
         penaltyContract.decMinerPopulation(miner.principal);
-        uint256 lemClaimed = penaltyContract.calcLEMClaimed(miner);
+        uint256 lemClaimed = penaltyContract.calcLemClaimed(miner);
 
         uint256 netPrincipal = miner.principal > lemClaimed ? miner.principal - lemClaimed : 0;
         uint256 rewards = GENIUS_PRECISION * miner.rewardShares *

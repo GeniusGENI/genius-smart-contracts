@@ -137,7 +137,7 @@ contract StabilityPool {
     }
 
     event DebtSettled(address executor, uint256 amount);
-    event DebtCleared(address beneficiary, uint256 amount);
+    event DebtCleared(address beneficiary, uint256 settleRate, uint256 colTransferAmount, uint256 remainsInPool);
     // NOTE: REMOVE FOR PRODUCTION
     bool BETA_MODE = true;
 
@@ -313,7 +313,9 @@ contract StabilityPool {
     function settleGeniusDebt(address colToken, uint256 settleAmount, uint256 settleFeeDays)
         external returns (uint256 minerSettlementAmount)
     {
-        settleFeeDays = settleFeeDays > 4445 ? 4445 : settleFeeDays;
+        if (settleFeeDays > 4445) {
+            settleFeeDays = 4445;
+        }
         Collateral storage col = collateral[colToken];
         // for an initialized collateral, lastIssuance will always be greater than zero.
         require(col.lastIssuance > 0, "C");
@@ -404,9 +406,9 @@ contract StabilityPool {
         uint256 colTransferAmount = colUnlocked - remainsInPool;
         if(!benevolent) {
             IERC20(colToken).safeTransfer(beneficiary, colTransferAmount);
-            emit DebtCleared(beneficiary, colTransferAmount);
+            emit DebtCleared(beneficiary, settleRate, colTransferAmount, remainsInPool);
         } else {
-            emit DebtCleared(address(this), colTransferAmount);
+            emit DebtCleared(address(0), settleRate, 0, colUnlocked);
         }
         // great reset?
         if (col.issuedGenitos == col.settledGenitos && col.settledGenitos == col.clearedGenitos) {

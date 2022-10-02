@@ -13,7 +13,7 @@ interface IPenaltyCounter {
     function incMinerPopulation(uint256 genitos) external;
     function getMaxOrder() external view returns (uint256 maxOrder);
     function counter() external view returns (uint256);
-    function calcLEMClaimed(Utilities.Miner memory miner) external view returns(uint256);
+    function calcLemClaimed(Utilities.Miner memory miner) external view returns(uint256);
     function endMinerPenalties(Utilities.Miner calldata miner, uint256 servedDays,
         uint256 currentGeniusDay, uint256 rewards) external
         returns (
