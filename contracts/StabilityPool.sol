@@ -313,7 +313,7 @@ contract StabilityPool {
     function settleGeniusDebt(address colToken, uint256 settleAmount, uint256 settleFeeDays)
         external returns (uint256 minerSettlementAmount)
     {
-        require(settleFeeDays <= 4445, "Too many settlement fee days");
+        settleFeeDays = settleFeeDays > 4445 ? 4445 : settleFeeDays;
         Collateral storage col = collateral[colToken];
         // for an initialized collateral, lastIssuance will always be greater than zero.
         require(col.lastIssuance > 0, "C");
@@ -370,7 +370,8 @@ contract StabilityPool {
         address minerOwner,
         uint256 minerIndex,
         address beneficiary,
-        uint256 currentGeniusDay
+        uint256 currentGeniusDay,
+        bool benevolent
     ) external returns (uint256 minerSettlementAmount) {
         require(msg.sender == geniusContractAddress, "u");
         address colToken = minerCollateralToken[minerOwner][minerIndex];
@@ -399,10 +400,14 @@ contract StabilityPool {
         col.clearedGenitos += miner.principal;
         totalSettledGenitos += minerSettlementAmount;
         totalClearedGenitos += miner.principal;
+        
         uint256 colTransferAmount = colUnlocked - remainsInPool;
-        IERC20(colToken).safeTransfer(beneficiary, colTransferAmount);
-
-        emit DebtCleared(beneficiary, colTransferAmount);
+        if(!benevolent) {
+            IERC20(colToken).safeTransfer(beneficiary, colTransferAmount);
+            emit DebtCleared(beneficiary, colTransferAmount);
+        } else {
+            emit DebtCleared(address(this), colTransferAmount);
+        }
         // great reset?
         if (col.issuedGenitos == col.settledGenitos && col.settledGenitos == col.clearedGenitos) {
             col.issuedGenitos = 0;
