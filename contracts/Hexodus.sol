@@ -1,0 +1,85 @@
+pragma solidity ^0.8.4;
+import 'hardhat/console.sol';
+
+interface IGenius {
+    function balanceOf(address owner) external view returns (uint256);
+    function transferFrom(
+        address from,
+        address to,
+        uint256 amount
+    ) external returns (bool);
+    function oaGrantor() external returns (address);
+}
+
+contract Hexodus {
+    uint256 internal constant REGISTRATION_BASE_FEE = 5555444400000;
+    uint256 public HexodusReserve = 12000000000000000000;
+    struct HexodusRequest {
+        uint256 id;
+        uint256 promiseDays;
+        uint256 requestDate;
+        int256 status;
+        int40 stakeId;
+        uint72 payout;
+        uint72 penalty;
+    }
+
+    mapping(address => HexodusRequest[]) public hexodusRequestStore;
+
+    HexodusRequest[] internal _hexodusRequests;
+    IGenius geniusContract;
+    address oaGrantor;
+    address hexodusContract;
+
+    constructor(address _geniusContract) {
+        geniusContract = IGenius(_geniusContract);
+        oaGrantor = geniusContract.oaGrantor();
+    }
+
+    function register(uint256 promiseDays, int40 stakeId, uint72 payout, uint72 penalty) external {
+
+        uint256 currentBalance = geniusContract.balanceOf(msg.sender);
+        require(currentBalance >= REGISTRATION_BASE_FEE, 'b');
+
+        HexodusRequest memory request = HexodusRequest({
+            id: _hexodusRequests.length,
+            promiseDays: promiseDays,
+            requestDate: block.timestamp,
+            status: -1,
+            stakeId: stakeId,
+            payout: payout,
+            penalty: penalty
+        });
+
+        hexodusRequestStore[msg.sender].push(request);
+        _hexodusRequests.push(request);
+
+        geniusContract.transferFrom(msg.sender, address(this), REGISTRATION_BASE_FEE);
+    }
+
+    function deny(address requestor, uint256 requestIndex) external {
+        require(msg.sender == oaGrantor, 'u');
+        _hexodusRequests[requestIndex].status = hexodusRequestStore[requestor][requestIndex].status = 0;
+    }
+
+    function grant(address requestor, uint256 requestIndex, uint256 principal) external {
+        require(msg.sender == oaGrantor, 'u');
+        _hexodusRequests[requestIndex].status = hexodusRequestStore[requestor][requestIndex].status = 1;
+        // create miner
+    }
+
+    function getHexodusRequests()
+    external
+    view
+    returns (HexodusRequest[] memory)
+    {
+        HexodusRequest[] memory requests = new HexodusRequest[](_hexodusRequests.length);
+        uint256 counter;
+
+        for (uint256 i = 0; i < _hexodusRequests.length; i++) {
+            requests[counter++] = _hexodusRequests[i];
+        }
+        return requests;
+    }
+
+}
