@@ -391,7 +391,7 @@ contract Calendar {
 
         require(
             current10DayPeriod >= (current100DayPeriod + iterCount) * 10,
-            "a1"
+            "4"
         );
 
         for (
@@ -420,12 +420,12 @@ contract Calendar {
      *
      */
     function _summarize1000Days(uint256 periodsMax, address summarizer) internal {
-        require(geniusDay > 999, "b1");
+        require(geniusDay > 999, "5");
         uint256 period = geniusDay / 1000;
 
         require(
             current1000DayPeriod < period,
-            "c1"
+            "6"
         );
         uint256 leftPeriods = period - current1000DayPeriod;
 
@@ -442,7 +442,7 @@ contract Calendar {
 
         require(
             current100DayPeriod >= (current1000DayPeriod + iterCount) * 10,
-            "d1"
+            "7"
         );
 
         for (
