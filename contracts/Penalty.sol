@@ -418,7 +418,7 @@ contract PenaltyCounter is ReentrancyGuard {
             if (lateDayCount > 0) {
                 uint256 phiPolicy = miner.policy ? PHI_POW_2 : PHI;
                 uint256 lemDailyFee = _lemDailyFee(miner, rewards, phiPolicy);
-                uint256 lemClaimed = _lemClaimed(miner, firstLateDay, phiPolicy);
+                uint256 lemClaimed = _lemClaimed(miner);
 
                 lemPenalty = _lemPenalty(miner, rewards, lateDayCount, lemDailyFee, lemClaimed);
                 lemPrincipalFee = _min(miner.principal, lemPenalty);
@@ -459,8 +459,15 @@ contract PenaltyCounter is ReentrancyGuard {
         );
     }
 
-    function _lemClaimed(IMiner.Miner memory miner, uint256 firstLateDay, uint256 phiPolicy) internal
+    function calcLEMClaimed(IMiner.Miner memory miner) public
         view returns(uint256 lemClaimed) {
+        return _lemClaimed(miner);
+    }
+
+    function _lemClaimed(IMiner.Miner memory miner) internal
+        view returns(uint256 lemClaimed) {
+        uint256 firstLateDay = miner.startDay + miner.promiseDays + 7;
+        uint256 phiPolicy = miner.policy ? PHI_POW_2 : PHI;
         if (miner.lemClaimDay > 0) {
             uint256 lemClaimDailyFee = _min(
                 miner.principal,
