@@ -159,12 +159,12 @@ contract GeniusAuctionHouse is ReentrancyGuard{
          * miner must not already be in auction
          * miner must not end today
          */
-        require(!miner.transferred, "Miner inactive");
+        require(!miner.transferred, "g");
         require(
             miner.startDay + miner.promiseDays > currentDay,
-            "Miner has ended"
+            "h"
         );
-        require(!miner.auctioned, "Already auctioned");
+        require(!miner.auctioned, "G");
 
         uint256 firstBid = miner.principal * PHI_NPOW_5 / PHI_PRECISION;
 
@@ -195,12 +195,12 @@ contract GeniusAuctionHouse is ReentrancyGuard{
         Auction storage auction = _auctionPool[auctionIndex];
         require(
             bid > auction.highestBid && bid >= auction.firstBid,
-            "Bid too low"
+            "H"
         );
 
         /** @notice non first bid */
         if (auction.end != 0) {
-            require(auction.end > block.timestamp, "Auction ended");
+            require(auction.end > block.timestamp, "j");
 
             _geniusContract.handleAuctionOutBid(
                 auction.highestBidder,
@@ -218,7 +218,7 @@ contract GeniusAuctionHouse is ReentrancyGuard{
             }
         /** @notice first bid */
         } else {
-            require(auction.owner != msg.sender, "Bid against self");
+            require(auction.owner != msg.sender, "J");
             IMiner.Miner memory miner = _minersContract.minerStore(
                 owner,
                 auction.minerIndex
@@ -244,14 +244,14 @@ contract GeniusAuctionHouse is ReentrancyGuard{
         Auction memory auction = _auctionPool[auctionIndex];
         
         require(
-            auction.end < block.timestamp && auction.end > 0,
-            "Invalid auction"
+            auction.end <= block.timestamp && auction.end > 0,
+            "k"
         );
         IMiner.Miner memory miner = _minersContract.minerStore(
             owner,
             auction.minerIndex
         );
-        require(miner.auctioned, "Not auctioned");
+        require(miner.auctioned, "K");
 
         uint256 rtd = auction.highestBid - auction.firstBid;
 
@@ -294,7 +294,7 @@ contract GeniusAuctionHouse is ReentrancyGuard{
         returns (Auction[] memory)
     {   
         uint len = _auctionUserStore[owner].length;
-        require(len != 0, "T");
+        require(len != 0, "q");
         Auction[] memory userAuctions = new Auction[](len);
         for(uint256 i; i < len; i++) {
             userAuctions[i] = (_auctionPool[_auctionUserStore[owner][i]]);
@@ -319,11 +319,11 @@ contract GeniusAuctionHouse is ReentrancyGuard{
         require(
             _auctionPool[auctionIndex].minerIndex == minerIndex &&
                 _auctionPool[auctionIndex].owner == owner,
-            "Not Found"
+            "Q"
         );
 
         // require auction has no bids
-        require(_auctionPool[auctionIndex].highestBid == 0, "Auction Active");
+        require(_auctionPool[auctionIndex].highestBid == 0, "w");
 
         _geniusContract.handleAuctionPoolRemoval(owner, minerIndex);
         _auctionPool[auctionIndex] = _auctionPool[_auctionPool.length - 1];
