@@ -13,7 +13,7 @@ interface IGenius {
 
 contract Hexodus {
     uint256 internal constant REGISTRATION_BASE_FEE = 5555444400000;
-    uint256 public HexodusReserve = 12000000000000000000;
+    uint256 public HexodusReserve = 1200000000000000000;
     struct HexodusRequest {
         uint256 id;
         uint256 promiseDays;
