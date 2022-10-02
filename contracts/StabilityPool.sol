@@ -6,6 +6,9 @@ pragma solidity ^0.8.4;
 import "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
 
+import "@openzeppelin/contracts/security/ReentrancyGuard.sol";
+
+
 interface IGenius {
     function reserveSupply() external returns (uint256);
 
@@ -302,7 +305,7 @@ contract StabilityPool {
     }
 
     function newMinerCollateralToken(address owner, address token, uint256 minerIndex) external {
-        require(msg.sender == minersContractAddress, "u");
+        require(msg.sender == minersContractAddress || msg.sender == geniusContractAddress, "u");
 
         minerCollateralToken[owner][minerIndex] = token;
     }
