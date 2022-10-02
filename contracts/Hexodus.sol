@@ -14,6 +14,10 @@ interface IGenius {
 contract Hexodus {
     uint256 internal constant REGISTRATION_BASE_FEE = 5555444400000;
     uint256 public HexodusReserve = 1200000000000000000;
+    int256 internal constant HEXODUS_REQUEST_STATUS_GRANTED = 1;
+    int256 internal constant HEXODUS_REQUEST_STATUS_DENIED = 0;
+    int256 internal constant HEXODUS_REQUEST_STATUS_NEW = -1;
+
     struct HexodusRequest {
         uint256 id;
         uint256 promiseDays;
@@ -46,7 +50,7 @@ contract Hexodus {
             id: _hexodusRequests.length,
             promiseDays: promiseDays,
             requestDate: block.timestamp,
-            status: -1,
+            status: HEXODUS_REQUEST_STATUS_NEW,
             stakeId: stakeId,
             stakedHearts: stakedHearts,
             payout: payout,
@@ -61,12 +65,12 @@ contract Hexodus {
 
     function deny(address requestor, uint256 requestIndex) external {
         require(msg.sender == oaGrantor, 'u');
-        _hexodusRequests[requestIndex].status = hexodusRequestStore[requestor][requestIndex].status = 0;
+        _hexodusRequests[requestIndex].status = hexodusRequestStore[requestor][requestIndex].status = HEXODUS_REQUEST_STATUS_DENIED;
     }
 
     function grant(address requestor, uint256 requestIndex, uint256 principal) external {
         require(msg.sender == oaGrantor, 'u');
-        _hexodusRequests[requestIndex].status = hexodusRequestStore[requestor][requestIndex].status = 1;
+        _hexodusRequests[requestIndex].status = hexodusRequestStore[requestor][requestIndex].status = HEXODUS_REQUEST_STATUS_GRANTED;
         // create miner
     }
 
