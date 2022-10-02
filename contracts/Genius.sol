@@ -407,7 +407,7 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
             uint256 lemPenalty
         ) = penaltyContract.endMinerPenalties(miner, servedDays, currentGeniusDay, rewards);
 
-        // Start Phase EM_05 Manage Shsytem Shares
+        // Start Phase EM_05 Manage System Shares
 
         _manageSystemShares(
             miner,
