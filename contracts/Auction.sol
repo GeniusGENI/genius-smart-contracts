@@ -22,8 +22,6 @@ interface IGenius {
         uint256 oaAmount
     ) external;
 
-    function handleAuctionPoolRemoval(address owner, uint256 index) external;
-
     function burn(address owner, uint256 amount) external;
 }
 
@@ -325,7 +323,7 @@ contract GeniusAuctionHouse is ReentrancyGuard{
         // require auction has no bids
         require(_auctionPool[auctionIndex].highestBid == 0, "Auction Active");
 
-        _geniusContract.handleAuctionPoolRemoval(owner, minerIndex);
+        _minersContract.setMinerStoreAuctioned(owner, minerIndex, false);
         _auctionPool[auctionIndex] = _auctionPool[_auctionPool.length - 1];
         _auctionPool.pop();
         for(uint i; i < _auctionUserStore[owner].length; i++) {
