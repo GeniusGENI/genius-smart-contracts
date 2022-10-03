@@ -39,7 +39,7 @@ async function main() {
   Calendar = await Calendar.deploy(Genius.address, AuctionHouse.address);
 
   let Penalty = await hre.ethers.getContractFactory("PenaltyCounter");
-  Penalty = await Penalty.deploy(Genius.address, Calendar.address);
+  Penalty = await Penalty.deploy(Genius.address, Calendar.address, AuctionHouse.address);
 
   let Miners = await hre.ethers.getContractFactory("Miners");
   Miners = await Miners.deploy(Genius.address, Penalty.address,
