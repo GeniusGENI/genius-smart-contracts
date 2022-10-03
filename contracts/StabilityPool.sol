@@ -186,6 +186,11 @@ contract StabilityPool {
 
     }
 
+    /**
+     * @dev begin a new collateral mapping
+     * @param collateralToken address of the collateral token to add to the mapping
+     * @param initRate the initial rate at which genitos will be issued per unit of collateral token
+     */
     function beginCollateral(
         address collateralToken,
         uint256 initRate
@@ -212,6 +217,10 @@ contract StabilityPool {
         return _issueRate(collateralToken);
     }
 
+    /**
+     * @dev calculates and returns the latest collateral issue rate for issuing debt into a collateral miner
+     * @param collateralToken the token to calculate the issue rate for
+     */
     function _issueRate(address collateralToken) internal view returns (uint256 val) {
         require(activeCollaterals[collateralToken], "8");
 
@@ -235,10 +244,17 @@ contract StabilityPool {
         return latestIssueRate == 0 ? 1 : latestIssueRate;
     }
 
+     /** @notice PUBLIC FACING
+     * @return val current settlement rate for collateral see _settlementRate
+     */
     function settlementRate(address collateralToken) public view returns (uint256) {
         return _settlementRate(collateralToken);
     }
 
+    /**
+     * @dev calculates and returns the number of collateral units the user will receive per genius settled
+     * @param collateralToken the collateral token to calculate the rate for
+     */
     function _settlementRate(address collateralToken) internal view returns (uint256) {
         Collateral memory col = collateral[collateralToken];
 
@@ -248,6 +264,12 @@ contract StabilityPool {
         }
     }
 
+    /**
+     * @dev calculate and issue genius debt to a new debt miner
+     * @param collateralToken the collateral to calculate the debt for
+     * @param collateralAmount the amount of the collateral to issue debt for 
+     * @param promiseDays the amount of promise days for the new miner
+     */
     function issueGeniusDebt(
         address collateralToken,
         uint256 collateralAmount,
@@ -304,12 +326,25 @@ contract StabilityPool {
         return newIssuedGenitos;
     }
 
+    /**
+     * @dev set a collateral token mapping to a miner (only applies to collateral miners)
+     * @param owner the owner of the mienr
+     * @param token address of the collateral token
+     * @param minerIndex index of the miner
+     */
     function newMinerCollateralToken(address owner, address token, uint256 minerIndex) external {
         require(msg.sender == minersContractAddress || msg.sender == geniusContractAddress, "u");
 
         minerCollateralToken[owner][minerIndex] = token;
     }
 
+    /**
+     * @dev settle genius debt for the specified collateral
+     * @param colToken the collateral to settle debt for
+     * @param settleAmount the amount of genius debt to settle
+     * @param settleFeeDays the amoutn of settlement fee days
+     * @return minerSettlementAmount the total amount settled
+     */
     function settleGeniusDebt(address colToken, uint256 settleAmount, uint256 settleFeeDays)
         external returns (uint256 minerSettlementAmount)
     {
@@ -342,12 +377,21 @@ contract StabilityPool {
         return minerSettlementAmount;
     }
 
+    /** @notice PUBLIC FACING
+     * @return minerSettlementAmount the amount required to clear in genitos
+     */
     function genitosRequiredToClear(address colToken, uint256 minerPrincipal) 
         external view returns(uint256 minerSettlementAmount) 
     {
         minerSettlementAmount = _genitosRequiredToClear(colToken, minerPrincipal);
     }
 
+    /**
+     * @dev calculate the amount of genitos required to clear a debt for a collateral miner
+     * @param colToken the collateral token
+     * @param minerPrincipal the principal of the miner
+     * @return minerSettlementAmount the amount required to clear in genitos
+     */
     function _genitosRequiredToClear(address colToken, uint256 minerPrincipal) 
         internal view returns (uint256 minerSettlementAmount) 
     { 
@@ -364,6 +408,15 @@ contract StabilityPool {
 
     // Note: this functionality can only happen when an Advanced Genius Miner is ended.
     // Note: this function assumes the owner is calling from end miner or shutdown miner
+    /**
+     * @dev clears the entire debt miner converting the genito principal to the collateral token
+     * @param miner miner data struct
+     * @param maxSettlementGenitos the maximum amount of genitos that will be converted to collateral
+     * @param minerOwner owner of the miner
+     * @param minerIndex index of the debt miner
+     * @param beneficiary the address of the receiver of the converted genitos
+     * @param currentGeniusDay used to calculate the settle amount
+     */
     function clearGeniusDebt(
         IMiners.Miner calldata miner,
         uint256 maxSettlementGenitos,
