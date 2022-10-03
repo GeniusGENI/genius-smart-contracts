@@ -525,8 +525,7 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
         uint256 minerSettlementAmount = stabilityPoolContract.clearGeniusDebt(_miner, availablePrincipal, owner,
             _minerIndex, owner, currentGeniusDay, _benevolence);
         uint256 netPrincipalPayout = availablePrincipal > minerSettlementAmount ? availablePrincipal - minerSettlementAmount : 0;
-        uint256 netRewardsPayout = _rewards > _rewardPenalties ? _rewards - _rewardPenalties : 0;
-        _manageCollateralMinerPayouts(owner, netPrincipalPayout, netRewardsPayout, _benevolence);
+        _manageCollateralMinerPayouts(owner, netPrincipalPayout, _rewards - _rewardPenalties, _benevolence);
     }
 
     /**
