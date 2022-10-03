@@ -454,7 +454,7 @@ contract PenaltyCounter is ReentrancyGuard {
     }
 
     function _lemRewardFee(IMiner.Miner memory miner, uint256 rewards, uint256 lemPenalty,
-        uint256 lemClaimed) internal pure returns(uint256 lemRewardFee) {
+        uint256 lemClaimed) internal view returns(uint256 lemRewardFee) {
         return _min(
                 rewards,
                 lemClaimed + lemPenalty > miner.principal ? lemClaimed + lemPenalty - miner.principal : 0

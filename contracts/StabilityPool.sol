@@ -235,18 +235,17 @@ contract StabilityPool {
         return latestIssueRate == 0 ? 1 : latestIssueRate;
     }
 
-    function settlementRate(address collateralToken) public view returns (uint256 res) {
+    function settlementRate(address collateralToken) public view returns (uint256) {
         return _settlementRate(collateralToken);
     }
 
-    function _settlementRate(address collateralToken) internal view returns (uint256 res) {
+    function _settlementRate(address collateralToken) internal view returns (uint256) {
         Collateral memory col = collateral[collateralToken];
 
         if (col.issuedGenitos > col.settledGenitos) {
             return IERC20(collateralToken).balanceOf(address(this)) *
                 GENIUS_PRECISION / (col.issuedGenitos - col.settledGenitos);
         }
-        return 0;
     }
 
     function issueGeniusDebt(
