@@ -52,11 +52,12 @@ interface IHexodus {
 
     function getHexodusRequest(address requestor, uint256 requestIndex)
         external view returns(IHexodus.HexodusRequest memory request);
-    function setRequestMinted() external;
+    function setRequestMinted(address requestor, uint256 requestIndex,
+        uint256 _geniPrincipal) external;
     function decHexodusReserve(uint256 amount) external;
 }
 
-contract Miners {
+contract Miners is ReentrancyGuard {
     // could emit a lot more here, depends on what the people want.
     event NewGeniusMiner(address indexed owner, Miner miner);
     event MintGeniusMiner(address indexed owner, Miner principal);
@@ -162,7 +163,7 @@ contract Miners {
         uint256 _geniPrincipal,
         bool _miningPolicy,
         uint256 _promiseDays
-    ) public {
+    ) public nonReentrant {
         require(_geniPrincipal > 0, "T");
         require(_promiseDays <= 4444 && _promiseDays > 0, "d");
 
@@ -203,14 +204,15 @@ contract Miners {
         }
         penaltyContract.incMinerPopulation(_geniPrincipal);
         geniContract.burn(msg.sender, _geniPrincipal);
-        calendarContract.increaseBurnedSupply(_geniPrincipal);
         emit NewGeniusMiner(msg.sender, miner);
     }
 
     /**
         @dev creates a new genius miner with legacy tokens
      */
-    function mintGeniusMiner(uint256 _legacyGeni, uint256 _promiseDays) public {
+    function mintGeniusMiner(uint256 _legacyGeni, uint256 _promiseDays)
+        public nonReentrant
+    {
         require(_legacyGeni > 0, "T");
         require(_promiseDays <= 4444 && _promiseDays >= 90, "d");
 
@@ -259,7 +261,7 @@ contract Miners {
         uint256 promiseDays,
         uint256 issueRate,
         address collateralToken
-    ) external {
+    ) external nonReentrant {
         require(msg.sender == stabilityPoolAddress, "u");
 
         // NOTE: this requirement is performed in the Stability Pool
@@ -300,7 +302,7 @@ contract Miners {
     function mintHexodusMiner(
         uint256 requestIndex,
         uint256 _promiseDays
-    ) public {
+    ) public nonReentrant {
         require(_promiseDays <= 4444 && _promiseDays >= 90, "d");
 
         // STEP 1: calculate the new Genius principal
@@ -336,11 +338,12 @@ contract Miners {
         });
 
         _minerStore[msg.sender].push(miner);
-        geniContract.burn(geniAddress, _geniPrincipal);
-        calendarContract.increaseBurnedSupply(_geniPrincipal);
         calendarContract.incAdvSharesNext(rewardShares);
         geniContract.incAdvLockedSupply(_geniPrincipal);
         penaltyContract.incMinerPopulation(_geniPrincipal);
+
+        hexodusContract.decHexodusReserve(_geniPrincipal);
+        hexodusContract.setRequestMinted(msg.sender, requestIndex, _geniPrincipal);
         emit MintHexodusMiner(msg.sender, _minerStore[msg.sender]);
     }
 
@@ -527,5 +530,4 @@ contract Miners {
             geniContract.endMiner(msg.sender, minerId, true);
         }
     }
-
 }

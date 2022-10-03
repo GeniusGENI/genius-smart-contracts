@@ -57,9 +57,6 @@ contract Hexodus is ReentrancyGuard {
         calendarContract = ICalendar(_calendarAddress);
     }
 
-    // NOTE:
-    // TODO: Johnathan: how can we have the Grantor front-end validate the
-    // payout automatically for the OA Grantor?
     function register(uint256 stakeId, uint256 stakedHearts, uint256 payout)
         external nonReentrant
     {
