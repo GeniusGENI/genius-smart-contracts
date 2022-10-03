@@ -406,7 +406,6 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
         _redistribution(miner, rewards, lemPrincipalFee, lemRewardFee);
 
         // EM_05 Manage System Shares
-
         _manageSystemShares(
             miner,
             currentGeniusDay,
