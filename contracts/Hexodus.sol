@@ -43,7 +43,7 @@ contract Hexodus {
     address geniusContractAddress;
     address oaGrantor;
 
-    constructor(address _geniusContract, address _mcAddress) {
+    constructor(address _geniusContract) {
         geniusContract = IGenius(_geniusContract);
         geniusContractAddress = _geniusContract;
         oaGrantor = geniusContract.oaGrantor();
