@@ -385,7 +385,7 @@ contract GeniusAuctionHouse is ReentrancyGuard{
     function verifyAuctionNoBid(address owner, uint256 minerIndex)
         public
         view
-        returns (bool)
+        returns (bool bRes)
     {
         uint256[] storage indexes = _auctionUserStore[owner];
 

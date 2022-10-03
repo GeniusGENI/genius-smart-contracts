@@ -264,11 +264,11 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
         uint256 curGenDay,
         uint256 promiseEndDay,
         uint256 eemPenalty
-    ) internal view returns (uint256) {
+    ) internal pure returns (uint256) {
         return principal + rewards - (curGenDay < promiseEndDay ? eemPenalty : 0);
     }
 
-    function _newShareRate(Miner memory miner, uint256 neemPayout) internal view returns(uint256 newShareRate) {
+    function _newShareRate(Miner memory miner, uint256 neemPayout) internal pure returns(uint256 newShareRate) {
         newShareRate = (neemPayout * PHI_PRECISION +
             _min(
                 neemPayout * PHI_POW_PHI,
@@ -314,8 +314,7 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
 
         if (neemPayout >= miner.principal) {
             // calculate new Share Rate
-            uint256 newShareRate = _newShareRate(miner, neemPayout);
-            calendar.setShareRate(newShareRate);
+            calendar.setShareRate(_newShareRate(miner, neemPayout));
         }
     }
 
@@ -703,11 +702,11 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
         uint256 rewardsToRedistribute;
 
         if(miner.debtIssueRate > 0) {
+            Miner memory localMiner = miner;
             address localMinerAddress = owner;
             uint256 localMinerId = minerId;
             address colAddr = stabilityPoolContract.getMinerColAddress(localMinerAddress, localMinerId);
 
-            Miner memory localMiner = miner;
             uint256 minerSettlementAmount = stabilityPoolContract.genitosRequiredToClear(colAddr, txPrincipalRewards);
             /*
                 Utilities.Miner calldata miner,
@@ -721,7 +720,6 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
             uint256 doubleCheck = stabilityPoolContract.clearGeniusDebt(localMiner, minerSettlementAmount, localMinerAddress, 
                 localMinerId, colAddr, _currentGeniusDay(), false);
             uint256 principalSettled = _min(txPrincipalRewards, minerSettlementAmount);
-
             txPerformanceRewards = maxTxRewards > principalSettled ? maxTxRewards - principalSettled : 0;
             txPrincipalRewards = minerSettlementAmount - doubleCheck;
             principalToRedistribute = 0;
@@ -737,9 +735,8 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
                 uint256 localTpr = txPrincipalRewards;
                 uint256 localTxpr = txPerformanceRewards;
                 uint256 localToAdv = toAdvMiners;
-                uint256 localToOa = toOa;
                 emit ShutdownMiner(localMinerAddress, localMinerId, msg.sender, localTpr,
-                    localTxpr, localToAdv, localToOa);
+                    localTxpr, localToAdv, toOa);
                 return;
             } else {
                 advLockedSupply -= localMiner.principal;
@@ -757,20 +754,20 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
             }
         }
 
-        address localMinerAddress = owner;
-        uint256 localMinerId = minerId;
+        address localMinerAddress2 = owner;
+        uint256 localMinerId2 = minerId;
         uint256 totalPenalties = principalToRedistribute + rewardsToRedistribute;
         uint256 redistributedPenalties = totalPenalties * PHI_PRECISION / PHI;
         dailyPenalties += redistributedPenalties;
-        uint256 toOa = totalPenalties - redistributedPenalties - (totalPenalties * PHI_NPOW_3 / PHI_PRECISION);
-        uint256 resurrection = toOa + txPrincipalRewards + txPerformanceRewards;
+        uint256 toOa2 = totalPenalties - redistributedPenalties - (totalPenalties * PHI_NPOW_3 / PHI_PRECISION);
+        uint256 resurrection = toOa2 + txPrincipalRewards + txPerformanceRewards;
 
         if (resurrection > 0) {
             calendar.decreaseBurnedSupply(resurrection);
         }
 
-        if (toOa > 0) {
-            _mint(oaBeneficiary, toOa);
+        if (toOa2 > 0) {
+            _mint(oaBeneficiary, toOa2);
         }
 
         if (txPrincipalRewards > 0) {
@@ -781,8 +778,8 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
             _mint(msg.sender, txPerformanceRewards);
         }
 
-        emit ShutdownMiner(localMinerAddress, localMinerId, msg.sender, txPrincipalRewards,
-            txPerformanceRewards, redistributedPenalties, toOa);
+        emit ShutdownMiner(localMinerAddress2, localMinerId2, msg.sender, txPrincipalRewards,
+            txPerformanceRewards, redistributedPenalties, toOa2);
     }
 
     function _manageShutdownMinerShares(
