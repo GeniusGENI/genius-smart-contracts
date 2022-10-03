@@ -146,9 +146,9 @@ contract PenaltyCounter is ReentrancyGuard {
             totalPenalties = principalPenalties + rewardPenalties;
         }
 
-        redistributedPenalties = totalPenalties * PHI_PRECISION / PHI;
+        uint256 redistributedPenalties = totalPenalties * PHI_PRECISION / PHI;
         IGenius(geniusAddress).incDailyPenalties(redistributedPenalties);
-        oaReceivingAmount = totalPenalties - redistributedPenalties
+        uint256 oaReceivingAmount = totalPenalties - redistributedPenalties
             - totalPenalties * PHI_NPOW_3 / PHI_PRECISION;
 
         IGenius(geniusAddress).mint(IGenius(geniusAddress).oaBeneficiary(), oaReceivingAmount);
@@ -422,9 +422,9 @@ contract PenaltyCounter is ReentrancyGuard {
                 lemPenalty = _lemPenalty(miner, rewards, lateDayCount, lemDailyFee, lemClaimed);
                 lemPrincipalFee = _min(miner.principal, lemPenalty);
                 lemRewardFee = _lemRewardFee(miner, rewards, lemPenalty, lemClaimed);
+                _redistribution(miner, rewards, lemPrincipalFee, lemRewardFee);
             }
             // EM_04
-            _redistribution(miner, rewards, lemPrincipalFee, lemRewardFee);
         }
 
         return (

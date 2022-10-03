@@ -483,19 +483,21 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
     function endMiner(
         uint256 minerIndex,
         bool benevolence
-    ) public nonReentrant {
-        address owner = address(msg.sender);
-        Miner memory miner = minersContract.minerStore(owner, minerIndex);
+    ) external nonReentrant {
+        Miner memory miner = minersContract.minerStore(msg.sender, minerIndex);
         uint256 currentGeniusDay = _currentGeniusDay();
+        // Promise End Day = miner.startDay + miner.promiseDays
+        // Served Days = MIN(Current Genius Day, Promise End Day) - miner.startDay
         uint256 servedDays = (
             currentGeniusDay < (miner.startDay + miner.promiseDays)
                 ? currentGeniusDay
                 : (miner.startDay + miner.promiseDays)
         ) - miner.startDay;
+        
         // Start EM_01 
         _checkEndMinerRequirements(
             miner,
-            owner,
+            msg.sender,
             minerIndex,
             currentGeniusDay,
             servedDays
@@ -525,9 +527,9 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
             / (SHARE_PRECISION * SHARE_PRECISION);
 
         // End Phase EM_02
-        _endMinerDeep(owner, minerIndex, rewards, benevolence);
+        _endMinerDeep(msg.sender, minerIndex, rewards, benevolence);
 
-        emit EndMiner(owner, minerIndex, benevolence);
+        emit EndMiner(msg.sender, minerIndex, benevolence);
     }
 
     function _penaltiesLem(
