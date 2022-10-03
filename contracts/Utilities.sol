@@ -124,7 +124,7 @@ interface IGeniusCalendar {
 
     function decBasicShares(uint256 _amount) external;
 
-    function getShareRate() external view returns (uint256);
+    function shareRate() external view returns (uint256);
 
     function localSummarizeGeniusDay(
         uint256 _summarizeLimit,

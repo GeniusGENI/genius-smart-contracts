@@ -12,7 +12,7 @@ interface IPenaltyCounter {
 
 interface ICalendar {
 
-    function getShareRate() external view returns (uint256);
+    function shareRate() external view returns (uint256);
 
     function localSummarizeGeniusDay(
         uint256 _summarizeLimit,
@@ -294,7 +294,7 @@ contract Miners is ReentrancyGuard {
             ((_genitoPrincipal +
                 _promiseDayBonus(_genitoPrincipal, _promiseDays) +
                 _genitoSizeBonus(_genitoPrincipal)) * SHARE_PRECISION) /
-            (calendarContract.getShareRate());
+            (calendarContract.shareRate());
     }
 
     /**
