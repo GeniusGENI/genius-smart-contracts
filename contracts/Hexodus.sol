@@ -13,14 +13,6 @@ interface IGenius {
     function oaGrantor() external returns (address);
 }
 
-interface IMiners {
-    function mintHexodusMiner(
-        address owner,
-        uint256 principal,
-        uint256 promiseDays
-    ) external;
-}
-
 contract Hexodus {
     uint256 internal constant REGISTRATION_BASE_FEE = 5555444400000;
     uint256 public HexodusReserve = 1200000000000000000;
@@ -48,7 +40,6 @@ contract Hexodus {
 
     HexodusRequest[] internal _hexodusRequests;
     IGenius geniusContract;
-    IMiners minersContract;
     address geniusContractAddress;
     address oaGrantor;
 
@@ -56,7 +47,6 @@ contract Hexodus {
         geniusContract = IGenius(_geniusContract);
         geniusContractAddress = _geniusContract;
         oaGrantor = geniusContract.oaGrantor();
-        minersContract = IMiners(_mcAddress);
     }
 
     function register(uint256 stakeId, uint256 stakedHearts, uint256 payout) external {

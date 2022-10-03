@@ -181,7 +181,7 @@ contract Miners {
         }
         penaltyContract.incMinerPopulation(_geniPrincipal);
         geniContract.burn(msg.sender, _geniPrincipal);
-
+        calendarContract.increaseBurnedSupply(_geniPrincipal);
         emit NewGeniusMiner(msg.sender, miner);
     }
 
