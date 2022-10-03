@@ -58,9 +58,10 @@ contract Hexodus is ReentrancyGuard {
     function register(uint256 stakeId, uint256 stakedHearts, uint256 payout)
         external nonReentrant
     {
-        require(HexodusReserve > 0, '0');
+        require(HexodusReserve > 0, "0");
+        require(msg.sender != geniusContract.oaGrantor(), "u");
         require(geniusContract.balanceOf(msg.sender) >= REGISTRATION_BASE_FEE,
-            'b');
+            "b");
 
         HexodusRequest memory request = HexodusRequest({
             id: _hexodusRequests.length,
@@ -81,14 +82,15 @@ contract Hexodus is ReentrancyGuard {
     }
 
     function deny(address requestor, uint256 requestIndex) external {
-        require(msg.sender == geniusContract.oaGrantor(), 'u');
+        require(msg.sender == geniusContract.oaGrantor(), "u");
         _hexodusRequests[requestIndex].status = hexodusRequestStore[requestor][requestIndex].status = STATUS_DENIED;
         emit HexodusRequestDenied(requestor, requestIndex);
     }
 
     function grant(address requestor, uint256 requestIndex) external {
-        require(msg.sender == geniusContract.oaGrantor(), 'u');
-        require(HexodusReserve > 0, '0');
+        oaGrantor = geniusContract.oaGrantor();
+        require(msg.sender == oaGrantor && requestor != oaGrantor, "u");
+        require(HexodusReserve > 0, "0");
 
         _hexodusRequests[requestIndex].status = hexodusRequestStore[requestor][requestIndex].status = STATUS_GRANTED;
         emit HexodusRequestGranted(requestor, requestIndex);
@@ -120,7 +122,7 @@ contract Hexodus is ReentrancyGuard {
     }
 
     function setRequestMinted(address requestor, uint256 requestIndex, uint256 amount) external {
-        require(msg.sender == minersAddress, 'u');
+        require(msg.sender == minersAddress, "u");
         _hexodusRequests[requestIndex].status = hexodusRequestStore[requestor][requestIndex].status = STATUS_MINTED;
         emit HexodusRequestMinted(requestor, requestIndex, amount);
     }
@@ -131,7 +133,7 @@ contract Hexodus is ReentrancyGuard {
      *
      */
     function decHexodusReserve(uint256 amount) external nonReentrant {
-        require(msg.sender == minersAddress, 'u');
+        require(msg.sender == minersAddress, "u");
         if (amount >= HexodusReserve) {
             amount = HexodusReserve;
         }
