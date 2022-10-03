@@ -52,9 +52,8 @@ contract Hexodus {
 
 // TODO: make Non-reentrant
     function register(uint256 stakeId, uint256 stakedHearts, uint256 payout) external {
-
-        uint256 currentBalance = geniusContract.balanceOf(msg.sender);
-        require(currentBalance >= REGISTRATION_BASE_FEE, 'b');
+        require(geniusContract.balanceOf(msg.sender) >= REGISTRATION_BASE_FEE,
+            'b');
 
         HexodusRequest memory request = HexodusRequest({
             id: _hexodusRequests.length,
