@@ -192,11 +192,6 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
             MerkleProof.verify(merkleProof, MERKLE_ROOT, node);
     }
 
-    function mint(address owner,uint256 amount) public {
-        require(msg.sender == penaltyAddress, "u");
-        _mint(owner, amount);
-    }
-
     function burn(address owner, uint256 amount) public {
         require(
             msg.sender == stabilityPoolAddress ||
@@ -397,7 +392,7 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
                 : (miner.startDay + miner.promiseDays)
             ) - miner.startDay;
 
-        // Start Phase EM_03 and EM_04
+        // EM_03
         (
             uint256 eemRewardFee,
             uint256 eemPrincipalFee,
@@ -407,7 +402,10 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
             uint256 lemPenalty
         ) = penaltyContract.endMinerPenalties(miner, servedDays, currentGeniusDay, rewards);
 
-        // Start Phase EM_05 Manage System Shares
+        // EM_04
+        _redistribution(miner, rewards, lemPrincipalFee, lemRewardFee);
+
+        // EM_05 Manage System Shares
 
         _manageSystemShares(
             miner,
@@ -493,7 +491,7 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
                 ? currentGeniusDay
                 : (miner.startDay + miner.promiseDays)
         ) - miner.startDay;
-        
+
         // Start EM_01 
         _checkEndMinerRequirements(
             miner,
@@ -837,5 +835,42 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
     function incBasicLockedSupply(uint256 _amount) public {
         require(msg.sender == minersAddress, "u");
         basicLockedSupply += _amount;
+    }
+
+    /**
+     * @notice any code that invokes the redistribution() function must take
+     * responsibility for the following extra functionality:
+     *
+     * 1: the redistributedPenalties must be added to the dailyPenalties global
+     * 2: the OA Beneficiary needs to receive the _mint() of the Genius tokens
+     */
+    // TODO: implement the above comment
+    function _redistribution(Miner memory miner, uint256 rewards,
+        uint256 principalPenalties, uint256 rewardPenalties) internal {
+
+        uint256 totalPenalties;
+        if (miner.debtIssueRate > 0) {
+            totalPenalties = _min(rewards, principalPenalties + rewardPenalties);
+            rewardPenalties = totalPenalties;
+            principalPenalties = 0;
+        } else {
+            if (miner.lemClaimDay == 0) {
+                if (miner.policy) {
+                    advLockedSupply -= principalPenalties;
+                } else {
+                    basicLockedSupply -= principalPenalties;
+                }
+                calendar.increaseBurnedSupply(principalPenalties);
+            }
+            totalPenalties = principalPenalties + rewardPenalties;
+        }
+
+        uint256 redistributedPenalties = totalPenalties * PHI_PRECISION / PHI;
+        dailyPenalties += redistributedPenalties;
+        uint256 oaReceivingAmount = totalPenalties - redistributedPenalties
+            - totalPenalties * PHI_NPOW_3 / PHI_PRECISION;
+
+        _mint(oaBeneficiary, oaReceivingAmount);
+        calendar.decreaseBurnedSupply(oaReceivingAmount);
     }
 }
