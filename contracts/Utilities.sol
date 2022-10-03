@@ -141,7 +141,7 @@ interface IGeniusCalendar {
 
     function incBasicSharesNext(uint256 _amount) external;
 
-    function getGeniusDay() external view returns (uint256);
+    function geniusDay() external view returns (uint256);
 
     function setShareRate(uint256 _shareRate) external;
 

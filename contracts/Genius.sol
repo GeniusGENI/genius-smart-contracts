@@ -553,7 +553,7 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
 
         // Start Phase EM_02 Summarize Served Days
         //uint256 lastServedDay = miner.startDay + servedDays - 1;
-        uint256 lastSummarizedDay = calendar.getGeniusDay() - 1;
+        uint256 lastSummarizedDay = calendar.geniusDay() - 1;
 
         //if (lastServedDay > lastSummarizedDay) {
         if ((miner.startDay + servedDays - 1) > lastSummarizedDay) {
