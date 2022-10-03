@@ -90,7 +90,7 @@ contract PenaltyCounter is ReentrancyGuard {
      * @param _geniusAddress genius contract address
      * @param _calendarAddress calendar contract address
      * @param _auctionAddress auction contract address
-     * @param _minersAddress mienrs contract address
+     * @param _minersAddress miners contract address
      */
     constructor(address _geniusAddress, 
         address _calendarAddress, 
