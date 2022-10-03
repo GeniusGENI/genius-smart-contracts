@@ -18,8 +18,6 @@ contract Hexodus is ReentrancyGuard {
     // HexodusReserve is 1.2 Billioni GENI (1.2 Billion * 10^9 units / Genitos)
     // this is AT MOST 0.5% of the Genius total supply.
     uint256 public HexodusReserve = 1200000000000000000;
-    uint256 internal constant PHI = 1618033988749894848204586834;
-    uint256 internal constant PHI_PRECISION = 1000000000000000000000000000;
     int256 internal constant STATUS_MINTED = 2;
     int256 internal constant STATUS_GRANTED = 1;
     int256 internal constant STATUS_DENIED = 0;
@@ -94,18 +92,6 @@ contract Hexodus is ReentrancyGuard {
 
         _hexodusRequests[requestIndex].status = hexodusRequestStore[requestor][requestIndex].status = STATUS_GRANTED;
         emit HexodusRequestGranted(requestor, requestIndex);
-//        uint256 principal = calculatePrincipalFromNukedHex(_hexodusRequests[requestIndex].totalHexNuked);
-//
-//        if (principal >= HexodusReserve) {
-//            principal = HexodusReserve;
-//        }
-//        HexodusReserve -= principal;
-//        geniusContract.transfer(requestor, principal);
-    }
-
-// TODO: probably better to do this calculation in Miners
-    function calculatePrincipalFromNukedHex(uint256 hexNuked) public view returns (uint256) {
-        return hexNuked * PHI * 10 / PHI_PRECISION;
     }
 
     function getHexodusRequestsCount() external view returns (uint256) {
@@ -116,8 +102,6 @@ contract Hexodus is ReentrancyGuard {
         external view
         returns (HexodusRequest)
     {
-        // TODO: Dai, is this the proper way to create this function, grab
-        // the mapping value, and return it?
         return hexodusRequestStore[requestor][requestIndex];
     }
 
@@ -126,9 +110,6 @@ contract Hexodus is ReentrancyGuard {
     view
     returns (HexodusRequest[] memory)
     {
-        // TODO: wow, is it really wise to load the ENTIRE hexodusRequests into
-        // memory?  or can we just read element-by-element from disk to populate
-        // the requests[]?  Which will cost less on gas?
         HexodusRequest[] memory requests = new HexodusRequest[](_hexodusRequests.length);
         uint256 counter;
 
