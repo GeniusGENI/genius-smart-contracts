@@ -392,7 +392,6 @@ contract PenaltyCounter is ReentrancyGuard {
             _increasePenaltyCounter(miner.principal);
 
             if (miner.policy) {
-                //EEM Penalty = MIN(Principal + Rewards, Penalty Multiplier * Promise Days / φ / Served Days * Rewards)
                 eemPenalty = _eemPenalty(miner, rewards, servedDays);
                 eemPrincipalFee = _min(miner.principal, eemPenalty);
                 eemRewardFee = _min(
@@ -402,12 +401,13 @@ contract PenaltyCounter is ReentrancyGuard {
             } else {
                 eemRewardFee = _min(
                     rewards,
-                    miner.promiseDays * PHI_NPOW_1 * rewards / servedDays / PHI_PRECISION
+                    miner.promiseDays * PHI_NPOW_1 * rewards / (servedDays * PHI_PRECISION)
                 );
                 // eemRewardFee = EEM Penalty
                 eemPenalty = eemRewardFee;
                 eemPrincipalFee = 0;
             }
+
             // EM_04
             _redistribution(miner, rewards , eemPrincipalFee, eemRewardFee);
         } else {
@@ -422,9 +422,10 @@ contract PenaltyCounter is ReentrancyGuard {
                 lemPenalty = _lemPenalty(miner, rewards, lateDayCount, lemDailyFee, lemClaimed);
                 lemPrincipalFee = _min(miner.principal, lemPenalty);
                 lemRewardFee = _lemRewardFee(miner, rewards, lemPenalty, lemClaimed);
+
+                // EM_04
                 _redistribution(miner, rewards, lemPrincipalFee, lemRewardFee);
             }
-            // EM_04
         }
 
         return (
@@ -439,6 +440,8 @@ contract PenaltyCounter is ReentrancyGuard {
 
     function _eemPenalty(IMiner.Miner memory miner, uint256 rewards, uint256 servedDays) internal 
         view returns(uint256 eemPenalty) {
+
+        //EEM Penalty = MIN(Principal + Rewards, Penalty Multiplier * Promise Days / φ / Served Days * Rewards)
         return _min(
             miner.principal + rewards,
             multiplier(miner.penaltyDelta) * miner.promiseDays *
