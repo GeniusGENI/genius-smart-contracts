@@ -314,8 +314,7 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
 
         if (neemPayout >= miner.principal) {
             // calculate new Share Rate
-            uint256 newShareRate = _newShareRate(miner, neemPayout);
-            calendar.setShareRate(newShareRate);
+            calendar.setShareRate(_newShareRate(miner, neemPayout));
         }
     }
 
