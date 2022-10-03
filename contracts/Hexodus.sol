@@ -15,6 +15,8 @@ interface IGenius {
 
 contract Hexodus is ReentrancyGuard {
     uint256 internal constant REGISTRATION_BASE_FEE = 5555444400000;
+    // HexodusReserve is 1.2 Billioni GENI (1.2 Billion * 10^9 units / Genitos)
+    // this is AT MOST 0.5% of the Genius total supply.
     uint256 public HexodusReserve = 1200000000000000000;
     uint256 internal constant PHI = 1618033988749894848204586834;
     uint256 internal constant PHI_PRECISION = 1000000000000000000000000000;
@@ -33,9 +35,12 @@ contract Hexodus is ReentrancyGuard {
         uint256 totalHexNuked;
     }
 
-// TODO: we may not have any principal amount granted.
-    event HexodusRequestGranted (address owner, uint256 principal);
-    event HexodusRequestDenied (address owner);
+    event HexodusRequestRegistered (address requestor, uint256 stakeId,
+        uint256 stakedHearts, uint256 payout)
+    event HexodusRequestGranted (address requestor, uint256 requestIndex);
+    event HexodusRequestDenied (address requestor, uint256 requestIndex);
+    event HexodusRequestMinted (address requestor, uint256 requestIndex,
+        uint256 amount);
 
     mapping(address => HexodusRequest[]) public hexodusRequestStore;
 
@@ -52,9 +57,13 @@ contract Hexodus is ReentrancyGuard {
         calendarContract = ICalendar(_calendarAddress);
     }
 
+    // NOTE:
+    // TODO: Johnathan: how can we have the Grantor front-end validate the
+    // payout automatically for the OA Grantor?
     function register(uint256 stakeId, uint256 stakedHearts, uint256 payout)
         external nonReentrant
     {
+        require(HexodusReserve > 0, '0');
         require(geniusContract.balanceOf(msg.sender) >= REGISTRATION_BASE_FEE,
             'b');
 
@@ -73,12 +82,13 @@ contract Hexodus is ReentrancyGuard {
 
         geniusContract.burn(msg.sender, REGISTRATION_BASE_FEE);
         calendarContract.increaseBurnedSupply(REGISTRATION_BASE_FEE);
+        emit HexodusRequestRegistered(msg.sender, stakeId, stakedHearts, payout);
     }
 
     function deny(address requestor, uint256 requestIndex) external {
         require(msg.sender == geniusContract.oaGrantor(), 'u');
         _hexodusRequests[requestIndex].status = hexodusRequestStore[requestor][requestIndex].status = STATUS_DENIED;
-        emit HexodusRequestDenied(requestor);
+        emit HexodusRequestDenied(requestor, requestIndex);
     }
 
     function grant(address requestor, uint256 requestIndex) external {
@@ -86,27 +96,32 @@ contract Hexodus is ReentrancyGuard {
         require(HexodusReserve > 0, '0');
 
         _hexodusRequests[requestIndex].status = hexodusRequestStore[requestor][requestIndex].status = STATUS_GRANTED;
-
-        uint256 principal = calculatePrincipalFromNukedHex(_hexodusRequests[requestIndex].totalHexNuked);
-
-        if (principal >= HexodusReserve) {
-            HexodusReserve = 0;
-            principal = HexodusReserve;
-        } else {
-            HexodusReserve -= principal;
-        }
-
-        geniusContract.transfer(requestor, principal);
-        emit HexodusRequestGranted(requestor, principal);
+        emit HexodusRequestGranted(requestor, requestIndex);
+//        uint256 principal = calculatePrincipalFromNukedHex(_hexodusRequests[requestIndex].totalHexNuked);
+//
+//        if (principal >= HexodusReserve) {
+//            principal = HexodusReserve;
+//        }
+//        HexodusReserve -= principal;
+//        geniusContract.transfer(requestor, principal);
     }
 
 // TODO: probably better to do this calculation in Miners
     function calculatePrincipalFromNukedHex(uint256 hexNuked) public view returns (uint256) {
-        return (hexNuked * PHI * 10) / PHI_PRECISION;
+        return hexNuked * PHI * 10 / PHI_PRECISION;
     }
 
     function getHexodusRequestsCount() external view returns (uint256) {
         return _hexodusRequests.length;
+    }
+
+    function getHexodusRequest(address requestor, uint256 requestIndex)
+        external view
+        returns (HexodusRequest)
+    {
+        // TODO: Dai, is this the proper way to create this function, grab
+        // the mapping value, and return it?
+        return hexodusRequestStore[requestor][requestIndex];
     }
 
     function getHexodusRequests(uint256 offset, uint256 numRecords)
@@ -114,6 +129,9 @@ contract Hexodus is ReentrancyGuard {
     view
     returns (HexodusRequest[] memory)
     {
+        // TODO: wow, is it really wise to load the ENTIRE hexodusRequests into
+        // memory?  or can we just read element-by-element from disk to populate
+        // the requests[]?  Which will cost less on gas?
         HexodusRequest[] memory requests = new HexodusRequest[](_hexodusRequests.length);
         uint256 counter;
 
@@ -123,11 +141,22 @@ contract Hexodus is ReentrancyGuard {
         return requests;
     }
 
-    function setRequestMinted() external {
+    function setRequestMinted(address requestor, uint256 requestIndex, uint256 amount) external {
         require(msg.sender == minersAddress, 'u');
+        _hexodusRequests[requestIndex].status = hexodusRequestStore[requestor][requestIndex].status = STATUS_MINTED;
+        emit HexodusRequestMinted(requestor, requestIndex, amount);
     }
 
+    // TODO: should we make this nonReentrant?  or depend on the Miners
+    // contract function that invokes this function? =X
+    /**
+     *
+     */
     function decHexodusReserve(uint256 amount) external nonReentrant {
         require(msg.sender == minersAddress, 'u');
+        if (amount >= HexodusReserve) {
+            amount = HexodusReserve;
+        }
+        HexodusReserve -= amount;
     }
 }
