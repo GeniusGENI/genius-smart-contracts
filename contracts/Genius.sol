@@ -414,13 +414,12 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
 
         if (miner.debtIssueRate > 0) {
             // EM_06B Manage Collateral Payouts
-            uint256 rewardPenalties = _min(rewards, lemPrincipalFee + lemRewardFee);
             address localOwner = owner;
             bool localBenevolence = benevolence;
             uint256 localMinerIndex = minerIndex;
             uint256 localRewards = rewards;
             _manageCollateralPayouts_EM06B(miner, localOwner, localMinerIndex, localRewards,
-                rewardPenalties, localBenevolence);
+                lemPrincipalFee, lemRewardFee, localBenevolence);
         } else {
             // EM_06A Manage Payouts
             // uint256 principalPenalties = _max(eemPrincipalFee, lemPrincipalFee + lemClaimed);
@@ -443,8 +442,9 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
     }
 
     function _manageCollateralPayouts_EM06B(Miner memory _miner, address _owner, uint256 _minerIndex, uint256 _rewards,
-        uint256 _rewardPenalties, bool _benevolence) internal {
-
+        uint256 _principalPenalties, uint256 _rewardPenalties, bool _benevolence) internal {
+        address owner = _owner;
+        uint256 rewardPenalties = _min(_rewards, _principalPenalties + _rewardPenalties);
         uint256 currentGeniusDay = _currentGeniusDay();
         uint256 lemClaimed = penaltyContract.calcLemClaimed(_miner);
         if (_miner.lemClaimDay == 0) {
@@ -463,11 +463,11 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
             bool benevolent
         */
 
-        uint256 minerSettlementAmount = stabilityPoolContract.clearGeniusDebt(_miner, availablePrincipal, _owner,
-            _minerIndex, _owner, currentGeniusDay, _benevolence);
+        uint256 minerSettlementAmount = stabilityPoolContract.clearGeniusDebt(_miner, availablePrincipal, owner,
+            _minerIndex, owner, currentGeniusDay, _benevolence);
         uint256 netPrincipalPayout = availablePrincipal > minerSettlementAmount ? availablePrincipal - minerSettlementAmount : 0;
         uint256 netRewardsPayout = _rewards > _rewardPenalties ? _rewards - _rewardPenalties : 0;
-        _manageCollateralMinerPayouts(_owner, netPrincipalPayout, netRewardsPayout, _benevolence);
+        _manageCollateralMinerPayouts(owner, netPrincipalPayout, netRewardsPayout, _benevolence);
     }
 
     function endMiner(
