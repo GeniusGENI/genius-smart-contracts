@@ -401,7 +401,13 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
         ) = penaltyContract.endMinerPenalties(miner, servedDays, currentGeniusDay, rewards);
 
         // EM_04
-        _redistribution(miner, rewards, lemPrincipalFee, lemRewardFee);
+        if (servedDays < miner.promiseDays) {
+            _redistribution(miner, rewards, eemPrincipalFee, eemRewardFee);
+        } else {
+            if (currentGeniusDay > miner.startDay + miner.promiseDays + 7) {
+                _redistribution(miner, rewards, lemPrincipalFee, lemRewardFee);
+            }
+        }
 
         // EM_05 Manage System Shares
         _manageSystemShares(
@@ -447,6 +453,8 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
         uint256 rewardPenalties = _min(_rewards, _principalPenalties + _rewardPenalties);
         uint256 currentGeniusDay = _currentGeniusDay();
         uint256 lemClaimed = penaltyContract.calcLemClaimed(_miner);
+        
+        // EM_06B
         if (_miner.lemClaimDay == 0) {
             advLockedSupply -= _miner.principal;
         }
