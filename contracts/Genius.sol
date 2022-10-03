@@ -103,6 +103,7 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
         auctionHouse.setMinersContract(_minersAddress);
         calendar.setMinersContract(_minersAddress);
         stabilityPoolContract.setMinersContract(_minersAddress);
+        penaltyContract.setMinersContract(_minersAddress);
     }
 
     /**

@@ -90,18 +90,19 @@ contract PenaltyCounter is ReentrancyGuard {
      * @param _geniusAddress genius contract address
      * @param _calendarAddress calendar contract address
      * @param _auctionAddress auction contract address
-     * @param _minersAddress miners contract address
      */
     constructor(address _geniusAddress, 
         address _calendarAddress, 
-        address _auctionAddress,
-        address _minersAddress) {
+        address _auctionAddress) {
         geniusAddress = _geniusAddress;
         calendarAddress = _calendarAddress;
         auctionAddress = _auctionAddress;
-        minersAddress = _minersAddress;
     }
 
+    function setMinersContract(address _minersAddress) external {
+        require(msg.sender == geniusAddress, "u");
+        minersAddress =_minersAddress;
+    }
     /**
      * @dev only callable by calendar, see Calendar::_summarizeGeniusDay()
      */
