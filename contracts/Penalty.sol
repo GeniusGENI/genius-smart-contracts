@@ -45,6 +45,8 @@ contract PenaltyCounter is ReentrancyGuard {
 
     address public geniusAddress;
     address public calendarAddress;
+    address public auctionAddress;
+    address public minersAddress;
 
     // Percentile Precision: 10 ** 2
     uint256 internal constant MINER_PERCENTILE_PRECISION = 100;
@@ -84,33 +86,63 @@ contract PenaltyCounter is ReentrancyGuard {
         return a < b ? a : b;
     }
 
-    constructor(address _geniusAddress, address _calendarAddress) {
+    /**
+     * @param _geniusAddress genius contract address
+     * @param _calendarAddress calendar contract address
+     * @param _auctionAddress auction contract address
+     * @param _minersAddress mienrs contract address
+     */
+    constructor(address _geniusAddress, 
+        address _calendarAddress, 
+        address _auctionAddress,
+        address _minersAddress) {
         geniusAddress = _geniusAddress;
         calendarAddress = _calendarAddress;
+        auctionAddress = _auctionAddress;
+        minersAddress = _minersAddress;
     }
 
+    /**
+     * @dev only callable by calendar, see Calendar::_summarizeGeniusDay()
+     */
     function decreaseCounter() public {
         require(msg.sender == calendarAddress, "u");
         counter = (counter * PHI_NPOW_1) / PHI_PRECISION;
     }
 
+    /**
+     * @dev EXTERNAL VIEW, see _getCounterDelta()
+     */
     function minerWeight(uint256 _principal) external view returns (uint256) {
         return _getCounterDelta(_principal);
     }
 
+    /**
+     * @dev PUBLIC VIEW, see _getCounterDelta()
+     */
     function getCounterDelta(uint256 _genitoPrincipal) public view returns(uint256) {
         return _getCounterDelta(_genitoPrincipal);
     }
 
+    /**
+     * @dev only callable by auction, see _increasePenaltyCounter()
+     */
     function increasePenaltyCounter(uint256 _genitoPrincipal) public {
+        require(msg.sender == auctionAddress, "u");
         _increasePenaltyCounter(_genitoPrincipal);
     }
 
+    /**
+     * @dev INTERNAL, increase penalty counter store by value returned by _getCounterDelta()
+     */
     function _increasePenaltyCounter(uint256 _genitoPrincipal) internal {
         counter += _getCounterDelta(_genitoPrincipal);
         emit PenaltyCounterIncrease(counter);
     }
 
+    /**
+     * @dev INTERNAL VIEW, see _calcPenaltyCounter()
+     */
     function _getCounterDelta(uint256 _genitoPrincipal) internal view returns(uint256) {
         return _calcPenaltyCounter(getPercentile(_genitoPrincipal));
     }
@@ -123,6 +155,9 @@ contract PenaltyCounter is ReentrancyGuard {
      * 2: the OA Beneficiary needs to receive the _mint() of the Genius tokens
      */
     // TODO: implement the above comment
+    /**
+     * @dev INTERNAL, does necessary accounting for redistributing penalties calculated by endMiner and shutdownMiner
+     */
     function _redistribution(bool minerPolicy, uint256 principalPenalties, uint256 rewardPenalties) internal 
             returns(uint256 oaReceivingAmount, uint256 redistributedPenalties){
         if (minerPolicy) {
@@ -138,16 +173,25 @@ contract PenaltyCounter is ReentrancyGuard {
         ICalendar(calendarAddress).decreaseBurnedSupply(oaReceivingAmount);
     }
 
+    /**
+     * @dev only callable by genius, see _redistribution()
+     */
     function redistribution(bool minerPolicy, uint256 principalPenalties, uint256 rewardPenalties) external 
             returns(uint256 oaReceivingAmount, uint256 redistributedPenalties){
         require(msg.sender == geniusAddress, "u");
         return _redistribution(minerPolicy, principalPenalties, rewardPenalties);
     }
 
+    /**
+     * @dev EXTERNAL VIEW, see getPercentile()
+     */
     function minerPercentile(uint256 _principal) external view returns (uint256) {
         return getPercentile(_principal);
     }
 
+    /**
+     * @dev PUBLIC VIEW, get the percentile of specified genito principal amount
+     */
     function getPercentile(uint256 _genitoPrincipal)
         public
         view
@@ -192,7 +236,11 @@ contract PenaltyCounter is ReentrancyGuard {
 
         return percentile;
     }
-
+     
+    /**
+     * @dev INTERNAL PURE, calculate penalty counter value based on percentage passed in
+     * @param per percentile to calculate penalty counter for
+     */
     function _calcPenaltyCounter(uint256 per) internal pure returns (uint256) {
         uint256 x1;
         uint256 x2;
@@ -303,6 +351,10 @@ contract PenaltyCounter is ReentrancyGuard {
         return ret;
     }
 
+    /**
+     * @dev INTERNAL VIEW, get the order of magnitude for miner principal amount
+     * @param _genitoPrincipal the principal to calculate order of magnitude for
+     */
     function _getMinerOrder(uint256 _genitoPrincipal)
         internal
         view
@@ -319,6 +371,9 @@ contract PenaltyCounter is ReentrancyGuard {
         }
     }
 
+    /**
+     * @dev PUBLIC VIEW, get the maximum possible order of magnitude based on reserved supply
+     */
     function getMaxOrder() public view returns (uint256 maxOrder) {
         bool flag;
         uint256 _reserveSupply = IGenius(geniusAddress).reserveSupply();
@@ -330,6 +385,9 @@ contract PenaltyCounter is ReentrancyGuard {
         }
     }
 
+    /**
+     * @dev PUBLIC VIEW, return current population count for a order of magnitude
+     */
     function getMinerPopulation(uint256 _order) public view returns (uint256) {
         return minerPopulation[_order];
     }
@@ -356,15 +414,26 @@ contract PenaltyCounter is ReentrancyGuard {
         return PENALTY_COUNTER_PRECISION;
     }
 
+    /**
+     * @dev only callable by miners, increase miner population store
+     */
     function incMinerPopulation(uint256 _genitos) public {
+        require(msg.sender == minersAddress, "u");
         minerPopulation[_getMinerOrder(_genitos)]++;
     }
 
+    /**
+     * @dev only callable by genius, decrease miner population store
+     */
     function decMinerPopulation(uint256 _genitos) public {
+        require(msg.sender == geniusAddress, "u");
         minerPopulation[_getMinerOrder(_genitos)]--;
     }
 
     /** Reducing the size of Genius contract */
+    /**
+     * @dev only callable by genius, returns penalties calculated during Genius::endMiner()
+     */
     function endMinerPenalties(IMiner.Miner calldata miner, uint256 servedDays,
         uint256 currentGeniusDay, uint256 rewards) public nonReentrant
         returns (
@@ -434,7 +503,10 @@ contract PenaltyCounter is ReentrancyGuard {
             lemPenalty
         );
     }
-
+    
+    /**
+     * @dev INTERNAL VIEW, helper function for endMinerPenalties()
+     */
     function _eemPenalty(IMiner.Miner memory miner, uint256 rewards, uint256 servedDays) internal 
         view returns(uint256 eemPenalty) {
         return _min(
@@ -445,6 +517,9 @@ contract PenaltyCounter is ReentrancyGuard {
         );
     }
 
+    /**
+     * @dev INTERNAL VIEW, helper function for endMinerPenalties()
+     */
     function _lemDailyFee(IMiner.Miner memory miner, uint256 rewards, uint256 phiPolicy) internal
         view returns(uint256 lemDailyFee) {
         return _min(
@@ -456,6 +531,9 @@ contract PenaltyCounter is ReentrancyGuard {
         );
     }
 
+    /**
+     * @dev INTERNAL VIEW, helper function for endMinerPenalties()
+     */
     function _lemClaimed(IMiner.Miner memory miner, uint256 firstLateDay, uint256 phiPolicy) internal
         view returns(uint256 lemClaimed) {
         if (miner.lemClaimDay > 0) {
@@ -476,6 +554,9 @@ contract PenaltyCounter is ReentrancyGuard {
         return lemClaimed;
     }
 
+    /**
+     * @dev INTERNAL VIEW, helper function for endMinerPenalties()
+     */
     function _lemPenalty(IMiner.Miner memory miner, uint256 rewards, uint256 lateDayCount,
         uint256 lemDailyFee, uint256 lemClaimed ) internal view returns(uint256 lemPenalty) {
         return 
@@ -488,6 +569,9 @@ contract PenaltyCounter is ReentrancyGuard {
             ) - lemClaimed : 0;
     }
 
+    /**
+     * @dev INTERNAL VIEW, helper function for endMinerPenalties()
+     */
     function _lemRewardFee(IMiner.Miner memory miner, uint256 rewards, uint256 lemPenalty,
         uint256 lemClaimed) internal view returns(uint256 lemRewardFee) {
         return _min(
