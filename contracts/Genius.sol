@@ -413,22 +413,17 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
         );
 
         if (miner.debtIssueRate > 0) {
-            // Go to EM_06B Manage Collateral Payouts
-            uint256 rewardPenalties;
-            if (servedDays < miner.promiseDays) {
-                rewardPenalties = _min(rewards, eemPrincipalFee + eemRewardFee);
-            } else {
-                rewardPenalties = _min(rewards, lemPrincipalFee + lemRewardFee);
-            }
+            // EM_06B Manage Collateral Payouts
+            uint256 rewardPenalties = _min(rewards, lemPrincipalFee + lemRewardFee);
             address localOwner = owner;
             bool localBenevolence = benevolence;
             uint256 localMinerIndex = minerIndex;
             uint256 localRewards = rewards;
             _manageCollateralPayouts_EM06B(miner, localOwner, localMinerIndex, localRewards,
-                rewardPenalties, lemRewardFee, localBenevolence);
+                rewardPenalties, localBenevolence);
         } else {
-            // Go to EM_06A Manage Payouts
-            //uint256 principalPenalties = _max(eemPrincipalFee, lemPrincipalFee + lemClaimed);
+            // EM_06A Manage Payouts
+            // uint256 principalPenalties = _max(eemPrincipalFee, lemPrincipalFee + lemClaimed);
             address localOwner = owner;
             uint256 localRewards = rewards;
             bool localBenevolence = benevolence;
@@ -448,7 +443,7 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
     }
 
     function _manageCollateralPayouts_EM06B(Miner memory _miner, address _owner, uint256 _minerIndex, uint256 _rewards,
-        uint256 _rewardPenalties, uint256 _lemRewardFee, bool _benevolence) internal {
+        uint256 _rewardPenalties, bool _benevolence) internal {
 
         uint256 currentGeniusDay = _currentGeniusDay();
         uint256 lemClaimed = penaltyContract.calcLemClaimed(_miner);
