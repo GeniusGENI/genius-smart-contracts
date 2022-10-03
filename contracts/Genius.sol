@@ -337,7 +337,7 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
         }
     }
 
-    function _manageMinerPayouts_EM06A(
+    function _manageMinerPayouts(
         Miner memory miner,
         address owner,
         uint256 eemPrincipalFee,
@@ -424,7 +424,7 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
             bool localBenevolence = benevolence;
             uint256 localMinerIndex = minerIndex;
             uint256 localRewards = rewards;
-            _manageCollateralPayouts_EM06B(miner, localOwner, localMinerIndex, localRewards,
+            _manageCollateralPayouts(miner, localOwner, localMinerIndex, localRewards,
                 lemPrincipalFee, lemRewardFee, localBenevolence);
         } else {
             // EM_06A Manage Payouts
@@ -434,7 +434,7 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
             bool localBenevolence = benevolence;
             Miner memory localMiner = miner;
 
-            _manageMinerPayouts_EM06A(
+            _manageMinerPayouts(
                 localMiner,
                 localOwner,
                 eemPrincipalFee,
@@ -447,7 +447,7 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
         }
     }
 
-    function _manageCollateralPayouts_EM06B(Miner memory _miner, address _owner, uint256 _minerIndex, uint256 _rewards,
+    function _manageCollateralPayouts(Miner memory _miner, address _owner, uint256 _minerIndex, uint256 _rewards,
         uint256 _principalPenalties, uint256 _rewardPenalties, bool _benevolence) internal {
         address owner = _owner;
         uint256 rewardPenalties = _min(_rewards, _principalPenalties + _rewardPenalties);
