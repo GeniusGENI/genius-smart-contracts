@@ -141,6 +141,14 @@ contract Calendar {
     }
 
     /**
+     * @dev PUBLIC VIEW, helper for the genius day number
+     * @return geniusDay number (zero-based)
+     */
+    function getGeniusDay() public view returns (uint256) {
+        return geniusDay;
+    }
+
+    /**
      * @dev internal function to store and summarize genius day accounting
      * @param _summarizeLimit max number of days to summarize
      * @param _summarizer the summarizer responsible for the summary and to mint rewards to
