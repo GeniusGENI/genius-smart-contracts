@@ -1,4 +1,5 @@
 pragma solidity ^0.8.4;
+// NOTE: TODO: do we even need ERC20.sol anymore???
 import "@openzeppelin/contracts/token/ERC20/ERC20.sol";
 import "@openzeppelin/contracts/security/ReentrancyGuard.sol";
 
