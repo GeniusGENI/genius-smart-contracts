@@ -40,6 +40,18 @@ interface IStabilityPool {
 }
 
 interface IHexodus {
+    struct HexodusRequest {
+        uint256 id;
+        uint256 requestDate;
+        int256 status;
+        uint256 stakeId;
+        uint256 stakedHearts;
+        uint256 payout;
+        uint256 totalHexNuked;
+    }
+
+    function getHexodusRequest(address requestor, uint256 requestIndex)
+        external view returns(IHexodus.HexodusRequest memory request);
     function setRequestMinted() external;
     function decHexodusReserve(uint256 amount) external;
 }
@@ -286,12 +298,18 @@ contract Miners {
     }
 
     function mintHexodusMiner(
-        address owner,
-        uint256 _geniPrincipal,
+        uint256 requestIndex,
         uint256 _promiseDays
     ) public {
-        require(_geniPrincipal > 0, "T");
         require(_promiseDays <= 4444 && _promiseDays >= 90, "d");
+
+        // STEP 1: calculate the new Genius principal
+        // TODO: how do we catch whether or not this miner exists?
+        // TODO: need to handle if it doesn't exist... throw a require =X
+        IHexodus.HexodusRequest req = hexodusContract.getHexodusRequest(
+            msg.sender, requestIndex)
+        _geniPrincipal = req.totalHexNuked * PHI * 10 / PHI_PRECISION;
+        require(_geniPrincipal > 0, "T");
 
         calendarContract.localSummarizeGeniusDay(0, msg.sender);
 
@@ -312,18 +330,18 @@ contract Miners {
             rewardShares: rewardShares,
             debtIssueRate: 0,
             auctioned: false,
-            exodus: true,
+            exodus: false,
             ended: false,
             transferred: false
         });
 
-        _minerStore[owner].push(miner);
+        _minerStore[msg.sender].push(miner);
         geniContract.burn(geniAddress, _geniPrincipal);
         calendarContract.increaseBurnedSupply(_geniPrincipal);
         calendarContract.incAdvSharesNext(rewardShares);
         geniContract.incAdvLockedSupply(_geniPrincipal);
         penaltyContract.incMinerPopulation(_geniPrincipal);
-        emit MintHexodusMiner(owner, _minerStore[owner]);
+        emit MintHexodusMiner(msg.sender, _minerStore[msg.sender]);
     }
 
     /**
