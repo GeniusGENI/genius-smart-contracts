@@ -736,7 +736,7 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
      * @param owner owner of the miner
      * @param minerId ID(index) of the miner
      */
-    function shutdownMiner(address owner, uint256 minerId) public {
+    function shutdownMiner(address owner, uint256 minerId) external nonReentrant {
         Miner memory miner = minersContract.minerStore(owner, minerId);
         // First Late Day = Start Day + Promise Days + 7
         uint256 firstLateDay = miner.startDay + miner.promiseDays + 7;
@@ -883,11 +883,6 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
     function resetDailyPenalties() external {
         require(msg.sender == calendarAddress, "u");
         dailyPenalties = 0;
-    }
-
-    function incDailyPenalties(uint256 amount) public {
-        require(msg.sender == penaltyAddress, "u");
-        dailyPenalties += amount;
     }
 
     /**
