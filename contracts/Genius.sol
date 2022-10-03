@@ -453,8 +453,7 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
 
         // EM_04
         if (servedDays < miner.promiseDays) {
-            _
-            (miner, rewards, eemPrincipalFee, eemRewardFee);
+            _redistribution(miner, rewards, eemPrincipalFee, eemRewardFee);
         } else {
             if (currentGeniusDay > miner.startDay + miner.promiseDays + 7) {
                 _redistribution(miner, rewards, lemPrincipalFee, lemRewardFee);
