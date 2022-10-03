@@ -43,14 +43,11 @@ contract Hexodus {
     IGenius geniusContract;
     address geniusContractAddress;
     address minersAddress;
-    // TODO: remove this because the oaGrantor can change at any time.
-    address oaGrantor;
 
     constructor(address _geniusContract, address _minersAddress) {
         geniusContract = IGenius(_geniusContract);
         geniusContractAddress = _geniusContract;
         minersAddress = _minersAddress;
-        oaGrantor = geniusContract.oaGrantor();
     }
 
 // TODO: make Non-reentrant
@@ -76,13 +73,13 @@ contract Hexodus {
     }
 
     function deny(address requestor, uint256 requestIndex) external {
-        require(msg.sender == oaGrantor, 'u');
+        require(msg.sender == geniusContract.oaGrantor(), 'u');
         _hexodusRequests[requestIndex].status = hexodusRequestStore[requestor][requestIndex].status = STATUS_DENIED;
         emit HexodusRequestDenied(requestor);
     }
 
     function grant(address requestor, uint256 requestIndex) external {
-        require(msg.sender == oaGrantor, 'u');
+        require(msg.sender == geniusContract.oaGrantor(), 'u');
         require(HexodusReserve > 0, '0');
 
         _hexodusRequests[requestIndex].status = hexodusRequestStore[requestor][requestIndex].status = STATUS_GRANTED;
