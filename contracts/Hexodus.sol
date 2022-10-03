@@ -13,6 +13,7 @@ interface IGenius {
     function oaGrantor() external returns (address);
 }
 
+// TODO: make Non-reentrant
 contract Hexodus {
     uint256 internal constant REGISTRATION_BASE_FEE = 5555444400000;
     uint256 public HexodusReserve = 1200000000000000000;
@@ -41,14 +42,18 @@ contract Hexodus {
     HexodusRequest[] internal _hexodusRequests;
     IGenius geniusContract;
     address geniusContractAddress;
+    address minersAddress;
+    // TODO: remove this because the oaGrantor can change at any time.
     address oaGrantor;
 
-    constructor(address _geniusContract) {
+    constructor(address _geniusContract, address _minersAddress) {
         geniusContract = IGenius(_geniusContract);
         geniusContractAddress = _geniusContract;
+        minersAddress = _minersAddress;
         oaGrantor = geniusContract.oaGrantor();
     }
 
+// TODO: make Non-reentrant
     function register(uint256 stakeId, uint256 stakedHearts, uint256 payout) external {
 
         uint256 currentBalance = geniusContract.balanceOf(msg.sender);
@@ -78,7 +83,7 @@ contract Hexodus {
 
     function grant(address requestor, uint256 requestIndex) external {
         require(msg.sender == oaGrantor, 'u');
-        require(HexodusReserve > 0, 'i');
+        require(HexodusReserve > 0, '0');
 
         _hexodusRequests[requestIndex].status = hexodusRequestStore[requestor][requestIndex].status = STATUS_GRANTED;
 
@@ -95,6 +100,7 @@ contract Hexodus {
         emit HexodusRequestGranted(requestor, principal);
     }
 
+// TODO: probably better to do this calculation in Miners
     function calculatePrincipalFromNukedHex(uint256 hexNuked) public view returns (uint256) {
         return (hexNuked * PHI * 10) / PHI_PRECISION;
     }
@@ -117,4 +123,12 @@ contract Hexodus {
         return requests;
     }
 
+    function setRequestMinted() external {
+        require(msg.sender == minersAddress, 'u');
+    }
+
+// TODO: make Non-reentrant
+    function decHexodusReserve(uint256 amount) external {
+        require(msg.sender == minersAddress, 'u');
+    }
 }
