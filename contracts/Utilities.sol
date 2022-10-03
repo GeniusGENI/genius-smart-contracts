@@ -154,11 +154,6 @@ interface IMiners {
     function addMiner(address newOwner, Utilities.Miner calldata miner) external;
 }
 
-interface IHexodus {
-    function setMinersContract(address _minersAddress) external;
-}
-
-
 contract Utilities {
     /** PHI Constants
      * @notice all of the above constants (PHI & GENIUS_RATIO) have 21 decimals of precision
@@ -253,9 +248,6 @@ contract Utilities {
 
     address public minersAddress;
     IMiners minersContract;
-
-    address public hexodusAddress;
-    IHexodus hexodus;
 
     // Origin Address Wallet
     address public oaGrantor;
