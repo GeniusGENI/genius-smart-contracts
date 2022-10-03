@@ -369,16 +369,9 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
         uint256 netRewardsPayout,
         bool benevolence
     ) internal {
-        if (netPrincipalPayout > 0) {
-            if (!benevolence) {
-                _mint(owner, netPrincipalPayout);
-            }
-        }
-        if (netRewardsPayout > 0) {
-            if (!benevolence) {
-                calendar.decreaseBurnedSupply(netRewardsPayout);
-                _mint(owner, netRewardsPayout);
-            }
+        if (netRewardsPayout > 0 && !benevolence) {
+            calendar.decreaseBurnedSupply(netRewardsPayout);
+            _mint(owner, netPrincipalPayout + netRewardsPayout);
         }
     }
 
@@ -872,8 +865,7 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
             }
         }
 
-        uint256 newShareRate = _newShareRate(miner, miner.principal + rewards);
-        calendar.setShareRate(newShareRate);
+        calendar.setShareRate(_newShareRate(miner, miner.principal + rewards));
     }
 
     /**
