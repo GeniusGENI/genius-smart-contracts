@@ -152,6 +152,7 @@ interface IMiners {
     function setMinerStoreExodus(address owner, uint256 minerIndex, bool exodus) external;
     function setMinerStoreLemClaimDay(address owner, uint256 minerIndex, uint256 lemClaimDay) external;
     function addMiner(address newOwner, Utilities.Miner calldata miner) external;
+    function setHexodusContract(address _hexodus) external;
 }
 
 contract Utilities {

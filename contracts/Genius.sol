@@ -84,6 +84,10 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
         stabilityPoolContract.setMinersContract(_minersAddress);
     }
 
+    function setHexodusContract(address _hexodus) external {
+        require(msg.sender == oaGrantor, "u");
+        minersContract.setHexodusContract(_hexodus);
+    }
 
     function handleAuctionOutBid(address owner, uint256 amount) external {
         require(msg.sender == auctionAddress, "u");

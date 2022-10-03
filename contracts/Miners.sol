@@ -39,6 +39,11 @@ interface IStabilityPool {
     function newMinerCollateralToken(address owner, address token, uint256 minerIndex) external;
 }
 
+interface IHexodus {
+    function setRequestMinted() external;
+    function decHexodusReserve(uint256 amount) external;
+}
+
 contract Miners {
     // could emit a lot more here, depends on what the people want.
     event NewGeniusMiner(address indexed owner, Miner miner);
@@ -128,6 +133,11 @@ contract Miners {
         auctionAddress = _auctionAddress;
 
         legacyGeni = IERC20(_legacyGeni);
+    }
+
+    function setHexodusContract(address _hexodus) external {
+        require(msg.sender == geniAddress, "u");
+        hexodusContract = IHexodus(_hexodus);
     }
 
     /**

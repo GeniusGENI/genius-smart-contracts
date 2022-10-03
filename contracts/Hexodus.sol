@@ -33,6 +33,7 @@ contract Hexodus is ReentrancyGuard {
         uint256 totalHexNuked;
     }
 
+// TODO: we may not have any principal amount granted.
     event HexodusRequestGranted (address owner, uint256 principal);
     event HexodusRequestDenied (address owner);
 
