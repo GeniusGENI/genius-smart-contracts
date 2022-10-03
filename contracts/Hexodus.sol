@@ -1,20 +1,18 @@
 pragma solidity ^0.8.4;
 import "@openzeppelin/contracts/token/ERC20/ERC20.sol";
+import "@openzeppelin/contracts/security/ReentrancyGuard.sol";
+
+interface ICalendar {
+    function increaseBurnedSupply(uint256 _amount) external;
+}
 
 interface IGenius {
     function balanceOf(address owner) external view returns (uint256);
-
-    function transferFrom(
-        address from,
-        address to,
-        uint256 amount
-    ) external returns (bool);
-
+    function burn(address owner, uint256 amount) external;
     function oaGrantor() external returns (address);
 }
 
-// TODO: make Non-reentrant
-contract Hexodus {
+contract Hexodus is ReentrancyGuard {
     uint256 internal constant REGISTRATION_BASE_FEE = 5555444400000;
     uint256 public HexodusReserve = 1200000000000000000;
     uint256 internal constant PHI = 1618033988749894848204586834;
@@ -40,18 +38,21 @@ contract Hexodus {
     mapping(address => HexodusRequest[]) public hexodusRequestStore;
 
     HexodusRequest[] internal _hexodusRequests;
+    ICalendar calendarContract;
     IGenius geniusContract;
-    address geniusContractAddress;
     address minersAddress;
 
-    constructor(address _geniusContract, address _minersAddress) {
-        geniusContract = IGenius(_geniusContract);
-        geniusContractAddress = _geniusContract;
+    constructor(address _geniusAddress, address _minersAddress,
+        address _calendarAddress)
+    {
+        geniusContract = IGenius(_geniusAddress);
         minersAddress = _minersAddress;
+        calendarContract = ICalendar(_calendarAddress);
     }
 
-// TODO: make Non-reentrant
-    function register(uint256 stakeId, uint256 stakedHearts, uint256 payout) external {
+    function register(uint256 stakeId, uint256 stakedHearts, uint256 payout)
+        external nonReentrant
+    {
         require(geniusContract.balanceOf(msg.sender) >= REGISTRATION_BASE_FEE,
             'b');
 
@@ -68,7 +69,8 @@ contract Hexodus {
         hexodusRequestStore[msg.sender].push(request);
         _hexodusRequests.push(request);
 
-        geniusContract.transferFrom(msg.sender, address(this), REGISTRATION_BASE_FEE);
+        geniusContract.burn(msg.sender, REGISTRATION_BASE_FEE);
+        calendarContract.increaseBurnedSupply(REGISTRATION_BASE_FEE);
     }
 
     function deny(address requestor, uint256 requestIndex) external {
@@ -92,7 +94,7 @@ contract Hexodus {
             HexodusReserve -= principal;
         }
 
-        ERC20(geniusContractAddress).transfer(requestor, principal);
+        geniusContract.transfer(requestor, principal);
         emit HexodusRequestGranted(requestor, principal);
     }
 
@@ -123,8 +125,7 @@ contract Hexodus {
         require(msg.sender == minersAddress, 'u');
     }
 
-// TODO: make Non-reentrant
-    function decHexodusReserve(uint256 amount) external {
+    function decHexodusReserve(uint256 amount) external nonReentrant {
         require(msg.sender == minersAddress, 'u');
     }
 }
