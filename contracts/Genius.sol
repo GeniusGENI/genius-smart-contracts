@@ -88,7 +88,6 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
         minersContract = IMiners(_minersAddress);
         auctionHouse.setMinersContract(_minersAddress);
         calendar.setMinersContract(_minersAddress);
-        hexodus.setMinersContract(_minersAddress);
         stabilityPoolContract.setMinersContract(_minersAddress);
     }
 
@@ -203,8 +202,8 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
     function burn(address owner, uint256 amount) public {
         require(
             msg.sender == stabilityPoolAddress ||
-                msg.sender == auctionAddress ||
-                msg.sender == minersAddress,
+            msg.sender == auctionAddress ||
+            msg.sender == minersAddress,
             "u"
         );
         _burn(owner, amount);

@@ -308,8 +308,8 @@ contract Utilities {
     );
     event EndMiner(address owner, uint256 minerIndex, bool benevolence);
     event OwnershipTransfer(address prevOwner, address newOwner);
-    event ShutdownMiner(address minerAddress, uint256 minerIndex, 
-        address executorRewardAddress, uint256 executorReward, 
+    event ShutdownMiner(address minerAddress, uint256 minerIndex,
+        address executorRewardAddress, uint256 executorReward,
         uint256 performanceRewards, uint256 redistributedPenalties,
         uint256 toOa);
     event MintSummaryReward(address recipient, uint256 amount);

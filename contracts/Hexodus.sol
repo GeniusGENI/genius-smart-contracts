@@ -1,6 +1,5 @@
 pragma solidity ^0.8.4;
-
-import 'hardhat/console.sol';
+import "@openzeppelin/contracts/token/ERC20/ERC20.sol";
 
 interface IGenius {
     function balanceOf(address owner) external view returns (uint256);
@@ -27,13 +26,13 @@ contract Hexodus {
     uint256 public HexodusReserve = 1200000000000000000;
     uint256 internal constant PHI = 1618033988749894848204586834;
     uint256 internal constant PHI_PRECISION = 1000000000000000000000000000;
-    int256 internal constant HEXODUS_REQUEST_STATUS_GRANTED = 1;
-    int256 internal constant HEXODUS_REQUEST_STATUS_DENIED = 0;
-    int256 internal constant HEXODUS_REQUEST_STATUS_NEW = - 1;
+    int256 internal constant STATUS_MINTED = 2;
+    int256 internal constant STATUS_GRANTED = 1;
+    int256 internal constant STATUS_DENIED = 0;
+    int256 internal constant STATUS_NEW = -1;
 
     struct HexodusRequest {
         uint256 id;
-        uint256 promiseDays;
         uint256 requestDate;
         int256 status;
         uint256 stakeId;
@@ -41,6 +40,9 @@ contract Hexodus {
         uint256 payout;
         uint256 totalHexNuked;
     }
+
+    event HexodusRequestGranted (address owner, uint256 principal);
+    event HexodusRequestDenied (address owner);
 
     mapping(address => HexodusRequest[]) public hexodusRequestStore;
 
@@ -50,31 +52,26 @@ contract Hexodus {
     address geniusContractAddress;
     address oaGrantor;
 
-    constructor(address _geniusContract) {
+    constructor(address _geniusContract, address _mcAddress) {
         geniusContract = IGenius(_geniusContract);
         geniusContractAddress = _geniusContract;
         oaGrantor = geniusContract.oaGrantor();
-    }
-
-    function setMinersContract(address _mcAddress) external {
-        require(msg.sender == geniusContractAddress, "u");
         minersContract = IMiners(_mcAddress);
     }
 
-    function register(uint256 promiseDays, uint256 stakeId, uint256 stakedHearts, uint256 payout) external {
+    function register(uint256 stakeId, uint256 stakedHearts, uint256 payout) external {
 
         uint256 currentBalance = geniusContract.balanceOf(msg.sender);
         require(currentBalance >= REGISTRATION_BASE_FEE, 'b');
 
         HexodusRequest memory request = HexodusRequest({
-        id : _hexodusRequests.length,
-        promiseDays : promiseDays,
-        requestDate : block.timestamp,
-        status : HEXODUS_REQUEST_STATUS_NEW,
-        stakeId : stakeId,
-        stakedHearts : stakedHearts,
-        payout : payout,
-        totalHexNuked : stakedHearts - payout
+            id: _hexodusRequests.length,
+            requestDate: block.timestamp,
+            status: STATUS_NEW,
+            stakeId: stakeId,
+            stakedHearts: stakedHearts,
+            payout: payout,
+            totalHexNuked: stakedHearts - payout
         });
 
         hexodusRequestStore[msg.sender].push(request);
@@ -85,26 +82,27 @@ contract Hexodus {
 
     function deny(address requestor, uint256 requestIndex) external {
         require(msg.sender == oaGrantor, 'u');
-        _hexodusRequests[requestIndex].status = hexodusRequestStore[requestor][requestIndex].status = HEXODUS_REQUEST_STATUS_DENIED;
+        _hexodusRequests[requestIndex].status = hexodusRequestStore[requestor][requestIndex].status = STATUS_DENIED;
+        emit HexodusRequestDenied(requestor);
     }
 
     function grant(address requestor, uint256 requestIndex) external {
         require(msg.sender == oaGrantor, 'u');
         require(HexodusReserve > 0, 'i');
 
-        _hexodusRequests[requestIndex].status = hexodusRequestStore[requestor][requestIndex].status = HEXODUS_REQUEST_STATUS_GRANTED;
+        _hexodusRequests[requestIndex].status = hexodusRequestStore[requestor][requestIndex].status = STATUS_GRANTED;
 
         uint256 principal = calculatePrincipalFromNukedHex(_hexodusRequests[requestIndex].totalHexNuked);
-        uint256 promiseDays = _hexodusRequests[requestIndex].promiseDays;
 
         if (principal >= HexodusReserve) {
-            minersContract.mintHexodusMiner(requestor, HexodusReserve, promiseDays);
             HexodusReserve = 0;
+            principal = HexodusReserve;
         } else {
-            minersContract.mintHexodusMiner(requestor, principal, promiseDays);
             HexodusReserve -= principal;
         }
 
+        ERC20(geniusContractAddress).transfer(requestor, principal);
+        emit HexodusRequestGranted(requestor, principal);
     }
 
     function calculatePrincipalFromNukedHex(uint256 hexNuked) public view returns (uint256) {

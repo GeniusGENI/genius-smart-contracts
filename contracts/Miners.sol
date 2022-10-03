@@ -95,7 +95,6 @@ contract Miners {
     address public auctionAddress;
     address public stabilityPoolAddress;
     IStabilityPool public stabilityPoolContract;
-    address public hexodusAddress;
     IERC20 legacyGeni;
 
     mapping(address => Miner[]) _minerStore;
@@ -111,9 +110,9 @@ contract Miners {
         });
 
     constructor(address _geniAddress, address _penaltyAddress, address _calendarAddress,
-        address _stabilityPoolAddress, address _auctionAddress, address _legacyGeni, address _hexodusAddress) {
+        address _stabilityPoolAddress, address _auctionAddress, address _legacyGeni) {
         require(_geniAddress != address(0), "u");
-        require(_penaltyAddress != address(0) && _calendarAddress != address(0) 
+        require(_penaltyAddress != address(0) && _calendarAddress != address(0)
                 && _stabilityPoolAddress != address(0) && _legacyGeni != address(0), "u");
         geniAddress = _geniAddress;
         penaltyAddress = _penaltyAddress;
@@ -127,7 +126,6 @@ contract Miners {
         stabilityPoolContract = IStabilityPool(_stabilityPoolAddress);
 
         auctionAddress = _auctionAddress;
-        hexodusAddress = _hexodusAddress;
 
         legacyGeni = IERC20(_legacyGeni);
     }
@@ -282,11 +280,8 @@ contract Miners {
         uint256 _geniPrincipal,
         uint256 _promiseDays
     ) public {
-        require(msg.sender == hexodusAddress, "u");
         require(_geniPrincipal > 0, "T");
-        require(_promiseDays <= 4444 && _promiseDays > 0, "d");
-
-        if (_promiseDays < 90) revert("F");
+        require(_promiseDays <= 4444 && _promiseDays >= 90, "d");
 
         calendarContract.localSummarizeGeniusDay(0, msg.sender);
 
@@ -298,19 +293,20 @@ contract Miners {
         uint256 start = geniContract.getCurrentGeniusDay() + 1;
 
         Miner memory miner = Miner({
-        lemClaimDay: 0,
-        policy: true,
-        principal: _geniPrincipal,
-        promiseDays: start == 1 ? _promiseDays + 1 : _promiseDays,
-        startDay: start == 1 ? 0 : start,
-        penaltyDelta: penaltyContract.counter(),
-        rewardShares: rewardShares,
-        debtIssueRate: 0,
-        auctioned: false,
-        exodus: true,
-        ended: false,
-        transferred: false
+            lemClaimDay: 0,
+            policy: true,
+            principal: _geniPrincipal,
+            promiseDays: start == 1 ? _promiseDays + 1 : _promiseDays,
+            startDay: start == 1 ? 0 : start,
+            penaltyDelta: penaltyContract.counter(),
+            rewardShares: rewardShares,
+            debtIssueRate: 0,
+            auctioned: false,
+            exodus: true,
+            ended: false,
+            transferred: false
         });
+
         _minerStore[owner].push(miner);
         geniContract.burn(geniAddress, _geniPrincipal);
         calendarContract.increaseBurnedSupply(_geniPrincipal);
@@ -415,7 +411,7 @@ contract Miners {
             : genitosDays;
     }
 
-    /** 
+    /**
         @notice Genitos * MIN(Genitos, φ/10 * 10^18) / 10^18
      */
     function _genitoSizeBonus(uint256 _genitoPrincipal)
