@@ -255,6 +255,13 @@ contract Miners is ReentrancyGuard {
         emit MintGeniusMiner(msg.sender, miner);
     }
 
+    /**
+     * @dev only allowed to be called by stability pool contract, mints a debt miner
+     * @param owner owner of the new miner
+     * @param promiseDays promise days
+     * @param issueRate the rate at which genitos get issued per collateral
+     * @param collateralToken address of the collateral token
+     */
     function mintDebtMiner(
         address owner,
         uint256 principal,
@@ -415,6 +422,9 @@ contract Miners is ReentrancyGuard {
         return mintedGenius * nextMultiplier;
     }
 
+    /**
+     * @notice internal function that calculates the bonus multipler for the beginning period of genius
+     */
     function _geniusBonusMultiplier(uint256 _currentDay)
         internal
         pure
@@ -466,48 +476,78 @@ contract Miners is ReentrancyGuard {
         return a < b ? a : b;
     }
 
-    function setMinerStoreAuctioned(address owner, uint256 minerIndex, bool auctioned) public {
+    /**
+     * @notice only callable by genius and auction contracts, set auctioned status of a miner
+     */
+    function setMinerStoreAuctioned(address owner, uint256 minerIndex, bool auctioned) external {
         require(msg.sender == geniAddress || msg.sender == auctionAddress, "u");
         _minerStore[owner][minerIndex].auctioned = auctioned;
     }
 
-    function setMinerStoreTransferred(address owner, uint256 minerIndex, bool transferred) public {
+    /**
+     * @notice only callable by genius contract, set transferred status of a miner
+     */
+    function setMinerStoreTransferred(address owner, uint256 minerIndex, bool transferred) external {
         require(msg.sender == geniAddress, "u");
         _minerStore[owner][minerIndex].transferred = transferred;
     }
 
-    function setMinerEnded(address owner, uint256 minerIndex, bool ended) public {
+    /**
+     * @notice only callable by genius contract, set ended status of a miner
+     */
+    function setMinerEnded(address owner, uint256 minerIndex, bool ended) external {
         require(msg.sender == geniAddress, "u");
         _minerStore[owner][minerIndex].ended = ended;
     }
 
-    function setMinerStoreExodus(address owner, uint256 minerIndex, bool exodus) public {
+    /**
+     * @notice only callable by genius contract, set exodus status of a miner
+     */
+    function setMinerStoreExodus(address owner, uint256 minerIndex, bool exodus) external {
         require(msg.sender == geniAddress, "u");
         _minerStore[owner][minerIndex].exodus = exodus;
     }
 
-    function setMinerStoreLemClaimDay(address owner, uint256 minerIndex, uint256 lemClaimDay) public {
+    /**
+     * @notice only callable by genius contract, set lemClaimDay value of a miner
+     */
+    function setMinerStoreLemClaimDay(address owner, uint256 minerIndex, uint256 lemClaimDay) external {
         require(msg.sender == geniAddress, "u");
         _minerStore[owner][minerIndex].lemClaimDay = lemClaimDay;
     }
 
-    function addMiner(address newOwner, Miner calldata miner) public {
+    /**
+     * @notice only callable by genius contract, push a new miner to array
+     */
+    function addMiner(address newOwner, Miner calldata miner) external {
         require(msg.sender == geniAddress, "u");
         _minerStore[newOwner].push(miner);
     }
 
+    /**
+     * @notice public facing view, return miner specified by param of owner and minerIndex
+     */
     function minerStore(address owner, uint256 minerIndex) public view returns(Miner memory miner) {
         return _minerStore[owner][minerIndex];
     }
 
+    /**
+     * @notice public facing view, length of miner store array
+     */
     function minerStoreLength(address owner) public view returns (uint256 length) {
         return _minerStore[owner].length;
     }
 
-    function getMiners(address owner) external view returns(Miner[] memory miners) {
+    /**
+     * @notice public facing view, get all miners of a specified owner
+     */
+    function getMiners(address owner) public view returns(Miner[] memory miners) {
         return _minerStore[owner];
     }
-
+    
+    /**
+     * @dev public facing, sets all miners owned by the sender as exodus status and does the necessary accounting
+     */
     function proofOfExodus() public {
         uint256 balance = geniContract.balanceOf(msg.sender);
         if (balance > 0) {
@@ -521,6 +561,9 @@ contract Miners is ReentrancyGuard {
         }
     }
 
+    /**
+     * @dev public facing, burns supply specified by sender, or ends a miner if tokenAmount is set as 0
+     */
     function proofOfBenevolence(uint256 tokenAmount, uint256 minerId) public {
         if (tokenAmount > 0) {
             require(geniContract.balanceOf(msg.sender) >= tokenAmount, "b");

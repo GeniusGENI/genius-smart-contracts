@@ -92,19 +92,29 @@ contract Calendar {
         uint256 basicPayoutPerShare;
         uint256 advPayoutPerShare;
     }
-
+    
+    /** @param _genius address of genius contract
+     * @param _auction address of auction contract
+     */
     constructor(address _genius, address _auction) {
         genius = IGenius(_genius);
         auctionAddress = _auction;
         geniusAddress = _genius;
     }
 
+    /**
+     * @dev only callable by genius, set penalty contract (only callable once)
+     */
     function setPenaltyContract(address _penaltyAddress) public {
         require(msg.sender == geniusAddress, "u");
+        require(penaltyAddress == address(0), "u");
         penaltyContract = IPenaltyCounter(_penaltyAddress);
         penaltyAddress = _penaltyAddress;
     }
 
+    /**
+     * @dev only callable by genius, set miners contract (only callable once)
+     */
     function setMinersContract(address _minersAddress) public {
         require(msg.sender == geniusAddress, "u");
         minersContract = IMiners(_minersAddress);
@@ -112,13 +122,16 @@ contract Calendar {
     }
 
     /**
-     * @dev helper for the current day number since launch time
+     * @dev PUBLIC VIEW, helper for the current day number since launch time
      * @return Current day number (zero-based)
      */
     function getCurrentGeniusDay() external view returns (uint256) {
         return _currentGeniusDay();
     }
 
+    /**
+     * @dev INTERNAL, helper to get current genius day
+     */
     function _currentGeniusDay() internal view returns (uint256) {
         if (BETA_MODE) {
             return (block.timestamp - LAUNCH_TIMESTAMP) / 4 minutes;
@@ -127,6 +140,11 @@ contract Calendar {
         }
     }
 
+    /**
+     * @dev internal function to store and summarize genius day accounting
+     * @param _summarizeLimit max number of days to summarize
+     * @param _summarizer the summarizer responsible for the summary and to mint rewards to
+     */
     function _summarizeGeniusDay(uint256 _summarizeLimit, address _summarizer)
         internal
         returns (uint256 currentGeniusDay)
@@ -210,60 +228,97 @@ contract Calendar {
         }
     }
 
+    /**
+     * @dev PUBLIC FACING, execute a genius day summary
+     * @param _summarizeLimit maximum number of days to summarize
+     */
     function makeGeniusDaySummary(uint256 _summarizeLimit) public {
-        require(_currentGeniusDay() > geniusDay, "summaries up to date");
+        require(_currentGeniusDay() > geniusDay, "W");
         _summarizeGeniusDay(_summarizeLimit, msg.sender);
     }
 
+    /**
+     * @dev PUBLIC FACING, execute a 10 day summary
+     * @param periodsMax maximum number of 10 day periods to summarize
+     */
     function makeGenius10DaySummary(uint256 periodsMax) public {
         _summarize10Days(periodsMax, msg.sender);
     }
 
+    /**
+     * @dev PUBLIC FACING, execute a 100 day summary
+     * @param periodsMax maximum number of 100 day periods to summarize
+     */
     function makeGenius100DaySummary(uint256 periodsMax) public {
         _summarize100Days(periodsMax, msg.sender);
     }
 
+    /**
+     * @dev PUBLIC FACING, execute a 100 day summary
+     * @param periodsMax maximum number of 1000 day periods to summarize
+     */
     function makeGenius1000DaySummary(uint256 periodsMax) public {
         _summarize1000Days(periodsMax, msg.sender);
     }
 
+    /**
+     * @dev only callable by genius or miners, executes genius day summaries
+     * @param _summarizeLimit number of days to summarize
+     * @param _summarizer address of summarizer to mint rewards to
+     */
     function localSummarizeGeniusDay(
         uint256 _summarizeLimit,
         address _summarizer
     ) external {
+        require(msg.sender == geniusAddress || msg.sender == minersAddress, "u");
         _summarizeGeniusDay(_summarizeLimit, _summarizer);
     }
 
+    /**
+     * @dev only callable by genius, executes 10 day summary
+     */
     function local10daySummary(
         uint256 _summarizeLimit,
         address _summarizer
     ) external {
+        require(msg.sender == geniusAddress, "u");
         _summarize10Days(_summarizeLimit, _summarizer);
     }
 
-     function local100daySummary(
+    /**
+     * @dev only callable by genius, executes 100 day summary
+     */
+    function local100daySummary(
         uint256 _summarizeLimit,
         address _summarizer
     ) external {
+        require(msg.sender == geniusAddress, "u");
         _summarize100Days(_summarizeLimit, _summarizer);
     }
 
+    /**
+     * @dev only callable by genius, executes 1000 day summary
+     */
     function local1000daySummary(
         uint256 _summarizeLimit,
         address _summarizer
     ) external {
+        require(msg.sender == geniusAddress, "u");
         _summarize1000Days(_summarizeLimit, _summarizer);
     }
+
     /**
-     *
+     * @dev INTERNAL, do necessary calculations for a 10 day summary and store
+     * @param periodsMax maximum number of 10 day periods to summarize
+     * @param summarizer address responsible for rewards
      */
     function _summarize10Days(uint256 periodsMax, address summarizer) internal {
-        require(geniusDay > 9, "geniusDay is less than 10");
+        require(geniusDay > 9, "y");
         uint256 geniusPeriod = geniusDay / 10;
 
         require(
             geniusPeriod > current10DayPeriod,
-            "most recent available period summarized"
+            "Y"
         );
 
         uint256 leftPeriods = geniusPeriod - current10DayPeriod;
@@ -356,7 +411,7 @@ contract Calendar {
     }
 
      /**
-     * @dev compare two numbers and return smaller one.
+     * @dev INTERNAL, compare two numbers and return smaller one.
      * @param a number a
      * @param b number b
      * @return smaller value
@@ -366,15 +421,17 @@ contract Calendar {
     }
 
     /**
-     *
+     * @dev INTERNAL, do necessary calculations for a 100 day summary and store
+     * @param periodsMax maximum number of 100 day periods to summarize
+     * @param summarizer address responsible for rewards
      */
     function _summarize100Days(uint256 periodsMax, address summarizer) internal {
-        require(geniusDay > 99, "geniusDay is under 100");
+        require(geniusDay > 99, "z");
         uint256 period = geniusDay / 100;
 
         require(
             period > current100DayPeriod,
-            "most recent 100 period summarized"
+            "Z"
         );
         uint256 leftPeriods = period - current100DayPeriod;
 
@@ -391,7 +448,7 @@ contract Calendar {
 
         require(
             current10DayPeriod >= (current100DayPeriod + iterCount) * 10,
-            "previous 10 day summaries not completed"
+            "4"
         );
 
         for (
@@ -417,15 +474,17 @@ contract Calendar {
     }
 
     /**
-     *
+     * @dev INTERNAL, do necessary calculations for a 1000 day summary and store
+     * @param periodsMax maximum number of 1000 day periods to summarize
+     * @param summarizer address responsible for rewards
      */
     function _summarize1000Days(uint256 periodsMax, address summarizer) internal {
-        require(geniusDay > 999, "geniusDay is under 1000");
+        require(geniusDay > 999, "5");
         uint256 period = geniusDay / 1000;
 
         require(
             current1000DayPeriod < period,
-            "most recent 1000 period summarized"
+            "6"
         );
         uint256 leftPeriods = period - current1000DayPeriod;
 
@@ -442,7 +501,7 @@ contract Calendar {
 
         require(
             current100DayPeriod >= (current1000DayPeriod + iterCount) * 10,
-            "previous 100 day summaries not completed"
+            "7"
         );
 
         for (
@@ -468,6 +527,11 @@ contract Calendar {
         current1000DayPeriod += iterCount;
     }
 
+    /**
+     * @dev EXTERNAL VIEW, return genius day summary array specified by start and end index offsets
+     * @param startIndex start index of snapshot
+     * @param endIndex end index of snapshot
+     */
     function geniusSummarySnapshot(uint256 startIndex, uint256 endIndex)
         external
         view
@@ -484,6 +548,11 @@ contract Calendar {
         return summaries;
     }
 
+    /**
+     * @dev EXTERNAL VIEW, return genius 10 day summary array specified by start and end index offsets
+     * @param startIndex start index of snapshot
+     * @param endIndex end index of snapshot
+     */
     function genius10DaySummarySnapshot(uint256 startIndex, uint256 endIndex)
         external
         view
@@ -500,9 +569,10 @@ contract Calendar {
         return summaries;
     }
 
-    /** @notice PUBLIC
-        @param startIndex start day for summary data 
-        @param endIndex end day for summary data
+    /**
+     * @dev EXTERNAL VIEW, return genius 100 day summary array specified by start and end index offsets
+     * @param startIndex start index of snapshot
+     * @param endIndex end index of snapshot
      */
     function genius100DaySummarySnapshot(uint256 startIndex, uint256 endIndex)
         external
@@ -520,9 +590,10 @@ contract Calendar {
         return summaries;
     }
 
-    /** @notice PUBLIC
-        @param startIndex start day for summary data 
-        @param endIndex end day for summary data
+    /**
+     * @dev EXTERNAL VIEW, return genius 1000 day summary array specified by start and end index offsets
+     * @param startIndex start index of snapshot
+     * @param endIndex end index of snapshot
      */
     function genius1000DaySummarySnapshot(uint256 startIndex, uint256 endIndex)
         external
@@ -540,14 +611,8 @@ contract Calendar {
         return summaries;
     }
 
-    /** @notice PUBLIC
-        @return currentShareRate 
-        @return totalBasicShares 
-        @return totalBasicSharesNext
-        @return totalPremiumShares
-        @return totalPremiumSharesNext
-        @return totalShares 
-        @return totalSharesNext
+    /**
+     * @dev EXTERNAL VIEW, return share data snapshot
      */
     function sharesSnapshot()
         external
@@ -573,49 +638,58 @@ contract Calendar {
         );
     }
 
+    /**
+     * @dev only callable by genius or penalty, decrease burned supply store
+     */
     function decreaseBurnedSupply(uint256 _amount) external {
         require(msg.sender == geniusAddress || msg.sender == penaltyAddress, "u");
         burnedSupply -= _amount;
     }
 
+    /**
+     * @dev only callable by genius, penalty, auction, or miners, increase burned supply store
+     */
     function increaseBurnedSupply(uint256 _amount) external {
         require(msg.sender == geniusAddress || msg.sender == auctionAddress || 
             msg.sender == penaltyAddress || msg.sender == minersAddress, "u");
         burnedSupply += _amount;
     }
 
-    function getBurnedSupply() public view returns (uint256) {
-        return burnedSupply;
-    }
-
+    /**
+     * @dev only callable by genius, decrease adv shares store
+     */
     function decAdvShares(uint256 _amount) external {
         require(msg.sender == geniusAddress, "u");
         advShares -= _amount;
     }
 
+    /**
+     * @dev only callable by genius, decrease basic shares store
+     */
     function decBasicShares(uint256 _amount) external {
         require(msg.sender == geniusAddress, "u");
         basicShares -= _amount;
     }
 
-    function getShareRate() public view returns (uint256) {
-        return shareRate;
-    }
-
+    /**
+     * @dev only callable by miners, increase adv shares next store
+     */
     function incAdvSharesNext(uint256 _amount) public {
         require(msg.sender == minersAddress, "u");
         advSharesNext += _amount;
     }
 
+    /**
+     * @dev only callable by miners, increase basic shares next store
+     */
     function incBasicSharesNext(uint256 _amount) public {
         require(msg.sender == minersAddress, "u");
         basicSharesNext += _amount;
     }
 
-    function getGeniusDay() public view returns (uint256) {
-        return geniusDay;
-    }
-
+    /**
+     * @dev INTERNAL, does necessary for max share rate and sets the share rate
+     */
     function _setShareRate(uint256 _shareRate) internal {
         if(_shareRate > shareRate) {
             if(_shareRate >= MAX_SHARE_RATE) {
@@ -626,10 +700,24 @@ contract Calendar {
         }
     }
 
+    /**
+     * @dev only callable by genius, see _setShareRate()
+     */
+    function setShareRate(uint256 _shareRate) external {
+        require(msg.sender == geniusAddress, "u");
+        return _setShareRate(_shareRate);
+    }
+
+    /**
+     * @dev PUBLIC VIEW, see _minertotalPps()
+     */
     function minerTotalPps(uint256 startDay, uint256 lastServedDay, bool minerPolicy) public view returns(uint256) {
         return _minerTotalPps(startDay, lastServedDay, minerPolicy);
     }
 
+    /**
+     * @dev INTERNAL VIEW, calculates the pps for a basic or adv miner for specified days served
+     */
     function _minerTotalPps(uint256 _startDay, uint256 _lastServedDay, bool _minerPolicy) internal view returns(uint256) {
 
         uint256[7] memory geniusPeriods = [uint(1), uint(10), uint(100), uint(1000), uint(100), uint(10), uint(1)];
@@ -673,7 +761,9 @@ contract Calendar {
         return totalPps;
     }
 
-
+    /**
+     * @dev INTERNAL VIEW, helper function extending _minerTotalPps() functionality
+     */
     function _calcPps(uint256 summaryKey, uint256 periodStart, uint256 periodCount, bool policy) internal view returns (uint256) {
         uint256 totalPps;
         uint256 startIndex = periodStart;
@@ -705,6 +795,9 @@ contract Calendar {
         return totalPps;
     }
 
+    /**
+     * @dev INTERNAL VIEW, helper function extending _calcPps() functionality
+     */
     function _extractPps(
         uint256 iDay,
         GeniusDaySummaryStore memory summary,

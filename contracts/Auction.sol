@@ -21,8 +21,6 @@ interface IGenius {
         uint256 oaAmount
     ) external;
 
-    function handleAuctionPoolRemoval(address owner, uint256 index) external;
-
     function burn(address owner, uint256 amount) external;
 }
 
@@ -120,22 +118,34 @@ contract GeniusAuctionHouse is ReentrancyGuard{
         uint256 minerIndex
     );
 
+    /**
+     * @param geniusContract address of genius contract
+     */
     constructor(address geniusContract) {
         _geniusAddress = geniusContract;
         _geniusContract = IGenius(geniusContract);
     }
 
+    /**
+     * @dev only callable by genius, sets calendar contract address (only callable once)
+     */
     function setCalendarContract(address _calendar) external {
         require(msg.sender == _geniusAddress, "u");
         require(calendar == address(0), "u");
         calendar = _calendar;
     }
 
+    /**
+     * @dev only callable by genius, sets penalty address (only callable once)
+     */
     function setPenaltyAddress(address _penalty) public {
         require(msg.sender == _geniusAddress, "u");
         penaltyAddress = _penalty;
     }
 
+    /**
+     * @dev only callable by genius, sets miners address (only callable once)
+     */
     function setMinersContract(address _minersAddress) public {
         require(msg.sender == _geniusAddress, "u");
         minersAddress = _minersAddress;
@@ -158,15 +168,14 @@ contract GeniusAuctionHouse is ReentrancyGuard{
          * miner must not already be in auction
          * miner must not end today
          */
-        require(!miner.transferred, "Miner inactive");
+        require(!miner.transferred, "g");
         require(
             miner.startDay + miner.promiseDays > currentDay,
-            "Miner has ended"
+            "h"
         );
-        require(!miner.auctioned, "Already auctioned");
+        require(!miner.auctioned, "G");
 
-        // TODO math check
-        uint256 firstBid = (miner.principal * PHI_NPOW_5) / PHI_PRECISION;
+        uint256 firstBid = miner.principal * PHI_NPOW_5 / PHI_PRECISION;
 
         Auction memory auction = Auction({
             active: true,
@@ -187,6 +196,12 @@ contract GeniusAuctionHouse is ReentrancyGuard{
         emit AuctionStarted(msg.sender, minerIndex);
     }
 
+    /**
+     * @dev bid on an auction
+     * @param owner address of the auction owner
+     * @param auctionIndex index of the auction
+     * @param bid bid amount
+     */
     function auctionBid(
         address owner,
         uint256 auctionIndex,
@@ -195,12 +210,12 @@ contract GeniusAuctionHouse is ReentrancyGuard{
         Auction storage auction = _auctionPool[auctionIndex];
         require(
             bid > auction.highestBid && bid >= auction.firstBid,
-            "Bid too low"
+            "H"
         );
 
         /** @notice non first bid */
         if (auction.end != 0) {
-            require(auction.end > block.timestamp, "Auction ended");
+            require(auction.end > block.timestamp, "j");
 
             _geniusContract.handleAuctionOutBid(
                 auction.highestBidder,
@@ -218,7 +233,7 @@ contract GeniusAuctionHouse is ReentrancyGuard{
             }
         /** @notice first bid */
         } else {
-            require(auction.owner != msg.sender, "Bid against self");
+            require(auction.owner != msg.sender, "J");
             IMiner.Miner memory miner = _minersContract.minerStore(
                 owner,
                 auction.minerIndex
@@ -241,20 +256,22 @@ contract GeniusAuctionHouse is ReentrancyGuard{
     }
 
     /**
-     TODO: Discuss - claim auction distribution lucid chart says a percentage of the excess is added to the daily penalty, is this accurate?
+     * @dev claim miner won by auction winner
+     * @param owner previous owner of the auction
+     * @param auctionIndex index of the auction
      */
     function claimAuction(address owner, uint256 auctionIndex) external nonReentrant{
         Auction memory auction = _auctionPool[auctionIndex];
         
         require(
-            auction.end < block.timestamp && auction.end > 0,
-            "Invalid auction"
+            auction.end <= block.timestamp && auction.end > 0,
+            "k"
         );
         IMiner.Miner memory miner = _minersContract.minerStore(
             owner,
             auction.minerIndex
         );
-        require(miner.auctioned, "Not auctioned");
+        require(miner.auctioned, "K");
 
         uint256 rtd = auction.highestBid - auction.firstBid;
 
@@ -282,7 +299,10 @@ contract GeniusAuctionHouse is ReentrancyGuard{
 
         emit ClaimAuction(auction.highestBidder, owner, auction.highestBid);
     }
-
+    
+    /**
+     * @dev PUBLIC VIEW, get single auction of specified index
+     */
     function getGeniusAuction(uint256 auctionIndex)
         external
         view
@@ -291,13 +311,16 @@ contract GeniusAuctionHouse is ReentrancyGuard{
         return _auctionPool[auctionIndex];
     }
 
+    /**
+     * @dev PUBLIC VIEW, get all auctions owned by specified owner address
+     */
     function getUserGeniusAuctions(address owner)
         external
         view
         returns (Auction[] memory)
     {   
         uint len = _auctionUserStore[owner].length;
-        require(len != 0, "T");
+        require(len != 0, "q");
         Auction[] memory userAuctions = new Auction[](len);
         for(uint256 i; i < len; i++) {
             userAuctions[i] = (_auctionPool[_auctionUserStore[owner][i]]);
@@ -307,6 +330,11 @@ contract GeniusAuctionHouse is ReentrancyGuard{
     }
 
     // TODO discuss: should we also remove from user's auctions, or have this be a separate function for gas savings?
+    /**
+     * @dev PUBLIC FACING, only callable by owner of auction or genius, cancels auction
+     * @param owner owner of auction
+     * @param minerIndex index of the miner
+     */
     function cancelAuction(address owner, uint256 minerIndex) external nonReentrant{
         require(msg.sender == owner || msg.sender == _geniusAddress, "u");
 
@@ -322,13 +350,13 @@ contract GeniusAuctionHouse is ReentrancyGuard{
         require(
             _auctionPool[auctionIndex].minerIndex == minerIndex &&
                 _auctionPool[auctionIndex].owner == owner,
-            "Not Found"
+            "Q"
         );
 
         // require auction has no bids
-        require(_auctionPool[auctionIndex].highestBid == 0, "Auction Active");
+        require(_auctionPool[auctionIndex].highestBid == 0, "w");
 
-        _geniusContract.handleAuctionPoolRemoval(owner, minerIndex);
+        _minersContract.setMinerStoreAuctioned(owner, minerIndex, false);
         _auctionPool[auctionIndex] = _auctionPool[_auctionPool.length - 1];
         _auctionPool.pop();
         for(uint i; i < _auctionUserStore[owner].length; i++) {
@@ -341,6 +369,11 @@ contract GeniusAuctionHouse is ReentrancyGuard{
         emit AuctionCancelled(msg.sender, minerIndex);
     }
 
+    /**
+     * @dev PUBLIC VIEW, get specified auction by miner index
+     * @param owner owner of auction
+     * @param minerIndex miner index
+     */
     function getGeniusAuctionState(address owner, uint256 minerIndex)
         external
         view
@@ -367,10 +400,16 @@ contract GeniusAuctionHouse is ReentrancyGuard{
             });
     }
 
+    /**
+     * @dev PUBLIC VIEW, return number of indexes in auction pool
+     */
     function auctionPoolCount() external view returns (uint256) {
         return _auctionPool.length;
     }
 
+    /**
+     * @dev PUBLIC VIEW, return auctions specified by offset and number
+     */
     function getGeniusAuctionPool(uint256 offset, uint256 numRecords)
         external
         view
@@ -385,6 +424,9 @@ contract GeniusAuctionHouse is ReentrancyGuard{
         return auctions;
     }
 
+    /**
+     * @dev PUBLIC VIEW, called by genius (see Genius::releaseShares())
+     */
     function verifyAuctionNoBid(address owner, uint256 minerIndex)
         public
         view
