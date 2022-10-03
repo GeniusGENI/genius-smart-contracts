@@ -19,16 +19,25 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
         _mint(address(this), 240000000000000000000);
     }
 
+    /**
+     * @notice public facing pure, returns decimal precision value of genius
+     */
     function decimals() public pure override returns (uint8) {
         return GENIUS_DECIMALS;
     }
 
+    /**
+     * @dev only callable by oaGrantor, set oaBeneficiary address
+     */
     function changeOaBeneficiary(address _oaBeneficiary) external {
         require(msg.sender == oaGrantor, "u");
         oaBeneficiary = _oaBeneficiary;
         stabilityPoolContract.setOaBeneficiary(_oaBeneficiary);
     }
 
+    /**
+     * @dev only callable by oaGrantor, change oaGrantor
+     */
     function changeOaGrantor(address oaBeneficiaryPrivileged) external {
         require(msg.sender == oaGrantor, "u");
         oaGrantor = oaBeneficiaryPrivileged;
@@ -46,6 +55,9 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
         auctionHouse = IGeniusAuction(_auction);
     }
 
+    /**
+     * @dev only callable by oaGrantor, set stability pool address (only callable once)
+     */
     function setStabilityPoolAddress(address _stabilityPool) external {
         require(msg.sender == oaGrantor, "u");
         require(stabilityPoolAddress == address(0), "u");
@@ -53,6 +65,9 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
         stabilityPoolContract = IStabilityPool(stabilityPoolAddress);
     }
 
+    /**
+     * @dev only callable by oaGrantor, set calendar address and calls setters on calendar and auction (only callable once)
+     */
     function setCalendarContract(address _calendar) external {
         require(msg.sender == oaGrantor, "u");
         require(calendarAddress == address(0), "u");
@@ -61,6 +76,9 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
         auctionHouse.setCalendarContract(_calendar);
     }
 
+    /**
+     * @dev only callable by oaGrantor, set penalty address and calls setters on calendar, stability pool and auction (only callable once)
+     */
     function setPenaltyContract(address _pcAddress) external {
         require(msg.sender == oaGrantor, "u");
         require(penaltyAddress == address(0), "u");
@@ -74,6 +92,9 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
         auctionHouse.setPenaltyAddress(_pcAddress);
     }
 
+    /**
+     * @dev only callable by oaGrantor, sets miners address and calls setters on auction, calendar and stability pool (only callable once)
+     */
     function setMinersContract(address _minersAddress) external {
         require(msg.sender == oaGrantor, "u");
         require(minersAddress == address(0), "u");
@@ -82,22 +103,28 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
         auctionHouse.setMinersContract(_minersAddress);
         calendar.setMinersContract(_minersAddress);
         stabilityPoolContract.setMinersContract(_minersAddress);
+        penaltyContract.setMinersContract(_minersAddress);
     }
 
-
+    /**
+     * @dev only callable by auction, mints bid amount of genius minus an outbid fee back to specified owner
+     * @param owner owner of the bid
+     * @param amount amount of original bid
+     */
     function handleAuctionOutBid(address owner, uint256 amount) external {
         require(msg.sender == auctionAddress, "u");
         _mint(owner, amount * 9999 / 10000);
         calendar.decreaseBurnedSupply(amount * 9999 / 10000);
     }
 
-    function handleAuctionPoolRemoval(address owner, uint256 minerIndex)
-        external
-    {
-        require(msg.sender == auctionAddress, "u");
-        minersContract.setMinerStoreAuctioned(owner, minerIndex, false);
-    }
-
+    /**
+     * @dev only callable by auction, handles miner transfer logic after auction is a success
+     * @param prevOwner previous owner address
+     * @param minerIndex index of the miner to transfer
+     * @param newOwner new owner address
+     * @param sellerAmount auction sale portion of the original owner
+     * @param oaAmount amount to mint to OA
+     */
     function handleMinerOwnershipTransfer(
         address prevOwner,
         uint256 minerIndex,
@@ -144,6 +171,9 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
         }
     }
 
+    /**
+     * @dev PUBLIC FACING VIEW, view function that returns the total reserved supply accounting
+     */
     function reserveSupply() public view returns (uint256) {
         return totalSupply() + calendar.getBurnedSupply() + advLockedSupply + basicLockedSupply;
     }
@@ -192,6 +222,9 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
             MerkleProof.verify(merkleProof, MERKLE_ROOT, node);
     }
 
+    /**
+     * @dev only callable by stability pool, auction or miners, burns genius 
+     */
     function burn(address owner, uint256 amount) public {
         require(
             msg.sender == stabilityPoolAddress ||
@@ -258,6 +291,9 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
         penaltyContract.decMinerPopulation(miner.principal);
     }
 
+    /**
+     * @dev INTERNAL, calculates eem penalties
+     */
     function _neemPayout(
         uint256 principal,
         uint256 rewards,
@@ -268,6 +304,9 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
         return principal + rewards - (curGenDay < promiseEndDay ? eemPenalty : 0);
     }
 
+    /**
+     * @dev INTERNAL, calculates new share rate based on eem payout
+     */
     function _newShareRate(Miner memory miner, uint256 neemPayout) internal view returns(uint256 newShareRate) {
         newShareRate = (neemPayout * PHI_PRECISION +
             _min(
@@ -289,6 +328,9 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
         return newShareRate;
     }
 
+    /**
+     * @dev manage share rate calculations for end miner functionality
+     */
     function _manageSystemShares(
         Miner memory miner,
         uint256 currentGeniusDay,
@@ -318,6 +360,9 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
         }
     }
 
+    /**
+     * @dev send collateral miner payouts for ended miners
+     */
     function _manageCollateralMinerPayouts(
         address owner,
         uint256 netPrincipalPayout,
@@ -337,6 +382,9 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
         }
     }
 
+    /**
+     * @dev send miner payouts foe ended miners
+     */
     function _manageMinerPayouts(
         Miner memory miner,
         address owner,
@@ -381,6 +429,9 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
 
     }
 
+    /**
+     * @dev extended logic for endMiner() function
+     */
     function _endMinerDeep(address owner, uint256 minerIndex, uint256 rewards, bool benevolence) internal {
         Miner memory miner = minersContract.minerStore(owner, minerIndex);
         uint256 currentGeniusDay = _currentGeniusDay();
@@ -402,7 +453,8 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
 
         // EM_04
         if (servedDays < miner.promiseDays) {
-            _redistribution(miner, rewards, eemPrincipalFee, eemRewardFee);
+            _
+            (miner, rewards, eemPrincipalFee, eemRewardFee);
         } else {
             if (currentGeniusDay > miner.startDay + miner.promiseDays + 7) {
                 _redistribution(miner, rewards, lemPrincipalFee, lemRewardFee);
@@ -478,6 +530,11 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
         _manageCollateralMinerPayouts(owner, netPrincipalPayout, netRewardsPayout, _benevolence);
     }
 
+    /**
+     * @dev handle miner end functionalities
+     * @param minerIndex index of the miner
+     * @param benevolence is the miner benevolenced?
+     */
     function endMiner(
         uint256 minerIndex,
         bool benevolence
@@ -530,6 +587,9 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
         emit EndMiner(msg.sender, minerIndex, benevolence);
     }
 
+    /**
+     * @dev calculates late end mining penalties
+     */
     function _penaltiesLem(
         uint256 geniusDay,
         uint256 promiseEndDay,
@@ -556,6 +616,9 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
         return (penalties / 1000) - (lateDays * min);
     }
 
+    /**
+     * @dev mint amount stored in oaMintableBalance to the oaBeneficiary
+     */
     function claimLostMintBonus() external nonReentrant {
         require(msg.sender == oaGrantor, "u");
         require(_currentGeniusDay() > 31, "o");
@@ -563,11 +626,19 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
         oaMintableBalance = 0;
     }
 
+    /**
+     * @dev only callable by miners, increase oaMintableBalance
+     */
     function incOaMintableBalance(uint256 bonusLostForever) public {
         require(msg.sender == minersAddress, "u");
         oaMintableBalance += bonusLostForever;
     }
 
+    /**
+     * @dev PUBLIC FACING, executes releaseShares core functionality (releases shares from pool)
+     * @param owner owner of the miner
+     * @param minerId id of the miner
+     */
     function releaseShares(address owner, uint256 minerId) public nonReentrant{
         /*
             Inspect the lucid chart spec carefully, and be sure to update the flow and implementation of the RED TEXT AREAS.
@@ -671,6 +742,11 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
         return a > b ? a : b;
     }
 
+    /**
+     * @dev PUBLIC FACING, executes shutdownMiner core functionality
+     * @param owner owner of the miner
+     * @param minerId ID(index) of the miner
+     */
     function shutdownMiner(address owner, uint256 minerId) public {
         Miner memory miner = minersContract.minerStore(owner, minerId);
         // First Late Day = Start Day + Promise Days + 7
@@ -786,6 +862,9 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
             txPerformanceRewards, redistributedPenalties, toOa);
     }
 
+    /**
+     * @dev INTERNAL, helper function used in shutdownMiner()
+     */
     function _manageShutdownMinerShares(
         Miner memory miner, uint256 forcedShutdownDay, uint256 rewards
     ) internal {
@@ -801,12 +880,18 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
         calendar.setShareRate(newShareRate);
     }
 
+    /**
+     * @dev only callable by calendar, mint summary rewards calculated by summarize functions in calendar
+     */
     function mintSummaryReward(address _to, uint256 _amount) external {
         require(msg.sender == calendarAddress, "u");
         _mint(_to, _amount);
         emit MintSummaryReward(_to, _amount);
     }
 
+    /**
+     * @dev only callable by calendar, daily penalty accounting for summarize function
+     */
     function resetDailyPenalties() external {
         require(msg.sender == calendarAddress, "u");
         dailyPenalties = 0;
@@ -817,21 +902,33 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
         dailyPenalties += amount;
     }
 
+    /**
+     * @dev only callable by penalty, advLockedSupply accounting
+     */
     function decAdvLockedSupply(uint256 _amount) public {
         require(msg.sender == penaltyAddress, "u");
         advLockedSupply -= _amount;
     }
 
+    /**
+     * @dev only callable by penalty, basicLockedSupply accounting
+     */
     function decBasicLockedSupply(uint256 _amount) public {
         require(msg.sender == penaltyAddress, "u");
         basicLockedSupply -= _amount;
     }
 
+    /**
+     * @dev only callable by penalty, advLockedSupply accounting
+     */
     function incAdvLockedSupply(uint256 _amount) public {
         require(msg.sender == minersAddress, "u");
         advLockedSupply += _amount;
     }
 
+    /**
+     * @dev only callable by penalty, basicLockedSupply accounting
+     */
     function incBasicLockedSupply(uint256 _amount) public {
         require(msg.sender == minersAddress, "u");
         basicLockedSupply += _amount;
