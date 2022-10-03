@@ -325,7 +325,6 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
         bool benevolence
     ) internal {
         if (netPrincipalPayout > 0) {
-            //advLockedSupply -= netPrincipalPayout;
             if (!benevolence) {
                 _mint(owner, netPrincipalPayout);
             }
