@@ -149,41 +149,6 @@ contract PenaltyCounter is ReentrancyGuard {
     }
 
     /**
-     * @notice any code that invokes the redistribution() function must take
-     * responsibility for the following extra functionality:
-     *
-     * 1: the redistributedPenalties must be added to the dailyPenalties global
-     * 2: the OA Beneficiary needs to receive the _mint() of the Genius tokens
-     */
-    // TODO: implement the above comment
-    /**
-     * @dev INTERNAL, does necessary accounting for redistributing penalties calculated by endMiner and shutdownMiner
-     */
-    function _redistribution(bool minerPolicy, uint256 principalPenalties, uint256 rewardPenalties) internal 
-            returns(uint256 oaReceivingAmount, uint256 redistributedPenalties){
-        if (minerPolicy) {
-            IGenius(geniusAddress).decAdvLockedSupply(principalPenalties);
-        } else {
-            IGenius(geniusAddress).decBasicLockedSupply(principalPenalties);
-        }
-        ICalendar(calendarAddress).increaseBurnedSupply(principalPenalties);
-        uint256 totalPenalties = principalPenalties + rewardPenalties;
-        redistributedPenalties = totalPenalties * PHI_PRECISION / PHI;
-        oaReceivingAmount = totalPenalties - redistributedPenalties
-            - totalPenalties * PHI_NPOW_3 / PHI_PRECISION;
-        ICalendar(calendarAddress).decreaseBurnedSupply(oaReceivingAmount);
-    }
-
-    /**
-     * @dev only callable by genius, see _redistribution()
-     */
-    function redistribution(bool minerPolicy, uint256 principalPenalties, uint256 rewardPenalties) external 
-            returns(uint256 oaReceivingAmount, uint256 redistributedPenalties){
-        require(msg.sender == geniusAddress, "u");
-        return _redistribution(minerPolicy, principalPenalties, rewardPenalties);
-    }
-
-    /**
      * @dev EXTERNAL VIEW, see getPercentile()
      */
     function minerPercentile(uint256 _principal) external view returns (uint256) {
@@ -451,7 +416,6 @@ contract PenaltyCounter is ReentrancyGuard {
             _increasePenaltyCounter(miner.principal);
 
             if (miner.policy) {
-                //EEM Penalty = MIN(Principal + Rewards, Penalty Multiplier * Promise Days / φ / Served Days * Rewards)
                 eemPenalty = _eemPenalty(miner, rewards, servedDays);
                 eemPrincipalFee = _min(miner.principal, eemPenalty);
                 eemRewardFee = _min(
@@ -461,7 +425,7 @@ contract PenaltyCounter is ReentrancyGuard {
             } else {
                 eemRewardFee = _min(
                     rewards,
-                    miner.promiseDays * PHI_NPOW_1 * rewards / servedDays / PHI_PRECISION
+                    miner.promiseDays * PHI_NPOW_1 * rewards / (servedDays * PHI_PRECISION)
                 );
                 // eemRewardFee = EEM Penalty
                 eemPenalty = eemRewardFee;
@@ -472,28 +436,14 @@ contract PenaltyCounter is ReentrancyGuard {
             uint256 firstLateDay = miner.startDay + miner.promiseDays + 7;
             uint256 lateDayCount = currentGeniusDay > firstLateDay ? currentGeniusDay - firstLateDay : 0;
             if (lateDayCount > 0) {
-                uint256 phiPolicy = miner.policy ? PHI_POW_2 : PHI;
-                uint256 lemDailyFee = _lemDailyFee(miner, rewards, phiPolicy);
-                uint256 lemClaimed = _lemClaimed(miner, firstLateDay, phiPolicy);
+                uint256 lemDailyFee = _lemDailyFee(miner, rewards);
+                uint256 lemClaimed = _lemClaimed(miner);
 
                 lemPenalty = _lemPenalty(miner, rewards, lateDayCount, lemDailyFee, lemClaimed);
-                lemPrincipalFee = _min(miner.principal, lemClaimed + lemPenalty);
+                lemPrincipalFee = _min(miner.principal, lemPenalty);
                 lemRewardFee = _lemRewardFee(miner, rewards, lemPenalty, lemClaimed);
             }
         }
-
-        /**
-         * @notice any code that invokes the redistribution() function must take
-         * responsibility for the following extra functionality:
-         *
-         * 1: the redistributedPenalties must be added to the dailyPenalties global
-         * 2: the OA Beneficiary needs to receive the _mint() of the Genius tokens
-         */
-        // TODO: this function must implement the above information.
-        // the above long comment was copied from the redistribution function
-        // declaration.
-        _redistribution(miner.policy, eemPrincipalFee + lemPrincipalFee,
-            eemRewardFee + lemRewardFee);
 
         return (
             eemRewardFee,
@@ -510,6 +460,8 @@ contract PenaltyCounter is ReentrancyGuard {
      */
     function _eemPenalty(IMiner.Miner memory miner, uint256 rewards, uint256 servedDays) internal 
         view returns(uint256 eemPenalty) {
+
+        //EEM Penalty = MIN(Principal + Rewards, Penalty Multiplier * Promise Days / φ / Served Days * Rewards)
         return _min(
             miner.principal + rewards,
             multiplier(miner.penaltyDelta) * miner.promiseDays *
@@ -521,12 +473,12 @@ contract PenaltyCounter is ReentrancyGuard {
     /**
      * @dev INTERNAL VIEW, helper function for endMinerPenalties()
      */
-    function _lemDailyFee(IMiner.Miner memory miner, uint256 rewards, uint256 phiPolicy) internal
+    function _lemDailyFee(IMiner.Miner memory miner, uint256 rewards) internal
         view returns(uint256 lemDailyFee) {
         return _min(
             miner.principal + rewards,
             _ceiling(
-                (miner.principal + rewards) * phiPolicy / 7 / 100,
+                (miner.principal + rewards) * (miner.policy ? PHI_POW_2 : PHI) / 7 / 100,
                 PHI_PRECISION
             ) / PHI_PRECISION
         );
@@ -535,8 +487,15 @@ contract PenaltyCounter is ReentrancyGuard {
     /**
      * @dev INTERNAL VIEW, helper function for endMinerPenalties()
      */
-    function _lemClaimed(IMiner.Miner memory miner, uint256 firstLateDay, uint256 phiPolicy) internal
+    function calcLemClaimed(IMiner.Miner memory miner) public
         view returns(uint256 lemClaimed) {
+        return _lemClaimed(miner);
+    }
+
+    function _lemClaimed(IMiner.Miner memory miner) internal
+        view returns(uint256 lemClaimed) {
+        uint256 firstLateDay = miner.startDay + miner.promiseDays + 7;
+        uint256 phiPolicy = miner.policy ? PHI_POW_2 : PHI;
         if (miner.lemClaimDay > 0) {
             uint256 lemClaimDailyFee = _min(
                 miner.principal,

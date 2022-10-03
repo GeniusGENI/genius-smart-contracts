@@ -32,19 +32,19 @@ interface IGenius {
     function incAdvLockedSupply(uint256 amount) external;
     function incOaMintableBalance(uint256 bonusLostForever) external;
     function balanceOf(address owner) external view returns (uint256);
-    function endMiner(address owner, uint256 minerIndex, bool benevolence) external;
 }
 
 interface IStabilityPool {
     function newMinerCollateralToken(address owner, address token, uint256 minerIndex) external;
 }
 
-contract Miners {
+contract Miners is ReentrancyGuard {
     // could emit a lot more here, depends on what the people want.
     event NewGeniusMiner(address indexed owner, Miner miner);
     event MintGeniusMiner(address indexed owner, Miner principal);
     event MintSummaryRecord(MintSummary mintSummary, uint256 bonusLostForever);
     event MintDebtMiner(address indexed owner, Miner[] miners);
+    event ProofOfBenevolence(uint256 tokenAmount);
 
 /* ~ CONSTANTS ~ */
     // PHI = 1.618033988749894848205
@@ -492,14 +492,11 @@ contract Miners {
     /**
      * @dev public facing, burns supply specified by sender, or ends a miner if tokenAmount is set as 0
      */
-    function proofOfBenevolence(uint256 tokenAmount, uint256 minerId) public {
-        if (tokenAmount > 0) {
-            require(geniContract.balanceOf(msg.sender) >= tokenAmount, "b");
-            geniContract.burn(msg.sender, tokenAmount);
-            calendarContract.increaseBurnedSupply(tokenAmount);
-        } else {
-            geniContract.endMiner(msg.sender, minerId, true);
-        }
+    function proofOfBenevolence(uint256 tokenAmount) external nonReentrant {
+        require(geniContract.balanceOf(msg.sender) >= tokenAmount, "b");
+        geniContract.burn(msg.sender, tokenAmount);
+        calendarContract.increaseBurnedSupply(tokenAmount);
+        emit ProofOfBenevolence(tokenAmount);
     }
 
 }
