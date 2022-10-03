@@ -229,8 +229,11 @@ contract StabilityPool {
         uint256 daysSinceLastIssue;
         
         // TODO REMOVE TEST LOGIC FOR PRODUCTION
-        if(BETA_MODE) {
-            daysSinceLastIssue = (block.timestamp - col.lastIssuance) / 4 minutes;
+        //if(BETA_MODE) {
+        if (false) {
+            // stability pool's _issueRate will remain to be a decay for
+            // every single EARTH DAY.
+            daysSinceLastIssue = (block.timestamp - col.lastIssuance) / 30 seconds;
         } else {
             daysSinceLastIssue = (block.timestamp - col.lastIssuance) / 1 days;
         }
