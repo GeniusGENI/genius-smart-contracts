@@ -108,7 +108,7 @@ interface IGeniusCalendar {
 
     function increaseBurnedSupply(uint256 _amount) external;
 
-    function getBurnedSupply() external view returns (uint256);
+    function burnedSupply() external view returns (uint256);
 
     function calcDayBasicPayout(uint256 _geniusDay)
         external

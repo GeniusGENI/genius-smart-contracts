@@ -175,7 +175,7 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
      * @dev PUBLIC FACING VIEW, view function that returns the total reserved supply accounting
      */
     function reserveSupply() public view returns (uint256) {
-        return totalSupply() + calendar.getBurnedSupply() + advLockedSupply + basicLockedSupply;
+        return totalSupply() + calendar.burnedSupply() + advLockedSupply + basicLockedSupply;
     }
 
     /**
