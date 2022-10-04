@@ -113,6 +113,7 @@ contract Miners is ReentrancyGuard {
     address public auctionAddress;
     address public stabilityPoolAddress;
     IStabilityPool public stabilityPoolContract;
+    IHexodus public hexodusContract;
     IERC20 legacyGeni;
 
     mapping(address => Miner[]) _minerStore;
