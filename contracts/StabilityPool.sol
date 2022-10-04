@@ -348,7 +348,7 @@ contract StabilityPool {
      * @param settleFeeDays the amoutn of settlement fee days
      * @return minerSettlementAmount the total amount settled
      */
-    function settleGeniusDebt(address colToken, uint256 settleAmount, uint256 settleFeeDays)
+    function settleGeniusDebt(address owner, address colToken, uint256 settleAmount, uint256 settleFeeDays)
         external returns (uint256 minerSettlementAmount)
     {
         if (settleFeeDays > 4445) {
@@ -377,7 +377,7 @@ contract StabilityPool {
 
         // TODO: if net 0 collateral remains...that's ok: allow the debt to be
         // settled so that we can reach a great reset.
-        IERC20(colToken).safeTransfer(msg.sender, colTransferAmount);
+        IERC20(colToken).safeTransfer(owner, colTransferAmount);
         emit DebtSettled(msg.sender, colTransferAmount);
         return minerSettlementAmount;
     }
