@@ -384,20 +384,20 @@ contract Calendar {
                     dayBasicPayPerShare = 0;
                 } else {
                     dayBasicPayPerShare =
-                        dayBasicPayout * SHARE_PRECISION;
+                        dayBasicPayout * SHARE_PRECISION / daySummary.basicShares;
                 }
                 if (daySummary.advShares == 0) {
                     dayAdvPayPerShare = 0;
                 } else {
                     dayAdvPayPerShare =
-                        dayAdvPayout * SHARE_PRECISION;
+                        dayAdvPayout * SHARE_PRECISION / daySummary.advShares;
                 }
 
                 totalBasicPayPerShare += dayBasicPayPerShare;
                 totalAdvPayPerShare += dayAdvPayPerShare;
             }
-            store.basicPayoutPerShare = totalBasicPayPerShare / daySummary.basicShares;
-            store.advPayoutPerShare = totalAdvPayPerShare / daySummary.advShares;
+            store.basicPayoutPerShare = totalBasicPayPerShare;
+            store.advPayoutPerShare = totalAdvPayPerShare;
 
             totalBasicPayPerShare = 0;
             totalAdvPayPerShare = 0;
@@ -824,10 +824,10 @@ contract Calendar {
                   (Day Summary Inflation - Daily Incentive) * MIN(φ^-3, φ^-3
                       * Day Summary Basic Shares / Day Summary Advanced Shares)
                  */
-                dayBasicPayout = ((summary.newInflation - dailyIncentive) *
-                _min(PHI_NPOW_3, PHI_NPOW_3 * summary.basicShares / summary.advShares)) / PHI_PRECISION;
+                dayBasicPayout = (summary.newInflation - dailyIncentive) * PHI_NPOW_3 *
+                    _min(summary.advShares, summary.basicShares);
                 return
-                    (dayBasicPayout * SHARE_PRECISION) / summary.basicShares;
+                    (dayBasicPayout * SHARE_PRECISION) / (summary.basicShares * PHI_PRECISION * summary.advShares);
             }
         }
 
