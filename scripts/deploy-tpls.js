@@ -2,10 +2,10 @@ const hre = require("hardhat");
 const {beginCollateral} = require('../utils');
 
 async function main() {
-  const {publicKeyTestnet: key, legacyContractTPls, daiTPls, wrappedEthTPls} = process.env;
+  const {publicKeyTestnet: key, legacyContractTPls, daiTPls, wrappedEthTPls, oaGrantor} = process.env;
 
   let Genius = await hre.ethers.getContractFactory("Genius");
-  Genius = await Genius.deploy(key, key);
+  Genius = await Genius.deploy(oaGrantor, key);
   await Genius.deployed();
 
   let StabilityPool = await hre.ethers.getContractFactory("StabilityPool");
