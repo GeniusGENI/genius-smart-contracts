@@ -765,6 +765,9 @@ contract Calendar {
      * @dev INTERNAL VIEW, helper function extending _minerTotalPps() functionality
      */
     function _calcPps(uint256 summaryKey, uint256 periodStart, uint256 periodCount, bool policy) internal view returns (uint256) {
+        if(periodCount == 0) {
+            return 0;
+        }
         uint256 totalPps;
         uint256 startIndex = periodStart;
         uint256 endIndex = periodStart + periodCount - 1;
