@@ -316,7 +316,7 @@ contract Miners is ReentrancyGuard {
         // STEP 1: calculate the new Genius principal
         // TODO: how do we catch whether or not this miner exists?
         // TODO: need to handle if it doesn't exist... throw a require =X
-        IHexodus.HexodusRequest req = hexodusContract.getHexodusRequest(
+        IHexodus.HexodusRequest memory req = hexodusContract.getHexodusRequest(
             msg.sender, requestIndex);
         uint256 _geniPrincipal = req.totalHexNuked * PHI * 10 / PHI_PRECISION;
         require(_geniPrincipal > 0, "T");

@@ -88,7 +88,7 @@ contract Hexodus is ReentrancyGuard {
     }
 
     function grant(address requestor, uint256 requestIndex) external {
-        oaGrantor = geniusContract.oaGrantor();
+        address oaGrantor = geniusContract.oaGrantor();
         require(msg.sender == oaGrantor && requestor != oaGrantor, "u");
         require(HexodusReserve > 0, "0");
 
@@ -102,7 +102,7 @@ contract Hexodus is ReentrancyGuard {
 
     function getHexodusRequest(address requestor, uint256 requestIndex)
         external view
-        returns (HexodusRequest)
+        returns (HexodusRequest memory)
     {
         return hexodusRequestStore[requestor][requestIndex];
     }
