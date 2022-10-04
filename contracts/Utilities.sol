@@ -108,7 +108,7 @@ interface IGeniusCalendar {
 
     function increaseBurnedSupply(uint256 _amount) external;
 
-    function getBurnedSupply() external view returns (uint256);
+    function burnedSupply() external view returns (uint256);
 
     function calcDayBasicPayout(uint256 _geniusDay)
         external
@@ -124,7 +124,7 @@ interface IGeniusCalendar {
 
     function decBasicShares(uint256 _amount) external;
 
-    function getShareRate() external view returns (uint256);
+    function shareRate() external view returns (uint256);
 
     function localSummarizeGeniusDay(
         uint256 _summarizeLimit,
@@ -141,7 +141,7 @@ interface IGeniusCalendar {
 
     function incBasicSharesNext(uint256 _amount) external;
 
-    function getGeniusDay() external view returns (uint256);
+    function geniusDay() external view returns (uint256);
 
     function setShareRate(uint256 _shareRate) external;
 

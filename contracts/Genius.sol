@@ -175,7 +175,7 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
      * @dev PUBLIC FACING VIEW, view function that returns the total reserved supply accounting
      */
     function reserveSupply() public view returns (uint256) {
-        return totalSupply() + calendar.getBurnedSupply() + advLockedSupply + basicLockedSupply;
+        return totalSupply() + calendar.burnedSupply() + advLockedSupply + basicLockedSupply;
     }
 
     /**
@@ -553,7 +553,7 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
 
         // Start Phase EM_02 Summarize Served Days
         //uint256 lastServedDay = miner.startDay + servedDays - 1;
-        uint256 lastSummarizedDay = calendar.getGeniusDay() - 1;
+        uint256 lastSummarizedDay = calendar.geniusDay() - 1;
 
         //if (lastServedDay > lastSummarizedDay) {
         if ((miner.startDay + servedDays - 1) > lastSummarizedDay) {
