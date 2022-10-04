@@ -316,8 +316,8 @@ contract Miners is ReentrancyGuard {
         // TODO: how do we catch whether or not this miner exists?
         // TODO: need to handle if it doesn't exist... throw a require =X
         IHexodus.HexodusRequest req = hexodusContract.getHexodusRequest(
-            msg.sender, requestIndex)
-        _geniPrincipal = req.totalHexNuked * PHI * 10 / PHI_PRECISION;
+            msg.sender, requestIndex);
+        uint256 _geniPrincipal = req.totalHexNuked * PHI * 10 / PHI_PRECISION;
         require(_geniPrincipal > 0, "T");
 
         calendarContract.localSummarizeGeniusDay(0, msg.sender);
