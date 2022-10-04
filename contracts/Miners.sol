@@ -140,7 +140,7 @@ contract Miners is ReentrancyGuard {
         uint256 _geniPrincipal,
         bool _miningPolicy,
         uint256 _promiseDays
-    ) public {
+    ) public nonReentrant {
         require(_geniPrincipal > 0, "T");
         require(_promiseDays <= 4444 && _promiseDays > 0, "d");
 
@@ -188,7 +188,9 @@ contract Miners is ReentrancyGuard {
     /**
         @dev creates a new genius miner with legacy tokens
      */
-    function mintGeniusMiner(uint256 _legacyGeni, uint256 _promiseDays) public {
+    function mintGeniusMiner(uint256 _legacyGeni, uint256 _promiseDays)
+        public nonReentrant
+    {
         require(_legacyGeni > 0, "T");
         require(_promiseDays <= 4444 && _promiseDays >= 90, "d");
 
@@ -367,7 +369,7 @@ contract Miners is ReentrancyGuard {
         @notice MIN(Genitos * φ^φ, Genitos * (Promise Days - 1) / 1456)
      */
     function _promiseDayBonus(uint256 _genitoPrincipal, uint256 _promiseDays)
-        public
+        internal
         pure
         returns (uint256 cappedPromiseDayBonus)
     {
@@ -384,7 +386,7 @@ contract Miners is ReentrancyGuard {
         @notice Genitos * MIN(Genitos, φ/10 * 10^18) / 10^18
      */
     function _genitoSizeBonus(uint256 _genitoPrincipal)
-        public
+        internal
         pure
         returns (uint256 cappedSizeBonus)
     {
@@ -476,7 +478,7 @@ contract Miners is ReentrancyGuard {
     /**
      * @dev public facing, sets all miners owned by the sender as exodus status and does the necessary accounting
      */
-    function proofOfExodus() public {
+    function proofOfExodus() external nonReentrant {
         uint256 balance = geniContract.balanceOf(msg.sender);
         if (balance > 0) {
             geniContract.burn(msg.sender, balance);
@@ -498,5 +500,4 @@ contract Miners is ReentrancyGuard {
         calendarContract.increaseBurnedSupply(tokenAmount);
         emit ProofOfBenevolence(tokenAmount);
     }
-
 }

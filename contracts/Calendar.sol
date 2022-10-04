@@ -1,9 +1,8 @@
 // SPDX-License-Identifier: UNLICENSED
 // Genius is NOT LICENSED FOR COPYING.
 // Genius (C) 2022. All Rights Reserved.
-
 pragma solidity ^0.8.4;
-
+import "@openzeppelin/contracts/security/ReentrancyGuard.sol";
 import "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 
 interface IPenaltyCounter {
@@ -23,7 +22,7 @@ interface IGenius is IERC20 {
 interface IMiners {
 }
 
-contract Calendar {
+contract Calendar is ReentrancyGuard {
     // Variables
     uint256 public geniusDay;
     uint256 public current10DayPeriod;
@@ -232,7 +231,7 @@ contract Calendar {
      * @dev PUBLIC FACING, execute a genius day summary
      * @param _summarizeLimit maximum number of days to summarize
      */
-    function makeGeniusDaySummary(uint256 _summarizeLimit) public {
+    function makeGeniusDaySummary(uint256 _summarizeLimit) public nonReentry {
         require(_currentGeniusDay() > geniusDay, "W");
         _summarizeGeniusDay(_summarizeLimit, msg.sender);
     }
@@ -241,7 +240,7 @@ contract Calendar {
      * @dev PUBLIC FACING, execute a 10 day summary
      * @param periodsMax maximum number of 10 day periods to summarize
      */
-    function makeGenius10DaySummary(uint256 periodsMax) public {
+    function makeGenius10DaySummary(uint256 periodsMax) public nonReentry {
         _summarize10Days(periodsMax, msg.sender);
     }
 
@@ -249,7 +248,7 @@ contract Calendar {
      * @dev PUBLIC FACING, execute a 100 day summary
      * @param periodsMax maximum number of 100 day periods to summarize
      */
-    function makeGenius100DaySummary(uint256 periodsMax) public {
+    function makeGenius100DaySummary(uint256 periodsMax) public nonReentry {
         _summarize100Days(periodsMax, msg.sender);
     }
 
@@ -257,7 +256,7 @@ contract Calendar {
      * @dev PUBLIC FACING, execute a 100 day summary
      * @param periodsMax maximum number of 1000 day periods to summarize
      */
-    function makeGenius1000DaySummary(uint256 periodsMax) public {
+    function makeGenius1000DaySummary(uint256 periodsMax) public nonReentry {
         _summarize1000Days(periodsMax, msg.sender);
     }
 

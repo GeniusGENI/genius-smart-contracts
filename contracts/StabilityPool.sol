@@ -12,14 +12,6 @@ import "@openzeppelin/contracts/security/ReentrancyGuard.sol";
 interface IGenius {
     function reserveSupply() external returns (uint256);
 
-    function mintDebtMiner(
-        address owner,
-        uint256 principal,
-        uint256 promiseDays,
-        uint256 issueRate,
-        address collateralToken
-    ) external;
-
     function burn(address owner, uint256 amount) external;
 
     function getCurrentGeniusDay() external returns (uint256);
@@ -51,7 +43,7 @@ interface IMiners {
     ) external;
 }
 
-contract StabilityPool {
+contract StabilityPool is ReentrancyGuard {
     using SafeERC20 for IERC20;
 
     // NOTE: genius contract interface
@@ -277,17 +269,17 @@ contract StabilityPool {
         address collateralToken,
         uint256 collateralAmount,
         uint256 promiseDays
-    ) external returns(uint256){
+    ) external nonReentrant returns(uint256) {
         uint256 rSupply = geniContract.reserveSupply();
         uint256 localMaxSystemDebt = _maxSystemDebt(rSupply);
-     
+
         require(activeCollaterals[collateralToken], "8");
         require(collateralAmount > 0, "T");
         require(promiseDays <= 4444 && promiseDays >= 90, "d");
-        
+
         Collateral storage col = collateral[collateralToken];
         require(col.issuedGenitos < MAX_ISSUED_GENITOS, "@");
-        
+
         // Step 1: calculate the Genitos to issue as new debt
         uint256 rate = _issueRate(collateralToken);
 
@@ -302,9 +294,6 @@ contract StabilityPool {
         if (totalIssuedGenitos + newIssuedGenitos > MAX_ISSUED_GENITOS) {
             newIssuedGenitos = MAX_ISSUED_GENITOS - totalIssuedGenitos;
         }
-
-        // TODO: is this even possible considering the checks (above) are all
-        // ">" rather than ">="?
         require(newIssuedGenitos > 0, "#");
 
         // Final Step: if the Genius Debt Amount changed, then we we need to
@@ -349,7 +338,7 @@ contract StabilityPool {
      * @return minerSettlementAmount the total amount settled
      */
     function settleGeniusDebt(address colToken, uint256 settleAmount, uint256 settleFeeDays)
-        external returns (uint256 minerSettlementAmount)
+        external nonReentrant returns (uint256 minerSettlementAmount)
     {
         if (settleFeeDays > 4445) {
             settleFeeDays = 4445;
@@ -411,10 +400,10 @@ contract StabilityPool {
         minerSettlementAmount = minerPrincipal - debtAlreadyPaid;
     }
 
-    // Note: this functionality can only happen when an Advanced Genius Miner is ended.
-    // Note: this function assumes the owner is calling from end miner or shutdown miner
     /**
      * @dev clears the entire debt miner converting the genito principal to the collateral token
+     *      Note: this functionality can only happen when an Advanced Genius Miner is ended.
+     *      Note: this function assumes the owner is calling from end miner or shutdown miner
      * @param miner miner data struct
      * @param maxSettlementGenitos the maximum amount of genitos that will be converted to collateral
      * @param minerOwner owner of the miner

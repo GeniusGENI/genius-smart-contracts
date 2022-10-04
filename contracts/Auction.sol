@@ -248,12 +248,12 @@ contract GeniusAuctionHouse is ReentrancyGuard{
             ICalendar(calendar).increaseBurnedSupply(auction.firstBid);
             return;
         }
+
         // auction: set highest bid and highest bidder as this functions bid parameter & msg.sender
         auction.highestBid = bid;
         auction.highestBidder = msg.sender;
         auction.totalBids += 1;
         emit Bid(auction.totalBids, msg.sender, auction.highestBidder, bid);
-
     }
 
     /**
@@ -261,7 +261,7 @@ contract GeniusAuctionHouse is ReentrancyGuard{
      * @param owner previous owner of the auction
      * @param auctionIndex index of the auction
      */
-    function claimAuction(address owner, uint256 auctionIndex) external nonReentrant{
+    function claimAuction(address owner, uint256 auctionIndex) external nonReentrant {
         Auction memory auction = _auctionPool[auctionIndex];
         
         require(
@@ -336,7 +336,7 @@ contract GeniusAuctionHouse is ReentrancyGuard{
      * @param owner owner of auction
      * @param minerIndex index of the miner
      */
-    function cancelAuction(address owner, uint256 minerIndex) external nonReentrant{
+    function cancelAuction(address owner, uint256 minerIndex) external nonReentrant {
         require(msg.sender == owner || msg.sender == _geniusAddress, "u");
 
         uint256 auctionIndex;
