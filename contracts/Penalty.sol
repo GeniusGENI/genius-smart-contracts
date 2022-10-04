@@ -383,7 +383,7 @@ contract PenaltyCounter is ReentrancyGuard {
     /**
      * @dev only callable by miners, increase miner population store
      */
-    function incMinerPopulation(uint256 _genitos) public {
+    function incMinerPopulation(uint256 _genitos) external nonReentrant {
         require(msg.sender == minersAddress, "u");
         minerPopulation[_getMinerOrder(_genitos)]++;
     }
@@ -391,7 +391,7 @@ contract PenaltyCounter is ReentrancyGuard {
     /**
      * @dev only callable by genius, decrease miner population store
      */
-    function decMinerPopulation(uint256 _genitos) public {
+    function decMinerPopulation(uint256 _genitos) external nonReentrant {
         require(msg.sender == geniusAddress, "u");
         minerPopulation[_getMinerOrder(_genitos)]--;
     }
@@ -401,7 +401,7 @@ contract PenaltyCounter is ReentrancyGuard {
      * @dev only callable by genius, returns penalties calculated during Genius::endMiner()
      */
     function endMinerPenalties(IMiner.Miner calldata miner, uint256 servedDays,
-        uint256 currentGeniusDay, uint256 rewards) public nonReentrant
+        uint256 currentGeniusDay, uint256 rewards) external nonReentrant
         returns (
         uint256 eemRewardFee,
         uint256 eemPrincipalFee,

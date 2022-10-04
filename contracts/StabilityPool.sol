@@ -51,7 +51,7 @@ interface IMiners {
     ) external;
 }
 
-contract StabilityPool {
+contract StabilityPool is ReentrancyGuard {
     using SafeERC20 for IERC20;
 
     // NOTE: genius contract interface
@@ -194,7 +194,7 @@ contract StabilityPool {
     function beginCollateral(
         address collateralToken,
         uint256 initRate
-    ) external {
+    ) external nonReentrant {
         require(msg.sender == oaGrantor, "u");
         require(!activeCollaterals[collateralToken], "9");
 
@@ -277,7 +277,7 @@ contract StabilityPool {
         address collateralToken,
         uint256 collateralAmount,
         uint256 promiseDays
-    ) external returns(uint256){
+    ) external nonReentrant returns(uint256){
         uint256 rSupply = geniContract.reserveSupply();
         uint256 localMaxSystemDebt = _maxSystemDebt(rSupply);
      
@@ -335,7 +335,7 @@ contract StabilityPool {
      * @param token address of the collateral token
      * @param minerIndex index of the miner
      */
-    function newMinerCollateralToken(address owner, address token, uint256 minerIndex) external {
+    function newMinerCollateralToken(address owner, address token, uint256 minerIndex) external nonReentrant {
         require(msg.sender == minersContractAddress || msg.sender == geniusContractAddress, "u");
 
         minerCollateralToken[owner][minerIndex] = token;
@@ -349,7 +349,7 @@ contract StabilityPool {
      * @return minerSettlementAmount the total amount settled
      */
     function settleGeniusDebt(address colToken, uint256 settleAmount, uint256 settleFeeDays)
-        external returns (uint256 minerSettlementAmount)
+        external nonReentrant returns (uint256 minerSettlementAmount)
     {
         if (settleFeeDays > 4445) {
             settleFeeDays = 4445;
@@ -430,7 +430,7 @@ contract StabilityPool {
         address beneficiary,
         uint256 currentGeniusDay,
         bool benevolent
-    ) external returns (uint256 minerSettlementAmount) {
+    ) external nonReentrant returns (uint256 minerSettlementAmount) {
         require(msg.sender == geniusContractAddress, "u");
         address colToken = minerCollateralToken[minerOwner][minerIndex];
 

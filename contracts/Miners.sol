@@ -188,7 +188,7 @@ contract Miners is ReentrancyGuard {
     /**
         @dev creates a new genius miner with legacy tokens
      */
-    function mintGeniusMiner(uint256 _legacyGeni, uint256 _promiseDays) public {
+    function mintGeniusMiner(uint256 _legacyGeni, uint256 _promiseDays) external nonReentrant {
         require(_legacyGeni > 0, "T");
         require(_promiseDays <= 4444 && _promiseDays >= 90, "d");
 
@@ -244,7 +244,7 @@ contract Miners is ReentrancyGuard {
         uint256 promiseDays,
         uint256 issueRate,
         address collateralToken
-    ) external {
+    ) external nonReentrant {
         require(msg.sender == stabilityPoolAddress, "u");
 
         // NOTE: this requirement is performed in the Stability Pool
@@ -407,7 +407,7 @@ contract Miners is ReentrancyGuard {
     /**
      * @notice only callable by genius and auction contracts, set auctioned status of a miner
      */
-    function setMinerStoreAuctioned(address owner, uint256 minerIndex, bool auctioned) external {
+    function setMinerStoreAuctioned(address owner, uint256 minerIndex, bool auctioned) external nonReentrant {
         require(msg.sender == geniAddress || msg.sender == auctionAddress, "u");
         _minerStore[owner][minerIndex].auctioned = auctioned;
     }
@@ -415,7 +415,7 @@ contract Miners is ReentrancyGuard {
     /**
      * @notice only callable by genius contract, set transferred status of a miner
      */
-    function setMinerStoreTransferred(address owner, uint256 minerIndex, bool transferred) external {
+    function setMinerStoreTransferred(address owner, uint256 minerIndex, bool transferred) external nonReentrant {
         require(msg.sender == geniAddress, "u");
         _minerStore[owner][minerIndex].transferred = transferred;
     }
@@ -423,7 +423,7 @@ contract Miners is ReentrancyGuard {
     /**
      * @notice only callable by genius contract, set ended status of a miner
      */
-    function setMinerEnded(address owner, uint256 minerIndex, bool ended) external {
+    function setMinerEnded(address owner, uint256 minerIndex, bool ended) external nonReentrant {
         require(msg.sender == geniAddress, "u");
         _minerStore[owner][minerIndex].ended = ended;
     }
@@ -431,7 +431,7 @@ contract Miners is ReentrancyGuard {
     /**
      * @notice only callable by genius contract, set exodus status of a miner
      */
-    function setMinerStoreExodus(address owner, uint256 minerIndex, bool exodus) external {
+    function setMinerStoreExodus(address owner, uint256 minerIndex, bool exodus) external nonReentrant {
         require(msg.sender == geniAddress, "u");
         _minerStore[owner][minerIndex].exodus = exodus;
     }
@@ -439,7 +439,7 @@ contract Miners is ReentrancyGuard {
     /**
      * @notice only callable by genius contract, set lemClaimDay value of a miner
      */
-    function setMinerStoreLemClaimDay(address owner, uint256 minerIndex, uint256 lemClaimDay) external {
+    function setMinerStoreLemClaimDay(address owner, uint256 minerIndex, uint256 lemClaimDay) external nonReentrant {
         require(msg.sender == geniAddress, "u");
         _minerStore[owner][minerIndex].lemClaimDay = lemClaimDay;
     }
@@ -447,7 +447,7 @@ contract Miners is ReentrancyGuard {
     /**
      * @notice only callable by genius contract, push a new miner to array
      */
-    function addMiner(address newOwner, Miner calldata miner) external {
+    function addMiner(address newOwner, Miner calldata miner) external nonReentrant {
         require(msg.sender == geniAddress, "u");
         _minerStore[newOwner].push(miner);
     }

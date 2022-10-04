@@ -6,6 +6,8 @@ pragma solidity ^0.8.4;
 
 import "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 
+import "@openzeppelin/contracts/security/ReentrancyGuard.sol";
+
 interface IPenaltyCounter {
     function decreaseCounter() external;
 }
@@ -23,7 +25,7 @@ interface IGenius is IERC20 {
 interface IMiners {
 }
 
-contract Calendar {
+contract Calendar is ReentrancyGuard {
     // Variables
     uint256 public geniusDay;
     uint256 public current10DayPeriod;
@@ -269,7 +271,7 @@ contract Calendar {
     function localSummarizeGeniusDay(
         uint256 _summarizeLimit,
         address _summarizer
-    ) external {
+    ) external nonReentrant {
         require(msg.sender == geniusAddress || msg.sender == minersAddress, "u");
         _summarizeGeniusDay(_summarizeLimit, _summarizer);
     }
@@ -280,7 +282,7 @@ contract Calendar {
     function local10daySummary(
         uint256 _summarizeLimit,
         address _summarizer
-    ) external {
+    ) external nonReentrant {
         require(msg.sender == geniusAddress, "u");
         _summarize10Days(_summarizeLimit, _summarizer);
     }
@@ -291,7 +293,7 @@ contract Calendar {
     function local100daySummary(
         uint256 _summarizeLimit,
         address _summarizer
-    ) external {
+    ) external nonReentrant {
         require(msg.sender == geniusAddress, "u");
         _summarize100Days(_summarizeLimit, _summarizer);
     }
@@ -302,7 +304,7 @@ contract Calendar {
     function local1000daySummary(
         uint256 _summarizeLimit,
         address _summarizer
-    ) external {
+    ) external nonReentrant {
         require(msg.sender == geniusAddress, "u");
         _summarize1000Days(_summarizeLimit, _summarizer);
     }
@@ -641,7 +643,7 @@ contract Calendar {
     /**
      * @dev only callable by genius or penalty, decrease burned supply store
      */
-    function decreaseBurnedSupply(uint256 _amount) external {
+    function decreaseBurnedSupply(uint256 _amount) external nonReentrant {
         require(msg.sender == geniusAddress || msg.sender == penaltyAddress, "u");
         burnedSupply -= _amount;
     }
@@ -649,7 +651,7 @@ contract Calendar {
     /**
      * @dev only callable by genius, penalty, auction, or miners, increase burned supply store
      */
-    function increaseBurnedSupply(uint256 _amount) external {
+    function increaseBurnedSupply(uint256 _amount) external nonReentrant {
         require(msg.sender == geniusAddress || msg.sender == auctionAddress || 
             msg.sender == penaltyAddress || msg.sender == minersAddress, "u");
         burnedSupply += _amount;
@@ -658,7 +660,7 @@ contract Calendar {
     /**
      * @dev only callable by genius, decrease adv shares store
      */
-    function decAdvShares(uint256 _amount) external {
+    function decAdvShares(uint256 _amount) external nonReentrant {
         require(msg.sender == geniusAddress, "u");
         advShares -= _amount;
     }
@@ -666,7 +668,7 @@ contract Calendar {
     /**
      * @dev only callable by genius, decrease basic shares store
      */
-    function decBasicShares(uint256 _amount) external {
+    function decBasicShares(uint256 _amount) external nonReentrant {
         require(msg.sender == geniusAddress, "u");
         basicShares -= _amount;
     }
@@ -674,7 +676,7 @@ contract Calendar {
     /**
      * @dev only callable by miners, increase adv shares next store
      */
-    function incAdvSharesNext(uint256 _amount) public {
+    function incAdvSharesNext(uint256 _amount) external nonReentrant {
         require(msg.sender == minersAddress, "u");
         advSharesNext += _amount;
     }
@@ -682,7 +684,7 @@ contract Calendar {
     /**
      * @dev only callable by miners, increase basic shares next store
      */
-    function incBasicSharesNext(uint256 _amount) public {
+    function incBasicSharesNext(uint256 _amount) external nonReentrant {
         require(msg.sender == minersAddress, "u");
         basicSharesNext += _amount;
     }
@@ -703,7 +705,7 @@ contract Calendar {
     /**
      * @dev only callable by genius, see _setShareRate()
      */
-    function setShareRate(uint256 _shareRate) external {
+    function setShareRate(uint256 _shareRate) external nonReentrant {
         require(msg.sender == geniusAddress, "u");
         return _setShareRate(_shareRate);
     }
