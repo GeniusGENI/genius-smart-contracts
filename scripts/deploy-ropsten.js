@@ -32,16 +32,16 @@ async function main() {
   await Genius.setPenaltyContract(Penalty.address);
   await Genius.setMinersContract(Miners.address);
 
-  await beginCollateral(StabilityPool, [
-    {
-      address: daiRopsten,
-      rate: 1400000000000000
-    },
-    {
-      address: wrappedEthRopsten,
-      rate: 638103919800000
-    },
-  ]);
+  // await beginCollateral(StabilityPool, [
+  //   {
+  //     address: daiRopsten,
+  //     rate: 1400000000000000
+  //   },
+  //   {
+  //     address: wrappedEthRopsten,
+  //     rate: 638103919800000
+  //   },
+  // ]);
 
   console.log("Genius deployed to:", Genius.address);
   console.log("Calendar deployed to:", Calendar.address);
