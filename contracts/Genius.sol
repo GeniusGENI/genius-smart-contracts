@@ -170,7 +170,7 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
     // TODO REMOVE TEST LOGIC FOR PRODUCTION
     function _currentGeniusDay() internal view returns (uint256) {
         if (BETA_MODE) {
-            return (block.timestamp - LAUNCH_TIMESTAMP) / 4 minutes;
+            return (block.timestamp - LAUNCH_TIMESTAMP) / 30 seconds;
         } else {
             return (block.timestamp - LAUNCH_TIMESTAMP) / 1 days;
         }
@@ -180,7 +180,7 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
      * @dev PUBLIC FACING VIEW, view function that returns the total reserved supply accounting
      */
     function reserveSupply() public view returns (uint256) {
-        return totalSupply() + calendar.getBurnedSupply() + advLockedSupply + basicLockedSupply;
+        return totalSupply() + calendar.burnedSupply() + advLockedSupply + basicLockedSupply;
     }
 
     /**
@@ -248,11 +248,10 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
         uint256 currentDay,
         uint256 servedDays
     ) internal {
-        require(owner == msg.sender, "u");
         require(servedDays > 0, "D");
         require(!miner.auctioned, "A");
         require(!miner.exodus, "x");
-        require(!miner.ended, "f");
+        require(!miner.ended && !miner.transferred, "f");
 
         // NOTE: if miner.debtIssueRate > 0, then miner.policy will always be TRUE.
         if (miner.debtIssueRate > 0) {
@@ -337,7 +336,7 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
     /**
      * @dev manage share rate calculations for end miner functionality
      */
-    function _manageEndMinerShares(
+    function _manageSystemShares(
         Miner memory miner,
         uint256 currentGeniusDay,
         uint256 eemPenalty,
@@ -362,8 +361,7 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
 
         if (neemPayout >= miner.principal) {
             // calculate new Share Rate
-            uint256 newShareRate = _newShareRate(miner, neemPayout);
-            calendar.setShareRate(newShareRate);
+            calendar.setShareRate(_newShareRate(miner, neemPayout));
         }
     }
 
@@ -376,17 +374,13 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
         uint256 netRewardsPayout,
         bool benevolence
     ) internal {
-        if (netPrincipalPayout > 0) {
-            advLockedSupply -= netPrincipalPayout;
-            if (!benevolence) {
-                _mint(owner, netPrincipalPayout);
-            }
+        if (netPrincipalPayout > 0 && !benevolence) {
+            _mint(owner, netPrincipalPayout);
         }
-        if (netRewardsPayout > 0) {
+
+        if (netRewardsPayout > 0 && !benevolence) {
             calendar.decreaseBurnedSupply(netRewardsPayout);
-            if (!benevolence) {
-                _mint(owner, netRewardsPayout);
-            }
+            _mint(owner, netRewardsPayout);
         }
     }
 
@@ -403,29 +397,36 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
         uint256 rewards,
         bool benevolence
     ) internal {
-        uint256 netPrincipalPayout = miner.principal > _max(eemPrincipalFee, lemPrincipalFee)
-            ? miner.principal - _max(eemPrincipalFee, lemPrincipalFee) : 0;
-        uint256 netRewardsPayout = rewards > _max(eemRewardFee, lemRewardFee)
-            ? rewards - _max(eemRewardFee, lemRewardFee) : 0;
-
-        if (miner.policy) {
-            if (netPrincipalPayout > 0) {
-                advLockedSupply -= netPrincipalPayout;
+        uint256 principalPenalties = _max(eemPrincipalFee, lemPrincipalFee + penaltyContract.calcLemClaimed(miner));
+        uint256 rewardPenalties = _max(eemRewardFee, lemRewardFee);
+        uint256 netPrincipalPayout = miner.principal > principalPenalties ? miner.principal - principalPenalties : 0;
+        uint256 netRewardsPayout = rewards > rewardPenalties ? rewards - rewardPenalties : 0;
+        if(miner.lemClaimDay == 0) {
+            if(miner.policy) {
+                if (netPrincipalPayout > 0) {
+                    advLockedSupply -= netPrincipalPayout;
+                }
+            } else {
+                if (netPrincipalPayout > 0) {
+                    basicLockedSupply -= netPrincipalPayout;
+                }
+            }
+            if (netRewardsPayout > 0 && !benevolence) {
+                calendar.decreaseBurnedSupply(netRewardsPayout);
             }
         } else {
-            if (netPrincipalPayout > 0) {
-                basicLockedSupply -= netPrincipalPayout;
+            calendar.decreaseBurnedSupply(netPrincipalPayout + netRewardsPayout);
+        }
+
+        if(!benevolence) {
+            if(netPrincipalPayout > 0) {
+                _mint(owner, netPrincipalPayout);
+            }
+            if(netRewardsPayout > 0) {
+                _mint(owner, netRewardsPayout);
             }
         }
 
-        if (netRewardsPayout > 0) {
-            calendar.decreaseBurnedSupply(netRewardsPayout);
-        }
-
-        if (!benevolence) {
-            _mint(owner, netPrincipalPayout);
-            _mint(owner, netRewardsPayout);
-        }
     }
 
     /**
@@ -440,8 +441,7 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
                 : (miner.startDay + miner.promiseDays)
             ) - miner.startDay;
 
-        // Start Phase EM_03
-        // TODO We need not to forget calling penalty distribution and it should be completed
+        // EM_03
         (
             uint256 eemRewardFee,
             uint256 eemPrincipalFee,
@@ -449,16 +449,19 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
             uint256 lemRewardFee,
             uint256 lemPrincipalFee,
             uint256 lemPenalty
-        ) = penaltyContract.endMinerPenalties(
-            miner,
-            servedDays,
-            currentGeniusDay,
-            rewards
-        );
+        ) = penaltyContract.endMinerPenalties(miner, servedDays, currentGeniusDay, rewards);
 
-        // Start Phase EM_04
+        // EM_04
+        if (servedDays < miner.promiseDays) {
+            _redistribution(miner, rewards, eemPrincipalFee, eemRewardFee);
+        } else {
+            if (currentGeniusDay > miner.startDay + miner.promiseDays + 7) {
+                _redistribution(miner, rewards, lemPrincipalFee, lemRewardFee);
+            }
+        }
 
-        _manageEndMinerShares(
+        // EM_05 Manage System Shares
+        _manageSystemShares(
             miner,
             currentGeniusDay,
             eemPenalty,
@@ -467,22 +470,16 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
         );
 
         if (miner.debtIssueRate > 0) {
-            // Go to EM_05B Manage Collateral Payouts
+            // EM_06B Manage Collateral Payouts
             address localOwner = owner;
-            uint256 localRewards = rewards;
             bool localBenevolence = benevolence;
             uint256 localMinerIndex = minerIndex;
-            Miner memory localMiner = miner;
-            uint256 localCurrentGeniusDay = currentGeniusDay;
-
-            uint256 availablePrincipal = localMiner.principal > lemPrincipalFee ? localMiner.principal - lemPrincipalFee : 0;
-            uint256 minerSettlementAmount = stabilityPoolContract.clearGeniusDebt(localMiner, availablePrincipal, localMinerIndex, localOwner, localCurrentGeniusDay);
-            uint256 netPrincipalPayout = availablePrincipal > minerSettlementAmount ? availablePrincipal - minerSettlementAmount : 0;
-            uint256 netRewardsPayout = localRewards > lemRewardFee ? localRewards - lemRewardFee : 0;
-            _manageCollateralMinerPayouts(localOwner, netPrincipalPayout, netRewardsPayout, localBenevolence);
-
+            uint256 localRewards = rewards;
+            _manageCollateralPayouts(miner, localOwner, localMinerIndex, localRewards,
+                lemPrincipalFee, lemRewardFee, localBenevolence);
         } else {
-            // Go to EM_05A Manage Payouts
+            // EM_06A Manage Payouts
+            // uint256 principalPenalties = _max(eemPrincipalFee, lemPrincipalFee + lemClaimed);
             address localOwner = owner;
             uint256 localRewards = rewards;
             bool localBenevolence = benevolence;
@@ -501,28 +498,59 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
         }
     }
 
+    function _manageCollateralPayouts(Miner memory _miner, address _owner, uint256 _minerIndex, uint256 _rewards,
+        uint256 _principalPenalties, uint256 _rewardPenalties, bool _benevolence) internal {
+        address owner = _owner;
+        uint256 rewardPenalties = _min(_rewards, _principalPenalties + _rewardPenalties);
+        uint256 currentGeniusDay = _currentGeniusDay();
+        uint256 lemClaimed = penaltyContract.calcLemClaimed(_miner);
+        
+        // EM_06B
+        if (_miner.lemClaimDay == 0) {
+            advLockedSupply -= _miner.principal;
+        }
+
+        uint256 availablePrincipal = _miner.principal > lemClaimed  ? _miner.principal - lemClaimed : 0;
+        /*
+    
+            Utilities.Miner calldata miner,
+            uint256 maxSettlementGenitos,
+            address minerOwner,
+            uint256 minerIndex,
+            address beneficiary,
+            uint256 currentGeniusDay,
+            bool benevolent
+        */
+
+        uint256 minerSettlementAmount = stabilityPoolContract.clearGeniusDebt(_miner, availablePrincipal, owner,
+            _minerIndex, owner, currentGeniusDay, _benevolence);
+        uint256 netPrincipalPayout = availablePrincipal > minerSettlementAmount ? availablePrincipal - minerSettlementAmount : 0;
+        _manageCollateralMinerPayouts(owner, netPrincipalPayout, _rewards - _rewardPenalties, _benevolence);
+    }
+
     /**
      * @dev handle miner end functionalities
-     * @param owner of miner
      * @param minerIndex index of the miner
      * @param benevolence is the miner benevolenced?
      */
     function endMiner(
-        address owner,
         uint256 minerIndex,
         bool benevolence
-    ) public nonReentrant {
-        Miner memory miner = minersContract.minerStore(owner, minerIndex);
+    ) external nonReentrant {
+        Miner memory miner = minersContract.minerStore(msg.sender, minerIndex);
         uint256 currentGeniusDay = _currentGeniusDay();
+        // Promise End Day = miner.startDay + miner.promiseDays
+        // Served Days = MIN(Current Genius Day, Promise End Day) - miner.startDay
         uint256 servedDays = (
             currentGeniusDay < (miner.startDay + miner.promiseDays)
                 ? currentGeniusDay
                 : (miner.startDay + miner.promiseDays)
         ) - miner.startDay;
 
+        // Start EM_01 
         _checkEndMinerRequirements(
             miner,
-            owner,
+            msg.sender,
             minerIndex,
             currentGeniusDay,
             servedDays
@@ -530,7 +558,7 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
 
         // Start Phase EM_02 Summarize Served Days
         //uint256 lastServedDay = miner.startDay + servedDays - 1;
-        uint256 lastSummarizedDay = calendar.getGeniusDay() - 1;
+        uint256 lastSummarizedDay = calendar.geniusDay() - 1;
 
         //if (lastServedDay > lastSummarizedDay) {
         if ((miner.startDay + servedDays - 1) > lastSummarizedDay) {
@@ -552,9 +580,9 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
             / (SHARE_PRECISION * SHARE_PRECISION);
 
         // End Phase EM_02
-        _endMinerDeep(owner, minerIndex, rewards, benevolence);
+        _endMinerDeep(msg.sender, minerIndex, rewards, benevolence);
 
-        emit EndMiner(owner, minerIndex, benevolence);
+        emit EndMiner(msg.sender, minerIndex, benevolence);
     }
 
     /**
@@ -717,7 +745,7 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
      * @param owner owner of the miner
      * @param minerId ID(index) of the miner
      */
-    function shutdownMiner(address owner, uint256 minerId) public {
+    function shutdownMiner(address owner, uint256 minerId) external nonReentrant {
         Miner memory miner = minersContract.minerStore(owner, minerId);
         // First Late Day = Start Day + Promise Days + 7
         uint256 firstLateDay = miner.startDay + miner.promiseDays + 7;
@@ -730,35 +758,24 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
         // Set Miner "ended" to True.
         minersContract.setMinerEnded(owner, minerId, true);
         penaltyContract.decMinerPopulation(miner.principal);
-        uint lemClaimed;
-        // LEM Claim Day > 0
-        if(miner.lemClaimDay > 0) {
-            uint lemClaimDailyFee;
-            if(!miner.policy) {
-                lemClaimDailyFee = _min(miner.principal, _ceiling(miner.principal * PHI / 7 / 100, PHI_PRECISION) / PHI_PRECISION);
-            } else {
-                lemClaimDailyFee = _min(miner.principal, _ceiling(miner.principal * PHI_POW_2 / 7 / 100,  PHI_PRECISION) / PHI_PRECISION);
-            }
-            lemClaimed = _min(miner.principal,
-                (miner.lemClaimDay > firstLateDay ? miner.lemClaimDay - firstLateDay : 0) * lemClaimDailyFee);
-        }
+        uint256 lemClaimed = penaltyContract.calcLemClaimed(miner);
 
-        uint netPrincipal = miner.principal > lemClaimed ? miner.principal - lemClaimed : 0;
-        uint rewards = GENIUS_PRECISION * miner.rewardShares *
+        uint256 netPrincipal = miner.principal > lemClaimed ? miner.principal - lemClaimed : 0;
+        uint256 rewards = GENIUS_PRECISION * miner.rewardShares *
             calendar.minerTotalPps(miner.startDay, miner.startDay + miner.promiseDays - 1, miner.policy)
             / (SHARE_PRECISION * SHARE_PRECISION);
-        uint netPayout = netPrincipal + rewards;
+        uint256 netPayout = netPrincipal + rewards;
 
         // Start Phase EM_04
         _manageShutdownMinerShares(miner, forcedShutdownDay, rewards);
         // End Phase EM_04
 
-        uint maxTxRewards = netPayout * PHI_NPOW_3 / PHI_PRECISION;
-        uint txPrincipalRewards = _min(netPrincipal, maxTxRewards);
+        uint256 maxTxRewards = netPayout * PHI_NPOW_3 / PHI_PRECISION;
+        uint256 txPrincipalRewards = _min(netPrincipal, maxTxRewards);
 
-        uint txPerformanceRewards;
-        uint principalToRedistribute;
-        uint rewardsToRedistribute;
+        uint256 txPerformanceRewards;
+        uint256 principalToRedistribute;
+        uint256 rewardsToRedistribute;
 
         if(miner.debtIssueRate > 0) {
             address localMinerAddress = owner;
@@ -767,8 +784,18 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
 
             Miner memory localMiner = miner;
             uint256 minerSettlementAmount = stabilityPoolContract.genitosRequiredToClear(colAddr, txPrincipalRewards);
-            uint256 doubleCheck = stabilityPoolContract.clearGeniusDebt(localMiner, minerSettlementAmount, localMinerId, colAddr, _currentGeniusDay());
-            uint principalSettled = _min(txPrincipalRewards, minerSettlementAmount);
+            /*
+                Utilities.Miner calldata miner,
+                uint256 maxSettlementGenitos,
+                address minerOwner,
+                uint256 minerIndex,
+                address beneficiary,
+                uint256 currentGeniusDay,
+                bool benevolent
+             */
+            uint256 doubleCheck = stabilityPoolContract.clearGeniusDebt(localMiner, minerSettlementAmount, localMinerAddress, 
+                localMinerId, colAddr, _currentGeniusDay(), false);
+            uint256 principalSettled = _min(txPrincipalRewards, minerSettlementAmount);
 
             txPerformanceRewards = maxTxRewards > principalSettled ? maxTxRewards - principalSettled : 0;
             txPrincipalRewards = minerSettlementAmount - doubleCheck;
@@ -847,8 +874,7 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
             }
         }
 
-        uint256 newShareRate = _newShareRate(miner, miner.principal + rewards);
-        calendar.setShareRate(newShareRate);
+        calendar.setShareRate(_newShareRate(miner, miner.principal + rewards));
     }
 
     /**
@@ -866,16 +892,6 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
     function resetDailyPenalties() external {
         require(msg.sender == calendarAddress, "u");
         dailyPenalties = 0;
-    }
-
-    /**
-     * @dev private, penalty redistribution accounting and mint share to oaBeneficiary (see PenaltyCounter::_redistribution())
-     */
-    function redistribution(bool minerPolicy, uint256 principalPenalties, uint256 rewardPenalties) private {
-        (uint256 oaReceivingAmount, uint256 redistributedPenalties) =
-            penaltyContract.redistribution(minerPolicy, principalPenalties, rewardPenalties);
-        dailyPenalties += redistributedPenalties;
-        _mint(oaBeneficiary, oaReceivingAmount);
     }
 
     /**
@@ -908,5 +924,42 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
     function incBasicLockedSupply(uint256 _amount) public {
         require(msg.sender == minersAddress, "u");
         basicLockedSupply += _amount;
+    }
+
+    /**
+     * @notice any code that invokes the redistribution() function must take
+     * responsibility for the following extra functionality:
+     *
+     * 1: the redistributedPenalties must be added to the dailyPenalties global
+     * 2: the OA Beneficiary needs to receive the _mint() of the Genius tokens
+     */
+    // TODO: implement the above comment
+    function _redistribution(Miner memory miner, uint256 rewards,
+        uint256 principalPenalties, uint256 rewardPenalties) internal {
+
+        uint256 totalPenalties;
+        if (miner.debtIssueRate > 0) {
+            totalPenalties = _min(rewards, principalPenalties + rewardPenalties);
+            rewardPenalties = totalPenalties;
+            principalPenalties = 0;
+        } else {
+            if (miner.lemClaimDay == 0) {
+                if (miner.policy) {
+                    advLockedSupply -= principalPenalties;
+                } else {
+                    basicLockedSupply -= principalPenalties;
+                }
+                calendar.increaseBurnedSupply(principalPenalties);
+            }
+            totalPenalties = principalPenalties + rewardPenalties;
+        }
+
+        uint256 redistributedPenalties = totalPenalties * PHI_PRECISION / PHI;
+        dailyPenalties += redistributedPenalties;
+        uint256 oaReceivingAmount = totalPenalties - redistributedPenalties
+            - totalPenalties * PHI_NPOW_3 / PHI_PRECISION;
+
+        _mint(oaBeneficiary, oaReceivingAmount);
+        calendar.decreaseBurnedSupply(oaReceivingAmount);
     }
 }

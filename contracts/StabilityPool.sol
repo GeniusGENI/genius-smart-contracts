@@ -137,7 +137,7 @@ contract StabilityPool {
     }
 
     event DebtSettled(address executor, uint256 amount);
-    event DebtCleared(address beneficiary, uint256 amount);
+    event DebtCleared(address beneficiary, uint256 settleRate, uint256 colTransferAmount, uint256 remainsInPool);
     // NOTE: REMOVE FOR PRODUCTION
     bool BETA_MODE = true;
 
@@ -229,8 +229,11 @@ contract StabilityPool {
         uint256 daysSinceLastIssue;
         
         // TODO REMOVE TEST LOGIC FOR PRODUCTION
-        if(BETA_MODE) {
-            daysSinceLastIssue = (block.timestamp - col.lastIssuance) / 4 minutes;
+        //if(BETA_MODE) {
+        if (false) {
+            // stability pool's _issueRate will remain to be a decay for
+            // every single EARTH DAY.
+            daysSinceLastIssue = (block.timestamp - col.lastIssuance) / 30 seconds;
         } else {
             daysSinceLastIssue = (block.timestamp - col.lastIssuance) / 1 days;
         }
@@ -348,7 +351,9 @@ contract StabilityPool {
     function settleGeniusDebt(address colToken, uint256 settleAmount, uint256 settleFeeDays)
         external returns (uint256 minerSettlementAmount)
     {
-        require(settleFeeDays <= 4445, "$");
+        if (settleFeeDays > 4445) {
+            settleFeeDays = 4445;
+        }
         Collateral storage col = collateral[colToken];
         // for an initialized collateral, lastIssuance will always be greater than zero.
         require(col.lastIssuance > 0, "C");
@@ -423,7 +428,8 @@ contract StabilityPool {
         address minerOwner,
         uint256 minerIndex,
         address beneficiary,
-        uint256 currentGeniusDay
+        uint256 currentGeniusDay,
+        bool benevolent
     ) external returns (uint256 minerSettlementAmount) {
         require(msg.sender == geniusContractAddress, "u");
         address colToken = minerCollateralToken[minerOwner][minerIndex];
@@ -452,10 +458,14 @@ contract StabilityPool {
         col.clearedGenitos += miner.principal;
         totalSettledGenitos += minerSettlementAmount;
         totalClearedGenitos += miner.principal;
+        
         uint256 colTransferAmount = colUnlocked - remainsInPool;
-        IERC20(colToken).safeTransfer(beneficiary, colTransferAmount);
-
-        emit DebtCleared(beneficiary, colTransferAmount);
+        if(!benevolent) {
+            IERC20(colToken).safeTransfer(beneficiary, colTransferAmount);
+            emit DebtCleared(beneficiary, settleRate, colTransferAmount, remainsInPool);
+        } else {
+            emit DebtCleared(address(0), settleRate, 0, colUnlocked);
+        }
         // great reset?
         if (col.issuedGenitos == col.settledGenitos && col.settledGenitos == col.clearedGenitos) {
             col.issuedGenitos = 0;

@@ -12,7 +12,7 @@ interface IPenaltyCounter {
 
 interface ICalendar {
 
-    function getShareRate() external view returns (uint256);
+    function shareRate() external view returns (uint256);
 
     function localSummarizeGeniusDay(
         uint256 _summarizeLimit,
@@ -32,7 +32,6 @@ interface IGenius {
     function incAdvLockedSupply(uint256 amount) external;
     function incOaMintableBalance(uint256 bonusLostForever) external;
     function balanceOf(address owner) external view returns (uint256);
-    function endMiner(address owner, uint256 minerIndex, bool benevolence) external;
 }
 
 interface IStabilityPool {
@@ -64,6 +63,7 @@ contract Miners is ReentrancyGuard {
     event MintSummaryRecord(MintSummary mintSummary, uint256 bonusLostForever);
     event MintDebtMiner(address indexed owner, Miner[] miners);
     event MintHexodusMiner(address indexed owner, Miner[] miners);
+    event ProofOfBenevolence(uint256 tokenAmount);
 
 /* ~ CONSTANTS ~ */
     // PHI = 1.618033988749894848205
@@ -366,7 +366,7 @@ contract Miners is ReentrancyGuard {
             ((_genitoPrincipal +
                 _promiseDayBonus(_genitoPrincipal, _promiseDays) +
                 _genitoSizeBonus(_genitoPrincipal)) * SHARE_PRECISION) /
-            (calendarContract.getShareRate());
+            (calendarContract.shareRate());
     }
 
     /**
@@ -564,13 +564,10 @@ contract Miners is ReentrancyGuard {
     /**
      * @dev public facing, burns supply specified by sender, or ends a miner if tokenAmount is set as 0
      */
-    function proofOfBenevolence(uint256 tokenAmount, uint256 minerId) public {
-        if (tokenAmount > 0) {
-            require(geniContract.balanceOf(msg.sender) >= tokenAmount, "b");
-            geniContract.burn(msg.sender, tokenAmount);
-            calendarContract.increaseBurnedSupply(tokenAmount);
-        } else {
-            geniContract.endMiner(msg.sender, minerId, true);
-        }
+    function proofOfBenevolence(uint256 tokenAmount) external nonReentrant {
+        require(geniContract.balanceOf(msg.sender) >= tokenAmount, "b");
+        geniContract.burn(msg.sender, tokenAmount);
+        calendarContract.increaseBurnedSupply(tokenAmount);
+        emit ProofOfBenevolence(tokenAmount);
     }
 }
