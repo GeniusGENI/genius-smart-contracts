@@ -40,7 +40,6 @@ interface IStabilityPool {
 
 interface IHexodus {
     struct HexodusRequest {
-        uint256 id;
         uint256 requestDate;
         int256 status;
         uint256 stakeId;
@@ -49,7 +48,7 @@ interface IHexodus {
         uint256 totalHexNuked;
     }
 
-    function getHexodusRequest(address requestor, uint256 requestIndex)
+    function getRequest(address requestor, uint256 requestIndex)
         external view returns(IHexodus.HexodusRequest memory request);
     function setRequestMinted(address requestor, uint256 requestIndex,
         uint256 _geniPrincipal) external;
@@ -316,7 +315,7 @@ contract Miners is ReentrancyGuard {
         // STEP 1: calculate the new Genius principal
         // TODO: how do we catch whether or not this miner exists?
         // TODO: need to handle if it doesn't exist... throw a require =X
-        IHexodus.HexodusRequest memory req = hexodusContract.getHexodusRequest(
+        IHexodus.HexodusRequest memory req = hexodusContract.getRequest(
             msg.sender, requestIndex);
         uint256 _geniPrincipal = req.totalHexNuked * PHI * 10 / PHI_PRECISION;
         require(_geniPrincipal > 0, "T");
