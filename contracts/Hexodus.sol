@@ -42,9 +42,9 @@ contract Hexodus is ReentrancyGuard {
 
     // @dev hexodus requests
     HexodusRequest[] internal _hexodusRequests;
-    // @dev variable to check if user has the hexodus request or not 
+    // @dev variable to check if requestor has the hexodus request or not 
     mapping(address => mapping(uint256 => bool)) public hasHexodus;
-    // @dev varaible to store user's hexodus request Ids in array
+    // @dev varaible to store requestor's hexodus request Ids in array
     mapping(address => uint256[]) public hexodusRequestIdStore;
     // @dev variable to check the owner of request
     mapping(uint256 => address) public requestOwner;
@@ -127,7 +127,7 @@ contract Hexodus is ReentrancyGuard {
         return _hexodusRequests;
     }
 
-    function getRequestsForUser(address requestor) external view returns(HexodusRequest[] memory) {
+    function getOwnerRequests(address requestor) external view returns(HexodusRequest[] memory) {
         uint256[] memory ids = hexodusRequestIdStore[requestor];
         HexodusRequest[] memory requests = new HexodusRequest[](ids.length);
         for(uint256 i = 0; i < ids.length; i++) {
@@ -136,7 +136,7 @@ contract Hexodus is ReentrancyGuard {
         return requests;
     }
 
-    function getRequestsByRange(uint256 offset, uint256 numRecords) external view
+    function getRequestsByOffset(uint256 offset, uint256 numRecords) external view
         returns (HexodusRequest[] memory) {
         require(numRecords > 0, "invalid");
         HexodusRequest[] memory requests = new HexodusRequest[](numRecords);
