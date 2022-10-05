@@ -56,6 +56,8 @@ interface IMiners {
 }
 
 contract GeniusAuctionHouse is ReentrancyGuard{
+    // TODO: remove BETA_MODE for production.
+    uint256 internal constant BETA_MODE = 1;
     uint256 internal constant PHI_NPOW_1 = 618033988749894848204586834;
     uint256 internal constant PHI_NPOW_2 = 381966011250105151795413165;
     uint256 internal constant PHI_NPOW_3 = 236067977499789696409173668;
@@ -243,7 +245,12 @@ contract GeniusAuctionHouse is ReentrancyGuard{
             auction.highestBid = auction.firstBid;
             auction.highestBidder = msg.sender;
             auction.totalBids += 1;
-            auction.end = block.timestamp + 1 days;
+            if (BETA_MODE) {
+                auction.end = block.timestamp + 5 minutes;
+            }
+            else {
+                auction.end = block.timestamp + 1 days;
+            }
             _geniusContract.burn(msg.sender, auction.firstBid);
             ICalendar(calendar).increaseBurnedSupply(auction.firstBid);
             return;
