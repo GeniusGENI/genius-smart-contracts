@@ -373,7 +373,12 @@ contract StabilityPool {
         uint256 colTransferAmount = colUnlocked - remainsInPool;
         totalSettledGenitos += minerSettlementAmount;
         col.settledGenitos += minerSettlementAmount;
-        geniContract.burn(msg.sender, minerSettlementAmount);
+
+        // do not burn the GENI if this settlement is a result of the EOA
+        // calling Release Shares.
+        if (msg.sender != geniusContractAddress) {
+            geniContract.burn(msg.sender, minerSettlementAmount);
+        }
 
         // TODO: if net 0 collateral remains...that's ok: allow the debt to be
         // settled so that we can reach a great reset.
