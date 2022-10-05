@@ -73,7 +73,7 @@ interface IStabilityPool {
         bool benevolent
     ) external returns (uint256);
 
-    function settleGeniusDebt(address token, uint256 amount, uint256 settlementFeeDays) external;
+    function settleGeniusDebt(address owner, address token, uint256 amount, uint256 settlementFeeDays) external;
 
     function setOaGrantor(address grantor) external;
 
@@ -108,7 +108,7 @@ interface IGeniusCalendar {
 
     function increaseBurnedSupply(uint256 _amount) external;
 
-    function getBurnedSupply() external view returns (uint256);
+    function burnedSupply() external view returns (uint256);
 
     function calcDayBasicPayout(uint256 _geniusDay)
         external
@@ -124,7 +124,7 @@ interface IGeniusCalendar {
 
     function decBasicShares(uint256 _amount) external;
 
-    function getShareRate() external view returns (uint256);
+    function shareRate() external view returns (uint256);
 
     function localSummarizeGeniusDay(
         uint256 _summarizeLimit,
@@ -141,7 +141,7 @@ interface IGeniusCalendar {
 
     function incBasicSharesNext(uint256 _amount) external;
 
-    function getGeniusDay() external view returns (uint256);
+    function geniusDay() external view returns (uint256);
 
     function setShareRate(uint256 _shareRate) external;
 
@@ -208,10 +208,10 @@ contract Utilities {
     // use: https://www.unixtimestamp.com/
     //
     // TODO make constant for deployment
-    // Tue OCT 03 2022 08:30:00 EST
+    // Tue OCT 03 2022 21:40:00 EST
 
     // @notice LAUNCH_TIMESTAMP must be initialized twice, once on calendar, and once on utilities
-    uint256 public LAUNCH_TIMESTAMP = 1664800200;
+    uint256 public LAUNCH_TIMESTAMP = 1664847600;
 
     // 10 ** 18
     uint256 internal constant SHARE_PRECISION = 1000000000000000000;

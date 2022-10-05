@@ -42,8 +42,8 @@ contract Calendar is ReentrancyGuard {
     // SUMMARY_REWARD = 10_000 geni
     uint256 internal constant SUMMARY_REWARD = 10000000000000;
     // @notice LAUNCH_TIMESTAMP must be initialized twice, once on calendar, and once on utilities
-     // Tue OCT 03 2022 08:30:00 EST
-    uint256 public LAUNCH_TIMESTAMP = 1664800200;
+     // Tue OCT 03 2022 21:40:00 EST
+    uint256 public LAUNCH_TIMESTAMP = 1664847600;
     uint256 internal constant PHI = 1618033988749894848204586834;
     uint256 internal constant GENIUS_RATIO =  115251152511525115251152;
     uint256 internal constant PHI_PRECISION = 1000000000000000000000000000;
@@ -764,6 +764,9 @@ contract Calendar is ReentrancyGuard {
      * @dev INTERNAL VIEW, helper function extending _minerTotalPps() functionality
      */
     function _calcPps(uint256 summaryKey, uint256 periodStart, uint256 periodCount, bool policy) internal view returns (uint256) {
+        if(periodCount == 0) {
+            return 0;
+        }
         uint256 totalPps;
         uint256 startIndex = periodStart;
         uint256 endIndex = periodStart + periodCount - 1;
