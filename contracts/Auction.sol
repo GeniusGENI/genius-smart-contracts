@@ -19,7 +19,8 @@ interface IGenius {
         uint256 minerIndex,
         address newOwner,
         uint256 sellerLiquidity,
-        uint256 oaAmount
+        uint256 oaAmount,
+        uint256 toAdvancedMiners
     ) external;
 
     function burn(address owner, uint256 amount) external;
@@ -270,7 +271,7 @@ contract GeniusAuctionHouse is ReentrancyGuard{
      */
     function claimAuction(address owner, uint256 auctionIndex) external nonReentrant {
         Auction memory auction = _auctionPool[auctionIndex];
-        
+
         require(
             auction.end < block.timestamp && auction.end > 0,
             "k"
@@ -293,7 +294,8 @@ contract GeniusAuctionHouse is ReentrancyGuard{
             auction.minerIndex,
             auction.highestBidder,
             sellerLiquidity,
-            toOa
+            toOa,
+            toAdvancedMiners
         );
 
         _auctionPool[auctionIndex] = _auctionPool[_auctionPool.length - 1];

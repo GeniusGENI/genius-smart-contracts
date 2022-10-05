@@ -130,7 +130,8 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
         uint256 minerIndex,
         address newOwner,
         uint256 sellerAmount,
-        uint256 oaAmount
+        uint256 oaAmount,
+        uint256 toAdvancedMiners
     ) external {
         require(msg.sender == auctionAddress, "u");
         Miner memory miner = minersContract.minerStore(prevOwner, minerIndex);
@@ -148,8 +149,18 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
             );
         }
 
-        _mint(oaBeneficiary, oaAmount);
-        _mint(prevOwner, sellerAmount);
+        if (oaAmount > 0) {
+            _mint(oaBeneficiary, oaAmount);
+        }
+
+        if (sellerAmount > 0) {
+            _mint(prevOwner, sellerAmount);
+        }
+
+        if (toAdvancedMiners > 0) {
+            dailyPenalties += toAdvancedMiners;
+        }
+
         calendar.decreaseBurnedSupply(sellerAmount + oaAmount);
         emit OwnershipTransfer(prevOwner, newOwner);
     }
