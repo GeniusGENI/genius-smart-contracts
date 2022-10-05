@@ -188,7 +188,7 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
         address destination,
         uint256 amount,
         bytes32[] calldata merkleProof
-    ) external {
+    ) external nonReentrant {
         require(canClaim(destination, amount, merkleProof), "I");
 
         claimed[destination] = true;

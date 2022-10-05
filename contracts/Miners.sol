@@ -246,7 +246,7 @@ contract Miners is ReentrancyGuard {
         uint256 promiseDays,
         uint256 issueRate,
         address collateralToken
-    ) external {
+    ) external nonReentrant {
         require(msg.sender == stabilityPoolAddress, "u");
 
         // NOTE: this requirement is performed in the Stability Pool
@@ -305,7 +305,7 @@ contract Miners is ReentrancyGuard {
     function _updateMintSummary(
         uint256 _currentDay,
         uint256 _legacyGenius
-    ) public returns (uint256) {
+    ) internal returns (uint256) {
         MintSummary storage summary = mintSummary;
 
         // check max burnable out of bounds condition

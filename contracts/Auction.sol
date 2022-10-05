@@ -157,7 +157,7 @@ contract GeniusAuctionHouse is ReentrancyGuard{
         @dev initializes an auction
         @param minerIndex user's miner to be put up for auction
      */
-    function startGeniusAuction(uint256 minerIndex) external {
+    function startGeniusAuction(uint256 minerIndex) external nonReentrant {
         // load miner info from genius
         IMiner.Miner memory miner = _minersContract.minerStore(
             msg.sender,
