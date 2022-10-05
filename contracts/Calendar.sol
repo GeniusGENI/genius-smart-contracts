@@ -231,7 +231,7 @@ contract Calendar is ReentrancyGuard {
      * @dev PUBLIC FACING, execute a genius day summary
      * @param _summarizeLimit maximum number of days to summarize
      */
-    function makeGeniusDaySummary(uint256 _summarizeLimit) public nonReentrant {
+    function makeGeniusDaySummary(uint256 _summarizeLimit) external nonReentrant {
         require(_currentGeniusDay() > geniusDay, "W");
         _summarizeGeniusDay(_summarizeLimit, msg.sender);
     }
@@ -240,7 +240,7 @@ contract Calendar is ReentrancyGuard {
      * @dev PUBLIC FACING, execute a 10 day summary
      * @param periodsMax maximum number of 10 day periods to summarize
      */
-    function makeGenius10DaySummary(uint256 periodsMax) public nonReentrant {
+    function makeGenius10DaySummary(uint256 periodsMax) external nonReentrant {
         _summarize10Days(periodsMax, msg.sender);
     }
 
@@ -248,7 +248,7 @@ contract Calendar is ReentrancyGuard {
      * @dev PUBLIC FACING, execute a 100 day summary
      * @param periodsMax maximum number of 100 day periods to summarize
      */
-    function makeGenius100DaySummary(uint256 periodsMax) public nonReentrant {
+    function makeGenius100DaySummary(uint256 periodsMax) external nonReentrant {
         _summarize100Days(periodsMax, msg.sender);
     }
 
@@ -256,7 +256,7 @@ contract Calendar is ReentrancyGuard {
      * @dev PUBLIC FACING, execute a 100 day summary
      * @param periodsMax maximum number of 1000 day periods to summarize
      */
-    function makeGenius1000DaySummary(uint256 periodsMax) public nonReentrant {
+    function makeGenius1000DaySummary(uint256 periodsMax) external nonReentrant {
         _summarize1000Days(periodsMax, msg.sender);
     }
 
