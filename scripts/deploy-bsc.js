@@ -3,26 +3,28 @@ const {beginCollateral} = require('../utils');
 
 async function main() {
   const {publicKeyTestnet: key, legacyContractBsc, daiTBsc, wrappedEthTBsc, wrappedBnbTBsc, oaGrantor} = process.env;
+  const [geniusPrivKey, calendarPrivKey, auctionPrivKey, stabilityPrivKey, 
+    minersPrivKey, penaltyPrivKey] = hre.ethers.getSigners();
 
   let Genius = await hre.ethers.getContractFactory("Genius");
-  Genius = await Genius.deploy(oaGrantor, oaGrantor);
+  Genius = await Genius.connect(geniusPrivKey).deploy(oaGrantor, oaGrantor);
   await Genius.deployed();
 
   let StabilityPool = await hre.ethers.getContractFactory("StabilityPool");
-  StabilityPool = await StabilityPool.deploy(Genius.address, oaGrantor, oaGrantor)
+  StabilityPool = await StabilityPool.connect(stabilityPrivKey).deploy(Genius.address, oaGrantor, oaGrantor)
 
   let AuctionHouse = await hre.ethers.getContractFactory("GeniusAuctionHouse");
-  AuctionHouse = await AuctionHouse.deploy(Genius.address);
+  AuctionHouse = await AuctionHouse.connect(auctionPrivKey).deploy(Genius.address);
 
   let Calendar = await hre.ethers.getContractFactory("Calendar");
-  Calendar = await Calendar.deploy(Genius.address, AuctionHouse.address);
+  Calendar = await Calendar.connect(calendarPrivKey).deploy(Genius.address, AuctionHouse.address);
 
   let Penalty = await hre.ethers.getContractFactory("PenaltyCounter");
-  Penalty = await Penalty.deploy(Genius.address, Calendar.address, AuctionHouse.address);
+  Penalty = await Penalty.connect(penaltyPrivKey).deploy(Genius.address, Calendar.address, AuctionHouse.address);
 
   let Miners = await hre.ethers.getContractFactory("Miners");
-  Miners = await Miners.deploy(Genius.address, Penalty.address,
-    Calendar.address, StabilityPool.address, AuctionHouse.address, legacyContractBsc);
+  Miners = await Miners.connect(minersPrivKey).deploy(Genius.address, Penalty.address,
+    Calendar.address, StabilityPool.address, AuctionHouse.address, legacyContractTPls);
 
   await Genius.setStabilityPoolAddress(StabilityPool.address);
   await Genius.setAuctionContract(AuctionHouse.address);
