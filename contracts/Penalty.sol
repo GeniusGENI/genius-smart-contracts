@@ -17,6 +17,9 @@ interface IMiner {
         //for Policy below, true == advanced, false (default) == simple
         bool policy;
         bool auctioned;
+        bool exodus;
+        bool ended;
+        bool transferred;
     }
 }
 
