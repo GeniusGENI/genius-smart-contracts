@@ -402,11 +402,8 @@ contract StabilityPool {
     { 
         Collateral storage col = collateral[colToken];
 
-        uint256 debtShare = minerPrincipal * PHI_PRECISION /
-            (col.issuedGenitos - col.clearedGenitos);
-
-        uint256 debtAlreadyPaid = debtShare * (col.settledGenitos - col.clearedGenitos)
-            / PHI_PRECISION;
+        uint256 debtAlreadyPaid = minerPrincipal * (col.settledGenitos - col.clearedGenitos)
+            / (col.issuedGenitos - col.clearedGenitos);
 
         minerSettlementAmount = minerPrincipal - debtAlreadyPaid;
     }
