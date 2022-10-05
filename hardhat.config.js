@@ -3,7 +3,7 @@ require("hardhat-prettier");
 require("hardhat-contract-sizer");
 require("hardhat-gas-reporter");
 require('dotenv').config();
-const {privateKeyTestnet, ropsten, tbsc, tpls, goerli} = process.env;
+const {ropsten, tbsc, tpls, goerli, privateKeyTestnet} = process.env;
 
 // You need to export an object to set up your config
 // Go to https://hardhat.org/config/ to learn more

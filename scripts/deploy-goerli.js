@@ -2,14 +2,14 @@ const hre = require("hardhat");
 const {beginCollateral} = require('../utils');
 
 async function main() {
-  const {publicKeyTestnet: key, legacyContractGoerli, daiGoerli, wrappedEthGoerli} = process.env;
+  const {publicKeyTestnet: key, legacyContractGoerli, daiGoerli, wrappedEthGoerli, geniusGrantor, stabilityGrantor} = process.env;
 
   let Genius = await hre.ethers.getContractFactory("Genius");
-  Genius = await Genius.deploy(key, key);
+  Genius = await Genius.deploy(geniusGrantor, geniusGrantor);
   await Genius.deployed();
 
   let StabilityPool = await hre.ethers.getContractFactory("StabilityPool");
-  StabilityPool = await StabilityPool.deploy(Genius.address, key, key)
+  StabilityPool = await StabilityPool.deploy(Genius.address, stabilityGrantor, stabilityGrantor)
 
   let AuctionHouse = await hre.ethers.getContractFactory("GeniusAuctionHouse");
   AuctionHouse = await AuctionHouse.deploy(Genius.address);
