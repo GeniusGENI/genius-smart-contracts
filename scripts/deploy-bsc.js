@@ -2,25 +2,38 @@ const hre = require("hardhat");
 const {beginCollateral} = require('../utils');
 
 async function main() {
-  const {publicKeyTestnet: key, legacyContractBsc, daiTBsc, wrappedEthTBsc, wrappedBnbTBsc} = process.env;
+  const {key, legacyContractBsc, daiTBsc, wrappedEthTBsc, wrappedBnbTBsc, oaGrantor} = process.env;
+  const [geniusPrivKey, calendarPrivKey, auctionPrivKey, stabilityPrivKey, 
+    minersPrivKey, penaltyPrivKey] = await hre.ethers.getSigners();
 
-  let Genius = await hre.ethers.getContractFactory("Genius");
-  Genius = await Genius.deploy(key, key);
-  await Genius.deployed();
+  let Genius = await hre.ethers.getContractFactory("Genius", {
+    signer: geniusPrivKey,
+  });
+  Genius = await Genius.deploy(oaGrantor, oaGrantor);
 
-  let StabilityPool = await hre.ethers.getContractFactory("StabilityPool");
-  StabilityPool = await StabilityPool.deploy(Genius.address, key, key)
+  let StabilityPool = await hre.ethers.getContractFactory("StabilityPool", {
+    signer: stabilityPrivKey,
+  });
+  StabilityPool = await StabilityPool.deploy(Genius.address, oaGrantor, oaGrantor);
 
-  let AuctionHouse = await hre.ethers.getContractFactory("GeniusAuctionHouse");
+  let AuctionHouse = await hre.ethers.getContractFactory("GeniusAuctionHouse", {
+    signer: auctionPrivKey,
+  });
   AuctionHouse = await AuctionHouse.deploy(Genius.address);
 
-  let Calendar = await hre.ethers.getContractFactory("Calendar");
+  let Calendar = await hre.ethers.getContractFactory("Calendar", {
+    signer: calendarPrivKey,
+  });
   Calendar = await Calendar.deploy(Genius.address, AuctionHouse.address);
 
-  let Penalty = await hre.ethers.getContractFactory("PenaltyCounter");
+  let Penalty = await hre.ethers.getContractFactory("PenaltyCounter", {
+    signer: penaltyPrivKey,
+  });
   Penalty = await Penalty.deploy(Genius.address, Calendar.address, AuctionHouse.address);
 
-  let Miners = await hre.ethers.getContractFactory("Miners");
+  let Miners = await hre.ethers.getContractFactory("Miners", {
+    signer: minersPrivKey,
+  });
   Miners = await Miners.deploy(Genius.address, Penalty.address,
     Calendar.address, StabilityPool.address, AuctionHouse.address, legacyContractBsc);
 
