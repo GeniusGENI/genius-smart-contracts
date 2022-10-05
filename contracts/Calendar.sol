@@ -268,7 +268,7 @@ contract Calendar is ReentrancyGuard {
     function localSummarizeGeniusDay(
         uint256 _summarizeLimit,
         address _summarizer
-    ) external {
+    ) external nonReentrant {
         require(msg.sender == geniusAddress || msg.sender == minersAddress, "u");
         _summarizeGeniusDay(_summarizeLimit, _summarizer);
     }
@@ -279,7 +279,7 @@ contract Calendar is ReentrancyGuard {
     function local10daySummary(
         uint256 _summarizeLimit,
         address _summarizer
-    ) external {
+    ) external nonReentrant {
         require(msg.sender == geniusAddress, "u");
         _summarize10Days(_summarizeLimit, _summarizer);
     }
@@ -290,7 +290,7 @@ contract Calendar is ReentrancyGuard {
     function local100daySummary(
         uint256 _summarizeLimit,
         address _summarizer
-    ) external {
+    ) external nonReentrant {
         require(msg.sender == geniusAddress, "u");
         _summarize100Days(_summarizeLimit, _summarizer);
     }
@@ -301,7 +301,7 @@ contract Calendar is ReentrancyGuard {
     function local1000daySummary(
         uint256 _summarizeLimit,
         address _summarizer
-    ) external {
+    ) external nonReentrant {
         require(msg.sender == geniusAddress, "u");
         _summarize1000Days(_summarizeLimit, _summarizer);
     }
