@@ -73,7 +73,7 @@ interface IStabilityPool {
         bool benevolent
     ) external returns (uint256);
 
-    function settleGeniusDebt(address token, uint256 amount, uint256 settlementFeeDays) external;
+    function settleGeniusDebt(address owner, address token, uint256 amount, uint256 settlementFeeDays) external;
 
     function setOaGrantor(address grantor) external;
 
