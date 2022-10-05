@@ -583,6 +583,8 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
     /**
      * @dev calculates late end mining penalties
      */
+
+    // TODO we need to reconfirm this formula for ceil processing
     function _penaltiesLem(
         uint256 geniusDay,
         uint256 promiseEndDay,
