@@ -40,11 +40,11 @@ async function main() {
   Miners = await Miners.deploy(Genius.address, Penalty.address,
     Calendar.address, StabilityPool.address, AuctionHouse.address, legacyContractRopsten);
 
-  await Genius.connect(privateKeyTestnet).setStabilityPoolAddress(StabilityPool.address);
-  await Genius.connect(privateKeyTestnet).setAuctionContract(AuctionHouse.address);
-  await Genius.connect(privateKeyTestnet).setCalendarContract(Calendar.address);
-  await Genius.connect(privateKeyTestnet).setPenaltyContract(Penalty.address);
-  await Genius.connect(privateKeyTestnet).setMinersContract(Miners.address);
+  await Genius.setStabilityPoolAddress(StabilityPool.address);
+  await Genius.setAuctionContract(AuctionHouse.address);
+  await Genius.setCalendarContract(Calendar.address);
+  await Genius.setPenaltyContract(Penalty.address);
+  await Genius.setMinersContract(Miners.address);
 
   // await beginCollateral(StabilityPool, [
   //   {
