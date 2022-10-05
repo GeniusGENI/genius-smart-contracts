@@ -436,7 +436,7 @@ contract StabilityPool {
         uint256 settleRate = miner.debtIssueRate >= _settlementRate(colToken) ? _settlementRate(colToken) : miner.debtIssueRate;
 
         // Collateral Unlocked = Miner Settlement Amount * Settlement Rate
-        uint256 colUnlocked = minerSettlementAmount * settleRate / GENIUS_PRECISION;
+        uint256 colUnlocked = minerSettlementAmount * settleRate;
 
         // Clearance Fee Days = Current Genius Day - miner.startDay
         uint256 clearanceFeeDays = currentGeniusDay - miner.startDay;
@@ -456,7 +456,7 @@ contract StabilityPool {
         totalSettledGenitos += minerSettlementAmount;
         totalClearedGenitos += miner.principal;
         
-        uint256 colTransferAmount = colUnlocked - remainsInPool;
+        uint256 colTransferAmount = (colUnlocked - remainsInPool) / GENIUS_PRECISION;
         if(!benevolent) {
             IERC20(colToken).safeTransfer(beneficiary, colTransferAmount);
             emit DebtCleared(beneficiary, settleRate, colTransferAmount, remainsInPool);
