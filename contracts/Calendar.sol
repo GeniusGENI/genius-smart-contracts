@@ -1,9 +1,8 @@
 // SPDX-License-Identifier: UNLICENSED
 // Genius is NOT LICENSED FOR COPYING.
 // Genius (C) 2022. All Rights Reserved.
-
 pragma solidity ^0.8.4;
-
+import "@openzeppelin/contracts/security/ReentrancyGuard.sol";
 import "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 
 interface IPenaltyCounter {
@@ -23,7 +22,7 @@ interface IGenius is IERC20 {
 interface IMiners {
 }
 
-contract Calendar {
+contract Calendar is ReentrancyGuard {
     // Variables
     uint256 public geniusDay;
     uint256 public current10DayPeriod;
@@ -232,7 +231,7 @@ contract Calendar {
      * @dev PUBLIC FACING, execute a genius day summary
      * @param _summarizeLimit maximum number of days to summarize
      */
-    function makeGeniusDaySummary(uint256 _summarizeLimit) public {
+    function makeGeniusDaySummary(uint256 _summarizeLimit) external nonReentrant {
         require(_currentGeniusDay() > geniusDay, "W");
         _summarizeGeniusDay(_summarizeLimit, msg.sender);
     }
@@ -241,7 +240,7 @@ contract Calendar {
      * @dev PUBLIC FACING, execute a 10 day summary
      * @param periodsMax maximum number of 10 day periods to summarize
      */
-    function makeGenius10DaySummary(uint256 periodsMax) public {
+    function makeGenius10DaySummary(uint256 periodsMax) external nonReentrant {
         _summarize10Days(periodsMax, msg.sender);
     }
 
@@ -249,7 +248,7 @@ contract Calendar {
      * @dev PUBLIC FACING, execute a 100 day summary
      * @param periodsMax maximum number of 100 day periods to summarize
      */
-    function makeGenius100DaySummary(uint256 periodsMax) public {
+    function makeGenius100DaySummary(uint256 periodsMax) external nonReentrant {
         _summarize100Days(periodsMax, msg.sender);
     }
 
@@ -257,7 +256,7 @@ contract Calendar {
      * @dev PUBLIC FACING, execute a 100 day summary
      * @param periodsMax maximum number of 1000 day periods to summarize
      */
-    function makeGenius1000DaySummary(uint256 periodsMax) public {
+    function makeGenius1000DaySummary(uint256 periodsMax) external nonReentrant {
         _summarize1000Days(periodsMax, msg.sender);
     }
 
@@ -269,7 +268,7 @@ contract Calendar {
     function localSummarizeGeniusDay(
         uint256 _summarizeLimit,
         address _summarizer
-    ) external {
+    ) external nonReentrant {
         require(msg.sender == geniusAddress || msg.sender == minersAddress, "u");
         _summarizeGeniusDay(_summarizeLimit, _summarizer);
     }
@@ -280,7 +279,7 @@ contract Calendar {
     function local10daySummary(
         uint256 _summarizeLimit,
         address _summarizer
-    ) external {
+    ) external nonReentrant {
         require(msg.sender == geniusAddress, "u");
         _summarize10Days(_summarizeLimit, _summarizer);
     }
@@ -291,7 +290,7 @@ contract Calendar {
     function local100daySummary(
         uint256 _summarizeLimit,
         address _summarizer
-    ) external {
+    ) external nonReentrant {
         require(msg.sender == geniusAddress, "u");
         _summarize100Days(_summarizeLimit, _summarizer);
     }
@@ -302,7 +301,7 @@ contract Calendar {
     function local1000daySummary(
         uint256 _summarizeLimit,
         address _summarizer
-    ) external {
+    ) external nonReentrant {
         require(msg.sender == geniusAddress, "u");
         _summarize1000Days(_summarizeLimit, _summarizer);
     }
