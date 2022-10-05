@@ -140,7 +140,7 @@ contract Miners is ReentrancyGuard {
         uint256 _geniPrincipal,
         bool _miningPolicy,
         uint256 _promiseDays
-    ) public nonReentrant {
+    ) external nonReentrant {
         require(_geniPrincipal > 0, "T");
         require(_promiseDays <= 4444 && _promiseDays > 0, "d");
 
@@ -189,7 +189,7 @@ contract Miners is ReentrancyGuard {
         @dev creates a new genius miner with legacy tokens
      */
     function mintGeniusMiner(uint256 _legacyGeni, uint256 _promiseDays)
-        public nonReentrant
+        external nonReentrant
     {
         require(_legacyGeni > 0, "T");
         require(_promiseDays <= 4444 && _promiseDays >= 90, "d");
