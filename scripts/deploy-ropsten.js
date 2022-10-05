@@ -5,35 +5,46 @@ const hre = require("hardhat");
 const {beginCollateral} = require('../utils');
 
 async function main() {
-  const {publicKeyTestnet: key, legacyContractRopsten, daiRopsten, wrappedEthRopsten, oaGrantor} = process.env;
+  const {legacyContractRopsten, daiRopsten, wrappedEthRopsten, oaGrantor} = process.env;
   const [geniusPrivKey, calendarPrivKey, auctionPrivKey, stabilityPrivKey, 
-    minersPrivKey, penaltyPrivKey] = hre.ethers.getSigners();
+    minersPrivKey, penaltyPrivKey] = await hre.ethers.getSigners();
 
-  let Genius = await hre.ethers.getContractFactory("Genius");
-  Genius = await Genius.connect(geniusPrivKey).deploy(oaGrantor, oaGrantor);
-  await Genius.deployed();
+  let Genius = await hre.ethers.getContractFactory("Genius", {
+    signer: geniusPrivKey,
+  });
+  Genius = await Genius.deploy(oaGrantor, oaGrantor);
 
-  let StabilityPool = await hre.ethers.getContractFactory("StabilityPool");
-  StabilityPool = await StabilityPool.connect(stabilityPrivKey).deploy(Genius.address, oaGrantor, oaGrantor)
+  let StabilityPool = await hre.ethers.getContractFactory("StabilityPool", {
+    signer: stabilityPrivKey,
+  });
+  StabilityPool = await StabilityPool.deploy(Genius.address, oaGrantor, oaGrantor);
 
-  let AuctionHouse = await hre.ethers.getContractFactory("GeniusAuctionHouse");
-  AuctionHouse = await AuctionHouse.connect(auctionPrivKey).deploy(Genius.address);
+  let AuctionHouse = await hre.ethers.getContractFactory("GeniusAuctionHouse", {
+    signer: auctionPrivKey,
+  });
+  AuctionHouse = await AuctionHouse.deploy(Genius.address);
 
-  let Calendar = await hre.ethers.getContractFactory("Calendar");
-  Calendar = await Calendar.connect(calendarPrivKey).deploy(Genius.address, AuctionHouse.address);
+  let Calendar = await hre.ethers.getContractFactory("Calendar", {
+    signer: calendarPrivKey,
+  });
+  Calendar = await Calendar.deploy(Genius.address, AuctionHouse.address);
 
-  let Penalty = await hre.ethers.getContractFactory("PenaltyCounter");
-  Penalty = await Penalty.connect(penaltyPrivKey).deploy(Genius.address, Calendar.address, AuctionHouse.address);
+  let Penalty = await hre.ethers.getContractFactory("PenaltyCounter", {
+    signer: penaltyPrivKey,
+  });
+  Penalty = await Penalty.deploy(Genius.address, Calendar.address, AuctionHouse.address);
 
-  let Miners = await hre.ethers.getContractFactory("Miners");
-  Miners = await Miners.connect(minersPrivKey).deploy(Genius.address, Penalty.address,
-    Calendar.address, StabilityPool.address, AuctionHouse.address, legacyContractTPls);
+  let Miners = await hre.ethers.getContractFactory("Miners", {
+    signer: minersPrivKey,
+  });
+  Miners = await Miners.deploy(Genius.address, Penalty.address,
+    Calendar.address, StabilityPool.address, AuctionHouse.address, legacyContractRopsten);
 
-  await Genius.setStabilityPoolAddress(StabilityPool.address);
-  await Genius.setAuctionContract(AuctionHouse.address);
-  await Genius.setCalendarContract(Calendar.address);
-  await Genius.setPenaltyContract(Penalty.address);
-  await Genius.setMinersContract(Miners.address);
+  await Genius.connect(privateKeyTestnet).setStabilityPoolAddress(StabilityPool.address);
+  await Genius.connect(privateKeyTestnet).setAuctionContract(AuctionHouse.address);
+  await Genius.connect(privateKeyTestnet).setCalendarContract(Calendar.address);
+  await Genius.connect(privateKeyTestnet).setPenaltyContract(Penalty.address);
+  await Genius.connect(privateKeyTestnet).setMinersContract(Miners.address);
 
   // await beginCollateral(StabilityPool, [
   //   {
