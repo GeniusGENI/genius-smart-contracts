@@ -1,28 +1,42 @@
 // This is for the Ropsten testnet
 
+const { ethers } = require("hardhat");
 const hre = require("hardhat");
 const {beginCollateral} = require('../utils');
 
 async function main() {
-  const {publicKeyTestnet: key, legacyContractRopsten, daiRopsten, wrappedEthRopsten} = process.env;
+  const {legacyContractRopsten, daiRopsten, wrappedEthRopsten, oaGrantor} = process.env;
+  const [geniusPrivKey, calendarPrivKey, auctionPrivKey, stabilityPrivKey, 
+    minersPrivKey, penaltyPrivKey] = await hre.ethers.getSigners();
 
-  let Genius = await hre.ethers.getContractFactory("Genius");
-  Genius = await Genius.deploy(key, key);
-  await Genius.deployed();
+  let Genius = await hre.ethers.getContractFactory("Genius", {
+    signer: geniusPrivKey,
+  });
+  Genius = await Genius.deploy(oaGrantor, oaGrantor);
 
-  let StabilityPool = await hre.ethers.getContractFactory("StabilityPool");
-  StabilityPool = await StabilityPool.deploy(Genius.address, key, key)
+  let StabilityPool = await hre.ethers.getContractFactory("StabilityPool", {
+    signer: stabilityPrivKey,
+  });
+  StabilityPool = await StabilityPool.deploy(Genius.address, oaGrantor, oaGrantor);
 
-  let AuctionHouse = await hre.ethers.getContractFactory("GeniusAuctionHouse");
+  let AuctionHouse = await hre.ethers.getContractFactory("GeniusAuctionHouse", {
+    signer: auctionPrivKey,
+  });
   AuctionHouse = await AuctionHouse.deploy(Genius.address);
 
-  let Calendar = await hre.ethers.getContractFactory("Calendar");
+  let Calendar = await hre.ethers.getContractFactory("Calendar", {
+    signer: calendarPrivKey,
+  });
   Calendar = await Calendar.deploy(Genius.address, AuctionHouse.address);
 
-  let Penalty = await hre.ethers.getContractFactory("PenaltyCounter");
+  let Penalty = await hre.ethers.getContractFactory("PenaltyCounter", {
+    signer: penaltyPrivKey,
+  });
   Penalty = await Penalty.deploy(Genius.address, Calendar.address, AuctionHouse.address);
 
-  let Miners = await hre.ethers.getContractFactory("Miners");
+  let Miners = await hre.ethers.getContractFactory("Miners", {
+    signer: minersPrivKey,
+  });
   Miners = await Miners.deploy(Genius.address, Penalty.address,
     Calendar.address, StabilityPool.address, AuctionHouse.address, legacyContractRopsten);
 
@@ -32,16 +46,16 @@ async function main() {
   await Genius.setPenaltyContract(Penalty.address);
   await Genius.setMinersContract(Miners.address);
 
-  await beginCollateral(StabilityPool, [
-    {
-      address: daiRopsten,
-      rate: 1400000000000000
-    },
-    {
-      address: wrappedEthRopsten,
-      rate: 638103919800000
-    },
-  ]);
+  // await beginCollateral(StabilityPool, [
+  //   {
+  //     address: daiRopsten,
+  //     rate: 1400000000000000
+  //   },
+  //   {
+  //     address: wrappedEthRopsten,
+  //     rate: 638103919800000
+  //   },
+  // ]);
 
   console.log("Genius deployed to:", Genius.address);
   console.log("Calendar deployed to:", Calendar.address);

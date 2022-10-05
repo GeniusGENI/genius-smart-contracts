@@ -55,6 +55,8 @@ interface IMiners {
 }
 
 contract GeniusAuctionHouse is ReentrancyGuard{
+    // TODO: remove BETA_MODE for production.
+    bool internal constant BETA_MODE = true;
     uint256 internal constant PHI_NPOW_1 = 618033988749894848204586834;
     uint256 internal constant PHI_NPOW_2 = 381966011250105151795413165;
     uint256 internal constant PHI_NPOW_3 = 236067977499789696409173668;
@@ -156,7 +158,7 @@ contract GeniusAuctionHouse is ReentrancyGuard{
         @dev initializes an auction
         @param minerIndex user's miner to be put up for auction
      */
-    function startGeniusAuction(uint256 minerIndex) external {
+    function startGeniusAuction(uint256 minerIndex) external nonReentrant {
         // load miner info from genius
         IMiner.Miner memory miner = _minersContract.minerStore(
             msg.sender,
@@ -242,17 +244,22 @@ contract GeniusAuctionHouse is ReentrancyGuard{
             auction.highestBid = auction.firstBid;
             auction.highestBidder = msg.sender;
             auction.totalBids += 1;
-            auction.end = block.timestamp + 1 days;
+            if (BETA_MODE) {
+                auction.end = block.timestamp + 5 minutes;
+            }
+            else {
+                auction.end = block.timestamp + 1 days;
+            }
             _geniusContract.burn(msg.sender, auction.firstBid);
             ICalendar(calendar).increaseBurnedSupply(auction.firstBid);
             return;
         }
+
         // auction: set highest bid and highest bidder as this functions bid parameter & msg.sender
         auction.highestBid = bid;
         auction.highestBidder = msg.sender;
         auction.totalBids += 1;
         emit Bid(auction.totalBids, msg.sender, auction.highestBidder, bid);
-
     }
 
     /**
@@ -260,7 +267,7 @@ contract GeniusAuctionHouse is ReentrancyGuard{
      * @param owner previous owner of the auction
      * @param auctionIndex index of the auction
      */
-    function claimAuction(address owner, uint256 auctionIndex) external nonReentrant{
+    function claimAuction(address owner, uint256 auctionIndex) external nonReentrant {
         Auction memory auction = _auctionPool[auctionIndex];
         
         require(
@@ -335,7 +342,7 @@ contract GeniusAuctionHouse is ReentrancyGuard{
      * @param owner owner of auction
      * @param minerIndex index of the miner
      */
-    function cancelAuction(address owner, uint256 minerIndex) external nonReentrant{
+    function cancelAuction(address owner, uint256 minerIndex) external nonReentrant {
         require(msg.sender == owner || msg.sender == _geniusAddress, "u");
 
         uint256 auctionIndex;

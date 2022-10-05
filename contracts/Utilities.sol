@@ -73,7 +73,7 @@ interface IStabilityPool {
         bool benevolent
     ) external returns (uint256);
 
-    function settleGeniusDebt(address token, uint256 amount, uint256 settlementFeeDays) external;
+    function settleGeniusDebt(address owner, address token, uint256 amount, uint256 settlementFeeDays) external;
 
     function setOaGrantor(address grantor) external;
 
@@ -209,10 +209,10 @@ contract Utilities {
     // use: https://www.unixtimestamp.com/
     //
     // TODO make constant for deployment
-    // Tue OCT 03 2022 08:30:00 EST
+    // Tue OCT 05 2022 00:10:00 EST
 
     // @notice LAUNCH_TIMESTAMP must be initialized twice, once on calendar, and once on utilities
-    uint256 public LAUNCH_TIMESTAMP = 1664800200;
+    uint256 public LAUNCH_TIMESTAMP = 1664947500;
 
     // 10 ** 18
     uint256 internal constant SHARE_PRECISION = 1000000000000000000;

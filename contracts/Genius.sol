@@ -136,7 +136,7 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
         address newOwner,
         uint256 sellerAmount,
         uint256 oaAmount
-    ) external nonReentrant {
+    ) external {
         require(msg.sender == auctionAddress, "u");
         Miner memory miner = minersContract.minerStore(prevOwner, minerIndex);
         minersContract.setMinerStoreAuctioned(prevOwner, minerIndex, false);
@@ -170,7 +170,7 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
     // TODO REMOVE TEST LOGIC FOR PRODUCTION
     function _currentGeniusDay() internal view returns (uint256) {
         if (BETA_MODE) {
-            return (block.timestamp - LAUNCH_TIMESTAMP) / 30 seconds;
+            return (block.timestamp - LAUNCH_TIMESTAMP) / 2 minutes;
         } else {
             return (block.timestamp - LAUNCH_TIMESTAMP) / 1 days;
         }
@@ -193,7 +193,7 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
         address destination,
         uint256 amount,
         bytes32[] calldata merkleProof
-    ) external {
+    ) external nonReentrant {
         require(canClaim(destination, amount, merkleProof), "I");
 
         claimed[destination] = true;
@@ -637,7 +637,7 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
      * @param owner owner of the miner
      * @param minerId id of the miner
      */
-    function releaseShares(address owner, uint256 minerId) public nonReentrant{
+    function releaseShares(address owner, uint256 minerId) public nonReentrant {
         /*
             Inspect the lucid chart spec carefully, and be sure to update the flow and implementation of the RED TEXT AREAS.
             https://lucid.app/lucidchart/f1a1439e-e956-4a2c-be2f-e5dba66cc6a5/edit?view_items=0ccNMa7ilC91&invitationId=inv_5b23c2b2-e19b-434c-b6a4-9fcc5f90496c#
@@ -696,7 +696,7 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
         if(miner.debtIssueRate > 0) {
             if (lemReleaseReward > 0) {
                 address colToken = stabilityPoolContract.getMinerColAddress(owner, minerId);
-                stabilityPoolContract.settleGeniusDebt(colToken, lemReleaseReward, cgd - miner.startDay);
+                stabilityPoolContract.settleGeniusDebt(owner, colToken, lemReleaseReward, cgd - miner.startDay);
             }
         } else {
             calendar.increaseBurnedSupply(miner.principal > lemReleaseReward ? miner.principal - lemReleaseReward : 0);
@@ -926,14 +926,6 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
         basicLockedSupply += _amount;
     }
 
-    /**
-     * @notice any code that invokes the redistribution() function must take
-     * responsibility for the following extra functionality:
-     *
-     * 1: the redistributedPenalties must be added to the dailyPenalties global
-     * 2: the OA Beneficiary needs to receive the _mint() of the Genius tokens
-     */
-    // TODO: implement the above comment
     function _redistribution(Miner memory miner, uint256 rewards,
         uint256 principalPenalties, uint256 rewardPenalties) internal {
 
