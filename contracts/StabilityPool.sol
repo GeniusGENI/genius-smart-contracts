@@ -401,7 +401,9 @@ contract StabilityPool {
         internal view returns (uint256 minerSettlementAmount) 
     { 
         Collateral storage col = collateral[colToken];
-
+        if(col.issuedGenitos == col.clearedGenitos) {
+            return minerPrincipal;
+        }
         uint256 debtAlreadyPaid = minerPrincipal * (col.settledGenitos - col.clearedGenitos)
             / (col.issuedGenitos - col.clearedGenitos);
 
