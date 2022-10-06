@@ -1,3 +1,7 @@
+// SPDX-License-Identifier: UNLICENSED
+// Genius is NOT LICENSED FOR COPYING.
+// Genius (C) 2022. All Rights Reserved.
+
 pragma solidity ^0.8.4;
 // NOTE: TODO: do we even need ERC20.sol anymore???
 import "@openzeppelin/contracts/token/ERC20/ERC20.sol";
@@ -49,11 +53,14 @@ contract Hexodus is ReentrancyGuard {
     // @dev variable to check the owner of request
     mapping(uint256 => address) public requestOwner;
 
+    ICalendar public calendarContract;
+    IGenius public geniusContract;
+    address public minersAddress;
 
-    ICalendar calendarContract;
-    IGenius geniusContract;
-    address minersAddress;
-
+    /** @param _geniusAddress genius contract address
+     * @param _minersAddress miners contract address
+     * @param _calendarAddress calendar contract address
+     */
     constructor(address _geniusAddress, address _minersAddress,
         address _calendarAddress) {
         geniusContract = IGenius(_geniusAddress);
