@@ -68,7 +68,7 @@ contract Hexodus is ReentrancyGuard {
     }
 
     modifier checkHexodus(address requestor, uint256 requestIndex) {
-        require(hasHexodus[requestor][requestIndex], "u");
+        require(hasHexodus[requestor][requestIndex], "X");
         _;
     }
 

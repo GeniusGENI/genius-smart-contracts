@@ -260,6 +260,8 @@ contract Utilities {
     address public minersAddress;
     IMiners minersContract;
 
+    address public hexodusAddress;
+    
     // Origin Address Wallet
     address public oaGrantor;
     address public oaBeneficiary;
