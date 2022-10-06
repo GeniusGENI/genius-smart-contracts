@@ -306,6 +306,13 @@ contract Miners is ReentrancyGuard {
         emit MintDebtMiner(owner, _minerStore[owner]);
     }
 
+    /**
+     * @dev unlike the other methods of creating a mienr, this one requires a
+     *      Hexodus request that has been granted (accepted) by the OA Grantor.
+     *
+     * @param requestIndex  identifier for the Hexodus request.
+     * @param _promiseDays promise days
+     */
     function mintHexodusMiner(
         uint256 requestIndex,
         uint256 _promiseDays
