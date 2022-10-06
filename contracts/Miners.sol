@@ -308,14 +308,9 @@ contract Miners is ReentrancyGuard {
 
         // check max burnable out of bounds condition
         uint256 legacyGenius = _legacyGenius;
-        uint256 mintedGenius = _legacyGenius;
         if (_legacyGenius + summary.actualBurned > summary.maxBurnableLegacy) {
             // threshold exceeded, take the difference and set the above values
-            legacyGenius =
-                _legacyGenius +
-                summary.actualBurned -
-                summary.maxBurnableLegacy;
-            mintedGenius = legacyGenius;
+            legacyGenius = _legacyGenius + summary.actualBurned - summary.maxBurnableLegacy;
         }
 
         // at this point, the current day falls outside of the current periods range, so the mint summary store must be updated.
@@ -347,7 +342,7 @@ contract Miners is ReentrancyGuard {
             bonusLostForever: bonusLostForever
         });
 
-        return mintedGenius * nextMultiplier / LGENI_GENI_DIFF_PRECISION;
+        return legacyGenius * nextMultiplier / LGENI_GENI_DIFF_PRECISION;
     }
 
     /**
