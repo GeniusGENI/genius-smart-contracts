@@ -14,11 +14,13 @@ interface IMiner {
         uint256 lemClaimDay;
         uint256 penaltyDelta;
         uint256 debtIssueRate;
-        //for Policy below, true == advanced, false (default) == simple
+        //for Policy below, true == advanced, false (default) == basic
         bool policy;
         bool auctioned;
         bool exodus;
+        //has the miner been ended?
         bool ended;
+        // has this miner been transferred to another user?
         bool transferred;
     }
 }
