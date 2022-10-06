@@ -402,6 +402,9 @@ contract StabilityPool {
     { 
         Collateral storage col = collateral[colToken];
         if(col.issuedGenitos == col.clearedGenitos) {
+            return 0;
+        }
+        if (col.settledGenitos == col.clearedGenitos) {
             return minerPrincipal;
         }
         uint256 debtAlreadyPaid = minerPrincipal * (col.settledGenitos - col.clearedGenitos)
