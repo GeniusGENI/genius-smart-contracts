@@ -306,6 +306,13 @@ contract Miners is ReentrancyGuard {
         emit MintDebtMiner(owner, _minerStore[owner]);
     }
 
+    /**
+     * @dev unlike the other methods of creating a mienr, this one requires a
+     *      Hexodus request that has been granted (accepted) by the OA Grantor.
+     *
+     * @param requestIndex  identifier for the Hexodus request.
+     * @param _promiseDays promise days
+     */
     function mintHexodusMiner(
         uint256 requestIndex,
         uint256 _promiseDays
@@ -313,10 +320,10 @@ contract Miners is ReentrancyGuard {
         require(_promiseDays <= 4444 && _promiseDays >= 90, "d");
 
         // STEP 1: calculate the new Genius principal
-        // TODO: how do we catch whether or not this miner exists?
-        // TODO: need to handle if it doesn't exist... throw a require =X
         IHexodus.HexodusRequest memory req = hexodusContract.getRequest(
             msg.sender, requestIndex);
+
+        // multiply by 10 to convert HEX precision to GENI precision.
         uint256 _geniPrincipal = req.totalHexNuked * PHI * 10 / PHI_PRECISION;
         require(_geniPrincipal > 0, "T");
 
