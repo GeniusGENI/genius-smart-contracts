@@ -315,6 +315,8 @@ contract Miners is ReentrancyGuard {
         // STEP 1: calculate the new Genius principal
         IHexodus.HexodusRequest memory req = hexodusContract.getRequest(
             msg.sender, requestIndex);
+
+        // multiply by 10 to convert HEX precision to GENI precision.
         uint256 _geniPrincipal = req.totalHexNuked * PHI * 10 / PHI_PRECISION;
         require(_geniPrincipal > 0, "T");
 
