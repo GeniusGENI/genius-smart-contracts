@@ -460,6 +460,11 @@ contract StabilityPool is ReentrancyGuard {
         }
         // great reset?
         if (col.issuedGenitos == col.settledGenitos && col.settledGenitos == col.clearedGenitos) {
+            
+            totalIssuedGenitos -= col.issuedGenitos;
+            totalSettledGenitos -= col.settledGenitos;
+            totalClearedGenitos -= col.clearedGenitos;
+
             col.issuedGenitos = 0;
             col.clearedGenitos = 0;
             col.settledGenitos = 0;
