@@ -1,6 +1,7 @@
+// SPDX-License-Identifier: UNLICENSED
+// Genius is NOT LICENSED FOR COPYING.
+// Genius (C) 2022. All Rights Reserved.
 pragma solidity ^0.8.4;
-// NOTE: TODO: do we even need ERC20.sol anymore???
-import "@openzeppelin/contracts/token/ERC20/ERC20.sol";
 import "@openzeppelin/contracts/security/ReentrancyGuard.sol";
 
 interface ICalendar {
@@ -149,13 +150,12 @@ contract Hexodus is ReentrancyGuard {
     }
 
     function setRequestMinted(address requestor, uint256 requestIndex, uint256 amount) external
-        checkHexodus(requestor, requestIndex)  {
+        checkHexodus(requestor, requestIndex) {
         require(msg.sender == minersAddress, "u");
-        _hexodusRequests[requestIndex].status  = STATUS_MINTED;
+        _hexodusRequests[requestIndex].status = STATUS_MINTED;
         emit HexodusRequestMinted(requestor, requestIndex, amount);
     }
 
-    // NOTE No need to be as nonReentrant
     function decHexodusReserve(uint256 amount) external {
         require(msg.sender == minersAddress, "u");
         HexodusReserve -= amount > HexodusReserve ? HexodusReserve : amount;
