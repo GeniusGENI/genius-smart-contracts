@@ -485,7 +485,6 @@ contract StabilityPool is ReentrancyGuard {
     /** Public functions */
 
     function unsettledDebtPerCollateralToken(address token) external view returns(uint256) {
-        // TODO: make this ONLY FOR EXISTING ... not 'active'.
         if (existingCollaterals[token]) {
             Collateral memory c = collateral[token];
             return c.issuedGenitos - c.settledGenitos;
