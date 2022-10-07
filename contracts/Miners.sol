@@ -34,6 +34,10 @@ interface IGenius {
     function balanceOf(address owner) external view returns (uint256);
 }
 
+interface IGeneral {
+    function exodus(address benificiary, uint256 amountGenitos) external;
+}
+
 interface IStabilityPool {
     function newMinerCollateralToken(address owner, address token, uint256 minerIndex) external;
 }
@@ -473,7 +477,7 @@ contract Miners is ReentrancyGuard {
     /**
      * @dev public facing, sets all miners owned by the sender as exodus status and does the necessary accounting
      */
-    function proofOfExodus() external nonReentrant {
+    function proofOfExodus(address callbackContract, address benificiary, uint256 amountGenitos) external nonReentrant {
         uint256 balance = geniContract.balanceOf(msg.sender);
         if (balance > 0) {
             geniContract.burn(msg.sender, balance);
@@ -484,6 +488,7 @@ contract Miners is ReentrancyGuard {
         for (uint256 i = 0; i < length; i++) {
             _minerStore[msg.sender][i].exodus = true;
         }
+        IGeneral(callbackContract).exodus(benificiary, amountGenitos);
     }
 
     /**

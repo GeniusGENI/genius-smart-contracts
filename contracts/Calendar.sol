@@ -33,6 +33,13 @@ contract Calendar is ReentrancyGuard {
     uint256 public basicSharesNext; // for local testing = 1111000000000000;
     uint256 public advShares;
     uint256 public advSharesNext; // for local testing = 981790700000000000;
+
+    // max burned supply should theoretically be…
+    // 240 billion (*GENIUS_PRECISION) — sacrifice event distribution (ICO)
+    // 35 billion (*GENIUS_PRECISION) — max Legacy Genius mint
+    // 1.2 billion (*GENIUS_PRECISION) — max Hexodus mint
+    // PLUS
+    // …all of the “newInflation” amounts generated per day
     uint256 public burnedSupply;
 
     // Constants
