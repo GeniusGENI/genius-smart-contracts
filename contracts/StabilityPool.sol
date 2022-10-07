@@ -261,7 +261,7 @@ contract StabilityPool is ReentrancyGuard {
     /**
      * @dev calculate and issue genius debt to a new debt miner
      * @param collateralToken the collateral to calculate the debt for
-     * @param collateralAmount the amount of the collateral to issue debt for 
+     * @param collateralAmount the amount of the collateral to issue debt for
      * @param promiseDays the amount of promise days for the new miner
      */
     function issueGeniusDebt(
@@ -368,8 +368,6 @@ contract StabilityPool is ReentrancyGuard {
             geniContract.burn(msg.sender, minerSettlementAmount);
         }
 
-        // TODO: if net 0 collateral remains...that's ok: allow the debt to be
-        // settled so that we can reach a great reset.
         IERC20(colToken).safeTransfer(owner, colTransferAmount);
         emit DebtSettled(msg.sender, colTransferAmount);
         return minerSettlementAmount;
@@ -459,6 +457,7 @@ contract StabilityPool is ReentrancyGuard {
         } else {
             emit DebtCleared(address(0), settleRate, 0, colUnlocked);
         }
+
         // great reset?
         if (col.issuedGenitos == col.settledGenitos && col.settledGenitos == col.clearedGenitos) {
             col.issuedGenitos = 0;
