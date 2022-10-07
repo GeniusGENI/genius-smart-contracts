@@ -317,7 +317,7 @@ contract PenaltyCounter is ReentrancyGuard {
             y1 = 1997660979470;
             y2 = 1998894442726;
         }
-        uint256 ret = y1 + ((y2 - y1) / (x2 - x1)) * (per - x1);
+        uint256 ret = y1 + (y2 - y1) * (per - x1) / (x2 - x1);
         return ret;
     }
 

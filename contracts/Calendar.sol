@@ -366,7 +366,7 @@ contract Calendar is ReentrancyGuard {
                     dayBasicPayout = daySummary.newInflation - dailyIncentive;
                 } else {
                     dayBasicPayout = ((daySummary.newInflation - dailyIncentive) *
-                        _min(PHI_NPOW_3, PHI_NPOW_3 * daySummary.basicShares / daySummary.advShares)) / PHI_PRECISION;
+                        _min(PHI_NPOW_3 * daySummary.advShares, PHI_NPOW_3 * daySummary.basicShares)) / (daySummary.advShares * PHI_PRECISION);
                 }
 
                 if (daySummary.advShares == 0) {
@@ -383,15 +383,13 @@ contract Calendar is ReentrancyGuard {
                     dayBasicPayPerShare = 0;
                 } else {
                     dayBasicPayPerShare =
-                        (dayBasicPayout * SHARE_PRECISION) /
-                        daySummary.basicShares;
+                        dayBasicPayout * SHARE_PRECISION / daySummary.basicShares;
                 }
                 if (daySummary.advShares == 0) {
                     dayAdvPayPerShare = 0;
                 } else {
                     dayAdvPayPerShare =
-                        (dayAdvPayout * SHARE_PRECISION) /
-                        daySummary.advShares;
+                        dayAdvPayout * SHARE_PRECISION / daySummary.advShares;
                 }
 
                 totalBasicPayPerShare += dayBasicPayPerShare;
@@ -828,10 +826,10 @@ contract Calendar is ReentrancyGuard {
                   (Day Summary Inflation - Daily Incentive) * MIN(φ^-3, φ^-3
                       * Day Summary Basic Shares / Day Summary Advanced Shares)
                  */
-                dayBasicPayout = ((summary.newInflation - dailyIncentive) *
-                _min(PHI_NPOW_3, PHI_NPOW_3 * summary.basicShares / summary.advShares)) / PHI_PRECISION;
+                dayBasicPayout = (summary.newInflation - dailyIncentive) * PHI_NPOW_3 *
+                    _min(summary.advShares, summary.basicShares);
                 return
-                    (dayBasicPayout * SHARE_PRECISION) / summary.basicShares;
+                    (dayBasicPayout * SHARE_PRECISION) / (summary.basicShares * PHI_PRECISION * summary.advShares);
             }
         }
 
