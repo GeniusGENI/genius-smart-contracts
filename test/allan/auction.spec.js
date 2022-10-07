@@ -35,6 +35,10 @@ describe("auction.sol - auction tests", async () => {
         genius = await (
             await ethers.getContractFactory("Genius")
         ).deploy(originPrivileged.address, origin.address);
+
+        stability = await (
+            await ethers.getContractFactory("StabilityPool")
+        ).deploy(genius.address, originPrivileged.address, originPrivileged.address);
         
         auction = await (
             await ethers.getContractFactory("GeniusAuctionHouse")
@@ -44,13 +48,11 @@ describe("auction.sol - auction tests", async () => {
             await ethers.getContractFactory("Calendar")
         ).deploy(genius.address, auction.address);
         
-        stability = await (
-            await ethers.getContractFactory("StabilityPool")
-        ).deploy(genius.address, originPrivileged.address, originPrivileged.address);
+        
 
         penalty = await (
             await ethers.getContractFactory("PenaltyCounter")
-        ).deploy(genius.address, geniusCalendar.address);
+        ).deploy(genius.address, geniusCalendar.address, auction.address);
         
         mock = await (
             await ethers.getContractFactory("ERC")
@@ -64,17 +66,17 @@ describe("auction.sol - auction tests", async () => {
             await ethers.getContractFactory("ERC")
         ).deploy();
 
-        await auction.setCalendarContract(geniusCalendar.address);
+        await genius.setStabilityPoolAddress(stability.address);
 
         await genius.setAuctionContract(auction.address);
 
-        await genius.setStabilityPoolAddress(stability.address);
+        await auction.setCalendarContract(geniusCalendar.address);
 
-        await genius.setCalendarContract(geniusCalendar.address);
+        await genius.setPenaltyContract(penalty.address);
 
         await genius.setMinersContract(miners.address);
 
-        await genius.setPenaltyContract(penalty.address);
+        await genius.setCalendarContract(geniusCalendar.address);
 
         });
 
