@@ -158,6 +158,7 @@ contract StabilityPool is ReentrancyGuard {
 
     function endCollateral(address collateralToken) external {
         require(msg.sender == oaGrantor, "u");
+        // TODO: only require that it is existing.
         require(activeCollaterals[collateralToken], "8");
 
         activeCollaterals[collateralToken] = false;
@@ -165,6 +166,7 @@ contract StabilityPool is ReentrancyGuard {
 
     function resumeCollateral(address collateralToken) external {
         require(msg.sender == oaGrantor, "u");
+        // TODO: also require that it is in the existing mapping
         require(!activeCollaterals[collateralToken], "9");
 
         activeCollaterals[collateralToken] = true;
@@ -181,6 +183,7 @@ contract StabilityPool is ReentrancyGuard {
         uint256 initRate
     ) external {
         require(msg.sender == oaGrantor, "u");
+        // TODO: ONLY require that it's NOT existing.
         require(!activeCollaterals[collateralToken], "9");
 
         collateral[collateralToken] = Collateral({
@@ -191,6 +194,7 @@ contract StabilityPool is ReentrancyGuard {
             latestIssueBidRate: initRate
         });
 
+        // TODO: make it exist also :)
         activeCollaterals[collateralToken] = true;
         collateralPool.push(collateralToken);
     }
@@ -207,7 +211,11 @@ contract StabilityPool is ReentrancyGuard {
      * @param collateralToken the token to calculate the issue rate for
      */
     function _issueRate(address collateralToken) internal view returns (uint256 val) {
-        require(activeCollaterals[collateralToken], "8");
+        // TODO: because this is internal... whoever calls this (to change info)
+        // ...should do this require.  the internal function should not do the require.
+//        require(activeCollaterals[collateralToken], "8");
+        // TODO: if this collateral is NOT active, then simply return the
+        // col.lastIssueBidRate.
 
         Collateral memory col = collateral[collateralToken];
 
@@ -482,6 +490,7 @@ contract StabilityPool is ReentrancyGuard {
     /** Public functions */
 
     function unsettledDebtPerCollateralToken(address token) external view returns(uint256) {
+        // TODO: make this ONLY FOR EXISTING ... not 'active'.
         if (activeCollaterals[token]) {
             Collateral memory c = collateral[token];
             return c.issuedGenitos - c.settledGenitos;
