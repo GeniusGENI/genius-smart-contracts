@@ -469,7 +469,7 @@ contract Miners is ReentrancyGuard {
     function getMiners(address owner) public view returns(Miner[] memory miners) {
         return _minerStore[owner];
     }
-    
+
     /**
      * @dev public facing, sets all miners owned by the sender as exodus status and does the necessary accounting
      */
