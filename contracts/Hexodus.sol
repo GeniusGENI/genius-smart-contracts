@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: UNLICENSED
 // Genius is NOT LICENSED FOR COPYING.
 // Genius (C) 2022. All Rights Reserved.
-pragma solidity ^0.8.4;
+pragma solidity 0.8.4;
 import "@openzeppelin/contracts/security/ReentrancyGuard.sol";
 
 interface ICalendar {
@@ -50,11 +50,14 @@ contract Hexodus is ReentrancyGuard {
     // @dev variable to check the owner of request
     mapping(uint256 => address) public requestOwner;
 
+    ICalendar public calendarContract;
+    IGenius public geniusContract;
+    address public minersAddress;
 
-    ICalendar calendarContract;
-    IGenius geniusContract;
-    address minersAddress;
-
+    /** @param _geniusAddress genius contract address
+     * @param _minersAddress miners contract address
+     * @param _calendarAddress calendar contract address
+     */
     constructor(address _geniusAddress, address _minersAddress,
         address _calendarAddress) {
         geniusContract = IGenius(_geniusAddress);
@@ -68,11 +71,17 @@ contract Hexodus is ReentrancyGuard {
         _;
     }
 
+    /**
+     * 
+     */
     modifier checkHexodus(address requestor, uint256 requestIndex) {
         require(hasHexodus[requestor][requestIndex], "X");
         _;
     }
 
+    /**
+     * 
+     */
     function register(uint256 stakeId, uint256 stakedHearts, uint256 payout)
         external nonReentrant {
         require(HexodusReserve > 0, "0");
@@ -100,12 +109,18 @@ contract Hexodus is ReentrancyGuard {
         emit HexodusRequestRegistered(msg.sender, stakeId, stakedHearts, payout);
     }
 
+    /**
+     * 
+     */
     function deny(address requestor, uint256 requestIndex) external
         onlyOaGrantor checkHexodus(requestor, requestIndex) {
         _hexodusRequests[requestIndex].status = STATUS_DENIED;
         emit HexodusRequestDenied(requestor, requestIndex);
     }
 
+    /**
+     * 
+     */
     function grant(address requestor, uint256 requestIndex) external
         onlyOaGrantor checkHexodus(requestor, requestIndex) {
         require(HexodusReserve > 0, "0");
@@ -113,10 +128,16 @@ contract Hexodus is ReentrancyGuard {
         emit HexodusRequestGranted(requestor, requestIndex);
     }
 
+    /**
+     * 
+     */
     function length() external view returns (uint256) {
         return _hexodusRequests.length;
     }
 
+    /**
+     * 
+     */
     function getRequest(address requestor, uint256 requestIndex)
         external checkHexodus(requestor, requestIndex) view
         returns (HexodusRequest memory)
@@ -124,10 +145,16 @@ contract Hexodus is ReentrancyGuard {
         return _hexodusRequests[requestIndex];
     }
 
+    /**
+     * 
+     */
     function getRequests() external view returns(HexodusRequest[] memory) {
         return _hexodusRequests;
     }
 
+    /**
+     * 
+     */
     function getOwnerRequests(address requestor) external view returns(HexodusRequest[] memory) {
         uint256[] memory ids = hexodusRequestIdStore[requestor];
         HexodusRequest[] memory requests = new HexodusRequest[](ids.length);
@@ -137,6 +164,9 @@ contract Hexodus is ReentrancyGuard {
         return requests;
     }
 
+    /**
+     * 
+     */
     function getRequestsByOffset(uint256 offset, uint256 numRecords) external view
         returns (HexodusRequest[] memory) {
         require(numRecords > 0, "invalid");
@@ -149,13 +179,19 @@ contract Hexodus is ReentrancyGuard {
         return requests;
     }
 
+    /**
+     * 
+     */
     function setRequestMinted(address requestor, uint256 requestIndex, uint256 amount) external
         checkHexodus(requestor, requestIndex) {
         require(msg.sender == minersAddress, "u");
         _hexodusRequests[requestIndex].status = STATUS_MINTED;
         emit HexodusRequestMinted(requestor, requestIndex, amount);
     }
-
+    
+    /**
+     * 
+     */
     function decHexodusReserve(uint256 amount) external {
         require(msg.sender == minersAddress, "u");
         HexodusReserve -= amount > HexodusReserve ? HexodusReserve : amount;
