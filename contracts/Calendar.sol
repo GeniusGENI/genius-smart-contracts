@@ -817,19 +817,21 @@ contract Calendar is ReentrancyGuard {
         } else {
             dailyIncentive = SUMMARY_REWARD;
         }
-
+        // If Miner Policy is Simple
         if (!policy) {
+            //  If Day Summary Advanced Shares is 0, set to: (Day Summary Inflation - Daily Incentive)
             if (summary.advShares == 0) {
                 return ((summary.newInflation - dailyIncentive) * SHARE_PRECISION) / summary.basicShares;
             } else {
                 /**
-                  (Day Summary Inflation - Daily Incentive) * MIN(φ^-3, φ^-3
-                      * Day Summary Basic Shares / Day Summary Advanced Shares)
+                 Else, set to: (Day Summary Inflation - Daily Incentive) *
+                    MIN(φ^-3, φ^-3 * Day Summary Simple Shares / Day Summary Advanced Shares)
+                  Return = (Total Simple Payout / Day Summary Simple Shares)
                  */
                 dayBasicPayout = (summary.newInflation - dailyIncentive) * PHI_NPOW_3 *
                     _min(summary.advShares, summary.basicShares);
                 return
-                    (dayBasicPayout * SHARE_PRECISION) / (summary.basicShares * PHI_PRECISION * summary.advShares);
+                    dayBasicPayout / (PHI_PRECISION * summary.advShares * summary.basicShares);
             }
         }
 
