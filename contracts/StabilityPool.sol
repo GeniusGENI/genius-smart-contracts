@@ -235,7 +235,7 @@ contract StabilityPool is ReentrancyGuard {
         if (daysSinceLastIssue == 0) {
             return col.latestIssueBidRate;
         }
-
+        // @dev this is the correct calculation verified
         uint256 phiDecayDay = PHI_DECAY_DAY[daysSinceLastIssue < 20 ? daysSinceLastIssue : 19] / (daysSinceLastIssue < 20 ? 1 : 2 ** (daysSinceLastIssue - 19));
         uint256 latestIssueRate = col.latestIssueBidRate * phiDecayDay / PHI_PRECISION;
         return latestIssueRate == 0 ? 1 : latestIssueRate;
@@ -355,13 +355,13 @@ contract StabilityPool is ReentrancyGuard {
         // Settlement Amount = MIN(Param:settlementAmount, collateral.issuedGenitos - collateral.settledGenitos)
         minerSettlementAmount = settleAmount <= unsettledDebt ? settleAmount : unsettledDebt;
 
-        uint256 colUnlocked = minerSettlementAmount * _settlementRate(colToken) / GENIUS_PRECISION;
+        uint256 colUnlocked = minerSettlementAmount * _settlementRate(colToken);
 
         // Settlement Fee = Settlement Fee Days < 360 ? φ^1.275 / 100 : φ^1.275 * FLOOR(Settlement Fee Days / 180, 1) / 100
         uint256 settleFee = settleFeeDays < 360 ? PHI_POW_1_275 / 100 : PHI_POW_1_275 * (settleFeeDays / 180) / 100;
 
-        uint256 remainsInPool = colUnlocked * settleFee / PHI_PRECISION;
-        uint256 colTransferAmount = colUnlocked - remainsInPool;
+        uint256 remainsInPool = colUnlocked * settleFee / (PHI_PRECISION * GENIUS_PRECISION);
+        uint256 colTransferAmount = colUnlocked / GENIUS_PRECISION - remainsInPool;
         totalSettledGenitos += minerSettlementAmount;
         col.settledGenitos += minerSettlementAmount;
 
@@ -397,12 +397,14 @@ contract StabilityPool is ReentrancyGuard {
         internal view returns (uint256 minerSettlementAmount) 
     { 
         Collateral storage col = collateral[colToken];
-
-        uint256 debtShare = minerPrincipal * PHI_PRECISION /
-            (col.issuedGenitos - col.clearedGenitos);
-
-        uint256 debtAlreadyPaid = debtShare * (col.settledGenitos - col.clearedGenitos)
-            / PHI_PRECISION;
+        if(col.issuedGenitos == col.clearedGenitos) {
+            return 0;
+        }
+        if (col.settledGenitos == col.clearedGenitos) {
+            return minerPrincipal;
+        }
+        uint256 debtAlreadyPaid = minerPrincipal * (col.settledGenitos - col.clearedGenitos)
+            / (col.issuedGenitos - col.clearedGenitos);
 
         minerSettlementAmount = minerPrincipal - debtAlreadyPaid;
     }
@@ -435,7 +437,7 @@ contract StabilityPool is ReentrancyGuard {
         uint256 settleRate = miner.debtIssueRate >= _settlementRate(colToken) ? _settlementRate(colToken) : miner.debtIssueRate;
 
         // Collateral Unlocked = Miner Settlement Amount * Settlement Rate
-        uint256 colUnlocked = minerSettlementAmount * settleRate / GENIUS_PRECISION;
+        uint256 colUnlocked = minerSettlementAmount * settleRate;
 
         // Clearance Fee Days = Current Genius Day - miner.startDay
         uint256 clearanceFeeDays = currentGeniusDay - miner.startDay;
@@ -455,7 +457,7 @@ contract StabilityPool is ReentrancyGuard {
         totalSettledGenitos += minerSettlementAmount;
         totalClearedGenitos += miner.principal;
         
-        uint256 colTransferAmount = colUnlocked - remainsInPool;
+        uint256 colTransferAmount = (colUnlocked - remainsInPool) / GENIUS_PRECISION;
         if(!benevolent) {
             IERC20(colToken).safeTransfer(beneficiary, colTransferAmount);
             emit DebtCleared(beneficiary, settleRate, colTransferAmount, remainsInPool);
