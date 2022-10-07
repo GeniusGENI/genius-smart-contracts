@@ -172,7 +172,6 @@ contract StabilityPool is ReentrancyGuard {
 
         activeCollaterals[collateralToken] = true;
         collateral[collateralToken].lastIssuance = block.timestamp;
-
     }
 
     /**
