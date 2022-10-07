@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: UNLICENSED
 // Genius is NOT LICENSED FOR COPYING.
 // Genius (C) 2022. All Rights Reserved.
-
-pragma solidity ^0.8.4;
+pragma solidity 0.8.4;
 import "@openzeppelin/contracts/security/ReentrancyGuard.sol";
 
 interface IMiner {
@@ -14,11 +13,13 @@ interface IMiner {
         uint256 lemClaimDay;
         uint256 penaltyDelta;
         uint256 debtIssueRate;
-        //for Policy below, true == advanced, false (default) == simple
+        //for Policy below, true == advanced, false (default) == basic
         bool policy;
         bool auctioned;
         bool exodus;
+        //has the miner been ended?
         bool ended;
+        // has this miner been transferred to another user?
         bool transferred;
     }
 }
@@ -316,7 +317,7 @@ contract PenaltyCounter is ReentrancyGuard {
             y1 = 1997660979470;
             y2 = 1998894442726;
         }
-        uint256 ret = y1 + ((y2 - y1) / (x2 - x1)) * (per - x1);
+        uint256 ret = y1 + (y2 - y1) * (per - x1) / (x2 - x1);
         return ret;
     }
 

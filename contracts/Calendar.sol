@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: UNLICENSED
 // Genius is NOT LICENSED FOR COPYING.
 // Genius (C) 2022. All Rights Reserved.
-pragma solidity ^0.8.4;
+pragma solidity 0.8.4;
 import "@openzeppelin/contracts/security/ReentrancyGuard.sol";
 import "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 
@@ -366,7 +366,7 @@ contract Calendar is ReentrancyGuard {
                     dayBasicPayout = daySummary.newInflation - dailyIncentive;
                 } else {
                     dayBasicPayout = ((daySummary.newInflation - dailyIncentive) *
-                        _min(PHI_NPOW_3, PHI_NPOW_3 * daySummary.basicShares / daySummary.advShares)) / PHI_PRECISION;
+                        _min(PHI_NPOW_3 * daySummary.advShares, PHI_NPOW_3 * daySummary.basicShares)) / (daySummary.advShares * PHI_PRECISION);
                 }
 
                 if (daySummary.advShares == 0) {
@@ -383,15 +383,13 @@ contract Calendar is ReentrancyGuard {
                     dayBasicPayPerShare = 0;
                 } else {
                     dayBasicPayPerShare =
-                        (dayBasicPayout * SHARE_PRECISION) /
-                        daySummary.basicShares;
+                        dayBasicPayout * SHARE_PRECISION / daySummary.basicShares;
                 }
                 if (daySummary.advShares == 0) {
                     dayAdvPayPerShare = 0;
                 } else {
                     dayAdvPayPerShare =
-                        (dayAdvPayout * SHARE_PRECISION) /
-                        daySummary.advShares;
+                        dayAdvPayout * SHARE_PRECISION / daySummary.advShares;
                 }
 
                 totalBasicPayPerShare += dayBasicPayPerShare;
@@ -819,19 +817,21 @@ contract Calendar is ReentrancyGuard {
         } else {
             dailyIncentive = SUMMARY_REWARD;
         }
-
+        // If Miner Policy is Simple
         if (!policy) {
+            //  If Day Summary Advanced Shares is 0, set to: (Day Summary Inflation - Daily Incentive)
             if (summary.advShares == 0) {
                 return ((summary.newInflation - dailyIncentive) * SHARE_PRECISION) / summary.basicShares;
             } else {
                 /**
-                  (Day Summary Inflation - Daily Incentive) * MIN(φ^-3, φ^-3
-                      * Day Summary Basic Shares / Day Summary Advanced Shares)
+                 Else, set to: (Day Summary Inflation - Daily Incentive) *
+                    MIN(φ^-3, φ^-3 * Day Summary Simple Shares / Day Summary Advanced Shares)
+                  Return = (Total Simple Payout / Day Summary Simple Shares)
                  */
-                dayBasicPayout = ((summary.newInflation - dailyIncentive) *
-                _min(PHI_NPOW_3, PHI_NPOW_3 * summary.basicShares / summary.advShares)) / PHI_PRECISION;
+                dayBasicPayout = (summary.newInflation - dailyIncentive) * PHI_NPOW_3 *
+                    _min(summary.advShares, summary.basicShares);
                 return
-                    (dayBasicPayout * SHARE_PRECISION) / summary.basicShares;
+                    dayBasicPayout / (PHI_PRECISION * summary.advShares * summary.basicShares);
             }
         }
 
