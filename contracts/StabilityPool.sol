@@ -165,8 +165,7 @@ contract StabilityPool is ReentrancyGuard {
 
     function resumeCollateral(address collateralToken) external {
         require(msg.sender == oaGrantor, "u");
-        require(existingCollaterals[collateralToken], "9");
-        require(!activeCollaterals[collateralToken], "9");
+        require(existingCollaterals[collateralToken] && !activeCollaterals[collateralToken], "9");
 
         activeCollaterals[collateralToken] = true;
         collateral[collateralToken].lastIssuance = block.timestamp;
@@ -182,7 +181,7 @@ contract StabilityPool is ReentrancyGuard {
         uint256 initRate
     ) external {
         require(msg.sender == oaGrantor, "u");
-        require(!existingCollaterals[collateralToken], "9");
+        require(!existingCollaterals[collateralToken], "$");
 
         collateral[collateralToken] = Collateral({
             lastIssuance: block.timestamp,
@@ -201,7 +200,6 @@ contract StabilityPool is ReentrancyGuard {
      * @return val current issue rate
      */
     function issueRate(address collateralToken) public view returns (uint256) {
-        require(activeCollaterals[collateralToken], "8");
         return _issueRate(collateralToken);
     }
 
@@ -488,7 +486,7 @@ contract StabilityPool is ReentrancyGuard {
 
     function unsettledDebtPerCollateralToken(address token) external view returns(uint256) {
         // TODO: make this ONLY FOR EXISTING ... not 'active'.
-        if (activeCollaterals[token]) {
+        if (existingCollaterals[token]) {
             Collateral memory c = collateral[token];
             return c.issuedGenitos - c.settledGenitos;
         } else {
