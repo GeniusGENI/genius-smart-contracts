@@ -106,14 +106,11 @@ contract StabilityPool is ReentrancyGuard {
     uint256 public totalClearedGenitos;
 
     mapping(address => Collateral) public collateral;
+    mapping(address => bool) public existingCollaterals;
     mapping(address => bool) public activeCollaterals;
     mapping(address => mapping(uint256 => address)) public minerCollateralToken;
-    // mapping(address => mapping(uint256 => uint256)) public minerCollateralTracker;
 
     address[] public collateralPool;
-
-    // this counter tracks every time a collateral's issued amount of genitos is reset, in order to prevent overflow
-    uint256 public issuedGenitosTracker;
 
     /** Data Structure */
 
