@@ -520,4 +520,8 @@ contract StabilityPool is ReentrancyGuard {
     function maxTxDebt(uint256 _reserveSupply) external view returns(uint256) {
         return _maxTxDebt(_reserveSupply);
     }
+
+    function getCollateralPool() external view returns(address[] memory) {
+        return collateralPool;
+    }
 }
