@@ -44,7 +44,7 @@ interface IGeneral {
      *                 that were exodused, and thus, have exodus=true set.
      */
     function exodus(address beneficiary, uint256 amountGenitos,
-        Miner[] calldata miners) external;
+        Miners.Miner[] calldata miners) external;
 // TODO (above): how to we declare the array of miners?  Miners.Miner[] calldata miners??
 }
 
@@ -493,7 +493,7 @@ contract Miners is ReentrancyGuard {
     /**
      * @dev    public facing, sets all miners owned by the sender as exodus
      *         status and does the necessary accounting
-     * @param  the contract with the 'exodus' function implemented that will be
+     * @param  callbackContract the contract with the 'exodus' function implemented that will be
      *         invoked as a result of proofOfExodus' success.
      */
     function proofOfExodus(address callbackContract) external nonReentrant {
@@ -503,13 +503,14 @@ contract Miners is ReentrancyGuard {
             calendarContract.increaseBurnedSupply(balance);
         }
 
-        Miner[] memory miners;
+
         uint256 length = _minerStore[msg.sender].length;
+        Miner[] memory miners = new Miner[](length);
         for (uint256 i = 0; i < length; i++) {
             _minerStore[msg.sender][i].exodus = true;
 // TODO: populate the "miners" array
 //            miners.
-            miners.push(_minerStore[msg.sender][i]);
+            miners[i] = _minerStore[msg.sender][i];
         }
 // TODO: pass the miners calldata to the contract's parameter.
         IGeneral(callbackContract).exodus(msg.sender, balance, miners);
