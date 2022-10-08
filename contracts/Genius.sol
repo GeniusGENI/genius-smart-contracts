@@ -134,14 +134,18 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
         uint256 toAdvancedMiners
     ) external {
         require(msg.sender == auctionAddress, "u");
-        Miner memory miner = minersContract.minerStore(prevOwner, minerIndex);
-        minersContract.setMinerStoreAuctioned(prevOwner, minerIndex, false);
-        // push miner before transfer update to new user
-        minersContract.addMiner(newOwner, miner);
-        // flag miner in older user store as transferred
+        // For the Previous Owner: set transferred to true.
         minersContract.setMinerStoreTransferred(prevOwner, minerIndex, true);
 
-        if(miner.debtIssueRate > 0) {
+        // For the New Owner: auctioned and transferred are both FALSE
+        Miner memory miner = minersContract.minerStore(prevOwner, minerIndex);
+        // push miner before transfer update to new user
+        miner.auctioned = false;
+        miner.transferred = false;
+        minersContract.addMiner(newOwner, miner);
+
+        // Handle the transfer of the collateral record (if one exists)
+        if (miner.debtIssueRate > 0) {
             stabilityPoolContract.newMinerCollateralToken(
                 newOwner,
                 stabilityPoolContract.getMinerColAddress(prevOwner, minerIndex),
@@ -266,9 +270,10 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
 
         } else {
             if (!miner.policy) {
-                uint256 penaltyMultiplier = penaltyContract.multiplier(miner.penaltyDelta);
                 /** This is a basic miner */
+                uint256 penaltyMultiplier = penaltyContract.multiplier(miner.penaltyDelta);
                 uint256 phi_0_1 = PHI_PRECISION / 10;
+
                 // Strict calculation
                 // uint256 min = _min(
                 //     PHI_NPOW_2 / PHI_PRECISION,
@@ -278,11 +283,10 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
                 uint256 min = _min(
                     PHI_NPOW_2 * PHI_PRECISION * PENALTY_COUNTER_PRECISION,
                     phi_0_1 * PHI_NPOW_35 * penaltyMultiplier
-                );
-                uint256 blackoutPeriod = _max(phi_0_1 * PHI_PRECISION * PENALTY_COUNTER_PRECISION, min);
-               // Consider divided by (PHI_PRECISION * PHI_PRECISION * PENALTY_COUNTER_PRECISION);
-                uint256 blackoutDays = miner.promiseDays * blackoutPeriod / (PHI_PRECISION * PHI_PRECISION * PENALTY_COUNTER_PRECISION);
-                blackoutDays = blackoutDays - 1 > 0 ? blackoutDays - 1 : 0;
+                ) / (PHI_PRECISION * PENALTY_COUNTER_PRECISION);
+                uint256 blackoutPeriod = _max(phi_0_1, min);
+                uint256 blackoutDays = miner.promiseDays * blackoutPeriod / PHI_PRECISION;
+                blackoutDays = blackoutDays > 0 ? blackoutDays - 1 : 0;
 
                 require(
                     servedDays == miner.promiseDays ||
@@ -582,6 +586,9 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
         if (servedDays < miner.promiseDays) {
             //calendar.localSummarizeGeniusDay(_currentGeniusDay() - lastServedDay, msg.sender);
             calendar.localSummarizeGeniusDay(_currentGeniusDay() - (miner.startDay + servedDays - 1), msg.sender);
+
+            // TODO: we must calculate how many summaries to do...
+            // this version is TOO EXPENSIVE on gas, and it may not be sufficient.
             calendar.local10daySummary(1, msg.sender);
             calendar.local100daySummary(1, msg.sender);
             calendar.local1000daySummary(1, msg.sender);

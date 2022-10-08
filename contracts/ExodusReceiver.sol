@@ -22,7 +22,7 @@ contract ExodusReceiver is ERC20, ReentrancyGuard {
         bool transferred;
     }
 
-    event ExodusReceived(address indexed from_, address index beneficiary,
+    event ExodusReceived(address indexed from_, address indexed beneficiary,
         uint256 amountGenitos, GeniusMiner[] miners);
 
     /**
@@ -35,9 +35,9 @@ contract ExodusReceiver is ERC20, ReentrancyGuard {
     }
 
     /**
-     * @param address  beneficiary of this exodus
-     * @param uint256  the amount of Genitos that were burned.
-     * @param calldata array of all of the owner's (beneficiary's) miners
+     * @param beneficiary  beneficiary of this exodus
+     * @param amountGenitos  the amount of Genitos that were burned.
+     * @param miners array of all of the owner's (beneficiary's) miners
      *                 that were exodused, and thus, have exodus=true set.
      */
     function exodus(
