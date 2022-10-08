@@ -115,8 +115,6 @@ contract StabilityPool is ReentrancyGuard {
     mapping(address => bool) public activeCollaterals;
     mapping(address => mapping(uint256 => address)) public minerCollateralToken;
 
-    address[] public collateralPool;
-
     /** Data Structure */
 
     struct Collateral {
@@ -198,7 +196,6 @@ contract StabilityPool is ReentrancyGuard {
 
         existingCollaterals[collateralToken] = true;
         activeCollaterals[collateralToken] = true;
-        collateralPool.push(collateralToken);
     }
 
     /** @notice PUBLIC FACING
@@ -519,9 +516,5 @@ contract StabilityPool is ReentrancyGuard {
 
     function maxTxDebt(uint256 _reserveSupply) external view returns(uint256) {
         return _maxTxDebt(_reserveSupply);
-    }
-
-    function getCollateralPool() external view returns(address[] memory) {
-        return collateralPool;
     }
 }
