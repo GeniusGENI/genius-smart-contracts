@@ -586,6 +586,9 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
         if (servedDays < miner.promiseDays) {
             //calendar.localSummarizeGeniusDay(_currentGeniusDay() - lastServedDay, msg.sender);
             calendar.localSummarizeGeniusDay(_currentGeniusDay() - (miner.startDay + servedDays - 1), msg.sender);
+
+            // TODO: we must calculate how many summaries to do...
+            // this version is TOO EXPENSIVE on gas, and it may not be sufficient.
             calendar.local10daySummary(1, msg.sender);
             calendar.local100daySummary(1, msg.sender);
             calendar.local1000daySummary(1, msg.sender);
