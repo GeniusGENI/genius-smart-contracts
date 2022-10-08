@@ -97,6 +97,8 @@ describe("Miners.sol - exodus tests", async () => {
             await miners.connect(bob).newGeniusMiner("900000000000000", 1, 400); // miner 900k geni
             await miners.connect(bob).proofOfExodus(exodus.address);
             expect(await exodus.balanceOf(bob.address)).to.equal("10000000000000000");
+            console.log("bob exodus balance : ", await exodus.balanceOf(bob.address));
+            console.log("bob miners after exodus : ", await miners.getMiners(bob.address));
 
         });
         

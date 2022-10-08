@@ -30,9 +30,7 @@ contract ExodusReceiver is ERC20, ReentrancyGuard {
      *          that will be pretty messy... in the real world, we should have
      *          a list of approved contracts that can migrate to this contract.
      */
-    constructor() ERC20("Exodus", "EXO") {
-        // TODO: what do we do if we do nothing? :)
-    }
+    constructor() ERC20("Exodus", "EXO"){}
 
     /**
      * @param beneficiary  beneficiary of this exodus
