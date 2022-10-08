@@ -43,7 +43,7 @@ contract Miners is ReentrancyGuard {
     event NewGeniusMiner(address indexed owner, Miner miner);
     event MintGeniusMiner(address indexed owner, Miner principal);
     event MintSummaryRecord(MintSummary mintSummary, uint256 bonusLostForever);
-    event MintDebtMiner(address indexed owner, Miner[] miners);
+    event MintDebtMiner(address indexed owner, Miner miner);
     event ProofOfBenevolence(uint256 tokenAmount);
 
 /* ~ CONSTANTS ~ */
@@ -281,7 +281,7 @@ contract Miners is ReentrancyGuard {
         geniContract.incAdvLockedSupply(principal);
         penaltyContract.incMinerPopulation(principal);
 
-        emit MintDebtMiner(owner, _minerStore[owner]);
+        emit MintDebtMiner(owner, miner);
     }
 
     /**
@@ -469,7 +469,7 @@ contract Miners is ReentrancyGuard {
     function getMiners(address owner) public view returns(Miner[] memory miners) {
         return _minerStore[owner];
     }
-    
+
     /**
      * @dev public facing, sets all miners owned by the sender as exodus status and does the necessary accounting
      */

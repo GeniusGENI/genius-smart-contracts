@@ -134,14 +134,18 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
         uint256 toAdvancedMiners
     ) external {
         require(msg.sender == auctionAddress, "u");
-        Miner memory miner = minersContract.minerStore(prevOwner, minerIndex);
-        minersContract.setMinerStoreAuctioned(prevOwner, minerIndex, false);
-        // push miner before transfer update to new user
-        minersContract.addMiner(newOwner, miner);
-        // flag miner in older user store as transferred
+        // For the Previous Owner: set transferred to true.
         minersContract.setMinerStoreTransferred(prevOwner, minerIndex, true);
 
-        if(miner.debtIssueRate > 0) {
+        // For the New Owner: auctioned and transferred are both FALSE
+        Miner memory miner = minersContract.minerStore(prevOwner, minerIndex);
+        // push miner before transfer update to new user
+        miner.auctioned = false;
+        miner.transferred = false;
+        minersContract.addMiner(newOwner, miner);
+
+        // Handle the transfer of the collateral record (if one exists)
+        if (miner.debtIssueRate > 0) {
             stabilityPoolContract.newMinerCollateralToken(
                 newOwner,
                 stabilityPoolContract.getMinerColAddress(prevOwner, minerIndex),
