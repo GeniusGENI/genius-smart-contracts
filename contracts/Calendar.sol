@@ -366,7 +366,7 @@ contract Calendar is ReentrancyGuard {
                     dayBasicPayout = daySummary.newInflation - dailyIncentive;
                 } else {
                     dayBasicPayout = ((daySummary.newInflation - dailyIncentive) *
-                        _min(PHI_NPOW_3 * daySummary.advShares, PHI_NPOW_3 * daySummary.basicShares)) / (daySummary.advShares * PHI_PRECISION);
+                        _min(PHI_NPOW_3, PHI_NPOW_3 * daySummary.basicShares / daySummary.advShares)) / PHI_PRECISION;
                 }
 
                 if (daySummary.advShares == 0) {
