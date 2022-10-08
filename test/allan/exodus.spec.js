@@ -99,7 +99,8 @@ describe("Miners.sol - exodus tests", async () => {
             expect(await exodus.balanceOf(bob.address)).to.equal("10000000000000000");
             console.log("bob exodus balance : ", await exodus.balanceOf(bob.address));
             console.log("bob miners after exodus : ", await miners.getMiners(bob.address));
-
+            expect(await genius.balanceOf(bob.address)).to.equal("0");
+            console.log("bob genius balance after exodus : ", await genius.balanceOf(bob.address));
         });
         
     });
