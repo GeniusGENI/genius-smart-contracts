@@ -725,7 +725,6 @@ contract Calendar is ReentrancyGuard {
         startOffset[0] = _startDay;
 
         for(uint256 i = 0; i < 7; i++) {
-            
             uint256 period = geniusPeriods[i];
             if(i == 0) {
                 startOffset[i] = _startDay;
@@ -753,6 +752,9 @@ contract Calendar is ReentrancyGuard {
                     numOfReads[i] = 0;
                 }
             }
+
+            // TODO: shouldn't this be += ?
+            // if so, don't forget to initialize the value!  totalPps = 0;
             totalPps = _calcPps(period, startOffset[i]/period, numOfReads[i],  _minerPolicy);
         }
         return totalPps;
@@ -821,17 +823,28 @@ contract Calendar is ReentrancyGuard {
         if (!policy) {
             //  If Day Summary Advanced Shares is 0, set to: (Day Summary Inflation - Daily Incentive)
             if (summary.advShares == 0) {
+                // NOTE: (newInflation - dailyIncentive) is already in GENIUS_PRECISION.
+                // Therefore, we only need to give it the extra precision to go from
+                // GENIUS -> SHARE PRECISION.  Do that by multiplication:
+                // value * (SHARE_PRECISION / GENIUS_PRECISION)
                 return ((summary.newInflation - dailyIncentive) * SHARE_PRECISION) / summary.basicShares;
+
+                // TODO: for the above code, I believe this is the correct precision to use.
+                // the multiplication by (SHARE_PRECISION / GENIUS_PRECISION) converts the
+                // Genitos-units number to the Genitos-units that are compatible (and necessary
+                // for accuracy) -- which is 10^18 precision.  So we bring the numbers from
+                // 10^9 to 10^18 accuracy.  Note that the difference is 10^9, or SHARE_P/GENIUS_P.
+                // return (D4-J4) * (SHARE_PRECISION / GENIUS_PRECISION) / summary.basicShares;
             } else {
                 /**
                  Else, set to: (Day Summary Inflation - Daily Incentive) *
                     MIN(φ^-3, φ^-3 * Day Summary Simple Shares / Day Summary Advanced Shares)
                   Return = (Total Simple Payout / Day Summary Simple Shares)
                  */
-                dayBasicPayout = (summary.newInflation - dailyIncentive) * PHI_NPOW_3 *
-                    _min(summary.advShares, summary.basicShares);
+                dayBasicPayout = (summary.newInflation - dailyIncentive) * PHI_NPOW_3 * 
+                    _min(summary.advShares, summary.basicShares) / (summary.advShares * PHI_PRECISION);
                 return
-                    dayBasicPayout / (PHI_PRECISION * summary.advShares * summary.basicShares);
+                    dayBasicPayout * SHARE_PRECISION / summary.basicShares;
             }
         }
 
@@ -846,7 +859,6 @@ contract Calendar is ReentrancyGuard {
                 dailyIncentive -
                 dayBasicPayout;
         }
-
         return (dayAdvPayout * SHARE_PRECISION) / summary.advShares;
     }
 
