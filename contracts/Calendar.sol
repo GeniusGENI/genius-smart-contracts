@@ -821,6 +821,10 @@ contract Calendar is ReentrancyGuard {
         if (!policy) {
             //  If Day Summary Advanced Shares is 0, set to: (Day Summary Inflation - Daily Incentive)
             if (summary.advShares == 0) {
+                // NOTE: (newInflation - dailyIncentive) is already in GENIUS_PRECISION.
+                // Therefore, we only need to give it the extra precision to go from
+                // GENIUS -> SHARE PRECISION.  Do that by multiplication:
+                // value * (SHARE_PRECISION / GENIUS_PRECISION)
                 return ((summary.newInflation - dailyIncentive) * SHARE_PRECISION) / summary.basicShares;
             } else {
                 /**
