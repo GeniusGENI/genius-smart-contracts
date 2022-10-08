@@ -45,7 +45,6 @@ interface IGeneral {
      */
     function exodus(address beneficiary, uint256 amountGenitos,
         Miners.Miner[] calldata miners) external;
-// TODO (above): how to we declare the array of miners?  Miners.Miner[] calldata miners??
 }
 
 interface IStabilityPool {
@@ -57,10 +56,7 @@ contract Miners is ReentrancyGuard {
     event NewGeniusMiner(address indexed owner, Miner miner);
     event MintGeniusMiner(address indexed owner, Miner principal);
     event MintSummaryRecord(MintSummary mintSummary, uint256 bonusLostForever);
-    event MintDebtMiner(address indexed owner, Miner miners);
-// TODO: is the miner list declared proper?  "MintDebtMiner", for example, is a
-// function that will only return 1 miner, yet it specifies a list?  is this an
-// error in declaring the MintDebtMiner event?
+    event MintDebtMiner(address indexed owner, Miner miner);
     event ProofOfExodus(address indexed callbackContract,
         address indexed beneficiary, uint256 amountGenitos, Miner[] miners);
     event ProofOfBenevolence(uint256 tokenAmount);
@@ -508,14 +504,11 @@ contract Miners is ReentrancyGuard {
         Miner[] memory miners = new Miner[](length);
         for (uint256 i = 0; i < length; i++) {
             _minerStore[msg.sender][i].exodus = true;
-// TODO: populate the "miners" array
-//            miners.
+
             miners[i] = _minerStore[msg.sender][i];
         }
-// TODO: pass the miners calldata to the contract's parameter.
         IGeneral(callbackContract).exodus(msg.sender, balance, miners);
 
-// TODO: am i emitting this event properly?
         emit ProofOfExodus(callbackContract, msg.sender, balance, miners);
     }
 
