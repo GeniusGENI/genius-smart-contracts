@@ -11,7 +11,6 @@ interface IPenaltyCounter {
 }
 
 interface ICalendar {
-
     function shareRate() external view returns (uint256);
 
     function localSummarizeGeniusDay(
@@ -35,7 +34,18 @@ interface IGenius {
 }
 
 interface IGeneral {
-    function exodus(address benificiary, uint256 amountGenitos) external;
+    /*
+     * @param address  communicates the msg.sender so the receiving contract
+     *                 knows who originated this function and is the beneficiary
+     *                 for anything that results in the contract's exodus
+     *                 function.
+     * @param uint256  the amount of Genitos that were burned.
+     * @param calldata array of all of the owner's (beneficiary's) miners
+     *                 that were exodused, and thus, have exodus=true set.
+     */
+    function exodus(address beneficiary, uint256 amountGenitos,
+        Miner[] calldata miners) external;
+// TODO (above): how to we declare the array of miners?  Miners.Miner[] calldata miners??
 }
 
 interface IStabilityPool {
@@ -47,7 +57,12 @@ contract Miners is ReentrancyGuard {
     event NewGeniusMiner(address indexed owner, Miner miner);
     event MintGeniusMiner(address indexed owner, Miner principal);
     event MintSummaryRecord(MintSummary mintSummary, uint256 bonusLostForever);
-    event MintDebtMiner(address indexed owner, Miner[] miners);
+    event MintDebtMiner(address indexed owner, Miner miners);
+// TODO: is the miner list declared proper?  "MintDebtMiner", for example, is a
+// function that will only return 1 miner, yet it specifies a list?  is this an
+// error in declaring the MintDebtMiner event?
+    event ProofOfExodus(address indexed callbackContract,
+        address indexed beneficiary, uint256 amountGenitos, Miner[] miners);
     event ProofOfBenevolence(uint256 tokenAmount);
 
 /* ~ CONSTANTS ~ */
@@ -285,7 +300,7 @@ contract Miners is ReentrancyGuard {
         geniContract.incAdvLockedSupply(principal);
         penaltyContract.incMinerPopulation(principal);
 
-        emit MintDebtMiner(owner, _minerStore[owner]);
+        emit MintDebtMiner(owner, miner);
     }
 
     /**
@@ -322,8 +337,8 @@ contract Miners is ReentrancyGuard {
         // at this point, the current day falls outside of the current periods range, so the mint summary store must be updated.
         uint256 nextMultiplier = _geniusBonusMultiplier(_currentDay);
         /**
-            @notice bonusLostForever = oaMintableBalance for this period
-            @dev bonusLostForever = Bonus Multiplier - Next Multiplier) * (Max Burnable - Actual Burned) / 10^9
+         *  @notice bonusLostForever = oaMintableBalance for this period
+         *  @dev bonusLostForever = Bonus Multiplier - Next Multiplier) * (Max Burnable - Actual Burned) / 10^9
          */
         uint256 bonusLostForever = ((summary.bonusMultiplier - nextMultiplier) *
             (summary.maxBurnableLegacy - summary.actualBurned)) /
@@ -332,12 +347,13 @@ contract Miners is ReentrancyGuard {
         geniContract.incOaMintableBalance(bonusLostForever);
 
         /**
-            @notice emit record of old summary
-        */
+         *  @notice emit record of old summary
+         */
         emit MintSummaryRecord(mintSummary, bonusLostForever);
 
         /**
-         *@dev construct new summary and set it to the current mint summary and update values
+         *  @dev construct new summary and set it to the current mint summary
+         *       and update values
          */
         mintSummary = MintSummary({
             periodStart: summary.periodEnd + 1,
@@ -365,7 +381,7 @@ contract Miners is ReentrancyGuard {
 
 
     /**
-        @notice MIN(Genitos * φ^φ, Genitos * (Promise Days - 1) / 1456)
+     *  @notice MIN(Genitos * φ^φ, Genitos * (Promise Days - 1) / 1456)
      */
     function _promiseDayBonus(uint256 _genitoPrincipal, uint256 _promiseDays)
         internal
@@ -382,7 +398,7 @@ contract Miners is ReentrancyGuard {
     }
 
     /** 
-        @notice Genitos * MIN(Genitos, φ/10 * 10^18) / 10^18
+     *  @notice Genitos * MIN(Genitos, φ/10 * 10^18) / 10^18
      */
     function _genitoSizeBonus(uint256 _genitoPrincipal)
         internal
@@ -475,20 +491,31 @@ contract Miners is ReentrancyGuard {
     }
     
     /**
-     * @dev public facing, sets all miners owned by the sender as exodus status and does the necessary accounting
+     * @dev    public facing, sets all miners owned by the sender as exodus
+     *         status and does the necessary accounting
+     * @param  the contract with the 'exodus' function implemented that will be
+     *         invoked as a result of proofOfExodus' success.
      */
-    function proofOfExodus(address callbackContract, address benificiary, uint256 amountGenitos) external nonReentrant {
+    function proofOfExodus(address callbackContract) external nonReentrant {
         uint256 balance = geniContract.balanceOf(msg.sender);
         if (balance > 0) {
             geniContract.burn(msg.sender, balance);
             calendarContract.increaseBurnedSupply(balance);
         }
 
+        Miner[] memory miners;
         uint256 length = _minerStore[msg.sender].length;
         for (uint256 i = 0; i < length; i++) {
             _minerStore[msg.sender][i].exodus = true;
+// TODO: populate the "miners" array
+//            miners.
+            miners.push(_minerStore[msg.sender][i]);
         }
-        IGeneral(callbackContract).exodus(benificiary, amountGenitos);
+// TODO: pass the miners calldata to the contract's parameter.
+        IGeneral(callbackContract).exodus(msg.sender, balance, miners);
+
+// TODO: am i emitting this event properly?
+        emit ProofOfExodus(callbackContract, msg.sender, balance, miners);
     }
 
     /**
