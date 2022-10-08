@@ -755,7 +755,7 @@ contract Calendar is ReentrancyGuard {
 
             // TODO: shouldn't this be += ?
             // if so, don't forget to initialize the value!  totalPps = 0;
-            totalPps = _calcPps(period, startOffset[i]/period, numOfReads[i],  _minerPolicy);
+            totalPps += _calcPps(period, startOffset[i]/period, numOfReads[i],  _minerPolicy);
         }
         return totalPps;
     }
