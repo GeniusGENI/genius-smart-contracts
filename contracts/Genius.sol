@@ -270,9 +270,10 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
 
         } else {
             if (!miner.policy) {
-                uint256 penaltyMultiplier = penaltyContract.multiplier(miner.penaltyDelta);
                 /** This is a basic miner */
+                uint256 penaltyMultiplier = penaltyContract.multiplier(miner.penaltyDelta);
                 uint256 phi_0_1 = PHI_PRECISION / 10;
+
                 // Strict calculation
                 // uint256 min = _min(
                 //     PHI_NPOW_2 / PHI_PRECISION,
@@ -282,10 +283,9 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
                 uint256 min = _min(
                     PHI_NPOW_2 * PHI_PRECISION * PENALTY_COUNTER_PRECISION,
                     phi_0_1 * PHI_NPOW_35 * penaltyMultiplier
-                );
-                uint256 blackoutPeriod = _max(phi_0_1 * PHI_PRECISION * PENALTY_COUNTER_PRECISION, min);
-               // Consider divided by (PHI_PRECISION * PHI_PRECISION * PENALTY_COUNTER_PRECISION);
-                uint256 blackoutDays = miner.promiseDays * blackoutPeriod / (PHI_PRECISION * PHI_PRECISION * PENALTY_COUNTER_PRECISION);
+                ) / (PHI_PRECISION * PENALTY_COUNTER_PRECISION);
+                uint256 blackoutPeriod = _max(phi_0_1, min);
+                uint256 blackoutDays = miner.promiseDays * blackoutPeriod / PHI_PRECISION;
                 blackoutDays = blackoutDays > 0 ? blackoutDays - 1 : 0;
 
                 require(
