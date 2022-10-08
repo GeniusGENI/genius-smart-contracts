@@ -81,14 +81,22 @@ describe("Miners.sol - exodus tests", async () => {
 
         });
 
-        it("exodus a miner", async () => {
 
-            await genius.connect(bob).testMint("100000000000000");
-            console.log("bob balance before new miner: ", await genius.balanceOf(bob.address));
+        it("exodus miner(s)", async () => {
+            await genius.connect(bob).testMint("10000000000000000"); //10 million geni
+            //first miner 100k geni advanced miner
             await miners.connect(bob).newGeniusMiner("100000000000000", 1, 140);
-            console.log("bob balance after new miner: ", await genius.balanceOf(bob.address));
+            //expect bob balance after first miner 10 million - 100k = 9 million 900k geni
+            expect(await genius.balanceOf(bob.address)).to.equal("9900000000000000");
+            //second miner 500k geni simple miner
+            await miners.connect(bob).newGeniusMiner("500000000000000", 0, 400);
+            //expect bob balance after second miner  9 million 900k geni - 500k = 9 million 400k geni
+            expect(await genius.balanceOf(bob.address)).to.equal("9400000000000000");
+            await miners.connect(bob).newGeniusMiner("2000000000000000", 1, 90); // miner 2 million geni
+            await miners.connect(bob).newGeniusMiner("4000000000000000", 0, 50); // miner 4 million geni
+            await miners.connect(bob).newGeniusMiner("900000000000000", 1, 400); // miner 900k geni
             await miners.connect(bob).proofOfExodus(exodus.address);
-            console.log("bob exodus balance after exodus : ", await exodus.balanceOf(bob.address));
+            expect(await exodus.balanceOf(bob.address)).to.equal("10000000000000000");
 
         });
         
