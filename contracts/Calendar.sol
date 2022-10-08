@@ -212,10 +212,9 @@ contract Calendar is ReentrancyGuard {
                     }
                 }
                 // We divide by 10**18 at the end because PHI is at 27 precision, 27 - 18 = 9 decimals for the share rate.
-                // TODO I think shareRate precision should be 10^18, 
                 shareRateInc +=
-                    (PHI * (localGeniusDay / 360 + 1)) * SHARE_PRECISION /
-                    PHI_PRECISION;
+                    (PHI * (localGeniusDay / 360 + 1)) /
+                    1000000000000000000;
                 localGeniusDay++; // we increment this instead of global to save gas
             }
             genius.mintSummaryReward(_summarizer, SUMMARY_REWARD * iterCount);
