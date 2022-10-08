@@ -832,10 +832,10 @@ contract Calendar is ReentrancyGuard {
                     MIN(φ^-3, φ^-3 * Day Summary Simple Shares / Day Summary Advanced Shares)
                   Return = (Total Simple Payout / Day Summary Simple Shares)
                  */
-                dayBasicPayout = (summary.newInflation - dailyIncentive) * PHI_NPOW_3 *
-                    _min(summary.advShares, summary.basicShares);
+                dayBasicPayout = (summary.newInflation - dailyIncentive) * PHI_NPOW_3 * 
+                    _min(summary.advShares, summary.basicShares) / (summary.advShares * PHI_PRECISION);
                 return
-                    dayBasicPayout / (PHI_PRECISION * summary.advShares * summary.basicShares);
+                    dayBasicPayout * SHARE_PRECISION / summary.basicShares;
             }
         }
 
@@ -850,7 +850,6 @@ contract Calendar is ReentrancyGuard {
                 dailyIncentive -
                 dayBasicPayout;
         }
-
         return (dayAdvPayout * SHARE_PRECISION) / summary.advShares;
     }
 
