@@ -115,6 +115,8 @@ contract StabilityPool is ReentrancyGuard {
     mapping(address => bool) public activeCollaterals;
     mapping(address => mapping(uint256 => address)) public minerCollateralToken;
 
+    address[] public collateralPool;
+
     /** Data Structure */
 
     struct Collateral {
@@ -196,6 +198,7 @@ contract StabilityPool is ReentrancyGuard {
 
         existingCollaterals[collateralToken] = true;
         activeCollaterals[collateralToken] = true;
+        collateralPool.push(collateralToken);
     }
 
     /** @notice PUBLIC FACING
