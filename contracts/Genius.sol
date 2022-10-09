@@ -511,6 +511,14 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
                 localBenevolence
             );
         }
+
+        uint256 localPenalties = (eemPrincipalFee + lemPrincipalFee) + (eemRewardFee + lemRewardFee);
+        uint256 toAdv = localPenalties * PHI_NPOW_1 / PHI_PRECISION;
+        uint256 burnedForever = localPenalties * PHI_NPOW_3 / PHI_PRECISION;
+        emit EndMiner(msg.sender, minerIndex, benevolence,
+            localMiner.principal - (eemPrincipalFee + lemPrincipalFee),
+            rewards, rewards - (eemRewardFee + lemRewardFee),
+            localPenalties, toAdv, burnedForever);
     }
 
     function _manageCollateralPayouts(Miner memory _miner, address _owner, uint256 _minerIndex, uint256 _rewards,
@@ -600,7 +608,7 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
         // End Phase EM_02
         _endMinerDeep(msg.sender, minerIndex, rewards, benevolence);
 
-        emit EndMiner(msg.sender, minerIndex, benevolence);
+//        emit EndMiner(msg.sender, minerIndex, benevolence);
     }
 
     /**
