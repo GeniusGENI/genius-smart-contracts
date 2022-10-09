@@ -58,6 +58,10 @@ contract Miners is ReentrancyGuard {
     // 10 ** 18
     uint256 internal constant SHARE_PRECISION = 1000000000000000000;
 
+    uint256 internal constant MAX_PRINCIPAL = 4444000000000000001;
+
+    uint256 internal constant MAX_LGENI_PRINCIPAL = 4444000000000000000000001;
+
     struct Miner {
         uint256 principal; // in genitos (10^9)
         uint256 promiseDays;
@@ -131,21 +135,6 @@ contract Miners is ReentrancyGuard {
     }
 
     /**
-     * @notice minimum / maximum principals on contract end
-     * @dev modifier to check the amount of principal
-     * @param amount amount to be checked
-     * legacy true for legacyGenius, false for Genius
-     */
-    modifier checkPrincipal(uint256 amount, bool legacy) {
-        if(legacy) {
-            require(amount > 100000000 && amount < 4444000 * 10**18, "T");
-        } else {
-            require(amount > 0 && amount < 4444000000 * 10^9, "T");
-        }
-        _;
-    }
-
-    /**
      * @dev Initiates a new genius miner
      * @param _geniPrincipal amount of GENI allocated to this miner
      * @param _miningPolicy 0 = basic, 1 = advanced
@@ -155,8 +144,8 @@ contract Miners is ReentrancyGuard {
         uint256 _geniPrincipal,
         bool _miningPolicy,
         uint256 _promiseDays
-    ) external checkPrincipal(_geniPrincipal, false) nonReentrant {
-        require(_geniPrincipal > 0, "T");
+    ) external nonReentrant {
+        require(_geniPrincipal > 0 && _geniPrincipal < MAX_PRINCIPAL, "T");
         require(_promiseDays <= 4444 && _promiseDays > 0, "d");
 
         if (_miningPolicy && _promiseDays < 90) revert("F");
@@ -204,9 +193,9 @@ contract Miners is ReentrancyGuard {
         @dev creates a new genius miner with legacy tokens
      */
     function mintGeniusMiner(uint256 _legacyGeni, uint256 _promiseDays)
-        external checkPrincipal(_legacyGeni, true) nonReentrant
+        external nonReentrant
     {
-        require(_legacyGeni > 0, "T");
+        require(_legacyGeni > 0 && _legacyGeni < MAX_LGENI_PRINCIPAL, "T");
         require(_promiseDays <= 4444 && _promiseDays >= 90, "d");
 
         calendarContract.localSummarizeGeniusDay(0, msg.sender);
@@ -261,7 +250,7 @@ contract Miners is ReentrancyGuard {
         uint256 promiseDays,
         uint256 issueRate,
         address collateralToken
-    ) external checkPrincipal(principal, false) nonReentrant {
+    ) external nonReentrant {
         require(msg.sender == stabilityPoolAddress, "u");
 
         // NOTE: this requirement is performed in the Stability Pool
