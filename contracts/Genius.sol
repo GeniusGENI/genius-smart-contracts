@@ -822,10 +822,10 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
             principalToRedistribute = 0;
             rewardsToRedistribute = rewards > txPerformanceRewards ? rewards - txPerformanceRewards : 0;
 
+            uint256 burnedForever = rewardsToRedistribute * PHI_NPOW_3 / PHI_PRECISION;
             if (localMiner.lemClaimDay > 0) {
-                uint256 localRtd = rewardsToRedistribute;
-                uint256 toAdvMiners = localRtd * PHI_PRECISION / PHI;
-                uint256 toOa = localRtd - toAdvMiners - (localRtd * PHI_NPOW_3 / PHI_PRECISION);
+                uint256 toAdvMiners = rewardsToRedistribute * PHI_PRECISION / PHI;
+                uint256 toOa = rewardsToRedistribute - toAdvMiners - (rewardsToRedistribute * PHI_NPOW_3 / PHI_PRECISION);
                 dailyPenalties += toAdvMiners;
                 calendar.decreaseBurnedSupply(toOa);
                 _mint(oaBeneficiary, toOa);
@@ -835,9 +835,7 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
                 uint256 localToAdv = toAdvMiners;
                 uint256 localToOa = toOa;
                 emit ShutdownMiner(localMinerAddress, localMinerId, msg.sender, localTpr,
-                    localTxpr, localToAdv, localToOa,
-                    (localRtd * PHI_NPOW_3 / PHI_PRECISION)
-                );
+                    localTxpr, localToAdv, localToOa, burnedForever);
                 return;
             } else {
                 advLockedSupply -= localMiner.principal;
