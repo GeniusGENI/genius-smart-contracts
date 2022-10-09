@@ -33,10 +33,6 @@ contract Calendar is ReentrancyGuard {
     uint256 public basicSharesNext; // for local testing = 1111000000000000;
     uint256 public advShares;
     uint256 public advSharesNext; // for local testing = 981790700000000000;
-    // TODO: when changing burnedSupply, be sure we do not underflow.
-    // due to giving up some "accuracy" and precision, it's possible. Will
-    // probably NEVER happen, but the fact that it is possible is something
-    // that needs to be prevented!
     uint256 public burnedSupply;
 
     // Constants
@@ -644,7 +640,11 @@ contract Calendar is ReentrancyGuard {
      */
     function decreaseBurnedSupply(uint256 _amount) external {
         require(msg.sender == geniusAddress || msg.sender == penaltyAddress, "u");
-        burnedSupply -= _amount;
+        if(_amount <= burnedSupply) {
+            burnedSupply -= _amount;
+        } else {
+            burnedSupply = 0;
+        }
     }
 
     /**
