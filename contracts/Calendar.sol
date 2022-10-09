@@ -778,20 +778,17 @@ contract Calendar is ReentrancyGuard {
         } else if(summaryKey == 10) {
             for (uint i = startIndex; i <= endIndex; i ++) {
                 Genius10DaySummaryStore memory summary = genius10DaySummaryStore[i];
-                uint256 payout = !policy ? summary.basicPayoutPerShare: summary.advPayoutPerShare;
-                totalPps += payout;
+                totalPps += policy ? summary.advPayoutPerShare : summary.basicPayoutPerShare;
             }
         } else if(summaryKey == 100) {
             for (uint i = startIndex; i <= endIndex; i ++) {
                 Genius100DaySummaryStore memory summary = genius100DaySummaryStore[i];
-                uint256 payout = !policy ? summary.basicPayoutPerShare: summary.advPayoutPerShare;
-                totalPps += payout;
+                totalPps += policy ? summary.advPayoutPerShare : summary.basicPayoutPerShare;
             }
         } else if(summaryKey == 1000) {
             for (uint i = startIndex; i <= endIndex; i ++) {
                 Genius1000DaySummaryStore memory summary = genius1000DaySummaryStore[i];
-                uint256 payout = !policy ? summary.basicPayoutPerShare: summary.advPayoutPerShare;
-                totalPps += payout;
+                totalPps += policy ? summary.advPayoutPerShare : summary.basicPayoutPerShare;
             }
         }
         return totalPps;
