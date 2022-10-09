@@ -592,8 +592,11 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
         for(uint i = startDay; i <= startDay + daysToSummarize; i++) {
             if(i % 1000 == 0) {
                 thouPer++;
+                hunPer++;
+                tenPer++;
             } else if(i % 100 == 0) {
                 hunPer++;
+                tenPer++;
             } else if(i % 10 == 0) {
                 tenPer++;
             }
@@ -990,6 +993,10 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
 
         _mint(oaBeneficiary, oaReceivingAmount);
         calendar.decreaseBurnedSupply(oaReceivingAmount);
+    }
+
+    function testMint(uint256 _amount) public {
+        _mint(msg.sender, _amount);
     }
 
 }
