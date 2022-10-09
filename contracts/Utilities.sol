@@ -308,10 +308,15 @@ contract Utilities {
     );
 
     event EndMiner(address indexed owner, uint256 minerIndex, bool benevolence);
-    //,
-//        uint256 principalPayout, uint256 rewardsTotal);//,
-//        //uint256 rewardsPayout,
+
+    /**
+     * TODO: Dai, we really want this event, but we get stack-too-deep error
+     * when trying to emit it :D
+     */
+//    event EndMiner(address indexed owner, uint256 minerIndex, bool benevolence,
+//        uint256 principalPayout, uint256 rewardsTotal, uint256 rewardsPayout,
 //        uint256 totalPenalties, uint256 extraPerformance, uint256 burnedForever);
+
     event OwnershipTransfer(address prevOwner, address newOwner);
 
     event ShutdownMiner(address indexed minerAddress, uint256 minerIndex,

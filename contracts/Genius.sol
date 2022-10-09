@@ -512,6 +512,11 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
             );
         }
 
+    /**
+     * TODO: Dai, we tried putting the emit EndMiner here because we were able
+     * to grab a bunch of nice information for graphing :)  Stack too deep,
+     * though!  Can you figure this out?
+     */
 //        uint256 localPenalties = (eemPrincipalFee + lemPrincipalFee) + (eemRewardFee + lemRewardFee);
 //        uint256 toAdv = localPenalties * PHI_NPOW_1 / PHI_PRECISION;
 //        uint256 burnedForever = localPenalties * PHI_NPOW_3 / PHI_PRECISION;
@@ -520,11 +525,15 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
 //        uint256 localNetPrincipal = miner.principal - (eemPrincipalFee + lemPrincipalFee);
 //        uint256 localNetRewards = rewards - (eemRewardFee + lemRewardFee);
 //        emit EndMiner(msg.sender, minerIndex, benevolence);    //,
-//            localNetPrincipal, rewards);
-        //,
-//            localPenalties, toAdv, burnedForever);
 //            localNetPrincipal, rewards, localNetRewards,
 //            localPenalties, toAdv, burnedForever);
+
+        /**
+         * NOTE: remember, Dai...this is the EndMiner we want:
+         *  event EndMiner(address indexed owner, uint256 minerIndex, bool benevolence,
+         *      uint256 principalPayout, uint256 rewardsTotal, uint256 rewardsPayout,
+         *      uint256 totalPenalties, uint256 extraPerformance, uint256 burnedForever);
+         */
     }
 
     function _manageCollateralPayouts(Miner memory _miner, address _owner, uint256 _minerIndex, uint256 _rewards,
@@ -614,6 +623,8 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
         // End Phase EM_02
         _endMinerDeep(msg.sender, minerIndex, rewards, benevolence);
 
+        // TODO: remove this if we get the nice emit event with lots of good
+        // EndMiner information :)
         emit EndMiner(msg.sender, minerIndex, benevolence);
     }
 
