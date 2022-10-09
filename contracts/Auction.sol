@@ -60,7 +60,7 @@ interface IMiners {
 
 contract GeniusAuctionHouse is ReentrancyGuard{
     // TODO: remove BETA_MODE for production.
-    bool internal constant BETA_MODE = false;
+    bool internal constant BETA_MODE = true;
     uint256 internal constant PHI_NPOW_1 = 618033988749894848204586834;
     uint256 internal constant PHI_NPOW_2 = 381966011250105151795413165;
     uint256 internal constant PHI_NPOW_3 = 236067977499789696409173668;

@@ -99,9 +99,9 @@ describe("Miners.sol - exodus tests", async () => {
             await miners.connect(bob).proofOfExodus(exodus.address);
             expect(await exodus.balanceOf(bob.address)).to.equal("10000000000000000");
             console.log("bob exodus balance : ", await exodus.balanceOf(bob.address));
-            let miners = await miners.getMiners(bob.address);
-            for(i = 0; i < miners.length; i++) {
-                expect(miners[i].exodus).to.equal(true);
+            let miner = await miners.getMiners(bob.address);
+            for(i = 0; i < miner.length; i++) {
+                expect(miner[i].exodus).to.equal(true);
             }
             expect(await genius.balanceOf(bob.address)).to.equal("0");
             console.log("bob genius balance after exodus : ", await genius.balanceOf(bob.address));

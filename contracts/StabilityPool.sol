@@ -130,7 +130,7 @@ contract StabilityPool is ReentrancyGuard {
     event DebtSettled(address executor, uint256 amount);
     event DebtCleared(address beneficiary, uint256 settleRate, uint256 colTransferAmount, uint256 remainsInPool);
     // NOTE: REMOVE FOR PRODUCTION
-    bool BETA_MODE = false;
+    bool BETA_MODE = true;
 
     constructor(address genius, address _oaBeneficiary, address _oaGrantor) {
         geniusContractAddress = genius;
