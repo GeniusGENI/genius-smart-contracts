@@ -513,15 +513,18 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
         }
 
         uint256 localPenalties = (eemPrincipalFee + lemPrincipalFee) + (eemRewardFee + lemRewardFee);
-        uint256 toAdv = localPenalties * PHI_NPOW_1 / PHI_PRECISION;
-        uint256 burnedForever = localPenalties * PHI_NPOW_3 / PHI_PRECISION;
+//        uint256 toAdv = localPenalties * PHI_NPOW_1 / PHI_PRECISION;
+//        uint256 burnedForever = localPenalties * PHI_NPOW_3 / PHI_PRECISION;
         uint256 localMinerIndex = minerIndex;
         bool localBenevolence = benevolence;
         uint256 localNetPrincipal = miner.principal - (eemPrincipalFee + lemPrincipalFee);
-        uint256 localNetRewards = rewards - (eemRewardFee + lemRewardFee);
+//        uint256 localNetRewards = rewards - (eemRewardFee + lemRewardFee);
         emit EndMiner(msg.sender, localMinerIndex, localBenevolence,
-            localNetPrincipal, rewards, localNetRewards,
-            localPenalties, toAdv, burnedForever);
+            localNetPrincipal, rewards);
+        //,
+//            localPenalties, toAdv, burnedForever);
+//            localNetPrincipal, rewards, localNetRewards,
+//            localPenalties, toAdv, burnedForever);
     }
 
     function _manageCollateralPayouts(Miner memory _miner, address _owner, uint256 _minerIndex, uint256 _rewards,
@@ -538,7 +541,6 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
 
         uint256 availablePrincipal = _miner.principal > lemClaimed  ? _miner.principal - lemClaimed : 0;
         /*
-    
             Utilities.Miner calldata miner,
             uint256 maxSettlementGenitos,
             address minerOwner,
