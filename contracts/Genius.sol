@@ -393,9 +393,7 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
     ) internal {
         if(!benevolence) {
             _mint(owner, netPrincipalPayout + netRewardsPayout);
-            if(netRewardsPayout > 0) {
-                calendar.decreaseBurnedSupply(netRewardsPayout);
-            }
+            calendar.decreaseBurnedSupply(netRewardsPayout);
         }
     }
 
