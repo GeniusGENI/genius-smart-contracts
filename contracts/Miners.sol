@@ -130,11 +130,20 @@ contract Miners is ReentrancyGuard {
         legacyGeni = IERC20(_legacyGeni);
     }
 
-    /// @dev Modifiers
     /**
      * @notice minimum / maximum principals on contract end
      * @dev modifier to check the amount of principal
+     * @param amount amount to be checked
+     * legacy true for legacyGenius, false for Genius
      */
+    modifier checkPrincipal(uint256 amount, bool legacy) {
+        if(legacy) {
+            require(amount > 100000000 && amount < 4444000 * 10**18, "P");
+        } else {
+            require(amount > 0 && amount < 4444000000 * 10^9, "P");
+        }
+        _;
+    }
 
     /**
      * @dev Initiates a new genius miner
