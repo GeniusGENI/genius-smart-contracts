@@ -58,8 +58,10 @@ contract Miners is ReentrancyGuard {
     // 10 ** 18
     uint256 internal constant SHARE_PRECISION = 1000000000000000000;
 
-    uint256 internal constant MAX_PRINCIPAL = 4444000000000000001;
+    // 4.444 Billion GENI
+    uint256 internal constant MAX_GENITO_PRINCIPAL = 4444000000000000001;
 
+    // 4.444 Million LGENI (10^18 precision)
     uint256 internal constant MAX_LGENI_PRINCIPAL = 4444000000000000000000001;
 
     struct Miner {
@@ -145,7 +147,7 @@ contract Miners is ReentrancyGuard {
         bool _miningPolicy,
         uint256 _promiseDays
     ) external nonReentrant {
-        require(_geniPrincipal > 0 && _geniPrincipal < MAX_PRINCIPAL, "T");
+        require(_geniPrincipal > 0 && _geniPrincipal < MAX_GENITO_PRINCIPAL, "T");
         require(_promiseDays <= 4444 && _promiseDays > 0, "d");
 
         if (_miningPolicy && _promiseDays < 90) revert("F");
