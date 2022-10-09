@@ -694,6 +694,8 @@ contract Calendar is ReentrancyGuard {
             } else {
                 shareRate = _shareRate;
             }
+
+            // TODO: emit an event NewShareRate(geniusDay, shareRate);
         }
     }
 
