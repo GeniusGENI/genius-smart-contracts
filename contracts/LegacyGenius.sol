@@ -1,4 +1,7 @@
-pragma solidity ^0.8.4;
+// SPDX-License-Identifier: UNLICENSED
+// Genius is NOT LICENSED FOR COPYING.
+// Genius (C) 2021-2022. All Rights Reserved.
+pragma solidity 0.8.4;
 
 /**
  * @title SafeMath

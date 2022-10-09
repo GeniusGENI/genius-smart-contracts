@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: UNLICENSED
 // Genius is NOT LICENSED FOR COPYING.
 // Genius (C) 2022. All Rights Reserved.
-pragma solidity ^0.8.4;
+pragma solidity 0.8.4;
 import "@openzeppelin/contracts/token/ERC20/ERC20.sol";
 
 interface IPenaltyCounter {
@@ -212,7 +212,7 @@ contract Utilities {
     // Tue OCT 05 2022 00:10:00 EST
 
     // @notice LAUNCH_TIMESTAMP must be initialized twice, once on calendar, and once on utilities
-    uint256 public LAUNCH_TIMESTAMP = 1664947500;
+    uint256 public LAUNCH_TIMESTAMP = 1665267300;
 
     // 10 ** 18
     uint256 internal constant SHARE_PRECISION = 1000000000000000000;

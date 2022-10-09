@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: UNLICENSED
 // Genius is NOT LICENSED FOR COPYING.
 // Genius (C) 2022. All Rights Reserved.
-pragma solidity ^0.8.4;
+pragma solidity 0.8.4;
 import "@openzeppelin/contracts/security/ReentrancyGuard.sol";
 import "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 
@@ -60,7 +60,7 @@ contract Miners is ReentrancyGuard {
     event NewGeniusMiner(address indexed owner, Miner miner);
     event MintGeniusMiner(address indexed owner, Miner principal);
     event MintSummaryRecord(MintSummary mintSummary, uint256 bonusLostForever);
-    event MintDebtMiner(address indexed owner, Miner[] miners);
+    event MintDebtMiner(address indexed owner, Miner miner);
     event MintHexodusMiner(address indexed owner, Miner[] miners);
     event ProofOfBenevolence(uint256 tokenAmount);
 
@@ -303,7 +303,7 @@ contract Miners is ReentrancyGuard {
         geniContract.incAdvLockedSupply(principal);
         penaltyContract.incMinerPopulation(principal);
 
-        emit MintDebtMiner(owner, _minerStore[owner]);
+        emit MintDebtMiner(owner, miner);
     }
 
     /**
@@ -387,14 +387,9 @@ contract Miners is ReentrancyGuard {
 
         // check max burnable out of bounds condition
         uint256 legacyGenius = _legacyGenius;
-        uint256 mintedGenius = _legacyGenius / LGENI_GENI_DIFF_PRECISION;
         if (_legacyGenius + summary.actualBurned > summary.maxBurnableLegacy) {
             // threshold exceeded, take the difference and set the above values
-            legacyGenius =
-                _legacyGenius +
-                summary.actualBurned -
-                summary.maxBurnableLegacy;
-            mintedGenius = legacyGenius / LGENI_GENI_DIFF_PRECISION;
+            legacyGenius = _legacyGenius + summary.actualBurned - summary.maxBurnableLegacy;
         }
 
         // at this point, the current day falls outside of the current periods range, so the mint summary store must be updated.
@@ -426,7 +421,7 @@ contract Miners is ReentrancyGuard {
             bonusLostForever: bonusLostForever
         });
 
-        return mintedGenius * nextMultiplier;
+        return legacyGenius * nextMultiplier / LGENI_GENI_DIFF_PRECISION;
     }
 
     /**
@@ -551,7 +546,7 @@ contract Miners is ReentrancyGuard {
     function getMiners(address owner) public view returns(Miner[] memory miners) {
         return _minerStore[owner];
     }
-    
+
     /**
      * @dev public facing, sets all miners owned by the sender as exodus status and does the necessary accounting
      */

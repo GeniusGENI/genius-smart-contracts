@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: UNLICENSED
 // Genius is NOT LICENSED FOR COPYING.
 // Genius (C) 2022. All Rights Reserved.
-pragma solidity ^0.8.4;
+pragma solidity 0.8.4;
 import "@openzeppelin/contracts/token/ERC20/ERC20.sol";
 import "@openzeppelin/contracts/token/ERC20/extensions/draft-ERC20Permit.sol";
 import "@openzeppelin/contracts/security/ReentrancyGuard.sol";
@@ -136,17 +136,22 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
         uint256 minerIndex,
         address newOwner,
         uint256 sellerAmount,
-        uint256 oaAmount
+        uint256 oaAmount,
+        uint256 toAdvancedMiners
     ) external {
         require(msg.sender == auctionAddress, "u");
-        Miner memory miner = minersContract.minerStore(prevOwner, minerIndex);
-        minersContract.setMinerStoreAuctioned(prevOwner, minerIndex, false);
-        // push miner before transfer update to new user
-        minersContract.addMiner(newOwner, miner);
-        // flag miner in older user store as transferred
+        // For the Previous Owner: set transferred to true.
         minersContract.setMinerStoreTransferred(prevOwner, minerIndex, true);
 
-        if(miner.debtIssueRate > 0) {
+        // For the New Owner: auctioned and transferred are both FALSE
+        Miner memory miner = minersContract.minerStore(prevOwner, minerIndex);
+        // push miner before transfer update to new user
+        miner.auctioned = false;
+        miner.transferred = false;
+        minersContract.addMiner(newOwner, miner);
+
+        // Handle the transfer of the collateral record (if one exists)
+        if (miner.debtIssueRate > 0) {
             stabilityPoolContract.newMinerCollateralToken(
                 newOwner,
                 stabilityPoolContract.getMinerColAddress(prevOwner, minerIndex),
@@ -154,8 +159,18 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
             );
         }
 
-        _mint(oaBeneficiary, oaAmount);
-        _mint(prevOwner, sellerAmount);
+        if (oaAmount > 0) {
+            _mint(oaBeneficiary, oaAmount);
+        }
+
+        if (sellerAmount > 0) {
+            _mint(prevOwner, sellerAmount);
+        }
+
+        if (toAdvancedMiners > 0) {
+            dailyPenalties += toAdvancedMiners;
+        }
+
         calendar.decreaseBurnedSupply(sellerAmount + oaAmount);
         emit OwnershipTransfer(prevOwner, newOwner);
     }
@@ -262,16 +277,23 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
 
         } else {
             if (!miner.policy) {
-                uint256 penaltyMultiplier = penaltyContract.multiplier(miner.penaltyDelta);
                 /** This is a basic miner */
+                uint256 penaltyMultiplier = penaltyContract.multiplier(miner.penaltyDelta);
                 uint256 phi_0_1 = PHI_PRECISION / 10;
+
+                // Strict calculation
+                // uint256 min = _min(
+                //     PHI_NPOW_2 / PHI_PRECISION,
+                //     phi_0_1 * PHI_NPOW_35 * penaltyMultiplier / (PHI_PRECISION * PHI_PRECISION * PENALTY_COUNTER_PRECISION)
+                // );
+                // uint256 blackoutPeriod = _max(phi_0_1 / PHI_PRECISION, min);
                 uint256 min = _min(
-                    PHI_NPOW_2,
-                    phi_0_1 * penaltyMultiplier * PHI_PRECISION / PHI_POW_35 / PENALTY_COUNTER_PRECISION
-                );
+                    PHI_NPOW_2 * PHI_PRECISION * PENALTY_COUNTER_PRECISION,
+                    phi_0_1 * PHI_NPOW_35 * penaltyMultiplier
+                ) / (PHI_PRECISION * PENALTY_COUNTER_PRECISION);
                 uint256 blackoutPeriod = _max(phi_0_1, min);
-                uint256 blackoutDays = miner.promiseDays * blackoutPeriod / PHI_PRECISION - 1 > 0
-                    ? miner.promiseDays * blackoutPeriod / PHI_PRECISION - 1 : 0;
+                uint256 blackoutDays = miner.promiseDays * blackoutPeriod / PHI_PRECISION;
+                blackoutDays = blackoutDays > 0 ? blackoutDays - 1 : 0;
 
                 require(
                     servedDays == miner.promiseDays ||
@@ -571,15 +593,18 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
         if (servedDays < miner.promiseDays) {
             //calendar.localSummarizeGeniusDay(_currentGeniusDay() - lastServedDay, msg.sender);
             calendar.localSummarizeGeniusDay(_currentGeniusDay() - (miner.startDay + servedDays - 1), msg.sender);
+
+            // TODO: we must calculate how many summaries to do...
+            // this version is TOO EXPENSIVE on gas, and it may not be sufficient.
             calendar.local10daySummary(1, msg.sender);
             calendar.local100daySummary(1, msg.sender);
             calendar.local1000daySummary(1, msg.sender);
         }
 
-        uint256 rewards = GENIUS_PRECISION * miner.rewardShares *
+        uint256 rewards = miner.rewardShares *
             //calendar.minerTotalPps(miner.startDay, lastServedDay, miner.policy)
             calendar.minerTotalPps(miner.startDay, (miner.startDay + servedDays - 1), miner.policy)
-            / (SHARE_PRECISION * SHARE_PRECISION);
+            / SHARE_PRECISION;
 
         // End Phase EM_02
         _endMinerDeep(msg.sender, minerIndex, rewards, benevolence);
@@ -590,6 +615,8 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
     /**
      * @dev calculates late end mining penalties
      */
+
+    // TODO we need to reconfirm this formula for ceil processing
     function _penaltiesLem(
         uint256 geniusDay,
         uint256 promiseEndDay,
@@ -763,9 +790,9 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
         uint256 lemClaimed = penaltyContract.calcLemClaimed(miner);
 
         uint256 netPrincipal = miner.principal > lemClaimed ? miner.principal - lemClaimed : 0;
-        uint256 rewards = GENIUS_PRECISION * miner.rewardShares *
+        uint256 rewards = miner.rewardShares *
             calendar.minerTotalPps(miner.startDay, miner.startDay + miner.promiseDays - 1, miner.policy)
-            / (SHARE_PRECISION * SHARE_PRECISION);
+            / SHARE_PRECISION;
         uint256 netPayout = netPrincipal + rewards;
 
         // Start Phase EM_04
