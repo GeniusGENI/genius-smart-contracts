@@ -6,7 +6,6 @@ import "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import "@openzeppelin/contracts/security/ReentrancyGuard.sol";
 
 interface IGenius {
-
     function getCurrentGeniusDay() external returns (uint256);
 
     function handleAuctionOutBid(address owner, uint256 amount) external;

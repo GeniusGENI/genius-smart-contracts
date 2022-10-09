@@ -106,6 +106,12 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
         penaltyContract.setMinersContract(_minersAddress);
     }
 
+    function setHexodusContract(address _hexodus) external {
+        require(msg.sender == oaGrantor, "u");
+        hexodusAddress = _hexodus;
+        minersContract.setHexodusContract(_hexodus);
+    }
+
     /**
      * @dev only callable by auction, mints bid amount of genius minus an outbid fee back to specified owner
      * @param owner owner of the bid
@@ -243,8 +249,9 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
     function burn(address owner, uint256 amount) public {
         require(
             msg.sender == stabilityPoolAddress ||
-                msg.sender == auctionAddress ||
-                msg.sender == minersAddress,
+            msg.sender == auctionAddress ||
+            msg.sender == minersAddress ||
+            msg.sender == hexodusAddress,
             "u"
         );
         _burn(owner, amount);

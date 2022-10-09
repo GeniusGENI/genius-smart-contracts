@@ -51,12 +51,30 @@ interface IStabilityPool {
     function newMinerCollateralToken(address owner, address token, uint256 minerIndex) external;
 }
 
+interface IHexodus {
+    struct HexodusRequest {
+        uint256 requestDate;
+        int256 status;
+        uint256 stakeId;
+        uint256 stakedHearts;
+        uint256 payout;
+        uint256 totalHexNuked;
+    }
+
+    function getRequest(address requestor, uint256 requestIndex)
+        external view returns(IHexodus.HexodusRequest memory request);
+    function setRequestMinted(address requestor, uint256 requestIndex,
+        uint256 _geniPrincipal) external;
+    function decHexodusReserve(uint256 amount) external;
+}
+
 contract Miners is ReentrancyGuard {
     // could emit a lot more here, depends on what the people want.
     event NewGeniusMiner(address indexed owner, Miner miner);
     event MintGeniusMiner(address indexed owner, Miner principal);
     event MintSummaryRecord(MintSummary mintSummary, uint256 bonusLostForever);
     event MintDebtMiner(address indexed owner, Miner miner);
+    event MintHexodusMiner(address indexed owner, Miner miner);
     event ProofOfBenevolence(address indexed owner, uint256 tokenAmount);
     event ProofOfExodus(address indexed callbackContract,
         address indexed beneficiary, uint256 amountGenitos, Miner[] miners);
@@ -115,7 +133,7 @@ contract Miners is ReentrancyGuard {
     address public auctionAddress;
     address public stabilityPoolAddress;
     IStabilityPool public stabilityPoolContract;
-
+    IHexodus public hexodusContract;
     IERC20 legacyGeni;
 
     mapping(address => Miner[]) _minerStore;
@@ -133,7 +151,7 @@ contract Miners is ReentrancyGuard {
     constructor(address _geniAddress, address _penaltyAddress, address _calendarAddress,
         address _stabilityPoolAddress, address _auctionAddress, address _legacyGeni) {
         require(_geniAddress != address(0), "u");
-        require(_penaltyAddress != address(0) && _calendarAddress != address(0) 
+        require(_penaltyAddress != address(0) && _calendarAddress != address(0)
                 && _stabilityPoolAddress != address(0) && _legacyGeni != address(0), "u");
         geniAddress = _geniAddress;
         penaltyAddress = _penaltyAddress;
@@ -149,6 +167,11 @@ contract Miners is ReentrancyGuard {
         auctionAddress = _auctionAddress;
 
         legacyGeni = IERC20(_legacyGeni);
+    }
+
+    function setHexodusContract(address _hexodus) external {
+        require(msg.sender == geniAddress, "u");
+        hexodusContract = IHexodus(_hexodus);
     }
 
     /**
@@ -204,7 +227,6 @@ contract Miners is ReentrancyGuard {
         }
         penaltyContract.incMinerPopulation(_geniPrincipal);
         geniContract.burn(msg.sender, _geniPrincipal);
-
         emit NewGeniusMiner(msg.sender, miner);
     }
 
@@ -309,6 +331,62 @@ contract Miners is ReentrancyGuard {
         penaltyContract.incMinerPopulation(principal);
 
         emit MintDebtMiner(owner, miner);
+    }
+
+    /**
+     * @dev unlike the other methods of creating a mienr, this one requires a
+     *      Hexodus request that has been granted (accepted) by the OA Grantor.
+     *
+     * @param requestIndex  identifier for the Hexodus request.
+     * @param _promiseDays promise days
+     */
+    function mintHexodusMiner(
+        uint256 requestIndex,
+        uint256 _promiseDays
+    ) public nonReentrant {
+        require(_promiseDays <= 4444 && _promiseDays >= 90, "d");
+
+        // STEP 1: calculate the new Genius principal
+        IHexodus.HexodusRequest memory req = hexodusContract.getRequest(
+            msg.sender, requestIndex);
+
+        // multiply by 10 to convert HEX precision to GENI precision.
+        uint256 _geniPrincipal = req.totalHexNuked * PHI * 10 / PHI_PRECISION;
+        require(_geniPrincipal > 0, "T");
+
+        calendarContract.localSummarizeGeniusDay(0, msg.sender);
+
+        uint256 rewardShares = _calculateRewardShares(
+            _geniPrincipal,
+            _promiseDays
+        );
+        // Hexodus miners will be pardoned for 0 rewardshare yielding miners
+
+        uint256 start = geniContract.getCurrentGeniusDay() + 1;
+
+        Miner memory miner = Miner({
+            lemClaimDay: 0,
+            policy: true,
+            principal: _geniPrincipal,
+            promiseDays: start == 1 ? _promiseDays + 1 : _promiseDays,
+            startDay: start == 1 ? 0 : start,
+            penaltyDelta: penaltyContract.counter(),
+            rewardShares: rewardShares,
+            debtIssueRate: 0,
+            auctioned: false,
+            exodus: false,
+            ended: false,
+            transferred: false
+        });
+
+        _minerStore[msg.sender].push(miner);
+        calendarContract.incAdvSharesNext(rewardShares);
+        geniContract.incAdvLockedSupply(_geniPrincipal);
+        penaltyContract.incMinerPopulation(_geniPrincipal);
+
+        hexodusContract.decHexodusReserve(_geniPrincipal);
+        hexodusContract.setRequestMinted(msg.sender, requestIndex, _geniPrincipal);
+        emit MintHexodusMiner(msg.sender, _minerStore[msg.sender]);
     }
 
     /**
