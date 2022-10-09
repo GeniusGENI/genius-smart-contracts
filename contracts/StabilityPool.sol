@@ -485,15 +485,15 @@ contract StabilityPool is ReentrancyGuard {
         col.clearedGenitos += miner.principal;
         totalSettledGenitos += minerSettlementAmount;
         totalClearedGenitos += miner.principal;
-        
+        uint256 minerPrincipal = miner.principal;
         uint256 colTransferAmount = (colUnlocked - remainsInPool) / GENIUS_PRECISION;
         if(!benevolent) {
             IERC20(colToken).safeTransfer(beneficiary, colTransferAmount);
             emit DebtCleared(colToken, colTransferAmount, remainsInPool,
-                beneficiary, settleRate, minerSettlementAmount, miner.principal);
+                beneficiary, settleRate, minerSettlementAmount, minerPrincipal);
         } else {
             emit DebtCleared(colToken, 0, colUnlocked,
-                address(0), settleRate, minerSettlementAmount, miner.principal);
+                address(0), settleRate, minerSettlementAmount, minerPrincipal);
         }
 
         // great reset?
