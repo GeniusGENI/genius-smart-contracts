@@ -516,7 +516,7 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
         uint256 toAdv = localPenalties * PHI_NPOW_1 / PHI_PRECISION;
         uint256 burnedForever = localPenalties * PHI_NPOW_3 / PHI_PRECISION;
         emit EndMiner(msg.sender, minerIndex, benevolence,
-            localMiner.principal - (eemPrincipalFee + lemPrincipalFee),
+            miner.principal - (eemPrincipalFee + lemPrincipalFee),
             rewards, rewards - (eemRewardFee + lemRewardFee),
             localPenalties, toAdv, burnedForever);
     }
