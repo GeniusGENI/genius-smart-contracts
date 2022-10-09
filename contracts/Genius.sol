@@ -580,7 +580,31 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
         //if (lastServedDay > lastSummarizedDay) {
         if ((miner.startDay + servedDays - 1) > lastSummarizedDay) {
             //calendar.localSummarizeGeniusDay(lastServedDay - lastSummarizedDay, msg.sender);
-            calendar.localSummarizeGeniusDay((miner.startDay + servedDays - 1) - lastSummarizedDay, msg.sender);
+            uint numDays = (miner.startDay + servedDays - 1) - lastSummarizedDay;
+            uint startDay = miner.startDay + servedDays - 1;
+            uint tenPer;
+            uint hunPer;
+            uint thouPer;
+            for(uint i = startDay; i <= numDays; i++) {
+                if(i % 1000 == 0) {
+                    thouPer++;
+                } else if(i % 100 == 0) {
+                    hunPer++;
+                } else if(i % 10 == 0) {
+                    tenPer++;
+                }
+            }
+            calendar.localSummarizeGeniusDay(numDays, msg.sender);
+            if(tenPer > 0) {
+                calendar.local10daySummary(tenPer, msg.sender);
+            }
+            if(hunPer > 0) {
+                calendar.local100daySummary(hunPer, msg.sender);
+            }
+            if(thouPer > 0) {
+                calendar.local1000daySummary(thouPer, msg.sender);
+            }
+
         }
 
         if (servedDays < miner.promiseDays) {
