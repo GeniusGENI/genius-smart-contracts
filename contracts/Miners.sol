@@ -61,7 +61,7 @@ contract Miners is ReentrancyGuard {
     event MintGeniusMiner(address indexed owner, Miner principal);
     event MintSummaryRecord(MintSummary mintSummary, uint256 bonusLostForever);
     event MintDebtMiner(address indexed owner, Miner miner);
-    event MintHexodusMiner(address indexed owner, Miner[] miners);
+    event MintHexodusMiner(address indexed owner, Miner miner);
     event ProofOfBenevolence(uint256 tokenAmount);
 
 /* ~ CONSTANTS ~ */
