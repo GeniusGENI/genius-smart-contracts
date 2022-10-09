@@ -162,6 +162,7 @@ interface IMiners {
     function setMinerStoreExodus(address owner, uint256 minerIndex, bool exodus) external;
     function setMinerStoreLemClaimDay(address owner, uint256 minerIndex, uint256 lemClaimDay) external;
     function addMiner(address newOwner, Utilities.Miner calldata miner) external;
+    function setHexodusContract(address _hexodus) external;
 }
 
 contract Utilities {
@@ -259,6 +260,8 @@ contract Utilities {
     address public minersAddress;
     IMiners minersContract;
 
+    address public hexodusAddress;
+    
     // Origin Address Wallet
     address public oaGrantor;
     address public oaBeneficiary;
@@ -303,16 +306,20 @@ contract Utilities {
         uint256 minerIndex,
         uint256 executorReward
     );
-    event ShutdownExecutorReward(
-        uint256 minerReleased,
-        address indexed executorRewardAddress,
-        uint256 executorReward
-    );
-    event EndMiner(address owner, uint256 minerIndex, bool benevolence);
+
+    // TODO: excellent place to put principal payout, rewards payout,
+    // penalties, miner weight... multiplier, newShareRate suggestion?
+    // TODO: have Calendar events for when the share rate actually updates.
+    // TODO: discuss having benevolence as indexed?
+    //
+    //
+    event EndMiner(address indexed owner, uint256 minerIndex, bool benevolence);
     event OwnershipTransfer(address prevOwner, address newOwner);
-    event ShutdownMiner(address minerAddress, uint256 minerIndex, 
-        address executorRewardAddress, uint256 executorReward, 
+
+    event ShutdownMiner(address indexed minerAddress, uint256 minerIndex,
+        address indexed executorRewardAddress, uint256 executorReward,
         uint256 performanceRewards, uint256 redistributedPenalties,
-        uint256 toOa);
-    event MintSummaryReward(address recipient, uint256 amount);
+        uint256 toOa, uint256 burnedForever);
+
+    event MintSummaryReward(address indexed recipient, uint256 amount);
 }

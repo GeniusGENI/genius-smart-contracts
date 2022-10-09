@@ -4,7 +4,7 @@ const {beginCollateral} = require('../utils');
 async function main() {
   const {key, legacyContractBsc, daiTBsc, wrappedEthTBsc, wrappedBnbTBsc, oaGrantor, publicKeyTestnet, oaBeneficiary} = process.env;
   const [geniusPrivKey, calendarPrivKey, auctionPrivKey, stabilityPrivKey, 
-    minersPrivKey, penaltyPrivKey] = await hre.ethers.getSigners();
+    minersPrivKey, penaltyPrivKey, hexodusPrivateKey] = await hre.ethers.getSigners();
 
   let Genius = await hre.ethers.getContractFactory("Genius", {
     signer: geniusPrivKey,
@@ -37,11 +37,17 @@ async function main() {
   Miners = await Miners.deploy(Genius.address, Penalty.address,
     Calendar.address, StabilityPool.address, AuctionHouse.address, legacyContractBsc);
 
+  let Hexodus = await hre.ethers.getContractFactory("Hexodus", {
+    signer: hexodusPrivateKey,
+  });
+  Hexodus = await Hexodus.deploy(Genius.address, Miners.address, Calendar.address);
+
   await Genius.setStabilityPoolAddress(StabilityPool.address);
   await Genius.setAuctionContract(AuctionHouse.address);
   await Genius.setCalendarContract(Calendar.address);
   await Genius.setPenaltyContract(Penalty.address);
   await Genius.setMinersContract(Miners.address);
+  await Genius.setHexodusContract(Hexodus.address);
   await Genius.changeOaGrantor(oaGrantor);
 
 
