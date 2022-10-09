@@ -302,9 +302,6 @@ contract GeniusAuctionHouse is ReentrancyGuard{
 
         _auctionPool[auctionIndex] = _auctionPool[_auctionPool.length - 1];
         _auctionPool.pop();
-        // TODO: it looks like this re-organizes (gets rid of "blank" array spaces)
-        // every time someone claims.  wow, this is gunna get so expensive when
-        // more auctions are present, eh? :(
         for(uint i; i < _auctionUserStore[owner].length; i++) {
             if(_auctionUserStore[owner][i] == auctionIndex) {
                 _auctionUserStore[owner][i] = _auctionUserStore[owner][_auctionUserStore[owner].length - 1];
@@ -334,7 +331,6 @@ contract GeniusAuctionHouse is ReentrancyGuard{
         view
         returns (Auction[] memory)
     {
-        // TODO: isn't this going to fail if we're returning too many items?
         uint len = _auctionUserStore[owner].length;
         require(len != 0, "q");
         Auction[] memory userAuctions = new Auction[](len);
@@ -396,8 +392,6 @@ contract GeniusAuctionHouse is ReentrancyGuard{
     {
         uint256[] storage indexes = _auctionUserStore[owner];
 
-        // TODO: isn't there a better way to get this?
-        // we can determine if the auction exists by checking if owner != address(0)
         for (uint256 i; i < indexes.length; i++) {
             if(_auctionPool[indexes[i]].minerIndex == minerIndex) {
                 return _auctionPool[i];
@@ -451,7 +445,6 @@ contract GeniusAuctionHouse is ReentrancyGuard{
     {
         uint256[] storage indexes = _auctionUserStore[owner];
 
-        // TODO: why do we have to iterate through everything?
         for (uint256 i; i < indexes.length; i++) {
             if(_auctionPool[indexes[i]].minerIndex == minerIndex) {
                 return _auctionPool[indexes[i]].active && _auctionPool[indexes[i]].highestBid == 0;
