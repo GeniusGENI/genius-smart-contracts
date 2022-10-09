@@ -37,6 +37,11 @@ async function main() {
   Miners = await Miners.deploy(Genius.address, Penalty.address,
     Calendar.address, StabilityPool.address, AuctionHouse.address, legacyContractBsc);
 
+  let Hexodus = await hre.ethers.getContractFactory("Hexodus", {
+    signer: hexodusPrivateKey,
+  });
+  Hexodus = await Hexodus.deploy(Genius.address, Miners.address, Calendar.address);
+  
   await Genius.setStabilityPoolAddress(StabilityPool.address);
   await Genius.setAuctionContract(AuctionHouse.address);
   await Genius.setCalendarContract(Calendar.address);
