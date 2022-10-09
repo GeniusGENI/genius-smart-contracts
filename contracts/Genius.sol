@@ -519,7 +519,7 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
 //        bool localBenevolence = benevolence;
 //        uint256 localNetPrincipal = miner.principal - (eemPrincipalFee + lemPrincipalFee);
 //        uint256 localNetRewards = rewards - (eemRewardFee + lemRewardFee);
-        emit EndMiner(msg.sender, minerIndex, benevolence);    //,
+//        emit EndMiner(msg.sender, minerIndex, benevolence);    //,
 //            localNetPrincipal, rewards);
         //,
 //            localPenalties, toAdv, burnedForever);
@@ -613,7 +613,7 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
         // End Phase EM_02
         _endMinerDeep(msg.sender, minerIndex, rewards, benevolence);
 
-//        emit EndMiner(msg.sender, minerIndex, benevolence);
+        emit EndMiner(msg.sender, minerIndex, benevolence);
     }
 
     /**
