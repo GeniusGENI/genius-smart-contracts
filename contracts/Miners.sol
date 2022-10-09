@@ -138,9 +138,9 @@ contract Miners is ReentrancyGuard {
      */
     modifier checkPrincipal(uint256 amount, bool legacy) {
         if(legacy) {
-            require(amount > 100000000 && amount < 4444000 * 10**18, "P");
+            require(amount > 100000000 && amount < 4444000 * 10**18, "T");
         } else {
-            require(amount > 0 && amount < 4444000000 * 10^9, "P");
+            require(amount > 0 && amount < 4444000000 * 10^9, "T");
         }
         _;
     }
@@ -155,7 +155,7 @@ contract Miners is ReentrancyGuard {
         uint256 _geniPrincipal,
         bool _miningPolicy,
         uint256 _promiseDays
-    ) external nonReentrant {
+    ) external checkPrincipal(_geniPrincipal, false) nonReentrant {
         require(_geniPrincipal > 0, "T");
         require(_promiseDays <= 4444 && _promiseDays > 0, "d");
 
@@ -204,7 +204,7 @@ contract Miners is ReentrancyGuard {
         @dev creates a new genius miner with legacy tokens
      */
     function mintGeniusMiner(uint256 _legacyGeni, uint256 _promiseDays)
-        external nonReentrant
+        external checkPrincipal(_legacyGeni, true) nonReentrant
     {
         require(_legacyGeni > 0, "T");
         require(_promiseDays <= 4444 && _promiseDays >= 90, "d");
@@ -261,7 +261,7 @@ contract Miners is ReentrancyGuard {
         uint256 promiseDays,
         uint256 issueRate,
         address collateralToken
-    ) external nonReentrant {
+    ) external checkPrincipal(principal, false) nonReentrant {
         require(msg.sender == stabilityPoolAddress, "u");
 
         // NOTE: this requirement is performed in the Stability Pool
