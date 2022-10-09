@@ -330,7 +330,7 @@ contract GeniusAuctionHouse is ReentrancyGuard{
         external
         view
         returns (Auction[] memory)
-    {   
+    {
         uint len = _auctionUserStore[owner].length;
         require(len != 0, "q");
         Auction[] memory userAuctions = new Auction[](len);
@@ -351,9 +351,9 @@ contract GeniusAuctionHouse is ReentrancyGuard{
 
         uint256 auctionIndex;
 
-        for (uint256 i; i < _auctionPool.length; i++) {
-            if ( _auctionPool[i].minerIndex == minerIndex && _auctionPool[i].owner == owner) {
-                auctionIndex = i;
+        for(uint256 i; i < _auctionUserStore[owner].length; i++) {
+            if(_auctionPool[_auctionUserStore[owner][i]].minerIndex == minerIndex) {
+                auctionIndex = _auctionUserStore[owner][i];
             }
         }
 
