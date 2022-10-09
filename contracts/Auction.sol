@@ -341,7 +341,6 @@ contract GeniusAuctionHouse is ReentrancyGuard{
         return userAuctions;
     }
 
-    // TODO discuss: should we also remove from user's auctions, or have this be a separate function for gas savings?
     /**
      * @dev PUBLIC FACING, only callable by owner of auction or genius, cancels auction
      * @param owner owner of auction
