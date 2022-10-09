@@ -130,6 +130,12 @@ contract Miners is ReentrancyGuard {
         legacyGeni = IERC20(_legacyGeni);
     }
 
+    /// @dev Modifiers
+    /**
+     * @notice minimum / maximum principals on contract end
+     * @dev modifier to check the amount of principal
+     */
+
     /**
      * @dev Initiates a new genius miner
      * @param _geniPrincipal amount of GENI allocated to this miner
