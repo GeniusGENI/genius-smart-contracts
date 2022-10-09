@@ -550,7 +550,7 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
      * @param minerIndex index of the miner
      * @param benevolence is the miner benevolenced?
      */
-    function endMiner(
+     function endMiner(
         uint256 minerIndex,
         bool benevolence
     ) external nonReentrant {
@@ -576,22 +576,37 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
         // Start Phase EM_02 Summarize Served Days
         //uint256 lastServedDay = miner.startDay + servedDays - 1;
         uint256 lastSummarizedDay = calendar.geniusDay() - 1;
-
+        uint256 daysToSummarize;
         //if (lastServedDay > lastSummarizedDay) {
         if ((miner.startDay + servedDays - 1) > lastSummarizedDay) {
             //calendar.localSummarizeGeniusDay(lastServedDay - lastSummarizedDay, msg.sender);
-            calendar.localSummarizeGeniusDay((miner.startDay + servedDays - 1) - lastSummarizedDay, msg.sender);
+            daysToSummarize = (miner.startDay + servedDays - 1) - lastSummarizedDay;   
         }
-
         if (servedDays < miner.promiseDays) {
-            //calendar.localSummarizeGeniusDay(_currentGeniusDay() - lastServedDay, msg.sender);
-            calendar.localSummarizeGeniusDay(_currentGeniusDay() - (miner.startDay + servedDays - 1), msg.sender);
-
-            // TODO: we must calculate how many summaries to do...
-            // this version is TOO EXPENSIVE on gas, and it may not be sufficient.
-            calendar.local10daySummary(1, msg.sender);
-            calendar.local100daySummary(1, msg.sender);
-            calendar.local1000daySummary(1, msg.sender);
+            daysToSummarize += _currentGeniusDay() - (miner.startDay + servedDays - 1);
+        }
+        uint startDay = miner.startDay + servedDays - 1;
+        uint tenPer;
+        uint hunPer;
+        uint thouPer;
+        for(uint i = startDay; i <= startDay + daysToSummarize; i++) {
+            if(i % 1000 == 0) {
+                thouPer++;
+            } else if(i % 100 == 0) {
+                hunPer++;
+            } else if(i % 10 == 0) {
+                tenPer++;
+            }
+        }
+        calendar.localSummarizeGeniusDay(daysToSummarize, msg.sender);
+        if(tenPer > 0) {
+            calendar.local10daySummary(tenPer, msg.sender);
+        }
+        if(hunPer > 0) {
+            calendar.local100daySummary(hunPer, msg.sender);
+        }
+        if(thouPer > 0) {
+            calendar.local1000daySummary(thouPer, msg.sender);
         }
 
         uint256 rewards = miner.rewardShares *
