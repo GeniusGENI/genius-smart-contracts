@@ -550,7 +550,7 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
      * @param minerIndex index of the miner
      * @param benevolence is the miner benevolenced?
      */
-     function endMiner(
+    function endMiner(
         uint256 minerIndex,
         bool benevolence
     ) external nonReentrant {
