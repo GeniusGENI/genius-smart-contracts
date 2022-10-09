@@ -270,9 +270,10 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
 
         } else {
             if (!miner.policy) {
-                uint256 penaltyMultiplier = penaltyContract.multiplier(miner.penaltyDelta);
                 /** This is a basic miner */
+                uint256 penaltyMultiplier = penaltyContract.multiplier(miner.penaltyDelta);
                 uint256 phi_0_1 = PHI_PRECISION / 10;
+
                 // Strict calculation
                 // uint256 min = _min(
                 //     PHI_NPOW_2 / PHI_PRECISION,
@@ -282,11 +283,10 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
                 uint256 min = _min(
                     PHI_NPOW_2 * PHI_PRECISION * PENALTY_COUNTER_PRECISION,
                     phi_0_1 * PHI_NPOW_35 * penaltyMultiplier
-                );
-                uint256 blackoutPeriod = _max(phi_0_1 * PHI_PRECISION * PENALTY_COUNTER_PRECISION, min);
-               // Consider divided by (PHI_PRECISION * PHI_PRECISION * PENALTY_COUNTER_PRECISION);
-                uint256 blackoutDays = miner.promiseDays * blackoutPeriod / (PHI_PRECISION * PHI_PRECISION * PENALTY_COUNTER_PRECISION);
-                blackoutDays = blackoutDays - 1 > 0 ? blackoutDays - 1 : 0;
+                ) / (PHI_PRECISION * PENALTY_COUNTER_PRECISION);
+                uint256 blackoutPeriod = _max(phi_0_1, min);
+                uint256 blackoutDays = miner.promiseDays * blackoutPeriod / PHI_PRECISION;
+                blackoutDays = blackoutDays > 0 ? blackoutDays - 1 : 0;
 
                 require(
                     servedDays == miner.promiseDays ||
@@ -594,10 +594,10 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
             calendar.local1000daySummary(1, msg.sender);
         }
 
-        uint256 rewards = GENIUS_PRECISION * miner.rewardShares *
+        uint256 rewards = miner.rewardShares *
             //calendar.minerTotalPps(miner.startDay, lastServedDay, miner.policy)
             calendar.minerTotalPps(miner.startDay, (miner.startDay + servedDays - 1), miner.policy)
-            / (SHARE_PRECISION * SHARE_PRECISION);
+            / SHARE_PRECISION;
 
         // End Phase EM_02
         _endMinerDeep(msg.sender, minerIndex, rewards, benevolence);
@@ -783,9 +783,9 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
         uint256 lemClaimed = penaltyContract.calcLemClaimed(miner);
 
         uint256 netPrincipal = miner.principal > lemClaimed ? miner.principal - lemClaimed : 0;
-        uint256 rewards = GENIUS_PRECISION * miner.rewardShares *
+        uint256 rewards = miner.rewardShares *
             calendar.minerTotalPps(miner.startDay, miner.startDay + miner.promiseDays - 1, miner.policy)
-            / (SHARE_PRECISION * SHARE_PRECISION);
+            / SHARE_PRECISION;
         uint256 netPayout = netPrincipal + rewards;
 
         // Start Phase EM_04
