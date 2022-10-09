@@ -14,7 +14,7 @@ async function main() {
   let StabilityPool = await hre.ethers.getContractFactory("StabilityPool", {
     signer: stabilityPrivKey,
   });
-  StabilityPool = await StabilityPool.deploy(Genius.address, oaBeneficiary, publicKeyTestnet);
+  StabilityPool = await StabilityPool.deploy(Genius.address, publicKeyTestnet, oaBeneficiary);
 
   let AuctionHouse = await hre.ethers.getContractFactory("GeniusAuctionHouse", {
     signer: auctionPrivKey,
@@ -47,7 +47,7 @@ async function main() {
   await Genius.setCalendarContract(Calendar.address);
   await Genius.setPenaltyContract(Penalty.address);
   await Genius.setMinersContract(Miners.address);
-  await Genius.setHexodusContract(Hexodus.address);
+  
   await Genius.changeOaGrantor(oaGrantor);
 
 

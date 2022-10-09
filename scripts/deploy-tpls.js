@@ -14,7 +14,7 @@ async function main() {
   let StabilityPool = await hre.ethers.getContractFactory("StabilityPool", {
     signer: stabilityPrivKey,
   });
-  StabilityPool = await StabilityPool.deploy(Genius.address, oaBeneficiary, publicKeyTestnet);
+  StabilityPool = await StabilityPool.deploy(Genius.address, publicKeyTestnet, oaBeneficiary);
 
   let AuctionHouse = await hre.ethers.getContractFactory("GeniusAuctionHouse", {
     signer: auctionPrivKey,
