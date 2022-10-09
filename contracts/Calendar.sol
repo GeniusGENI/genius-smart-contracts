@@ -91,7 +91,9 @@ contract Calendar is ReentrancyGuard {
         uint256 basicPayoutPerShare;
         uint256 advPayoutPerShare;
     }
-    
+
+    event NewShareRate(uint256 currentGeniusDay, uint256 shareRate);
+
     /** @param _genius address of genius contract
      * @param _auction address of auction contract
      */
@@ -694,8 +696,7 @@ contract Calendar is ReentrancyGuard {
             } else {
                 shareRate = _shareRate;
             }
-
-            // TODO: emit an event NewShareRate(geniusDay, shareRate);
+            emit NewShareRate(_currentGeniusDay(), shareRate);
         }
     }
 
