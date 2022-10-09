@@ -99,22 +99,22 @@ contract GeniusAuctionHouse is ReentrancyGuard{
     }
 
     event Bid(
-        uint256 bidNum,
+        uint256 totalBids,
         address indexed bidder,
         address indexed prevBidder,
         uint256 amount
     );
 
     event AuctionStarted(
-        address owner,
+        address indexed owner,
         uint256 minerIndex
     );
     event AuctionCancelled(
-        address owner,
+        address indexed owner,
         uint256 minerIndex
     );
     event ClaimAuction(
-        address indexed claimant,
+        address indexed winner,
         address indexed prevOwner,
         uint256 winningBid
     );
