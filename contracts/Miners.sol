@@ -153,6 +153,8 @@ contract Miners is ReentrancyGuard {
             _promiseDays
         );
 
+        require(rewardShares > 0, "T");
+
         uint256 start = geniContract.getCurrentGeniusDay() + 1;
 
         Miner memory miner = Miner({
@@ -207,6 +209,8 @@ contract Miners is ReentrancyGuard {
             _promiseDays
         );
 
+        require(rewardShares > 0, "T");
+
         uint256 start = geniusDay + 1;
 
         Miner memory miner = Miner({
@@ -258,6 +262,8 @@ contract Miners is ReentrancyGuard {
         calendarContract.localSummarizeGeniusDay(0, owner);
 
         uint256 rewardShares = _calculateRewardShares(principal, promiseDays);
+
+        require(rewardShares > 0, "T");
 
         uint256 start = geniContract.getCurrentGeniusDay() + 1;
 
