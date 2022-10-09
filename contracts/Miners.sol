@@ -73,6 +73,12 @@ contract Miners is ReentrancyGuard {
     // 10 ** 18
     uint256 internal constant SHARE_PRECISION = 1000000000000000000;
 
+    // 4.444 Billion GENI
+    uint256 internal constant MAX_GENITO_PRINCIPAL = 4444000000000000001;
+
+    // 4.444 Million LGENI (10^18 precision)
+    uint256 internal constant MAX_LGENI_PRINCIPAL = 4444000000000000000000001;
+
     struct Miner {
         uint256 principal; // in genitos (10^9)
         uint256 promiseDays;
@@ -156,7 +162,7 @@ contract Miners is ReentrancyGuard {
         bool _miningPolicy,
         uint256 _promiseDays
     ) external nonReentrant {
-        require(_geniPrincipal > 0, "T");
+        require(_geniPrincipal > 0 && _geniPrincipal < MAX_GENITO_PRINCIPAL, "T");
         require(_promiseDays <= 4444 && _promiseDays > 0, "d");
 
         if (_miningPolicy && _promiseDays < 90) revert("F");
@@ -206,7 +212,7 @@ contract Miners is ReentrancyGuard {
     function mintGeniusMiner(uint256 _legacyGeni, uint256 _promiseDays)
         external nonReentrant
     {
-        require(_legacyGeni > 0, "T");
+        require(_legacyGeni > 0 && _legacyGeni < MAX_LGENI_PRINCIPAL, "T");
         require(_promiseDays <= 4444 && _promiseDays >= 90, "d");
 
         calendarContract.localSummarizeGeniusDay(0, msg.sender);
