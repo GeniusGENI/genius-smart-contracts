@@ -139,6 +139,21 @@ contract StabilityPool is ReentrancyGuard {
         oaGrantor = _oaGrantor;
     }
 
+    /**
+     * @notice minimum / maximum principals on contract end
+     * @dev modifier to check the amount of principal
+     * @param amount amount to be checked
+     * @param legacy true for legacyGenius, false for Genius
+     */
+    modifier checkPrincipal(uint256 amount, bool legacy) {
+        if(legacy) {
+            require(amount > 100000000 && amount < 4444000 * 10**18, "T");
+        } else {
+            require(amount > 0 && amount < 4444000000 * 10^9, "T");
+        }
+        _;
+    }
+
     function setMinersContract(address _mcAddress) external {
         require(msg.sender == geniusContractAddress, "u");
         minersContract = IMiners(_mcAddress);
@@ -392,7 +407,7 @@ contract StabilityPool is ReentrancyGuard {
      * @return minerSettlementAmount the amount required to clear in genitos
      */
     function _genitosRequiredToClear(address colToken, uint256 minerPrincipal) 
-        internal view returns (uint256 minerSettlementAmount) 
+        internal checkPrincipal(minerPrincipal, false) view returns (uint256 minerSettlementAmount) 
     { 
         Collateral storage col = collateral[colToken];
         if(col.issuedGenitos == col.clearedGenitos) {
