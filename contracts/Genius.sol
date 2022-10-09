@@ -398,13 +398,9 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
         uint256 netRewardsPayout,
         bool benevolence
     ) internal {
-        if (netPrincipalPayout > 0 && !benevolence) {
-            _mint(owner, netPrincipalPayout);
-        }
-
-        if (netRewardsPayout > 0 && !benevolence) {
+        if(!benevolence) {
+            _mint(owner, netPrincipalPayout + netRewardsPayout);
             calendar.decreaseBurnedSupply(netRewardsPayout);
-            _mint(owner, netRewardsPayout);
         }
     }
 
@@ -443,12 +439,7 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
         }
 
         if(!benevolence) {
-            if(netPrincipalPayout > 0) {
-                _mint(owner, netPrincipalPayout);
-            }
-            if(netRewardsPayout > 0) {
-                _mint(owner, netRewardsPayout);
-            }
+            _mint(owner, netPrincipalPayout + netRewardsPayout);
         }
 
     }
@@ -725,7 +716,7 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
         if(miner.debtIssueRate > 0) {
             if (lemReleaseReward > 0) {
                 address colToken = stabilityPoolContract.getMinerColAddress(owner, minerId);
-                stabilityPoolContract.settleGeniusDebt(owner, colToken, lemReleaseReward, cgd - miner.startDay);
+                stabilityPoolContract.settleGeniusDebt(msg.sender, colToken, lemReleaseReward, cgd - miner.startDay);
             }
         } else {
             calendar.increaseBurnedSupply(miner.principal > lemReleaseReward ? miner.principal - lemReleaseReward : 0);
@@ -877,13 +868,7 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
             _mint(oaBeneficiary, toOa);
         }
 
-        if (txPrincipalRewards > 0) {
-            _mint(msg.sender, txPrincipalRewards);
-        }
-
-        if (txPerformanceRewards > 0) {
-            _mint(msg.sender, txPerformanceRewards);
-        }
+        _mint(msg.sender, txPerformanceRewards + txPrincipalRewards);
 
         emit ShutdownMiner(localMinerAddress, localMinerId, msg.sender, txPrincipalRewards,
             txPerformanceRewards, redistributedPenalties, toOa);

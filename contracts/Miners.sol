@@ -75,9 +75,9 @@ contract Miners is ReentrancyGuard {
     event MintSummaryRecord(MintSummary mintSummary, uint256 bonusLostForever);
     event MintDebtMiner(address indexed owner, Miner miner);
     event MintHexodusMiner(address indexed owner, Miner miner);
+    event ProofOfBenevolence(address indexed owner, uint256 tokenAmount);
     event ProofOfExodus(address indexed callbackContract,
         address indexed beneficiary, uint256 amountGenitos, Miner[] miners);
-    event ProofOfBenevolence(uint256 tokenAmount);
 
 /* ~ CONSTANTS ~ */
     // PHI = 1.618033988749894848205
@@ -197,6 +197,8 @@ contract Miners is ReentrancyGuard {
             _promiseDays
         );
 
+        require(rewardShares > 0, "T");
+
         uint256 start = geniContract.getCurrentGeniusDay() + 1;
 
         Miner memory miner = Miner({
@@ -250,6 +252,8 @@ contract Miners is ReentrancyGuard {
             _promiseDays
         );
 
+        require(rewardShares > 0, "T");
+
         uint256 start = geniusDay + 1;
 
         Miner memory miner = Miner({
@@ -301,6 +305,8 @@ contract Miners is ReentrancyGuard {
         calendarContract.localSummarizeGeniusDay(0, owner);
 
         uint256 rewardShares = _calculateRewardShares(principal, promiseDays);
+
+        require(rewardShares > 0, "T");
 
         uint256 start = geniContract.getCurrentGeniusDay() + 1;
 
@@ -602,6 +608,6 @@ contract Miners is ReentrancyGuard {
         require(geniContract.balanceOf(msg.sender) >= tokenAmount, "b");
         geniContract.burn(msg.sender, tokenAmount);
         calendarContract.increaseBurnedSupply(tokenAmount);
-        emit ProofOfBenevolence(tokenAmount);
+        emit ProofOfBenevolence(msg.sender, tokenAmount);
     }
 }

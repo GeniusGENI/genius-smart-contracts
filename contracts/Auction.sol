@@ -98,22 +98,22 @@ contract GeniusAuctionHouse is ReentrancyGuard{
     }
 
     event Bid(
-        uint256 bidNum,
+        uint256 totalBids,
         address indexed bidder,
         address indexed prevBidder,
         uint256 amount
     );
 
     event AuctionStarted(
-        address owner,
+        address indexed owner,
         uint256 minerIndex
     );
     event AuctionCancelled(
-        address owner,
+        address indexed owner,
         uint256 minerIndex
     );
     event ClaimAuction(
-        address indexed claimant,
+        address indexed winner,
         address indexed prevOwner,
         uint256 winningBid
     );
@@ -329,7 +329,7 @@ contract GeniusAuctionHouse is ReentrancyGuard{
         external
         view
         returns (Auction[] memory)
-    {   
+    {
         uint len = _auctionUserStore[owner].length;
         require(len != 0, "q");
         Auction[] memory userAuctions = new Auction[](len);
@@ -340,7 +340,6 @@ contract GeniusAuctionHouse is ReentrancyGuard{
         return userAuctions;
     }
 
-    // TODO discuss: should we also remove from user's auctions, or have this be a separate function for gas savings?
     /**
      * @dev PUBLIC FACING, only callable by owner of auction or genius, cancels auction
      * @param owner owner of auction
@@ -351,9 +350,9 @@ contract GeniusAuctionHouse is ReentrancyGuard{
 
         uint256 auctionIndex;
 
-        for (uint256 i; i < _auctionPool.length; i++) {
-            if ( _auctionPool[i].minerIndex == minerIndex && _auctionPool[i].owner == owner) {
-                auctionIndex = i;
+        for(uint256 i; i < _auctionUserStore[owner].length; i++) {
+            if(_auctionPool[_auctionUserStore[owner][i]].minerIndex == minerIndex) {
+                auctionIndex = _auctionUserStore[owner][i];
             }
         }
 
