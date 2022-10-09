@@ -41,7 +41,6 @@ async function main() {
     signer: hexodusPrivateKey,
   });
   Hexodus = await Hexodus.deploy(Genius.address, Miners.address, Calendar.address);
-  
   await Genius.setStabilityPoolAddress(StabilityPool.address);
   await Genius.setAuctionContract(AuctionHouse.address);
   await Genius.setCalendarContract(Calendar.address);
