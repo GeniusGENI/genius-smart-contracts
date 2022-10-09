@@ -333,6 +333,7 @@ contract Miners is ReentrancyGuard {
             _geniPrincipal,
             _promiseDays
         );
+        // Hexodus miners will be pardoned for 0 rewardshare yielding miners
 
         uint256 start = geniContract.getCurrentGeniusDay() + 1;
 
