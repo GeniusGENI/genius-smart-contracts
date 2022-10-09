@@ -499,7 +499,6 @@ contract Miners is ReentrancyGuard {
             calendarContract.increaseBurnedSupply(balance);
         }
 
-
         uint256 length = _minerStore[msg.sender].length;
         Miner[] memory miners = new Miner[](length);
         for (uint256 i = 0; i < length; i++) {
