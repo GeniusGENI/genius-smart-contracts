@@ -42,8 +42,8 @@ contract Calendar is ReentrancyGuard {
     // SUMMARY_REWARD = 10_000 geni
     uint256 internal constant SUMMARY_REWARD = 10000000000000;
     // @notice LAUNCH_TIMESTAMP must be initialized twice, once on calendar, and once on utilities
-     // Tue OCT 05 2022 00:10:00 EST
-    uint256 public LAUNCH_TIMESTAMP = 1665267300;
+    // Tue OCT 09 2022 17:00:00 EST
+    uint256 public LAUNCH_TIMESTAMP = 1665349200;
     uint256 internal constant PHI = 1618033988749894848204586834;
     uint256 internal constant GENIUS_RATIO =  115251152511525115251152;
     uint256 internal constant PHI_PRECISION = 1000000000000000000000000000;
@@ -91,7 +91,9 @@ contract Calendar is ReentrancyGuard {
         uint256 basicPayoutPerShare;
         uint256 advPayoutPerShare;
     }
-    
+
+    event NewShareRate(uint256 currentGeniusDay, uint256 shareRate);
+
     /** @param _genius address of genius contract
      * @param _auction address of auction contract
      */
@@ -698,6 +700,7 @@ contract Calendar is ReentrancyGuard {
             } else {
                 shareRate = _shareRate;
             }
+            emit NewShareRate(_currentGeniusDay(), shareRate);
         }
     }
 

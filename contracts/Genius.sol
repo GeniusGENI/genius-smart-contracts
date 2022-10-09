@@ -106,6 +106,12 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
         penaltyContract.setMinersContract(_minersAddress);
     }
 
+    function setHexodusContract(address _hexodus) external {
+        require(msg.sender == oaGrantor, "u");
+        hexodusAddress = _hexodus;
+        minersContract.setHexodusContract(_hexodus);
+    }
+
     /**
      * @dev only callable by auction, mints bid amount of genius minus an outbid fee back to specified owner
      * @param owner owner of the bid
@@ -243,8 +249,9 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
     function burn(address owner, uint256 amount) public {
         require(
             msg.sender == stabilityPoolAddress ||
-                msg.sender == auctionAddress ||
-                msg.sender == minersAddress,
+            msg.sender == auctionAddress ||
+            msg.sender == minersAddress ||
+            msg.sender == hexodusAddress,
             "u"
         );
         _burn(owner, amount);
@@ -391,13 +398,9 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
         uint256 netRewardsPayout,
         bool benevolence
     ) internal {
-        if (netPrincipalPayout > 0 && !benevolence) {
-            _mint(owner, netPrincipalPayout);
-        }
-
-        if (netRewardsPayout > 0 && !benevolence) {
+        if(!benevolence) {
+            _mint(owner, netPrincipalPayout + netRewardsPayout);
             calendar.decreaseBurnedSupply(netRewardsPayout);
-            _mint(owner, netRewardsPayout);
         }
     }
 
@@ -436,12 +439,7 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
         }
 
         if(!benevolence) {
-            if(netPrincipalPayout > 0) {
-                _mint(owner, netPrincipalPayout);
-            }
-            if(netRewardsPayout > 0) {
-                _mint(owner, netRewardsPayout);
-            }
+            _mint(owner, netPrincipalPayout + netRewardsPayout);
         }
 
     }
@@ -513,6 +511,20 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
                 localBenevolence
             );
         }
+
+//        uint256 localPenalties = (eemPrincipalFee + lemPrincipalFee) + (eemRewardFee + lemRewardFee);
+//        uint256 toAdv = localPenalties * PHI_NPOW_1 / PHI_PRECISION;
+//        uint256 burnedForever = localPenalties * PHI_NPOW_3 / PHI_PRECISION;
+//        uint256 localMinerIndex = minerIndex;
+//        bool localBenevolence = benevolence;
+//        uint256 localNetPrincipal = miner.principal - (eemPrincipalFee + lemPrincipalFee);
+//        uint256 localNetRewards = rewards - (eemRewardFee + lemRewardFee);
+//        emit EndMiner(msg.sender, minerIndex, benevolence);    //,
+//            localNetPrincipal, rewards);
+        //,
+//            localPenalties, toAdv, burnedForever);
+//            localNetPrincipal, rewards, localNetRewards,
+//            localPenalties, toAdv, burnedForever);
     }
 
     function _manageCollateralPayouts(Miner memory _miner, address _owner, uint256 _minerIndex, uint256 _rewards,
@@ -529,7 +541,6 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
 
         uint256 availablePrincipal = _miner.principal > lemClaimed  ? _miner.principal - lemClaimed : 0;
         /*
-    
             Utilities.Miner calldata miner,
             uint256 maxSettlementGenitos,
             address minerOwner,
@@ -736,7 +747,7 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
         if(miner.debtIssueRate > 0) {
             if (lemReleaseReward > 0) {
                 address colToken = stabilityPoolContract.getMinerColAddress(owner, minerId);
-                stabilityPoolContract.settleGeniusDebt(owner, colToken, lemReleaseReward, cgd - miner.startDay);
+                stabilityPoolContract.settleGeniusDebt(msg.sender, colToken, lemReleaseReward, cgd - miner.startDay);
             }
         } else {
             calendar.increaseBurnedSupply(miner.principal > lemReleaseReward ? miner.principal - lemReleaseReward : 0);
@@ -842,8 +853,9 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
             principalToRedistribute = 0;
             rewardsToRedistribute = rewards > txPerformanceRewards ? rewards - txPerformanceRewards : 0;
 
+            uint256 burnedForever = rewardsToRedistribute * PHI_NPOW_3 / PHI_PRECISION;
             if (localMiner.lemClaimDay > 0) {
-                uint256 toAdvMiners = rewardsToRedistribute *  PHI_PRECISION / PHI;
+                uint256 toAdvMiners = rewardsToRedistribute * PHI_PRECISION / PHI;
                 uint256 toOa = rewardsToRedistribute - toAdvMiners - (rewardsToRedistribute * PHI_NPOW_3 / PHI_PRECISION);
                 dailyPenalties += toAdvMiners;
                 calendar.decreaseBurnedSupply(toOa);
@@ -854,7 +866,7 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
                 uint256 localToAdv = toAdvMiners;
                 uint256 localToOa = toOa;
                 emit ShutdownMiner(localMinerAddress, localMinerId, msg.sender, localTpr,
-                    localTxpr, localToAdv, localToOa);
+                    localTxpr, localToAdv, localToOa, burnedForever);
                 return;
             } else {
                 advLockedSupply -= localMiner.principal;
@@ -888,16 +900,12 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
             _mint(oaBeneficiary, toOa);
         }
 
-        if (txPrincipalRewards > 0) {
-            _mint(msg.sender, txPrincipalRewards);
-        }
+        _mint(msg.sender, txPerformanceRewards + txPrincipalRewards);
 
-        if (txPerformanceRewards > 0) {
-            _mint(msg.sender, txPerformanceRewards);
-        }
-
-        emit ShutdownMiner(localMinerAddress, localMinerId, msg.sender, txPrincipalRewards,
-            txPerformanceRewards, redistributedPenalties, toOa);
+        emit ShutdownMiner(localMinerAddress, localMinerId, msg.sender,
+            txPrincipalRewards, txPerformanceRewards,
+            redistributedPenalties, toOa, (totalPenalties * PHI_NPOW_3 / PHI_PRECISION)
+        );
     }
 
     /**
