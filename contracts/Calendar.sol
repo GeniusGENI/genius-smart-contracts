@@ -640,7 +640,11 @@ contract Calendar is ReentrancyGuard {
      */
     function decreaseBurnedSupply(uint256 _amount) external {
         require(msg.sender == geniusAddress || msg.sender == penaltyAddress, "u");
-        burnedSupply -= _amount;
+        if(_amount <= burnedSupply) {
+            burnedSupply -= _amount;
+        } else {
+            burnedSupply = 0;
+        }
     }
 
     /**
