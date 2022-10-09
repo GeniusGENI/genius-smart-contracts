@@ -60,6 +60,10 @@ contract StabilityPool is ReentrancyGuard {
     address public oaGrantor;
 
     /** CONSTANTS */
+    // 4.444 Billion GENI.  We do not add 1 Genito here because we will use
+    // the simple > operator instead of >=.
+    uint256 public constant MAX_GENITO_PRINCIPAL = 4444000000000000000;
+
     // PHI^1.275
     uint256 public constant PHI_POW_1_275 = 1846967448267348537935309369;
     uint256 public constant PHI_NPOW_3 = 236067977499789696409173668;
@@ -293,6 +297,14 @@ contract StabilityPool is ReentrancyGuard {
         if (totalIssuedGenitos + newIssuedGenitos > localMaxSystemDebt) {
             newIssuedGenitos = localMaxSystemDebt - totalIssuedGenitos;
         }
+
+        // be sure the new issued is not greater than the max.
+        // TODO: ALERT!!! we might "stack too deep" here!!  make sure this
+        // doesn't happen.
+        if (totalIssuedGenitos + newIssuedGenitos > MAX_GENITO_PRINCIPAL) {
+            newIssuedGenitos = MAX_GENITO_PRINCIPAL - totalIssuedGenitos;
+        }
+
         if (totalIssuedGenitos + newIssuedGenitos > MAX_ISSUED_GENITOS) {
             newIssuedGenitos = MAX_ISSUED_GENITOS - totalIssuedGenitos;
         }

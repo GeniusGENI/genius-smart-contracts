@@ -983,4 +983,5 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
         _mint(oaBeneficiary, oaReceivingAmount);
         calendar.decreaseBurnedSupply(oaReceivingAmount);
     }
+
 }
