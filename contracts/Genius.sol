@@ -601,9 +601,9 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
             // TODO: we must calculate how many summaries to do...
             // this version is TOO EXPENSIVE on gas, and it may not be sufficient.
             // TODO: yea, i think we gotta pass 0 here.
-            calendar.local10daySummary(1, msg.sender);
-            calendar.local100daySummary(1, msg.sender);
-            calendar.local1000daySummary(1, msg.sender);
+            calendar.local10daySummary(0, msg.sender);
+            calendar.local100daySummary(0, msg.sender);
+            calendar.local1000daySummary(0, msg.sender);
         }
 
         uint256 rewards = miner.rewardShares *
