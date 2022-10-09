@@ -496,9 +496,10 @@ contract StabilityPool is ReentrancyGuard {
                 address(0), settleRate, minerSettlementAmount, minerPrincipal);
         }
 
-        // great reset?
-        if (col.issuedGenitos == col.settledGenitos && col.settledGenitos == col.clearedGenitos) {
-            
+        // is this the great reset?
+        if (col.settledGenitos == col.clearedGenitos &&
+            col.issuedGenitos == col.settledGenitos)
+        {
             totalIssuedGenitos -= col.issuedGenitos;
             totalSettledGenitos -= col.settledGenitos;
             totalClearedGenitos -= col.clearedGenitos;
@@ -507,9 +508,13 @@ contract StabilityPool is ReentrancyGuard {
             col.clearedGenitos = 0;
             col.settledGenitos = 0;
 
-            // also reset globals?
-            if (totalIssuedGenitos == totalSettledGenitos &&
-                totalSettledGenitos == totalClearedGenitos)
+            // also reset Stability Pool global accounting.
+            // NOTE: (GAS OPTIMIZATION) start "AND" logic with the least-
+            // statistically likely scenario.  It will prevent useless
+            // logical operations :)
+            if (totalSettledGenitos == totalClearedGenitos &&
+                totalIssuedGenitos > 0 &&
+                totalIssuedGenitos == totalSettledGenitos)
             {
                 totalIssuedGenitos = 0;
                 totalSettledGenitos = 0;
