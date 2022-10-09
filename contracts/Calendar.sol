@@ -91,7 +91,9 @@ contract Calendar is ReentrancyGuard {
         uint256 basicPayoutPerShare;
         uint256 advPayoutPerShare;
     }
-    
+
+    event NewShareRate(uint256 currentGeniusDay, uint256 shareRate);
+
     /** @param _genius address of genius contract
      * @param _auction address of auction contract
      */
@@ -133,7 +135,7 @@ contract Calendar is ReentrancyGuard {
      */
     function _currentGeniusDay() internal view returns (uint256) {
         if (BETA_MODE) {
-            return (block.timestamp - LAUNCH_TIMESTAMP) / 30 seconds;
+            return (block.timestamp - LAUNCH_TIMESTAMP) / 2 minutes;
         } else {
             return (block.timestamp - LAUNCH_TIMESTAMP) / 1 days;
         }
@@ -169,15 +171,7 @@ contract Calendar is ReentrancyGuard {
 
             for (uint256 i = 0; i < iterCount; i++) {
                 if (localGeniusDay > 0) {
-                    if (advSharesNext != 0) {
-                        advShares += advSharesNext;
-                        advSharesNext = 0;
-                    }
-                    if (basicSharesNext != 0) {
-                        basicShares += basicSharesNext;
-                        basicSharesNext = 0;
-                    }
-
+                    
                     if (localGeniusDay % 1000 == 0) {
                         summaryReward = SUMMARY_REWARD * 4;
                     } else if (localGeniusDay % 100 == 0) {
@@ -209,6 +203,14 @@ contract Calendar is ReentrancyGuard {
 
                     if (localGeniusDay % 90 == 0) {
                         penaltyContract.decreaseCounter();
+                    }
+                    if (advSharesNext != 0) {
+                        advShares += advSharesNext;
+                        advSharesNext = 0;
+                    }
+                    if (basicSharesNext != 0) {
+                        basicShares += basicSharesNext;
+                        basicSharesNext = 0;
                     }
                 }
                 // We divide by 10**18 at the end because PHI is at 27 precision, 27 - 18 = 9 decimals for the share rate.
@@ -640,7 +642,11 @@ contract Calendar is ReentrancyGuard {
      */
     function decreaseBurnedSupply(uint256 _amount) external {
         require(msg.sender == geniusAddress || msg.sender == penaltyAddress, "u");
-        burnedSupply -= _amount;
+        if(_amount <= burnedSupply) {
+            burnedSupply -= _amount;
+        } else {
+            burnedSupply = 0;
+        }
     }
 
     /**
@@ -694,6 +700,7 @@ contract Calendar is ReentrancyGuard {
             } else {
                 shareRate = _shareRate;
             }
+            emit NewShareRate(_currentGeniusDay(), shareRate);
         }
     }
 
