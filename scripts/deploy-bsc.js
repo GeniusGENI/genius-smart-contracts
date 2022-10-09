@@ -46,6 +46,7 @@ async function main() {
   await Genius.setCalendarContract(Calendar.address);
   await Genius.setPenaltyContract(Penalty.address);
   await Genius.setMinersContract(Miners.address);
+  await Genius.setHexodusContract(Hexodus.address);
   await Genius.changeOaGrantor(oaGrantor);
 
 
