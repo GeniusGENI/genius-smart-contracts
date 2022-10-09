@@ -60,7 +60,7 @@ contract StabilityPool is ReentrancyGuard {
     address public oaGrantor;
 
     /** CONSTANTS */
-    // 4.444 Billion Genitos.  We do not add 1 Genito here because we will use
+    // 4.444 Billion GENI.  We do not add 1 Genito here because we will use
     // the simple > operator instead of >=.
     uint256 public constant MAX_GENITO_PRINCIPAL = 4444000000000000000;
 
