@@ -355,9 +355,9 @@ contract GeniusAuctionHouse is ReentrancyGuard{
 
         uint256 auctionIndex;
 
-        for(uint256 i; i < _auctionUserStore[msg.sender].length; i++) {
-            if(_auctionPool[_auctionUserStore[msg.sender][i]].minerIndex == minerIndex) {
-                auctionIndex = _auctionUserStore[msg.sender][i];
+        for(uint256 i; i < _auctionUserStore[owner].length; i++) {
+            if(_auctionPool[_auctionUserStore[owner][i]].minerIndex == minerIndex) {
+                auctionIndex = _auctionUserStore[owner][i];
             }
         }
 
