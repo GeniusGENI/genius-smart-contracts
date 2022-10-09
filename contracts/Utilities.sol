@@ -306,11 +306,6 @@ contract Utilities {
         uint256 minerIndex,
         uint256 executorReward
     );
-    event ShutdownExecutorReward(
-        uint256 minerReleased,
-        address indexed executorRewardAddress,
-        uint256 executorReward
-    );
 
     // TODO: excellent place to put principal payout, rewards payout,
     // penalties, miner weight... multiplier, newShareRate suggestion?

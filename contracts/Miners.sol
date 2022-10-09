@@ -386,7 +386,7 @@ contract Miners is ReentrancyGuard {
 
         hexodusContract.decHexodusReserve(_geniPrincipal);
         hexodusContract.setRequestMinted(msg.sender, requestIndex, _geniPrincipal);
-        emit MintHexodusMiner(msg.sender, _minerStore[msg.sender]);
+        emit MintHexodusMiner(msg.sender, miner);
     }
 
     /**

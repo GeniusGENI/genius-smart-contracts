@@ -834,7 +834,9 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
                 uint256 localToAdv = toAdvMiners;
                 uint256 localToOa = toOa;
                 emit ShutdownMiner(localMinerAddress, localMinerId, msg.sender, localTpr,
-                    localTxpr, localToAdv, localToOa);
+                    localTxpr, localToAdv, localToOa,
+                    (rewardsToRedistribute * PHI_NPOW_3 / PHI_PRECISION)
+                );
                 return;
             } else {
                 advLockedSupply -= localMiner.principal;
@@ -870,8 +872,10 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
 
         _mint(msg.sender, txPerformanceRewards + txPrincipalRewards);
 
-        emit ShutdownMiner(localMinerAddress, localMinerId, msg.sender, txPrincipalRewards,
-            txPerformanceRewards, redistributedPenalties, toOa);
+        emit ShutdownMiner(localMinerAddress, localMinerId, msg.sender,
+            txPrincipalRewards, txPerformanceRewards,
+            redistributedPenalties, toOa, (totalPenalties * PHI_NPOW_3 / PHI_PRECISION)
+        );
     }
 
     /**
