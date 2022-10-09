@@ -308,11 +308,21 @@ contract Utilities {
         address indexed executorRewardAddress,
         uint256 executorReward
     );
-    event EndMiner(address owner, uint256 minerIndex, bool benevolence);
+
+    // TODO: excellent place to put principal payout, rewards payout,
+    // penalties, miner weight... multiplier, newShareRate suggestion?
+    // TODO: have Calendar events for when the share rate actually updates.
+    // TODO: discuss having benevolence as indexed?
+    //
+    //
+    event EndMiner(address indexed owner, uint256 minerIndex, bool benevolence);
     event OwnershipTransfer(address prevOwner, address newOwner);
-    event ShutdownMiner(address minerAddress, uint256 minerIndex, 
-        address executorRewardAddress, uint256 executorReward, 
+
+    // TODO: can we add (or calculate) the amount that is burned indefinitely?
+    event ShutdownMiner(address indexed minerAddress, uint256 minerIndex,
+        address indexed executorRewardAddress, uint256 executorReward,
         uint256 performanceRewards, uint256 redistributedPenalties,
         uint256 toOa);
-    event MintSummaryReward(address recipient, uint256 amount);
+    // TODO: ok, maybe we don't need calendar summary rewards?
+    event MintSummaryReward(address indexed recipient, uint256 amount);
 }

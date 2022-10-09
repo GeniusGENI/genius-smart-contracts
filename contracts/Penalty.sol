@@ -59,6 +59,8 @@ contract PenaltyCounter is ReentrancyGuard {
     uint256 internal constant PENALTY_COUNTER_PRECISION = 1000000000000;
 
     event PenaltyCounterIncrease(uint256 counter);
+    event PenaltyCounterDecrease(uint256 counter);
+
     /**
      * @dev compare two numbers and return greater one.
      * @param a number a
@@ -113,6 +115,7 @@ contract PenaltyCounter is ReentrancyGuard {
     function decreaseCounter() public {
         require(msg.sender == calendarAddress, "u");
         counter = (counter * PHI_NPOW_1) / PHI_PRECISION;
+        emit PenaltyCounterDecrease(counter);
     }
 
     /**
