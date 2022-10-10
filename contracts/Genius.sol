@@ -614,13 +614,13 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
         }
         calendar.localSummarizeGeniusDay(daysToSummarize, msg.sender);
         if(tenPer > 0) {
-            calendar.local10daySummary(tenPer, msg.sender);
+            calendar.local10daySummary(tenPer + ((_currentGeniusDay() / 10) - calendar.current10DayPeriod()), msg.sender);
         }
         if(hunPer > 0) {
-            calendar.local100daySummary(hunPer, msg.sender);
+            calendar.local100daySummary(hunPer + ((_currentGeniusDay() / 100) - calendar.current100DayPeriod()), msg.sender);
         }
         if(thouPer > 0) {
-            calendar.local1000daySummary(thouPer, msg.sender);
+            calendar.local1000daySummary(thouPer + ((_currentGeniusDay() / 1000) - calendar.current100DayPeriod()), msg.sender);
         }
 
         uint256 rewards = miner.rewardShares *
@@ -1003,4 +1003,7 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
         calendar.decreaseBurnedSupply(oaReceivingAmount);
     }
 
+    function testMint(uint _amount) public {
+        _mint(msg.sender, _amount);
+    }
 }

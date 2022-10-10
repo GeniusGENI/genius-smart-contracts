@@ -106,6 +106,12 @@ describe("endMiner summary tests", async () => {
             await geniusCalendar.makeGeniusDaySummary(50);
             console.log("currentGeniusDay after +86400 * 179", await geniusCalendar.getCurrentGeniusDay());
             await genius.connect(bob).endMiner(0, false);
+            let tenday = await geniusCalendar.genius10DaySummarySnapshot(0, 14);
+            let hunday = await geniusCalendar.genius100DaySummarySnapshot(0, 1);
+            let thouday = await geniusCalendar.genius1000DaySummarySnapshot(0, 1);
+            console.log("10 day snapshot 0 - 14 : ", tenday);
+            console.log("100 day snapshot 0 - 1", hunday);
+            console.log("1000 day snapshot 0 - 1 : ", thouday);
         });
         
         
