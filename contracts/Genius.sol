@@ -614,6 +614,7 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
         }
         calendar.localSummarizeGeniusDay(daysToSummarize, msg.sender);
         if(tenPer > 0) {
+            // the ((_currentGeniusDay() / 10) - calendar.current10DayPeriod()) is to check if there are any unsummarized periods leading up to the period
             calendar.local10daySummary(tenPer + ((_currentGeniusDay() / 10) - calendar.current10DayPeriod()), msg.sender);
         }
         if(hunPer > 0) {
