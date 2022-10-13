@@ -310,7 +310,7 @@ contract Utilities {
     event EndMiner(address indexed owner, uint256 minerIndex, bool benevolence,
         uint256 principalPayout, uint256 totalMinerPps, uint256 totalMinerRewards,
         uint256 rewardsPayout,
-        uint256 totalPenalties, uint256 penaltyToMiners, uint256 burnedForever);
+        uint256 totalPenalties, uint256 penaltyToMiners);
 
     event OwnershipTransfer(address prevOwner, address newOwner);
 
