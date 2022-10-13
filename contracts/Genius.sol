@@ -829,10 +829,10 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
              */
             uint256 doubleCheck = stabilityPoolContract.clearGeniusDebt(localMiner, minerSettlementAmount, localMinerAddress, 
                 localMinerId, colAddr, _currentGeniusDay(), false);
-            uint256 principalSettled = _min(txPrincipalRewards, minerSettlementAmount);
+            uint256 principalSettled = _min(txPrincipalRewards, doubleCheck);
 
             txPerformanceRewards = maxTxRewards > principalSettled ? maxTxRewards - principalSettled : 0;
-            txPrincipalRewards = minerSettlementAmount - doubleCheck;
+            txPrincipalRewards = minerSettlementAmount > doubleCheck ? minerSettlementAmount - doubleCheck : 0;
             principalToRedistribute = 0;
             rewardsToRedistribute = rewards > txPerformanceRewards ? rewards - txPerformanceRewards : 0;
 
@@ -844,18 +844,25 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
                 calendar.decreaseBurnedSupply(toOa);
                 _mint(oaBeneficiary, toOa);
 
+                uint256 resurrection = toOa + txPrincipalRewards + txPerformanceRewards;
                 uint256 localTpr = txPrincipalRewards;
                 uint256 localTxpr = txPerformanceRewards;
                 uint256 localToAdv = toAdvMiners;
                 uint256 localToOa = toOa;
+                if (resurrection > 0 || toOa > 0) {
+                    _mint(msg.sender, localTxpr + localTpr);
+                }
                 emit ShutdownMiner(localMinerAddress, localMinerId, msg.sender, localTpr,
                     localTxpr, localToAdv, localToOa, burnedForever);
                 return;
             } else {
-                advLockedSupply -= localMiner.principal;
+                if(localMiner.policy) {
+                    advLockedSupply -= localMiner.principal;
+                } else {
+                    basicLockedSupply -= localMiner.principal;
+                }
             }
-
-        } else {
+        } else { // Debt Issue Rate == 0
             Miner memory localMiner = miner;
             txPerformanceRewards = maxTxRewards > netPrincipal ? maxTxRewards - netPrincipal : 0;
             principalToRedistribute = netPrincipal > txPrincipalRewards ? netPrincipal - txPrincipalRewards : 0;
@@ -863,7 +870,11 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
 
             if(localMiner.lemClaimDay == 0) {
                 calendar.increaseBurnedSupply(localMiner.principal);
-                advLockedSupply -= localMiner.principal;
+                if(localMiner.policy) {
+                    advLockedSupply -= localMiner.principal;
+                } else {
+                    basicLockedSupply -= localMiner.principal;
+                }
             }
         }
 
@@ -883,7 +894,9 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
             _mint(oaBeneficiary, toOa);
         }
 
-        _mint(msg.sender, txPerformanceRewards + txPrincipalRewards);
+        if (resurrection > 0 || toOa > 0) {
+            _mint(msg.sender, txPerformanceRewards + txPrincipalRewards);
+        }
 
         emit ShutdownMiner(localMinerAddress, localMinerId, msg.sender,
             txPrincipalRewards, txPerformanceRewards,
