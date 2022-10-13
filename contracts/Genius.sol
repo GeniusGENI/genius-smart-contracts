@@ -844,16 +844,16 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
                 calendar.decreaseBurnedSupply(toOa);
                 _mint(oaBeneficiary, toOa);
 
-                uint256 resurrection = toOa + txPrincipalRewards + txPerformanceRewards;
+                uint256 lMinerId = localMinerId;
                 uint256 localTpr = txPrincipalRewards;
                 uint256 localTxpr = txPerformanceRewards;
-                uint256 localToAdv = toAdvMiners;
-                uint256 localToOa = toOa;
+                uint256 resurrection = toOa + localTpr + localTxpr;
+                address lMinerAddr = localMinerAddress;
                 if (resurrection > 0 || toOa > 0) {
                     _mint(msg.sender, localTxpr + localTpr);
                 }
-                emit ShutdownMiner(localMinerAddress, localMinerId, msg.sender, localTpr,
-                    localTxpr, localToAdv, localToOa, burnedForever);
+                emit ShutdownMiner(lMinerAddr, lMinerId, msg.sender, localTpr,
+                    localTxpr, toAdvMiners, toOa, burnedForever);
                 return;
             } else {
                 if(localMiner.policy) {
