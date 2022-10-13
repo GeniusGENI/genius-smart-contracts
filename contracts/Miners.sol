@@ -68,6 +68,10 @@ interface IHexodus {
     function decHexodusReserve(uint256 amount) external;
 }
 
+interface IPromiseDaysNFT {
+    function mint(address recipient) external;
+}
+
 contract Miners is ReentrancyGuard {
     // could emit a lot more here, depends on what the people want.
     event NewGeniusMiner(address indexed owner, Miner miner);
@@ -134,6 +138,7 @@ contract Miners is ReentrancyGuard {
     address public stabilityPoolAddress;
     IStabilityPool public stabilityPoolContract;
     IHexodus public hexodusContract;
+    IPromiseDaysNFT public promiseDaysNFTContract;
     IERC20 legacyGeni;
 
     mapping(address => Miner[]) _minerStore;
@@ -172,6 +177,11 @@ contract Miners is ReentrancyGuard {
     function setHexodusContract(address _hexodus) external {
         require(msg.sender == geniAddress, "u");
         hexodusContract = IHexodus(_hexodus);
+    }
+
+    function setPromiseDaysNFTContract(address _promiseDaysNFT) external {
+        require(msg.sender == geniAddress, 'u');
+        promiseDaysNFTContract = IPromiseDaysNFT(_promiseDaysNFT);
     }
 
     /**
@@ -227,6 +237,9 @@ contract Miners is ReentrancyGuard {
         }
         penaltyContract.incMinerPopulation(_geniPrincipal);
         geniContract.burn(msg.sender, _geniPrincipal);
+        if (_promiseDays >= 4444) {
+            promiseDaysNFTContract.mint(msg.sender);
+        }
         emit NewGeniusMiner(msg.sender, miner);
     }
 
@@ -277,6 +290,9 @@ contract Miners is ReentrancyGuard {
         penaltyContract.incMinerPopulation(geniusTotal);
 
         legacyGeni.transferFrom(msg.sender, address(0), _legacyGeni);
+        if (_promiseDays >= 4444) {
+            promiseDaysNFTContract.mint(msg.sender);
+        }
         emit MintGeniusMiner(msg.sender, miner);
     }
 
@@ -329,7 +345,9 @@ contract Miners is ReentrancyGuard {
         calendarContract.incAdvSharesNext(rewardShares);
         geniContract.incAdvLockedSupply(principal);
         penaltyContract.incMinerPopulation(principal);
-
+        if (_promiseDays >= 4444) {
+            promiseDaysNFTContract.mint(msg.sender);
+        }
         emit MintDebtMiner(owner, miner);
     }
 
@@ -386,6 +404,9 @@ contract Miners is ReentrancyGuard {
 
         hexodusContract.decHexodusReserve(_geniPrincipal);
         hexodusContract.setRequestMinted(msg.sender, requestIndex, _geniPrincipal);
+        if (_promiseDays >= 4444) {
+            promiseDaysNFTContract.mint(msg.sender);
+        }
         emit MintHexodusMiner(msg.sender, miner);
     }
 

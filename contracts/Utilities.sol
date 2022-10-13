@@ -163,6 +163,7 @@ interface IMiners {
     function setMinerStoreLemClaimDay(address owner, uint256 minerIndex, uint256 lemClaimDay) external;
     function addMiner(address newOwner, Utilities.Miner calldata miner) external;
     function setHexodusContract(address _hexodus) external;
+    function setPromiseDaysNFTContract(address _promiseDaysNFT) external;
 }
 
 contract Utilities {

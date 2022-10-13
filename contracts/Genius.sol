@@ -95,7 +95,7 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
     /**
      * @dev only callable by oaGrantor, sets miners address and calls setters on auction, calendar and stability pool (only callable once)
      */
-    function setMinersContract(address _minersAddress) external {
+    function setMinersContract(address _minersAddress, address _promiseDaysNFTAddress) external {
         require(msg.sender == oaGrantor, "u");
         require(minersAddress == address(0), "u");
         minersAddress = _minersAddress;
@@ -104,6 +104,7 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
         calendar.setMinersContract(_minersAddress);
         stabilityPoolContract.setMinersContract(_minersAddress);
         penaltyContract.setMinersContract(_minersAddress);
+        minersContract.setPromiseDaysNFTContract(_promiseDaysNFTAddress);
     }
 
     function setHexodusContract(address _hexodus) external {
