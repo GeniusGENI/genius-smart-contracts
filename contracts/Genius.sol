@@ -458,6 +458,11 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
                 : (miner.startDay + miner.promiseDays)
             ) - miner.startDay;
 
+        address localOwner = owner;
+        uint256 localMinerIndex = minerIndex;
+        uint256 localRewards = rewards;
+        bool localBenevolence = benevolence;
+
         // EM_03
         (
             uint256 eemRewardFee,
@@ -466,14 +471,15 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
             uint256 lemRewardFee,
             uint256 lemPrincipalFee,
             uint256 lemPenalty
-        ) = penaltyContract.endMinerPenalties(miner, servedDays, currentGeniusDay, rewards);
-
+        ) = penaltyContract.endMinerPenalties(miner, servedDays, currentGeniusDay, localRewards);
         // EM_04
         if (servedDays < miner.promiseDays) {
-            (totalPenalties, penaltyToMiners) = _redistribution(miner, rewards, eemPrincipalFee, eemRewardFee);
+            (uint256 totalPenalties1, 
+            uint256 penaltyToMiners1) = _redistribution(miner, localRewards, eemPrincipalFee, eemRewardFee);
         } else {
             if (currentGeniusDay > miner.startDay + miner.promiseDays + 7) {
-                (totalPenalties, penaltyToMiners) = _redistribution(miner, rewards, lemPrincipalFee, lemRewardFee);
+                (uint256 totalPenalties1, 
+                uint256 penaltyToMiners1) = _redistribution(miner, localRewards, lemPrincipalFee, lemRewardFee);
             }
         }
 
@@ -483,34 +489,31 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
             currentGeniusDay,
             eemPenalty,
             lemPenalty,
-            rewards
+            localRewards
         );
-
+        
         if (miner.debtIssueRate > 0) {
             // EM_06B Manage Collateral Payouts
-            address localOwner = owner;
-            bool localBenevolence = benevolence;
-            uint256 localMinerIndex = minerIndex;
-            uint256 localRewards = rewards;
-            (netPrincipalPayout, netRewardsPayout) = _manageCollateralPayouts(miner, localOwner, localMinerIndex, localRewards,
+            (uint256 netPrincipalPayout1, uint256 netRewardsPayout1) = _manageCollateralPayouts(miner, localOwner, localMinerIndex, localRewards,
                 lemPrincipalFee, lemRewardFee, localBenevolence);
         } else {
             // EM_06A Manage Payouts
             // uint256 principalPenalties = _max(eemPrincipalFee, lemPrincipalFee + lemClaimed);
-            address localOwner = owner;
-            uint256 localRewards = rewards;
-            bool localBenevolence = benevolence;
+            // address localOwner = owner;
             Miner memory localMiner = miner;
-
-            (netPrincipalPayout, netRewardsPayout) = _manageMinerPayouts(
+            uint256 localRewards2 = localRewards;
+            bool localBenevolence2 = localBenevolence;
+            address localOwner2 = localOwner;
+            uint256 localEEMRewardFee2 = eemRewardFee;
+            (uint256 netPrincipalPayout1, uint256 netRewardsPayout1) = _manageMinerPayouts(
                 localMiner,
-                localOwner,
+                localOwner2,
                 eemPrincipalFee,
                 lemPrincipalFee,
-                eemRewardFee,
+                localEEMRewardFee2,
                 lemRewardFee,
-                localRewards,
-                localBenevolence
+                localRewards2,
+                localBenevolence2
             );
         }
 
@@ -552,9 +555,11 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
             uint256 currentGeniusDay,
             bool benevolent
         */
-
-        uint256 minerSettlementAmount = stabilityPoolContract.clearGeniusDebt(_miner, availablePrincipal, owner,
-            _minerIndex, owner, currentGeniusDay, _benevolence);
+        Miner memory localMiner = _miner;
+        uint256 localMinerIndex = _minerIndex;
+        bool localBenevolence = _benevolence;
+        uint256 minerSettlementAmount = stabilityPoolContract.clearGeniusDebt(localMiner, availablePrincipal, owner,
+            localMinerIndex, owner, currentGeniusDay, localBenevolence);
         netPrincipalPayout = availablePrincipal > minerSettlementAmount ? availablePrincipal - minerSettlementAmount : 0;
         netRewardsPayout = _rewards - _rewardPenalties;
         _manageCollateralMinerPayouts(owner, netPrincipalPayout, netRewardsPayout, _benevolence);
