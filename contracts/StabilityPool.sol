@@ -358,13 +358,13 @@ contract StabilityPool is ReentrancyGuard {
     /**
      * @dev settle genius debt for the specified collateral
      * TODO:
-     * @param owner  ?????????????
+     * @param beneficiary the beneficiary of the principal
      * @param colToken the collateral to settle debt for
      * @param settleAmount the amount of genius debt to settle
      * @param settleFeeDays the amoutn of settlement fee days
      * @return minerSettlementAmount the total amount settled
      */
-    function settleGeniusDebt(address owner, address colToken, uint256 settleAmount, uint256 settleFeeDays)
+    function settleGeniusDebt(address beneficiary, address colToken, uint256 settleAmount, uint256 settleFeeDays)
         external nonReentrant returns (uint256 minerSettlementAmount)
     {
         // TODO: VERY IMPORTANT!!!
@@ -401,7 +401,7 @@ contract StabilityPool is ReentrancyGuard {
 
         // TODO: HOLD ON!!  we have to be VERY clear who the "owner" is.
         // the transfer should come from msg.sender's account, right?
-        IERC20(colToken).safeTransfer(owner, colTransferAmount);
+        IERC20(colToken).safeTransfer(beneficiary, colTransferAmount);
 
         emit DebtSettled(colToken, colTransferAmount, msg.sender, minerSettlementAmount);
         return minerSettlementAmount;
