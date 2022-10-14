@@ -345,7 +345,7 @@ contract Miners is ReentrancyGuard {
         calendarContract.incAdvSharesNext(rewardShares);
         geniContract.incAdvLockedSupply(principal);
         penaltyContract.incMinerPopulation(principal);
-        if (_promiseDays >= 4444) {
+        if (promiseDays >= 4444) {
             promiseDaysNFTContract.mint(msg.sender);
         }
         emit MintDebtMiner(owner, miner);
