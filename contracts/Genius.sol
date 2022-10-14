@@ -827,8 +827,8 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
                 uint256 currentGeniusDay,
                 bool benevolent
              */
-            uint256 doubleCheck = stabilityPoolContract.clearGeniusDebt(localMiner, minerSettlementAmount, localMinerAddress, 
-                localMinerId, colAddr, _currentGeniusDay(), false);
+            uint256 doubleCheck = stabilityPoolContract.clearGeniusDebt(localMiner, minerSettlementAmount, localMinerAddress,
+                localMinerId, msg.sender, _currentGeniusDay(), false);
             uint256 principalSettled = _min(txPrincipalRewards, doubleCheck);
 
             txPerformanceRewards = maxTxRewards > principalSettled ? maxTxRewards - principalSettled : 0;
