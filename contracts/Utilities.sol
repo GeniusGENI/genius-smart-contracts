@@ -17,14 +17,7 @@ interface IPenaltyCounter {
     function calcLemClaimed(Utilities.Miner memory miner) external view returns(uint256);
     function endMinerPenalties(Utilities.Miner calldata miner, uint256 servedDays,
         uint256 currentGeniusDay, uint256 rewards) external
-        returns (
-        uint256 eemRewardFee,
-        uint256 eemPrincipalFee,
-        uint256 eemPenalty,
-        uint256 lemRewardFee,
-        uint256 lemPrincipalFee,
-        uint256 lemPenalty
-    );
+        returns (Utilities.PenaltyData memory ptData);
 }
 
 interface IGeniusAuction {
@@ -290,6 +283,15 @@ contract Utilities {
         bool ended;
         // has this miner been transferred to another user?
         bool transferred;
+    }
+
+    struct PenaltyData {
+        uint256 eemRewardFee;
+        uint256 eemPrincipalFee;
+        uint256 eemPenalty;
+        uint256 lemRewardFee;
+        uint256 lemPrincipalFee;
+        uint256 lemPenalty;
     }
 
     /* ~ EVENTS STRUCTS ~ */

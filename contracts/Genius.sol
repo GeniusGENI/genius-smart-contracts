@@ -448,8 +448,10 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
      * @dev extended logic for endMiner() function
      */
     function _endMinerDeep(address owner, uint256 minerIndex, uint256 rewards, bool benevolence) internal
-        returns (uint256 netPrincipalPayout, uint256 netRewardsPayout, 
-            uint256 totalPenalties, uint256 penaltyToMiners){
+        returns (
+            uint256 netPrincipalPayout, uint256 netRewardsPayout, 
+            uint256 totalPenalties, uint256 penaltyToMiners
+        ) {
         Miner memory miner = minersContract.minerStore(owner, minerIndex);
         uint256 currentGeniusDay = _currentGeniusDay();
         uint256 servedDays = (
@@ -458,28 +460,14 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
                 : (miner.startDay + miner.promiseDays)
             ) - miner.startDay;
 
-        address localOwner = owner;
-        uint256 localMinerIndex = minerIndex;
-        uint256 localRewards = rewards;
-        bool localBenevolence = benevolence;
-
         // EM_03
-        (
-            uint256 eemRewardFee,
-            uint256 eemPrincipalFee,
-            uint256 eemPenalty,
-            uint256 lemRewardFee,
-            uint256 lemPrincipalFee,
-            uint256 lemPenalty
-        ) = penaltyContract.endMinerPenalties(miner, servedDays, currentGeniusDay, localRewards);
+        PenaltyData memory ptData = penaltyContract.endMinerPenalties(miner, servedDays, currentGeniusDay, rewards);
         // EM_04
         if (servedDays < miner.promiseDays) {
-            (uint256 totalPenalties1, 
-            uint256 penaltyToMiners1) = _redistribution(miner, localRewards, eemPrincipalFee, eemRewardFee);
+            (totalPenalties, penaltyToMiners) = _redistribution(miner, rewards, ptData.eemPrincipalFee, ptData.eemRewardFee);
         } else {
             if (currentGeniusDay > miner.startDay + miner.promiseDays + 7) {
-                (uint256 totalPenalties1, 
-                uint256 penaltyToMiners1) = _redistribution(miner, localRewards, lemPrincipalFee, lemRewardFee);
+                (totalPenalties, penaltyToMiners) = _redistribution(miner, rewards, ptData.lemPrincipalFee, ptData.lemRewardFee);
             }
         }
 
@@ -487,49 +475,32 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
         _manageSystemShares(
             miner,
             currentGeniusDay,
-            eemPenalty,
-            lemPenalty,
-            localRewards
+            ptData.eemPenalty,
+            ptData.lemPenalty,
+            rewards
         );
         
         if (miner.debtIssueRate > 0) {
             // EM_06B Manage Collateral Payouts
-            (uint256 netPrincipalPayout1, uint256 netRewardsPayout1) = _manageCollateralPayouts(miner, localOwner, localMinerIndex, localRewards,
-                lemPrincipalFee, lemRewardFee, localBenevolence);
+            (netPrincipalPayout, netRewardsPayout) = _manageCollateralPayouts(miner, owner, minerIndex, rewards,
+                ptData.lemPrincipalFee, ptData.lemRewardFee, benevolence);
         } else {
             // EM_06A Manage Payouts
             // uint256 principalPenalties = _max(eemPrincipalFee, lemPrincipalFee + lemClaimed);
             // address localOwner = owner;
-            Miner memory localMiner = miner;
-            uint256 localRewards2 = localRewards;
-            bool localBenevolence2 = localBenevolence;
-            address localOwner2 = localOwner;
-            uint256 localEEMRewardFee2 = eemRewardFee;
-            (uint256 netPrincipalPayout1, uint256 netRewardsPayout1) = _manageMinerPayouts(
-                localMiner,
-                localOwner2,
-                eemPrincipalFee,
-                lemPrincipalFee,
-                localEEMRewardFee2,
-                lemRewardFee,
-                localRewards2,
-                localBenevolence2
+            uint256 rewards = rewards;
+            bool benevolence = benevolence;
+            (netPrincipalPayout, netRewardsPayout) = _manageMinerPayouts(
+                miner,
+                owner,
+                ptData.eemPrincipalFee,
+                ptData.lemPrincipalFee,
+                ptData.eemRewardFee,
+                ptData.lemRewardFee,
+                rewards,
+                benevolence
             );
         }
-
-//        uint256 localPenalties = (eemPrincipalFee + lemPrincipalFee) + (eemRewardFee + lemRewardFee);
-//        uint256 toAdv = localPenalties * PHI_NPOW_1 / PHI_PRECISION;
-//        uint256 burnedForever = localPenalties * PHI_NPOW_3 / PHI_PRECISION;
-//        uint256 localMinerIndex = minerIndex;
-//        bool localBenevolence = benevolence;
-//        uint256 localNetPrincipal = miner.principal - (eemPrincipalFee + lemPrincipalFee);
-//        uint256 localNetRewards = rewards - (eemRewardFee + lemRewardFee);
-//        emit EndMiner(msg.sender, minerIndex, benevolence);    //,
-//            localNetPrincipal, rewards);
-        //,
-//            localPenalties, toAdv, burnedForever);
-//            localNetPrincipal, rewards, localNetRewards,
-//            localPenalties, toAdv, burnedForever);
     }
 
     function _manageCollateralPayouts(Miner memory _miner, address _owner, uint256 _minerIndex, uint256 _rewards,
