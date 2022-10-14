@@ -211,7 +211,7 @@ contract Utilities {
     // Tue OCT 05 2022 00:10:00 EST
 
     // @notice LAUNCH_TIMESTAMP must be initialized twice, once on calendar, and once on utilities
-    uint256 public LAUNCH_TIMESTAMP = 1664947500;
+    uint256 public LAUNCH_TIMESTAMP = 1665627709;
 
     // 10 ** 18
     uint256 internal constant SHARE_PRECISION = 1000000000000000000;
@@ -234,7 +234,7 @@ contract Utilities {
     // TODO DELETE FOR DEPLOYMENT
     // This will signal that we are in a special "BETA" mode.
     // @notice this needs to be defined twice, once on utilities and once on calendar
-    bool BETA_MODE = true;
+    bool BETA_MODE = false;
 
     /* ~ Variables ~ */
     //this is the mapping to store miner principals order of magnitudes and their population

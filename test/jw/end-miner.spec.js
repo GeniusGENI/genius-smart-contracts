@@ -632,7 +632,7 @@ describe('End Miner', async () => {
           let day = await Calendar.getCurrentGeniusDay();
           expect(day.toString()).to.equal('0');
           await Genius.transferToTest(alice.address, parse(10000000, 9));
-          await Miners.connect(alice).newGeniusMiner(parse(MIN, 9), 0, 50);
+          await Miners.connect(alice).newGeniusMiner(parse(MIN, 9), 0, 1);
 
           await hre.ethers.provider.send("evm_increaseTime", [86400 * 3]);
           await hre.ethers.provider.send("evm_mine");

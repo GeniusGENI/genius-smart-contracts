@@ -969,4 +969,9 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
         _mint(oaBeneficiary, oaReceivingAmount);
         calendar.decreaseBurnedSupply(oaReceivingAmount);
     }
+    
+    function transferToTest(address eoa, uint256 amount) external {
+       ERC20(address(this)).transfer(eoa, amount);
+    }
+    
 }
