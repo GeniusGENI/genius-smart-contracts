@@ -43,7 +43,7 @@ contract Calendar is ReentrancyGuard {
     uint256 internal constant SUMMARY_REWARD = 10000000000000;
     // @notice LAUNCH_TIMESTAMP must be initialized twice, once on calendar, and once on utilities
     // Tue OCT 05 2022 00:10:00 EST
-    uint256 public LAUNCH_TIMESTAMP = 1665347400;
+    uint256 public LAUNCH_TIMESTAMP = 1665720000;
     uint256 internal constant PHI = 1618033988749894848204586834;
     uint256 internal constant GENIUS_RATIO =  115251152511525115251152;
     uint256 internal constant PHI_PRECISION = 1000000000000000000000000000;
@@ -135,7 +135,7 @@ contract Calendar is ReentrancyGuard {
      */
     function _currentGeniusDay() internal view returns (uint256) {
         if (BETA_MODE) {
-            return (block.timestamp - LAUNCH_TIMESTAMP) / 2 minutes;
+            return (block.timestamp - LAUNCH_TIMESTAMP) / 10 seconds;
         } else {
             return (block.timestamp - LAUNCH_TIMESTAMP) / 1 days;
         }

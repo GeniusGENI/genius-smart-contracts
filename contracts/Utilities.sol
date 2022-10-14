@@ -212,7 +212,7 @@ contract Utilities {
     // Tue OCT 09 2022 17:00:00 EST
 
     // @notice LAUNCH_TIMESTAMP must be initialized twice, once on calendar, and once on utilities
-    uint256 public LAUNCH_TIMESTAMP = 1665347400;
+    uint256 public LAUNCH_TIMESTAMP = 1665720000;
 
     // 10 ** 18
     uint256 internal constant SHARE_PRECISION = 1000000000000000000;
