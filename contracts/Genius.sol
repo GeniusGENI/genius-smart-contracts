@@ -847,20 +847,14 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
                 uint256 lMinerId = localMinerId;
                 uint256 localTpr = txPrincipalRewards;
                 uint256 localTxpr = txPerformanceRewards;
-                uint256 resurrection = toOa + localTpr + localTxpr;
-                address lMinerAddr = localMinerAddress;
-                if (resurrection > 0 || toOa > 0) {
+                if (localTxpr + localTpr > 0) {
                     _mint(msg.sender, localTxpr + localTpr);
                 }
-                emit ShutdownMiner(lMinerAddr, lMinerId, msg.sender, localTpr,
+                emit ShutdownMiner(localMinerAddress, lMinerId, msg.sender, localTpr,
                     localTxpr, toAdvMiners, toOa, burnedForever);
                 return;
             } else {
-                if(localMiner.policy) {
-                    advLockedSupply -= localMiner.principal;
-                } else {
-                    basicLockedSupply -= localMiner.principal;
-                }
+                advLockedSupply -= localMiner.principal;
             }
         } else { // Debt Issue Rate == 0
             Miner memory localMiner = miner;
@@ -894,7 +888,7 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
             _mint(oaBeneficiary, toOa);
         }
 
-        if (resurrection > 0 || toOa > 0) {
+        if (txPerformanceRewards + txPrincipalRewards > 0) {
             _mint(msg.sender, txPerformanceRewards + txPrincipalRewards);
         }
 
