@@ -636,8 +636,9 @@ describe('End Miner', async () => {
 
           await hre.ethers.provider.send("evm_increaseTime", [86400 * 3]);
           await hre.ethers.provider.send("evm_mine");
-          await Genius.connect(alice).releaseShares(alice.address, 0);
           await Calendar.makeGeniusDaySummary(3);
+          await Genius.connect(alice).releaseShares(alice.address, 0);
+          // await Calendar.makeGeniusDaySummary(3);
           day = await Calendar.getCurrentGeniusDay();
           expect(day.toString()).to.equal('3');
 
@@ -798,7 +799,7 @@ describe('End Miner', async () => {
       describe('Minimum', async () => {
         it('The length of the miner is the minimum number of promise days (1 or 90)', async () => {
           await Genius.transferToTest(alice.address, parse(10000000, 9));
-          await Miners.connect(alice).newGeniusMiner(parse(MIN, 9), 1, 50);
+          await Miners.connect(alice).newGeniusMiner(parse(MIN, 9), 1, 90);
           await expect(Genius.connect(alice).endMiner(0, false)).to.be.revertedWith('D');
         });
 
@@ -837,7 +838,7 @@ describe('End Miner', async () => {
       describe('Maximum', async () => {
         it('The length of the miner is the minimum number of promise days (1 or 90)', async () => {
           await Genius.transferToTest(alice.address, parse(10000000, 9));
-          await Miners.connect(alice).newGeniusMiner(MAX, 1, 50);
+          await Miners.connect(alice).newGeniusMiner(MAX, 1, 90);
           await expect(Genius.connect(alice).endMiner(0, false)).to.be.revertedWith('D');
         });
 
@@ -868,7 +869,7 @@ describe('End Miner', async () => {
           let day = await Calendar.getCurrentGeniusDay();
           expect(day.toString()).to.equal('0');
           await Genius.transferToTest(alice.address, parse(10000000, 9));
-          await Miners.connect(alice).newGeniusMiner(parse(MIN, 9), 1, 50);
+          await Miners.connect(alice).newGeniusMiner(parse(MIN, 9), 1, 90);
           await hre.ethers.provider.send("evm_increaseTime", [86400 * 51]);
           await hre.ethers.provider.send("evm_mine");
           await Calendar.makeGeniusDaySummary(51);
@@ -916,7 +917,7 @@ describe('End Miner', async () => {
           let day = await Calendar.getCurrentGeniusDay();
           expect(day.toString()).to.equal('0');
           await Genius.transferToTest(alice.address, parse(10000000, 9));
-          await Miners.connect(alice).newGeniusMiner(MAX, 1, 50);
+          await Miners.connect(alice).newGeniusMiner(MAX, 1, 90);
           await hre.ethers.provider.send("evm_increaseTime", [86400 * 51]);
           await hre.ethers.provider.send("evm_mine");
           await Calendar.makeGeniusDaySummary(51);
@@ -967,7 +968,7 @@ describe('End Miner', async () => {
           let day = await Calendar.getCurrentGeniusDay();
           expect(day.toString()).to.equal('0');
           await Genius.transferToTest(alice.address, parse(10000, 9));
-          await Miners.connect(alice).newGeniusMiner(parse(MIN, 9), 1, 50);
+          await Miners.connect(alice).newGeniusMiner(parse(MIN, 9), 1, 90);
           await hre.ethers.provider.send("evm_increaseTime", [86400 * 51]);
           await hre.ethers.provider.send("evm_mine");
           await Calendar.makeGeniusDaySummary(51);
@@ -1018,7 +1019,7 @@ describe('End Miner', async () => {
           let day = await Calendar.getCurrentGeniusDay();
           expect(day.toString()).to.equal('0');
           await Genius.transferToTest(alice.address, parse(10000000, 9));
-          await Miners.connect(alice).newGeniusMiner(MAX, 1, 50);
+          await Miners.connect(alice).newGeniusMiner(MAX, 1, 90);
           await hre.ethers.provider.send("evm_increaseTime", [86400 * 51]);
           await hre.ethers.provider.send("evm_mine");
           await Calendar.makeGeniusDaySummary(51);
@@ -1070,7 +1071,7 @@ describe('End Miner', async () => {
           let day = await Calendar.getCurrentGeniusDay();
           expect(day.toString()).to.equal('0');
           await Genius.transferToTest(alice.address, parse(10000000, 9));
-          await Miners.connect(alice).newGeniusMiner(parse(MIN, 9), 1, 50);
+          await Miners.connect(alice).newGeniusMiner(parse(MIN, 9), 1, 90);
 
           await hre.ethers.provider.send("evm_increaseTime", [86400 * 51]);
           await hre.ethers.provider.send("evm_mine");
@@ -1148,7 +1149,7 @@ describe('End Miner', async () => {
           let day = await Calendar.getCurrentGeniusDay();
           expect(day.toString()).to.equal('0');
           await Genius.transferToTest(alice.address, parse(10000000, 9));
-          await Miners.connect(alice).newGeniusMiner(MAX, 1, 50);
+          await Miners.connect(alice).newGeniusMiner(MAX, 1, 90);
 
           await hre.ethers.provider.send("evm_increaseTime", [86400 * 51]);
           await hre.ethers.provider.send("evm_mine");
@@ -1227,7 +1228,7 @@ describe('End Miner', async () => {
           let day = await Calendar.getCurrentGeniusDay();
           expect(day.toString()).to.equal('0');
           await Genius.transferToTest(alice.address, parse(10000000, 9));
-          await Miners.connect(alice).newGeniusMiner(parse(MIN, 9), 1, 50);
+          await Miners.connect(alice).newGeniusMiner(parse(MIN, 9), 1, 90);
 
           await hre.ethers.provider.send("evm_increaseTime", [86400 * 100]);
           await hre.ethers.provider.send("evm_mine");
@@ -1287,7 +1288,7 @@ describe('End Miner', async () => {
           let day = await Calendar.getCurrentGeniusDay();
           expect(day.toString()).to.equal('0');
           await Genius.transferToTest(alice.address, parse(10000000, 9));
-          await Miners.connect(alice).newGeniusMiner(MAX, 1, 50);
+          await Miners.connect(alice).newGeniusMiner(MAX, 1, 90);
 
           await hre.ethers.provider.send("evm_increaseTime", [86400 * 100]);
           await hre.ethers.provider.send("evm_mine");
@@ -1348,7 +1349,7 @@ describe('End Miner', async () => {
           let day = await Calendar.getCurrentGeniusDay();
           expect(day.toString()).to.equal('0');
           await Genius.transferToTest(alice.address, parse(10000000, 9));
-          await Miners.connect(alice).newGeniusMiner(parse(MIN, 9), 1, 50);
+          await Miners.connect(alice).newGeniusMiner(parse(MIN, 9), 1, 90);
 
           await hre.ethers.provider.send("evm_increaseTime", [86400 * 3]);
           await hre.ethers.provider.send("evm_mine");
@@ -1426,7 +1427,7 @@ describe('End Miner', async () => {
           let day = await Calendar.getCurrentGeniusDay();
           expect(day.toString()).to.equal('0');
           await Genius.transferToTest(alice.address, parse(10000000, 9));
-          await Miners.connect(alice).newGeniusMiner(MAX, 1, 50);
+          await Miners.connect(alice).newGeniusMiner(MAX, 1, 90);
 
           await hre.ethers.provider.send("evm_increaseTime", [86400 * 51]);
           await hre.ethers.provider.send("evm_mine");
@@ -2118,7 +2119,7 @@ describe('End Miner', async () => {
           let day = await Calendar.getCurrentGeniusDay();
           expect(day.toString()).to.equal('0');
           await Genius.transferToTest(alice.address, parse(10000000, 9));
-          await Miners.connect(alice).newGeniusMiner(parse(MIN, 9), 0, 50);
+          await Miners.connect(alice).newGeniusMiner(parse(MIN, 9), 0, 1);
 
           await hre.ethers.provider.send("evm_increaseTime", [86400 * 3]);
           await hre.ethers.provider.send("evm_mine");
