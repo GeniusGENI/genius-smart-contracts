@@ -60,6 +60,10 @@ contract StabilityPool is ReentrancyGuard {
     address public oaGrantor;
 
     /** CONSTANTS */
+    // 4.444 Billion GENI.  We do not add 1 Genito here because we will use
+    // the simple > operator instead of >=.
+    uint256 public constant MAX_GENITO_PRINCIPAL = 4444000000000000000;
+
     // PHI^1.275
     uint256 public constant PHI_POW_1_275 = 1846967448267348537935309369;
     uint256 public constant PHI_NPOW_3 = 236067977499789696409173668;
@@ -127,8 +131,15 @@ contract StabilityPool is ReentrancyGuard {
         uint256 latestIssueBidRate;
     }
 
-    event DebtSettled(address executor, uint256 amount);
-    event DebtCleared(address beneficiary, uint256 settleRate, uint256 colTransferAmount, uint256 remainsInPool);
+    // TODO: consider renaming "executor" to "beneficiary".
+    // TODO: also consider doing this in the settleGeniusDebt function.
+    event DebtSettled(address indexed collateralToken, uint256 colAmount,
+        address indexed executor, uint256 genitoAmount);
+    event DebtCleared(address indexed collateralToken, uint256 colAmount, uint256 colRemainsInPool,
+        address indexed beneficiary, uint256 settleRate, uint256 amountSettled, uint256 principalCleared);
+    event DebtIssued(address indexed collateralToken, uint256 colDepositAmount,
+        address indexed depositor, uint256 issueRate, uint256 newRate);
+
     // NOTE: REMOVE FOR PRODUCTION
     bool BETA_MODE = false;
 
@@ -293,6 +304,14 @@ contract StabilityPool is ReentrancyGuard {
         if (totalIssuedGenitos + newIssuedGenitos > localMaxSystemDebt) {
             newIssuedGenitos = localMaxSystemDebt - totalIssuedGenitos;
         }
+
+        // be sure the new issued is not greater than the max.
+        // TODO: ALERT!!! we might "stack too deep" here!!  make sure this
+        // doesn't happen.
+        if (totalIssuedGenitos + newIssuedGenitos > MAX_GENITO_PRINCIPAL) {
+            newIssuedGenitos = MAX_GENITO_PRINCIPAL - totalIssuedGenitos;
+        }
+
         if (totalIssuedGenitos + newIssuedGenitos > MAX_ISSUED_GENITOS) {
             newIssuedGenitos = MAX_ISSUED_GENITOS - totalIssuedGenitos;
         }
@@ -316,6 +335,10 @@ contract StabilityPool is ReentrancyGuard {
 
         minersContract.mintDebtMiner(msg.sender, newIssuedGenitos, promiseDays, rate, collateralToken);
         IERC20(collateralToken).safeTransferFrom(msg.sender, address(this), collateralAmount);
+
+        emit DebtIssued(collateralToken, collateralAmount,
+            msg.sender, rate, col.latestIssueBidRate);
+
         // TODO: does UI need this? else remove
         return newIssuedGenitos;
     }
@@ -334,6 +357,8 @@ contract StabilityPool is ReentrancyGuard {
 
     /**
      * @dev settle genius debt for the specified collateral
+     * TODO:
+     * @param owner  ?????????????
      * @param colToken the collateral to settle debt for
      * @param settleAmount the amount of genius debt to settle
      * @param settleFeeDays the amoutn of settlement fee days
@@ -342,6 +367,9 @@ contract StabilityPool is ReentrancyGuard {
     function settleGeniusDebt(address owner, address colToken, uint256 settleAmount, uint256 settleFeeDays)
         external nonReentrant returns (uint256 minerSettlementAmount)
     {
+        // TODO: VERY IMPORTANT!!!
+        // "owner" is who gets paid the collateral. usually, this will be msg.sender right?
+        // we should probably rename it "beneficiary"...
         if (settleFeeDays > 4445) {
             settleFeeDays = 4445;
         }
@@ -371,8 +399,11 @@ contract StabilityPool is ReentrancyGuard {
             geniContract.burn(msg.sender, minerSettlementAmount);
         }
 
+        // TODO: HOLD ON!!  we have to be VERY clear who the "owner" is.
+        // the transfer should come from msg.sender's account, right?
         IERC20(colToken).safeTransfer(owner, colTransferAmount);
-        emit DebtSettled(msg.sender, colTransferAmount);
+
+        emit DebtSettled(colToken, colTransferAmount, msg.sender, minerSettlementAmount);
         return minerSettlementAmount;
     }
 
@@ -454,13 +485,15 @@ contract StabilityPool is ReentrancyGuard {
         col.clearedGenitos += miner.principal;
         totalSettledGenitos += minerSettlementAmount;
         totalClearedGenitos += miner.principal;
-        
+        uint256 minerPrincipal = miner.principal;
         uint256 colTransferAmount = (colUnlocked - remainsInPool) / GENIUS_PRECISION;
         if(!benevolent) {
             IERC20(colToken).safeTransfer(beneficiary, colTransferAmount);
-            emit DebtCleared(beneficiary, settleRate, colTransferAmount, remainsInPool);
+            emit DebtCleared(colToken, colTransferAmount, remainsInPool,
+                beneficiary, settleRate, minerSettlementAmount, minerPrincipal);
         } else {
-            emit DebtCleared(address(0), settleRate, 0, colUnlocked);
+            emit DebtCleared(colToken, 0, colUnlocked,
+                address(0), settleRate, minerSettlementAmount, minerPrincipal);
         }
 
         // great reset?

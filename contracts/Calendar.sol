@@ -42,8 +42,10 @@ contract Calendar is ReentrancyGuard {
     // SUMMARY_REWARD = 10_000 geni
     uint256 internal constant SUMMARY_REWARD = 10000000000000;
     // @notice LAUNCH_TIMESTAMP must be initialized twice, once on calendar, and once on utilities
-     // Tue OCT 05 2022 00:10:00 EST
-    uint256 public LAUNCH_TIMESTAMP = 1665627709;
+
+    // Tue OCT 09 2022 17:00:00 EST
+    uint256 public LAUNCH_TIMESTAMP = 1665358200;
+
     uint256 internal constant PHI = 1618033988749894848204586834;
     uint256 internal constant GENIUS_RATIO =  115251152511525115251152;
     uint256 internal constant PHI_PRECISION = 1000000000000000000000000000;
@@ -91,7 +93,9 @@ contract Calendar is ReentrancyGuard {
         uint256 basicPayoutPerShare;
         uint256 advPayoutPerShare;
     }
-    
+
+    event NewShareRate(uint256 currentGeniusDay, uint256 shareRate);
+
     /** @param _genius address of genius contract
      * @param _auction address of auction contract
      */
@@ -169,15 +173,7 @@ contract Calendar is ReentrancyGuard {
 
             for (uint256 i = 0; i < iterCount; i++) {
                 if (localGeniusDay > 0) {
-                    if (advSharesNext != 0) {
-                        advShares += advSharesNext;
-                        advSharesNext = 0;
-                    }
-                    if (basicSharesNext != 0) {
-                        basicShares += basicSharesNext;
-                        basicSharesNext = 0;
-                    }
-
+                    
                     if (localGeniusDay % 1000 == 0) {
                         summaryReward = SUMMARY_REWARD * 4;
                     } else if (localGeniusDay % 100 == 0) {
@@ -209,6 +205,14 @@ contract Calendar is ReentrancyGuard {
 
                     if (localGeniusDay % 90 == 0) {
                         penaltyContract.decreaseCounter();
+                    }
+                    if (advSharesNext != 0) {
+                        advShares += advSharesNext;
+                        advSharesNext = 0;
+                    }
+                    if (basicSharesNext != 0) {
+                        basicShares += basicSharesNext;
+                        basicSharesNext = 0;
                     }
                 }
                 // We divide by 10**18 at the end because PHI is at 27 precision, 27 - 18 = 9 decimals for the share rate.
@@ -366,7 +370,7 @@ contract Calendar is ReentrancyGuard {
                     dayBasicPayout = daySummary.newInflation - dailyIncentive;
                 } else {
                     dayBasicPayout = ((daySummary.newInflation - dailyIncentive) *
-                        _min(PHI_NPOW_3 * daySummary.advShares, PHI_NPOW_3 * daySummary.basicShares)) / (daySummary.advShares * PHI_PRECISION);
+                        _min(PHI_NPOW_3, PHI_NPOW_3 * daySummary.basicShares / daySummary.advShares)) / PHI_PRECISION;
                 }
 
                 if (daySummary.advShares == 0) {
@@ -640,7 +644,11 @@ contract Calendar is ReentrancyGuard {
      */
     function decreaseBurnedSupply(uint256 _amount) external {
         require(msg.sender == geniusAddress || msg.sender == penaltyAddress, "u");
-        burnedSupply -= _amount;
+        if(_amount <= burnedSupply) {
+            burnedSupply -= _amount;
+        } else {
+            burnedSupply = 0;
+        }
     }
 
     /**
@@ -694,6 +702,7 @@ contract Calendar is ReentrancyGuard {
             } else {
                 shareRate = _shareRate;
             }
+            emit NewShareRate(_currentGeniusDay(), shareRate);
         }
     }
 
@@ -720,12 +729,11 @@ contract Calendar is ReentrancyGuard {
         uint256[7] memory geniusPeriods = [uint(1), uint(10), uint(100), uint(1000), uint(100), uint(10), uint(1)];
         uint256[] memory numOfReads = new uint256[](7);
         uint256[] memory startOffset = new uint256[](7);
-        uint256 totalPps;
+        uint256 totalPps = 0;
         // calculate startOffset
         startOffset[0] = _startDay;
 
         for(uint256 i = 0; i < 7; i++) {
-            
             uint256 period = geniusPeriods[i];
             if(i == 0) {
                 startOffset[i] = _startDay;
@@ -753,7 +761,10 @@ contract Calendar is ReentrancyGuard {
                     numOfReads[i] = 0;
                 }
             }
-            totalPps = _calcPps(period, startOffset[i]/period, numOfReads[i],  _minerPolicy);
+
+            // NOTE: shouldn't this be +=
+            // if so, don't forget to initialize the value!  totalPps = 0;
+            totalPps += _calcPps(period, startOffset[i]/period, numOfReads[i],  _minerPolicy);
         }
         return totalPps;
     }
@@ -776,20 +787,17 @@ contract Calendar is ReentrancyGuard {
         } else if(summaryKey == 10) {
             for (uint i = startIndex; i <= endIndex; i ++) {
                 Genius10DaySummaryStore memory summary = genius10DaySummaryStore[i];
-                uint256 payout = policy ? summary.basicPayoutPerShare: summary.advPayoutPerShare;
-                totalPps += payout;
+                totalPps += policy ? summary.advPayoutPerShare : summary.basicPayoutPerShare;
             }
         } else if(summaryKey == 100) {
             for (uint i = startIndex; i <= endIndex; i ++) {
                 Genius100DaySummaryStore memory summary = genius100DaySummaryStore[i];
-                uint256 payout = policy ? summary.basicPayoutPerShare: summary.advPayoutPerShare;
-                totalPps += payout;
+                totalPps += policy ? summary.advPayoutPerShare : summary.basicPayoutPerShare;
             }
         } else if(summaryKey == 1000) {
             for (uint i = startIndex; i <= endIndex; i ++) {
                 Genius1000DaySummaryStore memory summary = genius1000DaySummaryStore[i];
-                uint256 payout = policy ? summary.basicPayoutPerShare: summary.advPayoutPerShare;
-                totalPps += payout;
+                totalPps += policy ? summary.advPayoutPerShare : summary.basicPayoutPerShare;
             }
         }
         return totalPps;
@@ -821,17 +829,28 @@ contract Calendar is ReentrancyGuard {
         if (!policy) {
             //  If Day Summary Advanced Shares is 0, set to: (Day Summary Inflation - Daily Incentive)
             if (summary.advShares == 0) {
+                // NOTE: (newInflation - dailyIncentive) is already in GENIUS_PRECISION.
+                // Therefore, we only need to give it the extra precision to go from
+                // GENIUS -> SHARE PRECISION.  Do that by multiplication:
+                // value * (SHARE_PRECISION / GENIUS_PRECISION)
                 return ((summary.newInflation - dailyIncentive) * SHARE_PRECISION) / summary.basicShares;
+
+                // TODO: for the above code, I believe this is the correct precision to use.
+                // the multiplication by (SHARE_PRECISION / GENIUS_PRECISION) converts the
+                // Genitos-units number to the Genitos-units that are compatible (and necessary
+                // for accuracy) -- which is 10^18 precision.  So we bring the numbers from
+                // 10^9 to 10^18 accuracy.  Note that the difference is 10^9, or SHARE_P/GENIUS_P.
+                // return (D4-J4) * (SHARE_PRECISION / GENIUS_PRECISION) / summary.basicShares;
             } else {
                 /**
                  Else, set to: (Day Summary Inflation - Daily Incentive) *
                     MIN(φ^-3, φ^-3 * Day Summary Simple Shares / Day Summary Advanced Shares)
                   Return = (Total Simple Payout / Day Summary Simple Shares)
                  */
-                dayBasicPayout = (summary.newInflation - dailyIncentive) * PHI_NPOW_3 *
-                    _min(summary.advShares, summary.basicShares);
+                dayBasicPayout = (summary.newInflation - dailyIncentive)  * 
+                    _min(PHI_NPOW_3, PHI_NPOW_3 * summary.basicShares / summary.advShares) / PHI_PRECISION;
                 return
-                    dayBasicPayout / (PHI_PRECISION * summary.advShares * summary.basicShares);
+                    dayBasicPayout * SHARE_PRECISION / summary.basicShares;
             }
         }
 
@@ -846,7 +865,6 @@ contract Calendar is ReentrancyGuard {
                 dailyIncentive -
                 dayBasicPayout;
         }
-
         return (dayAdvPayout * SHARE_PRECISION) / summary.advShares;
     }
 

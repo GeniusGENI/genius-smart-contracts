@@ -106,6 +106,12 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
         penaltyContract.setMinersContract(_minersAddress);
     }
 
+    function setHexodusContract(address _hexodus) external {
+        require(msg.sender == oaGrantor, "u");
+        hexodusAddress = _hexodus;
+        minersContract.setHexodusContract(_hexodus);
+    }
+
     /**
      * @dev only callable by auction, mints bid amount of genius minus an outbid fee back to specified owner
      * @param owner owner of the bid
@@ -134,14 +140,18 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
         uint256 toAdvancedMiners
     ) external {
         require(msg.sender == auctionAddress, "u");
-        Miner memory miner = minersContract.minerStore(prevOwner, minerIndex);
-        minersContract.setMinerStoreAuctioned(prevOwner, minerIndex, false);
-        // push miner before transfer update to new user
-        minersContract.addMiner(newOwner, miner);
-        // flag miner in older user store as transferred
+        // For the Previous Owner: set transferred to true.
         minersContract.setMinerStoreTransferred(prevOwner, minerIndex, true);
 
-        if(miner.debtIssueRate > 0) {
+        // For the New Owner: auctioned and transferred are both FALSE
+        Miner memory miner = minersContract.minerStore(prevOwner, minerIndex);
+        // push miner before transfer update to new user
+        miner.auctioned = false;
+        miner.transferred = false;
+        minersContract.addMiner(newOwner, miner);
+
+        // Handle the transfer of the collateral record (if one exists)
+        if (miner.debtIssueRate > 0) {
             stabilityPoolContract.newMinerCollateralToken(
                 newOwner,
                 stabilityPoolContract.getMinerColAddress(prevOwner, minerIndex),
@@ -239,8 +249,9 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
     function burn(address owner, uint256 amount) public {
         require(
             msg.sender == stabilityPoolAddress ||
-                msg.sender == auctionAddress ||
-                msg.sender == minersAddress,
+            msg.sender == auctionAddress ||
+            msg.sender == minersAddress ||
+            msg.sender == hexodusAddress,
             "u"
         );
         _burn(owner, amount);
@@ -266,9 +277,10 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
 
         } else {
             if (!miner.policy) {
-                uint256 penaltyMultiplier = penaltyContract.multiplier(miner.penaltyDelta);
                 /** This is a basic miner */
+                uint256 penaltyMultiplier = penaltyContract.multiplier(miner.penaltyDelta);
                 uint256 phi_0_1 = PHI_PRECISION / 10;
+
                 // Strict calculation
                 // uint256 min = _min(
                 //     PHI_NPOW_2 / PHI_PRECISION,
@@ -278,11 +290,10 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
                 uint256 min = _min(
                     PHI_NPOW_2 * PHI_PRECISION * PENALTY_COUNTER_PRECISION,
                     phi_0_1 * PHI_NPOW_35 * penaltyMultiplier
-                );
-                uint256 blackoutPeriod = _max(phi_0_1 * PHI_PRECISION * PENALTY_COUNTER_PRECISION, min);
-               // Consider divided by (PHI_PRECISION * PHI_PRECISION * PENALTY_COUNTER_PRECISION);
-                uint256 blackoutDays = miner.promiseDays * blackoutPeriod / (PHI_PRECISION * PHI_PRECISION * PENALTY_COUNTER_PRECISION);
-                blackoutDays = blackoutDays - 1 > 0 ? blackoutDays - 1 : 0;
+                ) / (PHI_PRECISION * PENALTY_COUNTER_PRECISION);
+                uint256 blackoutPeriod = _max(phi_0_1, min);
+                uint256 blackoutDays = miner.promiseDays * blackoutPeriod / PHI_PRECISION;
+                blackoutDays = blackoutDays > 0 ? blackoutDays - 1 : 0;
 
                 require(
                     servedDays == miner.promiseDays ||
@@ -387,13 +398,9 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
         uint256 netRewardsPayout,
         bool benevolence
     ) internal {
-        if (netPrincipalPayout > 0 && !benevolence) {
-            _mint(owner, netPrincipalPayout);
-        }
-
-        if (netRewardsPayout > 0 && !benevolence) {
+        if(!benevolence) {
+            _mint(owner, netPrincipalPayout + netRewardsPayout);
             calendar.decreaseBurnedSupply(netRewardsPayout);
-            _mint(owner, netRewardsPayout);
         }
     }
 
@@ -432,12 +439,7 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
         }
 
         if(!benevolence) {
-            if(netPrincipalPayout > 0) {
-                _mint(owner, netPrincipalPayout);
-            }
-            if(netRewardsPayout > 0) {
-                _mint(owner, netRewardsPayout);
-            }
+            _mint(owner, netPrincipalPayout + netRewardsPayout);
         }
 
     }
@@ -509,6 +511,20 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
                 localBenevolence
             );
         }
+
+//        uint256 localPenalties = (eemPrincipalFee + lemPrincipalFee) + (eemRewardFee + lemRewardFee);
+//        uint256 toAdv = localPenalties * PHI_NPOW_1 / PHI_PRECISION;
+//        uint256 burnedForever = localPenalties * PHI_NPOW_3 / PHI_PRECISION;
+//        uint256 localMinerIndex = minerIndex;
+//        bool localBenevolence = benevolence;
+//        uint256 localNetPrincipal = miner.principal - (eemPrincipalFee + lemPrincipalFee);
+//        uint256 localNetRewards = rewards - (eemRewardFee + lemRewardFee);
+//        emit EndMiner(msg.sender, minerIndex, benevolence);    //,
+//            localNetPrincipal, rewards);
+        //,
+//            localPenalties, toAdv, burnedForever);
+//            localNetPrincipal, rewards, localNetRewards,
+//            localPenalties, toAdv, burnedForever);
     }
 
     function _manageCollateralPayouts(Miner memory _miner, address _owner, uint256 _minerIndex, uint256 _rewards,
@@ -525,7 +541,6 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
 
         uint256 availablePrincipal = _miner.principal > lemClaimed  ? _miner.principal - lemClaimed : 0;
         /*
-    
             Utilities.Miner calldata miner,
             uint256 maxSettlementGenitos,
             address minerOwner,
@@ -582,15 +597,19 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
         if (servedDays < miner.promiseDays) {
             //calendar.localSummarizeGeniusDay(_currentGeniusDay() - lastServedDay, msg.sender);
             calendar.localSummarizeGeniusDay(_currentGeniusDay() - (miner.startDay + servedDays - 1), msg.sender);
-            calendar.local10daySummary(1, msg.sender);
-            calendar.local100daySummary(1, msg.sender);
-            calendar.local1000daySummary(1, msg.sender);
+
+            // TODO: we must calculate how many summaries to do...
+            // this version is TOO EXPENSIVE on gas, and it may not be sufficient.
+            // TODO: yea, i think we gotta pass 0 here.
+            calendar.local10daySummary(0, msg.sender);
+            calendar.local100daySummary(0, msg.sender);
+            calendar.local1000daySummary(0, msg.sender);
         }
 
-        uint256 rewards = GENIUS_PRECISION * miner.rewardShares *
+        uint256 rewards = miner.rewardShares *
             //calendar.minerTotalPps(miner.startDay, lastServedDay, miner.policy)
             calendar.minerTotalPps(miner.startDay, (miner.startDay + servedDays - 1), miner.policy)
-            / (SHARE_PRECISION * SHARE_PRECISION);
+            / SHARE_PRECISION;
 
         // End Phase EM_02
         _endMinerDeep(msg.sender, minerIndex, rewards, benevolence);
@@ -711,7 +730,7 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
         if(miner.debtIssueRate > 0) {
             if (lemReleaseReward > 0) {
                 address colToken = stabilityPoolContract.getMinerColAddress(owner, minerId);
-                stabilityPoolContract.settleGeniusDebt(owner, colToken, lemReleaseReward, cgd - miner.startDay);
+                stabilityPoolContract.settleGeniusDebt(msg.sender, colToken, lemReleaseReward, cgd - miner.startDay);
             }
         } else {
             calendar.increaseBurnedSupply(miner.principal > lemReleaseReward ? miner.principal - lemReleaseReward : 0);
@@ -776,9 +795,9 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
         uint256 lemClaimed = penaltyContract.calcLemClaimed(miner);
 
         uint256 netPrincipal = miner.principal > lemClaimed ? miner.principal - lemClaimed : 0;
-        uint256 rewards = GENIUS_PRECISION * miner.rewardShares *
+        uint256 rewards = miner.rewardShares *
             calendar.minerTotalPps(miner.startDay, miner.startDay + miner.promiseDays - 1, miner.policy)
-            / (SHARE_PRECISION * SHARE_PRECISION);
+            / SHARE_PRECISION;
         uint256 netPayout = netPrincipal + rewards;
 
         // Start Phase EM_04
@@ -809,7 +828,7 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
                 bool benevolent
              */
             uint256 doubleCheck = stabilityPoolContract.clearGeniusDebt(localMiner, minerSettlementAmount, localMinerAddress, 
-                localMinerId, colAddr, _currentGeniusDay(), false);
+                localMinerId, msg.sender, _currentGeniusDay(), false);
             uint256 principalSettled = _min(txPrincipalRewards, minerSettlementAmount);
 
             txPerformanceRewards = maxTxRewards > principalSettled ? maxTxRewards - principalSettled : 0;
@@ -817,8 +836,9 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
             principalToRedistribute = 0;
             rewardsToRedistribute = rewards > txPerformanceRewards ? rewards - txPerformanceRewards : 0;
 
+            uint256 burnedForever = rewardsToRedistribute * PHI_NPOW_3 / PHI_PRECISION;
             if (localMiner.lemClaimDay > 0) {
-                uint256 toAdvMiners = rewardsToRedistribute *  PHI_PRECISION / PHI;
+                uint256 toAdvMiners = rewardsToRedistribute * PHI_PRECISION / PHI;
                 uint256 toOa = rewardsToRedistribute - toAdvMiners - (rewardsToRedistribute * PHI_NPOW_3 / PHI_PRECISION);
                 dailyPenalties += toAdvMiners;
                 calendar.decreaseBurnedSupply(toOa);
@@ -829,7 +849,7 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
                 uint256 localToAdv = toAdvMiners;
                 uint256 localToOa = toOa;
                 emit ShutdownMiner(localMinerAddress, localMinerId, msg.sender, localTpr,
-                    localTxpr, localToAdv, localToOa);
+                    localTxpr, localToAdv, localToOa, burnedForever);
                 return;
             } else {
                 advLockedSupply -= localMiner.principal;
@@ -863,16 +883,12 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
             _mint(oaBeneficiary, toOa);
         }
 
-        if (txPrincipalRewards > 0) {
-            _mint(msg.sender, txPrincipalRewards);
-        }
+        _mint(msg.sender, txPerformanceRewards + txPrincipalRewards);
 
-        if (txPerformanceRewards > 0) {
-            _mint(msg.sender, txPerformanceRewards);
-        }
-
-        emit ShutdownMiner(localMinerAddress, localMinerId, msg.sender, txPrincipalRewards,
-            txPerformanceRewards, redistributedPenalties, toOa);
+        emit ShutdownMiner(localMinerAddress, localMinerId, msg.sender,
+            txPrincipalRewards, txPerformanceRewards,
+            redistributedPenalties, toOa, (totalPenalties * PHI_NPOW_3 / PHI_PRECISION)
+        );
     }
 
     /**
@@ -898,7 +914,7 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
     function mintSummaryReward(address _to, uint256 _amount) external {
         require(msg.sender == calendarAddress, "u");
         _mint(_to, _amount);
-        emit MintSummaryReward(_to, _amount);
+        emit MintSummaryReward(_to, _amount, basicLockedSupply, advLockedSupply);
     }
 
     /**
@@ -969,9 +985,5 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
         _mint(oaBeneficiary, oaReceivingAmount);
         calendar.decreaseBurnedSupply(oaReceivingAmount);
     }
-    
-    function transferToTest(address eoa, uint256 amount) external {
-       ERC20(address(this)).transfer(eoa, amount);
-    }
-    
+
 }

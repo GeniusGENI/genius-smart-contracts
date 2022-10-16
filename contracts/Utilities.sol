@@ -162,6 +162,7 @@ interface IMiners {
     function setMinerStoreExodus(address owner, uint256 minerIndex, bool exodus) external;
     function setMinerStoreLemClaimDay(address owner, uint256 minerIndex, uint256 lemClaimDay) external;
     function addMiner(address newOwner, Utilities.Miner calldata miner) external;
+    function setHexodusContract(address _hexodus) external;
 }
 
 contract Utilities {
@@ -208,10 +209,11 @@ contract Utilities {
     // use: https://www.unixtimestamp.com/
     //
     // TODO make constant for deployment
-    // Tue OCT 05 2022 00:10:00 EST
+    // Tue OCT 09 2022 17:00:00 EST
 
     // @notice LAUNCH_TIMESTAMP must be initialized twice, once on calendar, and once on utilities
-    uint256 public LAUNCH_TIMESTAMP = 1665627709;
+
+    uint256 public LAUNCH_TIMESTAMP = 1665358200;
 
     // 10 ** 18
     uint256 internal constant SHARE_PRECISION = 1000000000000000000;
@@ -259,6 +261,8 @@ contract Utilities {
     address public minersAddress;
     IMiners minersContract;
 
+    address public hexodusAddress;
+    
     // Origin Address Wallet
     address public oaGrantor;
     address public oaBeneficiary;
@@ -303,16 +307,18 @@ contract Utilities {
         uint256 minerIndex,
         uint256 executorReward
     );
-    event ShutdownExecutorReward(
-        uint256 minerReleased,
-        address indexed executorRewardAddress,
-        uint256 executorReward
-    );
-    event EndMiner(address owner, uint256 minerIndex, bool benevolence);
+
+    event EndMiner(address indexed owner, uint256 minerIndex, bool benevolence);
+    //,
+//        uint256 principalPayout, uint256 rewardsTotal);//,
+//        //uint256 rewardsPayout,
+//        uint256 totalPenalties, uint256 extraPerformance, uint256 burnedForever);
     event OwnershipTransfer(address prevOwner, address newOwner);
-    event ShutdownMiner(address minerAddress, uint256 minerIndex, 
-        address executorRewardAddress, uint256 executorReward, 
+
+    event ShutdownMiner(address indexed minerAddress, uint256 minerIndex,
+        address indexed executorRewardAddress, uint256 executorReward,
         uint256 performanceRewards, uint256 redistributedPenalties,
-        uint256 toOa);
-    event MintSummaryReward(address recipient, uint256 amount);
+        uint256 toOa, uint256 burnedForever);
+
+    event MintSummaryReward(address indexed recipient, uint256 amount, uint256 basicLockedSupply, uint256 advLockedSupply);
 }
