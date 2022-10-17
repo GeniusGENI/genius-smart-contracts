@@ -238,8 +238,6 @@ contract Utilities {
     bool BETA_MODE = true;
 
     /* ~ Variables ~ */
-    //this is the mapping to store miner principals order of magnitudes and their population
-    // TODO daily penalties are a calculated value depending on the miner.
 
     uint256 public advLockedSupply;
     uint256 public basicLockedSupply;
@@ -308,14 +306,6 @@ contract Utilities {
     );
 
     event EndMiner(address indexed owner, uint256 minerIndex, bool benevolence);
-
-    /**
-     * TODO: Dai, we really want this event, but we get stack-too-deep error
-     * when trying to emit it :D
-     */
-//    event EndMiner(address indexed owner, uint256 minerIndex, bool benevolence,
-//        uint256 principalPayout, uint256 rewardsTotal, uint256 rewardsPayout,
-//        uint256 totalPenalties, uint256 extraPerformance, uint256 burnedForever);
 
     event OwnershipTransfer(address prevOwner, address newOwner);
 
