@@ -511,20 +511,6 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
                 localBenevolence
             );
         }
-
-//        uint256 localPenalties = (eemPrincipalFee + lemPrincipalFee) + (eemRewardFee + lemRewardFee);
-//        uint256 toAdv = localPenalties * PHI_NPOW_1 / PHI_PRECISION;
-//        uint256 burnedForever = localPenalties * PHI_NPOW_3 / PHI_PRECISION;
-//        uint256 localMinerIndex = minerIndex;
-//        bool localBenevolence = benevolence;
-//        uint256 localNetPrincipal = miner.principal - (eemPrincipalFee + lemPrincipalFee);
-//        uint256 localNetRewards = rewards - (eemRewardFee + lemRewardFee);
-//        emit EndMiner(msg.sender, minerIndex, benevolence);    //,
-//            localNetPrincipal, rewards);
-        //,
-//            localPenalties, toAdv, burnedForever);
-//            localNetPrincipal, rewards, localNetRewards,
-//            localPenalties, toAdv, burnedForever);
     }
 
     function _manageCollateralPayouts(Miner memory _miner, address _owner, uint256 _minerIndex, uint256 _rewards,
@@ -620,8 +606,6 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
     /**
      * @dev calculates late end mining penalties
      */
-
-    // TODO we need to reconfirm this formula for ceil processing
     function _penaltiesLem(
         uint256 geniusDay,
         uint256 promiseEndDay,
