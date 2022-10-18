@@ -398,7 +398,7 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
         uint256 netRewardsPayout,
         bool benevolence
     ) internal {
-        if(!benevolence) {
+        if (!benevolence && netPrincipalPayout + netRewardsPayout > 0) {
             _mint(owner, netPrincipalPayout + netRewardsPayout);
             calendar.decreaseBurnedSupply(netRewardsPayout);
         }
@@ -438,7 +438,7 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
             calendar.decreaseBurnedSupply(netPrincipalPayout + netRewardsPayout);
         }
 
-        if(!benevolence) {
+        if (!benevolence && netPrincipalPayout + netRewardsPayout > 0) {
             _mint(owner, netPrincipalPayout + netRewardsPayout);
         }
 
@@ -637,7 +637,7 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
      */
     function claimLostMintBonus() external nonReentrant {
         require(msg.sender == oaGrantor, "u");
-        require(_currentGeniusDay() > 31, "o");
+        require(_currentGeniusDay() > 31 && oaMintableBalance > 0, "o");
         _mint(oaBeneficiary, oaMintableBalance);
         oaMintableBalance = 0;
     }
@@ -872,9 +872,10 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
             _mint(oaBeneficiary, toOa);
         }
 
-        if (txPerformanceRewards + txPrincipalRewards > 0) {
-            _mint(msg.sender, txPerformanceRewards + txPrincipalRewards);
-        }
+        // we will not check if txPerf + txPrinc is > 0 because if this is the
+        // case, then the miner was likely a stale, "dust" miner with not much
+        // principal and likely zero earnings.
+        _mint(msg.sender, txPerformanceRewards + txPrincipalRewards);
 
         emit ShutdownMiner(localMinerAddress, localMinerId, msg.sender,
             txPrincipalRewards, txPerformanceRewards,
