@@ -151,11 +151,11 @@ interface IGeniusCalendar {
 
     function setMinersContract(address _minersAddress) external;
 
-    function current10DayPeriod() external returns(uint256);
+    function current10DayPeriod() external view returns(uint256);
 
-    function current100DayPeriod() external returns(uint256);
+    function current100DayPeriod() external view returns(uint256);
 
-    function current1000DayPeriod() external returns(uint256);
+    function current1000DayPeriod() external view returns(uint256);
 }
 
 interface IMiners {

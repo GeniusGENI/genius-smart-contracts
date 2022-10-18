@@ -1,5 +1,6 @@
-const { expect } = require("chai");
+const { use, expect } = require("chai");
 const { ethers } = require("hardhat");
+const { solidity } = require("ethereum-waffle");
 
 const testData = [
   {
@@ -35,190 +36,96 @@ const deployContract = async (contract, params) => {
   return await c.deployed();
 };
 
-const deployContracts = async (deployer, alice) => {
-  const genius = await deployContract("Genius", [deployer, deployer, deployer]);
-  const latestBlock = await hre.ethers.provider.getBlock("latest");
-  const geniusMock = await deployContract("GeniusMock", [
-    deployer,
-    deployer,
-    deployer,
-    alice,
-    latestBlock.timestamp,
-  ]);
-
-  return { genius, geniusMock };
-};
+use(solidity);
 
 const formatGenius = (amount) => {
-  return Number(ethers.utils.formatUnits(amount, 12));
+  return Number(ethers.utils.formatUnits(amount, 9));
 };
 
-describe("newGeniusMiner function tests", async () => {
-  let deployer;
-  let alice;
+describe("Genius - releseShares tests", async () => {
+    describe("ReleaseShares ", function () {
+        let deployer;
+        let genius;
+        let alice;
+        let bob;
+        let origin;
+        let legacyGenius;
+        let originPrivileged;
+        let sally;
+        let calendar;
+        let stability;
+        let token;
+        let auction;
+        let penalty;
+        let miners;
+        let mock;
+        let initRate = '1400000000000000';
 
-  beforeEach(async function () {
-    [deployer, alice, bob, sally] = await ethers.getSigners();
+        it("deploys contracts", async () => {
+        [deployer, alice, origin, originPrivileged, legacyGenius, bob, sally] =
+            await ethers.getSigners();
+        // deploy token contract
 
-    ({ genius, geniusMock } = await deployContracts(
-      deployer.address,
-      alice.address
-    ));
+        genius = await (
+            await ethers.getContractFactory("Genius")
+        ).deploy(deployer.address, deployer.address);
+        
+        auction = await (
+            await ethers.getContractFactory("GeniusAuctionHouse")
+        ).deploy(genius.address);
+       
+        calendar = await (
+            await ethers.getContractFactory("Calendar")
+        ).deploy(genius.address, auction.address);
+        
+        stability = await (
+            await ethers.getContractFactory("StabilityPool")
+        ).deploy(genius.address, deployer.address, deployer.address);
 
-    auction = await (
-      await ethers.getContractFactory("GeniusAuctionHouse")
-    ).deploy(genius.address);
-  });
+        penalty = await (
+            await ethers.getContractFactory("PenaltyCounter")
+        ).deploy(genius.address, calendar.address, auction.address);
+        
+        mock = await (
+            await ethers.getContractFactory("ERC")
+        ).deploy();
 
-  //   it("Should Revert when Genius Day is less than Promise End Day", async () => {
-  //     await genius.transferToTest(alice.address, 2000000000000);
+        miners = await (
+            await ethers.getContractFactory("Miners")
+        ).deploy(genius.address, penalty.address, calendar.address, stability.address, auction.address, mock.address);
 
-  //     await genius.connect(alice).newGeniusMiner(1000, false, 100);
-  //     await genius.connect(alice).newGeniusMiner(1000, true, 100);
-  //     // !-- _geniPrincipal checks --!
-  //     await expect(genius.releaseShares(alice.address, 0)).to.be.revertedWith(
-  //       "e:releaseShares:notEnoughDays"
-  //     );
+        token = await(
+            await ethers.getContractFactory("ERC")
+        ).deploy();
 
-  //     await expect(genius.releaseShares(alice.address, 1)).to.be.revertedWith("e:releaseShares:notEnoughDays");
-  //   });
+        exodus = await(
+            await ethers.getContractFactory("ExodusReceiver")
+        ).deploy();
 
-  //   it("Should revert on a simple miner but not on an advanced miner", async () => {
-  //     await genius.transferToTest(alice.address, 2000000000000);
+        await genius.setStabilityPoolAddress(stability.address);
 
-  //     await genius.connect(alice).newGeniusMiner(1000, false, 270);
-  //     await genius.connect(alice).newGeniusMiner(1000, true, 270);
+        await genius.setAuctionContract(auction.address);
 
-  //     // for(var i = 0; i <= 269; i++){
-  //     //   await ethers.provider.send("evm_increaseTime", [86400]);
-  //     //   await ethers.provider.send("evm_mine");
+        await genius.setCalendarContract(calendar.address);
 
-  //     //   await genius._summarizeGeniusDay();
-  //     // }
+        await genius.setPenaltyContract(penalty.address);
 
-  //     let geniusDay = await genius.geniusDay();
+        await genius.setMinersContract(miners.address);
 
-  //     // expect(geniusDay).to.be.equal("269");
 
-  //     // !-- _geniPrincipal checks --!
-  //     await expect(genius.releaseShares(alice.address, 0)).to.be.revertedWith("e:releaseShares:notEnoughDays");
+        });
 
-  //     await expect(genius.releaseShares(alice.address, 1)).to.be.revertedWith("e:releaseShares:notEnoughDays");
-  //   });
 
-  // it("Should run for simple miner after 433 days after promise end day, but not for advanced miner", async () => {
-  //   expect(formatGenius(await genius._genitoSizeBonus(ethers.utils.parseUnits((100000).toString(), 9)))).to.equal(10);
+        it("releaseShares basic miner", async () => {
+            await genius.connect(bob).testMint("10000000000000000");
+            expect(await genius.balanceOf(bob.address)).to.equal("10000000000000000");
+            await miners.connect(bob).newGeniusMiner("10000000000000000", 0, 1);
+            await ethers.provider.send("evm_increaseTime", [86400 * 3]);
+            await ethers.provider.send("evm_mine");
+            await calendar.makeGeniusDaySummary(3);
+            await genius.connect(alice).releaseShares();
+        });
+        
+    });
 
-  //   expect(
-  //     formatGenius(
-  //       await genius._promiseDayBonus(
-  //         ethers.utils.parseUnits((32132).toString(), 9),
-  //         500
-  //       )
-  //     )
-  //   ).to.equal(11012.271978021);
-
-  //   expect(
-  //     formatGenius(
-  //       await genius._promiseDayBonus(
-  //         ethers.utils.parseUnits((2095172).toString(), 9),
-  //         300
-  //       )
-  //     )
-  //   ).to.equal(430258.535714285);
-  // });
-
-  // it("Should calculate reward shares correctly", async () => {
-  //   expect(
-  //     formatGenius(
-  //       await genius._calculateRewardShares(
-  //         ethers.utils.parseUnits((100000).toString(), 9),
-  //         500
-  //       )
-  //     )
-  //   ).to.equal(51.291151527);
-  //   expect(
-  //     formatGenius(
-  //       await genius._calculateRewardShares(
-  //         ethers.utils.parseUnits((2095172).toString(), 9),
-  //         300
-  //       )
-  //     )
-  //   ).to.equal(966.305362075);
-  // });
-
-  it("Should create and store the new miner correctly", async () => {
-    await genius.transferToTest(alice.address, 100000000000000);
-    expect(await genius.balanceOf(alice.address)).to.equal("100000000000000");
-
-    await genius
-      .connect(alice)
-      .newGeniusMiner(ethers.utils.parseUnits((100000).toString(), 9), 0, 500);
-
-    const miner = await genius.getGeniusMiners(alice.address);
-    console.log("miner : ", miner[0]);
-
-    expect(formatGenius(miner[0].rewardShares)).to.equal(51.287331871553);
-
-    expect(miner[0].principal).to.equal(100000000000000);
-    // TODO start day correct?
-    expect(miner[0].promiseDays).to.equal(500);
-  });
-
-  //   it("Should burn input genius tokens, update the burned supply and total supply", async () => {
-
-  //     await geniusMock
-  //       .connect(alice)
-  //       .newGeniusMiner(ethers.utils.parseUnits((10).toString(), 9), 0, 90);
-
-  //     expect(formatGenius(await geniusMock.callStatic.burnedSupply())).to.equal(
-  //       10
-  //     );
-  //   });
-
-  //   it("Should releaseShares() for simple miner", async () => {
-  //     await genius.setAuctionContract(auction.address);
-  //     await genius.transferToTest(alice.address, 5000000000000000);
-  //     expect(await genius.balanceOf(alice.address)).to.equal("5000000000000000");
-
-  //     // await ethers.provider.send("evm_increaseTime", [86400]);
-  //     // await ethers.provider.send("evm_mine");
-  //     // await genius.connect(bob)._summarizeGeniusDay();
-
-  //     console.log("geniusDay : ", await genius.geniusDay());
-
-  //     await genius
-  //       .connect(alice)
-  //       .newGeniusMiner(ethers.utils.parseUnits((5000000).toString(), 9), 1, 90);
-
-  //     let miners = await genius.getGeniusMiners(alice.address);
-  //     console.log("alice miner: ", miners[0]);
-
-  //     // for(i = 0; i <= 16; i++) {
-  //     //   await ethers.provider.send("evm_increaseTime", [86400]);
-  //     //   await ethers.provider.send("evm_mine");
-  //     //   await genius.connect(bob)._summarizeGeniusDay();
-  //     // }
-
-  //     // console.log("geniusDay after forward: ", await genius.geniusDay());
-  //     // console.log("sally balance before release: ", await genius.balanceOf(sally.address));
-  //     // let tx = await genius.connect(sally).releaseShares(alice.address, 0);
-  //     // console.log("sally balance after release: ", await genius.balanceOf(sally.address));
-
-  //     // console.log("reciept :", tx);
-
-  //     // miners = await genius.getGeniusMiners(alice.address);
-
-  //     // console.log("alice miner after release: ", miners[0]);
-
-  //   });
-
-  it("calculateRewardShares", async () => {
-    let rewardShares = await genius._calculateRewardShares(
-      ethers.utils.parseUnits((5000000).toString(), 9),
-      90
-    );
-
-    console.log("rewardShares: ", rewardShares);
-  });
 });
