@@ -42,8 +42,8 @@ contract Calendar is ReentrancyGuard {
     // SUMMARY_REWARD = 10_000 geni
     uint256 internal constant SUMMARY_REWARD = 10000000000000;
     // @notice LAUNCH_TIMESTAMP must be initialized twice, once on calendar, and once on utilities
-    // Tue OCT 09 2022 17:00:00 EST
-    uint256 public LAUNCH_TIMESTAMP = 1665358200;
+    // Tue Oct 18 2022 03:30:00 GMT+0000
+    uint256 public LAUNCH_TIMESTAMP = 1666063800;
 
     uint256 internal constant PHI = 1618033988749894848204586834;
     uint256 internal constant GENIUS_RATIO =  115251152511525115251152;
