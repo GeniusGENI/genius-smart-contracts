@@ -281,7 +281,7 @@ contract StabilityPool is ReentrancyGuard {
         address collateralToken,
         uint256 collateralAmount,
         uint256 promiseDays
-    ) external nonReentrant returns(uint256) {
+    ) external nonReentrant {
         uint256 rSupply = geniContract.reserveSupply();
         uint256 localMaxSystemDebt = _maxSystemDebt(rSupply);
 
@@ -337,9 +337,6 @@ contract StabilityPool is ReentrancyGuard {
 
         emit DebtIssued(collateralToken, collateralAmount,
             msg.sender, rate, col.latestIssueBidRate);
-
-        // TODO: does UI need this? else remove
-        return newIssuedGenitos;
     }
 
     /**
