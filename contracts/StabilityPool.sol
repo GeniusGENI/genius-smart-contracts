@@ -223,7 +223,7 @@ contract StabilityPool is ReentrancyGuard {
      * @param collateralToken the token to calculate the issue rate for
      */
     function _issueRate(address collateralToken) internal view returns (uint256 val) {
-        
+
         if(!activeCollaterals[collateralToken]) {
             return collateral[collateralToken].latestIssueBidRate;
         }
@@ -231,7 +231,7 @@ contract StabilityPool is ReentrancyGuard {
         Collateral memory col = collateral[collateralToken];
 
         uint256 daysSinceLastIssue;
-        
+
         // TODO REMOVE TEST LOGIC FOR PRODUCTION
         //if(BETA_MODE) {
         if (false) {
