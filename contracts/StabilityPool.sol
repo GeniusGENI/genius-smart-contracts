@@ -141,7 +141,7 @@ contract StabilityPool is ReentrancyGuard {
         address indexed depositor, uint256 issueRate, uint256 newRate);
 
     // NOTE: REMOVE FOR PRODUCTION
-    bool BETA_MODE = false;
+    bool BETA_MODE = true;
 
     constructor(address genius, address _oaBeneficiary, address _oaGrantor) {
         geniusContractAddress = genius;
