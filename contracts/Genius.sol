@@ -479,7 +479,7 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
             ptData.lemPenalty,
             rewards
         );
-        
+
         if (miner.debtIssueRate > 0) {
             // EM_06B Manage Collateral Payouts
             (netPrincipalPayout, netRewardsPayout) = _manageCollateralPayouts(miner, owner, minerIndex, rewards,
@@ -555,7 +555,7 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
                 : (miner.startDay + miner.promiseDays)
         ) - miner.startDay;
 
-        // Start EM_01 
+        // Start EM_01
         _checkEndMinerRequirements(
             miner,
             msg.sender,
@@ -586,6 +586,7 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
             calendar.local1000daySummary(0, msg.sender);
         }
 
+        //calendar.minerTotalPps(miner.startDay, lastServedDay, miner.policy)
         uint256 totalMinerPps = calendar.minerTotalPps(miner.startDay, (miner.startDay + servedDays - 1), miner.policy);
         uint256 rewards = miner.rewardShares * totalMinerPps / SHARE_PRECISION;
 
