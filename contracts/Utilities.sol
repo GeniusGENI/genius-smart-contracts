@@ -73,7 +73,8 @@ interface IStabilityPool {
         bool benevolent
     ) external returns (uint256);
 
-    function settleGeniusDebt(address owner, address token, uint256 amount, uint256 settlementFeeDays) external;
+    function settleGeniusDebt(address beneficiary, address token,
+        uint256 amount, uint256 settlementFeeDays) external;
 
     function setOaGrantor(address grantor) external;
 
@@ -238,8 +239,6 @@ contract Utilities {
     bool BETA_MODE = true;
 
     /* ~ Variables ~ */
-    //this is the mapping to store miner principals order of magnitudes and their population
-    // TODO daily penalties are a calculated value depending on the miner.
 
     uint256 public advLockedSupply;
     uint256 public basicLockedSupply;
@@ -308,10 +307,7 @@ contract Utilities {
     );
 
     event EndMiner(address indexed owner, uint256 minerIndex, bool benevolence);
-    //,
-//        uint256 principalPayout, uint256 rewardsTotal);//,
-//        //uint256 rewardsPayout,
-//        uint256 totalPenalties, uint256 extraPerformance, uint256 burnedForever);
+
     event OwnershipTransfer(address prevOwner, address newOwner);
 
     event ShutdownMiner(address indexed minerAddress, uint256 minerIndex,
@@ -319,5 +315,5 @@ contract Utilities {
         uint256 performanceRewards, uint256 redistributedPenalties,
         uint256 toOa, uint256 burnedForever);
 
-    event MintSummaryReward(address indexed recipient, uint256 amount);
+    event MintSummaryReward(address indexed recipient, uint256 amount, uint256 basicLockedSupply, uint256 advLockedSupply);
 }
