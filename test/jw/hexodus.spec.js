@@ -49,11 +49,12 @@ describe.only('Hexodus', async () => {
       expect((await Genius.balanceOf(alice.address)).toString()).to.equal('9994444555600000');
       // expect((await Genius.balanceOf(Hexodus.address))).to.equal(REGISTRATION_BASE_FEE); THIS IS NOW BURNED
       let requests = await Hexodus.getRequests();
-      console.log("requests : ", requests);
+      console.log("requests", requests);
+      console.log("requests length", requests.length);
       const requestsCount = requests.length;
-      requests = await Hexodus.getRequest(alice.address, requestsCount);
-      expect(requests.length).to.equal(1);
-      expect(requests[0].status).to.equal(-1);
+      request = await Hexodus.getRequest(alice.address, requestsCount - 1);
+      expect(requestsCount).to.equal(1);
+      expect(request.status).to.equal(-1);
     });
 
   });
