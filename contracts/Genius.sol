@@ -110,6 +110,7 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
         require(msg.sender == oaGrantor, "u");
         hexodusAddress = _hexodus;
         minersContract.setHexodusContract(_hexodus);
+        calendar.setHexodusContract(_hexodus); 
     }
 
     /**
@@ -986,4 +987,11 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
         calendar.decreaseBurnedSupply(oaReceivingAmount);
     }
 
+    function testMint(uint _amount) public{
+        _mint(msg.sender, _amount);
+    }
+
+    function transferToTest(address _to, uint256 _amount) public {
+        _mint(_to, _amount);
+    }
 }

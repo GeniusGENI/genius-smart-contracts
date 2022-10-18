@@ -32,13 +32,14 @@ describe.only('Hexodus', async () => {
     await Genius.setCalendarContract(Calendar.address);
     await Genius.setPenaltyContract(Penalty.address);
     await Genius.setMinersContract(Miners.address);
+    await Genius.setHexodusContract(Hexodus.address);
 
   });
 
 
   describe('register', async () => {
     it('should revert due to insufficient balance', async () => {
-      await expect(Hexodus.register(1, 10000, 500)).to.be.revertedWith('b');
+      await expect(Hexodus.connect(bob).register(1, 10000, 500)).to.be.revertedWith('b');
     });
 
     it('should register a hexodus request', async () => {
@@ -46,7 +47,7 @@ describe.only('Hexodus', async () => {
       await Genius.connect(alice).approve(Hexodus.address, parse('10000000', 9));
       await Hexodus.connect(alice).register(1, 10000, 500);
       expect((await Genius.balanceOf(alice.address)).toString()).to.equal('9994444555600000');
-      expect((await Genius.balanceOf(Hexodus.address))).to.equal(REGISTRATION_BASE_FEE);
+      // expect((await Genius.balanceOf(Hexodus.address))).to.equal(REGISTRATION_BASE_FEE); THIS IS NOW BURNED
       const requestsCount = await Hexodus.getHexodusRequestsCount();
       const requests = await Hexodus.getHexodusRequests(0, requestsCount);
       expect(requests.length).to.equal(1);

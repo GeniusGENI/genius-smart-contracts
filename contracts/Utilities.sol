@@ -101,55 +101,36 @@ interface IGeniusCalendar {
         external
         view
         returns (GeniusDaySummaryStore memory summary);
-
     function makeGeniusDaySummary(uint256 _summarizeLimit) external;
-
     function decreaseBurnedSupply(uint256 _amount) external;
-
     function increaseBurnedSupply(uint256 _amount) external;
-
     function burnedSupply() external view returns (uint256);
-
     function calcDayBasicPayout(uint256 _geniusDay)
         external
         view
         returns (uint256);
-
     function calcDayAdvPayout(uint256 _geniusDay, uint256 _basicPayout)
         external
         view
         returns (uint256);
-
     function decAdvShares(uint256 _amount) external;
-
     function decBasicShares(uint256 _amount) external;
-
     function shareRate() external view returns (uint256);
-
     function localSummarizeGeniusDay(
         uint256 _summarizeLimit,
         address _summarizer
     ) external;
-
     function local10daySummary(uint256 _summarizeLimit, address _summarizer) external;
-
     function local100daySummary(uint256 _summarizeLimit, address _summarizer) external;
-
     function local1000daySummary(uint256 _summarizeLimit, address _summarizer) external;
-
     function incAdvSharesNext(uint256 _amount) external;
-
     function incBasicSharesNext(uint256 _amount) external;
-
     function geniusDay() external view returns (uint256);
-
     function setShareRate(uint256 _shareRate) external;
-
     function minerTotalPps(uint256 startDay, uint256 lastServedDay, bool minerPolicy) external view returns(uint256);
-
     function setPenaltyContract(address _penaltyAddress) external;
-
     function setMinersContract(address _minersAddress) external;
+    function setHexodusContract(address _hexodus) external;
 }
 
 interface IMiners {
@@ -212,7 +193,7 @@ contract Utilities {
     // Tue OCT 09 2022 17:00:00 EST
 
     // @notice LAUNCH_TIMESTAMP must be initialized twice, once on calendar, and once on utilities
-    uint256 public LAUNCH_TIMESTAMP = 1665358200;
+    uint256 public LAUNCH_TIMESTAMP = 1666053811;
 
     // 10 ** 18
     uint256 internal constant SHARE_PRECISION = 1000000000000000000;
@@ -235,7 +216,7 @@ contract Utilities {
     // TODO DELETE FOR DEPLOYMENT
     // This will signal that we are in a special "BETA" mode.
     // @notice this needs to be defined twice, once on utilities and once on calendar
-    bool BETA_MODE = true;
+    bool BETA_MODE = false;
 
     /* ~ Variables ~ */
     //this is the mapping to store miner principals order of magnitudes and their population

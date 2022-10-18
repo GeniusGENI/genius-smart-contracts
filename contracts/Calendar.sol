@@ -43,7 +43,7 @@ contract Calendar is ReentrancyGuard {
     uint256 internal constant SUMMARY_REWARD = 10000000000000;
     // @notice LAUNCH_TIMESTAMP must be initialized twice, once on calendar, and once on utilities
     // Tue OCT 09 2022 17:00:00 EST
-    uint256 public LAUNCH_TIMESTAMP = 1665358200;
+    uint256 public LAUNCH_TIMESTAMP = 1666053811;
     uint256 internal constant PHI = 1618033988749894848204586834;
     uint256 internal constant GENIUS_RATIO =  115251152511525115251152;
     uint256 internal constant PHI_PRECISION = 1000000000000000000000000000;
@@ -52,7 +52,7 @@ contract Calendar is ReentrancyGuard {
     uint256 internal constant MAX_SHARE_RATE = 2 ** SHARE_RATE_INT_SIZE - 1;
     // This will signal that we are in a special "BETA" mode.
     // @notice this needs to be defined twice, once on utilities and once on calendar
-    bool BETA_MODE = true;
+    bool BETA_MODE = false;
 
     // Addresses
     IGenius genius;
@@ -61,7 +61,8 @@ contract Calendar is ReentrancyGuard {
     address public penaltyAddress;
     IMiners public minersContract;
     address public minersAddress;
-    address auctionAddress;
+    address public auctionAddress;
+    address public hexodusAddress;
 
     mapping(uint256 => GeniusDaySummaryStore) public geniusDaySummaryStore;
     mapping(uint256 => Genius10DaySummaryStore) public genius10DaySummaryStore;
@@ -101,6 +102,15 @@ contract Calendar is ReentrancyGuard {
         genius = IGenius(_genius);
         auctionAddress = _auction;
         geniusAddress = _genius;
+    }
+
+    /**
+     * @dev only callable by genius, set hexodus contract (callable once)
+     */
+    function setHexodusContract(address _hexodus) public {
+        require(msg.sender == geniusAddress, "u");
+        require(hexodusAddress == address(0), "u");
+        hexodusAddress = _hexodus;
     }
 
     /**
@@ -654,7 +664,8 @@ contract Calendar is ReentrancyGuard {
      */
     function increaseBurnedSupply(uint256 _amount) external {
         require(msg.sender == geniusAddress || msg.sender == auctionAddress || 
-            msg.sender == penaltyAddress || msg.sender == minersAddress, "u");
+            msg.sender == penaltyAddress || msg.sender == minersAddress ||
+            msg.sender == hexodusAddress, "u");
         burnedSupply += _amount;
     }
 
