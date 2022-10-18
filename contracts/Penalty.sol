@@ -458,7 +458,7 @@ contract PenaltyCounter is ReentrancyGuard {
                 lemRewardFee = _lemRewardFee(miner, rewards, lemPenalty, lemClaimed);
             }
         }
-        ptData.eemRewardFee = eemRewardFee;
+
         ptData = PenaltyData(
             eemRewardFee,
             eemPrincipalFee,
