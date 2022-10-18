@@ -66,7 +66,8 @@ interface IStabilityPool {
         bool benevolent
     ) external returns (uint256);
 
-    function settleGeniusDebt(address owner, address token, uint256 amount, uint256 settlementFeeDays) external;
+    function settleGeniusDebt(address beneficiary, address token,
+        uint256 amount, uint256 settlementFeeDays) external;
 
     function setOaGrantor(address grantor) external;
 
@@ -202,10 +203,10 @@ contract Utilities {
     // use: https://www.unixtimestamp.com/
     //
     // TODO make constant for deployment
-    // Tue OCT 09 2022 17:00:00 EST
+    // Tue Oct 18 2022 00:16:40 GMT-0400 (Eastern Daylight Time)
 
     // @notice LAUNCH_TIMESTAMP must be initialized twice, once on calendar, and once on utilities
-    uint256 public LAUNCH_TIMESTAMP = 1665358200;
+    uint256 public LAUNCH_TIMESTAMP = 1666066600;
 
     // 10 ** 18
     uint256 internal constant SHARE_PRECISION = 1000000000000000000;
@@ -231,8 +232,6 @@ contract Utilities {
     bool BETA_MODE = true;
 
     /* ~ Variables ~ */
-    //this is the mapping to store miner principals order of magnitudes and their population
-    // TODO daily penalties are a calculated value depending on the miner.
 
     uint256 public advLockedSupply;
     uint256 public basicLockedSupply;
@@ -317,6 +316,7 @@ contract Utilities {
         uint256 rewardsPayout,
         uint256 totalPenalties, uint256 penaltyToMiners);
 
+
     event OwnershipTransfer(address prevOwner, address newOwner);
 
     event ShutdownMiner(address indexed minerAddress, uint256 minerIndex,
@@ -324,5 +324,5 @@ contract Utilities {
         uint256 performanceRewards, uint256 redistributedPenalties,
         uint256 toOa, uint256 burnedForever);
 
-    event MintSummaryReward(address indexed recipient, uint256 amount);
+    event MintSummaryReward(address indexed recipient, uint256 amount, uint256 basicLockedSupply, uint256 advLockedSupply);
 }
