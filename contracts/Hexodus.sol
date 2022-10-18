@@ -196,4 +196,5 @@ contract Hexodus is ReentrancyGuard {
         require(msg.sender == minersAddress, "u");
         HexodusReserve -= amount > HexodusReserve ? HexodusReserve : amount;
     }
+
 }
