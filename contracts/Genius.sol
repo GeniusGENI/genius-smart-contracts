@@ -587,9 +587,9 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
             // TODO: we must calculate how many summaries to do...
             // this version is TOO EXPENSIVE on gas, and it may not be sufficient.
             // TODO: yea, i think we gotta pass 0 here.
-            calendar.local10daySummary(1, msg.sender);
-            calendar.local100daySummary(1, msg.sender);
-            calendar.local1000daySummary(1, msg.sender);
+            calendar.local10daySummary(0, msg.sender);
+            calendar.local100daySummary(0, msg.sender);
+            calendar.local1000daySummary(0, msg.sender);
         }
 
         uint256 rewards = miner.rewardShares *
@@ -811,12 +811,12 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
                 uint256 currentGeniusDay,
                 bool benevolent
              */
-            uint256 doubleCheck = stabilityPoolContract.clearGeniusDebt(localMiner, minerSettlementAmount, localMinerAddress, 
-                localMinerId, colAddr, _currentGeniusDay(), false);
-            uint256 principalSettled = _min(txPrincipalRewards, minerSettlementAmount);
+            uint256 doubleCheck = stabilityPoolContract.clearGeniusDebt(localMiner, minerSettlementAmount, localMinerAddress,
+                localMinerId, msg.sender, _currentGeniusDay(), false);
+            uint256 principalSettled = _min(txPrincipalRewards, doubleCheck);
 
             txPerformanceRewards = maxTxRewards > principalSettled ? maxTxRewards - principalSettled : 0;
-            txPrincipalRewards = minerSettlementAmount - doubleCheck;
+            txPrincipalRewards = minerSettlementAmount > doubleCheck ? minerSettlementAmount - doubleCheck : 0;
             principalToRedistribute = 0;
             rewardsToRedistribute = rewards > txPerformanceRewards ? rewards - txPerformanceRewards : 0;
 
@@ -828,18 +828,19 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
                 calendar.decreaseBurnedSupply(toOa);
                 _mint(oaBeneficiary, toOa);
 
+                uint256 lMinerId = localMinerId;
                 uint256 localTpr = txPrincipalRewards;
                 uint256 localTxpr = txPerformanceRewards;
-                uint256 localToAdv = toAdvMiners;
-                uint256 localToOa = toOa;
-                emit ShutdownMiner(localMinerAddress, localMinerId, msg.sender, localTpr,
-                    localTxpr, localToAdv, localToOa, burnedForever);
+                if (localTxpr + localTpr > 0) {
+                    _mint(msg.sender, localTxpr + localTpr);
+                }
+                emit ShutdownMiner(localMinerAddress, lMinerId, msg.sender, localTpr,
+                    localTxpr, toAdvMiners, toOa, burnedForever);
                 return;
             } else {
                 advLockedSupply -= localMiner.principal;
             }
-
-        } else {
+        } else { // Debt Issue Rate == 0
             Miner memory localMiner = miner;
             txPerformanceRewards = maxTxRewards > netPrincipal ? maxTxRewards - netPrincipal : 0;
             principalToRedistribute = netPrincipal > txPrincipalRewards ? netPrincipal - txPrincipalRewards : 0;
@@ -847,7 +848,11 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
 
             if(localMiner.lemClaimDay == 0) {
                 calendar.increaseBurnedSupply(localMiner.principal);
-                advLockedSupply -= localMiner.principal;
+                if(localMiner.policy) {
+                    advLockedSupply -= localMiner.principal;
+                } else {
+                    basicLockedSupply -= localMiner.principal;
+                }
             }
         }
 
@@ -901,7 +906,7 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
     function mintSummaryReward(address _to, uint256 _amount) external {
         require(msg.sender == calendarAddress, "u");
         _mint(_to, _amount);
-        emit MintSummaryReward(_to, _amount);
+        emit MintSummaryReward(_to, _amount, basicLockedSupply, advLockedSupply);
     }
 
     /**
