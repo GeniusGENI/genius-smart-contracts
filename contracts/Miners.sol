@@ -209,7 +209,7 @@ contract Miners is ReentrancyGuard {
         uint8 v,
         bytes32 r,
         bytes32 s
-    ) internal nonReentrant {
+    ) external nonReentrant {
         geniContract.permit(msg.sender, address(this), approvalAmount, deadline, v, r, s);
         _newGeniusMiner(_geniPrincipal, _miningPolicy, _promiseDays);
     }
