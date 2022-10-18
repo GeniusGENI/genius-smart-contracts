@@ -131,10 +131,9 @@ contract StabilityPool is ReentrancyGuard {
         uint256 latestIssueBidRate;
     }
 
-    // TODO: consider renaming "executor" to "beneficiary".
-    // TODO: also consider doing this in the settleGeniusDebt function.
     event DebtSettled(address indexed collateralToken, uint256 colAmount,
-        address indexed executor, uint256 genitoAmount);
+        address indexed beneficiary, uint256 genitoAmount);
+
     event DebtCleared(address indexed collateralToken, uint256 colAmount, uint256 colRemainsInPool,
         address indexed beneficiary, uint256 settleRate, uint256 amountSettled, uint256 principalCleared);
     event DebtIssued(address indexed collateralToken, uint256 colDepositAmount,
@@ -282,7 +281,7 @@ contract StabilityPool is ReentrancyGuard {
         address collateralToken,
         uint256 collateralAmount,
         uint256 promiseDays
-    ) external nonReentrant returns(uint256) {
+    ) external nonReentrant {
         uint256 rSupply = geniContract.reserveSupply();
         uint256 localMaxSystemDebt = _maxSystemDebt(rSupply);
 
@@ -338,9 +337,6 @@ contract StabilityPool is ReentrancyGuard {
 
         emit DebtIssued(collateralToken, collateralAmount,
             msg.sender, rate, col.latestIssueBidRate);
-
-        // TODO: does UI need this? else remove
-        return newIssuedGenitos;
     }
 
     /**
@@ -356,20 +352,16 @@ contract StabilityPool is ReentrancyGuard {
     }
 
     /**
-     * @dev settle genius debt for the specified collateral
-     * TODO:
-     * @param owner  ?????????????
-     * @param colToken the collateral to settle debt for
-     * @param settleAmount the amount of genius debt to settle
-     * @param settleFeeDays the amoutn of settlement fee days
+     * @dev    settle genius debt for the specified collateral
+     * @param  beneficiary the beneficiary to receive the collateral
+     * @param  colToken the collateral to settle debt for
+     * @param  settleAmount the amount of genius debt to settle
+     * @param  settleFeeDays the amoutn of settlement fee days
      * @return minerSettlementAmount the total amount settled
      */
-    function settleGeniusDebt(address owner, address colToken, uint256 settleAmount, uint256 settleFeeDays)
+    function settleGeniusDebt(address beneficiary, address colToken, uint256 settleAmount, uint256 settleFeeDays)
         external nonReentrant returns (uint256 minerSettlementAmount)
     {
-        // TODO: VERY IMPORTANT!!!
-        // "owner" is who gets paid the collateral. usually, this will be msg.sender right?
-        // we should probably rename it "beneficiary"...
         if (settleFeeDays > 4445) {
             settleFeeDays = 4445;
         }
@@ -381,7 +373,7 @@ contract StabilityPool is ReentrancyGuard {
         require(unsettledDebt > 0, "U");
 
         // Settlement Amount = MIN(Param:settlementAmount, collateral.issuedGenitos - collateral.settledGenitos)
-        minerSettlementAmount = settleAmount <= unsettledDebt ? settleAmount : unsettledDebt;
+        minerSettlementAmount = settleAmount < unsettledDebt ? settleAmount : unsettledDebt;
 
         uint256 colUnlocked = minerSettlementAmount * _settlementRate(colToken);
 
@@ -393,17 +385,22 @@ contract StabilityPool is ReentrancyGuard {
         totalSettledGenitos += minerSettlementAmount;
         col.settledGenitos += minerSettlementAmount;
 
-        // do not burn the GENI if this settlement is a result of the EOA
-        // calling Release Shares.
+        // Do not burn the GENI if this settlement is a result of the EOA
+        // calling Release Shares.  When Release Shares is called on a miner
+        // that was created by a collateral deposit, the miner's principal--
+        // which is what the Release Shares reward is based upon--is removed
+        // from supply ENTIRELY and not added to the Burned Supply amount.
+        //
+        // Therefore, the only time we "burn" the supply is when someone is
+        // repaying debt from their freely available GENI that is within the
+        // ERC20 "Total Supply" and *not* locked up in a miner.
         if (msg.sender != geniusContractAddress) {
             geniContract.burn(msg.sender, minerSettlementAmount);
         }
 
-        // TODO: HOLD ON!!  we have to be VERY clear who the "owner" is.
-        // the transfer should come from msg.sender's account, right?
-        IERC20(colToken).safeTransfer(owner, colTransferAmount);
+        IERC20(colToken).safeTransfer(beneficiary, colTransferAmount);
 
-        emit DebtSettled(colToken, colTransferAmount, msg.sender, minerSettlementAmount);
+        emit DebtSettled(colToken, colTransferAmount, beneficiary, minerSettlementAmount);
         return minerSettlementAmount;
     }
 
