@@ -22,10 +22,10 @@ describe.only('Hexodus', async () => {
     StabilityPool = await (await hre.ethers.getContractFactory('StabilityPool')).deploy(Genius.address, key, key);
     AuctionHouse = await (await hre.ethers.getContractFactory('GeniusAuctionHouse')).deploy(Genius.address);
     Calendar = await (await hre.ethers.getContractFactory('Calendar')).deploy(Genius.address, AuctionHouse.address);
-    Penalty = await (await hre.ethers.getContractFactory('PenaltyCounter')).deploy(Genius.address, Calendar.address);
+    Penalty = await (await hre.ethers.getContractFactory('PenaltyCounter')).deploy(Genius.address, Calendar.address, AuctionHouse.address);
     Miners = await (await hre.ethers.getContractFactory('Miners')).deploy(Genius.address, Penalty.address,
       Calendar.address, StabilityPool.address, AuctionHouse.address, LGenius.address);
-    Hexodus = await (await ethers.getContractFactory('Hexodus')).deploy(Genius.address);
+    Hexodus = await (await ethers.getContractFactory('Hexodus')).deploy(Genius.address, Miners.address, Calendar.address);
 
     await Genius.setStabilityPoolAddress(StabilityPool.address);
     await Genius.setAuctionContract(AuctionHouse.address);
