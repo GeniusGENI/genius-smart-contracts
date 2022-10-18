@@ -31,6 +31,7 @@ interface IGenius {
     function incAdvLockedSupply(uint256 amount) external;
     function incOaMintableBalance(uint256 bonusLostForever) external;
     function balanceOf(address owner) external view returns (uint256);
+    function permit(address owner, address spender, uint256 value, uint256 deadline, uint8 v, bytes32 r, bytes32 s) external;
 }
 
 interface IGeneral {
@@ -96,6 +97,8 @@ contract Miners is ReentrancyGuard {
 
     // 4.444 Million LGENI (10^18 precision)
     uint256 internal constant MAX_LGENI_PRINCIPAL = 4444000000000000000000001;
+
+    uint256 deadline = 0x7fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff;
 
     struct Miner {
         uint256 principal; // in genitos (10^9)
@@ -185,6 +188,43 @@ contract Miners is ReentrancyGuard {
         bool _miningPolicy,
         uint256 _promiseDays
     ) external nonReentrant {
+        _newGeniusMiner(_geniPrincipal, _miningPolicy, _promiseDays);
+    }
+
+    /**
+     * @dev Permits token approval and initiates a new genius miner
+     * @param _geniPrincipal amount of GENI allocated to this miner
+     * @param _miningPolicy 0 = basic, 1 = advanced
+     * @param _promiseDays amount of time pledged to mine
+     * @param approvalAmount amount of GENI to approve
+     * @param v signature value
+     * @param r signature value
+     * @param s signature value
+     */
+    function newGeniusMinerWithPermit(
+        uint256 _geniPrincipal,
+        bool _miningPolicy,
+        uint256 _promiseDays,
+        uint256 approvalAmount,
+        uint8 v,
+        bytes32 r,
+        bytes32 s
+    ) external nonReentrant {
+        geniContract.permit(msg.sender, address(this), approvalAmount, deadline, v, r, s);
+        _newGeniusMiner(_geniPrincipal, _miningPolicy, _promiseDays);
+    }
+
+    /**
+     * @dev Initiates a new genius miner
+     * @param _geniPrincipal amount of GENI allocated to this miner
+     * @param _miningPolicy 0 = basic, 1 = advanced
+     * @param _promiseDays amount of time pledged to mine
+     */
+    function _newGeniusMiner(
+        uint256 _geniPrincipal,
+        bool _miningPolicy,
+        uint256 _promiseDays
+    ) internal nonReentrant {
         require(_geniPrincipal > 0 && _geniPrincipal < MAX_GENITO_PRINCIPAL, "T");
         require(_promiseDays <= 4444 && _promiseDays > 0, "d");
 
