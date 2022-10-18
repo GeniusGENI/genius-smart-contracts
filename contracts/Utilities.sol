@@ -309,6 +309,9 @@ contract Utilities {
         uint256 executorReward
     );
 
+//        uint256 principalPayout, uint256 rewardsTotal);//,
+//        //uint256 rewardsPayout,
+//        uint256 totalPenalties, uint256 extraPerformance, uint256 burnedForever);
     event EndMiner(address indexed owner, uint256 minerIndex, bool benevolence,
         uint256 principalPayout, uint256 totalMinerPps, uint256 totalMinerRewards,
         uint256 rewardsPayout,
