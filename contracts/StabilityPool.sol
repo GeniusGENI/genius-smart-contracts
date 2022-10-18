@@ -246,9 +246,13 @@ contract StabilityPool is ReentrancyGuard {
             return col.latestIssueBidRate;
         }
         // @dev this is the correct calculation verified
-        uint256 phiDecayDay = PHI_DECAY_DAY[daysSinceLastIssue < 20 ? daysSinceLastIssue : 19] / (daysSinceLastIssue < 20 ? 1 : 2 ** (daysSinceLastIssue - 19));
-        uint256 latestIssueRate = col.latestIssueBidRate * phiDecayDay / PHI_PRECISION;
-        return latestIssueRate == 0 ? 1 : latestIssueRate;
+        if (daysSinceLastIssue < 94) {
+            uint256 phiDecayDay = PHI_DECAY_DAY[daysSinceLastIssue < 20 ? daysSinceLastIssue : 19] / (daysSinceLastIssue < 20 ? 1 : 2 ** (daysSinceLastIssue - 19));
+            uint256 latestIssueRate = col.latestIssueBidRate * phiDecayDay / PHI_PRECISION;
+            return latestIssueRate;
+        } else {
+            return 1;
+        }
     }
 
      /** @notice PUBLIC FACING
