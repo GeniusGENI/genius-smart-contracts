@@ -131,10 +131,9 @@ contract StabilityPool is ReentrancyGuard {
         uint256 latestIssueBidRate;
     }
 
-    // TODO: consider renaming "executor" to "beneficiary".
-    // TODO: also consider doing this in the settleGeniusDebt function.
     event DebtSettled(address indexed collateralToken, uint256 colAmount,
-        address indexed executor, uint256 genitoAmount);
+        address indexed beneficiary, uint256 genitoAmount);
+
     event DebtCleared(address indexed collateralToken, uint256 colAmount, uint256 colRemainsInPool,
         address indexed beneficiary, uint256 settleRate, uint256 amountSettled, uint256 principalCleared);
     event DebtIssued(address indexed collateralToken, uint256 colDepositAmount,
@@ -404,7 +403,7 @@ contract StabilityPool is ReentrancyGuard {
 
         IERC20(colToken).safeTransfer(beneficiary, colTransferAmount);
 
-        emit DebtSettled(colToken, colTransferAmount, msg.sender, minerSettlementAmount);
+        emit DebtSettled(colToken, colTransferAmount, beneficiary, minerSettlementAmount);
         return minerSettlementAmount;
     }
 
