@@ -177,6 +177,12 @@ contract Miners is ReentrancyGuard {
         hexodusContract = IHexodus(_hexodus);
     }
 
+    /**
+     * @dev Initiates a new genius miner
+     * @param _geniPrincipal amount of GENI allocated to this miner
+     * @param _miningPolicy 0 = basic, 1 = advanced
+     * @param _promiseDays amount of time pledged to mine
+     */
     function newGeniusMiner(
         uint256 _geniPrincipal,
         bool _miningPolicy,
@@ -185,6 +191,16 @@ contract Miners is ReentrancyGuard {
         _newGeniusMiner(_geniPrincipal, _miningPolicy, _promiseDays);
     }
 
+    /**
+     * @dev Permits token approval and initiates a new genius miner
+     * @param _geniPrincipal amount of GENI allocated to this miner
+     * @param _miningPolicy 0 = basic, 1 = advanced
+     * @param _promiseDays amount of time pledged to mine
+     * @param approvalAmount amount of GENI to approve
+     * @param v signature value
+     * @param r signature value
+     * @param s signature value
+     */
     function newGeniusMinerWithPermit(
         uint256 _geniPrincipal,
         bool _miningPolicy,
