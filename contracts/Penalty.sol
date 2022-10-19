@@ -35,7 +35,14 @@ interface IGenius {
 }
 
 contract PenaltyCounter is ReentrancyGuard {
-
+    struct PenaltyData {
+        uint256 eemRewardFee;
+        uint256 eemPrincipalFee;
+        uint256 eemPenalty;
+        uint256 lemRewardFee;
+        uint256 lemPrincipalFee;
+        uint256 lemPenalty;
+    }
     // For further information, these are also defined in Utilities.sol
     uint256 internal constant PHI = 1618033988749894848204586834;
     uint256 internal constant PHI_NPOW_1 = 618033988749894848204586834;
@@ -409,15 +416,15 @@ contract PenaltyCounter is ReentrancyGuard {
      */
     function endMinerPenalties(IMiner.Miner calldata miner, uint256 servedDays,
         uint256 currentGeniusDay, uint256 rewards) public nonReentrant
-        returns (
-        uint256 eemRewardFee,
-        uint256 eemPrincipalFee,
-        uint256 eemPenalty,
-        uint256 lemRewardFee,
-        uint256 lemPrincipalFee,
-        uint256 lemPenalty
-    )
+        returns (PenaltyData memory ptData)
     {
+        uint256 eemRewardFee;
+        uint256 eemPrincipalFee;
+        uint256 eemPenalty;
+        uint256 lemRewardFee;
+        uint256 lemPrincipalFee;
+        uint256 lemPenalty;
+
         require(msg.sender == geniusAddress, "u");
         if (servedDays < miner.promiseDays) {
             _increasePenaltyCounter(miner.principal);
@@ -452,7 +459,7 @@ contract PenaltyCounter is ReentrancyGuard {
             }
         }
 
-        return (
+        ptData = PenaltyData(
             eemRewardFee,
             eemPrincipalFee,
             eemPenalty,
@@ -460,6 +467,7 @@ contract PenaltyCounter is ReentrancyGuard {
             lemPrincipalFee,
             lemPenalty
         );
+        return ptData;
     }
     
     /**
