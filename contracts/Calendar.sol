@@ -170,6 +170,7 @@ contract Calendar is ReentrancyGuard {
             uint256 newInflation;
             uint256 reserveSupply = genius.reserveSupply();
 
+            // TODO why do we need summaryReward? 
             for (uint256 i = 0; i < iterCount; i++) {
                 if (localGeniusDay > 0) {
                     
