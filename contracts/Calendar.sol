@@ -354,11 +354,11 @@ contract Calendar is ReentrancyGuard {
             for (uint256 j = startDay; j < (startDay + 10); j++) {
                 GeniusDaySummaryStore memory daySummary = geniusDaySummaryStore[j];
                 uint dailyIncentive;
-                if (j % 1000 == 0) {
+                if (j % 1000 == 0 && j >= 1000) {
                     dailyIncentive = SUMMARY_REWARD * 4;
-                } else if (j % 100 == 0) {
+                } else if (j % 100 == 0 && j >= 100) {
                     dailyIncentive = SUMMARY_REWARD * 3;
-                } else if (j % 10 == 0) {
+                } else if (j % 10 == 0 && j >= 10) {
                     dailyIncentive = SUMMARY_REWARD * 2;
                 } else {
                     dailyIncentive = SUMMARY_REWARD;
