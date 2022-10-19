@@ -149,9 +149,9 @@ contract Calendar is ReentrancyGuard {
      */
     function _summarizeGeniusDay(uint256 _summarizeLimit, address _summarizer)
         internal
-        returns (uint256 currentGeniusDay)
+        returns (uint256)
     {
-        currentGeniusDay = _currentGeniusDay();
+        uint256 currentGeniusDay = _currentGeniusDay();
         uint256 localGeniusDay = geniusDay; // we keep track of this to save gas
         if (currentGeniusDay > localGeniusDay) {
             uint256 iterCount;
@@ -212,9 +212,9 @@ contract Calendar is ReentrancyGuard {
             _setShareRate(shareRate + shareRateInc); // now we store everything
             burnedSupply = localBurnedSupply;
             geniusDay += iterCount;
-            return currentGeniusDay;
+            return iterCount;
         } else {
-            return currentGeniusDay;
+            return 0;
         }
     }
 
@@ -222,33 +222,33 @@ contract Calendar is ReentrancyGuard {
      * @dev PUBLIC FACING, execute a genius day summary
      * @param _summarizeLimit maximum number of days to summarize
      */
-    function makeGeniusDaySummary(uint256 _summarizeLimit) external nonReentrant {
+    function makeGeniusDaySummary(uint256 _summarizeLimit) external nonReentrant returns (uint256){
         require(_currentGeniusDay() > geniusDay, "W");
-        _summarizeGeniusDay(_summarizeLimit, msg.sender);
+        return _summarizeGeniusDay(_summarizeLimit, msg.sender);
     }
 
     /**
      * @dev PUBLIC FACING, execute a 10 day summary
      * @param periodsMax maximum number of 10 day periods to summarize
      */
-    function makeGenius10DaySummary(uint256 periodsMax) external nonReentrant {
-        _summarize10Days(periodsMax, msg.sender);
+    function makeGenius10DaySummary(uint256 periodsMax) external nonReentrant returns (uint256) {
+        return _summarize10Days(periodsMax, msg.sender);
     }
 
     /**
      * @dev PUBLIC FACING, execute a 100 day summary
      * @param periodsMax maximum number of 100 day periods to summarize
      */
-    function makeGenius100DaySummary(uint256 periodsMax) external nonReentrant {
-        _summarize100Days(periodsMax, msg.sender);
+    function makeGenius100DaySummary(uint256 periodsMax) external nonReentrant returns (uint256) {
+        return _summarize100Days(periodsMax, msg.sender);
     }
 
     /**
      * @dev PUBLIC FACING, execute a 100 day summary
      * @param periodsMax maximum number of 1000 day periods to summarize
      */
-    function makeGenius1000DaySummary(uint256 periodsMax) external nonReentrant {
-        _summarize1000Days(periodsMax, msg.sender);
+    function makeGenius1000DaySummary(uint256 periodsMax) external nonReentrant returns (uint256) {
+        return _summarize1000Days(periodsMax, msg.sender);
     }
 
     /**
@@ -259,9 +259,9 @@ contract Calendar is ReentrancyGuard {
     function localSummarizeGeniusDay(
         uint256 _summarizeLimit,
         address _summarizer
-    ) external nonReentrant {
+    ) external nonReentrant returns (uint256) {
         require(msg.sender == geniusAddress || msg.sender == minersAddress, "u");
-        _summarizeGeniusDay(_summarizeLimit, _summarizer);
+        return _summarizeGeniusDay(_summarizeLimit, _summarizer);
     }
 
     /**
@@ -270,9 +270,9 @@ contract Calendar is ReentrancyGuard {
     function local10daySummary(
         uint256 _summarizeLimit,
         address _summarizer
-    ) external nonReentrant {
+    ) external nonReentrant returns (uint256) {
         require(msg.sender == geniusAddress, "u");
-        _summarize10Days(_summarizeLimit, _summarizer);
+        return _summarize10Days(_summarizeLimit, _summarizer);
     }
 
     /**
@@ -281,9 +281,9 @@ contract Calendar is ReentrancyGuard {
     function local100daySummary(
         uint256 _summarizeLimit,
         address _summarizer
-    ) external nonReentrant {
+    ) external nonReentrant returns (uint256) {
         require(msg.sender == geniusAddress, "u");
-        _summarize100Days(_summarizeLimit, _summarizer);
+        return _summarize100Days(_summarizeLimit, _summarizer);
     }
 
     /**
@@ -292,9 +292,9 @@ contract Calendar is ReentrancyGuard {
     function local1000daySummary(
         uint256 _summarizeLimit,
         address _summarizer
-    ) external nonReentrant {
+    ) external nonReentrant returns (uint256) {
         require(msg.sender == geniusAddress, "u");
-        _summarize1000Days(_summarizeLimit, _summarizer);
+        return _summarize1000Days(_summarizeLimit, _summarizer);
     }
 
     /**
@@ -302,14 +302,17 @@ contract Calendar is ReentrancyGuard {
      * @param periodsMax maximum number of 10 day periods to summarize
      * @param summarizer address responsible for rewards
      */
-    function _summarize10Days(uint256 periodsMax, address summarizer) internal {
-        require(geniusDay > 9, "y");
+    function _summarize10Days(uint256 periodsMax, address summarizer) internal returns(uint256) {
+        //require(geniusDay > 9, "y");
         uint256 geniusPeriod = geniusDay / 10;
 
-        require(
-            geniusPeriod > current10DayPeriod,
-            "Y"
-        );
+        // require(
+        //     geniusPeriod > current10DayPeriod,
+        //     "Y"
+        // );
+        if (geniusPeriod <= current1000DayPeriod) {
+            return 0;
+        }
 
         uint256 leftPeriods = geniusPeriod - current10DayPeriod;
 
@@ -396,6 +399,7 @@ contract Calendar is ReentrancyGuard {
         }
         genius.mintSummaryReward(summarizer, SUMMARY_REWARD * iterCount);
         current10DayPeriod += iterCount;
+        return iterCount;
     }
 
      /**
@@ -413,14 +417,17 @@ contract Calendar is ReentrancyGuard {
      * @param periodsMax maximum number of 100 day periods to summarize
      * @param summarizer address responsible for rewards
      */
-    function _summarize100Days(uint256 periodsMax, address summarizer) internal {
-        require(geniusDay > 99, "z");
+    function _summarize100Days(uint256 periodsMax, address summarizer) internal returns(uint256) {
+        //require(geniusDay > 99, "z");
         uint256 period = geniusDay / 100;
 
-        require(
-            period > current100DayPeriod,
-            "Z"
-        );
+        // require(
+        //     period > current100DayPeriod,
+        //     "Z"
+        // );
+        if (period <= current1000DayPeriod) {
+            return 0;
+        }
         uint256 leftPeriods = period - current100DayPeriod;
 
         uint256 startPeriod;
@@ -459,6 +466,7 @@ contract Calendar is ReentrancyGuard {
         }
         genius.mintSummaryReward(summarizer, SUMMARY_REWARD * iterCount);
         current100DayPeriod += iterCount;
+        return iterCount;
     }
 
     /**
@@ -466,14 +474,17 @@ contract Calendar is ReentrancyGuard {
      * @param periodsMax maximum number of 1000 day periods to summarize
      * @param summarizer address responsible for rewards
      */
-    function _summarize1000Days(uint256 periodsMax, address summarizer) internal {
-        require(geniusDay > 999, "5");
+    function _summarize1000Days(uint256 periodsMax, address summarizer) internal returns(uint256) {
+        // require(geniusDay > 999, "5");
         uint256 period = geniusDay / 1000;
 
-        require(
-            current1000DayPeriod < period,
-            "6"
-        );
+        // require(
+        //     current1000DayPeriod < period,
+        //     "6"
+        // );
+        if (period <= current1000DayPeriod) {
+            return 0;
+        }
         uint256 leftPeriods = period - current1000DayPeriod;
 
         uint256 startPeriod;
@@ -513,6 +524,7 @@ contract Calendar is ReentrancyGuard {
         }
         genius.mintSummaryReward(summarizer, SUMMARY_REWARD * iterCount);
         current1000DayPeriod += iterCount;
+        return iterCount;
     }
 
     /**
