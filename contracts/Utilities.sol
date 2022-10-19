@@ -324,12 +324,8 @@ contract Utilities {
      *                            redistributed to other Advanced Miners.
      */
     event EndMiner(address indexed owner, uint256 minerIndex, bool benevolence,
-        uint256 principalPayout, uint256 totalMinerPps, uint256 totalMinerRewards,
-        uint256 rewardsPayout,
-        uint256 totalPenalties, uint256 penaltyToMiners);
-    // TODO: remove these items from the event...
-    //  -> remove totalMinerPps
-    //  -> remove totalPenalties
+        uint256 principalPayout, uint256 totalMinerRewards,
+        uint256 rewardsPayout, uint256 penaltyToMiners);
 
     event OwnershipTransfer(address prevOwner, address newOwner);
 
