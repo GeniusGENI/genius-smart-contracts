@@ -73,9 +73,8 @@ describe.only('Hexodus', async () => {
 
     it('should deny and update store', async () => {
       await Hexodus.deny(alice.address, 0);
-      const requestsCount = await Hexodus.getHexodusRequestsCount();
-      const requests = await Hexodus.getHexodusRequests(0, requestsCount);
-      expect(requests[0].status).to.equal(0);
+      const requests = await Hexodus.getRequest(alice.address, 0);
+      expect(requests.status).to.equal(0);
     });
 
   });
@@ -88,10 +87,10 @@ describe.only('Hexodus', async () => {
       await Hexodus.connect(alice).register(1, 100000000, 1000000);
     });
 
-    it('calculatePrincipalFromNukedHex', async () => {
-      const principal = await Hexodus.calculatePrincipalFromNukedHex(100000000);
-      expect(principal).to.equal(1618033988);
-    });
+    // it('calculatePrincipalFromNukedHex', async () => {
+    //   const principal = await Hexodus.calculatePrincipalFromNukedHex(100000000);
+    //   expect(principal).to.equal(1618033988);
+    // });
 
     it('should revert if not oaGrantor', async () => {
       await expect(Hexodus.connect(bob).deny(alice.address, 0)).to.be.revertedWith('u');
@@ -99,19 +98,19 @@ describe.only('Hexodus', async () => {
 
     it('grant', async () => {
       let balance = await Genius.balanceOf(Genius.address);
-      expect(balance.toString()).to.equal('239999994000000000000');
+      expect(balance.toString()).to.equal('240000000000000000000');
       await Hexodus.grant(alice.address, 0);
-      expect(await Genius.balanceOf(alice.address)).to.equal(446157453648);
+      expect(await Genius.balanceOf(alice.address)).to.equal(444555600000);
     });
 
     it('mintExodusMiner', async () => {
       let balance = await Genius.balanceOf(Genius.address);
-      expect(balance.toString()).to.equal('239999994000000000000');
+      expect(balance.toString()).to.equal('240000000000000000000');
       await Hexodus.grant(alice.address, 0);
-      await Miners.mintHexodusMiner(alice.address, 200, 100);
+      await Miners.connect(alice).mintHexodusMiner(0, 100);
       const miners = await Miners.getMiners(alice.address);
       expect(miners[0].policy).to.equal(true);
-      expect(miners[0].principal).to.equal('200');
+      expect(miners[0].principal).to.equal('1601853648');
       expect(miners[0].promiseDays).to.equal('100');
     });
 
