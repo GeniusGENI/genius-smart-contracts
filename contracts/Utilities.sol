@@ -17,14 +17,7 @@ interface IPenaltyCounter {
     function calcLemClaimed(Utilities.Miner memory miner) external view returns(uint256);
     function endMinerPenalties(Utilities.Miner calldata miner, uint256 servedDays,
         uint256 currentGeniusDay, uint256 rewards) external
-        returns (
-        uint256 eemRewardFee,
-        uint256 eemPrincipalFee,
-        uint256 eemPenalty,
-        uint256 lemRewardFee,
-        uint256 lemPrincipalFee,
-        uint256 lemPenalty
-    );
+        returns (Utilities.PenaltyData memory ptData);
 }
 
 interface IGeniusAuction {
@@ -291,6 +284,15 @@ contract Utilities {
         bool transferred;
     }
 
+    struct PenaltyData {
+        uint256 eemRewardFee;
+        uint256 eemPrincipalFee;
+        uint256 eemPenalty;
+        uint256 lemRewardFee;
+        uint256 lemPrincipalFee;
+        uint256 lemPenalty;
+    }
+
     /* ~ EVENTS STRUCTS ~ */
     event Claim(address indexed claimant, uint256 amount);
     event ClaimPost180(
@@ -306,7 +308,28 @@ contract Utilities {
         uint256 executorReward
     );
 
-    event EndMiner(address indexed owner, uint256 minerIndex, bool benevolence);
+    /**
+     * @param  owner        the account that owned the miner at the time of end.
+     * @param  minerIndex   the account's index for the miner struct.
+     * @param  benevolence  whether this "end" action was for community
+     *                      benevolence.
+     *
+     * @param  principalPayout    The amount of Principal that was returned to
+     *                            the owner minus principal penalties.
+     * @param  totalMinerRewards  The total amount of rewards--will always be
+     *                            the Total PPS multiplied by the Shares.
+     * @param  rewardsPayout      The actual amount of rewards paid to the owner
+     *                            minus penalties on the rewards.
+     * @param  penaltyToMiners    From ending, this amount of penalties was
+     *                            redistributed to other Advanced Miners.
+     */
+    event EndMiner(address indexed owner, uint256 minerIndex, bool benevolence,
+        uint256 principalPayout, uint256 totalMinerPps, uint256 totalMinerRewards,
+        uint256 rewardsPayout,
+        uint256 totalPenalties, uint256 penaltyToMiners);
+    // TODO: remove these items from the event...
+    //  -> remove totalMinerPps
+    //  -> remove totalPenalties
 
     event OwnershipTransfer(address prevOwner, address newOwner);
 
