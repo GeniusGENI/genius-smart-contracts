@@ -43,7 +43,7 @@ contract Calendar is ReentrancyGuard {
     uint256 internal constant SUMMARY_REWARD = 10000000000000;
     // @notice LAUNCH_TIMESTAMP must be initialized twice, once on calendar, and once on utilities
     // Tue Oct 18 2022 00:16:40 GMT-0400 (Eastern Daylight Time)
-    uint256 public LAUNCH_TIMESTAMP = 1666066600;
+    uint256 public LAUNCH_TIMESTAMP = 1666144925;
 
     uint256 internal constant PHI = 1618033988749894848204586834;
     uint256 internal constant GENIUS_RATIO =  115251152511525115251152;
@@ -53,7 +53,7 @@ contract Calendar is ReentrancyGuard {
     uint256 internal constant MAX_SHARE_RATE = 2 ** SHARE_RATE_INT_SIZE - 1;
     // This will signal that we are in a special "BETA" mode.
     // @notice this needs to be defined twice, once on utilities and once on calendar
-    bool BETA_MODE = true;
+    bool BETA_MODE = false;
 
     // Addresses
     IGenius genius;

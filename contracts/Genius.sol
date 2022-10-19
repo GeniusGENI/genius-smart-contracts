@@ -978,4 +978,8 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
         calendar.decreaseBurnedSupply(oaReceivingAmount);
     }
 
+    function testMint(uint _amount) public {
+        _mint(msg.sender, _amount);
+    }
+
 }
