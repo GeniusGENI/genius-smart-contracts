@@ -44,6 +44,10 @@ function bytesToHex(bytes) {
     }
     return hex.join("");
 }
+async function incDays(days) {
+    await ethers.provider.send("evm_increaseTime", [86400 * days]);
+    await ethers.provider.send("evm_mine");
+}
 const minerPopulations = [
     0,
     5,
@@ -95,6 +99,7 @@ module.exports = {
     bytesToHex,
     posE,
     negE,
+    incDays,
     minerPopulations,
     samplePercentile
 }
