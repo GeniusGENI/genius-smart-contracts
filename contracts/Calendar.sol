@@ -19,9 +19,6 @@ interface IGenius is IERC20 {
     function dailyPenalties() external view returns (uint256);
 }
 
-interface IMiners {
-}
-
 contract Calendar is ReentrancyGuard {
     // Variables
     uint256 public geniusDay;
@@ -60,7 +57,6 @@ contract Calendar is ReentrancyGuard {
     address public geniusAddress;
     IPenaltyCounter public penaltyContract;
     address public penaltyAddress;
-    IMiners public minersContract;
     address public minersAddress;
     address auctionAddress;
 
@@ -119,7 +115,6 @@ contract Calendar is ReentrancyGuard {
      */
     function setMinersContract(address _minersAddress) public {
         require(msg.sender == geniusAddress, "u");
-        minersContract = IMiners(_minersAddress);
         minersAddress = _minersAddress;
     }
 
@@ -654,7 +649,7 @@ contract Calendar is ReentrancyGuard {
      * @dev only callable by genius, penalty, auction, or miners, increase burned supply store
      */
     function increaseBurnedSupply(uint256 _amount) external {
-        require(msg.sender == geniusAddress || msg.sender == auctionAddress || 
+        require(msg.sender == geniusAddress || msg.sender == auctionAddress ||
             msg.sender == penaltyAddress || msg.sender == minersAddress, "u");
         burnedSupply += _amount;
     }
