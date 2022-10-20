@@ -144,6 +144,8 @@ interface IGeniusCalendar {
     function setPenaltyContract(address _penaltyAddress) external;
 
     function setMinersContract(address _minersAddress) external;
+
+    function setHexodusContract(address _hexodus) external;
 }
 
 interface IMiners {

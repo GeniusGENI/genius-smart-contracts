@@ -110,6 +110,7 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
         require(msg.sender == oaGrantor, "u");
         hexodusAddress = _hexodus;
         minersContract.setHexodusContract(_hexodus);
+        calendar.setHexodusContract(_hexodus);
     }
 
     /**

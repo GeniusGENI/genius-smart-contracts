@@ -58,7 +58,8 @@ contract Calendar is ReentrancyGuard {
     IPenaltyCounter public penaltyContract;
     address public penaltyAddress;
     address public minersAddress;
-    address auctionAddress;
+    address public auctionAddress;
+    address public hexodusAddress;
 
     mapping(uint256 => GeniusDaySummaryStore) public geniusDaySummaryStore;
     mapping(uint256 => Genius10DaySummaryStore) public genius10DaySummaryStore;
@@ -103,7 +104,7 @@ contract Calendar is ReentrancyGuard {
     /**
      * @dev only callable by genius, set penalty contract (only callable once)
      */
-    function setPenaltyContract(address _penaltyAddress) public {
+    function setPenaltyContract(address _penaltyAddress) external {
         require(msg.sender == geniusAddress, "u");
         require(penaltyAddress == address(0), "u");
         penaltyContract = IPenaltyCounter(_penaltyAddress);
@@ -113,9 +114,14 @@ contract Calendar is ReentrancyGuard {
     /**
      * @dev only callable by genius, set miners contract (only callable once)
      */
-    function setMinersContract(address _minersAddress) public {
+    function setMinersContract(address _minersAddress) external {
         require(msg.sender == geniusAddress, "u");
         minersAddress = _minersAddress;
+    }
+
+    function setHexodusContract(address _hexodus) external {
+        require(msg.sender == geniusAddress, "u");
+        hexodusAddress = _hexodus;
     }
 
     /**
@@ -650,7 +656,8 @@ contract Calendar is ReentrancyGuard {
      */
     function increaseBurnedSupply(uint256 _amount) external {
         require(msg.sender == geniusAddress || msg.sender == auctionAddress ||
-            msg.sender == penaltyAddress || msg.sender == minersAddress, "u");
+            msg.sender == penaltyAddress || msg.sender == minersAddress ||
+            msg.sender == hexodusAddress, "u");
         burnedSupply += _amount;
     }
 
