@@ -66,7 +66,6 @@ interface IHexodus {
         external view returns(IHexodus.HexodusRequest memory request);
     function setRequestMinted(address requestor, uint256 requestIndex,
         uint256 _geniPrincipal) external;
-    function decHexodusReserve(uint256 amount) external;
 }
 
 contract Miners is ReentrancyGuard {
@@ -137,7 +136,10 @@ contract Miners is ReentrancyGuard {
     address public stabilityPoolAddress;
     IStabilityPool public stabilityPoolContract;
     IHexodus public hexodusContract;
-    IERC20 legacyGeni;
+    IERC20 public legacyGeni;
+    // HexodusReserve is 1.2 Billioni GENI (1.2 Billion * 10^9 units / Genitos)
+    // this is AT MOST 0.5% of the Genius total supply.
+    uint256 public hexodusReserve = 1200000000000000000;
 
     mapping(address => Miner[]) _minerStore;
 
@@ -424,7 +426,7 @@ contract Miners is ReentrancyGuard {
         geniContract.incAdvLockedSupply(_geniPrincipal);
         penaltyContract.incMinerPopulation(_geniPrincipal);
 
-        hexodusContract.decHexodusReserve(_geniPrincipal);
+        hexodusReserve -= _geniPrincipal;
         hexodusContract.setRequestMinted(msg.sender, requestIndex, _geniPrincipal);
         emit MintHexodusMiner(msg.sender, miner);
     }
