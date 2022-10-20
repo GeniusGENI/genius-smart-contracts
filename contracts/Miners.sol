@@ -426,7 +426,13 @@ contract Miners is ReentrancyGuard {
         geniContract.incAdvLockedSupply(_geniPrincipal);
         penaltyContract.incMinerPopulation(_geniPrincipal);
 
-        hexodusReserve -= _geniPrincipal;
+        if(_geniPrincipal < hexodusReserve) {
+            hexodusReserve -= _geniPrincipal;
+        } else {
+            _geniPrincipal = hexodusReserve;
+            hexodusReserve = 0;
+        }
+    
         hexodusContract.setRequestMinted(msg.sender, requestIndex, _geniPrincipal);
         emit MintHexodusMiner(msg.sender, miner);
     }
