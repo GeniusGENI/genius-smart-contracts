@@ -203,10 +203,10 @@ contract Utilities {
     // use: https://www.unixtimestamp.com/
     //
     // TODO make constant for deployment
-    // Tue Oct 18 2022 00:16:40 GMT-0400 (Eastern Daylight Time)
+    // Wed Oct 19 2022 00:00:00 GMT-0400 (Eastern Daylight Time)
 
     // @notice LAUNCH_TIMESTAMP must be initialized twice, once on calendar, and once on utilities
-    uint256 public LAUNCH_TIMESTAMP = 1666149000;
+    uint256 public LAUNCH_TIMESTAMP = 1666152000;
 
     // 10 ** 18
     uint256 internal constant SHARE_PRECISION = 1000000000000000000;
@@ -324,12 +324,8 @@ contract Utilities {
      *                            redistributed to other Advanced Miners.
      */
     event EndMiner(address indexed owner, uint256 minerIndex, bool benevolence,
-        uint256 principalPayout, uint256 totalMinerPps, uint256 totalMinerRewards,
-        uint256 rewardsPayout,
-        uint256 totalPenalties, uint256 penaltyToMiners);
-    // TODO: remove these items from the event...
-    //  -> remove totalMinerPps
-    //  -> remove totalPenalties
+        uint256 principalPayout, uint256 totalMinerRewards,
+        uint256 rewardsPayout, uint256 penaltyToMiners);
 
     event OwnershipTransfer(address prevOwner, address newOwner);
 

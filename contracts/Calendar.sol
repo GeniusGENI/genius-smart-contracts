@@ -19,9 +19,6 @@ interface IGenius is IERC20 {
     function dailyPenalties() external view returns (uint256);
 }
 
-interface IMiners {
-}
-
 contract Calendar is ReentrancyGuard {
     // Variables
     uint256 public geniusDay;
@@ -42,8 +39,8 @@ contract Calendar is ReentrancyGuard {
     // SUMMARY_REWARD = 10_000 geni
     uint256 internal constant SUMMARY_REWARD = 10000000000000;
     // @notice LAUNCH_TIMESTAMP must be initialized twice, once on calendar, and once on utilities
-    // Tue Oct 18 2022 00:16:40 GMT-0400 (Eastern Daylight Time)
-    uint256 public LAUNCH_TIMESTAMP = 1666149000;
+    // Wed Oct 19 2022 00:00:00 GMT-0400 (Eastern Daylight Time)
+    uint256 public LAUNCH_TIMESTAMP = 1666152000;
 
     uint256 internal constant PHI = 1618033988749894848204586834;
     uint256 internal constant GENIUS_RATIO =  115251152511525115251152;
@@ -60,7 +57,6 @@ contract Calendar is ReentrancyGuard {
     address public geniusAddress;
     IPenaltyCounter public penaltyContract;
     address public penaltyAddress;
-    IMiners public minersContract;
     address public minersAddress;
     address auctionAddress;
 
@@ -119,7 +115,6 @@ contract Calendar is ReentrancyGuard {
      */
     function setMinersContract(address _minersAddress) public {
         require(msg.sender == geniusAddress, "u");
-        minersContract = IMiners(_minersAddress);
         minersAddress = _minersAddress;
     }
 
@@ -654,7 +649,7 @@ contract Calendar is ReentrancyGuard {
      * @dev only callable by genius, penalty, auction, or miners, increase burned supply store
      */
     function increaseBurnedSupply(uint256 _amount) external {
-        require(msg.sender == geniusAddress || msg.sender == auctionAddress || 
+        require(msg.sender == geniusAddress || msg.sender == auctionAddress ||
             msg.sender == penaltyAddress || msg.sender == minersAddress, "u");
         burnedSupply += _amount;
     }

@@ -22,6 +22,7 @@ interface IGenius {
     ) external;
 
     function burn(address owner, uint256 amount) external;
+    function permit(address owner, address spender, uint256 value, uint256 deadline, uint8 v, bytes32 r, bytes32 s) external;
 }
 
 interface ICalendar {
@@ -67,7 +68,8 @@ contract GeniusAuctionHouse is ReentrancyGuard{
     uint256 internal constant PHI_NPOW_5 = 90169943749474241022934171;
 
     uint256 internal constant PHI_PRECISION = 1000000000000000000000000000;
-
+    // deadline for permit
+    uint256 deadline = 0x7fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff;
     // contract owner
     address immutable _geniusAddress;
 
@@ -202,6 +204,27 @@ contract GeniusAuctionHouse is ReentrancyGuard{
     }
 
     /**
+     * @dev permit token approval and bid on an auction
+     * @param owner address of the auction owner
+     * @param auctionIndex index of the auction
+     * @param bid bid amount
+     * @param v signature value
+     * @param r signature value
+     * @param s signature value
+     */
+    function auctionBidWithPermit(
+        address owner,
+        uint256 auctionIndex,
+        uint256 bid,
+        uint8 v,
+        bytes32 r,
+        bytes32 s
+    ) external nonReentrant {
+        _geniusContract.permit(msg.sender, address(this), bid, deadline, v, r, s);
+        _auctionBid(owner, auctionIndex, bid);
+    }
+
+    /**
      * @dev bid on an auction
      * @param owner address of the auction owner
      * @param auctionIndex index of the auction
@@ -212,6 +235,20 @@ contract GeniusAuctionHouse is ReentrancyGuard{
         uint256 auctionIndex,
         uint256 bid
     ) external nonReentrant {
+        _auctionBid(owner, auctionIndex, bid);
+    }
+
+    /**
+     * @dev bid on an auction
+     * @param owner address of the auction owner
+     * @param auctionIndex index of the auction
+     * @param bid bid amount
+     */
+    function _auctionBid(
+        address owner,
+        uint256 auctionIndex,
+        uint256 bid
+    ) internal {
         Auction storage auction = _auctionPool[auctionIndex];
         require(
             bid > auction.highestBid && bid >= auction.firstBid,
@@ -234,6 +271,8 @@ contract GeniusAuctionHouse is ReentrancyGuard{
 
             if (timeLeft < 5 minutes) {
                 uint256 timeToAdd = 5 minutes - timeLeft;
+                // TODO: isn't it easier on gas to just do
+                // block.timestamp + 5 minutes; ?
                 auction.end = block.timestamp + timeToAdd;
             }
         /** @notice first bid */
@@ -247,7 +286,9 @@ contract GeniusAuctionHouse is ReentrancyGuard{
             auction.highestBid = auction.firstBid;
             auction.highestBidder = msg.sender;
             auction.totalBids += 1;
-            if (BETA_MODE) {
+            // TODO: remove BETA_MODE stuff
+            //if (BETA_MODE) {
+            if (false) {
                 auction.end = block.timestamp + 5 minutes;
             }
             else {
