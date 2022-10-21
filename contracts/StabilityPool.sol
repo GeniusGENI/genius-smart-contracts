@@ -377,10 +377,9 @@ contract StabilityPool is ReentrancyGuard {
         uint8 v,
         bytes32 r,
         bytes32 s
-    ) external nonReentrant returns (uint256 minerSettlementAmount) {
+    ) external nonReentrant returns (uint256) {
         geniContract.permit(msg.sender, address(this), approvalAmount, deadline, v, r, s);
-        uint256 minerSettlementAmount = _settleGeniusDebt(beneficiary, colToken, settleAmount, settleFeeDays);
-        return minerSettlementAmount;
+        return _settleGeniusDebt(beneficiary, colToken, settleAmount, settleFeeDays);
     }
 
     /**
@@ -391,9 +390,8 @@ contract StabilityPool is ReentrancyGuard {
      * @param  settleFeeDays the amoutn of settlement fee days
      * @return minerSettlementAmount the total amount settled
      */
-    function settleGeniusDebt(address beneficiary, address colToken, uint256 settleAmount, uint256 settleFeeDays) external nonReentrant returns (uint256 minerSettlementAmount) {
-        uint256 minerSettlementAmount = _settleGeniusDebt(beneficiary, colToken, settleAmount, settleFeeDays);
-        return minerSettlementAmount;
+    function settleGeniusDebt(address beneficiary, address colToken, uint256 settleAmount, uint256 settleFeeDays) external nonReentrant returns (uint256) {
+        return _settleGeniusDebt(beneficiary, colToken, settleAmount, settleFeeDays);
     }
 
     /**
