@@ -229,7 +229,7 @@ contract Utilities {
     // TODO DELETE FOR DEPLOYMENT
     // This will signal that we are in a special "BETA" mode.
     // @notice this needs to be defined twice, once on utilities and once on calendar
-    bool BETA_MODE = false;
+    bool BETA_MODE = true;
 
     /* ~ Variables ~ */
 
