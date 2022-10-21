@@ -271,6 +271,8 @@ contract GeniusAuctionHouse is ReentrancyGuard{
 
             if (timeLeft < 5 minutes) {
                 uint256 timeToAdd = 5 minutes - timeLeft;
+                // TODO: isn't it easier on gas to just do
+                // block.timestamp + 5 minutes; ?
                 auction.end = block.timestamp + timeToAdd;
             }
         /** @notice first bid */
@@ -284,7 +286,9 @@ contract GeniusAuctionHouse is ReentrancyGuard{
             auction.highestBid = auction.firstBid;
             auction.highestBidder = msg.sender;
             auction.totalBids += 1;
-            if (BETA_MODE) {
+            // TODO: remove BETA_MODE stuff
+            //if (BETA_MODE) {
+            if (false) {
                 auction.end = block.timestamp + 5 minutes;
             }
             else {
