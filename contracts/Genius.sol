@@ -573,6 +573,7 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
             calendar.localSummarizeGeniusDay((miner.startDay + servedDays - 1) - lastSummarizedDay, msg.sender);
         }
 
+        // if the miner is ending early OR the miner is ending beyond the grace period...
         if (servedDays < miner.promiseDays || miner.startDay + miner.promiseDays + 7 <= currentGeniusDay) {
             //calendar.localSummarizeGeniusDay(_currentGeniusDay() - lastServedDay, msg.sender);
             //calendar.localSummarizeGeniusDay(_currentGeniusDay() - (miner.startDay + servedDays - 1), msg.sender);
