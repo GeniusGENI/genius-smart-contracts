@@ -82,16 +82,39 @@ describe("endMiner summary tests", async () => {
 
         });
 
-        it("_issueRate()", async () => {
+        it("issueGeniusDebt && issueRate", async () => {
             await stability.connect(deployer).beginCollateral(token.address, initRate);
+
             let issueRate = await stability.issueRate(token.address);
+            console.log("issueRate before forward", issueRate);
             await ethers.provider.send("evm_increaseTime", [86400]);
             await ethers.provider.send("evm_mine");
             issueRate = await stability.issueRate(token.address);
             console.log("issueRate : ", issueRate);
+
+            await ethers.provider.send("evm_increaseTime", [86400]);
+            await ethers.provider.send("evm_mine");
+            issueRate = await stability.issueRate(token.address);
+            console.log("issueRate : ", issueRate);
+
+            await token.transfer(bob.address, '1000000000000000000000');
+            await token.connect(bob).approve(stability.address, '1000000000000000000000');
+            await stability.connect(bob).issueGeniusDebt(token.address, '1000000000000000000000', 90);
+            await ethers.provider.send("evm_increaseTime", [86400]);
+            await ethers.provider.send("evm_mine");
+            await geniusCalendar.makeGeniusDaySummary(0);
+            let miner = await miners.minerStore(bob.address, 0);
+            console.log("miner", miner);
+            let counterDelta = await penalty.getCounterDelta(miner.principal);
+            console.log("counterDelta", counterDelta);
+            let collat = await stability.collateral(token.address);
+            console.log("collateral after issue : ", collat);
+            issueRate = await stability.issueRate(token.address);
+            console.log("issueRate : ", issueRate);
+
         });
         
-        it("")
+     
         
     });
 
