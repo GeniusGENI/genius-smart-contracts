@@ -310,7 +310,7 @@ contract Calendar is ReentrancyGuard {
         //     geniusPeriod > current10DayPeriod,
         //     "Y"
         // );
-        if (geniusPeriod <= current1000DayPeriod) {
+        if (geniusPeriod <= current10DayPeriod) {
             return 0;
         }
 
@@ -425,7 +425,7 @@ contract Calendar is ReentrancyGuard {
         //     period > current100DayPeriod,
         //     "Z"
         // );
-        if (period <= current1000DayPeriod) {
+        if (period <= current100DayPeriod) {
             return 0;
         }
         uint256 leftPeriods = period - current100DayPeriod;
@@ -815,11 +815,11 @@ contract Calendar is ReentrancyGuard {
 
         uint dailyIncentive;
         uint dayBasicPayout;
-        if (iDay % 1000 == 0) {
+        if (iDay % 1000 == 0 && iDay > 999) {
             dailyIncentive = SUMMARY_REWARD * 4;
-        } else if (iDay % 100 == 0) {
+        } else if (iDay % 100 == 0 && iDay > 99) {
             dailyIncentive = SUMMARY_REWARD * 3;
-        } else if (iDay % 10 == 0) {
+        } else if (iDay % 10 == 0 && iDay > 9) {
             dailyIncentive = SUMMARY_REWARD * 2;
         } else {
             dailyIncentive = SUMMARY_REWARD;
