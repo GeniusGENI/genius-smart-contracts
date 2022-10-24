@@ -144,6 +144,8 @@ interface IGeniusCalendar {
     function setPenaltyContract(address _penaltyAddress) external;
 
     function setMinersContract(address _minersAddress) external;
+
+    function incDailyPenalties(uint256 _amount) external;
 }
 
 interface IMiners {
@@ -235,7 +237,6 @@ contract Utilities {
 
     uint256 public advLockedSupply;
     uint256 public basicLockedSupply;
-    uint256 public dailyPenalties;
 
     address public stabilityPoolAddress;
     IStabilityPool stabilityPoolContract;
