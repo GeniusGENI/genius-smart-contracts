@@ -12,7 +12,11 @@ interface IPenaltyCounter {
 interface IGenius is IERC20 {
     function mintSummaryReward(address _to, uint256 _amount) external;
 
+    function resetDailyPenalties() external;
+
     function reserveSupply() external view returns (uint256);
+
+    function dailyPenalties() external view returns (uint256);
 }
 
 interface IMiners {
@@ -30,7 +34,6 @@ contract Calendar is ReentrancyGuard {
     uint256 public advShares;
     uint256 public advSharesNext; // for local testing = 981790700000000000;
     uint256 public burnedSupply;
-    uint256 public dailyPenalties;
 
     // Constants
     uint256 internal constant INITIAL_SHARE_RATE = 2618033988749;
@@ -212,6 +215,8 @@ contract Calendar is ReentrancyGuard {
                     reserveSupply += newInflation;
                     localBurnedSupply += newInflation;
 
+                    uint256 dailyPenalties = genius.dailyPenalties();
+
                     GeniusDaySummaryStore
                         memory geniusDaySummary = GeniusDaySummaryStore({
                             newInflation: newInflation,
@@ -222,7 +227,7 @@ contract Calendar is ReentrancyGuard {
 
                     // TODO: emit event here for NewDaySummary()
 
-                    if (dailyPenalties != 0) dailyPenalties = 0;
+                    if (dailyPenalties != 0) genius.resetDailyPenalties();
 
                     geniusDaySummaryStore[localGeniusDay] = geniusDaySummary;
 
@@ -348,10 +353,7 @@ contract Calendar is ReentrancyGuard {
         //     "Y"
         // );
 
-        // TODO: this looks very wrong?
-        // does the logic mean a different currentXXXXDayPeriod???
-        // current10DayPeriod???
-        if (geniusPeriod <= current1000DayPeriod) {
+        if (geniusPeriod <= current10DayPeriod) {
             return 0;
         }
 
@@ -468,8 +470,7 @@ contract Calendar is ReentrancyGuard {
         //     "Z"
         // );
 
-        // TODO: fix! this is wrong, should be current100DayPeriod.
-        if (period <= current1000DayPeriod) {
+        if (period <= current100DayPeriod) {
             return 0;
         }
         uint256 leftPeriods = period - current100DayPeriod;
@@ -917,14 +918,6 @@ contract Calendar is ReentrancyGuard {
                 dayBasicPayout;
         }
         return (dayAdvPayout * SHARE_PRECISION) / summary.advShares;
-    }
-
-    /**
-     * @dev only callable by genius, increase dailyPenalties
-     */
-    function incDailyPenalties(uint256 _amount) external {
-        require(msg.sender == geniusAddress, "u");
-        dailyPenalties += _amount;
     }
 
 }

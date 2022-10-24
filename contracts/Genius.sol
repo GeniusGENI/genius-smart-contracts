@@ -168,7 +168,7 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
         }
 
         if (toAdvancedMiners > 0) {
-            calendar.incDailyPenalties(toAdvancedMiners);
+            dailyPenalties += toAdvancedMiners;
         }
 
         calendar.decreaseBurnedSupply(sellerAmount + oaAmount);
@@ -824,7 +824,7 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
             if (localMiner.lemClaimDay > 0) {
                 uint256 toAdvMiners = rewardsToRedistribute * PHI_PRECISION / PHI;
                 uint256 toOa = rewardsToRedistribute - toAdvMiners - (rewardsToRedistribute * PHI_NPOW_3 / PHI_PRECISION);
-                calendar.incDailyPenalties(toAdvMiners);
+                dailyPenalties += toAdvMiners;
                 calendar.decreaseBurnedSupply(toOa);
                 _mint(oaBeneficiary, toOa);
 
@@ -860,7 +860,7 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
         uint256 localMinerId = minerId;
         uint256 totalPenalties = principalToRedistribute + rewardsToRedistribute;
         uint256 redistributedPenalties = totalPenalties * PHI_PRECISION / PHI;
-        calendar.incDailyPenalties(redistributedPenalties);
+        dailyPenalties += redistributedPenalties;
         uint256 toOa = totalPenalties - redistributedPenalties - (totalPenalties * PHI_NPOW_3 / PHI_PRECISION);
         uint256 resurrection = toOa + txPrincipalRewards + txPerformanceRewards;
 
@@ -908,6 +908,14 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
         _mint(_to, _amount);
         // TODO: removed this :)
 //        emit MintSummaryReward(_to, _amount, basicLockedSupply, advLockedSupply);
+    }
+
+    /**
+     * @dev only callable by calendar, daily penalty accounting for summarize function
+     */
+    function resetDailyPenalties() external {
+        require(msg.sender == calendarAddress, "u");
+        dailyPenalties = 0;
     }
 
     /**
@@ -963,7 +971,7 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
         }
 
         redistributedPenalties = totalPenalties * PHI_PRECISION / PHI;
-        calendar.incDailyPenalties(redistributedPenalties);
+        dailyPenalties += redistributedPenalties;
         uint256 oaReceivingAmount = totalPenalties - redistributedPenalties
             - totalPenalties * PHI_NPOW_3 / PHI_PRECISION;
 
