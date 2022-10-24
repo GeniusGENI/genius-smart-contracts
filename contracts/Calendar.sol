@@ -12,7 +12,11 @@ interface IPenaltyCounter {
 interface IGenius is IERC20 {
     function mintSummaryReward(address _to, uint256 _amount) external;
 
+    function resetDailyPenalties() external;
+
     function reserveSupply() external view returns (uint256);
+
+    function dailyPenalties() external view returns (uint256);
 }
 
 interface IMiners {
@@ -30,7 +34,6 @@ contract Calendar is ReentrancyGuard {
     uint256 public advShares;
     uint256 public advSharesNext; // for local testing = 981790700000000000;
     uint256 public burnedSupply;
-    uint256 public dailyPenalties;
 
     // Constants
     uint256 internal constant INITIAL_SHARE_RATE = 2618033988749;
@@ -173,6 +176,8 @@ contract Calendar is ReentrancyGuard {
                     reserveSupply += newInflation;
                     localBurnedSupply += newInflation;
 
+                    uint256 dailyPenalties = genius.dailyPenalties();
+
                     GeniusDaySummaryStore
                         memory geniusDaySummary = GeniusDaySummaryStore({
                             newInflation: newInflation,
@@ -181,7 +186,7 @@ contract Calendar is ReentrancyGuard {
                             advShares: advShares
                         });
 
-                    if (dailyPenalties != 0) dailyPenalties = 0;
+                    if (dailyPenalties != 0) genius.resetDailyPenalties();
 
                     geniusDaySummaryStore[localGeniusDay] = geniusDaySummary;
 
@@ -339,11 +344,11 @@ contract Calendar is ReentrancyGuard {
             for (uint256 j = startDay; j < (startDay + 10); j++) {
                 GeniusDaySummaryStore memory daySummary = geniusDaySummaryStore[j];
                 uint dailyIncentive;
-                if (j % 1000 == 0 && j > 999) {
+                if (j % 1000 == 0 && j >= 1000) {
                     dailyIncentive = SUMMARY_REWARD * 4;
-                } else if (j % 100 == 0 && j > 99) {
+                } else if (j % 100 == 0 && j >= 100) {
                     dailyIncentive = SUMMARY_REWARD * 3;
-                } else if (j % 10 == 0 && j > 9) {
+                } else if (j % 10 == 0 && j >= 10) {
                     dailyIncentive = SUMMARY_REWARD * 2;
                 } else {
                     dailyIncentive = SUMMARY_REWARD;
@@ -810,11 +815,11 @@ contract Calendar is ReentrancyGuard {
 
         uint dailyIncentive;
         uint dayBasicPayout;
-        if (iDay % 1000 == 0 && iDay > 999) {
+        if (iDay % 1000 == 0) {
             dailyIncentive = SUMMARY_REWARD * 4;
-        } else if (iDay % 100 == 0 && iDay > 99) {
+        } else if (iDay % 100 == 0) {
             dailyIncentive = SUMMARY_REWARD * 3;
-        } else if (iDay % 10 == 0 && iDay > 9) {
+        } else if (iDay % 10 == 0) {
             dailyIncentive = SUMMARY_REWARD * 2;
         } else {
             dailyIncentive = SUMMARY_REWARD;
@@ -860,14 +865,6 @@ contract Calendar is ReentrancyGuard {
                 dayBasicPayout;
         }
         return (dayAdvPayout * SHARE_PRECISION) / summary.advShares;
-    }
-
-    /**
-     * @dev only callable by genius, increase dailyPenalties
-     */
-    function incDailyPenalties(uint256 _amount) external {
-        require(msg.sender == geniusAddress, "u");
-        dailyPenalties += _amount;
     }
 
 }
