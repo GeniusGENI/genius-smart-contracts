@@ -479,7 +479,8 @@ contract Calendar is ReentrancyGuard {
         uint256 totalBasicPayPerShare;
         uint256 totalAdvPayPerShare;
         uint256 iterCount;
-
+        Genius100DaySummaryStore memory store;
+        
         if (periodsMax == 0 || periodsMax >= leftPeriods) {
             iterCount = leftPeriods;
         } else {
@@ -504,12 +505,11 @@ contract Calendar is ReentrancyGuard {
                     .advPayoutPerShare;
             }
 
-            // TODO: better gas optimization to not genius100[i].something = ?
-            // instead, set the 'store' varable, and then add the store to the
-            // 'i' index.
-            genius100DaySummaryStore[i]
-                .basicPayoutPerShare = totalBasicPayPerShare;
-            genius100DaySummaryStore[i].advPayoutPerShare = totalAdvPayPerShare;
+            store = Genius100DaySummaryStore({
+                basicPayoutPerShare: totalBasicPayPerShare,
+                advPayoutPerShare: totalAdvPayPerShare
+            });
+            genius100DaySummaryStore[i] = store;
             totalBasicPayPerShare = 0;
             totalAdvPayPerShare = 0;
 
@@ -542,7 +542,8 @@ contract Calendar is ReentrancyGuard {
         uint256 totalBasicPayPerShare;
         uint256 totalAdvPayPerShare;
         uint256 iterCount;
-
+        Genius1000DaySummaryStore memory store;
+        
         if (periodsMax == 0 || periodsMax >= leftPeriods) {
             iterCount = leftPeriods;
         } else {
@@ -567,10 +568,11 @@ contract Calendar is ReentrancyGuard {
                     .advPayoutPerShare;
             }
 
-            genius1000DaySummaryStore[i]
-                .basicPayoutPerShare = totalBasicPayPerShare;
-            genius1000DaySummaryStore[i]
-                .advPayoutPerShare = totalAdvPayPerShare;
+            store = Genius1000DaySummaryStore({
+                basicPayoutPerShare: totalBasicPayPerShare,
+                advPayoutPerShare: totalAdvPayPerShare
+            });
+            genius1000DaySummaryStore[i] = store;
             totalBasicPayPerShare = 0;
             totalAdvPayPerShare = 0;
             // TODO: emit the new 1000 day summary
