@@ -17,6 +17,10 @@ interface IGenius is IERC20 {
     function reserveSupply() external view returns (uint256);
 
     function dailyPenalties() external view returns (uint256);
+
+    function advLockedSupply() external view returns (uint256);
+
+    function basicLockedSupply() external view returns (uint256);
 }
 
 interface IMiners {
@@ -225,8 +229,15 @@ contract Calendar is ReentrancyGuard {
                             advShares: advShares
                         });
 
-                    // TODO: emit event here for NewDaySummary()
-
+                    // TODO: need to check if iterCount is correct or iterCount - i ? I think iterCount - i is correct
+                    uint256 basicPps = _calcPps(1, localGeniusDay, iterCount - i,  false);
+                    uint256 advPps = _calcPps(1, localGeniusDay, iterCount -i,  true);
+                    emit NewDaySummary(msg.sender, i,
+                        newInflation, dailyPenalties,
+                        basicPps, advPps,
+                        basicShares, advShares,
+                        genius.basicLockedSupply(), genius.advLockedSupply());
+                        
                     if (dailyPenalties != 0) genius.resetDailyPenalties();
 
                     geniusDaySummaryStore[localGeniusDay] = geniusDaySummary;
@@ -440,6 +451,9 @@ contract Calendar is ReentrancyGuard {
 
             genius10DaySummaryStore[i] = store;
             // TODO: emit the New10daySummary.
+            // emit New10daySummary(beneficiary, i,
+            //     uint256 newInflation, uint256 redistribution,
+            //     uint256 basicPps, uint256 advPps);
         }
         genius.mintSummaryReward(summarizer, SUMMARY_REWARD * iterCount);
         current10DayPeriod += iterCount;
