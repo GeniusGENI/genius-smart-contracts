@@ -92,6 +92,46 @@ contract Calendar is ReentrancyGuard {
 
     event NewShareRate(uint256 currentGeniusDay, uint256 shareRate);
 
+    /**
+     * @notice These can be referenced by a quick lookup.
+     * @param  beneficiary  The account that paid the gas fees to run the
+     *                      calculations and will receive the GENI reward.
+     *
+     * @notice These parameters are available for every summary resolution.
+     * @param  index           The index of the summary, starting from 0.
+     * @param  newInflation    The (sum) new inflation for this period.
+     * @param  redistribution  The (sum) redistribution to Advanced Miners for
+     *                         this entire period.
+     * @param  basicPps        The (sum) token Performance Per Share for Basic.
+     * @param  advPps          The (sum) token Performance Per Share for the
+     *                         Advanced Miners.
+     */
+    event New10daySummary(address indexed beneficiary, uint256 index,
+        uint256 newInflation, uint256 redistribution,
+        uint256 basicPps, uint256 advPps);
+    event New100daySummary(address indexed beneficiary, uint256 index,
+        uint256 newInflation, uint256 redistribution,
+        uint256 basicPps, uint256 advPps);
+    event New1000daySummary(address indexed beneficiary, uint256 index,
+        uint256 newInflation, uint256 redistribution,
+        uint256 basicPps, uint256 advPps);
+
+    /*
+     * @notice These are only available on the daily summaries, not on the
+     *         summary periods.
+     * @param  basicShares        The amount of Basic Shares in the pool on
+     *                            this summarized day.
+     * @param  advShares          Amount of Advanced Shares on this summarized
+     *                            day.
+     * @param  basicLockedSupply  The total Basic Locked Supply on this day.
+     * @param  advLockedSupply    Total Advanced Locked Supply on this day.
+     */
+    event NewDaySummary(address indexed beneficiary, uint256 index,
+        uint256 newInflation, uint256 redistribution,
+        uint256 basicPps, uint256 advPps,
+        uint256 basicShares, uint256 advShares,
+        uint256 basicLockedSupply, uint256 advLockedSupply);
+
     /** @param _genius address of genius contract
      * @param _auction address of auction contract
      */
@@ -166,7 +206,6 @@ contract Calendar is ReentrancyGuard {
             uint256 newInflation;
             uint256 reserveSupply = genius.reserveSupply();
 
-            // TODO why do we need summaryReward? 
             for (uint256 i = 0; i < iterCount; i++) {
                 if (localGeniusDay > 0) {
                     newInflation = reserveSupply * GENIUS_RATIO / PHI_PRECISION;
@@ -180,6 +219,8 @@ contract Calendar is ReentrancyGuard {
                             basicShares: basicShares,
                             advShares: advShares
                         });
+
+                    // TODO: emit event here for NewDaySummary()
 
                     if (dailyPenalties != 0) dailyPenalties = 0;
 
@@ -203,6 +244,7 @@ contract Calendar is ReentrancyGuard {
                     1000000000000000000;
                 localGeniusDay++; // we increment this instead of global to save gas
             }
+
             genius.mintSummaryReward(_summarizer, SUMMARY_REWARD * iterCount);
             _setShareRate(shareRate + shareRateInc); // now we store everything
             burnedSupply = localBurnedSupply;
@@ -305,6 +347,10 @@ contract Calendar is ReentrancyGuard {
         //     geniusPeriod > current10DayPeriod,
         //     "Y"
         // );
+
+        // TODO: this looks very wrong?
+        // does the logic mean a different currentXXXXDayPeriod???
+        // current10DayPeriod???
         if (geniusPeriod <= current1000DayPeriod) {
             return 0;
         }
@@ -384,13 +430,14 @@ contract Calendar is ReentrancyGuard {
                 totalBasicPayPerShare += dayBasicPayPerShare;
                 totalAdvPayPerShare += dayAdvPayPerShare;
             }
+
             store.basicPayoutPerShare = totalBasicPayPerShare;
             store.advPayoutPerShare = totalAdvPayPerShare;
-
             totalBasicPayPerShare = 0;
             totalAdvPayPerShare = 0;
 
             genius10DaySummaryStore[i] = store;
+            // TODO: emit the New10daySummary.
         }
         genius.mintSummaryReward(summarizer, SUMMARY_REWARD * iterCount);
         current10DayPeriod += iterCount;
@@ -420,6 +467,8 @@ contract Calendar is ReentrancyGuard {
         //     period > current100DayPeriod,
         //     "Z"
         // );
+
+        // TODO: fix! this is wrong, should be current100DayPeriod.
         if (period <= current1000DayPeriod) {
             return 0;
         }
@@ -453,11 +502,17 @@ contract Calendar is ReentrancyGuard {
                 totalAdvPayPerShare += genius10DaySummaryStore[j]
                     .advPayoutPerShare;
             }
+
+            // TODO: better gas optimization to not genius100[i].something = ?
+            // instead, set the 'store' varable, and then add the store to the
+            // 'i' index.
             genius100DaySummaryStore[i]
                 .basicPayoutPerShare = totalBasicPayPerShare;
             genius100DaySummaryStore[i].advPayoutPerShare = totalAdvPayPerShare;
             totalBasicPayPerShare = 0;
             totalAdvPayPerShare = 0;
+
+            // TODO: emit the new 100 day summary
         }
         genius.mintSummaryReward(summarizer, SUMMARY_REWARD * iterCount);
         current100DayPeriod += iterCount;
@@ -510,12 +565,14 @@ contract Calendar is ReentrancyGuard {
                 totalAdvPayPerShare += genius100DaySummaryStore[j]
                     .advPayoutPerShare;
             }
+
             genius1000DaySummaryStore[i]
                 .basicPayoutPerShare = totalBasicPayPerShare;
             genius1000DaySummaryStore[i]
                 .advPayoutPerShare = totalAdvPayPerShare;
             totalBasicPayPerShare = 0;
             totalAdvPayPerShare = 0;
+            // TODO: emit the new 1000 day summary
         }
         genius.mintSummaryReward(summarizer, SUMMARY_REWARD * iterCount);
         current1000DayPeriod += iterCount;

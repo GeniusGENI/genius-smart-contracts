@@ -335,5 +335,6 @@ contract Utilities {
         uint256 performanceRewards, uint256 redistributedPenalties,
         uint256 toOa, uint256 burnedForever);
 
+    // TODO: remove this.
     event MintSummaryReward(address indexed recipient, uint256 amount, uint256 basicLockedSupply, uint256 advLockedSupply);
 }
