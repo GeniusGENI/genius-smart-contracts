@@ -8,10 +8,9 @@ import "@openzeppelin/contracts/security/ReentrancyGuard.sol";
 
 interface IGenius {
     function reserveSupply() external returns (uint256);
-
     function burn(address owner, uint256 amount) external;
-
     function getCurrentGeniusDay() external returns (uint256);
+    function permit(address owner, address spender, uint256 value, uint256 deadline, uint8 v, bytes32 r, bytes32 s) external;
 }
 
 interface IPenalty {
@@ -72,7 +71,10 @@ contract StabilityPool is ReentrancyGuard {
 
     // Phi precision: 10 ** 27
     uint256 public constant PHI_PRECISION = 1000000000000000000000000000;
-    
+
+    // deadline for permit
+    uint256 deadline = 0x7fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff;
+
     // Penalty Counter Precision: 10 ** 12
     uint256 internal constant PENALTY_COUNTER_PRECISION = 1000000000000;
 
@@ -356,6 +358,31 @@ contract StabilityPool is ReentrancyGuard {
     }
 
     /**
+     * @dev   permit token approval and settle genius debt for the specified collateral
+     * @param beneficiary the beneficiary to receive the collateral
+     * @param colToken the collateral to settle debt for
+     * @param settleAmount the amount of genius debt to settle
+     * @param settleFeeDays the amoutn of settlement fee days
+     * @param v signature value
+     * @param r signature value
+     * @param s signature value
+     * @return minerSettlementAmount the total amount settled
+     */
+    function settleGeniusDebtWithPermit(
+        address beneficiary,
+        address colToken,
+        uint256 settleAmount,
+        uint256 settleFeeDays,
+        uint256 approvalAmount,
+        uint8 v,
+        bytes32 r,
+        bytes32 s
+    ) external nonReentrant returns (uint256) {
+        geniContract.permit(msg.sender, address(this), approvalAmount, deadline, v, r, s);
+        return _settleGeniusDebt(beneficiary, colToken, settleAmount, settleFeeDays);
+    }
+
+    /**
      * @dev    settle genius debt for the specified collateral
      * @param  beneficiary the beneficiary to receive the collateral
      * @param  colToken the collateral to settle debt for
@@ -363,8 +390,20 @@ contract StabilityPool is ReentrancyGuard {
      * @param  settleFeeDays the amoutn of settlement fee days
      * @return minerSettlementAmount the total amount settled
      */
-    function settleGeniusDebt(address beneficiary, address colToken, uint256 settleAmount, uint256 settleFeeDays)
-        external nonReentrant returns (uint256 minerSettlementAmount)
+    function settleGeniusDebt(address beneficiary, address colToken, uint256 settleAmount, uint256 settleFeeDays) external nonReentrant returns (uint256) {
+        return _settleGeniusDebt(beneficiary, colToken, settleAmount, settleFeeDays);
+    }
+
+    /**
+     * @dev    settle genius debt for the specified collateral
+     * @param  beneficiary the beneficiary to receive the collateral
+     * @param  colToken the collateral to settle debt for
+     * @param  settleAmount the amount of genius debt to settle
+     * @param  settleFeeDays the amoutn of settlement fee days
+     * @return minerSettlementAmount the total amount settled
+     */
+    function _settleGeniusDebt(address beneficiary, address colToken, uint256 settleAmount, uint256 settleFeeDays)
+        internal returns (uint256 minerSettlementAmount)
     {
         if (settleFeeDays > 4445) {
             settleFeeDays = 4445;

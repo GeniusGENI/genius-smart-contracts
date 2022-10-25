@@ -79,7 +79,8 @@ contract Miners is ReentrancyGuard {
     event ProofOfExodus(address indexed callbackContract,
         address indexed beneficiary, uint256 amountGenitos, Miner[] miners);
 
-/* ~ CONSTANTS ~ */
+    /* ~ CONSTANTS ~ */
+
     // PHI = 1.618033988749894848205
     uint256 internal constant PHI = 1618033988749894848204586834;
     // PHI^PHI = 2.1784575679375991473725457028712458518070433016933

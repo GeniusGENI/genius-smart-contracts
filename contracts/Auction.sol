@@ -22,6 +22,7 @@ interface IGenius {
     ) external;
 
     function burn(address owner, uint256 amount) external;
+    function permit(address owner, address spender, uint256 value, uint256 deadline, uint8 v, bytes32 r, bytes32 s) external;
 }
 
 interface ICalendar {
@@ -68,10 +69,13 @@ contract GeniusAuctionHouse is ReentrancyGuard{
 
     uint256 internal constant PHI_PRECISION = 1000000000000000000000000000;
 
-    // contract owner
-    address immutable _geniusAddress;
+    // deadline for permit
+    uint256 deadline = 0x7fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff;
 
-    address calendar;
+    // contract owner
+    address public immutable geniusAddress;
+
+    address public calendar;
     address public penaltyAddress;
     address public minersAddress;
 
@@ -127,7 +131,7 @@ contract GeniusAuctionHouse is ReentrancyGuard{
      * @param geniusContract address of genius contract
      */
     constructor(address geniusContract) {
-        _geniusAddress = geniusContract;
+        geniusAddress = geniusContract;
         _geniusContract = IGenius(geniusContract);
     }
 
@@ -135,7 +139,7 @@ contract GeniusAuctionHouse is ReentrancyGuard{
      * @dev only callable by genius, sets calendar contract address (only callable once)
      */
     function setCalendarContract(address _calendar) external {
-        require(msg.sender == _geniusAddress, "u");
+        require(msg.sender == geniusAddress, "u");
         require(calendar == address(0), "u");
         calendar = _calendar;
     }
@@ -144,7 +148,7 @@ contract GeniusAuctionHouse is ReentrancyGuard{
      * @dev only callable by genius, sets penalty address (only callable once)
      */
     function setPenaltyAddress(address _penalty) public {
-        require(msg.sender == _geniusAddress, "u");
+        require(msg.sender == geniusAddress, "u");
         penaltyAddress = _penalty;
     }
 
@@ -152,7 +156,7 @@ contract GeniusAuctionHouse is ReentrancyGuard{
      * @dev only callable by genius, sets miners address (only callable once)
      */
     function setMinersContract(address _minersAddress) public {
-        require(msg.sender == _geniusAddress, "u");
+        require(msg.sender == geniusAddress, "u");
         minersAddress = _minersAddress;
         _minersContract = IMiners(_minersAddress);
     }
@@ -202,6 +206,27 @@ contract GeniusAuctionHouse is ReentrancyGuard{
     }
 
     /**
+     * @dev permit token approval and bid on an auction
+     * @param owner address of the auction owner
+     * @param auctionIndex index of the auction
+     * @param bid bid amount
+     * @param v signature value
+     * @param r signature value
+     * @param s signature value
+     */
+    function auctionBidWithPermit(
+        address owner,
+        uint256 auctionIndex,
+        uint256 bid,
+        uint8 v,
+        bytes32 r,
+        bytes32 s
+    ) external nonReentrant {
+        _geniusContract.permit(msg.sender, address(this), bid, deadline, v, r, s);
+        _auctionBid(owner, auctionIndex, bid);
+    }
+
+    /**
      * @dev bid on an auction
      * @param owner address of the auction owner
      * @param auctionIndex index of the auction
@@ -212,6 +237,20 @@ contract GeniusAuctionHouse is ReentrancyGuard{
         uint256 auctionIndex,
         uint256 bid
     ) external nonReentrant {
+        _auctionBid(owner, auctionIndex, bid);
+    }
+
+    /**
+     * @dev bid on an auction
+     * @param owner address of the auction owner
+     * @param auctionIndex index of the auction
+     * @param bid bid amount
+     */
+    function _auctionBid(
+        address owner,
+        uint256 auctionIndex,
+        uint256 bid
+    ) internal {
         Auction storage auction = _auctionPool[auctionIndex];
         require(
             bid > auction.highestBid && bid >= auction.firstBid,
@@ -234,6 +273,8 @@ contract GeniusAuctionHouse is ReentrancyGuard{
 
             if (timeLeft < 5 minutes) {
                 uint256 timeToAdd = 5 minutes - timeLeft;
+                // TODO: isn't it easier on gas to just do
+                // block.timestamp + 5 minutes; ?
                 auction.end = block.timestamp + timeToAdd;
             }
         /** @notice first bid */
@@ -247,7 +288,9 @@ contract GeniusAuctionHouse is ReentrancyGuard{
             auction.highestBid = auction.firstBid;
             auction.highestBidder = msg.sender;
             auction.totalBids += 1;
-            if (BETA_MODE) {
+            // TODO: remove BETA_MODE stuff
+            //if (BETA_MODE) {
+            if (false) {
                 auction.end = block.timestamp + 5 minutes;
             }
             else {
@@ -346,7 +389,7 @@ contract GeniusAuctionHouse is ReentrancyGuard{
      * @param minerIndex index of the miner
      */
     function cancelAuction(address owner, uint256 minerIndex) external nonReentrant {
-        require(msg.sender == owner || msg.sender == _geniusAddress, "u");
+        require(msg.sender == owner || msg.sender == geniusAddress, "u");
 
         uint256 auctionIndex;
 
