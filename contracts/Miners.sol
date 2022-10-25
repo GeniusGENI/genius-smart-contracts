@@ -66,7 +66,6 @@ interface IHexodus {
         external view returns(IHexodus.HexodusRequest memory request);
     function setRequestMinted(address requestor, uint256 requestIndex,
         uint256 _geniPrincipal) external;
-    function decHexodusReserve(uint256 amount) external;
 }
 
 contract Miners is ReentrancyGuard {
@@ -138,7 +137,10 @@ contract Miners is ReentrancyGuard {
     address public stabilityPoolAddress;
     IStabilityPool public stabilityPoolContract;
     IHexodus public hexodusContract;
-    IERC20 legacyGeni;
+    IERC20 public legacyGeni;
+    // HexodusReserve is 1.2 Billioni GENI (1.2 Billion * 10^9 units / Genitos)
+    // this is AT MOST 0.5% of the Genius total supply.
+    uint256 public hexodusReserve = 1200000000000000000;
 
     mapping(address => Miner[]) _minerStore;
 
@@ -386,6 +388,7 @@ contract Miners is ReentrancyGuard {
         uint256 _promiseDays
     ) public nonReentrant {
         require(_promiseDays <= 4444 && _promiseDays >= 90, "d");
+        require(hexodusReserve > 0, "0");
 
         // STEP 1: calculate the new Genius principal
         IHexodus.HexodusRequest memory req = hexodusContract.getRequest(
@@ -425,7 +428,13 @@ contract Miners is ReentrancyGuard {
         geniContract.incAdvLockedSupply(_geniPrincipal);
         penaltyContract.incMinerPopulation(_geniPrincipal);
 
-        hexodusContract.decHexodusReserve(_geniPrincipal);
+        if(_geniPrincipal < hexodusReserve) {
+            hexodusReserve -= _geniPrincipal;
+        } else {
+            _geniPrincipal = hexodusReserve;
+            hexodusReserve = 0;
+        }
+    
         hexodusContract.setRequestMinted(msg.sender, requestIndex, _geniPrincipal);
         emit MintHexodusMiner(msg.sender, miner);
     }
@@ -646,7 +655,6 @@ contract Miners is ReentrancyGuard {
      * @dev public facing, burns supply specified by sender, or ends a miner if tokenAmount is set as 0
      */
     function proofOfBenevolence(uint256 tokenAmount) external nonReentrant {
-        require(geniContract.balanceOf(msg.sender) >= tokenAmount, "b");
         geniContract.burn(msg.sender, tokenAmount);
         calendarContract.increaseBurnedSupply(tokenAmount);
         emit ProofOfBenevolence(msg.sender, tokenAmount);
