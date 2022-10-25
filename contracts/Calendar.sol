@@ -514,13 +514,9 @@ contract Calendar is ReentrancyGuard {
             return 0;
         }
         uint256 leftPeriods = period - current100DayPeriod;
-
-        uint256 startPeriod;
-        uint256 totalBasicPayPerShare;
-        uint256 totalAdvPayPerShare;
         uint256 iterCount;
-        Genius100DaySummaryStore memory store;
-        
+        uint256 basicPps;
+        uint256 advPps;
         if (periodsMax == 0 || periodsMax >= leftPeriods) {
             iterCount = leftPeriods;
         } else {
@@ -537,25 +533,26 @@ contract Calendar is ReentrancyGuard {
             i < (current100DayPeriod + iterCount);
             i++
         ) {
-            startPeriod = i * 10;
+            uint256 startPeriod = i * 10;
+            Genius100DaySummaryStore memory store;
+                    
             for (uint256 j = startPeriod; j < (startPeriod + 10); j++) {
-                totalBasicPayPerShare += genius10DaySummaryStore[j]
+                store.basicPayoutPerShare += genius10DaySummaryStore[j]
                     .basicPayoutPerShare;
-                totalAdvPayPerShare += genius10DaySummaryStore[j]
+                store.advPayoutPerShare += genius10DaySummaryStore[j]
                     .advPayoutPerShare;
+                store.newInflation += genius10DaySummaryStore[j].newInflation;
+                store.redistribution += genius10DaySummaryStore[j].redistribution;
             }
 
-            store = Genius100DaySummaryStore({
-                newInflation: 0,
-                redistribution: 0,
-                basicPayoutPerShare: totalBasicPayPerShare,
-                advPayoutPerShare: totalAdvPayPerShare
-            });
             genius100DaySummaryStore[i] = store;
-            totalBasicPayPerShare = 0;
-            totalAdvPayPerShare = 0;
-
-            // TODO: emit the new 100 day summary
+            basicPps += _calcPps(100, i, 1,  false);
+            advPps += _calcPps(100, i, 1,  true);
+            if (!_isContract(msg.sender)) {
+                emit New100daySummary(msg.sender, i,
+                    store.newInflation, store.redistribution,
+                    basicPps, advPps);
+            }
         }
         genius.mintSummaryReward(summarizer, SUMMARY_REWARD * iterCount);
         current100DayPeriod += iterCount;
@@ -580,11 +577,12 @@ contract Calendar is ReentrancyGuard {
         }
         uint256 leftPeriods = period - current1000DayPeriod;
 
-        uint256 startPeriod;
-        uint256 totalBasicPayPerShare;
-        uint256 totalAdvPayPerShare;
+
         uint256 iterCount;
-        Genius1000DaySummaryStore memory store;
+        uint256 basicPps;
+        uint256 advPps;
+        uint256 newInflation;
+        uint256 redistribution;
         
         if (periodsMax == 0 || periodsMax >= leftPeriods) {
             iterCount = leftPeriods;
@@ -602,22 +600,27 @@ contract Calendar is ReentrancyGuard {
             i < (current1000DayPeriod + iterCount);
             i++
         ) {
-            startPeriod = i * 10;
+            uint256 startPeriod = i * 10;
+            Genius1000DaySummaryStore memory store;
             for (uint256 j = startPeriod; j < (startPeriod + 10); j++) {
-                totalBasicPayPerShare += genius100DaySummaryStore[j]
+                store.basicPayoutPerShare += genius100DaySummaryStore[j]
                     .basicPayoutPerShare;
-                totalAdvPayPerShare += genius100DaySummaryStore[j]
+                store.advPayoutPerShare += genius100DaySummaryStore[j]
                     .advPayoutPerShare;
+                newInflation += genius100DaySummaryStore[j].newInflation;
+                redistribution += genius100DaySummaryStore[j].redistribution;
             }
 
-            store = Genius1000DaySummaryStore({
-                basicPayoutPerShare: totalBasicPayPerShare,
-                advPayoutPerShare: totalAdvPayPerShare
-            });
             genius1000DaySummaryStore[i] = store;
-            totalBasicPayPerShare = 0;
-            totalAdvPayPerShare = 0;
-            // TODO: emit the new 1000 day summary
+            basicPps += _calcPps(1000, i, 1,  false);
+            advPps += _calcPps(1000, i, 1,  true);
+            if (!_isContract(msg.sender)) {
+                emit New1000daySummary(msg.sender, i,
+                    newInflation, redistribution,
+                    basicPps, advPps);
+            }
+            newInflation = 0;
+            redistribution = 0;
         }
         genius.mintSummaryReward(summarizer, SUMMARY_REWARD * iterCount);
         current1000DayPeriod += iterCount;
