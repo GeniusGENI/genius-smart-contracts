@@ -578,13 +578,10 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
             //calendar.localSummarizeGeniusDay(_currentGeniusDay() - lastServedDay, msg.sender);
             //calendar.localSummarizeGeniusDay(_currentGeniusDay() - (miner.startDay + servedDays - 1), msg.sender);
 
-            if (calendar.localSummarizeGeniusDay(0, msg.sender) > 0) {
-                if (calendar.local10daySummary(0, msg.sender) > 0) {
-                    if (calendar.local100daySummary(0, msg.sender) > 0) {
-                        calendar.local1000daySummary(0, msg.sender);
-                    }
-                }
-            }
+            calendar.localSummarizeGeniusDay(0, msg.sender);
+            calendar.local10daySummary(0, msg.sender);
+            calendar.local100daySummary(0, msg.sender);
+            calendar.local1000daySummary(0, msg.sender);
         }
 
         //calendar.minerTotalPps(miner.startDay, lastServedDay, miner.policy)
