@@ -343,15 +343,35 @@ contract Calendar is ReentrancyGuard {
             for (uint256 j = startDay; j < (startDay + 10); j++) {
                 GeniusDaySummaryStore memory daySummary = geniusDaySummaryStore[j];
                 uint dailyIncentive;
-                if (j == 0) {
-                    dailyIncentive = SUMMARY_REWARD;
-                } else if (j % 1000 == 0) {
-                    dailyIncentive = SUMMARY_REWARD * 4;
-                } else if (j % 100 == 0) {
-                    dailyIncentive = SUMMARY_REWARD * 3;
-                } else if (j % 10 == 0) {
-                    dailyIncentive = SUMMARY_REWARD * 2;
-                } else {
+
+                if (j > 999) {
+                    if (j % 1000 == 0) {
+                        dailyIncentive = SUMMARY_REWARD * 4;
+                    } else if (j % 100 == 0) {
+                        dailyIncentive = SUMMARY_REWARD * 3;
+                    } else if (j % 10 == 0) {
+                        dailyIncentive = SUMMARY_REWARD * 2;
+                    } else {
+                        dailyIncentive = SUMMARY_REWARD;
+                    }
+                }
+                else if (j > 99) {
+                    if (j % 100 == 0) {
+                        dailyIncentive = SUMMARY_REWARD * 3;
+                    } else if (j % 10 == 0) {
+                        dailyIncentive = SUMMARY_REWARD * 2;
+                    } else {
+                        dailyIncentive = SUMMARY_REWARD;
+                    }
+                }
+                else if (j > 9) {
+                    if (j % 10 == 0) {
+                        dailyIncentive = SUMMARY_REWARD * 2;
+                    } else {
+                        dailyIncentive = SUMMARY_REWARD;
+                    }
+                }
+                else {
                     dailyIncentive = SUMMARY_REWARD;
                 }
 
@@ -811,9 +831,7 @@ contract Calendar is ReentrancyGuard {
         GeniusDaySummaryStore memory summary,
         bool policy
     ) internal view returns (uint256) {
-        if (iDay == 0) {
-            return 0;
-        }
+        if (iDay == 0) return 0;
         if (!policy && summary.basicShares == 0) return 0;
         if (policy && summary.advShares == 0) return 0;
 
