@@ -343,11 +343,13 @@ contract Calendar is ReentrancyGuard {
             for (uint256 j = startDay; j < (startDay + 10); j++) {
                 GeniusDaySummaryStore memory daySummary = geniusDaySummaryStore[j];
                 uint dailyIncentive;
-                if (j % 1000 == 0 && j > 999) {
+                if (j == 0) {
+                    dailyIncentive = SUMMARY_REWARD;
+                } else if (j % 1000 == 0) {
                     dailyIncentive = SUMMARY_REWARD * 4;
-                } else if (j % 100 == 0 && j > 99) {
+                } else if (j % 100 == 0) {
                     dailyIncentive = SUMMARY_REWARD * 3;
-                } else if (j % 10 == 0 && j > 9) {
+                } else if (j % 10 == 0) {
                     dailyIncentive = SUMMARY_REWARD * 2;
                 } else {
                     dailyIncentive = SUMMARY_REWARD;
@@ -814,11 +816,14 @@ contract Calendar is ReentrancyGuard {
 
         uint dailyIncentive;
         uint dayBasicPayout;
-        if (iDay % 1000 == 0 && iDay > 999) {
+        if (iDay == 0) {
+            return 0;
+        }
+        if (iDay % 1000 == 0) {
             dailyIncentive = SUMMARY_REWARD * 4;
-        } else if (iDay % 100 == 0 && iDay > 99) {
+        } else if (iDay % 100 == 0) {
             dailyIncentive = SUMMARY_REWARD * 3;
-        } else if (iDay % 10 == 0 && iDay > 9) {
+        } else if (iDay % 10 == 0) {
             dailyIncentive = SUMMARY_REWARD * 2;
         } else {
             dailyIncentive = SUMMARY_REWARD;
