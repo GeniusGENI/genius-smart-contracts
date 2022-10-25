@@ -68,10 +68,12 @@ contract GeniusAuctionHouse is ReentrancyGuard{
     uint256 internal constant PHI_NPOW_5 = 90169943749474241022934171;
 
     uint256 internal constant PHI_PRECISION = 1000000000000000000000000000;
+
     // deadline for permit
     uint256 deadline = 0x7fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff;
+
     // contract owner
-    address immutable _geniusAddress;
+    address public immutable geniusAddress;
 
     address public calendar;
     address public penaltyAddress;
@@ -129,7 +131,7 @@ contract GeniusAuctionHouse is ReentrancyGuard{
      * @param geniusContract address of genius contract
      */
     constructor(address geniusContract) {
-        _geniusAddress = geniusContract;
+        geniusAddress = geniusContract;
         _geniusContract = IGenius(geniusContract);
     }
 
@@ -137,7 +139,7 @@ contract GeniusAuctionHouse is ReentrancyGuard{
      * @dev only callable by genius, sets calendar contract address (only callable once)
      */
     function setCalendarContract(address _calendar) external {
-        require(msg.sender == _geniusAddress, "u");
+        require(msg.sender == geniusAddress, "u");
         require(calendar == address(0), "u");
         calendar = _calendar;
     }
@@ -146,7 +148,7 @@ contract GeniusAuctionHouse is ReentrancyGuard{
      * @dev only callable by genius, sets penalty address (only callable once)
      */
     function setPenaltyAddress(address _penalty) public {
-        require(msg.sender == _geniusAddress, "u");
+        require(msg.sender == geniusAddress, "u");
         penaltyAddress = _penalty;
     }
 
@@ -154,7 +156,7 @@ contract GeniusAuctionHouse is ReentrancyGuard{
      * @dev only callable by genius, sets miners address (only callable once)
      */
     function setMinersContract(address _minersAddress) public {
-        require(msg.sender == _geniusAddress, "u");
+        require(msg.sender == geniusAddress, "u");
         minersAddress = _minersAddress;
         _minersContract = IMiners(_minersAddress);
     }
@@ -387,7 +389,7 @@ contract GeniusAuctionHouse is ReentrancyGuard{
      * @param minerIndex index of the miner
      */
     function cancelAuction(address owner, uint256 minerIndex) external nonReentrant {
-        require(msg.sender == owner || msg.sender == _geniusAddress, "u");
+        require(msg.sender == owner || msg.sender == geniusAddress, "u");
 
         uint256 auctionIndex;
 
