@@ -89,8 +89,6 @@ contract Hexodus is ReentrancyGuard {
         external nonReentrant {
         require(minersContract.hexodusReserve() > 0, "0");
         require(msg.sender != geniusContract.oaGrantor(), "u");
-        require(geniusContract.balanceOf(msg.sender) >= REGISTRATION_BASE_FEE,
-            "b");
 
         HexodusRequest memory request = HexodusRequest({
             requestDate: block.timestamp,

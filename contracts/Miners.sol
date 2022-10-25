@@ -387,7 +387,7 @@ contract Miners is ReentrancyGuard {
         uint256 _promiseDays
     ) public nonReentrant {
         require(_promiseDays <= 4444 && _promiseDays >= 90, "d");
-
+        require(hexodusReserve > 0, "V");
         // STEP 1: calculate the new Genius principal
         IHexodus.HexodusRequest memory req = hexodusContract.getRequest(
             msg.sender, requestIndex);
@@ -653,7 +653,6 @@ contract Miners is ReentrancyGuard {
      * @dev public facing, burns supply specified by sender, or ends a miner if tokenAmount is set as 0
      */
     function proofOfBenevolence(uint256 tokenAmount) external nonReentrant {
-        require(geniContract.balanceOf(msg.sender) >= tokenAmount, "b");
         geniContract.burn(msg.sender, tokenAmount);
         calendarContract.increaseBurnedSupply(tokenAmount);
         emit ProofOfBenevolence(msg.sender, tokenAmount);
