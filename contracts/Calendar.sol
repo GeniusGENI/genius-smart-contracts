@@ -13,6 +13,10 @@ interface IGenius is IERC20 {
     function mintSummaryReward(address _to, uint256 _amount) external;
 
     function reserveSupply() external view returns (uint256);
+
+    function basicLockedSupply() external view returns (uint256);
+
+    function advLockedSupply() external view returns (uint256);
 }
 
 contract Calendar is ReentrancyGuard {
@@ -229,7 +233,7 @@ contract Calendar is ReentrancyGuard {
                     // TODO: need to check if iterCount is correct or iterCount - i ? I think iterCount - i is correct
                     uint256 basicPps = _calcPps(1, localGeniusDay, iterCount - i,  false);
                     uint256 advPps = _calcPps(1, localGeniusDay, iterCount -i,  true);
-                    emit NewDaySummary(msg.sender, i,
+                    emit NewDaySummary(msg.sender, localGeniusDay,
                         newInflation, dailyPenalties,
                         basicPps, advPps,
                         basicShares, advShares,
@@ -539,6 +543,8 @@ contract Calendar is ReentrancyGuard {
             }
 
             store = Genius100DaySummaryStore({
+                newInflation: 0,
+                redistribution: 0,
                 basicPayoutPerShare: totalBasicPayPerShare,
                 advPayoutPerShare: totalAdvPayPerShare
             });
@@ -963,5 +969,14 @@ contract Calendar is ReentrancyGuard {
     function incDailyPenalties(uint256 _amount) external {
         require(msg.sender == geniusAddress, "u");
         dailyPenalties += _amount;
+    }
+
+    /**
+     * @dev check if addr is contract address or not
+     */
+    function isContract(address addr) public view returns (bool) {
+        uint size;
+        assembly { size := extcodesize(addr) }
+        return size > 0;
     }
 }
