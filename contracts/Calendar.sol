@@ -811,14 +811,14 @@ contract Calendar is ReentrancyGuard {
         GeniusDaySummaryStore memory summary,
         bool policy
     ) internal view returns (uint256) {
+        if (iDay == 0) {
+            return 0;
+        }
         if (!policy && summary.basicShares == 0) return 0;
         if (policy && summary.advShares == 0) return 0;
 
         uint dailyIncentive;
         uint dayBasicPayout;
-        if (iDay == 0) {
-            return 0;
-        }
         if (iDay % 1000 == 0) {
             dailyIncentive = SUMMARY_REWARD * 4;
         } else if (iDay % 100 == 0) {
