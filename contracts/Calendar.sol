@@ -169,7 +169,6 @@ contract Calendar is ReentrancyGuard {
             uint256 newInflation;
             uint256 reserveSupply = genius.reserveSupply();
 
-            // TODO why do we need summaryReward? 
             for (uint256 i = 0; i < iterCount; i++) {
                 if (localGeniusDay > 0) {
                     newInflation = reserveSupply * GENIUS_RATIO / PHI_PRECISION;
@@ -222,7 +221,7 @@ contract Calendar is ReentrancyGuard {
      * @dev PUBLIC FACING, execute a genius day summary
      * @param _summarizeLimit maximum number of days to summarize
      */
-    function makeGeniusDaySummary(uint256 _summarizeLimit) external nonReentrant returns (uint256){
+    function makeGeniusDaySummary(uint256 _summarizeLimit) external nonReentrant returns (uint256) {
         require(_currentGeniusDay() > geniusDay, "W");
         return _summarizeGeniusDay(_summarizeLimit, msg.sender);
     }
