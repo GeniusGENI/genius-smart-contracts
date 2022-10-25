@@ -73,7 +73,7 @@ contract GeniusAuctionHouse is ReentrancyGuard{
     // contract owner
     address immutable _geniusAddress;
 
-    address calendar;
+    address public calendar;
     address public penaltyAddress;
     address public minersAddress;
 

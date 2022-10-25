@@ -254,7 +254,7 @@ contract Utilities {
     IMiners minersContract;
 
     address public hexodusAddress;
-    
+
     // Origin Address Wallet
     address public oaGrantor;
     address public oaBeneficiary;
@@ -265,8 +265,6 @@ contract Utilities {
     uint256 public oaMintableBalance;
 
     /* ~ DATA STRUCTS ~ */
-    // TODO daily penalties are a calculated value depending on the miner.
-    // TODO miner ID?
     struct Miner {
         uint256 principal; // in genitos (10^9)
         uint256 promiseDays;

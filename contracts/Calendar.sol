@@ -54,7 +54,7 @@ contract Calendar is ReentrancyGuard {
     IPenaltyCounter public penaltyContract;
     address public penaltyAddress;
     address public minersAddress;
-    address auctionAddress;
+    address public auctionAddress;
     uint256 public dailyPenalties;
 
     mapping(uint256 => GeniusDaySummaryStore) public geniusDaySummaryStore;
