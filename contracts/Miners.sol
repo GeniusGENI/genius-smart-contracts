@@ -388,7 +388,8 @@ contract Miners is ReentrancyGuard {
         uint256 _promiseDays
     ) public nonReentrant {
         require(_promiseDays <= 4444 && _promiseDays >= 90, "d");
-        require(hexodusReserve > 0, "V");
+        require(hexodusReserve > 0, "0");
+
         // STEP 1: calculate the new Genius principal
         IHexodus.HexodusRequest memory req = hexodusContract.getRequest(
             msg.sender, requestIndex);
