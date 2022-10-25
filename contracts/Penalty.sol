@@ -43,6 +43,7 @@ contract PenaltyCounter is ReentrancyGuard {
         uint256 lemPrincipalFee;
         uint256 lemPenalty;
     }
+
     // For further information, these are also defined in Utilities.sol
     uint256 internal constant PHI = 1618033988749894848204586834;
     uint256 internal constant PHI_NPOW_1 = 618033988749894848204586834;

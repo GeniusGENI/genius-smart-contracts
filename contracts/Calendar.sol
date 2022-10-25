@@ -12,18 +12,7 @@ interface IPenaltyCounter {
 interface IGenius is IERC20 {
     function mintSummaryReward(address _to, uint256 _amount) external;
 
-    function resetDailyPenalties() external;
-
     function reserveSupply() external view returns (uint256);
-
-    function dailyPenalties() external view returns (uint256);
-
-    function advLockedSupply() external view returns (uint256);
-
-    function basicLockedSupply() external view returns (uint256);
-}
-
-interface IMiners {
 }
 
 contract Calendar is ReentrancyGuard {
@@ -64,9 +53,10 @@ contract Calendar is ReentrancyGuard {
     address public geniusAddress;
     IPenaltyCounter public penaltyContract;
     address public penaltyAddress;
-    IMiners public minersContract;
     address public minersAddress;
-    address auctionAddress;
+    address public auctionAddress;
+    address public hexodusAddress;
+    uint256 public dailyPenalties;
 
     mapping(uint256 => GeniusDaySummaryStore) public geniusDaySummaryStore;
     mapping(uint256 => Genius10DaySummaryStore) public genius10DaySummaryStore;
@@ -155,7 +145,7 @@ contract Calendar is ReentrancyGuard {
     /**
      * @dev only callable by genius, set penalty contract (only callable once)
      */
-    function setPenaltyContract(address _penaltyAddress) public {
+    function setPenaltyContract(address _penaltyAddress) external {
         require(msg.sender == geniusAddress, "u");
         require(penaltyAddress == address(0), "u");
         penaltyContract = IPenaltyCounter(_penaltyAddress);
@@ -165,10 +155,14 @@ contract Calendar is ReentrancyGuard {
     /**
      * @dev only callable by genius, set miners contract (only callable once)
      */
-    function setMinersContract(address _minersAddress) public {
+    function setMinersContract(address _minersAddress) external {
         require(msg.sender == geniusAddress, "u");
-        minersContract = IMiners(_minersAddress);
         minersAddress = _minersAddress;
+    }
+
+    function setHexodusContract(address _hexodus) external {
+        require(msg.sender == geniusAddress, "u");
+        hexodusAddress = _hexodus;
     }
 
     /**
@@ -223,8 +217,6 @@ contract Calendar is ReentrancyGuard {
                     reserveSupply += newInflation;
                     localBurnedSupply += newInflation;
 
-                    uint256 dailyPenalties = genius.dailyPenalties();
-
                     GeniusDaySummaryStore
                         memory geniusDaySummary = GeniusDaySummaryStore({
                             newInflation: newInflation,
@@ -232,6 +224,7 @@ contract Calendar is ReentrancyGuard {
                             basicShares: basicShares,
                             advShares: advShares
                         });
+
 
                     // TODO: need to check if iterCount is correct or iterCount - i ? I think iterCount - i is correct
                     uint256 basicPps = _calcPps(1, localGeniusDay, iterCount - i,  false);
@@ -241,8 +234,8 @@ contract Calendar is ReentrancyGuard {
                         basicPps, advPps,
                         basicShares, advShares,
                         genius.basicLockedSupply(), genius.advLockedSupply());
-                        
-                    if (dailyPenalties != 0) genius.resetDailyPenalties();
+
+                    if (dailyPenalties != 0) dailyPenalties = 0;
 
                     geniusDaySummaryStore[localGeniusDay] = geniusDaySummary;
 
@@ -279,7 +272,7 @@ contract Calendar is ReentrancyGuard {
      * @dev PUBLIC FACING, execute a genius day summary
      * @param _summarizeLimit maximum number of days to summarize
      */
-    function makeGeniusDaySummary(uint256 _summarizeLimit) external nonReentrant returns (uint256){
+    function makeGeniusDaySummary(uint256 _summarizeLimit) external nonReentrant returns (uint256) {
         require(_currentGeniusDay() > geniusDay, "W");
         return _summarizeGeniusDay(_summarizeLimit, msg.sender);
     }
@@ -402,13 +395,35 @@ contract Calendar is ReentrancyGuard {
             for (uint256 j = startDay; j < (startDay + 10); j++) {
                 GeniusDaySummaryStore memory daySummary = geniusDaySummaryStore[j];
                 uint dailyIncentive;
-                if (j % 1000 == 0 && j > 999) {
-                    dailyIncentive = SUMMARY_REWARD * 4;
-                } else if (j % 100 == 0 && j > 99) {
-                    dailyIncentive = SUMMARY_REWARD * 3;
-                } else if (j % 10 == 0 && j > 9) {
-                    dailyIncentive = SUMMARY_REWARD * 2;
-                } else {
+
+                if (j > 999) {
+                    if (j % 1000 == 0) {
+                        dailyIncentive = SUMMARY_REWARD * 4;
+                    } else if (j % 100 == 0) {
+                        dailyIncentive = SUMMARY_REWARD * 3;
+                    } else if (j % 10 == 0) {
+                        dailyIncentive = SUMMARY_REWARD * 2;
+                    } else {
+                        dailyIncentive = SUMMARY_REWARD;
+                    }
+                }
+                else if (j > 99) {
+                    if (j % 100 == 0) {
+                        dailyIncentive = SUMMARY_REWARD * 3;
+                    } else if (j % 10 == 0) {
+                        dailyIncentive = SUMMARY_REWARD * 2;
+                    } else {
+                        dailyIncentive = SUMMARY_REWARD;
+                    }
+                }
+                else if (j > 9) {
+                    if (j % 10 == 0) {
+                        dailyIncentive = SUMMARY_REWARD * 2;
+                    } else {
+                        dailyIncentive = SUMMARY_REWARD;
+                    }
+                }
+                else {
                     dailyIncentive = SUMMARY_REWARD;
                 }
 
@@ -727,8 +742,9 @@ contract Calendar is ReentrancyGuard {
      * @dev only callable by genius, penalty, auction, or miners, increase burned supply store
      */
     function increaseBurnedSupply(uint256 _amount) external {
-        require(msg.sender == geniusAddress || msg.sender == auctionAddress || 
-            msg.sender == penaltyAddress || msg.sender == minersAddress, "u");
+        require(msg.sender == geniusAddress || msg.sender == auctionAddress ||
+            msg.sender == penaltyAddress || msg.sender == minersAddress ||
+            msg.sender == hexodusAddress, "u");
         burnedSupply += _amount;
     }
 
@@ -883,16 +899,17 @@ contract Calendar is ReentrancyGuard {
         GeniusDaySummaryStore memory summary,
         bool policy
     ) internal view returns (uint256) {
+        if (iDay == 0) return 0;
         if (!policy && summary.basicShares == 0) return 0;
         if (policy && summary.advShares == 0) return 0;
 
         uint dailyIncentive;
         uint dayBasicPayout;
-        if (iDay % 1000 == 0 && iDay > 999) {
+        if (iDay % 1000 == 0) {
             dailyIncentive = SUMMARY_REWARD * 4;
-        } else if (iDay % 100 == 0 && iDay > 99) {
+        } else if (iDay % 100 == 0) {
             dailyIncentive = SUMMARY_REWARD * 3;
-        } else if (iDay % 10 == 0 && iDay > 9) {
+        } else if (iDay % 10 == 0) {
             dailyIncentive = SUMMARY_REWARD * 2;
         } else {
             dailyIncentive = SUMMARY_REWARD;
@@ -940,4 +957,11 @@ contract Calendar is ReentrancyGuard {
         return (dayAdvPayout * SHARE_PRECISION) / summary.advShares;
     }
 
+    /**
+     * @dev only callable by genius, increase dailyPenalties
+     */
+    function incDailyPenalties(uint256 _amount) external {
+        require(msg.sender == geniusAddress, "u");
+        dailyPenalties += _amount;
+    }
 }

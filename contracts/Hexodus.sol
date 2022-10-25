@@ -14,11 +14,12 @@ interface IGenius {
     function oaGrantor() external returns (address);
 }
 
+interface IMiners {
+    function hexodusReserve() external view returns(uint256);
+}
+
 contract Hexodus is ReentrancyGuard {
     uint256 internal constant REGISTRATION_BASE_FEE = 5555444400000;
-    // HexodusReserve is 1.2 Billioni GENI (1.2 Billion * 10^9 units / Genitos)
-    // this is AT MOST 0.5% of the Genius total supply.
-    uint256 public HexodusReserve = 1200000000000000000;
     int256 internal constant STATUS_MINTED = 2;
     int256 internal constant STATUS_GRANTED = 1;
     int256 internal constant STATUS_DENIED = 0;
@@ -52,6 +53,7 @@ contract Hexodus is ReentrancyGuard {
 
     ICalendar public calendarContract;
     IGenius public geniusContract;
+    IMiners public minersContract;
     address public minersAddress;
 
     /** @param _geniusAddress genius contract address
@@ -62,6 +64,7 @@ contract Hexodus is ReentrancyGuard {
         address _calendarAddress) {
         geniusContract = IGenius(_geniusAddress);
         minersAddress = _minersAddress;
+        minersContract = IMiners(_minersAddress);
         calendarContract = ICalendar(_calendarAddress);
     }
 
@@ -84,10 +87,8 @@ contract Hexodus is ReentrancyGuard {
      */
     function register(uint256 stakeId, uint256 stakedHearts, uint256 payout)
         external nonReentrant {
-        require(HexodusReserve > 0, "0");
+        require(minersContract.hexodusReserve() > 0, "0");
         require(msg.sender != geniusContract.oaGrantor(), "u");
-        require(geniusContract.balanceOf(msg.sender) >= REGISTRATION_BASE_FEE,
-            "b");
 
         HexodusRequest memory request = HexodusRequest({
             requestDate: block.timestamp,
@@ -123,7 +124,7 @@ contract Hexodus is ReentrancyGuard {
      */
     function grant(address requestor, uint256 requestIndex) external
         onlyOaGrantor checkHexodus(requestor, requestIndex) {
-        require(HexodusReserve > 0, "0");
+        require(minersContract.hexodusReserve() > 0, "0");
         _hexodusRequests[requestIndex].status = STATUS_GRANTED;
         emit HexodusRequestGranted(requestor, requestIndex);
     }
@@ -188,12 +189,5 @@ contract Hexodus is ReentrancyGuard {
         _hexodusRequests[requestIndex].status = STATUS_MINTED;
         emit HexodusRequestMinted(requestor, requestIndex, amount);
     }
-    
-    /**
-     * 
-     */
-    function decHexodusReserve(uint256 amount) external {
-        require(msg.sender == minersAddress, "u");
-        HexodusReserve -= amount > HexodusReserve ? HexodusReserve : amount;
-    }
+
 }
