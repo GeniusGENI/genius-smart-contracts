@@ -12,11 +12,7 @@ interface IPenaltyCounter {
 interface IGenius is IERC20 {
     function mintSummaryReward(address _to, uint256 _amount) external;
 
-    function resetDailyPenalties() external;
-
     function reserveSupply() external view returns (uint256);
-
-    function dailyPenalties() external view returns (uint256);
 }
 
 contract Calendar is ReentrancyGuard {
@@ -58,7 +54,8 @@ contract Calendar is ReentrancyGuard {
     IPenaltyCounter public penaltyContract;
     address public penaltyAddress;
     address public minersAddress;
-    address auctionAddress;
+    address public auctionAddress;
+    uint256 public dailyPenalties;
 
     mapping(uint256 => GeniusDaySummaryStore) public geniusDaySummaryStore;
     mapping(uint256 => Genius10DaySummaryStore) public genius10DaySummaryStore;
@@ -183,8 +180,6 @@ contract Calendar is ReentrancyGuard {
                     reserveSupply += newInflation;
                     localBurnedSupply += newInflation;
 
-                    uint256 dailyPenalties = genius.dailyPenalties();
-
                     GeniusDaySummaryStore
                         memory geniusDaySummary = GeniusDaySummaryStore({
                             newInflation: newInflation,
@@ -193,7 +188,7 @@ contract Calendar is ReentrancyGuard {
                             advShares: advShares
                         });
 
-                    if (dailyPenalties != 0) genius.resetDailyPenalties();
+                    if (dailyPenalties != 0) dailyPenalties = 0;
 
                     geniusDaySummaryStore[localGeniusDay] = geniusDaySummary;
 
@@ -862,4 +857,11 @@ contract Calendar is ReentrancyGuard {
         return (dayAdvPayout * SHARE_PRECISION) / summary.advShares;
     }
 
+    /**
+     * @dev only callable by genius, increase dailyPenalties
+     */
+    function incDailyPenalties(uint256 _amount) external {
+        require(msg.sender == geniusAddress, "u");
+        dailyPenalties += _amount;
+    }
 }
