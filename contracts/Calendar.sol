@@ -83,11 +83,15 @@ contract Calendar is ReentrancyGuard {
     }
 
     struct Genius10DaySummaryStore {
+        uint256 newInflation;
+        uint256 redistribution;
         uint256 basicPayoutPerShare;
         uint256 advPayoutPerShare;
     }
 
     struct Genius100DaySummaryStore {
+        uint256 newInflation;
+        uint256 redistribution;
         uint256 basicPayoutPerShare;
         uint256 advPayoutPerShare;
     }
