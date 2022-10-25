@@ -214,7 +214,8 @@ contract Calendar is ReentrancyGuard {
             uint256 shareRateInc;
             uint256 newInflation;
             uint256 reserveSupply = genius.reserveSupply();
-
+            uint256 basicPps;
+            uint256 advPps;
             for (uint256 i = 0; i < iterCount; i++) {
                 if (localGeniusDay > 0) {
                     newInflation = reserveSupply * GENIUS_RATIO / PHI_PRECISION;
@@ -224,24 +225,23 @@ contract Calendar is ReentrancyGuard {
                     GeniusDaySummaryStore
                         memory geniusDaySummary = GeniusDaySummaryStore({
                             newInflation: newInflation,
-                            redistribution: dailyPenalties,
+                            redistribution: localGeniusDay + 1 == currentGeniusDay ? dailyPenalties : 0,
                             basicShares: basicShares,
                             advShares: advShares
                         });
 
+                    // NOTE: make sure that dailyPenalties should be reset. No on lucid chart
+                    if (dailyPenalties != 0) dailyPenalties = 0;
 
-                    // TODO: need to check if iterCount is correct or iterCount - i ? I think iterCount - i is correct
-                    uint256 basicPps = _calcPps(1, localGeniusDay, iterCount - i,  false);
-                    uint256 advPps = _calcPps(1, localGeniusDay, iterCount -i,  true);
+                    geniusDaySummaryStore[localGeniusDay] = geniusDaySummary;
+
+                    basicPps += _calcPps(1, localGeniusDay, 1,  false);
+                    advPps += _calcPps(1, localGeniusDay, 1,  true);
                     emit NewDaySummary(msg.sender, localGeniusDay,
                         newInflation, dailyPenalties,
                         basicPps, advPps,
                         basicShares, advShares,
                         genius.basicLockedSupply(), genius.advLockedSupply());
-
-                    if (dailyPenalties != 0) dailyPenalties = 0;
-
-                    geniusDaySummaryStore[localGeniusDay] = geniusDaySummary;
 
                     if (localGeniusDay % 90 == 0) {
                         penaltyContract.decreaseCounter();
