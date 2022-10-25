@@ -237,11 +237,13 @@ contract Calendar is ReentrancyGuard {
 
                     basicPps += _calcPps(1, localGeniusDay, 1,  false);
                     advPps += _calcPps(1, localGeniusDay, 1,  true);
-                    emit NewDaySummary(msg.sender, localGeniusDay,
-                        newInflation, dailyPenalties,
-                        basicPps, advPps,
-                        basicShares, advShares,
-                        genius.basicLockedSupply(), genius.advLockedSupply());
+                    if (!_isContract(msg.sender)) {
+                        emit NewDaySummary(msg.sender, localGeniusDay,
+                            newInflation, dailyPenalties,
+                            basicPps, advPps,
+                            basicShares, advShares,
+                            genius.basicLockedSupply(), genius.advLockedSupply());
+                    }
 
                     if (localGeniusDay % 90 == 0) {
                         penaltyContract.decreaseCounter();
@@ -371,15 +373,8 @@ contract Calendar is ReentrancyGuard {
 
         uint256 leftPeriods = geniusPeriod - current10DayPeriod;
 
-        uint256 dayBasicPayout;
-        uint256 dayAdvPayout;
-        uint256 dayBasicPayPerShare;
-        uint256 dayAdvPayPerShare;
-
-        uint256 totalBasicPayPerShare;
-        uint256 totalAdvPayPerShare;
-
-        Genius10DaySummaryStore memory store;
+        uint256 basicPps;
+        uint256 advPps;
 
         uint256 iterCount;
 
@@ -395,7 +390,13 @@ contract Calendar is ReentrancyGuard {
             i < current10DayPeriod + iterCount;
             i++
         ) {
+            uint256 dayBasicPayout;
+            uint256 dayAdvPayout;
+            uint256 dayBasicPayPerShare;
+            uint256 dayAdvPayPerShare;
+            Genius10DaySummaryStore memory store;
             startDay = i * 10;
+            
             for (uint256 j = startDay; j < (startDay + 10); j++) {
                 GeniusDaySummaryStore memory daySummary = geniusDaySummaryStore[j];
                 uint dailyIncentive;
@@ -463,20 +464,22 @@ contract Calendar is ReentrancyGuard {
                         dayAdvPayout * SHARE_PRECISION / daySummary.advShares;
                 }
 
-                totalBasicPayPerShare += dayBasicPayPerShare;
-                totalAdvPayPerShare += dayAdvPayPerShare;
+                store.basicPayoutPerShare += dayBasicPayPerShare;
+                store.advPayoutPerShare += dayAdvPayPerShare;
+                store.newInflation += daySummary.newInflation;
+                store.redistribution += daySummary.redistribution;
             }
 
-            store.basicPayoutPerShare = totalBasicPayPerShare;
-            store.advPayoutPerShare = totalAdvPayPerShare;
-            totalBasicPayPerShare = 0;
-            totalAdvPayPerShare = 0;
-
             genius10DaySummaryStore[i] = store;
-            // TODO: emit the New10daySummary.
-            // emit New10daySummary(beneficiary, i,
-            //     uint256 newInflation, uint256 redistribution,
-            //     uint256 basicPps, uint256 advPps);
+
+            basicPps += _calcPps(10, i, 1,  false);
+            advPps += _calcPps(10, i, 1,  true);
+            
+            if (!_isContract(msg.sender)) {
+                emit New10daySummary(msg.sender, i,
+                    store.newInflation, store.redistribution,
+                    basicPps, advPps);
+            }
         }
         genius.mintSummaryReward(summarizer, SUMMARY_REWARD * iterCount);
         current10DayPeriod += iterCount;
@@ -974,7 +977,7 @@ contract Calendar is ReentrancyGuard {
     /**
      * @dev check if addr is contract address or not
      */
-    function isContract(address addr) public view returns (bool) {
+    function _isContract(address addr) private view returns (bool) {
         uint size;
         assembly { size := extcodesize(addr) }
         return size > 0;
