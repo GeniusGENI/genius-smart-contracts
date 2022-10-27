@@ -225,26 +225,32 @@ contract Calendar is ReentrancyGuard {
                     GeniusDaySummaryStore
                         memory geniusDaySummary = GeniusDaySummaryStore({
                             newInflation: newInflation,
-                            redistribution: localGeniusDay + 1 == currentGeniusDay ? dailyPenalties : 0,
+                            // redistribution: localGeniusDay + 1 == currentGeniusDay ? dailyPenalties : 0,
+                            redistribution: dailyPenalties,
                             basicShares: basicShares,
                             advShares: advShares
                         });
 
                     // NOTE: make sure that dailyPenalties should be reset. No on lucid chart
+                    // Currently the line blow is being resetting every time in loop. 
+                    // Then, it doesn't need to use public state variable, excepting the first loop cycle for gas optimaztion.
+                    // If it is incorrect, it should be resetted in the other position.
                     if (dailyPenalties != 0) dailyPenalties = 0;
 
                     geniusDaySummaryStore[localGeniusDay] = geniusDaySummary;
 
-                    basicPps += _calcPps(1, localGeniusDay, 1,  false);
-                    advPps += _calcPps(1, localGeniusDay, 1,  true);
-                    if (!_isContract(msg.sender)) {
-                        emit NewDaySummary(msg.sender, localGeniusDay,
-                            newInflation, dailyPenalties,
-                            basicPps, advPps,
-                            basicShares, advShares,
-                            genius.basicLockedSupply(), genius.advLockedSupply());
-                    }
+                    basicPps += _extractPps(localGeniusDay, geniusDaySummary, false);
+                    advPps += _extractPps(localGeniusDay, geniusDaySummary, true);
 
+                    // If msg.sender comes from a contract, it will be either miner or genius contract
+                    // contract calls forward msg.sender to _summarizer
+                    // If it comes from EOA, then msg.sender is a _summarizer as beneficiary 
+                    emit NewDaySummary(_summarizer, localGeniusDay,
+                        newInflation, dailyPenalties, // this redistribution will always 0, because it was resetted on the line 238
+                        basicPps, advPps,
+                        basicShares, advShares,
+                        genius.basicLockedSupply(), genius.advLockedSupply());
+                    
                     if (localGeniusDay % 90 == 0) {
                         penaltyContract.decreaseCounter();
                     }
@@ -472,14 +478,14 @@ contract Calendar is ReentrancyGuard {
 
             genius10DaySummaryStore[i] = store;
 
-            basicPps += _calcPps(10, i, 1,  false);
-            advPps += _calcPps(10, i, 1,  true);
+            // if policy == true,  advPps will be increased with store.advPayoutPerShare else basicPps will do with store.basicPayoutPerShare
+            basicPps += store.basicPayoutPerShare;
+            advPps += store.advPayoutPerShare;
             
-            if (!_isContract(msg.sender)) {
-                emit New10daySummary(msg.sender, i,
-                    store.newInflation, store.redistribution,
-                    basicPps, advPps);
-            }
+            emit New10daySummary(summarizer, i,
+                store.newInflation, store.redistribution,
+                basicPps, advPps);
+
         }
         genius.mintSummaryReward(summarizer, SUMMARY_REWARD * iterCount);
         current10DayPeriod += iterCount;
@@ -546,13 +552,13 @@ contract Calendar is ReentrancyGuard {
             }
 
             genius100DaySummaryStore[i] = store;
-            basicPps += _calcPps(100, i, 1,  false);
-            advPps += _calcPps(100, i, 1,  true);
-            if (!_isContract(msg.sender)) {
-                emit New100daySummary(msg.sender, i,
-                    store.newInflation, store.redistribution,
-                    basicPps, advPps);
-            }
+
+            basicPps += store.basicPayoutPerShare;
+            advPps += store.advPayoutPerShare;
+
+            emit New100daySummary(summarizer, i,
+                store.newInflation, store.redistribution,
+                basicPps, advPps);
         }
         genius.mintSummaryReward(summarizer, SUMMARY_REWARD * iterCount);
         current100DayPeriod += iterCount;
@@ -612,13 +618,14 @@ contract Calendar is ReentrancyGuard {
             }
 
             genius1000DaySummaryStore[i] = store;
-            basicPps += _calcPps(1000, i, 1,  false);
-            advPps += _calcPps(1000, i, 1,  true);
-            if (!_isContract(msg.sender)) {
-                emit New1000daySummary(msg.sender, i,
-                    newInflation, redistribution,
-                    basicPps, advPps);
-            }
+
+            basicPps += store.basicPayoutPerShare;
+            advPps += store.advPayoutPerShare;
+
+            emit New1000daySummary(msg.sender, i,
+                newInflation, redistribution,
+                basicPps, advPps);
+
             newInflation = 0;
             redistribution = 0;
         }
@@ -975,14 +982,5 @@ contract Calendar is ReentrancyGuard {
     function incDailyPenalties(uint256 _amount) external {
         require(msg.sender == geniusAddress, "u");
         dailyPenalties += _amount;
-    }
-
-    /**
-     * @dev check if addr is contract address or not
-     */
-    function _isContract(address addr) private view returns (bool) {
-        uint size;
-        assembly { size := extcodesize(addr) }
-        return size > 0;
     }
 }
