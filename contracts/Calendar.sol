@@ -359,13 +359,7 @@ contract Calendar is ReentrancyGuard {
      * @param summarizer address responsible for rewards
      */
     function _summarize10Days(uint256 periodsMax, address summarizer) internal returns(uint256) {
-        //require(geniusDay > 9, "y");
         uint256 geniusPeriod = geniusDay / 10;
-
-        // require(
-        //     geniusPeriod > current10DayPeriod,
-        //     "Y"
-        // );
 
         if (geniusPeriod <= current10DayPeriod) {
             return 0;
@@ -496,13 +490,7 @@ contract Calendar is ReentrancyGuard {
      * @param summarizer address responsible for rewards
      */
     function _summarize100Days(uint256 periodsMax, address summarizer) internal returns(uint256) {
-        //require(geniusDay > 99, "z");
         uint256 period = geniusDay / 100;
-
-        // require(
-        //     period > current100DayPeriod,
-        //     "Z"
-        // );
 
         if (period <= current100DayPeriod) {
             return 0;
@@ -555,13 +543,8 @@ contract Calendar is ReentrancyGuard {
      * @param summarizer address responsible for rewards
      */
     function _summarize1000Days(uint256 periodsMax, address summarizer) internal returns(uint256) {
-        // require(geniusDay > 999, "5");
         uint256 period = geniusDay / 1000;
 
-        // require(
-        //     current1000DayPeriod < period,
-        //     "6"
-        // );
         if (period <= current1000DayPeriod) {
             return 0;
         }
