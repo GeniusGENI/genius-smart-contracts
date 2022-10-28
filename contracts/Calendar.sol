@@ -12,11 +12,11 @@ interface IPenaltyCounter {
 interface IGenius is IERC20 {
     function mintSummaryReward(address _to, uint256 _amount) external;
 
-    function resetDailyPenalties() external;
-
     function reserveSupply() external view returns (uint256);
 
-    function dailyPenalties() external view returns (uint256);
+    function basicLockedSupply() external view returns (uint256);
+
+    function advLockedSupply() external view returns (uint256);
 }
 
 contract Calendar is ReentrancyGuard {
@@ -58,7 +58,9 @@ contract Calendar is ReentrancyGuard {
     IPenaltyCounter public penaltyContract;
     address public penaltyAddress;
     address public minersAddress;
-    address auctionAddress;
+    address public auctionAddress;
+    address public hexodusAddress;
+    uint256 public dailyPenalties;
 
     mapping(uint256 => GeniusDaySummaryStore) public geniusDaySummaryStore;
     mapping(uint256 => Genius10DaySummaryStore) public genius10DaySummaryStore;
@@ -75,11 +77,15 @@ contract Calendar is ReentrancyGuard {
     }
 
     struct Genius10DaySummaryStore {
+        uint256 newInflation;
+        uint256 redistribution;
         uint256 basicPayoutPerShare;
         uint256 advPayoutPerShare;
     }
 
     struct Genius100DaySummaryStore {
+        uint256 newInflation;
+        uint256 redistribution;
         uint256 basicPayoutPerShare;
         uint256 advPayoutPerShare;
     }
@@ -90,6 +96,46 @@ contract Calendar is ReentrancyGuard {
     }
 
     event NewShareRate(uint256 currentGeniusDay, uint256 shareRate);
+
+    /**
+     * @notice These can be referenced by a quick lookup.
+     * @param  beneficiary  The account that paid the gas fees to run the
+     *                      calculations and will receive the GENI reward.
+     *
+     * @notice These parameters are available for every summary resolution.
+     * @param  index           The index of the summary, starting from 0.
+     * @param  newInflation    The (sum) new inflation for this period.
+     * @param  redistribution  The (sum) redistribution to Advanced Miners for
+     *                         this entire period.
+     * @param  basicPps        The (sum) token Performance Per Share for Basic.
+     * @param  advPps          The (sum) token Performance Per Share for the
+     *                         Advanced Miners.
+     */
+    event New10daySummary(address indexed beneficiary, uint256 index,
+        uint256 newInflation, uint256 redistribution,
+        uint256 basicPps, uint256 advPps);
+    event New100daySummary(address indexed beneficiary, uint256 index,
+        uint256 newInflation, uint256 redistribution,
+        uint256 basicPps, uint256 advPps);
+    event New1000daySummary(address indexed beneficiary, uint256 index,
+        uint256 newInflation, uint256 redistribution,
+        uint256 basicPps, uint256 advPps);
+
+    /*
+     * @notice These are only available on the daily summaries, not on the
+     *         summary periods.
+     * @param  basicShares        The amount of Basic Shares in the pool on
+     *                            this summarized day.
+     * @param  advShares          Amount of Advanced Shares on this summarized
+     *                            day.
+     * @param  basicLockedSupply  The total Basic Locked Supply on this day.
+     * @param  advLockedSupply    Total Advanced Locked Supply on this day.
+     */
+    event NewDaySummary(address indexed beneficiary, uint256 index,
+        uint256 newInflation, uint256 redistribution,
+        uint256 basicPps, uint256 advPps,
+        uint256 basicShares, uint256 advShares,
+        uint256 basicLockedSupply, uint256 advLockedSupply);
 
     /** @param _genius address of genius contract
      * @param _auction address of auction contract
@@ -103,7 +149,7 @@ contract Calendar is ReentrancyGuard {
     /**
      * @dev only callable by genius, set penalty contract (only callable once)
      */
-    function setPenaltyContract(address _penaltyAddress) public {
+    function setPenaltyContract(address _penaltyAddress) external {
         require(msg.sender == geniusAddress, "u");
         require(penaltyAddress == address(0), "u");
         penaltyContract = IPenaltyCounter(_penaltyAddress);
@@ -113,9 +159,14 @@ contract Calendar is ReentrancyGuard {
     /**
      * @dev only callable by genius, set miners contract (only callable once)
      */
-    function setMinersContract(address _minersAddress) public {
+    function setMinersContract(address _minersAddress) external {
         require(msg.sender == geniusAddress, "u");
         minersAddress = _minersAddress;
+    }
+
+    function setHexodusContract(address _hexodus) external {
+        require(msg.sender == geniusAddress, "u");
+        hexodusAddress = _hexodus;
     }
 
     /**
@@ -144,9 +195,9 @@ contract Calendar is ReentrancyGuard {
      */
     function _summarizeGeniusDay(uint256 _summarizeLimit, address _summarizer)
         internal
-        returns (uint256 currentGeniusDay)
+        returns (uint256)
     {
-        currentGeniusDay = _currentGeniusDay();
+        uint256 currentGeniusDay = _currentGeniusDay();
         uint256 localGeniusDay = geniusDay; // we keep track of this to save gas
         if (currentGeniusDay > localGeniusDay) {
             uint256 iterCount;
@@ -161,29 +212,13 @@ contract Calendar is ReentrancyGuard {
 
             uint256 localBurnedSupply = burnedSupply;
             uint256 shareRateInc;
-            uint256 summaryReward;
             uint256 newInflation;
             uint256 reserveSupply = genius.reserveSupply();
-
             for (uint256 i = 0; i < iterCount; i++) {
                 if (localGeniusDay > 0) {
-                    
-                    if (localGeniusDay % 1000 == 0) {
-                        summaryReward = SUMMARY_REWARD * 4;
-                    } else if (localGeniusDay % 100 == 0) {
-                        summaryReward = SUMMARY_REWARD * 3;
-                    } else if (localGeniusDay % 10 == 0) {
-                        summaryReward = SUMMARY_REWARD * 2;
-                    } else {
-                        summaryReward = SUMMARY_REWARD;
-                    }
-
                     newInflation = reserveSupply * GENIUS_RATIO / PHI_PRECISION;
-
                     reserveSupply += newInflation;
                     localBurnedSupply += newInflation;
-
-                    uint256 dailyPenalties = genius.dailyPenalties();
 
                     GeniusDaySummaryStore
                         memory geniusDaySummary = GeniusDaySummaryStore({
@@ -193,10 +228,22 @@ contract Calendar is ReentrancyGuard {
                             advShares: advShares
                         });
 
-                    if (dailyPenalties != 0) genius.resetDailyPenalties();
+                    if (dailyPenalties != 0) dailyPenalties = 0;
 
                     geniusDaySummaryStore[localGeniusDay] = geniusDaySummary;
 
+                    uint256 basicPps = _extractPps(localGeniusDay, geniusDaySummary, false);
+                    uint256 advPps = _extractPps(localGeniusDay, geniusDaySummary, true);
+
+                    // If msg.sender comes from a contract, it will be either miner or genius contract
+                    // contract calls forward msg.sender to _summarizer
+                    // If it comes from EOA, then msg.sender is a _summarizer as beneficiary 
+                    emit NewDaySummary(_summarizer, localGeniusDay,
+                        newInflation, geniusDaySummary.redistribution,
+                        basicPps, advPps,
+                        basicShares, advShares,
+                        genius.basicLockedSupply(), genius.advLockedSupply());
+                    
                     if (localGeniusDay % 90 == 0) {
                         penaltyContract.decreaseCounter();
                     }
@@ -215,13 +262,14 @@ contract Calendar is ReentrancyGuard {
                     1000000000000000000;
                 localGeniusDay++; // we increment this instead of global to save gas
             }
+
             genius.mintSummaryReward(_summarizer, SUMMARY_REWARD * iterCount);
             _setShareRate(shareRate + shareRateInc); // now we store everything
             burnedSupply = localBurnedSupply;
             geniusDay += iterCount;
-            return currentGeniusDay;
+            return iterCount;
         } else {
-            return currentGeniusDay;
+            return 0;
         }
     }
 
@@ -229,33 +277,33 @@ contract Calendar is ReentrancyGuard {
      * @dev PUBLIC FACING, execute a genius day summary
      * @param _summarizeLimit maximum number of days to summarize
      */
-    function makeGeniusDaySummary(uint256 _summarizeLimit) external nonReentrant {
+    function makeGeniusDaySummary(uint256 _summarizeLimit) external nonReentrant returns (uint256) {
         require(_currentGeniusDay() > geniusDay, "W");
-        _summarizeGeniusDay(_summarizeLimit, msg.sender);
+        return _summarizeGeniusDay(_summarizeLimit, msg.sender);
     }
 
     /**
      * @dev PUBLIC FACING, execute a 10 day summary
      * @param periodsMax maximum number of 10 day periods to summarize
      */
-    function makeGenius10DaySummary(uint256 periodsMax) external nonReentrant {
-        _summarize10Days(periodsMax, msg.sender);
+    function makeGenius10DaySummary(uint256 periodsMax) external nonReentrant returns (uint256) {
+        return _summarize10Days(periodsMax, msg.sender);
     }
 
     /**
      * @dev PUBLIC FACING, execute a 100 day summary
      * @param periodsMax maximum number of 100 day periods to summarize
      */
-    function makeGenius100DaySummary(uint256 periodsMax) external nonReentrant {
-        _summarize100Days(periodsMax, msg.sender);
+    function makeGenius100DaySummary(uint256 periodsMax) external nonReentrant returns (uint256) {
+        return _summarize100Days(periodsMax, msg.sender);
     }
 
     /**
      * @dev PUBLIC FACING, execute a 100 day summary
      * @param periodsMax maximum number of 1000 day periods to summarize
      */
-    function makeGenius1000DaySummary(uint256 periodsMax) external nonReentrant {
-        _summarize1000Days(periodsMax, msg.sender);
+    function makeGenius1000DaySummary(uint256 periodsMax) external nonReentrant returns (uint256) {
+        return _summarize1000Days(periodsMax, msg.sender);
     }
 
     /**
@@ -266,9 +314,9 @@ contract Calendar is ReentrancyGuard {
     function localSummarizeGeniusDay(
         uint256 _summarizeLimit,
         address _summarizer
-    ) external nonReentrant {
+    ) external nonReentrant returns (uint256) {
         require(msg.sender == geniusAddress || msg.sender == minersAddress, "u");
-        _summarizeGeniusDay(_summarizeLimit, _summarizer);
+        return _summarizeGeniusDay(_summarizeLimit, _summarizer);
     }
 
     /**
@@ -277,9 +325,9 @@ contract Calendar is ReentrancyGuard {
     function local10daySummary(
         uint256 _summarizeLimit,
         address _summarizer
-    ) external nonReentrant {
+    ) external nonReentrant returns (uint256) {
         require(msg.sender == geniusAddress, "u");
-        _summarize10Days(_summarizeLimit, _summarizer);
+        return _summarize10Days(_summarizeLimit, _summarizer);
     }
 
     /**
@@ -288,9 +336,9 @@ contract Calendar is ReentrancyGuard {
     function local100daySummary(
         uint256 _summarizeLimit,
         address _summarizer
-    ) external nonReentrant {
+    ) external nonReentrant returns (uint256) {
         require(msg.sender == geniusAddress, "u");
-        _summarize100Days(_summarizeLimit, _summarizer);
+        return _summarize100Days(_summarizeLimit, _summarizer);
     }
 
     /**
@@ -299,9 +347,9 @@ contract Calendar is ReentrancyGuard {
     function local1000daySummary(
         uint256 _summarizeLimit,
         address _summarizer
-    ) external nonReentrant {
+    ) external nonReentrant returns (uint256) {
         require(msg.sender == geniusAddress, "u");
-        _summarize1000Days(_summarizeLimit, _summarizer);
+        return _summarize1000Days(_summarizeLimit, _summarizer);
     }
 
     /**
@@ -309,26 +357,14 @@ contract Calendar is ReentrancyGuard {
      * @param periodsMax maximum number of 10 day periods to summarize
      * @param summarizer address responsible for rewards
      */
-    function _summarize10Days(uint256 periodsMax, address summarizer) internal {
-        require(geniusDay > 9, "y");
+    function _summarize10Days(uint256 periodsMax, address summarizer) internal returns(uint256) {
         uint256 geniusPeriod = geniusDay / 10;
 
-        require(
-            geniusPeriod > current10DayPeriod,
-            "Y"
-        );
+        if (geniusPeriod <= current10DayPeriod) {
+            return 0;
+        }
 
         uint256 leftPeriods = geniusPeriod - current10DayPeriod;
-
-        uint256 dayBasicPayout;
-        uint256 dayAdvPayout;
-        uint256 dayBasicPayPerShare;
-        uint256 dayAdvPayPerShare;
-
-        uint256 totalBasicPayPerShare;
-        uint256 totalAdvPayPerShare;
-
-        Genius10DaySummaryStore memory store;
 
         uint256 iterCount;
 
@@ -344,17 +380,45 @@ contract Calendar is ReentrancyGuard {
             i < current10DayPeriod + iterCount;
             i++
         ) {
+            uint256 dayBasicPayout;
+            uint256 dayAdvPayout;
+            uint256 dayBasicPayPerShare;
+            uint256 dayAdvPayPerShare;
+            Genius10DaySummaryStore memory store;
             startDay = i * 10;
+            
             for (uint256 j = startDay; j < (startDay + 10); j++) {
                 GeniusDaySummaryStore memory daySummary = geniusDaySummaryStore[j];
                 uint dailyIncentive;
-                if (j % 1000 == 0) {
-                    dailyIncentive = SUMMARY_REWARD * 4;
-                } else if (j % 100 == 0) {
-                    dailyIncentive = SUMMARY_REWARD * 3;
-                } else if (j % 10 == 0) {
-                    dailyIncentive = SUMMARY_REWARD * 2;
-                } else {
+
+                if (j > 999) {
+                    if (j % 1000 == 0) {
+                        dailyIncentive = SUMMARY_REWARD * 4;
+                    } else if (j % 100 == 0) {
+                        dailyIncentive = SUMMARY_REWARD * 3;
+                    } else if (j % 10 == 0) {
+                        dailyIncentive = SUMMARY_REWARD * 2;
+                    } else {
+                        dailyIncentive = SUMMARY_REWARD;
+                    }
+                }
+                else if (j > 99) {
+                    if (j % 100 == 0) {
+                        dailyIncentive = SUMMARY_REWARD * 3;
+                    } else if (j % 10 == 0) {
+                        dailyIncentive = SUMMARY_REWARD * 2;
+                    } else {
+                        dailyIncentive = SUMMARY_REWARD;
+                    }
+                }
+                else if (j > 9) {
+                    if (j % 10 == 0) {
+                        dailyIncentive = SUMMARY_REWARD * 2;
+                    } else {
+                        dailyIncentive = SUMMARY_REWARD;
+                    }
+                }
+                else {
                     dailyIncentive = SUMMARY_REWARD;
                 }
 
@@ -390,19 +454,23 @@ contract Calendar is ReentrancyGuard {
                         dayAdvPayout * SHARE_PRECISION / daySummary.advShares;
                 }
 
-                totalBasicPayPerShare += dayBasicPayPerShare;
-                totalAdvPayPerShare += dayAdvPayPerShare;
+                store.basicPayoutPerShare += dayBasicPayPerShare;
+                store.advPayoutPerShare += dayAdvPayPerShare;
+                store.newInflation += daySummary.newInflation;
+                store.redistribution += daySummary.redistribution;
             }
-            store.basicPayoutPerShare = totalBasicPayPerShare;
-            store.advPayoutPerShare = totalAdvPayPerShare;
-
-            totalBasicPayPerShare = 0;
-            totalAdvPayPerShare = 0;
 
             genius10DaySummaryStore[i] = store;
+
+            // if policy == true,  advPps will be increased with store.advPayoutPerShare else basicPps will do with store.basicPayoutPerShare
+            emit New10daySummary(summarizer, i,
+                store.newInflation, store.redistribution,
+                store.basicPayoutPerShare, store.advPayoutPerShare);
+
         }
         genius.mintSummaryReward(summarizer, SUMMARY_REWARD * iterCount);
         current10DayPeriod += iterCount;
+        return iterCount;
     }
 
      /**
@@ -420,19 +488,13 @@ contract Calendar is ReentrancyGuard {
      * @param periodsMax maximum number of 100 day periods to summarize
      * @param summarizer address responsible for rewards
      */
-    function _summarize100Days(uint256 periodsMax, address summarizer) internal {
-        require(geniusDay > 99, "z");
+    function _summarize100Days(uint256 periodsMax, address summarizer) internal returns(uint256) {
         uint256 period = geniusDay / 100;
 
-        require(
-            period > current100DayPeriod,
-            "Z"
-        );
+        if (period <= current100DayPeriod) {
+            return 0;
+        }
         uint256 leftPeriods = period - current100DayPeriod;
-
-        uint256 startPeriod;
-        uint256 totalBasicPayPerShare;
-        uint256 totalAdvPayPerShare;
         uint256 iterCount;
 
         if (periodsMax == 0 || periodsMax >= leftPeriods) {
@@ -451,21 +513,27 @@ contract Calendar is ReentrancyGuard {
             i < (current100DayPeriod + iterCount);
             i++
         ) {
-            startPeriod = i * 10;
+            uint256 startPeriod = i * 10;
+            Genius100DaySummaryStore memory store;
+                    
             for (uint256 j = startPeriod; j < (startPeriod + 10); j++) {
-                totalBasicPayPerShare += genius10DaySummaryStore[j]
+                store.basicPayoutPerShare += genius10DaySummaryStore[j]
                     .basicPayoutPerShare;
-                totalAdvPayPerShare += genius10DaySummaryStore[j]
+                store.advPayoutPerShare += genius10DaySummaryStore[j]
                     .advPayoutPerShare;
+                store.newInflation += genius10DaySummaryStore[j].newInflation;
+                store.redistribution += genius10DaySummaryStore[j].redistribution;
             }
-            genius100DaySummaryStore[i]
-                .basicPayoutPerShare = totalBasicPayPerShare;
-            genius100DaySummaryStore[i].advPayoutPerShare = totalAdvPayPerShare;
-            totalBasicPayPerShare = 0;
-            totalAdvPayPerShare = 0;
+
+            genius100DaySummaryStore[i] = store;
+
+            emit New100daySummary(summarizer, i,
+                store.newInflation, store.redistribution,
+                store.basicPayoutPerShare, store.advPayoutPerShare);
         }
         genius.mintSummaryReward(summarizer, SUMMARY_REWARD * iterCount);
         current100DayPeriod += iterCount;
+        return iterCount;
     }
 
     /**
@@ -473,21 +541,19 @@ contract Calendar is ReentrancyGuard {
      * @param periodsMax maximum number of 1000 day periods to summarize
      * @param summarizer address responsible for rewards
      */
-    function _summarize1000Days(uint256 periodsMax, address summarizer) internal {
-        require(geniusDay > 999, "5");
+    function _summarize1000Days(uint256 periodsMax, address summarizer) internal returns(uint256) {
         uint256 period = geniusDay / 1000;
 
-        require(
-            current1000DayPeriod < period,
-            "6"
-        );
+        if (period <= current1000DayPeriod) {
+            return 0;
+        }
         uint256 leftPeriods = period - current1000DayPeriod;
 
-        uint256 startPeriod;
-        uint256 totalBasicPayPerShare;
-        uint256 totalAdvPayPerShare;
-        uint256 iterCount;
 
+        uint256 iterCount;
+        uint256 newInflation;
+        uint256 redistribution;
+        
         if (periodsMax == 0 || periodsMax >= leftPeriods) {
             iterCount = leftPeriods;
         } else {
@@ -504,22 +570,29 @@ contract Calendar is ReentrancyGuard {
             i < (current1000DayPeriod + iterCount);
             i++
         ) {
-            startPeriod = i * 10;
+            uint256 startPeriod = i * 10;
+            Genius1000DaySummaryStore memory store;
             for (uint256 j = startPeriod; j < (startPeriod + 10); j++) {
-                totalBasicPayPerShare += genius100DaySummaryStore[j]
+                store.basicPayoutPerShare += genius100DaySummaryStore[j]
                     .basicPayoutPerShare;
-                totalAdvPayPerShare += genius100DaySummaryStore[j]
+                store.advPayoutPerShare += genius100DaySummaryStore[j]
                     .advPayoutPerShare;
+                newInflation += genius100DaySummaryStore[j].newInflation;
+                redistribution += genius100DaySummaryStore[j].redistribution;
             }
-            genius1000DaySummaryStore[i]
-                .basicPayoutPerShare = totalBasicPayPerShare;
-            genius1000DaySummaryStore[i]
-                .advPayoutPerShare = totalAdvPayPerShare;
-            totalBasicPayPerShare = 0;
-            totalAdvPayPerShare = 0;
+
+            genius1000DaySummaryStore[i] = store;
+
+            emit New1000daySummary(msg.sender, i,
+                newInflation, redistribution,
+                store.basicPayoutPerShare, store.advPayoutPerShare);
+
+            newInflation = 0;
+            redistribution = 0;
         }
         genius.mintSummaryReward(summarizer, SUMMARY_REWARD * iterCount);
         current1000DayPeriod += iterCount;
+        return iterCount;
     }
 
     /**
@@ -650,7 +723,8 @@ contract Calendar is ReentrancyGuard {
      */
     function increaseBurnedSupply(uint256 _amount) external {
         require(msg.sender == geniusAddress || msg.sender == auctionAddress ||
-            msg.sender == penaltyAddress || msg.sender == minersAddress, "u");
+            msg.sender == penaltyAddress || msg.sender == minersAddress ||
+            msg.sender == hexodusAddress, "u");
         burnedSupply += _amount;
     }
 
@@ -805,6 +879,7 @@ contract Calendar is ReentrancyGuard {
         GeniusDaySummaryStore memory summary,
         bool policy
     ) internal view returns (uint256) {
+        if (iDay == 0) return 0;
         if (!policy && summary.basicShares == 0) return 0;
         if (policy && summary.advShares == 0) return 0;
 
@@ -862,4 +937,11 @@ contract Calendar is ReentrancyGuard {
         return (dayAdvPayout * SHARE_PRECISION) / summary.advShares;
     }
 
+    /**
+     * @dev only callable by genius, increase dailyPenalties
+     */
+    function incDailyPenalties(uint256 _amount) external {
+        require(msg.sender == geniusAddress, "u");
+        dailyPenalties += _amount;
+    }
 }

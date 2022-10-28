@@ -123,13 +123,13 @@ interface IGeniusCalendar {
     function localSummarizeGeniusDay(
         uint256 _summarizeLimit,
         address _summarizer
-    ) external;
+    ) external returns(uint256 itCount);
 
-    function local10daySummary(uint256 _summarizeLimit, address _summarizer) external;
+    function local10daySummary(uint256 _summarizeLimit, address _summarizer) external returns(uint256 itCount);
 
-    function local100daySummary(uint256 _summarizeLimit, address _summarizer) external;
+    function local100daySummary(uint256 _summarizeLimit, address _summarizer) external returns(uint256 itCount);
 
-    function local1000daySummary(uint256 _summarizeLimit, address _summarizer) external;
+    function local1000daySummary(uint256 _summarizeLimit, address _summarizer) external returns(uint256 itCount);
 
     function incAdvSharesNext(uint256 _amount) external;
 
@@ -144,6 +144,10 @@ interface IGeniusCalendar {
     function setPenaltyContract(address _penaltyAddress) external;
 
     function setMinersContract(address _minersAddress) external;
+
+    function setHexodusContract(address _hexodus) external;
+
+    function incDailyPenalties(uint256 _amount) external;
 }
 
 interface IMiners {
@@ -235,7 +239,6 @@ contract Utilities {
 
     uint256 public advLockedSupply;
     uint256 public basicLockedSupply;
-    uint256 public dailyPenalties;
 
     address public stabilityPoolAddress;
     IStabilityPool stabilityPoolContract;
@@ -253,7 +256,7 @@ contract Utilities {
     IMiners minersContract;
 
     address public hexodusAddress;
-    
+
     // Origin Address Wallet
     address public oaGrantor;
     address public oaBeneficiary;
@@ -264,8 +267,6 @@ contract Utilities {
     uint256 public oaMintableBalance;
 
     /* ~ DATA STRUCTS ~ */
-    // TODO daily penalties are a calculated value depending on the miner.
-    // TODO miner ID?
     struct Miner {
         uint256 principal; // in genitos (10^9)
         uint256 promiseDays;
@@ -333,6 +334,4 @@ contract Utilities {
         address indexed executorRewardAddress, uint256 executorReward,
         uint256 performanceRewards, uint256 redistributedPenalties,
         uint256 toOa, uint256 burnedForever);
-
-    event MintSummaryReward(address indexed recipient, uint256 amount, uint256 basicLockedSupply, uint256 advLockedSupply);
 }
