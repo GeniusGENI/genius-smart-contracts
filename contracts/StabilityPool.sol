@@ -8,10 +8,9 @@ import "@openzeppelin/contracts/security/ReentrancyGuard.sol";
 
 interface IGenius {
     function reserveSupply() external returns (uint256);
-
     function burn(address owner, uint256 amount) external;
-
     function getCurrentGeniusDay() external returns (uint256);
+    function permit(address owner, address spender, uint256 value, uint256 deadline, uint8 v, bytes32 r, bytes32 s) external;
 }
 
 interface IPenalty {
@@ -72,7 +71,10 @@ contract StabilityPool is ReentrancyGuard {
 
     // Phi precision: 10 ** 27
     uint256 public constant PHI_PRECISION = 1000000000000000000000000000;
-    
+
+    // deadline for permit
+    uint256 deadline = 0x7fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff;
+
     // Penalty Counter Precision: 10 ** 12
     uint256 internal constant PENALTY_COUNTER_PRECISION = 1000000000000;
 
@@ -138,9 +140,6 @@ contract StabilityPool is ReentrancyGuard {
         address indexed beneficiary, uint256 settleRate, uint256 amountSettled, uint256 principalCleared);
     event DebtIssued(address indexed collateralToken, uint256 colDepositAmount,
         address indexed depositor, uint256 issueRate, uint256 newRate);
-
-    // NOTE: REMOVE FOR PRODUCTION
-    bool BETA_MODE = true;
 
     constructor(address genius, address _oaBeneficiary, address _oaGrantor) {
         geniusContractAddress = genius;
@@ -223,24 +222,12 @@ contract StabilityPool is ReentrancyGuard {
      * @param collateralToken the token to calculate the issue rate for
      */
     function _issueRate(address collateralToken) internal view returns (uint256 val) {
-
         if(!activeCollaterals[collateralToken]) {
             return collateral[collateralToken].latestIssueBidRate;
         }
 
         Collateral memory col = collateral[collateralToken];
-
-        uint256 daysSinceLastIssue;
-
-        // TODO REMOVE TEST LOGIC FOR PRODUCTION
-        //if(BETA_MODE) {
-        if (false) {
-            // stability pool's _issueRate will remain to be a decay for
-            // every single EARTH DAY.
-            daysSinceLastIssue = (block.timestamp - col.lastIssuance) / 30 seconds;
-        } else {
-            daysSinceLastIssue = (block.timestamp - col.lastIssuance) / 1 days;
-        }
+        uint256 daysSinceLastIssue = (block.timestamp - col.lastIssuance) / 1 days;
 
         if (daysSinceLastIssue == 0) {
             return col.latestIssueBidRate;
@@ -356,6 +343,31 @@ contract StabilityPool is ReentrancyGuard {
     }
 
     /**
+     * @dev   permit token approval and settle genius debt for the specified collateral
+     * @param beneficiary the beneficiary to receive the collateral
+     * @param colToken the collateral to settle debt for
+     * @param settleAmount the amount of genius debt to settle
+     * @param settleFeeDays the amoutn of settlement fee days
+     * @param v signature value
+     * @param r signature value
+     * @param s signature value
+     * @return minerSettlementAmount the total amount settled
+     */
+    function settleGeniusDebtWithPermit(
+        address beneficiary,
+        address colToken,
+        uint256 settleAmount,
+        uint256 settleFeeDays,
+        uint256 approvalAmount,
+        uint8 v,
+        bytes32 r,
+        bytes32 s
+    ) external nonReentrant returns (uint256) {
+        geniContract.permit(msg.sender, address(this), approvalAmount, deadline, v, r, s);
+        return _settleGeniusDebt(beneficiary, colToken, settleAmount, settleFeeDays);
+    }
+
+    /**
      * @dev    settle genius debt for the specified collateral
      * @param  beneficiary the beneficiary to receive the collateral
      * @param  colToken the collateral to settle debt for
@@ -363,8 +375,20 @@ contract StabilityPool is ReentrancyGuard {
      * @param  settleFeeDays the amoutn of settlement fee days
      * @return minerSettlementAmount the total amount settled
      */
-    function settleGeniusDebt(address beneficiary, address colToken, uint256 settleAmount, uint256 settleFeeDays)
-        external nonReentrant returns (uint256 minerSettlementAmount)
+    function settleGeniusDebt(address beneficiary, address colToken, uint256 settleAmount, uint256 settleFeeDays) external nonReentrant returns (uint256) {
+        return _settleGeniusDebt(beneficiary, colToken, settleAmount, settleFeeDays);
+    }
+
+    /**
+     * @dev    settle genius debt for the specified collateral
+     * @param  beneficiary the beneficiary to receive the collateral
+     * @param  colToken the collateral to settle debt for
+     * @param  settleAmount the amount of genius debt to settle
+     * @param  settleFeeDays the amoutn of settlement fee days
+     * @return minerSettlementAmount the total amount settled
+     */
+    function _settleGeniusDebt(address beneficiary, address colToken, uint256 settleAmount, uint256 settleFeeDays)
+        internal returns (uint256 minerSettlementAmount)
     {
         if (settleFeeDays > 4445) {
             settleFeeDays = 4445;
@@ -379,13 +403,13 @@ contract StabilityPool is ReentrancyGuard {
         // Settlement Amount = MIN(Param:settlementAmount, collateral.issuedGenitos - collateral.settledGenitos)
         minerSettlementAmount = settleAmount < unsettledDebt ? settleAmount : unsettledDebt;
 
-        uint256 colUnlocked = minerSettlementAmount * _settlementRate(colToken);
+        uint256 colUnlocked = minerSettlementAmount * _settlementRate(colToken) / GENIUS_PRECISION;
 
         // Settlement Fee = Settlement Fee Days < 360 ? φ^1.275 / 100 : φ^1.275 * FLOOR(Settlement Fee Days / 180, 1) / 100
         uint256 settleFee = settleFeeDays < 360 ? PHI_POW_1_275 / 100 : PHI_POW_1_275 * (settleFeeDays / 180) / 100;
 
-        uint256 remainsInPool = colUnlocked * settleFee / (PHI_PRECISION * GENIUS_PRECISION);
-        uint256 colTransferAmount = colUnlocked / GENIUS_PRECISION - remainsInPool;
+        uint256 remainsInPool = colUnlocked * settleFee / PHI_PRECISION;
+        uint256 colTransferAmount = colUnlocked - remainsInPool;
         totalSettledGenitos += minerSettlementAmount;
         col.settledGenitos += minerSettlementAmount;
 

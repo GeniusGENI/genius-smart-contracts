@@ -110,6 +110,7 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
         require(msg.sender == oaGrantor, "u");
         hexodusAddress = _hexodus;
         minersContract.setHexodusContract(_hexodus);
+        calendar.setHexodusContract(_hexodus);
     }
 
     /**
@@ -168,7 +169,7 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
         }
 
         if (toAdvancedMiners > 0) {
-            dailyPenalties += toAdvancedMiners;
+            calendar.incDailyPenalties(toAdvancedMiners);
         }
 
         calendar.decreaseBurnedSupply(sellerAmount + oaAmount);
@@ -577,19 +578,15 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
             calendar.localSummarizeGeniusDay((miner.startDay + servedDays - 1) - lastSummarizedDay, msg.sender);
         }
 
+        // if the miner is ending early OR the miner is ending beyond the grace period...
         if (servedDays < miner.promiseDays || miner.startDay + miner.promiseDays + 7 <= currentGeniusDay) {
             //calendar.localSummarizeGeniusDay(_currentGeniusDay() - lastServedDay, msg.sender);
             //calendar.localSummarizeGeniusDay(_currentGeniusDay() - (miner.startDay + servedDays - 1), msg.sender);
-            // TODO: we must calculate how many summaries to do...
-            // this version is TOO EXPENSIVE on gas, and it may not be sufficient.
-            // TODO: yea, i think we gotta pass 0 here.
-            if (calendar.localSummarizeGeniusDay(0, msg.sender) > 0) {
-                if (calendar.local10daySummary(0, msg.sender) > 0) {
-                    if(calendar.local100daySummary(0, msg.sender) > 0) {
-                        calendar.local1000daySummary(0, msg.sender);
-                    }
-                }
-            }
+
+            calendar.localSummarizeGeniusDay(0, msg.sender);
+            calendar.local10daySummary(0, msg.sender);
+            calendar.local100daySummary(0, msg.sender);
+            calendar.local1000daySummary(0, msg.sender);
         }
 
         //calendar.minerTotalPps(miner.startDay, lastServedDay, miner.policy)
@@ -830,7 +827,7 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
             if (localMiner.lemClaimDay > 0) {
                 uint256 toAdvMiners = rewardsToRedistribute * PHI_PRECISION / PHI;
                 uint256 toOa = rewardsToRedistribute - toAdvMiners - (rewardsToRedistribute * PHI_NPOW_3 / PHI_PRECISION);
-                dailyPenalties += toAdvMiners;
+                calendar.incDailyPenalties(toAdvMiners);
                 calendar.decreaseBurnedSupply(toOa);
                 _mint(oaBeneficiary, toOa);
 
@@ -866,7 +863,7 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
         uint256 localMinerId = minerId;
         uint256 totalPenalties = principalToRedistribute + rewardsToRedistribute;
         uint256 redistributedPenalties = totalPenalties * PHI_PRECISION / PHI;
-        dailyPenalties += redistributedPenalties;
+        calendar.incDailyPenalties(redistributedPenalties);
         uint256 toOa = totalPenalties - redistributedPenalties - (totalPenalties * PHI_NPOW_3 / PHI_PRECISION);
         uint256 resurrection = toOa + txPrincipalRewards + txPerformanceRewards;
 
@@ -912,15 +909,6 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
     function mintSummaryReward(address _to, uint256 _amount) external {
         require(msg.sender == calendarAddress, "u");
         _mint(_to, _amount);
-        emit MintSummaryReward(_to, _amount, basicLockedSupply, advLockedSupply);
-    }
-
-    /**
-     * @dev only callable by calendar, daily penalty accounting for summarize function
-     */
-    function resetDailyPenalties() external {
-        require(msg.sender == calendarAddress, "u");
-        dailyPenalties = 0;
     }
 
     /**
@@ -976,7 +964,7 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
         }
 
         redistributedPenalties = totalPenalties * PHI_PRECISION / PHI;
-        dailyPenalties += redistributedPenalties;
+        calendar.incDailyPenalties(redistributedPenalties);
         uint256 oaReceivingAmount = totalPenalties - redistributedPenalties
             - totalPenalties * PHI_NPOW_3 / PHI_PRECISION;
 

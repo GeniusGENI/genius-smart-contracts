@@ -53,7 +53,7 @@ const getPermitSignature = async (signer, token, spender, value) => {
   )
 }
 
-describe.only('Permit', async () => {
+describe('Permit', async () => {
   let LGenius, Genius, StabilityPool, AuctionHouse, Calendar, Penalty, Miners, deployer, alice, bob, Dai, Weth;
 
   beforeEach(async () => {
@@ -92,9 +92,11 @@ describe.only('Permit', async () => {
         rate: '638103919800000'
       },
     ]);
+
+    await Dai.connect(deployer).approve(StabilityPool.address, hre.ethers.utils.parseUnits('240000000000000000000', 18));
   });
 
-  describe.only('NewGeniusMinerWithPermit', async () => {
+  describe('newGeniusMinerWithPermit', async () => {
     it('should permit', async () => {
       await Genius.transferToTest(alice.address, parse(2000, 9));
       const {v, r, s} = await getPermitSignature(alice, Genius, Miners.address, parse(2000, 9));
@@ -103,6 +105,35 @@ describe.only('Permit', async () => {
       expect(miners.length).to.equal(1);
       const allowance = (await Genius.allowance(alice.address, Miners.address)).toString();
       expect(allowance).to.equal(parse(2000, 9));
+    });
+  });
+
+  describe('auctionBidWithPermit', async () => {
+    it('should permit', async () => {
+      await Genius.transferToTest(alice.address, parse(2000, 9));
+      await Genius.transferToTest(bob.address, parse(2000, 9));
+      const bobSignature = await getPermitSignature(bob, Genius, Miners.address, parse(2000, 9));
+      await Miners.connect(bob).newGeniusMinerWithPermit(parse(1000, 9), false, 100, parse(2000, 9), bobSignature.v, bobSignature.r, bobSignature.s);
+      let miners = await Miners.getMiners(bob.address);
+      expect(miners.length).to.equal(1);
+      await AuctionHouse.connect(bob).startGeniusAuction(0);
+      miners = await Miners.getMiners(bob.address);
+      expect(miners[0].auctioned).to.equal(true);
+      const auctions = await AuctionHouse.getGeniusAuctionPool(0, 1);
+      const {firstBid} = auctions[0];
+      const aliceSignature = await getPermitSignature(alice, Genius, AuctionHouse.address, firstBid);
+      await AuctionHouse.connect(alice).auctionBidWithPermit(bob.address, 0, firstBid, aliceSignature.v, aliceSignature.r, aliceSignature.s);
+    });
+  });
+
+  describe('startSettleGeniusDebtWithPermit', async () => {
+    it('should permit', async () => {
+      await Genius.transferToTest(alice.address, parse(2000, 9));
+      await StabilityPool.connect(deployer).issueGeniusDebt(Dai.address, parse(1000, 18), 90);
+      const {v, r, s} = await getPermitSignature(alice, Genius, StabilityPool.address, parse(200, 9));
+      await StabilityPool.connect(alice).settleGeniusDebtWithPermit(alice.address, Dai.address, parse(100, 9), 90, parse(200, 9), v, r, s);
+      const balance = await Dai.balanceOf(alice.address);
+      expect(balance).to.equal('137414245572425713');
     });
   });
 
