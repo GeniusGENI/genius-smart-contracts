@@ -214,8 +214,6 @@ contract Calendar is ReentrancyGuard {
             uint256 shareRateInc;
             uint256 newInflation;
             uint256 reserveSupply = genius.reserveSupply();
-            uint256 basicPps;
-            uint256 advPps;
             for (uint256 i = 0; i < iterCount; i++) {
                 if (localGeniusDay > 0) {
                     newInflation = reserveSupply * GENIUS_RATIO / PHI_PRECISION;
@@ -231,22 +229,18 @@ contract Calendar is ReentrancyGuard {
                             advShares: advShares
                         });
 
-                    // NOTE: make sure that dailyPenalties should be reset. No on lucid chart
-                    // Currently the line blow is being resetting every time in loop. 
-                    // Then, it doesn't need to use public state variable, excepting the first loop cycle for gas optimaztion.
-                    // If it is incorrect, it should be resetted in the other position.
                     if (dailyPenalties != 0) dailyPenalties = 0;
 
                     geniusDaySummaryStore[localGeniusDay] = geniusDaySummary;
 
-                    basicPps += _extractPps(localGeniusDay, geniusDaySummary, false);
-                    advPps += _extractPps(localGeniusDay, geniusDaySummary, true);
+                    uint256 basicPps = _extractPps(localGeniusDay, geniusDaySummary, false);
+                    uint256 advPps = _extractPps(localGeniusDay, geniusDaySummary, true);
 
                     // If msg.sender comes from a contract, it will be either miner or genius contract
                     // contract calls forward msg.sender to _summarizer
                     // If it comes from EOA, then msg.sender is a _summarizer as beneficiary 
                     emit NewDaySummary(_summarizer, localGeniusDay,
-                        newInflation, dailyPenalties, // this redistribution will always 0, because it was resetted on the line 238
+                        newInflation, geniusDaySummary.redistribution, // this redistribution will always 0, because it was resetted on the line 238
                         basicPps, advPps,
                         basicShares, advShares,
                         genius.basicLockedSupply(), genius.advLockedSupply());
@@ -379,9 +373,6 @@ contract Calendar is ReentrancyGuard {
 
         uint256 leftPeriods = geniusPeriod - current10DayPeriod;
 
-        uint256 basicPps;
-        uint256 advPps;
-
         uint256 iterCount;
 
         if (periodsMax == 0 || periodsMax >= leftPeriods) {
@@ -479,12 +470,9 @@ contract Calendar is ReentrancyGuard {
             genius10DaySummaryStore[i] = store;
 
             // if policy == true,  advPps will be increased with store.advPayoutPerShare else basicPps will do with store.basicPayoutPerShare
-            basicPps += store.basicPayoutPerShare;
-            advPps += store.advPayoutPerShare;
-            
             emit New10daySummary(summarizer, i,
                 store.newInflation, store.redistribution,
-                basicPps, advPps);
+                store.basicPayoutPerShare, store.advPayoutPerShare);
 
         }
         genius.mintSummaryReward(summarizer, SUMMARY_REWARD * iterCount);
@@ -521,8 +509,7 @@ contract Calendar is ReentrancyGuard {
         }
         uint256 leftPeriods = period - current100DayPeriod;
         uint256 iterCount;
-        uint256 basicPps;
-        uint256 advPps;
+
         if (periodsMax == 0 || periodsMax >= leftPeriods) {
             iterCount = leftPeriods;
         } else {
@@ -553,12 +540,9 @@ contract Calendar is ReentrancyGuard {
 
             genius100DaySummaryStore[i] = store;
 
-            basicPps += store.basicPayoutPerShare;
-            advPps += store.advPayoutPerShare;
-
             emit New100daySummary(summarizer, i,
                 store.newInflation, store.redistribution,
-                basicPps, advPps);
+                store.basicPayoutPerShare, store.advPayoutPerShare);
         }
         genius.mintSummaryReward(summarizer, SUMMARY_REWARD * iterCount);
         current100DayPeriod += iterCount;
@@ -585,8 +569,6 @@ contract Calendar is ReentrancyGuard {
 
 
         uint256 iterCount;
-        uint256 basicPps;
-        uint256 advPps;
         uint256 newInflation;
         uint256 redistribution;
         
@@ -619,12 +601,9 @@ contract Calendar is ReentrancyGuard {
 
             genius1000DaySummaryStore[i] = store;
 
-            basicPps += store.basicPayoutPerShare;
-            advPps += store.advPayoutPerShare;
-
             emit New1000daySummary(msg.sender, i,
                 newInflation, redistribution,
-                basicPps, advPps);
+                store.basicPayoutPerShare, store.advPayoutPerShare);
 
             newInflation = 0;
             redistribution = 0;
