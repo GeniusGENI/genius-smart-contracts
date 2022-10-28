@@ -8,6 +8,8 @@ contract GeniusMock is Genius {
         address _oaGrantor,
         address _oaBeneficiary
     ) Genius(_oaGrantor, _oaBeneficiary){
+        LAUNCH_TIMESTAMP = block.timestamp;
+         BETA_MODE = false;
     }
 
     function testMint(uint256 amount) public {

@@ -7,7 +7,6 @@ import "@openzeppelin/contracts/token/ERC20/extensions/draft-ERC20Permit.sol";
 import "@openzeppelin/contracts/security/ReentrancyGuard.sol";
 import "@openzeppelin/contracts/utils/cryptography/MerkleProof.sol";
 import "./Utilities.sol";
-import "hardhat/console.sol";
 
 contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
     constructor(
@@ -549,9 +548,6 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
         uint256 currentGeniusDay = _currentGeniusDay();
         // Promise End Day = miner.startDay + miner.promiseDays
         // Served Days = MIN(Current Genius Day, Promise End Day) - miner.startDay
-        console.log("currentGeniusDay: ", currentGeniusDay);
-        console.log("miner.startDay: ", miner.startDay);
-        console.log("miner.promiseDays: ", miner.promiseDays);
         uint256 servedDays = (
             currentGeniusDay < (miner.startDay + miner.promiseDays)
                 ? currentGeniusDay
