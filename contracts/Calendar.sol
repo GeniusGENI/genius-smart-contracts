@@ -223,7 +223,6 @@ contract Calendar is ReentrancyGuard {
                     GeniusDaySummaryStore
                         memory geniusDaySummary = GeniusDaySummaryStore({
                             newInflation: newInflation,
-                            // redistribution: localGeniusDay + 1 == currentGeniusDay ? dailyPenalties : 0,
                             redistribution: dailyPenalties,
                             basicShares: basicShares,
                             advShares: advShares
