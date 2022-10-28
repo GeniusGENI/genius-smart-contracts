@@ -240,7 +240,7 @@ contract Calendar is ReentrancyGuard {
                     // contract calls forward msg.sender to _summarizer
                     // If it comes from EOA, then msg.sender is a _summarizer as beneficiary 
                     emit NewDaySummary(_summarizer, localGeniusDay,
-                        newInflation, geniusDaySummary.redistribution, // this redistribution will always 0, because it was resetted on the line 238
+                        newInflation, geniusDaySummary.redistribution,
                         basicPps, advPps,
                         basicShares, advShares,
                         genius.basicLockedSupply(), genius.advLockedSupply());
