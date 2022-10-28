@@ -141,9 +141,6 @@ contract StabilityPool is ReentrancyGuard {
     event DebtIssued(address indexed collateralToken, uint256 colDepositAmount,
         address indexed depositor, uint256 issueRate, uint256 newRate);
 
-    // NOTE: REMOVE FOR PRODUCTION
-    bool BETA_MODE = true;
-
     constructor(address genius, address _oaBeneficiary, address _oaGrantor) {
         geniusContractAddress = genius;
         geniContract = IGenius(genius);
@@ -225,24 +222,12 @@ contract StabilityPool is ReentrancyGuard {
      * @param collateralToken the token to calculate the issue rate for
      */
     function _issueRate(address collateralToken) internal view returns (uint256 val) {
-
         if(!activeCollaterals[collateralToken]) {
             return collateral[collateralToken].latestIssueBidRate;
         }
 
         Collateral memory col = collateral[collateralToken];
-
-        uint256 daysSinceLastIssue;
-
-        // TODO REMOVE TEST LOGIC FOR PRODUCTION
-        //if(BETA_MODE) {
-        if (false) {
-            // stability pool's _issueRate will remain to be a decay for
-            // every single EARTH DAY.
-            daysSinceLastIssue = (block.timestamp - col.lastIssuance) / 30 seconds;
-        } else {
-            daysSinceLastIssue = (block.timestamp - col.lastIssuance) / 1 days;
-        }
+        uint256 daysSinceLastIssue = (block.timestamp - col.lastIssuance) / 1 days;
 
         if (daysSinceLastIssue == 0) {
             return col.latestIssueBidRate;
