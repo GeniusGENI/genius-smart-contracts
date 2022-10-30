@@ -21,6 +21,8 @@ interface IMiner {
         bool ended;
         // has this miner been transferred to another user?
         bool transferred;
+        // if it's transferrable or not
+        bool nonTransferrable;
     }
 }
 
