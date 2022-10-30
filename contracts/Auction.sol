@@ -183,6 +183,7 @@ contract GeniusAuctionHouse is ReentrancyGuard{
             "h"
         );
         require(!miner.auctioned, "G");
+        require(!miner.nonTransferrable, "N");
 
         uint256 firstBid = miner.principal * PHI_NPOW_5 / PHI_PRECISION;
 
