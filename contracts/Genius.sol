@@ -771,7 +771,7 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
         // Require: Current Genius Day >= Forced Shutdown Day
         require(_currentGeniusDay() >= forcedShutdownDay, "e");
         // Require: miner.ended = False
-        require(!miner.ended, "f");
+        require(!miner.ended && !miner.auctioned, "f");
         // Set Miner "ended" to True.
         minersContract.setMinerEnded(owner, minerId, true);
         penaltyContract.decMinerPopulation(miner.principal);
