@@ -269,6 +269,8 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
         require(servedDays > 0, "D");
         require(!miner.auctioned, "A");
         require(!miner.exodus, "x");
+        // TODO: discuss if this should simply just be require(!miner.ended)
+        // since 'transferred' may be used to create a nonTransferrable miner.
         require(!miner.ended && !miner.transferred, "f");
 
         // NOTE: if miner.debtIssueRate > 0, then miner.policy will always be TRUE.
