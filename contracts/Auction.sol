@@ -171,7 +171,7 @@ contract GeniusAuctionHouse is ReentrancyGuard{
         );
         uint256 currentDay = _geniusContract.getCurrentGeniusDay();
         /**
-         * miner must be active
+         * miner must be active (ended=false, current day < start+promised)
          * miner must not already be in auction
          * miner must not end today
          */
