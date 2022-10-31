@@ -448,7 +448,7 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
     /**
      * @dev extended logic for endMiner() function
      */
-    function _endMinerDeep(address owner, uint256 minerIndex, uint256 rewards, bool benevolence) internal
+    function _endMinerDeep(address owner, uint256 minerIndex, uint256 rewards, bool benevolence, bool allowNftMint) internal
         returns (
             uint256 netPrincipalPayout, uint256 netRewardsPayout, uint256 penaltyToMiners
         ) {
@@ -470,7 +470,7 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
                 penaltyToMiners = _redistribution(miner, rewards, ptData.lemPrincipalFee, ptData.lemRewardFee);
             } else {
                 ///@dev miner is ended up on time
-                if(miner.allowNftMint) {
+                if (allowNftMint) {
                     //TODO implementation for minting NFT
                 }
             }
@@ -548,7 +548,8 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
      */
     function endMiner(
         uint256 minerIndex,
-        bool benevolence
+        bool benevolence,
+        bool allowNftMint
     ) external nonReentrant {
         Miner memory miner = minersContract.minerStore(msg.sender, minerIndex);
         uint256 currentGeniusDay = _currentGeniusDay();
@@ -600,7 +601,7 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
             uint256 netRewardsPayout,
             uint256 penaltyToMiners
         )
-        = _endMinerDeep(msg.sender, minerIndex, rewards, benevolence);
+        = _endMinerDeep(msg.sender, minerIndex, rewards, benevolence, allowNftMint);
 
         emit EndMiner(msg.sender, minerIndex, benevolence,
             netPrincipalPayout, rewards,

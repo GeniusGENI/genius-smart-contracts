@@ -116,8 +116,6 @@ contract Miners is ReentrancyGuard {
         bool ended;
         // has this miner been transferred to another user?
         bool transferred;
-        // allow nft minting
-        bool allowNftMint;
     }
 
     struct MintSummary {
@@ -261,8 +259,7 @@ contract Miners is ReentrancyGuard {
             auctioned: false,
             exodus: false,
             ended: false,
-            transferred: false,
-            allowNftMint: _allowNftMint
+            transferred: false
         });
 
         _minerStore[msg.sender].push(miner);
@@ -317,8 +314,7 @@ contract Miners is ReentrancyGuard {
             auctioned: false,
             exodus: false,
             ended: false,
-            transferred: false,
-            allowNftMint: _allowNftMint
+            transferred: false
         });
 
         _minerStore[msg.sender].push(miner);
@@ -372,8 +368,7 @@ contract Miners is ReentrancyGuard {
             auctioned: false,
             exodus: false,
             ended: false,
-            transferred: false,
-            allowNftMint: false
+            transferred: false
         });
         stabilityPoolContract.newMinerCollateralToken(owner, collateralToken, _minerStore[owner].length);
         _minerStore[owner].push(miner);
@@ -428,8 +423,7 @@ contract Miners is ReentrancyGuard {
             auctioned: false,
             exodus: false,
             ended: false,
-            transferred: false,
-            allowNftMint: true
+            transferred: false
         });
 
         _minerStore[msg.sender].push(miner);
