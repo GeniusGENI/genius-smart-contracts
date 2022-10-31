@@ -311,7 +311,22 @@ contract GeniusAuctionHouse is ReentrancyGuard{
             owner,
             auction.minerIndex
         );
-        require(miner.auctioned, "K");
+        // TODO: make a test case to prove that once an auction has been
+        // claimed, that it cannot be claimed again! :D
+        //
+        // WAIT!!!
+        //
+        // TODO: discuss!!
+        //
+        // do we even need to check "miner.auctioned"?  because it is
+        // impossible for a miner to be in the _auctionPool if the "auction"
+        // property is false, right?  if that is the case, then we also do not
+        // need to require !miner.transffered; it's like we only needed to
+        // require that auctionIndex is within the _auctionPool :)
+        //
+        // or maybe we DO need to check because owner's minerIndex (0 due to
+        // the auction not being in the _auctionPool) returns a blank miner? :(
+        require(miner.auctioned && !miner.transferred, "K");
 
         uint256 rtd = auction.highestBid - auction.firstBid;
 
