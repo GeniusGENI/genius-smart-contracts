@@ -281,8 +281,7 @@ contract Utilities {
         bool exodus;
         //has the miner been ended?
         bool ended;
-        // has this miner been transferred to another user?
-        bool transferred;
+        bool nonTransferable;
     }
 
     struct PenaltyData {

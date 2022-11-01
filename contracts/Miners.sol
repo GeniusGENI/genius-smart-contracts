@@ -115,8 +115,7 @@ contract Miners is ReentrancyGuard {
         bool exodus;
         //has the miner been ended?
         bool ended;
-        // has this miner been transferred to another user?
-        bool transferred;
+        bool nonTransferable;
     }
 
     struct MintSummary {
@@ -192,7 +191,7 @@ contract Miners is ReentrancyGuard {
         bool _miningPolicy,
         uint256 _promiseDays
     ) external nonReentrant {
-        _newGeniusMiner(_geniPrincipal, _miningPolicy, _promiseDays);
+        _newGeniusMiner(_geniPrincipal, _miningPolicy, _promiseDays, false);
     }
 
     /**
@@ -215,19 +214,58 @@ contract Miners is ReentrancyGuard {
         bytes32 s
     ) external nonReentrant {
         geniContract.permit(msg.sender, address(this), approvalAmount, deadline, v, r, s);
-        _newGeniusMiner(_geniPrincipal, _miningPolicy, _promiseDays);
+        _newGeniusMiner(_geniPrincipal, _miningPolicy, _promiseDays, false);
+    }
+
+    /**
+     * @dev Initiates a new non-transferable Genius miner
+     * @param _geniPrincipal  amount of GENI allocated to this miner
+     * @param _miningPolicy   false = basic, true = advanced
+     * @param _promiseDays    amount of time pledged to mine
+     */
+    function nonTransferableMiner(
+        uint256 _geniPrincipal,
+        bool _miningPolicy,
+        uint256 _promiseDays
+    ) external nonReentrant {
+        _newGeniusMiner(_geniPrincipal, _miningPolicy, _promiseDays, true);
+    }
+
+    /**
+     * @dev Permits token approval and initiates a new non-transferrable genius miner
+     * @param _geniPrincipal amount of GENI allocated to this miner
+     * @param _miningPolicy 0 = basic, 1 = advanced
+     * @param _promiseDays amount of time pledged to mine
+     * @param _approvalAmount amount of GENI to approve
+     * @param v signature value
+     * @param r signature value
+     * @param s signature value
+     */
+    function nonTransferableMinerWithPermit(
+        uint256 _geniPrincipal,
+        bool _miningPolicy,
+        uint256 _promiseDays,
+        uint256 _approvalAmount,
+        uint8 v,
+        bytes32 r,
+        bytes32 s
+    ) external nonReentrant {
+        geniContract.permit(msg.sender, address(this), _approvalAmount, deadline, v, r, s);
+        _newGeniusMiner(_geniPrincipal, _miningPolicy, _promiseDays, true);
     }
 
     /**
      * @dev Initiates a new genius miner
-     * @param _geniPrincipal amount of GENI allocated to this miner
-     * @param _miningPolicy 0 = basic, 1 = advanced
-     * @param _promiseDays amount of time pledged to mine
+     * @param _geniPrincipal    amount of GENI allocated to this miner
+     * @param _miningPolicy     false = basic, true = advanced
+     * @param _promiseDays      amount of time pledged to mine
+     * @param _nonTransferable  if it's transferable or not
      */
     function _newGeniusMiner(
         uint256 _geniPrincipal,
         bool _miningPolicy,
-        uint256 _promiseDays
+        uint256 _promiseDays,
+        bool _nonTransferable
     ) internal {
         require(_promiseDays <= 4444 && _promiseDays > 0, "d");
 
@@ -256,7 +294,7 @@ contract Miners is ReentrancyGuard {
             auctioned: false,
             exodus: false,
             ended: false,
-            transferred: false
+            nonTransferable: _nonTransferable
         });
 
         _minerStore[msg.sender].push(miner);
@@ -309,7 +347,7 @@ contract Miners is ReentrancyGuard {
             auctioned: false,
             exodus: false,
             ended: false,
-            transferred: false
+            nonTransferable: false
         });
 
         _minerStore[msg.sender].push(miner);
@@ -333,7 +371,8 @@ contract Miners is ReentrancyGuard {
         uint256 principal,
         uint256 promiseDays,
         uint256 issueRate,
-        address collateralToken
+        address collateralToken,
+        bool _nonTransferable
     ) external nonReentrant {
         require(msg.sender == stabilityPoolAddress, "u");
 
@@ -363,8 +402,9 @@ contract Miners is ReentrancyGuard {
             auctioned: false,
             exodus: false,
             ended: false,
-            transferred: false
+            nonTransferable: _nonTransferable
         });
+
         stabilityPoolContract.newMinerCollateralToken(owner, collateralToken, _minerStore[owner].length);
         _minerStore[owner].push(miner);
         calendarContract.incAdvSharesNext(rewardShares);
@@ -424,7 +464,7 @@ contract Miners is ReentrancyGuard {
             auctioned: false,
             exodus: false,
             ended: false,
-            transferred: false
+            nonTransferable: false
         });
 
         _minerStore[msg.sender].push(miner);
@@ -571,10 +611,16 @@ contract Miners is ReentrancyGuard {
 
     /**
      * @notice only callable by genius contract, set transferred status of a miner
+     * 
+     * When a miner is auctioned and then transferred to a new owner, the prior
+     * owner keeps a copy of their miner data.  To prevent them from auctioning
+     * the miner again -- or from ending or shutting down a miner that they have
+     * auctioned, we prevent this from happening by making the Miner "Non-
+     * Transferable".
      */
     function setMinerStoreTransferred(address owner, uint256 minerIndex, bool transferred) external {
         require(msg.sender == geniAddress, "u");
-        _minerStore[owner][minerIndex].transferred = transferred;
+        _minerStore[owner][minerIndex].nonTransferable = transferred;
     }
 
     /**

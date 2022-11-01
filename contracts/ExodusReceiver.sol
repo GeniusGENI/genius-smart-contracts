@@ -12,14 +12,27 @@ contract ExodusReceiver is ERC20, ReentrancyGuard {
         uint256 promiseDays;
         uint256 rewardShares;
         uint256 startDay;
+
+        // if > 0, then the shares were released and the "Late End Miner"
+        // reward was claimed by the msg.sender on this Genius day.
         uint256 lemClaimDay;
+
         uint256 penaltyDelta;
+
+        // if > 0, then this is a collateral miner that has a locked-in rate
+        // to pay back Genius Debt.
         uint256 debtIssueRate;
+
+        // if policy is True, then this miner goes by the rules of an Advanced
+        // miner.
         bool policy;
         bool auctioned;
         bool exodus;
         bool ended;
-        bool transferred;
+
+        // This cannot be transferred; likewise, it cannot enter the Auction
+        // Pool.
+        bool nonTransferable;
     }
 
     event ExodusReceived(address indexed from_, address indexed beneficiary,
