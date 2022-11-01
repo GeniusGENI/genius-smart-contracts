@@ -229,7 +229,6 @@ contract Miners is ReentrancyGuard {
         bool _miningPolicy,
         uint256 _promiseDays
     ) internal {
-        require(_geniPrincipal > 0 && _geniPrincipal < MAX_GENITO_PRINCIPAL, "T");
         require(_promiseDays <= 4444 && _promiseDays > 0, "d");
 
         if (_miningPolicy && _promiseDays < 90) revert("F");
@@ -240,8 +239,8 @@ contract Miners is ReentrancyGuard {
             _geniPrincipal,
             _promiseDays
         );
-
-        require(rewardShares > 0, "T");
+        require(_geniPrincipal > 0 && _geniPrincipal < MAX_GENITO_PRINCIPAL
+            && rewardShares > 0, "T");
 
         uint256 start = geniContract.getCurrentGeniusDay() + 1;
 
@@ -280,7 +279,6 @@ contract Miners is ReentrancyGuard {
     function mintGeniusMiner(uint256 _legacyGeni, uint256 _promiseDays)
         external nonReentrant
     {
-        require(_legacyGeni > 0 && _legacyGeni < MAX_LGENI_PRINCIPAL, "T");
         require(_promiseDays <= 4444 && _promiseDays >= 90, "d");
 
         calendarContract.localSummarizeGeniusDay(0, msg.sender);
@@ -289,14 +287,13 @@ contract Miners is ReentrancyGuard {
         uint256 geniusTotal = (
             _updateMintSummary(geniusDay, _legacyGeni)
         ) / 10;
-        require(geniusTotal > 0, "T");
 
         uint256 rewardShares = _calculateRewardShares(
             geniusTotal,
             _promiseDays
         );
-
-        require(rewardShares > 0, "T");
+        require(_legacyGeni < MAX_LGENI_PRINCIPAL && geniusTotal > 0
+            && rewardShares > 0, "T");
 
         uint256 start = geniusDay + 1;
 
