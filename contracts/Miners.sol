@@ -97,6 +97,7 @@ contract Miners is ReentrancyGuard {
 
     // 4.444 Million LGENI (10^18 precision)
     uint256 internal constant MAX_LGENI_PRINCIPAL = 4444000000000000000000001;
+    int256 internal constant HEXODUS_STATUS_GRANTED = 1;
 
     uint256 deadline = 0x7fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff;
 
@@ -228,7 +229,6 @@ contract Miners is ReentrancyGuard {
         bool _miningPolicy,
         uint256 _promiseDays
     ) internal {
-        require(_geniPrincipal > 0 && _geniPrincipal < MAX_GENITO_PRINCIPAL, "T");
         require(_promiseDays <= 4444 && _promiseDays > 0, "d");
 
         if (_miningPolicy && _promiseDays < 90) revert("F");
@@ -239,8 +239,8 @@ contract Miners is ReentrancyGuard {
             _geniPrincipal,
             _promiseDays
         );
-
-        require(rewardShares > 0, "T");
+        require(_geniPrincipal > 0 && _geniPrincipal < MAX_GENITO_PRINCIPAL
+            && rewardShares > 0, "T");
 
         uint256 start = geniContract.getCurrentGeniusDay() + 1;
 
@@ -279,7 +279,6 @@ contract Miners is ReentrancyGuard {
     function mintGeniusMiner(uint256 _legacyGeni, uint256 _promiseDays)
         external nonReentrant
     {
-        require(_legacyGeni > 0 && _legacyGeni < MAX_LGENI_PRINCIPAL, "T");
         require(_promiseDays <= 4444 && _promiseDays >= 90, "d");
 
         calendarContract.localSummarizeGeniusDay(0, msg.sender);
@@ -288,14 +287,13 @@ contract Miners is ReentrancyGuard {
         uint256 geniusTotal = (
             _updateMintSummary(geniusDay, _legacyGeni)
         ) / 10;
-        require(geniusTotal > 0, "T");
 
         uint256 rewardShares = _calculateRewardShares(
             geniusTotal,
             _promiseDays
         );
-
-        require(rewardShares > 0, "T");
+        require(_legacyGeni < MAX_LGENI_PRINCIPAL && geniusTotal > 0
+            && rewardShares > 0, "T");
 
         uint256 start = geniusDay + 1;
 
@@ -386,17 +384,23 @@ contract Miners is ReentrancyGuard {
     function mintHexodusMiner(
         uint256 requestIndex,
         uint256 _promiseDays
-    ) public nonReentrant {
-        require(_promiseDays <= 4444 && _promiseDays >= 90, "d");
-        require(hexodusReserve > 0, "0");
-
+    ) external nonReentrant {
         // STEP 1: calculate the new Genius principal
         IHexodus.HexodusRequest memory req = hexodusContract.getRequest(
             msg.sender, requestIndex);
+        require(req.status == HEXODUS_STATUS_GRANTED, "u");
 
         // multiply by 10 to convert HEX precision to GENI precision.
         uint256 _geniPrincipal = req.totalHexNuked * PHI * 10 / PHI_PRECISION;
-        require(_geniPrincipal > 0, "T");
+
+        // NOTE: OA Grantor will be trusted *NOT* to allow minting of 0 GENI
+        // miners from Hexodus requests -- to save the end user on gas.
+        if (_geniPrincipal >= MAX_GENITO_PRINCIPAL) {
+            _geniPrincipal = MAX_GENITO_PRINCIPAL - 1;
+        }
+
+        require(_promiseDays <= 4444 && _promiseDays >= 90, "d");
+        require(hexodusReserve > 0, "0");
 
         calendarContract.localSummarizeGeniusDay(0, msg.sender);
 
@@ -434,7 +438,7 @@ contract Miners is ReentrancyGuard {
             _geniPrincipal = hexodusReserve;
             hexodusReserve = 0;
         }
-    
+
         hexodusContract.setRequestMinted(msg.sender, requestIndex, _geniPrincipal);
         emit MintHexodusMiner(msg.sender, miner);
     }
