@@ -190,9 +190,10 @@ contract Miners is ReentrancyGuard {
         uint256 _geniPrincipal,
         bool _miningPolicy,
         uint256 _promiseDays,
-        bool _allowNftMint
+        bool _allowNftMint,
+        bool _nonTransferable
     ) external nonReentrant {
-        _newGeniusMiner(_geniPrincipal, _miningPolicy, _promiseDays, _allowNftMint);
+        _newGeniusMiner(_geniPrincipal, _miningPolicy, _promiseDays, _allowNftMint, _nonTransferable);
     }
 
     /**
@@ -211,12 +212,13 @@ contract Miners is ReentrancyGuard {
         uint256 _promiseDays,
         uint256 _approvalAmount,
         bool _allowNftMint,
+        bool _nonTransferable,
         uint8 v,
         bytes32 r,
         bytes32 s
     ) external nonReentrant {
         geniContract.permit(msg.sender, address(this), _approvalAmount, deadline, v, r, s);
-        _newGeniusMiner(_geniPrincipal, _miningPolicy, _promiseDays, _allowNftMint);
+        _newGeniusMiner(_geniPrincipal, _miningPolicy, _promiseDays, _allowNftMint, _nonTransferable);
     }
 
     /**
@@ -228,9 +230,10 @@ contract Miners is ReentrancyGuard {
     function nonTransferableMiner(
         uint256 _geniPrincipal,
         bool _miningPolicy,
-        uint256 _promiseDays
+        uint256 _promiseDays,
+        bool _allowNftMint
     ) external nonReentrant {
-        _newGeniusMiner(_geniPrincipal, _miningPolicy, _promiseDays, true);
+        _newGeniusMiner(_geniPrincipal, _miningPolicy, _promiseDays, _allowNftMint, true);
     }
 
     /**
@@ -248,12 +251,13 @@ contract Miners is ReentrancyGuard {
         bool _miningPolicy,
         uint256 _promiseDays,
         uint256 _approvalAmount,
+        bool _allowNftMint,
         uint8 v,
         bytes32 r,
         bytes32 s
     ) external nonReentrant {
         geniContract.permit(msg.sender, address(this), _approvalAmount, deadline, v, r, s);
-        _newGeniusMiner(_geniPrincipal, _miningPolicy, _promiseDays, true);
+        _newGeniusMiner(_geniPrincipal, _miningPolicy, _promiseDays, _allowNftMint, true);
     }
 
     /**
