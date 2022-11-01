@@ -114,6 +114,18 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
     }
 
     /**
+     * @notice set up Genius NFT controller
+     * @dev allowed only by OA grantor, additional setup might be required in the other contracts
+     * @param _gnftAddress address of genius NFT controller
+     */
+    function setGnftContract(address _gnftAddress) external {
+        require(msg.sender == oaGrantor, "u");
+        gnftAddress = _gnftAddress;
+        minersContract.setGnftContract(_gnftAddress);
+        stabilityPoolContract.setGnftContract(_gnftAddress);
+    }
+
+    /**
      * @dev only callable by auction, mints bid amount of genius minus an outbid fee back to specified owner
      * @param owner owner of the bid
      * @param amount amount of original bid
