@@ -114,8 +114,7 @@ contract Miners is ReentrancyGuard {
         bool exodus;
         //has the miner been ended?
         bool ended;
-        // has this miner been transferred to another user?
-        bool transferred;
+        bool nonTransferable;
     }
 
     struct MintSummary {
@@ -256,7 +255,7 @@ contract Miners is ReentrancyGuard {
             auctioned: false,
             exodus: false,
             ended: false,
-            transferred: false
+            nonTransferable: false
         });
 
         _minerStore[msg.sender].push(miner);
@@ -311,7 +310,7 @@ contract Miners is ReentrancyGuard {
             auctioned: false,
             exodus: false,
             ended: false,
-            transferred: false
+            nonTransferable: false
         });
 
         _minerStore[msg.sender].push(miner);
@@ -365,7 +364,7 @@ contract Miners is ReentrancyGuard {
             auctioned: false,
             exodus: false,
             ended: false,
-            transferred: false
+            nonTransferable: false
         });
         stabilityPoolContract.newMinerCollateralToken(owner, collateralToken, _minerStore[owner].length);
         _minerStore[owner].push(miner);
@@ -420,7 +419,7 @@ contract Miners is ReentrancyGuard {
             auctioned: false,
             exodus: false,
             ended: false,
-            transferred: false
+            nonTransferable: false
         });
 
         _minerStore[msg.sender].push(miner);
@@ -567,10 +566,16 @@ contract Miners is ReentrancyGuard {
 
     /**
      * @notice only callable by genius contract, set transferred status of a miner
+     * 
+     * When a miner is auctioned and then transferred to a new owner, the prior
+     * owner keeps a copy of their miner data.  To prevent them from auctioning
+     * the miner again -- or from ending or shutting down a miner that they have
+     * auctioned, we prevent this from happening by making the Miner "Non-
+     * Transferable".
      */
     function setMinerStoreTransferred(address owner, uint256 minerIndex, bool transferred) external {
         require(msg.sender == geniAddress, "u");
-        _minerStore[owner][minerIndex].transferred = transferred;
+        _minerStore[owner][minerIndex].nonTransferable = transferred;
     }
 
     /**

@@ -141,14 +141,16 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
         uint256 toAdvancedMiners
     ) external {
         require(msg.sender == auctionAddress, "u");
-        // For the Previous Owner: set transferred to true.
+        // For the Previous Owner: once transferred, this prior owner cannot
+        // transfer their Miner again--because it was already transferred and
+        // not within their control!!
         minersContract.setMinerStoreTransferred(prevOwner, minerIndex, true);
 
         // For the New Owner: auctioned and transferred are both FALSE
         Miner memory miner = minersContract.minerStore(prevOwner, minerIndex);
         // push miner before transfer update to new user
         miner.auctioned = false;
-        miner.transferred = false;
+        miner.nonTransferable = false;
         minersContract.addMiner(newOwner, miner);
 
         // Handle the transfer of the collateral record (if one exists)
@@ -269,9 +271,7 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
         require(servedDays > 0, "D");
         require(!miner.auctioned, "A");
         require(!miner.exodus, "x");
-        // TODO: discuss if this should simply just be require(!miner.ended)
-        // since 'transferred' may be used to create a nonTransferrable miner.
-        require(!miner.ended && !miner.transferred, "f");
+        require(!miner.ended, "f");
 
         // NOTE: if miner.debtIssueRate > 0, then miner.policy will always be TRUE.
         if (miner.debtIssueRate > 0) {
