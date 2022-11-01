@@ -189,9 +189,10 @@ contract Miners is ReentrancyGuard {
     function newGeniusMiner(
         uint256 _geniPrincipal,
         bool _miningPolicy,
-        uint256 _promiseDays
+        uint256 _promiseDays,
+        bool _allowNftMint
     ) external nonReentrant {
-        _newGeniusMiner(_geniPrincipal, _miningPolicy, _promiseDays, false);
+        _newGeniusMiner(_geniPrincipal, _miningPolicy, _promiseDays, _allowNftMint);
     }
 
     /**
@@ -199,7 +200,7 @@ contract Miners is ReentrancyGuard {
      * @param _geniPrincipal amount of GENI allocated to this miner
      * @param _miningPolicy 0 = basic, 1 = advanced
      * @param _promiseDays amount of time pledged to mine
-     * @param approvalAmount amount of GENI to approve
+     * @param _approvalAmount amount of GENI to approve
      * @param v signature value
      * @param r signature value
      * @param s signature value
@@ -208,13 +209,14 @@ contract Miners is ReentrancyGuard {
         uint256 _geniPrincipal,
         bool _miningPolicy,
         uint256 _promiseDays,
-        uint256 approvalAmount,
+        uint256 _approvalAmount,
+        bool _allowNftMint,
         uint8 v,
         bytes32 r,
         bytes32 s
     ) external nonReentrant {
-        geniContract.permit(msg.sender, address(this), approvalAmount, deadline, v, r, s);
-        _newGeniusMiner(_geniPrincipal, _miningPolicy, _promiseDays, false);
+        geniContract.permit(msg.sender, address(this), _approvalAmount, deadline, v, r, s);
+        _newGeniusMiner(_geniPrincipal, _miningPolicy, _promiseDays, _allowNftMint);
     }
 
     /**
@@ -265,6 +267,7 @@ contract Miners is ReentrancyGuard {
         uint256 _geniPrincipal,
         bool _miningPolicy,
         uint256 _promiseDays,
+        bool _allowNftMint,
         bool _nonTransferable
     ) internal {
         require(_promiseDays <= 4444 && _promiseDays > 0, "d");
@@ -314,7 +317,7 @@ contract Miners is ReentrancyGuard {
     /**
         @dev creates a new genius miner with legacy tokens
      */
-    function mintGeniusMiner(uint256 _legacyGeni, uint256 _promiseDays)
+    function mintGeniusMiner(uint256 _legacyGeni, uint256 _promiseDays, bool _allowNftMint)
         external nonReentrant
     {
         require(_promiseDays <= 4444 && _promiseDays >= 90, "d");
