@@ -174,7 +174,8 @@ contract GeniusAuctionHouse is ReentrancyGuard{
          * miner must not already be in auction
          * miner must not end today
          */
-        require(miner.nonTransferable == false, "g");
+        // nonTransferable == false ?
+        require(!miner.nonTransferable, "g");
         require(
             miner.startDay + miner.promiseDays > currentDay,
             "h"
