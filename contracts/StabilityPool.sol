@@ -39,7 +39,8 @@ interface IMiners {
         uint256 principal,
         uint256 promiseDays,
         uint256 issueRate,
-        address collateralToken
+        address collateralToken,
+        bool _nonTransferable
     ) external;
 }
 
@@ -270,7 +271,8 @@ contract StabilityPool is ReentrancyGuard {
     function issueGeniusDebt(
         address collateralToken,
         uint256 collateralAmount,
-        uint256 promiseDays
+        uint256 promiseDays,
+        bool _nonTransferable
     ) external nonReentrant {
         uint256 rSupply = geniContract.reserveSupply();
         uint256 localMaxSystemDebt = _maxSystemDebt(rSupply);
@@ -322,7 +324,7 @@ contract StabilityPool is ReentrancyGuard {
         col.issuedGenitos += newIssuedGenitos;
         col.lastIssuance = block.timestamp;
 
-        minersContract.mintDebtMiner(msg.sender, newIssuedGenitos, promiseDays, rate, collateralToken);
+        minersContract.mintDebtMiner(msg.sender, newIssuedGenitos, promiseDays, rate, collateralToken, _nonTransferable);
         IERC20(collateralToken).safeTransferFrom(msg.sender, address(this), collateralAmount);
 
         emit DebtIssued(collateralToken, collateralAmount,
