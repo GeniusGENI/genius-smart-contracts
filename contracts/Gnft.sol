@@ -9,7 +9,6 @@ import "@openzeppelin/contracts/access/Ownable.sol";
 import "./nft/EditionAbstract.sol";
 
 error LiveEdition(uint256 passedTime);
-error InvalidEdition();
 
 interface IGenius {
     function setGnftContract(address gnftAddress) external;
@@ -27,6 +26,8 @@ contract Gnft is ReentrancyGuard, Ownable {
 
     Edition[] public editionList;
 
+    mapping(uint256 => Edition) public tokenEditionInfo;
+
     address public geniAddress;
     // IGenius public geniContract;
 
@@ -36,7 +37,7 @@ contract Gnft is ReentrancyGuard, Ownable {
     address public stabilityAddress;
     // IStability public stabilityContract;
 
-    Edition currentEdition;
+    Edition public currentEdition;
 
     constructor(
         address _geniAddress,
@@ -73,9 +74,35 @@ contract Gnft is ReentrancyGuard, Ownable {
         currentEdition.startTime = block.timestamp;
     }
 
-    function mintNft(address _recipient) external {}
+    function mintNft(address _recipient) external onlyOwner {
+        // Generate random number for token Id
+        uint256 tokenId = _random(type(uint256).max);
+        tokenEditionInfo[tokenId] = currentEdition;
+        EditionAbstract(currentEdition.editionAddress).mint(
+            _recipient,
+            tokenId
+        );
+    }
 
-    function nftEdition(address _owner, uint256 tokenId) external view {
-        //TODO identify edition address,
+    function nftEdition(uint256 tokenId)
+        external
+        view
+        returns (Edition memory)
+    {
+        return tokenEditionInfo[tokenId];
+    }
+
+    /// @dev calculates a random number between 0 - number
+    function _random(uint256 number) internal view returns (uint256) {
+        return
+            uint256(
+                keccak256(
+                    abi.encodePacked(
+                        block.timestamp,
+                        block.difficulty,
+                        msg.sender
+                    )
+                )
+            ) % number;
     }
 }
