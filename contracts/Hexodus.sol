@@ -96,7 +96,8 @@ contract Hexodus is ReentrancyGuard {
             stakeId: stakeId,
             stakedHearts: stakedHearts,
             payout: payout,
-            totalHexNuked: stakedHearts - payout
+            totalHexNuked: stakedHearts - payout,
+            requestor: msg.sender
         });
 
         _hexodusRequests.push(request);
