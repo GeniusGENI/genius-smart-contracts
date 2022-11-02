@@ -9,8 +9,11 @@ import "@openzeppelin/contracts/utils/cryptography/draft-EIP712.sol";
 import "@openzeppelin/contracts/utils/Counters.sol";
 
 abstract contract EditionAbstract is ERC721, Ownable, EIP712 {
-    constructor(string memory _name, string memory _symbol, string memory _version)
-    ERC721(_name, _symbol) EIP712(_name, _version) {}
+    constructor(
+        string memory _name,
+        string memory _symbol,
+        string memory _version
+    ) ERC721(_name, _symbol) EIP712(_name, _version) {}
 
     function mint(address to) public virtual;
 
