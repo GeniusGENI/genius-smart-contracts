@@ -7,7 +7,7 @@ import "@openzeppelin/contracts/security/ReentrancyGuard.sol";
 import "@openzeppelin/contracts/access/AccessControl.sol";
 import "./nft/GnftEdition.sol";
 
-error ExpiredEdition(uint256 passedTime);
+error LiveEdition(uint256 passedTime);
 error InvalidEdition(); 
 
 interface IGenius {
@@ -61,8 +61,8 @@ contract GnftController is ReentrancyGuard, AccessControl {
         //TODO we will implement newEdition according to the guid on Lucid chart
         Edition memory currentEdition = getCurrentEdition();
         uint256 p = block.timestamp - currentEdition.startTime;
-        if( p < 90 days) {
-            revert ExpiredEdition({passedTime: p});
+        if (p < 90 days) {
+            revert LiveEdition({passedTime: p});
         }
 
         currentEdition = Edition({
@@ -75,7 +75,7 @@ contract GnftController is ReentrancyGuard, AccessControl {
     }
 
     function getCurrentEdition() public view returns (Edition memory) {
-        if(currentEditionIndex == 0) {
+        if (currentEditionIndex == 0) {
             revert InvalidEdition();
         }
         return editionList[currentEditionIndex - 1];
