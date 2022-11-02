@@ -70,8 +70,6 @@ contract Hexodus is ReentrancyGuard {
 
     /**
      * @dev modifier - requires that the msg.sender is the oaGrantor
-     * @param requestor initiator of request
-     * @param requestIndex index of HexodusRequest
      */
     modifier onlyOaGrantor() {
         require(msg.sender == geniusContract.oaGrantor(), "u");
@@ -163,8 +161,6 @@ contract Hexodus is ReentrancyGuard {
 
     /**
      * @dev Returns all HexodusRequests
-     * @param requestor - initiator of request
-     * @param requestIndex - index of HexodusRequest
      */
     function getRequests() external view returns(HexodusRequest[] memory) {
         return _hexodusRequests;
