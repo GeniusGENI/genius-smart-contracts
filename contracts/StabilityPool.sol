@@ -142,6 +142,7 @@ contract StabilityPool is ReentrancyGuard {
         address indexed depositor, uint256 issueRate, uint256 newRate);
 
     constructor(address genius, address _oaBeneficiary, address _oaGrantor) {
+        beginCollateral(genius, GENIUS_PRECISION);
         geniusContractAddress = genius;
         geniContract = IGenius(genius);
         oaBeneficiary = _oaBeneficiary;
@@ -171,14 +172,14 @@ contract StabilityPool is ReentrancyGuard {
     }
 
     function endCollateral(address collateralToken) external {
-        require(msg.sender == oaGrantor, "u");
+        require(msg.sender == oaGrantor && collateralToken != geniusContractAddress, "u");
         require(activeCollaterals[collateralToken], "8");
 
         activeCollaterals[collateralToken] = false;
     }
 
     function resumeCollateral(address collateralToken) external {
-        require(msg.sender == oaGrantor, "u");
+        require(msg.sender == oaGrantor && collateralToken != geniusContractAddress, "u");
         require(existingCollaterals[collateralToken] && !activeCollaterals[collateralToken], "9");
 
         activeCollaterals[collateralToken] = true;
@@ -222,7 +223,12 @@ contract StabilityPool is ReentrancyGuard {
      * @param collateralToken the token to calculate the issue rate for
      */
     function _issueRate(address collateralToken) internal view returns (uint256 val) {
-        if(!activeCollaterals[collateralToken]) {
+        // if the collateral is GENI itself, return "1 GENI"
+        if (collateralToken == geniusContractAddress) {
+            return GENIUS_PRECISION;
+        }
+
+        if (!activeCollaterals[collateralToken]) {
             return collateral[collateralToken].latestIssueBidRate;
         }
 
@@ -254,6 +260,14 @@ contract StabilityPool is ReentrancyGuard {
      * @param collateralToken the collateral token to calculate the rate for
      */
     function _settlementRate(address collateralToken) internal view returns (uint256) {
+        // TODO: is it fine to run this function if the collateral does not exist?
+        // ...for example, will it be OK if we divide by zero on the return statement?
+
+        // if the collateral is GENI itself, return "1 GENI"
+        if (collateralToken == geniusContractAddress) {
+            return GENIUS_PRECISION;
+        }
+
         Collateral memory col = collateral[collateralToken];
 
         if (col.issuedGenitos > col.settledGenitos) {
@@ -285,6 +299,8 @@ contract StabilityPool is ReentrancyGuard {
         require(col.issuedGenitos < MAX_ISSUED_GENITOS, "@");
 
         // Step 1: calculate the Genitos to issue as new debt
+        // TODO: if the collateral is GENI itself, can't we avoid doing a lot
+        // of these calculations to figure out the issue rate?
         uint256 rate = _issueRate(collateralToken);
 
         // Step 2: calculate Genius Debt Amount
@@ -401,6 +417,9 @@ contract StabilityPool is ReentrancyGuard {
         // REQUIRE: Unsettled Genius debt (for this Collateral) is > 0.
         require(unsettledDebt > 0, "U");
 
+        // TODO: if the collateral is GENI itself, can't we avoid doing a lot
+        // of these calculations to figure out the settlement rate and amount settled?
+
         // Settlement Amount = MIN(Param:settlementAmount, collateral.issuedGenitos - collateral.settledGenitos)
         minerSettlementAmount = settleAmount < unsettledDebt ? settleAmount : unsettledDebt;
 
@@ -428,6 +447,9 @@ contract StabilityPool is ReentrancyGuard {
         }
 
         IERC20(colToken).safeTransfer(beneficiary, colTransferAmount);
+        if (colToken == geniusContractAddress) {
+            IERC20(colToken).safeTransfer(oaBeneficiary, remainsInPool);
+        }
 
         emit DebtSettled(colToken, colTransferAmount, beneficiary, minerSettlementAmount);
         return minerSettlementAmount;
@@ -450,7 +472,10 @@ contract StabilityPool is ReentrancyGuard {
      */
     function _genitosRequiredToClear(address colToken, uint256 minerPrincipal) 
         internal view returns (uint256 minerSettlementAmount) 
-    { 
+    {
+        // TODO: if the collateral is GENI itself, can't we avoid doing a lot
+        // of these calculations to figure out the settlement rate and amount settled?
+
         Collateral storage col = collateral[colToken];
         if(col.issuedGenitos == col.clearedGenitos) {
             return 0;
@@ -486,6 +511,9 @@ contract StabilityPool is ReentrancyGuard {
     ) external nonReentrant returns (uint256 minerSettlementAmount) {
         require(msg.sender == geniusContractAddress, "u");
         address colToken = minerCollateralToken[minerOwner][minerIndex];
+
+        // TODO: if the collateral is GENI itself, can't we avoid doing a lot
+        // of these calculations to figure out the settlement rate and amount settled?
 
         minerSettlementAmount = _genitosRequiredToClear(colToken, maxSettlementGenitos);
 
