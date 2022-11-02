@@ -4,8 +4,8 @@
 pragma solidity 0.8.4;
 
 import "@openzeppelin/contracts/security/ReentrancyGuard.sol";
-import "@openzeppelin/contracts/access/AccessControl.sol";
-import "./nft/GnftEdition.sol";
+
+import "./nft/EditionAbstract.sol";
 
 error LiveEdition(uint256 passedTime);
 error InvalidEdition(); 
@@ -20,12 +20,7 @@ interface IMiners {
 interface IStability {
 }
 
-contract GnftController is ReentrancyGuard, AccessControl {
-
-    /// @dev constants to represent roles
-    bytes32 public constant OWNER_ROLE = keccak256("OWNER_ROLE");
-    bytes32 public constant ADMIN_ROLE = keccak256("ADMIN_ROLE");
-    bytes32 public constant GAO_ROLE = keccak256("GAO_ROLE");
+contract Gnft is ReentrancyGuard {
 
     struct Edition {
         address editionAddress;
@@ -49,15 +44,11 @@ contract GnftController is ReentrancyGuard, AccessControl {
         geniAddress = _geniAddress;
         minersAddress = _minersAddress;
         stabilityAddress = _stabilityAddress;
-        
-        _grantRole(OWNER_ROLE, msg.sender);
-        _grantRole(ADMIN_ROLE, msg.sender);
-        _grantRole(GAO_ROLE, msg.sender);
 
         IGenius(_geniAddress).setGnftContract(address(this));
     }
 
-    function newEdition(address _newEditionAddress) external onlyRole(GAO_ROLE)  {
+    function newEdition(address _newEditionAddress) external {
         //TODO we will implement newEdition according to the guid on Lucid chart
         Edition memory currentEdition = getCurrentEdition();
         uint256 p = block.timestamp - currentEdition.startTime;
@@ -74,10 +65,27 @@ contract GnftController is ReentrancyGuard, AccessControl {
         currentEditionIndex = editionList.length;
     }
 
+    function emergencyUpdateEdition(address _newEditionAddress) external {
+        if (currentEditionIndex == 0) {
+            revert InvalidEdition();
+        }
+        Edition storage currentEdition = editionList[currentEditionIndex];
+        currentEdition.editionAddress = _newEditionAddress;
+        currentEdition.startTime = block.timestamp;
+    }
+
     function getCurrentEdition() public view returns (Edition memory) {
         if (currentEditionIndex == 0) {
             revert InvalidEdition();
         }
         return editionList[currentEditionIndex - 1];
+    }
+
+    function mintNft(address _recipient) external {
+        
+    }
+    
+    function nftEdition(address _owner, uint256 tokenId) view external {
+        //TODO identify edition address, 
     }
 }

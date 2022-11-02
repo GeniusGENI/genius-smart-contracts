@@ -3,17 +3,16 @@
 // Genius (C) 2022. All Rights Reserved.
 pragma solidity 0.8.4;
 
-import "./GnftEdition.sol";
+import "./EditionAbstract.sol";
 
-contract GnftEdition001 is GnftEdition {
+contract Edition001 is EditionAbstract {
     using Counters for Counters.Counter;
     Counters.Counter private _tokenIdCounter;
-    constructor() GnftEdition("Genius NFT", "GNFT-001", "1") {}
+    constructor() EditionAbstract("Genius NFT Edition 001-2022q4", "GNFT-001", "1") {}
 
-    function mintNft(address to) public override onlyOwner {
+    function mint(address to) public override onlyOwner {
         uint256 tokenId = _tokenIdCounter.current();
         _tokenIdCounter.increment();
         _safeMint(to, tokenId);
     }
-
 }
