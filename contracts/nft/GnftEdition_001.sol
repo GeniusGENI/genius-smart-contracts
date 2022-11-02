@@ -10,7 +10,7 @@ contract GnftEdition001 is GnftEdition {
     Counters.Counter private _tokenIdCounter;
     constructor() GnftEdition("Genius NFT", "GNFT-001", "1") {}
 
-    function safeMint(address to) public override onlyOwner {
+    function mintNft(address to) public override onlyOwner {
         uint256 tokenId = _tokenIdCounter.current();
         _tokenIdCounter.increment();
         _safeMint(to, tokenId);

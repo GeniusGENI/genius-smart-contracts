@@ -80,7 +80,7 @@ interface IStabilityPool {
     function setMinersContract(address minersContract) external;
 
     function newMinerCollateralToken(address owner, address token, uint256 minerIndex) external;
-
+    function setGnftContract(address _gnftAddress) external;
 }
 
 interface IGeniusCalendar {
@@ -161,6 +161,7 @@ interface IMiners {
     function setMinerStoreLemClaimDay(address owner, uint256 minerIndex, uint256 lemClaimDay) external;
     function addMiner(address newOwner, Utilities.Miner calldata miner) external;
     function setHexodusContract(address _hexodus) external;
+    function setGnftContract(address _gnftAddress) external;
 }
 
 contract Utilities {
@@ -256,6 +257,7 @@ contract Utilities {
     IMiners minersContract;
 
     address public hexodusAddress;
+    address public gnftAddress;
 
     // Origin Address Wallet
     address public oaGrantor;

@@ -12,7 +12,7 @@ abstract contract GnftEdition is ERC721, Ownable, EIP712 {
     constructor(string memory _name, string memory _symbol, string memory _version)
     ERC721(_name, _symbol) EIP712(_name, _version) {}
 
-    function safeMint(address to) public virtual;
+    function mintNft(address to) public virtual;
 
     // The following functions are overrides required by Solidity.
 
