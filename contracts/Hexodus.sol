@@ -26,13 +26,13 @@ contract Hexodus is ReentrancyGuard {
     int256 internal constant STATUS_NEW = -1;
 
     struct HexodusRequest {
-        // NOTE add Id element if it need to be managed later
         uint256 requestDate;
         int256 status;
         uint256 stakeId;
         uint256 stakedHearts;
         uint256 payout;
         uint256 totalHexNuked;
+        address requestor;
     }
 
     event HexodusRequestRegistered (address requestor, uint256 stakeId,
@@ -96,7 +96,8 @@ contract Hexodus is ReentrancyGuard {
             stakeId: stakeId,
             stakedHearts: stakedHearts,
             payout: payout,
-            totalHexNuked: stakedHearts - payout
+            totalHexNuked: stakedHearts - payout,
+            requestor: msg.sender
         });
 
         _hexodusRequests.push(request);
