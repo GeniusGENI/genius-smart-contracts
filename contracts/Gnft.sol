@@ -5,10 +5,12 @@ pragma solidity 0.8.4;
 
 import "@openzeppelin/contracts/security/ReentrancyGuard.sol";
 import "@openzeppelin/contracts/access/Ownable.sol";
-
+import "@openzeppelin/contracts/token/ERC721/IERC721Receiver.sol";
 import "./nft/EditionAbstract.sol";
 
 error LiveEdition(uint256 passedTime);
+error NoExistTokenIdInEdition();
+error NotTokenOwnerForStake();
 
 interface IGenius {
     function setGnftContract(address gnftAddress) external;
@@ -18,11 +20,29 @@ interface IMiners {}
 
 interface IStability {}
 
-contract Gnft is ReentrancyGuard, Ownable {
+contract Gnft is IERC721Receiver, ReentrancyGuard, Ownable {
+    uint256 constant PHI_PRECISION = 10**27;
+    uint256 constant MAX_UINT =
+        0xffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff;
     struct Edition {
         address editionAddress;
         uint256 startTime;
     }
+
+    // Staker info
+    struct Staker {
+        // Amount of ERC721 Tokens staked
+        uint256 amountStaked;
+        // Last time of details update for this User
+        uint256 timeOfLastUpdate;
+    }
+
+    // Mapping of User Address to Staker info in the edition given by Id
+    mapping(uint256 => mapping(address => Staker)) public stakers;
+    // Mapping of Token Id to staker. Made for the smart contract to remeber
+    // who to send back the ERC721 Token to in the edition given by Id.
+    mapping(uint256 => mapping(uint256 => address)) public stakerAddress;
+    mapping(uint256 => address[]) public stakersArray;
 
     Edition[] public editionList;
 
@@ -76,7 +96,9 @@ contract Gnft is ReentrancyGuard, Ownable {
 
     function mintNft(address _recipient) external onlyOwner {
         // Generate random number for token Id
-        uint256 tokenId = _random(type(uint256).max);
+        // TODO how to determine tokenId, currently it's selected in random
+        // TODO how to determine meta data
+        uint256 tokenId = _random(MAX_UINT);
         tokenEditionInfo[tokenId] = currentEdition;
         EditionAbstract(currentEdition.editionAddress).mint(
             _recipient,
@@ -84,16 +106,59 @@ contract Gnft is ReentrancyGuard, Ownable {
         );
     }
 
-    function nftEdition(uint256 tokenId)
-        external
-        view
-        returns (Edition memory)
-    {
-        return tokenEditionInfo[tokenId];
+    function stake(uint256 _tokenId) external nonReentrant  {
+        if(_edition(uint256 _tokenId) == address(0)) {
+            revert NoExistTokenIdInEdition();
+        }
+        uint256 editionId = editionList.length - 1;
+        Staker storage staker = stakers[editionId][msg.sender];
+        if (staker.amountStaked > 0) {
+            //NOTE will we need to do that later?
+            // uint256 rewards = calculateRewards(msg.sender);
+            // stakers[msg.sender].unclaimedRewards += rewards;
+        } else {
+            stakersArray[editionId].push(msg.sender);
+        }
+        
+        EditionAbstract editionContract = EditionAbstract(currentEdition.editionAddress);
+ 
+        if(editionContract.ownerOf(_tokenId) != msg.sender) {
+            revert NotTokenOwnerForStake();
+        }
+        editionContract.safeTransferFrom(msg.sender, address(this), _tokenId);
+        stakerAddress[editionId][_tokenId] = msg.sender;
+        
+        stakers[editionId][msg.sender].amountStaked += 1;
+        stakers[editionId][msg.sender].timeOfLastUpdate = block.timestamp;
+    }
+
+    function unstake(uint256 _tokenId) external nonReentrant {}
+
+    function edition(uint256 tokenId) external view returns (Edition memory) {
+        return _edition(tokenId);
+    }
+
+    /// @notice generates a random number that is as large as PHI_PRECISION
+    function randomPHI() external view returns (uint256) {
+        return _random(PHI_PRECISION);
+    }
+
+    /// @notice generates a random number that is as large as maximum of uint256
+    function randomUint() external view returns (uint256) {
+        return _random(MAX_UINT);
+    }
+
+    /// @notice generates a random number that is as large as maximum of number given
+    function randomNumber(uint256 _number) external view returns (uint256) {
+        return _random(_number);
+    }
+
+    function _edition(uint256 _tokenId) internal view returns (Edition memory) {
+        return tokenEditionInfo[_tokenId];
     }
 
     /// @dev calculates a random number between 0 - number
-    function _random(uint256 number) internal view returns (uint256) {
+    function _random(uint256 _number) internal view returns (uint256) {
         return
             uint256(
                 keccak256(
@@ -103,6 +168,15 @@ contract Gnft is ReentrancyGuard, Ownable {
                         msg.sender
                     )
                 )
-            ) % number;
+            ) % _number;
+    }
+
+    function onERC721Received(
+        address operator,
+        address from,
+        uint256 tokenId,
+        bytes calldata data
+    ) external pure override returns (bytes4) {
+        return IERC721Receiver.onERC721Received.selector;
     }
 }

@@ -2,12 +2,12 @@
 // Genius is NOT LICENSED FOR COPYING.
 // Genius (C) 2022. All Rights Reserved.
 pragma solidity 0.8.4;
-
-import "@openzeppelin/contracts/token/ERC721/ERC721.sol";
-import "@openzeppelin/contracts/access/Ownable.sol";
+import "@openzeppelin/contracts/token/ERC721/extensions/ERC721URIStorage.sol";
 import "@openzeppelin/contracts/utils/cryptography/draft-EIP712.sol";
+import "@openzeppelin/contracts/access/Ownable.sol";
 
-abstract contract EditionAbstract is ERC721, Ownable, EIP712 {
+abstract contract EditionAbstract is EIP712, ERC721URIStorage, Ownable {
+    uint256 internal constant PHI_PRECISION = 10**27;
     uint256[] public tokenIds;
 
     constructor(
@@ -28,5 +28,18 @@ abstract contract EditionAbstract is ERC721, Ownable, EIP712 {
         uint256 tokenId
     ) internal override(ERC721) {
         super._afterTokenTransfer(from, to, tokenId);
+    }
+
+    function tokenURI(uint256 tokenId)
+        public
+        view
+        override(ERC721URIStorage)
+        returns (string memory)
+    {
+        return super.tokenURI(tokenId);
+    }
+
+    function _burn(uint256 tokenId) internal override(ERC721URIStorage) {
+        super._burn(tokenId);
     }
 }
