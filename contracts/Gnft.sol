@@ -11,6 +11,8 @@ import "./nft/EditionAbstract.sol";
 error LiveEdition(uint256 passedTime);
 error NoExistTokenIdInEdition();
 error NotTokenOwnerForStake();
+error HasNoStakedToken();
+error NotOwnerOfStakedToken();
 
 interface IGenius {
     function setGnftContract(address gnftAddress) external;
@@ -106,33 +108,73 @@ contract Gnft is IERC721Receiver, ReentrancyGuard, Ownable {
         );
     }
 
-    function stake(uint256 _tokenId) external nonReentrant  {
-        if(_edition(uint256 _tokenId) == address(0)) {
+    function stake(uint256 _tokenId) external nonReentrant {
+        if (_edition(_tokenId).editionAddress == address(0)) {
             revert NoExistTokenIdInEdition();
         }
         uint256 editionId = editionList.length - 1;
-        Staker storage staker = stakers[editionId][msg.sender];
+        Staker memory staker = stakers[editionId][msg.sender];
         if (staker.amountStaked > 0) {
             //NOTE will we need to do that later?
             // uint256 rewards = calculateRewards(msg.sender);
-            // stakers[msg.sender].unclaimedRewards += rewards;
+            // stakers[editionId][msg.sender].unclaimedRewards += rewards;
         } else {
             stakersArray[editionId].push(msg.sender);
         }
-        
-        EditionAbstract editionContract = EditionAbstract(currentEdition.editionAddress);
- 
-        if(editionContract.ownerOf(_tokenId) != msg.sender) {
-            revert NotTokenOwnerForStake();
-        }
-        editionContract.safeTransferFrom(msg.sender, address(this), _tokenId);
-        stakerAddress[editionId][_tokenId] = msg.sender;
-        
+        _stake(editionId, _tokenId);
         stakers[editionId][msg.sender].amountStaked += 1;
         stakers[editionId][msg.sender].timeOfLastUpdate = block.timestamp;
     }
 
-    function unstake(uint256 _tokenId) external nonReentrant {}
+    function _stake(uint256 _editionId, uint256 _tokenId) internal {
+        EditionAbstract editionContract = EditionAbstract(
+            editionList[_editionId].editionAddress
+        );
+
+        if (editionContract.ownerOf(_tokenId) != msg.sender) {
+            revert NotTokenOwnerForStake();
+        }
+        editionContract.safeTransferFrom(msg.sender, address(this), _tokenId);
+        stakerAddress[_editionId][_tokenId] = msg.sender;
+    }
+
+    function unstake(uint256 _tokenId) external nonReentrant {
+        if (_edition(_tokenId).editionAddress == address(0)) {
+            revert NoExistTokenIdInEdition();
+        }
+        // TODO will we need to do it later?
+        // uint256 rewards = calculateRewards(msg.sender);
+        // stakers[_editionId][msg.sender].unclaimedRewards += rewards;
+        uint256 editionId = editionList.length - 1;
+        _unstake(editionId, _tokenId);
+        stakers[editionId][msg.sender].amountStaked -= 1;
+        stakers[editionId][msg.sender].timeOfLastUpdate = block.timestamp;
+    }
+
+    function _unstake(uint256 _editionId, uint256 _tokenId) internal {
+        if (stakers[_editionId][msg.sender].amountStaked == 0) {
+            revert HasNoStakedToken();
+        }
+
+        if (stakerAddress[_editionId][_tokenId] != msg.sender) {
+            revert NotOwnerOfStakedToken();
+        }
+        EditionAbstract editionContract = EditionAbstract(
+            editionList[_editionId].editionAddress
+        );
+        editionContract.safeTransferFrom(address(this), msg.sender, _tokenId);
+        stakerAddress[_editionId][_tokenId] = address(0);
+        if (stakers[_editionId][msg.sender].amountStaked == 0) {
+            for (uint256 i; i < stakersArray[_editionId].length; ++i) {
+                if (stakersArray[_editionId][i] == msg.sender) {
+                    stakersArray[_editionId][i] = stakersArray[_editionId][
+                        stakersArray[_editionId].length - 1
+                    ];
+                    stakersArray[_editionId].pop();
+                }
+            }
+        }
+    }
 
     function edition(uint256 tokenId) external view returns (Edition memory) {
         return _edition(tokenId);
