@@ -772,9 +772,9 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
         uint256 forcedShutdownDay = miner.policy ? firstLateDay + 268 : firstLateDay + 433;
         // Require: Current Genius Day >= Forced Shutdown Day
         require(_currentGeniusDay() >= forcedShutdownDay, "e");
-        // Require: miner.ended = False
+        // Require: miner.ended = 0 (no time set)
         require(miner.ended == 0 && !miner.auctioned, "f");
-        // Set Miner "ended" to True.
+        // Set Miner "ended" to the current time
         minersContract.setMinerEnded(owner, minerId, block.timestamp);
         penaltyContract.decMinerPopulation(miner.principal);
         uint256 lemClaimed = penaltyContract.calcLemClaimed(miner);
