@@ -273,9 +273,6 @@ contract StabilityPool is ReentrancyGuard {
      * @param collateralToken the collateral token to calculate the rate for
      */
     function _settlementRate(address collateralToken) internal view returns (uint256) {
-        // TODO: is it fine to run this function if the collateral does not exist?
-        // ...for example, will it be OK if we divide by zero on the return statement?
-
         // if the collateral is GENI itself, return "1 GENI"
         if (collateralToken == geniusContractAddress) {
             return GENIUS_PRECISION;
@@ -313,8 +310,6 @@ contract StabilityPool is ReentrancyGuard {
         require(col.issuedGenitos < MAX_ISSUED_GENITOS, "@");
 
         // Step 1: calculate the Genitos to issue as new debt
-        // TODO: if the collateral is GENI itself, can't we avoid doing a lot
-        // of these calculations to figure out the issue rate?
         uint256 rate = _issueRate(collateralToken);
 
         // Step 2: calculate Genius Debt Amount
@@ -327,8 +322,6 @@ contract StabilityPool is ReentrancyGuard {
         }
 
         // be sure the new issued is not greater than the max.
-        // TODO: ALERT!!! we might "stack too deep" here!!  make sure this
-        // doesn't happen.
         if (totalIssuedGenitos + newIssuedGenitos > MAX_GENITO_PRINCIPAL) {
             newIssuedGenitos = MAX_GENITO_PRINCIPAL - totalIssuedGenitos;
         }
@@ -431,19 +424,14 @@ contract StabilityPool is ReentrancyGuard {
         // REQUIRE: Unsettled Genius debt (for this Collateral) is > 0.
         require(unsettledDebt > 0, "U");
 
-        // TODO: if the collateral is GENI itself, can't we avoid doing a lot
-        // of these calculations to figure out the settlement rate and amount settled?
-
         // Settlement Amount = MIN(Param:settlementAmount, collateral.issuedGenitos - collateral.settledGenitos)
         minerSettlementAmount = settleAmount < unsettledDebt ? settleAmount : unsettledDebt;
 
         uint256 colUnlocked = minerSettlementAmount * _settlementRate(colToken) / GENIUS_PRECISION;
-        
-        // NOTE if settlementRate is 0, following variables such as colUnlocked and remainsInPool will be 0
-        // So here is a chance to save gas fee by checking the settlementRate.
-        // If the probability for settlement fee to be zero is very rare, we don't need to take care of the gas fee
 
-        // Settlement Fee = Settlement Fee Days < 360 ? φ^1.275 / 100 : φ^1.275 * FLOOR(Settlement Fee Days / 180, 1) / 100
+        // Settlement Fee =
+        // Settlement Fee Days < 360 ? φ^1.275 / 100
+        // ELSE: φ^1.275 * FLOOR(Settlement Fee Days / 180, 1) / 100
         uint256 settleFee = settleFeeDays < 360 ? PHI_POW_1_275 / 100 : PHI_POW_1_275 * (settleFeeDays / 180) / 100;
 
         uint256 remainsInPool = colUnlocked * settleFee / PHI_PRECISION;
@@ -493,9 +481,6 @@ contract StabilityPool is ReentrancyGuard {
     function _genitosRequiredToClear(address colToken, uint256 minerPrincipal) 
         internal view returns (uint256 minerSettlementAmount) 
     {
-        // TODO: if the collateral is GENI itself, can't we avoid doing a lot
-        // of these calculations to figure out the settlement rate and amount settled?
-
         Collateral storage col = collateral[colToken];
         if(col.issuedGenitos == col.clearedGenitos) {
             return 0;
@@ -532,9 +517,6 @@ contract StabilityPool is ReentrancyGuard {
         require(msg.sender == geniusContractAddress, "u");
         address colToken = minerCollateralToken[minerOwner][minerIndex];
 
-        // TODO: if the collateral is GENI itself, can't we avoid doing a lot
-        // of these calculations to figure out the settlement rate and amount settled?
-
         minerSettlementAmount = _genitosRequiredToClear(colToken, maxSettlementGenitos);
 
         uint256 settleRate = miner.debtIssueRate >= _settlementRate(colToken) ? _settlementRate(colToken) : miner.debtIssueRate;
@@ -548,8 +530,7 @@ contract StabilityPool is ReentrancyGuard {
         uint256 clearanceFeeDays = currentGeniusDay - miner.startDay;
 
         /**
-            Clearance Fee = Clearance Fee Days < 360 ? φ^1.275 / 100 : φ^1.275 * FLOOR(Settlement Fee Days / 180, 1) / 100
-            TODO: verify math
+         *  Clearance Fee = Clearance Fee Days < 360 ? φ^1.275 / 100 : φ^1.275 * FLOOR(Settlement Fee Days / 180, 1) / 100
          */
         uint256 clearanceFee = clearanceFeeDays < 360 ? PHI_POW_1_275 / 100 : PHI_POW_1_275 * (clearanceFeeDays / 180) / 100;
 
