@@ -287,6 +287,7 @@ contract StabilityPool is ReentrancyGuard {
             return IERC20(collateralToken).balanceOf(address(this)) *
                 GENIUS_PRECISION / (col.issuedGenitos - col.settledGenitos);
         }
+        return 0;
     }
 
     /**
@@ -437,6 +438,10 @@ contract StabilityPool is ReentrancyGuard {
         minerSettlementAmount = settleAmount < unsettledDebt ? settleAmount : unsettledDebt;
 
         uint256 colUnlocked = minerSettlementAmount * _settlementRate(colToken) / GENIUS_PRECISION;
+        
+        // NOTE if settlementRate is 0, following variables such as colUnlocked and remainsInPool will be 0
+        // So here is a chance to save gas fee by checking the settlementRate.
+        // If the probability for settlement fee to be zero is very rare, we don't need to take care of the gas fee
 
         // Settlement Fee = Settlement Fee Days < 360 ? φ^1.275 / 100 : φ^1.275 * FLOOR(Settlement Fee Days / 180, 1) / 100
         uint256 settleFee = settleFeeDays < 360 ? PHI_POW_1_275 / 100 : PHI_POW_1_275 * (settleFeeDays / 180) / 100;
@@ -461,6 +466,8 @@ contract StabilityPool is ReentrancyGuard {
 
         IERC20(colToken).safeTransfer(beneficiary, colTransferAmount);
         if (colToken == geniusContractAddress) {
+            uint256 bal = IERC20(colToken).balanceOf(address(this));
+            remainsInPool = remainsInPool > bal ? bal : remainsInPool;
             IERC20(colToken).safeTransfer(oaBeneficiary, remainsInPool);
         }
 
@@ -531,8 +538,10 @@ contract StabilityPool is ReentrancyGuard {
         minerSettlementAmount = _genitosRequiredToClear(colToken, maxSettlementGenitos);
 
         uint256 settleRate = miner.debtIssueRate >= _settlementRate(colToken) ? _settlementRate(colToken) : miner.debtIssueRate;
-
-        // Collateral Unlocked = Miner Settlement Amount * Settlement Rate
+        // NOTE if settlementRate is 0, following variables such as colUnlocked and remainsInPool will be 0
+        // So here is a chance to save gas fee by checking the settlementRate.
+        // If the probability for settlement fee to be zero is very rare, we don't need to take care of the gas fee
+        
         uint256 colUnlocked = minerSettlementAmount * settleRate;
 
         // Clearance Fee Days = Current Genius Day - miner.startDay
