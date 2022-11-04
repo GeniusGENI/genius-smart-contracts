@@ -28,7 +28,8 @@ contract ExodusReceiver is ERC20, ReentrancyGuard {
         bool policy;
         bool auctioned;
         bool exodus;
-        bool ended;
+        //timestamp when miner been ended
+        uint256 ended;
 
         // This cannot be transferred; likewise, it cannot enter the Auction
         // Pool.

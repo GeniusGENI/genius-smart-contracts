@@ -42,8 +42,8 @@ interface IMiner {
         bool policy;
         bool auctioned;
         bool exodus;
-        //has the miner been ended?
-        bool ended;
+        //timestamp when miner been ended
+        uint256 ended;
         bool nonTransferable;
     }
 }
@@ -170,7 +170,7 @@ contract GeniusAuctionHouse is ReentrancyGuard{
         );
         uint256 currentDay = _geniusContract.getCurrentGeniusDay();
         /**
-         * miner must be active (ended=false, current day < start+promised)
+         * miner must be active (ended=0 and current day < start+promised)
          * miner must not already be in auction
          * miner must not end today
          */

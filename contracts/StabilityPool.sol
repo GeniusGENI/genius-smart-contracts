@@ -30,8 +30,8 @@ interface IMiners {
         bool policy;
         bool auctioned;
         bool exodus;
-        //has the miner been ended?
-        bool ended;
+        //timestamp when miner been ended
+        uint256 ended;
         bool nonTransferable;
     }
 

@@ -113,8 +113,8 @@ contract Miners is ReentrancyGuard {
         bool policy;
         bool auctioned;
         bool exodus;
-        //has the miner been ended?
-        bool ended;
+        //timestamp when miner been ended
+        uint256 ended;
         bool nonTransferable;
     }
 
@@ -293,7 +293,7 @@ contract Miners is ReentrancyGuard {
             debtIssueRate: 0,
             auctioned: false,
             exodus: false,
-            ended: false,
+            ended: 0,
             nonTransferable: _nonTransferable
         });
 
@@ -346,7 +346,7 @@ contract Miners is ReentrancyGuard {
             debtIssueRate: 0,
             auctioned: false,
             exodus: false,
-            ended: false,
+            ended: 0,
             nonTransferable: false
         });
 
@@ -401,7 +401,7 @@ contract Miners is ReentrancyGuard {
             debtIssueRate: issueRate,
             auctioned: false,
             exodus: false,
-            ended: false,
+            ended: 0,
             nonTransferable: _nonTransferable
         });
 
@@ -463,7 +463,7 @@ contract Miners is ReentrancyGuard {
             debtIssueRate: 0,
             auctioned: false,
             exodus: false,
-            ended: false,
+            ended: 0,
             nonTransferable: false
         });
 
@@ -626,7 +626,7 @@ contract Miners is ReentrancyGuard {
     /**
      * @notice only callable by genius contract, set ended status of a miner
      */
-    function setMinerEnded(address owner, uint256 minerIndex, bool ended) external {
+    function setMinerEnded(address owner, uint256 minerIndex, uint256 ended) external {
         require(msg.sender == geniAddress, "u");
         _minerStore[owner][minerIndex].ended = ended;
     }

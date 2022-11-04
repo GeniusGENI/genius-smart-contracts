@@ -271,7 +271,7 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
         require(servedDays > 0, "D");
         require(!miner.auctioned, "A");
         require(!miner.exodus, "x");
-        require(!miner.ended, "f");
+        require(miner.ended == 0, "f");
 
         // NOTE: if miner.debtIssueRate > 0, then miner.policy will always be TRUE.
         if (miner.debtIssueRate > 0) {
@@ -319,7 +319,7 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
                 );
             }
         }
-        minersContract.setMinerEnded(owner, minerIndex, true);
+        minersContract.setMinerEnded(owner, minerIndex, block.timestamp);
         penaltyContract.decMinerPopulation(miner.principal);
     }
 
@@ -666,7 +666,7 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
          */
         // Require: Miner Ended is False
         Miner memory miner = minersContract.minerStore(owner, minerId);
-        require(!miner.ended, "f");
+        require(miner.ended == 0, "f");
 
         // Require: Miner LEM Claim Day == 0
         require(miner.lemClaimDay == 0, "L");
@@ -772,10 +772,10 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
         uint256 forcedShutdownDay = miner.policy ? firstLateDay + 268 : firstLateDay + 433;
         // Require: Current Genius Day >= Forced Shutdown Day
         require(_currentGeniusDay() >= forcedShutdownDay, "e");
-        // Require: miner.ended = False
-        require(!miner.ended && !miner.auctioned, "f");
-        // Set Miner "ended" to True.
-        minersContract.setMinerEnded(owner, minerId, true);
+        // Require: miner.ended = 0 (no time set)
+        require(miner.ended == 0 && !miner.auctioned, "f");
+        // Set Miner "ended" to the current time
+        minersContract.setMinerEnded(owner, minerId, block.timestamp);
         penaltyContract.decMinerPopulation(miner.principal);
         uint256 lemClaimed = penaltyContract.calcLemClaimed(miner);
 
