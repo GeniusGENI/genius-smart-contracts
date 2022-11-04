@@ -142,7 +142,7 @@ contract StabilityPool is ReentrancyGuard {
         address indexed depositor, uint256 issueRate, uint256 newRate);
 
     constructor(address genius, address _oaBeneficiary, address _oaGrantor) {
-        beginCollateral(genius, GENIUS_PRECISION);
+        _beginCollateral(genius, GENIUS_PRECISION);
         geniusContractAddress = genius;
         geniContract = IGenius(genius);
         oaBeneficiary = _oaBeneficiary;
@@ -195,6 +195,19 @@ contract StabilityPool is ReentrancyGuard {
         address collateralToken,
         uint256 initRate
     ) external {
+        _beginCollateral(collateralToken, initRate);
+    }
+
+    /**
+     * @notice begin a new collateral mapping
+     * @dev internal function to begin a new callateral
+     * @param collateralToken address of the collateral token to add to the mapping
+     * @param initRate the initial rate at which genitos will be issued per unit of collateral token
+     */
+    function _beginCollateral(
+        address collateralToken,
+        uint256 initRate
+    ) internal {
         require(msg.sender == oaGrantor, "u");
         require(!existingCollaterals[collateralToken], "$");
 
