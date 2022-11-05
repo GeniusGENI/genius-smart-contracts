@@ -146,6 +146,7 @@ contract GeniusAuctionHouse is ReentrancyGuard{
      */
     function setPenaltyAddress(address _penalty) public {
         require(msg.sender == geniusAddress, "u");
+        require(penaltyAddress == address(0), "u");
         penaltyAddress = _penalty;
     }
 
@@ -154,6 +155,7 @@ contract GeniusAuctionHouse is ReentrancyGuard{
      */
     function setMinersContract(address _minersAddress) public {
         require(msg.sender == geniusAddress, "u");
+        require(minersAddress == address(0), "u");
         minersAddress = _minersAddress;
         _minersContract = IMiners(_minersAddress);
     }

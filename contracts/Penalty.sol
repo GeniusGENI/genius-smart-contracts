@@ -114,6 +114,7 @@ contract PenaltyCounter is ReentrancyGuard {
 
     function setMinersContract(address _minersAddress) external {
         require(msg.sender == geniusAddress, "u");
+        require(minersAddress == address(0), "u");
         minersAddress =_minersAddress;
     }
     /**

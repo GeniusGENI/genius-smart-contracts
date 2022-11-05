@@ -53,6 +53,7 @@ contract StabilityPool is ReentrancyGuard {
     IPenalty penaltyContract;
     address public immutable geniusContractAddress;
     address public minersContractAddress;
+    address public penaltyAddress;
 
     // NOTE: same oa grantor as the genius contract
     address public oaBeneficiary;
@@ -151,12 +152,15 @@ contract StabilityPool is ReentrancyGuard {
 
     function setMinersContract(address _mcAddress) external {
         require(msg.sender == geniusContractAddress, "u");
+        require(minersContractAddress == address(0), "u");
         minersContract = IMiners(_mcAddress);
         minersContractAddress = _mcAddress;
     }
 
     function setPenaltyContract(address _pcAddress) external {
         require(msg.sender == geniusContractAddress, "u");
+        require(penaltyAddress == address(0), "u");
+        penaltyAddress = _pcAddress;
         penaltyContract = IPenalty(_pcAddress);
     }
 
