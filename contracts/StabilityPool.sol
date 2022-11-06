@@ -5,6 +5,8 @@ pragma solidity 0.8.4;
 import "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
 import "@openzeppelin/contracts/security/ReentrancyGuard.sol";
+import "@openzeppelin/contracts/token/ERC20/extensions/draft-IERC20Permit.sol";
+
 
 interface IGenius {
     function reserveSupply() external returns (uint256);
@@ -292,6 +294,7 @@ contract StabilityPool is ReentrancyGuard {
      * @param collateralToken the collateral to calculate the debt for
      * @param collateralAmount the amount of the collateral to issue debt for
      * @param promiseDays the amount of promise days for the new miner
+     * @param _nonTransferable flag for transferred status
      */
     function issueGeniusDebt(
         address collateralToken,
@@ -299,6 +302,45 @@ contract StabilityPool is ReentrancyGuard {
         uint256 promiseDays,
         bool _nonTransferable
     ) external nonReentrant {
+        _issueGeniusDebt(collateralToken, collateralAmount, promiseDays, _nonTransferable);
+    }
+
+    /**
+     * @dev   permit token approval and settle genius debt for the specified collateral
+     * @param collateralToken the collateral to calculate the debt for
+     * @param collateralAmount the amount of the collateral to issue debt for
+     * @param promiseDays the amount of promise days for the new miner
+     * @param _nonTransferable flag for transferred status
+     * @param v signature value
+     * @param r signature value
+     * @param s signature value
+     */
+    function issueGeniusDebtWithPermit(
+        address collateralToken,
+        uint256 collateralAmount,
+        uint256 promiseDays,
+        bool _nonTransferable,
+        uint8 v,
+        bytes32 r,
+        bytes32 s
+    ) external nonReentrant {
+        IERC20Permit(collateralToken).permit(msg.sender, address(this), collateralAmount, deadline, v, r, s);
+        _issueGeniusDebt(collateralToken, collateralAmount, promiseDays, _nonTransferable);
+    }
+
+    /**
+     * @dev calculate and issue genius debt to a new debt miner
+     * @param collateralToken the collateral to calculate the debt for
+     * @param collateralAmount the amount of the collateral to issue debt for
+     * @param promiseDays the amount of promise days for the new miner
+     * @param _nonTransferable flag for transferred status
+     */
+    function _issueGeniusDebt(
+        address collateralToken,
+        uint256 collateralAmount,
+        uint256 promiseDays,
+        bool _nonTransferable
+    ) internal {
         uint256 rSupply = geniContract.reserveSupply();
         uint256 localMaxSystemDebt = _maxSystemDebt(rSupply);
 
@@ -348,7 +390,7 @@ contract StabilityPool is ReentrancyGuard {
         col.lastIssuance = block.timestamp;
 
         minersContract.mintDebtMiner(msg.sender, newIssuedGenitos, promiseDays, rate, collateralToken, _nonTransferable);
-        IERC20(collateralToken).safeTransferFrom(msg.sender, address(this), collateralAmount);
+        IERC20(collateralToken).transferFrom(msg.sender, address(this), collateralAmount);
 
         emit DebtIssued(collateralToken, collateralAmount,
             msg.sender, rate, col.latestIssueBidRate);
