@@ -79,8 +79,6 @@ interface IStabilityPool {
 
     function setMinersContract(address minersContract) external;
 
-    function newMinerCollateralToken(address owner, address token, uint256 minerIndex) external;
-
 }
 
 interface IGeniusCalendar {
@@ -154,12 +152,9 @@ interface IMiners {
     function minerStore(address owner, uint256 minerIndex) external view returns(Utilities.Miner memory miner);
     function minerStoreLength(address owner) external view returns (uint256 length);
     function getMiners(address owner) external view returns(Utilities.Miner[] memory miners);
-    function setMinerStoreAuctioned(address owner, uint256 minerIndex, bool auctioned) external;
-    function setMinerStoreTransferred(address owner, uint256 minerIndex, bool transferred) external;
     function setMinerEnded(address owner, uint256 minerIndex, uint256 ended) external;
     function setMinerStoreExodus(address owner, uint256 minerIndex, bool exodus) external;
     function setMinerStoreLemClaimDay(address owner, uint256 minerIndex, uint256 lemClaimDay) external;
-    function addMiner(address newOwner, Utilities.Miner calldata miner) external;
     function setHexodusContract(address _hexodus) external;
 }
 

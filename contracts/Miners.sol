@@ -605,7 +605,7 @@ contract Miners is ReentrancyGuard {
      * @notice only callable by genius and auction contracts, set auctioned status of a miner
      */
     function setMinerStoreAuctioned(address owner, uint256 minerIndex, bool auctioned) external {
-        require(msg.sender == geniAddress || msg.sender == auctionAddress, "u");
+        require(msg.sender == auctionAddress, "u");
         _minerStore[owner][minerIndex].auctioned = auctioned;
     }
 
@@ -619,7 +619,7 @@ contract Miners is ReentrancyGuard {
      * Transferable".
      */
     function setMinerStoreTransferred(address owner, uint256 minerIndex, bool transferred) external {
-        require(msg.sender == geniAddress, "u");
+        require(msg.sender == auctionAddress, "u");
         _minerStore[owner][minerIndex].nonTransferable = transferred;
     }
 
@@ -651,7 +651,7 @@ contract Miners is ReentrancyGuard {
      * @notice only callable by genius contract, push a new miner to array
      */
     function addMiner(address newOwner, Miner calldata miner) external {
-        require(msg.sender == geniAddress, "u");
+        require(msg.sender == auctionAddress, "u");
         _minerStore[newOwner].push(miner);
     }
 

@@ -7,26 +7,17 @@ import "@openzeppelin/contracts/security/ReentrancyGuard.sol";
 
 interface IGenius {
     function getCurrentGeniusDay() external returns (uint256);
-
-    function handleAuctionOutBid(address owner, uint256 amount) external;
-
     function handleNewAuction(address owner, uint256 index) external;
-
-    function handleMinerOwnershipTransfer(
-        address prevOwner,
-        uint256 minerIndex,
-        address newOwner,
-        uint256 sellerLiquidity,
-        uint256 oaAmount,
-        uint256 toAdvancedMiners
-    ) external;
-
+    function mint(address owner, uint256 amount) external;
     function burn(address owner, uint256 amount) external;
     function permit(address owner, address spender, uint256 value, uint256 deadline, uint8 v, bytes32 r, bytes32 s) external;
+    function oaBeneficiary() external view returns(address);
 }
 
 interface ICalendar {
     function increaseBurnedSupply(uint256 _amount) external;
+    function decreaseBurnedSupply(uint256 _amount) external;
+    function incDailyPenalties(uint256 _amount) external;
 }
 
 interface IMiner {
@@ -55,6 +46,14 @@ interface IPenaltyCounter {
 interface IMiners {
     function minerStore(address owner, uint256 minerIndex) external view returns(IMiner.Miner memory miner);
     function setMinerStoreAuctioned(address owner, uint256 minerIndex, bool auctioned) external;
+    function setMinerStoreTransferred(address prevOwner, uint256 minerIndex, bool transferred) external;
+    function addMiner(address newOwner, IMiner.Miner memory miner) external;
+    function minerStoreLength(address owner) external view returns (uint256 length);
+}
+
+interface IStability {
+    function getMinerColAddress(address owner, uint256 minerIndex) external view returns (address);
+    function newMinerCollateralToken(address owner, address token, uint256 minerIndex) external;
 }
 
 contract GeniusAuctionHouse is ReentrancyGuard{
@@ -72,9 +71,10 @@ contract GeniusAuctionHouse is ReentrancyGuard{
     // contract owner
     address public immutable geniusAddress;
 
-    address public calendar;
+    address public calendarAddress;
     address public penaltyAddress;
     address public minersAddress;
+    address public stabilityAddress;
 
     // genius interface
     IGenius _geniusContract;
@@ -124,6 +124,8 @@ contract GeniusAuctionHouse is ReentrancyGuard{
         uint256 minerIndex
     );
 
+    event OwnershipTransfer(address prevOwner, address newOwner);
+
     /**
      * @param geniusContract address of genius contract
      */
@@ -137,8 +139,8 @@ contract GeniusAuctionHouse is ReentrancyGuard{
      */
     function setCalendarContract(address _calendar) external {
         require(msg.sender == geniusAddress, "u");
-        require(calendar == address(0), "u");
-        calendar = _calendar;
+        require(calendarAddress == address(0), "u");
+        calendarAddress = _calendar;
     }
 
     /**
@@ -156,6 +158,14 @@ contract GeniusAuctionHouse is ReentrancyGuard{
         require(msg.sender == geniusAddress, "u");
         minersAddress = _minersAddress;
         _minersContract = IMiners(_minersAddress);
+    }
+
+    /**
+     * @dev only callable by genius, sets miners address (only callable once)
+     */
+    function setStabilityContract(address _stabilityAddress) public {
+        require(msg.sender == geniusAddress, "u");
+        stabilityAddress = _stabilityAddress;
     }
 
     /**
@@ -259,13 +269,13 @@ contract GeniusAuctionHouse is ReentrancyGuard{
         if (auction.end != 0) {
             require(auction.end > block.timestamp, "j");
 
-            _geniusContract.handleAuctionOutBid(
+            _handleAuctionOutBid(
                 auction.highestBidder,
                 auction.highestBid
             );
 
             _geniusContract.burn(msg.sender, bid);
-            ICalendar(calendar).increaseBurnedSupply(bid);
+            ICalendar(calendarAddress).increaseBurnedSupply(bid);
 
             uint256 timeLeft = auction.end - block.timestamp;
             if (timeLeft < 5 minutes) {
@@ -284,7 +294,7 @@ contract GeniusAuctionHouse is ReentrancyGuard{
             auction.totalBids += 1;
             auction.end = block.timestamp + 1 days;
             _geniusContract.burn(msg.sender, auction.firstBid);
-            ICalendar(calendar).increaseBurnedSupply(auction.firstBid);
+            ICalendar(calendarAddress).increaseBurnedSupply(auction.firstBid);
             return;
         }
 
@@ -319,7 +329,7 @@ contract GeniusAuctionHouse is ReentrancyGuard{
         uint256 toAdvancedMiners = excess * PHI_NPOW_3 / PHI_PRECISION;
         uint256 toOa = excess - (excess * PHI_NPOW_1 / PHI_PRECISION) - toAdvancedMiners;
 
-        _geniusContract.handleMinerOwnershipTransfer(
+        _handleMinerOwnershipTransfer(
             owner,
             auction.minerIndex,
             auction.highestBidder,
@@ -479,4 +489,69 @@ contract GeniusAuctionHouse is ReentrancyGuard{
             }
         }
     }
+
+    /**
+     * @dev only callable by auction, mints bid amount of genius minus an outbid fee back to specified owner
+     * @param owner owner of the bid
+     * @param amount amount of original bid
+     */
+    function _handleAuctionOutBid(address owner, uint256 amount) internal {
+        uint256 realAmount = amount * 9999 / 10000;
+        _geniusContract.mint(owner, realAmount);
+        ICalendar(calendarAddress).decreaseBurnedSupply(realAmount);
+    }
+
+    /**
+     * @dev only callable by auction, handles miner transfer logic after auction is a success
+     * @param prevOwner previous owner address
+     * @param minerIndex index of the miner to transfer
+     * @param newOwner new owner address
+     * @param sellerAmount auction sale portion of the original owner
+     * @param oaAmount amount to mint to OA
+     */
+    function _handleMinerOwnershipTransfer(
+        address prevOwner,
+        uint256 minerIndex,
+        address newOwner,
+        uint256 sellerAmount,
+        uint256 oaAmount,
+        uint256 toAdvancedMiners
+    ) internal {
+        // For the Previous Owner: once transferred, this prior owner cannot
+        // transfer their Miner again--because it was already transferred and
+        // not within their control!!
+        _minersContract.setMinerStoreTransferred(prevOwner, minerIndex, true);
+
+        // For the New Owner: auctioned and transferred are both FALSE
+        IMiner.Miner memory miner = _minersContract.minerStore(prevOwner, minerIndex);
+        // push miner before transfer update to new user
+        miner.auctioned = false;
+        miner.nonTransferable = false;
+        _minersContract.addMiner(newOwner, miner);
+
+        // Handle the transfer of the collateral record (if one exists)
+        if (miner.debtIssueRate > 0) {
+            IStability(stabilityAddress).newMinerCollateralToken(
+                newOwner,
+                IStability(stabilityAddress).getMinerColAddress(prevOwner, minerIndex),
+                _minersContract.minerStoreLength(newOwner) - 1
+            );
+        }
+
+        if (oaAmount > 0) {
+            _geniusContract.mint(_geniusContract.oaBeneficiary(), oaAmount);
+        }
+
+        if (sellerAmount > 0) {
+            _geniusContract.mint(prevOwner, sellerAmount);
+        }
+
+        if (toAdvancedMiners > 0) {
+            ICalendar(calendarAddress).incDailyPenalties(toAdvancedMiners);
+        }
+
+        ICalendar(calendarAddress).decreaseBurnedSupply(sellerAmount + oaAmount);
+        emit OwnershipTransfer(prevOwner, newOwner);
+    }
+
 }
