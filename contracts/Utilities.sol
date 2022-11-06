@@ -146,6 +146,8 @@ interface IGeniusCalendar {
     function setHexodusContract(address _hexodus) external;
 
     function incDailyPenalties(uint256 _amount) external;
+
+    function newShareRate(Utilities.Miner memory miner, uint256 neemPayout) external view returns(uint256);
 }
 
 interface IMiners {

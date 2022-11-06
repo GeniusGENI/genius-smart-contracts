@@ -46,6 +46,8 @@ contract Calendar is ReentrancyGuard {
     uint256 internal constant GENIUS_RATIO =  115251152511525115251152;
     uint256 internal constant PHI_PRECISION = 1000000000000000000000000000;
     uint256 internal constant PHI_NPOW_3 = 236067977499789696409173668;
+    // PHI^PHI = 2.1784575679375991473725457028712458518070433016933
+    uint256 internal constant PHI_POW_PHI = 2178457567937599147372545702;
     uint256 internal constant SHARE_RATE_INT_SIZE = 80;
     uint256 internal constant MAX_SHARE_RATE = 2 ** SHARE_RATE_INT_SIZE - 1;
     // This will signal that we are in a special "BETA" mode.
@@ -93,6 +95,22 @@ contract Calendar is ReentrancyGuard {
     struct Genius1000DaySummaryStore {
         uint256 basicPayoutPerShare;
         uint256 advPayoutPerShare;
+    }
+    struct Miner {
+        uint256 principal; // in genitos (10^9)
+        uint256 promiseDays;
+        uint256 rewardShares;
+        uint256 startDay;
+        uint256 lemClaimDay;
+        uint256 penaltyDelta;
+        uint256 debtIssueRate;
+        //for Policy below, true == advanced, false (default) == basic
+        bool policy;
+        bool auctioned;
+        bool exodus;
+        //timestamp when miner been ended
+        uint256 ended;
+        bool nonTransferable;
     }
 
     event NewShareRate(uint256 currentGeniusDay, uint256 shareRate);
@@ -952,4 +970,39 @@ contract Calendar is ReentrancyGuard {
         );
         dailyPenalties += _amount;
     }
+
+    /**
+     * @dev INTERNAL, calculates new share rate based on eem payout
+     */
+    function newShareRate(Miner memory miner, uint256 neemPayout) external view returns(uint256) {
+        return (neemPayout * PHI_PRECISION +
+            _min(
+                neemPayout * PHI_POW_PHI,
+                (neemPayout *
+                    _min(
+                        4444 * PHI_PRECISION,
+                        _ceiling(
+                            miner.promiseDays *
+                                (PHI_PRECISION + PHI_NPOW_3),
+                            PHI_PRECISION
+                        ) - PHI_PRECISION
+                    )) /
+                    1456
+            ) +
+            neemPayout * _min(neemPayout * PHI_PRECISION, PHI * 10**17) / 10**18) /
+            miner.rewardShares /
+            PHI_PRECISION;
+    }
+
+    /**
+     * @dev round up or ceil a number with the precision specified.
+     * @param a number to be rounded up or ceiled
+     * @param m precision (10^x, where x >= 0) of ceiling the number
+     * @return ceiled value
+     */
+    function _ceiling(uint256 a, uint256 m) internal pure returns (uint256) {
+        //return ((a + m - 1) / m) * m;
+        return (a / m + (a % m == 0 ? 0 : 1)) * m;
+    }
+
 }
