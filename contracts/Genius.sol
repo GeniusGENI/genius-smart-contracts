@@ -970,4 +970,21 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
         calendar.decreaseBurnedSupply(oaReceivingAmount);
     }
 
+    /**
+     * @notice Claims ETH or ERC20 token balace existing in this contract to oaBeneficiary
+     * @dev oaBeneficiary or oaGrantor is allowed to call it
+     * @param tokenAddress ERC20 token address: ETH if it's address(0)
+     */
+    function claimToken(address tokenAddress) external{
+        require(msg.sender == oaBeneficiary || msg.sender == oaGrantor, "u");
+        if (tokenAddress == address(0)) {
+            uint256 amount = address(this).balance;
+            (bool success, ) = payable(oaBeneficiary).call{value: amount}("");
+            require(success, "F");
+        } else {
+            IERC20 tokenContract = IERC20(tokenAddress);
+            uint256 amount = tokenContract.balanceOf(address(this));
+            tokenContract.transfer(oaBeneficiary, amount);
+        }
+    }
 }
