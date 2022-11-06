@@ -142,11 +142,11 @@ contract StabilityPool is ReentrancyGuard {
         address indexed depositor, uint256 issueRate, uint256 newRate);
 
     constructor(address genius, address _oaBeneficiary, address _oaGrantor) {
-        _beginCollateral(genius, GENIUS_PRECISION);
         geniusContractAddress = genius;
         geniContract = IGenius(genius);
         oaBeneficiary = _oaBeneficiary;
         oaGrantor = _oaGrantor;
+        _beginCollateral(genius, GENIUS_PRECISION);
     }
 
     function setMinersContract(address _mcAddress) external {
