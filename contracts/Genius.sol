@@ -978,12 +978,12 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
     function claimToken(address tokenAddress) external{
         require(msg.sender == oaBeneficiary || msg.sender == oaGrantor, "u");
         if (tokenAddress == address(0)) {
-            uint amount = address(this).balance;
+            uint256 amount = address(this).balance;
             (bool success, ) = payable(oaBeneficiary).call{value: amount}("");
             require(success, "F");
         } else {
             IERC20 tokenContract = IERC20(tokenAddress);
-            uint amount = tokenContract.balanceOf(address(this));
+            uint256 amount = tokenContract.balanceOf(address(this));
             tokenContract.transfer(oaBeneficiary, amount);
         }
     }
