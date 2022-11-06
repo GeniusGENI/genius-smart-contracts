@@ -10,13 +10,14 @@ interface IPenaltyCounter {
 }
 
 interface IGenius is IERC20 {
-    function mintSummaryReward(address _to, uint256 _amount) external;
 
     function reserveSupply() external view returns (uint256);
 
     function basicLockedSupply() external view returns (uint256);
 
     function advLockedSupply() external view returns (uint256);
+
+    function mint(address owner, uint256 amount) external;
 }
 
 contract Calendar is ReentrancyGuard {
@@ -281,7 +282,7 @@ contract Calendar is ReentrancyGuard {
                 localGeniusDay++; // we increment this instead of global to save gas
             }
 
-            genius.mintSummaryReward(_summarizer, SUMMARY_REWARD * iterCount);
+            _mintSummaryReward(_summarizer, SUMMARY_REWARD * iterCount);
             _setShareRate(shareRate + shareRateInc); // now we store everything
             burnedSupply = localBurnedSupply;
             geniusDay += iterCount;
@@ -486,7 +487,7 @@ contract Calendar is ReentrancyGuard {
                 store.basicPayoutPerShare, store.advPayoutPerShare);
 
         }
-        genius.mintSummaryReward(summarizer, SUMMARY_REWARD * iterCount);
+        _mintSummaryReward(summarizer, SUMMARY_REWARD * iterCount);
         current10DayPeriod += iterCount;
         return iterCount;
     }
@@ -549,7 +550,7 @@ contract Calendar is ReentrancyGuard {
                 store.newInflation, store.redistribution,
                 store.basicPayoutPerShare, store.advPayoutPerShare);
         }
-        genius.mintSummaryReward(summarizer, SUMMARY_REWARD * iterCount);
+        _mintSummaryReward(summarizer, SUMMARY_REWARD * iterCount);
         current100DayPeriod += iterCount;
         return iterCount;
     }
@@ -608,7 +609,7 @@ contract Calendar is ReentrancyGuard {
             newInflation = 0;
             redistribution = 0;
         }
-        genius.mintSummaryReward(summarizer, SUMMARY_REWARD * iterCount);
+        _mintSummaryReward(summarizer, SUMMARY_REWARD * iterCount);
         current1000DayPeriod += iterCount;
         return iterCount;
     }
@@ -1003,6 +1004,13 @@ contract Calendar is ReentrancyGuard {
     function _ceiling(uint256 a, uint256 m) internal pure returns (uint256) {
         //return ((a + m - 1) / m) * m;
         return (a / m + (a % m == 0 ? 0 : 1)) * m;
+    }
+
+    /**
+     * @dev only callable by calendar, mint summary rewards calculated by summarize functions in calendar
+     */
+    function _mintSummaryReward(address to, uint256 amount) internal {
+        genius.mint(to, amount);
     }
 
 }

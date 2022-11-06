@@ -828,14 +828,6 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
     }
 
     /**
-     * @dev only callable by calendar, mint summary rewards calculated by summarize functions in calendar
-     */
-    function mintSummaryReward(address _to, uint256 _amount) external {
-        require(msg.sender == calendarAddress, "u");
-        _mint(_to, _amount);
-    }
-
-    /**
      * @dev only callable by penalty, advLockedSupply accounting
      */
     function decAdvLockedSupply(uint256 _amount) public {
