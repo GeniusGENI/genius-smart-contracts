@@ -29,8 +29,7 @@ interface ICalendar {
 }
 interface IGenius {
     function reserveSupply() external view returns (uint256);
-    function decBasicLockedSupply(uint256 _amount) external;
-    function decAdvLockedSupply(uint256 _amount) external;
+    function adjustLockedSupply(uint256 amount, bool inc, bool policy) external;
 }
 
 contract PenaltyCounter is ReentrancyGuard {

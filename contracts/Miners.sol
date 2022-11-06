@@ -27,8 +27,7 @@ interface ICalendar {
 interface IGenius {
     function burn(address owner, uint256 amount) external;
     function getCurrentGeniusDay() external view returns (uint256);
-    function incBasicLockedSupply(uint256 amount) external;
-    function incAdvLockedSupply(uint256 amount) external;
+    function adjustLockedSupply(uint256 amount, bool inc, bool policy) external;
     function incOaMintableBalance(uint256 bonusLostForever) external;
     function balanceOf(address owner) external view returns (uint256);
     function permit(address owner, address spender, uint256 value, uint256 deadline, uint8 v, bytes32 r, bytes32 s) external;
@@ -301,11 +300,10 @@ contract Miners is ReentrancyGuard {
 
         if (_miningPolicy) {
             calendarContract.incAdvSharesNext(rewardShares);
-            geniContract.incAdvLockedSupply(_geniPrincipal);
         } else {
             calendarContract.incBasicSharesNext(rewardShares);
-            geniContract.incBasicLockedSupply(_geniPrincipal);
         }
+        geniContract.adjustLockedSupply(_geniPrincipal, true, _miningPolicy);
         penaltyContract.incMinerPopulation(_geniPrincipal);
         geniContract.burn(msg.sender, _geniPrincipal);
         emit NewGeniusMiner(msg.sender, miner);
@@ -352,7 +350,7 @@ contract Miners is ReentrancyGuard {
 
         _minerStore[msg.sender].push(miner);
         calendarContract.incAdvSharesNext(rewardShares);
-        geniContract.incAdvLockedSupply(geniusTotal);
+        geniContract.adjustLockedSupply(geniusTotal, true, true);
         penaltyContract.incMinerPopulation(geniusTotal);
 
         legacyGeni.transferFrom(msg.sender, address(0), _legacyGeni);
@@ -408,7 +406,7 @@ contract Miners is ReentrancyGuard {
         stabilityPoolContract.newMinerCollateralToken(owner, collateralToken, _minerStore[owner].length);
         _minerStore[owner].push(miner);
         calendarContract.incAdvSharesNext(rewardShares);
-        geniContract.incAdvLockedSupply(principal);
+        geniContract.adjustLockedSupply(principal, true, true);
         penaltyContract.incMinerPopulation(principal);
 
         emit MintDebtMiner(owner, miner);
@@ -469,7 +467,7 @@ contract Miners is ReentrancyGuard {
 
         _minerStore[msg.sender].push(miner);
         calendarContract.incAdvSharesNext(rewardShares);
-        geniContract.incAdvLockedSupply(_geniPrincipal);
+        geniContract.adjustLockedSupply(_geniPrincipal, true, true);
         penaltyContract.incMinerPopulation(_geniPrincipal);
 
         if(_geniPrincipal < hexodusReserve) {

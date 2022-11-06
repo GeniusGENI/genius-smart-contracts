@@ -910,35 +910,27 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
     }
 
     /**
-     * @dev only callable by penalty, advLockedSupply accounting
+     * @dev only callable by penalty for decreasing amount, by miners for incresing
+     * @param amount amount to be adjusted
+     * @param inc if true, increasing else decreasing
+     * @param policy if true, advanced else basic
      */
-    function decAdvLockedSupply(uint256 _amount) public {
-        require(msg.sender == penaltyAddress, "u");
-        advLockedSupply -= _amount;
-    }
-
-    /**
-     * @dev only callable by penalty, basicLockedSupply accounting
-     */
-    function decBasicLockedSupply(uint256 _amount) public {
-        require(msg.sender == penaltyAddress, "u");
-        basicLockedSupply -= _amount;
-    }
-
-    /**
-     * @dev only callable by penalty, advLockedSupply accounting
-     */
-    function incAdvLockedSupply(uint256 _amount) public {
-        require(msg.sender == minersAddress, "u");
-        advLockedSupply += _amount;
-    }
-
-    /**
-     * @dev only callable by penalty, basicLockedSupply accounting
-     */
-    function incBasicLockedSupply(uint256 _amount) public {
-        require(msg.sender == minersAddress, "u");
-        basicLockedSupply += _amount;
+    function adjustLockedSupply(uint256 amount, bool inc, bool policy) external {
+        if (inc) {
+            require(msg.sender == minersAddress, "u");
+            if (policy) {
+                advLockedSupply += amount;
+            } else {
+                advLockedSupply += amount;
+            }
+        } else {
+            require(msg.sender == penaltyAddress, "u");
+            if (policy) {
+                advLockedSupply -= amount;
+            } else {
+                advLockedSupply -= amount;
+            }
+        }
     }
 
     function _redistribution(Miner memory miner, uint256 rewards,
