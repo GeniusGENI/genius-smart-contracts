@@ -111,10 +111,9 @@ contract Hexodus is ReentrancyGuard {
         });
 
         _hexodusRequests.push(request);
-        uint256 hId = _hexodusRequests.length - 1;
-        hasHexodus[msg.sender][hId] = true;
-        hexodusRequestIdStore[msg.sender].push(hId);
-        requestOwner[hId] = msg.sender;
+        hasHexodus[msg.sender][stakeId] = true;
+        hexodusRequestIdStore[msg.sender].push(stakeId);
+        requestOwner[stakeId] = msg.sender;
 
         geniusContract.burn(msg.sender, REGISTRATION_BASE_FEE);
         calendarContract.increaseBurnedSupply(REGISTRATION_BASE_FEE);
