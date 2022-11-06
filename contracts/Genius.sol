@@ -141,14 +141,16 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
         uint256 toAdvancedMiners
     ) external {
         require(msg.sender == auctionAddress, "u");
-        // For the Previous Owner: set transferred to true.
+        // For the Previous Owner: once transferred, this prior owner cannot
+        // transfer their Miner again--because it was already transferred and
+        // not within their control!!
         minersContract.setMinerStoreTransferred(prevOwner, minerIndex, true);
 
         // For the New Owner: auctioned and transferred are both FALSE
         Miner memory miner = minersContract.minerStore(prevOwner, minerIndex);
         // push miner before transfer update to new user
         miner.auctioned = false;
-        miner.transferred = false;
+        miner.nonTransferable = false;
         minersContract.addMiner(newOwner, miner);
 
         // Handle the transfer of the collateral record (if one exists)
@@ -269,7 +271,7 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
         require(servedDays > 0, "D");
         require(!miner.auctioned, "A");
         require(!miner.exodus, "x");
-        require(!miner.ended && !miner.transferred, "f");
+        require(miner.ended == 0, "f");
 
         // NOTE: if miner.debtIssueRate > 0, then miner.policy will always be TRUE.
         if (miner.debtIssueRate > 0) {
@@ -317,7 +319,7 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
                 );
             }
         }
-        minersContract.setMinerEnded(owner, minerIndex, true);
+        minersContract.setMinerEnded(owner, minerIndex, block.timestamp);
         penaltyContract.decMinerPopulation(miner.principal);
     }
 
@@ -664,7 +666,7 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
          */
         // Require: Miner Ended is False
         Miner memory miner = minersContract.minerStore(owner, minerId);
-        require(!miner.ended, "f");
+        require(miner.ended == 0, "f");
 
         // Require: Miner LEM Claim Day == 0
         require(miner.lemClaimDay == 0, "L");
@@ -770,10 +772,10 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
         uint256 forcedShutdownDay = miner.policy ? firstLateDay + 268 : firstLateDay + 433;
         // Require: Current Genius Day >= Forced Shutdown Day
         require(_currentGeniusDay() >= forcedShutdownDay, "e");
-        // Require: miner.ended = False
-        require(!miner.ended, "f");
-        // Set Miner "ended" to True.
-        minersContract.setMinerEnded(owner, minerId, true);
+        // Require: miner.ended = 0 (no time set)
+        require(miner.ended == 0 && !miner.auctioned, "f");
+        // Set Miner "ended" to the current time
+        minersContract.setMinerEnded(owner, minerId, block.timestamp);
         penaltyContract.decMinerPopulation(miner.principal);
         uint256 lemClaimed = penaltyContract.calcLemClaimed(miner);
 
@@ -968,4 +970,21 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
         calendar.decreaseBurnedSupply(oaReceivingAmount);
     }
 
+    /**
+     * @notice Claims ETH or ERC20 token balace existing in this contract to oaBeneficiary
+     * @dev oaBeneficiary or oaGrantor is allowed to call it
+     * @param tokenAddress ERC20 token address: ETH if it's address(0)
+     */
+    function claimToken(address tokenAddress) external{
+        require(msg.sender == oaBeneficiary || msg.sender == oaGrantor, "u");
+        if (tokenAddress == address(0)) {
+            uint256 amount = address(this).balance;
+            (bool success, ) = payable(oaBeneficiary).call{value: amount}("");
+            require(success, "F");
+        } else {
+            IERC20 tokenContract = IERC20(tokenAddress);
+            uint256 amount = tokenContract.balanceOf(address(this));
+            tokenContract.transfer(oaBeneficiary, amount);
+        }
+    }
 }

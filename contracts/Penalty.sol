@@ -17,10 +17,9 @@ interface IMiner {
         bool policy;
         bool auctioned;
         bool exodus;
-        //has the miner been ended?
-        bool ended;
-        // has this miner been transferred to another user?
-        bool transferred;
+        //timestamp when miner been ended
+        uint256 ended;
+        bool nonTransferable;
     }
 }
 

@@ -26,13 +26,14 @@ contract Hexodus is ReentrancyGuard {
     int256 internal constant STATUS_NEW = -1;
 
     struct HexodusRequest {
-        // NOTE add Id element if it need to be managed later
         uint256 requestDate;
         int256 status;
         uint256 stakeId;
         uint256 stakedHearts;
         uint256 payout;
         uint256 totalHexNuked;
+        address requestor;
+        bytes32 txId;
     }
 
     event HexodusRequestRegistered (address requestor, uint256 stakeId,
@@ -68,14 +69,18 @@ contract Hexodus is ReentrancyGuard {
         calendarContract = ICalendar(_calendarAddress);
     }
 
-    /** Define modifiers */
+    /**
+     * @dev modifier - requires that the msg.sender is the oaGrantor
+     */
     modifier onlyOaGrantor() {
         require(msg.sender == geniusContract.oaGrantor(), "u");
         _;
     }
 
     /**
-     * 
+     * @dev modifier - requires that the requestor has an existing HexodusRequest
+     * @param requestor - initiator of request
+     * @param requestIndex - index of HexodusRequest
      */
     modifier checkHexodus(address requestor, uint256 requestIndex) {
         require(hasHexodus[requestor][requestIndex], "X");
@@ -83,9 +88,13 @@ contract Hexodus is ReentrancyGuard {
     }
 
     /**
-     * 
+     * @dev registers a HexodusRequest
+     * @param stakeId - the Hex contract stake identifier
+     * @param stakedHearts - amount of Hex staked
+     * @param payout - endStake Hex payout
+     * @param txId - transaction id
      */
-    function register(uint256 stakeId, uint256 stakedHearts, uint256 payout)
+    function register(uint256 stakeId, uint256 stakedHearts, uint256 payout, bytes32 txId)
         external nonReentrant {
         require(minersContract.hexodusReserve() > 0, "0");
         require(msg.sender != geniusContract.oaGrantor(), "u");
@@ -96,14 +105,15 @@ contract Hexodus is ReentrancyGuard {
             stakeId: stakeId,
             stakedHearts: stakedHearts,
             payout: payout,
-            totalHexNuked: stakedHearts - payout
+            totalHexNuked: stakedHearts - payout,
+            requestor: msg.sender,
+            txId: txId
         });
 
         _hexodusRequests.push(request);
-        uint256 hId = _hexodusRequests.length - 1;
-        hasHexodus[msg.sender][hId] = true;
-        hexodusRequestIdStore[msg.sender].push(hId);
-        requestOwner[hId] = msg.sender;
+        hasHexodus[msg.sender][stakeId] = true;
+        hexodusRequestIdStore[msg.sender].push(stakeId);
+        requestOwner[stakeId] = msg.sender;
 
         geniusContract.burn(msg.sender, REGISTRATION_BASE_FEE);
         calendarContract.increaseBurnedSupply(REGISTRATION_BASE_FEE);
@@ -111,7 +121,9 @@ contract Hexodus is ReentrancyGuard {
     }
 
     /**
-     * 
+     * @dev Denies a HexodusRequest
+     * @param requestor - initiator of request
+     * @param requestIndex - index of HexodusRequest
      */
     function deny(address requestor, uint256 requestIndex) external
         onlyOaGrantor checkHexodus(requestor, requestIndex) {
@@ -120,7 +132,9 @@ contract Hexodus is ReentrancyGuard {
     }
 
     /**
-     * 
+     * @dev Grants a HexodusRequest
+     * @param requestor - initiator of request
+     * @param requestIndex - index of HexodusRequest
      */
     function grant(address requestor, uint256 requestIndex) external
         onlyOaGrantor checkHexodus(requestor, requestIndex) {
@@ -130,14 +144,16 @@ contract Hexodus is ReentrancyGuard {
     }
 
     /**
-     * 
+     * @dev Returns length of HexodusRequests Array
      */
     function length() external view returns (uint256) {
         return _hexodusRequests.length;
     }
 
     /**
-     * 
+     * @dev Checks if a HexodusRequest exists and returns a single request based on index
+     * @param requestor - initiator of request
+     * @param requestIndex - index of HexodusRequest
      */
     function getRequest(address requestor, uint256 requestIndex)
         external checkHexodus(requestor, requestIndex) view
@@ -147,14 +163,15 @@ contract Hexodus is ReentrancyGuard {
     }
 
     /**
-     * 
+     * @dev Returns all HexodusRequests
      */
     function getRequests() external view returns(HexodusRequest[] memory) {
         return _hexodusRequests;
     }
 
     /**
-     * 
+     * @dev Returns all requests for a given requestor
+     * @param requestor - initiator of request
      */
     function getOwnerRequests(address requestor) external view returns(HexodusRequest[] memory) {
         uint256[] memory ids = hexodusRequestIdStore[requestor];
@@ -166,7 +183,9 @@ contract Hexodus is ReentrancyGuard {
     }
 
     /**
-     * 
+     * @dev Returns a range of requests specified by offset and number of records
+     * @param offset - starting index
+     * @param numRecords - number of records to return
      */
     function getRequestsByOffset(uint256 offset, uint256 numRecords) external view
         returns (HexodusRequest[] memory) {
@@ -181,7 +200,10 @@ contract Hexodus is ReentrancyGuard {
     }
 
     /**
-     * 
+     * @dev Emits the HexodusRequestMinted event upon successful minting from the Miners contract
+     * @param requestor - initiator of request
+     * @param requestIndex - index of HexodusRequest
+     * @param amount - principal minted
      */
     function setRequestMinted(address requestor, uint256 requestIndex, uint256 amount) external
         checkHexodus(requestor, requestIndex) {

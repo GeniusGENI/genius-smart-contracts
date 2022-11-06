@@ -42,10 +42,9 @@ interface IMiner {
         bool policy;
         bool auctioned;
         bool exodus;
-        //has the miner been ended?
-        bool ended;
-        // has this miner been transferred to another user?
-        bool transferred;
+        //timestamp when miner been ended
+        uint256 ended;
+        bool nonTransferable;
     }
 }
 
@@ -171,11 +170,12 @@ contract GeniusAuctionHouse is ReentrancyGuard{
         );
         uint256 currentDay = _geniusContract.getCurrentGeniusDay();
         /**
-         * miner must be active
+         * miner must be active (ended=0 and current day < start+promised)
          * miner must not already be in auction
          * miner must not end today
          */
-        require(!miner.transferred, "g");
+        // nonTransferable == false ?
+        require(!miner.nonTransferable, "g");
         require(
             miner.startDay + miner.promiseDays > currentDay,
             "h"
@@ -311,7 +311,6 @@ contract GeniusAuctionHouse is ReentrancyGuard{
             owner,
             auction.minerIndex
         );
-        require(miner.auctioned, "K");
 
         uint256 rtd = auction.highestBid - auction.firstBid;
 

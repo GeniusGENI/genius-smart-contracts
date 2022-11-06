@@ -923,18 +923,17 @@ contract Calendar is ReentrancyGuard {
             }
         }
 
-        uint256 dayAdvPayout;
-        
         if (summary.advShares == 0) {
-            dayAdvPayout = 0;
+            return 0;
         } else {
+            uint256 dayAdvPayout;
             dayAdvPayout =
                 summary.newInflation +
                 summary.redistribution - 
                 dailyIncentive -
                 dayBasicPayout;
+            return (dayAdvPayout * SHARE_PRECISION) / summary.advShares;
         }
-        return (dayAdvPayout * SHARE_PRECISION) / summary.advShares;
     }
 
     /**

@@ -156,7 +156,7 @@ interface IMiners {
     function getMiners(address owner) external view returns(Utilities.Miner[] memory miners);
     function setMinerStoreAuctioned(address owner, uint256 minerIndex, bool auctioned) external;
     function setMinerStoreTransferred(address owner, uint256 minerIndex, bool transferred) external;
-    function setMinerEnded(address owner, uint256 minerIndex, bool ended) external;
+    function setMinerEnded(address owner, uint256 minerIndex, uint256 ended) external;
     function setMinerStoreExodus(address owner, uint256 minerIndex, bool exodus) external;
     function setMinerStoreLemClaimDay(address owner, uint256 minerIndex, uint256 lemClaimDay) external;
     function addMiner(address newOwner, Utilities.Miner calldata miner) external;
@@ -279,10 +279,9 @@ contract Utilities {
         bool policy;
         bool auctioned;
         bool exodus;
-        //has the miner been ended?
-        bool ended;
-        // has this miner been transferred to another user?
-        bool transferred;
+        //timestamp when miner been ended
+        uint256 ended;
+        bool nonTransferable;
     }
 
     struct PenaltyData {

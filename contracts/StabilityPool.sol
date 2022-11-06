@@ -5,6 +5,8 @@ pragma solidity 0.8.4;
 import "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
 import "@openzeppelin/contracts/security/ReentrancyGuard.sol";
+import "@openzeppelin/contracts/token/ERC20/extensions/draft-IERC20Permit.sol";
+
 
 interface IGenius {
     function reserveSupply() external returns (uint256);
@@ -30,17 +32,17 @@ interface IMiners {
         bool policy;
         bool auctioned;
         bool exodus;
-        //has the miner been ended?
-        bool ended;
-        // has this miner been transferred to another user?
-        bool transferred;
+        //timestamp when miner been ended
+        uint256 ended;
+        bool nonTransferable;
     }
 
     function mintDebtMiner(address owner,
         uint256 principal,
         uint256 promiseDays,
         uint256 issueRate,
-        address collateralToken
+        address collateralToken,
+        bool _nonTransferable
     ) external;
 }
 
@@ -146,6 +148,7 @@ contract StabilityPool is ReentrancyGuard {
         geniContract = IGenius(genius);
         oaBeneficiary = _oaBeneficiary;
         oaGrantor = _oaGrantor;
+        _beginCollateral(genius, GENIUS_PRECISION);
     }
 
     function setMinersContract(address _mcAddress) external {
@@ -171,14 +174,14 @@ contract StabilityPool is ReentrancyGuard {
     }
 
     function endCollateral(address collateralToken) external {
-        require(msg.sender == oaGrantor, "u");
+        require(msg.sender == oaGrantor && collateralToken != geniusContractAddress, "u");
         require(activeCollaterals[collateralToken], "8");
 
         activeCollaterals[collateralToken] = false;
     }
 
     function resumeCollateral(address collateralToken) external {
-        require(msg.sender == oaGrantor, "u");
+        require(msg.sender == oaGrantor && collateralToken != geniusContractAddress, "u");
         require(existingCollaterals[collateralToken] && !activeCollaterals[collateralToken], "9");
 
         activeCollaterals[collateralToken] = true;
@@ -194,6 +197,19 @@ contract StabilityPool is ReentrancyGuard {
         address collateralToken,
         uint256 initRate
     ) external {
+        _beginCollateral(collateralToken, initRate);
+    }
+
+    /**
+     * @notice begin a new collateral mapping
+     * @dev internal function to begin a new callateral
+     * @param collateralToken address of the collateral token to add to the mapping
+     * @param initRate the initial rate at which genitos will be issued per unit of collateral token
+     */
+    function _beginCollateral(
+        address collateralToken,
+        uint256 initRate
+    ) internal {
         require(msg.sender == oaGrantor, "u");
         require(!existingCollaterals[collateralToken], "$");
 
@@ -222,7 +238,12 @@ contract StabilityPool is ReentrancyGuard {
      * @param collateralToken the token to calculate the issue rate for
      */
     function _issueRate(address collateralToken) internal view returns (uint256 val) {
-        if(!activeCollaterals[collateralToken]) {
+        // if the collateral is GENI itself, return "1 GENI"
+        if (collateralToken == geniusContractAddress) {
+            return GENIUS_PRECISION;
+        }
+
+        if (!activeCollaterals[collateralToken]) {
             return collateral[collateralToken].latestIssueBidRate;
         }
 
@@ -254,12 +275,18 @@ contract StabilityPool is ReentrancyGuard {
      * @param collateralToken the collateral token to calculate the rate for
      */
     function _settlementRate(address collateralToken) internal view returns (uint256) {
+        // if the collateral is GENI itself, return "1 GENI"
+        if (collateralToken == geniusContractAddress) {
+            return GENIUS_PRECISION;
+        }
+
         Collateral memory col = collateral[collateralToken];
 
         if (col.issuedGenitos > col.settledGenitos) {
             return IERC20(collateralToken).balanceOf(address(this)) *
                 GENIUS_PRECISION / (col.issuedGenitos - col.settledGenitos);
         }
+        return 0;
     }
 
     /**
@@ -267,12 +294,53 @@ contract StabilityPool is ReentrancyGuard {
      * @param collateralToken the collateral to calculate the debt for
      * @param collateralAmount the amount of the collateral to issue debt for
      * @param promiseDays the amount of promise days for the new miner
+     * @param _nonTransferable flag for transferred status
      */
     function issueGeniusDebt(
         address collateralToken,
         uint256 collateralAmount,
-        uint256 promiseDays
+        uint256 promiseDays,
+        bool _nonTransferable
     ) external nonReentrant {
+        _issueGeniusDebt(collateralToken, collateralAmount, promiseDays, _nonTransferable);
+    }
+
+    /**
+     * @dev   permit token approval and settle genius debt for the specified collateral
+     * @param collateralToken the collateral to calculate the debt for
+     * @param collateralAmount the amount of the collateral to issue debt for
+     * @param promiseDays the amount of promise days for the new miner
+     * @param _nonTransferable flag for transferred status
+     * @param v signature value
+     * @param r signature value
+     * @param s signature value
+     */
+    function issueGeniusDebtWithPermit(
+        address collateralToken,
+        uint256 collateralAmount,
+        uint256 promiseDays,
+        bool _nonTransferable,
+        uint8 v,
+        bytes32 r,
+        bytes32 s
+    ) external nonReentrant {
+        IERC20Permit(collateralToken).permit(msg.sender, address(this), collateralAmount, deadline, v, r, s);
+        _issueGeniusDebt(collateralToken, collateralAmount, promiseDays, _nonTransferable);
+    }
+
+    /**
+     * @dev calculate and issue genius debt to a new debt miner
+     * @param collateralToken the collateral to calculate the debt for
+     * @param collateralAmount the amount of the collateral to issue debt for
+     * @param promiseDays the amount of promise days for the new miner
+     * @param _nonTransferable flag for transferred status
+     */
+    function _issueGeniusDebt(
+        address collateralToken,
+        uint256 collateralAmount,
+        uint256 promiseDays,
+        bool _nonTransferable
+    ) internal {
         uint256 rSupply = geniContract.reserveSupply();
         uint256 localMaxSystemDebt = _maxSystemDebt(rSupply);
 
@@ -296,8 +364,6 @@ contract StabilityPool is ReentrancyGuard {
         }
 
         // be sure the new issued is not greater than the max.
-        // TODO: ALERT!!! we might "stack too deep" here!!  make sure this
-        // doesn't happen.
         if (totalIssuedGenitos + newIssuedGenitos > MAX_GENITO_PRINCIPAL) {
             newIssuedGenitos = MAX_GENITO_PRINCIPAL - totalIssuedGenitos;
         }
@@ -323,8 +389,8 @@ contract StabilityPool is ReentrancyGuard {
         col.issuedGenitos += newIssuedGenitos;
         col.lastIssuance = block.timestamp;
 
-        minersContract.mintDebtMiner(msg.sender, newIssuedGenitos, promiseDays, rate, collateralToken);
-        IERC20(collateralToken).safeTransferFrom(msg.sender, address(this), collateralAmount);
+        minersContract.mintDebtMiner(msg.sender, newIssuedGenitos, promiseDays, rate, collateralToken, _nonTransferable);
+        IERC20(collateralToken).transferFrom(msg.sender, address(this), collateralAmount);
 
         emit DebtIssued(collateralToken, collateralAmount,
             msg.sender, rate, col.latestIssueBidRate);
@@ -405,7 +471,9 @@ contract StabilityPool is ReentrancyGuard {
 
         uint256 colUnlocked = minerSettlementAmount * _settlementRate(colToken) / GENIUS_PRECISION;
 
-        // Settlement Fee = Settlement Fee Days < 360 ? φ^1.275 / 100 : φ^1.275 * FLOOR(Settlement Fee Days / 180, 1) / 100
+        // Settlement Fee =
+        // Settlement Fee Days < 360 ? φ^1.275 / 100
+        // ELSE: φ^1.275 * FLOOR(Settlement Fee Days / 180, 1) / 100
         uint256 settleFee = settleFeeDays < 360 ? PHI_POW_1_275 / 100 : PHI_POW_1_275 * (settleFeeDays / 180) / 100;
 
         uint256 remainsInPool = colUnlocked * settleFee / PHI_PRECISION;
@@ -427,6 +495,11 @@ contract StabilityPool is ReentrancyGuard {
         }
 
         IERC20(colToken).safeTransfer(beneficiary, colTransferAmount);
+        if (colToken == geniusContractAddress) {
+            uint256 bal = IERC20(colToken).balanceOf(address(this));
+            remainsInPool = remainsInPool > bal ? bal : remainsInPool;
+            IERC20(colToken).safeTransfer(oaBeneficiary, remainsInPool);
+        }
 
         emit DebtSettled(colToken, colTransferAmount, beneficiary, minerSettlementAmount);
         return minerSettlementAmount;
@@ -449,7 +522,7 @@ contract StabilityPool is ReentrancyGuard {
      */
     function _genitosRequiredToClear(address colToken, uint256 minerPrincipal) 
         internal view returns (uint256 minerSettlementAmount) 
-    { 
+    {
         Collateral storage col = collateral[colToken];
         if(col.issuedGenitos == col.clearedGenitos) {
             return 0;
@@ -489,16 +562,17 @@ contract StabilityPool is ReentrancyGuard {
         minerSettlementAmount = _genitosRequiredToClear(colToken, maxSettlementGenitos);
 
         uint256 settleRate = miner.debtIssueRate >= _settlementRate(colToken) ? _settlementRate(colToken) : miner.debtIssueRate;
-
-        // Collateral Unlocked = Miner Settlement Amount * Settlement Rate
+        // NOTE if settlementRate is 0, following variables such as colUnlocked and remainsInPool will be 0
+        // So here is a chance to save gas fee by checking the settlementRate.
+        // If the probability for settlement fee to be zero is very rare, we don't need to take care of the gas fee
+        
         uint256 colUnlocked = minerSettlementAmount * settleRate;
 
         // Clearance Fee Days = Current Genius Day - miner.startDay
         uint256 clearanceFeeDays = currentGeniusDay - miner.startDay;
 
         /**
-            Clearance Fee = Clearance Fee Days < 360 ? φ^1.275 / 100 : φ^1.275 * FLOOR(Settlement Fee Days / 180, 1) / 100
-            TODO: verify math
+         *  Clearance Fee = Clearance Fee Days < 360 ? φ^1.275 / 100 : φ^1.275 * FLOOR(Settlement Fee Days / 180, 1) / 100
          */
         uint256 clearanceFee = clearanceFeeDays < 360 ? PHI_POW_1_275 / 100 : PHI_POW_1_275 * (clearanceFeeDays / 180) / 100;
 
