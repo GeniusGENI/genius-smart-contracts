@@ -33,6 +33,7 @@ contract Hexodus is ReentrancyGuard {
         uint256 payout;
         uint256 totalHexNuked;
         address requestor;
+        bytes32 txId;
     }
 
     event HexodusRequestRegistered (address requestor, uint256 stakeId,
@@ -91,8 +92,9 @@ contract Hexodus is ReentrancyGuard {
      * @param stakeId - the Hex contract stake identifier
      * @param stakedHearts - amount of Hex staked
      * @param payout - endStake Hex payout
+     * @param txId - transaction id
      */
-    function register(uint256 stakeId, uint256 stakedHearts, uint256 payout)
+    function register(uint256 stakeId, uint256 stakedHearts, uint256 payout, bytes32 txId)
         external nonReentrant {
         require(minersContract.hexodusReserve() > 0, "0");
         require(msg.sender != geniusContract.oaGrantor(), "u");
@@ -104,7 +106,8 @@ contract Hexodus is ReentrancyGuard {
             stakedHearts: stakedHearts,
             payout: payout,
             totalHexNuked: stakedHearts - payout,
-            requestor: msg.sender
+            requestor: msg.sender,
+            txId: txId
         });
 
         _hexodusRequests.push(request);
