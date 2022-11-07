@@ -50,8 +50,11 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
      */
     function setAuctionContract(address _auction) external {
         require(msg.sender == oaGrantor && auctionAddress == address(0), "u");
+        require(stabilityPoolAddress != address(0), "2");
         auctionAddress = _auction;
         auctionHouse = IGeniusAuction(_auction);
+        stabilityPoolContract.setAuctionContract(_auction);
+        
     }
 
     /**
@@ -60,7 +63,8 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
     function setStabilityPoolAddress(address _stabilityPool) external {
         require(msg.sender == oaGrantor && stabilityPoolAddress == address(0), "u");
         stabilityPoolAddress = _stabilityPool;
-        stabilityPoolContract = IStabilityPool(stabilityPoolAddress);
+        stabilityPoolContract = IStabilityPool(_stabilityPool);
+        auctionHouse.setStabilityContract(_stabilityPool);
     }
 
     /**
@@ -106,71 +110,6 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
         hexodusAddress = _hexodus;
         minersContract.setHexodusContract(_hexodus);
         calendar.setHexodusContract(_hexodus);
-    }
-
-    /**
-     * @dev only callable by auction, mints bid amount of genius minus an outbid fee back to specified owner
-     * @param owner owner of the bid
-     * @param amount amount of original bid
-     */
-    function handleAuctionOutBid(address owner, uint256 amount) external {
-        require(msg.sender == auctionAddress, "u");
-        _mint(owner, amount * 9999 / 10000);
-        calendar.decreaseBurnedSupply(amount * 9999 / 10000);
-    }
-
-    /**
-     * @dev only callable by auction, handles miner transfer logic after auction is a success
-     * @param prevOwner previous owner address
-     * @param minerIndex index of the miner to transfer
-     * @param newOwner new owner address
-     * @param sellerAmount auction sale portion of the original owner
-     * @param oaAmount amount to mint to OA
-     */
-    function handleMinerOwnershipTransfer(
-        address prevOwner,
-        uint256 minerIndex,
-        address newOwner,
-        uint256 sellerAmount,
-        uint256 oaAmount,
-        uint256 toAdvancedMiners
-    ) external {
-        require(msg.sender == auctionAddress, "u");
-        // For the Previous Owner: once transferred, this prior owner cannot
-        // transfer their Miner again--because it was already transferred and
-        // not within their control!!
-        minersContract.setMinerStoreTransferred(prevOwner, minerIndex, true);
-
-        // For the New Owner: auctioned and transferred are both FALSE
-        Miner memory miner = minersContract.minerStore(prevOwner, minerIndex);
-        // push miner before transfer update to new user
-        miner.auctioned = false;
-        miner.nonTransferable = false;
-        minersContract.addMiner(newOwner, miner);
-
-        // Handle the transfer of the collateral record (if one exists)
-        if (miner.debtIssueRate > 0) {
-            stabilityPoolContract.newMinerCollateralToken(
-                newOwner,
-                stabilityPoolContract.getMinerColAddress(prevOwner, minerIndex),
-                minersContract.minerStoreLength(newOwner) - 1
-            );
-        }
-
-        if (oaAmount > 0) {
-            _mint(oaBeneficiary, oaAmount);
-        }
-
-        if (sellerAmount > 0) {
-            _mint(prevOwner, sellerAmount);
-        }
-
-        if (toAdvancedMiners > 0) {
-            calendar.incDailyPenalties(toAdvancedMiners);
-        }
-
-        calendar.decreaseBurnedSupply(sellerAmount + oaAmount);
-        emit OwnershipTransfer(prevOwner, newOwner);
     }
 
     /**
@@ -239,6 +178,21 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
         return
             !claimed[destination] &&
             MerkleProof.verify(merkleProof, MERKLE_ROOT, node);
+    }
+
+    /**
+     * @dev only callable by our contracts, auction or miners, mint genius 
+     */
+    function mint(address owner, uint256 amount) external {
+        require(
+            // msg.sender == stabilityPoolAddress ||
+            // msg.sender == auctionAddress ||
+            // msg.sender == minersAddress ||
+            // msg.sender == hexodusAddress,
+            msg.sender == auctionAddress,
+            "u"
+        );
+        _mint(owner, amount);
     }
 
     /**
@@ -965,4 +919,21 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
         calendar.decreaseBurnedSupply(oaReceivingAmount);
     }
 
+    /**
+     * @notice Claims ETH or ERC20 token balace existing in this contract to oaBeneficiary
+     * @dev oaBeneficiary or oaGrantor is allowed to call it
+     * @param tokenAddress ERC20 token address: ETH if it's address(0)
+     */
+    function claimToken(address tokenAddress) external{
+        require(msg.sender == oaBeneficiary || msg.sender == oaGrantor, "u");
+        if (tokenAddress == address(0)) {
+            uint256 amount = address(this).balance;
+            (bool success, ) = payable(oaBeneficiary).call{value: amount}("");
+            require(success, "F");
+        } else {
+            IERC20 tokenContract = IERC20(tokenAddress);
+            uint256 amount = tokenContract.balanceOf(address(this));
+            tokenContract.transfer(oaBeneficiary, amount);
+        }
+    }
 }

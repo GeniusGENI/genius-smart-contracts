@@ -27,12 +27,14 @@ contract Hexodus is ReentrancyGuard {
 
     struct HexodusRequest {
         uint256 requestDate;
+        uint256 requestId;
         int256 status;
         uint256 stakeId;
         uint256 stakedHearts;
         uint256 payout;
         uint256 totalHexNuked;
         address requestor;
+        bytes32 txId;
     }
 
     event HexodusRequestRegistered (address requestor, uint256 stakeId,
@@ -91,27 +93,31 @@ contract Hexodus is ReentrancyGuard {
      * @param stakeId - the Hex contract stake identifier
      * @param stakedHearts - amount of Hex staked
      * @param payout - endStake Hex payout
+     * @param txId - transaction id
      */
-    function register(uint256 stakeId, uint256 stakedHearts, uint256 payout)
+    function register(uint256 stakeId, uint256 stakedHearts, uint256 payout, bytes32 txId)
         external nonReentrant {
         require(minersContract.hexodusReserve() > 0, "0");
         require(msg.sender != geniusContract.oaGrantor(), "u");
 
+        uint256 requestId = _hexodusRequests.length;
+
         HexodusRequest memory request = HexodusRequest({
             requestDate: block.timestamp,
+            requestId: requestId,
             status: STATUS_NEW,
             stakeId: stakeId,
             stakedHearts: stakedHearts,
             payout: payout,
             totalHexNuked: stakedHearts - payout,
-            requestor: msg.sender
+            requestor: msg.sender,
+            txId: txId
         });
 
         _hexodusRequests.push(request);
-        uint256 hId = _hexodusRequests.length - 1;
-        hasHexodus[msg.sender][hId] = true;
-        hexodusRequestIdStore[msg.sender].push(hId);
-        requestOwner[hId] = msg.sender;
+        hasHexodus[msg.sender][requestId] = true;
+        hexodusRequestIdStore[msg.sender].push(requestId);
+        requestOwner[requestId] = msg.sender;
 
         geniusContract.burn(msg.sender, REGISTRATION_BASE_FEE);
         calendarContract.increaseBurnedSupply(REGISTRATION_BASE_FEE);
