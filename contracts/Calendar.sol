@@ -151,7 +151,6 @@ contract Calendar is ReentrancyGuard {
      */
     function setPenaltyContract(address _penaltyAddress) external {
         require(msg.sender == geniusAddress, "u");
-        require(penaltyAddress == address(0), "u");
         penaltyContract = IPenaltyCounter(_penaltyAddress);
         penaltyAddress = _penaltyAddress;
     }
