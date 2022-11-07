@@ -27,6 +27,7 @@ contract Hexodus is ReentrancyGuard {
 
     struct HexodusRequest {
         uint256 requestDate;
+        uint256 requestId;
         int256 status;
         uint256 stakeId;
         uint256 stakedHearts;
@@ -99,8 +100,11 @@ contract Hexodus is ReentrancyGuard {
         require(minersContract.hexodusReserve() > 0, "0");
         require(msg.sender != geniusContract.oaGrantor(), "u");
 
+        uint256 requestId = _hexodusRequests.length;
+
         HexodusRequest memory request = HexodusRequest({
             requestDate: block.timestamp,
+            requestId: requestId,
             status: STATUS_NEW,
             stakeId: stakeId,
             stakedHearts: stakedHearts,
@@ -111,9 +115,9 @@ contract Hexodus is ReentrancyGuard {
         });
 
         _hexodusRequests.push(request);
-        hasHexodus[msg.sender][stakeId] = true;
-        hexodusRequestIdStore[msg.sender].push(stakeId);
-        requestOwner[stakeId] = msg.sender;
+        hasHexodus[msg.sender][requestId] = true;
+        hexodusRequestIdStore[msg.sender].push(requestId);
+        requestOwner[requestId] = msg.sender;
 
         geniusContract.burn(msg.sender, REGISTRATION_BASE_FEE);
         calendarContract.increaseBurnedSupply(REGISTRATION_BASE_FEE);
