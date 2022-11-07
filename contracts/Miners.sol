@@ -135,7 +135,6 @@ contract Miners is ReentrancyGuard {
     ICalendar public calendarContract;
     address public auctionAddress;
     address public stabilityPoolAddress;
-    address public hexodusAddress;
     IStabilityPool public stabilityPoolContract;
     IHexodus public hexodusContract;
     IERC20 public legacyGeni;
@@ -178,7 +177,6 @@ contract Miners is ReentrancyGuard {
 
     function setHexodusContract(address _hexodus) external {
         require(msg.sender == geniAddress, "u");
-        hexodusAddress = _hexodus;
         hexodusContract = IHexodus(_hexodus);
     }
 
