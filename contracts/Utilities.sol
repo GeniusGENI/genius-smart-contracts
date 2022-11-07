@@ -147,7 +147,7 @@ interface IGeniusCalendar {
 
     function incDailyPenalties(uint256 _amount) external;
 
-    function newShareRate(Utilities.Miner memory miner, uint256 neemPayout) external view returns(uint256);
+    function newShareRate(uint256 promiseDays, uint256 rewardShares, uint256 neemPayout) external view returns(uint256);
 }
 
 interface IMiners {

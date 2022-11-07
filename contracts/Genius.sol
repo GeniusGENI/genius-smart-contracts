@@ -314,7 +314,9 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
 
         if (neemPayout >= miner.principal) {
             // calculate new Share Rate
-            calendar.setShareRate(calendar.newShareRate(miner, neemPayout));
+            calendar.setShareRate(
+                calendar.newShareRate(miner.promiseDays, miner.rewardShares, neemPayout)
+            );
         }
     }
 
@@ -661,7 +663,6 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
      * @return ceiled value
      */
     function _ceiling(uint256 a, uint256 m) internal pure returns (uint256) {
-        //return ((a + m - 1) / m) * m;
         return (a / m + (a % m == 0 ? 0 : 1)) * m;
     }
 
@@ -824,7 +825,9 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
             }
         }
 
-        calendar.setShareRate(calendar.newShareRate(miner, miner.principal + rewards));
+        calendar.setShareRate(
+            calendar.newShareRate(miner.promiseDays, miner.rewardShares, miner.principal + rewards)
+        );
     }
 
     /**

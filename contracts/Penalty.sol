@@ -85,7 +85,6 @@ contract PenaltyCounter is ReentrancyGuard {
      * @return ceiled value
      */
     function _ceiling(uint256 a, uint256 m) internal pure returns (uint256) {
-        //return ((a + m - 1) / m) * m;
         return (a / m + (a % m == 0 ? 0 : 1)) * m;
     }
 

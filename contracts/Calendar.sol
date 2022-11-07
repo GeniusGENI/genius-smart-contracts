@@ -975,7 +975,7 @@ contract Calendar is ReentrancyGuard {
     /**
      * @dev INTERNAL, calculates new share rate based on eem payout
      */
-    function newShareRate(Miner memory miner, uint256 neemPayout) external view returns(uint256) {
+    function newShareRate(uint256 promiseDays, uint256 rewardShares, uint256 neemPayout) external view returns(uint256) {
         return (neemPayout * PHI_PRECISION +
             _min(
                 neemPayout * PHI_POW_PHI,
@@ -983,7 +983,7 @@ contract Calendar is ReentrancyGuard {
                     _min(
                         4444 * PHI_PRECISION,
                         _ceiling(
-                            miner.promiseDays *
+                            promiseDays *
                                 (PHI_PRECISION + PHI_NPOW_3),
                             PHI_PRECISION
                         ) - PHI_PRECISION
@@ -991,7 +991,7 @@ contract Calendar is ReentrancyGuard {
                     1456
             ) +
             neemPayout * _min(neemPayout * PHI_PRECISION, PHI * 10**17) / 10**18) /
-            miner.rewardShares /
+            rewardShares /
             PHI_PRECISION;
     }
 
@@ -1002,7 +1002,6 @@ contract Calendar is ReentrancyGuard {
      * @return ceiled value
      */
     function _ceiling(uint256 a, uint256 m) internal pure returns (uint256) {
-        //return ((a + m - 1) / m) * m;
         return (a / m + (a % m == 0 ? 0 : 1)) * m;
     }
 
