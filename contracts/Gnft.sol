@@ -15,7 +15,7 @@ error HasNoStakedToken();
 error NotOwnerOfStakedToken();
 
 interface IGenius {
-    function setGnftContract(address gnftAddress) external;
+    //NOTE defines interfaces, here
 }
 
 interface IMiners {}
@@ -70,7 +70,6 @@ contract Gnft is IERC721Receiver, ReentrancyGuard, Ownable {
         minersAddress = _minersAddress;
         stabilityAddress = _stabilityAddress;
 
-        IGenius(_geniAddress).setGnftContract(address(this));
     }
 
     function newEdition(address _newEditionAddress) external onlyOwner {

@@ -46,6 +46,10 @@ interface IMiners {
     ) external;
 }
 
+interface IGnft {
+    //NOTE defines interfaces, here
+}
+
 contract StabilityPool is ReentrancyGuard {
     using SafeERC20 for IERC20;
 
@@ -56,6 +60,8 @@ contract StabilityPool is ReentrancyGuard {
     address public immutable geniusContractAddress;
     address public minersContractAddress;
     address public auctionContractAddress;
+    address public gnftAddress;
+    IGnft internal _gnftContract;
 
     // NOTE: same oa grantor as the genius contract
     address public oaBeneficiary;
@@ -167,6 +173,17 @@ contract StabilityPool is ReentrancyGuard {
         require(msg.sender == geniusContractAddress, "u");
         require(auctionContractAddress == address(0), "u");
         auctionContractAddress = _acAddress;
+    }
+
+    /**
+     * @notice set up Genius NFT controller to Stability Pool
+     * @dev allowed only by Genius
+     * @param _gnftAddress address of genius NFT controller
+     */
+    function setGnftContract(address _gnftAddress) external {
+        require(msg.sender == geniusContractAddress, "u");
+        gnftAddress = _gnftAddress;
+        _gnftContract = IGnft(_gnftAddress);
     }
 
     /** @notice OA functions */

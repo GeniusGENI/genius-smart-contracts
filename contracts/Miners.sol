@@ -71,6 +71,10 @@ interface IHexodus {
         uint256 _geniPrincipal) external;
 }
 
+interface IGnft {
+    //NOTE defines interfaces, here
+}
+
 contract Miners is ReentrancyGuard {
     // could emit a lot more here, depends on what the people want.
     event NewGeniusMiner(address indexed owner, Miner miner);
@@ -140,6 +144,9 @@ contract Miners is ReentrancyGuard {
     address public stabilityPoolAddress;
     IStabilityPool public stabilityPoolContract;
     IHexodus public hexodusContract;
+    address public gnftAddress;
+    IGnft internal _gnftContract;
+
     IERC20 public legacyGeni;
     // HexodusReserve is 1.2 Billioni GENI (1.2 Billion * 10^9 units / Genitos)
     // this is AT MOST 0.5% of the Genius total supply.
@@ -181,6 +188,17 @@ contract Miners is ReentrancyGuard {
     function setHexodusContract(address _hexodus) external {
         require(msg.sender == geniAddress, "u");
         hexodusContract = IHexodus(_hexodus);
+    }
+
+    /**
+     * @notice set up Genius NFT controller to Stability Pool
+     * @dev allowed only by Genius
+     * @param _gnftAddress address of genius NFT controller
+     */
+    function setGnftContract(address _gnftAddress) external {
+        require(msg.sender == geniAddress, "u");
+        gnftAddress = _gnftAddress;
+        _gnftContract = IGnft(_gnftAddress);
     }
 
     /**
