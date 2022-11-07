@@ -51,8 +51,11 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
     function setAuctionContract(address _auction) external {
         require(msg.sender == oaGrantor, "u");
         require(auctionAddress == address(0), "u");
+        require(stabilityPoolAddress != address(0), "2");
         auctionAddress = _auction;
         auctionHouse = IGeniusAuction(_auction);
+        stabilityPoolContract.setAuctionContract(_auction);
+        
     }
 
     /**
@@ -62,7 +65,8 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
         require(msg.sender == oaGrantor, "u");
         require(stabilityPoolAddress == address(0), "u");
         stabilityPoolAddress = _stabilityPool;
-        stabilityPoolContract = IStabilityPool(stabilityPoolAddress);
+        stabilityPoolContract = IStabilityPool(_stabilityPool);
+        auctionHouse.setStabilityContract(_stabilityPool);
     }
 
     /**

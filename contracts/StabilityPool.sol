@@ -165,6 +165,7 @@ contract StabilityPool is ReentrancyGuard {
 
     function setAuctionContract(address _acAddress) external {
         require(msg.sender == geniusContractAddress, "u");
+        require(auctionContractAddress == address(0), "u");
         auctionContractAddress = _acAddress;
     }
 

@@ -79,6 +79,8 @@ contract GeniusAuctionHouse is ReentrancyGuard{
     // genius interface
     IGenius _geniusContract;
     IMiners _minersContract;
+    ICalendar _calendarContract;
+    IStability _stabilityContract;
 
     bool public _underAuction;
     bool public _transferAuctionStatus;
@@ -139,8 +141,8 @@ contract GeniusAuctionHouse is ReentrancyGuard{
      */
     function setCalendarContract(address _calendar) external {
         require(msg.sender == geniusAddress, "u");
-        require(calendarAddress == address(0), "u");
         calendarAddress = _calendar;
+        _calendarContract = ICalendar(_calendar);
     }
 
     /**
@@ -166,6 +168,7 @@ contract GeniusAuctionHouse is ReentrancyGuard{
     function setStabilityContract(address _stabilityAddress) public {
         require(msg.sender == geniusAddress, "u");
         stabilityAddress = _stabilityAddress;
+        _stabilityContract = IStability(_stabilityAddress);
     }
 
     /**
@@ -275,7 +278,7 @@ contract GeniusAuctionHouse is ReentrancyGuard{
             );
 
             _geniusContract.burn(msg.sender, bid);
-            ICalendar(calendarAddress).increaseBurnedSupply(bid);
+            _calendarContract.increaseBurnedSupply(bid);
 
             uint256 timeLeft = auction.end - block.timestamp;
             if (timeLeft < 5 minutes) {
@@ -294,7 +297,7 @@ contract GeniusAuctionHouse is ReentrancyGuard{
             auction.totalBids += 1;
             auction.end = block.timestamp + 1 days;
             _geniusContract.burn(msg.sender, auction.firstBid);
-            ICalendar(calendarAddress).increaseBurnedSupply(auction.firstBid);
+            _calendarContract.increaseBurnedSupply(auction.firstBid);
             return;
         }
 
@@ -498,7 +501,7 @@ contract GeniusAuctionHouse is ReentrancyGuard{
     function _handleAuctionOutBid(address owner, uint256 amount) internal {
         uint256 realAmount = amount * 9999 / 10000;
         _geniusContract.mint(owner, realAmount);
-        ICalendar(calendarAddress).decreaseBurnedSupply(realAmount);
+        _calendarContract.decreaseBurnedSupply(realAmount);
     }
 
     /**
@@ -531,9 +534,9 @@ contract GeniusAuctionHouse is ReentrancyGuard{
 
         // Handle the transfer of the collateral record (if one exists)
         if (miner.debtIssueRate > 0) {
-            IStability(stabilityAddress).newMinerCollateralToken(
+            _stabilityContract.newMinerCollateralToken(
                 newOwner,
-                IStability(stabilityAddress).getMinerColAddress(prevOwner, minerIndex),
+                _stabilityContract.getMinerColAddress(prevOwner, minerIndex),
                 _minersContract.minerStoreLength(newOwner) - 1
             );
         }
@@ -547,10 +550,10 @@ contract GeniusAuctionHouse is ReentrancyGuard{
         }
 
         if (toAdvancedMiners > 0) {
-            ICalendar(calendarAddress).incDailyPenalties(toAdvancedMiners);
+            _calendarContract.incDailyPenalties(toAdvancedMiners);
         }
 
-        ICalendar(calendarAddress).decreaseBurnedSupply(sellerAmount + oaAmount);
+        _calendarContract.decreaseBurnedSupply(sellerAmount + oaAmount);
         emit OwnershipTransfer(prevOwner, newOwner);
     }
 

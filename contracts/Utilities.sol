@@ -46,6 +46,9 @@ interface IGeniusAuction {
     function setMinersContract(address _minersAddress) external;
 
     function setCalendarContract(address _calendarAddress) external;
+
+    function setStabilityContract(address _stabilityAddress) external;
+
 }
 
 interface IStabilityPool {
@@ -78,6 +81,8 @@ interface IStabilityPool {
     function setPenaltyContract(address penaltyContract) external;
 
     function setMinersContract(address minersContract) external;
+
+    function setAuctionContract(address autionAddress) external;
 
 }
 
