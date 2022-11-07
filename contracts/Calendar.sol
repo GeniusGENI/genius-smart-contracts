@@ -161,13 +161,11 @@ contract Calendar is ReentrancyGuard {
      */
     function setMinersContract(address _minersAddress) external {
         require(msg.sender == geniusAddress, "u");
-        require(minersAddress == address(0), "u");
         minersAddress = _minersAddress;
     }
 
     function setHexodusContract(address _hexodus) external {
         require(msg.sender == geniusAddress, "u");
-        require(hexodusAddress == address(0), "u");
         hexodusAddress = _hexodus;
     }
 

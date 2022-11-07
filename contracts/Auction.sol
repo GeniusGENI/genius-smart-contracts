@@ -137,7 +137,6 @@ contract GeniusAuctionHouse is ReentrancyGuard{
      */
     function setCalendarContract(address _calendar) external {
         require(msg.sender == geniusAddress, "u");
-        require(calendar == address(0), "u");
         calendar = _calendar;
     }
 
@@ -146,7 +145,6 @@ contract GeniusAuctionHouse is ReentrancyGuard{
      */
     function setPenaltyAddress(address _penalty) public {
         require(msg.sender == geniusAddress, "u");
-        require(penaltyAddress == address(0), "u");
         penaltyAddress = _penalty;
     }
 
@@ -155,7 +153,6 @@ contract GeniusAuctionHouse is ReentrancyGuard{
      */
     function setMinersContract(address _minersAddress) public {
         require(msg.sender == geniusAddress, "u");
-        require(minersAddress == address(0), "u");
         minersAddress = _minersAddress;
         _minersContract = IMiners(_minersAddress);
     }
