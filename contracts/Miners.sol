@@ -55,11 +55,14 @@ interface IStabilityPool {
 interface IHexodus {
     struct HexodusRequest {
         uint256 requestDate;
+        uint256 requestId;
         int256 status;
         uint256 stakeId;
         uint256 stakedHearts;
         uint256 payout;
         uint256 totalHexNuked;
+        address requestor;
+        bytes32 txId;
     }
 
     function getRequest(address requestor, uint256 requestIndex)
