@@ -55,6 +55,7 @@ contract StabilityPool is ReentrancyGuard {
     IPenalty penaltyContract;
     address public immutable geniusContractAddress;
     address public minersContractAddress;
+    address public auctionContractAddress;
 
     // NOTE: same oa grantor as the genius contract
     address public oaBeneficiary;
@@ -160,6 +161,12 @@ contract StabilityPool is ReentrancyGuard {
     function setPenaltyContract(address _pcAddress) external {
         require(msg.sender == geniusContractAddress, "u");
         penaltyContract = IPenalty(_pcAddress);
+    }
+
+    function setAuctionContract(address _acAddress) external {
+        require(msg.sender == geniusContractAddress, "u");
+        require(auctionContractAddress == address(0), "u");
+        auctionContractAddress = _acAddress;
     }
 
     /** @notice OA functions */
@@ -403,7 +410,7 @@ contract StabilityPool is ReentrancyGuard {
      * @param minerIndex index of the miner
      */
     function newMinerCollateralToken(address owner, address token, uint256 minerIndex) external {
-        require(msg.sender == minersContractAddress || msg.sender == geniusContractAddress, "u");
+        require(msg.sender == minersContractAddress || msg.sender == auctionContractAddress, "u");
 
         minerCollateralToken[owner][minerIndex] = token;
     }
