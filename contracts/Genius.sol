@@ -54,7 +54,6 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
         auctionAddress = _auction;
         auctionHouse = IGeniusAuction(_auction);
         stabilityPoolContract.setAuctionContract(_auction);
-        
     }
 
     /**
@@ -118,10 +117,12 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
      * @param _gnftAddress address of genius NFT controller
      */
     function setGnftContract(address _gnftAddress) external {
-        require(msg.sender == _gnftAddress, "u");
+        require(msg.sender == oaGrantor && gnftAddress == address(0), "u");
         gnftAddress = _gnftAddress;
-        minersContract.setGnftContract(_gnftAddress);
-        stabilityPoolContract.setGnftContract(_gnftAddress);
+        // TODO: Dai, this needs to be implemented.
+        // minersContract.setGnftContract(_gnftAddress);
+        // TODO: Dai, this needs to be implemented.
+        // stabilityPoolContract.setGnftContract(_gnftAddress);
     }
 
     /**

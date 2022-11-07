@@ -82,10 +82,8 @@ interface IStabilityPool {
 
     function setMinersContract(address minersContract) external;
 
-// <<<<<<< dai-gnft
-    function newMinerCollateralToken(address owner, address token, uint256 minerIndex) external;
-    function setGnftContract(address _gnftAddress) external;
-// =======
+    // TODO: Dai the setGnft function needs to be implemented.
+//    function setGnftContract(address _gnftAddress) external;
     function setAuctionContract(address autionAddress) external;
 
 // >>>>>>> new-main
@@ -166,7 +164,8 @@ interface IMiners {
     function setMinerStoreExodus(address owner, uint256 minerIndex, bool exodus) external;
     function setMinerStoreLemClaimDay(address owner, uint256 minerIndex, uint256 lemClaimDay) external;
     function setHexodusContract(address _hexodus) external;
-    function setGnftContract(address _gnftAddress) external;
+    // TODO: Dai the setGnft function needs to be implemented.
+//    function setGnftContract(address _gnftAddress) external;
 }
 
 contract Utilities {
