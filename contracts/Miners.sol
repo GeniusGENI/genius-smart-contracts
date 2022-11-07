@@ -55,11 +55,14 @@ interface IStabilityPool {
 interface IHexodus {
     struct HexodusRequest {
         uint256 requestDate;
+        uint256 requestId;
         int256 status;
         uint256 stakeId;
         uint256 stakedHearts;
         uint256 payout;
         uint256 totalHexNuked;
+        address requestor;
+        bytes32 txId;
     }
 
     function getRequest(address requestor, uint256 requestIndex)
@@ -113,8 +116,8 @@ contract Miners is ReentrancyGuard {
         bool policy;
         bool auctioned;
         bool exodus;
-        //has the miner been ended?
-        bool ended;
+        //timestamp when miner been ended
+        uint256 ended;
         bool nonTransferable;
     }
 
@@ -300,7 +303,7 @@ contract Miners is ReentrancyGuard {
             debtIssueRate: 0,
             auctioned: false,
             exodus: false,
-            ended: false,
+            ended: 0,
             nonTransferable: _nonTransferable
         });
 
@@ -353,7 +356,7 @@ contract Miners is ReentrancyGuard {
             debtIssueRate: 0,
             auctioned: false,
             exodus: false,
-            ended: false,
+            ended: 0,
             nonTransferable: false
         });
 
@@ -408,7 +411,7 @@ contract Miners is ReentrancyGuard {
             debtIssueRate: issueRate,
             auctioned: false,
             exodus: false,
-            ended: false,
+            ended: 0,
             nonTransferable: _nonTransferable
         });
 
@@ -470,7 +473,7 @@ contract Miners is ReentrancyGuard {
             debtIssueRate: 0,
             auctioned: false,
             exodus: false,
-            ended: false,
+            ended: 0,
             nonTransferable: false
         });
 
@@ -612,7 +615,7 @@ contract Miners is ReentrancyGuard {
      * @notice only callable by genius and auction contracts, set auctioned status of a miner
      */
     function setMinerStoreAuctioned(address owner, uint256 minerIndex, bool auctioned) external {
-        require(msg.sender == geniAddress || msg.sender == auctionAddress, "u");
+        require(msg.sender == auctionAddress, "u");
         _minerStore[owner][minerIndex].auctioned = auctioned;
     }
 
@@ -626,14 +629,14 @@ contract Miners is ReentrancyGuard {
      * Transferable".
      */
     function setMinerStoreTransferred(address owner, uint256 minerIndex, bool transferred) external {
-        require(msg.sender == geniAddress, "u");
+        require(msg.sender == auctionAddress, "u");
         _minerStore[owner][minerIndex].nonTransferable = transferred;
     }
 
     /**
      * @notice only callable by genius contract, set ended status of a miner
      */
-    function setMinerEnded(address owner, uint256 minerIndex, bool ended) external {
+    function setMinerEnded(address owner, uint256 minerIndex, uint256 ended) external {
         require(msg.sender == geniAddress, "u");
         _minerStore[owner][minerIndex].ended = ended;
     }
@@ -658,7 +661,7 @@ contract Miners is ReentrancyGuard {
      * @notice only callable by genius contract, push a new miner to array
      */
     function addMiner(address newOwner, Miner calldata miner) external {
-        require(msg.sender == geniAddress, "u");
+        require(msg.sender == auctionAddress, "u");
         _minerStore[newOwner].push(miner);
     }
 
