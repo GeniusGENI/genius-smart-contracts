@@ -62,8 +62,6 @@ contract GeniusAuctionHouse is ReentrancyGuard{
     uint256 internal constant PHI_NPOW_3 = 236067977499789696409173668;
     uint256 internal constant PHI_NPOW_4 = 145898033750315455386239496;
     uint256 internal constant PHI_NPOW_5 = 90169943749474241022934171;
-    // PHI^2 = 2.6180339887498948482045868343656381177203091798058
-    uint256 internal constant PHI_POW_2 = 2618033988749894848204586834;
 
     uint256 internal constant PHI_PRECISION = 1000000000000000000000000000;
 
@@ -343,7 +341,7 @@ contract GeniusAuctionHouse is ReentrancyGuard{
 
         uint256 sellerLiquidity = (miner.principal < rtd ? miner.principal : rtd) * PHI_NPOW_2 / PHI_PRECISION;
         uint256 excess = rtd - sellerLiquidity;
-        uint256 toAdvancedMiners = excess * PHI_POW_2 / PHI_PRECISION * PHI_NPOW_3 / PHI_PRECISION;
+        uint256 toAdvancedMiners = excess * PHI_NPOW_3 / PHI_PRECISION;
         uint256 toOa = excess - (excess * PHI_NPOW_1 / PHI_PRECISION) - toAdvancedMiners;
 
         _handleMinerOwnershipTransfer(
