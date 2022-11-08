@@ -167,6 +167,11 @@ interface IMiners {
     function setGnftContract(address _gnftAddress) external;
 }
 
+interface IGnft {
+    //NOTE defines interfaces, here
+}
+
+
 contract Utilities {
     /** PHI Constants
      * @notice all of the above constants (PHI & GENIUS_RATIO) have 21 decimals of precision
@@ -261,6 +266,7 @@ contract Utilities {
 
     address public hexodusAddress;
     address public gnftAddress;
+    IGnft _gnftContract;
 
     // Origin Address Wallet
     address public oaGrantor;

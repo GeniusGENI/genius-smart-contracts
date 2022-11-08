@@ -336,6 +336,11 @@ contract Miners is ReentrancyGuard {
         }
         penaltyContract.incMinerPopulation(_geniPrincipal);
         geniContract.burn(msg.sender, _geniPrincipal);
+
+        if (_allowNftMint) {
+            //NOTE the weight will be gotten from penalty
+            uint256 tokenId = _gnftContract.mintForCreateMiner(msg.sender, miner);
+        }
         emit NewGeniusMiner(msg.sender, miner);
     }
 
@@ -384,6 +389,11 @@ contract Miners is ReentrancyGuard {
         penaltyContract.incMinerPopulation(geniusTotal);
 
         legacyGeni.transferFrom(msg.sender, address(0), _legacyGeni);
+        if (_allowNftMint) {
+            //NOTE: the weight will be gotten from penalty
+            //NOTE: if tokenId is not valid, nft was not minted by the probability
+            uint256 tokenId = _gnftContract.mintForCreateMiner(msg.sender, miner);
+        }
         emit MintGeniusMiner(msg.sender, miner);
     }
 
@@ -735,6 +745,7 @@ contract Miners is ReentrancyGuard {
     function proofOfBenevolence(uint256 tokenAmount) external nonReentrant {
         geniContract.burn(msg.sender, tokenAmount);
         calendarContract.increaseBurnedSupply(tokenAmount);
+        _gnftContract.mintForPOB(msg.sender);
         emit ProofOfBenevolence(msg.sender, tokenAmount);
     }
 }

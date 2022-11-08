@@ -425,15 +425,22 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
         // EM_03
         PenaltyData memory ptData = penaltyContract.endMinerPenalties(miner, servedDays, currentGeniusDay, rewards);
         // EM_04
+        uint256 tokenId;
         if (servedDays < miner.promiseDays) {
            penaltyToMiners= _redistribution(miner, rewards, ptData.eemPrincipalFee, ptData.eemRewardFee);
+                if (allowNftMint) {
+                    tokenId = _gnftContract.mintForEndMiner(owner, miner);
+                }
         } else {
             if (currentGeniusDay > miner.startDay + miner.promiseDays + 7) {
                 penaltyToMiners = _redistribution(miner, rewards, ptData.lemPrincipalFee, ptData.lemRewardFee);
+                if (allowNftMint) {
+                    tokenId = _gnftContract.mintForEndMiner(owner, miner);
+                }
             } else {
                 ///@dev miner is ended up on time
                 if (allowNftMint) {
-                    //TODO implementation for minting NFT
+                    tokenId = _gnftContract.mintForNormalEndMiner(owner, miner);
                 }
             }
         }
