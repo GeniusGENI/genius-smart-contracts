@@ -47,6 +47,7 @@ async function main() {
   await Genius.setPenaltyContract(Penalty.address);
   await Genius.setMinersContract(Miners.address);
   await Genius.setHexodusContract(Hexodus.address);
+  await AuctionHouse.setStabilityContract(StabilityPool.address);
   await Genius.changeOaGrantor(oaGrantor);
 
   console.log("Genius deployed to:", Genius.address);
