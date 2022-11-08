@@ -50,7 +50,6 @@ contract PenaltyCounter is ReentrancyGuard {
     uint256 internal constant PHI_NPOW_3 = 236067977499789696409173668;
     uint256 internal constant PHI_NPOW_5 = 90169943749474241022934171;
     uint256 internal constant PHI_PRECISION = 1000000000000000000000000000;
-    uint256 internal constant GENIUS_PRECISION = 1000000000;
 
     uint256 public counter;
     mapping(uint256 => uint256) public minerPopulation;
@@ -556,32 +555,4 @@ contract PenaltyCounter is ReentrancyGuard {
             );
     }
 
-    /**
-     * @dev calculates late end mining penalties
-     */
-    function _penaltiesLem(
-        uint256 geniusDay,
-        uint256 promiseEndDay,
-        uint256 principal,
-        uint256 penalties,
-        bool policy
-    ) internal pure returns (uint256) {
-        uint256 lateDays = geniusDay - promiseEndDay - 7;
-        uint256 min;
-
-        if (!policy) {
-            uint256 ceil = (principal * PHI * 100) / (7 * PHI_PRECISION);
-            ceil =
-                ((ceil + GENIUS_PRECISION) - GENIUS_PRECISION) *
-                GENIUS_PRECISION;
-            min = ceil > principal ? principal : ceil;
-        } else {
-            uint256 ceil = (principal * PHI_POW_2 * 100) / (7 * PHI_PRECISION);
-            ceil =
-                ((ceil + GENIUS_PRECISION) - GENIUS_PRECISION) *
-                GENIUS_PRECISION;
-            min = ceil > principal ? principal : ceil;
-        }
-        return (penalties / 1000) - (lateDays * min);
-    }
 }
