@@ -533,35 +533,6 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
     }
 
     /**
-     * @dev calculates late end mining penalties
-     */
-    function _penaltiesLem(
-        uint256 geniusDay,
-        uint256 promiseEndDay,
-        uint256 principal,
-        uint256 penalties,
-        bool policy
-    ) internal pure returns (uint256) {
-        uint256 lateDays = geniusDay - promiseEndDay - 7;
-        uint256 min;
-
-        if (!policy) {
-            uint256 ceil = (principal * PHI * 100) / (7 * PHI_PRECISION);
-            ceil =
-                ((ceil + GENIUS_PRECISION) - GENIUS_PRECISION) *
-                GENIUS_PRECISION;
-            min = ceil > principal ? principal : ceil;
-        } else {
-            uint256 ceil = (principal * PHI_POW_2 * 100) / (7 * PHI_PRECISION);
-            ceil =
-                ((ceil + GENIUS_PRECISION) - GENIUS_PRECISION) *
-                GENIUS_PRECISION;
-            min = ceil > principal ? principal : ceil;
-        }
-        return (penalties / 1000) - (lateDays * min);
-    }
-
-    /**
      * @dev mint amount stored in oaMintableBalance to the oaBeneficiary
      */
     function claimLostMintBonus() external nonReentrant {

@@ -553,4 +553,5 @@ contract PenaltyCounter is ReentrancyGuard {
                 lemClaimed + lemPenalty > miner.principal ? lemClaimed + lemPenalty - miner.principal : 0
             );
     }
+
 }
