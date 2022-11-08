@@ -80,7 +80,7 @@ interface IStabilityPool {
 
     function setMinersContract(address minersContract) external;
 
-    function setAuctionContract(address autionAddress) external;
+    function setAuctionContract(address auctionAddress) external;
 
 }
 
