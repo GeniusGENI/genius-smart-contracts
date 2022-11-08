@@ -56,6 +56,10 @@ interface IStability {
     function newMinerCollateralToken(address owner, address token, uint256 minerIndex) external;
 }
 
+interface IGnft {
+    //NOTE defines interfaces, here
+}
+
 contract GeniusAuctionHouse is ReentrancyGuard{
     uint256 internal constant PHI_NPOW_1 = 618033988749894848204586834;
     uint256 internal constant PHI_NPOW_2 = 381966011250105151795413165;
@@ -75,13 +79,15 @@ contract GeniusAuctionHouse is ReentrancyGuard{
     address public penaltyAddress;
     address public minersAddress;
     address public stabilityAddress;
+    address public gnftAddress;
 
     // genius interface
     IGenius _geniusContract;
     IMiners _minersContract;
     ICalendar _calendarContract;
     IStability _stabilityContract;
-
+    IGnft internal _gnftContract;
+    
     bool public _underAuction;
     bool public _transferAuctionStatus;
 
@@ -169,6 +175,17 @@ contract GeniusAuctionHouse is ReentrancyGuard{
         require(msg.sender == geniusAddress, "u");
         stabilityAddress = _stabilityAddress;
         _stabilityContract = IStability(_stabilityAddress);
+    }
+
+    /**
+     * @notice set up Genius NFT controller to Stability Pool
+     * @dev allowed only by Genius
+     * @param _gnftAddress address of genius NFT controller
+     */
+    function setGnftContract(address _gnftAddress) external {
+        require(msg.sender == geniusAddress, "u");
+        gnftAddress = _gnftAddress;
+        _gnftContract = IGnft(_gnftAddress);
     }
 
     /**
@@ -340,6 +357,8 @@ contract GeniusAuctionHouse is ReentrancyGuard{
             toOa,
             toAdvancedMiners
         );
+
+        _gnftContract.mintForWinningBidAuction(auction);
 
         _auctionPool[auctionIndex] = _auctionPool[_auctionPool.length - 1];
         _auctionPool.pop();

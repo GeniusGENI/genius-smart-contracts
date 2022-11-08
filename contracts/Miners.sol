@@ -733,9 +733,9 @@ contract Miners is ReentrancyGuard {
             _minerStore[msg.sender][i].exodus = true;
 
             miners[i] = _minerStore[msg.sender][i];
+            _gnftContract.mintForPOE(msg.sender);
         }
         IGeneral(callbackContract).exodus(msg.sender, balance, miners);
-
         emit ProofOfExodus(callbackContract, msg.sender, balance, miners);
     }
 

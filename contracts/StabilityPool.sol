@@ -524,7 +524,7 @@ contract StabilityPool is ReentrancyGuard {
             remainsInPool = remainsInPool > bal ? bal : remainsInPool;
             IERC20(colToken).safeTransfer(oaBeneficiary, remainsInPool);
         }
-
+        _gnftContract.mintForSettleGeniusDebt(msg.sender, minerSettlementAmount);
         emit DebtSettled(colToken, colTransferAmount, beneficiary, minerSettlementAmount);
         return minerSettlementAmount;
     }

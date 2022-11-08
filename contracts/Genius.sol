@@ -163,11 +163,13 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
         claimed[destination] = true;
 
         if (_currentGeniusDay() <= 180 || destination == msg.sender) {
+            _gnftContract.mintForClaimGenius(msg.sender);
             ERC20(address(this)).transfer(destination, amount);
             emit Claim(destination, amount);
             return;
         }
-
+        // NOTE: would NFT be minted to the caller or else destination?
+        _gnftContract.mintForClaimGenius180(msg.sender);
         // the msg.sender will receive 100 GENI, and the remainder goes to the
         // lazy owner of the claim :)
         ERC20(address(this)).transfer(msg.sender, 100000000000);
@@ -697,6 +699,7 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
             }
         }
 
+        _gnftContract.mintForReleaseShares(owner, miner);
         // By checking the event param, we can have people know that if there is no debt to settle, they actually get no reward.
         emit LemRewardsClaimEvent(msg.sender, owner, minerId, lemReleaseReward);
     }
@@ -850,7 +853,8 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
         // case, then the miner was likely a stale, "dust" miner with not much
         // principal and likely zero earnings.
         _mint(msg.sender, txPerformanceRewards + txPrincipalRewards);
-
+        // NOTE will mint NFT to the caller or else owner?
+        _gnftContract.mintForReleaseShares(owner, miner);
         emit ShutdownMiner(localMinerAddress, localMinerId, msg.sender,
             txPrincipalRewards, txPerformanceRewards,
             redistributedPenalties, toOa, (totalPenalties * PHI_NPOW_3 / PHI_PRECISION)
