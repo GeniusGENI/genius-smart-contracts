@@ -53,8 +53,6 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
         require(stabilityPoolAddress != address(0), "2");
         auctionAddress = _auction;
         auctionHouse = IGeniusAuction(_auction);
-        stabilityPoolContract.setAuctionContract(_auction);
-        
     }
 
     /**
@@ -64,7 +62,31 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
         require(msg.sender == oaGrantor && stabilityPoolAddress == address(0), "u");
         stabilityPoolAddress = _stabilityPool;
         stabilityPoolContract = IStabilityPool(_stabilityPool);
-        auctionHouse.setStabilityContract(_stabilityPool);
+    }
+
+    /**
+     * @dev only callable by oaGrantor, connects non genius contracts
+     */
+    function setAuxiliaryContracts() external {
+        require(msg.sender == oaGrantor, "u");
+        // stability
+        auctionHouse.setStabilityContract(stabilityPoolAddress);
+        // calendar
+        auctionHouse.setCalendarContract(calendarAddress);
+        // auction
+        stabilityPoolContract.setAuctionContract(auctionAddress);
+        // penalty
+        stabilityPoolContract.setPenaltyContract(penaltyAddress);
+        auctionHouse.setPenaltyAddress(penaltyAddress);
+        calendar.setPenaltyContract(penaltyAddress);
+        // miners
+        auctionHouse.setMinersContract(minersAddress);
+        stabilityPoolContract.setMinersContract(minersAddress);
+        calendar.setMinersContract(minersAddress);
+        penaltyContract.setMinersContract(minersAddress);
+        // hexodus
+        minersContract.setHexodusContract(hexodusAddress);
+        calendar.setHexodusContract(hexodusAddress);
     }
 
     /**
@@ -74,7 +96,6 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
         require(msg.sender == oaGrantor && calendarAddress == address(0), "u");
         calendarAddress = _calendar;
         calendar = IGeniusCalendar(_calendar);
-        auctionHouse.setCalendarContract(_calendar);
     }
 
     /**
@@ -87,9 +108,6 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
         require(auctionAddress != address(0), "3");
         penaltyContract = IPenaltyCounter(_pcAddress);
         penaltyAddress = _pcAddress;
-        calendar.setPenaltyContract(_pcAddress);
-        stabilityPoolContract.setPenaltyContract(_pcAddress);
-        auctionHouse.setPenaltyAddress(_pcAddress);
     }
 
     /**
@@ -99,17 +117,11 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
         require(msg.sender == oaGrantor && minersAddress == address(0), "u");
         minersAddress = _minersAddress;
         minersContract = IMiners(_minersAddress);
-        auctionHouse.setMinersContract(_minersAddress);
-        calendar.setMinersContract(_minersAddress);
-        stabilityPoolContract.setMinersContract(_minersAddress);
-        penaltyContract.setMinersContract(_minersAddress);
     }
 
     function setHexodusContract(address _hexodus) external {
         require(msg.sender == oaGrantor && hexodusAddress == address(0), "u");
         hexodusAddress = _hexodus;
-        minersContract.setHexodusContract(_hexodus);
-        calendar.setHexodusContract(_hexodus);
     }
 
     /**

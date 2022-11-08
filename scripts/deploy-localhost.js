@@ -54,6 +54,7 @@ async function main() {
   await Genius.setPenaltyContract(Penalty.address);
   await Genius.setMinersContract(Miners.address);
   await Genius.setHexodusContract(Hexodus.address);
+  await Genius.setAuxiliaryContracts();
 
   let Dai = await hre.ethers.getContractFactory("Dai");
   Dai = await Dai.deploy();
