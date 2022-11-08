@@ -6,7 +6,7 @@ const hre = require('hardhat');
 const REGISTRATION_BASE_FEE = 5555444400000;
 const hexodusReserve = 1200000000000000000;
 
-describe.only('Hexodus', async () => {
+describe('Hexodus', async () => {
 
   let LGenius, Genius, StabilityPool, AuctionHouse, Calendar, Penalty, Miners, Hexodus, deployer, alice, bob;
 
@@ -27,9 +27,8 @@ describe.only('Hexodus', async () => {
     Miners = await (await hre.ethers.getContractFactory('Miners')).deploy(Genius.address, Penalty.address,
       Calendar.address, StabilityPool.address, AuctionHouse.address, LGenius.address);
     Hexodus = await (await ethers.getContractFactory('Hexodus')).deploy(Genius.address, Miners.address, Calendar.address);
-
-    await Genius.setStabilityPoolAddress(StabilityPool.address);
     await Genius.setAuctionContract(AuctionHouse.address);
+    await Genius.setStabilityPoolAddress(StabilityPool.address);
     await Genius.setCalendarContract(Calendar.address);
     await Genius.setPenaltyContract(Penalty.address);
     await Genius.setMinersContract(Miners.address);

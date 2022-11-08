@@ -40,7 +40,7 @@ contract Calendar is ReentrancyGuard {
     uint256 internal constant SUMMARY_REWARD = 10000000000000;
     // @notice LAUNCH_TIMESTAMP must be initialized twice, once on calendar, and once on utilities
     // Wed Oct 19 2022 00:00:00 GMT-0400 (Eastern Daylight Time)
-    uint256 public LAUNCH_TIMESTAMP = 1666152000;
+    uint256 public LAUNCH_TIMESTAMP = 1667886015;
 
     uint256 internal constant PHI = 1618033988749894848204586834;
     uint256 internal constant GENIUS_RATIO =  115251152511525115251152;
@@ -236,13 +236,13 @@ contract Calendar is ReentrancyGuard {
 
                     // If msg.sender comes from a contract, it will be either miner or genius contract
                     // contract calls forward msg.sender to _summarizer
-                    // If it comes from EOA, then msg.sender is a _summarizer as beneficiary 
+                    // If it comes from EOA, then msg.sender is a _summarizer as beneficiary
                     emit NewDaySummary(_summarizer, localGeniusDay,
                         newInflation, geniusDaySummary.redistribution,
                         basicPps, advPps,
                         basicShares, advShares,
                         genius.basicLockedSupply(), genius.advLockedSupply());
-                    
+
                     if (localGeniusDay % 90 == 0) {
                         penaltyContract.decreaseCounter();
                     }
@@ -385,7 +385,7 @@ contract Calendar is ReentrancyGuard {
             uint256 dayAdvPayPerShare;
             Genius10DaySummaryStore memory store;
             startDay = i * 10;
-            
+
             for (uint256 j = startDay; j < (startDay + 10); j++) {
                 GeniusDaySummaryStore memory daySummary = geniusDaySummaryStore[j];
                 uint dailyIncentive;
@@ -435,7 +435,7 @@ contract Calendar is ReentrancyGuard {
                 } else {
                   dayAdvPayout =
                       daySummary.newInflation +
-                      daySummary.redistribution - 
+                      daySummary.redistribution -
                       dailyIncentive -
                       dayBasicPayout;
                 }
@@ -514,7 +514,7 @@ contract Calendar is ReentrancyGuard {
         ) {
             uint256 startPeriod = i * 10;
             Genius100DaySummaryStore memory store;
-                    
+
             for (uint256 j = startPeriod; j < (startPeriod + 10); j++) {
                 store.basicPayoutPerShare += genius10DaySummaryStore[j]
                     .basicPayoutPerShare;
@@ -552,7 +552,7 @@ contract Calendar is ReentrancyGuard {
         uint256 iterCount;
         uint256 newInflation;
         uint256 redistribution;
-        
+
         if (periodsMax == 0 || periodsMax >= leftPeriods) {
             iterCount = leftPeriods;
         } else {
@@ -920,7 +920,7 @@ contract Calendar is ReentrancyGuard {
                     MIN(φ^-3, φ^-3 * Day Summary Simple Shares / Day Summary Advanced Shares)
                   Return = (Total Simple Payout / Day Summary Simple Shares)
                  */
-                dayBasicPayout = (summary.newInflation - dailyIncentive)  * 
+                dayBasicPayout = (summary.newInflation - dailyIncentive)  *
                     _min(PHI_NPOW_3, PHI_NPOW_3 * summary.basicShares / summary.advShares) / PHI_PRECISION;
                 return
                     dayBasicPayout * SHARE_PRECISION / summary.basicShares;
@@ -933,7 +933,7 @@ contract Calendar is ReentrancyGuard {
             uint256 dayAdvPayout;
             dayAdvPayout =
                 summary.newInflation +
-                summary.redistribution - 
+                summary.redistribution -
                 dailyIncentive -
                 dayBasicPayout;
             return (dayAdvPayout * SHARE_PRECISION) / summary.advShares;

@@ -53,6 +53,10 @@ const getPermitSignature = async (signer, token, spender, value) => {
   )
 }
 
+module.exports = {
+  getPermitSignature
+}
+
 describe('Permit', async () => {
   let LGenius, Genius, StabilityPool, AuctionHouse, Calendar, Penalty, Miners, deployer, alice, bob, Dai, Weth;
 

@@ -1,0 +1,130 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project version="4">
+  <component name="ChangeListManager">
+    <list default="true" id="641ec1fd-87ae-487f-b457-483f15fd1baf" name="Changes" comment="">
+      <change afterPath="$PROJECT_DIR$/test/jw/collateral.spec.js" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/contracts/Calendar.sol" beforeDir="false" afterPath="$PROJECT_DIR$/contracts/Calendar.sol" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/contracts/Genius.sol" beforeDir="false" afterPath="$PROJECT_DIR$/contracts/Genius.sol" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/contracts/StabilityPool.sol" beforeDir="false" afterPath="$PROJECT_DIR$/contracts/StabilityPool.sol" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/contracts/Utilities.sol" beforeDir="false" afterPath="$PROJECT_DIR$/contracts/Utilities.sol" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/test/jw/hexodus.spec.js" beforeDir="false" afterPath="$PROJECT_DIR$/test/jw/hexodus.spec.js" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/test/jw/permit.spec.js" beforeDir="false" afterPath="$PROJECT_DIR$/test/jw/permit.spec.js" afterDir="false" />
+    </list>
+    <option name="SHOW_DIALOG" value="false" />
+    <option name="HIGHLIGHT_CONFLICTS" value="true" />
+    <option name="HIGHLIGHT_NON_ACTIVE_CHANGELIST" value="false" />
+    <option name="LAST_RESOLUTION" value="IGNORE" />
+  </component>
+  <component name="Git.Settings">
+    <option name="RECENT_GIT_ROOT_PATH" value="$PROJECT_DIR$" />
+  </component>
+  <component name="HighlightingSettingsPerFile">
+    <setting file="file://$PROJECT_DIR$/contracts/Auction.sol" root0="FORCE_HIGHLIGHTING" />
+  </component>
+  <component name="MarkdownSettingsMigration">
+    <option name="stateVersion" value="1" />
+  </component>
+  <component name="ProjectId" id="2GYBhyMD1O03qpYj522tEbWtlIQ" />
+  <component name="ProjectViewState">
+    <option name="autoscrollFromSource" value="true" />
+    <option name="hideEmptyMiddlePackages" value="true" />
+    <option name="showLibraryContents" value="true" />
+  </component>
+  <component name="PropertiesComponent"><![CDATA[{
+  "keyToString": {
+    "RunOnceActivity.OpenProjectViewOnStart": "true",
+    "RunOnceActivity.ShowReadmeOnStart": "true",
+    "WebServerToolWindowFactoryState": "false",
+    "nodejs.mocha.mocha_node_package_dir": "",
+    "nodejs_package_manager_path": "yarn",
+    "settings.editor.selected.configurable": "JavaScript.Libraries",
+    "ts.external.directory.path": "/Applications/WebStorm.app/Contents/plugins/JavaScriptLanguage/jsLanguageServicesImpl/external",
+    "vue.rearranger.settings.migration": "true"
+  }
+}]]></component>
+  <component name="RunManager" selected="Mocha.Hexodus.register.should register a hexodus request">
+    <configuration name="deploy-testnet-goerli" type="js.build_tools.npm" temporary="true" nameIsGenerated="true">
+      <package-json value="$PROJECT_DIR$/package.json" />
+      <command value="run" />
+      <scripts>
+        <script value="deploy-testnet-goerli" />
+      </scripts>
+      <node-interpreter value="project" />
+      <envs />
+      <method v="2" />
+    </configuration>
+    <configuration name="deploy-testnet-pulsechain" type="js.build_tools.npm" temporary="true" nameIsGenerated="true">
+      <package-json value="$PROJECT_DIR$/package.json" />
+      <command value="run" />
+      <scripts>
+        <script value="deploy-testnet-pulsechain" />
+      </scripts>
+      <node-interpreter value="project" />
+      <envs />
+      <method v="2" />
+    </configuration>
+    <configuration name="size" type="js.build_tools.npm" temporary="true" nameIsGenerated="true">
+      <package-json value="$PROJECT_DIR$/package.json" />
+      <command value="run" />
+      <scripts>
+        <script value="size" />
+      </scripts>
+      <node-interpreter value="project" />
+      <envs />
+      <method v="2" />
+    </configuration>
+    <configuration name="Hexodus.register.should register a hexodus request" type="mocha-javascript-test-runner" temporary="true" nameIsGenerated="true">
+      <node-interpreter>project</node-interpreter>
+      <node-options />
+      <mocha-package />
+      <working-directory>$PROJECT_DIR$</working-directory>
+      <pass-parent-env>true</pass-parent-env>
+      <ui>bdd</ui>
+      <extra-mocha-options />
+      <test-kind>TEST</test-kind>
+      <test-file>$PROJECT_DIR$/test/jw/hexodus.spec.js</test-file>
+      <test-names>
+        <name value="Hexodus" />
+        <name value="register" />
+        <name value="should register a hexodus request" />
+      </test-names>
+      <method v="2" />
+    </configuration>
+    <recent_temporary>
+      <list>
+        <item itemvalue="Mocha.Hexodus.register.should register a hexodus request" />
+        <item itemvalue="npm.deploy-testnet-pulsechain" />
+        <item itemvalue="npm.size" />
+        <item itemvalue="npm.deploy-testnet-goerli" />
+      </list>
+    </recent_temporary>
+  </component>
+  <component name="SpellCheckerSettings" RuntimeDictionaries="0" Folders="0" CustomDictionaries="0" DefaultDictionary="project-level" UseSingleDictionary="true" transferred="true" />
+  <component name="TaskManager">
+    <task active="true" id="Default" summary="Default task">
+      <changelist id="641ec1fd-87ae-487f-b457-483f15fd1baf" name="Changes" comment="" />
+      <created>1666555759968</created>
+      <option name="number" value="Default" />
+      <option name="presentableId" value="Default" />
+      <updated>1666555759968</updated>
+      <workItem from="1666555761377" duration="7174000" />
+      <workItem from="1666937284514" duration="12015000" />
+      <workItem from="1667104661309" duration="89039000" />
+    </task>
+    <servers />
+  </component>
+  <component name="TypeScriptGeneratedFilesManager">
+    <option name="version" value="3" />
+  </component>
+  <component name="Vcs.Log.Tabs.Properties">
+    <option name="TAB_STATES">
+      <map>
+        <entry key="MAIN">
+          <value>
+            <State />
+          </value>
+        </entry>
+      </map>
+    </option>
+  </component>
+</project>

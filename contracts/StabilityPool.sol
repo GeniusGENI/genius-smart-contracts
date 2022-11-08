@@ -6,7 +6,7 @@ import "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
 import "@openzeppelin/contracts/security/ReentrancyGuard.sol";
 import "@openzeppelin/contracts/token/ERC20/extensions/draft-IERC20Permit.sol";
-
+import "hardhat/console.sol";
 
 interface IGenius {
     function reserveSupply() external returns (uint256);
@@ -399,6 +399,9 @@ contract StabilityPool is ReentrancyGuard {
         minersContract.mintDebtMiner(msg.sender, newIssuedGenitos, promiseDays, rate, collateralToken, _nonTransferable);
         IERC20(collateralToken).transferFrom(msg.sender, address(this), collateralAmount);
 
+        console.log('---------------', msg.sender);
+        console.log('--------------- amount', collateralAmount);
+
         emit DebtIssued(collateralToken, collateralAmount,
             msg.sender, rate, col.latestIssueBidRate);
     }
@@ -515,8 +518,8 @@ contract StabilityPool is ReentrancyGuard {
     /** @notice PUBLIC FACING
      * @return minerSettlementAmount the amount required to clear in genitos
      */
-    function genitosRequiredToClear(address colToken, uint256 minerPrincipal) 
-        external view returns(uint256 minerSettlementAmount) 
+    function genitosRequiredToClear(address colToken, uint256 minerPrincipal)
+        external view returns(uint256 minerSettlementAmount)
     {
         minerSettlementAmount = _genitosRequiredToClear(colToken, minerPrincipal);
     }
@@ -527,8 +530,8 @@ contract StabilityPool is ReentrancyGuard {
      * @param minerPrincipal the principal of the miner
      * @return minerSettlementAmount the amount required to clear in genitos
      */
-    function _genitosRequiredToClear(address colToken, uint256 minerPrincipal) 
-        internal view returns (uint256 minerSettlementAmount) 
+    function _genitosRequiredToClear(address colToken, uint256 minerPrincipal)
+        internal view returns (uint256 minerSettlementAmount)
     {
         Collateral storage col = collateral[colToken];
         if(col.issuedGenitos == col.clearedGenitos) {
@@ -572,7 +575,7 @@ contract StabilityPool is ReentrancyGuard {
         // NOTE if settlementRate is 0, following variables such as colUnlocked and remainsInPool will be 0
         // So here is a chance to save gas fee by checking the settlementRate.
         // If the probability for settlement fee to be zero is very rare, we don't need to take care of the gas fee
-        
+
         uint256 colUnlocked = minerSettlementAmount * settleRate;
 
         // Clearance Fee Days = Current Genius Day - miner.startDay
