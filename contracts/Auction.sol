@@ -11,6 +11,7 @@ interface IGenius {
     function mint(address owner, uint256 amount) external;
     function burn(address owner, uint256 amount) external;
     function permit(address owner, address spender, uint256 value, uint256 deadline, uint8 v, bytes32 r, bytes32 s) external;
+    function oaGrantor() external view returns(address);
     function oaBeneficiary() external view returns(address);
 }
 
@@ -175,10 +176,11 @@ contract GeniusAuctionHouse is ReentrancyGuard{
     }
 
     /**
-     * @dev only callable by genius, sets miners address (only callable once)
+     * @dev only callable by the OA Grantor, sets the Stability Pool contract
+     *      address (only callable once).
      */
     function setStabilityContract(address _stabilityAddress) public {
-        require(msg.sender == geniusAddress, "u");
+        require(msg.sender == _geniusContract.oaGrantor() && stabilityAddress == address(0), "u");
         stabilityAddress = _stabilityAddress;
         _stabilityContract = IStability(_stabilityAddress);
     }
