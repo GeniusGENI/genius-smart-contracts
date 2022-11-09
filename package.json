@@ -12,7 +12,9 @@
     "deploy-testnet-ropsten": "yarn hardhat run scripts/deploy-ropsten.js --network ropsten",
     "deploy-testnet-bsc": "yarn hardhat run scripts/deploy-bsc.js --network tbsc",
     "deploy-testnet-pulsechain": "yarn hardhat run scripts/deploy-tpls.js --network tpls",
-    "deploy-testnet-goerli": "yarn hardhat run scripts/deploy-goerli.js --network goerli"
+    "deploy-testnet-goerli": "yarn hardhat run scripts/deploy-goerli.js --network goerli",
+    "deploy-testnet-mumbai": "yarn hardhat run scripts/deploy-mumbai.js --network mumbai",
+    "deploy-testnet-fuji": "yarn hardhat run scripts/deploy-fuji.js --network fuji"
   },
   "keywords": [],
   "author": "",
