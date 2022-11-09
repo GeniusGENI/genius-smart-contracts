@@ -455,7 +455,9 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
                 {
                     _gnftContract.mintNft(owner, 1);
                 }
-                else if (benevolence) {
+                else if (benevolence &&
+                    _probability(PHI_PRECISION, PHI_PRECISION, miner.principal, 2))
+                {
                     _gnftContract.mintNft(owner, 1);
                 }
             }
@@ -474,12 +476,9 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
                     }
 
                     if (!minted) {
-                        if (_probability(PHI / (miner.policy ? 10: 100),
+                        if (_probability(PHI / (miner.policy ? 10 : 100),
                             PHI_PRECISION, miner.principal, 0))
                         {
-                            _gnftContract.mintNft(owner, 1);
-                        }
-                        else if (benevolence) {
                             _gnftContract.mintNft(owner, 1);
                         }
                     }
@@ -495,9 +494,19 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
                         // Days on Day 0, then they get a free day and free NFT
                         // ...lucky!! :D
                         if (_probability(PHI_PRECISION, PHI_PRECISION,
-                            miner.principal, 0) || benevolence)
+                            miner.principal, 0))
                         {
                             _gnftContract.mintNft(owner, 1);
+                        }
+
+                        // ALSO NOTE: if this end is a result of benevolence,
+                        // then there will be another round of chance.
+                        if (benevolence) {
+                            if (_probability(PHI_PRECISION, PHI_PRECISION,
+                                miner.principal, 3))
+                            {
+                                _gnftContract.mintNft(owner, 4);
+                            }
                         }
                     }
                     else if (_probability(PHI / 100, PHI_PRECISION,
@@ -507,7 +516,11 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
                         // Basic Miner.
                         _gnftContract.mintNft(owner, 1);
                     }
-                    else if (benevolence) {
+                    else if (benevolence && _probability(
+                        PHI_PRECISION, PHI_PRECISION, miner.principal, 20))
+                    {
+                        // if this condition is met, then this is a basic miner
+                        // that was Proof Of Benevolence'd.
                         _gnftContract.mintNft(owner, 1);
                     }
                 }

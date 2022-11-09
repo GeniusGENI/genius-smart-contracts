@@ -720,8 +720,11 @@ contract Miners is ReentrancyGuard {
      *         status and does the necessary accounting
      * @param  callbackContract the contract with the 'exodus' function implemented that will be
      *         invoked as a result of proofOfExodus' success.
+     * @param  If true, the end user has a chance of minting an NFT.
      */
-    function proofOfExodus(address callbackContract) external nonReentrant {
+    function proofOfExodus(address callbackContract, bool mintNft)
+        external nonReentrant
+    {
         uint256 balance = geniContract.balanceOf(msg.sender);
         if (balance > 0) {
             geniContract.burn(msg.sender, balance);
@@ -730,12 +733,52 @@ contract Miners is ReentrancyGuard {
 
         uint256 length = _minerStore[msg.sender].length;
         Miner[] memory miners = new Miner[](length);
-        for (uint256 i = 0; i < length; i++) {
-            _minerStore[msg.sender][i].exodus = true;
 
-            miners[i] = _minerStore[msg.sender][i];
-            _gnftContract.mintForPOE(msg.sender);
+        if (mintNft) {
+            uint256 day = geniContract.getCurrentGeniusDay();
+
+            for (uint256 i = 0; i < length; i++) {
+                // TODO: can we make this more gas-efficient?  the costs should
+                // not be TOO CRAZY to exodus...because a very possible reason
+                // for end users to exodus may be as a result of gas fees.
+                //
+                // For example, does it cost less to read the 'exodus' and
+                // 'principal' property separately as 2 reads?  Or will it cost
+                // less in gas to read the entire Miner struct?
+
+                // If this miner has not been exodused, it will be soon!
+                // Only attempt to mint an NFT for a miner that will be newly
+                // exodused.
+                Miner memory miner = _minerStore[msg.sender][i];
+                if (!miner.exodus) {
+                    // 100% chance of minting an NFT if miner is not late. This
+                    // 100% chance is modified by the weight.
+                    if (day <= miner.startDay + miner.promiseDays + 7) {
+                        if (_probability(PHI_PRECISION, PHI_PRECISION,
+                            miner.principal, i))
+                        {
+                            _gnftContract.mintNft(msg.sender, 200000 + i);
+                        }
+                    }
+                    else if (_probability(PHI / 10, PHI_PRECISION,
+                        miner.principal, i))
+                    {
+                        _gnftContract.mintNft(msg.sender, 200000 + i);
+                    }
+                }
+            }
         }
+
+        for (uint256 i = 0; i < length; i++) {
+            // TODO: if miner's exodus value is already 'true', can we save gas
+            // by READING that value and then choosing whether to over-write it
+            // or not?
+            _minerStore[msg.sender][i].exodus = true;
+            miners[i] = _minerStore[msg.sender][i];
+        }
+
+        // TODO: is there a maximum size for these callbacks / emitting of
+        // events?
         IGeneral(callbackContract).exodus(msg.sender, balance, miners);
         emit ProofOfExodus(callbackContract, msg.sender, balance, miners);
     }
