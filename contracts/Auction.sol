@@ -39,7 +39,8 @@ interface IMiner {
     }
 }
 
-interface IPenaltyCounter {
+interface IPenalty {
+    function minerWeight(uint256 principal) external view returns (uint256);
     function increasePenaltyCounter(uint256 principal) external;
 }
 
@@ -61,13 +62,18 @@ interface IGnft {
 }
 
 contract GeniusAuctionHouse is ReentrancyGuard{
+    // PHI = 1.618033988749894848205
+    uint256 internal constant PHI = 1618033988749894848204586834;
     uint256 internal constant PHI_NPOW_1 = 618033988749894848204586834;
     uint256 internal constant PHI_NPOW_2 = 381966011250105151795413165;
     uint256 internal constant PHI_NPOW_3 = 236067977499789696409173668;
     uint256 internal constant PHI_NPOW_4 = 145898033750315455386239496;
     uint256 internal constant PHI_NPOW_5 = 90169943749474241022934171;
 
+    // PHI Precision = 10 ** 27
     uint256 internal constant PHI_PRECISION = 1000000000000000000000000000;
+    // Penalty Counter Precision: 10 ** 12
+    uint256 internal constant PENALTY_COUNTER_PRECISION = 1000000000000;
 
     // deadline for permit
     uint256 deadline = 0x7fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff;
@@ -86,8 +92,9 @@ contract GeniusAuctionHouse is ReentrancyGuard{
     IMiners _minersContract;
     ICalendar _calendarContract;
     IStability _stabilityContract;
+    IPenalty _penaltyContract;
     IGnft internal _gnftContract;
-    
+
     bool public _underAuction;
     bool public _transferAuctionStatus;
 
@@ -157,6 +164,7 @@ contract GeniusAuctionHouse is ReentrancyGuard{
     function setPenaltyAddress(address _penalty) public {
         require(msg.sender == geniusAddress, "u");
         penaltyAddress = _penalty;
+        _penaltyContract = IPenalty(_penalty);
     }
 
     /**
@@ -308,7 +316,7 @@ contract GeniusAuctionHouse is ReentrancyGuard{
                 owner,
                 auction.minerIndex
             );
-            IPenaltyCounter(penaltyAddress).increasePenaltyCounter(miner.principal);
+            _penaltyContract.increasePenaltyCounter(miner.principal);
             auction.highestBid = auction.firstBid;
             auction.highestBidder = msg.sender;
             auction.totalBids += 1;
@@ -329,8 +337,11 @@ contract GeniusAuctionHouse is ReentrancyGuard{
      * @dev claim miner won by auction winner
      * @param owner previous owner of the auction
      * @param auctionIndex index of the auction
+     * @param if true, the end user has a chance of minting an NFT.
      */
-    function claimAuction(address owner, uint256 auctionIndex) external nonReentrant {
+    function claimAuction(address owner, uint256 auctionIndex, bool mintToken)
+        external nonReentrant
+    {
         Auction memory auction = _auctionPool[auctionIndex];
 
         require(
@@ -358,7 +369,11 @@ contract GeniusAuctionHouse is ReentrancyGuard{
             toAdvancedMiners
         );
 
-        _gnftContract.mintForWinningBidAuction(auction);
+        if (mintToken &&
+            _probability(PHI / 100, PHI_PRECISION, auction.highestBid, 0))
+        {
+            _gnftContract.mintForWinningBidAuction(auction);
+        }
 
         _auctionPool[auctionIndex] = _auctionPool[_auctionPool.length - 1];
         _auctionPool.pop();
@@ -574,6 +589,67 @@ contract GeniusAuctionHouse is ReentrancyGuard{
 
         _calendarContract.decreaseBurnedSupply(sellerAmount + oaAmount);
         emit OwnershipTransfer(prevOwner, newOwner);
+    }
+
+    /**
+     * @dev    Calculates a secure-ish random 256-bit number.
+     * @param  _salt  when multiple random numbers are necessary, this is used
+     *                to add some randomness.  This is important because within
+     *                a single transaction, the random number will be exactly
+     *                the same without this _salt.
+     */
+    function _random(uint256 _salt) internal view returns (uint256) {
+        // TODO: does the _salt need to be a smaller size to fit in the ABI
+        // encoded packing?  If so, we gotta trim it down from the 256... :D
+        return uint256(
+            keccak256(
+                abi.encodePacked(
+                    block.timestamp,
+                    block.difficulty,
+                    msg.sender,
+                    _salt
+                )
+            )
+        );
+    }
+
+    /**
+     * @dev     You tell the function the "probability" that something will
+     *          happen, and this function tells you if it happened :)
+     * @param   How many chances of successes will there be out of the entire...
+     * @param   ...range of precision totals?
+     * @param   What will the weight be based on?  Use "0" for no weight.
+     * @param   A "nonce" so that if this function is called multiple times
+     *          within a transaction, the random number will be different each
+     *          time this function is invoked.
+     * @return  Whether the probability test was succcessful :)
+     */
+    function _probability(uint256 chances, uint256 totals, uint256 weight, uint256 nonce)
+        internal view returns (bool)
+    {
+        // STEP 1: increase the weight of the chances if necessary.
+        if (weight > 0) {
+            chances = chances * _penaltyContract.minerWeight(weight)
+                / PENALTY_COUNTER_PRECISION;
+        }
+
+        if (chances >= totals) {
+            return true;
+        }
+
+        // NOTE: beyond this point, chances < totals, and therefore, it is not
+        // possible for chances to be equal to or greater than totals, resulting
+        // in an overflow.
+
+        // STEP 2: Find a random number between 0 and the totals.
+        uint256 random = _random(nonce) % totals;
+
+        // STEP 3: Is the random number within the probability range of chance?
+        // The minimum that (totals - chances) will be is 1, so therefore, if
+        // the random number is 0, then the return value will be false.  In the
+        // situation where this is a "1 in X" chance, "random" must be 0 in
+        // order for the logical expression (below) to be true.
+        return random >= totals - chances;
     }
 
 }
