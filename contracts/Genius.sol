@@ -152,29 +152,37 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
      * @param destination is the claimant, based on off chain data
      * @param amount claimant's amount of GENI to distribute
      * @param merkleProof array of hashes up the merkleTree
+     * @param mintNft  The EOA's preference of whether or not to spend gas for
+     *                 the chance of minting an NFT.
      */
     function claimGenius(
         address destination,
         uint256 amount,
-        bytes32[] calldata merkleProof
+        bytes32[] calldata merkleProof,
+        bool mintNft
     ) external nonReentrant {
         require(canClaim(destination, amount, merkleProof), "I");
 
         claimed[destination] = true;
 
-        if (_currentGeniusDay() <= 180 || destination == msg.sender) {
-            _gnftContract.mintForClaimGenius(msg.sender);
+        if (_currentGeniusDay() < 181 || destination == msg.sender) {
+            if (mintNft) {
+                _gnftContract.mintNft(msg.sender, 0);
+            }
             ERC20(address(this)).transfer(destination, amount);
             emit Claim(destination, amount);
             return;
         }
-        // NOTE: would NFT be minted to the caller or else destination?
-        _gnftContract.mintForClaimGenius180(msg.sender);
+
+        // Sender may get an NFT if they opted-into minting :)
+        if (mintNft && _probability(PHI_NPOW_2, PHI_PRECISION, 0, 0)) {
+            _gnftContract.mintNft(msg.sender, 1);
+        }
+
         // the msg.sender will receive 100 GENI, and the remainder goes to the
         // lazy owner of the claim :)
         ERC20(address(this)).transfer(msg.sender, 100000000000);
         ERC20(address(this)).transfer(destination, amount - 100000000000);
-
         emit ClaimPost180(msg.sender, destination, amount);
     }
 
@@ -411,8 +419,17 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
 
     /**
      * @dev extended logic for endMiner() function
+     * @param  owner  the owner of the miner -- it is the responsibility of the
+     *                external functions that call this function to provide end
+     *                user security.  Only the msg sender can end a miner.
+     * @param  minerIndex
+     * @param  rewards      all performance rewards earned during this miner's
+     *                      serving period.
+     * @param  benevolence  is this miner ending for the sake of benevolence?
+     *                      then anything minted will be burned.
+     * @param  mintNft      end user opt-in to spend gas and possibly get an NFT
      */
-    function _endMinerDeep(address owner, uint256 minerIndex, uint256 rewards, bool benevolence, bool allowNftMint) internal
+    function _endMinerDeep(address owner, uint256 minerIndex, uint256 rewards, bool benevolence, bool mintNft) internal
         returns (
             uint256 netPrincipalPayout, uint256 netRewardsPayout, uint256 penaltyToMiners
         ) {
@@ -426,23 +443,73 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
 
         // EM_03
         PenaltyData memory ptData = penaltyContract.endMinerPenalties(miner, servedDays, currentGeniusDay, rewards);
+
         // EM_04
-        uint256 tokenId;
         if (servedDays < miner.promiseDays) {
-           penaltyToMiners= _redistribution(miner, rewards, ptData.eemPrincipalFee, ptData.eemRewardFee);
-                if (allowNftMint) {
-                    tokenId = _gnftContract.mintForEndMiner(owner, miner);
+            // @dev miner is ending early.
+            penaltyToMiners = _redistribution(miner, rewards, ptData.eemPrincipalFee, ptData.eemRewardFee);
+
+            if (mintNft) {
+                if (_probability(PHI / (miner.policy ? 10 : 100),
+                    PHI_PRECISION, miner.principal, 0))
+                {
+                    _gnftContract.mintNft(owner, 1);
                 }
+                else if (benevolence) {
+                    _gnftContract.mintNft(owner, 1);
+                }
+            }
         } else {
             if (currentGeniusDay > miner.startDay + miner.promiseDays + 7) {
+                // @dev miner ended late and will serve late penalties.
                 penaltyToMiners = _redistribution(miner, rewards, ptData.lemPrincipalFee, ptData.lemRewardFee);
-                if (allowNftMint) {
-                    tokenId = _gnftContract.mintForEndMiner(owner, miner);
+
+                if (mintNft) {
+                    bool minted = false;
+                    if (benevolence) {
+                        if (_probability(PHI / 10, PHI_PRECISION, miner.principal, 10)) {
+                            _gnftContract.mintNft(owner, 11);
+                            minted = true;
+                        }
+                    }
+
+                    if (!minted) {
+                        if (_probability(PHI / (miner.policy ? 10: 100),
+                            PHI_PRECISION, miner.principal, 0))
+                        {
+                            _gnftContract.mintNft(owner, 1);
+                        }
+                        else if (benevolence) {
+                            _gnftContract.mintNft(owner, 1);
+                        }
+                    }
                 }
             } else {
-                ///@dev miner is ended up on time
-                if (allowNftMint) {
-                    tokenId = _gnftContract.mintForNormalEndMiner(owner, miner);
+                // @dev miner ended on time, as promised by the EOA.
+
+                // if the EOA opted-in to mint an NFT...
+                if (mintNft) {
+                    // if this miner had 90 or more promise days...
+                    if (miner.promiseDays > 89) {
+                        // NOTE: if someone created a BASIC miner w/ 89 Promise
+                        // Days on Day 0, then they get a free day and free NFT
+                        // ...lucky!! :D
+                        if (_probability(PHI_PRECISION, PHI_PRECISION,
+                            miner.principal, 0) || benevolence)
+                        {
+                            _gnftContract.mintNft(owner, 1);
+                        }
+                    }
+                    else if (_probability(PHI / 100, PHI_PRECISION,
+                        miner.principal, 0))
+                    {
+                        // Promise days will be < 90, and therefore this must be a
+                        // Basic Miner.
+                        _gnftContract.mintNft(owner, 1);
+                    }
+                    else if (benevolence) {
+                        _gnftContract.mintNft(owner, 1);
+                    }
                 }
             }
         }
@@ -514,13 +581,14 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
 
     /**
      * @dev handle miner end functionalities
-     * @param minerIndex index of the miner
-     * @param benevolence is the miner benevolenced?
+     * @param  minerIndex   index of the miner
+     * @param  benevolence  is the miner benevolenced?
+     * @param  mintNft      end user opt-in to spend gas and possibly get an NFT
      */
     function endMiner(
         uint256 minerIndex,
         bool benevolence,
-        bool allowNftMint
+        bool mintNft
     ) external nonReentrant {
         Miner memory miner = minersContract.minerStore(msg.sender, minerIndex);
         uint256 currentGeniusDay = _currentGeniusDay();
@@ -572,7 +640,7 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
             uint256 netRewardsPayout,
             uint256 penaltyToMiners
         )
-        = _endMinerDeep(msg.sender, minerIndex, rewards, benevolence, allowNftMint);
+        = _endMinerDeep(msg.sender, minerIndex, rewards, benevolence, mintNft);
 
         emit EndMiner(msg.sender, minerIndex, benevolence,
             netPrincipalPayout, rewards,
@@ -628,10 +696,11 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
 
     /**
      * @dev PUBLIC FACING, executes releaseShares core functionality (releases shares from pool)
-     * @param owner owner of the miner
-     * @param minerId id of the miner
+     * @param  owner    owner of the miner that has the shares to be released.
+     * @param  minerId  the INDEX of the owner's miner
+     * @param  mintNft  end user opt-in to spend gas and possibly get an NFT
      */
-    function releaseShares(address owner, uint256 minerId) public nonReentrant {
+    function releaseShares(address owner, uint256 minerId, bool mintNft) public nonReentrant {
         /*
             Inspect the lucid chart spec carefully, and be sure to update the flow and implementation of the RED TEXT AREAS.
             https://lucid.app/lucidchart/f1a1439e-e956-4a2c-be2f-e5dba66cc6a5/edit?view_items=0ccNMa7ilC91&invitationId=inv_5b23c2b2-e19b-434c-b6a4-9fcc5f90496c#
@@ -699,7 +768,10 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
             }
         }
 
-        _gnftContract.mintForReleaseShares(owner, miner);
+        if (mintNft && _probability(PHI_NPOW_3, PHI_PRECISION, 0, 0)) {
+            _gnftContract.mintNft(msg.sender, 1);
+        }
+
         // By checking the event param, we can have people know that if there is no debt to settle, they actually get no reward.
         emit LemRewardsClaimEvent(msg.sender, owner, minerId, lemReleaseReward);
     }
@@ -964,4 +1036,66 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
             tokenContract.transfer(oaBeneficiary, amount);
         }
     }
+
+    /**
+     * @dev    Calculates a secure-ish random 256-bit number.
+     * @param  _salt  when multiple random numbers are necessary, this is used
+     *                to add some randomness.  This is important because within
+     *                a single transaction, the random number will be exactly
+     *                the same without this _salt.
+     */
+    function _random(uint256 _salt) internal view returns (uint256) {
+        // TODO: does the _salt need to be a smaller size to fit in the ABI
+        // encoded packing?  If so, we gotta trim it down from the 256... :D
+        return uint256(
+            keccak256(
+                abi.encodePacked(
+                    block.timestamp,
+                    block.difficulty,
+                    msg.sender,
+                    _salt
+                )
+            )
+        );
+    }
+
+    /**
+     * @dev     You tell the function the "probability" that something will
+     *          happen, and this function tells you if it happened :)
+     * @param   How many chances of successes will there be out of the entire...
+     * @param   ...range of precision totals?
+     * @param   What will the weight be based on?  Use "0" for no weight.
+     * @param   A "nonce" so that if this function is called multiple times
+     *          within a transaction, the random number will be different each
+     *          time this function is invoked.
+     * @return  Whether the probability test was succcessful :)
+     */
+    function _probability(uint256 chances, uint256 totals, uint256 weight, uint256 nonce)
+        internal view returns (bool)
+    {
+        // STEP 1: increase the weight of the chances if necessary.
+        if (weight > 0) {
+            chances = chances * _penaltyContract.minerWeight(weight)
+                / PENALTY_COUNTER_PRECISION;
+        }
+
+        if (chances >= totals) {
+            return true;
+        }
+
+        // NOTE: beyond this point, chances < totals, and therefore, it is not
+        // possible for chances to be equal to or greater than totals, resulting
+        // in an overflow.
+
+        // STEP 2: Find a random number between 0 and the totals.
+        uint256 random = _random(nonce) % totals;
+
+        // STEP 3: Is the random number within the probability range of chance?
+        // The minimum that (totals - chances) will be is 1, so therefore, if
+        // the random number is 0, then the return value will be false.  In the
+        // situation where this is a "1 in X" chance, "random" must be 0 in
+        // order for the logical expression (below) to be true.
+        return random >= totals - chances;
+    }
+
 }
