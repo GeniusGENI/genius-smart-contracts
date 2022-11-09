@@ -5,7 +5,7 @@
   "main": "index.js",
   "scripts": {
     "compile": "npx hardhat compile",
-    "test": "npx hardhat test test/dai/* --parallel",
+    "test": "npx hardhat test test/dai/stability-native-token.spec.js",
     "format": "prettier --write 'contracts/**/*.sol' && prettier --write 'test/*/*' && prettier --write 'utils/*'",
     "size": "yarn hardhat size-contracts",
     "deploy-localhost": "yarn hardhat run scripts/deploy-localhost.js --network localhost",

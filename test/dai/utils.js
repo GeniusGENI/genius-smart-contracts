@@ -44,6 +44,22 @@ function bytesToHex(bytes) {
     }
     return hex.join("");
 }
+
+const addDays = async (days) => {
+	await ethers.provider.send("evm_increaseTime", [days * 24 * 60 * 60]);
+	await ethers.provider.send("evm_mine", []);
+};
+const timestampToDays = (ts) => {
+	const bn = BigNumber.from(ts);
+	const res = bn.div(24 * 60 * 60);
+	return res.toNumber();
+};
+const daysToTimestamp = (days) => {
+	const bn = BigNumber.from(days);
+	const res = bn.mul(24 * 60 * 60);
+	return res.toNumber();
+};
+
 const minerPopulations = [
     0,
     5,
@@ -95,6 +111,9 @@ module.exports = {
     bytesToHex,
     posE,
     negE,
+    addDays,
+    timestampToDays,
+    daysToTimestamp,
     minerPopulations,
     samplePercentile
 }
