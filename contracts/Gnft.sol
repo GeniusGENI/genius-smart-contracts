@@ -95,7 +95,32 @@ contract Gnft is IERC721Receiver, ReentrancyGuard, Ownable {
         currentEdition.startTime = block.timestamp;
     }
 
-    function mintNft(address _recipient) external onlyOwner {
+    // TODO: Dai: all of the functions must have docblock comments that
+    // describe the function.  This is mandatory.  Create the comments as
+    // you create the functions.
+    function mintNft(address _recipient, uint256 _nextSalt) external onlyOwner {
+        // TODO: Dai
+
+        // STEP 1: use the random function to get a random number
+        // (copy it over from Auction.sol) -- start with _nextSalt++.
+
+        // STEP 2: get a second number by using the random number function
+        // by passing the first random number as the nonce.  Use _nextSalt++.
+
+        // STEP 3: call the edition's "public mint" function, which will
+        // use random number 1 and 2 to select the card from the 2-dimensional
+        // mapping that is found within the Edition.
+
+        // STEP 4: put the user's address into an edition mapping so we can
+        // very quickly look up that a user has NFTs in this edition.  if we
+        // need that... right? ;x
+
+        // STEP 5: we are done :)  perhaps the "mintNft" function should
+        // return some parameters that are used within an event that we will
+        // mint as our final step?
+
+        // ------------------------------------------------------------------
+
         // Generate random number for token Id
         // TODO how to determine tokenId, currently it's selected in random
         // TODO how to determine meta data
@@ -107,6 +132,18 @@ contract Gnft is IERC721Receiver, ReentrancyGuard, Ownable {
         );
     }
 
+    // TODO: i believe it is better that all editions control how the
+    // staking and unstaking happens.  Therefore, the abstract contract
+    // should include a stake and unstake function for the edition to
+    // implement.  Therefore, whenever we call stake and unstake, we will
+    // call it from the Edition instead.
+    //
+    // how about to save to the controller data--for the end user--all of the
+    // editions that the EOA has an NFT for?  if we save the editions, we
+    // can then query the NFTs they have... instead of wasting so much
+    // processing by querying every single edition (there could be HUNDREDS)
+    // just to find the editions that the end user owns :)  this can be an
+    // easy push/pop mapping called "userEditions".
     function stake(uint256 _tokenId) external nonReentrant {
         if (_edition(_tokenId).editionAddress == address(0)) {
             revert NoExistTokenIdInEdition();
@@ -198,18 +235,65 @@ contract Gnft is IERC721Receiver, ReentrancyGuard, Ownable {
         return tokenEditionInfo[_tokenId];
     }
 
-    /// @dev calculates a random number between 0 - number
-    function _random(uint256 _number) internal view returns (uint256) {
-        return
-            uint256(
-                keccak256(
-                    abi.encodePacked(
-                        block.timestamp,
-                        block.difficulty,
-                        msg.sender
-                    )
+    /**
+     * @dev    Calculates a secure-ish random 256-bit number.
+     * @param  _salt  when multiple random numbers are necessary, this is used
+     *                to add some randomness.  This is important because within
+     *                a single transaction, the random number will be exactly
+     *                the same without this _salt.
+     */
+    function _random(uint256 _salt) internal view returns (uint256) {
+        // TODO: does the _salt need to be a smaller size to fit in the ABI
+        // encoded packing?  If so, we gotta trim it down from the 256... :D
+        return uint256(
+            keccak256(
+                abi.encodePacked(
+                    block.timestamp,
+                    block.difficulty,
+                    msg.sender,
+                    _salt
                 )
-            ) % _number;
+            )
+        );
+    }
+
+    /**
+     * @dev     You tell the function the "probability" that something will
+     *          happen, and this function tells you if it happened :)
+     * @param   How many chances of successes will there be out of the entire...
+     * @param   ...range of precision totals?
+     * @param   What will the weight be based on?  Use "0" for no weight.
+     * @param   A "nonce" so that if this function is called multiple times
+     *          within a transaction, the random number will be different each
+     *          time this function is invoked.
+     * @return  Whether the probability test was succcessful :)
+     */
+    function _probability(uint256 chances, uint256 totals, uint256 weight, uint256 nonce)
+        internal view returns (bool)
+    {
+        // STEP 1: increase the weight of the chances if necessary.
+        if (weight > 0) {
+            chances = chances * _penaltyContract.minerWeight(weight)
+                / PENALTY_COUNTER_PRECISION;
+        }
+
+        if (chances >= totals) {
+            return true;
+        }
+
+        // NOTE: beyond this point, chances < totals, and therefore, it is not
+        // possible for chances to be equal to or greater than totals, resulting
+        // in an overflow.
+
+        // STEP 2: Find a random number between 0 and the totals.
+        uint256 random = _random(nonce) % totals;
+
+        // STEP 3: Is the random number within the probability range of chance?
+        // The minimum that (totals - chances) will be is 1, so therefore, if
+        // the random number is 0, then the return value will be false.  In the
+        // situation where this is a "1 in X" chance, "random" must be 0 in
+        // order for the logical expression (below) to be true.
+        return random >= totals - chances;
     }
 
     function onERC721Received(
@@ -220,4 +304,5 @@ contract Gnft is IERC721Receiver, ReentrancyGuard, Ownable {
     ) external pure override returns (bytes4) {
         return IERC721Receiver.onERC721Received.selector;
     }
+
 }
