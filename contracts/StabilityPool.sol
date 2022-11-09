@@ -314,9 +314,6 @@ contract StabilityPool is ReentrancyGuard {
         uint256 promiseDays,
         bool _nonTransferable
     ) external nonReentrant payable {
-        if (collateralToken == address(0)) {
-            require(msg.value >= collateralAmount, "5");
-        }
         _issueGeniusDebt(collateralToken, collateralAmount, promiseDays, _nonTransferable);
     }
 
@@ -341,8 +338,6 @@ contract StabilityPool is ReentrancyGuard {
     ) external nonReentrant payable {
         if (collateralToken != address(0)) {
             IERC20Permit(collateralToken).permit(msg.sender, address(this), collateralAmount, deadline, v, r, s);
-        } else {
-            require(msg.value >= collateralAmount, "5");
         }
         _issueGeniusDebt(collateralToken, collateralAmount, promiseDays, _nonTransferable);
     }
@@ -411,6 +406,8 @@ contract StabilityPool is ReentrancyGuard {
         minersContract.mintDebtMiner(msg.sender, newIssuedGenitos, promiseDays, rate, collateralToken, _nonTransferable);
         if (collateralToken != address(0)) {
             IERC20(collateralToken).transferFrom(msg.sender, address(this), collateralAmount);
+        } else {
+            require(msg.value >= collateralAmount, "5");
         }
 
         emit DebtIssued(collateralToken, collateralAmount,
