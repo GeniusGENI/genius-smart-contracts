@@ -135,6 +135,8 @@ contract PenaltyCounter is ReentrancyGuard {
     /**
      * @dev PUBLIC VIEW, see _getCounterDelta()
      */
+    // TODO: is it better on gas to be 'external'? does it need to be public?
+    // are there benefits to it being public?
     function getCounterDelta(uint256 _genitoPrincipal) public view returns(uint256) {
         return _getCounterDelta(_genitoPrincipal);
     }
@@ -219,7 +221,8 @@ contract PenaltyCounter is ReentrancyGuard {
      
     /**
      * @dev INTERNAL PURE, calculate penalty counter value based on percentage passed in
-     * @param per percentile to calculate penalty counter for
+     * @param   per  percentile to calculate penalty counter for.
+     * @return  PENALTY_COUNTER_PRECISION number
      */
     function _calcPenaltyCounter(uint256 per) internal pure returns (uint256) {
         uint256 x1;

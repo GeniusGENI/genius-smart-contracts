@@ -16,6 +16,7 @@ interface IGenius {
 }
 
 interface IPenalty {
+    function minerWeight(uint256 principal) external view returns (uint256);
     function getCounterDelta(uint256 principal) external returns (uint256);
 }
 
@@ -47,20 +48,21 @@ interface IMiners {
 }
 
 interface IGnft {
-    //NOTE defines interfaces, here
+    function mintNft(address recipient, uint256 nextSalt) external;
 }
 
 contract StabilityPool is ReentrancyGuard {
     using SafeERC20 for IERC20;
 
+    address public immutable geniusContractAddress;
+    address public minersContractAddress;
+    address public auctionContractAddress;
+//    address public gnftAddress;
+
     // NOTE: genius contract interface
     IGenius immutable geniContract;
     IMiners minersContract;
     IPenalty penaltyContract;
-    address public immutable geniusContractAddress;
-    address public minersContractAddress;
-    address public auctionContractAddress;
-    address public gnftAddress;
     IGnft internal _gnftContract;
 
     // NOTE: same oa grantor as the genius contract
@@ -74,8 +76,9 @@ contract StabilityPool is ReentrancyGuard {
 
     // PHI^1.275
     uint256 public constant PHI_POW_1_275 = 1846967448267348537935309369;
-    uint256 public constant PHI_NPOW_3 = 236067977499789696409173668;
     uint256 public constant PHI_NPOW_2 = 381966011250105151795413165;
+    uint256 public constant PHI_NPOW_3 = 236067977499789696409173668;
+    uint256 public constant PHI_NPOW_4 = 145898033750315455386239496;
     uint256 public constant PHI_NPOW_6 = 55728090000841214363305325;
 
     // Phi precision: 10 ** 27
@@ -142,11 +145,15 @@ contract StabilityPool is ReentrancyGuard {
         uint256 latestIssueBidRate;
     }
 
+    // TODO: also emit the latest Public Settlement Rate after debt is settled.
     event DebtSettled(address indexed collateralToken, uint256 colAmount,
         address indexed beneficiary, uint256 genitoAmount);
 
+    // TODO: also emit the latest Public Settlement Rate after debt is cleared.
     event DebtCleared(address indexed collateralToken, uint256 colAmount, uint256 colRemainsInPool,
         address indexed beneficiary, uint256 settleRate, uint256 amountSettled, uint256 principalCleared);
+
+    // TODO: also emit the Public Settlement Rate for the debt.
     event DebtIssued(address indexed collateralToken, uint256 colDepositAmount,
         address indexed depositor, uint256 issueRate, uint256 newRate);
 
@@ -182,7 +189,7 @@ contract StabilityPool is ReentrancyGuard {
      */
     function setGnftContract(address _gnftAddress) external {
         require(msg.sender == geniusContractAddress, "u");
-        gnftAddress = _gnftAddress;
+//        gnftAddress = _gnftAddress;
         _gnftContract = IGnft(_gnftAddress);
     }
 
@@ -434,13 +441,14 @@ contract StabilityPool is ReentrancyGuard {
 
     /**
      * @dev   permit token approval and settle genius debt for the specified collateral
-     * @param beneficiary the beneficiary to receive the collateral
-     * @param colToken the collateral to settle debt for
-     * @param settleAmount the amount of genius debt to settle
-     * @param settleFeeDays the amoutn of settlement fee days
-     * @param v signature value
-     * @param r signature value
-     * @param s signature value
+     * @param  beneficiary the beneficiary to receive the collateral
+     * @param  colToken the collateral to settle debt for
+     * @param  settleAmount the amount of genius debt to settle
+     * @param  settleFeeDays the amoutn of settlement fee days
+     * @param  if true, the end user has a chance of minting an NFT.
+     * @param  v signature value
+     * @param  r signature value
+     * @param  s signature value
      * @return minerSettlementAmount the total amount settled
      */
     function settleGeniusDebtWithPermit(
@@ -448,13 +456,15 @@ contract StabilityPool is ReentrancyGuard {
         address colToken,
         uint256 settleAmount,
         uint256 settleFeeDays,
+        bool mintNft,
         uint256 approvalAmount,
         uint8 v,
         bytes32 r,
         bytes32 s
     ) external nonReentrant returns (uint256) {
         geniContract.permit(msg.sender, address(this), approvalAmount, deadline, v, r, s);
-        return _settleGeniusDebt(beneficiary, colToken, settleAmount, settleFeeDays);
+        return _settleGeniusDebt(beneficiary, colToken, settleAmount,
+            settleFeeDays, mintNft);
     }
 
     /**
@@ -463,10 +473,18 @@ contract StabilityPool is ReentrancyGuard {
      * @param  colToken the collateral to settle debt for
      * @param  settleAmount the amount of genius debt to settle
      * @param  settleFeeDays the amoutn of settlement fee days
+     * @param  if true, the end user has a chance of minting an NFT.
      * @return minerSettlementAmount the total amount settled
      */
-    function settleGeniusDebt(address beneficiary, address colToken, uint256 settleAmount, uint256 settleFeeDays) external nonReentrant returns (uint256) {
-        return _settleGeniusDebt(beneficiary, colToken, settleAmount, settleFeeDays);
+    function settleGeniusDebt(
+        address beneficiary,
+        address colToken,
+        uint256 settleAmount,
+        uint256 settleFeeDays,
+        bool mintNft
+    ) external nonReentrant returns (uint256) {
+        return _settleGeniusDebt(beneficiary, colToken, settleAmount,
+            settleFeeDays, mintNft);
     }
 
     /**
@@ -475,9 +493,10 @@ contract StabilityPool is ReentrancyGuard {
      * @param  colToken the collateral to settle debt for
      * @param  settleAmount the amount of genius debt to settle
      * @param  settleFeeDays the amoutn of settlement fee days
+     * @param  if true, the end user has a chance of minting an NFT.
      * @return minerSettlementAmount the total amount settled
      */
-    function _settleGeniusDebt(address beneficiary, address colToken, uint256 settleAmount, uint256 settleFeeDays)
+    function _settleGeniusDebt(address beneficiary, address colToken, uint256 settleAmount, uint256 settleFeeDays, bool mintNft)
         internal returns (uint256 minerSettlementAmount)
     {
         if (settleFeeDays > 4445) {
@@ -524,7 +543,24 @@ contract StabilityPool is ReentrancyGuard {
             remainsInPool = remainsInPool > bal ? bal : remainsInPool;
             IERC20(colToken).safeTransfer(oaBeneficiary, remainsInPool);
         }
-        _gnftContract.mintForSettleGeniusDebt(msg.sender, minerSettlementAmount);
+
+        if (mintNft) {
+            uint256 weight = penaltyContract.minerWeight(minerSettlementAmount);
+
+            if (weight > PENALTY_COUNTER_PRECISION / 2) {
+                // if the miner weight is >0.5
+                if (_probability(PHI_NPOW_3, PHI_PRECISION, weight, 50000)) {
+                    _gnftContract.mintNft(msg.sender, 50001);
+                }
+            }
+            else {
+                // else if the weight is <= 0.5
+                if (_probability(PHI_NPOW_4, PHI_PRECISION, weight, 60000)) {
+                    _gnftContract.mintNft(msg.sender, 60001);
+                }
+            }
+        }
+
         emit DebtSettled(colToken, colTransferAmount, beneficiary, minerSettlementAmount);
         return minerSettlementAmount;
     }
