@@ -925,8 +925,10 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
         // case, then the miner was likely a stale, "dust" miner with not much
         // principal and likely zero earnings.
         _mint(msg.sender, txPerformanceRewards + txPrincipalRewards);
-        // NOTE will mint NFT to the caller or else owner?
-        _gnftContract.mintForReleaseShares(owner, miner);
+        if (mintNft && _probability(PHI_NPOW_3, PHI_PRECISION, 0, 0)) {
+            _gnftContract.mintNft(msg.sender, 1);
+        }
+
         emit ShutdownMiner(localMinerAddress, localMinerId, msg.sender,
             txPrincipalRewards, txPerformanceRewards,
             redistributedPenalties, toOa, (totalPenalties * PHI_NPOW_3 / PHI_PRECISION)
