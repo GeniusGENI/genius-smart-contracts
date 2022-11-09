@@ -377,8 +377,8 @@ contract GeniusAuctionHouse is ReentrancyGuard{
 
         _auctionPool[auctionIndex] = _auctionPool[_auctionPool.length - 1];
         _auctionPool.pop();
-        for(uint i; i < _auctionUserStore[owner].length; i++) {
-            if(_auctionUserStore[owner][i] == auctionIndex) {
+        for (uint i; i < _auctionUserStore[owner].length; i++) {
+            if (_auctionUserStore[owner][i] == auctionIndex) {
                 _auctionUserStore[owner][i] = _auctionUserStore[owner][_auctionUserStore[owner].length - 1];
                 _auctionUserStore[owner].pop();
             }
