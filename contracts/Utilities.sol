@@ -4,7 +4,7 @@
 pragma solidity 0.8.4;
 import "@openzeppelin/contracts/token/ERC20/ERC20.sol";
 
-interface IPenaltyCounter {
+interface IPenalty {
     function multiplier(uint256 penaltyDelta) external view returns (uint256);
     function setMinersContract(address _minersAddress) external;
     function increasePenaltyCounter(uint256 principal) external;
@@ -259,7 +259,7 @@ contract Utilities {
     IGeniusCalendar calendar;
 
     address public penaltyAddress;
-    IPenaltyCounter penaltyContract;
+    IPenalty penaltyContract;
 
     address public minersAddress;
     IMiners minersContract;

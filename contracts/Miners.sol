@@ -5,7 +5,7 @@ pragma solidity 0.8.4;
 import "@openzeppelin/contracts/security/ReentrancyGuard.sol";
 import "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 
-interface IPenaltyCounter {
+interface IPenalty {
     function incMinerPopulation(uint256 genitos) external;
     function counter() external view returns (uint256);
 }
@@ -137,7 +137,7 @@ contract Miners is ReentrancyGuard {
     address public geniAddress;
     IGenius public geniContract;
     address public penaltyAddress;
-    IPenaltyCounter public penaltyContract;
+    IPenalty public penaltyContract;
     address public calendarAddress;
     ICalendar public calendarContract;
     address public auctionAddress;
@@ -174,7 +174,7 @@ contract Miners is ReentrancyGuard {
         calendarAddress = _calendarAddress;
 
         geniContract = IGenius(_geniAddress);
-        penaltyContract = IPenaltyCounter(_penaltyAddress);
+        penaltyContract = IPenalty(_penaltyAddress);
         calendarContract = ICalendar(_calendarAddress);
 
         stabilityPoolAddress = _stabilityPoolAddress;
