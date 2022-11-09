@@ -372,7 +372,7 @@ contract GeniusAuctionHouse is ReentrancyGuard{
         if (mintToken &&
             _probability(PHI / 100, PHI_PRECISION, auction.highestBid, 0))
         {
-            _gnftContract.mintForWinningBidAuction(auction);
+            _gnftContract.mintNft(msg.sender, 1);
         }
 
         _auctionPool[auctionIndex] = _auctionPool[_auctionPool.length - 1];
