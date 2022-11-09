@@ -290,8 +290,13 @@ contract StabilityPool is ReentrancyGuard {
         Collateral memory col = collateral[collateralToken];
 
         if (col.issuedGenitos > col.settledGenitos) {
-            return IERC20(collateralToken).balanceOf(address(this)) *
-                GENIUS_PRECISION / (col.issuedGenitos - col.settledGenitos);
+            return collateralToken == address(0) 
+            ? 
+            address(this).balance *
+            GENIUS_PRECISION / (col.issuedGenitos - col.settledGenitos)
+            : 
+            IERC20(collateralToken).balanceOf(address(this)) *
+            GENIUS_PRECISION / (col.issuedGenitos - col.settledGenitos);
         }
         return 0;
     }
@@ -308,7 +313,10 @@ contract StabilityPool is ReentrancyGuard {
         uint256 collateralAmount,
         uint256 promiseDays,
         bool _nonTransferable
-    ) external nonReentrant {
+    ) external nonReentrant payable {
+        if (collateralToken == address(0)) {
+            require(msg.value >= collateralAmount, "5");
+        }
         _issueGeniusDebt(collateralToken, collateralAmount, promiseDays, _nonTransferable);
     }
 
@@ -330,8 +338,12 @@ contract StabilityPool is ReentrancyGuard {
         uint8 v,
         bytes32 r,
         bytes32 s
-    ) external nonReentrant {
-        IERC20Permit(collateralToken).permit(msg.sender, address(this), collateralAmount, deadline, v, r, s);
+    ) external nonReentrant payable {
+        if (collateralToken != address(0)) {
+            IERC20Permit(collateralToken).permit(msg.sender, address(this), collateralAmount, deadline, v, r, s);
+        } else {
+            require(msg.value >= collateralAmount, "5");
+        }
         _issueGeniusDebt(collateralToken, collateralAmount, promiseDays, _nonTransferable);
     }
 
@@ -397,7 +409,9 @@ contract StabilityPool is ReentrancyGuard {
         col.lastIssuance = block.timestamp;
 
         minersContract.mintDebtMiner(msg.sender, newIssuedGenitos, promiseDays, rate, collateralToken, _nonTransferable);
-        IERC20(collateralToken).transferFrom(msg.sender, address(this), collateralAmount);
+        if (collateralToken != address(0)) {
+            IERC20(collateralToken).transferFrom(msg.sender, address(this), collateralAmount);
+        }
 
         emit DebtIssued(collateralToken, collateralAmount,
             msg.sender, rate, col.latestIssueBidRate);
@@ -500,12 +514,16 @@ contract StabilityPool is ReentrancyGuard {
         if (msg.sender != geniusContractAddress) {
             geniContract.burn(msg.sender, minerSettlementAmount);
         }
-
-        IERC20(colToken).safeTransfer(beneficiary, colTransferAmount);
-        if (colToken == geniusContractAddress) {
-            uint256 bal = IERC20(colToken).balanceOf(address(this));
-            remainsInPool = remainsInPool > bal ? bal : remainsInPool;
-            IERC20(colToken).safeTransfer(oaBeneficiary, remainsInPool);
+        if (colToken == address(0)) {
+            (bool success, ) = payable(beneficiary).call{value: colTransferAmount}("");
+            require(success, "F");
+        } else {
+            IERC20(colToken).safeTransfer(beneficiary, colTransferAmount);
+            if (colToken == geniusContractAddress) {
+                uint256 bal = IERC20(colToken).balanceOf(address(this));
+                remainsInPool = remainsInPool > bal ? bal : remainsInPool;
+                IERC20(colToken).safeTransfer(oaBeneficiary, remainsInPool);
+            }
         }
 
         emit DebtSettled(colToken, colTransferAmount, beneficiary, minerSettlementAmount);
@@ -594,7 +612,12 @@ contract StabilityPool is ReentrancyGuard {
         uint256 minerPrincipal = miner.principal;
         uint256 colTransferAmount = (colUnlocked - remainsInPool) / GENIUS_PRECISION;
         if(!benevolent) {
-            IERC20(colToken).safeTransfer(beneficiary, colTransferAmount);
+            if (colToken == address(0)) {
+                (bool success, ) = payable(beneficiary).call{value: colTransferAmount}("");
+                require(success, "F");
+            } else {
+                IERC20(colToken).safeTransfer(beneficiary, colTransferAmount);
+            }
             emit DebtCleared(colToken, colTransferAmount, remainsInPool,
                 beneficiary, settleRate, minerSettlementAmount, minerPrincipal);
         } else {
@@ -626,11 +649,15 @@ contract StabilityPool is ReentrancyGuard {
                 totalSettledGenitos = 0;
                 totalClearedGenitos = 0;
             }
-
-            IERC20(colToken).safeTransfer(
-                oaBeneficiary,
-                IERC20(colToken).balanceOf(address(this))
-            );
+            if (colToken == address(0)) {
+                (bool success, ) = payable(oaBeneficiary).call{value: address(this).balance}("");
+                require(success, "F");
+            } else {
+                IERC20(colToken).safeTransfer(
+                    oaBeneficiary,
+                    IERC20(colToken).balanceOf(address(this))
+                );
+            }
         }
     }
 
