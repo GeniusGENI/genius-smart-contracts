@@ -47,11 +47,9 @@ const randomAddress = (obj) => {
 };
 
 const beginCollateral = async (stabilityPoolContract, collateralToBegin) => {
-  console.log("-------------------------------")
   for (const {address, rate} of collateralToBegin) {
     if (address && rate) {
       await stabilityPoolContract.beginCollateral(address, rate);
-      console.log("beginCollateral", address, rate);
     }
   }
 }
