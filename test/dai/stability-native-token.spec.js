@@ -145,6 +145,22 @@ describe('Stability Pool with Native token deposit', async () => {
       await StabilityPool.connect(minerA).settleGeniusDebt(minerA.address, address0, posE(110000), 90);
       await log("settleGeniusDebt After");
     });
+
+    it('can end collateral', async() => {
+      await log("End Collateral");
+      await StabilityPool.endCollateral(address0);
+      await StabilityPool.connect(minerA).settleGeniusDebt(minerA.address, address0, posE(100000), 90);
+    });
+
+    it('can not issue after end collateral', async() => {
+      await log("End Collateral");
+      await StabilityPool.endCollateral(address0);
+      await StabilityPool.connect(minerA).settleGeniusDebt(minerA.address, address0, posE(110000), 90);
+    });
+    
+    it('can not issue after end collateral', async() => {
+      await StabilityPool.connect(minerB).settleGeniusDebt(minerB.address, address0, posE(110000), 90);
+    });
   });
 
 });
