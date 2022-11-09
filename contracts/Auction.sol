@@ -337,7 +337,7 @@ contract GeniusAuctionHouse is ReentrancyGuard{
      * @dev claim miner won by auction winner
      * @param owner previous owner of the auction
      * @param auctionIndex index of the auction
-     * @param if true, the end user has a chance of minting an NFT.
+     * @param If true, the end user has a chance of minting an NFT.
      */
     function claimAuction(address owner, uint256 auctionIndex, bool mintNft)
         external nonReentrant
