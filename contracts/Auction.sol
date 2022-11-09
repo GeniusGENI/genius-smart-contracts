@@ -85,7 +85,7 @@ contract GeniusAuctionHouse is ReentrancyGuard{
     address public penaltyAddress;
     address public minersAddress;
     address public stabilityAddress;
-    address public gnftAddress;
+//    address public gnftAddress;
 
     // genius interface
     IGenius _geniusContract;
@@ -93,7 +93,7 @@ contract GeniusAuctionHouse is ReentrancyGuard{
     ICalendar _calendarContract;
     IStability _stabilityContract;
     IPenalty _penaltyContract;
-    IGnft internal _gnftContract;
+    IGnft _gnftContract;
 
     bool public _underAuction;
     bool public _transferAuctionStatus;
@@ -186,13 +186,13 @@ contract GeniusAuctionHouse is ReentrancyGuard{
     }
 
     /**
-     * @notice set up Genius NFT controller to Stability Pool
-     * @dev allowed only by Genius
-     * @param _gnftAddress address of genius NFT controller
+     * @notice  set up Genius NFT controller
+     * @dev     only allowed to be called by the Genius contract.
+     * @param   _gnftAddress  address of genius NFT controller
      */
     function setGnftContract(address _gnftAddress) external {
         require(msg.sender == geniusAddress, "u");
-        gnftAddress = _gnftAddress;
+//        gnftAddress = _gnftAddress;
         _gnftContract = IGnft(_gnftAddress);
     }
 
@@ -339,7 +339,7 @@ contract GeniusAuctionHouse is ReentrancyGuard{
      * @param auctionIndex index of the auction
      * @param if true, the end user has a chance of minting an NFT.
      */
-    function claimAuction(address owner, uint256 auctionIndex, bool mintToken)
+    function claimAuction(address owner, uint256 auctionIndex, bool mintNft)
         external nonReentrant
     {
         Auction memory auction = _auctionPool[auctionIndex];
@@ -369,7 +369,7 @@ contract GeniusAuctionHouse is ReentrancyGuard{
             toAdvancedMiners
         );
 
-        if (mintToken &&
+        if (mintNft &&
             _probability(PHI / 100, PHI_PRECISION, auction.highestBid, 0))
         {
             _gnftContract.mintNft(msg.sender, 1);
