@@ -3,7 +3,7 @@ const hre = require('hardhat');
 const { utils, ethers } = require('ethers');
 const { parse, beginCollateral } = require('../../utils');
 const { posE, negE, addDays } = require('./utils');
-
+const { BigNumber} = require("ethers");
 
 const MIN = '1';
 const MAX = '120892581961462';
@@ -11,8 +11,21 @@ const LEGACY_MIN = '.0000000001';
 const APPROVAL_LIMIT = '240000000000000000000';
 
 describe('Stability Pool with Native token deposit', async () => {
+  const log = async(title = "") => {
+    console.log(" ++++++++++++++++++++++++++++++++++++++++++++++++ ");
+    console.log(" II          %s         ", title);
+    console.log(" ++++++++++++++++++++++++++++++++++++++++++++++++ ");
+    console.log("Current Genius Day:               ", await Genius.getCurrentGeniusDay());
+    console.log("10^9 Precision:                   ", BigNumber.from(posE(1)));
+    
+    console.log("Stability ->  GENI Balance:       ", await Genius.balanceOf(StabilityPool.address));
+    console.log("Stability ->  Native Balance:     ", await hre.ethers.provider.getBalance(StabilityPool.address));
+    console.log("Miner A   ->  GENI Balance:       ", await Genius.balanceOf(minerA.address));
+    console.log("Miner A   ->  Native Balance:     ", await hre.ethers.provider.getBalance(minerA.address));
+  }
 
   let LGenius, Genius, StabilityPool, AuctionHouse, Calendar, Penalty, Miners, deployer, alice, bob, minerA, minerB, minerC, Dai, Weth;
+  const address0 = ethers.constants.AddressZero;
 
   before(async () => {
     await hre.ethers.provider.send("hardhat_reset");
@@ -61,7 +74,7 @@ describe('Stability Pool with Native token deposit', async () => {
   });
 
   describe('IssueGeniusDebt tests', async () => {
-    const address0 = ethers.constants.AddressZero;
+
     const isData = [
       {
         collateralAmount: posE(10, 18), // 10 ETH
@@ -87,6 +100,7 @@ describe('Stability Pool with Native token deposit', async () => {
           rate: posE(1, 18)
         },
       ]);
+      await log("Starting tests");
     });
 
     it('can begin collateral', async () => {
@@ -119,8 +133,18 @@ describe('Stability Pool with Native token deposit', async () => {
       await StabilityPool.connect(minerC).issueGeniusDebt(address0, isData[2].collateralAmount, isData[2].promiseDays, isData[2].nonTransferable,
           { value: ethers.utils.parseEther("10") }
         );
+      expect(await hre.ethers.provider.getBalance(StabilityPool.address)).to.be.equals(posE(30,18));
     });
 
+    it('can settle genius debt', async() => {
+      /**
+       * address beneficiary, address colToken, uint256 settleAmount, uint256 settleFeeDays
+       */
+      await log("settleGeniusDebt Before");
+
+      await StabilityPool.connect(minerA).settleGeniusDebt(minerA.address, address0, posE(110000), 90);
+      await log("settleGeniusDebt After");
+    });
   });
 
 });
