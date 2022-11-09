@@ -58,7 +58,7 @@ interface IStability {
 }
 
 interface IGnft {
-    //NOTE defines interfaces, here
+    function mintNft(address recipient, uint256 nextSalt) external;
 }
 
 contract GeniusAuctionHouse is ReentrancyGuard{
