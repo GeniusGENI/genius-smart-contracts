@@ -47,8 +47,6 @@ interface IGeniusAuction {
 
     function setCalendarContract(address _calendarAddress) external;
 
-    function setStabilityContract(address _stabilityAddress) external;
-
 }
 
 interface IStabilityPool {
@@ -84,9 +82,7 @@ interface IStabilityPool {
 
     function setGnftContract(address _gnftAddress) external;
 
-    function setAuctionContract(address autionAddress) external;
-
-// >>>>>>> new-main
+    function setAuctionContract(address auctionAddress) external;
 }
 
 interface IGeniusCalendar {
