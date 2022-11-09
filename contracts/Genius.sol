@@ -49,28 +49,29 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
      * @notice auction house must be set before auction functions are operable
      */
     function setAuctionContract(address _auction) external {
-        require(msg.sender == oaGrantor, "u");
-        require(auctionAddress == address(0), "u");
+        require(msg.sender == oaGrantor && auctionAddress == address(0), "u");
         auctionAddress = _auction;
         auctionHouse = IGeniusAuction(_auction);
+        stabilityPoolContract.setAuctionContract(_auction);
     }
 
     /**
      * @dev only callable by oaGrantor, set stability pool address (only callable once)
      */
     function setStabilityPoolAddress(address _stabilityPool) external {
-        require(msg.sender == oaGrantor, "u");
-        require(stabilityPoolAddress == address(0), "u");
+        require(msg.sender == oaGrantor && stabilityPoolAddress == address(0), "u");
         stabilityPoolAddress = _stabilityPool;
-        stabilityPoolContract = IStabilityPool(stabilityPoolAddress);
+        stabilityPoolContract = IStabilityPool(_stabilityPool);
+        // NOTE: to prevent a circular dependency, the OA Grantor will need to
+        // call this separately.
+        //auctionHouse.setStabilityContract(_stabilityPool);
     }
 
     /**
      * @dev only callable by oaGrantor, set calendar address and calls setters on calendar and auction (only callable once)
      */
     function setCalendarContract(address _calendar) external {
-        require(msg.sender == oaGrantor, "u");
-        require(calendarAddress == address(0), "u");
+        require(msg.sender == oaGrantor && calendarAddress == address(0), "u");
         calendarAddress = _calendar;
         calendar = IGeniusCalendar(_calendar);
         auctionHouse.setCalendarContract(_calendar);
@@ -80,8 +81,7 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
      * @dev only callable by oaGrantor, set penalty address and calls setters on calendar, stability pool and auction (only callable once)
      */
     function setPenaltyContract(address _pcAddress) external {
-        require(msg.sender == oaGrantor, "u");
-        require(penaltyAddress == address(0), "u");
+        require(msg.sender == oaGrantor && penaltyAddress == address(0), "u");
         require(calendarAddress != address(0), "1");
         require(stabilityPoolAddress != address(0), "2");
         require(auctionAddress != address(0), "3");
@@ -96,8 +96,7 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
      * @dev only callable by oaGrantor, sets miners address and calls setters on auction, calendar and stability pool (only callable once)
      */
     function setMinersContract(address _minersAddress) external {
-        require(msg.sender == oaGrantor, "u");
-        require(minersAddress == address(0), "u");
+        require(msg.sender == oaGrantor && minersAddress == address(0), "u");
         minersAddress = _minersAddress;
         minersContract = IMiners(_minersAddress);
         auctionHouse.setMinersContract(_minersAddress);
@@ -107,75 +106,10 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
     }
 
     function setHexodusContract(address _hexodus) external {
-        require(msg.sender == oaGrantor, "u");
+        require(msg.sender == oaGrantor && hexodusAddress == address(0), "u");
         hexodusAddress = _hexodus;
         minersContract.setHexodusContract(_hexodus);
         calendar.setHexodusContract(_hexodus);
-    }
-
-    /**
-     * @dev only callable by auction, mints bid amount of genius minus an outbid fee back to specified owner
-     * @param owner owner of the bid
-     * @param amount amount of original bid
-     */
-    function handleAuctionOutBid(address owner, uint256 amount) external {
-        require(msg.sender == auctionAddress, "u");
-        _mint(owner, amount * 9999 / 10000);
-        calendar.decreaseBurnedSupply(amount * 9999 / 10000);
-    }
-
-    /**
-     * @dev only callable by auction, handles miner transfer logic after auction is a success
-     * @param prevOwner previous owner address
-     * @param minerIndex index of the miner to transfer
-     * @param newOwner new owner address
-     * @param sellerAmount auction sale portion of the original owner
-     * @param oaAmount amount to mint to OA
-     */
-    function handleMinerOwnershipTransfer(
-        address prevOwner,
-        uint256 minerIndex,
-        address newOwner,
-        uint256 sellerAmount,
-        uint256 oaAmount,
-        uint256 toAdvancedMiners
-    ) external {
-        require(msg.sender == auctionAddress, "u");
-        // For the Previous Owner: once transferred, this prior owner cannot
-        // transfer their Miner again--because it was already transferred and
-        // not within their control!!
-        minersContract.setMinerStoreTransferred(prevOwner, minerIndex, true);
-
-        // For the New Owner: auctioned and transferred are both FALSE
-        Miner memory miner = minersContract.minerStore(prevOwner, minerIndex);
-        // push miner before transfer update to new user
-        miner.auctioned = false;
-        miner.nonTransferable = false;
-        minersContract.addMiner(newOwner, miner);
-
-        // Handle the transfer of the collateral record (if one exists)
-        if (miner.debtIssueRate > 0) {
-            stabilityPoolContract.newMinerCollateralToken(
-                newOwner,
-                stabilityPoolContract.getMinerColAddress(prevOwner, minerIndex),
-                minersContract.minerStoreLength(newOwner) - 1
-            );
-        }
-
-        if (oaAmount > 0) {
-            _mint(oaBeneficiary, oaAmount);
-        }
-
-        if (sellerAmount > 0) {
-            _mint(prevOwner, sellerAmount);
-        }
-
-        if (toAdvancedMiners > 0) {
-            calendar.incDailyPenalties(toAdvancedMiners);
-        }
-
-        calendar.decreaseBurnedSupply(sellerAmount + oaAmount);
-        emit OwnershipTransfer(prevOwner, newOwner);
     }
 
     /**
@@ -244,6 +178,21 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
         return
             !claimed[destination] &&
             MerkleProof.verify(merkleProof, MERKLE_ROOT, node);
+    }
+
+    /**
+     * @dev only callable by our contracts, auction or miners, mint genius 
+     */
+    function mint(address owner, uint256 amount) external {
+        require(
+            // msg.sender == stabilityPoolAddress ||
+            // msg.sender == auctionAddress ||
+            // msg.sender == minersAddress ||
+            // msg.sender == hexodusAddress,
+            msg.sender == auctionAddress,
+            "u"
+        );
+        _mint(owner, amount);
     }
 
     /**

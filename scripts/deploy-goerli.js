@@ -1,9 +1,8 @@
 const hre = require("hardhat");
-const {beginCollateral} = require('../utils');
 
 async function main() {
-  const {key, legacyContractGoerli, daiGoerli, wrappedEthGoerli, oaGrantor, publicKeyTestnet, oaBeneficiary} = process.env;
-  const [geniusPrivKey, calendarPrivKey, auctionPrivKey, stabilityPrivKey, 
+  const {legacyContractGoerli, oaGrantor, publicKeyTestnet, oaBeneficiary} = process.env;
+  const [geniusPrivKey, calendarPrivKey, auctionPrivKey, stabilityPrivKey,
     minersPrivKey, penaltyPrivKey, hexodusPrivateKey] = await hre.ethers.getSigners();
 
   let Genius = await hre.ethers.getContractFactory("Genius", {
@@ -48,19 +47,8 @@ async function main() {
   await Genius.setPenaltyContract(Penalty.address);
   await Genius.setMinersContract(Miners.address);
   await Genius.setHexodusContract(Hexodus.address);
+  await AuctionHouse.setStabilityContract(StabilityPool.address);
   await Genius.changeOaGrantor(oaGrantor);
-
-
-  // await beginCollateral(StabilityPool, [
-  //   {
-  //     address: daiGoerli,
-  //     rate: 1400000000000000
-  //   },
-  //   {
-  //     address: wrappedEthGoerli,
-  //     rate: 638103919800000
-  //   },
-  // ]);
 
   console.log("Genius deployed to:", Genius.address);
   console.log("Calendar deployed to:", Calendar.address);
@@ -68,6 +56,7 @@ async function main() {
   console.log("Stability Pool deployed to: ", StabilityPool.address);
   console.log("Penalty Counter deployed to: ", Penalty.address);
   console.log("Miners deployed to: ", Miners.address);
+  console.log("Hexodus deployed to: ", Hexodus.address);
 
 }
 

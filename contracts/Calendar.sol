@@ -151,7 +151,6 @@ contract Calendar is ReentrancyGuard {
      */
     function setPenaltyContract(address _penaltyAddress) external {
         require(msg.sender == geniusAddress, "u");
-        require(penaltyAddress == address(0), "u");
         penaltyContract = IPenaltyCounter(_penaltyAddress);
         penaltyAddress = _penaltyAddress;
     }
@@ -710,7 +709,12 @@ contract Calendar is ReentrancyGuard {
      * @dev only callable by genius or penalty, decrease burned supply store
      */
     function decreaseBurnedSupply(uint256 _amount) external {
-        require(msg.sender == geniusAddress || msg.sender == penaltyAddress, "u");
+        require(
+            msg.sender == geniusAddress ||
+            msg.sender == penaltyAddress ||
+            msg.sender == auctionAddress
+            , "u"
+        );
         if(_amount <= burnedSupply) {
             burnedSupply -= _amount;
         } else {
@@ -940,7 +944,11 @@ contract Calendar is ReentrancyGuard {
      * @dev only callable by genius, increase dailyPenalties
      */
     function incDailyPenalties(uint256 _amount) external {
-        require(msg.sender == geniusAddress, "u");
+        require(
+            msg.sender == geniusAddress ||
+            msg.sender == auctionAddress
+            , "u"
+        );
         dailyPenalties += _amount;
     }
 }
