@@ -126,6 +126,10 @@ contract StabilityPool is ReentrancyGuard {
     mapping(address => bool) public activeCollaterals;
     mapping(address => mapping(uint256 => address)) public minerCollateralToken;
 
+    // the amount of Native Token that can be refunded to the end user who
+    // issued Genius Debt..
+    mapping(address => uint256) public refundMapping;
+
     address[] public collateralPool;
 
     /** Data Structure */
@@ -408,20 +412,49 @@ contract StabilityPool is ReentrancyGuard {
         minersContract.mintDebtMiner(msg.sender, newIssuedGenitos, promiseDays,
             rate, collateralToken, _nonTransferable);
 
-        if (collateralToken != address(0)) {
-            IERC20(collateralToken).transferFrom(msg.sender, address(this), collateralAmount);
-            // TODO: is there a potential security issue here with using
-            // transferFrom instead of safeTransferFrom?  we do not want an
-            // 'attacker' to mintDebtMiner (for free) without depositing
-            // collateral!
-        } else {
+        if (collateralToken == address(0)) {
             if (msg.value < collateralAmount) {
                 revert ErrorInsufficientDeposit();
             }
+
+            if (newIssuedGenitos != geniusDebtAmount) {
+                // mapping of account => uint256
+                // can this be a public variable so that any web3 app can read this whole
+                // value and even read refundMapping(account) ?
+                if (msg.value - collateralAmount >= 0) {
+                    refundMapping[account] += (msg.value - collateralAmount);
+                }
+            }
+        }
+        else {
+            IERC20(collateralToken).safeTransferFrom(msg.sender, address(this),
+                collateralAmount);
         }
 
         emit DebtIssued(collateralToken, collateralAmount,
             msg.sender, rate, col.latestIssueBidRate);
+    }
+
+    /**
+     * @dev    When EOA's deposit native token collateral (e.g. Ether) to Issue
+     *         Genius Debt, it's possible that they will have over-spent the
+     *         native token and will be issued a refund.  This function allows
+     *         them to claim that refund.  The claim comes back primarily as
+     *         GENI if there is unsettled debt in the pool, and secondarily as
+     *         the native token when no debt can be settled.
+     *
+     * @param  account  the end user who will receive the refund.
+     */
+    function claimRefund(address account) external nonReentrant {
+        require(refundMapping[account] > 0, "replace this with a revert.");
+        // get the amount, but also remove the account from the refund mapping.
+        uint256 amount = refundMapping[account].pop();
+        uint256 remainder = _settleGeniusDebt(account, address(0), amount, 0);
+        (bool success, ) = payable(account).call{value: remainder}("");
+        if (!success) {
+            // TODO: do we wanna use a different function name?
+            revert ErrorNativeTokenTransfer({to: account, amount: remainder});
+        }
     }
 
     /**
