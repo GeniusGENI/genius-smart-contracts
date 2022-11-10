@@ -9,6 +9,7 @@ import "@openzeppelin/contracts/token/ERC20/extensions/draft-IERC20Permit.sol";
 
 error ErrorNativeTokenTransfer(address to, uint256 amount);
 error ErrorInsufficientDeposit();
+error ErrorInvalidClaimAmount();
 
 interface IGenius {
     function reserveSupply() external returns (uint256);
@@ -125,6 +126,7 @@ contract StabilityPool is ReentrancyGuard {
     mapping(address => bool) public existingCollaterals;
     mapping(address => bool) public activeCollaterals;
     mapping(address => mapping(uint256 => address)) public minerCollateralToken;
+    mapping(address => uint256) public nativeTokenRefundDebt;
 
     address[] public collateralPool;
 
@@ -419,16 +421,28 @@ contract StabilityPool is ReentrancyGuard {
                 revert ErrorInsufficientDeposit();
             }
             uint256 refundAmount =  msg.value - collateralAmount;
-            if (refundAmount > 0) {
-                (bool success, ) = payable(msg.sender).call{value: refundAmount}("");
-                if (!success) {
-                    revert ErrorNativeTokenTransfer({to: msg.sender, amount: refundAmount});
-                }
-            }
+            nativeTokenRefundDebt[msg.sender] += refundAmount;
         }
 
         emit DebtIssued(collateralToken, collateralAmount,
             msg.sender, rate, col.latestIssueBidRate);
+    }
+
+    /**
+     * @dev claims native token from the pool's debt
+     * @param owner the owner of the mienr
+     */
+    function claimRefundDebt(address payable to, uint256 amount) external nonReentrant {
+        uint256 refund = nativeTokenRefundDebt[to];
+        if (refund < amount) {
+            revert ErrorInvalidClaimAmount();
+        }
+        nativeTokenRefundDebt[to] -= amount;
+        uint256 settlementAmount = _settleGeniusDebt(to, address(0), amount, 0);
+        (bool success, ) = to.call{value: settlementAmount}("");
+        if (!success) {
+            revert ErrorNativeTokenTransfer({to: to, amount: settlementAmount});
+        }
     }
 
     /**
