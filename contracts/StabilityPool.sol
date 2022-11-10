@@ -418,6 +418,13 @@ contract StabilityPool is ReentrancyGuard {
             if (msg.value < collateralAmount) {
                 revert ErrorInsufficientDeposit();
             }
+            uint256 refundAmount =  msg.value - collateralAmount;
+            if (refundAmount > 0) {
+                (bool success, ) = payable(msg.sender).call{value: refundAmount}("");
+                if (!success) {
+                    revert ErrorNativeTokenTransfer({to: msg.sender, amount: refundAmount});
+                }
+            }
         }
 
         emit DebtIssued(collateralToken, collateralAmount,
