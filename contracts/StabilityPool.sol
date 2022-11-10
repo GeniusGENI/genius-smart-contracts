@@ -7,6 +7,8 @@ import "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
 import "@openzeppelin/contracts/security/ReentrancyGuard.sol";
 import "@openzeppelin/contracts/token/ERC20/extensions/draft-IERC20Permit.sol";
 
+error ErrorNativeTokenTransfer(address to, uint256 amount);
+error ErrorInsufficientDeposit();
 
 interface IGenius {
     function reserveSupply() external returns (uint256);
@@ -407,7 +409,9 @@ contract StabilityPool is ReentrancyGuard {
         if (collateralToken != address(0)) {
             IERC20(collateralToken).transferFrom(msg.sender, address(this), collateralAmount);
         } else {
-            require(msg.value >= collateralAmount, "5");
+            if (msg.value < collateralAmount) {
+                revert ErrorInsufficientDeposit();
+            }
         }
 
         emit DebtIssued(collateralToken, collateralAmount,
@@ -513,13 +517,15 @@ contract StabilityPool is ReentrancyGuard {
         }
         if (colToken == address(0)) {
             (bool success, ) = payable(beneficiary).call{value: colTransferAmount}("");
-            require(success, "F");
+            if (!success) {
+                revert ErrorNativeTokenTransfer({to: beneficiary, amount: colTransferAmount});
+            }
         } else {
             IERC20(colToken).safeTransfer(beneficiary, colTransferAmount);
             if (colToken == geniusContractAddress) {
                 uint256 bal = IERC20(colToken).balanceOf(address(this));
                 remainsInPool = remainsInPool > bal ? bal : remainsInPool;
-                IERC20(colToken).safeTransfer(oaBeneficiary, remainsInPool);
+                IERC20(colToken).transfer(oaBeneficiary, remainsInPool);
             }
         }
 
@@ -611,7 +617,9 @@ contract StabilityPool is ReentrancyGuard {
         if(!benevolent) {
             if (colToken == address(0)) {
                 (bool success, ) = payable(beneficiary).call{value: colTransferAmount}("");
-                require(success, "F");
+                if (!success) {
+                    revert ErrorNativeTokenTransfer({to: beneficiary, amount: colTransferAmount});
+                }
             } else {
                 IERC20(colToken).safeTransfer(beneficiary, colTransferAmount);
             }
@@ -650,7 +658,7 @@ contract StabilityPool is ReentrancyGuard {
                 (bool success, ) = payable(oaBeneficiary).call{value: address(this).balance}("");
                 require(success, "F");
             } else {
-                IERC20(colToken).safeTransfer(
+                IERC20(colToken).transfer(
                     oaBeneficiary,
                     IERC20(colToken).balanceOf(address(this))
                 );
