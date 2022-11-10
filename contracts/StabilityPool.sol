@@ -9,6 +9,7 @@ import "@openzeppelin/contracts/token/ERC20/extensions/draft-IERC20Permit.sol";
 
 error ErrorNativeTokenTransfer(address to, uint256 amount);
 error ErrorInsufficientDeposit();
+error ErrorInvalidRefund();
 
 interface IGenius {
     function reserveSupply() external returns (uint256);
@@ -126,9 +127,13 @@ contract StabilityPool is ReentrancyGuard {
     mapping(address => bool) public activeCollaterals;
     mapping(address => mapping(uint256 => address)) public minerCollateralToken;
 
-    // the amount of Native Token that can be refunded to the end user who
-    // issued Genius Debt..
-    mapping(address => uint256) public refundMapping;
+    // Refunds Tracker:
+    //
+    // The individual (mapping) amount of native token due to each account as
+    // a refund.
+    mapping(address => uint256) public nativeTokenRefund;
+    // the total refunds across all users.
+    uint256 public totalNativeTokenRefunds;
 
     address[] public collateralPool;
 
@@ -296,11 +301,11 @@ contract StabilityPool is ReentrancyGuard {
         Collateral memory col = collateral[collateralToken];
 
         if (col.issuedGenitos > col.settledGenitos) {
-            return collateralToken == address(0) 
-            ? 
-            address(this).balance *
+            return collateralToken == address(0)
+            ?
+            (address(this).balance - totalNativeTokenRefunds) *
             GENIUS_PRECISION / (col.issuedGenitos - col.settledGenitos)
-            : 
+            :
             IERC20(collateralToken).balanceOf(address(this)) *
             GENIUS_PRECISION / (col.issuedGenitos - col.settledGenitos);
         }
@@ -418,11 +423,14 @@ contract StabilityPool is ReentrancyGuard {
             }
 
             if (newIssuedGenitos != geniusDebtAmount) {
-                // mapping of account => uint256
-                // can this be a public variable so that any web3 app can read this whole
-                // value and even read refundMapping(account) ?
+                // Register a refund for the end user :)  Refunds can be
+                // claimed by using the claimRefund function.
                 if (msg.value - collateralAmount >= 0) {
-                    refundMapping[account] += (msg.value - collateralAmount);
+                    nativeTokenRefund[msg.sender] +=
+                        (msg.value - collateralAmount);
+                    // TODO: which is better on gas? calculate this 3x ? or
+                    // store it into memory...
+                    totalNativeTokenRefunds += (msg.value - collateralAmount);
                 }
             }
         }
@@ -445,15 +453,21 @@ contract StabilityPool is ReentrancyGuard {
      *
      * @param  account  the end user who will receive the refund.
      */
-    function claimRefund(address account) external nonReentrant {
-        require(refundMapping[account] > 0, "replace this with a revert.");
-        // get the amount, but also remove the account from the refund mapping.
-        uint256 amount = refundMapping[account].pop();
-        uint256 remainder = _settleGeniusDebt(account, address(0), amount, 0);
-        (bool success, ) = payable(account).call{value: remainder}("");
+    function claimRefund() external nonReentrant {
+        // TODO: is this right? my intention is to delete the 'key' so that this
+        // mapping does not just continue to grow and grow and grow over time :)
+        uint256 amount = nativeTokenRefund.pop(msg.sender);
+        if (amount == 0) {
+            revert ErrorInvalidRefund();
+        }
+
+        // nullify this account's refund tracking
+        nativeTokenRefund[msg.sender] = 0;
+        totalNativeTokenRefunds -= amount;
+
+        (bool success, ) = payable(msg.sender).call{value: amount}("");
         if (!success) {
-            // TODO: do we wanna use a different function name?
-            revert ErrorNativeTokenTransfer({to: account, amount: remainder});
+            revert ErrorNativeTokenTransfer({to: msg.sender, amount: remainder});
         }
     }
 
@@ -554,6 +568,7 @@ contract StabilityPool is ReentrancyGuard {
         if (msg.sender != geniusContractAddress) {
             geniContract.burn(msg.sender, minerSettlementAmount);
         }
+
         if (colToken == address(0)) {
             (bool success, ) = payable(beneficiary).call{value: colTransferAmount}("");
             if (!success) {
@@ -561,7 +576,10 @@ contract StabilityPool is ReentrancyGuard {
             }
         } else {
             IERC20(colToken).safeTransfer(beneficiary, colTransferAmount);
+
             if (colToken == geniusContractAddress) {
+                // Prevent GENI's Stability Pool value from "pumping" so that it
+                // remains 1-to-1 with GENI collateral and GENI debt.
                 uint256 bal = IERC20(colToken).balanceOf(address(this));
                 remainsInPool = remainsInPool > bal ? bal : remainsInPool;
                 IERC20(colToken).safeTransfer(oaBeneficiary, remainsInPool);
@@ -653,6 +671,7 @@ contract StabilityPool is ReentrancyGuard {
         totalClearedGenitos += miner.principal;
         uint256 minerPrincipal = miner.principal;
         uint256 colTransferAmount = (colUnlocked - remainsInPool) / GENIUS_PRECISION;
+
         if(!benevolent) {
             if (colToken == address(0)) {
                 (bool success, ) = payable(beneficiary).call{value: colTransferAmount}("");
@@ -693,8 +712,11 @@ contract StabilityPool is ReentrancyGuard {
                 totalSettledGenitos = 0;
                 totalClearedGenitos = 0;
             }
+
             if (colToken == address(0)) {
-                (bool success, ) = payable(oaBeneficiary).call{value: address(this).balance}("");
+                (bool success, ) = payable(oaBeneficiary).call{
+                    value: (address(this).balance - totalNativeTokenRefunds)
+                }("");
                 require(success, "F");
             } else {
                 IERC20(colToken).safeTransfer(
