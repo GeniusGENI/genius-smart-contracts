@@ -205,10 +205,10 @@ contract Utilities {
     // use: https://www.unixtimestamp.com/
     //
     // TODO make constant for deployment
-    // Wed Oct 28 2022 02:10:00 GMT-0400 (Eastern Daylight Time)
+    // Thu Nov 10 2022 21:30:00 GMT+0000
 
     // @notice LAUNCH_TIMESTAMP must be initialized twice, once on calendar, and once on utilities
-    uint256 public LAUNCH_TIMESTAMP = 1666937400;
+    uint256 public LAUNCH_TIMESTAMP = 1668115800;
 
     // 10 ** 18
     uint256 internal constant SHARE_PRECISION = 1000000000000000000;
