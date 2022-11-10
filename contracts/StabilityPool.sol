@@ -405,9 +405,15 @@ contract StabilityPool is ReentrancyGuard {
         col.issuedGenitos += newIssuedGenitos;
         col.lastIssuance = block.timestamp;
 
-        minersContract.mintDebtMiner(msg.sender, newIssuedGenitos, promiseDays, rate, collateralToken, _nonTransferable);
+        minersContract.mintDebtMiner(msg.sender, newIssuedGenitos, promiseDays,
+            rate, collateralToken, _nonTransferable);
+
         if (collateralToken != address(0)) {
             IERC20(collateralToken).transferFrom(msg.sender, address(this), collateralAmount);
+            // TODO: is there a potential security issue here with using
+            // transferFrom instead of safeTransferFrom?  we do not want an
+            // 'attacker' to mintDebtMiner (for free) without depositing
+            // collateral!
         } else {
             if (msg.value < collateralAmount) {
                 revert ErrorInsufficientDeposit();
@@ -525,7 +531,7 @@ contract StabilityPool is ReentrancyGuard {
             if (colToken == geniusContractAddress) {
                 uint256 bal = IERC20(colToken).balanceOf(address(this));
                 remainsInPool = remainsInPool > bal ? bal : remainsInPool;
-                IERC20(colToken).transfer(oaBeneficiary, remainsInPool);
+                IERC20(colToken).safeTransfer(oaBeneficiary, remainsInPool);
             }
         }
 
@@ -658,7 +664,7 @@ contract StabilityPool is ReentrancyGuard {
                 (bool success, ) = payable(oaBeneficiary).call{value: address(this).balance}("");
                 require(success, "F");
             } else {
-                IERC20(colToken).transfer(
+                IERC20(colToken).safeTransfer(
                     oaBeneficiary,
                     IERC20(colToken).balanceOf(address(this))
                 );
