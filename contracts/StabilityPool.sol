@@ -420,8 +420,9 @@ contract StabilityPool is ReentrancyGuard {
             if (msg.value < collateralAmount) {
                 revert ErrorInsufficientDeposit();
             }
-            uint256 refundAmount =  msg.value - collateralAmount;
-            nativeTokenRefundDebt[msg.sender] += refundAmount;
+            if (newIssuedGenitos != geniusDebtAmount) {
+                nativeTokenRefundDebt[msg.sender] += msg.value - collateralAmount;
+            }
         }
 
         emit DebtIssued(collateralToken, collateralAmount,
