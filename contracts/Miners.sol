@@ -90,6 +90,8 @@ contract Miners is ReentrancyGuard {
 
     // PHI = 1.618033988749894848205
     uint256 internal constant PHI = 1618033988749894848204586834;
+    // PHI^-1 = 0.61803398874989484820458683436563811772030917980576
+    uint256 internal constant PHI_NPOW_1 = 618033988749894848204586834;
     // PHI^PHI = 2.1784575679375991473725457028712458518070433016933
     uint256 internal constant PHI_POW_PHI = 2178457567937599147372545702;
 
@@ -411,7 +413,8 @@ contract Miners is ReentrancyGuard {
         uint256 promiseDays,
         uint256 issueRate,
         address collateralToken,
-        bool _nonTransferable
+        bool _nonTransferable,
+        bool mintNft
     ) external nonReentrant {
         require(msg.sender == stabilityPoolAddress, "u");
 
@@ -421,7 +424,7 @@ contract Miners is ReentrancyGuard {
         // NOTE: this requirement is performed in the Stability Pool
         //require(promiseDays <= 4444 && promiseDays >= 90, "d");
 
-        calendarContract.localSummarizeGeniusDay(0, owner);
+        calendarContract.localSummarizeGeniusDay(0, owner, mintNft);
 
         uint256 rewardShares = _calculateRewardShares(principal, promiseDays);
 
@@ -444,6 +447,14 @@ contract Miners is ReentrancyGuard {
             nonTransferable: _nonTransferable
         });
 
+        // Does the EOA want an NFT?
+        if (mintNft &&
+            _probability(promiseDays == 4444 ? PHI_PRECISION : PHI_NPOW_1,
+                PHI_PRECISION, principal, 0))
+        {
+            _gnftContract.mintNft(owner, 1);
+        }
+
         stabilityPoolContract.newMinerCollateralToken(owner, collateralToken, _minerStore[owner].length);
         _minerStore[owner].push(miner);
         calendarContract.incAdvSharesNext(rewardShares);
@@ -462,12 +473,16 @@ contract Miners is ReentrancyGuard {
      */
     function mintHexodusMiner(
         uint256 requestIndex,
-        uint256 _promiseDays
+        uint256 _promiseDays,
+        bool mintNft
     ) external nonReentrant {
         // STEP 1: calculate the new Genius principal
         IHexodus.HexodusRequest memory req = hexodusContract.getRequest(
             msg.sender, requestIndex);
+
         require(req.status == HEXODUS_STATUS_GRANTED, "u");
+        require(_promiseDays <= 4444 && _promiseDays >= 90, "d");
+        require(hexodusReserve > 0, "0");
 
         // multiply by 10 to convert HEX precision to GENI precision.
         uint256 _geniPrincipal = req.totalHexNuked * PHI * 10 / PHI_PRECISION;
@@ -478,10 +493,14 @@ contract Miners is ReentrancyGuard {
             _geniPrincipal = MAX_GENITO_PRINCIPAL - 1;
         }
 
-        require(_promiseDays <= 4444 && _promiseDays >= 90, "d");
-        require(hexodusReserve > 0, "0");
+        if (_geniPrincipal < hexodusReserve) {
+            hexodusReserve -= _geniPrincipal;
+        } else {
+            _geniPrincipal = hexodusReserve;
+            hexodusReserve = 0;
+        }
 
-        calendarContract.localSummarizeGeniusDay(0, msg.sender);
+        calendarContract.localSummarizeGeniusDay(0, msg.sender, mintNft);
 
         uint256 rewardShares = _calculateRewardShares(
             _geniPrincipal,
@@ -506,17 +525,17 @@ contract Miners is ReentrancyGuard {
             nonTransferable: false
         });
 
+        // Does the EOA want an NFT?
+        if (mintNft &&
+            _probability(PHI_PRECISION, PHI_PRECISION, _geniPrincipal, 0))
+        {
+            _gnftContract.mintNft(msg.sender, 1);
+        }
+
         _minerStore[msg.sender].push(miner);
         calendarContract.incAdvSharesNext(rewardShares);
         geniContract.incAdvLockedSupply(_geniPrincipal);
         penaltyContract.incMinerPopulation(_geniPrincipal);
-
-        if(_geniPrincipal < hexodusReserve) {
-            hexodusReserve -= _geniPrincipal;
-        } else {
-            _geniPrincipal = hexodusReserve;
-            hexodusReserve = 0;
-        }
 
         hexodusContract.setRequestMinted(msg.sender, requestIndex, _geniPrincipal);
         emit MintHexodusMiner(msg.sender, miner);

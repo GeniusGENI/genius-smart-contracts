@@ -370,7 +370,8 @@ contract StabilityPool is ReentrancyGuard {
         address collateralToken,
         uint256 collateralAmount,
         uint256 promiseDays,
-        bool _nonTransferable
+        bool _nonTransferable,
+        bool mintNft
     ) internal {
         uint256 rSupply = geniContract.reserveSupply();
         uint256 localMaxSystemDebt = _maxSystemDebt(rSupply);
@@ -420,7 +421,8 @@ contract StabilityPool is ReentrancyGuard {
         col.issuedGenitos += newIssuedGenitos;
         col.lastIssuance = block.timestamp;
 
-        minersContract.mintDebtMiner(msg.sender, newIssuedGenitos, promiseDays, rate, collateralToken, _nonTransferable);
+        minersContract.mintDebtMiner(msg.sender, newIssuedGenitos, promiseDays,
+            rate, collateralToken, _nonTransferable, mintNft);
         IERC20(collateralToken).transferFrom(msg.sender, address(this), collateralAmount);
 
         emit DebtIssued(collateralToken, collateralAmount,
