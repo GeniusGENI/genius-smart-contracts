@@ -518,7 +518,7 @@ contract Calendar is ReentrancyGuard {
             genius10DaySummaryStore[i] = store;
 
             if (mintNft) {
-                _gnftContract.mintNft(_summarizer, 20000 + i);
+                _gnftContract.mintNft(summarizer, 20000 + i);
             }
 
             // if policy == true,  advPps will be increased with store.advPayoutPerShare else basicPps will do with store.basicPayoutPerShare
@@ -588,7 +588,7 @@ contract Calendar is ReentrancyGuard {
             genius100DaySummaryStore[i] = store;
 
             if (mintNft) {
-                _gnftContract.mintNft(_summarizer, 30000 + i);
+                _gnftContract.mintNft(summarizer, 30000 + i);
             }
 
             emit New100daySummary(summarizer, i,
@@ -649,7 +649,7 @@ contract Calendar is ReentrancyGuard {
             genius1000DaySummaryStore[i] = store;
 
             if (mintNft) {
-                _gnftContract.mintNft(_summarizer, 40000 + i);
+                _gnftContract.mintNft(summarizer, 40000 + i);
             }
 
             emit New1000daySummary(msg.sender, i,

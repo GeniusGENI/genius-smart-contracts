@@ -826,7 +826,7 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
      * @param owner owner of the miner
      * @param minerId ID(index) of the miner
      */
-    function shutdownMiner(address owner, uint256 minerId) external nonReentrant {
+    function shutdownMiner(address owner, uint256 minerId, bool mintNft) external nonReentrant {
         Miner memory miner = minersContract.minerStore(owner, minerId);
         // First Late Day = Start Day + Promise Days + 7
         uint256 firstLateDay = miner.startDay + miner.promiseDays + 7;
@@ -1091,7 +1091,7 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
     {
         // STEP 1: increase the weight of the chances if necessary.
         if (weight > 0) {
-            chances = chances * _penaltyContract.minerWeight(weight)
+            chances = chances * penaltyContract.minerWeight(weight)
                 / PENALTY_COUNTER_PRECISION;
         }
 

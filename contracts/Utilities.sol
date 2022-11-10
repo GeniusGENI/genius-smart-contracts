@@ -18,6 +18,7 @@ interface IPenalty {
     function endMinerPenalties(Utilities.Miner calldata miner, uint256 servedDays,
         uint256 currentGeniusDay, uint256 rewards) external
         returns (Utilities.PenaltyData memory ptData);
+    function minerWeight(uint256 weight) external view returns (uint256);
 }
 
 interface IGeniusAuction {

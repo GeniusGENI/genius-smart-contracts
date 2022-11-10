@@ -23,6 +23,8 @@ interface IMiners {}
 interface IStability {}
 
 contract Gnft is IERC721Receiver, ReentrancyGuard, Ownable {
+    // Penalty Counter Precision: 10 ** 12
+    uint256 internal constant PENALTY_COUNTER_PRECISION = 1000000000000;
     uint256 constant PHI_PRECISION = 10**27;
     uint256 constant MAX_UINT =
         0xffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff;
