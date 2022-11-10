@@ -425,13 +425,8 @@ contract StabilityPool is ReentrancyGuard {
             if (newIssuedGenitos != geniusDebtAmount) {
                 // Register a refund for the end user :)  Refunds can be
                 // claimed by using the claimRefund function.
-                if (msg.value - collateralAmount >= 0) {
-                    nativeTokenRefund[msg.sender] +=
-                        (msg.value - collateralAmount);
-                    // TODO: which is better on gas? calculate this 3x ? or
-                    // store it into memory...
-                    totalNativeTokenRefunds += (msg.value - collateralAmount);
-                }
+                nativeTokenRefund[msg.sender] += (msg.value - collateralAmount);
+                totalNativeTokenRefunds += (msg.value - collateralAmount);
             }
         }
         else {
