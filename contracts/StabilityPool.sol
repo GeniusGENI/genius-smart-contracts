@@ -430,7 +430,8 @@ contract StabilityPool is ReentrancyGuard {
 
     /**
      * @dev claims native token from the pool's debt
-     * @param owner the owner of the mienr
+     * @param to address to transfer native token
+     * @param amount amount to be refunded
      */
     function claimRefundDebt(address payable to, uint256 amount) external nonReentrant {
         uint256 refund = nativeTokenRefundDebt[to];
