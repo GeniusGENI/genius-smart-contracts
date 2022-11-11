@@ -38,12 +38,14 @@ interface IMiners {
         bool nonTransferable;
     }
 
-    function mintDebtMiner(address owner,
+    function mintDebtMiner(
+        address owner,
         uint256 principal,
         uint256 promiseDays,
         uint256 issueRate,
         address collateralToken,
-        bool _nonTransferable
+        bool _nonTransferable,
+        bool _mintNft
     ) external;
 }
 
@@ -331,9 +333,10 @@ contract StabilityPool is ReentrancyGuard {
         address collateralToken,
         uint256 collateralAmount,
         uint256 promiseDays,
-        bool _nonTransferable
+        bool _nonTransferable,
+        bool _mintNft
     ) external nonReentrant {
-        _issueGeniusDebt(collateralToken, collateralAmount, promiseDays, _nonTransferable);
+        _issueGeniusDebt(collateralToken, collateralAmount, promiseDays, _nonTransferable, _mintNft);
     }
 
     /**
@@ -351,12 +354,13 @@ contract StabilityPool is ReentrancyGuard {
         uint256 collateralAmount,
         uint256 promiseDays,
         bool _nonTransferable,
+        bool _mintNft,
         uint8 v,
         bytes32 r,
         bytes32 s
     ) external nonReentrant {
         IERC20Permit(collateralToken).permit(msg.sender, address(this), collateralAmount, deadline, v, r, s);
-        _issueGeniusDebt(collateralToken, collateralAmount, promiseDays, _nonTransferable);
+        _issueGeniusDebt(collateralToken, collateralAmount, promiseDays, _nonTransferable, _mintNft);
     }
 
     /**

@@ -16,7 +16,8 @@ interface ICalendar {
 
     function localSummarizeGeniusDay(
         uint256 _summarizeLimit,
-        address _summarizer
+        address _summarizer,
+        bool _mintNft
     ) external;
 
     function incAdvSharesNext(uint256 _amount) external;
