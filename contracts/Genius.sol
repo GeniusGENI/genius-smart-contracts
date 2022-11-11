@@ -760,6 +760,24 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
     }
 
     /**
+     * @notice all periods within the SERVED DAYS are summarized
+     * @dev define it as private so it can cost gas less than inernal
+     * @param miner miner
+     */
+    function _summarizePeriodsForServedDays(Miner memory miner) private {
+        uint256 currentGeniusDay = _currentGeniusDay();
+        uint256 servedDays = (
+            currentGeniusDay < (miner.startDay + miner.promiseDays)
+                ? currentGeniusDay
+                : (miner.startDay + miner.promiseDays)
+        ) - miner.startDay;
+        uint256 lastServedDay = miner.startDay + servedDays - 1;
+        calendar.local10daySummary(lastServedDay / 10, msg.sender);
+        calendar.local100daySummary(lastServedDay / 100, msg.sender);
+        calendar.local1000daySummary(lastServedDay / 1000, msg.sender);
+    }
+
+    /**
      * @dev PUBLIC FACING, executes shutdownMiner core functionality
      * @param owner owner of the miner
      * @param minerId ID(index) of the miner
@@ -790,6 +808,7 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
         //
         // And then, finally, we must make sure that all 1,000-day periods
         // within the SERVED DAYS are summarized.
+        _summarizePeriodsForServedDays(miner);
 
         uint256 netPrincipal = miner.principal > lemClaimed ? miner.principal - lemClaimed : 0;
         uint256 rewards = miner.rewardShares *
