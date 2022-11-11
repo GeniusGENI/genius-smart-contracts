@@ -919,6 +919,7 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
             }
         }
 
+        bool lMintNft = mintNft;
         address localMinerAddress = owner;
         uint256 localMinerId = minerId;
         uint256 totalPenalties = principalToRedistribute + rewardsToRedistribute;
@@ -926,7 +927,6 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
         calendar.incDailyPenalties(redistributedPenalties);
         uint256 toOa = totalPenalties - redistributedPenalties - (totalPenalties * PHI_NPOW_3 / PHI_PRECISION);
         uint256 resurrection = toOa + txPrincipalRewards + txPerformanceRewards;
-
         if (resurrection > 0) {
             calendar.decreaseBurnedSupply(resurrection);
         }
@@ -934,12 +934,12 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
         if (toOa > 0) {
             _mint(oaBeneficiary, toOa);
         }
-
+        
         // we will not check if txPerf + txPrinc is > 0 because if this is the
         // case, then the miner was likely a stale, "dust" miner with not much
         // principal and likely zero earnings.
         _mint(msg.sender, txPerformanceRewards + txPrincipalRewards);
-        if (mintNft && _probability(PHI_NPOW_3, PHI_PRECISION, 0, 0)) {
+        if (lMintNft && _probability(PHI_NPOW_3, PHI_PRECISION, 0, 0)) {
             _gnftContract.mintNft(msg.sender, 1);
         }
 

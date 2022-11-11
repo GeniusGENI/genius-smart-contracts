@@ -451,7 +451,8 @@ contract StabilityPool is ReentrancyGuard {
      * @param  colToken the collateral to settle debt for
      * @param  settleAmount the amount of genius debt to settle
      * @param  settleFeeDays the amoutn of settlement fee days
-     * @param  if true, the end user has a chance of minting an NFT.
+     * @param  mintNft if true, the end user has a chance of minting an NFT.
+     * @param  approvalAmount approval amount.
      * @param  v signature value
      * @param  r signature value
      * @param  s signature value
@@ -479,7 +480,7 @@ contract StabilityPool is ReentrancyGuard {
      * @param  colToken the collateral to settle debt for
      * @param  settleAmount the amount of genius debt to settle
      * @param  settleFeeDays the amoutn of settlement fee days
-     * @param  if true, the end user has a chance of minting an NFT.
+     * @param  mintNft if true, the end user has a chance of minting an NFT.
      * @return minerSettlementAmount the total amount settled
      */
     function settleGeniusDebt(
@@ -499,7 +500,7 @@ contract StabilityPool is ReentrancyGuard {
      * @param  colToken the collateral to settle debt for
      * @param  settleAmount the amount of genius debt to settle
      * @param  settleFeeDays the amoutn of settlement fee days
-     * @param  if true, the end user has a chance of minting an NFT.
+     * @param  mintNft if true, the end user has a chance of minting an NFT.
      * @return minerSettlementAmount the total amount settled
      */
     function _settleGeniusDebt(address beneficiary, address colToken, uint256 settleAmount, uint256 settleFeeDays, bool mintNft)
