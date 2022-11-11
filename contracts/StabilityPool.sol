@@ -439,19 +439,17 @@ contract StabilityPool is ReentrancyGuard {
     }
 
     /**
-     * @dev    When EOA's deposit native token collateral (e.g. Ether) to Issue
-     *         Genius Debt, it's possible that they will have over-spent the
-     *         native token and will be issued a refund.  This function allows
-     *         them to claim that refund.  The claim comes back primarily as
-     *         GENI if there is unsettled debt in the pool, and secondarily as
-     *         the native token when no debt can be settled.
-     *
-     * @param  account  the end user who will receive the refund.
+     * @dev When EOA's deposit native token collateral (e.g. Ether) to Issue
+     * Genius Debt, it's possible that they will have over-spent the
+     * native token and will be issued a refund.  This function allows
+     * them to claim that refund.  The claim comes back primarily as
+     * GENI if there is unsettled debt in the pool, and secondarily as
+     * the native token when no debt can be settled.
      */
     function claimRefund() external nonReentrant {
         // TODO: is this right? my intention is to delete the 'key' so that this
         // mapping does not just continue to grow and grow and grow over time :)
-        uint256 amount = nativeTokenRefund.pop(msg.sender);
+        uint256 amount = nativeTokenRefund[msg.sender];
         if (amount == 0) {
             revert ErrorInvalidRefund();
         }
@@ -462,7 +460,7 @@ contract StabilityPool is ReentrancyGuard {
 
         (bool success, ) = payable(msg.sender).call{value: amount}("");
         if (!success) {
-            revert ErrorNativeTokenTransfer({to: msg.sender, amount: remainder});
+            revert ErrorNativeTokenTransfer({to: msg.sender, amount: amount});
         }
     }
 
