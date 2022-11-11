@@ -726,10 +726,10 @@ contract StabilityPool is ReentrancyGuard {
     /**
      * @dev     You tell the function the "probability" that something will
      *          happen, and this function tells you if it happened :)
-     * @param   How many chances of successes will there be out of the entire...
-     * @param   ...range of precision totals?
-     * @param   What will the weight be based on?  Use "0" for no weight.
-     * @param   A "nonce" so that if this function is called multiple times
+     * @param   chances How many chances of successes will there be out of the entire...
+     * @param   totals ...range of precision totals?
+     * @param   weight will the weight be based on?  Use "0" for no weight.
+     * @param   nonce "nonce" so that if this function is called multiple times
      *          within a transaction, the random number will be different each
      *          time this function is invoked.
      * @return  Whether the probability test was succcessful :)

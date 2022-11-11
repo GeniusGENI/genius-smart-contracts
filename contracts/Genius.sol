@@ -423,7 +423,7 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
      * @param  owner  the owner of the miner -- it is the responsibility of the
      *                external functions that call this function to provide end
      *                user security.  Only the msg sender can end a miner.
-     * @param  minerIndex
+     * @param  minerIndex   miner index
      * @param  rewards      all performance rewards earned during this miner's
      *                      serving period.
      * @param  benevolence  is this miner ending for the sake of benevolence?
@@ -1078,10 +1078,10 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
     /**
      * @dev     You tell the function the "probability" that something will
      *          happen, and this function tells you if it happened :)
-     * @param   How many chances of successes will there be out of the entire...
-     * @param   ...range of precision totals?
-     * @param   What will the weight be based on?  Use "0" for no weight.
-     * @param   A "nonce" so that if this function is called multiple times
+     * @param   chances How many chances of successes will there be out of the entire...
+     * @param   totals ...range of precision totals?
+     * @param   weight will the weight be based on?  Use "0" for no weight.
+     * @param   nonce "nonce" so that if this function is called multiple times
      *          within a transaction, the random number will be different each
      *          time this function is invoked.
      * @return  Whether the probability test was succcessful :)
