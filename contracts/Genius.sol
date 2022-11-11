@@ -10,6 +10,14 @@ import "./Utilities.sol";
 
 
 contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
+    
+    struct ShutdownDataCache {
+        uint256 principalToRedistribute;
+        uint256 rewardsToRedistribute;
+        uint256 txPrincipalRewards;
+        uint256 txPerformanceRewards;
+    }
+
     constructor(
         address _oaGrantor,
         address _oaBeneficiary
@@ -838,10 +846,7 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
         require(miner.ended == 0 && !miner.auctioned, "f");
         
         (
-            uint256 principalToRedistribute,
-            uint256 rewardsToRedistribute,
-            uint256 txPrincipalRewards,
-            uint256 txPerformanceRewards,
+            ShutdownDataCache memory shutdownData,
             bool returned
         ) = _shutdownMiner(miner, owner, minerId, forcedShutdownDay);
         if (returned) {
@@ -849,17 +854,14 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
         }
         _mintTokenToOa(
                 owner, minerId, 
-                principalToRedistribute, rewardsToRedistribute,
-                txPrincipalRewards, txPerformanceRewards,
+                shutdownData.principalToRedistribute, shutdownData.rewardsToRedistribute,
+                shutdownData.txPrincipalRewards, shutdownData.txPerformanceRewards,
                 mintNft
                 );
     }
     function _shutdownMiner(Miner memory miner, address owner, uint256 minerId, uint256 forcedShutdownDay)
         private returns (
-            uint256 principalToRedistribute,
-            uint256 rewardsToRedistribute,
-            uint256 txPrincipalRewards,
-            uint256 txPerformanceRewards,
+            ShutdownDataCache memory shutdownData,
             bool returned
         ) {
         // Set Miner "ended" to the current time
@@ -877,15 +879,12 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
         // End Phase EM_04
 
         uint256 maxTxRewards = netPayout * PHI_NPOW_3 / PHI_PRECISION;
-        txPrincipalRewards = _min(netPrincipal, maxTxRewards);
+        shutdownData.txPrincipalRewards = _min(netPrincipal, maxTxRewards);
 
         if(miner.debtIssueRate > 0) {
-            address localMinerAddress = owner;
-            uint256 localMinerId = minerId;
-            address colAddr = stabilityPoolContract.getMinerColAddress(localMinerAddress, localMinerId);
+            address colAddr = stabilityPoolContract.getMinerColAddress(owner, minerId);
 
-            Miner memory localMiner = miner;
-            uint256 minerSettlementAmount = stabilityPoolContract.genitosRequiredToClear(colAddr, txPrincipalRewards);
+            uint256 minerSettlementAmount = stabilityPoolContract.genitosRequiredToClear(colAddr, shutdownData.txPrincipalRewards);
             /*
                 Utilities.Miner calldata miner,
                 uint256 maxSettlementGenitos,
@@ -895,40 +894,39 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
                 uint256 currentGeniusDay,
                 bool benevolent
              */
-            uint256 doubleCheck = stabilityPoolContract.clearGeniusDebt(localMiner, minerSettlementAmount, localMinerAddress,
-                localMinerId, msg.sender, _currentGeniusDay(), false);
-            uint256 principalSettled = _min(txPrincipalRewards, doubleCheck);
-
-            txPerformanceRewards = maxTxRewards > principalSettled ? maxTxRewards - principalSettled : 0;
-            txPrincipalRewards = minerSettlementAmount > doubleCheck ? minerSettlementAmount - doubleCheck : 0;
-            principalToRedistribute = 0;
-            rewardsToRedistribute = rewards > txPerformanceRewards ? rewards - txPerformanceRewards : 0;
-
-            uint256 burnedForever = rewardsToRedistribute * PHI_NPOW_3 / PHI_PRECISION;
-            if (localMiner.lemClaimDay > 0) {
-                uint256 toAdvMiners = rewardsToRedistribute * PHI_PRECISION / PHI;
-                uint256 toOa = rewardsToRedistribute - toAdvMiners - (rewardsToRedistribute * PHI_NPOW_3 / PHI_PRECISION);
+            address lOwner = owner;
+            Miner memory lMiner = miner;
+            uint256 lMinerId = minerId;
+            uint256 doubleCheck = stabilityPoolContract.clearGeniusDebt(lMiner, minerSettlementAmount, lOwner,
+                lMinerId, msg.sender, _currentGeniusDay(), false);
+            uint256 principalSettled = _min(shutdownData.txPrincipalRewards, doubleCheck);
+            shutdownData.txPerformanceRewards = maxTxRewards > principalSettled ? maxTxRewards - principalSettled : 0;
+            shutdownData.txPrincipalRewards = minerSettlementAmount > doubleCheck ? minerSettlementAmount - doubleCheck : 0;
+            shutdownData.principalToRedistribute = 0;
+            shutdownData.rewardsToRedistribute = rewards > shutdownData.txPerformanceRewards ? rewards - shutdownData.txPerformanceRewards : 0;
+            ShutdownDataCache memory shutdownData2 = shutdownData;
+            uint256 burnedForever = shutdownData2.rewardsToRedistribute * PHI_NPOW_3 / PHI_PRECISION;
+            if (lMiner.lemClaimDay > 0) {
+                returned = true;
+                uint256 toAdvMiners = shutdownData2.rewardsToRedistribute * PHI_PRECISION / PHI;
+                uint256 toOa = shutdownData2.rewardsToRedistribute - toAdvMiners - (shutdownData2.rewardsToRedistribute * PHI_NPOW_3 / PHI_PRECISION);
                 calendar.incDailyPenalties(toAdvMiners);
                 calendar.decreaseBurnedSupply(toOa);
                 _mint(oaBeneficiary, toOa);
 
-                uint256 lMinerId = localMinerId;
-                uint256 localTpr = txPrincipalRewards;
-                uint256 localTxpr = txPerformanceRewards;
-                if (localTxpr + localTpr > 0) {
-                    _mint(msg.sender, localTxpr + localTpr);
+                if (shutdownData2.txPerformanceRewards + shutdownData2.txPrincipalRewards > 0) {
+                    _mint(msg.sender, shutdownData2.txPerformanceRewards + shutdownData2.txPrincipalRewards);
                 }
-                emit ShutdownMiner(localMinerAddress, lMinerId, msg.sender, localTpr,
-                    localTxpr, toAdvMiners, toOa, burnedForever);
-                returned = true;
+                emit ShutdownMiner(lOwner, lMinerId, msg.sender, shutdownData2.txPrincipalRewards,
+                    shutdownData2.txPerformanceRewards, toAdvMiners, toOa, burnedForever);
             } else {
-                advLockedSupply -= localMiner.principal;
+                advLockedSupply -= lMiner.principal;
             }
         } else { // Debt Issue Rate == 0
             Miner memory localMiner = miner;
-            txPerformanceRewards = maxTxRewards > netPrincipal ? maxTxRewards - netPrincipal : 0;
-            principalToRedistribute = netPrincipal > txPrincipalRewards ? netPrincipal - txPrincipalRewards : 0;
-            rewardsToRedistribute = rewards > txPerformanceRewards ? rewards - txPerformanceRewards : 0;
+            shutdownData.txPerformanceRewards = maxTxRewards > netPrincipal ? maxTxRewards - netPrincipal : 0;
+            shutdownData.principalToRedistribute = netPrincipal > shutdownData.txPrincipalRewards ? netPrincipal - shutdownData.txPrincipalRewards : 0;
+            shutdownData.rewardsToRedistribute = rewards > shutdownData.txPerformanceRewards ? rewards - shutdownData.txPerformanceRewards : 0;
 
             if(localMiner.lemClaimDay == 0) {
                 calendar.increaseBurnedSupply(localMiner.principal);
