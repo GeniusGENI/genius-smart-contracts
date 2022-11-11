@@ -770,7 +770,7 @@ contract Miners is ReentrancyGuard {
      *         status and does the necessary accounting
      * @param  callbackContract the contract with the 'exodus' function implemented that will be
      *         invoked as a result of proofOfExodus' success.
-     * @param  If true, the end user has a chance of minting an NFT.
+     * @param  mintNft  If true, the end user has a chance of minting an NFT.
      */
     function proofOfExodus(address callbackContract, bool mintNft)
         external nonReentrant
@@ -835,8 +835,8 @@ contract Miners is ReentrancyGuard {
 
     /**
      * @dev public facing, burns supply specified by sender, or ends a miner if tokenAmount is set as 0
-     * @param  the amount of tokens that will be burned for Benevolence.
-     * @param  If true, the end user has a chance of minting an NFT.
+     * @param  tokenAmount the amount of tokens that will be burned for Benevolence.
+     * @param  mintNft If true, the end user has a chance of minting an NFT.
      */
     function proofOfBenevolence(uint256 tokenAmount, bool mintNft)
         external nonReentrant
