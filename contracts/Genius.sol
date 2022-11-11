@@ -836,11 +836,36 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
         require(_currentGeniusDay() >= forcedShutdownDay, "e");
         // Require: miner.ended = 0 (no time set)
         require(miner.ended == 0 && !miner.auctioned, "f");
+        
+        (
+            uint256 principalToRedistribute,
+            uint256 rewardsToRedistribute,
+            uint256 txPrincipalRewards,
+            uint256 txPerformanceRewards,
+            bool returned
+        ) = _shutdownMiner(miner, owner, minerId, forcedShutdownDay);
+        if (returned) {
+            return;
+        }
+        _mintTokenToOa(
+                owner, minerId, 
+                principalToRedistribute, rewardsToRedistribute,
+                txPrincipalRewards, txPerformanceRewards,
+                mintNft
+                );
+    }
+    function _shutdownMiner(Miner memory miner, address owner, uint256 minerId, uint256 forcedShutdownDay)
+        private returns (
+            uint256 principalToRedistribute,
+            uint256 rewardsToRedistribute,
+            uint256 txPrincipalRewards,
+            uint256 txPerformanceRewards,
+            bool returned
+        ) {
         // Set Miner "ended" to the current time
         minersContract.setMinerEnded(owner, minerId, block.timestamp);
         penaltyContract.decMinerPopulation(miner.principal);
         uint256 lemClaimed = penaltyContract.calcLemClaimed(miner);
-
         uint256 netPrincipal = miner.principal > lemClaimed ? miner.principal - lemClaimed : 0;
         uint256 rewards = miner.rewardShares *
             calendar.minerTotalPps(miner.startDay, miner.startDay + miner.promiseDays - 1, miner.policy)
@@ -852,11 +877,7 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
         // End Phase EM_04
 
         uint256 maxTxRewards = netPayout * PHI_NPOW_3 / PHI_PRECISION;
-        uint256 txPrincipalRewards = _min(netPrincipal, maxTxRewards);
-
-        uint256 txPerformanceRewards;
-        uint256 principalToRedistribute;
-        uint256 rewardsToRedistribute;
+        txPrincipalRewards = _min(netPrincipal, maxTxRewards);
 
         if(miner.debtIssueRate > 0) {
             address localMinerAddress = owner;
@@ -899,7 +920,7 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
                 }
                 emit ShutdownMiner(localMinerAddress, lMinerId, msg.sender, localTpr,
                     localTxpr, toAdvMiners, toOa, burnedForever);
-                return;
+                returned = true;
             } else {
                 advLockedSupply -= localMiner.principal;
             }
@@ -918,10 +939,14 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
                 }
             }
         }
+    }
 
-        bool lMintNft = mintNft;
-        address localMinerAddress = owner;
-        uint256 localMinerId = minerId;
+    function _mintTokenToOa(
+        address owner, uint256 minerId, 
+        uint256 principalToRedistribute, uint256 rewardsToRedistribute,
+        uint256 txPrincipalRewards, uint256 txPerformanceRewards,
+        bool mintNft
+        ) private {
         uint256 totalPenalties = principalToRedistribute + rewardsToRedistribute;
         uint256 redistributedPenalties = totalPenalties * PHI_PRECISION / PHI;
         calendar.incDailyPenalties(redistributedPenalties);
@@ -939,11 +964,11 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
         // case, then the miner was likely a stale, "dust" miner with not much
         // principal and likely zero earnings.
         _mint(msg.sender, txPerformanceRewards + txPrincipalRewards);
-        if (lMintNft && _probability(PHI_NPOW_3, PHI_PRECISION, 0, 0)) {
+        if (mintNft && _probability(PHI_NPOW_3, PHI_PRECISION, 0, 0)) {
             _gnftContract.mintNft(msg.sender, 1);
         }
 
-        emit ShutdownMiner(localMinerAddress, localMinerId, msg.sender,
+        emit ShutdownMiner(owner, minerId, msg.sender,
             txPrincipalRewards, txPerformanceRewards,
             redistributedPenalties, toOa, (totalPenalties * PHI_NPOW_3 / PHI_PRECISION)
         );
