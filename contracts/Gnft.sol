@@ -22,6 +22,10 @@ interface IMiners {}
 
 interface IStability {}
 
+interface IPenalty {
+    function minerWeight(uint256 weight) external view returns (uint256);
+}
+
 contract Gnft is IERC721Receiver, ReentrancyGuard, Ownable {
     // Penalty Counter Precision: 10 ** 12
     uint256 internal constant PENALTY_COUNTER_PRECISION = 1000000000000;
@@ -61,17 +65,23 @@ contract Gnft is IERC721Receiver, ReentrancyGuard, Ownable {
     address public stabilityAddress;
     // IStability public stabilityContract;
 
+    address public penaltyAddress;
+    IPenalty _penaltyContract;
+
     Edition public currentEdition;
 
     constructor(
         address _geniAddress,
         address _minersAddress,
-        address _stabilityAddress
+        address _stabilityAddress,
+        address _penaltyAddress
     ) {
         geniAddress = _geniAddress;
         minersAddress = _minersAddress;
         stabilityAddress = _stabilityAddress;
-
+        
+        penaltyAddress = _penaltyAddress;
+        _penaltyContract = IPenalty(_penaltyAddress);
     }
 
     function newEdition(address _newEditionAddress) external onlyOwner {

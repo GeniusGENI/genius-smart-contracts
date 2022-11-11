@@ -424,11 +424,6 @@ contract Miners is ReentrancyGuard {
         penaltyContract.incMinerPopulation(geniusTotal);
 
         legacyGeni.transferFrom(msg.sender, address(0), _legacyGeni);
-        if (_allowNftMint) {
-            //NOTE: the weight will be gotten from penalty
-            //NOTE: if tokenId is not valid, nft was not minted by the probability
-            uint256 tokenId = _gnftContract.mintForCreateMiner(msg.sender, miner);
-        }
         emit MintGeniusMiner(msg.sender, miner);
     }
 
