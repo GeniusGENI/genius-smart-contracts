@@ -415,8 +415,13 @@ contract StabilityPool is ReentrancyGuard {
             collateralAmount = newIssuedGenitos * rate / GENIUS_PRECISION;
             require(collateralAmount > 0, "T");
         }
-
-        col.latestIssueBidRate = rate *
+        uint256 lRate = rate;
+        address lCollateralToken = collateralToken;
+        bool lNonTransferable = _nonTransferable;
+        bool lMintNft = mintNft;
+        uint256 lPromiseDays = promiseDays;
+        uint256 lCollateralAmount = collateralAmount;
+        col.latestIssueBidRate = lRate *
             (PHI_NPOW_6 * penaltyContract.getCounterDelta(newIssuedGenitos) +
                 (PENALTY_COUNTER_PRECISION * PHI_PRECISION)) /
             (PENALTY_COUNTER_PRECISION * PHI_PRECISION);
@@ -425,12 +430,12 @@ contract StabilityPool is ReentrancyGuard {
         col.issuedGenitos += newIssuedGenitos;
         col.lastIssuance = block.timestamp;
 
-        minersContract.mintDebtMiner(msg.sender, newIssuedGenitos, promiseDays,
-            rate, collateralToken, _nonTransferable, mintNft);
-        IERC20(collateralToken).transferFrom(msg.sender, address(this), collateralAmount);
+        minersContract.mintDebtMiner(msg.sender, newIssuedGenitos, lPromiseDays,
+            lRate, lCollateralToken, lNonTransferable, lMintNft);
+        IERC20(lCollateralToken).transferFrom(msg.sender, address(this), lCollateralAmount);
 
-        emit DebtIssued(collateralToken, collateralAmount,
-            msg.sender, rate, col.latestIssueBidRate);
+        emit DebtIssued(lCollateralToken, lCollateralAmount,
+            msg.sender, lRate, col.latestIssueBidRate);
     }
 
     /**
