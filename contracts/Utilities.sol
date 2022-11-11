@@ -166,6 +166,7 @@ interface IMiners {
 
 interface IGnft {
     //NOTE defines interfaces, here
+    function mintNft(address to, uint256 tokenId) external;
 }
 
 

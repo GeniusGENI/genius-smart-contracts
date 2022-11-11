@@ -8,6 +8,7 @@ import "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 interface IPenalty {
     function incMinerPopulation(uint256 genitos) external;
     function counter() external view returns (uint256);
+    function minerWeight(uint256 weight) external view returns (uint256);
 }
 
 interface ICalendar {
@@ -107,7 +108,8 @@ contract Miners is ReentrancyGuard {
     // 4.444 Million LGENI (10^18 precision)
     uint256 internal constant MAX_LGENI_PRINCIPAL = 4444000000000000000000001;
     int256 internal constant HEXODUS_STATUS_GRANTED = 1;
-
+    // Penalty Counter Precision: 10 ** 12
+    uint256 internal constant PENALTY_COUNTER_PRECISION = 1000000000000;
     uint256 deadline = 0x7fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff;
 
     struct Miner {
@@ -892,7 +894,7 @@ contract Miners is ReentrancyGuard {
     {
         // STEP 1: increase the weight of the chances if necessary.
         if (weight > 0) {
-            chances = chances * _penaltyContract.minerWeight(weight)
+            chances = chances * penaltyContract.minerWeight(weight)
                 / PENALTY_COUNTER_PRECISION;
         }
 
