@@ -86,7 +86,6 @@ contract GeniusAuctionHouse is ReentrancyGuard{
     address public penaltyAddress;
     address public minersAddress;
     address public stabilityAddress;
-//    address public gnftAddress;
 
     // genius interface
     IGenius _geniusContract;
@@ -206,7 +205,6 @@ contract GeniusAuctionHouse is ReentrancyGuard{
      */
     function setGnftContract(address _gnftAddress) external {
         require(msg.sender == geniusAddress, "u");
-//        gnftAddress = _gnftAddress;
         _gnftContract = IGnft(_gnftAddress);
     }
 

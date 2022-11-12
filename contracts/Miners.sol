@@ -144,7 +144,6 @@ contract Miners is ReentrancyGuard {
     address public calendarAddress;
     address public auctionAddress;
     address public stabilityPoolAddress;
-//    address public gnftAddress;
 
     IGenius public geniContract;
     IPenalty public penaltyContract;
@@ -203,7 +202,6 @@ contract Miners is ReentrancyGuard {
      */
     function setGnftContract(address _gnftAddress) external {
         require(msg.sender == geniAddress, "u");
-//        gnftAddress = _gnftAddress;
         _gnftContract = IGnft(_gnftAddress);
     }
 
