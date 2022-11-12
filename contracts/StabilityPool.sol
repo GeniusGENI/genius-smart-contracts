@@ -59,7 +59,6 @@ contract StabilityPool is ReentrancyGuard {
     address public immutable geniusContractAddress;
     address public minersContractAddress;
     address public auctionContractAddress;
-//    address public gnftAddress;
 
     // NOTE: genius contract interface
     IGenius immutable geniContract;
@@ -191,7 +190,6 @@ contract StabilityPool is ReentrancyGuard {
      */
     function setGnftContract(address _gnftAddress) external {
         require(msg.sender == geniusContractAddress, "u");
-//        gnftAddress = _gnftAddress;
         _gnftContract = IGnft(_gnftAddress);
     }
 
