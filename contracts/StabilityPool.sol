@@ -506,9 +506,13 @@ contract StabilityPool is ReentrancyGuard {
      * @param  mintNft if true, the end user has a chance of minting an NFT.
      * @return minerSettlementAmount the total amount settled
      */
-    function _settleGeniusDebt(address beneficiary, address colToken, uint256 settleAmount, uint256 settleFeeDays, bool mintNft)
-        internal returns (uint256 minerSettlementAmount)
-    {
+    function _settleGeniusDebt(
+        address beneficiary,
+        address colToken,
+        uint256 settleAmount,
+        uint256 settleFeeDays,
+        bool mintNft
+    ) internal returns (uint256 minerSettlementAmount) {
         if (settleFeeDays > 4445) {
             settleFeeDays = 4445;
         }
@@ -565,8 +569,8 @@ contract StabilityPool is ReentrancyGuard {
             }
             else {
                 // else if the weight is <= 0.5
-                if (_probability(PHI_NPOW_4, PHI_PRECISION, weight, 60000)) {
-                    _gnftContract.mintNft(msg.sender, 60001);
+                if (_probability(PHI_NPOW_4, PHI_PRECISION, weight, 50000)) {
+                    _gnftContract.mintNft(msg.sender, 50001);
                 }
             }
         }
