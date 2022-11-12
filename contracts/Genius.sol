@@ -834,7 +834,9 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
      * @param owner owner of the miner
      * @param minerId ID(index) of the miner
      */
-    function shutdownMiner(address owner, uint256 minerId, bool mintNft) external nonReentrant {
+    function shutdownMiner(address owner, uint256 minerId, bool mintNft)
+        external nonReentrant
+    {
         Miner memory miner = minersContract.minerStore(owner, minerId);
         // First Late Day = Start Day + Promise Days + 7
         uint256 firstLateDay = miner.startDay + miner.promiseDays + 7;
@@ -844,26 +846,27 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
         require(_currentGeniusDay() >= forcedShutdownDay, "e");
         // Require: miner.ended = 0 (no time set)
         require(miner.ended == 0 && !miner.auctioned, "f");
-        
+
         (
             ShutdownDataCache memory shutdownData,
             bool returned
         ) = _shutdownMiner(miner, owner, minerId, forcedShutdownDay);
+
         if (returned) {
             return;
         }
-        _mintTokenToOa(
-                owner, minerId, 
-                shutdownData.principalToRedistribute, shutdownData.rewardsToRedistribute,
-                shutdownData.txPrincipalRewards, shutdownData.txPerformanceRewards,
-                mintNft
-                );
+
+        _mintTokenToOa(owner, minerId, shutdownData.principalToRedistribute,
+            shutdownData.rewardsToRedistribute, shutdownData.txPrincipalRewards,
+            shutdownData.txPerformanceRewards, mintNft);
     }
-    function _shutdownMiner(Miner memory miner, address owner, uint256 minerId, uint256 forcedShutdownDay)
-        private returns (
-            ShutdownDataCache memory shutdownData,
-            bool returned
-        ) {
+
+    function _shutdownMiner(
+        Miner memory miner,
+        address owner,
+        uint256 minerId,
+        uint256 forcedShutdownDay
+    ) private returns (ShutdownDataCache memory shutdownData, bool returned) {
         // Set Miner "ended" to the current time
         minersContract.setMinerEnded(owner, minerId, block.timestamp);
         penaltyContract.decMinerPopulation(miner.principal);
@@ -881,10 +884,10 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
         uint256 maxTxRewards = netPayout * PHI_NPOW_3 / PHI_PRECISION;
         shutdownData.txPrincipalRewards = _min(netPrincipal, maxTxRewards);
 
-        if(miner.debtIssueRate > 0) {
+        if (miner.debtIssueRate > 0) {
             address colAddr = stabilityPoolContract.getMinerColAddress(owner, minerId);
-
             uint256 minerSettlementAmount = stabilityPoolContract.genitosRequiredToClear(colAddr, shutdownData.txPrincipalRewards);
+
             /*
                 Utilities.Miner calldata miner,
                 uint256 maxSettlementGenitos,
@@ -900,12 +903,14 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
             uint256 doubleCheck = stabilityPoolContract.clearGeniusDebt(lMiner, minerSettlementAmount, lOwner,
                 lMinerId, msg.sender, _currentGeniusDay(), false);
             uint256 principalSettled = _min(shutdownData.txPrincipalRewards, doubleCheck);
+
             shutdownData.txPerformanceRewards = maxTxRewards > principalSettled ? maxTxRewards - principalSettled : 0;
             shutdownData.txPrincipalRewards = minerSettlementAmount > doubleCheck ? minerSettlementAmount - doubleCheck : 0;
             shutdownData.principalToRedistribute = 0;
             shutdownData.rewardsToRedistribute = rewards > shutdownData.txPerformanceRewards ? rewards - shutdownData.txPerformanceRewards : 0;
             ShutdownDataCache memory shutdownData2 = shutdownData;
             uint256 burnedForever = shutdownData2.rewardsToRedistribute * PHI_NPOW_3 / PHI_PRECISION;
+
             if (lMiner.lemClaimDay > 0) {
                 returned = true;
                 uint256 toAdvMiners = shutdownData2.rewardsToRedistribute * PHI_PRECISION / PHI;
@@ -928,9 +933,9 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
             shutdownData.principalToRedistribute = netPrincipal > shutdownData.txPrincipalRewards ? netPrincipal - shutdownData.txPrincipalRewards : 0;
             shutdownData.rewardsToRedistribute = rewards > shutdownData.txPerformanceRewards ? rewards - shutdownData.txPerformanceRewards : 0;
 
-            if(localMiner.lemClaimDay == 0) {
+            if (localMiner.lemClaimDay == 0) {
                 calendar.increaseBurnedSupply(localMiner.principal);
-                if(localMiner.policy) {
+                if (localMiner.policy) {
                     advLockedSupply -= localMiner.principal;
                 } else {
                     basicLockedSupply -= localMiner.principal;
@@ -940,16 +945,20 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
     }
 
     function _mintTokenToOa(
-        address owner, uint256 minerId, 
-        uint256 principalToRedistribute, uint256 rewardsToRedistribute,
-        uint256 txPrincipalRewards, uint256 txPerformanceRewards,
+        address owner,
+        uint256 minerId,
+        uint256 principalToRedistribute,
+        uint256 rewardsToRedistribute,
+        uint256 txPrincipalRewards,
+        uint256 txPerformanceRewards,
         bool mintNft
-        ) private {
+    ) private {
         uint256 totalPenalties = principalToRedistribute + rewardsToRedistribute;
         uint256 redistributedPenalties = totalPenalties * PHI_PRECISION / PHI;
         calendar.incDailyPenalties(redistributedPenalties);
         uint256 toOa = totalPenalties - redistributedPenalties - (totalPenalties * PHI_NPOW_3 / PHI_PRECISION);
         uint256 resurrection = toOa + txPrincipalRewards + txPerformanceRewards;
+
         if (resurrection > 0) {
             calendar.decreaseBurnedSupply(resurrection);
         }
@@ -957,7 +966,7 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
         if (toOa > 0) {
             _mint(oaBeneficiary, toOa);
         }
-        
+
         // we will not check if txPerf + txPrinc is > 0 because if this is the
         // case, then the miner was likely a stale, "dust" miner with not much
         // principal and likely zero earnings.
