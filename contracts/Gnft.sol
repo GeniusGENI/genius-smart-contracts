@@ -32,6 +32,8 @@ contract Gnft is IERC721Receiver, ReentrancyGuard, Ownable {
     uint256 constant PHI_PRECISION = 10**27;
     uint256 constant MAX_UINT =
         0xffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff;
+    uint256 constant MAX_MINT_X = 10**9;
+    uint256 constant MAX_MINT_Y = 10**9;
     struct Edition {
         address editionAddress;
         uint256 startTime;
@@ -70,6 +72,8 @@ contract Gnft is IERC721Receiver, ReentrancyGuard, Ownable {
 
     Edition public currentEdition;
 
+    EditionAbstract public currentEditionContract;
+
     constructor(
         address _geniAddress,
         address _minersAddress,
@@ -83,7 +87,21 @@ contract Gnft is IERC721Receiver, ReentrancyGuard, Ownable {
         penaltyAddress = _penaltyAddress;
         _penaltyContract = IPenalty(_penaltyAddress);
     }
-
+    modifier onlyContracts() {
+        require(
+            msg.sender == _geniAddress ||
+            msg.sender == _minersAddress ||
+            msg.sender == _stabilityAddress ||
+            msg.sender == _penaltyAddress
+        ,
+         "Ownable: caller is not the owner");
+        _;
+    }
+    /**
+     * @notice add a new edition
+     * @dev called by only owner
+     * @param _newEditionAddress address of a new edition
+     */
     function newEdition(address _newEditionAddress) external onlyOwner {
         //TODO we will implement newEdition according to the guid on Lucid chart
         uint256 p = block.timestamp - currentEdition.startTime;
@@ -96,52 +114,51 @@ contract Gnft is IERC721Receiver, ReentrancyGuard, Ownable {
             startTime: block.timestamp
         });
         currentEdition = _newEdition;
+        currentEditionContract = EditionAbstract(_newEditionAddress);
         editionList.push(currentEdition);
     }
 
+    /**
+     * @notice update the edition with a new one
+     * @dev called by only owner
+     * @param _newEditionAddress address of a new edition
+     */
     function emergencyUpdateEdition(address _newEditionAddress)
         external
         onlyOwner
     {
         currentEdition.editionAddress = _newEditionAddress;
         currentEdition.startTime = block.timestamp;
+        currentEditionContract = EditionAbstract(_newEditionAddress);
     }
 
-    // TODO: Dai: all of the functions must have docblock comments that
-    // describe the function.  This is mandatory.  Create the comments as
-    // you create the functions.
-    function mintNft(address _recipient, uint256 _nextSalt) external onlyOwner {
+    /**
+     * @notice mint NFT with salt
+     * @dev called by only owner
+     * @param _recipient address of a new edition
+     * @param _nextSalt salt for randomization
+     */
+
+    function mintNft(address _recipient, uint256 _nextSalt) external onlyContracts
+        returns (uint256 tokenId){
         // TODO: Dai
 
         // STEP 1: use the random function to get a random number
         // (copy it over from Auction.sol) -- start with _nextSalt++.
-
+        uint256 rx = _random(_nextSalt) % MAX_MINT_X;
         // STEP 2: get a second number by using the random number function
         // by passing the first random number as the nonce.  Use _nextSalt++.
-
+        uint256 ry = _random(_nextSalt) % MAX_MINT_Y;
         // STEP 3: call the edition's "public mint" function, which will
         // use random number 1 and 2 to select the card from the 2-dimensional
         // mapping that is found within the Edition.
+        
+        // NOTE r1 and r2 should be restricted with MAX values
+        // because they occur overflow when generating tokenId within edition's mint function
+        // determine how to generate token id from r1 and r2 within edition's mint function
+        tokenId = currentEditionContract.mint(_recipient, 1, rx, ry);
 
-        // STEP 4: put the user's address into an edition mapping so we can
-        // very quickly look up that a user has NFTs in this edition.  if we
-        // need that... right? ;x
-
-        // STEP 5: we are done :)  perhaps the "mintNft" function should
-        // return some parameters that are used within an event that we will
-        // mint as our final step?
-
-        // ------------------------------------------------------------------
-
-        // Generate random number for token Id
-        // TODO how to determine tokenId, currently it's selected in random
-        // TODO how to determine meta data
-        uint256 tokenId = _random(MAX_UINT);
-        tokenEditionInfo[tokenId] = currentEdition;
-        EditionAbstract(currentEdition.editionAddress).mint(
-            _recipient,
-            tokenId
-        );
+        tokenEditionInfo[tokenId] = currentEdition.editionAddress;
     }
 
     // TODO: i believe it is better that all editions control how the
@@ -156,7 +173,7 @@ contract Gnft is IERC721Receiver, ReentrancyGuard, Ownable {
     // processing by querying every single edition (there could be HUNDREDS)
     // just to find the editions that the end user owns :)  this can be an
     // easy push/pop mapping called "userEditions".
-    function stake(uint256 _tokenId) external nonReentrant {
+    function stake(uint256 _tokenId, uint256 _qty) external nonReentrant {
         if (_edition(_tokenId).editionAddress == address(0)) {
             revert NoExistTokenIdInEdition();
         }
@@ -169,24 +186,21 @@ contract Gnft is IERC721Receiver, ReentrancyGuard, Ownable {
         } else {
             stakersArray[editionId].push(msg.sender);
         }
-        _stake(editionId, _tokenId);
-        stakers[editionId][msg.sender].amountStaked += 1;
+        _stake(editionId, _tokenId, _qty);
+        stakers[editionId][msg.sender].amountStaked += _qty;
         stakers[editionId][msg.sender].timeOfLastUpdate = block.timestamp;
     }
 
-    function _stake(uint256 _editionId, uint256 _tokenId) internal {
-        EditionAbstract editionContract = EditionAbstract(
-            editionList[_editionId].editionAddress
-        );
+    function _stake(uint256 _editionId, uint256 _tokenId, uint256 _qty) internal {
 
-        if (editionContract.ownerOf(_tokenId) != msg.sender) {
+        if (currentEditionContract.ownerOf(_tokenId) != msg.sender) {
             revert NotTokenOwnerForStake();
         }
-        editionContract.safeTransferFrom(msg.sender, address(this), _tokenId);
+        currentEditionContract.safeTransferFrom(msg.sender, address(this), _tokenId, _qty);
         stakerAddress[_editionId][_tokenId] = msg.sender;
     }
 
-    function unstake(uint256 _tokenId) external nonReentrant {
+    function unstake(uint256 _tokenId, uint256 _qty) external nonReentrant {
         if (_edition(_tokenId).editionAddress == address(0)) {
             revert NoExistTokenIdInEdition();
         }
@@ -195,11 +209,11 @@ contract Gnft is IERC721Receiver, ReentrancyGuard, Ownable {
         // stakers[_editionId][msg.sender].unclaimedRewards += rewards;
         uint256 editionId = editionList.length - 1;
         _unstake(editionId, _tokenId);
-        stakers[editionId][msg.sender].amountStaked -= 1;
+        stakers[editionId][msg.sender].amountStaked -= _qty;
         stakers[editionId][msg.sender].timeOfLastUpdate = block.timestamp;
     }
 
-    function _unstake(uint256 _editionId, uint256 _tokenId) internal {
+    function _unstake(uint256 _editionId, uint256 _tokenId, uint256 _qty) internal {
         if (stakers[_editionId][msg.sender].amountStaked == 0) {
             revert HasNoStakedToken();
         }
@@ -207,10 +221,7 @@ contract Gnft is IERC721Receiver, ReentrancyGuard, Ownable {
         if (stakerAddress[_editionId][_tokenId] != msg.sender) {
             revert NotOwnerOfStakedToken();
         }
-        EditionAbstract editionContract = EditionAbstract(
-            editionList[_editionId].editionAddress
-        );
-        editionContract.safeTransferFrom(address(this), msg.sender, _tokenId);
+        currentEditionContract.safeTransferFrom(address(this), msg.sender, _tokenId, _qty);
         stakerAddress[_editionId][_tokenId] = address(0);
         if (stakers[_editionId][msg.sender].amountStaked == 0) {
             for (uint256 i; i < stakersArray[_editionId].length; ++i) {
