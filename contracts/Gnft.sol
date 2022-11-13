@@ -97,6 +97,7 @@ contract Gnft is IERC721Receiver, ReentrancyGuard, Ownable {
          "Ownable: caller is not the owner");
         _;
     }
+
     /**
      * @notice add a new edition
      * @dev called by only owner
@@ -138,7 +139,6 @@ contract Gnft is IERC721Receiver, ReentrancyGuard, Ownable {
      * @param _recipient address of a new edition
      * @param _nextSalt salt for randomization
      */
-
     function mintNft(address _recipient, uint256 _nextSalt) external onlyContracts
         returns (uint256 tokenId){
         // TODO: Dai
