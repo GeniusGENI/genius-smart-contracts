@@ -50,4 +50,18 @@ contract Edition001 is EditionAbstract {
     function burn(address from, uint256 tokenId, uint256 amount) external {
         _burn(from, tokenId, amount);
     }
+
+    /**
+     * @dev See {IERC1155MetadataURI-uri}.
+     *
+     * This implementation returns the same URI for *all* token types. It relies
+     * on the token type ID substitution mechanism
+     * https://eips.ethereum.org/EIPS/eip-1155#metadata[defined in the EIP].
+     *
+     * Clients calling this function must replace the `\{id\}` substring with the
+     * actual token type ID.
+     */
+    function uri(uint256 tokenId) public view override returns (string memory) {
+        return super.uri(tokenId);
+    }
 }

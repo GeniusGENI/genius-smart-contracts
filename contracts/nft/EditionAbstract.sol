@@ -17,18 +17,19 @@ abstract contract EditionAbstract is EIP712, ERC1155Supply, ERC1155URIStorage, O
     mapping(uint256 => mapping(uint256 => uint256)) public coordsToTokenId;
     mapping(uint256 => uint256) public tokenIdToCoordX;
     mapping(uint256 => uint256) public tokenIdToCoordY;
+
     constructor(
         string memory name_,
         string memory symbol_,
         string memory version_
-    ) EIP712(name_, version_) ERC1155(""){
+    ) EIP712(name_, version_) ERC1155("") {
         _name = name_;
         _symbol = symbol_;
         _version = version_;
     }
 
     /**
-     * @notice name revealed on NFT market places 
+     * @notice name revealed on NFT market places
      * @dev public function
      * @return name
      */
@@ -37,7 +38,7 @@ abstract contract EditionAbstract is EIP712, ERC1155Supply, ERC1155URIStorage, O
     }
 
     /**
-     * @notice symbol revealed on NFT market places 
+     * @notice symbol revealed on NFT market places
      * @dev public function
      * @return symbol
      */
@@ -53,9 +54,20 @@ abstract contract EditionAbstract is EIP712, ERC1155Supply, ERC1155URIStorage, O
         return _version;
     }
 
+    /**
+     * @dev See {IERC1155MetadataURI-uri}.
+     *
+     * This implementation returns the same URI for *all* token types. It relies
+     * on the token type ID substitution mechanism
+     * https://eips.ethereum.org/EIPS/eip-1155#metadata[defined in the EIP].
+     *
+     * Clients calling this function must replace the `\{id\}` substring with the
+     * actual token type ID.
+     */
     function uri(uint256 tokenId) public view virtual override(ERC1155, ERC1155URIStorage) returns (string memory) {
         return ERC1155URIStorage.uri(tokenId);
     }
+
     /**
      * @notice mint ERC1155 token
      * @dev virtual function, should be overriden in the implementation contract
@@ -66,6 +78,7 @@ abstract contract EditionAbstract is EIP712, ERC1155Supply, ERC1155URIStorage, O
      */
     function mint(address to, uint256 quantity, uint256 rx, uint256 ry) public virtual returns(uint256){
     }
+
     /**
      * @dev Hook that is called before any token transfer. This includes minting
      * and burning, as well as batched variants.
