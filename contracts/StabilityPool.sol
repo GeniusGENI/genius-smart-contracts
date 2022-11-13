@@ -100,6 +100,7 @@ contract StabilityPool is ReentrancyGuard {
     uint256 public constant GENIUS_PRECISION = 10**9;
 
     // 10**27
+    // TODO: can this be a "constant"? it'll never change...
     uint256[] public PHI_DECAY_DAY = [
         1000000000000000000000000000,
         909830056250525758977065828,

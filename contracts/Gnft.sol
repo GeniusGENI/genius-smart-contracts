@@ -26,6 +26,10 @@ interface IPenalty {
     function minerWeight(uint256 weight) external view returns (uint256);
 }
 
+interface IEdition {
+    function mintNft(address _recipient, uint256 _salt) external;
+}
+
 contract Gnft is IERC721Receiver, ReentrancyGuard, Ownable {
     // Penalty Counter Precision: 10 ** 12
     uint256 internal constant PENALTY_COUNTER_PRECISION = 1000000000000;
@@ -69,6 +73,7 @@ contract Gnft is IERC721Receiver, ReentrancyGuard, Ownable {
     IPenalty _penaltyContract;
 
     Edition public currentEdition;
+    IEdition _editionContract;
 
     constructor(
         address _geniAddress,
@@ -86,19 +91,27 @@ contract Gnft is IERC721Receiver, ReentrancyGuard, Ownable {
 
     function newEdition(address _newEditionAddress) external onlyOwner {
         //TODO we will implement newEdition according to the guid on Lucid chart
-        uint256 p = block.timestamp - currentEdition.startTime;
-        if (p < 90 days) {
-            revert LiveEdition({passedTime: p});
-        }
+//        uint256 p = block.timestamp - currentEdition.startTime;
+//        if (p < 90 days) {
+//            revert LiveEdition({passedTime: p});
+//        }
 
         Edition memory _newEdition = Edition({
             editionAddress: _newEditionAddress,
             startTime: block.timestamp
         });
+
+        // TODO: Dai, do we need "currentEdition" any more?
         currentEdition = _newEdition;
         editionList.push(currentEdition);
+
+        _editionContract = IEdition(_newEditionAddress);
     }
 
+
+    // TODO: Dai: all of the functions must have docblock comments that
+    // describe the function.  This is mandatory.  Create the comments as
+    // you create the functions.
     function emergencyUpdateEdition(address _newEditionAddress)
         external
         onlyOwner
@@ -107,42 +120,58 @@ contract Gnft is IERC721Receiver, ReentrancyGuard, Ownable {
         currentEdition.startTime = block.timestamp;
     }
 
-    // TODO: Dai: all of the functions must have docblock comments that
-    // describe the function.  This is mandatory.  Create the comments as
-    // you create the functions.
-    function mintNft(address _recipient, uint256 _nextSalt) external onlyOwner {
+    /**
+     * @dev    Executes the latest edition contract's "mintNft" function.
+     * @param  _recipient  The account that is gifted the NFT.
+     * @param  _salt       The first 'salt' to use with any random number
+     *                     generator.
+     */
+    function mintNft(address _recipient, uint256 _salt) external onlyOwner {
         // TODO: Dai
 
+//        // STEP 1: execute the latest Edition's mintNft
+//        _editionContract.mintNft(_recipient, _salt);
+//
+//        // STEP 2: emit an event showcasing this bad ass NFT
+
+        // ==========================================
+
         // STEP 1: use the random function to get a random number
-        // (copy it over from Auction.sol) -- start with _nextSalt++.
+        // (copy it over from Auction.sol) -- start with _salt++.
+        uint256 rand1 = _random(_salt++);
 
         // STEP 2: get a second number by using the random number function
-        // by passing the first random number as the nonce.  Use _nextSalt++.
+        // by passing the first random number as the nonce.  Use _salt++.
+        uint256 rand2 = _random(_salt++);
 
         // STEP 3: call the edition's "public mint" function, which will
         // use random number 1 and 2 to select the card from the 2-dimensional
         // mapping that is found within the Edition.
+        uint256 tokenId = _editionContract.mintNft(_recipient, rand1, rand2);
 
         // STEP 4: put the user's address into an edition mapping so we can
         // very quickly look up that a user has NFTs in this edition.  if we
         // need that... right? ;x
+        // TODO: Dai- what do you think about Step 4?
 
         // STEP 5: we are done :)  perhaps the "mintNft" function should
         // return some parameters that are used within an event that we will
         // mint as our final step?
+        return tokenId;
+    }
 
         // ------------------------------------------------------------------
 
         // Generate random number for token Id
         // TODO how to determine tokenId, currently it's selected in random
         // TODO how to determine meta data
-        uint256 tokenId = _random(MAX_UINT);
-        tokenEditionInfo[tokenId] = currentEdition;
-        EditionAbstract(currentEdition.editionAddress).mint(
-            _recipient,
-            tokenId
-        );
-    }
+//        uint256 tokenId = _random(MAX_UINT);
+//        tokenEditionInfo[tokenId] = currentEdition;
+//        EditionAbstract(currentEdition.editionAddress).mint(
+//            _recipient,
+//            tokenId
+//        );
+//    }
 
     // TODO: i believe it is better that all editions control how the
     // staking and unstaking happens.  Therefore, the abstract contract
@@ -228,20 +257,20 @@ contract Gnft is IERC721Receiver, ReentrancyGuard, Ownable {
         return _edition(tokenId);
     }
 
-    /// @notice generates a random number that is as large as PHI_PRECISION
-    function randomPHI() external view returns (uint256) {
-        return _random(PHI_PRECISION);
-    }
-
-    /// @notice generates a random number that is as large as maximum of uint256
-    function randomUint() external view returns (uint256) {
-        return _random(MAX_UINT);
-    }
-
-    /// @notice generates a random number that is as large as maximum of number given
-    function randomNumber(uint256 _number) external view returns (uint256) {
-        return _random(_number);
-    }
+//    /// @notice generates a random number that is as large as PHI_PRECISION
+//    function randomPHI() external view returns (uint256) {
+//        return _random(PHI_PRECISION);
+//    }
+//
+//    /// @notice generates a random number that is as large as maximum of uint256
+//    function randomUint() external view returns (uint256) {
+//        return _random(MAX_UINT);
+//    }
+//
+//    /// @notice generates a random number that is as large as maximum of number given
+//    function randomNumber(uint256 _number) external view returns (uint256) {
+//        return _random(_number);
+//    }
 
     function _edition(uint256 _tokenId) internal view returns (Edition memory) {
         return tokenEditionInfo[_tokenId];
