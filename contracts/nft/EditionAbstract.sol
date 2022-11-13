@@ -22,9 +22,9 @@ abstract contract EditionAbstract is EIP712, ERC1155Supply, ERC1155URIStorage, O
         string memory symbol_,
         string memory version_
     ) EIP712(name_, version_) {
-        name = name_;
-        symbol = symbol_;
-        version = version_;
+        _name = name_;
+        _symbol = symbol_;
+        _version = version_;
     }
 
     /**
@@ -65,25 +65,4 @@ abstract contract EditionAbstract is EIP712, ERC1155Supply, ERC1155URIStorage, O
     }
 
     // The following functions are overrides required by Solidity.
-
-    function _afterTokenTransfer(
-        address from,
-        address to,
-        uint256 tokenId
-    ) internal override(ERC1155Supply) {
-        super._afterTokenTransfer(from, to, tokenId);
-    }
-
-    function tokenURI(uint256 tokenId)
-        public
-        view
-        override(ERC1155Supply)
-        returns (string memory)
-    {
-        return super.tokenURI(tokenId);
-    }
-
-    function _burn(uint256 tokenId) internal override(ERC1155Supply) {
-        super._burn(tokenId);
-    }
 }

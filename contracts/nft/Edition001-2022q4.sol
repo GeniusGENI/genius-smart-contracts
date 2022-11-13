@@ -27,13 +27,12 @@ contract Edition001 is EditionAbstract {
     function mint(address to, uint256 quantity, uint256 rx, uint256 ry) public override {
         require(msg.sender == gnftAddress, "u");
         // determine token id
-        super.mint(to, quantity, rx, ry);
         uint256 tokenId = _genTokenId(rx, ry);
         coordsToTokenId[rx][ry] = tokenId;
         tokenIdToCoordX[tokenId] = rx;
         tokenIdToCoordY[tokenId] = ry;
         tokenIds.push(tokenId);
-        _mint(to, id, quantity, "0x00");
+        _mint(to, tokenId, quantity, "0x00");
     }
     /**
      * @notice generates token id from rx and ry
@@ -44,5 +43,9 @@ contract Edition001 is EditionAbstract {
     */
     function _genTokenId(uint256 rx, uint256 ry) private view returns(uint256) {
         return rx * MAX_MINT_X_SIZE + ry;
+    }
+
+    function burn(address from, uint256 tokenId, uint256 amount) external {
+        _burn(from, tokenId, amount);
     }
 }
