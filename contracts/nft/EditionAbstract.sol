@@ -21,7 +21,7 @@ abstract contract EditionAbstract is EIP712, ERC1155Supply, ERC1155URIStorage, O
         string memory name_,
         string memory symbol_,
         string memory version_
-    ) EIP712(name_, version_) {
+    ) EIP712(name_, version_) ERC1155(""){
         _name = name_;
         _symbol = symbol_;
         _version = version_;
@@ -64,7 +64,7 @@ abstract contract EditionAbstract is EIP712, ERC1155Supply, ERC1155URIStorage, O
      * @param rx X-coordination random number
      * @param ry Y-coordination random number
      */
-    function mint(address to, uint256 quantity, uint256 rx, uint256 ry) public virtual {
+    function mint(address to, uint256 quantity, uint256 rx, uint256 ry) public virtual returns(uint256){
     }
     /**
      * @dev Hook that is called before any token transfer. This includes minting

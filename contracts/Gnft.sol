@@ -89,10 +89,10 @@ contract Gnft is IERC721Receiver, ReentrancyGuard, Ownable {
     }
     modifier onlyContracts() {
         require(
-            msg.sender == _geniAddress ||
-            msg.sender == _minersAddress ||
-            msg.sender == _stabilityAddress ||
-            msg.sender == _penaltyAddress
+            msg.sender == geniAddress ||
+            msg.sender == minersAddress ||
+            msg.sender == stabilityAddress ||
+            msg.sender == penaltyAddress
         ,
          "Ownable: caller is not the owner");
         _;
@@ -158,7 +158,7 @@ contract Gnft is IERC721Receiver, ReentrancyGuard, Ownable {
         // determine how to generate token id from r1 and r2 within edition's mint function
         tokenId = currentEditionContract.mint(_recipient, 1, rx, ry);
 
-        tokenEditionInfo[tokenId] = currentEdition.editionAddress;
+        tokenEditionInfo[tokenId] = currentEdition;
     }
 
     // TODO: i believe it is better that all editions control how the
@@ -193,10 +193,10 @@ contract Gnft is IERC721Receiver, ReentrancyGuard, Ownable {
 
     function _stake(uint256 _editionId, uint256 _tokenId, uint256 _qty) internal {
 
-        if (currentEditionContract.ownerOf(_tokenId) != msg.sender) {
-            revert NotTokenOwnerForStake();
-        }
-        currentEditionContract.safeTransferFrom(msg.sender, address(this), _tokenId, _qty);
+        // if (currentEditionContract.ownerOf(_tokenId) != msg.sender) {
+        //     revert NotTokenOwnerForStake();
+        // }
+        currentEditionContract.safeTransferFrom(msg.sender, address(this), _tokenId, _qty, "0x00");
         stakerAddress[_editionId][_tokenId] = msg.sender;
     }
 
@@ -208,7 +208,7 @@ contract Gnft is IERC721Receiver, ReentrancyGuard, Ownable {
         // uint256 rewards = calculateRewards(msg.sender);
         // stakers[_editionId][msg.sender].unclaimedRewards += rewards;
         uint256 editionId = editionList.length - 1;
-        _unstake(editionId, _tokenId);
+        _unstake(editionId, _tokenId, _qty);
         stakers[editionId][msg.sender].amountStaked -= _qty;
         stakers[editionId][msg.sender].timeOfLastUpdate = block.timestamp;
     }
@@ -221,7 +221,7 @@ contract Gnft is IERC721Receiver, ReentrancyGuard, Ownable {
         if (stakerAddress[_editionId][_tokenId] != msg.sender) {
             revert NotOwnerOfStakedToken();
         }
-        currentEditionContract.safeTransferFrom(address(this), msg.sender, _tokenId, _qty);
+        currentEditionContract.safeTransferFrom(address(this), msg.sender, _tokenId, _qty, "0x00");
         stakerAddress[_editionId][_tokenId] = address(0);
         if (stakers[_editionId][msg.sender].amountStaked == 0) {
             for (uint256 i; i < stakersArray[_editionId].length; ++i) {
