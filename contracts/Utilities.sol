@@ -48,6 +48,8 @@ interface IGeniusAuction {
 
     function setCalendarContract(address _calendarAddress) external;
 
+    function setGnftContract(address _gnftAddress) external;
+
 }
 
 interface IStabilityPool {
@@ -151,6 +153,8 @@ interface IGeniusCalendar {
     function setHexodusContract(address _hexodus) external;
 
     function incDailyPenalties(uint256 _amount) external;
+
+    function setGnftContract(address _gnftAddress) external;
 }
 
 interface IMiners {
@@ -166,7 +170,7 @@ interface IMiners {
 
 interface IGnft {
     //NOTE defines interfaces, here
-    function mintNft(address to, uint256 tokenId) external;
+    function mintNft(address to, uint256 nextSalt) external;
 }
 
 
