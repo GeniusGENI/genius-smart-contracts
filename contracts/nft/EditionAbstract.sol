@@ -6,17 +6,18 @@ import "@openzeppelin/contracts/token/ERC1155/extensions/ERC1155URIStorage.sol";
 import "@openzeppelin/contracts/token/ERC1155/extensions/ERC1155Supply.sol";
 import "@openzeppelin/contracts/utils/cryptography/draft-EIP712.sol";
 import "@openzeppelin/contracts/access/Ownable.sol";
+import "@openzeppelin/contracts/utils/Strings.sol";
 
 abstract contract EditionAbstract is EIP712, ERC1155Supply, ERC1155URIStorage, Ownable {
+
+    using Strings for uint256;
+
     uint256 internal constant PHI_PRECISION = 10**27;
     uint256[] public tokenIds;
     string _name;
     string _symbol;
     string _version;
     address public gnftAddress;
-    mapping(uint256 => mapping(uint256 => uint256)) public coordsToTokenId;
-    mapping(uint256 => uint256) public tokenIdToCoordX;
-    mapping(uint256 => uint256) public tokenIdToCoordY;
 
     constructor(
         string memory name_,

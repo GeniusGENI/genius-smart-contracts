@@ -6,7 +6,6 @@ pragma solidity 0.8.4;
 import "./EditionAbstract.sol";
 
 contract Edition001 is EditionAbstract {
-
     /**
      * Rarity Constants
      */
@@ -64,21 +63,30 @@ contract Edition001 is EditionAbstract {
         2
     ];
 
+    mapping(uint256 => uint8) public tokenIdToCoordX;
+    mapping(uint256 => uint8) public tokenIdToCoordY;
+    mapping(uint256 => bool) public usedTokenId;
+
     // total amount minted
     uint256 mintCount;
 
-    constructor(address _gnftAddress)
+    constructor(address _gnftAddress, string memory _baseURI)
         EditionAbstract("Genius NFT Edition 001-2022q4", "GNFT-001", "1")
     {
         require(_gnftAddress != address(0), "u");
         gnftAddress = _gnftAddress;
+
+        // NOTE: baseURI format is as following:
+        // Format: "ipfs://CID/"
+        // Example: "ipfs://JGkARStQ5yBXgyfG2ZH3Jby8w6BgQmTRCQF5TrfB2hPjrD/"
+        _setBaseURI(_baseURI);
     }
 
     /**
      * @dev the number of edition version
      * @return version
      */
-    function editionVersion() public pure override returns(uint256) {
+    function editionVersion() public pure override returns (uint256) {
         return 1;
     }
 
@@ -91,16 +99,50 @@ contract Edition001 is EditionAbstract {
      * @param rx X-coordination random number
      * @param ry Y-coordination random number
      */
-    function mint(address to, uint256 quantity, uint256 rx, uint256 ry) public override returns (uint256, uint8, uint8) {
+    function mint(
+        address to,
+        uint256 quantity,
+        uint256 rx,
+        uint256 ry
+    )
+        public
+        override
+        returns (
+            uint256,
+            uint8,
+            uint8
+        )
+    {
         require(msg.sender == gnftAddress, "u");
         // determine token id
         (uint256 tokenId, uint8 rarity, uint8 variety) = _genTokenId(rx, ry);
-        coordsToTokenId[rx][ry] = tokenId;
-        tokenIdToCoordX[tokenId] = rx;
-        tokenIdToCoordY[tokenId] = ry;
+        tokenIdToCoordX[tokenId] = rarity;
+        tokenIdToCoordY[tokenId] = variety;
         tokenIds.push(tokenId);
+        usedTokenId[tokenId] = true;
         mintCount += quantity;
         _mint(to, tokenId, quantity, "0x00");
+
+        // rule to generate ipfs file name from rarity and quantity;
+        // NOTE: 1_1.json
+        string memory ipfsFilename;
+        if (rarity == 0 && variety == 0) {
+            ipfsFilename = string(abi.encodePacked("Reserved.json"));
+        } else {
+            ipfsFilename = string(
+                abi.encodePacked(
+                    Strings.toString(rarity),
+                    "_",
+                    Strings.toString(variety),
+                    ".json"
+                )
+            );
+        }
+
+        _setURI(tokenId, ipfsFilename);
+        // NOTE: The examples below show how uri will be generated for opeansea compatability.
+        // URI Example 1 : "ipfs://JGkARStQ5yBXgyfG2ZH3Jby8w6BgQmTRCQF5TrfB2hPjrD/Reserved.json"
+        // URI Example 2 : "ipfs://JGkARStQ5yBXgyfG2ZH3Jby8w6BgQmTRCQF5TrfB2hPjrD/0_1.json"
         return (tokenId, rarity, variety);
     }
 
@@ -110,31 +152,32 @@ contract Edition001 is EditionAbstract {
      * @param rand1 x-coordination
      * @param rand2 y-coordination
      * @return token id
-    */
-    function _genTokenId(uint256 rand1, uint256 rand2) private view returns(uint256, uint8, uint8) {
+     */
+    function _genTokenId(uint256 rand1, uint256 rand2)
+        private
+        view
+        returns (
+            uint256,
+            uint8,
+            uint8
+        )
+    {
         uint8 rarity; // if this is private...is it better on gas? ;x
         if (rand1 < MAX_MYTHIC_FOIL) {
             rarity = RARITY_MYTHIC_FOIL;
-        }
-        else if (rand1 < MAX_MYTHIC) {
+        } else if (rand1 < MAX_MYTHIC) {
             rarity = RARITY_MYTHIC;
-        }
-        else if (rand1 < MAX_RARE_FOIL) {
+        } else if (rand1 < MAX_RARE_FOIL) {
             rarity = RARITY_RARE_FOIL;
-        }
-        else if (rand1 < MAX_RARE) {
+        } else if (rand1 < MAX_RARE) {
             rarity = RARITY_RARE;
-        }
-        else if (rand1 < MAX_UNCOMMON_FOIL) {
+        } else if (rand1 < MAX_UNCOMMON_FOIL) {
             rarity = RARITY_UNCOMMON_FOIL;
-        }
-        else if (rand1 < MAX_COMMON_FOIL) {
+        } else if (rand1 < MAX_COMMON_FOIL) {
             rarity = RARITY_COMMON_FOIL;
-        }
-        else if (rand1 < MAX_UNCOMMON) {
+        } else if (rand1 < MAX_UNCOMMON) {
             rarity = RARITY_UNCOMMON;
-        }
-        else {
+        } else {
             rarity = RARITY_COMMON;
         }
 
@@ -153,19 +196,21 @@ contract Edition001 is EditionAbstract {
         //
         // 64? timestamp of creation? :D
         // 10, 8, 8, 14, 24
-        uint256 tokenId = (
-            // 14 bits are reserved for the future
-//            (block.timestamp << 64) |
-//            (reserved << 24) |
-            (mintCount << 26) |
+        uint256 tokenId = (// 14 bits are reserved for the future
+        //            (block.timestamp << 64) |
+        //            (reserved << 24) |
+        (mintCount << 26) |
             (editionVersion() << 16) |
             (uint256(rarity) << 8) |
-            variety
-        );
+            variety);
         return (tokenId, rarity, variety);
     }
 
-    function burn(address from, uint256 tokenId, uint256 amount) external {
+    function burn(
+        address from,
+        uint256 tokenId,
+        uint256 amount
+    ) external {
         _burn(from, tokenId, amount);
     }
 
