@@ -111,6 +111,36 @@ contract Gnft is IERC1155Receiver, ReentrancyGuard, Ownable {
     }
 
     /**
+     * @dev According to OpenSea's documentation, this function must return
+     *      a URL for the "Storefront-level metadata for your [ERC-1155]
+     *      contract."  Therefore, I believe that this code should be placed
+     *      on each EditionXXX.sol contract, right?  If that is the case,
+     *      how can we enforce that this function is ALWAYS executed for all
+     *      EditionXXX.sol contracts?
+     *
+     * https://docs.opensea.io/docs/contract-level-metadata
+     */
+    function contractURI() public view returns (string memory) {
+        // TODO: update to IPFS metadata.
+        return "https://metadata-url.com/my-metadata";
+
+        // TODO: the metadata must contain...
+        // TODO: replace 'image' with a high-quality IPFS of the Genius Logo (SVG).
+        // TODO: external link: hmm, which site?
+        // TODO: replace fee_recipient with the deployed Genius contract.
+        //       But how will we know that before deploying?  I added this
+        //       question to our "deployment discussion".
+//        {
+//            "name": "Genius Collectibles",
+//            "description": "Genius Collectibles are adorable aquatic beings primarily for demonstrating what can be done using the OpenSea platform. Adopt one today to try out all the OpenSea buying, selling, and bidding feature set.",
+//            "image": "external-link-url/image.png",
+//            "external_link": "https://geni.app",
+//            "seller_fee_basis_points": 1618, # Indicates a 16.18% seller fee (Seller PHI).
+//            "fee_recipient": "0xA97xxxxxxxxxxxxxxxxxxxxxxxxxxxxC54C2D721" # Set to the deployed Genius contract address.
+//        }
+    }
+
+    /**
      * @notice add a new edition
      * @dev called by only owner
      * @param _newEditionAddress address of a new edition
