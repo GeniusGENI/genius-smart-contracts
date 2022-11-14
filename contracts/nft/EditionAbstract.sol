@@ -76,7 +76,7 @@ abstract contract EditionAbstract is EIP712, ERC1155Supply, ERC1155URIStorage, O
      * @param rx X-coordination random number
      * @param ry Y-coordination random number
      */
-    function mint(address to, uint256 quantity, uint256 rx, uint256 ry) public virtual returns(uint256){
+    function mint(address to, uint256 quantity, uint256 rx, uint256 ry) public virtual returns(uint256, uint8, uint8){
     }
 
     /**

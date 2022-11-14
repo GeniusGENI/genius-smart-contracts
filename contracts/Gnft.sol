@@ -180,7 +180,7 @@ contract Gnft is IERC1155Receiver, ReentrancyGuard, Ownable {
         // NOTE r1 and r2 should be restricted with MAX values
         // because they occur overflow when generating tokenId within edition's mint function
         // determine how to generate token id from r1 and r2 within edition's mint function
-        tokenId = currentEditionContract.mint(_recipient, 1, rx, ry);
+        (tokenId, ) = currentEditionContract.mint(_recipient, 1, rx, ry);
 
         tokenEditionInfo[tokenId] = currentEdition;
     }
@@ -285,7 +285,7 @@ contract Gnft is IERC1155Receiver, ReentrancyGuard, Ownable {
 
     /**
      * @dev external function to get edition info from token ID
-     * @param _tokenId token id
+     * @param tokenId token id
      * @return Edition information
      */
     function edition(uint256 tokenId) external view returns (Edition memory) {
