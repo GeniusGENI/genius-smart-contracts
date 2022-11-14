@@ -7,8 +7,6 @@ import "./EditionAbstract.sol";
 
 contract Edition001 is EditionAbstract {
 
-    uint256 public constant EDITION = 1;
-
     /**
      * Rarity Constants
      */
@@ -74,6 +72,14 @@ contract Edition001 is EditionAbstract {
     {
         require(_gnftAddress != address(0), "u");
         gnftAddress = _gnftAddress;
+    }
+
+    /**
+     * @dev the number of edition version
+     * @return version
+     */
+    function editionVersion() public pure override returns(uint256) {
+        return 1;
     }
 
     /**
@@ -152,8 +158,8 @@ contract Edition001 is EditionAbstract {
 //            (block.timestamp << 64) |
 //            (reserved << 24) |
             (mintCount << 26) |
-            (EDITION << 16) |
-            (rarity << 8) |
+            (editionVersion() << 16) |
+            (uint256(rarity) << 8) |
             variety
         );
         return (tokenId, rarity, variety);

@@ -55,6 +55,12 @@ abstract contract EditionAbstract is EIP712, ERC1155Supply, ERC1155URIStorage, O
     }
 
     /**
+     * @dev the number of edition version
+     * @return version
+     */
+    function editionVersion() public pure virtual returns(uint256);
+
+    /**
      * @dev See {IERC1155MetadataURI-uri}.
      *
      * This implementation returns the same URI for *all* token types. It relies
