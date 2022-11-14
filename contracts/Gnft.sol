@@ -5,7 +5,7 @@ pragma solidity 0.8.4;
 
 import "@openzeppelin/contracts/security/ReentrancyGuard.sol";
 import "@openzeppelin/contracts/access/Ownable.sol";
-import "@openzeppelin/contracts/token/ERC721/IERC721Receiver.sol";
+import "@openzeppelin/contracts/token/ERC1155/IERC1155Receiver.sol";
 import "./nft/EditionAbstract.sol";
 
 error LiveEdition(uint256 passedTime);
@@ -13,6 +13,7 @@ error NoExistTokenIdInEdition();
 error NotTokenOwnerForStake();
 error HasNoStakedToken();
 error NotOwnerOfStakedToken();
+error ErrorNullAddress();
 
 interface IGenius {
     //NOTE defines interfaces, here
@@ -20,13 +21,17 @@ interface IGenius {
 
 interface IMiners {}
 
+interface IAuction {}
+
+interface ICalendar {}
+
 interface IStability {}
 
 interface IPenalty {
     function minerWeight(uint256 weight) external view returns (uint256);
 }
 
-contract Gnft is IERC721Receiver, ReentrancyGuard, Ownable {
+contract Gnft is IERC1155Receiver, ReentrancyGuard, Ownable {
     // Penalty Counter Precision: 10 ** 12
     uint256 internal constant PENALTY_COUNTER_PRECISION = 1000000000000;
     uint256 constant PHI_PRECISION = 10**27;
@@ -59,14 +64,16 @@ contract Gnft is IERC721Receiver, ReentrancyGuard, Ownable {
     mapping(uint256 => Edition) public tokenEditionInfo;
 
     address public geniAddress;
-    // IGenius public geniContract;
-
+    IGenius  _geniContract;
     address public minersAddress;
-    // IMiners public minersContract;
-
+    IMiners _minersContract;
     address public stabilityAddress;
-    // IStability public stabilityContract;
-
+    IStability _stabilityContract;
+    address public auctionAddress;
+    IAuction _auctionContract;
+    address public calendarAddress;
+    ICalendar _calendarContract;
+    
     address public penaltyAddress;
     IPenalty _penaltyContract;
 
@@ -76,25 +83,48 @@ contract Gnft is IERC721Receiver, ReentrancyGuard, Ownable {
 
     constructor(
         address _geniAddress,
+        address _auctionAddress,
+        address _calendarAddress,
         address _minersAddress,
         address _stabilityAddress,
         address _penaltyAddress
     ) {
+
+        if (
+            _geniAddress == address(0) ||
+            _auctionAddress == address(0) ||
+            _calendarAddress == address(0) ||
+            _minersAddress == address(0) ||
+            _stabilityAddress == address(0) ||
+            _penaltyAddress == address(0)
+        ) {
+            revert ErrorNullAddress();
+        }
+
         geniAddress = _geniAddress;
         minersAddress = _minersAddress;
+        auctionAddress = _auctionAddress;
+        calendarAddress = _calendarAddress;
         stabilityAddress = _stabilityAddress;
-        
         penaltyAddress = _penaltyAddress;
+
+        _geniContract = IGenius(_geniAddress);
+        _auctionContract = IAuction(_auctionAddress);
+        _minersContract = IMiners(_minersAddress);
+        _calendarContract = ICalendar(_calendarAddress);
+        _stabilityContract = IStability(_stabilityAddress);
         _penaltyContract = IPenalty(_penaltyAddress);
     }
-    modifier onlyContracts() {
+
+    modifier onlyGenius() {
         require(
+            msg.sender == auctionAddress ||
+            msg.sender == calendarAddress ||
             msg.sender == geniAddress ||
             msg.sender == minersAddress ||
-            msg.sender == stabilityAddress ||
-            msg.sender == penaltyAddress
+            msg.sender == stabilityAddress
         ,
-         "Ownable: caller is not the owner");
+         "u");
         _;
     }
 
@@ -139,7 +169,7 @@ contract Gnft is IERC721Receiver, ReentrancyGuard, Ownable {
      * @param _recipient address of a new edition
      * @param _nextSalt salt for randomization
      */
-    function mintNft(address _recipient, uint256 _nextSalt) external onlyContracts
+    function mintNft(address _recipient, uint256 _nextSalt) external onlyGenius
         returns (uint256 tokenId){
         // TODO: Dai
 
@@ -319,13 +349,68 @@ contract Gnft is IERC721Receiver, ReentrancyGuard, Ownable {
         return random >= totals - chances;
     }
 
-    function onERC721Received(
+    /**
+     * @dev Handles the receipt of a single ERC1155 token type. This function is
+     * called at the end of a `safeTransferFrom` after the balance has been updated.
+     *
+     * NOTE: To accept the transfer, this must return
+     * `bytes4(keccak256("onERC1155Received(address,address,uint256,uint256,bytes)"))`
+     * (i.e. 0xf23a6e61, or its own function selector).
+     *
+     * @param operator The address which initiated the transfer (i.e. msg.sender)
+     * @param from The address which previously owned the token
+     * @param id The ID of the token being transferred
+     * @param value The amount of tokens being transferred
+     * @param data Additional data with no specified format
+     * @return `bytes4(keccak256("onERC1155Received(address,address,uint256,uint256,bytes)"))` if transfer is allowed
+     */
+    function onERC1155Received(
         address operator,
         address from,
-        uint256 tokenId,
+        uint256 id,
+        uint256 value,
         bytes calldata data
     ) external pure override returns (bytes4) {
-        return IERC721Receiver.onERC721Received.selector;
+        return IERC1155Receiver.onERC1155Received.selector;
     }
 
+    /**
+     * @dev Handles the receipt of a multiple ERC1155 token types. This function
+     * is called at the end of a `safeBatchTransferFrom` after the balances have
+     * been updated.
+     *
+     * NOTE: To accept the transfer(s), this must return
+     * `bytes4(keccak256("onERC1155BatchReceived(address,address,uint256[],uint256[],bytes)"))`
+     * (i.e. 0xbc197c81, or its own function selector).
+     *
+     * @param operator The address which initiated the batch transfer (i.e. msg.sender)
+     * @param from The address which previously owned the token
+     * @param ids An array containing ids of each token being transferred (order and length must match values array)
+     * @param values An array containing amounts of each token being transferred (order and length must match ids array)
+     * @param data Additional data with no specified format
+     * @return `bytes4(keccak256("onERC1155BatchReceived(address,address,uint256[],uint256[],bytes)"))` if transfer is allowed
+     */
+    function onERC1155BatchReceived(
+        address operator,
+        address from,
+        uint256[] calldata ids,
+        uint256[] calldata values,
+        bytes calldata data
+    ) external pure override returns (bytes4) {
+        return IERC1155Receiver.onERC1155BatchReceived.selector;
+    }
+
+    /**
+     * @dev See {IERC165-supportsInterface}.
+     */
+    function supportsInterface(bytes4 interfaceId)
+        public
+        view
+        virtual
+        override(IERC165)
+        returns (bool)
+    {
+        return
+            interfaceId == type(IERC1155).interfaceId;
+    }
 }
