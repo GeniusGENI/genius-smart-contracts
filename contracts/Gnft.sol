@@ -134,12 +134,6 @@ contract Gnft is IERC1155Receiver, ReentrancyGuard, Ownable {
      * @param _newEditionAddress address of a new edition
      */
     function newEdition(address _newEditionAddress) external onlyOwner {
-        //TODO we will implement newEdition according to the guid on Lucid chart
-        uint256 p = block.timestamp - currentEdition.startTime;
-        if (p < 90 days) {
-            revert LiveEdition({passedTime: p});
-        }
-
         Edition memory _newEdition = Edition({
             editionAddress: _newEditionAddress,
             startTime: block.timestamp
@@ -175,10 +169,10 @@ contract Gnft is IERC1155Receiver, ReentrancyGuard, Ownable {
 
         // STEP 1: use the random function to get a random number
         // (copy it over from Auction.sol) -- start with _nextSalt++.
-        uint256 rx = _random(_nextSalt) % MAX_MINT_X;
+        uint256 rx = _random(_nextSalt);
         // STEP 2: get a second number by using the random number function
         // by passing the first random number as the nonce.  Use _nextSalt++.
-        uint256 ry = _random(_nextSalt) % MAX_MINT_Y;
+        uint256 ry = _random(_nextSalt);
         // STEP 3: call the edition's "public mint" function, which will
         // use random number 1 and 2 to select the card from the 2-dimensional
         // mapping that is found within the Edition.
@@ -203,6 +197,12 @@ contract Gnft is IERC1155Receiver, ReentrancyGuard, Ownable {
     // processing by querying every single edition (there could be HUNDREDS)
     // just to find the editions that the end user owns :)  this can be an
     // easy push/pop mapping called "userEditions".
+
+    /**
+     * @dev external function to stake specific token with token id and quantity from current edition
+     * @param _tokenId token id
+     * @param _qty token amount / quantity
+     */
     function stake(uint256 _tokenId, uint256 _qty) external nonReentrant {
         if (_edition(_tokenId).editionAddress == address(0)) {
             revert NoExistTokenIdInEdition();
@@ -221,6 +221,12 @@ contract Gnft is IERC1155Receiver, ReentrancyGuard, Ownable {
         stakers[editionId][msg.sender].timeOfLastUpdate = block.timestamp;
     }
 
+    /**
+     * @dev internal function to stake specific token with token id and quantity from the edition given
+     * @param _editionId edition id
+     * @param _tokenId token id
+     * @param _qty token amount / quantity
+     */
     function _stake(uint256 _editionId, uint256 _tokenId, uint256 _qty) internal {
 
         // if (currentEditionContract.ownerOf(_tokenId) != msg.sender) {
@@ -230,6 +236,12 @@ contract Gnft is IERC1155Receiver, ReentrancyGuard, Ownable {
         stakerAddress[_editionId][_tokenId] = msg.sender;
     }
 
+
+    /**
+     * @dev public function to unstake specific token with token id and quantity from current edition
+     * @param _tokenId token id
+     * @param _qty token amount / quantity
+     */
     function unstake(uint256 _tokenId, uint256 _qty) external nonReentrant {
         if (_edition(_tokenId).editionAddress == address(0)) {
             revert NoExistTokenIdInEdition();
@@ -243,6 +255,12 @@ contract Gnft is IERC1155Receiver, ReentrancyGuard, Ownable {
         stakers[editionId][msg.sender].timeOfLastUpdate = block.timestamp;
     }
 
+    /**
+     * @dev internal function to unstake specific token with token id and quantity from the edition
+     * @param _editionId edition id
+     * @param _tokenId token id
+     * @param _qty token amount / quantity
+     */
     function _unstake(uint256 _editionId, uint256 _tokenId, uint256 _qty) internal {
         if (stakers[_editionId][msg.sender].amountStaked == 0) {
             revert HasNoStakedToken();
@@ -265,25 +283,20 @@ contract Gnft is IERC1155Receiver, ReentrancyGuard, Ownable {
         }
     }
 
+    /**
+     * @dev external function to get edition info from token ID
+     * @param _tokenId token id
+     * @return Edition information
+     */
     function edition(uint256 tokenId) external view returns (Edition memory) {
         return _edition(tokenId);
     }
 
-    /// @notice generates a random number that is as large as PHI_PRECISION
-    function randomPHI() external view returns (uint256) {
-        return _random(PHI_PRECISION);
-    }
-
-    /// @notice generates a random number that is as large as maximum of uint256
-    function randomUint() external view returns (uint256) {
-        return _random(MAX_UINT);
-    }
-
-    /// @notice generates a random number that is as large as maximum of number given
-    function randomNumber(uint256 _number) external view returns (uint256) {
-        return _random(_number);
-    }
-
+    /**
+     * @dev internal function to get edition info from token ID
+     * @param _tokenId token id
+     * @return Edition information
+     */
     function _edition(uint256 _tokenId) internal view returns (Edition memory) {
         return tokenEditionInfo[_tokenId];
     }
