@@ -69,7 +69,7 @@ contract Edition001 is EditionAbstract {
 
     // total amount minted
     uint256 mintCount;
-
+    string public baseURI;
     constructor(address _gnftAddress, string memory _baseURI)
         EditionAbstract("Genius NFT Edition 001-2022q4", "GNFT-001", "1")
     {
@@ -80,6 +80,7 @@ contract Edition001 is EditionAbstract {
         // Format: "ipfs://CID/"
         // Example: "ipfs://JGkARStQ5yBXgyfG2ZH3Jby8w6BgQmTRCQF5TrfB2hPjrD/"
         _setBaseURI(_baseURI);
+        baseURI = _baseURI;
     }
 
     /**
@@ -206,6 +207,13 @@ contract Edition001 is EditionAbstract {
         return (tokenId, rarity, variety);
     }
 
+    /**
+     * @notice burn token
+     * @dev burn tokn
+     * @param from account
+     * @param tokenId token id
+     * @param amount amount
+     */
     function burn(
         address from,
         uint256 tokenId,
@@ -215,16 +223,20 @@ contract Edition001 is EditionAbstract {
     }
 
     /**
-     * @dev See {IERC1155MetadataURI-uri}.
-     *
-     * This implementation returns the same URI for *all* token types. It relies
-     * on the token type ID substitution mechanism
-     * https://eips.ethereum.org/EIPS/eip-1155#metadata[defined in the EIP].
-     *
-     * Clients calling this function must replace the `\{id\}` substring with the
-     * actual token type ID.
+     * @dev adds a contractURI method to ERC1155 contract that
+     * returns a URL for the storefront-level metadata for the edition contract.
      */
-    function uri(uint256 tokenId) public view override returns (string memory) {
-        return super.uri(tokenId);
+    function contractURI() public view returns (string memory) {
+        return string(abi.encodePacked(baseURI, "metadata.json"));
+    }
+
+    /**
+     * @notice update base uri
+     * @dev called by owner, changing new CID on IPFS
+     * @param _baseURI base uri in the format: ipfs://CID/
+     */
+    function setBaseURI(string memory _baseURI) external onlyOwner {
+        _setBaseURI(_baseURI);
+        baseURI = _baseURI;
     }
 }
