@@ -67,8 +67,8 @@ library SafeMath {
 }
 
 contract LegacyGenius {
-    string public name = "Genitrust";
-    string public symbol = "GENI";
+    string public name = "Legacy Genius";
+    string public symbol = "LGENI";
     uint256 public totalSupply = 250000000000000000000000000;
     uint8 public decimals = 18;
 
