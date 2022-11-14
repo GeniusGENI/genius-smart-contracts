@@ -463,7 +463,7 @@ contract StabilityPool is ReentrancyGuard {
             }
         }
         else {
-            IERC20(collateralToken).safeTransferFrom(msg.sender, address(this),
+            IERC20(lCollateralToken).safeTransferFrom(msg.sender, address(this),
                 lCollateralAmount);
         }
 
