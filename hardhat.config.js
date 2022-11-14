@@ -75,8 +75,6 @@ module.exports = {
       url: fuji,
       accounts : [privateKeyTestnet, geniusPrivKey, calendarPrivKey,
         auctionPrivKey, stabilityPrivKey, minersPrivKey, penaltyPrivKey],
-      gasPrice: 20000000000,
-      gas: 6000000,
     },
   },
 

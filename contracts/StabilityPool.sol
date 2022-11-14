@@ -7,6 +7,9 @@ import "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
 import "@openzeppelin/contracts/security/ReentrancyGuard.sol";
 import "@openzeppelin/contracts/token/ERC20/extensions/draft-IERC20Permit.sol";
 
+error ErrorNativeTokenTransfer(address to, uint256 amount);
+error ErrorInsufficientDeposit();
+error ErrorInvalidRefund();
 
 interface IGenius {
     function reserveSupply() external returns (uint256);
@@ -133,6 +136,14 @@ contract StabilityPool is ReentrancyGuard {
     mapping(address => bool) public existingCollaterals;
     mapping(address => bool) public activeCollaterals;
     mapping(address => mapping(uint256 => address)) public minerCollateralToken;
+
+    // Refunds Tracker:
+    //
+    // The individual (mapping) amount of native token due to each account as
+    // a refund.
+    mapping(address => uint256) public nativeTokenRefund;
+    // the total refunds across all users.
+    uint256 public totalNativeTokenRefunds;
 
     address[] public collateralPool;
 
@@ -314,8 +325,13 @@ contract StabilityPool is ReentrancyGuard {
         Collateral memory col = collateral[collateralToken];
 
         if (col.issuedGenitos > col.settledGenitos) {
-            return IERC20(collateralToken).balanceOf(address(this)) *
-                GENIUS_PRECISION / (col.issuedGenitos - col.settledGenitos);
+            return collateralToken == address(0)
+            ?
+            (address(this).balance - totalNativeTokenRefunds) *
+            GENIUS_PRECISION / (col.issuedGenitos - col.settledGenitos)
+            :
+            IERC20(collateralToken).balanceOf(address(this)) *
+            GENIUS_PRECISION / (col.issuedGenitos - col.settledGenitos);
         }
         return 0;
     }
@@ -333,7 +349,7 @@ contract StabilityPool is ReentrancyGuard {
         uint256 promiseDays,
         bool _nonTransferable,
         bool _mintNft
-    ) external nonReentrant {
+    ) external nonReentrant payable {
         _issueGeniusDebt(collateralToken, collateralAmount, promiseDays, _nonTransferable, _mintNft);
     }
 
@@ -356,8 +372,10 @@ contract StabilityPool is ReentrancyGuard {
         uint8 v,
         bytes32 r,
         bytes32 s
-    ) external nonReentrant {
-        IERC20Permit(collateralToken).permit(msg.sender, address(this), collateralAmount, deadline, v, r, s);
+    ) external nonReentrant payable {
+        if (collateralToken != address(0)) {
+            IERC20Permit(collateralToken).permit(msg.sender, address(this), collateralAmount, deadline, v, r, s);
+        }
         _issueGeniusDebt(collateralToken, collateralAmount, promiseDays, _nonTransferable, _mintNft);
     }
 
@@ -432,8 +450,51 @@ contract StabilityPool is ReentrancyGuard {
             lRate, lCollateralToken, lNonTransferable, lMintNft);
         IERC20(lCollateralToken).transferFrom(msg.sender, address(this), lCollateralAmount);
 
+        if (lCollateralToken == address(0)) {
+            if (msg.value < lCollateralAmount) {
+                revert ErrorInsufficientDeposit();
+            }
+
+            if (newIssuedGenitos != geniusDebtAmount) {
+                // Register a refund for the end user :)  Refunds can be
+                // claimed by using the claimRefund function.
+                nativeTokenRefund[msg.sender] += (msg.value - lCollateralAmount);
+                totalNativeTokenRefunds += (msg.value - lCollateralAmount);
+            }
+        }
+        else {
+            IERC20(collateralToken).safeTransferFrom(msg.sender, address(this),
+                lCollateralAmount);
+        }
+
         emit DebtIssued(lCollateralToken, lCollateralAmount,
             msg.sender, lRate, col.latestIssueBidRate);
+    }
+
+    /**
+     * @dev When EOA's deposit native token collateral (e.g. Ether) to Issue
+     * Genius Debt, it's possible that they will have over-spent the
+     * native token and will be issued a refund.  This function allows
+     * them to claim that refund.  The claim comes back primarily as
+     * GENI if there is unsettled debt in the pool, and secondarily as
+     * the native token when no debt can be settled.
+     */
+    function claimRefund() external nonReentrant {
+        // TODO: is this right? my intention is to delete the 'key' so that this
+        // mapping does not just continue to grow and grow and grow over time :)
+        uint256 amount = nativeTokenRefund[msg.sender];
+        if (amount == 0) {
+            revert ErrorInvalidRefund();
+        }
+
+        // nullify this account's refund tracking
+        nativeTokenRefund[msg.sender] = 0;
+        totalNativeTokenRefunds -= amount;
+
+        (bool success, ) = payable(msg.sender).call{value: amount}("");
+        if (!success) {
+            revert ErrorNativeTokenTransfer({to: msg.sender, amount: amount});
+        }
     }
 
     /**
@@ -551,11 +612,21 @@ contract StabilityPool is ReentrancyGuard {
             geniContract.burn(msg.sender, minerSettlementAmount);
         }
 
-        IERC20(colToken).safeTransfer(beneficiary, colTransferAmount);
-        if (colToken == geniusContractAddress) {
-            uint256 bal = IERC20(colToken).balanceOf(address(this));
-            remainsInPool = remainsInPool > bal ? bal : remainsInPool;
-            IERC20(colToken).safeTransfer(oaBeneficiary, remainsInPool);
+        if (colToken == address(0)) {
+            (bool success, ) = payable(beneficiary).call{value: colTransferAmount}("");
+            if (!success) {
+                revert ErrorNativeTokenTransfer({to: beneficiary, amount: colTransferAmount});
+            }
+        } else {
+            IERC20(colToken).safeTransfer(beneficiary, colTransferAmount);
+
+            if (colToken == geniusContractAddress) {
+                // Prevent GENI's Stability Pool value from "pumping" so that it
+                // remains 1-to-1 with GENI collateral and GENI debt.
+                uint256 bal = IERC20(colToken).balanceOf(address(this));
+                remainsInPool = remainsInPool > bal ? bal : remainsInPool;
+                IERC20(colToken).safeTransfer(oaBeneficiary, remainsInPool);
+            }
         }
 
         if (mintNft) {
@@ -660,8 +731,16 @@ contract StabilityPool is ReentrancyGuard {
         totalClearedGenitos += miner.principal;
         uint256 minerPrincipal = miner.principal;
         uint256 colTransferAmount = (colUnlocked - remainsInPool) / GENIUS_PRECISION;
+
         if(!benevolent) {
-            IERC20(colToken).safeTransfer(beneficiary, colTransferAmount);
+            if (colToken == address(0)) {
+                (bool success, ) = payable(beneficiary).call{value: colTransferAmount}("");
+                if (!success) {
+                    revert ErrorNativeTokenTransfer({to: beneficiary, amount: colTransferAmount});
+                }
+            } else {
+                IERC20(colToken).safeTransfer(beneficiary, colTransferAmount);
+            }
             emit DebtCleared(colToken, colTransferAmount, remainsInPool,
                 beneficiary, settleRate, minerSettlementAmount, minerPrincipal);
         } else {
@@ -694,10 +773,17 @@ contract StabilityPool is ReentrancyGuard {
                 totalClearedGenitos = 0;
             }
 
-            IERC20(colToken).safeTransfer(
-                oaBeneficiary,
-                IERC20(colToken).balanceOf(address(this))
-            );
+            if (colToken == address(0)) {
+                (bool success, ) = payable(oaBeneficiary).call{
+                    value: (address(this).balance - totalNativeTokenRefunds)
+                }("");
+                require(success, "F");
+            } else {
+                IERC20(colToken).safeTransfer(
+                    oaBeneficiary,
+                    IERC20(colToken).balanceOf(address(this))
+                );
+            }
         }
     }
 

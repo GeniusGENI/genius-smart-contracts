@@ -638,13 +638,7 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
         // Start Phase EM_02 Summarize Served Days
         //uint256 lastServedDay = miner.startDay + servedDays - 1;
         uint256 lastSummarizedDay = calendar.geniusDay() - 1;
-
-        //if (lastServedDay > lastSummarizedDay) {
-        if ((miner.startDay + servedDays - 1) > lastSummarizedDay) {
-            //calendar.localSummarizeGeniusDay(lastServedDay - lastSummarizedDay, msg.sender);
-            calendar.localSummarizeGeniusDay((miner.startDay + servedDays - 1) - lastSummarizedDay, msg.sender);
-        }
-
+        
         // if the miner is ending early OR the miner is ending beyond the grace period...
         if (servedDays < miner.promiseDays || miner.startDay + miner.promiseDays + 7 <= currentGeniusDay) {
             //calendar.localSummarizeGeniusDay(_currentGeniusDay() - lastServedDay, msg.sender);
@@ -654,6 +648,63 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
             calendar.local10daySummary(0, msg.sender);
             calendar.local100daySummary(0, msg.sender);
             calendar.local1000daySummary(0, msg.sender);
+        }
+        else {
+            // TODO: when the miner ends "on-time", we won't catch-up and
+            // summarize every single day, 10-day, 100-day, and 1,000-day
+            // period summary.  Instead, since the owner of the miner was a
+            // "good end user" and did the "good thing" by ending on-time, we
+            // will only summarize the days and periods that enclose the days
+            // served.
+            //
+            // Therefore, we must do this before we calculate the Total PPS and
+            // rewards:
+            //
+            // 1) summarize all single-day summaries: only summarize the served
+            //    days that have not yet been summarized.
+            //if (lastServedDay > lastSummarizedDay) {
+            uint256 lastServedDay = miner.startDay + servedDays - 1;
+            if (lastServedDay > lastSummarizedDay) {
+                //calendar.localSummarizeGeniusDay(lastServedDay - lastSummarizedDay, msg.sender);
+                calendar.localSummarizeGeniusDay(lastServedDay - lastSummarizedDay, msg.sender);
+            }
+            // 2) Summarize all full 10-day periods within the SERVED DAYS.
+            //    Therefore, if the miner served all days (including) 100-415
+            //    and we realize that the only 10-day summaries that exist are
+            //    for all days prior to 390, then we must create the 10-day
+            //    summary for 390-399 (index 39) and 400-409 (index 40).
+            //    Summary 410-419 (index 41) WILL NOT BE CREATED because the
+            //    miner did not serve the entire period of days 410-419; that
+            //    miner only served days 410-415.  We also won't summarize the
+            //    index 41 to save the end user gas :)  And because the end user
+            //    does not need index 41 to calculate their Total PPS.
+                // Dai Proving the calculation of index and full period
+                // Summaring example and index and period change
+                // startDay = 0, servedDays = 10, lastServedDay = 9 =>
+                //      10summary index 0, period 1
+                //      100summary index 0, period 1
+                //      1000summary index 0, period 1
+                // startDay = 0, servedDays = 100, lastServedDay = 99 =>
+                //      10summary index 9, period 10
+                //      100summary index 9, period 0
+                //      1000summary index 9, period 0
+                // ... ...
+                // start day = 100, servedDays = 316 lastServedDay = startDay + servedDays - 1 = 415 =>
+                //      10summary index 41, period 42
+                //      100summary index 4, period 5
+                //      1000summary index 0, period 0
+                // Generalizing....
+                // maxXIndex = (miner.startDay +servedDays - 1) / X-days;
+                // maxXPeriod = max10Index + 1 = (miner.startDay +servedDays - 1) / X-days + 1;
+                // actualXPeriod = maxXPeriod - 1 = (miner.startDay +servedDays - 1) / X-days + 1 - 1 = (miner.startDay +servedDays - 1) / X-days
+                calendar.local10daySummary(lastServedDay / 10, msg.sender);
+            // 3) Just like with the 10-day periods, we must summarize all
+            //    100-day periods that the miner needs to calculate the Total
+            //    PPS / rewards, properly.
+                calendar.local100daySummary(lastServedDay / 100, msg.sender);
+            // 4) And then, finally, we must make sure that all 1,000-day
+            //    periods within the SERVED DAYS are summarized.
+                calendar.local1000daySummary(lastServedDay / 1000, msg.sender);
         }
 
         //calendar.minerTotalPps(miner.startDay, lastServedDay, miner.policy)
@@ -834,6 +885,24 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
     }
 
     /**
+     * @notice all periods within the SERVED DAYS are summarized
+     * @dev define it as private so it can cost gas less than inernal
+     * @param miner miner
+     */
+    function _summarizePeriodsForServedDays(Miner memory miner) private {
+        uint256 currentGeniusDay = _currentGeniusDay();
+        uint256 servedDays = (
+            currentGeniusDay < (miner.startDay + miner.promiseDays)
+                ? currentGeniusDay
+                : (miner.startDay + miner.promiseDays)
+        ) - miner.startDay;
+        uint256 lastServedDay = miner.startDay + servedDays - 1;
+        calendar.local10daySummary(lastServedDay / 10, msg.sender);
+        calendar.local100daySummary(lastServedDay / 100, msg.sender);
+        calendar.local1000daySummary(lastServedDay / 1000, msg.sender);
+    }
+
+    /**
      * @dev PUBLIC FACING, executes shutdownMiner core functionality
      * @param owner owner of the miner
      * @param minerId ID(index) of the miner
@@ -875,6 +944,20 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
         minersContract.setMinerEnded(owner, minerId, block.timestamp);
         penaltyContract.decMinerPopulation(miner.principal);
         uint256 lemClaimed = penaltyContract.calcLemClaimed(miner);
+
+        // TODO: before we calculate the rewards, we need to be sure that all
+        // SERVED DAYS are Summarized.
+        //
+        // Then we must make sure all 10-day periods within the SERVED DAYS
+        // are also summarized.
+        //
+        // Then we must make sure all 100-day periods within the SERVED DAYS
+        // are summarized.
+        //
+        // And then, finally, we must make sure that all 1,000-day periods
+        // within the SERVED DAYS are summarized.
+        _summarizePeriodsForServedDays(miner);
+
         uint256 netPrincipal = miner.principal > lemClaimed ? miner.principal - lemClaimed : 0;
         uint256 rewards = miner.rewardShares *
             calendar.minerTotalPps(miner.startDay, miner.startDay + miner.promiseDays - 1, miner.policy)
