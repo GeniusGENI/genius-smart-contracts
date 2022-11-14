@@ -164,7 +164,7 @@ contract Gnft is IERC1155Receiver, ReentrancyGuard, Ownable {
      * @param _nextSalt salt for randomization
      */
     function mintNft(address _recipient, uint256 _nextSalt) external onlyGenius
-        returns (uint256 tokenId){
+        returns (uint256){
         // TODO: Dai
 
         // STEP 1: use the random function to get a random number
@@ -180,9 +180,9 @@ contract Gnft is IERC1155Receiver, ReentrancyGuard, Ownable {
         // NOTE r1 and r2 should be restricted with MAX values
         // because they occur overflow when generating tokenId within edition's mint function
         // determine how to generate token id from r1 and r2 within edition's mint function
-        (tokenId, ) = currentEditionContract.mint(_recipient, 1, rx, ry);
-
+        (uint256 tokenId, uint8 r, uint8 v) = currentEditionContract.mint(_recipient, 1, rx, ry);
         tokenEditionInfo[tokenId] = currentEdition;
+        return tokenId;
     }
 
     // TODO: i believe it is better that all editions control how the

@@ -85,7 +85,7 @@ contract Edition001 is EditionAbstract {
      * @param rx X-coordination random number
      * @param ry Y-coordination random number
      */
-    function mint(address to, uint256 quantity, uint256 rx, uint256 ry) public override returns(uint256, uint8, uint8) {
+    function mint(address to, uint256 quantity, uint256 rx, uint256 ry) public override returns (uint256, uint8, uint8) {
         require(msg.sender == gnftAddress, "u");
         // determine token id
         (uint256 tokenId, uint8 rarity, uint8 variety) = _genTokenId(rx, ry);
