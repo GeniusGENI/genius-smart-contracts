@@ -10,9 +10,6 @@ import "./nft/EditionAbstract.sol";
 
 error LiveEdition(uint256 passedTime);
 error NoExistTokenIdInEdition();
-error NotTokenOwnerForStake();
-error HasNoStakedToken();
-error NotOwnerOfStakedToken();
 error ErrorNullAddress();
 
 interface IGenius {
@@ -43,21 +40,6 @@ contract Gnft is IERC1155Receiver, ReentrancyGuard, Ownable {
         address editionAddress;
         uint256 startTime;
     }
-
-    // Staker info
-    struct Staker {
-        // Amount of ERC721 Tokens staked
-        uint256 amountStaked;
-        // Last time of details update for this User
-        uint256 timeOfLastUpdate;
-    }
-
-    // Mapping of User Address to Staker info in the edition given by Id
-    mapping(uint256 => mapping(address => Staker)) public stakers;
-    // Mapping of Token Id to staker. Made for the smart contract to remeber
-    // who to send back the ERC721 Token to in the edition given by Id.
-    mapping(uint256 => mapping(uint256 => address)) public stakerAddress;
-    mapping(uint256 => address[]) public stakersArray;
 
     Edition[] public editionList;
 
@@ -183,104 +165,6 @@ contract Gnft is IERC1155Receiver, ReentrancyGuard, Ownable {
         (uint256 tokenId, uint8 r, uint8 v) = currentEditionContract.mint(_recipient, 1, rx, ry);
         tokenEditionInfo[tokenId] = currentEdition;
         return tokenId;
-    }
-
-    // TODO: i believe it is better that all editions control how the
-    // staking and unstaking happens.  Therefore, the abstract contract
-    // should include a stake and unstake function for the edition to
-    // implement.  Therefore, whenever we call stake and unstake, we will
-    // call it from the Edition instead.
-    //
-    // how about to save to the controller data--for the end user--all of the
-    // editions that the EOA has an NFT for?  if we save the editions, we
-    // can then query the NFTs they have... instead of wasting so much
-    // processing by querying every single edition (there could be HUNDREDS)
-    // just to find the editions that the end user owns :)  this can be an
-    // easy push/pop mapping called "userEditions".
-
-    /**
-     * @dev external function to stake specific token with token id and quantity from current edition
-     * @param _tokenId token id
-     * @param _qty token amount / quantity
-     */
-    function stake(uint256 _tokenId, uint256 _qty) external nonReentrant {
-        if (_edition(_tokenId).editionAddress == address(0)) {
-            revert NoExistTokenIdInEdition();
-        }
-        uint256 editionId = editionList.length - 1;
-        Staker memory staker = stakers[editionId][msg.sender];
-        if (staker.amountStaked > 0) {
-            //NOTE will we need to do that later?
-            // uint256 rewards = calculateRewards(msg.sender);
-            // stakers[editionId][msg.sender].unclaimedRewards += rewards;
-        } else {
-            stakersArray[editionId].push(msg.sender);
-        }
-        _stake(editionId, _tokenId, _qty);
-        stakers[editionId][msg.sender].amountStaked += _qty;
-        stakers[editionId][msg.sender].timeOfLastUpdate = block.timestamp;
-    }
-
-    /**
-     * @dev internal function to stake specific token with token id and quantity from the edition given
-     * @param _editionId edition id
-     * @param _tokenId token id
-     * @param _qty token amount / quantity
-     */
-    function _stake(uint256 _editionId, uint256 _tokenId, uint256 _qty) internal {
-
-        // if (currentEditionContract.ownerOf(_tokenId) != msg.sender) {
-        //     revert NotTokenOwnerForStake();
-        // }
-        currentEditionContract.safeTransferFrom(msg.sender, address(this), _tokenId, _qty, "0x00");
-        stakerAddress[_editionId][_tokenId] = msg.sender;
-    }
-
-
-    /**
-     * @dev public function to unstake specific token with token id and quantity from current edition
-     * @param _tokenId token id
-     * @param _qty token amount / quantity
-     */
-    function unstake(uint256 _tokenId, uint256 _qty) external nonReentrant {
-        if (_edition(_tokenId).editionAddress == address(0)) {
-            revert NoExistTokenIdInEdition();
-        }
-        // TODO will we need to do it later?
-        // uint256 rewards = calculateRewards(msg.sender);
-        // stakers[_editionId][msg.sender].unclaimedRewards += rewards;
-        uint256 editionId = editionList.length - 1;
-        _unstake(editionId, _tokenId, _qty);
-        stakers[editionId][msg.sender].amountStaked -= _qty;
-        stakers[editionId][msg.sender].timeOfLastUpdate = block.timestamp;
-    }
-
-    /**
-     * @dev internal function to unstake specific token with token id and quantity from the edition
-     * @param _editionId edition id
-     * @param _tokenId token id
-     * @param _qty token amount / quantity
-     */
-    function _unstake(uint256 _editionId, uint256 _tokenId, uint256 _qty) internal {
-        if (stakers[_editionId][msg.sender].amountStaked == 0) {
-            revert HasNoStakedToken();
-        }
-
-        if (stakerAddress[_editionId][_tokenId] != msg.sender) {
-            revert NotOwnerOfStakedToken();
-        }
-        currentEditionContract.safeTransferFrom(address(this), msg.sender, _tokenId, _qty, "0x00");
-        stakerAddress[_editionId][_tokenId] = address(0);
-        if (stakers[_editionId][msg.sender].amountStaked == 0) {
-            for (uint256 i; i < stakersArray[_editionId].length; ++i) {
-                if (stakersArray[_editionId][i] == msg.sender) {
-                    stakersArray[_editionId][i] = stakersArray[_editionId][
-                        stakersArray[_editionId].length - 1
-                    ];
-                    stakersArray[_editionId].pop();
-                }
-            }
-        }
     }
 
     /**
