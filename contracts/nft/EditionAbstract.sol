@@ -18,15 +18,23 @@ abstract contract EditionAbstract is EIP712, ERC1155Supply, ERC1155URIStorage, O
     string _symbol;
     string _version;
     address public gnftAddress;
+    string private _baseUri;
 
     constructor(
         string memory name_,
         string memory symbol_,
-        string memory version_
-    ) EIP712(name_, version_) ERC1155("") {
+        string memory version_,
+        string memory baseUri_
+    ) EIP712(name_, version_) ERC1155(baseUri_) {
         _name = name_;
         _symbol = symbol_;
         _version = version_;
+
+        // NOTE: baseURI format is as following:
+        // Format: "ipfs://CID/"
+        // Example: "ipfs://JGkARStQ5yBXgyfG2ZH3Jby8w6BgQmTRCQF5TrfB2hPjrD/"
+        _setBaseURI(baseUri_);
+        _baseUri = baseUri_;
     }
 
     /**
@@ -73,6 +81,33 @@ abstract contract EditionAbstract is EIP712, ERC1155Supply, ERC1155URIStorage, O
      */
     function uri(uint256 tokenId) public view virtual override(ERC1155, ERC1155URIStorage) returns (string memory) {
         return ERC1155URIStorage.uri(tokenId);
+    }
+
+    /**
+     * @dev adds a contractURI method to ERC1155 contract that
+     * returns a URL for the storefront-level metadata for the edition contract.
+     */
+    function contractURI() external view returns (string memory) {
+        return string(abi.encodePacked(_baseUri, "metadata.json"));
+    }
+
+    /**
+     * @dev getter to base URI
+     * returns baseURI.
+     */
+    function baseURI() external view returns (string memory) {
+        return _baseUri;
+    }
+
+    /**
+     * @notice update base uri
+     * @dev called by owner, changing new CID on IPFS
+     * @param baseUri_ base uri in the format: ipfs://CID/
+     */
+    function setBaseURI(string memory baseUri_) external onlyOwner {
+        ERC1155._setURI(baseUri_);
+        _setBaseURI(baseUri_);
+        _baseUri = baseUri_;
     }
 
     /**

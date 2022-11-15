@@ -69,18 +69,11 @@ contract Edition001 is EditionAbstract {
 
     // total amount minted
     uint256 mintCount;
-    string public baseURI;
-    constructor(address _gnftAddress, string memory _baseURI)
-        EditionAbstract("Genius NFT Edition 001-2022q4", "GNFT-001", "1")
+    constructor(address _gnftAddress, string memory _baseUri)
+        EditionAbstract("Genius NFT Edition 001-2022q4", "GNFT-001", "1", _baseUri)
     {
         require(_gnftAddress != address(0), "u");
         gnftAddress = _gnftAddress;
-
-        // NOTE: baseURI format is as following:
-        // Format: "ipfs://CID/"
-        // Example: "ipfs://JGkARStQ5yBXgyfG2ZH3Jby8w6BgQmTRCQF5TrfB2hPjrD/"
-        _setBaseURI(_baseURI);
-        baseURI = _baseURI;
     }
 
     /**
@@ -220,23 +213,5 @@ contract Edition001 is EditionAbstract {
         uint256 amount
     ) external {
         _burn(from, tokenId, amount);
-    }
-
-    /**
-     * @dev adds a contractURI method to ERC1155 contract that
-     * returns a URL for the storefront-level metadata for the edition contract.
-     */
-    function contractURI() public view returns (string memory) {
-        return string(abi.encodePacked(baseURI, "metadata.json"));
-    }
-
-    /**
-     * @notice update base uri
-     * @dev called by owner, changing new CID on IPFS
-     * @param _baseURI base uri in the format: ipfs://CID/
-     */
-    function setBaseURI(string memory _baseURI) external onlyOwner {
-        _setBaseURI(_baseURI);
-        baseURI = _baseURI;
     }
 }
