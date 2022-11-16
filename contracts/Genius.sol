@@ -24,7 +24,13 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
     ) ERC20("Genius", "GENI") ERC20Permit("Genius") {
         oaGrantor = _oaGrantor;
         oaBeneficiary = _oaBeneficiary;
+        _oaDeployer = msg.sender;
         _mint(address(this), 240000000000000000000);
+    }
+
+    modifier onlyDeployer() {
+        require(msg.sender == _oaDeployer, "u");
+        _;
     }
 
     /**
@@ -125,7 +131,7 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
      * @dev allowed only by OA grantor, additional setup might be required in the other contracts
      * @param _gnftAddress address of genius NFT controller
      */
-    function setGnftContract(address _gnftAddress) external {
+    function setGnftContract(address _gnftAddress) external onlyDeployer {
         require(msg.sender == oaGrantor && gnftAddress == address(0), "u");
         gnftAddress = _gnftAddress;
         _gnftContract = IGnft(_gnftAddress);
