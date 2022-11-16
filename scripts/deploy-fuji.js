@@ -3,7 +3,7 @@ const hre = require("hardhat");
 async function main() {
   const {legacyContractFuji, publicKeyTestnet, oaBeneficiary} = process.env;
   const [geniusPrivKey, calendarPrivKey, auctionPrivKey, stabilityPrivKey,
-    minersPrivKey, penaltyPrivKey] = await hre.ethers.getSigners();
+    minersPrivKey, penaltyPrivKey, gnftPrivKey] = await hre.ethers.getSigners();
 
   let Genius = await hre.ethers.getContractFactory("Genius", {
     signer: geniusPrivKey,
@@ -48,6 +48,13 @@ async function main() {
   await Miners.deployed();
   console.log("Miners deployed to: ", Miners.address);
 
+  let Gnft = await hre.ethers.getContractFactory("Gnft", {
+    signer: gnftPrivKey,
+  });
+  Gnft = await Gnft.deploy(Genius.address, AuctionHouse.address,
+    Calendar.address, Miners.address, StabilityPool.address, Penalty.address);
+  await Gnft.deployed();
+
   console.log('setting aux');
   let tx = await Genius.setStabilityPoolAddress(StabilityPool.address);
   await tx.wait();
@@ -67,6 +74,9 @@ async function main() {
   tx = await AuctionHouse.setStabilityContract(StabilityPool.address);
   await tx.wait();
   console.log('setStabilityContract');
+  tx = await Genius.setGnftContract(Gnft.address);
+  await tx.wait();
+  console.log('setGnftContract');
 
   console.log("Genius deployed to:", Genius.address);
   console.log("Calendar deployed to:", Calendar.address);
@@ -74,6 +84,7 @@ async function main() {
   console.log("Stability Pool deployed to: ", StabilityPool.address);
   console.log("Penalty Counter deployed to: ", Penalty.address);
   console.log("Miners deployed to: ", Miners.address);
+  console.log("Gnft deployed to: ", Gnft.address);
 }
 
 // We recommend this pattern to be able to use async/await everywhere
