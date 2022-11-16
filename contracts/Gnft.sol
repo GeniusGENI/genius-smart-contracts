@@ -10,6 +10,9 @@ import "./nft/EditionAbstract.sol";
 error LiveEdition(uint256 passedTime);
 error NoExistTokenIdInEdition();
 error ErrorNullAddress();
+error ErrorNotGrantors();
+error ErrorNotGenius();
+error ErrorNotAllowed();
 
 interface IGenius {
     //NOTE defines interfaces, here
@@ -108,14 +111,15 @@ contract Gnft is IERC1155Receiver, ReentrancyGuard {
      * @dev allows only Genius contracts
      */
     modifier onlyGenius() {
-        require(
-            msg.sender == auctionAddress ||
-            msg.sender == calendarAddress ||
-            msg.sender == geniAddress ||
-            msg.sender == minersAddress ||
-            msg.sender == stabilityAddress
-        ,
-         "u");
+        if (
+            msg.sender != auctionAddress &&
+            msg.sender != calendarAddress &&
+            msg.sender != geniAddress &&
+            msg.sender != minersAddress &&
+            msg.sender != stabilityAddress
+        ) {
+            revert ErrorNotGenius();
+        }
         _;
     }
 
@@ -123,48 +127,22 @@ contract Gnft is IERC1155Receiver, ReentrancyGuard {
      * @dev allows only oaGrantor or oaDeployer
      */
     modifier onlyGrantors() {
-        require(
-            msg.sender == oaGrantor ||
-            msg.sender == oaDeployer
-        ,
-        "u");
+        if (msg.sender != oaGrantor && msg.sender != oaDeployer) {
+            revert ErrorNotGrantors();
+        }
         _;
     }
 
-
-    function setOaGrantor(address grantorAddress) external {
-        require(msg.sender == geniAddress, "u");
-        oaGrantor = grantorAddress;
-    }
-
     /**
-     * @dev According to OpenSea's documentation, this function must return
-     *      a URL for the "Storefront-level metadata for your [ERC-1155]
-     *      contract."  Therefore, I believe that this code should be placed
-     *      on each EditionXXX.sol contract, right?  If that is the case,
-     *      how can we enforce that this function is ALWAYS executed for all
-     *      EditionXXX.sol contracts?
-     *
-     * https://docs.opensea.io/docs/contract-level-metadata
+     * @notice setter for oaGrantor
+     * @dev called by only genius
+     * @param grantorAddress grantor's address
      */
-    function contractURI() public view returns (string memory) {
-        // TODO: update to IPFS metadata.
-        return "https://metadata-url.com/my-metadata";
-
-        // TODO: the metadata must contain...
-        // TODO: replace 'image' with a high-quality IPFS of the Genius Logo (SVG).
-        // TODO: external link: hmm, which site?
-        // TODO: replace fee_recipient with the deployed Genius contract.
-        //       But how will we know that before deploying?  I added this
-        //       question to our "deployment discussion".
-//        {
-//            "name": "Genius Collectibles",
-//            "description": "Genius Collectibles are adorable aquatic beings primarily for demonstrating what can be done using the OpenSea platform. Adopt one today to try out all the OpenSea buying, selling, and bidding feature set.",
-//            "image": "external-link-url/image.png",
-//            "external_link": "https://geni.app",
-//            "seller_fee_basis_points": 1618, # Indicates a 16.18% seller fee (Seller PHI).
-//            "fee_recipient": "0xA97xxxxxxxxxxxxxxxxxxxxxxxxxxxxC54C2D721" # Set to the deployed Genius contract address.
-//        }
+    function setOaGrantor(address grantorAddress) external {
+        if (msg.sender != geniAddress) {
+            revert ErrorNotAllowed();
+        }
+        oaGrantor = grantorAddress;
     }
 
     /**
