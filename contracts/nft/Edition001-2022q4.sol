@@ -81,14 +81,14 @@ contract Edition001 is EditionAbstract {
      * should be called only by Gnft contract
      * @param to receiver of the token
      * @param quantity of the token
-     * @param rx X-coordination random number
-     * @param ry Y-coordination random number
+     * @param rarityRand random for rarity
+     * @param varietyRand random for variety
      */
     function mint(
         address to,
         uint256 quantity,
-        uint256 rx,
-        uint256 ry
+        uint256 rarityRand,
+        uint256 varietyRand
     )
         public
         override
@@ -101,7 +101,7 @@ contract Edition001 is EditionAbstract {
         require(msg.sender == gnftAddress, "u");
         // determine token id
         mintCount += quantity;
-        (uint256 tokenId, uint8 rarity, uint8 variety) = _genTokenId(rx, ry);
+        (uint256 tokenId, uint8 rarity, uint8 variety) = _genTokenId(rarityRand, varietyRand);
         cardCount[rarity][variety] += quantity;
         tokenToRarity[tokenId] = rarity;
         tokenToVariety[tokenId] = variety;
@@ -135,8 +135,8 @@ contract Edition001 is EditionAbstract {
     /**
      * @notice generates token id from rx and ry
      * @dev private function
-     * @param rand1 x-coordination
-     * @param rand2 y-coordination
+     * @param rand1 random for rarity
+     * @param rand2 random for variety
      * @return token id
      */
     function _genTokenId(uint256 rand1, uint256 rand2)

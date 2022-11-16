@@ -132,11 +132,11 @@ abstract contract EditionAbstract is EIP712, ERC1155Supply, ERC1155URIStorage {
      * @dev virtual function, should be overriden in the implementation contract
      * @param to receiver of the token
      * @param quantity of the token
-     * @param rx X-coordination random number
-     * @param ry Y-coordination random number
+     * @param rarityRand random for rarity
+     * @param varietyRand random for variety
      */
-    function mint(address to, uint256 quantity, uint256 rx, uint256 ry) public virtual returns (uint256, uint8, uint8){
-    }
+    function mint(address to, uint256 quantity, uint256 rarityRand, uint256 varietyRand)
+        public virtual returns (uint256, uint8, uint8) {}
 
     /**
      * @dev Hook that is called before any token transfer. This includes minting
