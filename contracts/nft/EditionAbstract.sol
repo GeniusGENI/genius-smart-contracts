@@ -5,12 +5,13 @@ pragma solidity 0.8.4;
 import "@openzeppelin/contracts/token/ERC1155/extensions/ERC1155URIStorage.sol";
 import "@openzeppelin/contracts/token/ERC1155/extensions/ERC1155Supply.sol";
 import "@openzeppelin/contracts/utils/cryptography/draft-EIP712.sol";
-import "@openzeppelin/contracts/access/Ownable.sol";
 import "@openzeppelin/contracts/utils/Strings.sol";
 
-abstract contract EditionAbstract is EIP712, ERC1155Supply, ERC1155URIStorage, Ownable {
+abstract contract EditionAbstract is EIP712, ERC1155Supply, ERC1155URIStorage {
 
     using Strings for uint256;
+
+    error ErrorNotAllowed();
 
     uint256 internal constant PHI_PRECISION = 10**27;
     uint256[] public tokenIds;
@@ -19,6 +20,7 @@ abstract contract EditionAbstract is EIP712, ERC1155Supply, ERC1155URIStorage, O
     string _version;
     address public gnftAddress;
     string private _baseUri;
+    address private _owner;
 
     constructor(
         string memory name_,
@@ -35,6 +37,7 @@ abstract contract EditionAbstract is EIP712, ERC1155Supply, ERC1155URIStorage, O
         // Example: "ipfs://JGkARStQ5yBXgyfG2ZH3Jby8w6BgQmTRCQF5TrfB2hPjrD/"
         _setBaseURI(baseUri_);
         _baseUri = baseUri_;
+        _owner = msg.sender;
     }
 
     /**
@@ -104,7 +107,10 @@ abstract contract EditionAbstract is EIP712, ERC1155Supply, ERC1155URIStorage, O
      * @dev called by owner, changing new CID on IPFS
      * @param baseUri_ base uri in the format: ipfs://CID/
      */
-    function setBaseURI(string memory baseUri_) external onlyOwner {
+    function setBaseURI(string memory baseUri_) external {
+        if (msg.sender != _owner) {
+            revert ErrorNotAllowed();
+        }
         ERC1155._setURI(baseUri_);
         _setBaseURI(baseUri_);
         _baseUri = baseUri_;
