@@ -1186,8 +1186,6 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
      *                the same without this _salt.
      */
     function _random(uint256 _salt) internal view returns (uint256) {
-        // TODO: does the _salt need to be a smaller size to fit in the ABI
-        // encoded packing?  If so, we gotta trim it down from the 256... :D
         return uint256(
             keccak256(
                 abi.encodePacked(

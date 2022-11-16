@@ -4,7 +4,6 @@
 pragma solidity 0.8.4;
 
 import "@openzeppelin/contracts/security/ReentrancyGuard.sol";
-import "@openzeppelin/contracts/access/Ownable.sol";
 import "@openzeppelin/contracts/token/ERC1155/IERC1155Receiver.sol";
 import "./nft/EditionAbstract.sol";
 
@@ -28,7 +27,7 @@ interface IPenalty {
     function minerWeight(uint256 weight) external view returns (uint256);
 }
 
-contract Gnft is IERC1155Receiver, ReentrancyGuard, Ownable {
+contract Gnft is IERC1155Receiver, ReentrancyGuard {
     // Penalty Counter Precision: 10 ** 12
     uint256 internal constant PENALTY_COUNTER_PRECISION = 1000000000000;
     uint256 constant PHI_PRECISION = 10**27;
@@ -63,7 +62,11 @@ contract Gnft is IERC1155Receiver, ReentrancyGuard, Ownable {
 
     EditionAbstract public currentEditionContract;
 
+    address oaGrantor;
+    address oaDeployer;
+
     constructor(
+        address _oaGrantor,
         address _geniAddress,
         address _auctionAddress,
         address _calendarAddress,
@@ -96,8 +99,14 @@ contract Gnft is IERC1155Receiver, ReentrancyGuard, Ownable {
         _calendarContract = ICalendar(_calendarAddress);
         _stabilityContract = IStability(_stabilityAddress);
         _penaltyContract = IPenalty(_penaltyAddress);
+        
+        oaGrantor = _oaGrantor;
+        oaDeployer = msg.sender;
     }
 
+    /**
+     * @dev allows only Genius contracts
+     */
     modifier onlyGenius() {
         require(
             msg.sender == auctionAddress ||
@@ -107,6 +116,18 @@ contract Gnft is IERC1155Receiver, ReentrancyGuard, Ownable {
             msg.sender == stabilityAddress
         ,
          "u");
+        _;
+    }
+
+    /**
+     * @dev allows only oaGrantor or oaDeployer
+     */
+    modifier onlyGrantors() {
+        require(
+            msg.sender == oaGrantor ||
+            msg.sender == oaDeployer
+        ,
+        "u");
         _;
     }
 
@@ -145,7 +166,7 @@ contract Gnft is IERC1155Receiver, ReentrancyGuard, Ownable {
      * @dev called by only owner
      * @param _newEditionAddress address of a new edition
      */
-    function newEdition(address _newEditionAddress) external onlyOwner {
+    function newEdition(address _newEditionAddress) external onlyGrantors {
         Edition memory _newEdition = Edition({
             editionAddress: _newEditionAddress,
             startTime: block.timestamp
@@ -162,7 +183,7 @@ contract Gnft is IERC1155Receiver, ReentrancyGuard, Ownable {
      */
     function emergencyUpdateEdition(address _newEditionAddress)
         external
-        onlyOwner
+        onlyGrantors
     {
         currentEdition.editionAddress = _newEditionAddress;
         currentEdition.startTime = block.timestamp;
@@ -175,7 +196,7 @@ contract Gnft is IERC1155Receiver, ReentrancyGuard, Ownable {
      * @param _recipient address of a new edition
      * @param _nextSalt salt for randomization
      */
-    function mintNft(address _recipient, uint256 _nextSalt) external onlyGenius
+    function mintNft(address _recipient, uint256 _nextSalt) external onlyGenius nonReentrant
         returns (uint256){
         // TODO: Dai
 
