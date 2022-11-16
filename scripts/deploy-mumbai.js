@@ -39,7 +39,7 @@ async function main() {
   let Gnft = await hre.ethers.getContractFactory("Gnft", {
     signer: gnftPrivKey,
   });
-  Gnft = await Gnft.deploy(Genius.address, AuctionHouse.address,
+  Gnft = await Gnft.deploy(publicKeyTestnet, Genius.address, AuctionHouse.address,
     Calendar.address, Miners.address, StabilityPool.address, Penalty.address);
   await Gnft.deployed();
 

@@ -131,6 +131,12 @@ contract Gnft is IERC1155Receiver, ReentrancyGuard {
         _;
     }
 
+
+    function setOaGrantor(address grantorAddress) external {
+        require(msg.sender == geniAddress, "u");
+        oaGrantor = grantorAddress;
+    }
+
     /**
      * @dev According to OpenSea's documentation, this function must return
      *      a URL for the "Storefront-level metadata for your [ERC-1155]

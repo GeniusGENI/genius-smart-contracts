@@ -56,6 +56,7 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
         require(msg.sender == oaGrantor, "u");
         oaGrantor = oaBeneficiaryPrivileged;
         stabilityPoolContract.setOaGrantor(oaBeneficiaryPrivileged);
+        _gnftContract.setOaGrantor(oaBeneficiaryPrivileged);
     }
 
     /**
