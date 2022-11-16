@@ -178,18 +178,18 @@ contract Gnft is IERC1155Receiver, ReentrancyGuard {
      * @notice mint NFT with salt
      * @dev called by only owner
      * @param _recipient address of a new edition
-     * @param _nextSalt salt for randomization
+     * @param _salt salt for randomization
      */
-    function mintNft(address _recipient, uint256 _nextSalt) external onlyGenius nonReentrant
+    function mintNft(address _recipient, uint256 _salt) external onlyGenius nonReentrant
         returns (uint256){
         // TODO: Dai
 
         // STEP 1: use the random function to get a random number
         // (copy it over from Auction.sol) -- start with _nextSalt++.
-        uint256 rx = _random(_nextSalt);
+        uint256 rx = _random(_salt++);
         // STEP 2: get a second number by using the random number function
         // by passing the first random number as the nonce.  Use _nextSalt++.
-        uint256 ry = _random(_nextSalt);
+        uint256 ry = _random(_salt++);
         // STEP 3: call the edition's "public mint" function, which will
         // use random number 1 and 2 to select the card from the 2-dimensional
         // mapping that is found within the Edition.
