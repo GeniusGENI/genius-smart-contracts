@@ -22,6 +22,17 @@ abstract contract EditionAbstract is EIP712, ERC1155Supply, ERC1155URIStorage {
     string private _baseUri;
     address private _owner;
 
+    // total amount minted
+    uint256 mintCount;
+    // rarity from token id
+    mapping(uint256 => uint8) public tokenToRarity;
+    // variety from token id
+    mapping(uint256 => uint8) public tokenToVariety;
+    // token id used
+    mapping(uint256 => bool) public usedTokenId;
+    // total amount of nft minted from rarity and variety
+    mapping(uint8 => mapping(uint8 => uint256)) public cardCount;
+    
     constructor(
         string memory name_,
         string memory symbol_,

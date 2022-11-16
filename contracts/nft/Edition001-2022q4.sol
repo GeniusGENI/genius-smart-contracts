@@ -29,9 +29,6 @@ contract Edition001 is EditionAbstract {
     uint256 public constant MAX_UNCOMMON_FOIL = MAX_RARE + PHI_NPOW_7;
     uint256 public constant MAX_COMMON_FOIL = MAX_UNCOMMON_FOIL + PHI_NPOW_6;
     uint256 public constant MAX_UNCOMMON = MAX_COMMON_FOIL + PHI_NPOW_3;
-    // everything else is considered a COMMON.
-    // PHI_PRECISION
-    uint256 public constant MAX_COMMON = 10**27;
 
     // Rarities: maximum of 256 different rarities (8 bits)
     uint8 private constant RARITY_COMMON = 0;
@@ -63,12 +60,6 @@ contract Edition001 is EditionAbstract {
         2
     ];
 
-    mapping(uint256 => uint8) public tokenIdToCoordX;
-    mapping(uint256 => uint8) public tokenIdToCoordY;
-    mapping(uint256 => bool) public usedTokenId;
-
-    // total amount minted
-    uint256 mintCount;
     constructor(address _gnftAddress, string memory _baseUri)
         EditionAbstract("Genius NFT Edition 001-2022q4", "GNFT-001", "1", _baseUri)
     {
@@ -109,12 +100,13 @@ contract Edition001 is EditionAbstract {
     {
         require(msg.sender == gnftAddress, "u");
         // determine token id
+        mintCount += quantity;
         (uint256 tokenId, uint8 rarity, uint8 variety) = _genTokenId(rx, ry);
-        tokenIdToCoordX[tokenId] = rarity;
-        tokenIdToCoordY[tokenId] = variety;
+        cardCount[rarity][variety] += quantity;
+        tokenToRarity[tokenId] = rarity;
+        tokenToVariety[tokenId] = variety;
         tokenIds.push(tokenId);
         usedTokenId[tokenId] = true;
-        mintCount += quantity;
         _mint(to, tokenId, quantity, "0x00");
 
         // rule to generate ipfs file name from rarity and quantity;
