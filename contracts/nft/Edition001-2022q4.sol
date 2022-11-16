@@ -182,13 +182,7 @@ contract Edition001 is EditionAbstract {
         //
         // 64? timestamp of creation? :D
         // 10, 8, 8, 14, 24
-        uint256 tokenId = (// 14 bits are reserved for the future
-        //            (block.timestamp << 64) |
-        //            (reserved << 24) |
-        (mintCount << 26) |
-            (editionVersion() << 16) |
-            (uint256(rarity) << 8) |
-            variety);
+        uint256 tokenId = ((uint256(rarity) << 8) | variety);
         return (tokenId, rarity, variety);
     }
 

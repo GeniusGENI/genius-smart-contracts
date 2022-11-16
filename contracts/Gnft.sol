@@ -45,8 +45,6 @@ contract Gnft is IERC1155Receiver, ReentrancyGuard {
 
     Edition[] public editionList;
 
-    mapping(uint256 => Edition) public tokenEditionInfo;
-
     address public geniAddress;
     IGenius  _geniContract;
     address public minersAddress;
@@ -198,26 +196,7 @@ contract Gnft is IERC1155Receiver, ReentrancyGuard {
         // because they occur overflow when generating tokenId within edition's mint function
         // determine how to generate token id from r1 and r2 within edition's mint function
         (uint256 tokenId, uint8 r, uint8 v) = currentEditionContract.mint(_recipient, 1, rx, ry);
-        tokenEditionInfo[tokenId] = currentEdition;
         return tokenId;
-    }
-
-    /**
-     * @dev external function to get edition info from token ID
-     * @param tokenId token id
-     * @return Edition information
-     */
-    function edition(uint256 tokenId) external view returns (Edition memory) {
-        return _edition(tokenId);
-    }
-
-    /**
-     * @dev internal function to get edition info from token ID
-     * @param _tokenId token id
-     * @return Edition information
-     */
-    function _edition(uint256 _tokenId) internal view returns (Edition memory) {
-        return tokenEditionInfo[_tokenId];
     }
 
     /**
