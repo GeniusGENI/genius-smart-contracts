@@ -41,7 +41,7 @@ contract Edition001 is EditionAbstract {
     uint8 private constant RARITY_MYTHIC_FOIL = 7;
 
     // Varieties: maximum of 256 different varieties (8 bits) per rarity.
-    uint8[] public VARIETIES = [
+    uint256[] public VARIETIES = [
         // common (0)
         15,
         // uncommon (1)
