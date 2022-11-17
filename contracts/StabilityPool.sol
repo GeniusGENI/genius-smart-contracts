@@ -338,15 +338,16 @@ contract StabilityPool is ReentrancyGuard {
      * @param collateralToken the collateral to calculate the debt for
      * @param collateralAmount the amount of the collateral to issue debt for
      * @param promiseDays the amount of promise days for the new miner
-     * @param _mintNft flag to determine whether or not minting nft
+     * @param _nonTransferable flag for transferred status
      */
     function issueGeniusDebt(
         address collateralToken,
         uint256 collateralAmount,
         uint256 promiseDays,
+        bool _nonTransferable,
         bool _mintNft
     ) external nonReentrant payable {
-        _issueGeniusDebt(collateralToken, collateralAmount, promiseDays, false, _mintNft);
+        _issueGeniusDebt(collateralToken, collateralAmount, promiseDays, _nonTransferable, _mintNft);
     }
 
     /**
@@ -354,7 +355,7 @@ contract StabilityPool is ReentrancyGuard {
      * @param collateralToken the collateral to calculate the debt for
      * @param collateralAmount the amount of the collateral to issue debt for
      * @param promiseDays the amount of promise days for the new miner
-     * @param _mintNft flag to determine whether or not minting nft
+     * @param _nonTransferable flag for transferred status
      * @param v signature value
      * @param r signature value
      * @param s signature value
@@ -363,6 +364,7 @@ contract StabilityPool is ReentrancyGuard {
         address collateralToken,
         uint256 collateralAmount,
         uint256 promiseDays,
+        bool _nonTransferable,
         bool _mintNft,
         uint8 v,
         bytes32 r,
@@ -371,7 +373,7 @@ contract StabilityPool is ReentrancyGuard {
         if (collateralToken != address(0)) {
             IERC20Permit(collateralToken).permit(msg.sender, address(this), collateralAmount, deadline, v, r, s);
         }
-        _issueGeniusDebt(collateralToken, collateralAmount, promiseDays, false, _mintNft);
+        _issueGeniusDebt(collateralToken, collateralAmount, promiseDays, _nonTransferable, _mintNft);
     }
 
     /**
