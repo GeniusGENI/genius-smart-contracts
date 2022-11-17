@@ -20,6 +20,12 @@ interface IGenius is IERC20 {
 }
 
 contract Calendar is ReentrancyGuard {
+
+    // Errors
+    error ErrorNo10DaysSummary();
+    error ErrorNo100DaysSummary();
+    error ErrorNo1000DaysSummary();
+
     // Variables
     uint256 public geniusDay;
     uint256 public current10DayPeriod;
@@ -55,7 +61,7 @@ contract Calendar is ReentrancyGuard {
     // Addresses
     IGenius genius;
     address public geniusAddress;
-    IPenaltyCounter public penaltyContract;
+    IPenaltyCounter penaltyContract;
     address public penaltyAddress;
     address public minersAddress;
     address public auctionAddress;
@@ -214,46 +220,45 @@ contract Calendar is ReentrancyGuard {
             uint256 newInflation;
             uint256 reserveSupply = genius.reserveSupply();
             for (uint256 i = 0; i < iterCount; i++) {
-                if (localGeniusDay > 0) {
-                    newInflation = reserveSupply * GENIUS_RATIO / PHI_PRECISION;
-                    reserveSupply += newInflation;
-                    localBurnedSupply += newInflation;
+                if (localGeniusDay == 0) continue;
+                newInflation = reserveSupply * GENIUS_RATIO / PHI_PRECISION;
+                reserveSupply += newInflation;
+                localBurnedSupply += newInflation;
 
-                    GeniusDaySummaryStore
-                        memory geniusDaySummary = GeniusDaySummaryStore({
-                            newInflation: newInflation,
-                            redistribution: dailyPenalties,
-                            basicShares: basicShares,
-                            advShares: advShares
-                        });
+                GeniusDaySummaryStore
+                    memory geniusDaySummary = GeniusDaySummaryStore({
+                        newInflation: newInflation,
+                        redistribution: dailyPenalties,
+                        basicShares: basicShares,
+                        advShares: advShares
+                    });
 
-                    if (dailyPenalties != 0) dailyPenalties = 0;
+                if (dailyPenalties != 0) dailyPenalties = 0;
 
-                    geniusDaySummaryStore[localGeniusDay] = geniusDaySummary;
+                geniusDaySummaryStore[localGeniusDay] = geniusDaySummary;
 
-                    uint256 basicPps = _extractPps(localGeniusDay, geniusDaySummary, false);
-                    uint256 advPps = _extractPps(localGeniusDay, geniusDaySummary, true);
+                uint256 basicPps = _extractPps(localGeniusDay, geniusDaySummary, false);
+                uint256 advPps = _extractPps(localGeniusDay, geniusDaySummary, true);
 
-                    // If msg.sender comes from a contract, it will be either miner or genius contract
-                    // contract calls forward msg.sender to _summarizer
-                    // If it comes from EOA, then msg.sender is a _summarizer as beneficiary 
-                    emit NewDaySummary(_summarizer, localGeniusDay,
-                        newInflation, geniusDaySummary.redistribution,
-                        basicPps, advPps,
-                        basicShares, advShares,
-                        genius.basicLockedSupply(), genius.advLockedSupply());
-                    
-                    if (localGeniusDay % 90 == 0) {
-                        penaltyContract.decreaseCounter();
-                    }
-                    if (advSharesNext != 0) {
-                        advShares += advSharesNext;
-                        advSharesNext = 0;
-                    }
-                    if (basicSharesNext != 0) {
-                        basicShares += basicSharesNext;
-                        basicSharesNext = 0;
-                    }
+                // If msg.sender comes from a contract, it will be either miner or genius contract
+                // contract calls forward msg.sender to _summarizer
+                // If it comes from EOA, then msg.sender is a _summarizer as beneficiary 
+                emit NewDaySummary(_summarizer, localGeniusDay,
+                    newInflation, geniusDaySummary.redistribution,
+                    basicPps, advPps,
+                    basicShares, advShares,
+                    genius.basicLockedSupply(), genius.advLockedSupply());
+                
+                if (localGeniusDay % 90 == 0) {
+                    penaltyContract.decreaseCounter();
+                }
+                if (advSharesNext != 0) {
+                    advShares += advSharesNext;
+                    advSharesNext = 0;
+                }
+                if (basicSharesNext != 0) {
+                    basicShares += basicSharesNext;
+                    basicSharesNext = 0;
                 }
                 // We divide by 10**18 at the end because PHI is at 27 precision, 27 - 18 = 9 decimals for the share rate.
                 shareRateInc +=
@@ -286,6 +291,10 @@ contract Calendar is ReentrancyGuard {
      * @param periodsMax maximum number of 10 day periods to summarize
      */
     function makeGenius10DaySummary(uint256 periodsMax) external nonReentrant returns (uint256) {
+        uint256 geniusPeriod = geniusDay / 10;
+        if (geniusPeriod <= current10DayPeriod) {
+            revert ErrorNo10DaysSummary();
+        }
         return _summarize10Days(periodsMax, msg.sender);
     }
 
@@ -294,6 +303,10 @@ contract Calendar is ReentrancyGuard {
      * @param periodsMax maximum number of 100 day periods to summarize
      */
     function makeGenius100DaySummary(uint256 periodsMax) external nonReentrant returns (uint256) {
+        uint256 geniusPeriod = geniusDay / 100;
+        if (geniusPeriod <= current100DayPeriod) {
+            revert ErrorNo100DaysSummary();
+        }
         return _summarize100Days(periodsMax, msg.sender);
     }
 
@@ -302,6 +315,10 @@ contract Calendar is ReentrancyGuard {
      * @param periodsMax maximum number of 1000 day periods to summarize
      */
     function makeGenius1000DaySummary(uint256 periodsMax) external nonReentrant returns (uint256) {
+        uint256 geniusPeriod = geniusDay / 1000;
+        if (geniusPeriod <= current1000DayPeriod) {
+            revert ErrorNo1000DaysSummary();
+        }
         return _summarize1000Days(periodsMax, msg.sender);
     }
 
@@ -326,6 +343,10 @@ contract Calendar is ReentrancyGuard {
         address _summarizer
     ) external nonReentrant returns (uint256) {
         require(msg.sender == geniusAddress, "u");
+        uint256 geniusPeriod = geniusDay / 10;
+        if (geniusPeriod <= current10DayPeriod) {
+            return 0;
+        }
         return _summarize10Days(_summarizeLimit, _summarizer);
     }
 
@@ -337,6 +358,10 @@ contract Calendar is ReentrancyGuard {
         address _summarizer
     ) external nonReentrant returns (uint256) {
         require(msg.sender == geniusAddress, "u");
+        uint256 geniusPeriod = geniusDay / 100;
+        if (geniusPeriod <= current100DayPeriod) {
+            return 0;
+        }
         return _summarize100Days(_summarizeLimit, _summarizer);
     }
 
@@ -348,6 +373,10 @@ contract Calendar is ReentrancyGuard {
         address _summarizer
     ) external nonReentrant returns (uint256) {
         require(msg.sender == geniusAddress, "u");
+        uint256 geniusPeriod = geniusDay / 1000;
+        if (geniusPeriod <= current1000DayPeriod) {
+            return 0;
+        }
         return _summarize1000Days(_summarizeLimit, _summarizer);
     }
 
