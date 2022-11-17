@@ -135,7 +135,7 @@ contract PenaltyCounter is ReentrancyGuard {
     /**
      * @dev PUBLIC VIEW, see _getCounterDelta()
      */
-    function getCounterDelta(uint256 _genitoPrincipal) public view returns(uint256) {
+    function getCounterDelta(uint256 _genitoPrincipal) external view returns(uint256) {
         return _getCounterDelta(_genitoPrincipal);
     }
 
