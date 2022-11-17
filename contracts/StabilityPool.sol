@@ -148,12 +148,11 @@ contract StabilityPool is ReentrancyGuard {
     }
 
     event DebtSettled(address indexed collateralToken, uint256 colAmount,
-        address indexed beneficiary, uint256 genitoAmount);
-
+        address indexed beneficiary, uint256 genitoAmount, uint256 latestSettlementRate);
     event DebtCleared(address indexed collateralToken, uint256 colAmount, uint256 colRemainsInPool,
-        address indexed beneficiary, uint256 settleRate, uint256 amountSettled, uint256 principalCleared);
+        address indexed beneficiary, uint256 settleRate, uint256 amountSettled, uint256 principalCleared, uint256 latestSettlementRate);
     event DebtIssued(address indexed collateralToken, uint256 colDepositAmount,
-        address indexed depositor, uint256 issueRate, uint256 newRate);
+        address indexed depositor, uint256 issueRate, uint256 newRate, uint256 latestSettlementRate);
 
     constructor(address genius, address _oaBeneficiary, address _oaGrantor) {
         geniusContractAddress = genius;
@@ -433,9 +432,9 @@ contract StabilityPool is ReentrancyGuard {
             IERC20(collateralToken).safeTransferFrom(msg.sender, address(this),
                 collateralAmount);
         }
-
-        emit DebtIssued(collateralToken, collateralAmount,
-            msg.sender, rate, col.latestIssueBidRate);
+        address collateralToken2 = collateralToken;
+        emit DebtIssued(collateralToken2, collateralAmount,
+            msg.sender, rate, col.latestIssueBidRate, _settlementRate(collateralToken2));
     }
 
     /**
@@ -579,7 +578,7 @@ contract StabilityPool is ReentrancyGuard {
             }
         }
 
-        emit DebtSettled(colToken, colTransferAmount, beneficiary, minerSettlementAmount);
+        emit DebtSettled(colToken, colTransferAmount, beneficiary, minerSettlementAmount, _settlementRate(colToken));
         return minerSettlementAmount;
     }
 
@@ -664,7 +663,8 @@ contract StabilityPool is ReentrancyGuard {
         totalClearedGenitos += miner.principal;
         uint256 minerPrincipal = miner.principal;
         uint256 colTransferAmount = (colUnlocked - remainsInPool) / GENIUS_PRECISION;
-
+        address colToken2 = colToken;
+        uint256 minerSettlementAmount2 = minerSettlementAmount;
         if(!benevolent) {
             if (colToken == address(0)) {
                 (bool success, ) = payable(beneficiary).call{value: colTransferAmount}("");
@@ -672,13 +672,13 @@ contract StabilityPool is ReentrancyGuard {
                     revert ErrorNativeTokenTransfer({to: beneficiary, amount: colTransferAmount});
                 }
             } else {
-                IERC20(colToken).safeTransfer(beneficiary, colTransferAmount);
+                IERC20(colToken2).safeTransfer(beneficiary, colTransferAmount);
             }
-            emit DebtCleared(colToken, colTransferAmount, remainsInPool,
-                beneficiary, settleRate, minerSettlementAmount, minerPrincipal);
+            emit DebtCleared(colToken2, colTransferAmount, remainsInPool,
+                beneficiary, settleRate, minerSettlementAmount2, minerPrincipal, _settlementRate(colToken2));
         } else {
-            emit DebtCleared(colToken, 0, colUnlocked,
-                address(0), settleRate, minerSettlementAmount, minerPrincipal);
+            emit DebtCleared(colToken2, 0, colUnlocked,
+                address(0), settleRate, minerSettlementAmount2, minerPrincipal, _settlementRate(colToken2));
         }
 
         // is this the great reset?
