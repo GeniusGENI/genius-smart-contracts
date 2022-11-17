@@ -16,7 +16,13 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
     ) ERC20("Genius", "GENI") ERC20Permit("Genius") {
         oaGrantor = _oaGrantor;
         oaBeneficiary = _oaBeneficiary;
+        oaDeployer = msg.sender;
         _mint(address(this), 240000000000000000000);
+    }
+
+    modifier onlyDeployer() {
+        require(msg.sender == oaDeployer, "u");
+        _;
     }
 
     /**
@@ -48,8 +54,8 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
      * @notice public facing, shielded. Only OA can set the auction.
      * @notice auction house must be set before auction functions are operable
      */
-    function setAuctionContract(address _auction) external {
-        require(msg.sender == oaGrantor && auctionAddress == address(0), "u");
+    function setAuctionContract(address _auction) external onlyDeployer {
+        require(auctionAddress == address(0), "u");
         auctionAddress = _auction;
         auctionHouse = IGeniusAuction(_auction);
         stabilityPoolContract.setAuctionContract(_auction);
@@ -58,8 +64,8 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
     /**
      * @dev only callable by oaGrantor, set stability pool address (only callable once)
      */
-    function setStabilityPoolAddress(address _stabilityPool) external {
-        require(msg.sender == oaGrantor && stabilityPoolAddress == address(0), "u");
+    function setStabilityPoolAddress(address _stabilityPool) external onlyDeployer {
+        require(stabilityPoolAddress == address(0), "u");
         stabilityPoolAddress = _stabilityPool;
         stabilityPoolContract = IStabilityPool(_stabilityPool);
         // NOTE: to prevent a circular dependency, the OA Grantor will need to
@@ -70,8 +76,8 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
     /**
      * @dev only callable by oaGrantor, set calendar address and calls setters on calendar and auction (only callable once)
      */
-    function setCalendarContract(address _calendar) external {
-        require(msg.sender == oaGrantor && calendarAddress == address(0), "u");
+    function setCalendarContract(address _calendar) external onlyDeployer {
+        require(calendarAddress == address(0), "u");
         calendarAddress = _calendar;
         calendar = IGeniusCalendar(_calendar);
         auctionHouse.setCalendarContract(_calendar);
@@ -80,8 +86,8 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
     /**
      * @dev only callable by oaGrantor, set penalty address and calls setters on calendar, stability pool and auction (only callable once)
      */
-    function setPenaltyContract(address _pcAddress) external {
-        require(msg.sender == oaGrantor && penaltyAddress == address(0), "u");
+    function setPenaltyContract(address _pcAddress) external onlyDeployer {
+        require(penaltyAddress == address(0), "u");
         require(calendarAddress != address(0), "1");
         require(stabilityPoolAddress != address(0), "2");
         require(auctionAddress != address(0), "3");
@@ -95,8 +101,8 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
     /**
      * @dev only callable by oaGrantor, sets miners address and calls setters on auction, calendar and stability pool (only callable once)
      */
-    function setMinersContract(address _minersAddress) external {
-        require(msg.sender == oaGrantor && minersAddress == address(0), "u");
+    function setMinersContract(address _minersAddress) external onlyDeployer {
+        require(minersAddress == address(0), "u");
         minersAddress = _minersAddress;
         minersContract = IMiners(_minersAddress);
         auctionHouse.setMinersContract(_minersAddress);
@@ -105,8 +111,8 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
         penaltyContract.setMinersContract(_minersAddress);
     }
 
-    function setHexodusContract(address _hexodus) external {
-        require(msg.sender == oaGrantor && hexodusAddress == address(0), "u");
+    function setHexodusContract(address _hexodus) external onlyDeployer {
+        require(hexodusAddress == address(0), "u");
         hexodusAddress = _hexodus;
         minersContract.setHexodusContract(_hexodus);
         calendar.setHexodusContract(_hexodus);
@@ -636,8 +642,7 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
     /**
      * @dev mint amount stored in oaMintableBalance to the oaBeneficiary
      */
-    function claimLostMintBonus() external nonReentrant {
-        require(msg.sender == oaGrantor, "u");
+    function claimLostMintBonus() external nonReentrant onlyDeployer {
         require(_currentGeniusDay() > 31 && oaMintableBalance > 0, "o");
         _mint(oaBeneficiary, oaMintableBalance);
         oaMintableBalance = 0;
@@ -1006,7 +1011,7 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
      * @dev oaBeneficiary or oaGrantor is allowed to call it
      * @param tokenAddress ERC20 token address: ETH if it's address(0)
      */
-    function claimToken(address tokenAddress) external{
+    function claimToken(address tokenAddress) external {
         require(msg.sender == oaBeneficiary || msg.sender == oaGrantor, "u");
         if (tokenAddress == address(0)) {
             uint256 amount = address(this).balance;
