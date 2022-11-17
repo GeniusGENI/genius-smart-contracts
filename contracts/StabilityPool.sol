@@ -328,6 +328,21 @@ contract StabilityPool is ReentrancyGuard {
     }
 
     /**
+     * @dev calculate and issue genius debt to a new debt miner with transferrable
+     * nonTransferrable = true so that it can't be auctioned
+     * @param collateralToken the collateral to calculate the debt for
+     * @param collateralAmount the amount of the collateral to issue debt for
+     * @param promiseDays the amount of promise days for the new miner
+     */
+    function issueGeniusDebtNonTransferrable(
+        address collateralToken,
+        uint256 collateralAmount,
+        uint256 promiseDays
+    ) external nonReentrant payable {
+        _issueGeniusDebt(collateralToken, collateralAmount, promiseDays, true);
+    }
+
+    /**
      * @dev   permit token approval and settle genius debt for the specified collateral
      * @param collateralToken the collateral to calculate the debt for
      * @param collateralAmount the amount of the collateral to issue debt for
@@ -350,6 +365,30 @@ contract StabilityPool is ReentrancyGuard {
             IERC20Permit(collateralToken).permit(msg.sender, address(this), collateralAmount, deadline, v, r, s);
         }
         _issueGeniusDebt(collateralToken, collateralAmount, promiseDays, _nonTransferable);
+    }
+
+    /**
+     * @dev   permit token approval and settle genius debt for the specified collateral
+     * with nonTransferrable = true so that it can't be auctioned
+     * @param collateralToken the collateral to calculate the debt for
+     * @param collateralAmount the amount of the collateral to issue debt for
+     * @param promiseDays the amount of promise days for the new miner
+     * @param v signature value
+     * @param r signature value
+     * @param s signature value
+     */
+    function issueGeniusDebtWithPermitNonTransferrable(
+        address collateralToken,
+        uint256 collateralAmount,
+        uint256 promiseDays,
+        uint8 v,
+        bytes32 r,
+        bytes32 s
+    ) external nonReentrant payable {
+        if (collateralToken != address(0)) {
+            IERC20Permit(collateralToken).permit(msg.sender, address(this), collateralAmount, deadline, v, r, s);
+        }
+        _issueGeniusDebt(collateralToken, collateralAmount, promiseDays, true);
     }
 
     /**
