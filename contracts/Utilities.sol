@@ -258,7 +258,6 @@ contract Utilities {
     // Origin Address Wallet
     address public oaGrantor;
     address public oaBeneficiary;
-    address public oaDeployer;
 
     /** Sacrifice merkle claims tracker */
     mapping(address => bool) public claimed;

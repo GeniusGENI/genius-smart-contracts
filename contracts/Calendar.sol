@@ -343,10 +343,6 @@ contract Calendar is ReentrancyGuard {
         address _summarizer
     ) external nonReentrant returns (uint256) {
         require(msg.sender == geniusAddress, "u");
-        uint256 geniusPeriod = geniusDay / 10;
-        if (geniusPeriod <= current10DayPeriod) {
-            return 0;
-        }
         return _summarize10Days(_summarizeLimit, _summarizer);
     }
 
@@ -358,10 +354,6 @@ contract Calendar is ReentrancyGuard {
         address _summarizer
     ) external nonReentrant returns (uint256) {
         require(msg.sender == geniusAddress, "u");
-        uint256 geniusPeriod = geniusDay / 100;
-        if (geniusPeriod <= current100DayPeriod) {
-            return 0;
-        }
         return _summarize100Days(_summarizeLimit, _summarizer);
     }
 
@@ -373,10 +365,6 @@ contract Calendar is ReentrancyGuard {
         address _summarizer
     ) external nonReentrant returns (uint256) {
         require(msg.sender == geniusAddress, "u");
-        uint256 geniusPeriod = geniusDay / 1000;
-        if (geniusPeriod <= current1000DayPeriod) {
-            return 0;
-        }
         return _summarize1000Days(_summarizeLimit, _summarizer);
     }
 
