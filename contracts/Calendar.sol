@@ -24,10 +24,6 @@ interface IGnft {
 }
 
 contract Calendar is ReentrancyGuard {
-    // Errors
-    error ErrorNo10DaysSummary();
-    error ErrorNo100DaysSummary();
-    error ErrorNo1000DaysSummary();
     // Variables
     uint256 public geniusDay;
     uint256 public current10DayPeriod;
@@ -69,7 +65,8 @@ contract Calendar is ReentrancyGuard {
     uint256 public dailyPenalties;
 
     IGenius genius;
-    IPenalty penaltyContract;
+    // TODO: should this be public?
+    IPenalty public penaltyContract;
     IGnft _gnftContract;
 
     mapping(uint256 => GeniusDaySummaryStore) public geniusDaySummaryStore;
@@ -235,50 +232,55 @@ contract Calendar is ReentrancyGuard {
             uint256 newInflation;
             uint256 reserveSupply = genius.reserveSupply();
             for (uint256 i = 0; i < iterCount; i++) {
-                if (localGeniusDay == 0) continue;
-                newInflation = reserveSupply * GENIUS_RATIO / PHI_PRECISION;
-                reserveSupply += newInflation;
-                localBurnedSupply += newInflation;
+                // TODO: is it better for readability to do something like...
+                // if (localGeniusDay == 0) continue;
+                // if so, do this --^
+                if (localGeniusDay > 0) {
+                    newInflation = reserveSupply * GENIUS_RATIO / PHI_PRECISION;
+                    reserveSupply += newInflation;
+                    localBurnedSupply += newInflation;
 
-                GeniusDaySummaryStore
-                    memory geniusDaySummary = GeniusDaySummaryStore({
-                        newInflation: newInflation,
-                        redistribution: dailyPenalties,
-                        basicShares: basicShares,
-                        advShares: advShares
-                    });
+                    GeniusDaySummaryStore
+                        memory geniusDaySummary = GeniusDaySummaryStore({
+                            newInflation: newInflation,
+                            redistribution: dailyPenalties,
+                            basicShares: basicShares,
+                            advShares: advShares
+                        });
 
-                if (dailyPenalties != 0) dailyPenalties = 0;
+                    if (dailyPenalties != 0) dailyPenalties = 0;
 
-                geniusDaySummaryStore[localGeniusDay] = geniusDaySummary;
+                    geniusDaySummaryStore[localGeniusDay] = geniusDaySummary;
 
-                uint256 basicPps = _extractPps(localGeniusDay, geniusDaySummary, false);
-                uint256 advPps = _extractPps(localGeniusDay, geniusDaySummary, true);
+                    uint256 basicPps = _extractPps(localGeniusDay, geniusDaySummary, false);
+                    uint256 advPps = _extractPps(localGeniusDay, geniusDaySummary, true);
 
-                if (mintNft) {
-                    _gnftContract.mintNft(_summarizer, 10000 + i);
+                    if (mintNft) {
+                        _gnftContract.mintNft(_summarizer, 10000 + i);
+                    }
+
+                    // If msg.sender comes from a contract, it will be either miner or genius contract
+                    // contract calls forward msg.sender to _summarizer
+                    // If it comes from EOA, then msg.sender is a _summarizer as beneficiary 
+                    emit NewDaySummary(_summarizer, localGeniusDay,
+                        newInflation, geniusDaySummary.redistribution,
+                        basicPps, advPps,
+                        basicShares, advShares,
+                        genius.basicLockedSupply(), genius.advLockedSupply());
+
+                    if (localGeniusDay % 90 == 0) {
+                        penaltyContract.decreaseCounter();
+                    }
+                    if (advSharesNext != 0) {
+                        advShares += advSharesNext;
+                        advSharesNext = 0;
+                    }
+                    if (basicSharesNext != 0) {
+                        basicShares += basicSharesNext;
+                        basicSharesNext = 0;
+                    }
                 }
 
-                // If msg.sender comes from a contract, it will be either miner or genius contract
-                // contract calls forward msg.sender to _summarizer
-                // If it comes from EOA, then msg.sender is a _summarizer as beneficiary 
-                emit NewDaySummary(_summarizer, localGeniusDay,
-                    newInflation, geniusDaySummary.redistribution,
-                    basicPps, advPps,
-                    basicShares, advShares,
-                    genius.basicLockedSupply(), genius.advLockedSupply());
-
-                if (localGeniusDay % 90 == 0) {
-                    penaltyContract.decreaseCounter();
-                }
-                if (advSharesNext != 0) {
-                    advShares += advSharesNext;
-                    advSharesNext = 0;
-                }
-                if (basicSharesNext != 0) {
-                    basicShares += basicSharesNext;
-                    basicSharesNext = 0;
-                }
                 // We divide by 10**18 at the end because PHI is at 27 precision, 27 - 18 = 9 decimals for the share rate.
                 shareRateInc +=
                     (PHI * (localGeniusDay / 360 + 1)) /
@@ -316,11 +318,8 @@ contract Calendar is ReentrancyGuard {
     function makeGenius10DaySummary(uint256 periodsMax, bool mintNft)
         external nonReentrant returns (uint256)
     {
-        uint256 iter = _summarize10Days(periodsMax, msg.sender, mintNft);
-        if (iter == 0) {
-            revert ErrorNo10DaysSummary();
-        }
-        return iter;
+        // TODO: revert if 10-day periods are all caught up.
+        return _summarize10Days(periodsMax, msg.sender, mintNft);
     }
 
     /**
@@ -331,11 +330,8 @@ contract Calendar is ReentrancyGuard {
     function makeGenius100DaySummary(uint256 periodsMax, bool mintNft)
         external nonReentrant returns (uint256)
     {
-        uint256 iter = _summarize100Days(periodsMax, msg.sender, mintNft);
-        if (iter == 0) {
-            revert ErrorNo100DaysSummary();
-        }
-        return iter;
+        // TODO: revert if 100-day periods are all caught up.
+        return _summarize100Days(periodsMax, msg.sender, mintNft);
     }
 
     /**
@@ -346,11 +342,8 @@ contract Calendar is ReentrancyGuard {
     function makeGenius1000DaySummary(uint256 periodsMax, bool mintNft)
         external nonReentrant returns (uint256)
     {
-        uint256 iter = _summarize1000Days(periodsMax, msg.sender, mintNft);
-        if (iter == 0) {
-            revert ErrorNo1000DaysSummary();
-        }
-        return iter;
+        // TODO: revert if 100-day periods are all caught up.
+        return _summarize1000Days(periodsMax, msg.sender, mintNft);
     }
 
     /**
