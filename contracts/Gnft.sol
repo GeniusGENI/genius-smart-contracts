@@ -32,6 +32,7 @@ interface IPenalty {
 }
 
 contract Gnft is IERC1155Receiver, ReentrancyGuard {
+
     // Penalty Counter Precision: 10 ** 12
     uint256 internal constant PENALTY_COUNTER_PRECISION = 1000000000000;
     uint256 constant PHI_PRECISION = 10**27;
@@ -181,6 +182,7 @@ contract Gnft is IERC1155Receiver, ReentrancyGuard {
         // determine how to generate token id from r1 and r2 within edition's mint function
         (uint256 tokenId, uint8 r, uint8 v) = currentEditionContract.mint(
             _recipient, 1, rx, ry);
+
         return tokenId;
     }
 
