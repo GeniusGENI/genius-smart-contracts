@@ -8,10 +8,10 @@ import "@openzeppelin/contracts/utils/cryptography/draft-EIP712.sol";
 import "@openzeppelin/contracts/utils/Strings.sol";
 
 abstract contract EditionAbstract is EIP712, ERC1155Supply, ERC1155URIStorage {
-
     using Strings for uint256;
 
     error ErrorNotAllowed();
+    error ErrorNullAddress();
 
     // Events
     /**
@@ -22,15 +22,21 @@ abstract contract EditionAbstract is EIP712, ERC1155Supply, ERC1155URIStorage {
      * @param rarity rarity
      * @param variety variety
      */
-    event Mint(address indexed to, uint256 tokenId, uint256 quantity,
-        uint8 rarity, uint8 variety);
- 
+    event Mint(
+        address indexed to,
+        uint256 tokenId,
+        uint256 quantity,
+        uint8 rarity,
+        uint8 variety
+    );
+
     uint256 internal constant PHI_PRECISION = 10**27;
     uint256[] public tokenIds;
     string _name;
     string _symbol;
     string _version;
     address public gnftAddress;
+    address public geniAddress;
     string private _baseUri;
     address private _owner;
 
@@ -44,7 +50,7 @@ abstract contract EditionAbstract is EIP712, ERC1155Supply, ERC1155URIStorage {
     mapping(uint256 => bool) public usedTokenId;
     // total amount of nft minted from rarity and variety
     mapping(uint8 => mapping(uint8 => uint256)) public cardCount;
-    
+
     constructor(
         string memory name_,
         string memory symbol_,
@@ -68,7 +74,7 @@ abstract contract EditionAbstract is EIP712, ERC1155Supply, ERC1155URIStorage {
      * @dev public function
      * @return name
      */
-    function name() public view returns(string memory) {
+    function name() public view returns (string memory) {
         return _name;
     }
 
@@ -77,7 +83,7 @@ abstract contract EditionAbstract is EIP712, ERC1155Supply, ERC1155URIStorage {
      * @dev public function
      * @return symbol
      */
-    function symbol() public view returns(string memory) {
+    function symbol() public view returns (string memory) {
         return _symbol;
     }
 
@@ -85,7 +91,7 @@ abstract contract EditionAbstract is EIP712, ERC1155Supply, ERC1155URIStorage {
      * @dev version used for EIP712
      * @return version
      */
-    function version() public view returns(string memory) {
+    function version() public view returns (string memory) {
         return _version;
     }
 
@@ -93,7 +99,7 @@ abstract contract EditionAbstract is EIP712, ERC1155Supply, ERC1155URIStorage {
      * @dev the number of edition version
      * @return version
      */
-    function editionVersion() public pure virtual returns(uint256);
+    function editionVersion() public pure virtual returns (uint256);
 
     /**
      * @dev See {IERC1155MetadataURI-uri}.
@@ -105,7 +111,13 @@ abstract contract EditionAbstract is EIP712, ERC1155Supply, ERC1155URIStorage {
      * Clients calling this function must replace the `\{id\}` substring with the
      * actual token type ID.
      */
-    function uri(uint256 tokenId) public view virtual override(ERC1155, ERC1155URIStorage) returns (string memory) {
+    function uri(uint256 tokenId)
+        public
+        view
+        virtual
+        override(ERC1155, ERC1155URIStorage)
+        returns (string memory)
+    {
         return ERC1155URIStorage.uri(tokenId);
     }
 
@@ -147,8 +159,20 @@ abstract contract EditionAbstract is EIP712, ERC1155Supply, ERC1155URIStorage {
      * @param rarityRand random for rarity
      * @param varietyRand random for variety
      */
-    function mint(address to, uint256 quantity, uint256 rarityRand, uint256 varietyRand)
-        public virtual returns (uint256, uint8, uint8) {}
+    function mint(
+        address to,
+        uint256 quantity,
+        uint256 rarityRand,
+        uint256 varietyRand
+    )
+        public
+        virtual
+        returns (
+            uint256,
+            uint8,
+            uint8
+        )
+    {}
 
     /**
      * @dev Hook that is called before any token transfer. This includes minting
@@ -177,7 +201,14 @@ abstract contract EditionAbstract is EIP712, ERC1155Supply, ERC1155URIStorage {
         uint256[] memory amounts,
         bytes memory data
     ) internal override(ERC1155, ERC1155Supply) {
-        ERC1155Supply._beforeTokenTransfer(operator, from, to, ids, amounts, data);
+        ERC1155Supply._beforeTokenTransfer(
+            operator,
+            from,
+            to,
+            ids,
+            amounts,
+            data
+        );
     }
 
     /**
@@ -206,8 +237,7 @@ abstract contract EditionAbstract is EIP712, ERC1155Supply, ERC1155URIStorage {
         uint256[] memory ids,
         uint256[] memory amounts,
         bytes memory data
-    ) internal override(ERC1155) {
-    }
+    ) internal override(ERC1155) {}
 
     // The following functions are overrides required by Solidity.
 }

@@ -5,6 +5,10 @@ pragma solidity 0.8.4;
 
 import "./EditionAbstract.sol";
 
+interface IGenius {
+    function oaGrantor() external view returns (address);
+}
+
 contract Edition001 is EditionAbstract {
     /**
      * Rarity Constants
@@ -60,11 +64,34 @@ contract Edition001 is EditionAbstract {
         2
     ];
 
-    constructor(address _gnftAddress, string memory _baseUri)
-        EditionAbstract("Genius NFT Edition 001-2022q4", "GNFT-001", "1", _baseUri)
+    IGenius geniContract;
+
+    constructor(
+        address _geniAddress,
+        address _gnftAddress,
+        string memory _baseUri
+    )
+        EditionAbstract(
+            "Genius NFT Edition 001-2022q4",
+            "GNFT-001",
+            "1",
+            _baseUri
+        )
     {
         require(_gnftAddress != address(0), "u");
+        if (_geniAddress == address(0) || _gnftAddress == address(0)) {
+            revert ErrorNullAddress();
+        }
         gnftAddress = _gnftAddress;
+        geniAddress = _geniAddress;
+        geniContract = IGenius(_geniAddress);
+    }
+
+    modifier onlyOaGrantor() {
+        if (msg.sender != geniContract.oaGrantor()) {
+            revert ErrorNotAllowed();
+        }
+        _;
     }
 
     /**
@@ -101,7 +128,10 @@ contract Edition001 is EditionAbstract {
         require(msg.sender == gnftAddress, "u");
         // determine token id
         mintCount += quantity;
-        (uint256 tokenId, uint8 rarity, uint8 variety) = _genTokenId(rarityRand, varietyRand);
+        (uint256 tokenId, uint8 rarity, uint8 variety) = _genTokenId(
+            rarityRand,
+            varietyRand
+        );
         cardCount[rarity][variety] += quantity;
         tokenToRarity[tokenId] = rarity;
         tokenToVariety[tokenId] = variety;
@@ -201,4 +231,13 @@ contract Edition001 is EditionAbstract {
     ) external {
         _burn(from, tokenId, amount);
     }
+
+    function defineUserMints(
+        address colToken,
+        uint256 tokenId1,
+        uint256 amount1,
+        uint256 tokenId2,
+        uint256 amount2,
+        uint256 amount3
+    ) external {}
 }
