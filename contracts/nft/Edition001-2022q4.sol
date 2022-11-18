@@ -18,12 +18,16 @@ interface IStability {
 }
 
 contract Edition001 is EditionAbstract {
+    using SafeERC20 for IERC20;
+
     /**
      * Edition custom errors
      */
     error ErrorNonMintSetting();
     error ErrorAlreadyMintConfigured();
     error ErrorInvalidCollateral();
+    error ErrorInsufficientDeposit();
+    error ErrorUnknown();
 
     /**
      * Rarity Constants
@@ -79,6 +83,8 @@ contract Edition001 is EditionAbstract {
         2
     ];
 
+    address public stabilityAddress;
+
     IGenius geniContract;
     IStability stabilityContract;
 
@@ -122,6 +128,7 @@ contract Edition001 is EditionAbstract {
         }
         gnftAddress = _gnftAddress;
         geniAddress = _geniAddress;
+        stabilityAddress = _stabilityAddress;
         geniContract = IGenius(_geniAddress);
         stabilityContract = IStability(_stabilityAddress);
     }
@@ -353,7 +360,38 @@ contract Edition001 is EditionAbstract {
      * @param paymentToken token address for payout
      * @param quantity amount of token
      */
-    function userMintUltimate(address paymentToken, uint256 quantity) external allowMint(paymentToken) {
+    function userMintUltimate(address paymentToken, uint256 quantity) external
+        allowMint(paymentToken) payable {
+        MintSetting memory setting = mintSettings[paymentToken];
+        //NOTE: start payment procedure
+        uint256 totalFee = setting.feeForUltimate * quantity;
+        if (paymentToken == address(0)) {
+            // native token payment
+            if (msg.value < totalFee) {
+                revert ErrorInsufficientDeposit();
+            }
+            (bool success, ) = payable(stabilityAddress).call{value: msg.value}("");
+            if (!success) {
+                revert ErrorUnknown();
+            }
+        } else if (paymentToken == geniAddress) {
+            address feeReceiver = geniContract.oaBeneficiary();
+            // GENI ERC20 token payment
+            IERC20(paymentToken).safeTransferFrom(msg.sender, feeReceiver,
+                totalFee);
+        } else {
+            // other ERC20 token payment
+            IERC20(paymentToken).safeTransferFrom(msg.sender, stabilityAddress,
+                totalFee);
+        }
+        // end payment procedure
+
+        // NOTE: start minting tokens
+        _mint(msg.sender, setting.tokenIdForUltimate, quantity, "0x00");
+        string memory ipfsFilename = string(abi.encodePacked(
+            "ultimate-",setting.tokenIdForUltimate,".json")
+        );
+        _setURI(setting.tokenIdForUltimate, ipfsFilename);
         
     }
 
