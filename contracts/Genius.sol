@@ -125,7 +125,7 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
      * @dev allowed only by OA grantor or deployer
      * @param _gnftAddress address of genius NFT controller
      */
-    function setGnftContract(address _gnftAddress) external onlyOwner {
+    function setGnftContract(address _gnftAddress) external {
         require(gnftAddress == address(0), "u");
         gnftAddress = _gnftAddress;
         _gnftContract = IGnft(_gnftAddress);

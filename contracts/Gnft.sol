@@ -51,12 +51,14 @@ contract Gnft is IERC1155Receiver, ReentrancyGuard {
     address public stabilityAddress;
     address public auctionAddress;
     address public calendarAddress;
+    address public penaltyAddress;
 
     IGenius  _geniContract;
     IMiners _minersContract;
     IStability _stabilityContract;
     IAuction _auctionContract;
     ICalendar _calendarContract;
+    IPenalty _penaltyContract;
 
     Edition public currentEdition;
 
@@ -67,7 +69,8 @@ contract Gnft is IERC1155Receiver, ReentrancyGuard {
         address _auctionAddress,
         address _calendarAddress,
         address _minersAddress,
-        address _stabilityAddress
+        address _stabilityAddress,
+        address _penaltyAddress
     ) {
 
         if (
@@ -86,12 +89,14 @@ contract Gnft is IERC1155Receiver, ReentrancyGuard {
         auctionAddress = _auctionAddress;
         calendarAddress = _calendarAddress;
         stabilityAddress = _stabilityAddress;
+        penaltyAddress = _penaltyAddress;
 
         _geniContract = IGenius(_geniAddress);
         _auctionContract = IAuction(_auctionAddress);
         _minersContract = IMiners(_minersAddress);
         _calendarContract = ICalendar(_calendarAddress);
         _stabilityContract = IStability(_stabilityAddress);
+        _penaltyContract = IPenalty(_penaltyAddress);
     }
 
     /**
