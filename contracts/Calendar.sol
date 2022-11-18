@@ -5,7 +5,7 @@ pragma solidity 0.8.4;
 import "@openzeppelin/contracts/security/ReentrancyGuard.sol";
 import "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 
-interface IPenaltyCounter {
+interface IPenalty {
     function decreaseCounter() external;
 }
 
@@ -64,8 +64,6 @@ contract Calendar is ReentrancyGuard {
 
     // Addresses
     address public geniusAddress;
-    IPenaltyCounter penaltyContract;
-
     address public penaltyAddress;
     address public minersAddress;
     address public auctionAddress;
@@ -74,6 +72,7 @@ contract Calendar is ReentrancyGuard {
 
     IGenius genius;
     IGnft _gnftContract;
+    IPenalty penaltyContract;
 
     mapping(uint256 => GeniusDaySummaryStore) public geniusDaySummaryStore;
     mapping(uint256 => Genius10DaySummaryStore) public genius10DaySummaryStore;
@@ -164,7 +163,7 @@ contract Calendar is ReentrancyGuard {
      */
     function setPenaltyContract(address _penaltyAddress) external {
         require(msg.sender == geniusAddress, "u");
-        penaltyContract = IPenaltyCounter(_penaltyAddress);
+        penaltyContract = IPenalty(_penaltyAddress);
         penaltyAddress = _penaltyAddress;
     }
 
