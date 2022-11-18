@@ -778,55 +778,33 @@ contract Miners is ReentrancyGuard {
             geniContract.burn(msg.sender, balance);
             calendarContract.increaseBurnedSupply(balance);
         }
-
-        uint256 length = _minerStore[msg.sender].length;
-        Miner[] memory miners = new Miner[](length);
-
-        if (mintNft) {
-            uint256 day = geniContract.getCurrentGeniusDay();
-
-            for (uint256 i = 0; i < length; i++) {
-                // TODO: can we make this more gas-efficient?  the costs should
-                // not be TOO CRAZY to exodus...because a very possible reason
-                // for end users to exodus may be as a result of gas fees.
-                //
-                // For example, does it cost less to read the 'exodus' and
-                // 'principal' property separately as 2 reads?  Or will it cost
-                // less in gas to read the entire Miner struct?
-
-                // If this miner has not been exodused, it will be soon!
-                // Only attempt to mint an NFT for a miner that will be newly
-                // exodused.
-                Miner memory miner = _minerStore[msg.sender][i];
-                if (!miner.exodus) {
-                    // 100% chance of minting an NFT if miner is not late. This
-                    // 100% chance is modified by the weight.
-                    if (day <= miner.startDay + miner.promiseDays + 7) {
-                        if (_probability(PHI_PRECISION, PHI_PRECISION,
-                            miner.principal, i))
-                        {
-                            _gnftContract.mintNft(msg.sender, 200000 + i);
-                        }
-                    }
-                    else if (_probability(PHI / 10, PHI_PRECISION,
+        //NOTE: Load state mapping array variable _minerStore into local memory array miners before exoduses are processed
+        // Good for gas optimization
+        Miner[] memory miners = _minerStore[msg.sender];
+        uint256 length = miners.length;
+        uint256 day = geniContract.getCurrentGeniusDay();
+        for (uint256 i = 0; i < length; i++) {
+            Miner memory miner = miners[i];
+            if (!miner.exodus) {
+                // 100% chance of minting an NFT if miner is not late. This
+                // 100% chance is modified by the weight.
+                if (day <= miner.startDay + miner.promiseDays + 7) {
+                    if ( mintNft && _probability(PHI_PRECISION, PHI_PRECISION,
                         miner.principal, i))
                     {
                         _gnftContract.mintNft(msg.sender, 200000 + i);
                     }
                 }
+                else if (mintNft && _probability(PHI / 10, PHI_PRECISION,
+                    miner.principal, i))
+                {
+                    _gnftContract.mintNft(msg.sender, 200000 + i);
+                }
+                miners[i].exodus = true;
+                _minerStore[msg.sender][i].exodus = true;
             }
         }
 
-        for (uint256 i = 0; i < length; i++) {
-            // TODO: if miner's exodus value is already 'true', can we save gas
-            // by READING that value and then choosing whether to over-write it
-            // or not?
-            _minerStore[msg.sender][i].exodus = true;
-            miners[i] = _minerStore[msg.sender][i];
-        }
-
-        // TODO: is there a maximum size for these callbacks / emitting of
-        // events?
         IGeneral(callbackContract).exodus(msg.sender, balance, miners);
         emit ProofOfExodus(callbackContract, msg.sender, balance, miners);
     }

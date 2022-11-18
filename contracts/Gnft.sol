@@ -155,7 +155,7 @@ contract Gnft is IERC1155Receiver, ReentrancyGuard {
         });
         currentEdition = _newEdition;
         currentEditionContract = EditionAbstract(_newEditionAddress);
-        editionList.push(currentEdition);
+        editionList.push(_newEdition);
     }
 
     /**
