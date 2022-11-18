@@ -554,6 +554,7 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
                 //calendar.localSummarizeGeniusDay(lastServedDay - lastSummarizedDay, msg.sender);
                 calendar.localSummarizeGeniusDay(lastServedDay - lastSummarizedDay, msg.sender);
             }
+
             // 2) Summarize all full 10-day periods within the SERVED DAYS.
             //    Therefore, if the miner served all days (including) 100-415
             //    and we realize that the only 10-day summaries that exist are
@@ -584,10 +585,12 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
                 // maxXPeriod = max10Index + 1 = (miner.startDay +servedDays - 1) / X-days + 1;
                 // actualXPeriod = maxXPeriod - 1 = (miner.startDay +servedDays - 1) / X-days + 1 - 1 = (miner.startDay +servedDays - 1) / X-days
                 calendar.local10daySummary(lastServedDay / 10, msg.sender);
+
             // 3) Just like with the 10-day periods, we must summarize all
             //    100-day periods that the miner needs to calculate the Total
             //    PPS / rewards, properly.
                 calendar.local100daySummary(lastServedDay / 100, msg.sender);
+
             // 4) And then, finally, we must make sure that all 1,000-day
             //    periods within the SERVED DAYS are summarized.
                 calendar.local1000daySummary(lastServedDay / 1000, msg.sender);
