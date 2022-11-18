@@ -7,6 +7,8 @@ import "./EditionAbstract.sol";
 
 interface IGenius {
     function oaGrantor() external view returns (address);
+
+    function oaBeneficiary() external view returns (address);
 }
 
 contract Edition001 is EditionAbstract {
