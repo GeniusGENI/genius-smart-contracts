@@ -331,8 +331,21 @@ contract Edition001 is EditionAbstract {
      * @dev remove mint setting for the payment token, called by only oaGrantor
      * @param paymentToken token address to be removed
      */
-    function removeUserMint(address paymentToken) external onlyOaGrantor {
-        
+    function removeUserMint(address paymentToken) external
+        onlyOaGrantor
+        allowMint(paymentToken)
+    {
+        delete mintSettings[paymentToken];
+        delete mintSettings[paymentToken];
+        // load storage variable to memory for txn gas optimization
+        MintSetting[] memory list = listMintCollaterals;
+        for (uint256 i = 0; i < list.length; i++) {
+            if (list[i].paymentToken != paymentToken) continue;
+            // apply the gas opt algo for array
+            listMintCollaterals[i] = list[list.length - 1];
+            listMintCollaterals.pop();
+            break;
+        }
     }
 
     /**
