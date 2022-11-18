@@ -466,9 +466,8 @@ contract StabilityPool is ReentrancyGuard {
             IERC20(lCollateralToken).safeTransferFrom(msg.sender, address(this),
                 lCollateralAmount);
         }
-        address collateralToken2 = collateralToken;
-        emit DebtIssued(collateralToken2, collateralAmount,
-            msg.sender, rate, col.latestIssueBidRate, _settlementRate(collateralToken2));
+        emit DebtIssued(lCollateralToken, lCollateralAmount,
+            msg.sender, rate, col.latestIssueBidRate, _settlementRate(lCollateralToken));
     }
 
     /**
@@ -645,9 +644,9 @@ contract StabilityPool is ReentrancyGuard {
                 }
             }
         }
-
-        emit DebtSettled(colToken, colTransferAmount, beneficiary,
-            minerSettlementAmount, _settlementRate(colToken));
+        address colToken2 = colToken;
+        emit DebtSettled(colToken2, colTransferAmount, beneficiary,
+            minerSettlementAmount, _settlementRate(colToken2));
         return minerSettlementAmount;
     }
 
