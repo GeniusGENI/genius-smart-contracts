@@ -326,4 +326,39 @@ contract Edition001 is EditionAbstract {
         listMintCollaterals.push(setting);
         settingConfigured[colToken] = true;
     }
+
+    /**
+     * @dev remove mint setting for the payment token, called by only oaGrantor
+     * @param paymentToken token address to be removed
+     */
+    function removeUserMint(address paymentToken) external onlyOaGrantor {
+        
+    }
+
+    /**
+     * @dev mint "ULTIMATE PACK" NFT with quantity
+     * @param paymentToken token address for payout
+     * @param quantity amount of token
+     */
+    function userMintUltimate(address paymentToken, uint256 quantity) external allowMint(paymentToken) {
+        
+    }
+
+    /**
+     * @dev mint "BOOSTER PACK" NFT with quantity
+     * @param paymentToken token address for payout
+     * @param quantity amount of token
+     */
+    function userMintBooster(address paymentToken, uint256 quantity) external allowMint(paymentToken) {
+        
+    }
+
+    /**
+     * @dev mint the other NFT with quantity
+     * @param paymentToken token address for payout
+     * @param quantity amount of token
+     */
+    function userMint(address paymentToken, uint256 quantity) external allowMint(paymentToken) {
+        
+    }
 }
