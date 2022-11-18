@@ -16,6 +16,7 @@ error ErrorNotAllowed();
 
 interface IGenius {
     //NOTE defines interfaces, here
+    function oaGrantor() external view returns (address);
 }
 
 interface IMiners {}
@@ -63,11 +64,9 @@ contract Gnft is IERC1155Receiver, ReentrancyGuard {
 
     EditionAbstract public currentEditionContract;
 
-    address oaGrantor;
     address oaDeployer;
 
     constructor(
-        address _oaGrantor,
         address _geniAddress,
         address _auctionAddress,
         address _calendarAddress,
@@ -100,8 +99,7 @@ contract Gnft is IERC1155Receiver, ReentrancyGuard {
         _calendarContract = ICalendar(_calendarAddress);
         _stabilityContract = IStability(_stabilityAddress);
         _penaltyContract = IPenalty(_penaltyAddress);
-        
-        oaGrantor = _oaGrantor;
+
         oaDeployer = msg.sender;
     }
 
@@ -125,22 +123,10 @@ contract Gnft is IERC1155Receiver, ReentrancyGuard {
      * @dev allows only oaGrantor or oaDeployer
      */
     modifier onlyGrantors() {
-        if (msg.sender != oaGrantor && msg.sender != oaDeployer) {
+        if (msg.sender != _geniContract.oaGrantor() && msg.sender != oaDeployer) {
             revert ErrorNotGrantors();
         }
         _;
-    }
-
-    /**
-     * @notice setter for oaGrantor
-     * @dev called by only genius
-     * @param grantorAddress grantor's address
-     */
-    function setOaGrantor(address grantorAddress) external {
-        if (msg.sender != geniAddress) {
-            revert ErrorNotAllowed();
-        }
-        oaGrantor = grantorAddress;
     }
 
     /**
