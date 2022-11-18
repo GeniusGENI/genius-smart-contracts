@@ -61,7 +61,7 @@ contract Edition001 is EditionAbstract {
     ];
 
     constructor(address _gnftAddress, string memory _baseUri)
-        EditionAbstract("Genius NFT Edition 001-2022q4", "GNFT-001", "1", _baseUri)
+        EditionAbstract("Genius NFT First Edition", "GNFT", "1", _baseUri)
     {
         require(_gnftAddress != address(0), "u");
         gnftAddress = _gnftAddress;
