@@ -49,7 +49,7 @@ async function main() {
   Hexodus = await Hexodus.deploy(Genius.address, Miners.address, Calendar.address);
 
   let Gnft = await hre.ethers.getContractFactory("Gnft");
-  Gnft = await Gnft.deploy(key, Genius.address, AuctionHouse.address,
+  Gnft = await Gnft.deploy(Genius.address, AuctionHouse.address,
     Calendar.address, Miners.address, StabilityPool.address, Penalty.address);
 
 
