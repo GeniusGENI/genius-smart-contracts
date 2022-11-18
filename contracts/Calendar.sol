@@ -181,6 +181,16 @@ contract Calendar is ReentrancyGuard {
     }
 
     /**
+     * @notice  set up Genius NFT controller
+     * @dev     only allowed to be called by the Genius contract.
+     * @param   _gnftAddress  address of genius NFT controller
+     */
+    function setGnftContract(address _gnftAddress) external {
+        require(msg.sender == geniusAddress, "u");
+        _gnftContract = IGnft(_gnftAddress);
+    }
+
+    /**
      * @dev PUBLIC VIEW, helper for the current day number since launch time
      * @return Current day number (zero-based)
      */
