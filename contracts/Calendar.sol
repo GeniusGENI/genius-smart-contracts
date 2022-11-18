@@ -44,9 +44,20 @@ contract Calendar is ReentrancyGuard {
     uint256 public constant SHARE_PRECISION = 1000000000000000000;
     // SUMMARY_REWARD = 10_000 geni
     uint256 internal constant SUMMARY_REWARD = 10000000000000;
-    // @notice LAUNCH_TIMESTAMP must be initialized twice, once on calendar, and once on utilities
-    // Wed Oct 19 2022 00:00:00 GMT-0400 (Eastern Daylight Time)
-    uint256 public LAUNCH_TIMESTAMP = 1666152000;
+
+    // Thu Nov 17 2022 14:44:06 GMT-0700 (Mountain Standard Time)
+    uint256 public LAUNCH_TIMESTAMP = 1668721446;
+
+    // @notice LAUNCH_TIMESTAMP must be initialized twice, once in the Calendar
+    // contract and once in the Utilities contract.
+    // Fri Nov 25 2022 21:44:06 GMT+0000
+    // Fri Nov 25 2022 16:44:06 GMT-0500 (Eastern Standard Time)
+    // Fri Nov 25 2022 14:44:06 GMT-0700 (Mountain Standard Time)
+    // TODO:
+    // 1. Remove the above LAUNCH_TIMESTAMP declaration.
+    // 2. Uncomment the next LAUNCH_TIMESTAMP declaraction.
+    // 3. Remove this TODO.
+    //uint256 public LAUNCH_TIMESTAMP = 1669412646;
 
     uint256 internal constant PHI = 1618033988749894848204586834;
     uint256 internal constant GENIUS_RATIO =  115251152511525115251152;
@@ -54,9 +65,6 @@ contract Calendar is ReentrancyGuard {
     uint256 internal constant PHI_NPOW_3 = 236067977499789696409173668;
     uint256 internal constant SHARE_RATE_INT_SIZE = 80;
     uint256 internal constant MAX_SHARE_RATE = 2 ** SHARE_RATE_INT_SIZE - 1;
-    // This will signal that we are in a special "BETA" mode.
-    // @notice this needs to be defined twice, once on utilities and once on calendar
-    bool BETA_MODE = true;
 
     // Addresses
     IGenius genius;
@@ -186,11 +194,7 @@ contract Calendar is ReentrancyGuard {
      * @dev INTERNAL, helper to get current genius day
      */
     function _currentGeniusDay() internal view returns (uint256) {
-        if (BETA_MODE) {
-            return (block.timestamp - LAUNCH_TIMESTAMP) / 2 minutes;
-        } else {
-            return (block.timestamp - LAUNCH_TIMESTAMP) / 1 days;
-        }
+        return (block.timestamp - LAUNCH_TIMESTAMP) / 1 days;
     }
 
     /**
