@@ -129,7 +129,7 @@ contract Edition001 is EditionAbstract {
         // NOTE: The examples below show how uri will be generated for opeansea compatability.
         // URI Example 1 : "ipfs://JGkARStQ5yBXgyfG2ZH3Jby8w6BgQmTRCQF5TrfB2hPjrD/Reserved.json"
         // URI Example 2 : "ipfs://JGkARStQ5yBXgyfG2ZH3Jby8w6BgQmTRCQF5TrfB2hPjrD/0_1.json"
-        emit Mint(to, tokenId, quantity);
+        emit Mint(to, tokenId, quantity, rarity, variety);
         return (tokenId, rarity, variety);
     }
 

@@ -19,8 +19,11 @@ abstract contract EditionAbstract is EIP712, ERC1155Supply, ERC1155URIStorage {
      * @param to account to mint nft
      * @param tokenId token id
      * @param quantity amount of the token minted
+     * @param rarity rarity
+     * @param variety variety
      */
-    event Mint(address indexed to, uint256 tokenId, uint256 quantity);
+    event Mint(address indexed to, uint256 tokenId, uint256 quantity,
+        uint8 rarity, uint8 variety);
  
     uint256 internal constant PHI_PRECISION = 10**27;
     uint256[] public tokenIds;

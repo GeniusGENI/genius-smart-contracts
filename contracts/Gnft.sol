@@ -33,18 +33,6 @@ interface IPenalty {
 
 contract Gnft is IERC1155Receiver, ReentrancyGuard {
 
-    // Events
-    /**
-     * @dev emit when calling mintNft
-     * @param caller one address of genius contracts
-     * @param to account to mint nft
-     * @param tokenId token id
-     * @param rarity rarity
-     * @param variety variety
-     */
-    event MintNft(address indexed caller, address indexed to, 
-        uint256 tokenId, uint8 rarity, uint8 variety);
-
     // Penalty Counter Precision: 10 ** 12
     uint256 internal constant PENALTY_COUNTER_PRECISION = 1000000000000;
     uint256 constant PHI_PRECISION = 10**27;
@@ -195,7 +183,6 @@ contract Gnft is IERC1155Receiver, ReentrancyGuard {
         (uint256 tokenId, uint8 r, uint8 v) = currentEditionContract.mint(
             _recipient, 1, rx, ry);
 
-        emit MintNft(msg.sender, _recipient, tokenId, r, v);
         return tokenId;
     }
 
