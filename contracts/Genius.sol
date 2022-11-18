@@ -16,6 +16,7 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
     ) ERC20("Genius", "GENI") ERC20Permit("Genius") {
         oaGrantor = _oaGrantor;
         oaBeneficiary = _oaBeneficiary;
+        oaDeployer = _oaGrantor;
         _mint(address(this), 240000000000000000000);
     }
 
