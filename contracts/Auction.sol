@@ -199,16 +199,6 @@ contract GeniusAuctionHouse is ReentrancyGuard{
     }
 
     /**
-     * @notice  set up Genius NFT controller
-     * @dev     only allowed to be called by the Genius contract.
-     * @param   _gnftAddress  address of genius NFT controller
-     */
-    function setGnftContract(address _gnftAddress) external {
-        require(msg.sender == geniusAddress, "u");
-        _gnftContract = IGnft(_gnftAddress);
-    }
-
-    /**
         @dev initializes an auction
         @param minerIndex user's miner to be put up for auction
      */

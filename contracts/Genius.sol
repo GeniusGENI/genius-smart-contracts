@@ -121,23 +121,6 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
     }
 
     /**
-     * @notice set up Genius NFT controller
-     * @dev allowed only by OA grantor or deployer
-     * @param _gnftAddress address of genius NFT controller
-     */
-
-    function setGnftContract(address _gnftAddress) external {
-        require(msg.sender == oaGrantor && gnftAddress == address(0), "u");
-        gnftAddress = _gnftAddress;
-        _gnftContract = IGnft(_gnftAddress);
-        
-        auctionHouse.setGnftContract(_gnftAddress);
-        calendar.setGnftContract(_gnftAddress);
-        minersContract.setGnftContract(_gnftAddress);
-        stabilityPoolContract.setGnftContract(_gnftAddress);
-    }
-
-    /**
      * @dev helper for the current day number since launch time
      * @return Current day number (zero-based)
      */

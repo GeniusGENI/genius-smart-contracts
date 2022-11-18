@@ -196,16 +196,6 @@ contract Miners is ReentrancyGuard {
     }
 
     /**
-     * @notice set up Genius NFT controller to Stability Pool
-     * @dev allowed only by Genius
-     * @param _gnftAddress address of genius NFT controller
-     */
-    function setGnftContract(address _gnftAddress) external {
-        require(msg.sender == geniAddress, "u");
-        _gnftContract = IGnft(_gnftAddress);
-    }
-
-    /**
      * @dev Initiates a new genius miner
      * @param  _geniPrincipal    amount of GENI allocated to this miner
      * @param  _miningPolicy     0 = basic, 1 = advanced

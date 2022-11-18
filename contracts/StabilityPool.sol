@@ -194,16 +194,6 @@ contract StabilityPool is ReentrancyGuard {
         auctionContractAddress = _acAddress;
     }
 
-    /**
-     * @notice set up Genius NFT controller to Stability Pool
-     * @dev allowed only by Genius
-     * @param _gnftAddress address of genius NFT controller
-     */
-    function setGnftContract(address _gnftAddress) external {
-        require(msg.sender == geniusContractAddress, "u");
-        _gnftContract = IGnft(_gnftAddress);
-    }
-
     /** @notice OA functions */
     function setOaBeneficiary(address _oaBeneficiary) external {
         require(msg.sender == geniusContractAddress, "u");
