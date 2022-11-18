@@ -10,7 +10,7 @@ import "./nft/EditionAbstract.sol";
 error LiveEdition(uint256 passedTime);
 error NoExistTokenIdInEdition();
 error ErrorNullAddress();
-error ErrorNotGrantors();
+error ErrorNotGrantor();
 error ErrorNotGenius();
 error ErrorNotAllowed();
 
@@ -111,21 +111,15 @@ contract Gnft is IERC1155Receiver, ReentrancyGuard {
     }
 
     /**
-     * @dev allows only oaGrantor
-     */
-    modifier onlyGrantors() {
-        if (msg.sender != _geniContract.oaGrantor()) {
-            revert ErrorNotGrantors();
-        }
-        _;
-    }
-
-    /**
      * @notice add a new edition
      * @dev called by only owner
      * @param _newEditionAddress address of a new edition
      */
-    function newEdition(address _newEditionAddress) external onlyGrantors {
+    function newEdition(address _newEditionAddress) external {
+        if (msg.sender != _geniContract.oaGrantor()) {
+            revert ErrorNotGrantor();
+        }
+
         Edition memory _newEdition = Edition({
             editionAddress: _newEditionAddress,
             startTime: block.timestamp
@@ -135,19 +129,26 @@ contract Gnft is IERC1155Receiver, ReentrancyGuard {
         editionList.push(currentEdition);
     }
 
-    /**
-     * @notice update the edition with a new one
-     * @dev called by only owner
-     * @param _newEditionAddress address of a new edition
-     */
-    function emergencyUpdateEdition(address _newEditionAddress)
-        external
-        onlyGrantors
-    {
-        currentEdition.editionAddress = _newEditionAddress;
-        currentEdition.startTime = block.timestamp;
-        currentEditionContract = EditionAbstract(_newEditionAddress);
-    }
+// TODO:
+// Dai, I just want you to be aware that we will not have a
+// "emergencyUpdateEdition" function.  Instead, the OA will simply
+// need to just call "newEdition" and there will always be a record
+// of the prior edition.
+
+//    /**
+//     * @notice update the edition with a new one
+//     * @dev called by only owner
+//     * @param _newEditionAddress address of a new edition
+//     */
+//    function emergencyUpdateEdition(address _newEditionAddress) external {
+//        if (msg.sender != _geniContract.oaGrantor()) {
+//            revert ErrorNotGrantor();
+//        }
+//
+//        currentEdition.editionAddress = _newEditionAddress;
+//        currentEdition.startTime = block.timestamp;
+//        currentEditionContract = EditionAbstract(_newEditionAddress);
+//    }
 
     /**
      * @notice mint NFT with salt
@@ -155,24 +156,26 @@ contract Gnft is IERC1155Receiver, ReentrancyGuard {
      * @param _recipient address of a new edition
      * @param _salt salt for randomization
      */
-    function mintNft(address _recipient, uint256 _salt) external onlyGenius nonReentrant
-        returns (uint256){
-        // TODO: Dai
-
+    function mintNft(
+        address _recipient,
+        uint256 _salt
+    ) external onlyGenius nonReentrant returns (uint256) {
         // STEP 1: use the random function to get a random number
         // (copy it over from Auction.sol) -- start with _nextSalt++.
         uint256 rx = _random(_salt++);
+
         // STEP 2: get a second number by using the random number function
         // by passing the first random number as the nonce.  Use _nextSalt++.
         uint256 ry = _random(_salt++);
+
         // STEP 3: call the edition's "public mint" function, which will
         // use random number 1 and 2 to select the card from the 2-dimensional
         // mapping that is found within the Edition.
-        
-        // NOTE r1 and r2 should be restricted with MAX values
+        // NOTE: r1 and r2 should be restricted with MAX values
         // because they occur overflow when generating tokenId within edition's mint function
         // determine how to generate token id from r1 and r2 within edition's mint function
-        (uint256 tokenId, uint8 r, uint8 v) = currentEditionContract.mint(_recipient, 1, rx, ry);
+        (uint256 tokenId, uint8 r, uint8 v) = currentEditionContract.mint(
+            _recipient, 1, rx, ry);
         return tokenId;
     }
 

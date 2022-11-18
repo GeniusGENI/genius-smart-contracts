@@ -47,6 +47,9 @@ interface IGeniusAuction {
     function setMinersContract(address _minersAddress) external;
 
     function setCalendarContract(address _calendarAddress) external;
+
+    function setGnftContract(address _gnftAddress) external;
+
 }
 
 interface IStabilityPool {
@@ -79,6 +82,8 @@ interface IStabilityPool {
     function setPenaltyContract(address penaltyContract) external;
 
     function setMinersContract(address minersContract) external;
+
+    function setGnftContract(address _gnftAddress) external;
 
     function setAuctionContract(address auctionAddress) external;
 }
@@ -149,6 +154,7 @@ interface IGeniusCalendar {
 
     function incDailyPenalties(uint256 _amount) external;
 
+    function setGnftContract(address _gnftAddress) external;
 }
 
 interface IMiners {
@@ -159,6 +165,7 @@ interface IMiners {
     function setMinerStoreExodus(address owner, uint256 minerIndex, bool exodus) external;
     function setMinerStoreLemClaimDay(address owner, uint256 minerIndex, uint256 lemClaimDay) external;
     function setHexodusContract(address _hexodus) external;
+    function setGnftContract(address _gnftAddress) external;
 }
 
 interface IGnft {
