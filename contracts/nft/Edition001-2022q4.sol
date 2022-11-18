@@ -146,7 +146,7 @@ contract Edition001 is EditionAbstract {
     /**
      * @dev check mint settings permission
      */
-    modifier allowMint(address colToken) {
+    modifier canUserMint(address colToken) {
         if (settingConfigured[colToken] == false ) {
             revert ErrorNonMintSetting();
         }
@@ -340,7 +340,7 @@ contract Edition001 is EditionAbstract {
      */
     function removeUserMint(address paymentToken) external
         onlyOaGrantor
-        allowMint(paymentToken)
+        canUserMint(paymentToken)
     {
         delete mintSettings[paymentToken];
         delete mintSettings[paymentToken];
@@ -361,7 +361,7 @@ contract Edition001 is EditionAbstract {
      * @param quantity amount of token
      */
     function userMintUltimate(address paymentToken, uint256 quantity) external
-        allowMint(paymentToken) payable {
+        canUserMint(paymentToken) payable {
         MintSetting memory setting = mintSettings[paymentToken];
         //NOTE: start payment procedure
         uint256 totalFee = setting.feeForUltimate * quantity;
@@ -396,11 +396,29 @@ contract Edition001 is EditionAbstract {
     }
 
     /**
+     * @dev  allows the user to unpack multiple ULTIMATE PACKS at once
+     * @param tokenId token id of ULTIMATE PACK NFT
+     * @param quantity the amount for unpacking
+     */
+    function unpackUltimate(uint256 tokenId, uint256 quantity)
+        external {
+        //_burn will be reverted if he has sufficient quantity.
+        // no need to catch it up
+        _burn(msg.sender, tokenId, quantity);
+        // mint token id 0 with 4 quantity
+        _mint(msg.sender, 0, 4, "0x00");
+        string memory ipfsFilename = string(abi.encodePacked(
+            "booster-0.json")
+        );
+        _setURI(0, ipfsFilename);
+    }
+
+    /**
      * @dev mint "BOOSTER PACK" NFT with quantity
      * @param paymentToken token address for payout
      * @param quantity amount of token
      */
-    function userMintBooster(address paymentToken, uint256 quantity) external allowMint(paymentToken) {
+    function userMintBooster(address paymentToken, uint256 quantity) external canUserMint(paymentToken) {
         
     }
 
@@ -409,7 +427,7 @@ contract Edition001 is EditionAbstract {
      * @param paymentToken token address for payout
      * @param quantity amount of token
      */
-    function userMint(address paymentToken, uint256 quantity) external allowMint(paymentToken) {
+    function userMint(address paymentToken, uint256 quantity) external canUserMint(paymentToken) {
         
     }
 }
