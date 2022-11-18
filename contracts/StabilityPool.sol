@@ -318,7 +318,7 @@ contract StabilityPool is ReentrancyGuard {
      * @param promiseDays the amount of promise days for the new miner
      * @param _nonTransferable flag for transferred status
      */
-    function issueGeniusDebt(
+    function issueGeniusDebtNonTransferable(
         address collateralToken,
         uint256 collateralAmount,
         uint256 promiseDays,
@@ -328,18 +328,18 @@ contract StabilityPool is ReentrancyGuard {
     }
 
     /**
-     * @dev calculate and issue genius debt to a new debt miner with transferrable
-     * nonTransferrable = true so that it can't be auctioned
+     * @dev calculate and issue genius debt to a new debt miner with transferable
+     * nonTransferable = false so that it can be auctioned
      * @param collateralToken the collateral to calculate the debt for
      * @param collateralAmount the amount of the collateral to issue debt for
      * @param promiseDays the amount of promise days for the new miner
      */
-    function issueGeniusDebtNonTransferrable(
+    function issueGeniusDebt(
         address collateralToken,
         uint256 collateralAmount,
         uint256 promiseDays
     ) external nonReentrant payable {
-        _issueGeniusDebt(collateralToken, collateralAmount, promiseDays, true);
+        _issueGeniusDebt(collateralToken, collateralAmount, promiseDays, false);
     }
 
     /**
@@ -352,7 +352,7 @@ contract StabilityPool is ReentrancyGuard {
      * @param r signature value
      * @param s signature value
      */
-    function issueGeniusDebtWithPermit(
+    function issueGeniusDebtWithPermitNonTransferable(
         address collateralToken,
         uint256 collateralAmount,
         uint256 promiseDays,
@@ -369,7 +369,7 @@ contract StabilityPool is ReentrancyGuard {
 
     /**
      * @dev   permit token approval and settle genius debt for the specified collateral
-     * with nonTransferrable = true so that it can't be auctioned
+     * with nonTransferable = false so that it can be auctioned
      * @param collateralToken the collateral to calculate the debt for
      * @param collateralAmount the amount of the collateral to issue debt for
      * @param promiseDays the amount of promise days for the new miner
@@ -377,7 +377,7 @@ contract StabilityPool is ReentrancyGuard {
      * @param r signature value
      * @param s signature value
      */
-    function issueGeniusDebtWithPermitNonTransferrable(
+    function issueGeniusDebtWithPermit(
         address collateralToken,
         uint256 collateralAmount,
         uint256 promiseDays,
@@ -388,7 +388,7 @@ contract StabilityPool is ReentrancyGuard {
         if (collateralToken != address(0)) {
             IERC20Permit(collateralToken).permit(msg.sender, address(this), collateralAmount, deadline, v, r, s);
         }
-        _issueGeniusDebt(collateralToken, collateralAmount, promiseDays, true);
+        _issueGeniusDebt(collateralToken, collateralAmount, promiseDays, false);
     }
 
     /**
