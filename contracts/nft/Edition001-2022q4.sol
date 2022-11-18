@@ -11,7 +11,20 @@ interface IGenius {
     function oaBeneficiary() external view returns (address);
 }
 
+interface IStability {
+    function existingCollaterals(address colToken) external view returns (bool);
+
+    function activeCollaterals(address colToken) external view returns (bool);
+}
+
 contract Edition001 is EditionAbstract {
+    /**
+     * Edition custom errors
+     */
+    error ErrorNonMintSetting();
+    error ErrorAlreadyMintConfigured();
+    error ErrorInvalidCollateral();
+
     /**
      * Rarity Constants
      */
@@ -67,10 +80,30 @@ contract Edition001 is EditionAbstract {
     ];
 
     IGenius geniContract;
+    IStability stabilityContract;
 
+    /**
+     paymentToken: payment token address
+     tokenIdForUltimate: token id for "ULTIMATE PACK"
+     tokenIdForBooster: token id for "BOOSTER PACK"
+     feeForUltimate: collateral amount cost to mint 1 "ULTIMATE PACK" NFT
+     feeForBooster: collateral amount cost to mint 1 "BOOSTER PACK" NFT
+     feeForCertain: collateral amount cost to mint 1 NFT of a certain rarity and variety
+     */
+    struct MintSetting {
+        address paymentToken;
+        uint256 tokenIdForUltimate;
+        uint256 tokenIdForBooster;
+        uint256 feeForUltimate;
+        uint256 feeForBooster;
+        uint256 feeForCertain;
+    }
+    mapping(address => MintSetting) public mintSettings;
+    mapping(address => bool) public settingConfigured;
     constructor(
         address _geniAddress,
         address _gnftAddress,
+        address _stabilityAddress,
         string memory _baseUri
     )
         EditionAbstract(
@@ -81,17 +114,33 @@ contract Edition001 is EditionAbstract {
         )
     {
         require(_gnftAddress != address(0), "u");
-        if (_geniAddress == address(0) || _gnftAddress == address(0)) {
+        if (_geniAddress == address(0) ||
+            _gnftAddress == address(0) ||
+            _stabilityAddress == address(0)) {
             revert ErrorNullAddress();
         }
         gnftAddress = _gnftAddress;
         geniAddress = _geniAddress;
         geniContract = IGenius(_geniAddress);
+        stabilityContract = IStability(_stabilityAddress);
     }
 
+    /**
+     * @dev check oaGrantor permission
+     */
     modifier onlyOaGrantor() {
         if (msg.sender != geniContract.oaGrantor()) {
             revert ErrorNotAllowed();
+        }
+        _;
+    }
+
+    /**
+     * @dev check mint settings permission
+     */
+    modifier allowMint(address colToken) {
+        if (settingConfigured[colToken] == false ) {
+            revert ErrorNonMintSetting();
         }
         _;
     }
@@ -234,6 +283,16 @@ contract Edition001 is EditionAbstract {
         _burn(from, tokenId, amount);
     }
 
+    /**
+     * @notice define user mint setting
+     * @dev called only by oaGrantor
+        @param colToken payment token
+        @param tokenId1 for the “ULTIMATE PACK” and it can be burned to “unpack” it.
+        @param amount1 collateral amount cost to mint 1 “ULTIMATE PACK” NFT
+        @param tokenId2 collateral amount cost to mint 1 “BOOSTER PACK” NFT
+        @param amount2 collateral amount cost to mint 1 NFT of a certain rarity and variety
+        @param amount3 collateral amount cost to mint 1 NFT of a certain rarity and variety
+     */
     function defineUserMints(
         address colToken,
         uint256 tokenId1,
@@ -241,5 +300,27 @@ contract Edition001 is EditionAbstract {
         uint256 tokenId2,
         uint256 amount2,
         uint256 amount3
-    ) external {}
+    ) external onlyOaGrantor {
+        if (settingConfigured[colToken] == true) {
+            revert ErrorAlreadyMintConfigured();
+        }
+        // checking existingCollaterals, activeCollaterals
+        if (
+            stabilityContract.existingCollaterals(colToken) == false ||
+            stabilityContract.activeCollaterals(colToken) == false
+           ) {
+            revert ErrorInvalidCollateral();
+        }
+
+        mintSettings[colToken] = MintSetting({
+            //NOTE colToken can be removed as long as it's used in mapping key
+            paymentToken: colToken,
+            tokenIdForUltimate: tokenId1,
+            tokenIdForBooster: tokenId2,
+            feeForUltimate: amount1,
+            feeForBooster: amount2,
+            feeForCertain: amount3
+        });
+        settingConfigured[colToken] = true;
+    }
 }
