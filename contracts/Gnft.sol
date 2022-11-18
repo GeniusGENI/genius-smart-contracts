@@ -47,32 +47,27 @@ contract Gnft is IERC1155Receiver, ReentrancyGuard {
     Edition[] public editionList;
 
     address public geniAddress;
-    IGenius  _geniContract;
     address public minersAddress;
-    IMiners _minersContract;
     address public stabilityAddress;
-    IStability _stabilityContract;
     address public auctionAddress;
-    IAuction _auctionContract;
     address public calendarAddress;
+
+    IGenius  _geniContract;
+    IMiners _minersContract;
+    IStability _stabilityContract;
+    IAuction _auctionContract;
     ICalendar _calendarContract;
-    
-    address public penaltyAddress;
-    IPenalty _penaltyContract;
 
     Edition public currentEdition;
 
     EditionAbstract public currentEditionContract;
-
-    address oaDeployer;
 
     constructor(
         address _geniAddress,
         address _auctionAddress,
         address _calendarAddress,
         address _minersAddress,
-        address _stabilityAddress,
-        address _penaltyAddress
+        address _stabilityAddress
     ) {
 
         if (
@@ -91,16 +86,12 @@ contract Gnft is IERC1155Receiver, ReentrancyGuard {
         auctionAddress = _auctionAddress;
         calendarAddress = _calendarAddress;
         stabilityAddress = _stabilityAddress;
-        penaltyAddress = _penaltyAddress;
 
         _geniContract = IGenius(_geniAddress);
         _auctionContract = IAuction(_auctionAddress);
         _minersContract = IMiners(_minersAddress);
         _calendarContract = ICalendar(_calendarAddress);
         _stabilityContract = IStability(_stabilityAddress);
-        _penaltyContract = IPenalty(_penaltyAddress);
-
-        oaDeployer = msg.sender;
     }
 
     /**
@@ -120,10 +111,10 @@ contract Gnft is IERC1155Receiver, ReentrancyGuard {
     }
 
     /**
-     * @dev allows only oaGrantor or oaDeployer
+     * @dev allows only oaGrantor
      */
     modifier onlyGrantors() {
-        if (msg.sender != _geniContract.oaGrantor() && msg.sender != oaDeployer) {
+        if (msg.sender != _geniContract.oaGrantor()) {
             revert ErrorNotGrantors();
         }
         _;

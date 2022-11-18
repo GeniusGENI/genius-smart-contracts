@@ -247,9 +247,11 @@ contract Calendar is ReentrancyGuard {
 
                 uint256 basicPps = _extractPps(localGeniusDay, geniusDaySummary, false);
                 uint256 advPps = _extractPps(localGeniusDay, geniusDaySummary, true);
+
                 if (mintNft) {
                     _gnftContract.mintNft(_summarizer, 10000 + i);
                 }
+
                 // If msg.sender comes from a contract, it will be either miner or genius contract
                 // contract calls forward msg.sender to _summarizer
                 // If it comes from EOA, then msg.sender is a _summarizer as beneficiary 
@@ -258,7 +260,7 @@ contract Calendar is ReentrancyGuard {
                     basicPps, advPps,
                     basicShares, advShares,
                     genius.basicLockedSupply(), genius.advLockedSupply());
-                
+
                 if (localGeniusDay % 90 == 0) {
                     penaltyContract.decreaseCounter();
                 }
@@ -305,7 +307,9 @@ contract Calendar is ReentrancyGuard {
      * @param periodsMax maximum number of 10 day periods to summarize
      * @param mintNft  if true, the end user has a chance of minting an NFT.
      */
-    function makeGenius10DaySummary(uint256 periodsMax, bool mintNft) external nonReentrant returns (uint256) {
+    function makeGenius10DaySummary(uint256 periodsMax, bool mintNft)
+        external nonReentrant returns (uint256)
+    {
         uint256 geniusPeriod = geniusDay / 10;
         if (geniusPeriod <= current10DayPeriod) {
             revert ErrorNo10DaysSummary();
@@ -319,7 +323,9 @@ contract Calendar is ReentrancyGuard {
      * @param periodsMax maximum number of 100 day periods to summarize
      * @param mintNft  if true, the end user has a chance of minting an NFT.
      */
-    function makeGenius100DaySummary(uint256 periodsMax, bool mintNft) external nonReentrant returns (uint256) {
+    function makeGenius100DaySummary(uint256 periodsMax, bool mintNft)
+        external nonReentrant returns (uint256)
+    {
         uint256 geniusPeriod = geniusDay / 100;
         if (geniusPeriod <= current100DayPeriod) {
             revert ErrorNo100DaysSummary();
@@ -332,7 +338,9 @@ contract Calendar is ReentrancyGuard {
      * @param periodsMax maximum number of 1000 day periods to summarize
      * @param mintNft  if true, the end user has a chance of minting an NFT.
      */
-    function makeGenius1000DaySummary(uint256 periodsMax, bool mintNft) external nonReentrant returns (uint256) {
+    function makeGenius1000DaySummary(uint256 periodsMax, bool mintNft)
+        external nonReentrant returns (uint256)
+    {
         uint256 geniusPeriod = geniusDay / 1000;
         if (geniusPeriod <= current1000DayPeriod) {
             revert ErrorNo1000DaysSummary();
