@@ -32,6 +32,10 @@ contract Edition001 is EditionAbstract {
      * Edition custom Events
      */
     event MintBoosterTokens(address indexed to, uint256 tokenId, uint256 quantity);
+    event MintNFTsForUnpackUltimate(
+        address indexed to, uint256 quantity, 
+        uint256[] tokens, uint8[] rarities, uint8[] varieties
+    );
 
     /**
      * Rarity Constants
@@ -101,17 +105,19 @@ contract Edition001 is EditionAbstract {
      tokenIdForBooster: token id for "BOOSTER PACK"
      feeForUltimate: collateral amount cost to mint 1 "ULTIMATE PACK" NFT
      feeForBooster: collateral amount cost to mint 1 "BOOSTER PACK" NFT
-     feeForCertain: collateral amount cost to mint 1 NFT of a certain rarity and variety
+     feeForSingle: collateral amount cost to mint 1 NFT of a certain rarity and variety
      */
     struct MintSetting {
         address paymentToken;
         uint256 feeForUltimate;
         uint256 feeForBooster;
-        uint256 feeForCertain;
+        uint256 feeForSingle;
     }
+
     mapping(address => MintSetting) public mintSettings;
     mapping(address => bool) public settingConfigured;
     MintSetting[] public listMintCollaterals;
+
     constructor(
         address _geniAddress,
         address _gnftAddress,
@@ -326,7 +332,7 @@ contract Edition001 is EditionAbstract {
             paymentToken: colToken,
             feeForUltimate: amount1,
             feeForBooster: amount2,
-            feeForCertain: amount3
+            feeForSingle: amount3
         });
         mintSettings[colToken] = setting;
         listMintCollaterals.push(setting);
@@ -404,7 +410,7 @@ contract Edition001 is EditionAbstract {
         // no need to catch it up
         _burn(msg.sender, ULTIMATE_TOKEN_ID, quantity);
         // mint token id 0 with 4 quantity
-        _mint(msg.sender, 0, 4, "0x00");
+        _mint(msg.sender, BOOSTER_TOKEN_ID, 4, "0x00");
         string memory ipfsFilename = string(abi.encodePacked(
             "booster-", BOOSTER_TOKEN_ID, ".json")
         );
@@ -422,11 +428,37 @@ contract Edition001 is EditionAbstract {
         // no need to catch it up
         _burn(msg.sender, ULTIMATE_TOKEN_ID, quantity);
         // mint token id 0 with 4 quantity
-        _mint(msg.sender, 0, 4, "0x00");
-        string memory ipfsFilename = string(abi.encodePacked(
-            "booster-", BOOSTER_TOKEN_ID, ".json")
-        );
-        _setURI(0, ipfsFilename);
+        uint256[] memory tokens = new uint256[](quantity * 16);
+        uint8[] memory rarities = new uint8[](quantity * 16);
+        uint8[] memory varieties = new uint8[](quantity * 16);
+        for (uint256 i = 0; i < quantity; i++) {
+            for (uint256 j = 0; j < 16; j++) {
+                uint256 rRand = _random(400999 + (i * quantity + j));
+                uint256 vRand = _random(400999 + (i * quantity + j + 1));
+                (uint256 tokenId, uint8 rarity, uint8 variety) = _genTokenId(rRand, vRand);
+                _mint(msg.sender, tokenId, 1, "0x00");
+                tokens[i * quantity + j] = tokenId;
+                rarities[i * quantity + j] = rarity;
+                varieties[i * quantity + j] = variety;
+                
+                string memory ipfsFilename;
+                if (rarity == 0 && variety == 0) {
+                    ipfsFilename = string(abi.encodePacked("Reserved.json"));
+                } else {
+                    ipfsFilename = string(
+                        abi.encodePacked(
+                            Strings.toString(rarity),
+                            "_",
+                            Strings.toString(variety),
+                            ".json"
+                        )
+                    );
+                }
+                _setURI(tokenId, ipfsFilename);
+                
+            }
+        }
+        emit MintNFTsForUnpackUltimate(msg.sender, quantity, tokens, rarities, varieties);
     }
 
     /**
@@ -445,5 +477,25 @@ contract Edition001 is EditionAbstract {
      */
     function userMint(address paymentToken, uint256 quantity) external canUserMint(paymentToken) {
         
+    }
+
+    /**
+     * @dev    Calculates a secure-ish random 256-bit number.
+     * @param  _salt  when multiple random numbers are necessary, this is used
+     *                to add some randomness.  This is important because within
+     *                a single transaction, the random number will be exactly
+     *                the same without this _salt.
+     */
+    function _random(uint256 _salt) internal view returns (uint256) {
+        return uint256(
+            keccak256(
+                abi.encodePacked(
+                    block.timestamp,
+                    block.difficulty,
+                    msg.sender,
+                    _salt
+                )
+            )
+        );
     }
 }
