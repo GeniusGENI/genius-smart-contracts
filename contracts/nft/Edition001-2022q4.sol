@@ -100,6 +100,7 @@ contract Edition001 is EditionAbstract {
     }
     mapping(address => MintSetting) public mintSettings;
     mapping(address => bool) public settingConfigured;
+    MintSetting[] public listMintCollaterals;
     constructor(
         address _geniAddress,
         address _gnftAddress,
@@ -312,7 +313,7 @@ contract Edition001 is EditionAbstract {
             revert ErrorInvalidCollateral();
         }
 
-        mintSettings[colToken] = MintSetting({
+        MintSetting memory setting = MintSetting({
             //NOTE colToken can be removed as long as it's used in mapping key
             paymentToken: colToken,
             tokenIdForUltimate: tokenId1,
@@ -321,6 +322,43 @@ contract Edition001 is EditionAbstract {
             feeForBooster: amount2,
             feeForCertain: amount3
         });
+        mintSettings[colToken] = setting;
+        listMintCollaterals.push(setting);
         settingConfigured[colToken] = true;
+    }
+
+    /**
+     * @dev remove mint setting for the payment token, called by only oaGrantor
+     * @param paymentToken token address to be removed
+     */
+    function removeUserMint(address paymentToken) external onlyOaGrantor {
+        
+    }
+
+    /**
+     * @dev mint "ULTIMATE PACK" NFT with quantity
+     * @param paymentToken token address for payout
+     * @param quantity amount of token
+     */
+    function userMintUltimate(address paymentToken, uint256 quantity) external allowMint(paymentToken) {
+        
+    }
+
+    /**
+     * @dev mint "BOOSTER PACK" NFT with quantity
+     * @param paymentToken token address for payout
+     * @param quantity amount of token
+     */
+    function userMintBooster(address paymentToken, uint256 quantity) external allowMint(paymentToken) {
+        
+    }
+
+    /**
+     * @dev mint the other NFT with quantity
+     * @param paymentToken token address for payout
+     * @param quantity amount of token
+     */
+    function userMint(address paymentToken, uint256 quantity) external allowMint(paymentToken) {
+        
     }
 }
