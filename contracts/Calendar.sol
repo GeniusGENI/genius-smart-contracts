@@ -224,20 +224,6 @@ contract Calendar is ReentrancyGuard {
             uint256 newInflation;
             uint256 reserveSupply = genius.reserveSupply();
             for (uint256 i = 0; i < iterCount; i++) {
-                if (localGeniusDay == 0) {
-                    // if this is the 0th day, the only thing we will do is
-                    // increase the share count if there are new miners.
-                    if (advSharesNext != 0) {
-                        advShares += advSharesNext;
-                        advSharesNext = 0;
-                    }
-                    if (basicSharesNext != 0) {
-                        basicShares += basicSharesNext;
-                        basicSharesNext = 0;
-                    }
-                    continue;
-                }
-
                 newInflation = reserveSupply * GENIUS_RATIO / PHI_PRECISION;
                 reserveSupply += newInflation;
                 localBurnedSupply += newInflation;
