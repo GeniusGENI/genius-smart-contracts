@@ -224,7 +224,6 @@ contract Calendar is ReentrancyGuard {
             uint256 newInflation;
             uint256 reserveSupply = genius.reserveSupply();
             for (uint256 i = 0; i < iterCount; i++) {
-                if (localGeniusDay == 0) continue;
                 newInflation = reserveSupply * GENIUS_RATIO / PHI_PRECISION;
                 reserveSupply += newInflation;
                 localBurnedSupply += newInflation;
