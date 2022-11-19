@@ -131,7 +131,6 @@ contract Edition001 is EditionAbstract {
             _baseUri
         )
     {
-        require(_gnftAddress != address(0), "u");
         if (_geniAddress == address(0) ||
             _gnftAddress == address(0) ||
             _stabilityAddress == address(0)) {
