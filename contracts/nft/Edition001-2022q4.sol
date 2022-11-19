@@ -28,11 +28,12 @@ contract Edition001 is EditionAbstract {
     error ErrorInvalidCollateral();
     error ErrorInsufficientDeposit();
     error ErrorUnknown();
+
     /**
      * Edition custom Events
      */
-    event MintBoosterTokens(address indexed to, uint256 tokenId, uint256 quantity);
-    event MintNFTsForUnpackUltimate(
+    event MintUltimatePacks(address indexed to, uint256 tokenId, uint256 quantity);
+    event UnpackUltimate(
         address indexed to, uint256 quantity, 
         uint256[] tokens, uint8[] rarities, uint8[] varieties
     );
@@ -90,9 +91,9 @@ contract Edition001 is EditionAbstract {
         // mythic foil (7)
         2
     ];
-
-    uint256 public constant ULTIMATE_TOKEN_ID = 8 * 2**9;
-    uint256 public constant BOOSTER_TOKEN_ID =  8 * 2**9 + 1;
+    // how many nfts does an ultimate yield
+    uint256 constant ULTIMATE_YIELD = 16;
+    uint256 constant BOOSTER_YIELD = 4;
 
     address public stabilityAddress;
 
@@ -347,7 +348,7 @@ contract Edition001 is EditionAbstract {
         canUserMint(paymentToken)
     {
         delete mintSettings[paymentToken];
-        delete mintSettings[paymentToken];
+        delete settingConfigured[paymentToken];
         // load storage variable to memory for txn gas optimization
         MintSetting[] memory list = listMintCollaterals;
         for (uint256 i = 0; i < list.length; i++) {
@@ -379,9 +380,8 @@ contract Edition001 is EditionAbstract {
                 revert ErrorUnknown();
             }
         } else if (paymentToken == geniAddress) {
-            address feeReceiver = geniContract.oaBeneficiary();
             // GENI ERC20 token payment
-            IERC20(paymentToken).safeTransferFrom(msg.sender, feeReceiver,
+            IERC20(paymentToken).safeTransferFrom(msg.sender, geniContract.oaBeneficiary(),
                 totalFee);
         } else {
             // other ERC20 token payment
@@ -393,9 +393,10 @@ contract Edition001 is EditionAbstract {
         // NOTE: start minting tokens
         _mint(msg.sender, ULTIMATE_TOKEN_ID, quantity, "0x00");
         string memory ipfsFilename = string(abi.encodePacked(
-            "ultimate-",ULTIMATE_TOKEN_ID,".json")
+            "ultimate.json")
         );
         _setURI(ULTIMATE_TOKEN_ID, ipfsFilename);
+        emit MintUltimatePacks(msg.sender, ULTIMATE_TOKEN_ID, quantity);
         
     }
 
@@ -409,31 +410,13 @@ contract Edition001 is EditionAbstract {
         // no need to catch it up
         _burn(msg.sender, ULTIMATE_TOKEN_ID, quantity);
         // mint token id 0 with 4 quantity
-        _mint(msg.sender, BOOSTER_TOKEN_ID, 4, "0x00");
-        string memory ipfsFilename = string(abi.encodePacked(
-            "booster-", BOOSTER_TOKEN_ID, ".json")
-        );
-        _setURI(0, ipfsFilename);
-        emit MintBoosterTokens(msg.sender, BOOSTER_TOKEN_ID, 4);
-    }
-
-    /**
-     * @dev  allows the user to unpack multiple ULTIMATE PACKS at once
-     * @param quantity the amount for unpacking
-     */
-    function unpackUltimateAll(uint256 quantity)
-        external {
-        //_burn will be reverted if he has sufficient quantity.
-        // no need to catch it up
-        _burn(msg.sender, ULTIMATE_TOKEN_ID, quantity);
-        // mint token id 0 with 4 quantity
         uint256[] memory tokens = new uint256[](quantity * 16);
         uint8[] memory rarities = new uint8[](quantity * 16);
         uint8[] memory varieties = new uint8[](quantity * 16);
         for (uint256 i = 0; i < quantity; i++) {
-            for (uint256 j = 0; j < 16; j++) {
-                uint256 rRand = _random(400999 + (i * quantity + j));
-                uint256 vRand = _random(400999 + (i * quantity + j + 1));
+            for (uint256 j = 0; j < ULTIMATE_YIELD; j++) {
+                uint256 rRand = _random(400999 + (i * quantity * ULTIMATE_YIELD + j));
+                uint256 vRand = _random(400999 + (i * quantity * ULTIMATE_YIELD + j + ULTIMATE_YIELD));
                 (uint256 tokenId, uint8 rarity, uint8 variety) = _genTokenId(rRand, vRand);
                 _mint(msg.sender, tokenId, 1, "0x00");
                 tokens[i * quantity + j] = tokenId;
@@ -457,7 +440,7 @@ contract Edition001 is EditionAbstract {
                 
             }
         }
-        emit MintNFTsForUnpackUltimate(msg.sender, quantity, tokens, rarities, varieties);
+        emit UnpackUltimate(msg.sender, quantity, tokens, rarities, varieties);
     }
 
     /**

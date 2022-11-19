@@ -9,7 +9,6 @@ import "@openzeppelin/contracts/utils/Strings.sol";
 import "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
 import "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 
-
 abstract contract EditionAbstract is EIP712, ERC1155Supply, ERC1155URIStorage {
     using Strings for uint256;
 
@@ -33,6 +32,15 @@ abstract contract EditionAbstract is EIP712, ERC1155Supply, ERC1155URIStorage {
         uint8 variety
     );
 
+    /**
+     * Common Edition Constants
+     */
+    uint256 public constant ULTIMATE_TOKEN_ID = 2**256 - 1;
+    uint256 public constant BOOSTER_TOKEN_ID = 2**256 - 2;
+
+    /**
+     * Common Edition Variables
+     */
     uint256 internal constant PHI_PRECISION = 10**27;
     uint256[] public tokenIds;
     string _name;
