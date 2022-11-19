@@ -479,7 +479,7 @@ contract Edition001 is EditionAbstract {
     }
 
     /**
-     * @dev  allows the user to unpack multiple ULTIMATE PACKS at once
+     * @dev  allows the user to unpack multiple BOOSTER PACKS at once
      * @param quantity the amount for unpacking
      */
     function unpackBooster(uint256 quantity)
@@ -512,6 +512,7 @@ contract Edition001 is EditionAbstract {
         }
         emit UnpackBooster(msg.sender, quantity, tokens, rarities, varieties);
     }
+
     /**
      * @dev mint the other NFT with quantity
      * @param paymentToken token address for payout
