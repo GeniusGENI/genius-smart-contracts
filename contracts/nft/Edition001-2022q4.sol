@@ -33,6 +33,7 @@ contract Edition001 is EditionAbstract {
      * Edition custom Events
      */
     event MintUltimatePacks(address indexed to, uint256 tokenId, uint256 quantity);
+    event MintBoosterPacks(address indexed to, uint256 tokenId, uint256 quantity);
     event UnpackUltimate(
         address indexed to, uint256 quantity, 
         uint256[] tokens, uint8[] rarities, uint8[] varieties
@@ -438,8 +439,38 @@ contract Edition001 is EditionAbstract {
      * @param paymentToken token address for payout
      * @param quantity amount of token
      */
-    function userMintBooster(address paymentToken, uint256 quantity) external canUserMint(paymentToken) {
-        
+    function userMintBooster(address paymentToken, uint256 quantity) external
+        canUserMint(paymentToken) payable {
+        MintSetting memory setting = mintSettings[paymentToken];
+        //NOTE: start payment procedure
+        uint256 totalFee = setting.feeForBooster * quantity;
+        if (paymentToken == address(0)) {
+            // native token payment
+            if (msg.value < totalFee) {
+                revert ErrorInsufficientDeposit();
+            }
+            (bool success, ) = payable(stabilityAddress).call{value: msg.value}("");
+            if (!success) {
+                revert ErrorUnknown();
+            }
+        } else if (paymentToken == geniAddress) {
+            // GENI ERC20 token payment
+            IERC20(paymentToken).safeTransferFrom(msg.sender, geniContract.oaBeneficiary(),
+                totalFee);
+        } else {
+            // other ERC20 token payment
+            IERC20(paymentToken).safeTransferFrom(msg.sender, stabilityAddress,
+                totalFee);
+        }
+        // end payment procedure
+
+        // NOTE: start minting tokens
+        _mint(msg.sender, BOOSTER_TOKEN_ID, quantity, "0x00");
+        string memory ipfsFilename = string(abi.encodePacked(
+            "booster.json")
+        );
+        _setURI(BOOSTER_TOKEN_ID, ipfsFilename);
+        emit MintBoosterPacks(msg.sender, BOOSTER_TOKEN_ID, quantity);
     }
 
     /**
