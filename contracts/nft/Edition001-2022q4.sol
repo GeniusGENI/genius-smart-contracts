@@ -28,6 +28,10 @@ contract Edition001 is EditionAbstract {
     error ErrorInvalidCollateral();
     error ErrorInsufficientDeposit();
     error ErrorUnknown();
+    /**
+     * Edition custom Events
+     */
+    event MintBoosterTokens(address indexed to, uint256 tokenId, uint256 quantity);
 
     /**
      * Rarity Constants
@@ -83,6 +87,9 @@ contract Edition001 is EditionAbstract {
         2
     ];
 
+    uint256 public constant ULTIMATE_TOKEN_ID = 8 * 2**9;
+    uint256 public constant BOOSTER_TOKEN_ID =  8 * 2**9 + 1;
+
     address public stabilityAddress;
 
     IGenius geniContract;
@@ -98,8 +105,6 @@ contract Edition001 is EditionAbstract {
      */
     struct MintSetting {
         address paymentToken;
-        uint256 tokenIdForUltimate;
-        uint256 tokenIdForBooster;
         uint256 feeForUltimate;
         uint256 feeForBooster;
         uint256 feeForCertain;
@@ -295,17 +300,13 @@ contract Edition001 is EditionAbstract {
      * @notice define user mint setting
      * @dev called only by oaGrantor
         @param colToken payment token
-        @param tokenId1 for the “ULTIMATE PACK” and it can be burned to “unpack” it.
         @param amount1 collateral amount cost to mint 1 “ULTIMATE PACK” NFT
-        @param tokenId2 collateral amount cost to mint 1 “BOOSTER PACK” NFT
         @param amount2 collateral amount cost to mint 1 NFT of a certain rarity and variety
         @param amount3 collateral amount cost to mint 1 NFT of a certain rarity and variety
      */
     function defineUserMints(
         address colToken,
-        uint256 tokenId1,
         uint256 amount1,
-        uint256 tokenId2,
         uint256 amount2,
         uint256 amount3
     ) external onlyOaGrantor {
@@ -323,8 +324,6 @@ contract Edition001 is EditionAbstract {
         MintSetting memory setting = MintSetting({
             //NOTE colToken can be removed as long as it's used in mapping key
             paymentToken: colToken,
-            tokenIdForUltimate: tokenId1,
-            tokenIdForBooster: tokenId2,
             feeForUltimate: amount1,
             feeForBooster: amount2,
             feeForCertain: amount3
@@ -387,28 +386,45 @@ contract Edition001 is EditionAbstract {
         // end payment procedure
 
         // NOTE: start minting tokens
-        _mint(msg.sender, setting.tokenIdForUltimate, quantity, "0x00");
+        _mint(msg.sender, ULTIMATE_TOKEN_ID, quantity, "0x00");
         string memory ipfsFilename = string(abi.encodePacked(
-            "ultimate-",setting.tokenIdForUltimate,".json")
+            "ultimate-",ULTIMATE_TOKEN_ID,".json")
         );
-        _setURI(setting.tokenIdForUltimate, ipfsFilename);
+        _setURI(ULTIMATE_TOKEN_ID, ipfsFilename);
         
     }
 
     /**
      * @dev  allows the user to unpack multiple ULTIMATE PACKS at once
-     * @param tokenId token id of ULTIMATE PACK NFT
      * @param quantity the amount for unpacking
      */
-    function unpackUltimate(uint256 tokenId, uint256 quantity)
+    function unpackUltimate(uint256 quantity)
         external {
         //_burn will be reverted if he has sufficient quantity.
         // no need to catch it up
-        _burn(msg.sender, tokenId, quantity);
+        _burn(msg.sender, ULTIMATE_TOKEN_ID, quantity);
         // mint token id 0 with 4 quantity
         _mint(msg.sender, 0, 4, "0x00");
         string memory ipfsFilename = string(abi.encodePacked(
-            "booster-0.json")
+            "booster-", BOOSTER_TOKEN_ID, ".json")
+        );
+        _setURI(0, ipfsFilename);
+        emit MintBoosterTokens(msg.sender, BOOSTER_TOKEN_ID, 4);
+    }
+
+    /**
+     * @dev  allows the user to unpack multiple ULTIMATE PACKS at once
+     * @param quantity the amount for unpacking
+     */
+    function unpackUltimateAll(uint256 quantity)
+        external {
+        //_burn will be reverted if he has sufficient quantity.
+        // no need to catch it up
+        _burn(msg.sender, ULTIMATE_TOKEN_ID, quantity);
+        // mint token id 0 with 4 quantity
+        _mint(msg.sender, 0, 4, "0x00");
+        string memory ipfsFilename = string(abi.encodePacked(
+            "booster-", BOOSTER_TOKEN_ID, ".json")
         );
         _setURI(0, ipfsFilename);
     }
