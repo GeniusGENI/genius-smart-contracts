@@ -211,19 +211,14 @@ contract Edition001 is EditionAbstract {
 
         // rule to generate ipfs file name from rarity and quantity;
         // NOTE: 1_1.json
-        string memory ipfsFilename;
-        if (rarity == 0 && variety == 0) {
-            ipfsFilename = string(abi.encodePacked("Reserved.json"));
-        } else {
-            ipfsFilename = string(
-                abi.encodePacked(
-                    Strings.toString(rarity),
-                    "_",
-                    Strings.toString(variety),
-                    ".json"
-                )
-            );
-        }
+        string memory ipfsFilename = string(
+            abi.encodePacked(
+                Strings.toString(rarity),
+                "_",
+                Strings.toString(variety),
+                ".json"
+            )
+        );
 
         _setURI(tokenId, ipfsFilename);
         // NOTE: The examples below show how uri will be generated for opeansea compatability.
@@ -410,9 +405,9 @@ contract Edition001 is EditionAbstract {
         // no need to catch it up
         _burn(msg.sender, ULTIMATE_TOKEN_ID, quantity);
         // mint token id 0 with 4 quantity
-        uint256[] memory tokens = new uint256[](quantity * 16);
-        uint8[] memory rarities = new uint8[](quantity * 16);
-        uint8[] memory varieties = new uint8[](quantity * 16);
+        uint256[] memory tokens = new uint256[](quantity * ULTIMATE_YIELD);
+        uint8[] memory rarities = new uint8[](quantity * ULTIMATE_YIELD);
+        uint8[] memory varieties = new uint8[](quantity * ULTIMATE_YIELD);
         for (uint256 i = 0; i < quantity; i++) {
             for (uint256 j = 0; j < ULTIMATE_YIELD; j++) {
                 uint256 rRand = _random(400999 + (i * quantity * ULTIMATE_YIELD + j));
@@ -423,19 +418,14 @@ contract Edition001 is EditionAbstract {
                 rarities[i * quantity + j] = rarity;
                 varieties[i * quantity + j] = variety;
                 
-                string memory ipfsFilename;
-                if (rarity == 0 && variety == 0) {
-                    ipfsFilename = string(abi.encodePacked("Reserved.json"));
-                } else {
-                    ipfsFilename = string(
-                        abi.encodePacked(
-                            Strings.toString(rarity),
-                            "_",
-                            Strings.toString(variety),
-                            ".json"
-                        )
-                    );
-                }
+                string memory ipfsFilename = string(
+                    abi.encodePacked(
+                        Strings.toString(rarity),
+                        "_",
+                        Strings.toString(variety),
+                        ".json"
+                    )
+                );
                 _setURI(tokenId, ipfsFilename);
                 
             }
