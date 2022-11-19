@@ -393,7 +393,7 @@ contract Edition001 is EditionAbstract {
         );
         _setURI(ULTIMATE_TOKEN_ID, ipfsFilename);
         emit MintUltimatePacks(msg.sender, ULTIMATE_TOKEN_ID, quantity);
-        
+
     }
 
     /**
