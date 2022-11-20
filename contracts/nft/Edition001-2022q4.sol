@@ -166,7 +166,7 @@ contract Edition001 is EditionAbstract {
     /**
      * @dev check mint settings permission
      */
-    modifier canUserMint(address colToken) {
+    modifier paymentTokenAcceptable(address colToken) {
         if (settingConfigured[colToken] == false ) {
             revert ErrorNonMintSetting();
         }
@@ -349,7 +349,7 @@ contract Edition001 is EditionAbstract {
      */
     function removeUserMint(address paymentToken) external
         onlyOaGrantor
-        canUserMint(paymentToken)
+        paymentTokenAcceptable(paymentToken)
     {
         delete mintSettings[paymentToken];
         delete settingConfigured[paymentToken];
@@ -370,7 +370,7 @@ contract Edition001 is EditionAbstract {
      * @param quantity amount of token
      */
     function userMintUltimate(address paymentToken, uint256 quantity) external
-        canUserMint(paymentToken) payable {
+        paymentTokenAcceptable(paymentToken) payable {
         MintSetting memory setting = mintSettings[paymentToken];
         //NOTE: start payment procedure
         uint256 totalFee = setting.feeForUltimate * quantity;
@@ -445,7 +445,7 @@ contract Edition001 is EditionAbstract {
      * @param quantity amount of token
      */
     function userMintBooster(address paymentToken, uint256 quantity) external
-        canUserMint(paymentToken) payable {
+        paymentTokenAcceptable(paymentToken) payable {
         MintSetting memory setting = mintSettings[paymentToken];
         //NOTE: start payment procedure
         uint256 totalFee = setting.feeForBooster * quantity;
@@ -519,7 +519,7 @@ contract Edition001 is EditionAbstract {
      * @param quantity amount of token
      */
     function userMint(address paymentToken, uint256 quantity) external
-        canUserMint(paymentToken) payable {
+        paymentTokenAcceptable(paymentToken) payable {
         MintSetting memory setting = mintSettings[paymentToken];
         //NOTE: start payment procedure
         uint256 totalFee = setting.feeForSingle * quantity;
