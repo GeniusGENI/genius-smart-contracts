@@ -35,8 +35,8 @@ abstract contract EditionAbstract is EIP712, ERC1155Supply, ERC1155URIStorage {
     /**
      * Common Edition Constants
      */
-    uint256 public constant ULTIMATE_TOKEN_ID = 2**256 - 1;
-    uint256 public constant BOOSTER_TOKEN_ID = 2**256 - 2;
+    uint256 public constant ULTIMATE_TOKEN_ID = 2**255 - 1;
+    uint256 public constant BOOSTER_TOKEN_ID = 2**255 - 2;
 
     /**
      * Common Edition Variables
