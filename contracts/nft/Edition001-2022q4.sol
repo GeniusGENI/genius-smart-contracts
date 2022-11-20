@@ -18,12 +18,29 @@ interface IStability {
 }
 
 contract Edition001 is EditionAbstract {
+    using SafeERC20 for IERC20;
+
     /**
      * Edition custom errors
      */
     error ErrorNonMintSetting();
-    error ErrorAlreadyMintConfigured();
     error ErrorInvalidCollateral();
+    error ErrorInsufficientDeposit();
+    error ErrorUnknown();
+
+    /**
+     * Edition custom Events
+     */
+    event MintUltimatePacks(address indexed to, uint256 tokenId, uint256 quantity);
+    event MintBoosterPacks(address indexed to, uint256 tokenId, uint256 quantity);
+    event UnpackUltimate(
+        address indexed to, uint256 quantity, 
+        uint256[] tokens, uint8[] rarities, uint8[] varieties
+    );
+    event UnpackBooster(
+        address indexed to, uint256 quantity, 
+        uint256[] tokens, uint8[] rarities, uint8[] varieties
+    );
 
     /**
      * Rarity Constants
@@ -78,6 +95,11 @@ contract Edition001 is EditionAbstract {
         // mythic foil (7)
         2
     ];
+    // how many nfts does an ultimate yield
+    uint256 constant ULTIMATE_YIELD = 16;
+    uint256 constant BOOSTER_YIELD = 4;
+
+    address public stabilityAddress;
 
     IGenius geniContract;
     IStability stabilityContract;
@@ -88,19 +110,17 @@ contract Edition001 is EditionAbstract {
      tokenIdForBooster: token id for "BOOSTER PACK"
      feeForUltimate: collateral amount cost to mint 1 "ULTIMATE PACK" NFT
      feeForBooster: collateral amount cost to mint 1 "BOOSTER PACK" NFT
-     feeForCertain: collateral amount cost to mint 1 NFT of a certain rarity and variety
      */
     struct MintSetting {
         address paymentToken;
-        uint256 tokenIdForUltimate;
-        uint256 tokenIdForBooster;
         uint256 feeForUltimate;
         uint256 feeForBooster;
-        uint256 feeForCertain;
     }
+
     mapping(address => MintSetting) public mintSettings;
     mapping(address => bool) public settingConfigured;
     MintSetting[] public listMintCollaterals;
+
     constructor(
         address _geniAddress,
         address _gnftAddress,
@@ -114,7 +134,6 @@ contract Edition001 is EditionAbstract {
             _baseUri
         )
     {
-        require(_gnftAddress != address(0), "u");
         if (_geniAddress == address(0) ||
             _gnftAddress == address(0) ||
             _stabilityAddress == address(0)) {
@@ -122,6 +141,7 @@ contract Edition001 is EditionAbstract {
         }
         gnftAddress = _gnftAddress;
         geniAddress = _geniAddress;
+        stabilityAddress = _stabilityAddress;
         geniContract = IGenius(_geniAddress);
         stabilityContract = IStability(_stabilityAddress);
     }
@@ -139,7 +159,7 @@ contract Edition001 is EditionAbstract {
     /**
      * @dev check mint settings permission
      */
-    modifier allowMint(address colToken) {
+    modifier paymentTokenAcceptable(address colToken) {
         if (settingConfigured[colToken] == false ) {
             revert ErrorNonMintSetting();
         }
@@ -193,19 +213,14 @@ contract Edition001 is EditionAbstract {
 
         // rule to generate ipfs file name from rarity and quantity;
         // NOTE: 1_1.json
-        string memory ipfsFilename;
-        if (rarity == 0 && variety == 0) {
-            ipfsFilename = string(abi.encodePacked("Reserved.json"));
-        } else {
-            ipfsFilename = string(
-                abi.encodePacked(
-                    Strings.toString(rarity),
-                    "_",
-                    Strings.toString(variety),
-                    ".json"
-                )
-            );
-        }
+        string memory ipfsFilename = string(
+            abi.encodePacked(
+                Strings.toString(rarity),
+                "_",
+                Strings.toString(variety),
+                ".json"
+            )
+        );
 
         _setURI(tokenId, ipfsFilename);
         // NOTE: The examples below show how uri will be generated for opeansea compatability.
@@ -288,23 +303,14 @@ contract Edition001 is EditionAbstract {
      * @notice define user mint setting
      * @dev called only by oaGrantor
         @param colToken payment token
-        @param tokenId1 for the “ULTIMATE PACK” and it can be burned to “unpack” it.
         @param amount1 collateral amount cost to mint 1 “ULTIMATE PACK” NFT
-        @param tokenId2 collateral amount cost to mint 1 “BOOSTER PACK” NFT
-        @param amount2 collateral amount cost to mint 1 NFT of a certain rarity and variety
-        @param amount3 collateral amount cost to mint 1 NFT of a certain rarity and variety
+        @param amount2 collateral amount cost to mint 1 "BOOSTER PACK" NFT
      */
     function defineUserMints(
         address colToken,
-        uint256 tokenId1,
         uint256 amount1,
-        uint256 tokenId2,
-        uint256 amount2,
-        uint256 amount3
+        uint256 amount2
     ) external onlyOaGrantor {
-        if (settingConfigured[colToken] == true) {
-            revert ErrorAlreadyMintConfigured();
-        }
         // checking existingCollaterals, activeCollaterals
         if (
             stabilityContract.existingCollaterals(colToken) == false ||
@@ -316,11 +322,8 @@ contract Edition001 is EditionAbstract {
         MintSetting memory setting = MintSetting({
             //NOTE colToken can be removed as long as it's used in mapping key
             paymentToken: colToken,
-            tokenIdForUltimate: tokenId1,
-            tokenIdForBooster: tokenId2,
             feeForUltimate: amount1,
-            feeForBooster: amount2,
-            feeForCertain: amount3
+            feeForBooster: amount2
         });
         mintSettings[colToken] = setting;
         listMintCollaterals.push(setting);
@@ -331,8 +334,21 @@ contract Edition001 is EditionAbstract {
      * @dev remove mint setting for the payment token, called by only oaGrantor
      * @param paymentToken token address to be removed
      */
-    function removeUserMint(address paymentToken) external onlyOaGrantor {
-        
+    function removeUserMint(address paymentToken) external
+        onlyOaGrantor
+        paymentTokenAcceptable(paymentToken)
+    {
+        delete mintSettings[paymentToken];
+        delete settingConfigured[paymentToken];
+        // load storage variable to memory for txn gas optimization
+        MintSetting[] memory list = listMintCollaterals;
+        for (uint256 i = 0; i < list.length; i++) {
+            if (list[i].paymentToken != paymentToken) continue;
+            // apply the gas opt algo for array
+            listMintCollaterals[i] = list[list.length - 1];
+            listMintCollaterals.pop();
+            break;
+        }
     }
 
     /**
@@ -340,8 +356,76 @@ contract Edition001 is EditionAbstract {
      * @param paymentToken token address for payout
      * @param quantity amount of token
      */
-    function userMintUltimate(address paymentToken, uint256 quantity) external allowMint(paymentToken) {
-        
+    function userMintUltimate(address paymentToken, uint256 quantity) external
+        paymentTokenAcceptable(paymentToken) payable {
+        MintSetting memory setting = mintSettings[paymentToken];
+        //NOTE: start payment procedure
+        uint256 totalFee = setting.feeForUltimate * quantity;
+        if (paymentToken == address(0)) {
+            // native token payment
+            if (msg.value < totalFee) {
+                revert ErrorInsufficientDeposit();
+            }
+            (bool success, ) = payable(stabilityAddress).call{value: msg.value}("");
+            if (!success) {
+                revert ErrorUnknown();
+            }
+        } else if (paymentToken == geniAddress) {
+            // GENI ERC20 token payment
+            IERC20(paymentToken).safeTransferFrom(msg.sender, geniContract.oaBeneficiary(),
+                totalFee);
+        } else {
+            // other ERC20 token payment
+            IERC20(paymentToken).safeTransferFrom(msg.sender, stabilityAddress,
+                totalFee);
+        }
+        // end payment procedure
+
+        // NOTE: start minting tokens
+        _mint(msg.sender, ULTIMATE_TOKEN_ID, quantity, "0x00");
+        string memory ipfsFilename = string(abi.encodePacked(
+            "ultimate.json")
+        );
+        _setURI(ULTIMATE_TOKEN_ID, ipfsFilename);
+        emit MintUltimatePacks(msg.sender, ULTIMATE_TOKEN_ID, quantity);
+
+    }
+
+    /**
+     * @dev  allows the user to unpack multiple ULTIMATE PACKS at once
+     * @param quantity the amount for unpacking
+     */
+    function unpackUltimate(uint256 quantity)
+        external {
+        //_burn will be reverted if he has sufficient quantity.
+        // no need to catch it up
+        _burn(msg.sender, ULTIMATE_TOKEN_ID, quantity);
+        // mint token id 0 with 4 quantity
+        uint256[] memory tokens = new uint256[](ULTIMATE_YIELD * quantity);
+        uint8[] memory rarities = new uint8[](ULTIMATE_YIELD * quantity);
+        uint8[] memory varieties = new uint8[](ULTIMATE_YIELD * quantity);
+        for (uint256 i = 0; i < quantity; i++) {
+            for (uint256 j = 0; j < ULTIMATE_YIELD; j++) {
+                uint256 rRand = _random(400999 + (i * quantity * ULTIMATE_YIELD + j));
+                uint256 vRand = _random(400999 + (i * quantity * ULTIMATE_YIELD + j + ULTIMATE_YIELD));
+                (uint256 tokenId, uint8 rarity, uint8 variety) = _genTokenId(rRand, vRand);
+                _mint(msg.sender, tokenId, 1, "0x00");
+                tokens[i * ULTIMATE_YIELD + j] = tokenId;
+                rarities[i * ULTIMATE_YIELD + j] = rarity;
+                varieties[i * ULTIMATE_YIELD + j] = variety;
+                
+                string memory ipfsFilename = string(
+                    abi.encodePacked(
+                        Strings.toString(rarity),
+                        "_",
+                        Strings.toString(variety),
+                        ".json"
+                    )
+                );
+                _setURI(tokenId, ipfsFilename);
+            }
+        }
+        emit UnpackUltimate(msg.sender, quantity, tokens, rarities, varieties);
     }
 
     /**
@@ -349,16 +433,94 @@ contract Edition001 is EditionAbstract {
      * @param paymentToken token address for payout
      * @param quantity amount of token
      */
-    function userMintBooster(address paymentToken, uint256 quantity) external allowMint(paymentToken) {
-        
+    function userMintBooster(address paymentToken, uint256 quantity) external
+        paymentTokenAcceptable(paymentToken) payable {
+        MintSetting memory setting = mintSettings[paymentToken];
+        //NOTE: start payment procedure
+        uint256 totalFee = setting.feeForBooster * quantity;
+        if (paymentToken == address(0)) {
+            // native token payment
+            if (msg.value < totalFee) {
+                revert ErrorInsufficientDeposit();
+            }
+            (bool success, ) = payable(stabilityAddress).call{value: msg.value}("");
+            if (!success) {
+                revert ErrorUnknown();
+            }
+        } else if (paymentToken == geniAddress) {
+            // GENI ERC20 token payment
+            IERC20(paymentToken).safeTransferFrom(msg.sender, geniContract.oaBeneficiary(),
+                totalFee);
+        } else {
+            // other ERC20 token payment
+            IERC20(paymentToken).safeTransferFrom(msg.sender, stabilityAddress,
+                totalFee);
+        }
+        // end payment procedure
+
+        // NOTE: start minting tokens
+        _mint(msg.sender, BOOSTER_TOKEN_ID, quantity, "0x00");
+        string memory ipfsFilename = string(abi.encodePacked(
+            "booster.json")
+        );
+        _setURI(BOOSTER_TOKEN_ID, ipfsFilename);
+        emit MintBoosterPacks(msg.sender, BOOSTER_TOKEN_ID, quantity);
     }
 
     /**
-     * @dev mint the other NFT with quantity
-     * @param paymentToken token address for payout
-     * @param quantity amount of token
+     * @dev  allows the user to unpack multiple BOOSTER PACKS at once
+     * @param quantity the amount for unpacking
      */
-    function userMint(address paymentToken, uint256 quantity) external allowMint(paymentToken) {
-        
+    function unpackBooster(uint256 quantity)
+        external {
+        //_burn will be reverted if he has sufficient quantity.
+        // no need to catch it up
+        _burn(msg.sender, BOOSTER_TOKEN_ID, quantity);
+        // mint token id 0 with 4 quantity
+        uint256[] memory tokens = new uint256[](BOOSTER_YIELD * quantity);
+        uint8[] memory rarities = new uint8[](BOOSTER_YIELD * quantity);
+        uint8[] memory varieties = new uint8[](BOOSTER_YIELD * quantity);
+        for (uint256 i = 0; i < quantity; i++) {
+            for (uint256 j = 0; j < BOOSTER_YIELD; j++) {
+                uint256 rRand = _random(5500999 + (i * quantity * BOOSTER_YIELD + j));
+                uint256 vRand = _random(5500999 + (i * quantity * BOOSTER_YIELD + j + BOOSTER_YIELD));
+                (uint256 tokenId, uint8 rarity, uint8 variety) = _genTokenId(rRand, vRand);
+                _mint(msg.sender, tokenId, 1, "0x00");
+                tokens[i * BOOSTER_YIELD + j] = tokenId;
+                rarities[i * BOOSTER_YIELD + j] = rarity;
+                varieties[i * BOOSTER_YIELD + j] = variety;
+                string memory ipfsFilename = string(
+                    abi.encodePacked(
+                        Strings.toString(rarity),
+                        "_",
+                        Strings.toString(variety),
+                        ".json"
+                    )
+                );
+                _setURI(tokenId, ipfsFilename);
+                
+            }
+        }
+        emit UnpackBooster(msg.sender, quantity, tokens, rarities, varieties);
+    }
+
+    /**
+     * @dev    Calculates a secure-ish random 256-bit number.
+     * @param  _salt  when multiple random numbers are necessary, this is used
+     *                to add some randomness.  This is important because within
+     *                a single transaction, the random number will be exactly
+     *                the same without this _salt.
+     */
+    function _random(uint256 _salt) internal view returns (uint256) {
+        return uint256(
+            keccak256(
+                abi.encodePacked(
+                    block.timestamp,
+                    block.difficulty,
+                    msg.sender,
+                    _salt
+                )
+            )
+        );
     }
 }
