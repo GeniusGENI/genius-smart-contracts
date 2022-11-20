@@ -410,27 +410,29 @@ contract Edition001 is EditionAbstract {
         // no need to catch it up
         _burn(msg.sender, ULTIMATE_TOKEN_ID, quantity);
         // mint token id 0 with 4 quantity
-        uint256[] memory tokens = new uint256[](ULTIMATE_YIELD);
-        uint8[] memory rarities = new uint8[](ULTIMATE_YIELD);
-        uint8[] memory varieties = new uint8[](ULTIMATE_YIELD);
-        for (uint256 j = 0; j < ULTIMATE_YIELD; j++) {
-            uint256 rRand = _random(400999 + (quantity * ULTIMATE_YIELD + j));
-            uint256 vRand = _random(400999 + (quantity * ULTIMATE_YIELD + j + ULTIMATE_YIELD));
-            (uint256 tokenId, uint8 rarity, uint8 variety) = _genTokenId(rRand, vRand);
-            _mint(msg.sender, tokenId, 1, "0x00");
-            tokens[j] = tokenId;
-            rarities[j] = rarity;
-            varieties[j] = variety;
-            
-            string memory ipfsFilename = string(
-                abi.encodePacked(
-                    Strings.toString(rarity),
-                    "_",
-                    Strings.toString(variety),
-                    ".json"
-                )
-            );
-            _setURI(tokenId, ipfsFilename);
+        uint256[] memory tokens = new uint256[](ULTIMATE_YIELD * quantity);
+        uint8[] memory rarities = new uint8[](ULTIMATE_YIELD * quantity);
+        uint8[] memory varieties = new uint8[](ULTIMATE_YIELD * quantity);
+        for (uint256 i = 0; i < quantity; i++) {
+            for (uint256 j = 0; j < ULTIMATE_YIELD; j++) {
+                uint256 rRand = _random(400999 + (i * quantity * ULTIMATE_YIELD + j));
+                uint256 vRand = _random(400999 + (i * quantity * ULTIMATE_YIELD + j + ULTIMATE_YIELD));
+                (uint256 tokenId, uint8 rarity, uint8 variety) = _genTokenId(rRand, vRand);
+                _mint(msg.sender, tokenId, 1, "0x00");
+                tokens[i * ULTIMATE_YIELD + j] = tokenId;
+                rarities[i * ULTIMATE_YIELD + j] = rarity;
+                varieties[i * ULTIMATE_YIELD + j] = variety;
+                
+                string memory ipfsFilename = string(
+                    abi.encodePacked(
+                        Strings.toString(rarity),
+                        "_",
+                        Strings.toString(variety),
+                        ".json"
+                    )
+                );
+                _setURI(tokenId, ipfsFilename);
+            }
         }
         emit UnpackUltimate(msg.sender, quantity, tokens, rarities, varieties);
     }
@@ -484,27 +486,29 @@ contract Edition001 is EditionAbstract {
         // no need to catch it up
         _burn(msg.sender, BOOSTER_TOKEN_ID, quantity);
         // mint token id 0 with 4 quantity
-        uint256[] memory tokens = new uint256[](BOOSTER_YIELD);
-        uint8[] memory rarities = new uint8[](BOOSTER_YIELD);
-        uint8[] memory varieties = new uint8[](BOOSTER_YIELD);
-        for (uint256 j = 0; j < BOOSTER_YIELD; j++) {
-            uint256 rRand = _random(500999 + (quantity * BOOSTER_YIELD + j));
-            uint256 vRand = _random(500999 + (quantity * BOOSTER_YIELD + j +BOOSTER_YIELD));
-            (uint256 tokenId, uint8 rarity, uint8 variety) = _genTokenId(rRand, vRand);
-            _mint(msg.sender, tokenId, 1, "0x00");
-            tokens[j] = tokenId;
-            rarities[j] = rarity;
-            varieties[j] = variety;
-            string memory ipfsFilename = string(
-                abi.encodePacked(
-                    Strings.toString(rarity),
-                    "_",
-                    Strings.toString(variety),
-                    ".json"
-                )
-            );
-            _setURI(tokenId, ipfsFilename);
-            
+        uint256[] memory tokens = new uint256[](BOOSTER_YIELD * quantity);
+        uint8[] memory rarities = new uint8[](BOOSTER_YIELD * quantity);
+        uint8[] memory varieties = new uint8[](BOOSTER_YIELD * quantity);
+        for (uint256 i = 0; i < quantity; i++) {
+            for (uint256 j = 0; j < BOOSTER_YIELD; j++) {
+                uint256 rRand = _random(500999 + (i * quantity * BOOSTER_YIELD + j));
+                uint256 vRand = _random(500999 + (i * quantity * BOOSTER_YIELD + j + BOOSTER_YIELD));
+                (uint256 tokenId, uint8 rarity, uint8 variety) = _genTokenId(rRand, vRand);
+                _mint(msg.sender, tokenId, 1, "0x00");
+                tokens[i * BOOSTER_YIELD + j] = tokenId;
+                rarities[i * BOOSTER_YIELD + j] = rarity;
+                varieties[i * BOOSTER_YIELD + j] = variety;
+                string memory ipfsFilename = string(
+                    abi.encodePacked(
+                        Strings.toString(rarity),
+                        "_",
+                        Strings.toString(variety),
+                        ".json"
+                    )
+                );
+                _setURI(tokenId, ipfsFilename);
+                
+            }
         }
         emit UnpackBooster(msg.sender, quantity, tokens, rarities, varieties);
     }
