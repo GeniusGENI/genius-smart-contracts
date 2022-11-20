@@ -41,10 +41,6 @@ contract Edition001 is EditionAbstract {
         address indexed to, uint256 quantity, 
         uint256[] tokens, uint8[] rarities, uint8[] varieties
     );
-    event UserMint(
-        address indexed to, uint256 quantity, 
-        uint256[] tokens, uint8[] rarities, uint8[] varieties
-    );
 
     /**
      * Rarity Constants
@@ -511,60 +507,6 @@ contract Edition001 is EditionAbstract {
             }
         }
         emit UnpackBooster(msg.sender, quantity, tokens, rarities, varieties);
-    }
-
-    /**
-     * @dev mint the other NFT with quantity
-     * @param paymentToken token address for payout
-     * @param quantity amount of token
-     */
-    function userMint(address paymentToken, uint256 quantity) external
-        paymentTokenAcceptable(paymentToken) payable {
-        MintSetting memory setting = mintSettings[paymentToken];
-        //NOTE: start payment procedure
-        uint256 totalFee = setting.feeForSingle * quantity;
-        if (paymentToken == address(0)) {
-            // native token payment
-            if (msg.value < totalFee) {
-                revert ErrorInsufficientDeposit();
-            }
-            (bool success, ) = payable(stabilityAddress).call{value: msg.value}("");
-            if (!success) {
-                revert ErrorUnknown();
-            }
-        } else if (paymentToken == geniAddress) {
-            // GENI ERC20 token payment
-            IERC20(paymentToken).safeTransferFrom(msg.sender, geniContract.oaBeneficiary(),
-                totalFee);
-        } else {
-            // other ERC20 token payment
-            IERC20(paymentToken).safeTransferFrom(msg.sender, stabilityAddress,
-                totalFee);
-        }
-        // end payment procedure
-        // start mint NFTs
-        uint256[] memory tokens = new uint256[](quantity);
-        uint8[] memory rarities = new uint8[](quantity);
-        uint8[] memory varieties = new uint8[](quantity);
-        for(uint256 i = 0; i < quantity; i++) {
-            uint256 rRand = _random(600999 + (quantity + i));
-            uint256 vRand = _random(600999 + (quantity + i + 1));
-            (uint256 tokenId, uint8 rarity, uint8 variety) = _genTokenId(rRand, vRand);
-            _mint(msg.sender, tokenId, 1, "0x00");
-            tokens[i] = tokenId;
-            rarities[i] = rarity;
-            varieties[i] = variety;
-            string memory ipfsFilename = string(
-                abi.encodePacked(
-                    Strings.toString(rarity),
-                    "_",
-                    Strings.toString(variety),
-                    ".json"
-                )
-            );
-            _setURI(tokenId, ipfsFilename);
-        }
-        emit UserMint(msg.sender, quantity, tokens, rarities, varieties);
     }
 
     /**
