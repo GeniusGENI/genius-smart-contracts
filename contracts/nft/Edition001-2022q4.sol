@@ -24,7 +24,6 @@ contract Edition001 is EditionAbstract {
      * Edition custom errors
      */
     error ErrorNonMintSetting();
-    error ErrorAlreadyMintConfigured();
     error ErrorInvalidCollateral();
     error ErrorInsufficientDeposit();
     error ErrorUnknown();
@@ -320,9 +319,6 @@ contract Edition001 is EditionAbstract {
         uint256 amount2,
         uint256 amount3
     ) external onlyOaGrantor {
-        if (settingConfigured[colToken] == true) {
-            revert ErrorAlreadyMintConfigured();
-        }
         // checking existingCollaterals, activeCollaterals
         if (
             stabilityContract.existingCollaterals(colToken) == false ||
