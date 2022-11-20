@@ -304,7 +304,7 @@ contract Edition001 is EditionAbstract {
      * @dev called only by oaGrantor
         @param colToken payment token
         @param amount1 collateral amount cost to mint 1 “ULTIMATE PACK” NFT
-        @param amount2 collateral amount cost to mint 1 NFT of a certain rarity and variety
+        @param amount2 collateral amount cost to mint 1 "BOOSTER PACK" NFT
      */
     function defineUserMints(
         address colToken,
