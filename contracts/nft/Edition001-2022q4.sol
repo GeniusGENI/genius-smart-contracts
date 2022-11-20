@@ -305,13 +305,11 @@ contract Edition001 is EditionAbstract {
         @param colToken payment token
         @param amount1 collateral amount cost to mint 1 “ULTIMATE PACK” NFT
         @param amount2 collateral amount cost to mint 1 NFT of a certain rarity and variety
-        @param amount3 collateral amount cost to mint 1 NFT of a certain rarity and variety
      */
     function defineUserMints(
         address colToken,
         uint256 amount1,
-        uint256 amount2,
-        uint256 amount3
+        uint256 amount2
     ) external onlyOaGrantor {
         // checking existingCollaterals, activeCollaterals
         if (
