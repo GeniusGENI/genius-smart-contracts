@@ -491,8 +491,8 @@ contract Edition001 is EditionAbstract {
         uint8[] memory varieties = new uint8[](BOOSTER_YIELD * quantity);
         for (uint256 i = 0; i < quantity; i++) {
             for (uint256 j = 0; j < BOOSTER_YIELD; j++) {
-                uint256 rRand = _random(500999 + (i * quantity * BOOSTER_YIELD + j));
-                uint256 vRand = _random(500999 + (i * quantity * BOOSTER_YIELD + j + BOOSTER_YIELD));
+                uint256 rRand = _random(5500999 + (i * quantity * BOOSTER_YIELD + j));
+                uint256 vRand = _random(5500999 + (i * quantity * BOOSTER_YIELD + j + BOOSTER_YIELD));
                 (uint256 tokenId, uint8 rarity, uint8 variety) = _genTokenId(rRand, vRand);
                 _mint(msg.sender, tokenId, 1, "0x00");
                 tokens[i * BOOSTER_YIELD + j] = tokenId;
