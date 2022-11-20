@@ -110,13 +110,11 @@ contract Edition001 is EditionAbstract {
      tokenIdForBooster: token id for "BOOSTER PACK"
      feeForUltimate: collateral amount cost to mint 1 "ULTIMATE PACK" NFT
      feeForBooster: collateral amount cost to mint 1 "BOOSTER PACK" NFT
-     feeForSingle: collateral amount cost to mint 1 NFT of a certain rarity and variety
      */
     struct MintSetting {
         address paymentToken;
         uint256 feeForUltimate;
         uint256 feeForBooster;
-        uint256 feeForSingle;
     }
 
     mapping(address => MintSetting) public mintSettings;
@@ -327,8 +325,7 @@ contract Edition001 is EditionAbstract {
             //NOTE colToken can be removed as long as it's used in mapping key
             paymentToken: colToken,
             feeForUltimate: amount1,
-            feeForBooster: amount2,
-            feeForSingle: amount3
+            feeForBooster: amount2
         });
         mintSettings[colToken] = setting;
         listMintCollaterals.push(setting);
