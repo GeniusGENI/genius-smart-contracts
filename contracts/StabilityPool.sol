@@ -679,11 +679,11 @@ contract StabilityPool is ReentrancyGuard {
             } else {
                 IERC20(colToken2).safeTransfer(beneficiary, colTransferAmount);
             }
-            emit DebtCleared(colToken2, colTransferAmount, remainsInPool,
+            emit DebtCleared(colToken2, colTransferAmount, remainsInPool / GENIUS_PRECISION,
                 beneficiary, settleRate, minerSettlementAmount2, minerPrincipal,
                 _settlementRate(colToken2));
         } else {
-            emit DebtCleared(colToken2, 0, colUnlocked,
+            emit DebtCleared(colToken2, 0, colUnlocked / GENIUS_PRECISION,
                 address(0), settleRate, minerSettlementAmount2, minerPrincipal,
                 _settlementRate(colToken2));
         }
