@@ -1,4 +1,7 @@
 const hre = require("hardhat");
+const {
+  deployEdition
+} = require("./contract-deploy");
 
 async function main() {
   const {legacyContractGoerli, oaGrantor, publicKeyTestnet, oaBeneficiary} = process.env;
@@ -56,6 +59,8 @@ async function main() {
   await Genius.setHexodusContract(Hexodus.address);
   await AuctionHouse.setStabilityContract(StabilityPool.address);
   await Genius.setGnftContract(Gnft.address);
+  Edition = await deployEdition(gnftPrivKey, Gnft, Genius, StabilityPool, "ipfs://CID/");
+
   await Genius.changeOaGrantor(oaGrantor);
 
   console.log("Genius deployed to:", Genius.address);
@@ -66,7 +71,7 @@ async function main() {
   console.log("Miners deployed to: ", Miners.address);
   console.log("Hexodus deployed to: ", Hexodus.address);
   console.log("Gnft deployed to: ", Gnft.address);
-
+  console.log("The First Edition deployed to: ", Edition.address);
 }
 
 // We recommend this pattern to be able to use async/await everywhere
