@@ -1,8 +1,5 @@
 const hre = require("hardhat");
 const fs = require("fs");
-const {
-  deployEdition
-} = require("./contract-deploy");
 
 // replace account claims with hh accounts
 const claimsJson = fs.readFileSync("./data/genius-account-claims.json", "utf-8");
@@ -51,11 +48,6 @@ async function main() {
   let Hexodus = await hre.ethers.getContractFactory("Hexodus");
   Hexodus = await Hexodus.deploy(Genius.address, Miners.address, Calendar.address);
 
-  let Gnft = await hre.ethers.getContractFactory("Gnft");
-  Gnft = await Gnft.deploy(Genius.address, AuctionHouse.address,
-    Calendar.address, Miners.address, StabilityPool.address, Penalty.address);
-
-
   await Genius.setStabilityPoolAddress(StabilityPool.address);
   await Genius.setAuctionContract(AuctionHouse.address);
   await Genius.setCalendarContract(Calendar.address);
@@ -63,8 +55,6 @@ async function main() {
   await Genius.setMinersContract(Miners.address);
   await Genius.setHexodusContract(Hexodus.address);
   await AuctionHouse.setStabilityContract(StabilityPool.address);
-  await Genius.setGnftContract(Gnft.address);
-  Edition = await deployEdition(null, Gnft, Genius, StabilityPool, "ipfs://CID/");
 
   let Dai = await hre.ethers.getContractFactory("Dai");
   Dai = await Dai.deploy();
@@ -90,8 +80,6 @@ async function main() {
   console.log("Penalty Counter deployed to: ", Penalty.address);
   console.log("Miners deployed to: ", Miners.address);
   console.log("Hexodus deployed to: ", Hexodus.address);
-  console.log("Gnft deployed to: ", Gnft.address);
-  console.log("The First Edition deployed to: ", Edition.address);
   console.log("Dai deployed to: ", Dai.address);
   console.log("Weth deployed to: ", Weth.address);
 }

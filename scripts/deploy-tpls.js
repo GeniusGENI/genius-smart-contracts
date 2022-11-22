@@ -1,7 +1,4 @@
 const hre = require("hardhat");
-const {
-  deployEdition
-} = require("./contract-deploy");
 
 async function main() {
   const {legacyContractTPls, oaGrantor, publicKeyTestnet, oaBeneficiary} = process.env;
@@ -44,13 +41,6 @@ async function main() {
   });
   Hexodus = await Hexodus.deploy(Genius.address, Miners.address, Calendar.address);
 
-  let Gnft = await hre.ethers.getContractFactory("Gnft", {
-    signer: gnftPrivKey,
-  });
-  Gnft = await Gnft.deploy(Genius.address, AuctionHouse.address,
-    Calendar.address, Miners.address, StabilityPool.address, Penalty.address);
-  await Gnft.deployed();
-
   await Genius.setStabilityPoolAddress(StabilityPool.address);
   await Genius.setAuctionContract(AuctionHouse.address);
   await Genius.setCalendarContract(Calendar.address);
@@ -58,9 +48,6 @@ async function main() {
   await Genius.setMinersContract(Miners.address);
   await Genius.setHexodusContract(Hexodus.address);
   await AuctionHouse.setStabilityContract(StabilityPool.address);
-  await Genius.setGnftContract(Gnft.address);
-  Edition = await deployEdition(gnftPrivKey, Gnft, Genius, StabilityPool, "ipfs://CID/");
-
   await Genius.changeOaGrantor(oaGrantor);
 
   console.log("Genius deployed to:", Genius.address);
@@ -70,8 +57,6 @@ async function main() {
   console.log("Penalty Counter deployed to: ", Penalty.address);
   console.log("Miners deployed to: ", Miners.address);
   console.log("Hexodus deployed to: ", Hexodus.address);
-  console.log("Gnft deployed to: ", Gnft.address);
-  console.log("The First Edition deployed to: ", Edition.address);
 }
 
 // We recommend this pattern to be able to use async/await everywhere
