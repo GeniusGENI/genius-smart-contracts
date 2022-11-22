@@ -647,7 +647,8 @@ contract StabilityPool is ReentrancyGuard {
         // NOTE if settlementRate is 0, following variables such as colUnlocked and remainsInPool will be 0
         // So here is a chance to save gas fee by checking the settlementRate.
         // If the probability for settlement fee to be zero is very rare, we don't need to take care of the gas fee
-        
+        // REVIEW: minerSettlementAmount is GENI, settleRate is ERC20 Precision.
+        // Therefore its current unit is "GENI-ERC20"
         uint256 colUnlocked = minerSettlementAmount * settleRate;
 
         // Clearance Fee Days = Current Genius Day - miner.startDay
