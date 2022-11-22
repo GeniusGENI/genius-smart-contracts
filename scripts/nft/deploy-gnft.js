@@ -9,7 +9,7 @@ async function main() {
   const StabilityPool = await getContract(eContractid.StabilityPool);
   const Penalty = await getContract(eContractid.Penalty);
 
-  await deployContract(
+  const Gnft = await deployContract(
     eContractid.Gnft,
     [
       Genius.address,
@@ -20,6 +20,7 @@ async function main() {
       Penalty.address
     ]
   );
+  await Genius.setGnftContract(Gnft.address);
 }
 
 // We recommend this pattern to be able to use async/await everywhere
