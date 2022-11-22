@@ -1,5 +1,6 @@
 const { getFirstSigner, saveContract, deployContract, getContract} = require('../helpers/contracts-helpers');
 const {eContractid} = require('../helpers/type');
+const hre = require("hardhat");
 
 async function main() {
   const Genius = await getContract(eContractid.Genius);
@@ -20,7 +21,11 @@ async function main() {
       Penalty.address
     ]
   );
-  await Genius.setGnftContract(Gnft.address);
+  //const wallet = hre.ethers.Wallet(privateKey);
+  console.log(await Genius.oaGrantor())
+  const signer = await hre.ethers.getSigner(await Genius.oaGrantor());
+  console.log(signer.address);
+  await Genius.connect(signer).setGnftContract(Gnft.address);
 }
 
 // We recommend this pattern to be able to use async/await everywhere
