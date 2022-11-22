@@ -1,36 +1,37 @@
 const {BigNumber} = require('bignumber.js');
-import low from 'lowdb';
-import FileSync from 'lowdb/adapters/FileSync';
-import hre, { ethers } from 'hardhat';
+const low = require('lowdb');
+const FileSync = require('lowdb/adapters/FileSync');
+const hre = require('hardhat');
+const { ethers } = require('hardhat');
 
-export const getDb = () => low(new FileSync('./deployed-contracts.json'));
-export const sleep = (milliseconds) => {
+const getDb = () => low(new FileSync('./data/contracts-genius.json'));
+const sleep = (milliseconds) => {
   return new Promise((resolve) => setTimeout(resolve, milliseconds));
 };
 
-export const timeLatest = async () => {
+const timeLatest = async () => {
   const block = await hre.ethers.provider.getBlock('latest');
   return block.timestamp;
 };
 
-export const advanceBlock = async (timestamp) =>
+const advanceBlock = async (timestamp) =>
   await hre.ethers.provider.send('evm_mine', [timestamp]);
 
-export const addDays = async (days) => {
+const addDays = async (days) => {
   await hre.ethers.provider.send('evm_increaseTime', [days * 24 * 60 * 60]);
   await hre.ethers.provider.send('evm_mine', []);
 };
 
-export const increaseTime = async (secondsToIncrease) => {
+const increaseTime = async (secondsToIncrease) => {
   await hre.ethers.provider.send('evm_increaseTime', [secondsToIncrease]);
   await hre.ethers.provider.send('evm_mine', []);
 };
 
-export const tenExponent = (digits) => {
+const tenExponent = (digits) => {
   return (new BigNumber(10)).pow(digits);
 };
 
-export const posE = (number, digits = 18, decimals = -1) => {
+const posE = (number, digits = 18, decimals = -1) => {
   number = number || "0";
   const bn = new BigNumber(number);
   const exp = tenExponent(digits);
@@ -42,7 +43,7 @@ export const posE = (number, digits = 18, decimals = -1) => {
   return outcome;
 };
 
-export const negE = (number, digits = 18, decimals = -1) => {
+const negE = (number, digits = 18, decimals = -1) => {
   number = number || "0";
   const bn = new BigNumber(number);
   const exp = tenExponent(digits);
@@ -54,7 +55,7 @@ export const negE = (number, digits = 18, decimals = -1) => {
 };
 
 // Workaround for time travel tests bug: https://github.com/Tonyhaenn/hh-time-travel/blob/0161d993065a0b7585ec5a043af2eb4b654498b8/test/test.js#L12
-export const advanceTimeAndBlock = async function (forwardTime) {
+const advanceTimeAndBlock = async function (forwardTime) {
   const currentBlockNumber = await hre.ethers.provider.getBlockNumber();
   const currentBlock = await hre.ethers.provider.getBlock(currentBlockNumber);
 
@@ -73,4 +74,12 @@ export const advanceTimeAndBlock = async function (forwardTime) {
   await hre.ethers.provider.send('evm_mine', []);
 };
 
-export const waitForTx = async (tx, confirms = 1) => await tx.wait(confirms);
+const waitForTx = async (tx, confirms = 1) => await tx.wait(confirms);
+
+module.exports = {
+  getDb,
+  posE,
+  negE,
+  addDays,
+  waitForTx,
+}

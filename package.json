@@ -36,7 +36,7 @@
     "dotenv": "^16.0.2",
     "hardhat-prettier": "^0.0.1",
     "keccak256": "^1.0.6",
-    "lowdb": "^5.0.5",
+    "lowdb": "^1.0.0",
     "merkletreejs": "^0.2.32"
   }
 }

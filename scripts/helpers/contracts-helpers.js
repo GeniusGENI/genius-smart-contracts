@@ -1,14 +1,14 @@
 const hre = require("hardhat");
 const { getDb, waitForTx } = require("./misc-utils");
 
-export const getFirstSigner = async () => (await getEthersSigners())[0];
+const getFirstSigner = async () => (await getEthersSigners())[0];
 
-export const getEthersSigners = async () => {
+const getEthersSigners = async () => {
   const ethersSigners = await Promise.all(await hre.ethers.getSigners());
   return ethersSigners;
 };
 
-export const registerContractInJsonDb = async (contractId, contractInstance) => {
+const registerContractInJsonDb = async (contractId, contractInstance) => {
   const currentNetwork = hre.network.name;
   const FORK = process.env.FORK;
   //if (FORK || (currentNetwork !== 'hardhat' && !currentNetwork.includes('coverage'))) {
@@ -33,14 +33,14 @@ export const registerContractInJsonDb = async (contractId, contractInstance) => 
     .write();
 };
 
-export const insertContractAddressInDb = async (id, address) =>
+const insertContractAddressInDb = async (id, address) =>
   await getDb()
     .set(`${hre.network.name}.${id}`, {
       address,
     })
     .write();
 
-export const saveContract = async (
+const saveContract = async (
   instance,
   id,
   confirms = 1
@@ -53,7 +53,7 @@ export const saveContract = async (
   return instance;
 };
 
-export const deployContract = async (contractName, args) => {
+const deployContract = async (contractName, args) => {
   const contract = (await (await hre.ethers.getContractFactory(contractName))
     .connect(await getFirstSigner())
     .deploy(...args));
@@ -62,10 +62,14 @@ export const deployContract = async (contractName, args) => {
   return contract;
 };
 
-export const getContract = async (contractName, address) => 
-    (await hre.ethers.getContractAt(contractName, address));
+const getContract = async (contractName, address = null) => {
+  if (address != null)
+    return await hre.ethers.getContractAt(contractName, address);
+    const addr = (await getDb().get(`${hre.network.name}.${contractName}`).value()).address;
+    return await hre.ethers.getContractAt(contractName, addr);
+}
 
-export const verifyContract = async (
+const verifyContract = async (
   instance,
   args
 ) => {
@@ -86,7 +90,12 @@ export const verifyContract = async (
   return instance;
 };
 
-export default {
+module.exports = {
   getFirstSigner,
   registerContractInJsonDb,
+  getContract,
+  verifyContract,
+  insertContractAddressInDb,
+  saveContract,
+  deployContract,
 }

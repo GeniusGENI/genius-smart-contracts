@@ -1,74 +1,78 @@
 {
-    "localhost": {
-      "LegacyGenius": "0xa85233C63b9Ee964Add6F2cffe00Fd84eb32338f",
-      "Genius": "0x322813Fd9A801c5507c9de605d63CEA4f2CE6c44",
-      "StabilityPool": "0x4A679253410272dd5232B3Ff7cF5dbB88f295319",
-      "GeniusAuctionHouse": "0x7a2088a1bFc9d81c55368AE168C2C02570cB814F",
-      "Calendar": "0x09635F643e140090A9A8Dcd712eD6285858ceBef",
-      "PenaltyCounter": "0xc5a5C42992dECbae36851359345FE25997F5C42d",
-      "Miners": "0x67d269191c92Caf3cD7723F116c85e6E9bf55933",
-      "Hexodus": "0xE6E340D132b5f46d1e472DebcD681B2aBc16e57E",
-      "Gnft": "0xc3e53F4d16Ae77Db1c982e75a937B9f60FE63690",
+  "localhost": {
+    "LegacyGenius": {
+      "address": "0xa85233C63b9Ee964Add6F2cffe00Fd84eb32338f",
       "deployer": ""
     },
-    "tbsc": {
-      "LegacyGenius": "0xa85233C63b9Ee964Add6F2cffe00Fd84eb32338f",
-      "Genius": "0x322813Fd9A801c5507c9de605d63CEA4f2CE6c44",
-      "StabilityPool": "0x4A679253410272dd5232B3Ff7cF5dbB88f295319",
-      "GeniusAuctionHouse": "0x7a2088a1bFc9d81c55368AE168C2C02570cB814F",
-      "Calendar": "0x09635F643e140090A9A8Dcd712eD6285858ceBef",
-      "PenaltyCounter": "0xc5a5C42992dECbae36851359345FE25997F5C42d",
-      "Miners": "0x67d269191c92Caf3cD7723F116c85e6E9bf55933",
-      "Hexodus": "0xE6E340D132b5f46d1e472DebcD681B2aBc16e57E",
-      "Gnft": "0xc3e53F4d16Ae77Db1c982e75a937B9f60FE63690",
+    "Genius": {
+      "address": "0x322813Fd9A801c5507c9de605d63CEA4f2CE6c44",
       "deployer": ""
     },
-    "fuji": {
-      "LegacyGenius": "0xa85233C63b9Ee964Add6F2cffe00Fd84eb32338f",
-      "Genius": "0x322813Fd9A801c5507c9de605d63CEA4f2CE6c44",
-      "StabilityPool": "0x4A679253410272dd5232B3Ff7cF5dbB88f295319",
-      "GeniusAuctionHouse": "0x7a2088a1bFc9d81c55368AE168C2C02570cB814F",
-      "Calendar": "0x09635F643e140090A9A8Dcd712eD6285858ceBef",
-      "PenaltyCounter": "0xc5a5C42992dECbae36851359345FE25997F5C42d",
-      "Miners": "0x67d269191c92Caf3cD7723F116c85e6E9bf55933",
-      "Hexodus": "0xE6E340D132b5f46d1e472DebcD681B2aBc16e57E",
-      "Gnft": "0xc3e53F4d16Ae77Db1c982e75a937B9f60FE63690",
+    "StabilityPool": {
+      "address": "0x4A679253410272dd5232B3Ff7cF5dbB88f295319",
       "deployer": ""
     },
-    "goerli": {
-      "LegacyGenius": "0xa85233C63b9Ee964Add6F2cffe00Fd84eb32338f",
-      "Genius": "0x322813Fd9A801c5507c9de605d63CEA4f2CE6c44",
-      "StabilityPool": "0x4A679253410272dd5232B3Ff7cF5dbB88f295319",
-      "GeniusAuctionHouse": "0x7a2088a1bFc9d81c55368AE168C2C02570cB814F",
-      "Calendar": "0x09635F643e140090A9A8Dcd712eD6285858ceBef",
-      "PenaltyCounter": "0xc5a5C42992dECbae36851359345FE25997F5C42d",
-      "Miners": "0x67d269191c92Caf3cD7723F116c85e6E9bf55933",
-      "Hexodus": "0xE6E340D132b5f46d1e472DebcD681B2aBc16e57E",
-      "Gnft": "0xc3e53F4d16Ae77Db1c982e75a937B9f60FE63690",
+    "GeniusAuctionHouse": {
+      "address": "0x7a2088a1bFc9d81c55368AE168C2C02570cB814F",
       "deployer": ""
     },
-    "mumbai": {
-      "LegacyGenius": "0xa85233C63b9Ee964Add6F2cffe00Fd84eb32338f",
-      "Genius": "0x322813Fd9A801c5507c9de605d63CEA4f2CE6c44",
-      "StabilityPool": "0x4A679253410272dd5232B3Ff7cF5dbB88f295319",
-      "GeniusAuctionHouse": "0x7a2088a1bFc9d81c55368AE168C2C02570cB814F",
-      "Calendar": "0x09635F643e140090A9A8Dcd712eD6285858ceBef",
-      "PenaltyCounter": "0xc5a5C42992dECbae36851359345FE25997F5C42d",
-      "Miners": "0x67d269191c92Caf3cD7723F116c85e6E9bf55933",
-      "Hexodus": "0xE6E340D132b5f46d1e472DebcD681B2aBc16e57E",
-      "Gnft": "0xc3e53F4d16Ae77Db1c982e75a937B9f60FE63690",
+    "Calendar": {
+      "address": "0x09635F643e140090A9A8Dcd712eD6285858ceBef",
       "deployer": ""
     },
-    "tpls": {
-      "LegacyGenius": "0xa85233C63b9Ee964Add6F2cffe00Fd84eb32338f",
-      "Genius": "0x322813Fd9A801c5507c9de605d63CEA4f2CE6c44",
-      "StabilityPool": "0x4A679253410272dd5232B3Ff7cF5dbB88f295319",
-      "GeniusAuctionHouse": "0x7a2088a1bFc9d81c55368AE168C2C02570cB814F",
-      "Calendar": "0x09635F643e140090A9A8Dcd712eD6285858ceBef",
-      "PenaltyCounter": "0xc5a5C42992dECbae36851359345FE25997F5C42d",
-      "Miners": "0x67d269191c92Caf3cD7723F116c85e6E9bf55933",
-      "Hexodus": "0xE6E340D132b5f46d1e472DebcD681B2aBc16e57E",
-      "Gnft": "0xc3e53F4d16Ae77Db1c982e75a937B9f60FE63690",
+    "PenaltyCounter": {
+      "address": "0xc5a5C42992dECbae36851359345FE25997F5C42d",
+      "deployer": ""
+    },
+    "Miners": {
+      "address": "0x67d269191c92Caf3cD7723F116c85e6E9bf55933",
+      "deployer": ""
+    },
+    "Hexodus": {
+      "address": "0xE6E340D132b5f46d1e472DebcD681B2aBc16e57E",
+      "deployer": ""
+    },
+    "Gnft": {
+      "address": "0x36C02dA8a0983159322a80FFE9F24b1acfF8B570",
+      "deployer": "0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266"
+    }
+  },
+  "tbsc": {
+    "LegacyGenius": {
+      "address": "0xa85233C63b9Ee964Add6F2cffe00Fd84eb32338f",
+      "deployer": ""
+    },
+    "Genius": {
+      "address": "0x322813Fd9A801c5507c9de605d63CEA4f2CE6c44",
+      "deployer": ""
+    },
+    "StabilityPool": {
+      "address": "0x4A679253410272dd5232B3Ff7cF5dbB88f295319",
+      "deployer": ""
+    },
+    "GeniusAuctionHouse": {
+      "address": "0x7a2088a1bFc9d81c55368AE168C2C02570cB814F",
+      "deployer": ""
+    },
+    "Calendar": {
+      "address": "0x09635F643e140090A9A8Dcd712eD6285858ceBef",
+      "deployer": ""
+    },
+    "PenaltyCounter": {
+      "address": "0xc5a5C42992dECbae36851359345FE25997F5C42d",
+      "deployer": ""
+    },
+    "Miners": {
+      "address": "0x67d269191c92Caf3cD7723F116c85e6E9bf55933",
+      "deployer": ""
+    },
+    "Hexodus": {
+      "address": "0xE6E340D132b5f46d1e472DebcD681B2aBc16e57E",
+      "deployer": ""
+    },
+    "Gnft": {
+      "address": "0xc3e53F4d16Ae77Db1c982e75a937B9f60FE63690",
       "deployer": ""
     }
   }
+}

@@ -1,18 +1,17 @@
-export const eContractid = Object.freeze({
-    LGenius: Symbol("LegacyGenius"),
-    Genius: Symbol("Genius"),
-    StabilityPool: Symbol("StabilityPool"),
-    AuctionHouse: Symbol("GeniusAuctionHouse"),
-    Calendar: Symbol("Calendar"),
-    Penalty: Symbol("PenaltyCounter"),
-    Miners: Symbol("Miners"),
-    Hexodus: Symbol("Hexodus"),
-    Gnft: Symbol("Gnft"),
-    Dai: Symbol("Dai"),
-    Weth: Symbol("WrappedEther"),
+const eContractid = Object.freeze({
+    LGenius: "LegacyGenius",
+    Genius: "Genius",
+    StabilityPool: "StabilityPool",
+    AuctionHouse: "GeniusAuctionHouse",
+    Calendar: "Calendar",
+    Penalty: "PenaltyCounter",
+    Miners: "Miners",
+    Hexodus: "Hexodus",
+    Gnft: "Gnft",
+    Dai: "Dai",
+    Weth: "WrappedEther",
 });
 
-export const eDbId = Object.freeze({
-    GeniusDb: Symbol("./data/contracts-genius.json"),
-    EditionDb: Symbol("./data/contracts-edition.json"),
-})
+module.exports = {
+    eContractid
+}
