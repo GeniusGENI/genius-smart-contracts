@@ -1,5 +1,5 @@
-const { getFirstSigner, saveContract, deployContract, getContract} = require('./helpers/contracts-helpers');
-const {eContractid} = require('./helpers/type');
+const { getFirstSigner, saveContract, deployContract, getContract} = require('../helpers/contracts-helpers');
+const {eContractid} = require('../helpers/type');
 
 async function main() {
   const Genius = await getContract(eContractid.Genius);

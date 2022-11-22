@@ -14,7 +14,21 @@
     "deploy-testnet-pulsechain": "yarn hardhat run scripts/deploy-tpls.js --network tpls",
     "deploy-testnet-goerli": "yarn hardhat run scripts/deploy-goerli.js --network goerli",
     "deploy-testnet-mumbai": "yarn hardhat run scripts/deploy-mumbai.js --network mumbai",
-    "deploy-testnet-fuji": "yarn hardhat run scripts/deploy-fuji.js --network fuji"
+    "deploy-testnet-fuji": "yarn hardhat run scripts/deploy-fuji.js --network fuji",
+
+    "deploy-gnft-localhost": "npx hardhat run ./scripts/nft/deploy-gnft.js --network localhost",
+    "deploy-gnft-tbsc": "npx hardhat run ./scripts/nft/deploy-gnft.js --network tbsc",
+    "deploy-gnft-goerli": "npx hardhat run ./scripts/nft/deploy-gnft.js --network goerli",
+    "deploy-gnft-mumbai": "npx hardhat run ./scripts/nft/deploy-gnft.js --network mumbai",
+    "deploy-gnft-tpls": "npx hardhat run ./scripts/nft/deploy-gnft.js --network tpls",
+    "deploy-gnft-fuji": "npx hardhat run ./scripts/nft/deploy-gnft.js --network fuji",
+
+    "deploy-edition-localhost": "npx hardhat run ./scripts/nft/deploy-edition.js --network localhost",
+    "deploy-edition-tbsc": "npx hardhat run ./scripts/nft/deploy-edition.js --network tbsc",
+    "deploy-edition-goerli": "npx hardhat run ./scripts/nft/deploy-edition.js --network goerli",
+    "deploy-edition-mumbai": "npx hardhat run ./scripts/nft/deploy-edition.js --network mumbai",
+    "deploy-edition-tpls": "npx hardhat run ./scripts/nft/deploy-edition.js --network tpls",
+    "deploy-edition-fuji": "npx hardhat run ./scripts/nft/deploy-edition.js --network fuji"
   },
   "keywords": [],
   "author": "",
