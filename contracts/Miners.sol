@@ -711,8 +711,7 @@ contract Miners is ReentrancyGuard {
     }
 
     /**
-     * @dev    Public facing, burns supply specified by sender, or ends a miner
-     *         if tokenAmount is set as 0.
+     * @dev    Public facing, burns supply specified by sender.
      * @param  tokenAmount
      * @param  settleCollateral  the token in the stability pool to settle debt.
      */
