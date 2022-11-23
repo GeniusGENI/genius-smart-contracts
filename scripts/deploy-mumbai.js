@@ -36,20 +36,12 @@ async function main() {
   Miners = await Miners.deploy(Genius.address, Penalty.address,
     Calendar.address, StabilityPool.address, AuctionHouse.address, legacyContractMumbai);
 
-  let Gnft = await hre.ethers.getContractFactory("Gnft", {
-    signer: gnftPrivKey,
-  });
-  Gnft = await Gnft.deploy(publicKeyTestnet, Genius.address, AuctionHouse.address,
-    Calendar.address, Miners.address, StabilityPool.address, Penalty.address);
-  await Gnft.deployed();
-
   await Genius.setStabilityPoolAddress(StabilityPool.address);
   await Genius.setAuctionContract(AuctionHouse.address);
   await Genius.setCalendarContract(Calendar.address);
   await Genius.setPenaltyContract(Penalty.address);
   await Genius.setMinersContract(Miners.address);
   await AuctionHouse.setStabilityContract(StabilityPool.address);
-  await Genius.setGnftContract(Gnft.address);
   await Genius.changeOaGrantor(oaGrantor);
 
   console.log("Genius deployed to:", Genius.address);
@@ -58,7 +50,6 @@ async function main() {
   console.log("Stability Pool deployed to: ", StabilityPool.address);
   console.log("Penalty Counter deployed to: ", Penalty.address);
   console.log("Miners deployed to: ", Miners.address);
-  console.log("Gnft deployed to: ", Gnft.address);
 }
 
 // We recommend this pattern to be able to use async/await everywhere
