@@ -58,23 +58,23 @@ contract Edition001 is EditionAbstract {
     uint256 private constant PHI_NPOW_11 = 5024998740641490208228258;
 
     // these numbers are all based on
-    uint256 public constant MAX_MYTHIC_FOIL = PHI_NPOW_11;
-    uint256 public constant MAX_MYTHIC = MAX_MYTHIC_FOIL + PHI_NPOW_10;
-    uint256 public constant MAX_RARE_FOIL = MAX_MYTHIC + PHI_NPOW_10;
-    uint256 public constant MAX_RARE = MAX_RARE_FOIL + PHI_NPOW_7;
-    uint256 public constant MAX_UNCOMMON_FOIL = MAX_RARE + PHI_NPOW_7;
-    uint256 public constant MAX_COMMON_FOIL = MAX_UNCOMMON_FOIL + PHI_NPOW_6;
-    uint256 public constant MAX_UNCOMMON = MAX_COMMON_FOIL + PHI_NPOW_3;
+    uint256 public constant MAX_MYTHIC_AMPED = PHI_NPOW_11;
+    uint256 public constant MAX_MYTHIC = MAX_MYTHIC_AMPED + PHI_NPOW_10;
+    uint256 public constant MAX_RARE_AMPED = MAX_MYTHIC + PHI_NPOW_10;
+    uint256 public constant MAX_RARE = MAX_RARE_AMPED + PHI_NPOW_7;
+    uint256 public constant MAX_UNCOMMON_AMPED = MAX_RARE + PHI_NPOW_7;
+    uint256 public constant MAX_COMMON_AMPED = MAX_UNCOMMON_AMPED + PHI_NPOW_6;
+    uint256 public constant MAX_UNCOMMON = MAX_COMMON_AMPED + PHI_NPOW_3;
 
     // Rarities: maximum of 256 different rarities (8 bits)
     uint8 private constant RARITY_COMMON = 0;
     uint8 private constant RARITY_UNCOMMON = 1;
-    uint8 private constant RARITY_COMMON_FOIL = 2;
-    uint8 private constant RARITY_UNCOMMON_FOIL = 3;
+    uint8 private constant RARITY_COMMON_AMPED = 2;
+    uint8 private constant RARITY_UNCOMMON_AMPED = 3;
     uint8 private constant RARITY_RARE = 4;
-    uint8 private constant RARITY_RARE_FOIL = 5;
+    uint8 private constant RARITY_RARE_AMPED = 5;
     uint8 private constant RARITY_MYTHIC = 6;
-    uint8 private constant RARITY_MYTHIC_FOIL = 7;
+    uint8 private constant RARITY_MYTHIC_AMPED = 7;
 
     // Varieties: maximum of 256 different varieties (8 bits) per rarity.
     uint256[] public VARIETIES = [
@@ -128,7 +128,7 @@ contract Edition001 is EditionAbstract {
         string memory _baseUri
     )
         EditionAbstract(
-            "Genius NFT Edition 001-2022q4",
+            "Genius NFT First Edition 2022",
             "GNFT-001",
             "1",
             _baseUri
@@ -257,18 +257,18 @@ contract Edition001 is EditionAbstract {
         )
     {
         uint8 rarity; // if this is private...is it better on gas? ;x
-        if (rand1 < MAX_MYTHIC_FOIL) {
-            rarity = RARITY_MYTHIC_FOIL;
+        if (rand1 < MAX_MYTHIC_AMPED) {
+            rarity = RARITY_MYTHIC_AMPED;
         } else if (rand1 < MAX_MYTHIC) {
             rarity = RARITY_MYTHIC;
-        } else if (rand1 < MAX_RARE_FOIL) {
-            rarity = RARITY_RARE_FOIL;
+        } else if (rand1 < MAX_RARE_AMPED) {
+            rarity = RARITY_RARE_AMPED;
         } else if (rand1 < MAX_RARE) {
             rarity = RARITY_RARE;
-        } else if (rand1 < MAX_UNCOMMON_FOIL) {
-            rarity = RARITY_UNCOMMON_FOIL;
-        } else if (rand1 < MAX_COMMON_FOIL) {
-            rarity = RARITY_COMMON_FOIL;
+        } else if (rand1 < MAX_UNCOMMON_AMPED) {
+            rarity = RARITY_UNCOMMON_AMPED;
+        } else if (rand1 < MAX_COMMON_AMPED) {
+            rarity = RARITY_COMMON_AMPED;
         } else if (rand1 < MAX_UNCOMMON) {
             rarity = RARITY_UNCOMMON;
         } else {
