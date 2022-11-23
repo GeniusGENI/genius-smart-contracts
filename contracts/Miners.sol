@@ -778,8 +778,9 @@ contract Miners is ReentrancyGuard {
             geniContract.burn(msg.sender, balance);
             calendarContract.increaseBurnedSupply(balance);
         }
-        //NOTE: Load state mapping array variable _minerStore into local memory array miners before exoduses are processed
-        // Good for gas optimization
+
+        // NOTE: Load state mapping array variable _minerStore into local memory
+        // array miners before exoduses are processed. Good for gas optimization
         Miner[] memory miners = _minerStore[msg.sender];
         uint256 length = miners.length;
         uint256 day = geniContract.getCurrentGeniusDay();
@@ -789,7 +790,7 @@ contract Miners is ReentrancyGuard {
                 // 100% chance of minting an NFT if miner is not late. This
                 // 100% chance is modified by the weight.
                 if (day <= miner.startDay + miner.promiseDays + 7) {
-                    if ( mintNft && _probability(PHI_PRECISION, PHI_PRECISION,
+                    if (mintNft && _probability(PHI_PRECISION, PHI_PRECISION,
                         miner.principal, i))
                     {
                         _gnftContract.mintNft(msg.sender, 200000 + i);
