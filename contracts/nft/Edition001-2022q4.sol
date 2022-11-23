@@ -279,17 +279,6 @@ contract Edition001 is EditionAbstract {
         uint8 variety = uint8(rand2 % VARIETIES[rarity]);
 
         // STEP 3: calculate the Token ID.
-        //
-        // NOTE: this is a 64-bit number
-        // * Timestamp of mint :) [127-64]
-        // * Reserved (for future, or for sequence overflow) 14:[63-50]
-        // * Sequence 24:[49-26]
-        // * Edition 10:[25-16]
-        // * Rarity 8:[15-8]
-        // * Variety 8:[7-0]
-        //
-        // 64? timestamp of creation? :D
-        // 10, 8, 8, 14, 24
         uint256 tokenId = ((uint256(rarity) << 8) | variety);
         return (tokenId, rarity, variety);
     }
