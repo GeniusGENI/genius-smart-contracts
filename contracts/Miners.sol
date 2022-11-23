@@ -22,9 +22,11 @@ interface ICalendar {
 
     function incBasicSharesNext(uint256 _amount) external;
     function increaseBurnedSupply(uint256 _amount) external;
+    function incDailyPenalties(uint256 _amount) external;
 }
 
 interface IGenius {
+    function oaBeneficiary() external view returns(address);
     function burn(address owner, uint256 amount) external;
     function getCurrentGeniusDay() external view returns (uint256);
     function incBasicLockedSupply(uint256 amount) external;
@@ -50,6 +52,8 @@ interface IGeneral {
 
 interface IStabilityPool {
     function newMinerCollateralToken(address owner, address token, uint256 minerIndex) external;
+    function pobSettleGeniusDebt(address colToken, uint256 settleAmount) external returns (uint256);
+    function existingCollaterals(address colToken) external view returns (bool);
 }
 
 interface IHexodus {
@@ -88,6 +92,8 @@ contract Miners is ReentrancyGuard {
     uint256 internal constant PHI = 1618033988749894848204586834;
     // PHI^PHI = 2.1784575679375991473725457028712458518070433016933
     uint256 internal constant PHI_POW_PHI = 2178457567937599147372545702;
+    // PHI^-3 = 0.23606797749978969640917366873127623544061835961153
+    uint256 internal constant PHI_NPOW_3 = 236067977499789696409173668;
 
     uint256 internal constant PHI_PRECISION = 1000000000000000000000000000;
 
@@ -705,11 +711,57 @@ contract Miners is ReentrancyGuard {
     }
 
     /**
-     * @dev public facing, burns supply specified by sender, or ends a miner if tokenAmount is set as 0
+     * @dev    Public facing, burns supply specified by sender.
+     * @param  tokenAmount
+     * @param  settleCollateral  the token in the stability pool to settle debt.
      */
-    function proofOfBenevolence(uint256 tokenAmount) external nonReentrant {
-        geniContract.burn(msg.sender, tokenAmount);
-        calendarContract.increaseBurnedSupply(tokenAmount);
+    function proofOfBenevolence(uint256 tokenAmount, address settleCollateral)
+        external nonReentrant
+    {
+        // distribute the tokens benevolently
+        uint256 toAdv = tokenAmount * PHI_PRECISION / PHI;
+        uint256 burnedIndefinitely = tokenAmount * PHI_NPOW_3 / PHI_PRECISION;
+        uint256 toOa = tokenAmount - toAdv - burnedIndefinitely;
+
+        // NOTE: if the settle collateral is the GENI token itself, then POB
+        // will not settle Stability Pool debt.  Instead, it will redistribute
+        // and burn the EOA's tokens according to the same tokenomics of
+        // redistributing mining penalties.
+        //
+        // OR: if the settle collateral is not a collateral in the stability
+        // pool that can be settled, then also do not attempt to settle.
+        if (settleCollateral == geniAddress ||
+            !stabilityPoolContract.existingCollaterals(settleCollateral))
+        {
+            // STEP 1: Burn toAdv and burnedIndefinitely amount.
+            geniContract.burn(msg.sender, toAdv + burnedIndefinitely);
+            calendarContract.increaseBurnedSupply(toAdv + burnedIndefinitely);
+
+            // STEP 2: Increase Daily Penalties so that Advanced Miners will
+            // receive the burned tokens.
+            calendarContract.incDailyPenalties(toAdv);
+        }
+        else {
+            // STEP 0: settle as much debt with toAdv as possible.  Record the
+            // amount that didn't get settled, because we will need to ensure
+            // that amount is burned.  NOTE: the stability pool will burn the
+            // amount of toAdv that is possible to be settled.
+            uint256 unsettled = toAdv - stabilityPoolContract.pobSettleGeniusDebt(
+                settleCollateral, toAdv);
+
+            // STEP 1: Burn the burnedIndefinitely amount, and only burn the
+            // amount toAdv that remains unsettled.
+            geniContract.burn(msg.sender, burnedIndefinitely + unsettled);
+            calendarContract.increaseBurnedSupply(burnedIndefinitely + unsettled);
+
+            // STEP 2: Increase Daily Penalties by toAdv amount that did not
+            // get settled.
+            calendarContract.incDailyPenalties(unsettled);
+        }
+
+        // FINALLY: Send the OA Beneficiary their portion.
+        geniContract.transferFrom(msg.sender, geniContract.oaBeneficiary(),
+            toOa);
         emit ProofOfBenevolence(msg.sender, tokenAmount);
     }
 }

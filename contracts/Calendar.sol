@@ -961,12 +961,13 @@ contract Calendar is ReentrancyGuard {
     }
 
     /**
-     * @dev only callable by genius, increase dailyPenalties
+     * @dev increase dailyPenalties
      */
     function incDailyPenalties(uint256 _amount) external {
         require(
             msg.sender == geniusAddress ||
-            msg.sender == auctionAddress
+            msg.sender == auctionAddress ||
+            msg.sender == minersAddress
             , "u"
         );
         dailyPenalties += _amount;
