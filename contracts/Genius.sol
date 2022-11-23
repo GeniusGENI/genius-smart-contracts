@@ -146,6 +146,12 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
 
         claimed[destination] = true;
 
+        if (block.timestamp < LAUNCH_TIMESTAMP && destination == LGENI_OA) {
+            ERC20(address(this)).transfer(destination, amount);
+            emit Claim(destination, amount);
+            return;
+        }
+
         if (_currentGeniusDay() <= 180 || destination == msg.sender) {
             ERC20(address(this)).transfer(destination, amount);
             emit Claim(destination, amount);
