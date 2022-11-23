@@ -198,7 +198,7 @@ contract Utilities {
     uint256 public constant GENIUS_PRECISION = 1000000000;
 
     uint256 internal constant LGENI_GENI_DIFF_PRECISION = 1000000000;
-    address internal constant LGENI_OA = 0x66eca275200015dcd0c2eaa6e48d4eed3092cdd6;
+    address internal constant LGENI_OA = 0x66eCa275200015DCD0C2Eaa6E48d4eED3092cDD6;
 
     uint8 internal constant GENIUS_DECIMALS = 9;
 
