@@ -145,15 +145,17 @@ contract Edition001 is EditionAbstract {
         geniContract = IGenius(_geniAddress);
         stabilityContract = IStability(_stabilityAddress);
 
-        string memory ipfsFilename = string(abi.encodePacked(
-            "booster.json")
+        _setURI(
+            BOOSTER_TOKEN_ID,
+            string(abi.encodePacked("booster.json"))
         );
-        _setURI(BOOSTER_TOKEN_ID, ipfsFilename);
 
-        ipfsFilename = string(abi.encodePacked(
-            "ultimate.json")
+        _setURI(
+            ULTIMATE_TOKEN_ID,
+            string(abi.encodePacked("ultimate.json"))
         );
-        _setURI(ULTIMATE_TOKEN_ID, ipfsFilename);
+
+        _setURIs();
     }
 
     /**
@@ -174,6 +176,30 @@ contract Edition001 is EditionAbstract {
             revert ErrorNonMintSetting();
         }
         _;
+    }
+
+    /**
+     * @dev set metadata for all NFTs, private function
+     */
+    function _setURIs() private {
+        for (uint8 rarity = 0; rarity < 8; rarity++) {
+            for (uint256 variety = 0; variety < VARIETIES[rarity]; variety++) {
+                _setURI(
+                    // token id
+                    ((uint256(rarity) << 8) | variety)
+                    ,
+                    // metadata
+                    string(
+                        abi.encodePacked(
+                            Strings.toString(rarity),
+                            "_",
+                            Strings.toString(variety),
+                            ".json"
+                        )
+                    )
+                );
+            }
+        }
     }
 
     /**
@@ -220,19 +246,6 @@ contract Edition001 is EditionAbstract {
         tokenIds.push(tokenId);
         usedTokenId[tokenId] = true;
         _mint(to, tokenId, quantity, "0x00");
-
-        // rule to generate ipfs file name from rarity and quantity;
-        // NOTE: 1_1.json
-        string memory ipfsFilename = string(
-            abi.encodePacked(
-                Strings.toString(rarity),
-                "_",
-                Strings.toString(variety),
-                ".json"
-            )
-        );
-
-        _setURI(tokenId, ipfsFilename);
         // NOTE: The examples below show how uri will be generated for opeansea compatability.
         // URI Example 1 : "ipfs://JGkARStQ5yBXgyfG2ZH3Jby8w6BgQmTRCQF5TrfB2hPjrD/Reserved.json"
         // URI Example 2 : "ipfs://JGkARStQ5yBXgyfG2ZH3Jby8w6BgQmTRCQF5TrfB2hPjrD/0_1.json"
@@ -408,16 +421,6 @@ contract Edition001 is EditionAbstract {
                 tokens[i * ULTIMATE_YIELD + j] = tokenId;
                 rarities[i * ULTIMATE_YIELD + j] = rarity;
                 varieties[i * ULTIMATE_YIELD + j] = variety;
-                
-                string memory ipfsFilename = string(
-                    abi.encodePacked(
-                        Strings.toString(rarity),
-                        "_",
-                        Strings.toString(variety),
-                        ".json"
-                    )
-                );
-                _setURI(tokenId, ipfsFilename);
             }
         }
         emit UnpackUltimate(msg.sender, quantity, tokens, rarities, varieties);
@@ -480,16 +483,6 @@ contract Edition001 is EditionAbstract {
                 tokens[i * BOOSTER_YIELD + j] = tokenId;
                 rarities[i * BOOSTER_YIELD + j] = rarity;
                 varieties[i * BOOSTER_YIELD + j] = variety;
-                string memory ipfsFilename = string(
-                    abi.encodePacked(
-                        Strings.toString(rarity),
-                        "_",
-                        Strings.toString(variety),
-                        ".json"
-                    )
-                );
-                _setURI(tokenId, ipfsFilename);
-                
             }
         }
         emit UnpackBooster(msg.sender, quantity, tokens, rarities, varieties);
