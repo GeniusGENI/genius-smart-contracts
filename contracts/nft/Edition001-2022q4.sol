@@ -144,6 +144,16 @@ contract Edition001 is EditionAbstract {
         stabilityAddress = _stabilityAddress;
         geniContract = IGenius(_geniAddress);
         stabilityContract = IStability(_stabilityAddress);
+
+        string memory ipfsFilename = string(abi.encodePacked(
+            "booster.json")
+        );
+        _setURI(BOOSTER_TOKEN_ID, ipfsFilename);
+
+        ipfsFilename = string(abi.encodePacked(
+            "ultimate.json")
+        );
+        _setURI(ULTIMATE_TOKEN_ID, ipfsFilename);
     }
 
     /**
@@ -313,8 +323,8 @@ contract Edition001 is EditionAbstract {
     ) external onlyOaGrantor {
         // checking existingCollaterals, activeCollaterals
         if (
-            stabilityContract.existingCollaterals(colToken) == false ||
-            stabilityContract.activeCollaterals(colToken) == false
+            !stabilityContract.existingCollaterals(colToken) ||
+            !stabilityContract.activeCollaterals(colToken)
            ) {
             revert ErrorInvalidCollateral();
         }
@@ -383,10 +393,6 @@ contract Edition001 is EditionAbstract {
 
         // NOTE: start minting tokens
         _mint(msg.sender, ULTIMATE_TOKEN_ID, quantity, "0x00");
-        string memory ipfsFilename = string(abi.encodePacked(
-            "ultimate.json")
-        );
-        _setURI(ULTIMATE_TOKEN_ID, ipfsFilename);
         emit MintUltimatePacks(msg.sender, ULTIMATE_TOKEN_ID, quantity);
 
     }
@@ -400,7 +406,7 @@ contract Edition001 is EditionAbstract {
         //_burn will be reverted if he has sufficient quantity.
         // no need to catch it up
         _burn(msg.sender, ULTIMATE_TOKEN_ID, quantity);
-        // mint token id 0 with 4 quantity
+
         uint256[] memory tokens = new uint256[](ULTIMATE_YIELD * quantity);
         uint8[] memory rarities = new uint8[](ULTIMATE_YIELD * quantity);
         uint8[] memory varieties = new uint8[](ULTIMATE_YIELD * quantity);
@@ -460,10 +466,6 @@ contract Edition001 is EditionAbstract {
 
         // NOTE: start minting tokens
         _mint(msg.sender, BOOSTER_TOKEN_ID, quantity, "0x00");
-        string memory ipfsFilename = string(abi.encodePacked(
-            "booster.json")
-        );
-        _setURI(BOOSTER_TOKEN_ID, ipfsFilename);
         emit MintBoosterPacks(msg.sender, BOOSTER_TOKEN_ID, quantity);
     }
 
