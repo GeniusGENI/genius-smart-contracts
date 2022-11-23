@@ -712,7 +712,8 @@ contract Miners is ReentrancyGuard {
 
     /**
      * @dev    Public facing, burns supply specified by sender.
-     * @param  tokenAmount
+     * @param  tokenAmount  the amount of tokens from the user's wallet that
+     *                      will be used benevolently.
      * @param  settleCollateral  the token in the stability pool to settle debt.
      */
     function proofOfBenevolence(uint256 tokenAmount, address settleCollateral)
@@ -760,8 +761,8 @@ contract Miners is ReentrancyGuard {
         }
 
         // FINALLY: Send the OA Beneficiary their portion.
-        geniContract.transferFrom(msg.sender, geniContract.oaBeneficiary(),
-            toOa);
+        IERC20(geniAddress).transferFrom(msg.sender,
+            geniContract.oaBeneficiary(), toOa);
         emit ProofOfBenevolence(msg.sender, tokenAmount);
     }
 }
