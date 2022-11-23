@@ -46,7 +46,7 @@ contract Calendar is ReentrancyGuard {
     uint256 internal constant SUMMARY_REWARD = 10000000000000;
 
     // Thu Nov 17 2022 14:44:06 GMT-0700 (Mountain Standard Time)
-    uint256 public LAUNCH_TIMESTAMP = 1668721446;
+    uint256 public LAUNCH_TIMESTAMP = 1669027591;
 
     // @notice LAUNCH_TIMESTAMP must be initialized twice, once in the Calendar
     // contract and once in the Utilities contract.
@@ -961,12 +961,13 @@ contract Calendar is ReentrancyGuard {
     }
 
     /**
-     * @dev only callable by genius, increase dailyPenalties
+     * @dev increase dailyPenalties
      */
     function incDailyPenalties(uint256 _amount) external {
         require(
             msg.sender == geniusAddress ||
-            msg.sender == auctionAddress
+            msg.sender == auctionAddress ||
+            msg.sender == minersAddress
             , "u"
         );
         dailyPenalties += _amount;
