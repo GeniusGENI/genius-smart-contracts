@@ -198,11 +198,12 @@ contract Utilities {
     uint256 public constant GENIUS_PRECISION = 1000000000;
 
     uint256 internal constant LGENI_GENI_DIFF_PRECISION = 1000000000;
+    address internal constant LGENI_OA = 0x66eca275200015dcd0c2eaa6e48d4eed3092cdd6;
 
     uint8 internal constant GENIUS_DECIMALS = 9;
 
     // Thu Nov 17 2022 14:44:06 GMT-0700 (Mountain Standard Time)
-    uint256 public LAUNCH_TIMESTAMP = 1668721446;
+    uint256 public LAUNCH_TIMESTAMP = 1669027591;
 
     // @notice LAUNCH_TIMESTAMP must be initialized twice, once in the Calendar
     // contract and once in the Utilities contract.
