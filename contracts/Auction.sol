@@ -42,7 +42,6 @@ interface IMiner {
 
 interface IPenalty {
     function minerWeight(uint256 principal) external view returns (uint256);
-    function increasePenaltyCounter(uint256 principal) external;
 }
 
 interface IMiners {
@@ -333,7 +332,6 @@ contract GeniusAuctionHouse is ReentrancyGuard{
                 owner,
                 auction.minerIndex
             );
-            _penaltyContract.increasePenaltyCounter(miner.principal);
             auction.highestBid = auction.firstBid;
             auction.highestBidder = msg.sender;
             auction.totalBids += 1;
