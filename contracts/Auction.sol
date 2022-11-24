@@ -372,7 +372,7 @@ contract GeniusAuctionHouse is ReentrancyGuard{
 
         uint256 rtd = auction.highestBid - auction.firstBid;
 
-        uint256 sellerLiquidity = (miner.principal < rtd ? miner.principal : rtd) * PHI_NPOW_2 / PHI_PRECISION;
+        uint256 sellerLiquidity = rtd * PHI_NPOW_2 / PHI_PRECISION;
         uint256 excess = rtd - sellerLiquidity;
         uint256 toAdvancedMiners = excess * PHI_NPOW_3 / PHI_PRECISION;
         uint256 toOa = excess - (excess * PHI_NPOW_1 / PHI_PRECISION) - toAdvancedMiners;
