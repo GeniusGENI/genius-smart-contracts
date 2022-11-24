@@ -286,12 +286,7 @@ contract Utilities {
 
     /* ~ EVENTS STRUCTS ~ */
     event Claim(
-//        address indexed sender,
-        address indexed claimant,
-        uint256 amount
-    );
-    event ClaimPost180(
-        address indexed benefactor,
+        address indexed sender,
         address indexed claimant,
         uint256 amount
     );

@@ -8,7 +8,7 @@ contract GeniusMock is Genius {
         address _oaGrantor,
         address _oaBeneficiary
     ) Genius(_oaGrantor, _oaBeneficiary) {
-        LAUNCH_TIMESTAMP = block.timestamp;
+//        LAUNCH_TIMESTAMP = block.timestamp;
     }
     function transferToTest(address to, uint256 amount) external {
         _transfer(address(this), to, amount);

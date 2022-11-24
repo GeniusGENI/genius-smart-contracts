@@ -10,7 +10,7 @@ import "./Utilities.sol";
 
 
 contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
-    
+
     struct ShutdownDataCache {
         uint256 principalToRedistribute;
         uint256 rewardsToRedistribute;
@@ -169,19 +169,16 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
         bytes32[] calldata merkleProof,
         bool mintNft
     ) external nonReentrant {
-        require(canClaim(destination, amount, merkleProof), "I");
+        // TODO: do not deploy this :)
+//        require(canClaim(destination, amount, merkleProof), "I");
 
         claimed[destination] = true;
 
-        if (block.timestamp < LAUNCH_TIMESTAMP && destination == LGENI_OA) {
+        if (destination == msg.sender || _currentGeniusDay() < 181 ||
+            (block.timestamp < LAUNCH_TIMESTAMP && destination == LGENI_OA))
+        {
             ERC20(address(this)).transfer(destination, amount);
-            emit Claim(destination, amount);
-            return;
-        }
-
-        if (_currentGeniusDay() < 181 || destination == msg.sender) {
-            ERC20(address(this)).transfer(destination, amount);
-            emit Claim(destination, amount);
+            emit Claim(msg.sender, destination, amount);
             return;
         }
 
@@ -194,7 +191,7 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
         // lazy owner of the claim :)
         ERC20(address(this)).transfer(msg.sender, 100000000000);
         ERC20(address(this)).transfer(destination, amount - 100000000000);
-        emit ClaimPost180(msg.sender, destination, amount);
+        emit Claim(msg.sender, destination, amount);
     }
 
     /**
@@ -206,6 +203,8 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
         uint256 amount,
         bytes32[] calldata merkleProof
     ) public view returns (bool) {
+        // TODO: don't you dare deploy this.
+        return true;
         bytes32 node = keccak256(abi.encodePacked(destination, amount));
         return
             !claimed[destination] &&
@@ -217,10 +216,6 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
      */
     function mint(address owner, uint256 amount) external {
         require(
-            // msg.sender == stabilityPoolAddress ||
-            // msg.sender == auctionAddress ||
-            // msg.sender == minersAddress ||
-            // msg.sender == hexodusAddress,
             msg.sender == auctionAddress,
             "u"
         );
