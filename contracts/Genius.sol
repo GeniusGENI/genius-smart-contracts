@@ -165,14 +165,6 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
         stabilityPoolContract.setGnftContract(_gnftAddress);
     }
 
-    /**
-     * @dev helper for the current day number since launch time
-     * @return Current day number (zero-based)
-     */
-    function getCurrentGeniusDay() public view returns (uint256) {
-        return _currentGeniusDay();
-    }
-
     function _currentGeniusDay() internal view returns (uint256) {
         return (block.timestamp - LAUNCH_TIMESTAMP) / 1 days;
     }

@@ -13,6 +13,7 @@ interface IPenalty {
 }
 
 interface ICalendar {
+    function getCurrentGeniusDay() external view returns (uint256);
     function shareRate() external view returns (uint256);
 
     function localSummarizeGeniusDay(
@@ -31,7 +32,6 @@ interface ICalendar {
 interface IGenius {
     function oaBeneficiary() external view returns(address);
     function burn(address owner, uint256 amount) external;
-    function getCurrentGeniusDay() external view returns (uint256);
     function incBasicLockedSupply(uint256 amount) external;
     function incAdvLockedSupply(uint256 amount) external;
     function incOaMintableBalance(uint256 bonusLostForever) external;
@@ -327,7 +327,7 @@ contract Miners is ReentrancyGuard {
         require(_geniPrincipal > 0 && _geniPrincipal < MAX_GENITO_PRINCIPAL
             && rewardShares > 0, "T");
 
-        uint256 start = geniContract.getCurrentGeniusDay() + 1;
+        uint256 start = calendarContract.getCurrentGeniusDay() + 1;
 
         Miner memory miner = Miner({
             lemClaimDay: 0,
@@ -391,7 +391,7 @@ contract Miners is ReentrancyGuard {
 
         calendarContract.localSummarizeGeniusDay(0, msg.sender, _mintNft);
 
-        uint256 geniusDay = geniContract.getCurrentGeniusDay();
+        uint256 geniusDay = calendarContract.getCurrentGeniusDay();
         uint256 geniusTotal = (
             _updateMintSummary(geniusDay, _legacyGeni)
         ) / 10;
@@ -465,7 +465,7 @@ contract Miners is ReentrancyGuard {
 
         require(rewardShares > 0, "T");
 
-        uint256 start = geniContract.getCurrentGeniusDay() + 1;
+        uint256 start = calendarContract.getCurrentGeniusDay() + 1;
 
         Miner memory miner = Miner({
             lemClaimDay: 0,
@@ -544,7 +544,7 @@ contract Miners is ReentrancyGuard {
         // Hexodus miners will be pardoned for 0 rewardshare yielding miners.
         // This allows Hexicans to still receive Genius tokens.
 
-        uint256 start = geniContract.getCurrentGeniusDay() + 1;
+        uint256 start = calendarContract.getCurrentGeniusDay() + 1;
 
         Miner memory miner = Miner({
             lemClaimDay: 0,
@@ -790,7 +790,7 @@ contract Miners is ReentrancyGuard {
         // array miners before exoduses are processed. Good for gas optimization
         Miner[] memory miners = _minerStore[msg.sender];
         uint256 length = miners.length;
-        uint256 day = geniContract.getCurrentGeniusDay();
+        uint256 day = calendarContract.getCurrentGeniusDay();
         Miner[] memory exodusMiners = new Miner[](length);
         uint256 counter = 0;
 
