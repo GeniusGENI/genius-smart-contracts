@@ -203,7 +203,7 @@ contract GeniusAuctionHouse is ReentrancyGuard{
          * miner must be transferable
          */
         require(!miner.auctioned, "G");
-        require(miner.ended == 0, "N");
+        require(miner.ended == 0, "f");
         require(!miner.exodus, "x");
         require(!miner.nonTransferable, "g");
 
