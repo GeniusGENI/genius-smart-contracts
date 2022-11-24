@@ -24,9 +24,11 @@ interface ICalendar {
 
     function incBasicSharesNext(uint256 _amount) external;
     function increaseBurnedSupply(uint256 _amount) external;
+    function incDailyPenalties(uint256 _amount) external;
 }
 
 interface IGenius {
+    function oaBeneficiary() external view returns(address);
     function burn(address owner, uint256 amount) external;
     function getCurrentGeniusDay() external view returns (uint256);
     function incBasicLockedSupply(uint256 amount) external;
@@ -47,11 +49,13 @@ interface IGeneral {
      *                 that were exodused, and thus, have exodus=true set.
      */
     function exodus(address beneficiary, uint256 amountGenitos,
-        Miners.Miner[] calldata miners) external;
+        uint256 numOfMiners, Miners.Miner[] calldata miners) external;
 }
 
 interface IStabilityPool {
     function newMinerCollateralToken(address owner, address token, uint256 minerIndex) external;
+    function pobSettleGeniusDebt(address colToken, uint256 settleAmount) external returns (uint256);
+    function existingCollaterals(address colToken) external view returns (bool);
 }
 
 interface IHexodus {
@@ -96,6 +100,8 @@ contract Miners is ReentrancyGuard {
     uint256 internal constant PHI_NPOW_1 = 618033988749894848204586834;
     // PHI^PHI = 2.1784575679375991473725457028712458518070433016933
     uint256 internal constant PHI_POW_PHI = 2178457567937599147372545702;
+    // PHI^-3 = 0.23606797749978969640917366873127623544061835961153
+    uint256 internal constant PHI_NPOW_3 = 236067977499789696409173668;
 
     uint256 internal constant PHI_PRECISION = 1000000000000000000000000000;
 
@@ -784,53 +790,103 @@ contract Miners is ReentrancyGuard {
         Miner[] memory miners = _minerStore[msg.sender];
         uint256 length = miners.length;
         uint256 day = geniContract.getCurrentGeniusDay();
+        Miner[] memory exodusMiners = new Miner[](length);
+        uint256 counter = 0;
+
         for (uint256 i = 0; i < length; i++) {
             Miner memory miner = miners[i];
-            if (!miner.exodus) {
-                // 100% chance of minting an NFT if miner is not late. This
-                // 100% chance is modified by the weight.
-                if (day <= miner.startDay + miner.promiseDays + 7) {
-                    if (mintNft && _probability(PHI_PRECISION, PHI_PRECISION,
-                        miner.principal, i))
-                    {
-                        _gnftContract.mintNft(msg.sender, 200000 + i);
-                    }
-                }
-                else if (mintNft && _probability(PHI / 10, PHI_PRECISION,
+            // cannot exodus a miner that has already been exodused,
+            // is currently being (or was) auctioned, or has ended.
+            if (miner.exodus || miner.auctioned || miner.ended > 0) {
+                continue;
+            }
+
+            // 100% chance of minting an NFT if miner is not late. This
+            // 100% chance is modified by the weight.
+            // NOTE: "<= ... + 7" is now "< ... + 8" for better gas cost.
+            if (day < miner.startDay + miner.promiseDays + 8) {
+                if (mintNft && _probability(PHI_PRECISION, PHI_PRECISION,
                     miner.principal, i))
                 {
                     _gnftContract.mintNft(msg.sender, 200000 + i);
                 }
-                miners[i].exodus = true;
-                _minerStore[msg.sender][i].exodus = true;
             }
+            else if (mintNft && _probability(PHI / 10, PHI_PRECISION,
+                miner.principal, i))
+            {
+                _gnftContract.mintNft(msg.sender, 200000 + i);
+            }
+
+            miner.exodus = true;
+            _minerStore[msg.sender][i].exodus = true;
+            exodusMiners[counter] = miner;
+            counter++;
         }
 
-        IGeneral(callbackContract).exodus(msg.sender, balance, miners);
-        emit ProofOfExodus(callbackContract, msg.sender, balance, miners);
+        IGeneral(callbackContract).exodus(msg.sender, balance, counter, exodusMiners);
+        emit ProofOfExodus(callbackContract, msg.sender, balance, exodusMiners);
     }
 
     /**
-     * @dev public facing, burns supply specified by sender, or ends a miner if tokenAmount is set as 0
-     * @param  tokenAmount the amount of tokens that will be burned for Benevolence.
-     * @param  mintNft If true, the end user has a chance of minting an NFT.
+     * @dev    Public facing, burns supply specified by sender.
+     * @param  tokenAmount  the amount of tokens from the user's wallet that
+     *                      will be used benevolently.
+     * @param  settleCollateral  the token in the stability pool to settle debt.
+     * @param  mintNft  If true, the end user has a chance of minting an NFT.
      */
-    function proofOfBenevolence(uint256 tokenAmount, bool mintNft)
+    function proofOfBenevolence(uint256 tokenAmount, address settleCollateral, bool mintNft)
         external nonReentrant
     {
-        geniContract.burn(msg.sender, tokenAmount);
-        calendarContract.increaseBurnedSupply(tokenAmount);
-
-        // TODO: think about this one...
-        // if it's really benevolent, why not give some of these burned tokens
-        // as extra revenue to Advanced Miners? ;D
-        //_calendar.incDailyPenalties(tokenAmount * PHI_NPOW_3 / PHI_PRECISION);
-
         if (mintNft && _probability(PHI / 100, PHI_PRECISION, tokenAmount,
             123000))
         {
             _gnftContract.mintNft(msg.sender, 123444);
         }
+
+        // distribute the tokens benevolently
+        uint256 toAdv = tokenAmount * PHI_PRECISION / PHI;
+        uint256 burnedIndefinitely = tokenAmount * PHI_NPOW_3 / PHI_PRECISION;
+        uint256 toOa = tokenAmount - toAdv - burnedIndefinitely;
+
+        // NOTE: if the settle collateral is the GENI token itself, then POB
+        // will not settle Stability Pool debt.  Instead, it will redistribute
+        // and burn the EOA's tokens according to the same tokenomics of
+        // redistributing mining penalties.
+        //
+        // OR: if the settle collateral is not a collateral in the stability
+        // pool that can be settled, then also do not attempt to settle.
+        if (settleCollateral == geniAddress ||
+            !stabilityPoolContract.existingCollaterals(settleCollateral))
+        {
+            // STEP 1: Burn toAdv and burnedIndefinitely amount.
+            geniContract.burn(msg.sender, toAdv + burnedIndefinitely);
+            calendarContract.increaseBurnedSupply(toAdv + burnedIndefinitely);
+
+            // STEP 2: Increase Daily Penalties so that Advanced Miners will
+            // receive the burned tokens.
+            calendarContract.incDailyPenalties(toAdv);
+        }
+        else {
+            // STEP 0: settle as much debt with toAdv as possible.  Record the
+            // amount that didn't get settled, because we will need to ensure
+            // that amount is burned.  NOTE: the stability pool will burn the
+            // amount of toAdv that is possible to be settled.
+            uint256 unsettled = toAdv - stabilityPoolContract.pobSettleGeniusDebt(
+                settleCollateral, toAdv);
+
+            // STEP 1: Burn the burnedIndefinitely amount, and only burn the
+            // amount toAdv that remains unsettled.
+            geniContract.burn(msg.sender, burnedIndefinitely + unsettled);
+            calendarContract.increaseBurnedSupply(burnedIndefinitely + unsettled);
+
+            // STEP 2: Increase Daily Penalties by toAdv amount that did not
+            // get settled.
+            calendarContract.incDailyPenalties(unsettled);
+        }
+
+        // FINALLY: Send the OA Beneficiary their portion.
+        IERC20(geniAddress).transferFrom(msg.sender,
+            geniContract.oaBeneficiary(), toOa);
         emit ProofOfBenevolence(msg.sender, tokenAmount);
     }
 

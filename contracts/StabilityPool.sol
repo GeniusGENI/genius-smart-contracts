@@ -558,6 +558,21 @@ contract StabilityPool is ReentrancyGuard {
     }
 
     /**
+     * @dev    Proof of Benevolence way to Settle Genius Debt.
+     * @param  colToken the collateral to settle debt for
+     * @param  settleAmount the amount of genius debt to settle
+     * @return minerSettlementAmount the total amount settled
+     */
+    function pobSettleGeniusDebt(
+        address colToken,
+        uint256 settleAmount
+    ) external returns (uint256) {
+        // TODO: Dai, does this need to be nonReentrant?
+        require(msg.sender == minersContractAddress, "u");
+        return _settleGeniusDebt(address(0), colToken, settleAmount, 0);
+    }
+
+    /**
      * @dev    settle genius debt for the specified collateral
      * @param  beneficiary the beneficiary to receive the collateral
      * @param  colToken the collateral to settle debt for
@@ -580,8 +595,15 @@ contract StabilityPool is ReentrancyGuard {
         // for an initialized collateral, lastIssuance will always be greater than zero.
         require(col.lastIssuance > 0, "C");
         uint256 unsettledDebt = col.issuedGenitos - col.settledGenitos;
-        // REQUIRE: Unsettled Genius debt (for this Collateral) is > 0.
-        require(unsettledDebt > 0, "U");
+
+        // NOTE: since this is an internal function that can be used from
+        // multiple external wrappers, let us not fail if the amount of
+        // unsettled debt is 0.  Instead, return 0 as the miner settlement
+        // amount because nothing had (could have) been settled.
+        //require(unsettledDebt > 0, "U");
+        if (unsettledDebt == 0) {
+            return 0;
+        }
 
         // Settlement Amount = MIN(Param:settlementAmount, collateral.issuedGenitos - collateral.settledGenitos)
         minerSettlementAmount = settleAmount < unsettledDebt ? settleAmount : unsettledDebt;
@@ -617,6 +639,10 @@ contract StabilityPool is ReentrancyGuard {
                 revert ErrorNativeTokenTransfer({to: beneficiary, amount: colTransferAmount});
             }
         } else {
+            // NOTE: if the end user does settle w/ the beneficiary as the NULL
+            // address, then that will be considered an unaccounted tokenomic
+            // burn.  The GENI must still be transferred out of the Stability
+            // Pool.
             IERC20(colToken).safeTransfer(beneficiary, colTransferAmount);
 
             if (colToken == geniusContractAddress) {
@@ -669,7 +695,7 @@ contract StabilityPool is ReentrancyGuard {
         internal view returns (uint256 minerSettlementAmount) 
     {
         Collateral storage col = collateral[colToken];
-        if(col.issuedGenitos == col.clearedGenitos) {
+        if (col.issuedGenitos == col.clearedGenitos) {
             return 0;
         }
         if (col.settledGenitos == col.clearedGenitos) {
@@ -710,7 +736,8 @@ contract StabilityPool is ReentrancyGuard {
         // NOTE if settlementRate is 0, following variables such as colUnlocked and remainsInPool will be 0
         // So here is a chance to save gas fee by checking the settlementRate.
         // If the probability for settlement fee to be zero is very rare, we don't need to take care of the gas fee
-        
+        // REVIEW: minerSettlementAmount is GENI, settleRate is ERC20 Precision.
+        // Therefore its current unit is "GENI-ERC20"
         uint256 colUnlocked = minerSettlementAmount * settleRate;
 
         // Clearance Fee Days = Current Genius Day - miner.startDay
@@ -742,11 +769,11 @@ contract StabilityPool is ReentrancyGuard {
             } else {
                 IERC20(colToken2).safeTransfer(beneficiary, colTransferAmount);
             }
-            emit DebtCleared(colToken2, colTransferAmount, remainsInPool,
+            emit DebtCleared(colToken2, colTransferAmount, remainsInPool / GENIUS_PRECISION,
                 beneficiary, settleRate, minerSettlementAmount2, minerPrincipal,
                 _settlementRate(colToken2));
         } else {
-            emit DebtCleared(colToken2, 0, colUnlocked,
+            emit DebtCleared(colToken2, 0, colUnlocked / GENIUS_PRECISION,
                 address(0), settleRate, minerSettlementAmount2, minerPrincipal,
                 _settlementRate(colToken2));
         }

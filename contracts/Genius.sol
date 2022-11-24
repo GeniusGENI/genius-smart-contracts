@@ -144,13 +144,8 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
         return _currentGeniusDay();
     }
 
-    // TODO REMOVE TEST LOGIC FOR PRODUCTION
     function _currentGeniusDay() internal view returns (uint256) {
-        if (BETA_MODE) {
-            return (block.timestamp - LAUNCH_TIMESTAMP) / 2 minutes;
-        } else {
-            return (block.timestamp - LAUNCH_TIMESTAMP) / 1 days;
-        }
+        return (block.timestamp - LAUNCH_TIMESTAMP) / 1 days;
     }
 
     /**
@@ -178,10 +173,13 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
 
         claimed[destination] = true;
 
+        if (block.timestamp < LAUNCH_TIMESTAMP && destination == LGENI_OA) {
+            ERC20(address(this)).transfer(destination, amount);
+            emit Claim(destination, amount);
+            return;
+        }
+
         if (_currentGeniusDay() < 181 || destination == msg.sender) {
-            if (mintNft) {
-                _gnftContract.mintNft(msg.sender, 0);
-            }
             ERC20(address(this)).transfer(destination, amount);
             emit Claim(destination, amount);
             return;

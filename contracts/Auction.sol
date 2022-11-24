@@ -218,19 +218,24 @@ contract GeniusAuctionHouse is ReentrancyGuard{
             msg.sender,
             minerIndex
         );
-        uint256 currentDay = _geniusContract.getCurrentGeniusDay();
+
         /**
-         * miner must be active (ended=0 and current day < start+promised)
          * miner must not already be in auction
-         * miner must not end today
+         * miner must not have ended
+         * miner must not have been exodused from the system
+         * miner must be transferable
          */
-        // nonTransferable == false ?
+        require(!miner.auctioned, "G");
+        require(miner.ended == 0, "f");
+        require(!miner.exodus, "x");
         require(!miner.nonTransferable, "g");
+
+        // miner must be active (current day < start+promised)
+        uint256 currentDay = _geniusContract.getCurrentGeniusDay();
         require(
             miner.startDay + miner.promiseDays > currentDay,
             "h"
         );
-        require(!miner.auctioned, "G");
 
         uint256 firstBid = miner.principal * PHI_NPOW_5 / PHI_PRECISION;
 
