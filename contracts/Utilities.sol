@@ -340,8 +340,6 @@ contract Utilities {
         uint256 principalPayout, uint256 totalMinerRewards,
         uint256 rewardsPayout, uint256 penaltyToMiners);
 
-    event OwnershipTransfer(address prevOwner, address newOwner);
-
     event ShutdownMiner(address indexed minerAddress, uint256 minerIndex,
         address indexed executorRewardAddress, uint256 executorReward,
         uint256 performanceRewards, uint256 redistributedPenalties,

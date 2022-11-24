@@ -128,11 +128,6 @@ contract GeniusAuctionHouse is ReentrancyGuard{
         address indexed owner,
         uint256 minerIndex
     );
-    event ClaimAuction(
-        address indexed winner,
-        address indexed prevOwner,
-        uint256 winningBid
-    );
 
     event CancelAuction(
         address indexed owner,
@@ -141,8 +136,9 @@ contract GeniusAuctionHouse is ReentrancyGuard{
 
     /**
      * @param  prevOwner     the owner who auctioned their miner
-     * @param  newOwner      the new owner receiving the miner
      * @param  minerIndex    the previous owner's miner index that was auctioned
+     * @param  newOwner      the new owner receiving the miner
+     * @param  winningBid    the highest bid before the auction ended.
      * @param  sellerAmount  amount of Genitos the seller receives
      * @param  toAdvMiners   Genitos redistributed to adv miners
      *
@@ -150,8 +146,14 @@ contract GeniusAuctionHouse is ReentrancyGuard{
      * Multiply toAdvMiners by PHI^2 to get the excess that will remain burned
      * indefinitely.
      */
-    event OwnershipTransfer(address indexed prevOwner, address indexed newOwner,
-        uint256 minerIndex, uint256 sellerAmount, uint256 toAdvMiners);
+    event OwnershipTransfer(
+        address indexed prevOwner,
+        uint256 minerIndex,
+        address indexed newOwner,
+        uint256 winningBid,
+        uint256 sellerAmount,
+        uint256 toAdvMiners
+    );
 
     /**
      * @param geniusContract address of genius contract
@@ -401,7 +403,8 @@ contract GeniusAuctionHouse is ReentrancyGuard{
             }
         }
 
-        emit ClaimAuction(auction.highestBidder, owner, auction.highestBid);
+        emit OwnershipTransfer(owner, auction.minerIndex, auction.highestBidder,
+            auction.highestBid, sellerLiquidity, toAdvancedMiners);
     }
     
     /**
@@ -605,7 +608,6 @@ contract GeniusAuctionHouse is ReentrancyGuard{
         }
 
         _calendarContract.decreaseBurnedSupply(sellerAmount + oaAmount);
-        emit OwnershipTransfer(prevOwner, newOwner, minerIndex, sellerAmount, toAdvancedMiners);
     }
 
     /**
