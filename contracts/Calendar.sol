@@ -552,7 +552,7 @@ contract Calendar is ReentrancyGuard {
                 store.newInflation, store.redistribution,
                 store.basicPayoutPerShare, store.advPayoutPerShare);
         }
-        genius.mintSummaryReward(summarizer, 12 * SUMMARY_REWARD * iterCount);
+        genius.mintSummaryReward(summarizer, 10 * SUMMARY_REWARD * iterCount);
         current100DayPeriod += iterCount;
         return iterCount;
     }
@@ -611,7 +611,7 @@ contract Calendar is ReentrancyGuard {
             newInflation = 0;
             redistribution = 0;
         }
-        genius.mintSummaryReward(summarizer, 112 * SUMMARY_REWARD * iterCount);
+        genius.mintSummaryReward(summarizer, 100 * SUMMARY_REWARD * iterCount);
         current1000DayPeriod += iterCount;
         return iterCount;
     }
