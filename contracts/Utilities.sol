@@ -181,6 +181,10 @@ interface IGnft {
 
 
 contract Utilities {
+
+    // Revert Errors
+    error NoClaimExists();
+
     /** PHI Constants
      * @notice all of the above constants (PHI & GENIUS_RATIO) have 21 decimals of precision
      */

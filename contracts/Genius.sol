@@ -57,7 +57,11 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
      * @notice auction house must be set before auction functions are operable
      */
     function setAuctionContract(address _auction) external {
-        require(msg.sender == oaGrantor && auctionAddress == address(0), "u");
+// NOTE: OA Grantor check removed because deployment will include these "set"
+// functions.  The actual gate that will prevent the Auction Contract being
+// set again is the requirement that auctionAddress is not yet set.
+//        require(msg.sender == oaGrantor && auctionAddress == address(0), "u");
+        require(auctionAddress == address(0), "u");
         auctionAddress = _auction;
         auctionHouse = IGeniusAuction(_auction);
         stabilityPoolContract.setAuctionContract(_auction);
@@ -67,7 +71,10 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
      * @dev only callable by oaGrantor, set stability pool address (only callable once)
      */
     function setStabilityPoolAddress(address _stabilityPool) external {
-        require(msg.sender == oaGrantor && stabilityPoolAddress == address(0), "u");
+// NOTE: this prevents Stability Pool from being set again AFTER deployment
+// by ensuring that the contract address has not already been set.
+//        require(msg.sender == oaGrantor && stabilityPoolAddress == address(0), "u");
+        require(stabilityPoolAddress == address(0), "u");
         stabilityPoolAddress = _stabilityPool;
         stabilityPoolContract = IStabilityPool(_stabilityPool);
         // NOTE: to prevent a circular dependency, the OA Grantor will need to
@@ -79,7 +86,9 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
      * @dev only callable by oaGrantor, set calendar address and calls setters on calendar and auction (only callable once)
      */
     function setCalendarContract(address _calendar) external {
-        require(msg.sender == oaGrantor && calendarAddress == address(0), "u");
+// NOTE: this prevents Calendar from being set again AFTER deployment by
+// ensuring that the contract address has not already been set.
+        require(calendarAddress == address(0), "u");
         calendarAddress = _calendar;
         calendar = IGeniusCalendar(_calendar);
         auctionHouse.setCalendarContract(_calendar);
@@ -89,13 +98,17 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
      * @dev only callable by oaGrantor, set penalty address and calls setters on calendar, stability pool and auction (only callable once)
      */
     function setPenaltyContract(address _pcAddress) external {
-        require(
-            msg.sender == oaGrantor &&
-            penaltyAddress == address(0) &&
-            calendarAddress != address(0) &&
-            stabilityPoolAddress != address(0) &&
-            auctionAddress != address(0)
-        , "u");
+// NOTE: this prevents Penalty from being set again AFTER deployment by
+// ensuring that the contract address has not already been set.  The deploy
+// scripts manage and ensure that this is set at launch.
+        require(penaltyAddress == address(0), "u");
+//        require(
+//            msg.sender == oaGrantor &&
+//            penaltyAddress == address(0) &&
+//            calendarAddress != address(0) &&
+//            stabilityPoolAddress != address(0) &&
+//            auctionAddress != address(0)
+//        , "u");
 
 // NOTE: combining these saves 0.111 KB.
 //        require(msg.sender == oaGrantor && penaltyAddress == address(0), "u");
@@ -113,7 +126,11 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
      * @dev only callable by oaGrantor, sets miners address and calls setters on auction, calendar and stability pool (only callable once)
      */
     function setMinersContract(address _minersAddress) external {
-        require(msg.sender == oaGrantor && minersAddress == address(0), "u");
+// NOTE: this prevents Miners from being set again AFTER deployment by
+// ensuring that the contract address has not already been set.  The deploy
+// scripts manage and ensure that this is set at launch.
+//        require(msg.sender == oaGrantor && minersAddress == address(0), "u");
+        require(minersAddress == address(0), "u");
         minersAddress = _minersAddress;
         minersContract = IMiners(_minersAddress);
         auctionHouse.setMinersContract(_minersAddress);
@@ -135,7 +152,10 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
      * @param _gnftAddress address of genius NFT controller
      */
     function setGnftContract(address _gnftAddress) external {
-        require(gnftAddress == address(0), "u");
+// NOTE: GNFT will be launched after the core Genius contracts, and therefore,
+// it is necessary to also gate the setting of GNFT's address by limiting this
+// action to the OA Grantor.
+        require(msg.sender == oaGrantor && gnftAddress == address(0), "u");
         gnftAddress = _gnftAddress;
         _gnftContract = IGnft(_gnftAddress);
 
@@ -163,8 +183,6 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
     function reserveSupply() public view returns (uint256) {
         return totalSupply() + calendar.burnedSupply() + advLockedSupply + basicLockedSupply;
     }
-
-    error NoClaimExists();
 
     /**
      * @dev Claims for initial GENI distribution
@@ -589,7 +607,7 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
         uint256 rewardPenalties = _min(_rewards, _principalPenalties + _rewardPenalties);
         uint256 currentGeniusDay = _currentGeniusDay();
         uint256 lemClaimed = penaltyContract.calcLemClaimed(_miner);
-        
+
         // EM_06B
         if (_miner.lemClaimDay == 0) {
             advLockedSupply -= _miner.principal;
