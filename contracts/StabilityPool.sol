@@ -157,7 +157,6 @@ contract StabilityPool is ReentrancyGuard {
         uint256 latestIssueBidRate;
     }
 
-    // TODO: also emit the latest Public Settlement Rate after debt is settled.
     event DebtSettled(address indexed collateralToken, uint256 colAmount,
         address indexed beneficiary, uint256 genitoAmount,
         uint256 latestSettlementRate);
@@ -479,8 +478,6 @@ contract StabilityPool is ReentrancyGuard {
      * the native token when no debt can be settled.
      */
     function claimRefund() external nonReentrant {
-        // TODO: is this right? my intention is to delete the 'key' so that this
-        // mapping does not just continue to grow and grow and grow over time :)
         uint256 amount = nativeTokenRefund[msg.sender];
         if (amount == 0) {
             revert ErrorInvalidRefund();
@@ -894,8 +891,6 @@ contract StabilityPool is ReentrancyGuard {
      *                the same without this _salt.
      */
     function _random(uint256 _salt) internal view returns (uint256) {
-        // TODO: does the _salt need to be a smaller size to fit in the ABI
-        // encoded packing?  If so, we gotta trim it down from the 256... :D
         return uint256(
             keccak256(
                 abi.encodePacked(
