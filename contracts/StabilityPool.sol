@@ -289,15 +289,16 @@ contract StabilityPool is ReentrancyGuard {
         }
 
         Collateral memory col = collateral[collateralToken];
-        uint256 daysSinceLastIssue = (block.timestamp - col.lastIssuance) / 1 days;
+        uint256 daysSinceLastIssue = (block.timestamp - col.lastIssuance);
 
         if (daysSinceLastIssue == 0) {
             return col.latestIssueBidRate;
         }
         // @dev this is the correct calculation verified
-        if (daysSinceLastIssue < 94) {
-            uint256 phiDecayDay = PHI_DECAY_DAY[daysSinceLastIssue < 20 ? daysSinceLastIssue : 19] / (daysSinceLastIssue < 20 ? 1 : 2 ** (daysSinceLastIssue - 19));
-            uint256 latestIssueRate = col.latestIssueBidRate * phiDecayDay / PHI_PRECISION;
+        if (daysSinceLastIssue < 94 * 1 days) {
+            uint256 phiDecayDay = PHI_DECAY_DAY[daysSinceLastIssue < 20 * 1 days ? daysSinceLastIssue / 1 days : 19]
+                / (daysSinceLastIssue < 20 * 1 days ? 1 : 2 ** (daysSinceLastIssue / 1 days - 19));
+            uint256 latestIssueRate = col.latestIssueBidRate * phiDecayDay * 1 days / PHI_PRECISION;
             return latestIssueRate == 0 ? 1 : latestIssueRate;
         } else {
             return 1;
