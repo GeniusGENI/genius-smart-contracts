@@ -15,7 +15,7 @@ error ErrorNotGenius();
 error ErrorNotAllowed();
 
 interface IGenius {
-    //NOTE defines interfaces, here
+    function oaBeneficiary() external view returns (address);
     function oaGrantor() external view returns (address);
 }
 
@@ -134,27 +134,6 @@ contract Gnft is IERC1155Receiver, ReentrancyGuard {
         currentEditionContract = EditionAbstract(_newEditionAddress);
         editionList.push(_newEdition);
     }
-
-// TODO:
-// Dai, I just want you to be aware that we will not have a
-// "emergencyUpdateEdition" function.  Instead, the OA will simply
-// need to just call "newEdition" and there will always be a record
-// of the prior edition.
-
-//    /**
-//     * @notice update the edition with a new one
-//     * @dev called by only owner
-//     * @param _newEditionAddress address of a new edition
-//     */
-//    function emergencyUpdateEdition(address _newEditionAddress) external {
-//        if (msg.sender != _geniContract.oaGrantor()) {
-//            revert ErrorNotGrantor();
-//        }
-//
-//        currentEdition.editionAddress = _newEditionAddress;
-//        currentEdition.startTime = block.timestamp;
-//        currentEditionContract = EditionAbstract(_newEditionAddress);
-//    }
 
     /**
      * @notice mint NFT with salt
@@ -311,4 +290,33 @@ contract Gnft is IERC1155Receiver, ReentrancyGuard {
         return
             interfaceId == type(IERC1155).interfaceId;
     }
+
+    /**
+     * @notice Claims ETH or ERC20 token balace existing in this contract to oaBeneficiary
+     * @dev oaBeneficiary or oaGrantor is allowed to call it
+     * @param tokenAddress ERC20 token address: ETH if it's address(0)
+     */
+    function claimToken(address tokenAddress) external {
+        require(
+            msg.sender == _geniContract.oaBeneficiary() ||
+            msg.sender == _geniContract.oaGrantor()
+        , "u");
+
+        if (tokenAddress == address(0)) {
+            uint256 amount = address(this).balance;
+            (bool success, ) = payable(_geniContract.oaBeneficiary()).call{value: amount}("");
+            require(success, "F");
+        } else {
+            // TODO: Dai, where do we get the IERC20 interface?  According to
+            // the Open Zeppelin online documentation, it appears to be from
+            // the the IERC20.sol contract:
+            // import "@openzeppelin/contracts/token/ERC20/IERC20.sol";
+            //
+            // However, I see that Genius.sol only imports ERC20.sol.
+            IERC20 tokenContract = IERC20(tokenAddress);
+            uint256 amount = tokenContract.balanceOf(address(this));
+            tokenContract.transfer(_geniContract.oaBeneficiary(), amount);
+        }
+    }
+
 }
