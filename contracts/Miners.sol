@@ -54,7 +54,7 @@ interface IGeneral {
 
 interface IStabilityPool {
     function newMinerCollateralToken(address owner, address token, uint256 minerIndex) external;
-    function pobSettleGeniusDebt(address colToken, uint256 settleAmount, bool mintNft) external returns (uint256);
+    function pobSettleGeniusDebt(address colToken, uint256 settleAmount) external returns (uint256);
     function existingCollaterals(address colToken) external view returns (bool);
 }
 

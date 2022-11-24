@@ -562,11 +562,10 @@ contract StabilityPool is ReentrancyGuard {
      */
     function pobSettleGeniusDebt(
         address colToken,
-        uint256 settleAmount,
-        bool mintNft
+        uint256 settleAmount
     ) external nonReentrant returns (uint256) {
         require(msg.sender == minersContractAddress, "u");
-        return _settleGeniusDebt(address(0), colToken, settleAmount, 0, mintNft);
+        return _settleGeniusDebt(address(0), colToken, settleAmount, 0, false);
     }
 
     /**
