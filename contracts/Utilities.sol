@@ -127,14 +127,15 @@ interface IGeniusCalendar {
 
     function localSummarizeGeniusDay(
         uint256 _summarizeLimit,
-        address _summarizer
+        address _summarizer,
+        bool mintNft
     ) external returns(uint256 itCount);
 
-    function local10daySummary(uint256 _summarizeLimit, address _summarizer) external returns(uint256 itCount);
+    function local10daySummary(uint256 _summarizeLimit, address _summarizer, bool mintNft) external returns(uint256 itCount);
 
-    function local100daySummary(uint256 _summarizeLimit, address _summarizer) external returns(uint256 itCount);
+    function local100daySummary(uint256 _summarizeLimit, address _summarizer, bool mintNft) external returns(uint256 itCount);
 
-    function local1000daySummary(uint256 _summarizeLimit, address _summarizer) external returns(uint256 itCount);
+    function local1000daySummary(uint256 _summarizeLimit, address _summarizer, bool mintNft) external returns(uint256 itCount);
 
     function incAdvSharesNext(uint256 _amount) external;
 
@@ -155,6 +156,12 @@ interface IGeniusCalendar {
     function incDailyPenalties(uint256 _amount) external;
 
     function setGnftContract(address _gnftAddress) external;
+
+    // TODO: is it better for us to set these uint sizes to something more
+    // realistic?  For example, startDay will be any day within 100 years in
+    // value, and promiseDays will not be larger than 4445.
+    function summarizeServedDays(address beneficiary, uint256 startDay,
+        uint256 promiseDays, bool mintNft) external;
 }
 
 interface IMiners {

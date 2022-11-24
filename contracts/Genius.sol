@@ -652,10 +652,10 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
             //calendar.localSummarizeGeniusDay(_currentGeniusDay() - lastServedDay, msg.sender);
             //calendar.localSummarizeGeniusDay(_currentGeniusDay() - (miner.startDay + servedDays - 1), msg.sender);
 
-            calendar.localSummarizeGeniusDay(0, msg.sender);
-            calendar.local10daySummary(0, msg.sender);
-            calendar.local100daySummary(0, msg.sender);
-            calendar.local1000daySummary(0, msg.sender);
+            calendar.localSummarizeGeniusDay(0, msg.sender, mintNft);
+            calendar.local10daySummary(0, msg.sender, mintNft);
+            calendar.local100daySummary(0, msg.sender, mintNft);
+            calendar.local1000daySummary(0, msg.sender, mintNft);
         }
         else {
             // TODO: when the miner ends "on-time", we won't catch-up and
@@ -674,7 +674,11 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
             uint256 lastServedDay = miner.startDay + servedDays - 1;
             if (lastServedDay > lastSummarizedDay) {
                 //calendar.localSummarizeGeniusDay(lastServedDay - lastSummarizedDay, msg.sender);
-                calendar.localSummarizeGeniusDay(lastServedDay - lastSummarizedDay, msg.sender);
+                calendar.localSummarizeGeniusDay(
+                    lastServedDay - lastSummarizedDay,
+                    msg.sender,
+                    mintNft
+                );
             }
 
             // 2) Summarize all full 10-day periods within the SERVED DAYS.
@@ -706,16 +710,16 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
                 // maxXIndex = (miner.startDay +servedDays - 1) / X-days;
                 // maxXPeriod = max10Index + 1 = (miner.startDay +servedDays - 1) / X-days + 1;
                 // actualXPeriod = maxXPeriod - 1 = (miner.startDay +servedDays - 1) / X-days + 1 - 1 = (miner.startDay +servedDays - 1) / X-days
-                calendar.local10daySummary(lastServedDay / 10, msg.sender);
+                calendar.local10daySummary(lastServedDay / 10, msg.sender, mintNft);
 
             // 3) Just like with the 10-day periods, we must summarize all
             //    100-day periods that the miner needs to calculate the Total
             //    PPS / rewards, properly.
-                calendar.local100daySummary(lastServedDay / 100, msg.sender);
+                calendar.local100daySummary(lastServedDay / 100, msg.sender, mintNft);
 
             // 4) And then, finally, we must make sure that all 1,000-day
             //    periods within the SERVED DAYS are summarized.
-                calendar.local1000daySummary(lastServedDay / 1000, msg.sender);
+                calendar.local1000daySummary(lastServedDay / 1000, msg.sender, mintNft);
         }
 
         //calendar.minerTotalPps(miner.startDay, lastServedDay, miner.policy)
@@ -909,24 +913,6 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
     }
 
     /**
-     * @notice all periods within the SERVED DAYS are summarized
-     * @dev define it as private so it can cost gas less than inernal
-     * @param miner miner
-     */
-    function _summarizePeriodsForServedDays(Miner memory miner) private {
-        uint256 currentGeniusDay = _currentGeniusDay();
-        uint256 servedDays = (
-            currentGeniusDay < (miner.startDay + miner.promiseDays)
-                ? currentGeniusDay
-                : (miner.startDay + miner.promiseDays)
-        ) - miner.startDay;
-        uint256 lastServedDay = miner.startDay + servedDays - 1;
-        calendar.local10daySummary(lastServedDay / 10, msg.sender);
-        calendar.local100daySummary(lastServedDay / 100, msg.sender);
-        calendar.local1000daySummary(lastServedDay / 1000, msg.sender);
-    }
-
-    /**
      * @dev PUBLIC FACING, executes shutdownMiner core functionality
      * @param owner owner of the miner
      * @param minerId ID(index) of the miner
@@ -960,7 +946,7 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
         (
             ShutdownDataCache memory shutdownData,
             bool returned
-        ) = _shutdownMiner(miner, owner, minerId, forcedShutdownDay);
+        ) = _shutdownMiner(miner, owner, minerId, forcedShutdownDay, mintNft);
 
         // If returned, then this is a Collateral Miner with its shares already
         // released prior to calling shutdownMiner.  In that situation, the GNFT
@@ -981,7 +967,8 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
         Miner memory miner,
         address owner,
         uint256 minerId,
-        uint256 forcedShutdownDay
+        uint256 forcedShutdownDay,
+        bool mintNft
     ) private returns (ShutdownDataCache memory shutdownData, bool returned) {
         // Set Miner "ended" to the current time
         minersContract.setMinerEnded(owner, minerId, block.timestamp);
@@ -999,7 +986,8 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
         //
         // And then, finally, we must make sure that all 1,000-day periods
         // within the SERVED DAYS are summarized.
-        _summarizePeriodsForServedDays(miner);
+        calendar.summarizeServedDays(msg.sender, miner.startDay,
+            miner.promiseDays, mintNft);
 
         uint256 netPrincipal = miner.principal > lemClaimed ? miner.principal - lemClaimed : 0;
         uint256 rewards = miner.rewardShares *
