@@ -47,7 +47,7 @@ interface IGeneral {
      *                 that were exodused, and thus, have exodus=true set.
      */
     function exodus(address beneficiary, uint256 amountGenitos,
-        Miners.Miner[] calldata miners) external;
+        uint256 numOfMiners, Miners.Miner[] calldata miners) external;
 }
 
 interface IStabilityPool {
@@ -698,16 +698,21 @@ contract Miners is ReentrancyGuard {
             calendarContract.increaseBurnedSupply(balance);
         }
 
-        uint256 length = _minerStore[msg.sender].length;
-        Miner[] memory miners = new Miner[](length);
+        Miner[] memory miners = _minerStore[msg.sender];
+        uint256 length = miners.length;
+        Miner[] memory exodusMiners = new Miner[](length);
+        uint256 counter = 0;
         for (uint256 i = 0; i < length; i++) {
+            Miner memory miner = miners[i];
+            if (miner.exodus || miner.auctioned || miner.ended > 0) continue;
             _minerStore[msg.sender][i].exodus = true;
-
-            miners[i] = _minerStore[msg.sender][i];
+            miner.exodus = true;
+            exodusMiners[counter] = miner;
+            counter++;
         }
-        IGeneral(callbackContract).exodus(msg.sender, balance, miners);
+        IGeneral(callbackContract).exodus(msg.sender, balance, counter, exodusMiners);
 
-        emit ProofOfExodus(callbackContract, msg.sender, balance, miners);
+        emit ProofOfExodus(callbackContract, msg.sender, balance, exodusMiners);
     }
 
     /**
