@@ -6,7 +6,6 @@ import "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import "@openzeppelin/contracts/security/ReentrancyGuard.sol";
 
 interface IGenius {
-    function getCurrentGeniusDay() external returns (uint256);
     function handleNewAuction(address owner, uint256 index) external;
     function mint(address owner, uint256 amount) external;
     function burn(address owner, uint256 amount) external;
@@ -16,6 +15,7 @@ interface IGenius {
 }
 
 interface ICalendar {
+    function getCurrentGeniusDay() external returns (uint256);
     function increaseBurnedSupply(uint256 _amount) external;
     function decreaseBurnedSupply(uint256 _amount) external;
     function incDailyPenalties(uint256 _amount) external;
@@ -232,7 +232,7 @@ contract GeniusAuctionHouse is ReentrancyGuard{
         require(!miner.nonTransferable, "g");
 
         // miner must be active (current day < start+promised)
-        uint256 currentDay = _geniusContract.getCurrentGeniusDay();
+        uint256 currentDay = _calendarContract.getCurrentGeniusDay();
         require(
             miner.startDay + miner.promiseDays > currentDay,
             "h"

@@ -14,7 +14,6 @@ error ErrorInvalidRefund();
 interface IGenius {
     function reserveSupply() external returns (uint256);
     function burn(address owner, uint256 amount) external;
-    function getCurrentGeniusDay() external returns (uint256);
     function permit(address owner, address spender, uint256 value, uint256 deadline, uint8 v, bytes32 r, bytes32 s) external;
 }
 

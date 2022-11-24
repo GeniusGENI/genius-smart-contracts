@@ -1039,4 +1039,34 @@ contract Calendar is ReentrancyGuard {
         );
         dailyPenalties += _amount;
     }
+
+    /**
+     * @notice all periods within the SERVED DAYS are summarized
+     * @dev define it as private so it can cost gas less than inernal
+     * @param beneficiary the EOA that will receive any summary rewards.
+     * @param startDay the Genius day that the miner started.
+     * @param promiseDays the number of days the miner promised to serve.
+     * @param mintNft if true, the end user has a chance of minting an NFT.
+     */
+    function summarizeServedDays(
+        address beneficiary,
+        uint256 startDay,
+        uint256 promiseDays,
+        bool mintNft
+    ) external {
+        // TODO: Dai, does this need to be nonReentrant?
+        require(msg.sender == geniusAddress, "u");
+        uint256 currentGeniusDay = _currentGeniusDay();
+        uint256 servedDays = (
+            currentGeniusDay < (startDay + promiseDays)
+                ? currentGeniusDay
+                : (startDay + promiseDays)
+        ) - startDay;
+        uint256 lastServedDay = startDay + servedDays - 1;
+
+        _summarize10Days(lastServedDay / 10, beneficiary, mintNft);
+        _summarize100Days(lastServedDay / 100, beneficiary, mintNft);
+        _summarize1000Days(lastServedDay / 1000, beneficiary, mintNft);
+    }
+
 }

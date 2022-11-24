@@ -137,6 +137,7 @@ abstract contract EditionAbstract is EIP712, ERC1155Supply, ERC1155URIStorage {
      * returns a URL for the storefront-level metadata for the edition contract.
      */
     function contractURI() external view returns (string memory) {
+        // https://docs.opensea.io/docs/contract-level-metadata
         return string(abi.encodePacked(_baseUri, "metadata.json"));
     }
 
