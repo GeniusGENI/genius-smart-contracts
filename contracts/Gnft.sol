@@ -173,8 +173,6 @@ contract Gnft is IERC1155Receiver, ReentrancyGuard {
      *                the same without this _salt.
      */
     function _random(uint256 _salt) internal view returns (uint256) {
-        // TODO: does the _salt need to be a smaller size to fit in the ABI
-        // encoded packing?  If so, we gotta trim it down from the 256... :D
         return uint256(
             keccak256(
                 abi.encodePacked(
@@ -307,12 +305,6 @@ contract Gnft is IERC1155Receiver, ReentrancyGuard {
             (bool success, ) = payable(_geniContract.oaBeneficiary()).call{value: amount}("");
             require(success, "F");
         } else {
-            // TODO: Dai, where do we get the IERC20 interface?  According to
-            // the Open Zeppelin online documentation, it appears to be from
-            // the the IERC20.sol contract:
-            // import "@openzeppelin/contracts/token/ERC20/IERC20.sol";
-            //
-            // However, I see that Genius.sol only imports ERC20.sol.
             IERC20 tokenContract = IERC20(tokenAddress);
             uint256 amount = tokenContract.balanceOf(address(this));
             tokenContract.transfer(_geniContract.oaBeneficiary(), amount);
