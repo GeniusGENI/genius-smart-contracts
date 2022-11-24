@@ -11,7 +11,7 @@ describe('End Miner', async () => {
 
   let LGenius, Genius, StabilityPool, AuctionHouse, Calendar, Penalty, Miners, deployer, alice, bob, Dai, Weth;
 
-  beforeEach(async () => {
+  before(async () => {
     await hre.ethers.provider.send("hardhat_reset");
     [deployer, alice, bob] = await hre.ethers.getSigners();
     const key = deployer.address;
@@ -35,6 +35,7 @@ describe('End Miner', async () => {
     await Genius.setPenaltyContract(Penalty.address);
     await Genius.setMinersContract(Miners.address);
     await Genius.connect(alice).approve(Miners.address, hre.ethers.utils.parseUnits(APPROVAL_LIMIT.toString(), 18));
+    await Genius.connect(bob).approve(Miners.address, hre.ethers.utils.parseUnits(APPROVAL_LIMIT.toString(), 18));
 
     Dai = await hre.ethers.getContractFactory("Dai");
     Dai = await Dai.deploy();
@@ -57,117 +58,53 @@ describe('End Miner', async () => {
     await Weth.connect(deployer).approve(StabilityPool.address, hre.ethers.utils.parseUnits(APPROVAL_LIMIT, 18));
   });
 
-  describe('Basic Miner', async () => {
-
-    describe('Ends On Time (within the 7 day grace period)', async () => {
-
-      describe('Minimum', async () => {
-        it('The length of the miner is the minimum number of promise days (1 or 90)', async () => {
-          let day = await Calendar.getCurrentGeniusDay();
-          expect(day.toString()).to.equal('0');
-          await Genius.transferToTest(alice.address, parse(10000000, 9));
-          await Miners.connect(alice).newGeniusMiner(parse(MIN, 9), 0, 50);
-          await hre.ethers.provider.send("evm_increaseTime", [86400 * 51]);
-          await hre.ethers.provider.send("evm_mine");
-          await Calendar.makeGeniusDaySummary(51);
-          day = await Calendar.getCurrentGeniusDay();
-          expect(day.toString()).to.equal('51');
-          await Genius.connect(alice).endMiner(0, false);
-          const miners = await Miners.getMiners(alice.address);
-          
-        });
-
-        it('The length of the miner is the max 4444 promise days', async () => {
-          await hre.ethers.provider.send("evm_increaseTime", [86400 * 1]);
-          await hre.ethers.provider.send("evm_mine");
-          let day = await Calendar.getCurrentGeniusDay();
-          expect(day.toString()).to.equal('1');
-          await Genius.transferToTest(alice.address, parse(10000000, 9));
-          await Miners.connect(alice).newGeniusMiner(parse(MIN, 9), 0, 4444);
-          await hre.ethers.provider.send("evm_increaseTime", [86400 * 4445]);
-          await hre.ethers.provider.send("evm_mine");
-          await Calendar.makeGeniusDaySummary(4445);
-          await Genius.connect(alice).endMiner(0, false);
-          const miners = await Miners.getMiners(alice.address);
-          
-        });
-
-        it('The miner starts on day 0 (created at the very beginning ... therefore, it\'ll actually run for +1 extra promise day)', async () => {
-          let day = await Calendar.getCurrentGeniusDay();
-          expect(day.toString()).to.equal('0');
-          await Genius.transferToTest(alice.address, parse(10000000, 9));
-          await Miners.connect(alice).newGeniusMiner(parse(MIN, 9), 0, 4444);
-          await hre.ethers.provider.send("evm_increaseTime", [86400 * 4445]);
-          await hre.ethers.provider.send("evm_mine");
-          await Calendar.makeGeniusDaySummary(4445);
-          let miners = await Miners.getMiners(alice.address);
-          expect(miners[0].promiseDays).to.equal('4445')
-          await Genius.connect(alice).endMiner(0, false);
-          miners = await Miners.getMiners(alice.address);
-          
-        });
-
-      });
-
+  describe('Review Proof of Benevolence ', async () => {
+    it('alice can create a new miner', async () => {
+        let day = await Calendar.getCurrentGeniusDay();
+        expect(day.toString()).to.equal('0');
+        await Genius.transferToTest(alice.address, parse(10000000, 9));
+        await Miners.connect(alice).newGeniusMiner(parse(MIN, 9), 0, 50);
     });
-  });
+    it('the other can not end alice\'s miner', async () => {
+        await expect(Genius.connect(bob).endMiner(0, false)).to.be.reverted;
+        await expect(Genius.connect(bob).endMiner(0, true)).to.be.reverted;
+    });
+    it('bob can create a new miner', async () => {
+        let day = await Calendar.getCurrentGeniusDay();
+        expect(day.toString()).to.equal('0');
+        await Genius.transferToTest(bob.address, parse(10000000, 9));
+        await Miners.connect(bob).newGeniusMiner(parse(MIN, 9), 0, 50);
+    });
+    it('alice can not end his miner if already auctioned', async () => {
+        // passing 1 day, the first day
+        await hre.ethers.provider.send("evm_increaseTime", [86400 * 1]);
+        await hre.ethers.provider.send("evm_mine");
+        await Calendar.makeGeniusDaySummary(1);
+        day = await Calendar.getCurrentGeniusDay();
+        expect(day.toString()).to.equal('1');
 
-  ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-
-  describe('Advanced Miner', async () => {
-
-    describe('Ends On Time (within the 7 day grace period)', async () => {
-
-      describe('Minimum', async () => {
-        it('The length of the miner is the minimum number of promise days (1 or 90)', async () => {
-          let day = await Calendar.getCurrentGeniusDay();
-          expect(day.toString()).to.equal('0');
-          await Genius.transferToTest(alice.address, parse(10000000, 9));
-          await Miners.connect(alice).newGeniusMiner(parse(MIN, 9), 1, 90);
-          await hre.ethers.provider.send("evm_increaseTime", [86400 * 91]);
-          await hre.ethers.provider.send("evm_mine");
-          await Calendar.makeGeniusDaySummary(91);
-          day = await Calendar.getCurrentGeniusDay();
-          expect(day.toString()).to.equal('91');
-          await Genius.connect(alice).endMiner(0, false);
-          const miners = await Miners.getMiners(alice.address);
-          
-        });
-
-        it('The length of the miner is the max 4444 promise days', async () => {
-          await hre.ethers.provider.send("evm_increaseTime", [86400 * 1]);
-          await hre.ethers.provider.send("evm_mine");
-          let day = await Calendar.getCurrentGeniusDay();
-          expect(day.toString()).to.equal('1');
-          await Genius.transferToTest(alice.address, parse(10000000, 9));
-          await Miners.connect(alice).newGeniusMiner(parse(MIN, 9), 1, 4444);
-          await hre.ethers.provider.send("evm_increaseTime", [86400 * 4445]);
-          await hre.ethers.provider.send("evm_mine");
-          await Calendar.makeGeniusDaySummary(4445);
-          await Genius.connect(alice).endMiner(0, false);
-          const miners = await Miners.getMiners(alice.address);
-          
-        });
-
-        it('The miner starts on day 0 (created at the very beginning ... therefore, it\'ll actually run for +1 extra promise day)', async () => {
-          let day = await Calendar.getCurrentGeniusDay();
-          expect(day.toString()).to.equal('0');
-          await Genius.transferToTest(alice.address, parse(10000000, 9));
-          await Miners.connect(alice).newGeniusMiner(parse(MIN, 9), 1, 4444);
-          await hre.ethers.provider.send("evm_increaseTime", [86400 * 4445]);
-          await hre.ethers.provider.send("evm_mine");
-          await Calendar.makeGeniusDaySummary(4445);
-          let miners = await Miners.getMiners(alice.address);
-          expect(miners[0].promiseDays).to.equal('4445')
-          await Genius.connect(alice).endMiner(0, false);
-          miners = await Miners.getMiners(alice.address);
-          
-        });
-
-      });
-
+        await AuctionHouse.connect(alice).startGeniusAuction(0);
+        const miner = await Miners.minerStore(alice.address, 0);
+        expect(miner.auctioned).to.be.equals(true);
+        let tx = Genius.connect(alice).endMiner(0, true);
+        await expect(tx).to.be.revertedWith('A');
+    });
+    it('bob can not end his miner if already ended', async () => {
+        // passing 50 day, the 51th day
+        await hre.ethers.provider.send("evm_increaseTime", [86400 * 50]);
+        await hre.ethers.provider.send("evm_mine");
+        await Calendar.makeGeniusDaySummary(50);
+        day = await Calendar.getCurrentGeniusDay();
+        expect(day.toString()).to.equal('51');
+        // the miner can be ended
+        let tx = Genius.connect(bob).endMiner(0, true);
+        await tx;
+        // already ended above
+        const miner = await Miners.minerStore(bob.address, 0);
+        expect(Number(miner.ended)).to.be.greaterThan(0);
+        tx = Genius.connect(bob).endMiner(0, true);
+        await expect(tx).to.be.revertedWith('f');
     });
 
   });
-
 })
