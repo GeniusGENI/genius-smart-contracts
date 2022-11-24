@@ -89,10 +89,19 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
      * @dev only callable by oaGrantor, set penalty address and calls setters on calendar, stability pool and auction (only callable once)
      */
     function setPenaltyContract(address _pcAddress) external {
-        require(msg.sender == oaGrantor && penaltyAddress == address(0), "u");
-        require(calendarAddress != address(0), "1");
-        require(stabilityPoolAddress != address(0), "2");
-        require(auctionAddress != address(0), "3");
+        require(
+            msg.sender == oaGrantor &&
+            penaltyAddress == address(0) &&
+            calendarAddress != address(0) &&
+            stabilityPoolAddress != address(0) &&
+            auctionAddress != address(0)
+        , "u");
+
+// NOTE: combining these saves 0.111 KB.
+//        require(msg.sender == oaGrantor && penaltyAddress == address(0), "u");
+//        require(calendarAddress != address(0), "1");
+//        require(stabilityPoolAddress != address(0), "2");
+//        require(auctionAddress != address(0), "3");
         penaltyContract = IPenalty(_pcAddress);
         penaltyAddress = _pcAddress;
         calendar.setPenaltyContract(_pcAddress);
@@ -244,10 +253,13 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
         uint256 currentDay,
         uint256 servedDays
     ) internal {
-        require(servedDays > 0, "D");
-        require(!miner.auctioned, "A");
-        require(!miner.exodus, "x");
-        require(miner.ended == 0, "f");
+        require(servedDays > 0 && !miner.auctioned && !miner.exodus &&
+            miner.ended == 0, "^");
+// NOTE: combining these saves 0.085 KB
+//        require(servedDays > 0, "D");
+//        require(!miner.auctioned, "A");
+//        require(!miner.exodus, "x");
+//        require(miner.ended == 0, "f");
 
         // NOTE: if miner.debtIssueRate > 0, then miner.policy will always be TRUE.
         if (miner.debtIssueRate > 0) {
@@ -302,15 +314,16 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
     /**
      * @dev INTERNAL, calculates eem penalties
      */
-    function _neemPayout(
-        uint256 principal,
-        uint256 rewards,
-        uint256 curGenDay,
-        uint256 promiseEndDay,
-        uint256 eemPenalty
-    ) internal view returns (uint256) {
-        return principal + rewards - (curGenDay < promiseEndDay ? eemPenalty : 0);
-    }
+// NOTE: removing this saves 0.025 KB.
+//    function _neemPayout(
+//        uint256 principal,
+//        uint256 rewards,
+//        uint256 curGenDay,
+//        uint256 promiseEndDay,
+//        uint256 eemPenalty
+//    ) internal view returns (uint256) {
+//        return principal + rewards - (curGenDay < promiseEndDay ? eemPenalty : 0);
+//    }
 
     /**
      * @dev INTERNAL, calculates new share rate based on eem payout
@@ -354,13 +367,15 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
             }
         }
 
-        uint256 neemPayout = _neemPayout(
-            miner.principal,
-            rewards,
-            currentGeniusDay,
-            miner.startDay + miner.promiseDays,
-            eemPenalty
-        ); // NEEMP - Non-Early End Mining Payout
+        uint256 neemPayout = miner.principal + rewards -
+            (currentGeniusDay < miner.startDay + miner.promiseDays ? eemPenalty : 0);
+//        uint256 neemPayout = _neemPayout(
+//            miner.principal,
+//            rewards,
+//            currentGeniusDay,
+//            miner.startDay + miner.promiseDays,
+//            eemPenalty
+//        ); // NEEMP - Non-Early End Mining Payout
 
         if (neemPayout >= miner.principal) {
             // calculate new Share Rate
@@ -753,8 +768,14 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
      * @dev mint amount stored in oaMintableBalance to the oaBeneficiary
      */
     function claimLostMintBonus() external nonReentrant {
-        require(msg.sender == oaGrantor, "u");
-        require(_currentGeniusDay() > 31 && oaMintableBalance > 0, "o");
+        require(
+            msg.sender == oaGrantor &&
+            _currentGeniusDay() > 31 &&
+            oaMintableBalance > 0
+        , "u");
+// NOTE: combining these saves 0.039 KB
+//        require(msg.sender == oaGrantor, "u");
+//        require(_currentGeniusDay() > 31 && oaMintableBalance > 0, "o");
         _mint(oaBeneficiary, oaMintableBalance);
         oaMintableBalance = 0;
     }
@@ -783,16 +804,23 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
          */
         // Require: Miner Ended is False
         Miner memory miner = minersContract.minerStore(owner, minerId);
-        require(miner.ended == 0, "f");
+// NOTE: combining the 3 requires below saves 0.078 KB.
+//        require(miner.ended == 0, "f");
 
         // Require: Miner LEM Claim Day == 0
-        require(miner.lemClaimDay == 0, "L");
+//        require(miner.lemClaimDay == 0, "L");
 
         uint256 promiseEndDay = miner.startDay + miner.promiseDays;
         uint256 cgd = _currentGeniusDay();
 
         // Require: CGD >= Promise End Day
-        require(cgd >= promiseEndDay, "E");
+//        require(cgd >= promiseEndDay, "E");
+
+        require(
+            miner.ended == 0 &&
+            miner.lemClaimDay == 0 &&
+            cgd >= promiseEndDay
+        , "&");
 
         // Set the Miner LEM Claim Day to CGD
         minersContract.setMinerStoreLemClaimDay(owner, minerId, cgd);
@@ -908,13 +936,26 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
     {
         Miner memory miner = minersContract.minerStore(owner, minerId);
         // First Late Day = Start Day + Promise Days + 7
-        uint256 firstLateDay = miner.startDay + miner.promiseDays + 7;
+// NOTE: removing this variable saves 3 bytes, lol.
+//        uint256 firstLateDay = miner.startDay + miner.promiseDays + 7;
         // Miner Policy true? Forced Shutdown Day = First Late Day + 268 : Forced Shutdown Day = First Late Day + 433
-        uint256 forcedShutdownDay = miner.policy ? firstLateDay + 268 : firstLateDay + 433;
+
+        // firstLateDay = miner.startDay + miner.promiseDays + 7;
+        uint256 forcedShutdownDay = miner.policy ?
+            miner.startDay + miner.promiseDays + 275 :
+            miner.startDay + miner.promiseDays + 440;
+
+// NOTE: combining these 2 requires saves 0.039 KB
         // Require: Current Genius Day >= Forced Shutdown Day
-        require(_currentGeniusDay() >= forcedShutdownDay, "e");
+//        require(_currentGeniusDay() >= forcedShutdownDay, "e");
         // Require: miner.ended = 0 (no time set)
-        require(miner.ended == 0 && !miner.auctioned, "f");
+//        require(miner.ended == 0 && !miner.auctioned, "f");
+
+        require(
+            _currentGeniusDay() >= forcedShutdownDay &&
+            miner.ended == 0 &&
+            !miner.auctioned
+        , "%");
 
         (
             ShutdownDataCache memory shutdownData,
