@@ -926,7 +926,13 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
             bool returned
         ) = _shutdownMiner(miner, owner, minerId, forcedShutdownDay);
 
+        // If returned, then this is a Collateral Miner with its shares already
+        // released prior to calling shutdownMiner.  In that situation, the GNFT
+        // controller was not called if EOA set mintNft.  Do that here.
         if (returned) {
+            if (mintNft && _probability(PHI_NPOW_3, PHI_PRECISION, 0, 0)) {
+                _gnftContract.mintNft(msg.sender, 1);
+            }
             return;
         }
 
