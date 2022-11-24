@@ -172,7 +172,7 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
     /**
      * @dev PUBLIC FACING VIEW, view function that returns the total reserved supply accounting
      */
-    function reserveSupply() public view returns (uint256) {
+    function reserveSupply() external view returns (uint256) {
         return totalSupply() + calendar.burnedSupply() + advLockedSupply + basicLockedSupply;
     }
 
@@ -246,7 +246,7 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
     /**
      * @dev only callable by stability pool, auction or miners, burns genius 
      */
-    function burn(address owner, uint256 amount) public {
+    function burn(address owner, uint256 amount) external {
         require(
             msg.sender == stabilityPoolAddress ||
             msg.sender == auctionAddress ||
@@ -799,7 +799,7 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
     /**
      * @dev only callable by miners, increase oaMintableBalance
      */
-    function incOaMintableBalance(uint256 bonusLostForever) public {
+    function incOaMintableBalance(uint256 bonusLostForever) external {
         require(msg.sender == minersAddress, "u");
         oaMintableBalance += bonusLostForever;
     }
@@ -810,7 +810,7 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
      * @param  minerId  the INDEX of the owner's miner
      * @param  mintNft  end user opt-in to spend gas and possibly get an NFT
      */
-    function releaseShares(address owner, uint256 minerId, bool mintNft) public nonReentrant {
+    function releaseShares(address owner, uint256 minerId, bool mintNft) external nonReentrant {
         /*
             Inspect the lucid chart spec carefully, and be sure to update the flow and implementation of the RED TEXT AREAS.
             https://lucid.app/lucidchart/f1a1439e-e956-4a2c-be2f-e5dba66cc6a5/edit?view_items=0ccNMa7ilC91&invitationId=inv_5b23c2b2-e19b-434c-b6a4-9fcc5f90496c#
@@ -1139,7 +1139,7 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
     /**
      * @dev only callable by penalty, advLockedSupply accounting
      */
-    function decAdvLockedSupply(uint256 _amount) public {
+    function decAdvLockedSupply(uint256 _amount) external {
         require(msg.sender == penaltyAddress, "u");
         advLockedSupply -= _amount;
     }
@@ -1147,7 +1147,7 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
     /**
      * @dev only callable by penalty, basicLockedSupply accounting
      */
-    function decBasicLockedSupply(uint256 _amount) public {
+    function decBasicLockedSupply(uint256 _amount) external {
         require(msg.sender == penaltyAddress, "u");
         basicLockedSupply -= _amount;
     }
@@ -1155,7 +1155,7 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
     /**
      * @dev only callable by penalty, advLockedSupply accounting
      */
-    function incAdvLockedSupply(uint256 _amount) public {
+    function incAdvLockedSupply(uint256 _amount) external {
         require(msg.sender == minersAddress, "u");
         advLockedSupply += _amount;
     }
@@ -1163,7 +1163,7 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
     /**
      * @dev only callable by penalty, basicLockedSupply accounting
      */
-    function incBasicLockedSupply(uint256 _amount) public {
+    function incBasicLockedSupply(uint256 _amount) external {
         require(msg.sender == minersAddress, "u");
         basicLockedSupply += _amount;
     }
