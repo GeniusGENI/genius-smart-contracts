@@ -3,7 +3,7 @@ const hre = require("hardhat");
 async function main() {
   const {legacyContractGoerli, oaGrantor, publicKeyTestnet, oaBeneficiary} = process.env;
   const [geniusPrivKey, calendarPrivKey, auctionPrivKey, stabilityPrivKey,
-    minersPrivKey, penaltyPrivKey, hexodusPrivateKey] = await hre.ethers.getSigners();
+    minersPrivKey, penaltyPrivKey, hexodusPrivateKey, gnftPrivKey] = await hre.ethers.getSigners();
 
   let Genius = await hre.ethers.getContractFactory("Genius", {
     signer: geniusPrivKey,
@@ -57,7 +57,6 @@ async function main() {
   console.log("Penalty Counter deployed to: ", Penalty.address);
   console.log("Miners deployed to: ", Miners.address);
   console.log("Hexodus deployed to: ", Hexodus.address);
-
 }
 
 // We recommend this pattern to be able to use async/await everywhere

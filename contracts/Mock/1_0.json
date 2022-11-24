@@ -1,0 +1,51 @@
+{
+    "name": "Genius Token Common-Foil 1",
+    "description": "Discription for Genius Token Common Foil",
+    "image": "ipfs://CID/1_0.png",
+    "image_data": "",
+    "external_link": "https://geni.app",
+    "background_color": "003300",
+    "animation_url": "ipfs://CID/1_0.mp4",
+    "youtube_url": "",
+    "attributes": [
+        {
+            "trait_type": "Rarity",
+            "value": "Common Foil"
+        }, 
+        {
+            "display_type": "number",
+            "trait_type": "Variety",
+            "value": 10
+        },  
+        {
+            "display_type": "string",
+            "trait_type": "Edition",
+            "value": "First / 2022"
+        },  
+        {
+            "display_type": "string",
+            "trait_type": "Flavor",
+            "value": "Flavor 1"
+        }, 
+        {
+            "display_type": "string",
+            "trait_type": "Exodus",
+            "value": "Exodus 1"
+        }, 
+        {
+            "display_type": "string",
+            "trait_type": "Artist",
+            "value": "Artist 1"
+        },
+        {
+            "display_type": "string",
+            "trait_type": "Domain",
+            "value": "Domain 1"
+        },
+        {
+            "display_type": "string",
+            "trait_type": "Handle",
+            "value": "Handle 1"
+        }
+    ]
+}

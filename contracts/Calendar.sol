@@ -5,7 +5,7 @@ pragma solidity 0.8.4;
 import "@openzeppelin/contracts/security/ReentrancyGuard.sol";
 import "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 
-interface IPenaltyCounter {
+interface IPenalty {
     function decreaseCounter() external;
 }
 
@@ -17,6 +17,10 @@ interface IGenius is IERC20 {
     function basicLockedSupply() external view returns (uint256);
 
     function advLockedSupply() external view returns (uint256);
+}
+
+interface IGnft {
+    function mintNft(address recipient, uint256 nextSalt) external;
 }
 
 contract Calendar is ReentrancyGuard {
@@ -69,14 +73,16 @@ contract Calendar is ReentrancyGuard {
     uint256 internal constant MAX_SHARE_RATE = 2 ** SHARE_RATE_INT_SIZE - 1;
 
     // Addresses
-    IGenius genius;
     address public geniusAddress;
-    IPenaltyCounter penaltyContract;
     address public penaltyAddress;
     address public minersAddress;
     address public auctionAddress;
     address public hexodusAddress;
     uint256 public dailyPenalties;
+
+    IGenius genius;
+    IGnft _gnftContract;
+    IPenalty penaltyContract;
 
     mapping(uint256 => GeniusDaySummaryStore) public geniusDaySummaryStore;
     mapping(uint256 => Genius10DaySummaryStore) public genius10DaySummaryStore;
@@ -167,7 +173,7 @@ contract Calendar is ReentrancyGuard {
      */
     function setPenaltyContract(address _penaltyAddress) external {
         require(msg.sender == geniusAddress, "u");
-        penaltyContract = IPenaltyCounter(_penaltyAddress);
+        penaltyContract = IPenalty(_penaltyAddress);
         penaltyAddress = _penaltyAddress;
     }
 
@@ -182,6 +188,16 @@ contract Calendar is ReentrancyGuard {
     function setHexodusContract(address _hexodus) external {
         require(msg.sender == geniusAddress, "u");
         hexodusAddress = _hexodus;
+    }
+
+    /**
+     * @notice  set up Genius NFT controller
+     * @dev     only allowed to be called by the Genius contract.
+     * @param   _gnftAddress  address of genius NFT controller
+     */
+    function setGnftContract(address _gnftAddress) external {
+        require(msg.sender == geniusAddress, "u");
+        _gnftContract = IGnft(_gnftAddress);
     }
 
     /**
@@ -203,8 +219,9 @@ contract Calendar is ReentrancyGuard {
      * @dev internal function to store and summarize genius day accounting
      * @param _summarizeLimit max number of days to summarize
      * @param _summarizer the summarizer responsible for the summary and to mint rewards to
+     * @param mintNft  if true, the end user has a chance of minting an NFT.
      */
-    function _summarizeGeniusDay(uint256 _summarizeLimit, address _summarizer)
+    function _summarizeGeniusDay(uint256 _summarizeLimit, address _summarizer, bool mintNft)
         internal
         returns (uint256)
     {
@@ -245,6 +262,10 @@ contract Calendar is ReentrancyGuard {
                 uint256 basicPps = _extractPps(localGeniusDay, geniusDaySummary, false);
                 uint256 advPps = _extractPps(localGeniusDay, geniusDaySummary, true);
 
+                if (mintNft) {
+                    _gnftContract.mintNft(_summarizer, 10000 + i);
+                }
+
                 // If msg.sender comes from a contract, it will be either miner or genius contract
                 // contract calls forward msg.sender to _summarizer
                 // If it comes from EOA, then msg.sender is a _summarizer as beneficiary 
@@ -253,7 +274,7 @@ contract Calendar is ReentrancyGuard {
                     basicPps, advPps,
                     basicShares, advShares,
                     genius.basicLockedSupply(), genius.advLockedSupply());
-                
+
                 if (localGeniusDay % 90 == 0) {
                     penaltyContract.decreaseCounter();
                 }
@@ -265,6 +286,7 @@ contract Calendar is ReentrancyGuard {
                     basicShares += basicSharesNext;
                     basicSharesNext = 0;
                 }
+
                 // We divide by 10**18 at the end because PHI is at 27 precision, 27 - 18 = 9 decimals for the share rate.
                 shareRateInc +=
                     (PHI * (localGeniusDay / 360 + 1)) /
@@ -284,101 +306,129 @@ contract Calendar is ReentrancyGuard {
 
     /**
      * @dev PUBLIC FACING, execute a genius day summary
-     * @param _summarizeLimit maximum number of days to summarize
+     * @param _summarizeLimit   maximum number of days to summarize
+     * @param mintNft  if true, the end user has a chance of minting an NFT.
      */
-    function makeGeniusDaySummary(uint256 _summarizeLimit) external nonReentrant returns (uint256) {
+    function makeGeniusDaySummary(uint256 _summarizeLimit, bool mintNft)
+        external nonReentrant returns (uint256)
+    {
         require(_currentGeniusDay() > geniusDay, "W");
-        return _summarizeGeniusDay(_summarizeLimit, msg.sender);
+        return _summarizeGeniusDay(_summarizeLimit, msg.sender, mintNft);
     }
 
     /**
      * @dev PUBLIC FACING, execute a 10 day summary
      * @param periodsMax maximum number of 10 day periods to summarize
+     * @param mintNft  if true, the end user has a chance of minting an NFT.
      */
-    function makeGenius10DaySummary(uint256 periodsMax) external nonReentrant returns (uint256) {
+    function makeGenius10DaySummary(uint256 periodsMax, bool mintNft)
+        external nonReentrant returns (uint256)
+    {
         uint256 geniusPeriod = geniusDay / 10;
         if (geniusPeriod <= current10DayPeriod) {
             revert ErrorNo10DaysSummary();
         }
-        return _summarize10Days(periodsMax, msg.sender);
+        return _summarize10Days(periodsMax, msg.sender, mintNft);
+
     }
 
     /**
      * @dev PUBLIC FACING, execute a 100 day summary
      * @param periodsMax maximum number of 100 day periods to summarize
+     * @param mintNft  if true, the end user has a chance of minting an NFT.
      */
-    function makeGenius100DaySummary(uint256 periodsMax) external nonReentrant returns (uint256) {
+    function makeGenius100DaySummary(uint256 periodsMax, bool mintNft)
+        external nonReentrant returns (uint256)
+    {
         uint256 geniusPeriod = geniusDay / 100;
         if (geniusPeriod <= current100DayPeriod) {
             revert ErrorNo100DaysSummary();
         }
-        return _summarize100Days(periodsMax, msg.sender);
+        return _summarize100Days(periodsMax, msg.sender, mintNft);
     }
 
     /**
      * @dev PUBLIC FACING, execute a 100 day summary
      * @param periodsMax maximum number of 1000 day periods to summarize
+     * @param mintNft  if true, the end user has a chance of minting an NFT.
      */
-    function makeGenius1000DaySummary(uint256 periodsMax) external nonReentrant returns (uint256) {
+    function makeGenius1000DaySummary(uint256 periodsMax, bool mintNft)
+        external nonReentrant returns (uint256)
+    {
         uint256 geniusPeriod = geniusDay / 1000;
         if (geniusPeriod <= current1000DayPeriod) {
             revert ErrorNo1000DaysSummary();
         }
-        return _summarize1000Days(periodsMax, msg.sender);
+        return _summarize1000Days(periodsMax, msg.sender, mintNft);
     }
 
     /**
      * @dev only callable by genius or miners, executes genius day summaries
      * @param _summarizeLimit number of days to summarize
      * @param _summarizer address of summarizer to mint rewards to
+     * @param mintNft  if true, the end user has a chance of minting an NFT.
      */
     function localSummarizeGeniusDay(
         uint256 _summarizeLimit,
-        address _summarizer
+        address _summarizer,
+        bool mintNft
     ) external nonReentrant returns (uint256) {
         require(msg.sender == geniusAddress || msg.sender == minersAddress, "u");
-        return _summarizeGeniusDay(_summarizeLimit, _summarizer);
+        return _summarizeGeniusDay(_summarizeLimit, _summarizer, mintNft);
     }
 
     /**
      * @dev only callable by genius, executes 10 day summary
+     * @param _summarizeLimit number of days to summarize
+     * @param _summarizer address of summarizer to mint rewards to
+     * @param mintNft  if true, the end user has a chance of minting an NFT.
      */
     function local10daySummary(
         uint256 _summarizeLimit,
-        address _summarizer
+        address _summarizer,
+        bool mintNft
     ) external nonReentrant returns (uint256) {
         require(msg.sender == geniusAddress, "u");
-        return _summarize10Days(_summarizeLimit, _summarizer);
+        return _summarize10Days(_summarizeLimit, _summarizer, mintNft);
     }
 
     /**
      * @dev only callable by genius, executes 100 day summary
+     * @param _summarizeLimit number of days to summarize
+     * @param _summarizer address of summarizer to mint rewards to
+     * @param mintNft  if true, the end user has a chance of minting an NFT.
      */
     function local100daySummary(
         uint256 _summarizeLimit,
-        address _summarizer
+        address _summarizer,
+        bool mintNft
     ) external nonReentrant returns (uint256) {
         require(msg.sender == geniusAddress, "u");
-        return _summarize100Days(_summarizeLimit, _summarizer);
+        return _summarize100Days(_summarizeLimit, _summarizer, mintNft);
     }
 
     /**
      * @dev only callable by genius, executes 1000 day summary
+     * @param _summarizeLimit number of days to summarize
+     * @param _summarizer address of summarizer to mint rewards to
+     * @param mintNft  if true, the end user has a chance of minting an NFT.
      */
     function local1000daySummary(
         uint256 _summarizeLimit,
-        address _summarizer
+        address _summarizer,
+        bool mintNft
     ) external nonReentrant returns (uint256) {
         require(msg.sender == geniusAddress, "u");
-        return _summarize1000Days(_summarizeLimit, _summarizer);
+        return _summarize1000Days(_summarizeLimit, _summarizer, mintNft);
     }
 
     /**
      * @dev INTERNAL, do necessary calculations for a 10 day summary and store
      * @param periodsMax maximum number of 10 day periods to summarize
      * @param summarizer address responsible for rewards
+     * @param mintNft  if true, the end user has a chance of minting an NFT.
      */
-    function _summarize10Days(uint256 periodsMax, address summarizer) internal returns(uint256) {
+    function _summarize10Days(uint256 periodsMax, address summarizer, bool mintNft) internal returns(uint256) {
         uint256 geniusPeriod = geniusDay / 10;
 
         if (geniusPeriod <= current10DayPeriod) {
@@ -407,7 +457,7 @@ contract Calendar is ReentrancyGuard {
             uint256 dayAdvPayPerShare;
             Genius10DaySummaryStore memory store;
             startDay = i * 10;
-            
+
             for (uint256 j = startDay; j < (startDay + 10); j++) {
                 GeniusDaySummaryStore memory daySummary = geniusDaySummaryStore[j];
                 uint dailyIncentive;
@@ -483,12 +533,16 @@ contract Calendar is ReentrancyGuard {
 
             genius10DaySummaryStore[i] = store;
 
+            if (mintNft) {
+                _gnftContract.mintNft(summarizer, 20000 + i);
+            }
+
             // if policy == true,  advPps will be increased with store.advPayoutPerShare else basicPps will do with store.basicPayoutPerShare
             emit New10daySummary(summarizer, i,
                 store.newInflation, store.redistribution,
                 store.basicPayoutPerShare, store.advPayoutPerShare);
-
         }
+
         genius.mintSummaryReward(summarizer, SUMMARY_REWARD * iterCount);
         current10DayPeriod += iterCount;
         return iterCount;
@@ -508,8 +562,9 @@ contract Calendar is ReentrancyGuard {
      * @dev INTERNAL, do necessary calculations for a 100 day summary and store
      * @param periodsMax maximum number of 100 day periods to summarize
      * @param summarizer address responsible for rewards
+     * @param mintNft  if true, the end user has a chance of minting an NFT.
      */
-    function _summarize100Days(uint256 periodsMax, address summarizer) internal returns(uint256) {
+    function _summarize100Days(uint256 periodsMax, address summarizer, bool mintNft) internal returns(uint256) {
         uint256 period = geniusDay / 100;
 
         if (period <= current100DayPeriod) {
@@ -548,6 +603,10 @@ contract Calendar is ReentrancyGuard {
 
             genius100DaySummaryStore[i] = store;
 
+            if (mintNft) {
+                _gnftContract.mintNft(summarizer, 30000 + i);
+            }
+
             emit New100daySummary(summarizer, i,
                 store.newInflation, store.redistribution,
                 store.basicPayoutPerShare, store.advPayoutPerShare);
@@ -561,8 +620,9 @@ contract Calendar is ReentrancyGuard {
      * @dev INTERNAL, do necessary calculations for a 1000 day summary and store
      * @param periodsMax maximum number of 1000 day periods to summarize
      * @param summarizer address responsible for rewards
+     * @param mintNft  if true, the end user has a chance of minting an NFT.
      */
-    function _summarize1000Days(uint256 periodsMax, address summarizer) internal returns(uint256) {
+    function _summarize1000Days(uint256 periodsMax, address summarizer, bool mintNft) internal returns(uint256) {
         uint256 period = geniusDay / 1000;
 
         if (period <= current1000DayPeriod) {
@@ -603,6 +663,10 @@ contract Calendar is ReentrancyGuard {
             }
 
             genius1000DaySummaryStore[i] = store;
+
+            if (mintNft) {
+                _gnftContract.mintNft(summarizer, 40000 + i);
+            }
 
             emit New1000daySummary(msg.sender, i,
                 newInflation, redistribution,

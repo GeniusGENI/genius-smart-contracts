@@ -19,6 +19,7 @@ interface IGenius {
 }
 
 interface IPenalty {
+    function minerWeight(uint256 principal) external view returns (uint256);
     function getCounterDelta(uint256 principal) external returns (uint256);
 }
 
@@ -40,25 +41,33 @@ interface IMiners {
         bool nonTransferable;
     }
 
-    function mintDebtMiner(address owner,
+    function mintDebtMiner(
+        address owner,
         uint256 principal,
         uint256 promiseDays,
         uint256 issueRate,
         address collateralToken,
-        bool _nonTransferable
+        bool _nonTransferable,
+        bool _mintNft
     ) external;
+}
+
+interface IGnft {
+    function mintNft(address recipient, uint256 nextSalt) external;
 }
 
 contract StabilityPool is ReentrancyGuard {
     using SafeERC20 for IERC20;
 
+    address public immutable geniusContractAddress;
+    address public minersContractAddress;
+    address public auctionContractAddress;
+
     // NOTE: genius contract interface
     IGenius immutable geniContract;
     IMiners minersContract;
     IPenalty penaltyContract;
-    address public immutable geniusContractAddress;
-    address public minersContractAddress;
-    address public auctionContractAddress;
+    IGnft internal _gnftContract;
 
     // NOTE: same oa grantor as the genius contract
     address public oaBeneficiary;
@@ -71,8 +80,9 @@ contract StabilityPool is ReentrancyGuard {
 
     // PHI^1.275
     uint256 public constant PHI_POW_1_275 = 1846967448267348537935309369;
-    uint256 public constant PHI_NPOW_3 = 236067977499789696409173668;
     uint256 public constant PHI_NPOW_2 = 381966011250105151795413165;
+    uint256 public constant PHI_NPOW_3 = 236067977499789696409173668;
+    uint256 public constant PHI_NPOW_4 = 145898033750315455386239496;
     uint256 public constant PHI_NPOW_6 = 55728090000841214363305325;
 
     // Phi precision: 10 ** 27
@@ -181,6 +191,16 @@ contract StabilityPool is ReentrancyGuard {
         require(msg.sender == geniusContractAddress, "u");
         require(auctionContractAddress == address(0), "u");
         auctionContractAddress = _acAddress;
+    }
+
+    /**
+     * @notice set up Genius NFT controller to Stability Pool
+     * @dev allowed only by Genius
+     * @param _gnftAddress address of genius NFT controller
+     */
+    function setGnftContract(address _gnftAddress) external {
+        require(msg.sender == geniusContractAddress, "u");
+        _gnftContract = IGnft(_gnftAddress);
     }
 
     /** @notice OA functions */
@@ -326,9 +346,10 @@ contract StabilityPool is ReentrancyGuard {
         address collateralToken,
         uint256 collateralAmount,
         uint256 promiseDays,
-        bool _nonTransferable
+        bool _nonTransferable,
+        bool _mintNft
     ) external nonReentrant payable {
-        _issueGeniusDebt(collateralToken, collateralAmount, promiseDays, _nonTransferable);
+        _issueGeniusDebt(collateralToken, collateralAmount, promiseDays, _nonTransferable, _mintNft);
     }
 
     /**
@@ -346,6 +367,7 @@ contract StabilityPool is ReentrancyGuard {
         uint256 collateralAmount,
         uint256 promiseDays,
         bool _nonTransferable,
+        bool _mintNft,
         uint8 v,
         bytes32 r,
         bytes32 s
@@ -353,7 +375,7 @@ contract StabilityPool is ReentrancyGuard {
         if (collateralToken != address(0)) {
             IERC20Permit(collateralToken).permit(msg.sender, address(this), collateralAmount, deadline, v, r, s);
         }
-        _issueGeniusDebt(collateralToken, collateralAmount, promiseDays, _nonTransferable);
+        _issueGeniusDebt(collateralToken, collateralAmount, promiseDays, _nonTransferable, _mintNft);
     }
 
     /**
@@ -367,7 +389,8 @@ contract StabilityPool is ReentrancyGuard {
         address collateralToken,
         uint256 collateralAmount,
         uint256 promiseDays,
-        bool _nonTransferable
+        bool _nonTransferable,
+        bool mintNft
     ) internal {
         uint256 rSupply = geniContract.reserveSupply();
         uint256 localMaxSystemDebt = _maxSystemDebt(rSupply);
@@ -407,8 +430,13 @@ contract StabilityPool is ReentrancyGuard {
             collateralAmount = newIssuedGenitos * rate / GENIUS_PRECISION;
             require(collateralAmount > 0, "T");
         }
-
-        col.latestIssueBidRate = rate *
+        uint256 lRate = rate;
+        address lCollateralToken = collateralToken;
+        bool lNonTransferable = _nonTransferable;
+        bool lMintNft = mintNft;
+        uint256 lPromiseDays = promiseDays;
+        uint256 lCollateralAmount = collateralAmount;
+        col.latestIssueBidRate = lRate *
             (PHI_NPOW_6 * penaltyContract.getCounterDelta(newIssuedGenitos) +
                 (PENALTY_COUNTER_PRECISION * PHI_PRECISION)) /
             (PENALTY_COUNTER_PRECISION * PHI_PRECISION);
@@ -417,28 +445,28 @@ contract StabilityPool is ReentrancyGuard {
         col.issuedGenitos += newIssuedGenitos;
         col.lastIssuance = block.timestamp;
 
-        minersContract.mintDebtMiner(msg.sender, newIssuedGenitos, promiseDays,
-            rate, collateralToken, _nonTransferable);
+        minersContract.mintDebtMiner(msg.sender, newIssuedGenitos, lPromiseDays,
+            lRate, lCollateralToken, lNonTransferable, lMintNft);
+        IERC20(lCollateralToken).transferFrom(msg.sender, address(this), lCollateralAmount);
 
-        if (collateralToken == address(0)) {
-            if (msg.value < collateralAmount) {
+        if (lCollateralToken == address(0)) {
+            if (msg.value < lCollateralAmount) {
                 revert ErrorInsufficientDeposit();
             }
 
             if (newIssuedGenitos != geniusDebtAmount) {
                 // Register a refund for the end user :)  Refunds can be
                 // claimed by using the claimRefund function.
-                nativeTokenRefund[msg.sender] += (msg.value - collateralAmount);
-                totalNativeTokenRefunds += (msg.value - collateralAmount);
+                nativeTokenRefund[msg.sender] += (msg.value - lCollateralAmount);
+                totalNativeTokenRefunds += (msg.value - lCollateralAmount);
             }
         }
         else {
-            IERC20(collateralToken).safeTransferFrom(msg.sender, address(this),
-                collateralAmount);
+            IERC20(lCollateralToken).safeTransferFrom(msg.sender, address(this),
+                lCollateralAmount);
         }
-        address collateralToken2 = collateralToken;
-        emit DebtIssued(collateralToken2, collateralAmount,
-            msg.sender, rate, col.latestIssueBidRate, _settlementRate(collateralToken2));
+        emit DebtIssued(lCollateralToken, lCollateralAmount,
+            msg.sender, rate, col.latestIssueBidRate, _settlementRate(lCollateralToken));
     }
 
     /**
@@ -450,8 +478,6 @@ contract StabilityPool is ReentrancyGuard {
      * the native token when no debt can be settled.
      */
     function claimRefund() external nonReentrant {
-        // TODO: is this right? my intention is to delete the 'key' so that this
-        // mapping does not just continue to grow and grow and grow over time :)
         uint256 amount = nativeTokenRefund[msg.sender];
         if (amount == 0) {
             revert ErrorInvalidRefund();
@@ -481,13 +507,15 @@ contract StabilityPool is ReentrancyGuard {
 
     /**
      * @dev   permit token approval and settle genius debt for the specified collateral
-     * @param beneficiary the beneficiary to receive the collateral
-     * @param colToken the collateral to settle debt for
-     * @param settleAmount the amount of genius debt to settle
-     * @param settleFeeDays the amoutn of settlement fee days
-     * @param v signature value
-     * @param r signature value
-     * @param s signature value
+     * @param  beneficiary the beneficiary to receive the collateral
+     * @param  colToken the collateral to settle debt for
+     * @param  settleAmount the amount of genius debt to settle
+     * @param  settleFeeDays the amoutn of settlement fee days
+     * @param  mintNft if true, the end user has a chance of minting an NFT.
+     * @param  approvalAmount approval amount.
+     * @param  v signature value
+     * @param  r signature value
+     * @param  s signature value
      * @return minerSettlementAmount the total amount settled
      */
     function settleGeniusDebtWithPermit(
@@ -495,13 +523,15 @@ contract StabilityPool is ReentrancyGuard {
         address colToken,
         uint256 settleAmount,
         uint256 settleFeeDays,
+        bool mintNft,
         uint256 approvalAmount,
         uint8 v,
         bytes32 r,
         bytes32 s
     ) external nonReentrant returns (uint256) {
         geniContract.permit(msg.sender, address(this), approvalAmount, deadline, v, r, s);
-        return _settleGeniusDebt(beneficiary, colToken, settleAmount, settleFeeDays);
+        return _settleGeniusDebt(beneficiary, colToken, settleAmount,
+            settleFeeDays, mintNft);
     }
 
     /**
@@ -510,10 +540,18 @@ contract StabilityPool is ReentrancyGuard {
      * @param  colToken the collateral to settle debt for
      * @param  settleAmount the amount of genius debt to settle
      * @param  settleFeeDays the amoutn of settlement fee days
+     * @param  mintNft if true, the end user has a chance of minting an NFT.
      * @return minerSettlementAmount the total amount settled
      */
-    function settleGeniusDebt(address beneficiary, address colToken, uint256 settleAmount, uint256 settleFeeDays) external nonReentrant returns (uint256) {
-        return _settleGeniusDebt(beneficiary, colToken, settleAmount, settleFeeDays);
+    function settleGeniusDebt(
+        address beneficiary,
+        address colToken,
+        uint256 settleAmount,
+        uint256 settleFeeDays,
+        bool mintNft
+    ) external nonReentrant returns (uint256) {
+        return _settleGeniusDebt(beneficiary, colToken, settleAmount,
+            settleFeeDays, mintNft);
     }
 
     /**
@@ -525,8 +563,7 @@ contract StabilityPool is ReentrancyGuard {
     function pobSettleGeniusDebt(
         address colToken,
         uint256 settleAmount
-    ) external returns (uint256) {
-        // TODO: Dai, does this need to be nonReentrant?
+    ) external nonReentrant returns (uint256) {
         require(msg.sender == minersContractAddress, "u");
         return _settleGeniusDebt(address(0), colToken, settleAmount, 0);
     }
@@ -537,11 +574,16 @@ contract StabilityPool is ReentrancyGuard {
      * @param  colToken the collateral to settle debt for
      * @param  settleAmount the amount of genius debt to settle
      * @param  settleFeeDays the amoutn of settlement fee days
+     * @param  mintNft if true, the end user has a chance of minting an NFT.
      * @return minerSettlementAmount the total amount settled
      */
-    function _settleGeniusDebt(address beneficiary, address colToken, uint256 settleAmount, uint256 settleFeeDays)
-        internal returns (uint256 minerSettlementAmount)
-    {
+    function _settleGeniusDebt(
+        address beneficiary,
+        address colToken,
+        uint256 settleAmount,
+        uint256 settleFeeDays,
+        bool mintNft
+    ) internal returns (uint256 minerSettlementAmount) {
         if (settleFeeDays > 4445) {
             settleFeeDays = 4445;
         }
@@ -608,8 +650,25 @@ contract StabilityPool is ReentrancyGuard {
             }
         }
 
-        emit DebtSettled(colToken, colTransferAmount, beneficiary,
-            minerSettlementAmount, _settlementRate(colToken));
+        if (mintNft) {
+            uint256 weight = penaltyContract.minerWeight(minerSettlementAmount);
+
+            if (weight > PENALTY_COUNTER_PRECISION / 2) {
+                // if the miner weight is >0.5
+                if (_probability(PHI_NPOW_3, PHI_PRECISION, weight, 50000)) {
+                    _gnftContract.mintNft(msg.sender, 50001);
+                }
+            }
+            else {
+                // else if the weight is <= 0.5
+                if (_probability(PHI_NPOW_4, PHI_PRECISION, weight, 50000)) {
+                    _gnftContract.mintNft(msg.sender, 50001);
+                }
+            }
+        }
+        address colToken2 = colToken;
+        emit DebtSettled(colToken2, colTransferAmount, beneficiary,
+            minerSettlementAmount, _settlementRate(colToken2));
         return minerSettlementAmount;
     }
 
@@ -783,5 +842,63 @@ contract StabilityPool is ReentrancyGuard {
 
     function maxTxDebt(uint256 _reserveSupply) external view returns(uint256) {
         return _maxTxDebt(_reserveSupply);
+    }
+    /**
+     * @dev     You tell the function the "probability" that something will
+     *          happen, and this function tells you if it happened :)
+     * @param   chances How many chances of successes will there be out of the entire...
+     * @param   totals ...range of precision totals?
+     * @param   weight will the weight be based on?  Use "0" for no weight.
+     * @param   nonce "nonce" so that if this function is called multiple times
+     *          within a transaction, the random number will be different each
+     *          time this function is invoked.
+     * @return  Whether the probability test was succcessful :)
+     */
+    function _probability(uint256 chances, uint256 totals, uint256 weight, uint256 nonce)
+        internal view returns (bool)
+    {
+        // STEP 1: increase the weight of the chances if necessary.
+        if (weight > 0) {
+            chances = chances * penaltyContract.minerWeight(weight)
+                / PENALTY_COUNTER_PRECISION;
+        }
+
+        if (chances >= totals) {
+            return true;
+        }
+
+        // NOTE: beyond this point, chances < totals, and therefore, it is not
+        // possible for chances to be equal to or greater than totals, resulting
+        // in an overflow.
+
+        // STEP 2: Find a random number between 0 and the totals.
+        uint256 random = _random(nonce) % totals;
+
+        // STEP 3: Is the random number within the probability range of chance?
+        // The minimum that (totals - chances) will be is 1, so therefore, if
+        // the random number is 0, then the return value will be false.  In the
+        // situation where this is a "1 in X" chance, "random" must be 0 in
+        // order for the logical expression (below) to be true.
+        return random >= totals - chances;
+    }
+
+    /**
+     * @dev    Calculates a secure-ish random 256-bit number.
+     * @param  _salt  when multiple random numbers are necessary, this is used
+     *                to add some randomness.  This is important because within
+     *                a single transaction, the random number will be exactly
+     *                the same without this _salt.
+     */
+    function _random(uint256 _salt) internal view returns (uint256) {
+        return uint256(
+            keccak256(
+                abi.encodePacked(
+                    block.timestamp,
+                    block.difficulty,
+                    msg.sender,
+                    _salt
+                )
+            )
+        );
     }
 }
