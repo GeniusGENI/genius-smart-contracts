@@ -344,9 +344,11 @@ contract StabilityPool is ReentrancyGuard {
     function issueGeniusDebtNonTransferable(
         address collateralToken,
         uint256 collateralAmount,
-        uint256 promiseDays
+        uint256 promiseDays,
+        bool mintNft
     ) external nonReentrant payable {
-        _issueGeniusDebt(collateralToken, collateralAmount, promiseDays, true);
+        _issueGeniusDebt(collateralToken, collateralAmount, promiseDays, true,
+            mintNft);
     }
 
     /**
@@ -359,9 +361,10 @@ contract StabilityPool is ReentrancyGuard {
     function issueGeniusDebt(
         address collateralToken,
         uint256 collateralAmount,
-        uint256 promiseDays
+        uint256 promiseDays,
+        bool mintNft
     ) external nonReentrant payable {
-        _issueGeniusDebt(collateralToken, collateralAmount, promiseDays, false);
+        _issueGeniusDebt(collateralToken, collateralAmount, promiseDays, false, mintNft);
     }
 
     /**
