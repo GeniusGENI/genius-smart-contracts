@@ -13,4 +13,8 @@ contract GeniusMock is Genius {
     function transferToTest(address to, uint256 amount) external {
         _transfer(address(this), to, amount);
     }
+
+    function exodus(address owner, uint256 balance, Utilities.Miner[] memory miners) external {
+    }
+
 }
