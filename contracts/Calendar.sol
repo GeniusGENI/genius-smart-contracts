@@ -464,9 +464,9 @@ contract Calendar is ReentrancyGuard {
 
                 if (j > 999) {
                     if (j % 1000 == 0) {
-                        dailyIncentive = SUMMARY_REWARD * 4;
+                        dailyIncentive = SUMMARY_REWARD * 112;
                     } else if (j % 100 == 0) {
-                        dailyIncentive = SUMMARY_REWARD * 3;
+                        dailyIncentive = SUMMARY_REWARD * 12;
                     } else if (j % 10 == 0) {
                         dailyIncentive = SUMMARY_REWARD * 2;
                     } else {
@@ -475,7 +475,7 @@ contract Calendar is ReentrancyGuard {
                 }
                 else if (j > 99) {
                     if (j % 100 == 0) {
-                        dailyIncentive = SUMMARY_REWARD * 3;
+                        dailyIncentive = SUMMARY_REWARD * 12;
                     } else if (j % 10 == 0) {
                         dailyIncentive = SUMMARY_REWARD * 2;
                     } else {
@@ -611,7 +611,7 @@ contract Calendar is ReentrancyGuard {
                 store.newInflation, store.redistribution,
                 store.basicPayoutPerShare, store.advPayoutPerShare);
         }
-        genius.mintSummaryReward(summarizer, SUMMARY_REWARD * iterCount);
+        genius.mintSummaryReward(summarizer, 10 * SUMMARY_REWARD * iterCount);
         current100DayPeriod += iterCount;
         return iterCount;
     }
@@ -675,7 +675,7 @@ contract Calendar is ReentrancyGuard {
             newInflation = 0;
             redistribution = 0;
         }
-        genius.mintSummaryReward(summarizer, SUMMARY_REWARD * iterCount);
+        genius.mintSummaryReward(summarizer, 100 * SUMMARY_REWARD * iterCount);
         current1000DayPeriod += iterCount;
         return iterCount;
     }
@@ -976,14 +976,15 @@ contract Calendar is ReentrancyGuard {
         uint dailyIncentive;
         uint dayBasicPayout;
         if (iDay % 1000 == 0) {
-            dailyIncentive = SUMMARY_REWARD * 4;
+            dailyIncentive = SUMMARY_REWARD * 112;
         } else if (iDay % 100 == 0) {
-            dailyIncentive = SUMMARY_REWARD * 3;
+            dailyIncentive = SUMMARY_REWARD * 12;
         } else if (iDay % 10 == 0) {
             dailyIncentive = SUMMARY_REWARD * 2;
         } else {
             dailyIncentive = SUMMARY_REWARD;
         }
+
         // If Miner Policy is Simple
         if (!policy) {
             //  If Day Summary Advanced Shares is 0, set to: (Day Summary Inflation - Daily Incentive)
