@@ -42,7 +42,9 @@ contract Calendar is ReentrancyGuard {
     uint256 internal constant INITIAL_SHARE_RATE = 2618033988749;
     // SHARE PRECISION = 10 ^ 18
     uint256 public constant SHARE_PRECISION = 1000000000000000000;
-    // SUMMARY_REWARD = 10_000 geni
+    // SUMMARY_REWARD = 10_000 GENI
+    // NOTE: the 100-day summary reward will be 100_000 GENI, and
+    // the 1,000-day summary reward will be 1_000_000 GENI!
     uint256 internal constant SUMMARY_REWARD = 10000000000000;
 
     // Thu Nov 17 2022 14:44:06 GMT-0700 (Mountain Standard Time)
