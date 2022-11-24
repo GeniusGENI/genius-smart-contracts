@@ -228,7 +228,7 @@ contract Utilities {
 
     // claims root for airdrop
     /** @notice MAKE CONSTANT FOR PRODUCTION */
-    bytes32 public constant MERKLE_ROOT =
+    bytes32 internal constant MERKLE_ROOT =
         0xcad71776a60b1a4ca80bfa5452bfc50beeb645b7f64e97f5c464ef45a41d548d;
 
     /* ~ Variables ~ */

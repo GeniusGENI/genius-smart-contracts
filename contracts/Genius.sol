@@ -164,6 +164,8 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
         return totalSupply() + calendar.burnedSupply() + advLockedSupply + basicLockedSupply;
     }
 
+    error NoClaimExists();
+
     /**
      * @dev Claims for initial GENI distribution
      * @param destination is the claimant, based on off chain data
@@ -178,7 +180,10 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
         bytes32[] calldata merkleProof,
         bool mintNft
     ) external nonReentrant {
-        require(canClaim(destination, amount, merkleProof), "I");
+//        require(canClaim(destination, amount, merkleProof), "I");
+        if (!canClaim(destination, amount, merkleProof)) {
+            revert NoClaimExists();
+        }
 
         claimed[destination] = true;
 
