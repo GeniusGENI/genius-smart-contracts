@@ -184,6 +184,8 @@ contract Utilities {
 
     // Revert Errors
     error NoClaimExists();
+    error CannotShutdown();
+    error UnauthorizedLostBonusClaiming();
 
     /** PHI Constants
      * @notice all of the above constants (PHI & GENIUS_RATIO) have 21 decimals of precision

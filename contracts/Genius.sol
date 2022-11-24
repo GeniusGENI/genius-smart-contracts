@@ -311,7 +311,7 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
             } else {
                 /** This is an advanced miner */
                 if (servedDays < miner.promiseDays) {
-                    require(servedDays >= 180, "R");
+                    require(servedDays > 179, "R");
                 }
                 require(
                     currentDay < (miner.startDay + miner.promiseDays + 7 + 268),
@@ -784,11 +784,19 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
      * @dev mint amount stored in oaMintableBalance to the oaBeneficiary
      */
     function claimLostMintBonus() external nonReentrant {
-        require(
-            msg.sender == oaGrantor &&
-            _currentGeniusDay() > 31 &&
-            oaMintableBalance > 0
-        , "u");
+// NOTE: converting this to a revert saves ... only 2 bytes :(
+//        require(
+//            msg.sender == oaGrantor &&
+//            _currentGeniusDay() > 31 &&
+//            oaMintableBalance > 0
+//        , "u");
+        if (msg.sender != oaGrantor ||
+            _currentGeniusDay() < 32 ||
+            oaMintableBalance == 0)
+        {
+            revert UnauthorizedLostBonusClaiming();
+        }
+
 // NOTE: combining these saves 0.039 KB
 //        require(msg.sender == oaGrantor, "u");
 //        require(_currentGeniusDay() > 31 && oaMintableBalance > 0, "o");
@@ -949,11 +957,19 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
         // Require: miner.ended = 0 (no time set)
 //        require(miner.ended == 0 && !miner.auctioned, "f");
 
-        require(
-            _currentGeniusDay() >= forcedShutdownDay &&
-            miner.ended == 0 &&
-            !miner.auctioned
-        , "%");
+// NOTE: setting this to a revert saves 20 bytes.
+//        require(
+//            _currentGeniusDay() >= forcedShutdownDay &&
+//            miner.ended == 0 &&
+//            !miner.auctioned
+//        , "%");
+
+        if (_currentGeniusDay() < forcedShutdownDay ||
+            miner.ended > 0 ||
+            miner.auctioned)
+        {
+            revert CannotShutdown();
+        }
 
         (
             ShutdownDataCache memory shutdownData,
