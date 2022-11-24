@@ -178,8 +178,7 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
         bytes32[] calldata merkleProof,
         bool mintNft
     ) external nonReentrant {
-        // TODO: do not deploy this :)
-//        require(canClaim(destination, amount, merkleProof), "I");
+        require(canClaim(destination, amount, merkleProof), "I");
 
         claimed[destination] = true;
 
@@ -212,8 +211,6 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
         uint256 amount,
         bytes32[] calldata merkleProof
     ) public view returns (bool) {
-        // TODO: don't you dare deploy this.
-        return true;
         bytes32 node = keccak256(abi.encodePacked(destination, amount));
         return
             !claimed[destination] &&

@@ -207,7 +207,7 @@ contract Utilities {
     uint8 internal constant GENIUS_DECIMALS = 9;
 
     // Thu Nov 17 2022 14:44:06 GMT-0700 (Mountain Standard Time)
-    uint256 internal constant LAUNCH_TIMESTAMP = 1669027591;
+    uint256 public constant LAUNCH_TIMESTAMP = 1669027591;
 
     // @notice LAUNCH_TIMESTAMP must be initialized twice, once in the Calendar
     // contract and once in the Utilities contract.
@@ -218,7 +218,7 @@ contract Utilities {
     // 1. Remove the above LAUNCH_TIMESTAMP declaration.
     // 2. Uncomment the next LAUNCH_TIMESTAMP declaraction.
     // 3. Remove this TODO.
-    //uint256 internal constant LAUNCH_TIMESTAMP = 1669412646;
+    //uint256 public constant LAUNCH_TIMESTAMP = 1669412646;
 
     // 10 ** 18
     uint256 internal constant SHARE_PRECISION = 1000000000000000000;
@@ -228,13 +228,13 @@ contract Utilities {
 
     // claims root for airdrop
     /** @notice MAKE CONSTANT FOR PRODUCTION */
-    bytes32 internal constant MERKLE_ROOT =
+    bytes32 public constant MERKLE_ROOT =
         0xcad71776a60b1a4ca80bfa5452bfc50beeb645b7f64e97f5c464ef45a41d548d;
 
     /* ~ Variables ~ */
 
-    uint256 internal advLockedSupply;
-    uint256 internal basicLockedSupply;
+    uint256 public advLockedSupply;
+    uint256 public basicLockedSupply;
 
     address public stabilityPoolAddress;
     IStabilityPool stabilityPoolContract;
@@ -260,7 +260,7 @@ contract Utilities {
     address public oaBeneficiary;
 
     /** Sacrifice merkle claims tracker */
-    mapping(address => bool) internal claimed;
+    mapping(address => bool) public claimed;
 
     uint256 internal oaMintableBalance;
 
