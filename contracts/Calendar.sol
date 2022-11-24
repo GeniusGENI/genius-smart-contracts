@@ -920,6 +920,7 @@ contract Calendar is ReentrancyGuard {
         } else {
             dailyIncentive = SUMMARY_REWARD;
         }
+
         // If Miner Policy is Simple
         if (!policy) {
             //  If Day Summary Advanced Shares is 0, set to: (Day Summary Inflation - Daily Incentive)
