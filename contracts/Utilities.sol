@@ -203,7 +203,7 @@ contract Utilities {
     uint8 internal constant GENIUS_DECIMALS = 9;
 
     // Thu Nov 17 2022 14:44:06 GMT-0700 (Mountain Standard Time)
-    uint256 public LAUNCH_TIMESTAMP = 1669027591;
+    uint256 public LAUNCH_TIMESTAMP = 1669236717;
 
     // @notice LAUNCH_TIMESTAMP must be initialized twice, once in the Calendar
     // contract and once in the Utilities contract.
