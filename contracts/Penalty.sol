@@ -219,7 +219,8 @@ contract PenaltyCounter is ReentrancyGuard {
      
     /**
      * @dev INTERNAL PURE, calculate penalty counter value based on percentage passed in
-     * @param per percentile to calculate penalty counter for
+     * @param   per  percentile to calculate penalty counter for.
+     * @return  PENALTY_COUNTER_PRECISION number
      */
     function _calcPenaltyCounter(uint256 per) internal pure returns (uint256) {
         uint256 x1;

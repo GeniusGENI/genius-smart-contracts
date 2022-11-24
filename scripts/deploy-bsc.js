@@ -3,7 +3,7 @@ const hre = require("hardhat");
 async function main() {
   const {legacyContractBsc, oaGrantor, publicKeyTestnet, oaBeneficiary} = process.env;
   const [geniusPrivKey, calendarPrivKey, auctionPrivKey, stabilityPrivKey,
-    minersPrivKey, penaltyPrivKey] = await hre.ethers.getSigners();
+    minersPrivKey, penaltyPrivKey, gnftPrivKey] = await hre.ethers.getSigners();
 
   let Genius = await hre.ethers.getContractFactory("Genius", {
     signer: geniusPrivKey,

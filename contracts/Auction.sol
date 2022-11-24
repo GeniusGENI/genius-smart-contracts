@@ -40,8 +40,8 @@ interface IMiner {
     }
 }
 
-interface IPenaltyCounter {
-    function increasePenaltyCounter(uint256 principal) external;
+interface IPenalty {
+    function minerWeight(uint256 principal) external view returns (uint256);
 }
 
 interface IMiners {
@@ -57,14 +57,23 @@ interface IStability {
     function newMinerCollateralToken(address owner, address token, uint256 minerIndex) external;
 }
 
+interface IGnft {
+    function mintNft(address recipient, uint256 nextSalt) external;
+}
+
 contract GeniusAuctionHouse is ReentrancyGuard{
+    // PHI = 1.618033988749894848205
+    uint256 internal constant PHI = 1618033988749894848204586834;
     uint256 internal constant PHI_NPOW_1 = 618033988749894848204586834;
     uint256 internal constant PHI_NPOW_2 = 381966011250105151795413165;
     uint256 internal constant PHI_NPOW_3 = 236067977499789696409173668;
     uint256 internal constant PHI_NPOW_4 = 145898033750315455386239496;
     uint256 internal constant PHI_NPOW_5 = 90169943749474241022934171;
 
+    // PHI Precision = 10 ** 27
     uint256 internal constant PHI_PRECISION = 1000000000000000000000000000;
+    // Penalty Counter Precision: 10 ** 12
+    uint256 internal constant PENALTY_COUNTER_PRECISION = 1000000000000;
 
     // deadline for permit
     uint256 deadline = 0x7fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff;
@@ -82,6 +91,8 @@ contract GeniusAuctionHouse is ReentrancyGuard{
     IMiners _minersContract;
     ICalendar _calendarContract;
     IStability _stabilityContract;
+    IPenalty _penaltyContract;
+    IGnft _gnftContract;
 
     bool public _underAuction;
     bool public _transferAuctionStatus;
@@ -116,11 +127,6 @@ contract GeniusAuctionHouse is ReentrancyGuard{
         address indexed owner,
         uint256 minerIndex
     );
-    event ClaimAuction(
-        address indexed winner,
-        address indexed prevOwner,
-        uint256 winningBid
-    );
 
     event CancelAuction(
         address indexed owner,
@@ -129,8 +135,9 @@ contract GeniusAuctionHouse is ReentrancyGuard{
 
     /**
      * @param  prevOwner     the owner who auctioned their miner
-     * @param  newOwner      the new owner receiving the miner
      * @param  minerIndex    the previous owner's miner index that was auctioned
+     * @param  newOwner      the new owner receiving the miner
+     * @param  winningBid    the highest bid before the auction ended.
      * @param  sellerAmount  amount of Genitos the seller receives
      * @param  toAdvMiners   Genitos redistributed to adv miners
      *
@@ -138,8 +145,14 @@ contract GeniusAuctionHouse is ReentrancyGuard{
      * Multiply toAdvMiners by PHI^2 to get the excess that will remain burned
      * indefinitely.
      */
-    event OwnershipTransfer(address indexed prevOwner, address indexed newOwner,
-        uint256 minerIndex, uint256 sellerAmount, uint256 toAdvMiners);
+    event OwnershipTransfer(
+        address indexed prevOwner,
+        uint256 minerIndex,
+        address indexed newOwner,
+        uint256 winningBid,
+        uint256 sellerAmount,
+        uint256 toAdvMiners
+    );
 
     /**
      * @param geniusContract address of genius contract
@@ -164,6 +177,7 @@ contract GeniusAuctionHouse is ReentrancyGuard{
     function setPenaltyAddress(address _penalty) public {
         require(msg.sender == geniusAddress, "u");
         penaltyAddress = _penalty;
+        _penaltyContract = IPenalty(_penalty);
     }
 
     /**
@@ -186,6 +200,16 @@ contract GeniusAuctionHouse is ReentrancyGuard{
     }
 
     /**
+     * @notice  set up Genius NFT controller
+     * @dev     only allowed to be called by the Genius contract.
+     * @param   _gnftAddress  address of genius NFT controller
+     */
+    function setGnftContract(address _gnftAddress) external {
+        require(msg.sender == geniusAddress, "u");
+        _gnftContract = IGnft(_gnftAddress);
+    }
+
+    /**
         @dev initializes an auction
         @param minerIndex user's miner to be put up for auction
      */
@@ -195,19 +219,24 @@ contract GeniusAuctionHouse is ReentrancyGuard{
             msg.sender,
             minerIndex
         );
-        uint256 currentDay = _geniusContract.getCurrentGeniusDay();
+
         /**
-         * miner must be active (ended=0 and current day < start+promised)
          * miner must not already be in auction
-         * miner must not end today
+         * miner must not have ended
+         * miner must not have been exodused from the system
+         * miner must be transferable
          */
-        // nonTransferable == false ?
+        require(!miner.auctioned, "G");
+        require(miner.ended == 0, "f");
+        require(!miner.exodus, "x");
         require(!miner.nonTransferable, "g");
+
+        // miner must be active (current day < start+promised)
+        uint256 currentDay = _geniusContract.getCurrentGeniusDay();
         require(
             miner.startDay + miner.promiseDays > currentDay,
             "h"
         );
-        require(!miner.auctioned, "G");
 
         uint256 firstBid = miner.principal * PHI_NPOW_5 / PHI_PRECISION;
 
@@ -305,7 +334,6 @@ contract GeniusAuctionHouse is ReentrancyGuard{
                 owner,
                 auction.minerIndex
             );
-            IPenaltyCounter(penaltyAddress).increasePenaltyCounter(miner.principal);
             auction.highestBid = auction.firstBid;
             auction.highestBidder = msg.sender;
             auction.totalBids += 1;
@@ -326,8 +354,11 @@ contract GeniusAuctionHouse is ReentrancyGuard{
      * @dev claim miner won by auction winner
      * @param owner previous owner of the auction
      * @param auctionIndex index of the auction
+     * @param mintNft If true, the end user has a chance of minting an NFT.
      */
-    function claimAuction(address owner, uint256 auctionIndex) external nonReentrant {
+    function claimAuction(address owner, uint256 auctionIndex, bool mintNft)
+        external nonReentrant
+    {
         Auction memory auction = _auctionPool[auctionIndex];
 
         require(
@@ -355,16 +386,23 @@ contract GeniusAuctionHouse is ReentrancyGuard{
             toAdvancedMiners
         );
 
+        if (mintNft &&
+            _probability(PHI / 100, PHI_PRECISION, auction.highestBid, 0))
+        {
+            _gnftContract.mintNft(msg.sender, 1);
+        }
+
         _auctionPool[auctionIndex] = _auctionPool[_auctionPool.length - 1];
         _auctionPool.pop();
-        for(uint i; i < _auctionUserStore[owner].length; i++) {
-            if(_auctionUserStore[owner][i] == auctionIndex) {
+        for (uint i; i < _auctionUserStore[owner].length; i++) {
+            if (_auctionUserStore[owner][i] == auctionIndex) {
                 _auctionUserStore[owner][i] = _auctionUserStore[owner][_auctionUserStore[owner].length - 1];
                 _auctionUserStore[owner].pop();
             }
         }
 
-        emit ClaimAuction(auction.highestBidder, owner, auction.highestBid);
+        emit OwnershipTransfer(owner, auction.minerIndex, auction.highestBidder,
+            auction.highestBid, sellerLiquidity, toAdvancedMiners);
     }
     
     /**
@@ -568,7 +606,65 @@ contract GeniusAuctionHouse is ReentrancyGuard{
         }
 
         _calendarContract.decreaseBurnedSupply(sellerAmount + oaAmount);
-        emit OwnershipTransfer(prevOwner, newOwner, minerIndex, sellerAmount, toAdvancedMiners);
+    }
+
+    /**
+     * @dev    Calculates a secure-ish random 256-bit number.
+     * @param  _salt  when multiple random numbers are necessary, this is used
+     *                to add some randomness.  This is important because within
+     *                a single transaction, the random number will be exactly
+     *                the same without this _salt.
+     */
+    function _random(uint256 _salt) internal view returns (uint256) {
+        return uint256(
+            keccak256(
+                abi.encodePacked(
+                    block.timestamp,
+                    block.difficulty,
+                    msg.sender,
+                    _salt
+                )
+            )
+        );
+    }
+
+    /**
+     * @dev     You tell the function the "probability" that something will
+     *          happen, and this function tells you if it happened :)
+     * @param   chances How many chances of successes will there be out of the entire...
+     * @param   totals ...range of precision totals?
+     * @param   weight will the weight be based on?  Use "0" for no weight.
+     * @param   nonce A "nonce" so that if this function is called multiple times
+     *          within a transaction, the random number will be different each
+     *          time this function is invoked.
+     * @return  Whether the probability test was succcessful :)
+     */
+    function _probability(uint256 chances, uint256 totals, uint256 weight, uint256 nonce)
+        internal view returns (bool)
+    {
+        // STEP 1: increase the weight of the chances if necessary.
+        if (weight > 0) {
+            chances = chances * _penaltyContract.minerWeight(weight)
+                / PENALTY_COUNTER_PRECISION;
+        }
+
+        if (chances >= totals) {
+            return true;
+        }
+
+        // NOTE: beyond this point, chances < totals, and therefore, it is not
+        // possible for chances to be equal to or greater than totals, resulting
+        // in an overflow.
+
+        // STEP 2: Find a random number between 0 and the totals.
+        uint256 random = _random(nonce) % totals;
+
+        // STEP 3: Is the random number within the probability range of chance?
+        // The minimum that (totals - chances) will be is 1, so therefore, if
+        // the random number is 0, then the return value will be false.  In the
+        // situation where this is a "1 in X" chance, "random" must be 0 in
+        // order for the logical expression (below) to be true.
+        return random >= totals - chances;
     }
 
 }

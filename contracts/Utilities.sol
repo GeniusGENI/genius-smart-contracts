@@ -4,7 +4,7 @@
 pragma solidity 0.8.4;
 import "@openzeppelin/contracts/token/ERC20/ERC20.sol";
 
-interface IPenaltyCounter {
+interface IPenalty {
     function multiplier(uint256 penaltyDelta) external view returns (uint256);
     function setMinersContract(address _minersAddress) external;
     function increasePenaltyCounter(uint256 principal) external;
@@ -18,6 +18,7 @@ interface IPenaltyCounter {
     function endMinerPenalties(Utilities.Miner calldata miner, uint256 servedDays,
         uint256 currentGeniusDay, uint256 rewards) external
         returns (Utilities.PenaltyData memory ptData);
+    function minerWeight(uint256 weight) external view returns (uint256);
 }
 
 interface IGeniusAuction {
@@ -46,6 +47,8 @@ interface IGeniusAuction {
     function setMinersContract(address _minersAddress) external;
 
     function setCalendarContract(address _calendarAddress) external;
+
+    function setGnftContract(address _gnftAddress) external;
 
 }
 
@@ -80,8 +83,9 @@ interface IStabilityPool {
 
     function setMinersContract(address minersContract) external;
 
-    function setAuctionContract(address auctionAddress) external;
+    function setGnftContract(address _gnftAddress) external;
 
+    function setAuctionContract(address auctionAddress) external;
 }
 
 interface IGeniusCalendar {
@@ -149,6 +153,8 @@ interface IGeniusCalendar {
     function setHexodusContract(address _hexodus) external;
 
     function incDailyPenalties(uint256 _amount) external;
+
+    function setGnftContract(address _gnftAddress) external;
 }
 
 interface IMiners {
@@ -159,7 +165,13 @@ interface IMiners {
     function setMinerStoreExodus(address owner, uint256 minerIndex, bool exodus) external;
     function setMinerStoreLemClaimDay(address owner, uint256 minerIndex, uint256 lemClaimDay) external;
     function setHexodusContract(address _hexodus) external;
+    function setGnftContract(address _gnftAddress) external;
 }
+
+interface IGnft {
+    function mintNft(address to, uint256 nextSalt) external;
+}
+
 
 contract Utilities {
     /** PHI Constants
@@ -198,17 +210,23 @@ contract Utilities {
     uint256 public constant GENIUS_PRECISION = 1000000000;
 
     uint256 internal constant LGENI_GENI_DIFF_PRECISION = 1000000000;
+    address internal constant LGENI_OA = 0x66eCa275200015DCD0C2Eaa6E48d4eED3092cDD6;
 
     uint8 internal constant GENIUS_DECIMALS = 9;
 
-    // TODO: LAUNCH TIMESTAMP HAS TO BE UPDATED FOR MAINNET DEPLOYMENT
-    // use: https://www.unixtimestamp.com/
-    //
-    // TODO make constant for deployment
-    // Wed Oct 19 2022 00:00:00 GMT-0400 (Eastern Daylight Time)
+    // Thu Nov 17 2022 14:44:06 GMT-0700 (Mountain Standard Time)
+    uint256 public LAUNCH_TIMESTAMP = 1669027591;
 
-    // @notice LAUNCH_TIMESTAMP must be initialized twice, once on calendar, and once on utilities
-    uint256 public LAUNCH_TIMESTAMP = 1666152000;
+    // @notice LAUNCH_TIMESTAMP must be initialized twice, once in the Calendar
+    // contract and once in the Utilities contract.
+    // Fri Nov 25 2022 21:44:06 GMT+0000
+    // Fri Nov 25 2022 16:44:06 GMT-0500 (Eastern Standard Time)
+    // Fri Nov 25 2022 14:44:06 GMT-0700 (Mountain Standard Time)
+    // TODO:
+    // 1. Remove the above LAUNCH_TIMESTAMP declaration.
+    // 2. Uncomment the next LAUNCH_TIMESTAMP declaraction.
+    // 3. Remove this TODO.
+    //uint256 public LAUNCH_TIMESTAMP = 1669412646;
 
     // 10 ** 18
     uint256 internal constant SHARE_PRECISION = 1000000000000000000;
@@ -228,11 +246,6 @@ contract Utilities {
     bytes32 public constant MERKLE_TEST_ROOT =
         0x95d98fab589ca5f481ae3b4ec76d983a8f881d919fbab6983ca5d74fa90d5dc0;
 
-    // TODO DELETE FOR DEPLOYMENT
-    // This will signal that we are in a special "BETA" mode.
-    // @notice this needs to be defined twice, once on utilities and once on calendar
-    bool BETA_MODE = true;
-
     /* ~ Variables ~ */
 
     uint256 public advLockedSupply;
@@ -248,17 +261,18 @@ contract Utilities {
     IGeniusCalendar calendar;
 
     address public penaltyAddress;
-    IPenaltyCounter penaltyContract;
+    IPenalty penaltyContract;
 
     address public minersAddress;
     IMiners minersContract;
 
     address public hexodusAddress;
+    address public gnftAddress;
+    IGnft _gnftContract;
 
     // Origin Address Wallet
     address public oaGrantor;
     address public oaBeneficiary;
-    address public oaDeployer;
 
     /** Sacrifice merkle claims tracker */
     mapping(address => bool) public claimed;
@@ -325,8 +339,6 @@ contract Utilities {
     event EndMiner(address indexed owner, uint256 minerIndex, bool benevolence,
         uint256 principalPayout, uint256 totalMinerRewards,
         uint256 rewardsPayout, uint256 penaltyToMiners);
-
-    event OwnershipTransfer(address prevOwner, address newOwner);
 
     event ShutdownMiner(address indexed minerAddress, uint256 minerIndex,
         address indexed executorRewardAddress, uint256 executorReward,

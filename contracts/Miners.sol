@@ -5,9 +5,10 @@ pragma solidity 0.8.4;
 import "@openzeppelin/contracts/security/ReentrancyGuard.sol";
 import "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 
-interface IPenaltyCounter {
+interface IPenalty {
     function incMinerPopulation(uint256 genitos) external;
     function counter() external view returns (uint256);
+    function minerWeight(uint256 weight) external view returns (uint256);
 }
 
 interface ICalendar {
@@ -15,16 +16,19 @@ interface ICalendar {
 
     function localSummarizeGeniusDay(
         uint256 _summarizeLimit,
-        address _summarizer
+        address _summarizer,
+        bool _mintNft
     ) external;
 
     function incAdvSharesNext(uint256 _amount) external;
 
     function incBasicSharesNext(uint256 _amount) external;
     function increaseBurnedSupply(uint256 _amount) external;
+    function incDailyPenalties(uint256 _amount) external;
 }
 
 interface IGenius {
+    function oaBeneficiary() external view returns(address);
     function burn(address owner, uint256 amount) external;
     function getCurrentGeniusDay() external view returns (uint256);
     function incBasicLockedSupply(uint256 amount) external;
@@ -45,11 +49,13 @@ interface IGeneral {
      *                 that were exodused, and thus, have exodus=true set.
      */
     function exodus(address beneficiary, uint256 amountGenitos,
-        Miners.Miner[] calldata miners) external;
+        uint256 numOfMiners, Miners.Miner[] calldata miners) external;
 }
 
 interface IStabilityPool {
     function newMinerCollateralToken(address owner, address token, uint256 minerIndex) external;
+    function pobSettleGeniusDebt(address colToken, uint256 settleAmount) external returns (uint256);
+    function existingCollaterals(address colToken) external view returns (bool);
 }
 
 interface IHexodus {
@@ -71,6 +77,10 @@ interface IHexodus {
         uint256 _geniPrincipal) external;
 }
 
+interface IGnft {
+    function mintNft(address recipient, uint256 nextSalt) external;
+}
+
 contract Miners is ReentrancyGuard {
     // could emit a lot more here, depends on what the people want.
     event NewGeniusMiner(address indexed owner, Miner miner);
@@ -86,8 +96,12 @@ contract Miners is ReentrancyGuard {
 
     // PHI = 1.618033988749894848205
     uint256 internal constant PHI = 1618033988749894848204586834;
+    // PHI^-1 = 0.61803398874989484820458683436563811772030917980576
+    uint256 internal constant PHI_NPOW_1 = 618033988749894848204586834;
     // PHI^PHI = 2.1784575679375991473725457028712458518070433016933
     uint256 internal constant PHI_POW_PHI = 2178457567937599147372545702;
+    // PHI^-3 = 0.23606797749978969640917366873127623544061835961153
+    uint256 internal constant PHI_NPOW_3 = 236067977499789696409173668;
 
     uint256 internal constant PHI_PRECISION = 1000000000000000000000000000;
 
@@ -101,7 +115,8 @@ contract Miners is ReentrancyGuard {
     // 4.444 Million LGENI (10^18 precision)
     uint256 internal constant MAX_LGENI_PRINCIPAL = 4444000000000000000000001;
     int256 internal constant HEXODUS_STATUS_GRANTED = 1;
-
+    // Penalty Counter Precision: 10 ** 12
+    uint256 internal constant PENALTY_COUNTER_PRECISION = 1000000000000;
     uint256 deadline = 0x7fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff;
 
     struct Miner {
@@ -131,15 +146,18 @@ contract Miners is ReentrancyGuard {
     }
 
     address public geniAddress;
-    IGenius public geniContract;
     address public penaltyAddress;
-    IPenaltyCounter public penaltyContract;
     address public calendarAddress;
-    ICalendar public calendarContract;
     address public auctionAddress;
     address public stabilityPoolAddress;
+
+    IGenius public geniContract;
+    IPenalty public penaltyContract;
+    ICalendar public calendarContract;
     IStabilityPool public stabilityPoolContract;
     IHexodus public hexodusContract;
+    IGnft internal _gnftContract;
+
     IERC20 public legacyGeni;
     // HexodusReserve is 1.2 Billioni GENI (1.2 Billion * 10^9 units / Genitos)
     // this is AT MOST 0.5% of the Genius total supply.
@@ -167,7 +185,7 @@ contract Miners is ReentrancyGuard {
         calendarAddress = _calendarAddress;
 
         geniContract = IGenius(_geniAddress);
-        penaltyContract = IPenaltyCounter(_penaltyAddress);
+        penaltyContract = IPenalty(_penaltyAddress);
         calendarContract = ICalendar(_calendarAddress);
 
         stabilityPoolAddress = _stabilityPoolAddress;
@@ -184,54 +202,74 @@ contract Miners is ReentrancyGuard {
     }
 
     /**
+     * @notice set up Genius NFT controller to Stability Pool
+     * @dev allowed only by Genius
+     * @param _gnftAddress address of genius NFT controller
+     */
+    function setGnftContract(address _gnftAddress) external {
+        require(msg.sender == geniAddress, "u");
+        _gnftContract = IGnft(_gnftAddress);
+    }
+
+    /**
      * @dev Initiates a new genius miner
-     * @param _geniPrincipal amount of GENI allocated to this miner
-     * @param _miningPolicy 0 = basic, 1 = advanced
-     * @param _promiseDays amount of time pledged to mine
+     * @param  _geniPrincipal    amount of GENI allocated to this miner
+     * @param  _miningPolicy     0 = basic, 1 = advanced
+     * @param  _promiseDays      amount of time pledged to mine
+     * @param  _mintNft          spend extra gas to possibly mint an NFT.
      */
     function newGeniusMiner(
         uint256 _geniPrincipal,
         bool _miningPolicy,
-        uint256 _promiseDays
+        uint256 _promiseDays,
+        bool _mintNft
     ) external nonReentrant {
-        _newGeniusMiner(_geniPrincipal, _miningPolicy, _promiseDays, false);
+        _newGeniusMiner(_geniPrincipal, _miningPolicy, _promiseDays, false,
+            _mintNft);
     }
 
     /**
      * @dev Permits token approval and initiates a new genius miner
-     * @param _geniPrincipal amount of GENI allocated to this miner
-     * @param _miningPolicy 0 = basic, 1 = advanced
-     * @param _promiseDays amount of time pledged to mine
-     * @param approvalAmount amount of GENI to approve
-     * @param v signature value
-     * @param r signature value
-     * @param s signature value
+     * @param  _geniPrincipal    amount of GENI allocated to this miner
+     * @param  _miningPolicy     0 = basic, 1 = advanced
+     * @param  _promiseDays      amount of time pledged to mine
+     * @param  _mintNft          spend extra gas to possibly mint an NFT.
+     * @param  _approvalAmount   amount of GENI to approve
+     * @param  v  signature value
+     * @param  r  signature value
+     * @param  s  signature value
      */
     function newGeniusMinerWithPermit(
         uint256 _geniPrincipal,
         bool _miningPolicy,
         uint256 _promiseDays,
-        uint256 approvalAmount,
+        bool _mintNft,
+        uint256 _approvalAmount,
         uint8 v,
         bytes32 r,
         bytes32 s
     ) external nonReentrant {
-        geniContract.permit(msg.sender, address(this), approvalAmount, deadline, v, r, s);
-        _newGeniusMiner(_geniPrincipal, _miningPolicy, _promiseDays, false);
+        geniContract.permit(msg.sender, address(this), _approvalAmount,
+            deadline, v, r, s);
+        _newGeniusMiner(_geniPrincipal, _miningPolicy, _promiseDays, false,
+            _mintNft);
     }
 
     /**
      * @dev Initiates a new non-transferable Genius miner
-     * @param _geniPrincipal  amount of GENI allocated to this miner
-     * @param _miningPolicy   false = basic, true = advanced
-     * @param _promiseDays    amount of time pledged to mine
+     * @param  _geniPrincipal  amount of GENI allocated to this miner
+     * @param  _miningPolicy   false = basic, true = advanced
+     * @param  _promiseDays    amount of time pledged to mine
+     * @param  _mintNft        spend extra gas to possibly mint an NFT.
      */
     function nonTransferableMiner(
         uint256 _geniPrincipal,
         bool _miningPolicy,
-        uint256 _promiseDays
+        uint256 _promiseDays,
+        bool _mintNft
     ) external nonReentrant {
-        _newGeniusMiner(_geniPrincipal, _miningPolicy, _promiseDays, true);
+        _newGeniusMiner(_geniPrincipal, _miningPolicy, _promiseDays, true,
+            _mintNft);
     }
 
     /**
@@ -239,6 +277,7 @@ contract Miners is ReentrancyGuard {
      * @param _geniPrincipal amount of GENI allocated to this miner
      * @param _miningPolicy 0 = basic, 1 = advanced
      * @param _promiseDays amount of time pledged to mine
+     * @param _mintNft          spend extra gas to possibly mint an NFT.
      * @param _approvalAmount amount of GENI to approve
      * @param v signature value
      * @param r signature value
@@ -248,13 +287,15 @@ contract Miners is ReentrancyGuard {
         uint256 _geniPrincipal,
         bool _miningPolicy,
         uint256 _promiseDays,
+        bool _mintNft,
         uint256 _approvalAmount,
         uint8 v,
         bytes32 r,
         bytes32 s
     ) external nonReentrant {
         geniContract.permit(msg.sender, address(this), _approvalAmount, deadline, v, r, s);
-        _newGeniusMiner(_geniPrincipal, _miningPolicy, _promiseDays, true);
+        _newGeniusMiner(_geniPrincipal, _miningPolicy, _promiseDays, true,
+            _mintNft);
     }
 
     /**
@@ -263,18 +304,20 @@ contract Miners is ReentrancyGuard {
      * @param _miningPolicy     false = basic, true = advanced
      * @param _promiseDays      amount of time pledged to mine
      * @param _nonTransferable  if it's transferable or not
+     * @param _mintNft          spend extra gas to possibly mint an NFT.
      */
     function _newGeniusMiner(
         uint256 _geniPrincipal,
         bool _miningPolicy,
         uint256 _promiseDays,
-        bool _nonTransferable
+        bool _nonTransferable,
+        bool _mintNft
     ) internal {
         require(_promiseDays <= 4444 && _promiseDays > 0, "d");
 
         if (_miningPolicy && _promiseDays < 90) revert("F");
 
-        calendarContract.localSummarizeGeniusDay(0, msg.sender);
+        calendarContract.localSummarizeGeniusDay(0, msg.sender, _mintNft);
 
         uint256 rewardShares = _calculateRewardShares(
             _geniPrincipal,
@@ -300,6 +343,23 @@ contract Miners is ReentrancyGuard {
             nonTransferable: _nonTransferable
         });
 
+        if (_mintNft) {
+            if (_miningPolicy) {
+                if (_probability(_promiseDays == 4444 ? PHI_NPOW_1 : PHI / 10,
+                    PHI_PRECISION, _geniPrincipal, 0))
+                {
+                    _gnftContract.mintNft(msg.sender, 1);
+                }
+            }
+            else {
+                if (_probability(PHI / (_promiseDays == 4444 ? 10 : 100),
+                    PHI_PRECISION, _geniPrincipal, 0))
+                {
+                    _gnftContract.mintNft(msg.sender, 1);
+                }
+            }
+        }
+
         _minerStore[msg.sender].push(miner);
 
         if (_miningPolicy) {
@@ -311,18 +371,24 @@ contract Miners is ReentrancyGuard {
         }
         penaltyContract.incMinerPopulation(_geniPrincipal);
         geniContract.burn(msg.sender, _geniPrincipal);
+
         emit NewGeniusMiner(msg.sender, miner);
     }
 
     /**
-        @dev creates a new genius miner with legacy tokens
+     * @dev creates a new genius miner with legacy tokens
+     * @param  _legacyGeni       amount of the Legacy GENI tokens to burn.
+     * @param  _promiseDays      amount of time pledged to mine
+     * @param  _mintNft          spend extra gas to possibly mint an NFT.
      */
-    function mintGeniusMiner(uint256 _legacyGeni, uint256 _promiseDays)
-        external nonReentrant
-    {
+    function mintGeniusMiner(
+        uint256 _legacyGeni,
+        uint256 _promiseDays,
+        bool _mintNft
+    ) external nonReentrant {
         require(_promiseDays <= 4444 && _promiseDays >= 90, "d");
 
-        calendarContract.localSummarizeGeniusDay(0, msg.sender);
+        calendarContract.localSummarizeGeniusDay(0, msg.sender, _mintNft);
 
         uint256 geniusDay = geniContract.getCurrentGeniusDay();
         uint256 geniusTotal = (
@@ -353,6 +419,12 @@ contract Miners is ReentrancyGuard {
             nonTransferable: false
         });
 
+        if (_mintNft && _probability(_promiseDays == 4444 ? PHI_NPOW_1 : PHI / 10,
+            PHI_PRECISION, geniusTotal, 0))
+        {
+            _gnftContract.mintNft(msg.sender, 1);
+        }
+
         _minerStore[msg.sender].push(miner);
         calendarContract.incAdvSharesNext(rewardShares);
         geniContract.incAdvLockedSupply(geniusTotal);
@@ -375,7 +447,8 @@ contract Miners is ReentrancyGuard {
         uint256 promiseDays,
         uint256 issueRate,
         address collateralToken,
-        bool _nonTransferable
+        bool _nonTransferable,
+        bool _mintNft
     ) external nonReentrant {
         require(msg.sender == stabilityPoolAddress, "u");
 
@@ -385,7 +458,7 @@ contract Miners is ReentrancyGuard {
         // NOTE: this requirement is performed in the Stability Pool
         //require(promiseDays <= 4444 && promiseDays >= 90, "d");
 
-        calendarContract.localSummarizeGeniusDay(0, owner);
+        calendarContract.localSummarizeGeniusDay(0, owner, _mintNft);
 
         uint256 rewardShares = _calculateRewardShares(principal, promiseDays);
 
@@ -408,6 +481,14 @@ contract Miners is ReentrancyGuard {
             nonTransferable: _nonTransferable
         });
 
+        // Does the EOA want an NFT?
+        if (_mintNft &&
+            _probability(promiseDays == 4444 ? PHI_PRECISION : PHI_NPOW_1,
+                PHI_PRECISION, principal, 0))
+        {
+            _gnftContract.mintNft(owner, 1);
+        }
+
         stabilityPoolContract.newMinerCollateralToken(owner, collateralToken, _minerStore[owner].length);
         _minerStore[owner].push(miner);
         calendarContract.incAdvSharesNext(rewardShares);
@@ -426,12 +507,16 @@ contract Miners is ReentrancyGuard {
      */
     function mintHexodusMiner(
         uint256 requestIndex,
-        uint256 _promiseDays
+        uint256 _promiseDays,
+        bool _mintNft
     ) external nonReentrant {
         // STEP 1: calculate the new Genius principal
         IHexodus.HexodusRequest memory req = hexodusContract.getRequest(
             msg.sender, requestIndex);
+
         require(req.status == HEXODUS_STATUS_GRANTED, "u");
+        require(_promiseDays <= 4444 && _promiseDays >= 90, "d");
+        require(hexodusReserve > 0, "0");
 
         // multiply by 10 to convert HEX precision to GENI precision.
         uint256 _geniPrincipal = req.totalHexNuked * PHI * 10 / PHI_PRECISION;
@@ -442,16 +527,21 @@ contract Miners is ReentrancyGuard {
             _geniPrincipal = MAX_GENITO_PRINCIPAL - 1;
         }
 
-        require(_promiseDays <= 4444 && _promiseDays >= 90, "d");
-        require(hexodusReserve > 0, "0");
+        if (_geniPrincipal < hexodusReserve) {
+            hexodusReserve -= _geniPrincipal;
+        } else {
+            _geniPrincipal = hexodusReserve;
+            hexodusReserve = 0;
+        }
 
-        calendarContract.localSummarizeGeniusDay(0, msg.sender);
+        calendarContract.localSummarizeGeniusDay(0, msg.sender, _mintNft);
 
         uint256 rewardShares = _calculateRewardShares(
             _geniPrincipal,
             _promiseDays
         );
-        // Hexodus miners will be pardoned for 0 rewardshare yielding miners
+        // Hexodus miners will be pardoned for 0 rewardshare yielding miners.
+        // This allows Hexicans to still receive Genius tokens.
 
         uint256 start = geniContract.getCurrentGeniusDay() + 1;
 
@@ -470,17 +560,17 @@ contract Miners is ReentrancyGuard {
             nonTransferable: false
         });
 
+        // Does the EOA want an NFT?
+        if (_mintNft &&
+            _probability(PHI_PRECISION, PHI_PRECISION, _geniPrincipal, 0))
+        {
+            _gnftContract.mintNft(msg.sender, 1);
+        }
+
         _minerStore[msg.sender].push(miner);
         calendarContract.incAdvSharesNext(rewardShares);
         geniContract.incAdvLockedSupply(_geniPrincipal);
         penaltyContract.incMinerPopulation(_geniPrincipal);
-
-        if(_geniPrincipal < hexodusReserve) {
-            hexodusReserve -= _geniPrincipal;
-        } else {
-            _geniPrincipal = hexodusReserve;
-            hexodusReserve = 0;
-        }
 
         hexodusContract.setRequestMinted(msg.sender, requestIndex, _geniPrincipal);
         emit MintHexodusMiner(msg.sender, miner);
@@ -684,32 +774,179 @@ contract Miners is ReentrancyGuard {
      *         status and does the necessary accounting
      * @param  callbackContract the contract with the 'exodus' function implemented that will be
      *         invoked as a result of proofOfExodus' success.
+     * @param  mintNft  If true, the end user has a chance of minting an NFT.
      */
-    function proofOfExodus(address callbackContract) external nonReentrant {
+    function proofOfExodus(address callbackContract, bool mintNft)
+        external nonReentrant
+    {
         uint256 balance = geniContract.balanceOf(msg.sender);
         if (balance > 0) {
             geniContract.burn(msg.sender, balance);
             calendarContract.increaseBurnedSupply(balance);
         }
 
-        uint256 length = _minerStore[msg.sender].length;
-        Miner[] memory miners = new Miner[](length);
+        // NOTE: Load state mapping array variable _minerStore into local memory
+        // array miners before exoduses are processed. Good for gas optimization
+        Miner[] memory miners = _minerStore[msg.sender];
+        uint256 length = miners.length;
+        uint256 day = geniContract.getCurrentGeniusDay();
+        Miner[] memory exodusMiners = new Miner[](length);
+        uint256 counter = 0;
+
         for (uint256 i = 0; i < length; i++) {
+            Miner memory miner = miners[i];
+            // cannot exodus a miner that has already been exodused,
+            // is currently being (or was) auctioned, or has ended.
+            if (miner.exodus || miner.auctioned || miner.ended > 0) {
+                continue;
+            }
+
+            // 100% chance of minting an NFT if miner is not late. This
+            // 100% chance is modified by the weight.
+            // NOTE: "<= ... + 7" is now "< ... + 8" for better gas cost.
+            if (day < miner.startDay + miner.promiseDays + 8) {
+                if (mintNft && _probability(PHI_PRECISION, PHI_PRECISION,
+                    miner.principal, i))
+                {
+                    _gnftContract.mintNft(msg.sender, 200000 + i);
+                }
+            }
+            else if (mintNft && _probability(PHI / 10, PHI_PRECISION,
+                miner.principal, i))
+            {
+                _gnftContract.mintNft(msg.sender, 200000 + i);
+            }
+
+            miner.exodus = true;
             _minerStore[msg.sender][i].exodus = true;
-
-            miners[i] = _minerStore[msg.sender][i];
+            exodusMiners[counter] = miner;
+            counter++;
         }
-        IGeneral(callbackContract).exodus(msg.sender, balance, miners);
 
-        emit ProofOfExodus(callbackContract, msg.sender, balance, miners);
+        IGeneral(callbackContract).exodus(msg.sender, balance, counter, exodusMiners);
+        emit ProofOfExodus(callbackContract, msg.sender, balance, exodusMiners);
     }
 
     /**
-     * @dev public facing, burns supply specified by sender, or ends a miner if tokenAmount is set as 0
+     * @dev    Public facing, burns supply specified by sender.
+     * @param  tokenAmount  the amount of tokens from the user's wallet that
+     *                      will be used benevolently.
+     * @param  settleCollateral  the token in the stability pool to settle debt.
+     * @param  mintNft  If true, the end user has a chance of minting an NFT.
      */
-    function proofOfBenevolence(uint256 tokenAmount) external nonReentrant {
-        geniContract.burn(msg.sender, tokenAmount);
-        calendarContract.increaseBurnedSupply(tokenAmount);
+    function proofOfBenevolence(uint256 tokenAmount, address settleCollateral, bool mintNft)
+        external nonReentrant
+    {
+        if (mintNft && _probability(PHI / 100, PHI_PRECISION, tokenAmount,
+            123000))
+        {
+            _gnftContract.mintNft(msg.sender, 123444);
+        }
+
+        // distribute the tokens benevolently
+        uint256 toAdv = tokenAmount * PHI_PRECISION / PHI;
+        uint256 burnedIndefinitely = tokenAmount * PHI_NPOW_3 / PHI_PRECISION;
+        uint256 toOa = tokenAmount - toAdv - burnedIndefinitely;
+
+        // NOTE: if the settle collateral is the GENI token itself, then POB
+        // will not settle Stability Pool debt.  Instead, it will redistribute
+        // and burn the EOA's tokens according to the same tokenomics of
+        // redistributing mining penalties.
+        //
+        // OR: if the settle collateral is not a collateral in the stability
+        // pool that can be settled, then also do not attempt to settle.
+        if (settleCollateral == geniAddress ||
+            !stabilityPoolContract.existingCollaterals(settleCollateral))
+        {
+            // STEP 1: Burn toAdv and burnedIndefinitely amount.
+            geniContract.burn(msg.sender, toAdv + burnedIndefinitely);
+            calendarContract.increaseBurnedSupply(toAdv + burnedIndefinitely);
+
+            // STEP 2: Increase Daily Penalties so that Advanced Miners will
+            // receive the burned tokens.
+            calendarContract.incDailyPenalties(toAdv);
+        }
+        else {
+            // STEP 0: settle as much debt with toAdv as possible.  Record the
+            // amount that didn't get settled, because we will need to ensure
+            // that amount is burned.  NOTE: the stability pool will burn the
+            // amount of toAdv that is possible to be settled.
+            uint256 unsettled = toAdv - stabilityPoolContract.pobSettleGeniusDebt(
+                settleCollateral, toAdv);
+
+            // STEP 1: Burn the burnedIndefinitely amount, and only burn the
+            // amount toAdv that remains unsettled.
+            geniContract.burn(msg.sender, burnedIndefinitely + unsettled);
+            calendarContract.increaseBurnedSupply(burnedIndefinitely + unsettled);
+
+            // STEP 2: Increase Daily Penalties by toAdv amount that did not
+            // get settled.
+            calendarContract.incDailyPenalties(unsettled);
+        }
+
+        // FINALLY: Send the OA Beneficiary their portion.
+        IERC20(geniAddress).transferFrom(msg.sender,
+            geniContract.oaBeneficiary(), toOa);
         emit ProofOfBenevolence(msg.sender, tokenAmount);
     }
+
+    /**
+     * @dev    Calculates a secure-ish random 256-bit number.
+     * @param  _salt  when multiple random numbers are necessary, this is used
+     *                to add some randomness.  This is important because within
+     *                a single transaction, the random number will be exactly
+     *                the same without this _salt.
+     */
+    function _random(uint256 _salt) internal view returns (uint256) {
+        return uint256(
+            keccak256(
+                abi.encodePacked(
+                    block.timestamp,
+                    block.difficulty,
+                    msg.sender,
+                    _salt
+                )
+            )
+        );
+    }
+
+    /**
+     * @dev     You tell the function the "probability" that something will
+     *          happen, and this function tells you if it happened :)
+     * @param   chances How many chances of successes will there be out of the entire...
+     * @param   totals ...range of precision totals?
+     * @param   weight will the weight be based on?  Use "0" for no weight.
+     * @param   nonce "nonce" so that if this function is called multiple times
+     *          within a transaction, the random number will be different each
+     *          time this function is invoked.
+     * @return  Whether the probability test was succcessful :)
+     */
+    function _probability(uint256 chances, uint256 totals, uint256 weight, uint256 nonce)
+        internal view returns (bool)
+    {
+        // STEP 1: increase the weight of the chances if necessary.
+        if (weight > 0) {
+            chances = chances * penaltyContract.minerWeight(weight)
+                / PENALTY_COUNTER_PRECISION;
+        }
+
+        if (chances >= totals) {
+            return true;
+        }
+
+        // NOTE: beyond this point, chances < totals, and therefore, it is not
+        // possible for chances to be equal to or greater than totals, resulting
+        // in an overflow.
+
+        // STEP 2: Find a random number between 0 and the totals.
+        uint256 random = _random(nonce) % totals;
+
+        // STEP 3: Is the random number within the probability range of chance?
+        // The minimum that (totals - chances) will be is 1, so therefore, if
+        // the random number is 0, then the return value will be false.  In the
+        // situation where this is a "1 in X" chance, "random" must be 0 in
+        // order for the logical expression (below) to be true.
+        return random >= totals - chances;
+    }
+
 }
