@@ -84,6 +84,8 @@ contract StabilityPool is ReentrancyGuard {
     uint256 public constant PHI_NPOW_3 = 236067977499789696409173668;
     uint256 public constant PHI_NPOW_4 = 145898033750315455386239496;
     uint256 public constant PHI_NPOW_6 = 55728090000841214363305325;
+    // PHI = 1.618033988749894848205
+    uint256 internal constant PHI = 1618033988749894848204586834;
 
     // Phi precision: 10 ** 27
     uint256 public constant PHI_PRECISION = 1000000000000000000000000000;
@@ -289,16 +291,16 @@ contract StabilityPool is ReentrancyGuard {
         }
 
         Collateral memory col = collateral[collateralToken];
-        uint256 daysSinceLastIssue = (block.timestamp - col.lastIssuance);
+        uint256 daysSinceLastIssue = (block.timestamp - col.lastIssuance) * PHI / (1 days * PHI_PRECISION);
 
         if (daysSinceLastIssue == 0) {
             return col.latestIssueBidRate;
         }
         // @dev this is the correct calculation verified
-        if (daysSinceLastIssue < 94 * 1 days) {
-            uint256 phiDecayDay = PHI_DECAY_DAY[daysSinceLastIssue < 20 * 1 days ? daysSinceLastIssue / 1 days : 19]
-                / (daysSinceLastIssue < 20 * 1 days ? 1 : 2 ** (daysSinceLastIssue / 1 days - 19));
-            uint256 latestIssueRate = col.latestIssueBidRate * phiDecayDay * 1 days / PHI_PRECISION;
+        if (daysSinceLastIssue < 94) {
+            uint256 phiDecayDay = PHI_DECAY_DAY[daysSinceLastIssue < 20 ? daysSinceLastIssue : 19]
+                / (daysSinceLastIssue < 20 ? 1 : 2 ** (daysSinceLastIssue - 19));
+            uint256 latestIssueRate = col.latestIssueBidRate * phiDecayDay / PHI_PRECISION;
             return latestIssueRate == 0 ? 1 : latestIssueRate;
         } else {
             return 1;
