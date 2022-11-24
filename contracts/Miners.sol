@@ -4,6 +4,7 @@
 pragma solidity 0.8.4;
 import "@openzeppelin/contracts/security/ReentrancyGuard.sol";
 import "@openzeppelin/contracts/token/ERC20/IERC20.sol";
+import "@openzeppelin/contracts/token/ERC20/extensions/draft-IERC20Permit.sol";
 
 interface IPenalty {
     function incMinerPopulation(uint256 genitos) external;
@@ -828,7 +829,7 @@ contract Miners is ReentrancyGuard {
     }
 
     /**
-     * @dev    Public facing, burns supply specified by sender.
+     * @dev    External facing, burns supply specified by sender.
      * @param  tokenAmount  the amount of tokens from the user's wallet that
      *                      will be used benevolently.
      * @param  settleCollateral  the token in the stability pool to settle debt.
@@ -836,6 +837,39 @@ contract Miners is ReentrancyGuard {
      */
     function proofOfBenevolence(uint256 tokenAmount, address settleCollateral, bool mintNft)
         external nonReentrant
+    {
+        _proofOfBenevolence(tokenAmount, settleCollateral, mintNft);
+    }
+
+    /**
+     * @dev proof of benevolence with permit.
+     * @param tokenAmount the amount of tokens from the user's wallet that
+     * will be used benevolently.
+     * @param settleCollateral the token in the stability pool to settle debt.
+     * @param mintNft If true, the end user has a chance of minting an NFT.
+     */
+    function proofOfBenevolenceWithPermit(
+        uint256 tokenAmount,
+        address settleCollateral,
+        bool mintNft,
+        uint8 v,
+        bytes32 r,
+        bytes32 s
+    ) external nonReentrant
+    {
+        IERC20Permit(geniAddress).permit(msg.sender, address(this), tokenAmount, deadline, v, r, s);
+        _proofOfBenevolence(tokenAmount, settleCollateral, mintNft);
+    }
+
+    /**
+     * @dev Internal function for the proof of benevolence, burns supply specified by sender.
+     * @param tokenAmount the amount of tokens from the user's wallet that
+     * will be used benevolently.
+     * @param settleCollateral the token in the stability pool to settle debt.
+     * @param mintNft If true, the end user has a chance of minting an NFT.
+     */
+    function _proofOfBenevolence(uint256 tokenAmount, address settleCollateral, bool mintNft)
+        internal
     {
         if (mintNft && _probability(PHI / 100, PHI_PRECISION, tokenAmount,
             123000))
