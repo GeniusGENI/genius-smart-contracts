@@ -563,8 +563,7 @@ contract StabilityPool is ReentrancyGuard {
     function pobSettleGeniusDebt(
         address colToken,
         uint256 settleAmount
-    ) external returns (uint256) {
-        // TODO: Dai, does this need to be nonReentrant?
+    ) external nonReentrant returns (uint256) {
         require(msg.sender == minersContractAddress, "u");
         return _settleGeniusDebt(address(0), colToken, settleAmount, 0);
     }
