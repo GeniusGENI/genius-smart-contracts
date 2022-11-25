@@ -95,7 +95,23 @@ interface IGnft {
 
 contract Miners is ReentrancyGuard {
     // could emit a lot more here, depends on what the people want.
-    event NewGeniusMiner(address indexed owner, Miner miner);
+    // event NewGeniusMiner(address indexed owner, Miner miner);
+    /*
+        uint72          miner.principal            -->  data0 [ 71 :   0 ]
+        uint16          miner.promiseDays          -->  data0 [ 87 :  72 ]
+        uint64          miner.rewardShares         -->  data0 [ 151:  88 ]
+        uint32          miner.startDay             -->  data0 [ 183: 152 ]
+        uint32          miner.lemClaimDay          -->  data0 [ 215: 184 ]
+        uint256         miner.penaltyDelta         -->  data1 [ 255:   0 ]
+        uint64          miner.debtIssueRate        -->  data2 [  63:   0 ]
+        bool            miner.policy               -->  data2 [  71:  64 ]
+        bool            miner.auctioned            -->  data2 [  79:  72 ]
+        bool            miner.exodus               -->  data2 [  87:  80 ]
+        uint32          miner.ended                -->  data2 [ 119:  88 ]
+        bool            miner.nonTransferrable     -->  data2 [ 127: 120 ]
+    */
+    event NewGeniusMiner(uint256 data0, uint256 data1, uint256 data2, address indexed owner);
+
     event MintGeniusMiner(address indexed owner, Miner principal);
     event MintSummaryRecord(MintSummary mintSummary, uint256 bonusLostForever);
     event MintDebtMiner(address indexed owner, Miner miner);
@@ -387,7 +403,41 @@ contract Miners is ReentrancyGuard {
         penaltyContract.incMinerPopulation(_geniPrincipal);
         geniContract.burn(msg.sender, _geniPrincipal);
 
-        emit NewGeniusMiner(msg.sender, miner);
+        _emitNewGeniusMiner(msg.sender, miner);
+    }
+    /**
+     @dev bitpacked event - NewGeniusMiner
+     */
+    /*
+        uint72          miner.principal            -->  data0 [ 71 :   0 ]
+        uint16          miner.promiseDays          -->  data0 [ 87 :  72 ]
+        uint64          miner.rewardShares         -->  data0 [ 151:  88 ]
+        uint32          miner.startDay             -->  data0 [ 183: 152 ]
+        uint32          miner.lemClaimDay          -->  data0 [ 215: 184 ]
+        uint256         miner.penaltyDelta         -->  data1 [ 255:   0 ]
+        uint64          miner.debtIssueRate        -->  data2 [  63:   0 ]
+        bool            miner.policy               -->  data2 [  71:  64 ]
+        bool            miner.auctioned            -->  data2 [  79:  72 ]
+        bool            miner.exodus               -->  data2 [  87:  80 ]
+        uint32          miner.ended                -->  data2 [ 119:  88 ]
+        bool            miner.nonTransferable     -->  data2 [ 127: 120 ]
+    */
+    function _emitNewGeniusMiner(address owner, Miner memory miner) private {
+        emit NewGeniusMiner(
+            uint256(uint72(miner.principal))
+                | (uint256(uint16(miner.promiseDays)) << 72)
+                | (uint256(uint64(miner.rewardShares)) << 88)
+                | (uint256(uint32(miner.startDay)) << 152)
+                | (uint256(uint32(miner.lemClaimDay)) << 184),
+            miner.penaltyDelta,
+            uint256(uint64(miner.debtIssueRate))
+                | (miner.policy ? (1 << 64) : 0)
+                | (miner.auctioned ? (1 << 72) : 0)
+                | (miner.exodus ? (1 << 80) : 0)
+                | (uint256(uint32(miner.ended)) << 88)
+                | (miner.nonTransferable ? (1 << 120) : 0),
+            owner
+        );
     }
 
     /**
