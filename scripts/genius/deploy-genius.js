@@ -11,11 +11,11 @@ async function main() {
     //     console.log(hre.network.name);
     // }
     const Genius = await deployContract(eContractid.Genius, [publicKeyTestnet, oaBeneficiary], geniusPrivKey);
-    const StabilityPool = await deployContract(eContractid.Genius, [Genius.address, oaBeneficiary, publicKeyTestnet], geniusPrivKey);
+    const StabilityPool = await deployContract(eContractid.StabilityPool, [Genius.address, oaBeneficiary, publicKeyTestnet], geniusPrivKey);
     const AuctionHouse = await deployContract(eContractid.AuctionHouse, [Genius.address], auctionPrivKey);
     const Calendar = await deployContract(eContractid.Calendar, [Genius.address, AuctionHouse.address], calendarPrivKey);
     const Penalty = await deployContract(eContractid.Penalty, [Genius.address, Calendar.address, AuctionHouse.address], penaltyPrivKey);
-    const Miners = await deployContract(eContractid.Penalty, [Genius.address, Penalty.address, Calendar.address,
+    const Miners = await deployContract(eContractid.Miners, [Genius.address, Penalty.address, Calendar.address,
         StabilityPool.address, AuctionHouse.address, legacyContractGoerli], minersPrivKey);
 
 
@@ -24,7 +24,6 @@ async function main() {
     await Genius.setCalendarContract(Calendar.address);
     await Genius.setPenaltyContract(Penalty.address);
     await Genius.setMinersContract(Miners.address);
-    await Genius.setHexodusContract(Hexodus.address);
     await AuctionHouse.setStabilityContract(StabilityPool.address);
     await Genius.changeOaGrantor(oaGrantor);
 }
