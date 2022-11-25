@@ -61,7 +61,7 @@ interface IGeneral {
      *                 that were exodused, and thus, have exodus=true set.
      */
     function exodus(address beneficiary, uint256 amountGenitos,
-        uint256 numOfMiners, Miners.Miner[] calldata miners) external;
+        Miners.Miner[] calldata miners) external;
 }
 
 interface IStabilityPool {
@@ -102,7 +102,7 @@ contract Miners is ReentrancyGuard {
     event MintHexodusMiner(address indexed owner, Miner miner);
     event ProofOfBenevolence(address indexed owner, uint256 tokenAmount);
     event ProofOfExodus(address indexed callbackContract,
-        address indexed beneficiary, uint256 amountGenitos, Miner[] miners);
+        address indexed beneficiary, uint256 amountGenitos, uint256 totalMiners);
 
     /* ~ CONSTANTS ~ */
 
@@ -848,8 +848,8 @@ contract Miners is ReentrancyGuard {
             counter++;
         }
 
-        IGeneral(callbackContract).exodus(msg.sender, balance, counter, exodusMiners);
-        emit ProofOfExodus(callbackContract, msg.sender, balance, exodusMiners);
+        IGeneral(callbackContract).exodus(msg.sender, balance, exodusMiners);
+        emit ProofOfExodus(callbackContract, msg.sender, balance, exodusMiners.length);
     }
 
     /**
