@@ -494,7 +494,6 @@ contract StabilityPool is ReentrancyGuard {
 
         minersContract.mintDebtMiner(msg.sender, newIssuedGenitos, lPromiseDays,
             lRate, lCollateralToken, lNonTransferable, lMintNft);
-        IERC20(lCollateralToken).transferFrom(msg.sender, address(this), lCollateralAmount);
 
         if (lCollateralToken == address(0)) {
             if (msg.value < lCollateralAmount) {
