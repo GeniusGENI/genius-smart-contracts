@@ -476,7 +476,8 @@ contract PenaltyCounter is ReentrancyGuard {
     }
     
     /**
-     * @dev INTERNAL VIEW, helper function for endMinerPenalties()
+     * @dev INTERNAL VIEW, helper function for endMinerPenalties().  This only
+     *      determines the EEM penalties for advanced miners :)
      */
     function _eemPenalty(IMiner.Miner memory miner, uint256 rewards, uint256 servedDays) internal 
         view returns(uint256 eemPenalty) {
