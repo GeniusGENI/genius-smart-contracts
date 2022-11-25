@@ -10,7 +10,7 @@ import "@openzeppelin/contracts/token/ERC20/extensions/draft-IERC20Permit.sol";
 error ErrorNativeTokenTransfer(address to, uint256 amount);
 error ErrorInsufficientDeposit();
 error ErrorInvalidRefund();
-error ErrorRefundExpired();
+error RefundNotExpiredYet();
 
 interface IGenius {
     function reserveSupply() external returns (uint256);
@@ -174,7 +174,7 @@ contract StabilityPool is ReentrancyGuard {
     event DebtIssued(address indexed collateralToken, uint256 colDepositAmount,
         address indexed depositor, uint256 issueRate, uint256 newRate,
         uint256 latestSettlementRate);
-    event ExipreRefund(address indexed account, uint256 expireAmount);
+    event ExpireRefund(address indexed account, uint256 expireAmount);
 
     constructor(address genius, address _oaBeneficiary, address _oaGrantor) {
         geniusContractAddress = genius;
@@ -505,7 +505,7 @@ contract StabilityPool is ReentrancyGuard {
                 // Register a refund for the end user :)  Refunds can be
                 // claimed by using the claimRefund function.
                 nativeTokenRefund[msg.sender].amount += (msg.value - lCollateralAmount);
-                nativeTokenRefund[msg.sender].expiration = block.timestamp;
+                nativeTokenRefund[msg.sender].expiration = block.timestamp + 30 days;
                 totalNativeTokenRefunds += (msg.value - lCollateralAmount);
             }
         }
@@ -527,12 +527,6 @@ contract StabilityPool is ReentrancyGuard {
      */
     function claimRefund() external nonReentrant {
         NativeTokenRefund memory refund = nativeTokenRefund[msg.sender];
-        if (refund.amount == 0) {
-            revert ErrorInvalidRefund();
-        }
-        if (block.timestamp - refund.expiration > 30 days) {
-            revert ErrorRefundExpired();
-        }
         // nullify this account's refund tracking
         delete nativeTokenRefund[msg.sender];
         totalNativeTokenRefunds -= refund.amount;
@@ -897,15 +891,16 @@ contract StabilityPool is ReentrancyGuard {
     /**
      * @dev external function for anyone to get refunded for native token
      */
-    function expireRefund() external nonReentrant {
-        NativeTokenRefund memory refund = nativeTokenRefund[msg.sender];
-        if (totalNativeTokenRefunds < refund.amount) {
-            totalNativeTokenRefunds = 0;
-        } else {
-            totalNativeTokenRefunds -= refund.amount;
+    function expireRefund(address account) external nonReentrant {
+        NativeTokenRefund memory refund = nativeTokenRefund[account];
+        // if the time is LESS than the expiration time, OR
+        // the refund record does not exist (because expiration == 0)
+        if (block.timestamp < refund.expiration || refund.expiration == 0) {
+            revert RefundNotExpiredYet();
         }
-        delete nativeTokenRefund[msg.sender];
-        emit ExipreRefund(msg.sender, refund.amount);
+        totalNativeTokenRefunds -= refund.amount;
+        delete nativeTokenRefund[account];
+        emit ExpireRefund(account, refund.amount);
     }
 
     /**
