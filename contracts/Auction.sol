@@ -115,7 +115,8 @@ contract GeniusAuctionHouse is ReentrancyGuard{
     event Bid(
         uint256 totalBids,
         address indexed bidder,
-        address indexed prevBidder,
+        address indexed owner,
+        uint256 minerIndex,
         uint256 amount
     );
 
@@ -347,7 +348,7 @@ contract GeniusAuctionHouse is ReentrancyGuard{
         auction.highestBid = bid;
         auction.highestBidder = msg.sender;
         auction.totalBids += 1;
-        emit Bid(auction.totalBids, msg.sender, auction.highestBidder, bid);
+        emit Bid(auction.totalBids, msg.sender, owner, auction.minerIndex, bid);
     }
 
     /**
