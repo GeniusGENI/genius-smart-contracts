@@ -1001,22 +1001,22 @@ contract Miners is ReentrancyGuard {
 
                 if (
                     servedDays != miner.promiseDays && 
-                    (blackoutDays > servedDays || servedDays + blackoutDays >= miner.promiseDays)
+                    (blackoutDays > servedDays || servedDays + blackoutDays > miner.promiseDays - 1)
                 ) {
                     revert ErrorBlackoutDays();
                 }
                 if (
-                    currentDay >= miner.startDay + miner.promiseDays + 7 + 443
+                    currentDay > miner.startDay + miner.promiseDays + 6 + 443
                 ) {
                     revert ErrorDaysLate();
                 }
                 
             } else {
                 /** This is an advanced miner */
-                if (servedDays < miner.promiseDays && servedDays <= 179) {
+                if (servedDays < miner.promiseDays && servedDays < 180) {
                     revert ErrorServedDaysNotMatched();
                 }
-                if (currentDay >= (miner.startDay + miner.promiseDays + 7 + 268)) {
+                if (currentDay > (miner.startDay + miner.promiseDays + 6 + 268)) {
                     revert ErrorDaysLate();
                 }
             }
