@@ -112,12 +112,25 @@ contract GeniusAuctionHouse is ReentrancyGuard{
         uint256 totalBids;
     }
 
+    // event Bid(
+    //     uint256 totalBids,
+    //     address indexed bidder,
+    //     address indexed owner,
+    //     uint256 minerIndex,
+    //     uint256 amount
+    // );
+    /*  Bid
+        uint24              totalBids          -->  data0 [ 23:   0]
+        uint72              minerIndex         -->  data0 [ 95: 24]
+        uint72              amount             -->  data0 [ 167: 96]
+        address   indexed   bidder
+        address   indexed   owner
+       
+    */
     event Bid(
-        uint256 totalBids,
+        uint256 data0,
         address indexed bidder,
-        address indexed owner,
-        uint256 minerIndex,
-        uint256 amount
+        address indexed owner
     );
 
     event AuctionStarted(
@@ -348,7 +361,32 @@ contract GeniusAuctionHouse is ReentrancyGuard{
         auction.highestBid = bid;
         auction.highestBidder = msg.sender;
         auction.totalBids += 1;
-        emit Bid(auction.totalBids, msg.sender, owner, auction.minerIndex, bid);
+    
+        _emitBid(auction.totalBids, msg.sender, owner, auction.minerIndex, bid);
+    }
+
+    /*  Bid
+        uint24              totalBids          -->  data0 [ 23:   0]
+        uint72              minerIndex         -->  data0 [ 95: 24]
+        uint72              amount             -->  data0 [ 167: 96]
+        address   indexed   bidder
+        address   indexed   owner
+       
+    */
+    function _emitBid(
+        uint256 totalBids,
+        address bidder,
+        address owner,
+        uint256 minerIndex,
+        uint256 amount
+    ) private {
+        emit Bid(
+            uint256(uint24(totalBids))
+                | uint256(uint72(minerIndex)) << 24
+                | uint256(uint72(amount)) << 96,
+            bidder,
+            owner
+        );
     }
 
     /**
