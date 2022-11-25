@@ -28,7 +28,12 @@
     "deploy-edition-goerli": "npx hardhat run ./scripts/nft/deploy-edition.js --network goerli",
     "deploy-edition-mumbai": "npx hardhat run ./scripts/nft/deploy-edition.js --network mumbai",
     "deploy-edition-tpls": "npx hardhat run ./scripts/nft/deploy-edition.js --network tpls",
-    "deploy-edition-fuji": "npx hardhat run ./scripts/nft/deploy-edition.js --network fuji"
+    "deploy-edition-fuji": "npx hardhat run ./scripts/nft/deploy-edition.js --network fuji",
+
+    "deploy-mainnet-eth": "yarn hardhat run scripts/deploy-mainnet-eth.js --network eth",
+    "deploy-mainnet-bsc": "yarn hardhat run scripts/deploy-mainnet-bsc.js --network bsc",
+    "deploy-mainnet-polygon": "yarn hardhat run scripts/deploy-mainnet-polygon.js --network polygon",
+    "deploy-mainnet-avax": "yarn hardhat run scripts/deploy-mainnet-avax.js --network avax"
   },
   "keywords": [],
   "author": "",
