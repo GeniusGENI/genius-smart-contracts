@@ -6,10 +6,21 @@ import "@openzeppelin/contracts/security/ReentrancyGuard.sol";
 import "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import "@openzeppelin/contracts/token/ERC20/extensions/draft-IERC20Permit.sol";
 
+error ErrorUnAuthorized();
+error ErrorNotServed();
+error ErrorAlreadyAuctioned();
+error ErrorAlreadyExodused();
+error ErrorAlreadyEnded();
+error ErrorServedDaysNotMatched();
+error ErrorBlackoutDays();
+error ErrorDaysLate();
+
 interface IPenalty {
     function incMinerPopulation(uint256 genitos) external;
     function counter() external view returns (uint256);
     function minerWeight(uint256 weight) external view returns (uint256);
+    function decMinerPopulation(uint256 principal) external;
+    function multiplier(uint256 penaltyDelta) external view returns (uint256);
 }
 
 interface ICalendar {
@@ -101,9 +112,12 @@ contract Miners is ReentrancyGuard {
     uint256 internal constant PHI_NPOW_1 = 618033988749894848204586834;
     // PHI^PHI = 2.1784575679375991473725457028712458518070433016933
     uint256 internal constant PHI_POW_PHI = 2178457567937599147372545702;
+    // PHI^-2 = 0.38196601125010515179541316563436188227969082019424
+    uint256 internal constant PHI_NPOW_2 = 381966011250105151795413165;
     // PHI^-3 = 0.23606797749978969640917366873127623544061835961153
     uint256 internal constant PHI_NPOW_3 = 236067977499789696409173668;
-
+    // PHI^-3.5 = 0.18558516575586807029616916594610619486184991016702
+    uint256 internal constant PHI_NPOW_35 = 185585165755868070296169165;
     uint256 internal constant PHI_PRECISION = 1000000000000000000000000000;
 
     uint256 internal constant LGENI_GENI_DIFF_PRECISION = 1000000000;
@@ -696,6 +710,16 @@ contract Miners is ReentrancyGuard {
     }
 
     /**
+     * @dev compare two numbers and return greater one.
+     * @param a number a
+     * @param b number b
+     * @return greater value
+     */
+    function _max(uint256 a, uint256 b) internal pure returns (uint256) {
+        return a > b ? a : b;
+    }
+
+    /**
      * @notice only callable by genius and auction contracts, set auctioned status of a miner
      */
     function setMinerStoreAuctioned(address owner, uint256 minerIndex, bool auctioned) external {
@@ -922,6 +946,83 @@ contract Miners is ReentrancyGuard {
         IERC20(geniAddress).transferFrom(msg.sender,
             geniContract.oaBeneficiary(), toOa);
         emit ProofOfBenevolence(msg.sender, tokenAmount);
+    }
+
+    /** This function checks all miner config requirements, enforces calendar rules, and basic miner blackout days */
+    function checkMinerForEnd(
+        Miner memory miner,
+        address owner,
+        uint256 minerIndex,
+        uint256 currentDay,
+        uint256 servedDays
+    ) external {
+        if (msg.sender != geniAddress) {
+            revert ErrorUnAuthorized();
+        }
+        if (servedDays == 0) {
+            revert ErrorNotServed();
+        }
+        if (miner.auctioned) {
+            revert ErrorAlreadyAuctioned();
+        }
+        if (miner.exodus) {
+            revert ErrorAlreadyExodused();
+        }
+        if (miner.ended > 0) {
+            revert ErrorAlreadyEnded();
+        }
+
+        // NOTE: if miner.debtIssueRate > 0, then miner.policy will always be TRUE.
+        if (miner.debtIssueRate > 0) {
+            /** This is a debt miner */
+            if (servedDays != miner.promiseDays) {
+                revert ErrorServedDaysNotMatched();
+            }
+
+        } else {
+            if (!miner.policy) {
+                /** This is a basic miner */
+                uint256 penaltyMultiplier = penaltyContract.multiplier(miner.penaltyDelta);
+                uint256 phi_0_1 = PHI_PRECISION / 10;
+
+                // Strict calculation
+                // uint256 min = _min(
+                //     PHI_NPOW_2 / PHI_PRECISION,
+                //     phi_0_1 * PHI_NPOW_35 * penaltyMultiplier / (PHI_PRECISION * PHI_PRECISION * PENALTY_COUNTER_PRECISION)
+                // );
+                // uint256 blackoutPeriod = _max(phi_0_1 / PHI_PRECISION, min);
+                uint256 min = _min(
+                    PHI_NPOW_2 * PHI_PRECISION * PENALTY_COUNTER_PRECISION,
+                    phi_0_1 * PHI_NPOW_35 * penaltyMultiplier
+                ) / (PHI_PRECISION * PENALTY_COUNTER_PRECISION);
+                uint256 blackoutPeriod = _max(phi_0_1, min);
+                uint256 blackoutDays = miner.promiseDays * blackoutPeriod / PHI_PRECISION;
+                blackoutDays = blackoutDays > 0 ? blackoutDays - 1 : 0;
+
+                if (
+                    servedDays != miner.promiseDays && 
+                    (blackoutDays > servedDays || servedDays + blackoutDays >= miner.promiseDays)
+                ) {
+                    revert ErrorBlackoutDays();
+                }
+                if (
+                    currentDay > miner.startDay + miner.promiseDays + 6 + 443
+                ) {
+                    revert ErrorDaysLate();
+                }
+                
+            } else {
+                /** This is an advanced miner */
+                if (servedDays < miner.promiseDays && servedDays < 180) {
+                    revert ErrorServedDaysNotMatched();
+                }
+                if (currentDay > (miner.startDay + miner.promiseDays + 6 + 268)) {
+                    revert ErrorDaysLate();
+                }
+            }
+        }
+        _minerStore[owner][minerIndex].ended = block.timestamp;
+        penaltyContract.decMinerPopulation(miner.principal);
     }
 
     /**
