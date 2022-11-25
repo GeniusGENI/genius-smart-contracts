@@ -11,6 +11,9 @@ error ErrorNotServed();
 error ErrorAlreadyAuctioned();
 error ErrorAlreadyExodused();
 error ErrorAlreadyEnded();
+error ErrorServedDaysNotMatched();
+error ErrorBlackoutDays();
+error ErrorDaysLate();
 
 interface IPenalty {
     function incMinerPopulation(uint256 genitos) external;
@@ -972,7 +975,9 @@ contract Miners is ReentrancyGuard {
         // NOTE: if miner.debtIssueRate > 0, then miner.policy will always be TRUE.
         if (miner.debtIssueRate > 0) {
             /** This is a debt miner */
-            require(servedDays == miner.promiseDays, "v");
+            if (servedDays != miner.promiseDays) {
+                revert ErrorServedDaysNotMatched();
+            }
 
         } else {
             if (!miner.policy) {
@@ -994,25 +999,26 @@ contract Miners is ReentrancyGuard {
                 uint256 blackoutDays = miner.promiseDays * blackoutPeriod / PHI_PRECISION;
                 blackoutDays = blackoutDays > 0 ? blackoutDays - 1 : 0;
 
-                require(
-                    servedDays == miner.promiseDays ||
-                        (blackoutDays <= servedDays &&
-                            servedDays + blackoutDays < miner.promiseDays),
-                    "B"
-                );
-                require(
-                    currentDay < miner.startDay + miner.promiseDays + 7 + 443,
-                    "M"
-                );
+                if (
+                    servedDays != miner.promiseDays && 
+                    (blackoutDays > servedDays || servedDays + blackoutDays >= miner.promiseDays)
+                ) {
+                    revert ErrorBlackoutDays();
+                }
+                if (
+                    currentDay >= miner.startDay + miner.promiseDays + 7 + 443
+                ) {
+                    revert ErrorDaysLate();
+                }
+                
             } else {
                 /** This is an advanced miner */
-                if (servedDays < miner.promiseDays) {
-                    require(servedDays > 179, "R");
+                if (servedDays < miner.promiseDays && servedDays <= 179) {
+                    revert ErrorServedDaysNotMatched();
                 }
-                require(
-                    currentDay < (miner.startDay + miner.promiseDays + 7 + 268),
-                    "S"
-                );
+                if (currentDay >= (miner.startDay + miner.promiseDays + 7 + 268)) {
+                    revert ErrorDaysLate();
+                }
             }
         }
         _minerStore[owner][minerIndex].ended = block.timestamp;
