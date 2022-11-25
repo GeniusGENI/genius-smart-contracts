@@ -11,6 +11,7 @@ import "./Utilities.sol";
 
 contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
 
+    error ErrorFunction();
     struct ShutdownDataCache {
         uint256 principalToRedistribute;
         uint256 rewardsToRedistribute;
@@ -760,7 +761,9 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
 
         // Require: CGD >= Promise End Day
 //        require(cgd >= promiseEndDay, "E");
-
+        if (miner.auctioned && miner.nonTransferable) {
+            revert ErrorFunction();
+        }
         require(
             miner.ended == 0 &&
             miner.lemClaimDay == 0 &&
