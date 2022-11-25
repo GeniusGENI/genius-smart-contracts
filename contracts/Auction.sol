@@ -112,6 +112,7 @@ contract GeniusAuctionHouse is ReentrancyGuard{
         uint256 totalBids;
     }
 
+    // NOTE: but what auction are they bidding on???
     event Bid(
         uint256 totalBids,
         address indexed bidder,
@@ -124,11 +125,6 @@ contract GeniusAuctionHouse is ReentrancyGuard{
         uint256 minerIndex
     );
     event AuctionCancelled(
-        address indexed owner,
-        uint256 minerIndex
-    );
-
-    event CancelAuction(
         address indexed owner,
         uint256 minerIndex
     );
