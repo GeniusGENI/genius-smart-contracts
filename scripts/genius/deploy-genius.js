@@ -17,7 +17,16 @@ async function main() {
     const Penalty = await deployContract(eContractid.Penalty, [Genius.address, Calendar.address, AuctionHouse.address], penaltyPrivKey);
     const Miners = await deployContract(eContractid.Penalty, [Genius.address, Penalty.address, Calendar.address,
         StabilityPool.address, AuctionHouse.address, legacyContractGoerli], minersPrivKey);
-    
+
+
+    await Genius.setStabilityPoolAddress(StabilityPool.address);
+    await Genius.setAuctionContract(AuctionHouse.address);
+    await Genius.setCalendarContract(Calendar.address);
+    await Genius.setPenaltyContract(Penalty.address);
+    await Genius.setMinersContract(Miners.address);
+    await Genius.setHexodusContract(Hexodus.address);
+    await AuctionHouse.setStabilityContract(StabilityPool.address);
+    await Genius.changeOaGrantor(oaGrantor);
 }
 
 // We recommend this pattern to be able to use async/await everywhere
