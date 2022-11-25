@@ -393,7 +393,7 @@ contract PenaltyCounter is ReentrancyGuard {
     {
         if (counter > minerPenaltyDelta) {    // underflow check :)
             return (counter - minerPenaltyDelta) * PHI_NPOW_5
-                / (policy ? PHI / 10 : PHI_PRECISION)
+                / (policy ? PHI * 10 : PHI_PRECISION)
                 + PENALTY_COUNTER_PRECISION;
         }
         return PENALTY_COUNTER_PRECISION;
