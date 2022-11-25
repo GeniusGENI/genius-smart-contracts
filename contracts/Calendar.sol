@@ -30,9 +30,9 @@ contract Calendar is ReentrancyGuard {
     error ErrorNo100DaysSummary();
     error ErrorNo1000DaysSummary();
     error ErrorUnauthorized();
-    error ErrorGeniusDay();
-    error Error10DayPeriod();
-    error Error100DayPeriod();
+    error ErrorNoSummariesToDo();
+    error ErrorNeed10daySummaries();
+    error ErrorNeed100daySummaries();
 
     // Variables
     uint256 public geniusDay;
@@ -316,7 +316,7 @@ contract Calendar is ReentrancyGuard {
     function makeGeniusDaySummary(uint256 _summarizeLimit, bool mintNft)
         external nonReentrant returns (uint256)
     {
-        if (_currentGeniusDay() <= geniusDay) revert ErrorGeniusDay();
+        if (_currentGeniusDay() <= geniusDay) revert ErrorNoSummariesToDo();
         return _summarizeGeniusDay(_summarizeLimit, msg.sender, mintNft);
     }
 
@@ -584,7 +584,7 @@ contract Calendar is ReentrancyGuard {
         }
 
         if (current10DayPeriod < (current100DayPeriod + iterCount) * 10) {
-            revert Error10DayPeriod();
+            revert ErrorNeed10daySummaries();
         }
 
         for (
@@ -645,7 +645,7 @@ contract Calendar is ReentrancyGuard {
         }
 
         if (current100DayPeriod < (current1000DayPeriod + iterCount) * 10) {
-            revert Error100DayPeriod();
+            revert ErrorNeed100daySummaries();
         }
 
         for (
@@ -816,7 +816,7 @@ contract Calendar is ReentrancyGuard {
      */
     function increaseBurnedSupply(uint256 _amount) external {
         if (msg.sender != geniusAddress && msg.sender != auctionAddress &&
-            msg.sender != penaltyAddress && msg.sender == minersAddress &&
+            msg.sender != penaltyAddress && msg.sender != minersAddress &&
             msg.sender != hexodusAddress) {
                 revert ErrorUnauthorized();
         }
