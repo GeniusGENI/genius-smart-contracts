@@ -411,7 +411,7 @@ contract PenaltyCounter is ReentrancyGuard {
      * @dev only callable by genius, decrease miner population store
      */
     function decMinerPopulation(uint256 _genitos) public {
-        require(msg.sender == geniusAddress, "u");
+        require(msg.sender == geniusAddress || msg.sender == minersAddress, "u");
         minerPopulation[_getMinerOrder(_genitos)]--;
     }
 
