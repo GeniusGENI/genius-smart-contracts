@@ -3,6 +3,10 @@ const {eContractid} = require('../helpers/type');
 const hre = require("hardhat");
 
 async function main() {
+
+  const [geniusPrivKey, calendarPrivKey, auctionPrivKey, stabilityPrivKey,
+    minersPrivKey, penaltyPrivKey, gnftPrivKey, editionPrivKey] = await hre.ethers.getSigners();
+    
   const Genius = await getContract(eContractid.Genius);
   const AuctionHouse = await getContract(eContractid.AuctionHouse);
   const Calendar = await getContract(eContractid.Calendar);
@@ -19,12 +23,12 @@ async function main() {
       Miners.address,
       StabilityPool.address,
       Penalty.address
-    ]
+    ],
+    gnftPrivKey
   );
   //const wallet = hre.ethers.Wallet(privateKey);
-  console.log(await Genius.oaGrantor())
+  console.log("Genius.oaGrantor: ", await Genius.oaGrantor());
   const signer = await hre.ethers.getSigner(await Genius.oaGrantor());
-  console.log(signer.address);
   await Genius.connect(signer).setGnftContract(Gnft.address);
 }
 
