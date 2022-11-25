@@ -173,6 +173,13 @@ interface IMiners {
     function setMinerStoreLemClaimDay(address owner, uint256 minerIndex, uint256 lemClaimDay) external;
     function setHexodusContract(address _hexodus) external;
     function setGnftContract(address _gnftAddress) external;
+    function checkMinerForEnd(
+        Utilities.Miner memory miner,
+        address owner,
+        uint256 minerIndex,
+        uint256 currentDay,
+        uint256 servedDays
+    ) external;
 }
 
 interface IGnft {
