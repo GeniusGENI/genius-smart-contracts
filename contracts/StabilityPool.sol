@@ -10,6 +10,7 @@ import "@openzeppelin/contracts/token/ERC20/extensions/draft-IERC20Permit.sol";
 error ErrorNativeTokenTransfer(address to, uint256 amount);
 error ErrorInsufficientDeposit();
 error ErrorInvalidRefund();
+error RefundNotExpiredYet();
 
 interface IGenius {
     function reserveSupply() external returns (uint256);
@@ -142,7 +143,7 @@ contract StabilityPool is ReentrancyGuard {
     //
     // The individual (mapping) amount of native token due to each account as
     // a refund.
-    mapping(address => uint256) public nativeTokenRefund;
+    mapping(address => NativeTokenRefund) public nativeTokenRefund;
     // the total refunds across all users.
     uint256 public totalNativeTokenRefunds;
 
@@ -158,6 +159,11 @@ contract StabilityPool is ReentrancyGuard {
         uint256 latestIssueBidRate;
     }
 
+    struct NativeTokenRefund {
+        uint256 amount;
+        uint256 expiration;
+    }
+
     event DebtSettled(address indexed collateralToken, uint256 colAmount,
         address indexed beneficiary, uint256 genitoAmount,
         uint256 latestSettlementRate);
@@ -168,6 +174,7 @@ contract StabilityPool is ReentrancyGuard {
     event DebtIssued(address indexed collateralToken, uint256 colDepositAmount,
         address indexed depositor, uint256 issueRate, uint256 newRate,
         uint256 latestSettlementRate);
+    event ExpireRefund(address indexed account, uint256 expireAmount);
 
     constructor(address genius, address _oaBeneficiary, address _oaGrantor) {
         geniusContractAddress = genius;
@@ -497,7 +504,8 @@ contract StabilityPool is ReentrancyGuard {
             if (newIssuedGenitos != geniusDebtAmount) {
                 // Register a refund for the end user :)  Refunds can be
                 // claimed by using the claimRefund function.
-                nativeTokenRefund[msg.sender] += (msg.value - lCollateralAmount);
+                nativeTokenRefund[msg.sender].amount += (msg.value - lCollateralAmount);
+                nativeTokenRefund[msg.sender].expiration = block.timestamp + 30 days;
                 totalNativeTokenRefunds += (msg.value - lCollateralAmount);
             }
         }
@@ -518,18 +526,14 @@ contract StabilityPool is ReentrancyGuard {
      * the native token when no debt can be settled.
      */
     function claimRefund() external nonReentrant {
-        uint256 amount = nativeTokenRefund[msg.sender];
-        if (amount == 0) {
-            revert ErrorInvalidRefund();
-        }
-
+        NativeTokenRefund memory refund = nativeTokenRefund[msg.sender];
         // nullify this account's refund tracking
-        nativeTokenRefund[msg.sender] = 0;
-        totalNativeTokenRefunds -= amount;
+        delete nativeTokenRefund[msg.sender];
+        totalNativeTokenRefunds -= refund.amount;
 
-        (bool success, ) = payable(msg.sender).call{value: amount}("");
+        (bool success, ) = payable(msg.sender).call{value: refund.amount}("");
         if (!success) {
-            revert ErrorNativeTokenTransfer({to: msg.sender, amount: amount});
+            revert ErrorNativeTokenTransfer({to: msg.sender, amount: refund.amount});
         }
     }
 
@@ -883,6 +887,22 @@ contract StabilityPool is ReentrancyGuard {
     function maxTxDebt(uint256 _reserveSupply) external view returns(uint256) {
         return _maxTxDebt(_reserveSupply);
     }
+
+    /**
+     * @dev external function for anyone to get refunded for native token
+     */
+    function expireRefund(address account) external nonReentrant {
+        NativeTokenRefund memory refund = nativeTokenRefund[account];
+        // if the time is LESS than the expiration time, OR
+        // the refund record does not exist (because expiration == 0)
+        if (block.timestamp < refund.expiration || refund.expiration == 0) {
+            revert RefundNotExpiredYet();
+        }
+        totalNativeTokenRefunds -= refund.amount;
+        delete nativeTokenRefund[account];
+        emit ExpireRefund(account, refund.amount);
+    }
+
     /**
      * @dev     You tell the function the "probability" that something will
      *          happen, and this function tells you if it happened :)
