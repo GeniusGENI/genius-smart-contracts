@@ -6,6 +6,12 @@ import "@openzeppelin/contracts/security/ReentrancyGuard.sol";
 import "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import "@openzeppelin/contracts/token/ERC20/extensions/draft-IERC20Permit.sol";
 
+error ErrorUnAuthorized();
+error ErrorNotServed();
+error ErrorAlreadyAuctioned();
+error ErrorAlreadyExodused();
+error ErrorAlreadyEnded();
+
 interface IPenalty {
     function incMinerPopulation(uint256 genitos) external;
     function counter() external view returns (uint256);
@@ -947,14 +953,21 @@ contract Miners is ReentrancyGuard {
         uint256 currentDay,
         uint256 servedDays
     ) external {
-        require(msg.sender == geniAddress, 'u');
-        require(servedDays > 0 && !miner.auctioned && !miner.exodus &&
-            miner.ended == 0, "^");
-// NOTE: combining these saves 0.085 KB
-//        require(servedDays > 0, "D");
-//        require(!miner.auctioned, "A");
-//        require(!miner.exodus, "x");
-//        require(miner.ended == 0, "f");
+        if (msg.sender != geniAddress) {
+            revert ErrorUnAuthorized();
+        }
+        if (servedDays == 0) {
+            revert ErrorNotServed();
+        }
+        if (miner.auctioned) {
+            revert ErrorAlreadyAuctioned();
+        }
+        if (miner.exodus) {
+            revert ErrorAlreadyExodused();
+        }
+        if (miner.ended > 0) {
+            revert ErrorAlreadyEnded();
+        }
 
         // NOTE: if miner.debtIssueRate > 0, then miner.policy will always be TRUE.
         if (miner.debtIssueRate > 0) {
