@@ -62,6 +62,18 @@ interface IGnft {
 }
 
 contract GeniusAuctionHouse is ReentrancyGuard{
+    error ErrorUnauthorized();
+    error ErrorAlreadyAuctioned();
+    error ErrorAlreadyEnded();
+    error ErrorAlreadyExodused();
+    error ErrorAlreadyTransferred();
+    error ErrorDaysNotValid();
+    error ErrorBidInvalid();
+    error ErrorAuctionEnded();
+    error ErrorOwnerInvalid();
+    error ErrorAuctionInprogress();
+    error ErrorNoAuction();
+    error ErrorAuctionHasBid();
     // PHI = 1.618033988749894848205
     uint256 internal constant PHI = 1618033988749894848204586834;
     uint256 internal constant PHI_NPOW_1 = 618033988749894848204586834;
@@ -166,7 +178,7 @@ contract GeniusAuctionHouse is ReentrancyGuard{
      * @dev only callable by genius, sets calendar contract address (only callable once)
      */
     function setCalendarContract(address _calendar) external {
-        require(msg.sender == geniusAddress, "u");
+        if (msg.sender != geniusAddress) revert ErrorUnauthorized();
         calendarAddress = _calendar;
         _calendarContract = ICalendar(_calendar);
     }
@@ -175,7 +187,7 @@ contract GeniusAuctionHouse is ReentrancyGuard{
      * @dev only callable by genius, sets penalty address (only callable once)
      */
     function setPenaltyAddress(address _penalty) public {
-        require(msg.sender == geniusAddress, "u");
+        if (msg.sender != geniusAddress) revert ErrorUnauthorized();
         penaltyAddress = _penalty;
         _penaltyContract = IPenalty(_penalty);
     }
@@ -184,7 +196,7 @@ contract GeniusAuctionHouse is ReentrancyGuard{
      * @dev only callable by genius, sets miners address (only callable once)
      */
     function setMinersContract(address _minersAddress) public {
-        require(msg.sender == geniusAddress, "u");
+        if (msg.sender != geniusAddress) revert ErrorUnauthorized();
         minersAddress = _minersAddress;
         _minersContract = IMiners(_minersAddress);
     }
@@ -194,7 +206,10 @@ contract GeniusAuctionHouse is ReentrancyGuard{
      *      address (only callable once).
      */
     function setStabilityContract(address _stabilityAddress) public {
-        require(msg.sender == _geniusContract.oaGrantor() && stabilityAddress == address(0), "u");
+        if (msg.sender != _geniusContract.oaGrantor() ||
+            stabilityAddress != address(0)) {
+                revert ErrorUnauthorized();
+            }
         stabilityAddress = _stabilityAddress;
         _stabilityContract = IStability(_stabilityAddress);
     }
@@ -205,7 +220,7 @@ contract GeniusAuctionHouse is ReentrancyGuard{
      * @param   _gnftAddress  address of genius NFT controller
      */
     function setGnftContract(address _gnftAddress) external {
-        require(msg.sender == geniusAddress, "u");
+        if (msg.sender != geniusAddress) revert ErrorUnauthorized();
         _gnftContract = IGnft(_gnftAddress);
     }
 
@@ -226,17 +241,16 @@ contract GeniusAuctionHouse is ReentrancyGuard{
          * miner must not have been exodused from the system
          * miner must be transferable
          */
-        require(!miner.auctioned, "G");
-        require(miner.ended == 0, "f");
-        require(!miner.exodus, "x");
-        require(!miner.nonTransferable, "g");
+        if (miner.auctioned) revert ErrorAlreadyAuctioned();
+        if (miner.ended > 0) revert ErrorAlreadyEnded();
+        if (miner.exodus) revert ErrorAlreadyExodused();
+        if (miner.nonTransferable) revert ErrorAlreadyTransferred();
 
         // miner must be active (current day < start+promised)
         uint256 currentDay = _calendarContract.getCurrentGeniusDay();
-        require(
-            miner.startDay + miner.promiseDays > currentDay,
-            "h"
-        );
+        if (miner.startDay + miner.promiseDays < currentDay + 1) {
+            revert ErrorDaysNotValid();
+        } 
 
         uint256 firstBid = miner.principal * PHI_NPOW_5 / PHI_PRECISION;
 
@@ -306,14 +320,15 @@ contract GeniusAuctionHouse is ReentrancyGuard{
         uint256 bid
     ) internal {
         Auction storage auction = _auctionPool[auctionIndex];
-        require(
-            bid > auction.highestBid && bid >= auction.firstBid,
-            "H"
-        );
+        if (
+            bid <= auction.highestBid || bid < auction.firstBid
+        ) {
+            revert ErrorBidInvalid();
+        }
 
         /** @notice non first bid */
         if (auction.end != 0) {
-            require(auction.end > block.timestamp, "j");
+            if (auction.end - 1 < block.timestamp) revert ErrorAuctionEnded();
 
             _handleAuctionOutBid(
                 auction.highestBidder,
@@ -329,7 +344,7 @@ contract GeniusAuctionHouse is ReentrancyGuard{
             }
         /** @notice first bid */
         } else {
-            require(auction.owner != msg.sender, "J");
+            if (auction.owner == msg.sender) revert ErrorOwnerInvalid();
             IMiner.Miner memory miner = _minersContract.minerStore(
                 owner,
                 auction.minerIndex
@@ -361,10 +376,11 @@ contract GeniusAuctionHouse is ReentrancyGuard{
     {
         Auction memory auction = _auctionPool[auctionIndex];
 
-        require(
-            auction.end < block.timestamp && auction.end > 0,
-            "k"
-        );
+        if (
+            auction.end >= block.timestamp || auction.end == 0
+        ) {
+            revert ErrorAuctionInprogress();
+        }
         IMiner.Miner memory miner = _minersContract.minerStore(
             owner,
             auction.minerIndex
@@ -425,7 +441,7 @@ contract GeniusAuctionHouse is ReentrancyGuard{
         returns (Auction[] memory)
     {
         uint len = _auctionUserStore[owner].length;
-        require(len != 0, "q");
+        if (len == 0) revert ErrorNoAuction();
         Auction[] memory userAuctions = new Auction[](len);
         for(uint256 i; i < len; i++) {
             userAuctions[i] = (_auctionPool[_auctionUserStore[owner][i]]);
@@ -440,7 +456,7 @@ contract GeniusAuctionHouse is ReentrancyGuard{
      * @param minerIndex index of the miner
      */
     function cancelAuction(address owner, uint256 minerIndex) external nonReentrant {
-        require(msg.sender == owner || msg.sender == geniusAddress, "u");
+        if (msg.sender != owner && msg.sender != geniusAddress) revert ErrorUnauthorized();
 
         uint256 auctionIndex;
 
@@ -451,14 +467,17 @@ contract GeniusAuctionHouse is ReentrancyGuard{
         }
 
         // this check handles the edge case where no auction is found in the for loop above, meaning that auctionIndex would be 0 by default
-        require(
-            _auctionPool[auctionIndex].minerIndex == minerIndex &&
-                _auctionPool[auctionIndex].owner == owner,
-            "Q"
-        );
+        if (
+            _auctionPool[auctionIndex].minerIndex != minerIndex ||
+            _auctionPool[auctionIndex].owner != owner
+        ) {
+            revert ErrorOwnerInvalid();
+        }
 
         // require auction has no bids
-        require(_auctionPool[auctionIndex].highestBid == 0, "w");
+        if (_auctionPool[auctionIndex].highestBid != 0) {
+            revert ErrorAuctionHasBid();
+        }
 
         _minersContract.setMinerStoreAuctioned(owner, minerIndex, false);
         _auctionPool[auctionIndex] = _auctionPool[_auctionPool.length - 1];
