@@ -275,7 +275,7 @@ contract Utilities {
     /** Sacrifice merkle claims tracker */
     mapping(address => bool) public claimed;
 
-    uint256 internal oaMintableBalance;
+    uint256 public oaMintableBalance;
 
     /* ~ DATA STRUCTS ~ */
     struct Miner {
