@@ -12,7 +12,7 @@ import "./Utilities.sol";
 contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
 
     error ErrorUnauthorized();
-
+    error ErrorDaysNotValid();
     struct ShutdownDataCache {
         uint256 principalToRedistribute;
         uint256 rewardsToRedistribute;
@@ -733,7 +733,7 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
      * @dev only callable by miners, increase oaMintableBalance
      */
     function incOaMintableBalance(uint256 bonusLostForever) external {
-        require(msg.sender == minersAddress, "u");
+        if (msg.sender != minersAddress) revert ErrorUnauthorized();
         oaMintableBalance += bonusLostForever;
     }
 
@@ -765,12 +765,13 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
         // Require: CGD >= Promise End Day
 //        require(cgd >= promiseEndDay, "E");
 
-        require(
-            miner.ended == 0 &&
-            miner.lemClaimDay == 0 &&
-            cgd >= promiseEndDay
-        , "&");
-
+        if (
+            miner.ended > 0 ||
+            miner.lemClaimDay > 0 ||
+            cgd < promiseEndDay ) {
+                revert ErrorDaysNotValid();
+            }
+        
         // Set the Miner LEM Claim Day to CGD
         minersContract.setMinerStoreLemClaimDay(owner, minerId, cgd);
 
@@ -1073,7 +1074,9 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
      * @dev only callable by calendar, mint summary rewards calculated by summarize functions in calendar
      */
     function mintSummaryReward(address _to, uint256 _amount) external {
-        require(msg.sender == calendarAddress, "u");
+        if (msg.sender != calendarAddress) {
+            revert ErrorUnauthorized();
+        }
         _mint(_to, _amount);
     }
 
@@ -1081,7 +1084,7 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
      * @dev only callable by penalty, advLockedSupply accounting
      */
     function decAdvLockedSupply(uint256 _amount) external {
-        require(msg.sender == penaltyAddress, "u");
+        if (msg.sender != penaltyAddress) revert ErrorUnauthorized();
         advLockedSupply -= _amount;
     }
 
@@ -1089,7 +1092,7 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
      * @dev only callable by penalty, basicLockedSupply accounting
      */
     function decBasicLockedSupply(uint256 _amount) external {
-        require(msg.sender == penaltyAddress, "u");
+        if (msg.sender != penaltyAddress) revert ErrorUnauthorized();
         basicLockedSupply -= _amount;
     }
 
@@ -1097,7 +1100,7 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
      * @dev only callable by penalty, advLockedSupply accounting
      */
     function incAdvLockedSupply(uint256 _amount) external {
-        require(msg.sender == minersAddress, "u");
+        if (msg.sender != minersAddress) revert ErrorUnauthorized();
         advLockedSupply += _amount;
     }
 
@@ -1105,7 +1108,7 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
      * @dev only callable by penalty, basicLockedSupply accounting
      */
     function incBasicLockedSupply(uint256 _amount) external {
-        require(msg.sender == minersAddress, "u");
+        if (msg.sender != minersAddress) revert ErrorUnauthorized();
         basicLockedSupply += _amount;
     }
 
