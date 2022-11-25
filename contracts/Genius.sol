@@ -13,6 +13,7 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
 
     error ErrorUnauthorized();
     error ErrorDaysNotValid();
+    error ErrorCannotReleaseAuctionedShares();
     struct ShutdownDataCache {
         uint256 principalToRedistribute;
         uint256 rewardsToRedistribute;
@@ -764,7 +765,9 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
 
         // Require: CGD >= Promise End Day
 //        require(cgd >= promiseEndDay, "E");
-
+        if (miner.auctioned && miner.nonTransferable) {
+            revert ErrorCannotReleaseAuctionedShares();
+        }
         if (
             miner.ended > 0 ||
             miner.lemClaimDay > 0 ||

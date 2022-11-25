@@ -37,7 +37,7 @@ contract ExodusReceiver is ERC20, ReentrancyGuard {
     }
 
     event ExodusReceived(address indexed from_, address indexed beneficiary,
-        uint256 amountGenitos, GeniusMiner[] miners);
+        uint256 amountGenitos, uint256 numMiners);
 
     /**
      * @notice  we will allow any contract to mint onto this token.
@@ -61,6 +61,6 @@ contract ExodusReceiver is ERC20, ReentrancyGuard {
         for (uint256 i = 0; i < miners.length; i++) {
             _mint(beneficiary, miners[i].principal);
         }
-        emit ExodusReceived(msg.sender, beneficiary, amountGenitos, miners);
+        emit ExodusReceived(msg.sender, beneficiary, amountGenitos, miners.length);
     }
 }
