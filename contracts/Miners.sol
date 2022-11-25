@@ -1001,7 +1001,7 @@ contract Miners is ReentrancyGuard {
 
                 if (
                     servedDays != miner.promiseDays && 
-                    (blackoutDays > servedDays || servedDays + blackoutDays > miner.promiseDays - 1)
+                    (blackoutDays > servedDays || servedDays + blackoutDays >= miner.promiseDays)
                 ) {
                     revert ErrorBlackoutDays();
                 }
