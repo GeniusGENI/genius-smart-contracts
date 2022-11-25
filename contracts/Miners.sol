@@ -20,7 +20,7 @@ interface IPenalty {
     function counter() external view returns (uint256);
     function minerWeight(uint256 weight) external view returns (uint256);
     function decMinerPopulation(uint256 principal) external;
-    function multiplier(uint256 penaltyDelta) external view returns (uint256);
+    function multiplier(uint256 penaltyDelta, bool policy) external view returns (uint256);
 }
 
 interface ICalendar {
@@ -982,7 +982,7 @@ contract Miners is ReentrancyGuard {
         } else {
             if (!miner.policy) {
                 /** This is a basic miner */
-                uint256 penaltyMultiplier = penaltyContract.multiplier(miner.penaltyDelta);
+                uint256 penaltyMultiplier = penaltyContract.multiplier(miner.penaltyDelta, false);
                 uint256 phi_0_1 = PHI_PRECISION / 10;
 
                 // Strict calculation
