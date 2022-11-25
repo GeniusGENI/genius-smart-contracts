@@ -5,7 +5,6 @@ pragma solidity 0.8.4;
 import "@openzeppelin/contracts/token/ERC20/ERC20.sol";
 
 interface IPenalty {
-    function multiplier(uint256 penaltyDelta) external view returns (uint256);
     function setMinersContract(address _minersAddress) external;
     function increasePenaltyCounter(uint256 principal) external;
     function redistribution(bool minerPolicy, uint256 principalPenalties, uint256 rewardPenalties) external

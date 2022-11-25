@@ -384,12 +384,16 @@ contract PenaltyCounter is ReentrancyGuard {
      *
      * @param minerPenaltyDelta, this is the penaltyDelta property from the
      *        miner struct that the Multiplier is being calculated for.
+     * @param policy  true if this is an advanced miner; false if basic.
      *
      * @return PENALTY_COUNTER_PRECISION value
     */
-    function multiplier(uint256 minerPenaltyDelta) public view returns (uint256) {
+    function multiplier(uint256 minerPenaltyDelta, bool policy)
+        public view returns (uint256)
+    {
         if (counter > minerPenaltyDelta) {    // underflow check :)
-            return (counter - minerPenaltyDelta) * PHI_NPOW_5 / PHI_PRECISION
+            return (counter - minerPenaltyDelta) * PHI_NPOW_5
+                / (policy ? PHI / 10 : PHI_PRECISION)
                 + PENALTY_COUNTER_PRECISION;
         }
         return PENALTY_COUNTER_PRECISION;
@@ -480,7 +484,7 @@ contract PenaltyCounter is ReentrancyGuard {
         //EEM Penalty = MIN(Principal + Rewards, Penalty Multiplier * Promise Days / φ / Served Days * Rewards)
         return _min(
             miner.principal + rewards,
-            multiplier(miner.penaltyDelta) * miner.promiseDays *
+            multiplier(miner.penaltyDelta, true) * miner.promiseDays *
                 PHI_NPOW_1 * rewards / servedDays
                 / PHI_PRECISION / PENALTY_COUNTER_PRECISION
         );
