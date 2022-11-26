@@ -791,8 +791,8 @@ contract StabilityPool is ReentrancyGuard {
         address colToken = minerCollateralToken[minerOwner][minerIndex];
 
         minerSettlementAmount = _genitosRequiredToClear(colToken, maxSettlementGenitos);
+        uint256 settleRate = miner.debtIssueRate < _settlementRate(colToken) ? miner.debtIssueRate : _settlementRate(colToken);
 
-        uint256 settleRate = miner.debtIssueRate >= _settlementRate(colToken) ? _settlementRate(colToken) : miner.debtIssueRate;
         // NOTE if settlementRate is 0, following variables such as colUnlocked and remainsInPool will be 0
         // So here is a chance to save gas fee by checking the settlementRate.
         // If the probability for settlement fee to be zero is very rare, we don't need to take care of the gas fee
