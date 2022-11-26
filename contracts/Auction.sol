@@ -66,11 +66,12 @@ contract GeniusAuctionHouse is ReentrancyGuard{
     error ErrorAlreadyAuctioned();
     error ErrorAlreadyEnded();
     error ErrorAlreadyExodused();
-    error ErrorAlreadyTransferred();
-    error ErrorDaysNotValid();
+    error ErrorCannotTransfer();
+    error ErrorMinerNotActive();
     error ErrorBidInvalid();
     error ErrorAuctionEnded();
     error ErrorOwnerInvalid();
+    error ErrorOwnerCannotBidFirst();
     error ErrorAuctionInprogress();
     error ErrorNoAuction();
     error ErrorAuctionHasBid();
@@ -240,13 +241,13 @@ contract GeniusAuctionHouse is ReentrancyGuard{
         if (miner.auctioned) revert ErrorAlreadyAuctioned();
         if (miner.ended > 0) revert ErrorAlreadyEnded();
         if (miner.exodus) revert ErrorAlreadyExodused();
-        if (miner.nonTransferable) revert ErrorAlreadyTransferred();
+        if (miner.nonTransferable) revert ErrorCannotTransfer();
 
         // miner must be active (current day < start+promised)
         uint256 currentDay = _calendarContract.getCurrentGeniusDay();
-        if (miner.startDay + miner.promiseDays < currentDay + 1) {
-            revert ErrorDaysNotValid();
-        } 
+        if (miner.startDay + miner.promiseDays <= currentDay) {
+            revert ErrorMinerNotActive();
+        }
 
         uint256 firstBid = miner.principal * PHI_NPOW_5 / PHI_PRECISION;
 
@@ -324,7 +325,9 @@ contract GeniusAuctionHouse is ReentrancyGuard{
 
         /** @notice non first bid */
         if (auction.end != 0) {
-            if (auction.end - 1 < block.timestamp) revert ErrorAuctionEnded();
+            // people are permitted to get in a bid within a second of auction
+            // the end time...thus extending the auction.
+            if (auction.end < block.timestamp) revert ErrorAuctionEnded();
 
             _handleAuctionOutBid(
                 auction.highestBidder,
@@ -340,7 +343,7 @@ contract GeniusAuctionHouse is ReentrancyGuard{
             }
         /** @notice first bid */
         } else {
-            if (auction.owner == msg.sender) revert ErrorOwnerInvalid();
+            if (auction.owner == msg.sender) revert ErrorOwnerCannotBidFirst();
             IMiner.Miner memory miner = _minersContract.minerStore(
                 owner,
                 auction.minerIndex
@@ -373,7 +376,7 @@ contract GeniusAuctionHouse is ReentrancyGuard{
         Auction memory auction = _auctionPool[auctionIndex];
 
         if (
-            auction.end >= block.timestamp || auction.end == 0
+            auction.end > block.timestamp || auction.end == 0
         ) {
             revert ErrorAuctionInprogress();
         }
@@ -451,8 +454,12 @@ contract GeniusAuctionHouse is ReentrancyGuard{
      * @param owner owner of auction
      * @param minerIndex index of the miner
      */
-    function cancelAuction(address owner, uint256 minerIndex) external nonReentrant {
-        if (msg.sender != owner && msg.sender != geniusAddress) revert ErrorUnauthorized();
+    function cancelAuction(address owner, uint256 minerIndex)
+        external nonReentrant
+    {
+        if (msg.sender != owner && msg.sender != geniusAddress) {
+            revert ErrorUnauthorized();
+        }
 
         uint256 auctionIndex;
 
@@ -462,7 +469,8 @@ contract GeniusAuctionHouse is ReentrancyGuard{
             }
         }
 
-        // this check handles the edge case where no auction is found in the for loop above, meaning that auctionIndex would be 0 by default
+        // this check handles the edge case where no auction is found in the
+        // for loop above, meaning that auctionIndex would be 0 by default.
         if (
             _auctionPool[auctionIndex].minerIndex != minerIndex ||
             _auctionPool[auctionIndex].owner != owner

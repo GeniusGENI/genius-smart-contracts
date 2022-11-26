@@ -12,7 +12,7 @@ import "./Utilities.sol";
 contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
 
     error ErrorUnauthorized();
-    error ErrorDaysNotValid();
+    error ErrorCannotReleaseShares();
     error ErrorCannotReleaseAuctionedShares();
     struct ShutdownDataCache {
         uint256 principalToRedistribute;
@@ -240,7 +240,7 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
     }
 
     /**
-     * @dev only callable by our contracts, auction or miners, mint genius 
+     * @dev only callable by auction contract.  Mints Genius token.
      */
     function mint(address owner, uint256 amount) external {
         if (msg.sender != auctionAddress) revert ErrorUnauthorized();
@@ -248,7 +248,8 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
     }
 
     /**
-     * @dev only callable by stability pool, auction or miners, burns genius 
+     * @dev only callable by stability pool, auction, miners, or hexodus.
+     *      Burns Genius token.
      */
     function burn(address owner, uint256 amount) external {
         if (
@@ -771,10 +772,11 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
         if (
             miner.ended > 0 ||
             miner.lemClaimDay > 0 ||
-            cgd < promiseEndDay ) {
-                revert ErrorDaysNotValid();
-            }
-        
+            cgd < promiseEndDay
+        ) {
+            revert ErrorCannotReleaseShares();
+        }
+
         // Set the Miner LEM Claim Day to CGD
         minersContract.setMinerStoreLemClaimDay(owner, minerId, cgd);
 
