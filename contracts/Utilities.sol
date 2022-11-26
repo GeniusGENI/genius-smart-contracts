@@ -227,7 +227,7 @@ contract Utilities {
     // 1. Remove the above LAUNCH_TIMESTAMP declaration.
     // 2. Uncomment the next LAUNCH_TIMESTAMP declaraction.
     // 3. Remove this TODO.
-    //uint256 public constant LAUNCH_TIMESTAMP = 1669412646;
+    //uint256 public constant LAUNCH_TIMESTAMP = 1669499044;
 
     // 10 ** 18
     uint256 internal constant SHARE_PRECISION = 1000000000000000000;

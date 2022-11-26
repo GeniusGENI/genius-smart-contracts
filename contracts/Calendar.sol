@@ -67,7 +67,7 @@ contract Calendar is ReentrancyGuard {
     // 1. Remove the above LAUNCH_TIMESTAMP declaration.
     // 2. Uncomment the next LAUNCH_TIMESTAMP declaraction.
     // 3. Remove this TODO.
-    //uint256 public LAUNCH_TIMESTAMP = 1669412646;
+    //uint256 public LAUNCH_TIMESTAMP = 1669499044;
 
     uint256 internal constant PHI = 1618033988749894848204586834;
     uint256 internal constant GENIUS_RATIO =  115251152511525115251152;
