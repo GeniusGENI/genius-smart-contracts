@@ -738,7 +738,7 @@ contract StabilityPool is ReentrancyGuard {
      * @return minerSettlementAmount the amount required to clear in genitos
      */
     function genitosRequiredToClear(address colToken, uint256 minerPrincipal) 
-        external view returns(uint256 minerSettlementAmount) 
+        external view returns(uint256 minerSettlementAmount)
     {
         minerSettlementAmount = _genitosRequiredToClear(colToken, minerPrincipal);
     }
