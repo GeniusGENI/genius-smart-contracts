@@ -203,10 +203,9 @@ contract GeniusAuctionHouse is ReentrancyGuard{
      *      address (only callable once).
      */
     function setStabilityContract(address _stabilityAddress) public {
-        if (msg.sender != _geniusContract.oaGrantor() ||
-            stabilityAddress != address(0)) {
-                revert ErrorUnauthorized();
-            }
+        if (stabilityAddress != address(0)) {
+            revert ErrorUnauthorized();
+        }
         stabilityAddress = _stabilityAddress;
         _stabilityContract = IStability(_stabilityAddress);
     }
