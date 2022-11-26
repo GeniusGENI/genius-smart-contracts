@@ -3,8 +3,32 @@ require("hardhat-prettier");
 require("hardhat-contract-sizer");
 require("hardhat-gas-reporter");
 require('dotenv').config();
-const {tbsc, tpls, goerli, mumbai, fuji, privateKeyTestnet, geniusPrivKey, calendarPrivKey,
-auctionPrivKey, stabilityPrivKey, minersPrivKey, penaltyPrivKey, hexodusPrivateKey} = process.env;
+const {
+  tbsc,
+  tpls,
+  goerli,
+  mumbai,
+  fuji,
+  privateKeyTestnet,
+  geniusPrivKey,
+  calendarPrivKey,
+  auctionPrivKey,
+  stabilityPrivKey,
+  minersPrivKey,
+  penaltyPrivKey,
+  hexodusPrivateKey,
+  ////////////////////////////////////////////////
+  eth,
+  bsc,
+  polygon,
+  avax,
+  geniusPrivKeyMainnet,
+  calendarPrivKeyMainnet,
+  auctionPrivKeyMainnet,
+  stabilityPrivKeyMainnet,
+  minersPrivKeyMainnet,
+  penaltyPrivKeyMainnet,
+} = process.env;
 
 // You need to export an object to set up your config
 // Go to https://hardhat.org/config/ to learn more
@@ -44,7 +68,7 @@ module.exports = {
       allowUnlimitedContractSize: true
     },
     tbsc: {
-      url:  tbsc,
+      url: tbsc,
       accounts: [privateKeyTestnet, geniusPrivKey, calendarPrivKey,
         auctionPrivKey, stabilityPrivKey, minersPrivKey, penaltyPrivKey, hexodusPrivateKey],
       gasPrice: 20000000000,
@@ -59,23 +83,68 @@ module.exports = {
     },
     goerli: {
       url: goerli,
-      accounts : [privateKeyTestnet, geniusPrivKey, calendarPrivKey,
+      accounts: [privateKeyTestnet, geniusPrivKey, calendarPrivKey,
         auctionPrivKey, stabilityPrivKey, minersPrivKey, penaltyPrivKey],
       gasPrice: 20000000000,
       gas: 6000000,
     },
     mumbai: {
       url: mumbai,
-      accounts : [privateKeyTestnet, geniusPrivKey, calendarPrivKey,
+      accounts: [privateKeyTestnet, geniusPrivKey, calendarPrivKey,
         auctionPrivKey, stabilityPrivKey, minersPrivKey, penaltyPrivKey],
       gasPrice: 20000000000,
       gas: 6000000,
     },
     fuji: {
       url: fuji,
-      accounts : [privateKeyTestnet, geniusPrivKey, calendarPrivKey,
+      accounts: [privateKeyTestnet, geniusPrivKey, calendarPrivKey,
         auctionPrivKey, stabilityPrivKey, minersPrivKey, penaltyPrivKey],
     },
+    // MAINNET ///////////////////
+    eth: {
+      url: eth,
+      accounts: [
+        geniusPrivKeyMainnet,
+        calendarPrivKeyMainnet,
+        auctionPrivKeyMainnet,
+        stabilityPrivKeyMainnet,
+        minersPrivKeyMainnet,
+        penaltyPrivKeyMainnet,
+      ],
+    },
+    bsc: {
+      url: bsc,
+      accounts: [
+        geniusPrivKeyMainnet,
+        calendarPrivKeyMainnet,
+        auctionPrivKeyMainnet,
+        stabilityPrivKeyMainnet,
+        minersPrivKeyMainnet,
+        penaltyPrivKeyMainnet,
+      ],
+    },
+    polygon: {
+      url: polygon,
+      accounts: [
+        geniusPrivKeyMainnet,
+        calendarPrivKeyMainnet,
+        auctionPrivKeyMainnet,
+        stabilityPrivKeyMainnet,
+        minersPrivKeyMainnet,
+        penaltyPrivKeyMainnet,
+      ],
+    },
+    avax: {
+      url: avax,
+      accounts: [
+        geniusPrivKeyMainnet,
+        calendarPrivKeyMainnet,
+        auctionPrivKeyMainnet,
+        stabilityPrivKeyMainnet,
+        minersPrivKeyMainnet,
+        penaltyPrivKeyMainnet,
+      ],
+    }
   },
 
 };
