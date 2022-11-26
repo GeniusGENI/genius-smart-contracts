@@ -177,13 +177,13 @@ contract StabilityPool is ReentrancyGuard {
         address indexed beneficiary, uint256 genitoAmount,
         uint256 latestSettlementRate);
     event DebtCleared(address indexed collateralToken, uint256 colAmount,
-        uint256 colRemainsInPool, address indexed beneficiary,
+        uint256 colRemainsInPool, address beneficiary,
         uint256 settleRate, uint256 amountSettled, uint256 principalCleared,
         uint256 latestSettlementRate);
     event DebtIssued(address indexed collateralToken, uint256 colDepositAmount,
-        address indexed depositor, uint256 issueRate, uint256 newRate,
+        address depositor, uint256 issueRate, uint256 newRate,
         uint256 latestSettlementRate);
-    event ExpireRefund(address indexed account, uint256 expireAmount);
+    event ExpireRefund(address account, uint256 expireAmount);
 
     constructor(address genius, address _oaBeneficiary, address _oaGrantor) {
         geniusContractAddress = genius;
