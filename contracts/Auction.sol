@@ -125,12 +125,12 @@ contract GeniusAuctionHouse is ReentrancyGuard{
         uint256 totalBids;
     }
 
-    // NOTE: but what auction are they bidding on???
     event Bid(
         uint256 totalBids,
-        address indexed bidder,
-        address indexed prevBidder,
-        uint256 amount
+        address bidder,
+        uint256 amount,
+        uint256 minerIndex,
+        address indexed owner
     );
 
     event AuctionStarted(
@@ -353,7 +353,7 @@ contract GeniusAuctionHouse is ReentrancyGuard{
             auction.end = block.timestamp + 1 days;
             _geniusContract.burn(msg.sender, auction.firstBid);
             _calendarContract.increaseBurnedSupply(auction.firstBid);
-            emit Bid(1, msg.sender, address(0), auction.firstBid);
+            emit Bid(1, msg.sender, auction.firstBid, auction.minerIndex, owner);
             return;
         }
 
@@ -362,7 +362,7 @@ contract GeniusAuctionHouse is ReentrancyGuard{
         auction.highestBid = bid;
         auction.highestBidder = msg.sender;
         auction.totalBids += 1;
-        emit Bid(auction.totalBids, msg.sender, priorBidder, bid);
+        emit Bid(auction.totalBids, msg.sender, bid, auction.minerIndex, owner);
     }
 
     /**
