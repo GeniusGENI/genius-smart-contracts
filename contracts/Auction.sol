@@ -134,11 +134,11 @@ contract GeniusAuctionHouse is ReentrancyGuard{
     );
 
     event AuctionStarted(
-        address indexed owner,
+        address owner,
         uint256 minerIndex
     );
     event AuctionCancelled(
-        address indexed owner,
+        address owner,
         uint256 minerIndex
     );
 

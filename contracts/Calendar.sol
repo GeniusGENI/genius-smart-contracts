@@ -137,13 +137,13 @@ contract Calendar is ReentrancyGuard {
      * @param  advPps          The (sum) token Performance Per Share for the
      *                         Advanced Miners.
      */
-    event New10daySummary(address indexed beneficiary, uint256 index,
+    event New10daySummary(address beneficiary, uint256 index,
         uint256 newInflation, uint256 redistribution,
         uint256 basicPps, uint256 advPps);
-    event New100daySummary(address indexed beneficiary, uint256 index,
+    event New100daySummary(address beneficiary, uint256 index,
         uint256 newInflation, uint256 redistribution,
         uint256 basicPps, uint256 advPps);
-    event New1000daySummary(address indexed beneficiary, uint256 index,
+    event New1000daySummary(address beneficiary, uint256 index,
         uint256 newInflation, uint256 redistribution,
         uint256 basicPps, uint256 advPps);
 
@@ -157,7 +157,7 @@ contract Calendar is ReentrancyGuard {
      * @param  basicLockedSupply  The total Basic Locked Supply on this day.
      * @param  advLockedSupply    Total Advanced Locked Supply on this day.
      */
-    event NewDaySummary(address indexed beneficiary, uint256 index,
+    event NewDaySummary(address beneficiary, uint256 index,
         uint256 newInflation, uint256 redistribution,
         uint256 basicPps, uint256 advPps,
         uint256 basicShares, uint256 advShares,
