@@ -70,7 +70,7 @@ interface IStabilityPool {
     ) external returns (uint256);
 
     function settleGeniusDebt(address beneficiary, address token,
-        uint256 amount, uint256 settlementFeeDays) external;
+        uint256 amount, uint256 settlementFeeDays, bool mintNft) external;
 
     function setOaGrantor(address grantor) external;
 

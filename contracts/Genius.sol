@@ -331,9 +331,18 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
         uint256 netRewardsPayout,
         bool benevolence
     ) internal {
-        if (!benevolence && netPrincipalPayout + netRewardsPayout > 0) {
-            _mint(owner, netPrincipalPayout + netRewardsPayout);
-            calendar.decreaseBurnedSupply(netRewardsPayout);
+        if (!benevolence) {
+            // if net principal payout > 0:
+            //      mint ( principal + rewards )
+            if (netPrincipalPayout > 0) {
+                _mint(owner, netPrincipalPayout + netRewardsPayout);
+            }
+
+            // if net rewards payout > 0:
+            //      decrease burned supply ( net rewards payout )
+            if (netRewardsPayout > 0) {
+                calendar.decreaseBurnedSupply(netRewardsPayout);
+            }
         }
     }
 
@@ -498,7 +507,8 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
 
         if (miner.debtIssueRate > 0) {
             // EM_06B Manage Collateral Payouts
-            (netPrincipalPayout, netRewardsPayout) = _manageCollateralPayouts(miner, owner, minerIndex, rewards,
+            (netPrincipalPayout, netRewardsPayout) = _manageCollateralPayouts(
+                miner, owner, minerIndex, rewards,
                 ptData.lemPrincipalFee, ptData.lemRewardFee, benevolence);
         } else {
             // EM_06A Manage Payouts
@@ -548,7 +558,11 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
         uint256 minerSettlementAmount = stabilityPoolContract.clearGeniusDebt(localMiner, availablePrincipal, owner,
             localMinerIndex, owner, currentGeniusDay, localBenevolence);
         netPrincipalPayout = availablePrincipal > minerSettlementAmount ? availablePrincipal - minerSettlementAmount : 0;
-        netRewardsPayout = _rewards - _rewardPenalties;
+
+        // NOTE: _rewardPenalties is what was passed as a parameter, it is NOT
+        // the recalculated local variable.  Use the local variable that was a
+        // recalculation of the Reward Penalties.
+        netRewardsPayout = _rewards - rewardPenalties;
         _manageCollateralMinerPayouts(owner, netPrincipalPayout, netRewardsPayout, _benevolence);
     }
 
@@ -812,10 +826,10 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
             calendar.decBasicShares(miner.rewardShares);
         }
 
-        if(miner.debtIssueRate > 0) {
+        if (miner.debtIssueRate > 0) {
             if (lemReleaseReward > 0) {
                 address colToken = stabilityPoolContract.getMinerColAddress(owner, minerId);
-                stabilityPoolContract.settleGeniusDebt(msg.sender, colToken, lemReleaseReward, cgd - miner.startDay);
+                stabilityPoolContract.settleGeniusDebt(msg.sender, colToken, lemReleaseReward, cgd - miner.startDay, mintNft);
             }
         } else {
             calendar.increaseBurnedSupply(miner.principal > lemReleaseReward ? miner.principal - lemReleaseReward : 0);
