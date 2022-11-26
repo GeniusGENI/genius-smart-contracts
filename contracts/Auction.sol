@@ -350,7 +350,13 @@ contract GeniusAuctionHouse is ReentrancyGuard{
             auction.end = block.timestamp + 1 days;
             _geniusContract.burn(msg.sender, auction.firstBid);
             _calendarContract.increaseBurnedSupply(auction.firstBid);
-            emit Bid(1, msg.sender, address(0), auction.firstBid);
+            emit Bid(
+                uint256(1)
+                    | uint256(uint72(auction.firstBid)) << 24
+                    | uint256(uint72(bid)) << 96,
+                msg.sender,
+                address(0)
+            );
             return;
         }
 
@@ -359,30 +365,18 @@ contract GeniusAuctionHouse is ReentrancyGuard{
         auction.highestBid = bid;
         auction.highestBidder = msg.sender;
         auction.totalBids += 1;
-    
-        _emitBid(auction.totalBids, msg.sender, owner, auction.minerIndex, bid);
-    }
-
-    /*  Bid
-        uint24              totalBids          -->  data0 [ 23:   0]
-        uint72              minerIndex         -->  data0 [ 95: 24]
-        uint72              amount             -->  data0 [ 167: 96]
-        address   indexed   bidder
-        address   indexed   owner
-       
-    */
-    function _emitBid(
-        uint256 totalBids,
-        address bidder,
-        address owner,
-        uint256 minerIndex,
-        uint256 amount
-    ) private {
+        /*  Bid
+            uint24              totalBids          -->  data0 [ 23:   0]
+            uint72              minerIndex         -->  data0 [ 95: 24]
+            uint72              amount             -->  data0 [ 167: 96]
+            address   indexed   bidder
+            address   indexed   owner
+        */
         emit Bid(
-            uint256(uint24(totalBids))
-                | uint256(uint72(minerIndex)) << 24
-                | uint256(uint72(amount)) << 96,
-            bidder,
+            uint256(uint24(auction.totalBids))
+                | uint256(uint72(auction.minerIndex)) << 24
+                | uint256(uint72(bid)) << 96,
+            msg.sender,
             owner
         );
     }
