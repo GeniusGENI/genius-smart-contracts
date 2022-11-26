@@ -932,31 +932,30 @@ contract Miners is ReentrancyGuard {
         if (settleCollateral == geniAddress ||
             !stabilityPoolContract.existingCollaterals(settleCollateral))
         {
-            // STEP 1: Burn toAdv and burnedIndefinitely amount.
-            geniContract.burn(msg.sender, toAdv + burnedIndefinitely);
-            calendarContract.increaseBurnedSupply(toAdv + burnedIndefinitely);
-
-            // STEP 2: Increase Daily Penalties so that Advanced Miners will
+            // STEP 1: Increase Daily Penalties so that Advanced Miners will
             // receive the burned tokens.
             calendarContract.incDailyPenalties(toAdv);
         }
         else {
             // STEP 0: settle as much debt with toAdv as possible.  Record the
-            // amount that didn't get settled, because we will need to ensure
-            // that amount is burned.  NOTE: the stability pool will burn the
-            // amount of toAdv that is possible to be settled.
+            // amount that didn't get settled, because we will distribute that
+            // amount back to the advanced miners.
             uint256 unsettled = toAdv - stabilityPoolContract.pobSettleGeniusDebt(
                 settleCollateral, toAdv);
 
-            // STEP 1: Burn the burnedIndefinitely amount, and only burn the
-            // amount toAdv that remains unsettled.
-            geniContract.burn(msg.sender, burnedIndefinitely + unsettled);
-            calendarContract.increaseBurnedSupply(burnedIndefinitely + unsettled);
+            // NOTE: the Settle Genius Debt functionality will not burn the
+            // Genius that is used for settlement because the Settle function
+            // does not burn Genius when it is called by Genius or Miners--this
+            // contract.
 
-            // STEP 2: Increase Daily Penalties by toAdv amount that did not
-            // get settled.
+            // STEP 1: For the amount that did not get settled, distribute that
+            // to advanced miners.
             calendarContract.incDailyPenalties(unsettled);
         }
+
+        // STEP 2: Burn toAdv and burnedIndefinitely amount.
+        geniContract.burn(msg.sender, toAdv + burnedIndefinitely);
+        calendarContract.increaseBurnedSupply(toAdv + burnedIndefinitely);
 
         // FINALLY: Send the OA Beneficiary their portion.
         IERC20(geniAddress).transferFrom(msg.sender,

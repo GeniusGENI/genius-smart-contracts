@@ -685,7 +685,9 @@ contract StabilityPool is ReentrancyGuard {
         // Therefore, the only time we "burn" the supply is when someone is
         // repaying debt from their freely available GENI that is within the
         // ERC20 "Total Supply" and *not* locked up in a miner.
-        if (msg.sender != geniusContractAddress) {
+        if (msg.sender != geniusContractAddress &&
+            msg.sender != minersContractAddress)
+        {
             geniContract.burn(msg.sender, minerSettlementAmount);
         }
 
