@@ -749,7 +749,7 @@ contract StabilityPool is ReentrancyGuard {
      * @param minerPrincipal the principal of the miner
      * @return minerSettlementAmount the amount required to clear in genitos
      */
-    function _genitosRequiredToClear(address colToken, uint256 minerPrincipal) 
+    function _genitosRequiredToClear(address colToken, uint256 minerPrincipal)
         internal view returns (uint256 minerSettlementAmount) 
     {
         Collateral storage col = collateral[colToken];
