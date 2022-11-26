@@ -17,7 +17,7 @@ error ErrorDaysLate();
 error ErrorPromiseDays();
 error ErrorNewGeniusMiner();
 error ErrorMintGeniusMiner();
-error ErrorHexodusReserveInvalid();
+error ErrorHexodusReserveDepleted();
 error ErrorRewardSharesInvalid();
 
 interface IPenalty {
@@ -547,7 +547,7 @@ contract Miners is ReentrancyGuard {
 
         if (req.status != HEXODUS_STATUS_GRANTED) revert ErrorUnauthorized();
         if (_promiseDays > 4444 || _promiseDays < 90) revert ErrorPromiseDays();
-        if (hexodusReserve == 0) revert ErrorHexodusReserveInvalid();
+        if (hexodusReserve == 0) revert ErrorHexodusReserveDepleted();
 
         // multiply by 10 to convert HEX precision to GENI precision.
         uint256 _geniPrincipal = req.totalHexNuked * PHI * 10 / PHI_PRECISION;
