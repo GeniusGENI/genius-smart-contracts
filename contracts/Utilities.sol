@@ -302,14 +302,14 @@ contract Utilities {
 
     /* ~ EVENTS STRUCTS ~ */
     event Claim(
-        address indexed sender,
-        address indexed claimant,
+        address sender,
+        address claimant,
         uint256 amount
     );
 
     event LemRewardsClaimEvent(
-        address indexed executorRewardAddress,
-        address indexed owner,
+        address executorRewardAddress,
+        address owner,
         uint256 minerIndex,
         uint256 executorReward
     );
