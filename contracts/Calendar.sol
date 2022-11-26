@@ -55,19 +55,7 @@ contract Calendar is ReentrancyGuard {
     // the 1,000-day summary reward will be 1_000_000 GENI!
     uint256 internal constant SUMMARY_REWARD = 10000000000000;
 
-    // Thu Nov 17 2022 14:44:06 GMT-0700 (Mountain Standard Time)
-    uint256 public LAUNCH_TIMESTAMP = 1669027591;
-
-    // @notice LAUNCH_TIMESTAMP must be initialized twice, once in the Calendar
-    // contract and once in the Utilities contract.
-    // Fri Nov 25 2022 21:44:06 GMT+0000
-    // Fri Nov 25 2022 16:44:06 GMT-0500 (Eastern Standard Time)
-    // Fri Nov 25 2022 14:44:06 GMT-0700 (Mountain Standard Time)
-    // TODO:
-    // 1. Remove the above LAUNCH_TIMESTAMP declaration.
-    // 2. Uncomment the next LAUNCH_TIMESTAMP declaraction.
-    // 3. Remove this TODO.
-    //uint256 public LAUNCH_TIMESTAMP = 1669499044;
+    uint256 public LAUNCH_TIMESTAMP = 1669499044;
 
     uint256 internal constant PHI = 1618033988749894848204586834;
     uint256 internal constant GENIUS_RATIO =  115251152511525115251152;
