@@ -190,7 +190,9 @@ contract StabilityPool is ReentrancyGuard {
         geniContract = IGenius(genius);
         oaBeneficiary = _oaBeneficiary;
         oaGrantor = _oaGrantor;
-        _beginCollateral(genius, GENIUS_PRECISION);
+        // NOTE: the OA must call the public version of this, separately, once
+        // all Genius contracts have been deployed.
+        //_beginCollateral(genius, GENIUS_PRECISION);
     }
 
     function setMinersContract(address _mcAddress) external {

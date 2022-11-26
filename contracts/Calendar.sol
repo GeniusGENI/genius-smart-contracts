@@ -1001,13 +1001,6 @@ contract Calendar is ReentrancyGuard {
                 // GENIUS -> SHARE PRECISION.  Do that by multiplication:
                 // value * (SHARE_PRECISION / GENIUS_PRECISION)
                 return ((summary.newInflation - dailyIncentive) * SHARE_PRECISION) / summary.basicShares;
-
-                // TODO: for the above code, I believe this is the correct precision to use.
-                // the multiplication by (SHARE_PRECISION / GENIUS_PRECISION) converts the
-                // Genitos-units number to the Genitos-units that are compatible (and necessary
-                // for accuracy) -- which is 10^18 precision.  So we bring the numbers from
-                // 10^9 to 10^18 accuracy.  Note that the difference is 10^9, or SHARE_P/GENIUS_P.
-                // return (D4-J4) * (SHARE_PRECISION / GENIUS_PRECISION) / summary.basicShares;
             } else {
                 /**
                  Else, set to: (Day Summary Inflation - Daily Incentive) *
@@ -1062,7 +1055,6 @@ contract Calendar is ReentrancyGuard {
         uint256 promiseDays,
         bool mintNft
     ) external {
-        // TODO: Dai, does this need to be nonReentrant?
         if (msg.sender != geniusAddress) revert ErrorUnauthorized();
         uint256 currentGeniusDay = _currentGeniusDay();
         uint256 servedDays = (

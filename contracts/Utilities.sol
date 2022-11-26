@@ -156,9 +156,6 @@ interface IGeniusCalendar {
 
     function setGnftContract(address _gnftAddress) external;
 
-    // TODO: is it better for us to set these uint sizes to something more
-    // realistic?  For example, startDay will be any day within 100 years in
-    // value, and promiseDays will not be larger than 4445.
     function summarizeServedDays(address beneficiary, uint256 startDay,
         uint256 promiseDays, bool mintNft) external;
 }

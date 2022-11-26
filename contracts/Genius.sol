@@ -611,7 +611,7 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
             calendar.local1000daySummary(0, msg.sender, mintNft);
         }
         else {
-            // TODO: when the miner ends "on-time", we won't catch-up and
+            // NOTE: when the miner ends "on-time", we won't catch-up and
             // summarize every single day, 10-day, 100-day, and 1,000-day
             // period summary.  Instead, since the owner of the miner was a
             // "good end user" and did the "good thing" by ending on-time, we
@@ -948,7 +948,7 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
         penaltyContract.decMinerPopulation(miner.principal);
         uint256 lemClaimed = penaltyContract.calcLemClaimed(miner);
 
-        // TODO: before we calculate the rewards, we need to be sure that all
+        // Before we calculate the rewards, we need to be sure that all
         // SERVED DAYS are Summarized.
         //
         // Then we must make sure all 10-day periods within the SERVED DAYS
