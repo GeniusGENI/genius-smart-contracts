@@ -52,7 +52,9 @@ contract PenaltyCounter is ReentrancyGuard {
     uint256 internal constant PHI_NPOW_3 = 236067977499789696409173668;
     uint256 internal constant PHI_NPOW_5 = 90169943749474241022934171;
     uint256 internal constant PHI_PRECISION = 1000000000000000000000000000;
+    uint256 internal constant MAX_PENALTY_COUNTER = 2**96 - 1;
 
+    // the actual Penalty Counter itself!
     uint256 public counter;
     mapping(uint256 => uint256) public minerPopulation;
 
@@ -153,7 +155,13 @@ contract PenaltyCounter is ReentrancyGuard {
      * @dev INTERNAL, increase penalty counter store by value returned by _getCounterDelta()
      */
     function _increasePenaltyCounter(uint256 _genitoPrincipal) internal {
+        if (counter == MAX_PENALTY_COUNTER) {
+            return;
+        }
         counter += _getCounterDelta(_genitoPrincipal);
+        if (counter > MAX_PENALTY_COUNTER) {
+            counter = MAX_PENALTY_COUNTER;
+        }
         emit PenaltyCounterIncrease(counter);
     }
 
