@@ -820,17 +820,18 @@ contract StabilityPool is ReentrancyGuard {
         uint256 colTransferAmount = (colUnlocked - remainsInPool) / GENIUS_PRECISION;
         address colToken2 = colToken;
         uint256 minerSettlementAmount2 = minerSettlementAmount;
+        address beneficiary2 = beneficiary;
         if(!benevolent) {
             if (colToken == address(0)) {
-                (bool success, ) = payable(beneficiary).call{value: colTransferAmount}("");
+                (bool success, ) = payable(beneficiary2).call{value: colTransferAmount}("");
                 if (!success) {
-                    revert ErrorNativeTokenTransfer({to: beneficiary, amount: colTransferAmount});
+                    revert ErrorNativeTokenTransfer({to: beneficiary2, amount: colTransferAmount});
                 }
             } else {
-                IERC20(colToken2).safeTransfer(beneficiary, colTransferAmount);
+                IERC20(colToken2).safeTransfer(beneficiary2, colTransferAmount);
             }
             emit DebtCleared(colToken2, colTransferAmount, remainsInPool / GENIUS_PRECISION,
-                beneficiary, settleRate, minerSettlementAmount2, minerPrincipal,
+                beneficiary2, settleRate, minerSettlementAmount2, minerPrincipal,
                 _settlementRate(colToken2));
         } else {
             emit DebtCleared(colToken2, 0, colUnlocked / GENIUS_PRECISION,
