@@ -50,7 +50,7 @@ contract PenaltyCounter is ReentrancyGuard {
     uint256 internal constant PHI_NPOW_3 = 236067977499789696409173668;
     uint256 internal constant PHI_NPOW_5 = 90169943749474241022934171;
     uint256 internal constant PHI_PRECISION = 1000000000000000000000000000;
-    uint256 internal constant MAX_PENALTY_COUNTER = 2**160 - 1;
+    uint256 internal constant MAX_PENALTY_COUNTER = 2**96 - 1;
 
     // the actual Penalty Counter itself!
     uint256 public counter;
