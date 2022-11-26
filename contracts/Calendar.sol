@@ -29,6 +29,10 @@ contract Calendar is ReentrancyGuard {
     error ErrorNo10DaysSummary();
     error ErrorNo100DaysSummary();
     error ErrorNo1000DaysSummary();
+    error ErrorUnauthorized();
+    error ErrorNoSummariesToDo();
+    error ErrorNeed10daySummaries();
+    error ErrorNeed100daySummaries();
 
     // Variables
     uint256 public geniusDay;
@@ -172,7 +176,7 @@ contract Calendar is ReentrancyGuard {
      * @dev only callable by genius, set penalty contract (only callable once)
      */
     function setPenaltyContract(address _penaltyAddress) external {
-        require(msg.sender == geniusAddress, "u");
+        if (msg.sender != geniusAddress) revert ErrorUnauthorized();
         penaltyContract = IPenalty(_penaltyAddress);
         penaltyAddress = _penaltyAddress;
     }
@@ -181,12 +185,12 @@ contract Calendar is ReentrancyGuard {
      * @dev only callable by genius, set miners contract (only callable once)
      */
     function setMinersContract(address _minersAddress) external {
-        require(msg.sender == geniusAddress, "u");
+        if (msg.sender != geniusAddress) revert ErrorUnauthorized();
         minersAddress = _minersAddress;
     }
 
     function setHexodusContract(address _hexodus) external {
-        require(msg.sender == geniusAddress, "u");
+        if (msg.sender != geniusAddress) revert ErrorUnauthorized();
         hexodusAddress = _hexodus;
     }
 
@@ -196,7 +200,7 @@ contract Calendar is ReentrancyGuard {
      * @param   _gnftAddress  address of genius NFT controller
      */
     function setGnftContract(address _gnftAddress) external {
-        require(msg.sender == geniusAddress, "u");
+        if (msg.sender != geniusAddress) revert ErrorUnauthorized();
         _gnftContract = IGnft(_gnftAddress);
     }
 
@@ -312,7 +316,7 @@ contract Calendar is ReentrancyGuard {
     function makeGeniusDaySummary(uint256 _summarizeLimit, bool mintNft)
         external nonReentrant returns (uint256)
     {
-        require(_currentGeniusDay() > geniusDay, "W");
+        if (_currentGeniusDay() <= geniusDay) revert ErrorNoSummariesToDo();
         return _summarizeGeniusDay(_summarizeLimit, msg.sender, mintNft);
     }
 
@@ -373,7 +377,7 @@ contract Calendar is ReentrancyGuard {
         address _summarizer,
         bool mintNft
     ) external nonReentrant returns (uint256) {
-        require(msg.sender == geniusAddress || msg.sender == minersAddress, "u");
+        if (msg.sender != geniusAddress && msg.sender != minersAddress) revert ErrorUnauthorized();
         return _summarizeGeniusDay(_summarizeLimit, _summarizer, mintNft);
     }
 
@@ -388,7 +392,7 @@ contract Calendar is ReentrancyGuard {
         address _summarizer,
         bool mintNft
     ) external nonReentrant returns (uint256) {
-        require(msg.sender == geniusAddress, "u");
+        if (msg.sender != geniusAddress) revert ErrorUnauthorized();
         return _summarize10Days(_summarizeLimit, _summarizer, mintNft);
     }
 
@@ -403,7 +407,7 @@ contract Calendar is ReentrancyGuard {
         address _summarizer,
         bool mintNft
     ) external nonReentrant returns (uint256) {
-        require(msg.sender == geniusAddress, "u");
+        if (msg.sender != geniusAddress) revert ErrorUnauthorized();
         return _summarize100Days(_summarizeLimit, _summarizer, mintNft);
     }
 
@@ -418,7 +422,7 @@ contract Calendar is ReentrancyGuard {
         address _summarizer,
         bool mintNft
     ) external nonReentrant returns (uint256) {
-        require(msg.sender == geniusAddress, "u");
+        if (msg.sender != geniusAddress) revert ErrorUnauthorized();
         return _summarize1000Days(_summarizeLimit, _summarizer, mintNft);
     }
 
@@ -579,10 +583,9 @@ contract Calendar is ReentrancyGuard {
             iterCount = periodsMax;
         }
 
-        require(
-            current10DayPeriod >= (current100DayPeriod + iterCount) * 10,
-            "4"
-        );
+        if (current10DayPeriod < (current100DayPeriod + iterCount) * 10) {
+            revert ErrorNeed10daySummaries();
+        }
 
         for (
             uint256 i = current100DayPeriod;
@@ -641,10 +644,9 @@ contract Calendar is ReentrancyGuard {
             iterCount = periodsMax;
         }
 
-        require(
-            current100DayPeriod >= (current1000DayPeriod + iterCount) * 10,
-            "7"
-        );
+        if (current100DayPeriod < (current1000DayPeriod + iterCount) * 10) {
+            revert ErrorNeed100daySummaries();
+        }
 
         for (
             uint256 i = current1000DayPeriod;
@@ -795,12 +797,13 @@ contract Calendar is ReentrancyGuard {
      * @dev only callable by genius or penalty, decrease burned supply store
      */
     function decreaseBurnedSupply(uint256 _amount) external {
-        require(
-            msg.sender == geniusAddress ||
-            msg.sender == penaltyAddress ||
-            msg.sender == auctionAddress
-            , "u"
-        );
+        if (
+            msg.sender != geniusAddress &&
+            msg.sender != penaltyAddress &&
+            msg.sender != auctionAddress
+        ) {
+            revert ErrorUnauthorized();
+        }
         if(_amount <= burnedSupply) {
             burnedSupply -= _amount;
         } else {
@@ -812,9 +815,11 @@ contract Calendar is ReentrancyGuard {
      * @dev only callable by genius, penalty, auction, or miners, increase burned supply store
      */
     function increaseBurnedSupply(uint256 _amount) external {
-        require(msg.sender == geniusAddress || msg.sender == auctionAddress ||
-            msg.sender == penaltyAddress || msg.sender == minersAddress ||
-            msg.sender == hexodusAddress, "u");
+        if (msg.sender != geniusAddress && msg.sender != auctionAddress &&
+            msg.sender != penaltyAddress && msg.sender != minersAddress &&
+            msg.sender != hexodusAddress) {
+                revert ErrorUnauthorized();
+        }
         burnedSupply += _amount;
     }
 
@@ -822,7 +827,7 @@ contract Calendar is ReentrancyGuard {
      * @dev only callable by genius, decrease adv shares store
      */
     function decAdvShares(uint256 _amount) external {
-        require(msg.sender == geniusAddress, "u");
+        if (msg.sender != geniusAddress) revert ErrorUnauthorized();
         advShares -= _amount;
     }
 
@@ -830,7 +835,7 @@ contract Calendar is ReentrancyGuard {
      * @dev only callable by genius, decrease basic shares store
      */
     function decBasicShares(uint256 _amount) external {
-        require(msg.sender == geniusAddress, "u");
+        if (msg.sender != geniusAddress) revert ErrorUnauthorized();
         basicShares -= _amount;
     }
 
@@ -838,7 +843,9 @@ contract Calendar is ReentrancyGuard {
      * @dev only callable by miners, increase adv shares next store
      */
     function incAdvSharesNext(uint256 _amount) public {
-        require(msg.sender == minersAddress, "u");
+        if (msg.sender != minersAddress) {
+            revert ErrorUnauthorized();
+        }
         advSharesNext += _amount;
     }
 
@@ -846,7 +853,7 @@ contract Calendar is ReentrancyGuard {
      * @dev only callable by miners, increase basic shares next store
      */
     function incBasicSharesNext(uint256 _amount) public {
-        require(msg.sender == minersAddress, "u");
+        if (msg.sender != minersAddress) revert ErrorUnauthorized();
         basicSharesNext += _amount;
     }
 
@@ -868,7 +875,7 @@ contract Calendar is ReentrancyGuard {
      * @dev only callable by genius, see _setShareRate()
      */
     function setShareRate(uint256 _shareRate) external {
-        require(msg.sender == geniusAddress, "u");
+        if (msg.sender != geniusAddress) revert ErrorUnauthorized();
         return _setShareRate(_shareRate);
     }
 
@@ -1031,12 +1038,13 @@ contract Calendar is ReentrancyGuard {
      * @dev increase dailyPenalties
      */
     function incDailyPenalties(uint256 _amount) external {
-        require(
-            msg.sender == geniusAddress ||
-            msg.sender == auctionAddress ||
-            msg.sender == minersAddress
-            , "u"
-        );
+        if (
+            msg.sender != geniusAddress &&
+            msg.sender != auctionAddress &&
+            msg.sender != minersAddress
+        ) {
+            revert ErrorUnauthorized();
+        }
         dailyPenalties += _amount;
     }
 
@@ -1055,7 +1063,7 @@ contract Calendar is ReentrancyGuard {
         bool mintNft
     ) external {
         // TODO: Dai, does this need to be nonReentrant?
-        require(msg.sender == geniusAddress, "u");
+        if (msg.sender != geniusAddress) revert ErrorUnauthorized();
         uint256 currentGeniusDay = _currentGeniusDay();
         uint256 servedDays = (
             currentGeniusDay < (startDay + promiseDays)
