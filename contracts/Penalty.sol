@@ -34,6 +34,8 @@ interface IGenius {
 }
 
 contract PenaltyCounter is ReentrancyGuard {
+    // Errors
+    error ErrorUnauthorized();
     struct PenaltyData {
         uint256 eemRewardFee;
         uint256 eemPrincipalFee;
@@ -50,7 +52,9 @@ contract PenaltyCounter is ReentrancyGuard {
     uint256 internal constant PHI_NPOW_3 = 236067977499789696409173668;
     uint256 internal constant PHI_NPOW_5 = 90169943749474241022934171;
     uint256 internal constant PHI_PRECISION = 1000000000000000000000000000;
+    uint256 internal constant MAX_PENALTY_COUNTER = 2**96 - 1;
 
+    // the actual Penalty Counter itself!
     uint256 public counter;
     mapping(uint256 => uint256) public minerPopulation;
 
@@ -113,14 +117,14 @@ contract PenaltyCounter is ReentrancyGuard {
     }
 
     function setMinersContract(address _minersAddress) external {
-        require(msg.sender == geniusAddress, "u");
+        if (msg.sender != geniusAddress) revert ErrorUnauthorized();
         minersAddress =_minersAddress;
     }
     /**
      * @dev only callable by calendar, see Calendar::_summarizeGeniusDay()
      */
     function decreaseCounter() public {
-        require(msg.sender == calendarAddress, "u");
+        if (msg.sender != calendarAddress) revert ErrorUnauthorized();
         counter = (counter * PHI_NPOW_1) / PHI_PRECISION;
         emit PenaltyCounterDecrease(counter);
     }
@@ -143,7 +147,7 @@ contract PenaltyCounter is ReentrancyGuard {
      * @dev only callable by auction, see _increasePenaltyCounter()
      */
     function increasePenaltyCounter(uint256 _genitoPrincipal) public {
-        require(msg.sender == auctionAddress, "u");
+        if (msg.sender != auctionAddress) revert ErrorUnauthorized();
         _increasePenaltyCounter(_genitoPrincipal);
     }
 
@@ -151,7 +155,13 @@ contract PenaltyCounter is ReentrancyGuard {
      * @dev INTERNAL, increase penalty counter store by value returned by _getCounterDelta()
      */
     function _increasePenaltyCounter(uint256 _genitoPrincipal) internal {
+        if (counter == MAX_PENALTY_COUNTER) {
+            return;
+        }
         counter += _getCounterDelta(_genitoPrincipal);
+        if (counter > MAX_PENALTY_COUNTER) {
+            counter = MAX_PENALTY_COUNTER;
+        }
         emit PenaltyCounterIncrease(counter);
     }
 
@@ -403,7 +413,7 @@ contract PenaltyCounter is ReentrancyGuard {
      * @dev only callable by miners, increase miner population store
      */
     function incMinerPopulation(uint256 _genitos) public {
-        require(msg.sender == minersAddress, "u");
+        if (msg.sender != minersAddress) revert ErrorUnauthorized();
         minerPopulation[_getMinerOrder(_genitos)]++;
     }
 
@@ -411,7 +421,9 @@ contract PenaltyCounter is ReentrancyGuard {
      * @dev only callable by genius, decrease miner population store
      */
     function decMinerPopulation(uint256 _genitos) public {
-        require(msg.sender == geniusAddress || msg.sender == minersAddress, "u");
+        if (msg.sender != geniusAddress && msg.sender != minersAddress) {
+            revert ErrorUnauthorized();
+        }
         minerPopulation[_getMinerOrder(_genitos)]--;
     }
 
@@ -430,7 +442,7 @@ contract PenaltyCounter is ReentrancyGuard {
         uint256 lemPrincipalFee;
         uint256 lemPenalty;
 
-        require(msg.sender == geniusAddress, "u");
+        if (msg.sender != geniusAddress) revert ErrorUnauthorized();
         if (servedDays < miner.promiseDays) {
             _increasePenaltyCounter(miner.principal);
 

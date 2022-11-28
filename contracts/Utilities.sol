@@ -70,7 +70,7 @@ interface IStabilityPool {
     ) external returns (uint256);
 
     function settleGeniusDebt(address beneficiary, address token,
-        uint256 amount, uint256 settlementFeeDays) external;
+        uint256 amount, uint256 settlementFeeDays, bool mintNft) external;
 
     function setOaGrantor(address grantor) external;
 
@@ -156,9 +156,6 @@ interface IGeniusCalendar {
 
     function setGnftContract(address _gnftAddress) external;
 
-    // TODO: is it better for us to set these uint sizes to something more
-    // realistic?  For example, startDay will be any day within 100 years in
-    // value, and promiseDays will not be larger than 4445.
     function summarizeServedDays(address beneficiary, uint256 startDay,
         uint256 promiseDays, bool mintNft) external;
 }
@@ -218,19 +215,7 @@ contract Utilities {
 
     uint8 internal constant GENIUS_DECIMALS = 9;
 
-    // Thu Nov 17 2022 14:44:06 GMT-0700 (Mountain Standard Time)
-    uint256 public constant LAUNCH_TIMESTAMP = 1669027591;
-
-    // @notice LAUNCH_TIMESTAMP must be initialized twice, once in the Calendar
-    // contract and once in the Utilities contract.
-    // Fri Nov 25 2022 21:44:06 GMT+0000
-    // Fri Nov 25 2022 16:44:06 GMT-0500 (Eastern Standard Time)
-    // Fri Nov 25 2022 14:44:06 GMT-0700 (Mountain Standard Time)
-    // TODO:
-    // 1. Remove the above LAUNCH_TIMESTAMP declaration.
-    // 2. Uncomment the next LAUNCH_TIMESTAMP declaraction.
-    // 3. Remove this TODO.
-    //uint256 public constant LAUNCH_TIMESTAMP = 1669412646;
+    uint256 public constant LAUNCH_TIMESTAMP = 1669499044;
 
     // 10 ** 18
     uint256 internal constant SHARE_PRECISION = 1000000000000000000;
@@ -305,14 +290,14 @@ contract Utilities {
 
     /* ~ EVENTS STRUCTS ~ */
     event Claim(
-        address indexed sender,
-        address indexed claimant,
+        address sender,
+        address claimant,
         uint256 amount
     );
 
     event LemRewardsClaimEvent(
-        address indexed executorRewardAddress,
-        address indexed owner,
+        address executorRewardAddress,
+        address owner,
         uint256 minerIndex,
         uint256 executorReward
     );

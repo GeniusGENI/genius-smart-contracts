@@ -11,6 +11,15 @@ error ErrorNativeTokenTransfer(address to, uint256 amount);
 error ErrorInsufficientDeposit();
 error ErrorInvalidRefund();
 error RefundNotExpiredYet();
+error ErrorUnauthorized();
+error ErrorNoActiveCollateral();
+error ErrorCollateralInvalid();
+error ErrorMaxIssuedGenitos();
+error ErrorIssuedGenitosInvalid();
+error ErrorLastIssuanceInvalid();
+error ErrorCollateralAmountInvalid();
+error ErrorPromiseDaysInvalid();
+error ErrorExistingCollateral();
 
 interface IGenius {
     function reserveSupply() external returns (uint256);
@@ -168,36 +177,38 @@ contract StabilityPool is ReentrancyGuard {
         address indexed beneficiary, uint256 genitoAmount,
         uint256 latestSettlementRate);
     event DebtCleared(address indexed collateralToken, uint256 colAmount,
-        uint256 colRemainsInPool, address indexed beneficiary,
+        uint256 colRemainsInPool, address beneficiary,
         uint256 settleRate, uint256 amountSettled, uint256 principalCleared,
         uint256 latestSettlementRate);
     event DebtIssued(address indexed collateralToken, uint256 colDepositAmount,
-        address indexed depositor, uint256 issueRate, uint256 newRate,
+        address depositor, uint256 issueRate, uint256 newRate,
         uint256 latestSettlementRate);
-    event ExpireRefund(address indexed account, uint256 expireAmount);
+    event ExpireRefund(address account, uint256 expireAmount);
 
     constructor(address genius, address _oaBeneficiary, address _oaGrantor) {
         geniusContractAddress = genius;
         geniContract = IGenius(genius);
         oaBeneficiary = _oaBeneficiary;
         oaGrantor = _oaGrantor;
-        _beginCollateral(genius, GENIUS_PRECISION);
+        // NOTE: the OA must call the public version of this, separately, once
+        // all Genius contracts have been deployed.
+        //_beginCollateral(genius, GENIUS_PRECISION);
     }
 
     function setMinersContract(address _mcAddress) external {
-        require(msg.sender == geniusContractAddress, "u");
+        if (msg.sender != geniusContractAddress) revert ErrorUnauthorized();
         minersContract = IMiners(_mcAddress);
         minersContractAddress = _mcAddress;
     }
 
     function setPenaltyContract(address _pcAddress) external {
-        require(msg.sender == geniusContractAddress, "u");
+        if (msg.sender != geniusContractAddress) revert ErrorUnauthorized();
         penaltyContract = IPenalty(_pcAddress);
     }
 
     function setAuctionContract(address _acAddress) external {
-        require(msg.sender == geniusContractAddress, "u");
-        require(auctionContractAddress == address(0), "u");
+        if (msg.sender != geniusContractAddress) revert ErrorUnauthorized();
+        if (auctionContractAddress != address(0)) revert ErrorUnauthorized();
         auctionContractAddress = _acAddress;
     }
 
@@ -207,31 +218,37 @@ contract StabilityPool is ReentrancyGuard {
      * @param _gnftAddress address of genius NFT controller
      */
     function setGnftContract(address _gnftAddress) external {
-        require(msg.sender == geniusContractAddress, "u");
+        if (msg.sender != geniusContractAddress) revert ErrorUnauthorized();
         _gnftContract = IGnft(_gnftAddress);
     }
 
     /** @notice OA functions */
     function setOaBeneficiary(address _oaBeneficiary) external {
-        require(msg.sender == geniusContractAddress, "u");
+        if (msg.sender != geniusContractAddress) revert ErrorUnauthorized();
         oaBeneficiary = _oaBeneficiary;
     }
 
     function setOaGrantor(address grantorAddress) external {
-        require(msg.sender == geniusContractAddress, "u");
+        if (msg.sender != geniusContractAddress) revert ErrorUnauthorized();
         oaGrantor = grantorAddress;
     }
 
     function endCollateral(address collateralToken) external {
-        require(msg.sender == oaGrantor && collateralToken != geniusContractAddress, "u");
-        require(activeCollaterals[collateralToken], "8");
+        if (msg.sender != oaGrantor || collateralToken == geniusContractAddress) {
+            revert ErrorUnauthorized();
+        }
+        if (!activeCollaterals[collateralToken]) revert ErrorNoActiveCollateral();
 
         activeCollaterals[collateralToken] = false;
     }
 
     function resumeCollateral(address collateralToken) external {
-        require(msg.sender == oaGrantor && collateralToken != geniusContractAddress, "u");
-        require(existingCollaterals[collateralToken] && !activeCollaterals[collateralToken], "9");
+        if (msg.sender != oaGrantor || collateralToken == geniusContractAddress) {
+            revert ErrorUnauthorized();
+        }
+        if (!existingCollaterals[collateralToken] || activeCollaterals[collateralToken]) {
+            revert ErrorCollateralInvalid();
+        }
 
         activeCollaterals[collateralToken] = true;
         collateral[collateralToken].lastIssuance = block.timestamp;
@@ -259,8 +276,8 @@ contract StabilityPool is ReentrancyGuard {
         address collateralToken,
         uint256 initRate
     ) internal {
-        require(msg.sender == oaGrantor, "u");
-        require(!existingCollaterals[collateralToken], "$");
+        if (msg.sender != oaGrantor) revert ErrorUnauthorized();
+        if (existingCollaterals[collateralToken]) revert ErrorExistingCollateral();
 
         collateral[collateralToken] = Collateral({
             lastIssuance: block.timestamp,
@@ -442,12 +459,12 @@ contract StabilityPool is ReentrancyGuard {
         uint256 rSupply = geniContract.reserveSupply();
         uint256 localMaxSystemDebt = _maxSystemDebt(rSupply);
 
-        require(activeCollaterals[collateralToken], "8");
-        require(collateralAmount > 0, "T");
-        require(promiseDays <= 4444 && promiseDays >= 90, "d");
+        if (!activeCollaterals[collateralToken]) revert ErrorNoActiveCollateral();
+        if (collateralAmount == 0) revert ErrorCollateralAmountInvalid();
+        if (promiseDays > 4444 || promiseDays < 90) revert ErrorPromiseDaysInvalid();
 
         Collateral storage col = collateral[collateralToken];
-        require(col.issuedGenitos < MAX_ISSUED_GENITOS, "@");
+        if (col.issuedGenitos >= MAX_ISSUED_GENITOS) revert ErrorMaxIssuedGenitos();
 
         // Step 1: calculate the Genitos to issue as new debt
         uint256 rate = _issueRate(collateralToken);
@@ -469,13 +486,13 @@ contract StabilityPool is ReentrancyGuard {
         if (totalIssuedGenitos + newIssuedGenitos > MAX_ISSUED_GENITOS) {
             newIssuedGenitos = MAX_ISSUED_GENITOS - totalIssuedGenitos;
         }
-        require(newIssuedGenitos > 0, "#");
+        if (newIssuedGenitos == 0) revert ErrorIssuedGenitosInvalid();
 
         // Final Step: if the Genius Debt Amount changed, then we we need to
         // alter the Collateral Amount.
         if (newIssuedGenitos != geniusDebtAmount) {
             collateralAmount = newIssuedGenitos * rate / GENIUS_PRECISION;
-            require(collateralAmount > 0, "T");
+            if (collateralAmount == 0) revert ErrorCollateralAmountInvalid();
         }
         uint256 lRate = rate;
         address lCollateralToken = collateralToken;
@@ -543,7 +560,9 @@ contract StabilityPool is ReentrancyGuard {
      * @param minerIndex index of the miner
      */
     function newMinerCollateralToken(address owner, address token, uint256 minerIndex) external {
-        require(msg.sender == minersContractAddress || msg.sender == auctionContractAddress, "u");
+        if (msg.sender != minersContractAddress && msg.sender != auctionContractAddress) {
+            revert ErrorUnauthorized();
+        }
 
         minerCollateralToken[owner][minerIndex] = token;
     }
@@ -607,7 +626,7 @@ contract StabilityPool is ReentrancyGuard {
         address colToken,
         uint256 settleAmount
     ) external nonReentrant returns (uint256) {
-        require(msg.sender == minersContractAddress, "u");
+        if (msg.sender != minersContractAddress) revert ErrorUnauthorized();
         return _settleGeniusDebt(address(0), colToken, settleAmount, 0, false);
     }
 
@@ -632,7 +651,7 @@ contract StabilityPool is ReentrancyGuard {
         }
         Collateral storage col = collateral[colToken];
         // for an initialized collateral, lastIssuance will always be greater than zero.
-        require(col.lastIssuance > 0, "C");
+        if (col.lastIssuance == 0) revert ErrorLastIssuanceInvalid();
         uint256 unsettledDebt = col.issuedGenitos - col.settledGenitos;
 
         // NOTE: since this is an internal function that can be used from
@@ -668,7 +687,9 @@ contract StabilityPool is ReentrancyGuard {
         // Therefore, the only time we "burn" the supply is when someone is
         // repaying debt from their freely available GENI that is within the
         // ERC20 "Total Supply" and *not* locked up in a miner.
-        if (msg.sender != geniusContractAddress) {
+        if (msg.sender != geniusContractAddress &&
+            msg.sender != minersContractAddress)
+        {
             geniContract.burn(msg.sender, minerSettlementAmount);
         }
 
@@ -719,7 +740,7 @@ contract StabilityPool is ReentrancyGuard {
      * @return minerSettlementAmount the amount required to clear in genitos
      */
     function genitosRequiredToClear(address colToken, uint256 minerPrincipal) 
-        external view returns(uint256 minerSettlementAmount) 
+        external view returns(uint256 minerSettlementAmount)
     {
         minerSettlementAmount = _genitosRequiredToClear(colToken, minerPrincipal);
     }
@@ -730,7 +751,7 @@ contract StabilityPool is ReentrancyGuard {
      * @param minerPrincipal the principal of the miner
      * @return minerSettlementAmount the amount required to clear in genitos
      */
-    function _genitosRequiredToClear(address colToken, uint256 minerPrincipal) 
+    function _genitosRequiredToClear(address colToken, uint256 minerPrincipal)
         internal view returns (uint256 minerSettlementAmount) 
     {
         Collateral storage col = collateral[colToken];
@@ -766,12 +787,12 @@ contract StabilityPool is ReentrancyGuard {
         uint256 currentGeniusDay,
         bool benevolent
     ) external nonReentrant returns (uint256 minerSettlementAmount) {
-        require(msg.sender == geniusContractAddress, "u");
+        if (msg.sender != geniusContractAddress) revert ErrorUnauthorized();
         address colToken = minerCollateralToken[minerOwner][minerIndex];
 
         minerSettlementAmount = _genitosRequiredToClear(colToken, maxSettlementGenitos);
+        uint256 settleRate = miner.debtIssueRate < _settlementRate(colToken) ? miner.debtIssueRate : _settlementRate(colToken);
 
-        uint256 settleRate = miner.debtIssueRate >= _settlementRate(colToken) ? _settlementRate(colToken) : miner.debtIssueRate;
         // NOTE if settlementRate is 0, following variables such as colUnlocked and remainsInPool will be 0
         // So here is a chance to save gas fee by checking the settlementRate.
         // If the probability for settlement fee to be zero is very rare, we don't need to take care of the gas fee
@@ -799,17 +820,18 @@ contract StabilityPool is ReentrancyGuard {
         uint256 colTransferAmount = (colUnlocked - remainsInPool) / GENIUS_PRECISION;
         address colToken2 = colToken;
         uint256 minerSettlementAmount2 = minerSettlementAmount;
+        address beneficiary2 = beneficiary;
         if(!benevolent) {
             if (colToken == address(0)) {
-                (bool success, ) = payable(beneficiary).call{value: colTransferAmount}("");
+                (bool success, ) = payable(beneficiary2).call{value: colTransferAmount}("");
                 if (!success) {
-                    revert ErrorNativeTokenTransfer({to: beneficiary, amount: colTransferAmount});
+                    revert ErrorNativeTokenTransfer({to: beneficiary2, amount: colTransferAmount});
                 }
             } else {
-                IERC20(colToken2).safeTransfer(beneficiary, colTransferAmount);
+                IERC20(colToken2).safeTransfer(beneficiary2, colTransferAmount);
             }
             emit DebtCleared(colToken2, colTransferAmount, remainsInPool / GENIUS_PRECISION,
-                beneficiary, settleRate, minerSettlementAmount2, minerPrincipal,
+                beneficiary2, settleRate, minerSettlementAmount2, minerPrincipal,
                 _settlementRate(colToken2));
         } else {
             emit DebtCleared(colToken2, 0, colUnlocked / GENIUS_PRECISION,
@@ -843,10 +865,9 @@ contract StabilityPool is ReentrancyGuard {
             }
 
             if (colToken == address(0)) {
-                (bool success, ) = payable(oaBeneficiary).call{
-                    value: (address(this).balance - totalNativeTokenRefunds)
-                }("");
-                require(success, "F");
+                uint256 amount = address(this).balance - totalNativeTokenRefunds;
+                (bool success, ) = payable(oaBeneficiary).call{ value: amount}("");
+                if (!success) revert ErrorNativeTokenTransfer({to: oaBeneficiary, amount: amount});
             } else {
                 IERC20(colToken).safeTransfer(
                     oaBeneficiary,

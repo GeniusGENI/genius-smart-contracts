@@ -29,6 +29,10 @@ contract Calendar is ReentrancyGuard {
     error ErrorNo10DaysSummary();
     error ErrorNo100DaysSummary();
     error ErrorNo1000DaysSummary();
+    error ErrorUnauthorized();
+    error ErrorNoSummariesToDo();
+    error ErrorNeed10daySummaries();
+    error ErrorNeed100daySummaries();
 
     // Variables
     uint256 public geniusDay;
@@ -51,19 +55,7 @@ contract Calendar is ReentrancyGuard {
     // the 1,000-day summary reward will be 1_000_000 GENI!
     uint256 internal constant SUMMARY_REWARD = 10000000000000;
 
-    // Thu Nov 17 2022 14:44:06 GMT-0700 (Mountain Standard Time)
-    uint256 public LAUNCH_TIMESTAMP = 1669027591;
-
-    // @notice LAUNCH_TIMESTAMP must be initialized twice, once in the Calendar
-    // contract and once in the Utilities contract.
-    // Fri Nov 25 2022 21:44:06 GMT+0000
-    // Fri Nov 25 2022 16:44:06 GMT-0500 (Eastern Standard Time)
-    // Fri Nov 25 2022 14:44:06 GMT-0700 (Mountain Standard Time)
-    // TODO:
-    // 1. Remove the above LAUNCH_TIMESTAMP declaration.
-    // 2. Uncomment the next LAUNCH_TIMESTAMP declaraction.
-    // 3. Remove this TODO.
-    //uint256 public LAUNCH_TIMESTAMP = 1669412646;
+    uint256 public LAUNCH_TIMESTAMP = 1669499044;
 
     uint256 internal constant PHI = 1618033988749894848204586834;
     uint256 internal constant GENIUS_RATIO =  115251152511525115251152;
@@ -133,13 +125,13 @@ contract Calendar is ReentrancyGuard {
      * @param  advPps          The (sum) token Performance Per Share for the
      *                         Advanced Miners.
      */
-    event New10daySummary(address indexed beneficiary, uint256 index,
+    event New10daySummary(address beneficiary, uint256 index,
         uint256 newInflation, uint256 redistribution,
         uint256 basicPps, uint256 advPps);
-    event New100daySummary(address indexed beneficiary, uint256 index,
+    event New100daySummary(address beneficiary, uint256 index,
         uint256 newInflation, uint256 redistribution,
         uint256 basicPps, uint256 advPps);
-    event New1000daySummary(address indexed beneficiary, uint256 index,
+    event New1000daySummary(address beneficiary, uint256 index,
         uint256 newInflation, uint256 redistribution,
         uint256 basicPps, uint256 advPps);
 
@@ -153,7 +145,7 @@ contract Calendar is ReentrancyGuard {
      * @param  basicLockedSupply  The total Basic Locked Supply on this day.
      * @param  advLockedSupply    Total Advanced Locked Supply on this day.
      */
-    event NewDaySummary(address indexed beneficiary, uint256 index,
+    event NewDaySummary(address beneficiary, uint256 index,
         uint256 newInflation, uint256 redistribution,
         uint256 basicPps, uint256 advPps,
         uint256 basicShares, uint256 advShares,
@@ -172,7 +164,7 @@ contract Calendar is ReentrancyGuard {
      * @dev only callable by genius, set penalty contract (only callable once)
      */
     function setPenaltyContract(address _penaltyAddress) external {
-        require(msg.sender == geniusAddress, "u");
+        if (msg.sender != geniusAddress) revert ErrorUnauthorized();
         penaltyContract = IPenalty(_penaltyAddress);
         penaltyAddress = _penaltyAddress;
     }
@@ -181,12 +173,12 @@ contract Calendar is ReentrancyGuard {
      * @dev only callable by genius, set miners contract (only callable once)
      */
     function setMinersContract(address _minersAddress) external {
-        require(msg.sender == geniusAddress, "u");
+        if (msg.sender != geniusAddress) revert ErrorUnauthorized();
         minersAddress = _minersAddress;
     }
 
     function setHexodusContract(address _hexodus) external {
-        require(msg.sender == geniusAddress, "u");
+        if (msg.sender != geniusAddress) revert ErrorUnauthorized();
         hexodusAddress = _hexodus;
     }
 
@@ -196,7 +188,7 @@ contract Calendar is ReentrancyGuard {
      * @param   _gnftAddress  address of genius NFT controller
      */
     function setGnftContract(address _gnftAddress) external {
-        require(msg.sender == geniusAddress, "u");
+        if (msg.sender != geniusAddress) revert ErrorUnauthorized();
         _gnftContract = IGnft(_gnftAddress);
     }
 
@@ -312,7 +304,7 @@ contract Calendar is ReentrancyGuard {
     function makeGeniusDaySummary(uint256 _summarizeLimit, bool mintNft)
         external nonReentrant returns (uint256)
     {
-        require(_currentGeniusDay() > geniusDay, "W");
+        if (_currentGeniusDay() <= geniusDay) revert ErrorNoSummariesToDo();
         return _summarizeGeniusDay(_summarizeLimit, msg.sender, mintNft);
     }
 
@@ -373,7 +365,7 @@ contract Calendar is ReentrancyGuard {
         address _summarizer,
         bool mintNft
     ) external nonReentrant returns (uint256) {
-        require(msg.sender == geniusAddress || msg.sender == minersAddress, "u");
+        if (msg.sender != geniusAddress && msg.sender != minersAddress) revert ErrorUnauthorized();
         return _summarizeGeniusDay(_summarizeLimit, _summarizer, mintNft);
     }
 
@@ -388,7 +380,7 @@ contract Calendar is ReentrancyGuard {
         address _summarizer,
         bool mintNft
     ) external nonReentrant returns (uint256) {
-        require(msg.sender == geniusAddress, "u");
+        if (msg.sender != geniusAddress) revert ErrorUnauthorized();
         return _summarize10Days(_summarizeLimit, _summarizer, mintNft);
     }
 
@@ -403,7 +395,7 @@ contract Calendar is ReentrancyGuard {
         address _summarizer,
         bool mintNft
     ) external nonReentrant returns (uint256) {
-        require(msg.sender == geniusAddress, "u");
+        if (msg.sender != geniusAddress) revert ErrorUnauthorized();
         return _summarize100Days(_summarizeLimit, _summarizer, mintNft);
     }
 
@@ -418,7 +410,7 @@ contract Calendar is ReentrancyGuard {
         address _summarizer,
         bool mintNft
     ) external nonReentrant returns (uint256) {
-        require(msg.sender == geniusAddress, "u");
+        if (msg.sender != geniusAddress) revert ErrorUnauthorized();
         return _summarize1000Days(_summarizeLimit, _summarizer, mintNft);
     }
 
@@ -579,10 +571,9 @@ contract Calendar is ReentrancyGuard {
             iterCount = periodsMax;
         }
 
-        require(
-            current10DayPeriod >= (current100DayPeriod + iterCount) * 10,
-            "4"
-        );
+        if (current10DayPeriod < (current100DayPeriod + iterCount) * 10) {
+            revert ErrorNeed10daySummaries();
+        }
 
         for (
             uint256 i = current100DayPeriod;
@@ -641,10 +632,9 @@ contract Calendar is ReentrancyGuard {
             iterCount = periodsMax;
         }
 
-        require(
-            current100DayPeriod >= (current1000DayPeriod + iterCount) * 10,
-            "7"
-        );
+        if (current100DayPeriod < (current1000DayPeriod + iterCount) * 10) {
+            revert ErrorNeed100daySummaries();
+        }
 
         for (
             uint256 i = current1000DayPeriod;
@@ -795,12 +785,13 @@ contract Calendar is ReentrancyGuard {
      * @dev only callable by genius or penalty, decrease burned supply store
      */
     function decreaseBurnedSupply(uint256 _amount) external {
-        require(
-            msg.sender == geniusAddress ||
-            msg.sender == penaltyAddress ||
-            msg.sender == auctionAddress
-            , "u"
-        );
+        if (
+            msg.sender != geniusAddress &&
+            msg.sender != penaltyAddress &&
+            msg.sender != auctionAddress
+        ) {
+            revert ErrorUnauthorized();
+        }
         if(_amount <= burnedSupply) {
             burnedSupply -= _amount;
         } else {
@@ -812,9 +803,11 @@ contract Calendar is ReentrancyGuard {
      * @dev only callable by genius, penalty, auction, or miners, increase burned supply store
      */
     function increaseBurnedSupply(uint256 _amount) external {
-        require(msg.sender == geniusAddress || msg.sender == auctionAddress ||
-            msg.sender == penaltyAddress || msg.sender == minersAddress ||
-            msg.sender == hexodusAddress, "u");
+        if (msg.sender != geniusAddress && msg.sender != auctionAddress &&
+            msg.sender != penaltyAddress && msg.sender != minersAddress &&
+            msg.sender != hexodusAddress) {
+                revert ErrorUnauthorized();
+        }
         burnedSupply += _amount;
     }
 
@@ -822,7 +815,7 @@ contract Calendar is ReentrancyGuard {
      * @dev only callable by genius, decrease adv shares store
      */
     function decAdvShares(uint256 _amount) external {
-        require(msg.sender == geniusAddress, "u");
+        if (msg.sender != geniusAddress) revert ErrorUnauthorized();
         advShares -= _amount;
     }
 
@@ -830,7 +823,7 @@ contract Calendar is ReentrancyGuard {
      * @dev only callable by genius, decrease basic shares store
      */
     function decBasicShares(uint256 _amount) external {
-        require(msg.sender == geniusAddress, "u");
+        if (msg.sender != geniusAddress) revert ErrorUnauthorized();
         basicShares -= _amount;
     }
 
@@ -838,7 +831,9 @@ contract Calendar is ReentrancyGuard {
      * @dev only callable by miners, increase adv shares next store
      */
     function incAdvSharesNext(uint256 _amount) public {
-        require(msg.sender == minersAddress, "u");
+        if (msg.sender != minersAddress) {
+            revert ErrorUnauthorized();
+        }
         advSharesNext += _amount;
     }
 
@@ -846,7 +841,7 @@ contract Calendar is ReentrancyGuard {
      * @dev only callable by miners, increase basic shares next store
      */
     function incBasicSharesNext(uint256 _amount) public {
-        require(msg.sender == minersAddress, "u");
+        if (msg.sender != minersAddress) revert ErrorUnauthorized();
         basicSharesNext += _amount;
     }
 
@@ -868,7 +863,7 @@ contract Calendar is ReentrancyGuard {
      * @dev only callable by genius, see _setShareRate()
      */
     function setShareRate(uint256 _shareRate) external {
-        require(msg.sender == geniusAddress, "u");
+        if (msg.sender != geniusAddress) revert ErrorUnauthorized();
         return _setShareRate(_shareRate);
     }
 
@@ -994,13 +989,6 @@ contract Calendar is ReentrancyGuard {
                 // GENIUS -> SHARE PRECISION.  Do that by multiplication:
                 // value * (SHARE_PRECISION / GENIUS_PRECISION)
                 return ((summary.newInflation - dailyIncentive) * SHARE_PRECISION) / summary.basicShares;
-
-                // TODO: for the above code, I believe this is the correct precision to use.
-                // the multiplication by (SHARE_PRECISION / GENIUS_PRECISION) converts the
-                // Genitos-units number to the Genitos-units that are compatible (and necessary
-                // for accuracy) -- which is 10^18 precision.  So we bring the numbers from
-                // 10^9 to 10^18 accuracy.  Note that the difference is 10^9, or SHARE_P/GENIUS_P.
-                // return (D4-J4) * (SHARE_PRECISION / GENIUS_PRECISION) / summary.basicShares;
             } else {
                 /**
                  Else, set to: (Day Summary Inflation - Daily Incentive) *
@@ -1031,12 +1019,13 @@ contract Calendar is ReentrancyGuard {
      * @dev increase dailyPenalties
      */
     function incDailyPenalties(uint256 _amount) external {
-        require(
-            msg.sender == geniusAddress ||
-            msg.sender == auctionAddress ||
-            msg.sender == minersAddress
-            , "u"
-        );
+        if (
+            msg.sender != geniusAddress &&
+            msg.sender != auctionAddress &&
+            msg.sender != minersAddress
+        ) {
+            revert ErrorUnauthorized();
+        }
         dailyPenalties += _amount;
     }
 
@@ -1054,8 +1043,7 @@ contract Calendar is ReentrancyGuard {
         uint256 promiseDays,
         bool mintNft
     ) external {
-        // TODO: Dai, does this need to be nonReentrant?
-        require(msg.sender == geniusAddress, "u");
+        if (msg.sender != geniusAddress) revert ErrorUnauthorized();
         uint256 currentGeniusDay = _currentGeniusDay();
         uint256 servedDays = (
             currentGeniusDay < (startDay + promiseDays)

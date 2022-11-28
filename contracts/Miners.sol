@@ -6,7 +6,7 @@ import "@openzeppelin/contracts/security/ReentrancyGuard.sol";
 import "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import "@openzeppelin/contracts/token/ERC20/extensions/draft-IERC20Permit.sol";
 
-error ErrorUnAuthorized();
+error ErrorUnauthorized();
 error ErrorNotServed();
 error ErrorAlreadyAuctioned();
 error ErrorAlreadyExodused();
@@ -14,6 +14,11 @@ error ErrorAlreadyEnded();
 error ErrorServedDaysNotMatched();
 error ErrorBlackoutDays();
 error ErrorDaysLate();
+error ErrorPromiseDays();
+error ErrorNewGeniusMiner();
+error ErrorMintGeniusMiner();
+error ErrorHexodusReserveDepleted();
+error ErrorRewardSharesInvalid();
 
 interface IPenalty {
     function incMinerPopulation(uint256 genitos) external;
@@ -95,14 +100,14 @@ interface IGnft {
 
 contract Miners is ReentrancyGuard {
     // could emit a lot more here, depends on what the people want.
-    event NewGeniusMiner(address indexed owner, Miner miner);
-    event MintGeniusMiner(address indexed owner, Miner principal);
+    event NewGeniusMiner(address owner, Miner miner);
+    event MintGeniusMiner(address owner, Miner principal);
     event MintSummaryRecord(MintSummary mintSummary, uint256 bonusLostForever);
-    event MintDebtMiner(address indexed owner, Miner miner);
-    event MintHexodusMiner(address indexed owner, Miner miner);
-    event ProofOfBenevolence(address indexed owner, uint256 tokenAmount);
-    event ProofOfExodus(address indexed callbackContract,
-        address indexed beneficiary, uint256 amountGenitos, uint256 totalMiners);
+    event MintDebtMiner(address owner, Miner miner);
+    event MintHexodusMiner(address owner, Miner miner);
+    event ProofOfBenevolence(address owner, uint256 tokenAmount);
+    event ProofOfExodus(address callbackContract,
+        address beneficiary, uint256 amountGenitos, uint256 totalMiners);
 
     /* ~ CONSTANTS ~ */
 
@@ -192,9 +197,12 @@ contract Miners is ReentrancyGuard {
 
     constructor(address _geniAddress, address _penaltyAddress, address _calendarAddress,
         address _stabilityPoolAddress, address _auctionAddress, address _legacyGeni) {
-        require(_geniAddress != address(0), "u");
-        require(_penaltyAddress != address(0) && _calendarAddress != address(0)
-                && _stabilityPoolAddress != address(0) && _legacyGeni != address(0), "u");
+        if (_geniAddress == address(0)) revert ErrorUnauthorized();
+        if (_penaltyAddress == address(0) || _calendarAddress == address(0)
+            || _stabilityPoolAddress == address(0) && _legacyGeni == address(0)) {
+            revert ErrorUnauthorized();
+        }
+        
         geniAddress = _geniAddress;
         penaltyAddress = _penaltyAddress;
         calendarAddress = _calendarAddress;
@@ -212,7 +220,7 @@ contract Miners is ReentrancyGuard {
     }
 
     function setHexodusContract(address _hexodus) external {
-        require(msg.sender == geniAddress, "u");
+        if (msg.sender != geniAddress) revert ErrorUnauthorized();
         hexodusContract = IHexodus(_hexodus);
     }
 
@@ -222,7 +230,7 @@ contract Miners is ReentrancyGuard {
      * @param _gnftAddress address of genius NFT controller
      */
     function setGnftContract(address _gnftAddress) external {
-        require(msg.sender == geniAddress, "u");
+        if (msg.sender != geniAddress) revert ErrorUnauthorized();
         _gnftContract = IGnft(_gnftAddress);
     }
 
@@ -328,9 +336,11 @@ contract Miners is ReentrancyGuard {
         bool _nonTransferable,
         bool _mintNft
     ) internal {
-        require(_promiseDays <= 4444 && _promiseDays > 0, "d");
+        if (_promiseDays > 4444 || _promiseDays == 0) {
+            revert ErrorPromiseDays();
+        }
 
-        if (_miningPolicy && _promiseDays < 90) revert("F");
+        if (_miningPolicy && _promiseDays < 90) revert ErrorPromiseDays();
 
         calendarContract.localSummarizeGeniusDay(0, msg.sender, _mintNft);
 
@@ -338,8 +348,10 @@ contract Miners is ReentrancyGuard {
             _geniPrincipal,
             _promiseDays
         );
-        require(_geniPrincipal > 0 && _geniPrincipal < MAX_GENITO_PRINCIPAL
-            && rewardShares > 0, "T");
+        if (_geniPrincipal == 0 || _geniPrincipal >= MAX_GENITO_PRINCIPAL
+            || rewardShares == 0) {
+                revert ErrorNewGeniusMiner();
+            }
 
         uint256 start = calendarContract.getCurrentGeniusDay() + 1;
 
@@ -401,7 +413,9 @@ contract Miners is ReentrancyGuard {
         uint256 _promiseDays,
         bool _mintNft
     ) external nonReentrant {
-        require(_promiseDays <= 4444 && _promiseDays >= 90, "d");
+        if (_promiseDays > 4444 || _promiseDays < 90) {
+            revert ErrorPromiseDays();
+        }
 
         calendarContract.localSummarizeGeniusDay(0, msg.sender, _mintNft);
 
@@ -414,8 +428,10 @@ contract Miners is ReentrancyGuard {
             geniusTotal,
             _promiseDays
         );
-        require(_legacyGeni < MAX_LGENI_PRINCIPAL && geniusTotal > 0
-            && rewardShares > 0, "T");
+        if (_legacyGeni >= MAX_LGENI_PRINCIPAL || geniusTotal == 0
+            || rewardShares == 0) {
+                revert ErrorMintGeniusMiner();
+            }
 
         uint256 start = geniusDay + 1;
 
@@ -465,7 +481,7 @@ contract Miners is ReentrancyGuard {
         bool _nonTransferable,
         bool _mintNft
     ) external nonReentrant {
-        require(msg.sender == stabilityPoolAddress, "u");
+        if (msg.sender != stabilityPoolAddress) revert ErrorUnauthorized();
 
         // NOTE: this requirement is performed in the Stability Pool
         //require(principal > 0, "T");
@@ -477,7 +493,7 @@ contract Miners is ReentrancyGuard {
 
         uint256 rewardShares = _calculateRewardShares(principal, promiseDays);
 
-        require(rewardShares > 0, "T");
+        if (rewardShares == 0) revert ErrorRewardSharesInvalid();
 
         uint256 start = calendarContract.getCurrentGeniusDay() + 1;
 
@@ -529,9 +545,9 @@ contract Miners is ReentrancyGuard {
         IHexodus.HexodusRequest memory req = hexodusContract.getRequest(
             msg.sender, requestIndex);
 
-        require(req.status == HEXODUS_STATUS_GRANTED, "u");
-        require(_promiseDays <= 4444 && _promiseDays >= 90, "d");
-        require(hexodusReserve > 0, "0");
+        if (req.status != HEXODUS_STATUS_GRANTED) revert ErrorUnauthorized();
+        if (_promiseDays > 4444 || _promiseDays < 90) revert ErrorPromiseDays();
+        if (hexodusReserve == 0) revert ErrorHexodusReserveDepleted();
 
         // multiply by 10 to convert HEX precision to GENI precision.
         uint256 _geniPrincipal = req.totalHexNuked * PHI * 10 / PHI_PRECISION;
@@ -723,7 +739,7 @@ contract Miners is ReentrancyGuard {
      * @notice only callable by genius and auction contracts, set auctioned status of a miner
      */
     function setMinerStoreAuctioned(address owner, uint256 minerIndex, bool auctioned) external {
-        require(msg.sender == auctionAddress, "u");
+        if (msg.sender != auctionAddress) revert ErrorUnauthorized();
         _minerStore[owner][minerIndex].auctioned = auctioned;
     }
 
@@ -737,7 +753,7 @@ contract Miners is ReentrancyGuard {
      * Transferable".
      */
     function setMinerStoreTransferred(address owner, uint256 minerIndex, bool transferred) external {
-        require(msg.sender == auctionAddress, "u");
+        if (msg.sender != auctionAddress) revert ErrorUnauthorized();
         _minerStore[owner][minerIndex].nonTransferable = transferred;
     }
 
@@ -745,7 +761,7 @@ contract Miners is ReentrancyGuard {
      * @notice only callable by genius contract, set ended status of a miner
      */
     function setMinerEnded(address owner, uint256 minerIndex, uint256 ended) external {
-        require(msg.sender == geniAddress, "u");
+        if (msg.sender != geniAddress) revert ErrorUnauthorized();
         _minerStore[owner][minerIndex].ended = ended;
     }
 
@@ -753,7 +769,7 @@ contract Miners is ReentrancyGuard {
      * @notice only callable by genius contract, set exodus status of a miner
      */
     function setMinerStoreExodus(address owner, uint256 minerIndex, bool exodus) external {
-        require(msg.sender == geniAddress, "u");
+        if (msg.sender != geniAddress) revert ErrorUnauthorized();
         _minerStore[owner][minerIndex].exodus = exodus;
     }
 
@@ -761,7 +777,7 @@ contract Miners is ReentrancyGuard {
      * @notice only callable by genius contract, set lemClaimDay value of a miner
      */
     function setMinerStoreLemClaimDay(address owner, uint256 minerIndex, uint256 lemClaimDay) external {
-        require(msg.sender == geniAddress, "u");
+        if (msg.sender != geniAddress) revert ErrorUnauthorized();
         _minerStore[owner][minerIndex].lemClaimDay = lemClaimDay;
     }
 
@@ -769,7 +785,7 @@ contract Miners is ReentrancyGuard {
      * @notice only callable by genius contract, push a new miner to array
      */
     function addMiner(address newOwner, Miner calldata miner) external {
-        require(msg.sender == auctionAddress, "u");
+        if (msg.sender != auctionAddress) revert ErrorUnauthorized();
         _minerStore[newOwner].push(miner);
     }
 
@@ -916,31 +932,30 @@ contract Miners is ReentrancyGuard {
         if (settleCollateral == geniAddress ||
             !stabilityPoolContract.existingCollaterals(settleCollateral))
         {
-            // STEP 1: Burn toAdv and burnedIndefinitely amount.
-            geniContract.burn(msg.sender, toAdv + burnedIndefinitely);
-            calendarContract.increaseBurnedSupply(toAdv + burnedIndefinitely);
-
-            // STEP 2: Increase Daily Penalties so that Advanced Miners will
+            // STEP 1: Increase Daily Penalties so that Advanced Miners will
             // receive the burned tokens.
             calendarContract.incDailyPenalties(toAdv);
         }
         else {
             // STEP 0: settle as much debt with toAdv as possible.  Record the
-            // amount that didn't get settled, because we will need to ensure
-            // that amount is burned.  NOTE: the stability pool will burn the
-            // amount of toAdv that is possible to be settled.
+            // amount that didn't get settled, because we will distribute that
+            // amount back to the advanced miners.
             uint256 unsettled = toAdv - stabilityPoolContract.pobSettleGeniusDebt(
                 settleCollateral, toAdv);
 
-            // STEP 1: Burn the burnedIndefinitely amount, and only burn the
-            // amount toAdv that remains unsettled.
-            geniContract.burn(msg.sender, burnedIndefinitely + unsettled);
-            calendarContract.increaseBurnedSupply(burnedIndefinitely + unsettled);
+            // NOTE: the Settle Genius Debt functionality will not burn the
+            // Genius that is used for settlement because the Settle function
+            // does not burn Genius when it is called by Genius or Miners--this
+            // contract.
 
-            // STEP 2: Increase Daily Penalties by toAdv amount that did not
-            // get settled.
+            // STEP 1: For the amount that did not get settled, distribute that
+            // to advanced miners.
             calendarContract.incDailyPenalties(unsettled);
         }
+
+        // STEP 2: Burn toAdv and burnedIndefinitely amount.
+        geniContract.burn(msg.sender, toAdv + burnedIndefinitely);
+        calendarContract.increaseBurnedSupply(toAdv + burnedIndefinitely);
 
         // FINALLY: Send the OA Beneficiary their portion.
         IERC20(geniAddress).transferFrom(msg.sender,
@@ -957,7 +972,7 @@ contract Miners is ReentrancyGuard {
         uint256 servedDays
     ) external {
         if (msg.sender != geniAddress) {
-            revert ErrorUnAuthorized();
+            revert ErrorUnauthorized();
         }
         if (servedDays == 0) {
             revert ErrorNotServed();
