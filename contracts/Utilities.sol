@@ -22,13 +22,17 @@ interface IPenalty {
 
 interface IGeniusAuction {
     struct Auction {
+        // total: 3 slots
+        // slot: 256 
         bool active;
+        uint72 firstBid;
+        uint72 highestBid;
+        uint72 minerIndex;
+        uint32 end;
+        // slot: 160 
         address owner;
-        uint256 firstBid;
-        uint256 highestBid;
+        // slot: 160
         address highestBidder;
-        uint256 end;
-        uint256 minerIndex;
     }
 
     function getGeniusAuctionState(address owner, uint256 minerIndex)
@@ -263,6 +267,26 @@ contract Utilities {
 
     /* ~ DATA STRUCTS ~ */
     struct Miner {
+        // slot: 256
+        uint64 principal; // in genitos (10^9)
+        uint32 startDay;
+        uint32 lemClaimDay;
+        uint128 penaltyDelta;
+        // slot: 256
+        uint16 promiseDays;
+        uint88 rewardShares;
+        uint88 debtIssueRate;
+        // timestamp when miner been ended
+        uint32 ended;
+        // for Policy below, true == advanced, false (default) == basic
+        bool policy;
+        bool auctioned;
+        bool exodus;
+        bool nonTransferable;
+    }
+
+    /* ~ DATA STRUCTS ~ */
+    struct MinerCache {
         uint256 principal; // in genitos (10^9)
         uint256 promiseDays;
         uint256 rewardShares;
@@ -270,13 +294,13 @@ contract Utilities {
         uint256 lemClaimDay;
         uint256 penaltyDelta;
         uint256 debtIssueRate;
+        uint256 ended;
         //for Policy below, true == advanced, false (default) == basic
         bool policy;
         bool auctioned;
         bool exodus;
-        //timestamp when miner been ended
-        uint256 ended;
         bool nonTransferable;
+        //timestamp when miner been ended
     }
 
     struct PenaltyData {
