@@ -134,16 +134,14 @@ contract GeniusAuctionHouse is ReentrancyGuard{
     // );
     /*  Bid
         uint24              totalBids          -->  data0 [ 23:   0]
-        uint72              minerIndex         -->  data0 [ 95: 24]
-        uint72              amount             -->  data0 [ 167: 96]
-        address   indexed   bidder
+        address             bidder             -->  data0 [ 183 : 24]
+        uint72              amount             -->  data0 [ 255: 184]
+        uint256   indexed   minerIndex
         address   indexed   owner
-       
-    // NOTE: but what auction are they bidding on???
     */
     event Bid(
         uint256 data0,
-        address indexed bidder,
+        uint256 indexed minerIndex,
         address indexed owner
     );
 
@@ -369,9 +367,9 @@ contract GeniusAuctionHouse is ReentrancyGuard{
             _calendarContract.increaseBurnedSupply(auction.firstBid);
             emit Bid(
                 uint256(1)
-                    | uint256(uint72(auction.firstBid)) << 24
-                    | uint256(uint72(bid)) << 96,
-                msg.sender,
+                    | uint256(uint160(msg.sender)) << 24
+                    | uint256(uint72(bid)) << 184,
+                auction.firstBid,
                 address(0)
             );
             return;
@@ -384,19 +382,18 @@ contract GeniusAuctionHouse is ReentrancyGuard{
         auction.totalBids += 1;
         /*  Bid
             uint24              totalBids          -->  data0 [ 23:   0]
-            uint72              minerIndex         -->  data0 [ 95: 24]
-            uint72              amount             -->  data0 [ 167: 96]
-            address   indexed   bidder
+            address             bidder             -->  data0 [ 183 : 24]
+            uint72              amount             -->  data0 [ 255: 184]
+            uint256   indexed   minerIndex
             address   indexed   owner
         */
         emit Bid(
             uint256(uint24(auction.totalBids))
-                | uint256(uint72(auction.minerIndex)) << 24
-                | uint256(uint72(bid)) << 96,
-            msg.sender,
+                | uint256(uint160(msg.sender)) << 24
+                | uint256(uint72(bid)) << 184,
+            auction.minerIndex,
             owner
         );
-        emit Bid(auction.totalBids, msg.sender, bid, auction.minerIndex, owner);
     }
 
     /**

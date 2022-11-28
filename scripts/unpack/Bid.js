@@ -8,12 +8,12 @@ const _getBinValue = (binData, start, end) => {
 //************************************************************/
 /*  Bid
     uint24              totalBids          -->  data0 [ 23:   0]
-    uint72              minerIndex         -->  data0 [ 95: 24]
-    uint72              amount             -->  data0 [ 167: 96]
-    address   indexed   bidder
+    address             bidder             -->  data0 [ 183 : 24]
+    uint72              amount             -->  data0 [ 255: 184]
+    uint256   indexed   minerIndex
     address   indexed   owner
-    
 */
+
 /**
  * @dev event Bid(
         uint256 data0,
@@ -23,12 +23,11 @@ const _getBinValue = (binData, start, end) => {
  * @param data0 bit-packed data
  * @return parameter values of Claim
  */
- const unpackClaim = (data0, bidder, owner) => {
+ const unpackClaim = (data0) => {
     const binData = BigInt(data0).toString(2);
-    //const destination = "0x" + BigInt(_getBinValue(binData, 0, 159)).toString(16);
     const totalBids = BigInt(_getBinValue(binData, 0, 23)).toString(10);
-    const minerIndex = BigInt(_getBinValue(binData, 24, 95)).toString(10);
-    const amount = BigInt(_getBinValue(binData, 96, 167)).toString(10);
+    const bidder = "0x" + BigInt(_getBinValue(binData, 24, 183)).toString(16);
+    const amount = BigInt(_getBinValue(binData, 184, 255)).toString(10);
     let ret = [
         {   
             name: "totalBids",
@@ -36,25 +35,15 @@ const _getBinValue = (binData, start, end) => {
             value: totalBids
         },
         {
-            name: "minerIndex",
-            type: "uint256",
-            value: minerIndex
+            name: "bidder",
+            type: "address",
+            value: bidder
         },
         {
             name: "amount",
             type: "uint256",
             value: amount
         },
-        {
-            name: "bidder",
-            type: "address",
-            value: bidder
-        },
-        {
-            name: "owner",
-            type: "address",
-            value: owner
-        }
     ];
     return ret;
 }
