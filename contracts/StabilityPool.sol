@@ -33,7 +33,7 @@ interface IPenalty {
 }
 
 interface IMiners {
-    struct Miner {
+    struct MinerCache {
         uint256 principal; // in genitos (10^9)
         uint256 promiseDays;
         uint256 rewardShares;
@@ -41,12 +41,12 @@ interface IMiners {
         uint256 lemClaimDay;
         uint256 penaltyDelta;
         uint256 debtIssueRate;
+        //timestamp when miner been ended
+        uint256 ended;
         //for Policy below, true == advanced, false (default) == basic
         bool policy;
         bool auctioned;
         bool exodus;
-        //timestamp when miner been ended
-        uint256 ended;
         bool nonTransferable;
     }
 
@@ -161,6 +161,14 @@ contract StabilityPool is ReentrancyGuard {
     /** Data Structure */
 
     struct Collateral {
+        uint40 lastIssuance;
+        uint256 issuedGenitos;
+        uint256 settledGenitos;
+        uint256 clearedGenitos;
+        uint216 latestIssueBidRate;
+    }
+
+    struct CollateralCache {
         uint256 lastIssuance;
         uint256 issuedGenitos;
         uint256 settledGenitos;
@@ -169,6 +177,10 @@ contract StabilityPool is ReentrancyGuard {
     }
 
     struct NativeTokenRefund {
+        uint216 amount;
+        uint40 expiration;
+    }
+    struct NativeTokenRefundCache {
         uint256 amount;
         uint256 expiration;
     }
@@ -193,6 +205,64 @@ contract StabilityPool is ReentrancyGuard {
         // NOTE: the OA must call the public version of this, separately, once
         // all Genius contracts have been deployed.
         //_beginCollateral(genius, GENIUS_PRECISION);
+    }
+
+    /**
+     * @dev loads values from a collateral store into a collateral cache
+     * @param colStore "Collateral" object to be loaded
+     * @param col "CollateralCache" object to be populated with storage data
+     */
+    function _loadCollateral(
+        Collateral storage colStore,
+        CollateralCache memory col
+    ) internal view {
+        col.clearedGenitos = colStore.clearedGenitos;
+        col.issuedGenitos = colStore.issuedGenitos;
+        col.lastIssuance = colStore.lastIssuance;
+        col.settledGenitos = colStore.settledGenitos;
+        col.latestIssueBidRate = colStore.latestIssueBidRate;
+    }
+
+    /**
+     * @dev saves values from a collateral cache into a collateral
+     * @param colStore "Collateral" object to be loaded
+     * @param col "CollateralCache" object to be populated with storage data
+     */
+    function _saveDaySummary(
+        Collateral storage colStore,
+        CollateralCache memory col
+    ) internal {
+        colStore.clearedGenitos = col.clearedGenitos;
+        colStore.issuedGenitos = col.issuedGenitos;
+        colStore.lastIssuance = uint40(col.lastIssuance);
+        colStore.settledGenitos = col.settledGenitos;
+        colStore.latestIssueBidRate = uint216(col.latestIssueBidRate);
+    }
+
+    /**
+     * @dev loads values from a NativeTokenRefund into a NativeTokenRefund cache
+     * @param refund "NativeTokenRefund" object to be loaded
+     * @param refundCache "NativeTokenRefundCache" object to be populated with storage data
+     */
+    function _loadNativeTokenRefund(
+        NativeTokenRefund storage refund,
+        NativeTokenRefundCache memory refundCache
+    ) internal view {
+        refundCache.amount = refund.amount;
+        refundCache.expiration = refund.expiration;
+    }
+
+    /**
+     * @dev saves values from a NativeTokenRefundCache into a NativeTokenRefund
+     * @param refund "NativeTokenRefund" object to be loaded
+     * @param refundCache "NativeTokenRefundCache" object to be populated with storage data
+     */
+    function _saveNativeTokenRefund(
+        NativeTokenRefund storage refund,
+        NativeTokenRefundCache memory refundCache
+    ) internal {
+        refund.amount = uint216(refundCache.amount);
+        refund.expiration = uint40(refundCache.expiration);
     }
 
     function setMinersContract(address _mcAddress) external {
@@ -520,8 +590,8 @@ contract StabilityPool is ReentrancyGuard {
             if (newIssuedGenitos != geniusDebtAmount) {
                 // Register a refund for the end user :)  Refunds can be
                 // claimed by using the claimRefund function.
-                nativeTokenRefund[msg.sender].amount += (msg.value - lCollateralAmount);
-                nativeTokenRefund[msg.sender].expiration = block.timestamp + 30 days;
+                nativeTokenRefund[msg.sender].amount += uint216(msg.value - lCollateralAmount);
+                nativeTokenRefund[msg.sender].expiration = uint40(block.timestamp + 30 days);
                 totalNativeTokenRefunds += (msg.value - lCollateralAmount);
             }
         }
@@ -542,7 +612,8 @@ contract StabilityPool is ReentrancyGuard {
      * the native token when no debt can be settled.
      */
     function claimRefund() external nonReentrant {
-        NativeTokenRefund memory refund = nativeTokenRefund[msg.sender];
+        NativeTokenRefundCache memory refund;
+        _loadNativeTokenRefund(nativeTokenRefund[msg.sender], refund);
         // nullify this account's refund tracking
         delete nativeTokenRefund[msg.sender];
         totalNativeTokenRefunds -= refund.amount;
@@ -769,7 +840,7 @@ contract StabilityPool is ReentrancyGuard {
 
     /**
      * @dev clears the entire debt miner converting the genito principal to the collateral token
-     *      Note: this functionality can only happen when an Advanced Genius Miner is ended.
+     *      Note: this functionality can only happen when an Advanced Genius MinerCache is ended.
      *      Note: this function assumes the owner is calling from end miner or shutdown miner
      * @param miner miner data struct
      * @param maxSettlementGenitos the maximum amount of genitos that will be converted to collateral
@@ -779,7 +850,7 @@ contract StabilityPool is ReentrancyGuard {
      * @param currentGeniusDay used to calculate the settle amount
      */
     function clearGeniusDebt(
-        IMiners.Miner calldata miner,
+        IMiners.MinerCache calldata miner,
         uint256 maxSettlementGenitos,
         address minerOwner,
         uint256 minerIndex,
@@ -912,7 +983,8 @@ contract StabilityPool is ReentrancyGuard {
      * @dev external function for anyone to get refunded for native token
      */
     function expireRefund(address account) external nonReentrant {
-        NativeTokenRefund memory refund = nativeTokenRefund[account];
+        NativeTokenRefundCache memory refund;
+        _loadNativeTokenRefund(nativeTokenRefund[account], refund);
         // if the time is LESS than the expiration time, OR
         // the refund record does not exist (because expiration == 0)
         if (block.timestamp < refund.expiration || refund.expiration == 0) {
