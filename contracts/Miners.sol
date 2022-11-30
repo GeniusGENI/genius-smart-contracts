@@ -101,7 +101,7 @@ interface IGnft {
 contract Miners is ReentrancyGuard {
     // could emit a lot more here, depends on what the people want.
     event NewGeniusMiner(address owner, Miner miner);
-    event MintGeniusMiner(address owner, Miner principal);
+    event MintGeniusMiner(address owner, Miner miner);
     event MintSummaryRecord(MintSummary mintSummary, uint256 bonusLostForever);
     event MintDebtMiner(address owner, Miner miner);
     event MintHexodusMiner(address owner, Miner miner);
