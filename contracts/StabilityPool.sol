@@ -223,7 +223,7 @@ contract StabilityPool is ReentrancyGuard {
      * @param colStore "Collateral" object to be loaded
      * @param col "CollateralCache" object to be populated with storage data
      */
-    function _saveDaySummary(
+    function _saveCollateral(
         Collateral storage colStore,
         CollateralCache memory col
     ) internal {
