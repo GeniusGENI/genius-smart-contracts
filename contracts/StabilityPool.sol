@@ -530,6 +530,7 @@ contract StabilityPool is ReentrancyGuard {
         if (collateralAmount == 0) revert ErrorCollateralAmountInvalid();
         if (promiseDays > 4444 || promiseDays < 90) revert ErrorPromiseDaysInvalid();
 
+        // TODO: do we benefit by caching this?
         Collateral storage col = collateral[collateralToken];
         if (col.issuedGenitos >= MAX_ISSUED_GENITOS) revert ErrorMaxIssuedGenitos();
 
@@ -717,6 +718,7 @@ contract StabilityPool is ReentrancyGuard {
         if (settleFeeDays > 4445) {
             settleFeeDays = 4445;
         }
+        // TODO: we benefit by caching this right?
         Collateral storage col = collateral[colToken];
         // for an initialized collateral, lastIssuance will always be greater than zero.
         if (col.lastIssuance == 0) revert ErrorLastIssuanceInvalid();
@@ -822,6 +824,7 @@ contract StabilityPool is ReentrancyGuard {
     function _genitosRequiredToClear(address colToken, uint256 minerPrincipal)
         internal view returns (uint256 minerSettlementAmount) 
     {
+        // TODO: we benefit by caching this, right?
         Collateral storage col = collateral[colToken];
         if (col.issuedGenitos == col.clearedGenitos) {
             return 0;
@@ -881,6 +884,7 @@ contract StabilityPool is ReentrancyGuard {
         // Amount To Pool Beneficiary = Collateral Unlocked * Clearance Fee
         uint256 remainsInPool = colUnlocked * clearanceFee / PHI_PRECISION;
 
+        // TODO: we benefit by caching this, right?
         Collateral storage col = collateral[colToken];
         col.settledGenitos += minerSettlementAmount;
         col.clearedGenitos += miner.principal;
