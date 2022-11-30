@@ -482,7 +482,7 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
                         miner.principal, 0))
                     {
                         // Promise days will be < 90, and therefore this must be a
-                        // Basic MinerCache.
+                        // Basic Miner.
                         _gnftContract.mintNft(owner, 1);
                     }
                     else if (benevolence && _probability(
@@ -767,12 +767,12 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
             For accounting references, check out the "Release Shares Burning Principal" sub-sheet.
             https://docs.google.com/spreadsheets/d/16JXDzM2PwEOQD-324uwTPVYQbhWbUWnavtKcusaWjzs/edit?usp=sharing
          */
-        // Require: MinerCache Ended is False
+        // Require: Miner Ended is False
         MinerCache memory miner = minersContract.minerStore(owner, minerId);
 // NOTE: combining the 3 requires below saves 0.078 KB.
 //        require(miner.ended == 0, "f");
 
-        // Require: MinerCache LEM Claim Day == 0
+        // Require: Miner LEM Claim Day == 0
 //        require(miner.lemClaimDay == 0, "L");
 
         uint256 promiseEndDay = miner.startDay + miner.promiseDays;
@@ -791,7 +791,7 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
             revert ErrorCannotReleaseShares();
         }
 
-        // Set the MinerCache LEM Claim Day to CGD
+        // Set the Miner LEM Claim Day to CGD
         minersContract.setMinerStoreLemClaimDay(owner, minerId, cgd);
 
         // Calculate Daily Late Fee
@@ -889,7 +889,7 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
         // First Late Day = Start Day + Promise Days + 7
 // NOTE: removing this variable saves 3 bytes, lol.
 //        uint256 firstLateDay = miner.startDay + miner.promiseDays + 7;
-        // MinerCache Policy true? Forced Shutdown Day = First Late Day + 268 : Forced Shutdown Day = First Late Day + 433
+        // Miner Policy true? Forced Shutdown Day = First Late Day + 268 : Forced Shutdown Day = First Late Day + 433
 
         // firstLateDay = miner.startDay + miner.promiseDays + 7;
         uint256 forcedShutdownDay = miner.policy ?
@@ -921,7 +921,7 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
             bool returned
         ) = _shutdownMiner(miner, owner, minerId, forcedShutdownDay, mintNft);
 
-        // If returned, then this is a Collateral MinerCache with its shares already
+        // If returned, then this is a Collateral Miner with its shares already
         // released prior to calling shutdownMiner.  In that situation, the GNFT
         // controller was not called if EOA set mintNft.  Do that here.
         if (returned) {
@@ -943,7 +943,7 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
         uint256 forcedShutdownDay,
         bool mintNft
     ) private returns (ShutdownDataCache memory shutdownData, bool returned) {
-        // Set MinerCache "ended" to the current time
+        // Set Miner "ended" to the current time
         minersContract.setMinerEnded(owner, minerId, block.timestamp);
         penaltyContract.decMinerPopulation(miner.principal);
         uint256 lemClaimed = penaltyContract.calcLemClaimed(miner);
