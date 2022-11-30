@@ -687,11 +687,6 @@ contract Miners is ReentrancyGuard {
         geniContract.incOaMintableBalance(bonusLostForever);
 
         /**
-         *  @notice emit record of old summary
-         */
-        emit MintSummaryRecord(mintSummary, bonusLostForever);
-
-        /**
          *  @dev construct new summary and set it to the current mint summary
          *       and update values
          */
@@ -703,6 +698,11 @@ contract Miners is ReentrancyGuard {
             actualBurned: uint88(legacyGenius),
             bonusLostForever: uint72(bonusLostForever)
         });
+
+        /**
+         *  @notice emit the latest record of our mint summaries
+         */
+        emit MintSummaryRecord(mintSummary, bonusLostForever);
 
         return legacyGenius * nextMultiplier / LGENI_GENI_DIFF_PRECISION;
     }
