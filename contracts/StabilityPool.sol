@@ -205,59 +205,59 @@ contract StabilityPool is ReentrancyGuard {
     /**
      * @dev loads values from a collateral store into a collateral cache
      * @param colStore "Collateral" object to be loaded
-     * @param col "CollateralCache" object to be populated with storage data
+     * @param colCache "CollateralCache" object to be populated with storage data
      */
     function _loadCollateral(
         Collateral storage colStore,
-        CollateralCache memory col
+        CollateralCache memory colCache
     ) internal view {
-        col.clearedGenitos = colStore.clearedGenitos;
-        col.issuedGenitos = colStore.issuedGenitos;
-        col.lastIssuance = colStore.lastIssuance;
-        col.settledGenitos = colStore.settledGenitos;
-        col.latestIssueBidRate = colStore.latestIssueBidRate;
+        colCache.clearedGenitos = colStore.clearedGenitos;
+        colCache.issuedGenitos = colStore.issuedGenitos;
+        colCache.lastIssuance = colStore.lastIssuance;
+        colCache.settledGenitos = colStore.settledGenitos;
+        colCache.latestIssueBidRate = colStore.latestIssueBidRate;
     }
 
     /**
      * @dev saves values from a collateral cache into a collateral
      * @param colStore "Collateral" object to be loaded
-     * @param col "CollateralCache" object to be populated with storage data
+     * @param colCache "CollateralCache" object to be populated with storage data
      */
-    function _saveCollateral(
-        Collateral storage colStore,
-        CollateralCache memory col
-    ) internal {
-        colStore.clearedGenitos = col.clearedGenitos;
-        colStore.issuedGenitos = col.issuedGenitos;
-        colStore.lastIssuance = uint40(col.lastIssuance);
-        colStore.settledGenitos = col.settledGenitos;
-        colStore.latestIssueBidRate = uint96(col.latestIssueBidRate);
-    }
+    // function _saveCollateral(
+    //     Collateral storage colStore,
+    //     CollateralCache memory colCache
+    // ) internal {
+    //     colStore.clearedGenitos = colCache.clearedGenitos;
+    //     colStore.issuedGenitos = colCache.issuedGenitos;
+    //     colStore.lastIssuance = uint40(colCache.lastIssuance);
+    //     colStore.settledGenitos = colCache.settledGenitos;
+    //     colStore.latestIssueBidRate = uint96(colCache.latestIssueBidRate);
+    // }
 
     /**
      * @dev loads values from a NativeTokenRefund into a NativeTokenRefund cache
-     * @param refund "NativeTokenRefund" object to be loaded
+     * @param refundStore "NativeTokenRefund" object to be loaded
      * @param refundCache "NativeTokenRefundCache" object to be populated with storage data
      */
     function _loadNativeTokenRefund(
-        NativeTokenRefund storage refund,
+        NativeTokenRefund storage refundStore,
         NativeTokenRefundCache memory refundCache
     ) internal view {
-        refundCache.amount = refund.amount;
-        refundCache.expiration = refund.expiration;
+        refundCache.amount = refundStore.amount;
+        refundCache.expiration = refundStore.expiration;
     }
 
     /**
      * @dev saves values from a NativeTokenRefundCache into a NativeTokenRefund
-     * @param refund "NativeTokenRefund" object to be loaded
+     * @param refundStore "NativeTokenRefund" object to be loaded
      * @param refundCache "NativeTokenRefundCache" object to be populated with storage data
      */
     function _saveNativeTokenRefund(
-        NativeTokenRefund storage refund,
+        NativeTokenRefund storage refundStore,
         NativeTokenRefundCache memory refundCache
     ) internal {
-        refund.amount = uint96(refundCache.amount);
-        refund.expiration = uint40(refundCache.expiration);
+        refundStore.amount = uint96(refundCache.amount);
+        refundStore.expiration = uint40(refundCache.expiration);
     }
 
     function setMinersContract(address _mcAddress) external {
