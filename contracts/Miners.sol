@@ -100,12 +100,16 @@ interface IGnft {
 
 contract Miners is ReentrancyGuard {
     // could emit a lot more here, depends on what the people want.
+    // TODO: these need to be MinerCache, right?  Or do they need to be
+    // converted to the "Miner" struct once emitted?
     event NewGeniusMiner(address owner, Miner miner);
-    event MintGeniusMiner(address owner, Miner principal);
+    event MintGeniusMiner(address owner, Miner miner);
+    // TODO: does this need to be the Cached version?
     event MintSummaryRecord(MintSummary mintSummary, uint256 bonusLostForever);
     event MintDebtMiner(address owner, Miner miner);
     event MintHexodusMiner(address owner, Miner miner);
-    event ProofOfBenevolence(address owner, uint256 tokenAmount);
+    event ProofOfBenevolence(address owner, address settledCollateral,
+        uint256 tokenAmount);
     event ProofOfExodus(address callbackContract,
         address beneficiary, uint256 amountGenitos, uint256 totalMiners);
 
@@ -396,12 +400,13 @@ contract Miners is ReentrancyGuard {
                 }
             }
         }
+
         uint256 start = calendarContract.getCurrentGeniusDay() + 1;
         Miner memory miner = Miner({
             lemClaimDay: 0,
             policy: _miningPolicy,
             principal: uint64(_geniPrincipal),
-            promiseDays: uint16(start == 1 ? _promiseDays +1 : _promiseDays),
+            promiseDays: uint16(start == 1 ? _promiseDays + 1 : _promiseDays),
             startDay: uint16(start == 1 ? 0 : start),
             penaltyDelta: uint96(penaltyContract.counter()),
             rewardShares: uint88(rewardShares),
@@ -793,7 +798,7 @@ contract Miners is ReentrancyGuard {
      */
     function setMinerEnded(address owner, uint256 minerIndex, uint256 ended) external {
         if (msg.sender != geniAddress) revert ErrorUnauthorized();
-        _minerStore[owner][minerIndex].ended = uint32(ended);
+        _minerStore[owner][minerIndex].ended = uint40(ended);
     }
 
     /**
@@ -840,6 +845,7 @@ contract Miners is ReentrancyGuard {
      * @notice public facing view, return miner specified by param of owner and minerIndex
      */
     function minerStore(address owner, uint256 minerIndex) public view returns(MinerCache memory miner) {
+        // TODO: should this be Miner storage m for gas savings?
         Miner memory m = _minerStore[owner][minerIndex];
         return MinerCache({
             lemClaimDay: m.lemClaimDay,
@@ -886,6 +892,8 @@ contract Miners is ReentrancyGuard {
             geniContract.burn(msg.sender, balance);
             calendarContract.increaseBurnedSupply(balance);
         }
+        // TODO: all of these Miner[] memory should be Miner[] storage, right?
+        // TODO: Do not forget to use Caching here when it will save on gas...
 
         // NOTE: Load state mapping array variable _minerStore into local memory
         // array miners before exoduses are processed. Good for gas optimization
@@ -1021,11 +1029,12 @@ contract Miners is ReentrancyGuard {
         // FINALLY: Send the OA Beneficiary their portion.
         IERC20(geniAddress).transferFrom(msg.sender,
             geniContract.oaBeneficiary(), toOa);
-        emit ProofOfBenevolence(msg.sender, tokenAmount);
+        emit ProofOfBenevolence(msg.sender, settleCollateral, tokenAmount);
     }
 
     /** This function checks all miner config requirements, enforces calendar rules, and basic miner blackout days */
     function checkMinerForEnd(
+        // TODO: this needs to be miner cache, right?
         Miner memory miner,
         address owner,
         uint256 minerIndex,
@@ -1097,7 +1106,7 @@ contract Miners is ReentrancyGuard {
                 }
             }
         }
-        _minerStore[owner][minerIndex].ended = uint32(block.timestamp);
+        _minerStore[owner][minerIndex].ended = uint40(block.timestamp);
         penaltyContract.decMinerPopulation(miner.principal);
     }
 
