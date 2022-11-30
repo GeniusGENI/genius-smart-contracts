@@ -13,27 +13,27 @@ interface IPenalty {
     function incMinerPopulation(uint256 genitos) external;
     function getMaxOrder() external view returns (uint256 maxOrder);
     function counter() external view returns (uint256);
-    function calcLemClaimed(Utilities.Miner memory miner) external view returns(uint256);
-    function endMinerPenalties(Utilities.Miner calldata miner, uint256 servedDays,
+    function calcLemClaimed(Utilities.MinerCache memory miner) external view returns(uint256);
+    function endMinerPenalties(Utilities.MinerCache calldata miner, uint256 servedDays,
         uint256 currentGeniusDay, uint256 rewards) external
         returns (Utilities.PenaltyData memory ptData);
     function minerWeight(uint256 weight) external view returns (uint256);
 }
 
 interface IGeniusAuction {
-    struct Auction {
+    struct AuctionCache {
         bool active;
         address owner;
+        address highestBidder;
         uint256 firstBid;
         uint256 highestBid;
-        address highestBidder;
-        uint256 end;
         uint256 minerIndex;
+        uint256 end;
     }
 
     function getGeniusAuctionState(address owner, uint256 minerIndex)
         external
-        returns (Auction memory);
+        returns (AuctionCache memory);
 
     function cancelAuction(address owner, uint256 minerIndex) external;
 
@@ -60,7 +60,7 @@ interface IStabilityPool {
     function getMinerColAddress(address owner, uint256 minerIndex) external returns (address);
 
     function clearGeniusDebt(
-        Utilities.Miner calldata miner,
+        Utilities.MinerCache calldata miner,
         uint256 maxSettlementGenitos,
         address minerOwner,
         uint256 minerIndex,
@@ -161,16 +161,16 @@ interface IGeniusCalendar {
 }
 
 interface IMiners {
-    function minerStore(address owner, uint256 minerIndex) external view returns(Utilities.Miner memory miner);
+    function minerStore(address owner, uint256 minerIndex) external view returns(Utilities.MinerCache memory miner);
     function minerStoreLength(address owner) external view returns (uint256 length);
-    function getMiners(address owner) external view returns(Utilities.Miner[] memory miners);
+    function getMiners(address owner) external view returns(Utilities.MinerCache[] memory miners);
     function setMinerEnded(address owner, uint256 minerIndex, uint256 ended) external;
     function setMinerStoreExodus(address owner, uint256 minerIndex, bool exodus) external;
     function setMinerStoreLemClaimDay(address owner, uint256 minerIndex, uint256 lemClaimDay) external;
     function setHexodusContract(address _hexodus) external;
     function setGnftContract(address _gnftAddress) external;
     function checkMinerForEnd(
-        Utilities.Miner memory miner,
+        Utilities.MinerCache memory miner,
         address owner,
         uint256 minerIndex,
         uint256 currentDay,
@@ -265,9 +265,13 @@ contract Utilities {
     mapping(address => bool) public claimed;
 
     uint256 public oaMintableBalance;
-
     /* ~ DATA STRUCTS ~ */
-    struct Miner {
+    struct MinerCache {
+        //for Policy below, true == advanced, false (default) == basic
+        bool policy;
+        bool auctioned;
+        bool exodus;
+        bool nonTransferable;
         uint256 principal; // in genitos (10^9)
         uint256 promiseDays;
         uint256 rewardShares;
@@ -275,13 +279,8 @@ contract Utilities {
         uint256 lemClaimDay;
         uint256 penaltyDelta;
         uint256 debtIssueRate;
-        //for Policy below, true == advanced, false (default) == basic
-        bool policy;
-        bool auctioned;
-        bool exodus;
         //timestamp when miner been ended
         uint256 ended;
-        bool nonTransferable;
     }
 
     struct PenaltyData {
