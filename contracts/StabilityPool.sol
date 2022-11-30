@@ -836,9 +836,11 @@ contract StabilityPool is ReentrancyGuard {
     }
 
     /**
-     * @dev clears the entire debt miner converting the genito principal to the collateral token
-     *      Note: this functionality can only happen when an Advanced Genius MinerCache is ended.
-     *      Note: this function assumes the owner is calling from end miner or shutdown miner
+     * @dev clears the entire debt miner converting the genito principal to the
+     *      collateral token.
+     *      Note: this functionality can only happen when an Advanced Genius
+     *      Miner is ended.  Also, this function assumes the owner is calling
+     *      from end miner or shutdown miner
      * @param miner miner data struct
      * @param maxSettlementGenitos the maximum amount of genitos that will be converted to collateral
      * @param minerOwner owner of the miner
