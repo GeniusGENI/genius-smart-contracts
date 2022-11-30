@@ -55,7 +55,12 @@ contract Calendar is ReentrancyGuard {
     // the 1,000-day summary reward will be 1_000_000 GENI!
     uint256 internal constant SUMMARY_REWARD = 10000000000000;
 
+    // TODO: remove this timestamp, and replace with the next code...
     uint256 public LAUNCH_TIMESTAMP = 1669499044;
+    // Thu Dec 01 2022 21:44:04 GMT+0000
+    // Thu Dec 01 2022 14:44:04 GMT-0700 (Mountain Standard Time)
+    // Thu Dec 01 2022 4:44 PM EST (+4 seconds) GMT-0500 (Eastern Standard)
+    //uint256 public constant LAUNCH_TIMESTAMP = 1669931044;
 
     uint256 internal constant PHI = 1618033988749894848204586834;
     uint256 internal constant GENIUS_RATIO =  115251152511525115251152;
