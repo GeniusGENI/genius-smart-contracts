@@ -179,8 +179,11 @@ contract Miners is ReentrancyGuard {
     IGnft internal _gnftContract;
 
     IERC20 public legacyGeni;
+
     // HexodusReserve is 1.2 Billioni GENI (1.2 Billion * 10^9 units / Genitos)
     // this is AT MOST 0.5% of the Genius total supply.
+    // TODO: Dai, this will fit into a uint64, so let's change it to this
+    // storage size.
     uint256 public hexodusReserve = 1200000000000000000;
 
     mapping(address => Miner[]) _minerStore;
