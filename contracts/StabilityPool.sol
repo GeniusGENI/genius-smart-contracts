@@ -223,16 +223,16 @@ contract StabilityPool is ReentrancyGuard {
      * @param colStore "Collateral" object to be loaded
      * @param col "CollateralCache" object to be populated with storage data
      */
-    function _saveCollateral(
-        Collateral storage colStore,
-        CollateralCache memory col
-    ) internal {
-        colStore.clearedGenitos = col.clearedGenitos;
-        colStore.issuedGenitos = col.issuedGenitos;
-        colStore.lastIssuance = uint40(col.lastIssuance);
-        colStore.settledGenitos = col.settledGenitos;
-        colStore.latestIssueBidRate = uint96(col.latestIssueBidRate);
-    }
+    // function _saveCollateral(
+    //     Collateral storage colStore,
+    //     CollateralCache memory col
+    // ) internal {
+    //     colStore.clearedGenitos = col.clearedGenitos;
+    //     colStore.issuedGenitos = col.issuedGenitos;
+    //     colStore.lastIssuance = uint40(col.lastIssuance);
+    //     colStore.settledGenitos = col.settledGenitos;
+    //     colStore.latestIssueBidRate = uint96(col.latestIssueBidRate);
+    // }
 
     /**
      * @dev loads values from a NativeTokenRefund into a NativeTokenRefund cache
