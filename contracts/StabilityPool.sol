@@ -955,6 +955,9 @@ contract StabilityPool is ReentrancyGuard {
                 );
             }
         }
+        else {
+            _saveCollateral(collateral[colToken], col);
+        }
     }
 
     function getMinerColAddress(address owner, uint256 minerIndex) external view returns (address) {
