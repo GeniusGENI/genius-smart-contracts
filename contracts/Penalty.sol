@@ -463,7 +463,7 @@ contract PenaltyCounter is ReentrancyGuard {
                 eemPrincipalFee = 0;
             }
         } else {
-            //MinerCache served all of their promise days
+            // Miner served all of their promise days
             uint256 firstLateDay = miner.startDay + miner.promiseDays + 7;
             uint256 lateDayCount = currentGeniusDay > firstLateDay ? currentGeniusDay - firstLateDay : 0;
             if (lateDayCount > 0) {
