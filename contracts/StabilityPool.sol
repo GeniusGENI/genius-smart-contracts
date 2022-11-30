@@ -597,6 +597,8 @@ contract StabilityPool is ReentrancyGuard {
             IERC20(lCollateralToken).safeTransferFrom(msg.sender, address(this),
                 lCollateralAmount);
         }
+
+        // TODO: remember to use the variables from Cache instead of storage.
         emit DebtIssued(lCollateralToken, lCollateralAmount,
             msg.sender, rate, col.latestIssueBidRate, _settlementRate(lCollateralToken));
     }
@@ -800,6 +802,7 @@ contract StabilityPool is ReentrancyGuard {
                 }
             }
         }
+
         address colToken2 = colToken;
         emit DebtSettled(colToken2, colTransferAmount, beneficiary,
             minerSettlementAmount, _settlementRate(colToken2));
@@ -895,6 +898,7 @@ contract StabilityPool is ReentrancyGuard {
         address colToken2 = colToken;
         uint256 minerSettlementAmount2 = minerSettlementAmount;
         address beneficiary2 = beneficiary;
+
         if(!benevolent) {
             if (colToken == address(0)) {
                 (bool success, ) = payable(beneficiary2).call{value: colTransferAmount}("");
