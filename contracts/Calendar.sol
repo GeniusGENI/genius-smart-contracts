@@ -90,10 +90,10 @@ contract Calendar is ReentrancyGuard {
         uint256 advShares;
     }
     struct GeniusDaySummaryStore {
-        uint128 newInflation;
-        uint128 redistribution;
-        uint128 basicShares;
-        uint128 advShares;
+        uint64 newInflation;
+        uint80 redistribution;
+        uint96 basicShares;
+        uint96 advShares;
     }
 
     struct Genius10DaySummaryStoreCache {
@@ -104,10 +104,10 @@ contract Calendar is ReentrancyGuard {
     }
 
     struct Genius10DaySummaryStore {
-        uint128 newInflation;
-        uint128 redistribution;
-        uint128 basicPayoutPerShare;
-        uint128 advPayoutPerShare;
+        uint72 newInflation;
+        uint80 redistribution;
+        uint104 basicPayoutPerShare;
+        uint104 advPayoutPerShare;
     }
 
     struct Genius100DaySummaryStoreCache {
@@ -118,10 +118,10 @@ contract Calendar is ReentrancyGuard {
     }
 
     struct Genius100DaySummaryStore {
-        uint128 newInflation;
-        uint128 redistribution;
-        uint128 basicPayoutPerShare;
-        uint128 advPayoutPerShare;
+        uint72 newInflation;
+        uint88 redistribution;
+        uint104 basicPayoutPerShare;
+        uint104 advPayoutPerShare;
     }
 
     struct Genius1000DaySummaryStoreCache {
@@ -130,8 +130,8 @@ contract Calendar is ReentrancyGuard {
     }
 
     struct Genius1000DaySummaryStore {
-        uint128 basicPayoutPerShare;
-        uint128 advPayoutPerShare;
+        uint104 basicPayoutPerShare;
+        uint104 advPayoutPerShare;
     }
 
     event NewShareRate(uint256 currentGeniusDay, uint256 shareRate);
@@ -256,10 +256,10 @@ contract Calendar is ReentrancyGuard {
         GeniusDaySummaryStore storage summary, 
         GeniusDaySummaryStoreCache memory summaryCache
     ) internal {
-        summary.newInflation = uint128(summaryCache.newInflation);
-        summary.redistribution = uint128(summaryCache.redistribution);
-        summary.advShares = uint128(summaryCache.advShares);
-        summary.basicShares = uint128(summaryCache.basicShares);
+        summary.newInflation = uint64(summaryCache.newInflation);
+        summary.redistribution = uint80(summaryCache.redistribution);
+        summary.advShares = uint96(summaryCache.advShares);
+        summary.basicShares = uint96(summaryCache.basicShares);
     }
 
     /**
@@ -286,10 +286,10 @@ contract Calendar is ReentrancyGuard {
         Genius10DaySummaryStore storage summary, 
         Genius10DaySummaryStoreCache memory summaryCache
     ) internal {
-        summary.newInflation = uint128(summaryCache.newInflation);
-        summary.redistribution = uint128(summaryCache.redistribution);
-        summary.advPayoutPerShare = uint128(summaryCache.advPayoutPerShare);
-        summary.basicPayoutPerShare = uint128(summaryCache.basicPayoutPerShare);
+        summary.newInflation = uint72(summaryCache.newInflation);
+        summary.redistribution = uint80(summaryCache.redistribution);
+        summary.advPayoutPerShare = uint104(summaryCache.advPayoutPerShare);
+        summary.basicPayoutPerShare = uint104(summaryCache.basicPayoutPerShare);
     }
 
     /**
@@ -316,10 +316,10 @@ contract Calendar is ReentrancyGuard {
         Genius100DaySummaryStore storage summary, 
         Genius100DaySummaryStoreCache memory summaryCache
     ) internal {
-        summary.newInflation = uint128(summaryCache.newInflation);
-        summary.redistribution = uint128(summaryCache.redistribution);
-        summary.advPayoutPerShare = uint128(summaryCache.advPayoutPerShare);
-        summary.basicPayoutPerShare = uint128(summaryCache.basicPayoutPerShare);
+        summary.newInflation = uint72(summaryCache.newInflation);
+        summary.redistribution = uint88(summaryCache.redistribution);
+        summary.advPayoutPerShare = uint104(summaryCache.advPayoutPerShare);
+        summary.basicPayoutPerShare = uint104(summaryCache.basicPayoutPerShare);
     }
 
     /**
@@ -344,8 +344,8 @@ contract Calendar is ReentrancyGuard {
         Genius1000DaySummaryStore storage summary, 
         Genius1000DaySummaryStoreCache memory summaryCache
     ) internal {
-        summary.advPayoutPerShare = uint128(summaryCache.advPayoutPerShare);
-        summary.basicPayoutPerShare = uint128(summaryCache.basicPayoutPerShare);
+        summary.advPayoutPerShare = uint104(summaryCache.advPayoutPerShare);
+        summary.basicPayoutPerShare = uint104(summaryCache.basicPayoutPerShare);
     }
 
     /**
