@@ -140,25 +140,29 @@ contract Miners is ReentrancyGuard {
     uint256 deadline = 0x7fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff;
 
     struct Miner {
-        // slot: 256
-        uint64 principal; // in genitos (10^9)
-        uint32 startDay;
-        uint32 lemClaimDay;
-        uint128 penaltyDelta;
-        // slot: 256
+        // slot 1: 256
+        bool policy;
+        bool auctioned;
+        bool exodus;
+        uint16 startDay;
         uint16 promiseDays;
+        uint16 lemClaimDay;
         uint88 rewardShares;
-        uint88 debtIssueRate;
-        // timestamp when miner been ended
-        uint32 ended;
-        // for Policy below, true == advanced, false (default) == basic
+        uint96 penaltyDelta;
+
+        // slot 2: 208
+        bool nonTransferable;
+        uint40 ended;
+        uint64 principal; // in genitos (10^9)
+        uint96 debtIssueRate;
+    }
+
+    struct MinerCache {
+        //for Policy below, true == advanced, false (default) == basic
         bool policy;
         bool auctioned;
         bool exodus;
         bool nonTransferable;
-    }
-
-    struct MinerCache {
         uint256 principal; // in genitos (10^9)
         uint256 promiseDays;
         uint256 rewardShares;
@@ -166,23 +170,19 @@ contract Miners is ReentrancyGuard {
         uint256 lemClaimDay;
         uint256 penaltyDelta;
         uint256 debtIssueRate;
-        uint256 ended;
-        //for Policy below, true == advanced, false (default) == basic
-        bool policy;
-        bool auctioned;
-        bool exodus;
-        bool nonTransferable;
         //timestamp when miner been ended
+        uint256 ended;
     }
 
     struct MintSummary {
-        uint32 periodStart;
-        uint32 periodEnd;
+        uint8 periodStart;
+        uint8 periodEnd;
         uint16 bonusMultiplier;
         uint72 bonusLostForever;
         uint88 maxBurnableLegacy;
         uint88 actualBurned;
     }
+
     struct MintSummaryCache {
         uint256 periodStart;
         uint256 periodEnd;
@@ -402,8 +402,8 @@ contract Miners is ReentrancyGuard {
             policy: _miningPolicy,
             principal: uint64(_geniPrincipal),
             promiseDays: uint16(start == 1 ? _promiseDays +1 : _promiseDays),
-            startDay: uint32(start == 1 ? 0 : start),
-            penaltyDelta: uint128(penaltyContract.counter()),
+            startDay: uint16(start == 1 ? 0 : start),
+            penaltyDelta: uint96(penaltyContract.counter()),
             rewardShares: uint88(rewardShares),
             debtIssueRate: 0,
             auctioned: false,
@@ -464,8 +464,8 @@ contract Miners is ReentrancyGuard {
             policy: true,
             principal: uint64(geniusTotal),
             promiseDays: uint16(start == 1 ? _promiseDays + 1 : _promiseDays),
-            startDay: uint32(start == 1 ? 0 : start),
-            penaltyDelta: uint128(penaltyContract.counter()),
+            startDay: uint16(start == 1 ? 0 : start),
+            penaltyDelta: uint96(penaltyContract.counter()),
             rewardShares: uint88(rewardShares),
             debtIssueRate: 0,
             auctioned: false,
@@ -526,10 +526,10 @@ contract Miners is ReentrancyGuard {
             policy: true,
             principal: uint64(principal),
             promiseDays: uint16(start == 1 ? promiseDays + 1 : promiseDays),
-            startDay: uint32(start == 1 ? 0 : start),
-            penaltyDelta: uint128(penaltyContract.counter()),
+            startDay: uint16(start == 1 ? 0 : start),
+            penaltyDelta: uint96(penaltyContract.counter()),
             rewardShares: uint88(rewardShares),
-            debtIssueRate: uint88(issueRate),
+            debtIssueRate: uint96(issueRate),
             auctioned: false,
             exodus: false,
             ended: 0,
@@ -605,8 +605,8 @@ contract Miners is ReentrancyGuard {
             policy: true,
             principal: uint64(_geniPrincipal),
             promiseDays: uint16(start == 1 ? _promiseDays + 1 : _promiseDays),
-            startDay: uint32(start == 1 ? 0 : start),
-            penaltyDelta: uint128(penaltyContract.counter()),
+            startDay: uint16(start == 1 ? 0 : start),
+            penaltyDelta: uint96(penaltyContract.counter()),
             rewardShares: uint88(rewardShares),
             debtIssueRate: 0,
             auctioned: false,
@@ -691,8 +691,8 @@ contract Miners is ReentrancyGuard {
          *       and update values
          */
         mintSummary = MintSummary({
-            periodStart: uint32(summary.periodEnd + 1),
-            periodEnd: uint32(summary.periodEnd + 4),
+            periodStart: uint8(summary.periodEnd + 1),
+            periodEnd: uint8(summary.periodEnd + 4),
             maxBurnableLegacy: uint88(summary.maxBurnableLegacy - summary.actualBurned),
             bonusMultiplier: uint16(nextMultiplier),
             actualBurned: uint88(legacyGenius),
@@ -809,7 +809,7 @@ contract Miners is ReentrancyGuard {
      */
     function setMinerStoreLemClaimDay(address owner, uint256 minerIndex, uint256 lemClaimDay) external {
         if (msg.sender != geniAddress) revert ErrorUnauthorized();
-        _minerStore[owner][minerIndex].lemClaimDay = uint32(lemClaimDay);
+        _minerStore[owner][minerIndex].lemClaimDay = uint16(lemClaimDay);
     }
 
     /**
@@ -820,17 +820,17 @@ contract Miners is ReentrancyGuard {
         
         _minerStore[newOwner].push(
             Miner({
-                    lemClaimDay: uint32(miner.lemClaimDay),
+                    lemClaimDay: uint16(miner.lemClaimDay),
                     principal: uint64(miner.principal),
                     promiseDays: uint16(miner.promiseDays),
-                    startDay: uint32(miner.startDay),
-                    penaltyDelta: uint128(miner.penaltyDelta),
+                    startDay: uint16(miner.startDay),
+                    penaltyDelta: uint96(miner.penaltyDelta),
                     rewardShares: uint88(miner.rewardShares),
-                    debtIssueRate: uint88(miner.debtIssueRate),
+                    debtIssueRate: uint96(miner.debtIssueRate),
                     policy: miner.policy,
                     auctioned: miner.auctioned,
                     exodus: miner.exodus,
-                    ended: uint32(miner.ended),
+                    ended: uint40(miner.ended),
                     nonTransferable: miner.nonTransferable
                 })
             );
