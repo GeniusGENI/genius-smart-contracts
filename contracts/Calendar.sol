@@ -68,6 +68,7 @@ contract Calendar is ReentrancyGuard {
     uint256 internal constant PHI_NPOW_3 = 236067977499789696409173668;
     uint256 internal constant SHARE_RATE_INT_SIZE = 80;
     uint256 internal constant MAX_SHARE_RATE = 2 ** SHARE_RATE_INT_SIZE - 1;
+    uint256 internal constant MAX_DAILY_INFLATION = 2 ** 64 - 1;
 
     // Addresses
     address public geniusAddress;
@@ -241,6 +242,8 @@ contract Calendar is ReentrancyGuard {
             uint256 reserveSupply = genius.reserveSupply();
             for (uint256 i = 0; i < iterCount; i++) {
                 newInflation = reserveSupply * GENIUS_RATIO / PHI_PRECISION;
+                if (newInflation > MAX_DAILY_INFLATION) newInflation = MAX_DAILY_INFLATION;
+
                 reserveSupply += newInflation;
                 localBurnedSupply += newInflation;
 
