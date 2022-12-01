@@ -1034,8 +1034,7 @@ contract Miners is ReentrancyGuard {
 
     /** This function checks all miner config requirements, enforces calendar rules, and basic miner blackout days */
     function checkMinerForEnd(
-        // TODO: this needs to be miner cache, right?
-        Miner memory miner,
+        MinerCache memory miner,
         address owner,
         uint256 minerIndex,
         uint256 currentDay,
