@@ -6,6 +6,7 @@ import "@openzeppelin/contracts/security/ReentrancyGuard.sol";
 import "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import "@openzeppelin/contracts/token/ERC20/extensions/draft-IERC20Permit.sol";
 
+error ErrorNullAddress();
 error ErrorUnauthorized();
 error ErrorNotServed();
 error ErrorAlreadyAuctioned();
@@ -196,14 +197,24 @@ contract Miners is ReentrancyGuard {
             bonusLostForever: 0
         });
 
-    constructor(address _geniAddress, address _penaltyAddress, address _calendarAddress,
-        address _stabilityPoolAddress, address _auctionAddress, address _legacyGeni) {
-        if (_geniAddress == address(0)) revert ErrorUnauthorized();
-        if (_penaltyAddress == address(0) || _calendarAddress == address(0)
-            || _stabilityPoolAddress == address(0) && _legacyGeni == address(0)) {
-            revert ErrorUnauthorized();
+    constructor(
+        address _geniAddress,
+        address _penaltyAddress,
+        address _calendarAddress,
+        address _stabilityPoolAddress,
+        address _auctionAddress,
+        address _legacyGeni
+    ) {
+        if (
+            _geniAddress == address(0) ||
+            _penaltyAddress == address(0) ||
+            _calendarAddress == address(0) ||
+            _stabilityPoolAddress == address(0) ||
+            _legacyGeni == address(0)
+        ) {
+            revert ErrorNullAddress();
         }
-        
+
         geniAddress = _geniAddress;
         penaltyAddress = _penaltyAddress;
         calendarAddress = _calendarAddress;
