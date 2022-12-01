@@ -62,7 +62,7 @@ interface IGnft {
 
 contract GeniusAuctionHouse is ReentrancyGuard{
     error ErrorUnauthorized();
-    error ErrorTooManyMiners();
+    error ErrorCannotAuctionMinerIndex();
     error ErrorAlreadyAuctioned();
     error ErrorAlreadyEnded();
     error ErrorAlreadyExodused();
@@ -226,7 +226,7 @@ contract GeniusAuctionHouse is ReentrancyGuard{
      */
     function startGeniusAuction(uint256 minerIndex) external nonReentrant {
         if (minerIndex > 255) {
-            revert ErrorTooManyMiners();
+            revert ErrorCannotAuctionMinerIndex();
         }
 
         // load miner info from genius
