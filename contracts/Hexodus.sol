@@ -19,6 +19,8 @@ interface IMiners {
 }
 
 contract Hexodus is ReentrancyGuard {
+
+    error ErrorNullAddress();
     error ErrorHexodusRequestNotFound();
     error ErrorUnauthorized();
     error ErrorHexodusExpired();
@@ -83,6 +85,14 @@ contract Hexodus is ReentrancyGuard {
     constructor(address _geniusAddress, address _minersAddress,
         address _calendarAddress)
     {
+        if (
+            _geniusAddress == address(0) ||
+            _minersAddress == address(0) ||
+            _calendarAddress == address(0)
+        ) {
+            revert ErrorNullAddress();
+        }
+
         geniusContract = IGenius(_geniusAddress);
         minersAddress = _minersAddress;
         minersContract = IMiners(_minersAddress);

@@ -11,9 +11,11 @@ import "./Utilities.sol";
 
 contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
 
+    error ErrorNullAddress();
     error ErrorUnauthorized();
     error ErrorCannotReleaseShares();
     error ErrorCannotReleaseAuctionedShares();
+
     struct ShutdownDataCache {
         uint256 principalToRedistribute;
         uint256 rewardsToRedistribute;
@@ -25,6 +27,9 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
         address _oaGrantor,
         address _oaBeneficiary
     ) ERC20("Genius", "GENI") ERC20Permit("Genius") {
+        if (_oaGrantor == address(0) || _oaBeneficiary == address(0)) {
+            revert ErrorNullAddress();
+        }
         oaGrantor = _oaGrantor;
         oaBeneficiary = _oaBeneficiary;
         _mint(address(this), 240000000000000000000);
@@ -41,6 +46,7 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
      * @dev only callable by oaGrantor, set oaBeneficiary address
      */
     function changeOaBeneficiary(address _oaBeneficiary) external {
+        if (_oaBeneficiary == address(0)) revert ErrorNullAddress();
         if (msg.sender != oaGrantor) revert ErrorUnauthorized();
         oaBeneficiary = _oaBeneficiary;
         stabilityPoolContract.setOaBeneficiary(_oaBeneficiary);
@@ -49,10 +55,11 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
     /**
      * @dev only callable by oaGrantor, change oaGrantor
      */
-    function changeOaGrantor(address oaBeneficiaryPrivileged) external {
+    function changeOaGrantor(address _newOaGrantor) external {
+        if (_newOaGrantor == address(0)) revert ErrorNullAddress();
         if (msg.sender != oaGrantor) revert ErrorUnauthorized();
-        oaGrantor = oaBeneficiaryPrivileged;
-        stabilityPoolContract.setOaGrantor(oaBeneficiaryPrivileged);
+        oaGrantor = _newOaGrantor;
+        stabilityPoolContract.setOaGrantor(_newOaGrantor);
     }
 
     /**
@@ -64,6 +71,7 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
 // functions.  The actual gate that will prevent the Auction Contract being
 // set again is the requirement that auctionAddress is not yet set.
 //        require(msg.sender == oaGrantor && auctionAddress == address(0), "u");
+        if (_auction == address(0)) revert ErrorNullAddress();
         if (auctionAddress != address(0)) revert ErrorUnauthorized();
         auctionAddress = _auction;
         auctionHouse = IGeniusAuction(_auction);
@@ -77,6 +85,7 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
 // NOTE: this prevents Stability Pool from being set again AFTER deployment
 // by ensuring that the contract address has not already been set.
 //        require(msg.sender == oaGrantor && stabilityPoolAddress == address(0), "u");
+        if (_stabilityPool == address(0)) revert ErrorNullAddress();
         if (stabilityPoolAddress != address(0)) revert ErrorUnauthorized();
         stabilityPoolAddress = _stabilityPool;
         stabilityPoolContract = IStabilityPool(_stabilityPool);
@@ -91,6 +100,7 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
     function setCalendarContract(address _calendar) external {
 // NOTE: this prevents Calendar from being set again AFTER deployment by
 // ensuring that the contract address has not already been set.
+        if (_calendar == address(0)) revert ErrorNullAddress();
         if (calendarAddress != address(0)) revert ErrorUnauthorized();
         calendarAddress = _calendar;
         calendar = IGeniusCalendar(_calendar);
@@ -104,6 +114,7 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
 // NOTE: this prevents Penalty from being set again AFTER deployment by
 // ensuring that the contract address has not already been set.  The deploy
 // scripts manage and ensure that this is set at launch.
+        if (_pcAddress == address(0)) revert ErrorNullAddress();
         if (penaltyAddress != address(0)) revert ErrorUnauthorized();
 //        require(
 //            msg.sender == oaGrantor &&
@@ -133,6 +144,7 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
 // ensuring that the contract address has not already been set.  The deploy
 // scripts manage and ensure that this is set at launch.
 //        require(msg.sender == oaGrantor && minersAddress == address(0), "u");
+        if (_minersAddress == address(0)) revert ErrorNullAddress();
         if (minersAddress != address(0)) revert ErrorUnauthorized();
         minersAddress = _minersAddress;
         minersContract = IMiners(_minersAddress);
@@ -143,6 +155,7 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
     }
 
     function setHexodusContract(address _hexodus) external {
+        if (_hexodus == address(0)) revert ErrorNullAddress();
         if (msg.sender != oaGrantor || hexodusAddress != address(0)) {
             revert ErrorUnauthorized();
         }
@@ -160,6 +173,7 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
 // NOTE: GNFT will be launched after the core Genius contracts, and therefore,
 // it is necessary to also gate the setting of GNFT's address by limiting this
 // action to the OA Grantor.
+        if (_gnftAddress == address(0)) revert ErrorNullAddress();
         if (msg.sender != oaGrantor || gnftAddress != address(0)) {
             revert ErrorUnauthorized();
         }
