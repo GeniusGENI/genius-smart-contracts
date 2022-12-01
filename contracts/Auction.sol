@@ -222,6 +222,7 @@ contract GeniusAuctionHouse is ReentrancyGuard{
      * @param   _gnftAddress  address of genius NFT controller
      */
     function setGnftContract(address _gnftAddress) external {
+        if (_gnftAddress == address(0)) revert ErrorNullAddress();
         if (msg.sender != geniusAddress) revert ErrorUnauthorized();
         _gnftContract = IGnft(_gnftAddress);
     }
