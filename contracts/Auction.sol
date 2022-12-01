@@ -125,6 +125,7 @@ contract GeniusAuctionHouse is ReentrancyGuard{
         bool active;
         uint40 end;
     }
+
     struct AuctionCache {
         bool active;
         address owner;
@@ -268,7 +269,7 @@ contract GeniusAuctionHouse is ReentrancyGuard{
             highestBid: 0,
             highestBidder: address(0),
             end: 0,
-            minerIndex: uint8(minerIndex),
+            minerIndex: uint16(minerIndex),
             totalBids: 0
         });
 
@@ -355,10 +356,6 @@ contract GeniusAuctionHouse is ReentrancyGuard{
         /** @notice first bid */
         } else {
             if (auction.owner == msg.sender) revert ErrorOwnerCannotBidFirst();
-            IMiner.MinerCache memory miner = _minersContract.minerStore(
-                owner,
-                auction.minerIndex
-            );
             auction.highestBid = auction.firstBid;
             auction.highestBidder = msg.sender;
             auction.totalBids += 1;
