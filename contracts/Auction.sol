@@ -115,9 +115,14 @@ contract GeniusAuctionHouse is ReentrancyGuard{
     bool public _underAuction;
     bool public _transferAuctionStatus;
 
+    // For UI compatibility, this will remain as 2 separate mappings.  To get an
+    // auction by EOA account, use _auctionUserStore, where you will receive an
+    // array of Auction Pool Indexes.  Then use the _auctionPool to look up an
+    // auction by its Auction Pool Index.
     mapping(address => uint256[]) _auctionUserStore;
-
-    AuctionStore[] public _auctionPool;
+//    AuctionStore[] public _auctionPool;
+    mapping(uint256 => AuctionStore[]) _auctionPool;
+    uint256 auctionPoolSize;
 
     struct AuctionStore {
         uint32 totalBids;
