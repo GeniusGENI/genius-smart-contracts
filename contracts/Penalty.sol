@@ -34,8 +34,11 @@ interface IGenius {
 }
 
 contract PenaltyCounter is ReentrancyGuard {
+
     // Errors
+    error ErrorNullAddress();
     error ErrorUnauthorized();
+
     struct PenaltyData {
         uint256 eemRewardFee;
         uint256 eemPrincipalFee;
@@ -108,9 +111,19 @@ contract PenaltyCounter is ReentrancyGuard {
      * @param _calendarAddress calendar contract address
      * @param _auctionAddress auction contract address
      */
-    constructor(address _geniusAddress, 
-        address _calendarAddress, 
-        address _auctionAddress) {
+    constructor(
+        address _geniusAddress,
+        address _calendarAddress,
+        address _auctionAddress
+    ) {
+        if (
+            _geniusAddress == address(0) ||
+            _calendarAddress == address(0) ||
+            _auctionAddress == address(0)
+        ) {
+            revert ErrorNullAddress();
+        }
+
         geniusAddress = _geniusAddress;
         calendarAddress = _calendarAddress;
         auctionAddress = _auctionAddress;
@@ -120,6 +133,7 @@ contract PenaltyCounter is ReentrancyGuard {
         if (msg.sender != geniusAddress) revert ErrorUnauthorized();
         minersAddress =_minersAddress;
     }
+
     /**
      * @dev only callable by calendar, see Calendar::_summarizeGeniusDay()
      */
