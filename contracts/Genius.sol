@@ -529,9 +529,15 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
         }
     }
 
-    function _manageCollateralPayouts(Miner memory _miner, address _owner, uint256 _minerIndex, uint256 _rewards,
-        uint256 _principalPenalties, uint256 _rewardPenalties, bool _benevolence) internal
-        returns (uint256 netPrincipalPayout, uint256 netRewardsPayout) {
+    function _manageCollateralPayouts(
+        Miner memory _miner,
+        address _owner,
+        uint256 _minerIndex,
+        uint256 _rewards,
+        uint256 _principalPenalties,
+        uint256 _rewardPenalties,
+        bool _benevolence
+    ) internal returns (uint256 netPrincipalPayout, uint256 netRewardsPayout) {
         address owner = _owner;
         uint256 rewardPenalties = _min(_rewards, _principalPenalties + _rewardPenalties);
         uint256 currentGeniusDay = _currentGeniusDay();

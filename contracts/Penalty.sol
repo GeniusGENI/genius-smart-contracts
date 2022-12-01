@@ -123,7 +123,7 @@ contract PenaltyCounter is ReentrancyGuard {
     /**
      * @dev only callable by calendar, see Calendar::_summarizeGeniusDay()
      */
-    function decreaseCounter() public {
+    function decreaseCounter() external {
         if (msg.sender != calendarAddress) revert ErrorUnauthorized();
         counter = (counter * PHI_NPOW_1) / PHI_PRECISION;
         emit PenaltyCounterDecrease(counter);
@@ -146,7 +146,7 @@ contract PenaltyCounter is ReentrancyGuard {
     /**
      * @dev only callable by auction, see _increasePenaltyCounter()
      */
-    function increasePenaltyCounter(uint256 _genitoPrincipal) public {
+    function increasePenaltyCounter(uint256 _genitoPrincipal) external {
         if (msg.sender != auctionAddress) revert ErrorUnauthorized();
         _increasePenaltyCounter(_genitoPrincipal);
     }
@@ -379,7 +379,7 @@ contract PenaltyCounter is ReentrancyGuard {
     /**
      * @dev PUBLIC VIEW, return current population count for a order of magnitude
      */
-    function getMinerPopulation(uint256 _order) public view returns (uint256) {
+    function getMinerPopulation(uint256 _order) external view returns (uint256) {
         return minerPopulation[_order];
     }
 
@@ -412,7 +412,7 @@ contract PenaltyCounter is ReentrancyGuard {
     /**
      * @dev only callable by miners, increase miner population store
      */
-    function incMinerPopulation(uint256 _genitos) public {
+    function incMinerPopulation(uint256 _genitos) external {
         if (msg.sender != minersAddress) revert ErrorUnauthorized();
         minerPopulation[_getMinerOrder(_genitos)]++;
     }
@@ -420,7 +420,7 @@ contract PenaltyCounter is ReentrancyGuard {
     /**
      * @dev only callable by genius, decrease miner population store
      */
-    function decMinerPopulation(uint256 _genitos) public {
+    function decMinerPopulation(uint256 _genitos) external {
         if (msg.sender != geniusAddress && msg.sender != minersAddress) {
             revert ErrorUnauthorized();
         }
@@ -431,10 +431,12 @@ contract PenaltyCounter is ReentrancyGuard {
     /**
      * @dev only callable by genius, returns penalties calculated during Genius::endMiner()
      */
-    function endMinerPenalties(IMiner.Miner calldata miner, uint256 servedDays,
-        uint256 currentGeniusDay, uint256 rewards) public nonReentrant
-        returns (PenaltyData memory ptData)
-    {
+    function endMinerPenalties(
+        IMiner.Miner calldata miner,
+        uint256 servedDays,
+        uint256 currentGeniusDay,
+        uint256 rewards
+    ) external nonReentrant returns (PenaltyData memory ptData) {
         uint256 eemRewardFee;
         uint256 eemPrincipalFee;
         uint256 eemPenalty;
@@ -491,9 +493,11 @@ contract PenaltyCounter is ReentrancyGuard {
      * @dev INTERNAL VIEW, helper function for endMinerPenalties().  This only
      *      determines the EEM penalties for advanced miners :)
      */
-    function _eemPenalty(IMiner.Miner memory miner, uint256 rewards, uint256 servedDays) internal 
-        view returns(uint256 eemPenalty) {
-
+    function _eemPenalty(
+        IMiner.Miner memory miner,
+        uint256 rewards,
+        uint256 servedDays
+    ) internal view returns(uint256 eemPenalty) {
         //EEM Penalty = MIN(Principal + Rewards, Penalty Multiplier * Promise Days / φ / Served Days * Rewards)
         return _min(
             miner.principal + rewards,
@@ -506,8 +510,10 @@ contract PenaltyCounter is ReentrancyGuard {
     /**
      * @dev INTERNAL VIEW, helper function for endMinerPenalties()
      */
-    function _lemDailyFee(IMiner.Miner memory miner, uint256 rewards) internal
-        view returns(uint256 lemDailyFee) {
+    function _lemDailyFee(
+        IMiner.Miner memory miner,
+        uint256 rewards
+    ) internal view returns(uint256 lemDailyFee) {
         return _min(
             miner.principal + rewards,
             _ceiling(
@@ -520,7 +526,7 @@ contract PenaltyCounter is ReentrancyGuard {
     /**
      * @dev INTERNAL VIEW, helper function for endMinerPenalties()
      */
-    function calcLemClaimed(IMiner.Miner memory miner) public
+    function calcLemClaimed(IMiner.Miner memory miner) external
         view returns(uint256 lemClaimed) {
         return _lemClaimed(miner);
     }

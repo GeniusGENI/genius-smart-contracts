@@ -835,7 +835,7 @@ contract Calendar is ReentrancyGuard {
     /**
      * @dev only callable by miners, increase adv shares next store
      */
-    function incAdvSharesNext(uint256 _amount) public {
+    function incAdvSharesNext(uint256 _amount) external {
         if (msg.sender != minersAddress) {
             revert ErrorUnauthorized();
         }
@@ -845,7 +845,7 @@ contract Calendar is ReentrancyGuard {
     /**
      * @dev only callable by miners, increase basic shares next store
      */
-    function incBasicSharesNext(uint256 _amount) public {
+    function incBasicSharesNext(uint256 _amount) external {
         if (msg.sender != minersAddress) revert ErrorUnauthorized();
         basicSharesNext += _amount;
     }
@@ -875,7 +875,7 @@ contract Calendar is ReentrancyGuard {
     /**
      * @dev PUBLIC VIEW, see _minertotalPps()
      */
-    function minerTotalPps(uint256 startDay, uint256 lastServedDay, bool minerPolicy) public view returns(uint256) {
+    function minerTotalPps(uint256 startDay, uint256 lastServedDay, bool minerPolicy) external view returns(uint256) {
         return _minerTotalPps(startDay, lastServedDay, minerPolicy);
     }
 
