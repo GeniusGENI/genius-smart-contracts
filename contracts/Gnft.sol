@@ -122,6 +122,7 @@ contract Gnft is IERC1155Receiver, ReentrancyGuard {
      * @param _newEditionAddress address of a new edition
      */
     function newEdition(address _newEditionAddress) external {
+        if (_newEditionAddress == address(0)) revert ErrorNullAddress();
         if (msg.sender != _geniContract.oaGrantor()) {
             revert ErrorNotGrantor();
         }
@@ -295,6 +296,7 @@ contract Gnft is IERC1155Receiver, ReentrancyGuard {
      * @param tokenAddress ERC20 token address: ETH if it's address(0)
      */
     function claimToken(address tokenAddress) external {
+        // TODO convert to revert
         require(
             msg.sender == _geniContract.oaBeneficiary() ||
             msg.sender == _geniContract.oaGrantor()
@@ -303,6 +305,7 @@ contract Gnft is IERC1155Receiver, ReentrancyGuard {
         if (tokenAddress == address(0)) {
             uint256 amount = address(this).balance;
             (bool success, ) = payable(_geniContract.oaBeneficiary()).call{value: amount}("");
+            // TODO convert to revert
             require(success, "F");
         } else {
             IERC20 tokenContract = IERC20(tokenAddress);

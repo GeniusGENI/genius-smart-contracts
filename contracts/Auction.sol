@@ -61,6 +61,7 @@ interface IGnft {
 }
 
 contract GeniusAuctionHouse is ReentrancyGuard{
+    error ErrorNullAddress();
     error ErrorUnauthorized();
     error ErrorCannotAuctionMinerIndex();
     error ErrorAlreadyAuctioned();
@@ -167,6 +168,7 @@ contract GeniusAuctionHouse is ReentrancyGuard{
      * @param geniusContract address of genius contract
      */
     constructor(address geniusContract) {
+        if (geniusContract == address(0)) revert ErrorNullAddress();
         geniusAddress = geniusContract;
         _geniusContract = IGenius(geniusContract);
     }
@@ -175,6 +177,7 @@ contract GeniusAuctionHouse is ReentrancyGuard{
      * @dev only callable by genius, sets calendar contract address (only callable once)
      */
     function setCalendarContract(address _calendar) external {
+        if (_calendar == address(0)) revert ErrorNullAddress();
         if (msg.sender != geniusAddress) revert ErrorUnauthorized();
         calendarAddress = _calendar;
         _calendarContract = ICalendar(_calendar);
@@ -184,6 +187,7 @@ contract GeniusAuctionHouse is ReentrancyGuard{
      * @dev only callable by genius, sets penalty address (only callable once)
      */
     function setPenaltyAddress(address _penalty) external {
+        if (_penalty == address(0)) revert ErrorNullAddress();
         if (msg.sender != geniusAddress) revert ErrorUnauthorized();
         penaltyAddress = _penalty;
         _penaltyContract = IPenalty(_penalty);
@@ -193,6 +197,7 @@ contract GeniusAuctionHouse is ReentrancyGuard{
      * @dev only callable by genius, sets miners address (only callable once)
      */
     function setMinersContract(address _minersAddress) external {
+        if (_minersAddress == address(0)) revert ErrorNullAddress();
         if (msg.sender != geniusAddress) revert ErrorUnauthorized();
         minersAddress = _minersAddress;
         _minersContract = IMiners(_minersAddress);
@@ -203,6 +208,7 @@ contract GeniusAuctionHouse is ReentrancyGuard{
      *      address (only callable once).
      */
     function setStabilityContract(address _stabilityAddress) external {
+        if (_stabilityAddress == address(0)) revert ErrorNullAddress();
         if (stabilityAddress != address(0)) {
             revert ErrorUnauthorized();
         }
@@ -216,6 +222,7 @@ contract GeniusAuctionHouse is ReentrancyGuard{
      * @param   _gnftAddress  address of genius NFT controller
      */
     function setGnftContract(address _gnftAddress) external {
+        if (_gnftAddress == address(0)) revert ErrorNullAddress();
         if (msg.sender != geniusAddress) revert ErrorUnauthorized();
         _gnftContract = IGnft(_gnftAddress);
     }

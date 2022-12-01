@@ -19,6 +19,9 @@ interface IMiners {
 }
 
 contract Hexodus is ReentrancyGuard {
+
+    error ErrorNullAddress();
+
     uint256 internal constant REGISTRATION_BASE_FEE = 5555444400000;
     int256 internal constant STATUS_MINTED = 2;
     int256 internal constant STATUS_GRANTED = 1;
@@ -63,7 +66,16 @@ contract Hexodus is ReentrancyGuard {
      * @param _calendarAddress calendar contract address
      */
     constructor(address _geniusAddress, address _minersAddress,
-        address _calendarAddress) {
+        address _calendarAddress)
+    {
+        if (
+            _geniusAddress == address(0) ||
+            _minersAddress == address(0) ||
+            _calendarAddress == address(0)
+        ) {
+            revert ErrorNullAddress();
+        }
+
         geniusContract = IGenius(_geniusAddress);
         minersAddress = _minersAddress;
         minersContract = IMiners(_minersAddress);
