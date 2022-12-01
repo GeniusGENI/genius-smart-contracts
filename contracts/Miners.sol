@@ -810,14 +810,6 @@ contract Miners is ReentrancyGuard {
     }
 
     /**
-     * @notice only callable by genius contract, set exodus status of a miner
-     */
-    function setMinerStoreExodus(address owner, uint256 minerIndex, bool exodus) external {
-        if (msg.sender != geniAddress) revert ErrorUnauthorized();
-        _minerStore[owner][minerIndex].exodus = exodus;
-    }
-
-    /**
      * @notice only callable by genius contract, set lemClaimDay value of a miner
      */
     function setMinerStoreLemClaimDay(address owner, uint256 minerIndex, uint256 lemClaimDay) external {
@@ -1050,6 +1042,8 @@ contract Miners is ReentrancyGuard {
             revert ErrorUnauthorized();
         }
         if (servedDays == 0) {
+            // it's also possible that this was an invalid miner index with
+            // startDay = 0 and promiseDays = 0.
             revert ErrorNotServed();
         }
         if (miner.auctioned) {

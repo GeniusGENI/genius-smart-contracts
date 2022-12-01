@@ -599,8 +599,11 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
     ) external nonReentrant {
         MinerCache memory miner = minersContract.minerStore(msg.sender, minerIndex);
         uint256 currentGeniusDay = _currentGeniusDay();
+
         // Promise End Day = miner.startDay + miner.promiseDays
         // Served Days = MIN(Current Genius Day, Promise End Day) - miner.startDay
+        // NOTE: if the miner index is invalid, then the "servedDays" value will
+        // result in 0.
         uint256 servedDays = (
             currentGeniusDay < (miner.startDay + miner.promiseDays)
                 ? currentGeniusDay
@@ -806,7 +809,8 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
         if (
             miner.ended > 0 ||
             miner.lemClaimDay > 0 ||
-            cgd < promiseEndDay
+            cgd < promiseEndDay ||
+            miner.promiseDays == 0
         ) {
             revert ErrorCannotReleaseShares();
         }
@@ -929,10 +933,12 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
 //            !miner.auctioned
 //        , "%");
 
-        if (_currentGeniusDay() < forcedShutdownDay ||
+        if (
+            _currentGeniusDay() < forcedShutdownDay ||
             miner.ended > 0 ||
-            miner.auctioned)
-        {
+            miner.auctioned ||
+            miner.promiseDays == 0
+        ) {
             revert CannotShutdown();
         }
 
