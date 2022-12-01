@@ -393,13 +393,8 @@ contract GeniusAuctionHouse is ReentrancyGuard{
         ) {
             revert ErrorAuctionInprogress();
         }
-        IMiner.MinerCache memory miner = _minersContract.minerStore(
-            owner,
-            auction.minerIndex
-        );
 
         uint256 rtd = auction.highestBid - auction.firstBid;
-
         uint256 sellerLiquidity = rtd * PHI_NPOW_2 / PHI_PRECISION;
         uint256 excess = rtd - sellerLiquidity;
         uint256 toAdvancedMiners = excess * PHI_NPOW_3 / PHI_PRECISION;
