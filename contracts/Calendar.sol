@@ -55,7 +55,12 @@ contract Calendar is ReentrancyGuard {
     // the 1,000-day summary reward will be 1_000_000 GENI!
     uint256 internal constant SUMMARY_REWARD = 10000000000000;
 
+    // TODO: remove this timestamp, and replace with the next code...
     uint256 public LAUNCH_TIMESTAMP = 1669499044;
+    // Thu Dec 01 2022 21:44:04 GMT+0000
+    // Thu Dec 01 2022 14:44:04 GMT-0700 (Mountain Standard Time)
+    // Thu Dec 01 2022 4:44 PM EST (+4 seconds) GMT-0500 (Eastern Standard)
+    //uint256 public constant LAUNCH_TIMESTAMP = 1669931044;
 
     uint256 internal constant PHI = 1618033988749894848204586834;
     uint256 internal constant GENIUS_RATIO =  115251152511525115251152;
@@ -63,6 +68,7 @@ contract Calendar is ReentrancyGuard {
     uint256 internal constant PHI_NPOW_3 = 236067977499789696409173668;
     uint256 internal constant SHARE_RATE_INT_SIZE = 80;
     uint256 internal constant MAX_SHARE_RATE = 2 ** SHARE_RATE_INT_SIZE - 1;
+    uint256 internal constant MAX_DAILY_INFLATION = 2 ** 64 - 1;
 
     // Addresses
     address public geniusAddress;
@@ -236,6 +242,8 @@ contract Calendar is ReentrancyGuard {
             uint256 reserveSupply = genius.reserveSupply();
             for (uint256 i = 0; i < iterCount; i++) {
                 newInflation = reserveSupply * GENIUS_RATIO / PHI_PRECISION;
+                if (newInflation > MAX_DAILY_INFLATION) newInflation = MAX_DAILY_INFLATION;
+
                 reserveSupply += newInflation;
                 localBurnedSupply += newInflation;
 
@@ -830,7 +838,7 @@ contract Calendar is ReentrancyGuard {
     /**
      * @dev only callable by miners, increase adv shares next store
      */
-    function incAdvSharesNext(uint256 _amount) public {
+    function incAdvSharesNext(uint256 _amount) external {
         if (msg.sender != minersAddress) {
             revert ErrorUnauthorized();
         }
@@ -840,7 +848,7 @@ contract Calendar is ReentrancyGuard {
     /**
      * @dev only callable by miners, increase basic shares next store
      */
-    function incBasicSharesNext(uint256 _amount) public {
+    function incBasicSharesNext(uint256 _amount) external {
         if (msg.sender != minersAddress) revert ErrorUnauthorized();
         basicSharesNext += _amount;
     }
@@ -870,7 +878,7 @@ contract Calendar is ReentrancyGuard {
     /**
      * @dev PUBLIC VIEW, see _minertotalPps()
      */
-    function minerTotalPps(uint256 startDay, uint256 lastServedDay, bool minerPolicy) public view returns(uint256) {
+    function minerTotalPps(uint256 startDay, uint256 lastServedDay, bool minerPolicy) external view returns(uint256) {
         return _minerTotalPps(startDay, lastServedDay, minerPolicy);
     }
 
