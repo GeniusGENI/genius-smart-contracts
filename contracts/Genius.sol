@@ -918,10 +918,12 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
 //            !miner.auctioned
 //        , "%");
 
-        if (_currentGeniusDay() < forcedShutdownDay ||
+        if (
+            _currentGeniusDay() < forcedShutdownDay ||
             miner.ended > 0 ||
-            miner.auctioned)
-        {
+            miner.auctioned ||
+            miner.promiseDays == 0
+        ) {
             revert CannotShutdown();
         }
 
