@@ -19,6 +19,10 @@ interface IMiners {
 }
 
 contract Hexodus is ReentrancyGuard {
+    error ErrorHexodusRequestNotFound();
+    error ErrorUnauthorized();
+    error ErrorHexodusExpired();
+
     uint256 internal constant REGISTRATION_BASE_FEE = 5555444400000;
     int16 internal constant STATUS_MINTED = 2;
     int16 internal constant STATUS_GRANTED = 1;
@@ -77,7 +81,8 @@ contract Hexodus is ReentrancyGuard {
      * @param _calendarAddress calendar contract address
      */
     constructor(address _geniusAddress, address _minersAddress,
-        address _calendarAddress) {
+        address _calendarAddress)
+    {
         geniusContract = IGenius(_geniusAddress);
         minersAddress = _minersAddress;
         minersContract = IMiners(_minersAddress);
@@ -88,7 +93,9 @@ contract Hexodus is ReentrancyGuard {
      * @dev modifier - requires that the msg.sender is the oaGrantor
      */
     modifier onlyOaGrantor() {
-        require(msg.sender == geniusContract.oaGrantor(), "u");
+        if (msg.sender != geniusContract.oaGrantor()) {
+            revert ErrorUnauthorized();
+        }
         _;
     }
 
@@ -98,7 +105,9 @@ contract Hexodus is ReentrancyGuard {
      * @param requestIndex - index of HexodusRequestStore
      */
     modifier checkHexodus(address requestor, uint256 requestIndex) {
-        require(hasHexodus[requestor][requestIndex], "X");
+        if (!hasHexodus[requestor][requestIndex]) {
+            revert ErrorHexodusRequestNotFound();
+        }
         _;
     }
 
@@ -109,10 +118,15 @@ contract Hexodus is ReentrancyGuard {
      * @param payout - endStake Hex payout
      * @param txId - transaction id
      */
-    function register(uint256 stakeId, uint256 stakedHearts, uint256 payout, bytes32 txId)
-        external nonReentrant {
-        require(minersContract.hexodusReserve() > 0, "0");
-        require(msg.sender != geniusContract.oaGrantor(), "u");
+    function register(uint256 stakeId, uint256 stakedHearts, uint256 payout,
+        bytes32 txId) external nonReentrant
+    {
+        if (minersContract.hexodusReserve() == 0) {
+            revert ErrorHexodusExpired();
+        }
+        if (msg.sender == geniusContract.oaGrantor()) {
+            revert ErrorUnauthorized();
+        }
 
         uint256 requestId = _hexodusRequests.length;
 
@@ -143,8 +157,9 @@ contract Hexodus is ReentrancyGuard {
      * @param requestor - initiator of request
      * @param requestIndex - index of HexodusRequestStore
      */
-    function deny(address requestor, uint256 requestIndex) external
-        onlyOaGrantor checkHexodus(requestor, requestIndex) {
+    function deny(address requestor, uint256 requestIndex)
+        external onlyOaGrantor checkHexodus(requestor, requestIndex)
+    {
         _hexodusRequests[requestIndex].status = STATUS_DENIED;
         emit HexodusRequestDenied(requestor, requestIndex);
     }
@@ -154,9 +169,12 @@ contract Hexodus is ReentrancyGuard {
      * @param requestor - initiator of request
      * @param requestIndex - index of HexodusRequestStore
      */
-    function grant(address requestor, uint256 requestIndex) external
-        onlyOaGrantor checkHexodus(requestor, requestIndex) {
-        require(minersContract.hexodusReserve() > 0, "0");
+    function grant(address requestor, uint256 requestIndex)
+        external onlyOaGrantor checkHexodus(requestor, requestIndex)
+    {
+        if (minersContract.hexodusReserve() == 0) {
+            revert ErrorHexodusExpired();
+        }
         _hexodusRequests[requestIndex].status = STATUS_GRANTED;
         emit HexodusRequestGranted(requestor, requestIndex);
     }
@@ -175,7 +193,7 @@ contract Hexodus is ReentrancyGuard {
      */
     function getRequest(address requestor, uint256 requestIndex)
         external checkHexodus(requestor, requestIndex) view
-        returns (HexodusRequestStore memory)
+        returns(HexodusRequestStore memory)
     {
         return _hexodusRequests[requestIndex];
     }
@@ -191,7 +209,9 @@ contract Hexodus is ReentrancyGuard {
      * @dev Returns all requests for a given requestor
      * @param requestor - initiator of request
      */
-    function getOwnerRequests(address requestor) external view returns(HexodusRequestStore[] memory) {
+    function getOwnerRequests(address requestor)
+        external view returns(HexodusRequestStore[] memory)
+    {
         uint256[] memory ids = hexodusRequestIdStore[requestor];
         HexodusRequestStore[] memory requests = new HexodusRequestStore[](ids.length);
         for(uint256 i = 0; i < ids.length; i++) {
@@ -205,24 +225,15 @@ contract Hexodus is ReentrancyGuard {
      * @param offset - starting index
      * @param numRecords - number of records to return
      */
-    function getRequestsByOffset(uint256 offset, uint256 numRecords) external view
-        returns (HexodusRequestStore[] memory) {
-        require(numRecords > 0, "invalid");
+    function getRequestsByOffset(uint256 offset, uint256 numRecords)
+        external view returns (HexodusRequestStore[] memory)
+    {
+        if (numRecords == 0) {
+            revert ErrorUnauthorized();
+        }
+
         HexodusRequestStore[] memory requests = new HexodusRequestStore[](numRecords);
         uint256 counter;
-
-        // FROM SECURITY REVIEW:
-        // When the value of offset + numRecords is greater than
-        // _hexodusRequests.length, there will be an index out-of-bound issue
-        // due to the access to the member that exceeds the max length of the
-        // array.
-        //
-        // Recommendation:
-        // We would like to advise the client to revise the design and prevent
-        // any member access that exceeds the max length of the array.
-        //
-        // Reference:
-        // https://blog.soliditylang.org/2020/04/06/memory-creation-overflow-bug/
         for (uint256 i = offset; i < offset + numRecords; i++) {
             requests[counter++] = _hexodusRequests[i];
         }
@@ -235,9 +246,15 @@ contract Hexodus is ReentrancyGuard {
      * @param requestIndex - index of HexodusRequestStore
      * @param amount - principal minted
      */
-    function setRequestMinted(address requestor, uint256 requestIndex, uint256 amount) external
-        checkHexodus(requestor, requestIndex) {
-        require(msg.sender == minersAddress, "u");
+    function setRequestMinted(
+        address requestor,
+        uint256 requestIndex,
+        uint256 amount
+    ) external checkHexodus(requestor, requestIndex) {
+        if (msg.sender != minersAddress) {
+            revert ErrorUnauthorized();
+        }
+
         _hexodusRequests[requestIndex].status = STATUS_MINTED;
         emit HexodusRequestMinted(requestor, requestIndex, amount);
     }
