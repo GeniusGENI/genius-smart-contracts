@@ -599,7 +599,6 @@ contract StabilityPool is ReentrancyGuard {
                 lCollateralAmount);
         }
 
-        // TODO: remember to use the variables from Cache instead of storage.
         emit DebtIssued(lCollateralToken, lCollateralAmount,
             msg.sender, rate, col.latestIssueBidRate, _settlementRate(lCollateralToken));
     }

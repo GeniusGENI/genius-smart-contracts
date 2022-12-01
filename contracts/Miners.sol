@@ -887,8 +887,6 @@ contract Miners is ReentrancyGuard {
             geniContract.burn(msg.sender, balance);
             calendarContract.increaseBurnedSupply(balance);
         }
-        // TODO: all of these Miner[] memory should be Miner[] storage, right?
-        // TODO: Do not forget to use Caching here when it will save on gas...
 
         // NOTE: Load state mapping array variable _minerStore into local memory
         // array miners before exoduses are processed. Good for gas optimization
