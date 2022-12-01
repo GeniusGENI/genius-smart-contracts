@@ -20,22 +20,34 @@ interface IMiners {
 
 contract Hexodus is ReentrancyGuard {
     uint256 internal constant REGISTRATION_BASE_FEE = 5555444400000;
-    int256 internal constant STATUS_MINTED = 2;
-    int256 internal constant STATUS_GRANTED = 1;
-    int256 internal constant STATUS_DENIED = 0;
-    int256 internal constant STATUS_NEW = -1;
+    int16 internal constant STATUS_MINTED = 2;
+    int16 internal constant STATUS_GRANTED = 1;
+    int16 internal constant STATUS_DENIED = 0;
+    int16 internal constant STATUS_NEW = -1;
 
-    struct HexodusRequest {
-        uint256 requestDate;
-        uint256 requestId;
-        int256 status;
-        uint256 stakeId;
-        uint256 stakedHearts;
-        uint256 payout;
-        uint256 totalHexNuked;
+    struct HexodusRequestStore {
+        int16 status;
+        uint40 requestDate;
+        uint40 requestId;
         address requestor;
+        uint40 stakeId;
+        uint72 stakedHearts;
+        uint72 payout;
+        uint72 totalHexNuked;
         bytes32 txId;
     }
+
+    // struct HexodusRequestCache {
+    //     int256 status;
+    //     uint256 requestDate;
+    //     uint256 requestId;
+    //     address requestor;
+    //     uint256 stakeId;
+    //     uint256 stakedHearts;
+    //     uint256 payout;
+    //     uint256 totalHexNuked;
+    //     bytes32 txId;
+    // }
 
     event HexodusRequestRegistered (address requestor, uint256 stakeId,
         uint256 stakedHearts, uint256 payout);
@@ -45,7 +57,7 @@ contract Hexodus is ReentrancyGuard {
         uint256 amount);
 
     // @dev hexodus requests
-    HexodusRequest[] internal _hexodusRequests;
+    HexodusRequestStore[] internal _hexodusRequests;
     // @dev variable to check if requestor has the hexodus request or not 
     mapping(address => mapping(uint256 => bool)) public hasHexodus;
     // @dev varaible to store requestor's hexodus request Ids in array
@@ -79,9 +91,9 @@ contract Hexodus is ReentrancyGuard {
     }
 
     /**
-     * @dev modifier - requires that the requestor has an existing HexodusRequest
+     * @dev modifier - requires that the requestor has an existing HexodusRequestStore
      * @param requestor - initiator of request
-     * @param requestIndex - index of HexodusRequest
+     * @param requestIndex - index of HexodusRequestStore
      */
     modifier checkHexodus(address requestor, uint256 requestIndex) {
         require(hasHexodus[requestor][requestIndex], "X");
@@ -89,7 +101,7 @@ contract Hexodus is ReentrancyGuard {
     }
 
     /**
-     * @dev registers a HexodusRequest
+     * @dev registers a HexodusRequestStore
      * @param stakeId - the Hex contract stake identifier
      * @param stakedHearts - amount of Hex staked
      * @param payout - endStake Hex payout
@@ -102,14 +114,14 @@ contract Hexodus is ReentrancyGuard {
 
         uint256 requestId = _hexodusRequests.length;
 
-        HexodusRequest memory request = HexodusRequest({
-            requestDate: block.timestamp,
-            requestId: requestId,
+        HexodusRequestStore memory request = HexodusRequestStore({
+            requestDate: uint40(block.timestamp),
+            requestId: uint40(requestId),
             status: STATUS_NEW,
-            stakeId: stakeId,
-            stakedHearts: stakedHearts,
-            payout: payout,
-            totalHexNuked: stakedHearts - payout,
+            stakeId: uint40(stakeId),
+            stakedHearts: uint72(stakedHearts),
+            payout: uint72(payout),
+            totalHexNuked: uint72(stakedHearts - payout),
             requestor: msg.sender,
             txId: txId
         });
@@ -125,9 +137,9 @@ contract Hexodus is ReentrancyGuard {
     }
 
     /**
-     * @dev Denies a HexodusRequest
+     * @dev Denies a HexodusRequestStore
      * @param requestor - initiator of request
-     * @param requestIndex - index of HexodusRequest
+     * @param requestIndex - index of HexodusRequestStore
      */
     function deny(address requestor, uint256 requestIndex) external
         onlyOaGrantor checkHexodus(requestor, requestIndex) {
@@ -136,9 +148,9 @@ contract Hexodus is ReentrancyGuard {
     }
 
     /**
-     * @dev Grants a HexodusRequest
+     * @dev Grants a HexodusRequestStore
      * @param requestor - initiator of request
-     * @param requestIndex - index of HexodusRequest
+     * @param requestIndex - index of HexodusRequestStore
      */
     function grant(address requestor, uint256 requestIndex) external
         onlyOaGrantor checkHexodus(requestor, requestIndex) {
@@ -155,13 +167,13 @@ contract Hexodus is ReentrancyGuard {
     }
 
     /**
-     * @dev Checks if a HexodusRequest exists and returns a single request based on index
+     * @dev Checks if a HexodusRequestStore exists and returns a single request based on index
      * @param requestor - initiator of request
-     * @param requestIndex - index of HexodusRequest
+     * @param requestIndex - index of HexodusRequestStore
      */
     function getRequest(address requestor, uint256 requestIndex)
         external checkHexodus(requestor, requestIndex) view
-        returns (HexodusRequest memory)
+        returns (HexodusRequestStore memory)
     {
         return _hexodusRequests[requestIndex];
     }
@@ -169,7 +181,7 @@ contract Hexodus is ReentrancyGuard {
     /**
      * @dev Returns all HexodusRequests
      */
-    function getRequests() external view returns(HexodusRequest[] memory) {
+    function getRequests() external view returns(HexodusRequestStore[] memory) {
         return _hexodusRequests;
     }
 
@@ -177,9 +189,9 @@ contract Hexodus is ReentrancyGuard {
      * @dev Returns all requests for a given requestor
      * @param requestor - initiator of request
      */
-    function getOwnerRequests(address requestor) external view returns(HexodusRequest[] memory) {
+    function getOwnerRequests(address requestor) external view returns(HexodusRequestStore[] memory) {
         uint256[] memory ids = hexodusRequestIdStore[requestor];
-        HexodusRequest[] memory requests = new HexodusRequest[](ids.length);
+        HexodusRequestStore[] memory requests = new HexodusRequestStore[](ids.length);
         for(uint256 i = 0; i < ids.length; i++) {
             requests[i] = _hexodusRequests[ids[i]];
         }
@@ -192,9 +204,9 @@ contract Hexodus is ReentrancyGuard {
      * @param numRecords - number of records to return
      */
     function getRequestsByOffset(uint256 offset, uint256 numRecords) external view
-        returns (HexodusRequest[] memory) {
+        returns (HexodusRequestStore[] memory) {
         require(numRecords > 0, "invalid");
-        HexodusRequest[] memory requests = new HexodusRequest[](numRecords);
+        HexodusRequestStore[] memory requests = new HexodusRequestStore[](numRecords);
         uint256 counter;
 
         for (uint256 i = offset; i < offset + numRecords; i++) {
@@ -206,7 +218,7 @@ contract Hexodus is ReentrancyGuard {
     /**
      * @dev Emits the HexodusRequestMinted event upon successful minting from the Miners contract
      * @param requestor - initiator of request
-     * @param requestIndex - index of HexodusRequest
+     * @param requestIndex - index of HexodusRequestStore
      * @param amount - principal minted
      */
     function setRequestMinted(address requestor, uint256 requestIndex, uint256 amount) external
