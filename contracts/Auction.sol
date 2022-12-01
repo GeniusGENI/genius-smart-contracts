@@ -610,7 +610,6 @@ contract GeniusAuctionHouse is ReentrancyGuard{
 
         // For the New Owner: auctioned and transferred are both FALSE
         IMiner.MinerCache memory miner = _minersContract.minerStore(prevOwner, minerIndex);
-        // push miner before transfer update to new user
         miner.auctioned = false;
         miner.nonTransferable = false;
         _minersContract.addMiner(newOwner, miner);
