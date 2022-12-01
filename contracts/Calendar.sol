@@ -55,7 +55,12 @@ contract Calendar is ReentrancyGuard {
     // the 1,000-day summary reward will be 1_000_000 GENI!
     uint256 internal constant SUMMARY_REWARD = 10000000000000;
 
+    // TODO: remove this timestamp, and replace with the next code...
     uint256 public LAUNCH_TIMESTAMP = 1669499044;
+    // Thu Dec 01 2022 21:44:04 GMT+0000
+    // Thu Dec 01 2022 14:44:04 GMT-0700 (Mountain Standard Time)
+    // Thu Dec 01 2022 4:44 PM EST (+4 seconds) GMT-0500 (Eastern Standard)
+    //uint256 public constant LAUNCH_TIMESTAMP = 1669931044;
 
     uint256 internal constant PHI = 1618033988749894848204586834;
     uint256 internal constant GENIUS_RATIO =  115251152511525115251152;
@@ -63,6 +68,7 @@ contract Calendar is ReentrancyGuard {
     uint256 internal constant PHI_NPOW_3 = 236067977499789696409173668;
     uint256 internal constant SHARE_RATE_INT_SIZE = 80;
     uint256 internal constant MAX_SHARE_RATE = 2 ** SHARE_RATE_INT_SIZE - 1;
+    uint256 internal constant MAX_DAILY_INFLATION = 2 ** 64 - 1;
 
     // Addresses
     address public geniusAddress;
@@ -83,20 +89,20 @@ contract Calendar is ReentrancyGuard {
     mapping(uint256 => Genius1000DaySummaryStore)
         public genius1000DaySummaryStore;
 
-    struct GeniusDaySummaryStoreCache {
+    struct GeniusDaySummaryCache {
         uint256 newInflation;
         uint256 redistribution;
         uint256 basicShares;
         uint256 advShares;
     }
     struct GeniusDaySummaryStore {
-        uint128 newInflation;
-        uint128 redistribution;
-        uint128 basicShares;
-        uint128 advShares;
+        uint64 newInflation;
+        uint80 redistribution;
+        uint96 basicShares;
+        uint96 advShares;
     }
 
-    struct Genius10DaySummaryStoreCache {
+    struct Genius10DaySummaryCache {
         uint256 newInflation;
         uint256 redistribution;
         uint256 basicPayoutPerShare;
@@ -104,13 +110,13 @@ contract Calendar is ReentrancyGuard {
     }
 
     struct Genius10DaySummaryStore {
-        uint128 newInflation;
-        uint128 redistribution;
-        uint128 basicPayoutPerShare;
-        uint128 advPayoutPerShare;
+        uint72 newInflation;
+        uint80 redistribution;
+        uint104 basicPayoutPerShare;
+        uint104 advPayoutPerShare;
     }
 
-    struct Genius100DaySummaryStoreCache {
+    struct Genius100DaySummaryCache {
         uint256 newInflation;
         uint256 redistribution;
         uint256 basicPayoutPerShare;
@@ -118,20 +124,20 @@ contract Calendar is ReentrancyGuard {
     }
 
     struct Genius100DaySummaryStore {
-        uint128 newInflation;
-        uint128 redistribution;
-        uint128 basicPayoutPerShare;
-        uint128 advPayoutPerShare;
+        uint72 newInflation;
+        uint88 redistribution;
+        uint104 basicPayoutPerShare;
+        uint104 advPayoutPerShare;
     }
 
-    struct Genius1000DaySummaryStoreCache {
+    struct Genius1000DaySummaryCache {
         uint256 basicPayoutPerShare;
         uint256 advPayoutPerShare;
     }
 
     struct Genius1000DaySummaryStore {
-        uint128 basicPayoutPerShare;
-        uint128 advPayoutPerShare;
+        uint104 basicPayoutPerShare;
+        uint104 advPayoutPerShare;
     }
 
     event NewShareRate(uint256 currentGeniusDay, uint256 shareRate);
@@ -234,118 +240,118 @@ contract Calendar is ReentrancyGuard {
 
     /**
      * @dev loads values from a day summary store into a day summary store cache 
-     * @param summary "GeniusDaySummaryStore" object to be loaded
-     * @param summaryCache "GeniusDaySummaryStoreCache" object to be populated with storage data
+     * @param summaryStore "GeniusDaySummaryStore" object to be loaded
+     * @param summary "GeniusDaySummaryCache" object to be populated with storage data
      */
     function _loadDaySummary(
-        GeniusDaySummaryStore storage summary, 
-        GeniusDaySummaryStoreCache memory summaryCache
+        GeniusDaySummaryStore storage summaryStore, 
+        GeniusDaySummaryCache memory summary
     ) internal view {
-        summaryCache.newInflation = summary.newInflation;
-        summaryCache.redistribution = summary.redistribution;
-        summaryCache.advShares = summary.advShares;
-        summaryCache.basicShares = summary.basicShares;
+        summary.newInflation = summaryStore.newInflation;
+        summary.redistribution = summaryStore.redistribution;
+        summary.advShares = summaryStore.advShares;
+        summary.basicShares = summaryStore.basicShares;
     }
 
     /**
      * @dev saves values from a day summary store cache into a day summary store 
-     * @param summaryCache "GeniusDaySummaryStore" object to be saved
-     * @param summary "GeniusDaySummaryStoreCache" object with saved values
+     * @param summaryStore "GeniusDaySummaryStore" object to be saved
+     * @param summary "GeniusDaySummaryCache" object with saved values
      */
     function _saveDaySummary(
-        GeniusDaySummaryStore storage summary, 
-        GeniusDaySummaryStoreCache memory summaryCache
+        GeniusDaySummaryStore storage summaryStore, 
+        GeniusDaySummaryCache memory summary
     ) internal {
-        summary.newInflation = uint128(summaryCache.newInflation);
-        summary.redistribution = uint128(summaryCache.redistribution);
-        summary.advShares = uint128(summaryCache.advShares);
-        summary.basicShares = uint128(summaryCache.basicShares);
+        summaryStore.newInflation = uint64(summary.newInflation);
+        summaryStore.redistribution = uint80(summary.redistribution);
+        summaryStore.advShares = uint96(summary.advShares);
+        summaryStore.basicShares = uint96(summary.basicShares);
     }
 
     /**
      * @dev loads values from a 10 day summary store into a 10 day summary store cache 
-     * @param summary "Genius10DaySummaryStore" object to be loaded
-     * @param summaryCache "Genius10DaySummaryStoreCache" object to be populated with storage data
+     * @param summaryStore "Genius10DaySummaryStore" object to be loaded
+     * @param summary "Genius10DaySummaryCache" object to be populated with storage data
      */
-    function _load10DaySummary(
-        Genius10DaySummaryStore storage summary, 
-        Genius10DaySummaryStoreCache memory summaryCache
+    function _load10daySummary(
+        Genius10DaySummaryStore storage summaryStore, 
+        Genius10DaySummaryCache memory summary
     ) internal view {
-        summaryCache.newInflation = summary.newInflation;
-        summaryCache.redistribution = summary.redistribution;
-        summaryCache.advPayoutPerShare = summary.advPayoutPerShare;
-        summaryCache.basicPayoutPerShare = summary.basicPayoutPerShare;
+        summary.newInflation = summaryStore.newInflation;
+        summary.redistribution = summaryStore.redistribution;
+        summary.advPayoutPerShare = summaryStore.advPayoutPerShare;
+        summary.basicPayoutPerShare = summaryStore.basicPayoutPerShare;
     }
 
     /**
      * @dev saves values from a 10 day summary store cache into a 10 day summary store 
-     * @param summaryCache "Genius10DaySummaryStore" object to be saved
-     * @param summary "Genius10DaySummaryStoreCache" object with saved values
+     * @param summaryStore "Genius10DaySummaryStore" object to be saved
+     * @param summary "Genius10DaySummaryCache" object with saved values
      */
-    function _save10DaySummary(
-        Genius10DaySummaryStore storage summary, 
-        Genius10DaySummaryStoreCache memory summaryCache
+    function _save10daySummary(
+        Genius10DaySummaryStore storage summaryStore, 
+        Genius10DaySummaryCache memory summary
     ) internal {
-        summary.newInflation = uint128(summaryCache.newInflation);
-        summary.redistribution = uint128(summaryCache.redistribution);
-        summary.advPayoutPerShare = uint128(summaryCache.advPayoutPerShare);
-        summary.basicPayoutPerShare = uint128(summaryCache.basicPayoutPerShare);
+        summaryStore.newInflation = uint72(summary.newInflation);
+        summaryStore.redistribution = uint80(summary.redistribution);
+        summaryStore.advPayoutPerShare = uint104(summary.advPayoutPerShare);
+        summaryStore.basicPayoutPerShare = uint104(summary.basicPayoutPerShare);
     }
 
     /**
      * @dev loads values from a 100 day summary store into a 100 day summary store cache 
-     * @param summary "Genius100DaySummaryStore" object to be loaded
-     * @param summaryCache "Genius100DaySummaryStoreCache" object to be populated with storage data
+     * @param summaryStore "Genius100DaySummaryStore" object to be loaded
+     * @param summary "Genius100DaySummaryCache" object to be populated with storage data
      */
-    function _load100DaySummary(
-        Genius100DaySummaryStore storage summary, 
-        Genius100DaySummaryStoreCache memory summaryCache
+    function _load100daySummary(
+        Genius100DaySummaryStore storage summaryStore, 
+        Genius100DaySummaryCache memory summary
     ) internal view {
-        summaryCache.newInflation = summary.newInflation;
-        summaryCache.redistribution = summary.redistribution;
-        summaryCache.advPayoutPerShare = summary.advPayoutPerShare;
-        summaryCache.basicPayoutPerShare = summary.basicPayoutPerShare;
+        summary.newInflation = summaryStore.newInflation;
+        summary.redistribution = summaryStore.redistribution;
+        summary.advPayoutPerShare = summaryStore.advPayoutPerShare;
+        summary.basicPayoutPerShare = summaryStore.basicPayoutPerShare;
     }
 
     /**
      * @dev saves values from a 100 day summary store cache into a 100 day summary store 
-     * @param summaryCache "Genius100DaySummaryStore" object to be saved
-     * @param summary "Genius100DaySummaryStoreCache" object with saved values
+     * @param summaryStore "Genius100DaySummaryStore" object to be saved
+     * @param summary "Genius100DaySummaryCache" object with saved values
      */
-    function _save100DaySummary(
-        Genius100DaySummaryStore storage summary, 
-        Genius100DaySummaryStoreCache memory summaryCache
+    function _save100daySummary(
+        Genius100DaySummaryStore storage summaryStore, 
+        Genius100DaySummaryCache memory summary
     ) internal {
-        summary.newInflation = uint128(summaryCache.newInflation);
-        summary.redistribution = uint128(summaryCache.redistribution);
-        summary.advPayoutPerShare = uint128(summaryCache.advPayoutPerShare);
-        summary.basicPayoutPerShare = uint128(summaryCache.basicPayoutPerShare);
+        summaryStore.newInflation = uint72(summary.newInflation);
+        summaryStore.redistribution = uint88(summary.redistribution);
+        summaryStore.advPayoutPerShare = uint104(summary.advPayoutPerShare);
+        summaryStore.basicPayoutPerShare = uint104(summary.basicPayoutPerShare);
     }
 
     /**
      * @dev loads values from a 1000 day summary store into a 1000 day summary store cache 
-     * @param summary "Genius1000DaySummaryStore" object to be loaded
-     * @param summaryCache "Genius1000DaySummaryStoreCache" object to be populated with storage data
+     * @param summaryStore "Genius1000DaySummaryStore" object to be loaded
+     * @param summary "Genius1000DaySummaryCache" object to be populated with storage data
      */
-    function _load1000DaySummary(
-        Genius1000DaySummaryStore storage summary, 
-        Genius1000DaySummaryStoreCache memory summaryCache
+    function _load1000daySummary(
+        Genius1000DaySummaryStore storage summaryStore, 
+        Genius1000DaySummaryCache memory summary
     ) internal view {
-        summaryCache.advPayoutPerShare = summary.advPayoutPerShare;
-        summaryCache.basicPayoutPerShare = summary.basicPayoutPerShare;
+        summary.advPayoutPerShare = summaryStore.advPayoutPerShare;
+        summary.basicPayoutPerShare = summaryStore.basicPayoutPerShare;
     }
 
     /**
      * @dev saves values from a 1000 day summary store cache into a 1000 day summary store 
-     * @param summaryCache "Genius1000DaySummaryStore" object to be saved
-     * @param summary "Genius1000DaySummaryStoreCache" object with saved values
+     * @param summaryStore "Genius1000DaySummaryStore" object to be saved
+     * @param summary "Genius1000DaySummaryCache" object with saved values
      */
-    function _save1000DaySummary(
-        Genius1000DaySummaryStore storage summary, 
-        Genius1000DaySummaryStoreCache memory summaryCache
+    function _save1000daySummary(
+        Genius1000DaySummaryStore storage summaryStore, 
+        Genius1000DaySummaryCache memory summary
     ) internal {
-        summary.advPayoutPerShare = uint128(summaryCache.advPayoutPerShare);
-        summary.basicPayoutPerShare = uint128(summaryCache.basicPayoutPerShare);
+        summaryStore.advPayoutPerShare = uint104(summary.advPayoutPerShare);
+        summaryStore.basicPayoutPerShare = uint104(summary.basicPayoutPerShare);
     }
 
     /**
@@ -377,11 +383,13 @@ contract Calendar is ReentrancyGuard {
             uint256 reserveSupply = genius.reserveSupply();
             for (uint256 i = 0; i < iterCount; i++) {
                 newInflation = reserveSupply * GENIUS_RATIO / PHI_PRECISION;
+                if (newInflation > MAX_DAILY_INFLATION) newInflation = MAX_DAILY_INFLATION;
+
                 reserveSupply += newInflation;
                 localBurnedSupply += newInflation;
 
-                GeniusDaySummaryStoreCache
-                    memory geniusDaySummary = GeniusDaySummaryStoreCache({
+                GeniusDaySummaryCache
+                    memory geniusDaySummary = GeniusDaySummaryCache({
                         newInflation: newInflation,
                         redistribution: dailyPenalties,
                         basicShares: basicShares,
@@ -588,11 +596,11 @@ contract Calendar is ReentrancyGuard {
             uint256 dayAdvPayout;
             uint256 dayBasicPayPerShare;
             uint256 dayAdvPayPerShare;
-            Genius10DaySummaryStoreCache memory store;
+            Genius10DaySummaryCache memory summary;
             startDay = i * 10;
 
             for (uint256 j = startDay; j < (startDay + 10); j++) {
-                GeniusDaySummaryStoreCache memory daySummary;
+                GeniusDaySummaryCache memory daySummary;
                 _loadDaySummary(geniusDaySummaryStore[j], daySummary);
                 uint dailyIncentive;
 
@@ -659,21 +667,21 @@ contract Calendar is ReentrancyGuard {
                         dayAdvPayout * SHARE_PRECISION / daySummary.advShares;
                 }
 
-                store.basicPayoutPerShare += dayBasicPayPerShare;
-                store.advPayoutPerShare += dayAdvPayPerShare;
-                store.newInflation += daySummary.newInflation;
-                store.redistribution += daySummary.redistribution;
+                summary.basicPayoutPerShare += dayBasicPayPerShare;
+                summary.advPayoutPerShare += dayAdvPayPerShare;
+                summary.newInflation += daySummary.newInflation;
+                summary.redistribution += daySummary.redistribution;
             }
-            _save10DaySummary(genius10DaySummaryStore[i], store);
+            _save10daySummary(genius10DaySummaryStore[i], summary);
 
             if (mintNft) {
                 _gnftContract.mintNft(summarizer, 20000 + i);
             }
 
-            // if policy == true,  advPps will be increased with store.advPayoutPerShare else basicPps will do with store.basicPayoutPerShare
+            // if policy == true,  advPps will be increased with summary.advPayoutPerShare else basicPps will do with summary.basicPayoutPerShare
             emit New10daySummary(summarizer, i,
-                store.newInflation, store.redistribution,
-                store.basicPayoutPerShare, store.advPayoutPerShare);
+                summary.newInflation, summary.redistribution,
+                summary.basicPayoutPerShare, summary.advPayoutPerShare);
         }
 
         genius.mintSummaryReward(summarizer, SUMMARY_REWARD * iterCount);
@@ -722,25 +730,25 @@ contract Calendar is ReentrancyGuard {
             i++
         ) {
             uint256 startPeriod = i * 10;
-            Genius100DaySummaryStoreCache memory store;
+            Genius100DaySummaryCache memory summary;
                     
             for (uint256 j = startPeriod; j < (startPeriod + 10); j++) {
-                store.basicPayoutPerShare += genius10DaySummaryStore[j]
+                summary.basicPayoutPerShare += genius10DaySummaryStore[j]
                     .basicPayoutPerShare;
-                store.advPayoutPerShare += genius10DaySummaryStore[j]
+                summary.advPayoutPerShare += genius10DaySummaryStore[j]
                     .advPayoutPerShare;
-                store.newInflation += genius10DaySummaryStore[j].newInflation;
-                store.redistribution += genius10DaySummaryStore[j].redistribution;
+                summary.newInflation += genius10DaySummaryStore[j].newInflation;
+                summary.redistribution += genius10DaySummaryStore[j].redistribution;
             }
-            _save100DaySummary(genius100DaySummaryStore[i], store);
+            _save100daySummary(genius100DaySummaryStore[i], summary);
 
             if (mintNft) {
                 _gnftContract.mintNft(summarizer, 30000 + i);
             }
 
             emit New100daySummary(summarizer, i,
-                store.newInflation, store.redistribution,
-                store.basicPayoutPerShare, store.advPayoutPerShare);
+                summary.newInflation, summary.redistribution,
+                summary.basicPayoutPerShare, summary.advPayoutPerShare);
         }
         genius.mintSummaryReward(summarizer, 10 * SUMMARY_REWARD * iterCount);
         current100DayPeriod += iterCount;
@@ -782,17 +790,17 @@ contract Calendar is ReentrancyGuard {
             i++
         ) {
             uint256 startPeriod = i * 10;
-            Genius1000DaySummaryStoreCache memory store;
+            Genius1000DaySummaryCache memory summary;
             for (uint256 j = startPeriod; j < (startPeriod + 10); j++) {
-                store.basicPayoutPerShare += genius100DaySummaryStore[j]
+                summary.basicPayoutPerShare += genius100DaySummaryStore[j]
                     .basicPayoutPerShare;
-                store.advPayoutPerShare += genius100DaySummaryStore[j]
+                summary.advPayoutPerShare += genius100DaySummaryStore[j]
                     .advPayoutPerShare;
                 newInflation += genius100DaySummaryStore[j].newInflation;
                 redistribution += genius100DaySummaryStore[j].redistribution;
             }
 
-            _save1000DaySummary(genius1000DaySummaryStore[i], store);
+            _save1000daySummary(genius1000DaySummaryStore[i], summary);
 
             if (mintNft) {
                 _gnftContract.mintNft(summarizer, 40000 + i);
@@ -800,7 +808,7 @@ contract Calendar is ReentrancyGuard {
 
             emit New1000daySummary(msg.sender, i,
                 newInflation, redistribution,
-                store.basicPayoutPerShare, store.advPayoutPerShare);
+                summary.basicPayoutPerShare, summary.advPayoutPerShare);
 
             newInflation = 0;
             redistribution = 0;
@@ -970,7 +978,7 @@ contract Calendar is ReentrancyGuard {
     /**
      * @dev only callable by miners, increase adv shares next store
      */
-    function incAdvSharesNext(uint256 _amount) public {
+    function incAdvSharesNext(uint256 _amount) external {
         if (msg.sender != minersAddress) {
             revert ErrorUnauthorized();
         }
@@ -980,7 +988,7 @@ contract Calendar is ReentrancyGuard {
     /**
      * @dev only callable by miners, increase basic shares next store
      */
-    function incBasicSharesNext(uint256 _amount) public {
+    function incBasicSharesNext(uint256 _amount) external {
         if (msg.sender != minersAddress) revert ErrorUnauthorized();
         basicSharesNext += _amount;
     }
@@ -1010,7 +1018,7 @@ contract Calendar is ReentrancyGuard {
     /**
      * @dev PUBLIC VIEW, see _minertotalPps()
      */
-    function minerTotalPps(uint256 startDay, uint256 lastServedDay, bool minerPolicy) public view returns(uint256) {
+    function minerTotalPps(uint256 startDay, uint256 lastServedDay, bool minerPolicy) external view returns(uint256) {
         return _minerTotalPps(startDay, lastServedDay, minerPolicy);
     }
 
@@ -1074,26 +1082,26 @@ contract Calendar is ReentrancyGuard {
         uint256 endIndex = periodStart + periodCount - 1;
         if(summaryKey == 1) {
             for(uint256 i = startIndex; i <= endIndex; i++) {
-                GeniusDaySummaryStoreCache memory summary;
+                GeniusDaySummaryCache memory summary;
                 _loadDaySummary(geniusDaySummaryStore[i], summary);
                 totalPps += _extractPps(i, summary, policy);
             }
         } else if(summaryKey == 10) {
             for (uint i = startIndex; i <= endIndex; i ++) {
-                Genius10DaySummaryStoreCache memory summary;
-                _load10DaySummary(genius10DaySummaryStore[i], summary);
+                Genius10DaySummaryCache memory summary;
+                _load10daySummary(genius10DaySummaryStore[i], summary);
                 totalPps += policy ? summary.advPayoutPerShare : summary.basicPayoutPerShare;
             }
         } else if(summaryKey == 100) {
             for (uint i = startIndex; i <= endIndex; i ++) {
-                Genius100DaySummaryStoreCache memory summary;
-                _load100DaySummary(genius100DaySummaryStore[i], summary);
+                Genius100DaySummaryCache memory summary;
+                _load100daySummary(genius100DaySummaryStore[i], summary);
                 totalPps += policy ? summary.advPayoutPerShare : summary.basicPayoutPerShare;
             }
         } else if(summaryKey == 1000) {
             for (uint i = startIndex; i <= endIndex; i ++) {
-                Genius1000DaySummaryStoreCache memory summary;
-                _load1000DaySummary(genius1000DaySummaryStore[i], summary);
+                Genius1000DaySummaryCache memory summary;
+                _load1000daySummary(genius1000DaySummaryStore[i], summary);
                 totalPps += policy ? summary.advPayoutPerShare : summary.basicPayoutPerShare;
             }
         }
@@ -1105,7 +1113,7 @@ contract Calendar is ReentrancyGuard {
      */
     function _extractPps(
         uint256 iDay,
-        GeniusDaySummaryStoreCache memory summary,
+        GeniusDaySummaryCache memory summary,
         bool policy
     ) internal view returns (uint256) {
         if (iDay == 0) return 0;

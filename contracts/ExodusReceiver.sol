@@ -8,32 +8,46 @@ import "@openzeppelin/contracts/security/ReentrancyGuard.sol";
 
 contract ExodusReceiver is ERC20, ReentrancyGuard {
     struct GeniusMiner {
-        uint256 principal;
-        uint256 promiseDays;
-        uint256 rewardShares;
-        uint256 startDay;
-
-        // if > 0, then the shares were released and the "Late End Miner"
-        // reward was claimed by the msg.sender on this Genius day.
-        uint256 lemClaimDay;
-
-        uint256 penaltyDelta;
-
-        // if > 0, then this is a collateral miner that has a locked-in rate
-        // to pay back Genius Debt.
-        uint256 debtIssueRate;
-
+        // Slot 1 (256 bits)
         // if policy is True, then this miner goes by the rules of an Advanced
         // miner.
         bool policy;
         bool auctioned;
         bool exodus;
-        //timestamp when miner been ended
-        uint256 ended;
+        uint16 startDay;
+        uint16 promiseDays;
+        // if > 0, then the shares were released and the "Late End Miner"
+        // reward was claimed by the msg.sender on this Genius day.
+        uint16 lemClaimDay;
+        uint88 rewardShares;
+        uint96 penaltyDelta;
 
+        // Slot 2 (208 bits)
         // This cannot be transferred; likewise, it cannot enter the Auction
-        // Pool.
+        // Pool.  Note: if the miner's index was greater than 255, then it
+        // would not have been able to be sent to the Auction Pool.
         bool nonTransferable;
+        //timestamp when miner been ended
+        uint40 ended;
+        uint64 principal;
+        // if > 0, then this is a collateral miner that has a locked-in rate
+        // to pay back Genius Debt.
+        uint96 debtIssueRate;
+    }
+
+    struct GeniusMinerCache {
+        bool policy;
+        bool auctioned;
+        bool exodus;
+        bool nonTransferable;
+        uint256 principal;
+        uint256 promiseDays;
+        uint256 rewardShares;
+        uint256 startDay;
+        uint256 lemClaimDay;
+        uint256 penaltyDelta;
+        uint256 debtIssueRate;
+        uint256 ended;
     }
 
     event ExodusReceived(address indexed from_, address indexed beneficiary,
