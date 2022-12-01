@@ -116,14 +116,14 @@ contract GeniusAuctionHouse is ReentrancyGuard{
     AuctionStore[] public _auctionPool;
 
     struct AuctionStore {
-        bool active;
-        uint8 minerIndex;
-        uint16 totalBids;
-        uint40 end;
+        uint32 totalBids;
         uint64 firstBid;
+        address highestBidder;
+        uint16 minerIndex;
         uint80 highestBid;
         address owner;
-        address highestBidder;
+        bool active;
+        uint40 end;
     }
     struct AuctionCache {
         bool active;
@@ -705,4 +705,27 @@ contract GeniusAuctionHouse is ReentrancyGuard{
         return random >= totals - chances;
     }
 
+    function _loadAuction(AuctionStore storage auctionStore, AuctionCache memory auction)
+        internal view {
+            auction.active = auctionStore.active;
+            auction.end = auctionStore.end;
+            auction.firstBid = auctionStore.firstBid;
+            auction.highestBid = auctionStore.highestBid;
+            auction.highestBidder = auctionStore.highestBidder;
+            auction.minerIndex = auctionStore.minerIndex;
+            auction.totalBids = auctionStore.totalBids;
+            auction.owner = auctionStore.owner;
+    }
+
+    function _saveAuction(AuctionStore storage auctionStore, AuctionCache memory auction)
+        internal {
+            auctionStore.active = auction.active;
+            auctionStore.end = uint40(auction.end);
+            auctionStore.firstBid = uint64(auction.firstBid);
+            auctionStore.highestBid = uint80(auction.highestBid);
+            auctionStore.highestBidder = auction.highestBidder;
+            auctionStore.minerIndex = uint16(auction.minerIndex);
+            auctionStore.totalBids = uint32(auction.totalBids);
+            auctionStore.owner = auction.owner;
+    }
 }
