@@ -88,6 +88,9 @@ contract GeniusAuctionHouse is ReentrancyGuard{
     // Penalty Counter Precision: 10 ** 12
     uint256 internal constant PENALTY_COUNTER_PRECISION = 1000000000000;
 
+    // auctions only support minerIndex 0-65535 (uint16)
+    uint256 internal constant MAX_AUCTION_MINER_INDEX = 2**16 - 1;
+
     // deadline for permit
     uint256 deadline = 0x7fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff;
 
@@ -225,7 +228,7 @@ contract GeniusAuctionHouse is ReentrancyGuard{
         @param minerIndex user's miner to be put up for auction
      */
     function startGeniusAuction(uint256 minerIndex) external nonReentrant {
-        if (minerIndex > 255) {
+        if (minerIndex > MAX_AUCTION_MINER_INDEX) {
             revert ErrorCannotAuctionMinerIndex();
         }
 
