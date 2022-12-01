@@ -795,7 +795,8 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
         if (
             miner.ended > 0 ||
             miner.lemClaimDay > 0 ||
-            cgd < promiseEndDay
+            cgd < promiseEndDay ||
+            miner.promiseDays == 0
         ) {
             revert ErrorCannotReleaseShares();
         }
