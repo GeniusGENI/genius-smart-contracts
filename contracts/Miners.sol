@@ -76,20 +76,20 @@ interface IStabilityPool {
 }
 
 interface IHexodus {
-    struct HexodusRequest {
+    struct HexodusRequestCache {
+        int256 status;
         uint256 requestDate;
         uint256 requestId;
-        int256 status;
+        address requestor;
         uint256 stakeId;
         uint256 stakedHearts;
         uint256 payout;
         uint256 totalHexNuked;
-        address requestor;
         bytes32 txId;
     }
 
     function getRequest(address requestor, uint256 requestIndex)
-        external view returns(IHexodus.HexodusRequest memory request);
+        external view returns(IHexodus.HexodusRequestCache memory request);
     function setRequestMinted(address requestor, uint256 requestIndex,
         uint256 _geniPrincipal) external;
 }
@@ -567,7 +567,7 @@ contract Miners is ReentrancyGuard {
         bool _mintNft
     ) external nonReentrant {
         // STEP 1: calculate the new Genius principal
-        IHexodus.HexodusRequest memory req = hexodusContract.getRequest(
+        IHexodus.HexodusRequestCache memory req = hexodusContract.getRequest(
             msg.sender, requestIndex);
 
         if (req.status != HEXODUS_STATUS_GRANTED) revert ErrorUnauthorized();
