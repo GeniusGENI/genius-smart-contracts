@@ -82,7 +82,7 @@ contract GeniusAuctionHouse is ReentrancyGuard{
     uint256 internal constant PHI_NPOW_3 = 236067977499789696409173668;
     uint256 internal constant PHI_NPOW_4 = 145898033750315455386239496;
     uint256 internal constant PHI_NPOW_5 = 90169943749474241022934171;
-    uint256 internal constant MAX_NUM_BIDS = 2 ** 16 - 1;
+    uint256 internal constant MAX_NUM_BIDS = 2 ** 32 - 1;
 
     // PHI Precision = 10 ** 27
     uint256 internal constant PHI_PRECISION = 1000000000000000000000000000;
