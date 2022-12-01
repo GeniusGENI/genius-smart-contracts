@@ -4,6 +4,9 @@
 pragma solidity 0.8.4;
 import "@openzeppelin/contracts/security/ReentrancyGuard.sol";
 
+// Errors
+error ErrorInvalid();
+
 interface ICalendar {
     function increaseBurnedSupply(uint256 _amount) external;
 }
@@ -193,22 +196,11 @@ contract Hexodus is ReentrancyGuard {
      */
     function getRequestsByOffset(uint256 offset, uint256 numRecords) external view
         returns (HexodusRequest[] memory) {
-        require(numRecords > 0, "invalid");
+        if (numRecords == 0 || offset + numRecords > _hexodusRequests.length) {
+            revert ErrorInvalid();
+        }
         HexodusRequest[] memory requests = new HexodusRequest[](numRecords);
         uint256 counter;
-
-        // FROM SECURITY REVIEW:
-        // When the value of offset + numRecords is greater than
-        // _hexodusRequests.length, there will be an index out-of-bound issue
-        // due to the access to the member that exceeds the max length of the
-        // array.
-        //
-        // Recommendation:
-        // We would like to advise the client to revise the design and prevent
-        // any member access that exceeds the max length of the array.
-        //
-        // Reference:
-        // https://blog.soliditylang.org/2020/04/06/memory-creation-overflow-bug/
         for (uint256 i = offset; i < offset + numRecords; i++) {
             requests[counter++] = _hexodusRequests[i];
         }
