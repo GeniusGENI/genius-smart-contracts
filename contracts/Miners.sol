@@ -840,8 +840,7 @@ contract Miners is ReentrancyGuard {
     /**
      * @notice public facing view, return miner specified by param of owner and minerIndex
      */
-    function minerStore(address owner, uint256 minerIndex) public view returns(MinerCache memory miner) {
-        // TODO: should this be Miner storage m for gas savings?
+    function minerStore(address owner, uint256 minerIndex) external view returns(MinerCache memory miner) {
         Miner memory m = _minerStore[owner][minerIndex];
         return MinerCache({
             lemClaimDay: m.lemClaimDay,
@@ -862,14 +861,14 @@ contract Miners is ReentrancyGuard {
     /**
      * @notice public facing view, length of miner store array
      */
-    function minerStoreLength(address owner) public view returns (uint256 length) {
+    function minerStoreLength(address owner) external view returns (uint256 length) {
         return _minerStore[owner].length;
     }
 
     /**
      * @notice public facing view, get all miners of a specified owner
      */
-    function getMiners(address owner) public view returns(Miner[] memory miners) {
+    function getMiners(address owner) external view returns(Miner[] memory miners) {
         return _minerStore[owner];
     }
 
@@ -960,8 +959,7 @@ contract Miners is ReentrancyGuard {
         uint8 v,
         bytes32 r,
         bytes32 s
-    ) external nonReentrant
-    {
+    ) external nonReentrant {
         IERC20Permit(geniAddress).permit(msg.sender, address(this), tokenAmount, deadline, v, r, s);
         _proofOfBenevolence(tokenAmount, settleCollateral, mintNft);
     }

@@ -197,6 +197,18 @@ contract Hexodus is ReentrancyGuard {
         HexodusRequest[] memory requests = new HexodusRequest[](numRecords);
         uint256 counter;
 
+        // FROM SECURITY REVIEW:
+        // When the value of offset + numRecords is greater than
+        // _hexodusRequests.length, there will be an index out-of-bound issue
+        // due to the access to the member that exceeds the max length of the
+        // array.
+        //
+        // Recommendation:
+        // We would like to advise the client to revise the design and prevent
+        // any member access that exceeds the max length of the array.
+        //
+        // Reference:
+        // https://blog.soliditylang.org/2020/04/06/memory-creation-overflow-bug/
         for (uint256 i = offset; i < offset + numRecords; i++) {
             requests[counter++] = _hexodusRequests[i];
         }

@@ -360,7 +360,7 @@ contract StabilityPool is ReentrancyGuard {
     /** @notice PUBLIC FACING
      * @return val current issue rate
      */
-    function issueRate(address collateralToken) public view returns (uint256) {
+    function issueRate(address collateralToken) external view returns (uint256) {
         return _issueRate(collateralToken);
     }
 
@@ -399,7 +399,7 @@ contract StabilityPool is ReentrancyGuard {
      /** @notice PUBLIC FACING
      * @return val current settlement rate for collateral see _settlementRate
      */
-    function settlementRate(address collateralToken) public view returns (uint256) {
+    function settlementRate(address collateralToken) external view returns (uint256) {
         return _settlementRate(collateralToken);
     }
 

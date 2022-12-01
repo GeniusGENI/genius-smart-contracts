@@ -6,7 +6,6 @@ import "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import "@openzeppelin/contracts/security/ReentrancyGuard.sol";
 
 interface IGenius {
-    function handleNewAuction(address owner, uint256 index) external;
     function mint(address owner, uint256 amount) external;
     function burn(address owner, uint256 amount) external;
     function permit(address owner, address spender, uint256 value, uint256 deadline, uint8 v, bytes32 r, bytes32 s) external;
@@ -64,6 +63,7 @@ interface IGnft {
 
 contract GeniusAuctionHouse is ReentrancyGuard{
     error ErrorUnauthorized();
+    error ErrorCannotAuctionMinerIndex();
     error ErrorAlreadyAuctioned();
     error ErrorAlreadyEnded();
     error ErrorAlreadyExodused();
@@ -88,6 +88,9 @@ contract GeniusAuctionHouse is ReentrancyGuard{
     uint256 internal constant PHI_PRECISION = 1000000000000000000000000000;
     // Penalty Counter Precision: 10 ** 12
     uint256 internal constant PENALTY_COUNTER_PRECISION = 1000000000000;
+
+    // auctions only support minerIndex 0-65535 (uint16)
+    uint256 internal constant MAX_AUCTION_MINER_INDEX = 2**16 - 1;
 
     // deadline for permit
     uint256 deadline = 0x7fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff;
@@ -195,7 +198,7 @@ contract GeniusAuctionHouse is ReentrancyGuard{
     /**
      * @dev only callable by genius, sets penalty address (only callable once)
      */
-    function setPenaltyAddress(address _penalty) public {
+    function setPenaltyAddress(address _penalty) external {
         if (msg.sender != geniusAddress) revert ErrorUnauthorized();
         penaltyAddress = _penalty;
         _penaltyContract = IPenalty(_penalty);
@@ -204,7 +207,7 @@ contract GeniusAuctionHouse is ReentrancyGuard{
     /**
      * @dev only callable by genius, sets miners address (only callable once)
      */
-    function setMinersContract(address _minersAddress) public {
+    function setMinersContract(address _minersAddress) external {
         if (msg.sender != geniusAddress) revert ErrorUnauthorized();
         minersAddress = _minersAddress;
         _minersContract = IMiners(_minersAddress);
@@ -214,7 +217,7 @@ contract GeniusAuctionHouse is ReentrancyGuard{
      * @dev only callable by the OA Grantor, sets the Stability Pool contract
      *      address (only callable once).
      */
-    function setStabilityContract(address _stabilityAddress) public {
+    function setStabilityContract(address _stabilityAddress) external {
         if (stabilityAddress != address(0)) {
             revert ErrorUnauthorized();
         }
@@ -237,6 +240,10 @@ contract GeniusAuctionHouse is ReentrancyGuard{
         @param minerIndex user's miner to be put up for auction
      */
     function startGeniusAuction(uint256 minerIndex) external nonReentrant {
+        if (minerIndex > MAX_AUCTION_MINER_INDEX) {
+            revert ErrorCannotAuctionMinerIndex();
+        }
+
         // load miner info from genius
         IMiner.MinerCache memory miner = _minersContract.minerStore(
             msg.sender,
@@ -349,8 +356,8 @@ contract GeniusAuctionHouse is ReentrancyGuard{
             _geniusContract.burn(msg.sender, bid);
             _calendarContract.increaseBurnedSupply(bid);
 
-            uint256 timeLeft = auction.end - block.timestamp;
-            if (timeLeft < 5 minutes) {
+            // if (auction.end - block.timestamp) (time left) is less than 5 min
+            if (auction.end - block.timestamp < 5 minutes) {
                 auction.end = block.timestamp + 5 minutes;
             }
         /** @notice first bid */
@@ -358,7 +365,8 @@ contract GeniusAuctionHouse is ReentrancyGuard{
             if (auction.owner == msg.sender) revert ErrorOwnerCannotBidFirst();
             auction.highestBid = auction.firstBid;
             auction.highestBidder = msg.sender;
-            auction.totalBids += 1;
+            auction.totalBids++;
+
             auction.end = block.timestamp + 1 days;
             _geniusContract.burn(msg.sender, auction.firstBid);
             _calendarContract.increaseBurnedSupply(auction.firstBid);
@@ -371,7 +379,7 @@ contract GeniusAuctionHouse is ReentrancyGuard{
         address priorBidder = auction.highestBidder;
         auction.highestBid = bid;
         auction.highestBidder = msg.sender;
-        auction.totalBids += 1;
+        auction.totalBids++;
         _saveAuction(_auctionPool[auctionIndex], auction);
         emit Bid(auction.totalBids, msg.sender, bid, auction.minerIndex, owner);
     }
@@ -563,7 +571,7 @@ contract GeniusAuctionHouse is ReentrancyGuard{
      * @dev PUBLIC VIEW, called by genius (see Genius::releaseShares())
      */
     function verifyAuctionNoBid(address owner, uint256 minerIndex)
-        public
+        external
         view
         returns (bool)
     {
