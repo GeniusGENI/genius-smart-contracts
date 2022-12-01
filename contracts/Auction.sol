@@ -468,6 +468,7 @@ contract GeniusAuctionHouse is ReentrancyGuard{
         if (msg.sender != owner && msg.sender != geniusAddress) {
             revert ErrorUnauthorized();
         }
+        // TODO: can this function be gas-optimized using the Auction Cache?
 
         uint256 auctionIndex;
 
