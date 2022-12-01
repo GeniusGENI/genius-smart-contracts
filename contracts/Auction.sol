@@ -112,9 +112,6 @@ contract GeniusAuctionHouse is ReentrancyGuard{
     IPenalty _penaltyContract;
     IGnft _gnftContract;
 
-    bool public _underAuction;
-    bool public _transferAuctionStatus;
-
     mapping(address => uint256[]) _auctionUserStore;
 
     AuctionStore[] public _auctionPool;
