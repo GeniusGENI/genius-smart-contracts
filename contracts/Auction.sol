@@ -76,6 +76,7 @@ contract GeniusAuctionHouse is ReentrancyGuard{
     error ErrorAuctionInprogress();
     error ErrorNoAuction();
     error ErrorAuctionHasBid();
+
     // PHI = 1.618033988749894848205
     uint256 internal constant PHI = 1618033988749894848204586834;
     uint256 internal constant PHI_NPOW_1 = 618033988749894848204586834;
