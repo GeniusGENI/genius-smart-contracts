@@ -33,7 +33,12 @@ interface IPenalty {
 }
 
 interface IMiners {
-    struct Miner {
+    struct MinerCache {
+        //for Policy below, true == advanced, false (default) == basic
+        bool policy;
+        bool auctioned;
+        bool exodus;
+        bool nonTransferable;
         uint256 principal; // in genitos (10^9)
         uint256 promiseDays;
         uint256 rewardShares;
@@ -41,13 +46,8 @@ interface IMiners {
         uint256 lemClaimDay;
         uint256 penaltyDelta;
         uint256 debtIssueRate;
-        //for Policy below, true == advanced, false (default) == basic
-        bool policy;
-        bool auctioned;
-        bool exodus;
         //timestamp when miner been ended
         uint256 ended;
-        bool nonTransferable;
     }
 
     function mintDebtMiner(
@@ -67,20 +67,6 @@ interface IGnft {
 
 contract StabilityPool is ReentrancyGuard {
     using SafeERC20 for IERC20;
-
-    address public immutable geniusContractAddress;
-    address public minersContractAddress;
-    address public auctionContractAddress;
-
-    // NOTE: genius contract interface
-    IGenius immutable geniContract;
-    IMiners minersContract;
-    IPenalty penaltyContract;
-    IGnft internal _gnftContract;
-
-    // NOTE: same oa grantor as the genius contract
-    address public oaBeneficiary;
-    address public oaGrantor;
 
     /** CONSTANTS */
     // 4.444 Billion GENI.  We do not add 1 Genito here because we will use
@@ -113,7 +99,37 @@ contract StabilityPool is ReentrancyGuard {
     // GENIUS PRECISION
     uint256 public constant GENIUS_PRECISION = 10**9;
 
-    // 10**27
+    /** variables */
+    mapping(address => Collateral) public collateral;
+    mapping(address => bool) public existingCollaterals;
+    mapping(address => bool) public activeCollaterals;
+    mapping(address => mapping(uint256 => address)) public minerCollateralToken;
+
+    // Refunds Tracker:
+    //
+    // The individual (mapping) amount of native token due to each account as
+    // a refund.
+    mapping(address => NativeTokenRefund) public nativeTokenRefund;
+    address[] public collateralPool;
+    address public immutable geniusContractAddress;
+    address public minersContractAddress;
+    address public auctionContractAddress;
+    // NOTE: genius contract interface
+    IGenius immutable geniContract;
+    IMiners minersContract;
+    IPenalty penaltyContract;
+    IGnft _gnftContract;
+
+    // NOTE: same oa grantor as the genius contract
+    address public oaBeneficiary;
+    address public oaGrantor;
+
+    // the total refunds across all users.
+    uint256 public totalNativeTokenRefunds;
+    uint256 public totalIssuedGenitos;
+    uint256 public totalSettledGenitos;
+    uint256 public totalClearedGenitos;
+   // 10**27
     uint256[] public PHI_DECAY_DAY = [
         1000000000000000000000000000,
         909830056250525758977065828,
@@ -137,30 +153,17 @@ contract StabilityPool is ReentrancyGuard {
         166052459842054980784427200
     ];
 
-    /** variables */
-
-    uint256 public totalIssuedGenitos;
-    uint256 public totalSettledGenitos;
-    uint256 public totalClearedGenitos;
-
-    mapping(address => Collateral) public collateral;
-    mapping(address => bool) public existingCollaterals;
-    mapping(address => bool) public activeCollaterals;
-    mapping(address => mapping(uint256 => address)) public minerCollateralToken;
-
-    // Refunds Tracker:
-    //
-    // The individual (mapping) amount of native token due to each account as
-    // a refund.
-    mapping(address => NativeTokenRefund) public nativeTokenRefund;
-    // the total refunds across all users.
-    uint256 public totalNativeTokenRefunds;
-
-    address[] public collateralPool;
-
     /** Data Structure */
 
     struct Collateral {
+        uint40 lastIssuance;
+        uint96 latestIssueBidRate;
+        uint256 issuedGenitos;
+        uint256 settledGenitos;
+        uint256 clearedGenitos;
+    }
+
+    struct CollateralCache {
         uint256 lastIssuance;
         uint256 issuedGenitos;
         uint256 settledGenitos;
@@ -169,6 +172,10 @@ contract StabilityPool is ReentrancyGuard {
     }
 
     struct NativeTokenRefund {
+        uint96 amount;
+        uint40 expiration;
+    }
+    struct NativeTokenRefundCache {
         uint256 amount;
         uint256 expiration;
     }
@@ -194,6 +201,64 @@ contract StabilityPool is ReentrancyGuard {
         // all Genius contracts have been deployed.
         //_beginCollateral(genius, GENIUS_PRECISION);
     }
+
+    /**
+     * @dev loads values from a collateral store into a collateral cache
+     * @param colStore "Collateral" object to be loaded
+     * @param colCache "CollateralCache" object to be populated with storage data
+     */
+    function _loadCollateral(
+        Collateral storage colStore,
+        CollateralCache memory colCache
+    ) internal view {
+        colCache.clearedGenitos = colStore.clearedGenitos;
+        colCache.issuedGenitos = colStore.issuedGenitos;
+        colCache.lastIssuance = colStore.lastIssuance;
+        colCache.settledGenitos = colStore.settledGenitos;
+        colCache.latestIssueBidRate = colStore.latestIssueBidRate;
+    }
+
+    /**
+     * @dev saves values from a collateral cache into a collateral
+     * @param colStore "Collateral" object to be loaded
+     * @param colCache "CollateralCache" object to be populated with storage data
+     */
+    function _saveCollateral(
+        Collateral storage colStore,
+        CollateralCache memory colCache
+    ) internal {
+        colStore.clearedGenitos = colCache.clearedGenitos;
+        colStore.issuedGenitos = colCache.issuedGenitos;
+        colStore.lastIssuance = uint40(colCache.lastIssuance);
+        colStore.settledGenitos = colCache.settledGenitos;
+        colStore.latestIssueBidRate = uint96(colCache.latestIssueBidRate);
+    }
+
+    /**
+     * @dev loads values from a NativeTokenRefund into a NativeTokenRefund cache
+     * @param refundStore "NativeTokenRefund" object to be loaded
+     * @param refundCache "NativeTokenRefundCache" object to be populated with storage data
+     */
+    function _loadNativeTokenRefund(
+        NativeTokenRefund storage refundStore,
+        NativeTokenRefundCache memory refundCache
+    ) internal view {
+        refundCache.amount = refundStore.amount;
+        refundCache.expiration = refundStore.expiration;
+    }
+
+    // /**
+    //  * @dev saves values from a NativeTokenRefundCache into a NativeTokenRefund
+    //  * @param refundStore "NativeTokenRefund" object to be loaded
+    //  * @param refundCache "NativeTokenRefundCache" object to be populated with storage data
+    //  */
+    // function _saveNativeTokenRefund(
+    //     NativeTokenRefund storage refundStore,
+    //     NativeTokenRefundCache memory refundCache
+    // ) internal {
+    //     refundStore.amount = uint96(refundCache.amount);
+    //     refundStore.expiration = uint40(refundCache.expiration);
+    // }
 
     function setMinersContract(address _mcAddress) external {
         if (msg.sender != geniusContractAddress) revert ErrorUnauthorized();
@@ -251,7 +316,7 @@ contract StabilityPool is ReentrancyGuard {
         }
 
         activeCollaterals[collateralToken] = true;
-        collateral[collateralToken].lastIssuance = block.timestamp;
+        collateral[collateralToken].lastIssuance = uint40(block.timestamp);
     }
 
     /**
@@ -280,11 +345,11 @@ contract StabilityPool is ReentrancyGuard {
         if (existingCollaterals[collateralToken]) revert ErrorExistingCollateral();
 
         collateral[collateralToken] = Collateral({
-            lastIssuance: block.timestamp,
+            lastIssuance: uint40(block.timestamp),
+            latestIssueBidRate: uint96(initRate),
             issuedGenitos: 0,
             settledGenitos: 0,
-            clearedGenitos: 0,
-            latestIssueBidRate: initRate
+            clearedGenitos: 0
         });
 
         existingCollaterals[collateralToken] = true;
@@ -313,7 +378,8 @@ contract StabilityPool is ReentrancyGuard {
             return collateral[collateralToken].latestIssueBidRate;
         }
 
-        Collateral memory col = collateral[collateralToken];
+        CollateralCache memory col;
+        _loadCollateral(collateral[collateralToken], col);
         uint256 daysSinceLastIssue = (block.timestamp - col.lastIssuance) * PHI / (1 days * PHI_PRECISION);
 
         if (daysSinceLastIssue == 0) {
@@ -347,7 +413,8 @@ contract StabilityPool is ReentrancyGuard {
             return GENIUS_PRECISION;
         }
 
-        Collateral memory col = collateral[collateralToken];
+        CollateralCache memory col;
+        _loadCollateral(collateral[collateralToken], col);
 
         if (col.issuedGenitos > col.settledGenitos) {
             return collateralToken == address(0)
@@ -463,7 +530,8 @@ contract StabilityPool is ReentrancyGuard {
         if (collateralAmount == 0) revert ErrorCollateralAmountInvalid();
         if (promiseDays > 4444 || promiseDays < 90) revert ErrorPromiseDaysInvalid();
 
-        Collateral storage col = collateral[collateralToken];
+        CollateralCache memory col;
+        _loadCollateral(collateral[collateralToken], col);
         if (col.issuedGenitos >= MAX_ISSUED_GENITOS) revert ErrorMaxIssuedGenitos();
 
         // Step 1: calculate the Genitos to issue as new debt
@@ -508,6 +576,7 @@ contract StabilityPool is ReentrancyGuard {
         totalIssuedGenitos += newIssuedGenitos;
         col.issuedGenitos += newIssuedGenitos;
         col.lastIssuance = block.timestamp;
+        _saveCollateral(collateral[lCollateralToken], col);
 
         minersContract.mintDebtMiner(msg.sender, newIssuedGenitos, lPromiseDays,
             lRate, lCollateralToken, lNonTransferable, lMintNft);
@@ -520,8 +589,8 @@ contract StabilityPool is ReentrancyGuard {
             if (newIssuedGenitos != geniusDebtAmount) {
                 // Register a refund for the end user :)  Refunds can be
                 // claimed by using the claimRefund function.
-                nativeTokenRefund[msg.sender].amount += (msg.value - lCollateralAmount);
-                nativeTokenRefund[msg.sender].expiration = block.timestamp + 30 days;
+                nativeTokenRefund[msg.sender].amount += uint96(msg.value - lCollateralAmount);
+                nativeTokenRefund[msg.sender].expiration = uint40(block.timestamp + 30 days);
                 totalNativeTokenRefunds += (msg.value - lCollateralAmount);
             }
         }
@@ -529,6 +598,8 @@ contract StabilityPool is ReentrancyGuard {
             IERC20(lCollateralToken).safeTransferFrom(msg.sender, address(this),
                 lCollateralAmount);
         }
+
+        // TODO: remember to use the variables from Cache instead of storage.
         emit DebtIssued(lCollateralToken, lCollateralAmount,
             msg.sender, rate, col.latestIssueBidRate, _settlementRate(lCollateralToken));
     }
@@ -542,7 +613,8 @@ contract StabilityPool is ReentrancyGuard {
      * the native token when no debt can be settled.
      */
     function claimRefund() external nonReentrant {
-        NativeTokenRefund memory refund = nativeTokenRefund[msg.sender];
+        NativeTokenRefundCache memory refund;
+        _loadNativeTokenRefund(nativeTokenRefund[msg.sender], refund);
         // nullify this account's refund tracking
         delete nativeTokenRefund[msg.sender];
         totalNativeTokenRefunds -= refund.amount;
@@ -649,7 +721,8 @@ contract StabilityPool is ReentrancyGuard {
         if (settleFeeDays > 4445) {
             settleFeeDays = 4445;
         }
-        Collateral storage col = collateral[colToken];
+        CollateralCache memory col;
+        _loadCollateral(collateral[colToken], col);
         // for an initialized collateral, lastIssuance will always be greater than zero.
         if (col.lastIssuance == 0) revert ErrorLastIssuanceInvalid();
         uint256 unsettledDebt = col.issuedGenitos - col.settledGenitos;
@@ -677,7 +750,7 @@ contract StabilityPool is ReentrancyGuard {
         uint256 colTransferAmount = colUnlocked - remainsInPool;
         totalSettledGenitos += minerSettlementAmount;
         col.settledGenitos += minerSettlementAmount;
-
+        _saveCollateral(collateral[colToken], col);
         // Do not burn the GENI if this settlement is a result of the EOA
         // calling Release Shares.  When Release Shares is called on a miner
         // that was created by a collateral deposit, the miner's principal--
@@ -730,6 +803,7 @@ contract StabilityPool is ReentrancyGuard {
                 }
             }
         }
+
         address colToken2 = colToken;
         emit DebtSettled(colToken2, colTransferAmount, beneficiary,
             minerSettlementAmount, _settlementRate(colToken2));
@@ -754,7 +828,8 @@ contract StabilityPool is ReentrancyGuard {
     function _genitosRequiredToClear(address colToken, uint256 minerPrincipal)
         internal view returns (uint256 minerSettlementAmount) 
     {
-        Collateral storage col = collateral[colToken];
+        CollateralCache memory col;
+        _loadCollateral(collateral[colToken], col);
         if (col.issuedGenitos == col.clearedGenitos) {
             return 0;
         }
@@ -768,9 +843,11 @@ contract StabilityPool is ReentrancyGuard {
     }
 
     /**
-     * @dev clears the entire debt miner converting the genito principal to the collateral token
-     *      Note: this functionality can only happen when an Advanced Genius Miner is ended.
-     *      Note: this function assumes the owner is calling from end miner or shutdown miner
+     * @dev clears the entire debt miner converting the genito principal to the
+     *      collateral token.
+     *      Note: this functionality can only happen when an Advanced Genius
+     *      Miner is ended.  Also, this function assumes the owner is calling
+     *      from end miner or shutdown miner
      * @param miner miner data struct
      * @param maxSettlementGenitos the maximum amount of genitos that will be converted to collateral
      * @param minerOwner owner of the miner
@@ -779,7 +856,7 @@ contract StabilityPool is ReentrancyGuard {
      * @param currentGeniusDay used to calculate the settle amount
      */
     function clearGeniusDebt(
-        IMiners.Miner calldata miner,
+        IMiners.MinerCache calldata miner,
         uint256 maxSettlementGenitos,
         address minerOwner,
         uint256 minerIndex,
@@ -811,16 +888,17 @@ contract StabilityPool is ReentrancyGuard {
         // Amount To Pool Beneficiary = Collateral Unlocked * Clearance Fee
         uint256 remainsInPool = colUnlocked * clearanceFee / PHI_PRECISION;
 
-        Collateral storage col = collateral[colToken];
+        CollateralCache memory col;
+        _loadCollateral(collateral[colToken], col);
         col.settledGenitos += minerSettlementAmount;
         col.clearedGenitos += miner.principal;
         totalSettledGenitos += minerSettlementAmount;
         totalClearedGenitos += miner.principal;
         uint256 minerPrincipal = miner.principal;
         uint256 colTransferAmount = (colUnlocked - remainsInPool) / GENIUS_PRECISION;
-        address colToken2 = colToken;
         uint256 minerSettlementAmount2 = minerSettlementAmount;
         address beneficiary2 = beneficiary;
+
         if(!benevolent) {
             if (colToken == address(0)) {
                 (bool success, ) = payable(beneficiary2).call{value: colTransferAmount}("");
@@ -828,12 +906,14 @@ contract StabilityPool is ReentrancyGuard {
                     revert ErrorNativeTokenTransfer({to: beneficiary2, amount: colTransferAmount});
                 }
             } else {
-                IERC20(colToken2).safeTransfer(beneficiary2, colTransferAmount);
+                IERC20(colToken).safeTransfer(beneficiary2, colTransferAmount);
             }
+            address colToken2 = colToken;
             emit DebtCleared(colToken2, colTransferAmount, remainsInPool / GENIUS_PRECISION,
                 beneficiary2, settleRate, minerSettlementAmount2, minerPrincipal,
                 _settlementRate(colToken2));
         } else {
+            address colToken2 = colToken;
             emit DebtCleared(colToken2, 0, colUnlocked / GENIUS_PRECISION,
                 address(0), settleRate, minerSettlementAmount2, minerPrincipal,
                 _settlementRate(colToken2));
@@ -850,6 +930,7 @@ contract StabilityPool is ReentrancyGuard {
             col.issuedGenitos = 0;
             col.clearedGenitos = 0;
             col.settledGenitos = 0;
+            _saveCollateral(collateral[colToken], col);
 
             // also reset Stability Pool global accounting.
             // NOTE: (GAS OPTIMIZATION) start "AND" logic with the least-
@@ -863,7 +944,6 @@ contract StabilityPool is ReentrancyGuard {
                 totalSettledGenitos = 0;
                 totalClearedGenitos = 0;
             }
-
             if (colToken == address(0)) {
                 uint256 amount = address(this).balance - totalNativeTokenRefunds;
                 (bool success, ) = payable(oaBeneficiary).call{ value: amount}("");
@@ -875,6 +955,9 @@ contract StabilityPool is ReentrancyGuard {
                 );
             }
         }
+        else {
+            _saveCollateral(collateral[colToken], col);
+        }
     }
 
     function getMinerColAddress(address owner, uint256 minerIndex) external view returns (address) {
@@ -885,7 +968,8 @@ contract StabilityPool is ReentrancyGuard {
 
     function unsettledDebtPerCollateralToken(address token) external view returns(uint256) {
         if (existingCollaterals[token]) {
-            Collateral memory c = collateral[token];
+            CollateralCache memory c;
+            _loadCollateral(collateral[token], c);
             return c.issuedGenitos - c.settledGenitos;
         } else {
             return 0;
@@ -912,7 +996,8 @@ contract StabilityPool is ReentrancyGuard {
      * @dev external function for anyone to get refunded for native token
      */
     function expireRefund(address account) external nonReentrant {
-        NativeTokenRefund memory refund = nativeTokenRefund[account];
+        NativeTokenRefundCache memory refund;
+        _loadNativeTokenRefund(nativeTokenRefund[account], refund);
         // if the time is LESS than the expiration time, OR
         // the refund record does not exist (because expiration == 0)
         if (block.timestamp < refund.expiration || refund.expiration == 0) {
