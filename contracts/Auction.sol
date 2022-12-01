@@ -6,7 +6,6 @@ import "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import "@openzeppelin/contracts/security/ReentrancyGuard.sol";
 
 interface IGenius {
-    function handleNewAuction(address owner, uint256 index) external;
     function mint(address owner, uint256 amount) external;
     function burn(address owner, uint256 amount) external;
     function permit(address owner, address spender, uint256 value, uint256 deadline, uint8 v, bytes32 r, bytes32 s) external;
@@ -63,6 +62,7 @@ interface IGnft {
 
 contract GeniusAuctionHouse is ReentrancyGuard{
     error ErrorUnauthorized();
+    error ErrorCannotAuctionMinerIndex();
     error ErrorAlreadyAuctioned();
     error ErrorAlreadyEnded();
     error ErrorAlreadyExodused();
@@ -88,6 +88,9 @@ contract GeniusAuctionHouse is ReentrancyGuard{
     uint256 internal constant PHI_PRECISION = 1000000000000000000000000000;
     // Penalty Counter Precision: 10 ** 12
     uint256 internal constant PENALTY_COUNTER_PRECISION = 1000000000000;
+
+    // auctions only support minerIndex 0-65535 (uint16)
+    uint256 internal constant MAX_AUCTION_MINER_INDEX = 2**16 - 1;
 
     // deadline for permit
     uint256 deadline = 0x7fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff;
@@ -226,6 +229,10 @@ contract GeniusAuctionHouse is ReentrancyGuard{
         @param minerIndex user's miner to be put up for auction
      */
     function startGeniusAuction(uint256 minerIndex) external nonReentrant {
+        if (minerIndex > MAX_AUCTION_MINER_INDEX) {
+            revert ErrorCannotAuctionMinerIndex();
+        }
+
         // load miner info from genius
         IMiner.Miner memory miner = _minersContract.minerStore(
             msg.sender,
