@@ -5,7 +5,7 @@ pragma solidity 0.8.4;
 import "@openzeppelin/contracts/security/ReentrancyGuard.sol";
 
 interface IMiner {
-    struct Miner {
+    struct MinerCache {
         uint256 principal; // in genitos (10^9)
         uint256 promiseDays;
         uint256 rewardShares;
@@ -36,7 +36,7 @@ interface IGenius {
 contract PenaltyCounter is ReentrancyGuard {
     // Errors
     error ErrorUnauthorized();
-    struct PenaltyData {
+    struct PenaltyDataCache {
         uint256 eemRewardFee;
         uint256 eemPrincipalFee;
         uint256 eemPenalty;
@@ -432,11 +432,11 @@ contract PenaltyCounter is ReentrancyGuard {
      * @dev only callable by genius, returns penalties calculated during Genius::endMiner()
      */
     function endMinerPenalties(
-        IMiner.Miner calldata miner,
+        IMiner.MinerCache calldata miner,
         uint256 servedDays,
         uint256 currentGeniusDay,
         uint256 rewards
-    ) external nonReentrant returns (PenaltyData memory ptData) {
+    ) external nonReentrant returns (PenaltyDataCache memory ptData) {
         uint256 eemRewardFee;
         uint256 eemPrincipalFee;
         uint256 eemPenalty;
@@ -465,7 +465,7 @@ contract PenaltyCounter is ReentrancyGuard {
                 eemPrincipalFee = 0;
             }
         } else {
-            //Miner served all of their promise days
+            // Miner served all of their promise days
             uint256 firstLateDay = miner.startDay + miner.promiseDays + 7;
             uint256 lateDayCount = currentGeniusDay > firstLateDay ? currentGeniusDay - firstLateDay : 0;
             if (lateDayCount > 0) {
@@ -478,7 +478,7 @@ contract PenaltyCounter is ReentrancyGuard {
             }
         }
 
-        ptData = PenaltyData(
+        ptData = PenaltyDataCache(
             eemRewardFee,
             eemPrincipalFee,
             eemPenalty,
@@ -494,7 +494,7 @@ contract PenaltyCounter is ReentrancyGuard {
      *      determines the EEM penalties for advanced miners :)
      */
     function _eemPenalty(
-        IMiner.Miner memory miner,
+        IMiner.MinerCache memory miner,
         uint256 rewards,
         uint256 servedDays
     ) internal view returns(uint256 eemPenalty) {
@@ -511,7 +511,7 @@ contract PenaltyCounter is ReentrancyGuard {
      * @dev INTERNAL VIEW, helper function for endMinerPenalties()
      */
     function _lemDailyFee(
-        IMiner.Miner memory miner,
+        IMiner.MinerCache memory miner,
         uint256 rewards
     ) internal view returns(uint256 lemDailyFee) {
         return _min(
@@ -526,12 +526,12 @@ contract PenaltyCounter is ReentrancyGuard {
     /**
      * @dev INTERNAL VIEW, helper function for endMinerPenalties()
      */
-    function calcLemClaimed(IMiner.Miner memory miner) external
+    function calcLemClaimed(IMiner.MinerCache memory miner) external
         view returns(uint256 lemClaimed) {
         return _lemClaimed(miner);
     }
 
-    function _lemClaimed(IMiner.Miner memory miner) internal
+    function _lemClaimed(IMiner.MinerCache memory miner) internal
         view returns(uint256 lemClaimed) {
         uint256 firstLateDay = miner.startDay + miner.promiseDays + 7;
         uint256 phiPolicy = miner.policy ? PHI_POW_2 : PHI;
@@ -556,7 +556,7 @@ contract PenaltyCounter is ReentrancyGuard {
     /**
      * @dev INTERNAL VIEW, helper function for endMinerPenalties()
      */
-    function _lemPenalty(IMiner.Miner memory miner, uint256 rewards, uint256 lateDayCount,
+    function _lemPenalty(IMiner.MinerCache memory miner, uint256 rewards, uint256 lateDayCount,
         uint256 lemDailyFee, uint256 lemClaimed ) internal view returns(uint256 lemPenalty) {
         return 
             _min(
@@ -571,7 +571,7 @@ contract PenaltyCounter is ReentrancyGuard {
     /**
      * @dev INTERNAL VIEW, helper function for endMinerPenalties()
      */
-    function _lemRewardFee(IMiner.Miner memory miner, uint256 rewards, uint256 lemPenalty,
+    function _lemRewardFee(IMiner.MinerCache memory miner, uint256 rewards, uint256 lemPenalty,
         uint256 lemClaimed) internal view returns(uint256 lemRewardFee) {
         return _min(
                 rewards,
