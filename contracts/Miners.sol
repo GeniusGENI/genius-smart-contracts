@@ -817,7 +817,7 @@ contract Miners is ReentrancyGuard {
      */
     function addMiner(address newOwner, MinerCache calldata miner) external {
         if (msg.sender != auctionAddress) revert ErrorUnauthorized();
-        
+
         _minerStore[newOwner].push(
             Miner({
                     lemClaimDay: uint32(miner.lemClaimDay),
