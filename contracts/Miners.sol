@@ -99,12 +99,8 @@ interface IGnft {
 }
 
 contract Miners is ReentrancyGuard {
-    // could emit a lot more here, depends on what the people want.
-    // TODO: these need to be MinerCache, right?  Or do they need to be
-    // converted to the "Miner" struct once emitted?
     event NewGeniusMiner(address owner, Miner miner);
     event MintGeniusMiner(address owner, Miner miner);
-    // TODO: does this need to be the Cached version?
     event MintSummaryRecord(MintSummary mintSummary, uint256 bonusLostForever);
     event MintDebtMiner(address owner, Miner miner);
     event MintHexodusMiner(address owner, Miner miner);
