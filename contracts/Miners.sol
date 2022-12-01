@@ -974,6 +974,8 @@ contract Miners is ReentrancyGuard {
             revert ErrorUnauthorized();
         }
         if (servedDays == 0) {
+            // it's also possible that this was an invalid miner index with
+            // startDay = 0 and promiseDays = 0.
             revert ErrorNotServed();
         }
         if (miner.auctioned) {

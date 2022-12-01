@@ -384,16 +384,19 @@ contract GeniusAuctionHouse is ReentrancyGuard{
         external nonReentrant
     {
         Auction memory auction = _auctionPool[auctionIndex];
-
         if (
             auction.end > block.timestamp || auction.end == 0
         ) {
             revert ErrorAuctionInprogress();
         }
+
         IMiner.Miner memory miner = _minersContract.minerStore(
             owner,
             auction.minerIndex
         );
+        if (miner.promiseDays == 0) {
+            revert ErrorCannotAuctionMinerIndex();
+        }
 
         uint256 rtd = auction.highestBid - auction.firstBid;
 
