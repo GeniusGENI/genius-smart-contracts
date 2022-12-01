@@ -162,16 +162,17 @@ contract Miners is ReentrancyGuard {
         bool policy;
         bool auctioned;
         bool exodus;
-        bool nonTransferable;
-        uint256 principal; // in genitos (10^9)
-        uint256 promiseDays;
-        uint256 rewardShares;
         uint256 startDay;
+        uint256 promiseDays;
         uint256 lemClaimDay;
+        uint256 rewardShares;
         uint256 penaltyDelta;
-        uint256 debtIssueRate;
+
+        bool nonTransferable;
         //timestamp when miner been ended
         uint256 ended;
+        uint256 principal; // in genitos (10^9)
+        uint256 debtIssueRate;
     }
 
     struct MintSummary {
