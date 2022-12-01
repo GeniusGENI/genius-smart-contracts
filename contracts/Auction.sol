@@ -82,7 +82,6 @@ contract GeniusAuctionHouse is ReentrancyGuard{
     uint256 internal constant PHI_NPOW_3 = 236067977499789696409173668;
     uint256 internal constant PHI_NPOW_4 = 145898033750315455386239496;
     uint256 internal constant PHI_NPOW_5 = 90169943749474241022934171;
-    uint256 internal constant MAX_NUM_BIDS = 2 ** 32 - 1;
 
     // PHI Precision = 10 ** 27
     uint256 internal constant PHI_PRECISION = 1000000000000000000000000000;
@@ -344,8 +343,8 @@ contract GeniusAuctionHouse is ReentrancyGuard{
             _geniusContract.burn(msg.sender, bid);
             _calendarContract.increaseBurnedSupply(bid);
 
-            uint256 timeLeft = auction.end - block.timestamp;
-            if (timeLeft < 5 minutes) {
+            // if (auction.end - block.timestamp) (time left) is less than 5 min
+            if (auction.end - block.timestamp < 5 minutes) {
                 auction.end = block.timestamp + 5 minutes;
             }
         /** @notice first bid */
@@ -357,9 +356,7 @@ contract GeniusAuctionHouse is ReentrancyGuard{
             );
             auction.highestBid = auction.firstBid;
             auction.highestBidder = msg.sender;
-            if (auction.totalBids < MAX_NUM_BIDS) {
-                auction.totalBids++;
-            }
+            auction.totalBids++;
 
             auction.end = block.timestamp + 1 days;
             _geniusContract.burn(msg.sender, auction.firstBid);
@@ -372,9 +369,7 @@ contract GeniusAuctionHouse is ReentrancyGuard{
         address priorBidder = auction.highestBidder;
         auction.highestBid = bid;
         auction.highestBidder = msg.sender;
-        if (auction.totalBids < MAX_NUM_BIDS) {
-            auction.totalBids++;
-        }
+        auction.totalBids++;
         emit Bid(auction.totalBids, msg.sender, bid, auction.minerIndex, owner);
     }
 
