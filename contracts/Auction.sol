@@ -385,10 +385,11 @@ contract GeniusAuctionHouse is ReentrancyGuard{
     {
         Auction memory auction = _auctionPool[auctionIndex];
 
-        // NOTE: if the auction is not active, then this is an invalid auction
-        // index.
+        // NOTE: if the auction index is invalid, auction.end will yield a 0
+        // value, and thus, the system will incorrectly believe that the auction
+        // is in progress.  This is OK, because what we want to do is revert
+        // since the supplied Auction Index was invalid.
         if (
-            !auction.active ||
             auction.end > block.timestamp ||
             auction.end == 0
         ) {
