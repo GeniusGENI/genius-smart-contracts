@@ -49,11 +49,13 @@ contract Hexodus is ReentrancyGuard {
     //     bytes32 txId;
     // }
 
-    event HexodusRequestRegistered (address requestor, uint256 stakeId,
+    event HexodusRequestRegistered (address indexed requestor, uint256 stakeId,
         uint256 stakedHearts, uint256 payout);
-    event HexodusRequestGranted (address requestor, uint256 requestIndex);
-    event HexodusRequestDenied (address requestor, uint256 requestIndex);
-    event HexodusRequestMinted (address requestor, uint256 requestIndex,
+    event HexodusRequestGranted (address indexed requestor,
+        uint256 requestIndex);
+    event HexodusRequestDenied (address indexed requestor,
+        uint256 requestIndex);
+    event HexodusRequestMinted (address indexed requestor, uint256 requestIndex,
         uint256 amount);
 
     // @dev hexodus requests
