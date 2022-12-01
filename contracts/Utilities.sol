@@ -235,6 +235,7 @@ contract Utilities {
 
     /* ~ Variables ~ */
 
+    // TODO: Dai, uint80 just like the max burnedSupply?
     uint256 public advLockedSupply;
     uint256 public basicLockedSupply;
 
@@ -264,6 +265,8 @@ contract Utilities {
     /** Sacrifice merkle claims tracker */
     mapping(address => bool) public claimed;
 
+    // TODO: Dai, this should not be larger than 35 BILLION Genius :)
+    // TODO: which is uint72 :)
     uint256 public oaMintableBalance;
 
     /* ~ DATA STRUCTS ~ */

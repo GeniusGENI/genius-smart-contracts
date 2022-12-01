@@ -35,10 +35,12 @@ contract Calendar is ReentrancyGuard {
     error ErrorNeed100daySummaries();
 
     // Variables
+
     uint256 public geniusDay;
     uint256 public current10DayPeriod;
     uint256 public current100DayPeriod;
     uint256 public current1000DayPeriod;
+
     uint256 public shareRate = INITIAL_SHARE_RATE;
     uint256 public basicShares;
     uint256 public basicSharesNext; // for local testing = 1111000000000000;
