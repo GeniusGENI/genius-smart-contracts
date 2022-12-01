@@ -107,12 +107,6 @@ contract GeniusAuctionHouse is ReentrancyGuard{
     IPenalty _penaltyContract;
     IGnft _gnftContract;
 
-    // TODO: Dai, these both appear to be unused.  Remove both?
-    bool public _underAuction;
-    bool public _transferAuctionStatus;
-
-    // TODO: the uint256 here represents the minerIndex, right?
-    // We should find out for sure to limit our storage...
     mapping(address => uint256[]) _auctionUserStore;
 
     Auction[] public _auctionPool;

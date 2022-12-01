@@ -146,8 +146,6 @@ contract StabilityPool is ReentrancyGuard {
     mapping(address => Collateral) public collateral;
     mapping(address => bool) public existingCollaterals;
     mapping(address => bool) public activeCollaterals;
-    // TODO: Dai: how about the mapping is address => mapping(uint8 => address?)
-    // uint8 because the minerIndex is now capped at uint8.
     mapping(address => mapping(uint256 => address)) public minerCollateralToken;
 
     // Refunds Tracker:

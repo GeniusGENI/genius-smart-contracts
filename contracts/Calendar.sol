@@ -36,24 +36,16 @@ contract Calendar is ReentrancyGuard {
 
     // Variables
 
-    // NOTE: 65,535 days into the future is ~179.4 years.
-    uint16 public geniusDay;
-    uint16 public current10DayPeriod;
-    uint16 public current100DayPeriod;
-    uint8 public current1000DayPeriod;
+    uint256 public geniusDay;
+    uint256 public current10DayPeriod;
+    uint256 public current100DayPeriod;
+    uint256 public current1000DayPeriod;
 
-    // TODO: Dai, with the SHARE_RATE_INT_SIZE being 80 bits, shouldn't this
-    // this be uint80 ?
     uint256 public shareRate = INITIAL_SHARE_RATE;
-    // TODO: Dai, 96 is our calculation for the largest value of these.
     uint256 public basicShares;
     uint256 public basicSharesNext; // for local testing = 1111000000000000;
     uint256 public advShares;
     uint256 public advSharesNext; // for local testing = 981790700000000000;
-
-    // TODO: Dai, according to "Stability Pool Research & Inflation Schedule",
-    // the maximum "reserved supply" fits into uint80.  Should the burned supply
-    // then be this maximum?
     uint256 public burnedSupply;
 
     // Constants
@@ -86,7 +78,6 @@ contract Calendar is ReentrancyGuard {
     IGnft _gnftContract;
     IPenalty penaltyContract;
 
-    // TODO: mappings will be smaller :D uint16 and uint8 for the 1000-day.
     mapping(uint256 => GeniusDaySummaryStore) public geniusDaySummaryStore;
     mapping(uint256 => Genius10DaySummaryStore) public genius10DaySummaryStore;
     mapping(uint256 => Genius100DaySummaryStore)
