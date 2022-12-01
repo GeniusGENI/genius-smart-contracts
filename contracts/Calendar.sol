@@ -68,6 +68,7 @@ contract Calendar is ReentrancyGuard {
     uint256 internal constant PHI_NPOW_3 = 236067977499789696409173668;
     uint256 internal constant SHARE_RATE_INT_SIZE = 80;
     uint256 internal constant MAX_SHARE_RATE = 2 ** SHARE_RATE_INT_SIZE - 1;
+    uint256 internal constant MAX_DAILY_INFLATION = 2 ** 64 - 1;
 
     // Addresses
     address public geniusAddress;
@@ -382,6 +383,8 @@ contract Calendar is ReentrancyGuard {
             uint256 reserveSupply = genius.reserveSupply();
             for (uint256 i = 0; i < iterCount; i++) {
                 newInflation = reserveSupply * GENIUS_RATIO / PHI_PRECISION;
+                if (newInflation > MAX_DAILY_INFLATION) newInflation = MAX_DAILY_INFLATION;
+
                 reserveSupply += newInflation;
                 localBurnedSupply += newInflation;
 
@@ -975,7 +978,7 @@ contract Calendar is ReentrancyGuard {
     /**
      * @dev only callable by miners, increase adv shares next store
      */
-    function incAdvSharesNext(uint256 _amount) public {
+    function incAdvSharesNext(uint256 _amount) external {
         if (msg.sender != minersAddress) {
             revert ErrorUnauthorized();
         }
@@ -985,7 +988,7 @@ contract Calendar is ReentrancyGuard {
     /**
      * @dev only callable by miners, increase basic shares next store
      */
-    function incBasicSharesNext(uint256 _amount) public {
+    function incBasicSharesNext(uint256 _amount) external {
         if (msg.sender != minersAddress) revert ErrorUnauthorized();
         basicSharesNext += _amount;
     }
@@ -1015,7 +1018,7 @@ contract Calendar is ReentrancyGuard {
     /**
      * @dev PUBLIC VIEW, see _minertotalPps()
      */
-    function minerTotalPps(uint256 startDay, uint256 lastServedDay, bool minerPolicy) public view returns(uint256) {
+    function minerTotalPps(uint256 startDay, uint256 lastServedDay, bool minerPolicy) external view returns(uint256) {
         return _minerTotalPps(startDay, lastServedDay, minerPolicy);
     }
 

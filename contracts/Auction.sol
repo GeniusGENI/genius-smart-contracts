@@ -183,7 +183,7 @@ contract GeniusAuctionHouse is ReentrancyGuard{
     /**
      * @dev only callable by genius, sets penalty address (only callable once)
      */
-    function setPenaltyAddress(address _penalty) public {
+    function setPenaltyAddress(address _penalty) external {
         if (msg.sender != geniusAddress) revert ErrorUnauthorized();
         penaltyAddress = _penalty;
         _penaltyContract = IPenalty(_penalty);
@@ -192,7 +192,7 @@ contract GeniusAuctionHouse is ReentrancyGuard{
     /**
      * @dev only callable by genius, sets miners address (only callable once)
      */
-    function setMinersContract(address _minersAddress) public {
+    function setMinersContract(address _minersAddress) external {
         if (msg.sender != geniusAddress) revert ErrorUnauthorized();
         minersAddress = _minersAddress;
         _minersContract = IMiners(_minersAddress);
@@ -202,7 +202,7 @@ contract GeniusAuctionHouse is ReentrancyGuard{
      * @dev only callable by the OA Grantor, sets the Stability Pool contract
      *      address (only callable once).
      */
-    function setStabilityContract(address _stabilityAddress) public {
+    function setStabilityContract(address _stabilityAddress) external {
         if (stabilityAddress != address(0)) {
             revert ErrorUnauthorized();
         }
@@ -556,7 +556,7 @@ contract GeniusAuctionHouse is ReentrancyGuard{
      * @dev PUBLIC VIEW, called by genius (see Genius::releaseShares())
      */
     function verifyAuctionNoBid(address owner, uint256 minerIndex)
-        public
+        external
         view
         returns (bool)
     {
