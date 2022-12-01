@@ -228,15 +228,16 @@ contract GeniusAuctionHouse is ReentrancyGuard{
         @param minerIndex user's miner to be put up for auction
      */
     function startGeniusAuction(uint256 minerIndex) external nonReentrant {
-        if (minerIndex > MAX_AUCTION_MINER_INDEX) {
-            revert ErrorCannotAuctionMinerIndex();
-        }
-
         // load miner info from genius
         IMiner.Miner memory miner = _minersContract.minerStore(
             msg.sender,
             minerIndex
         );
+
+        // Is this a valid (or compatible w/ Auction Pool) miner index?
+        if (miner.promiseDays == 0 || minerIndex > MAX_AUCTION_MINER_INDEX) {
+            revert ErrorCannotAuctionMinerIndex();
+        }
 
         /**
          * miner must not already be in auction
@@ -484,6 +485,8 @@ contract GeniusAuctionHouse is ReentrancyGuard{
             _auctionPool[auctionIndex].minerIndex != minerIndex ||
             _auctionPool[auctionIndex].owner != owner
         ) {
+            // this also reverts if the miner index was invalid, because only
+            // valid miner indexes were capable of entering _auctionPool.
             revert ErrorOwnerInvalid();
         }
 
