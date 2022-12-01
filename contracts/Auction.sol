@@ -362,6 +362,7 @@ contract GeniusAuctionHouse is ReentrancyGuard{
             auction.end = block.timestamp + 1 days;
             _geniusContract.burn(msg.sender, auction.firstBid);
             _calendarContract.increaseBurnedSupply(auction.firstBid);
+            _saveAuction(_auctionPool[auctionIndex], auction);
             emit Bid(1, msg.sender, auction.firstBid, auction.minerIndex, owner);
             return;
         }
