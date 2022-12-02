@@ -576,7 +576,7 @@ contract GeniusAuctionHouse is ReentrancyGuard{
     }
 
     /**
-     * @dev PUBLIC VIEW, called by genius (see Genius::releaseShares())
+     * @dev PUBLIC VIEW, called by genius.  See: Genius#releaseShares.
      */
     function verifyAuctionNoBid(address owner, uint256 minerIndex)
         external
@@ -587,7 +587,8 @@ contract GeniusAuctionHouse is ReentrancyGuard{
 
         for (uint256 i; i < indexes.length; i++) {
             if(_auctionPool[indexes[i]].minerIndex == minerIndex) {
-                return _auctionPool[indexes[i]].active && _auctionPool[indexes[i]].highestBid == 0;
+                return _auctionPool[indexes[i]].active &&
+                    _auctionPool[indexes[i]].totalBids == 0;
             }
         }
     }
