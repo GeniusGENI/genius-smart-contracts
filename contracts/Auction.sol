@@ -518,7 +518,7 @@ contract GeniusAuctionHouse is ReentrancyGuard{
 
         delete _auctionPool[auctionId];
         delete _auctionFromUserMiner[owner][minerIndex];
-        
+
         uint256[] memory auctionIds = _auctionUserStore[owner];
         for(uint i; i < auctionIds.length; i++) {
             if (auctionIds[i] == auctionId) {
@@ -527,6 +527,7 @@ contract GeniusAuctionHouse is ReentrancyGuard{
                 break;
             }
         }
+
         emit AuctionCancelled(msg.sender, minerIndex);
     }
 
