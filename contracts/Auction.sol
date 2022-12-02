@@ -22,20 +22,22 @@ interface ICalendar {
 
 interface IMiner {
     struct MinerCache {
-        //for Policy below, true == advanced, false (default) == basic
+        // slot 1: 256
         bool policy;
         bool auctioned;
         bool exodus;
+        uint16 startDay;
+        uint16 promiseDays;
+        uint16 lemClaimDay;
+        uint88 rewardShares;
+        uint96 penaltyDelta;
+
+        // slot 2: 208
         bool nonTransferable;
-        uint256 principal; // in genitos (10^9)
-        uint256 promiseDays;
-        uint256 rewardShares;
-        uint256 startDay;
-        uint256 lemClaimDay;
-        uint256 penaltyDelta;
-        uint256 debtIssueRate;
-        //timestamp when miner been ended
-        uint256 ended;
+        uint40 ended;
+        uint64 principal; // in genitos (10^9)
+        uint96 debtIssueRate;
+
     }
 
 }
