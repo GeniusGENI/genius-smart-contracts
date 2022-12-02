@@ -556,7 +556,7 @@ contract Miners is ReentrancyGuard {
             _gnftContract.mintNft(owner, 1);
         }
 
-        stabilityPoolContract.newMinerCollateralToken(owner, collateralToken, _minerStore[owner].length);
+        stabilityPoolContract.newMinerCollateralToken(owner, collateralToken, _minerStore[owner].length - 1);
         calendarContract.incAdvSharesNext(rewardShares);
         geniContract.incAdvLockedSupply(principal);
         penaltyContract.incMinerPopulation(principal);
