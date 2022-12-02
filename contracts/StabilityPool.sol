@@ -35,7 +35,6 @@ interface IPenalty {
 
 interface IMiners {
     struct MinerCache {
-        // for Policy below, true == advanced, false (default) == basic
         bool policy;
         bool auctioned;
         bool exodus;
@@ -44,11 +43,9 @@ interface IMiners {
         uint256 lemClaimDay;
         uint256 rewardShares;
         uint256 penaltyDelta;
-
         bool nonTransferable;
-        // timestamp when miner been ended
         uint256 ended;
-        uint256 principal;
+        uint256 principal; // in genitos (10^9)
         uint256 debtIssueRate;
     }
 

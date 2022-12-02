@@ -6,20 +6,18 @@ import "@openzeppelin/contracts/security/ReentrancyGuard.sol";
 
 interface IMiner {
     struct MinerCache {
-        uint256 principal; // in genitos (10^9)
-        uint256 promiseDays;
-        uint256 rewardShares;
-        uint256 startDay;
-        uint256 lemClaimDay;
-        uint256 penaltyDelta;
-        uint256 debtIssueRate;
-        //for Policy below, true == advanced, false (default) == basic
         bool policy;
         bool auctioned;
         bool exodus;
-        //timestamp when miner been ended
-        uint256 ended;
+        uint256 startDay;
+        uint256 promiseDays;
+        uint256 lemClaimDay;
+        uint256 rewardShares;
+        uint256 penaltyDelta;
         bool nonTransferable;
+        uint256 ended;
+        uint256 principal; // in genitos (10^9)
+        uint256 debtIssueRate;
     }
 }
 

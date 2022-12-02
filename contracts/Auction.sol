@@ -22,20 +22,18 @@ interface ICalendar {
 
 interface IMiner {
     struct MinerCache {
-        //for Policy below, true == advanced, false (default) == basic
         bool policy;
         bool auctioned;
         bool exodus;
-        bool nonTransferable;
-        uint256 principal; // in genitos (10^9)
-        uint256 promiseDays;
-        uint256 rewardShares;
         uint256 startDay;
+        uint256 promiseDays;
         uint256 lemClaimDay;
+        uint256 rewardShares;
         uint256 penaltyDelta;
-        uint256 debtIssueRate;
-        //timestamp when miner been ended
+        bool nonTransferable;
         uint256 ended;
+        uint256 principal; // in genitos (10^9)
+        uint256 debtIssueRate;
     }
 
 }
@@ -129,14 +127,14 @@ contract GeniusAuctionHouse is ReentrancyGuard{
     }
 
     struct AuctionCache {
-        bool active;
-        address owner;
-        address highestBidder;
-        uint256 firstBid;
-        uint256 highestBid;
-        uint256 end;
-        uint256 minerIndex;
         uint256 totalBids;
+        uint256 firstBid;
+        address highestBidder;
+        uint256 minerIndex;
+        uint256 highestBid;
+        address owner;
+        bool active;
+        uint256 end;
     }
 
     event Bid(
