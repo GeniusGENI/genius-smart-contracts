@@ -166,10 +166,10 @@ contract StabilityPool is ReentrancyGuard {
 
     struct CollateralCache {
         uint256 lastIssuance;
+        uint256 latestIssueBidRate;
         uint256 issuedGenitos;
         uint256 settledGenitos;
         uint256 clearedGenitos;
-        uint256 latestIssueBidRate;
     }
 
     struct NativeTokenRefund {
