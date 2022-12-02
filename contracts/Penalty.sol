@@ -545,6 +545,7 @@ contract PenaltyCounter is ReentrancyGuard {
 
     function _lemClaimed(IMiner.MinerCache memory miner) internal
         view returns(uint256 lemClaimed) {
+        //NOTE needs to verify if its calculated correctly. It looks correct.
         uint256 firstLateDay = miner.startDay + miner.promiseDays + 7;
         uint256 phiPolicy = miner.policy ? PHI_POW_2 : PHI;
         if (miner.lemClaimDay > 0) {
