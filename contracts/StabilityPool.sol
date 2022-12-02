@@ -35,20 +35,21 @@ interface IPenalty {
 
 interface IMiners {
     struct MinerCache {
-        //for Policy below, true == advanced, false (default) == basic
+        // for Policy below, true == advanced, false (default) == basic
         bool policy;
         bool auctioned;
         bool exodus;
-        bool nonTransferable;
-        uint256 principal; // in genitos (10^9)
-        uint256 promiseDays;
-        uint256 rewardShares;
         uint256 startDay;
+        uint256 promiseDays;
         uint256 lemClaimDay;
+        uint256 rewardShares;
         uint256 penaltyDelta;
-        uint256 debtIssueRate;
-        //timestamp when miner been ended
+
+        bool nonTransferable;
+        // timestamp when miner been ended
         uint256 ended;
+        uint256 principal;
+        uint256 debtIssueRate;
     }
 
     function mintDebtMiner(
@@ -166,10 +167,10 @@ contract StabilityPool is ReentrancyGuard {
 
     struct CollateralCache {
         uint256 lastIssuance;
+        uint256 latestIssueBidRate;
         uint256 issuedGenitos;
         uint256 settledGenitos;
         uint256 clearedGenitos;
-        uint256 latestIssueBidRate;
     }
 
     struct NativeTokenRefund {
@@ -612,7 +613,6 @@ contract StabilityPool is ReentrancyGuard {
                 lCollateralAmount);
         }
 
-        // TODO: remember to use the variables from Cache instead of storage.
         emit DebtIssued(lCollateralToken, lCollateralAmount,
             msg.sender, rate, col.latestIssueBidRate, _settlementRate(lCollateralToken));
     }

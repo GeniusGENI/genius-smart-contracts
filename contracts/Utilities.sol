@@ -27,8 +27,9 @@ interface IGeniusAuction {
         address highestBidder;
         uint256 firstBid;
         uint256 highestBid;
-        uint256 minerIndex;
         uint256 end;
+        uint256 minerIndex;
+        uint256 totalBids;
     }
 
     function getGeniusAuctionState(address owner, uint256 minerIndex)
@@ -264,22 +265,24 @@ contract Utilities {
     mapping(address => bool) public claimed;
 
     uint256 public oaMintableBalance;
+
     /* ~ DATA STRUCTS ~ */
     struct MinerCache {
-        //for Policy below, true == advanced, false (default) == basic
+        // for Policy below, true == advanced, false (default) == basic
         bool policy;
         bool auctioned;
         bool exodus;
-        bool nonTransferable;
-        uint256 principal; // in genitos (10^9)
-        uint256 promiseDays;
-        uint256 rewardShares;
         uint256 startDay;
+        uint256 promiseDays;
         uint256 lemClaimDay;
+        uint256 rewardShares;
         uint256 penaltyDelta;
-        uint256 debtIssueRate;
-        //timestamp when miner been ended
+
+        bool nonTransferable;
+        // timestamp when miner been ended
         uint256 ended;
+        uint256 principal;
+        uint256 debtIssueRate;
     }
 
     struct PenaltyData {

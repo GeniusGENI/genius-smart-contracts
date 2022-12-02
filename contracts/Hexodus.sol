@@ -21,6 +21,7 @@ interface IMiners {
 contract Hexodus is ReentrancyGuard {
 
     error ErrorNullAddress();
+    error ErrorInvalid();
     error ErrorHexodusRequestNotFound();
     error ErrorUnauthorized();
     error ErrorHexodusExpired();
@@ -238,8 +239,8 @@ contract Hexodus is ReentrancyGuard {
     function getRequestsByOffset(uint256 offset, uint256 numRecords)
         external view returns (HexodusRequestStore[] memory)
     {
-        if (numRecords == 0) {
-            revert ErrorUnauthorized();
+        if (numRecords == 0 || offset + numRecords > _hexodusRequests.length) {
+            revert ErrorInvalid();
         }
 
         HexodusRequestStore[] memory requests = new HexodusRequestStore[](numRecords);
