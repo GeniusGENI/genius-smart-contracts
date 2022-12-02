@@ -22,12 +22,13 @@ interface IPenalty {
 
 interface IGeniusAuction {
     struct AuctionCache {
-        bool active;
-        address owner;
-        address highestBidder;
+        uint256 totalBids;
         uint256 firstBid;
-        uint256 highestBid;
+        address highestBidder;
         uint256 minerIndex;
+        uint256 highestBid;
+        address owner;
+        bool active;
         uint256 end;
     }
 
@@ -165,7 +166,6 @@ interface IMiners {
     function minerStoreLength(address owner) external view returns (uint256 length);
     function getMiners(address owner) external view returns(Utilities.MinerCache[] memory miners);
     function setMinerEnded(address owner, uint256 minerIndex, uint256 ended) external;
-    function setMinerStoreExodus(address owner, uint256 minerIndex, bool exodus) external;
     function setMinerStoreLemClaimDay(address owner, uint256 minerIndex, uint256 lemClaimDay) external;
     function setHexodusContract(address _hexodus) external;
     function setGnftContract(address _gnftAddress) external;
@@ -265,22 +265,21 @@ contract Utilities {
     mapping(address => bool) public claimed;
 
     uint256 public oaMintableBalance;
+
     /* ~ DATA STRUCTS ~ */
     struct MinerCache {
-        //for Policy below, true == advanced, false (default) == basic
         bool policy;
         bool auctioned;
         bool exodus;
-        bool nonTransferable;
-        uint256 principal; // in genitos (10^9)
-        uint256 promiseDays;
-        uint256 rewardShares;
         uint256 startDay;
+        uint256 promiseDays;
         uint256 lemClaimDay;
+        uint256 rewardShares;
         uint256 penaltyDelta;
-        uint256 debtIssueRate;
-        //timestamp when miner been ended
+        bool nonTransferable;
         uint256 ended;
+        uint256 principal; // in genitos (10^9)
+        uint256 debtIssueRate;
     }
 
     struct PenaltyData {

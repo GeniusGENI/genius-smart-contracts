@@ -22,20 +22,18 @@ interface ICalendar {
 
 interface IMiner {
     struct MinerCache {
-        //for Policy below, true == advanced, false (default) == basic
         bool policy;
         bool auctioned;
         bool exodus;
-        bool nonTransferable;
-        uint256 principal; // in genitos (10^9)
-        uint256 promiseDays;
-        uint256 rewardShares;
         uint256 startDay;
+        uint256 promiseDays;
         uint256 lemClaimDay;
+        uint256 rewardShares;
         uint256 penaltyDelta;
-        uint256 debtIssueRate;
-        //timestamp when miner been ended
+        bool nonTransferable;
         uint256 ended;
+        uint256 principal; // in genitos (10^9)
+        uint256 debtIssueRate;
     }
 
 }
@@ -62,6 +60,7 @@ interface IGnft {
 }
 
 contract GeniusAuctionHouse is ReentrancyGuard{
+    error ErrorNullAddress();
     error ErrorUnauthorized();
     error ErrorCannotAuctionMinerIndex();
     error ErrorAlreadyAuctioned();
@@ -112,13 +111,6 @@ contract GeniusAuctionHouse is ReentrancyGuard{
     IPenalty _penaltyContract;
     IGnft _gnftContract;
 
-    bool public _underAuction;
-    bool public _transferAuctionStatus;
-
-    // For UI compatibility, this will remain as 2 separate mappings.  To get an
-    // auction by EOA account, use _auctionUserStore, where you will receive an
-    // array of Auction Pool Indexes.  Then use the _auctionPool to look up an
-    // auction by its Auction Pool Index.
     mapping(address => uint256[]) _auctionUserStore;
 //    AuctionStore[] public _auctionPool;
     mapping(uint256 => AuctionStore[]) _auctionPool;
@@ -136,14 +128,14 @@ contract GeniusAuctionHouse is ReentrancyGuard{
     }
 
     struct AuctionCache {
-        bool active;
-        address owner;
-        address highestBidder;
-        uint256 firstBid;
-        uint256 highestBid;
-        uint256 end;
-        uint256 minerIndex;
         uint256 totalBids;
+        uint256 firstBid;
+        address highestBidder;
+        uint256 minerIndex;
+        uint256 highestBid;
+        address owner;
+        bool active;
+        uint256 end;
     }
 
     event Bid(
@@ -188,6 +180,7 @@ contract GeniusAuctionHouse is ReentrancyGuard{
      * @param geniusContract address of genius contract
      */
     constructor(address geniusContract) {
+        if (geniusContract == address(0)) revert ErrorNullAddress();
         geniusAddress = geniusContract;
         _geniusContract = IGenius(geniusContract);
     }
@@ -196,6 +189,7 @@ contract GeniusAuctionHouse is ReentrancyGuard{
      * @dev only callable by genius, sets calendar contract address (only callable once)
      */
     function setCalendarContract(address _calendar) external {
+        if (_calendar == address(0)) revert ErrorNullAddress();
         if (msg.sender != geniusAddress) revert ErrorUnauthorized();
         calendarAddress = _calendar;
         _calendarContract = ICalendar(_calendar);
@@ -205,6 +199,7 @@ contract GeniusAuctionHouse is ReentrancyGuard{
      * @dev only callable by genius, sets penalty address (only callable once)
      */
     function setPenaltyAddress(address _penalty) external {
+        if (_penalty == address(0)) revert ErrorNullAddress();
         if (msg.sender != geniusAddress) revert ErrorUnauthorized();
         penaltyAddress = _penalty;
         _penaltyContract = IPenalty(_penalty);
@@ -214,6 +209,7 @@ contract GeniusAuctionHouse is ReentrancyGuard{
      * @dev only callable by genius, sets miners address (only callable once)
      */
     function setMinersContract(address _minersAddress) external {
+        if (_minersAddress == address(0)) revert ErrorNullAddress();
         if (msg.sender != geniusAddress) revert ErrorUnauthorized();
         minersAddress = _minersAddress;
         _minersContract = IMiners(_minersAddress);
@@ -224,6 +220,7 @@ contract GeniusAuctionHouse is ReentrancyGuard{
      *      address (only callable once).
      */
     function setStabilityContract(address _stabilityAddress) external {
+        if (_stabilityAddress == address(0)) revert ErrorNullAddress();
         if (stabilityAddress != address(0)) {
             revert ErrorUnauthorized();
         }
@@ -237,6 +234,7 @@ contract GeniusAuctionHouse is ReentrancyGuard{
      * @param   _gnftAddress  address of genius NFT controller
      */
     function setGnftContract(address _gnftAddress) external {
+        if (_gnftAddress == address(0)) revert ErrorNullAddress();
         if (msg.sender != geniusAddress) revert ErrorUnauthorized();
         _gnftContract = IGnft(_gnftAddress);
     }
@@ -246,15 +244,16 @@ contract GeniusAuctionHouse is ReentrancyGuard{
         @param minerIndex user's miner to be put up for auction
      */
     function startGeniusAuction(uint256 minerIndex) external nonReentrant {
-        if (minerIndex > MAX_AUCTION_MINER_INDEX) {
-            revert ErrorCannotAuctionMinerIndex();
-        }
-
         // load miner info from genius
         IMiner.MinerCache memory miner = _minersContract.minerStore(
             msg.sender,
             minerIndex
         );
+
+        // Is this a valid (or compatible w/ Auction Pool) miner index?
+        if (miner.promiseDays == 0 || minerIndex > MAX_AUCTION_MINER_INDEX) {
+            revert ErrorCannotAuctionMinerIndex();
+        }
 
         /**
          * miner must not already be in auction
@@ -402,8 +401,13 @@ contract GeniusAuctionHouse is ReentrancyGuard{
         AuctionCache memory auction;
         _loadAuction(_auctionPool[auctionIndex], auction);
 
+        // NOTE: if the auction index is invalid, auction.end will yield a 0
+        // value, and thus, the system will incorrectly believe that the auction
+        // is in progress.  This is OK, because what we want to do is revert
+        // since the supplied Auction Index was invalid.
         if (
-            auction.end > block.timestamp || auction.end == 0
+            auction.end > block.timestamp ||
+            auction.end == 0
         ) {
             revert ErrorAuctionInprogress();
         }
@@ -448,9 +452,11 @@ contract GeniusAuctionHouse is ReentrancyGuard{
     function getGeniusAuction(uint256 auctionIndex)
         external
         view
-        returns (AuctionCache memory auction)
+        returns (AuctionCache memory)
     {
+        AuctionCache memory auction;
         _loadAuction(_auctionPool[auctionIndex], auction);
+        return auction;
     }
 
     /**
@@ -497,6 +503,8 @@ contract GeniusAuctionHouse is ReentrancyGuard{
             _auctionPool[auctionIndex].minerIndex != minerIndex ||
             _auctionPool[auctionIndex].owner != owner
         ) {
+            // this also reverts if the miner index was invalid, because only
+            // valid miner indexes were capable of entering _auctionPool.
             revert ErrorOwnerInvalid();
         }
 

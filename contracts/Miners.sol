@@ -6,6 +6,7 @@ import "@openzeppelin/contracts/security/ReentrancyGuard.sol";
 import "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import "@openzeppelin/contracts/token/ERC20/extensions/draft-IERC20Permit.sol";
 
+error ErrorNullAddress();
 error ErrorUnauthorized();
 error ErrorNotServed();
 error ErrorAlreadyAuctioned();
@@ -158,20 +159,18 @@ contract Miners is ReentrancyGuard {
     }
 
     struct MinerCache {
-        //for Policy below, true == advanced, false (default) == basic
         bool policy;
         bool auctioned;
         bool exodus;
-        bool nonTransferable;
-        uint256 principal; // in genitos (10^9)
-        uint256 promiseDays;
-        uint256 rewardShares;
         uint256 startDay;
+        uint256 promiseDays;
         uint256 lemClaimDay;
+        uint256 rewardShares;
         uint256 penaltyDelta;
-        uint256 debtIssueRate;
-        //timestamp when miner been ended
+        bool nonTransferable;
         uint256 ended;
+        uint256 principal; // in genitos (10^9)
+        uint256 debtIssueRate;
     }
 
     struct MintSummary {
@@ -206,6 +205,7 @@ contract Miners is ReentrancyGuard {
     IGnft internal _gnftContract;
 
     IERC20 public legacyGeni;
+
     // HexodusReserve is 1.2 Billioni GENI (1.2 Billion * 10^9 units / Genitos)
     // this is AT MOST 0.5% of the Genius total supply.
     uint256 public hexodusReserve = 1200000000000000000;
@@ -222,14 +222,24 @@ contract Miners is ReentrancyGuard {
             bonusLostForever: 0
         });
 
-    constructor(address _geniAddress, address _penaltyAddress, address _calendarAddress,
-        address _stabilityPoolAddress, address _auctionAddress, address _legacyGeni) {
-        if (_geniAddress == address(0)) revert ErrorUnauthorized();
-        if (_penaltyAddress == address(0) || _calendarAddress == address(0)
-            || _stabilityPoolAddress == address(0) && _legacyGeni == address(0)) {
-            revert ErrorUnauthorized();
+    constructor(
+        address _geniAddress,
+        address _penaltyAddress,
+        address _calendarAddress,
+        address _stabilityPoolAddress,
+        address _auctionAddress,
+        address _legacyGeni
+    ) {
+        if (
+            _geniAddress == address(0) ||
+            _penaltyAddress == address(0) ||
+            _calendarAddress == address(0) ||
+            _stabilityPoolAddress == address(0) ||
+            _legacyGeni == address(0)
+        ) {
+            revert ErrorNullAddress();
         }
-        
+
         geniAddress = _geniAddress;
         penaltyAddress = _penaltyAddress;
         calendarAddress = _calendarAddress;
@@ -798,14 +808,6 @@ contract Miners is ReentrancyGuard {
     }
 
     /**
-     * @notice only callable by genius contract, set exodus status of a miner
-     */
-    function setMinerStoreExodus(address owner, uint256 minerIndex, bool exodus) external {
-        if (msg.sender != geniAddress) revert ErrorUnauthorized();
-        _minerStore[owner][minerIndex].exodus = exodus;
-    }
-
-    /**
      * @notice only callable by genius contract, set lemClaimDay value of a miner
      */
     function setMinerStoreLemClaimDay(address owner, uint256 minerIndex, uint256 lemClaimDay) external {
@@ -1036,6 +1038,8 @@ contract Miners is ReentrancyGuard {
             revert ErrorUnauthorized();
         }
         if (servedDays == 0) {
+            // it's also possible that this was an invalid miner index with
+            // startDay = 0 and promiseDays = 0.
             revert ErrorNotServed();
         }
         if (miner.auctioned) {

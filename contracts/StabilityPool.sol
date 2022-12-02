@@ -7,6 +7,7 @@ import "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
 import "@openzeppelin/contracts/security/ReentrancyGuard.sol";
 import "@openzeppelin/contracts/token/ERC20/extensions/draft-IERC20Permit.sol";
 
+error ErrorNullAddress();
 error ErrorNativeTokenTransfer(address to, uint256 amount);
 error ErrorInsufficientDeposit();
 error ErrorInvalidRefund();
@@ -34,20 +35,18 @@ interface IPenalty {
 
 interface IMiners {
     struct MinerCache {
-        //for Policy below, true == advanced, false (default) == basic
         bool policy;
         bool auctioned;
         bool exodus;
-        bool nonTransferable;
-        uint256 principal; // in genitos (10^9)
-        uint256 promiseDays;
-        uint256 rewardShares;
         uint256 startDay;
+        uint256 promiseDays;
         uint256 lemClaimDay;
+        uint256 rewardShares;
         uint256 penaltyDelta;
-        uint256 debtIssueRate;
-        //timestamp when miner been ended
+        bool nonTransferable;
         uint256 ended;
+        uint256 principal; // in genitos (10^9)
+        uint256 debtIssueRate;
     }
 
     function mintDebtMiner(
@@ -165,10 +164,10 @@ contract StabilityPool is ReentrancyGuard {
 
     struct CollateralCache {
         uint256 lastIssuance;
+        uint256 latestIssueBidRate;
         uint256 issuedGenitos;
         uint256 settledGenitos;
         uint256 clearedGenitos;
-        uint256 latestIssueBidRate;
     }
 
     struct NativeTokenRefund {
@@ -193,6 +192,14 @@ contract StabilityPool is ReentrancyGuard {
     event ExpireRefund(address account, uint256 expireAmount);
 
     constructor(address genius, address _oaBeneficiary, address _oaGrantor) {
+        if (
+            genius == address(0) ||
+            _oaBeneficiary == address(0) ||
+            _oaGrantor == address(0)
+        ) {
+            revert ErrorNullAddress();
+        }
+
         geniusContractAddress = genius;
         geniContract = IGenius(genius);
         oaBeneficiary = _oaBeneficiary;
@@ -299,7 +306,11 @@ contract StabilityPool is ReentrancyGuard {
     }
 
     function endCollateral(address collateralToken) external {
-        if (msg.sender != oaGrantor || collateralToken == geniusContractAddress) {
+        if (
+            msg.sender != oaGrantor ||
+            collateralToken == geniusContractAddress ||
+            collateralToken == address(0)
+        ) {
             revert ErrorUnauthorized();
         }
         if (!activeCollaterals[collateralToken]) revert ErrorNoActiveCollateral();
