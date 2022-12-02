@@ -501,10 +501,12 @@ contract GeniusAuctionHouse is ReentrancyGuard{
         if (msg.sender != owner && msg.sender != geniusAddress) {
             revert ErrorUnauthorized();
         }
-        uint256 auctionId = _auctionFromUserMiner[owner][ minerIndex];
+
+        uint256 auctionId = _auctionFromUserMiner[owner][minerIndex];
         if (auctionId == 0) {
             revert ErrorAuctionIdInvalid();
         }
+
         AuctionCache memory auction;
         _loadAuction(_auctionPool[auctionId], auction);
         // require auction has no bids
