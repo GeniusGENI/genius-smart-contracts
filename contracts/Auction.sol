@@ -566,6 +566,7 @@ contract GeniusAuctionHouse is ReentrancyGuard{
         if (numRecords == 0 || offset + numRecords > _auctionPoolSize.current()) {
             revert ErrorOutOfRange();
         }
+
         AuctionStore[] memory auctions = new AuctionStore[](numRecords);
         uint256 counter;
         for (uint256 i = offset + 1; i < offset + 1 + numRecords; i++) {
