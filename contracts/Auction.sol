@@ -443,13 +443,16 @@ contract GeniusAuctionHouse is ReentrancyGuard{
         {
             _gnftContract.mintNft(msg.sender, 1);
         }
-
-        _auctionPool[auctionIndex] = _auctionPool[_auctionPool.length - 1];
-        _auctionPool.pop();
-        for (uint i; i < _auctionUserStore[owner].length; i++) {
-            if (_auctionUserStore[owner][i] == auctionIndex) {
-                _auctionUserStore[owner][i] = _auctionUserStore[owner][_auctionUserStore[owner].length - 1];
+        delete _auctionPool[auctionIndex + 1];
+        delete _auctionFromUserMiner[owner][auction.minerIndex];
+        
+        uint256[] memory auctionIds = _auctionUserStore[owner];
+        
+        for (uint i; i < auctionIds.length; i++) {
+            if (auctionIds[i] == auctionIndex + 1) {
+                _auctionUserStore[owner][i] = _auctionUserStore[owner][auctionIds.length - 1];
                 _auctionUserStore[owner].pop();
+                break;
             }
         }
 
@@ -466,7 +469,7 @@ contract GeniusAuctionHouse is ReentrancyGuard{
         returns (AuctionCache memory)
     {
         AuctionCache memory auction;
-        _loadAuction(_auctionPool[auctionIndex], auction);
+        _loadAuction(_auctionPool[auctionIndex + 1], auction);
         return auction;
     }
 
@@ -478,11 +481,12 @@ contract GeniusAuctionHouse is ReentrancyGuard{
         view
         returns (AuctionStore[] memory)
     {
-        uint len = _auctionUserStore[owner].length;
+        uint256[] memory auctionIds = _auctionUserStore[owner];
+        uint len = auctionIds.length;
         if (len == 0) revert ErrorNoAuction();
         AuctionStore[] memory userAuctions = new AuctionStore[](len);
         for(uint256 i; i < len; i++) {
-            userAuctions[i] = (_auctionPool[_auctionUserStore[owner][i]]);
+            userAuctions[i] = (_auctionPool[auctionIds[i]]);
         }
 
         return userAuctions;
@@ -500,19 +504,15 @@ contract GeniusAuctionHouse is ReentrancyGuard{
             revert ErrorUnauthorized();
         }
 
-        uint256 auctionIndex;
-
-        for(uint256 i; i < _auctionUserStore[owner].length; i++) {
-            if(_auctionPool[_auctionUserStore[owner][i]].minerIndex == minerIndex) {
-                auctionIndex = _auctionUserStore[owner][i];
-            }
+        uint256 auctionId = _auctionFromUserMiner[owner][ minerIndex];
+        if (auctionId == 0) {
+            revert ErrorAuctionIdInvalid();
         }
-
-        // this check handles the edge case where no auction is found in the
-        // for loop above, meaning that auctionIndex would be 0 by default.
+        AuctionCache memory auction;
+        _loadAuction(_auctionPool[auctionId], auction);
         if (
-            _auctionPool[auctionIndex].minerIndex != minerIndex ||
-            _auctionPool[auctionIndex].owner != owner
+            auction.minerIndex != minerIndex ||
+            auction.owner != owner
         ) {
             // this also reverts if the miner index was invalid, because only
             // valid miner indexes were capable of entering _auctionPool.
@@ -520,19 +520,20 @@ contract GeniusAuctionHouse is ReentrancyGuard{
         }
 
         // require auction has no bids
-        if (_auctionPool[auctionIndex].highestBid != 0) {
+        if (auction.highestBid != 0) {
             revert ErrorAuctionHasBid();
         }
-
-        _minersContract.setMinerStoreAuctioned(owner, minerIndex, false);
-        _auctionPool[auctionIndex] = _auctionPool[_auctionPool.length - 1];
-        _auctionPool.pop();
+        delete _auctionPool[auctionId];
+        delete _auctionFromUserMiner[owner][minerIndex];
+        
+        uint256[] memory auctionIds = _auctionUserStore[owner];
         for(uint i; i < _auctionUserStore[owner].length; i++) {
-            if(_auctionUserStore[owner][i] == auctionIndex) {
-                _auctionUserStore[owner][i] = _auctionUserStore[owner][_auctionUserStore[owner].length - 1];
+            if(_auctionUserStore[owner][i] == auctionId) {
+                _auctionUserStore[owner][i] = _auctionUserStore[owner][auctionIds.length - 1];
                 _auctionUserStore[owner].pop();
             }
         }
+
 
         emit AuctionCancelled(msg.sender, minerIndex);
     }
@@ -547,7 +548,7 @@ contract GeniusAuctionHouse is ReentrancyGuard{
         view
         returns (AuctionStore memory)
     {
-        uint256 auctionId = _auctionFromUserMiner(owner, minerIndex);
+        uint256 auctionId = _auctionFromUserMiner[owner][minerIndex];
         if (auctionId == 0) {
             revert ErrorAuctionIdInvalid();
         }
