@@ -510,7 +510,7 @@ contract GeniusAuctionHouse is ReentrancyGuard{
         AuctionCache memory auction;
         _loadAuction(_auctionPool[auctionId], auction);
         // require auction has no bids
-        if (auction.totalBids == 0) {
+        if (auction.totalBids > 0) {
             revert ErrorAuctionHasBid();
         }
 
