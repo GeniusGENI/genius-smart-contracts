@@ -570,6 +570,7 @@ contract PenaltyCounter is ReentrancyGuard {
      */
     function _lemPenalty(IMiner.MinerCache memory miner, uint256 rewards, uint256 lateDayCount,
         uint256 lemDailyFee, uint256 lemClaimed ) internal view returns(uint256 lemPenalty) {
+        //NOTE: It's correct calculation by substracting lem claim reward
         return 
             _min(
                 miner.principal + rewards,
