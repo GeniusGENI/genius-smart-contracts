@@ -22,14 +22,14 @@ interface IPenalty {
 
 interface IGeniusAuction {
     struct AuctionCache {
-        bool active;
-        address owner;
-        address highestBidder;
-        uint256 firstBid;
-        uint256 highestBid;
-        uint256 end;
-        uint256 minerIndex;
         uint256 totalBids;
+        uint256 firstBid;
+        address highestBidder;
+        uint256 minerIndex;
+        uint256 highestBid;
+        address owner;
+        bool active;
+        uint256 end;
     }
 
     function getGeniusAuctionState(address owner, uint256 minerIndex)
@@ -268,7 +268,6 @@ contract Utilities {
 
     /* ~ DATA STRUCTS ~ */
     struct MinerCache {
-        // for Policy below, true == advanced, false (default) == basic
         bool policy;
         bool auctioned;
         bool exodus;
@@ -277,11 +276,9 @@ contract Utilities {
         uint256 lemClaimDay;
         uint256 rewardShares;
         uint256 penaltyDelta;
-
         bool nonTransferable;
-        // timestamp when miner been ended
         uint256 ended;
-        uint256 principal;
+        uint256 principal; // in genitos (10^9)
         uint256 debtIssueRate;
     }
 
