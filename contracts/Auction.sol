@@ -314,6 +314,7 @@ contract GeniusAuctionHouse is ReentrancyGuard{
      * @param s signature value
      */
     function auctionBidWithPermit(
+        // TODO: remove "owner"
         address owner,
         uint256 auctionIndex,
         uint256 bid,
@@ -322,6 +323,7 @@ contract GeniusAuctionHouse is ReentrancyGuard{
         bytes32 s
     ) external nonReentrant {
         _geniusContract.permit(msg.sender, address(this), bid, deadline, v, r, s);
+        // TODO: remove "owner"
         _auctionBid(owner, auctionIndex, bid);
     }
 
@@ -332,10 +334,12 @@ contract GeniusAuctionHouse is ReentrancyGuard{
      * @param bid bid amount
      */
     function auctionBid(
+        // TODO: remove "owner"
         address owner,
         uint256 auctionIndex,
         uint256 bid
     ) external nonReentrant {
+        // TODO: remove "owner"
         _auctionBid(owner, auctionIndex, bid);
     }
 
@@ -346,6 +350,7 @@ contract GeniusAuctionHouse is ReentrancyGuard{
      * @param bid bid amount
      */
     function _auctionBid(
+        // TODO: remove "owner"
         address owner,
         uint256 auctionIndex,
         uint256 bid
@@ -404,6 +409,7 @@ contract GeniusAuctionHouse is ReentrancyGuard{
      * @param auctionIndex index of the auction
      * @param mintNft If true, the end user has a chance of minting an NFT.
      */
+    // TODO: remove "owner"
     function claimAuction(address owner, uint256 auctionIndex, bool mintNft)
         external nonReentrant
     {
@@ -457,7 +463,7 @@ contract GeniusAuctionHouse is ReentrancyGuard{
         emit OwnershipTransfer(auction.owner, auction.minerIndex, auction.highestBidder,
             auction.highestBid, sellerLiquidity, toAdvancedMiners);
     }
-    
+
     /**
      * @dev PUBLIC VIEW, get single auction of specified index
      */
