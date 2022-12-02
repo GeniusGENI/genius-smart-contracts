@@ -20,6 +20,7 @@ error ErrorNewGeniusMiner();
 error ErrorMintGeniusMiner();
 error ErrorHexodusReserveDepleted();
 error ErrorRewardSharesInvalid();
+error ErrorCannotEnd();
 
 interface IPenalty {
     function incMinerPopulation(uint256 genitos) external;
@@ -1050,6 +1051,12 @@ contract Miners is ReentrancyGuard {
         }
         if (miner.ended > 0) {
             revert ErrorAlreadyEnded();
+        }
+        uint256 forcedEndDay = miner.policy ?
+            miner.startDay + miner.promiseDays + 275 :
+            miner.startDay + miner.promiseDays + 440;
+        if (currentDay < forcedEndDay) {
+            revert ErrorCannotEnd();
         }
 
         // NOTE: if miner.debtIssueRate > 0, then miner.policy will always be TRUE.
