@@ -451,9 +451,11 @@ contract GeniusAuctionHouse is ReentrancyGuard{
     function getGeniusAuction(uint256 auctionIndex)
         external
         view
-        returns (AuctionCache memory auction)
+        returns (AuctionCache memory)
     {
+        AuctionCache memory auction;
         _loadAuction(_auctionPool[auctionIndex], auction);
+        return auction;
     }
 
     /**
