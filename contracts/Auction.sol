@@ -4,6 +4,7 @@
 pragma solidity 0.8.4;
 import "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import "@openzeppelin/contracts/security/ReentrancyGuard.sol";
+import "@openzeppelin/contracts/utils/Counters.sol";
 
 interface IGenius {
     function mint(address owner, uint256 amount) external;
@@ -60,6 +61,9 @@ interface IGnft {
 }
 
 contract GeniusAuctionHouse is ReentrancyGuard{
+
+    using Counters for Counters.Counter;
+
     error ErrorNullAddress();
     error ErrorUnauthorized();
     error ErrorCannotAuctionMinerIndex();
@@ -75,6 +79,8 @@ contract GeniusAuctionHouse is ReentrancyGuard{
     error ErrorAuctionInprogress();
     error ErrorNoAuction();
     error ErrorAuctionHasBid();
+    error ErrorAuctionIdInvalid();
+    error ErrorOutOfRange();
 
     // PHI = 1.618033988749894848205
     uint256 internal constant PHI = 1618033988749894848204586834;
@@ -113,8 +119,10 @@ contract GeniusAuctionHouse is ReentrancyGuard{
 
     mapping(address => uint256[]) _auctionUserStore;
 //    AuctionStore[] public _auctionPool;
-    mapping(uint256 => AuctionStore[]) _auctionPool;
-    uint256 auctionPoolSize;
+    mapping(uint256 => AuctionStore) _auctionPool;
+    // mapping from owner and miner index -> auction id;
+    mapping(address => mapping(uint256 => uint256)) _auctionFromUserMiner;
+    Counters.Counter private _auctionPoolSize;
 
     struct AuctionStore {
         uint32 totalBids;
@@ -273,20 +281,23 @@ contract GeniusAuctionHouse is ReentrancyGuard{
         }
 
         uint256 firstBid = miner.principal * PHI_NPOW_5 / PHI_PRECISION;
-
-        AuctionStore memory auction = AuctionStore({
-            active: true,
-            owner: msg.sender,
-            firstBid: uint64(firstBid),
-            highestBid: 0,
-            highestBidder: address(0),
-            end: 0,
-            minerIndex: uint16(minerIndex),
-            totalBids: 0
-        });
-
-        _auctionPool.push(auction);
-        _auctionUserStore[msg.sender].push(_auctionPool.length - 1);
+        
+        // NOTE: auction Id can't be zero in this version.
+        _auctionPoolSize.increment();
+        uint256 auctionId = _auctionPoolSize.current();
+        _auctionPool[auctionId] = 
+            AuctionStore({
+                active: true,
+                owner: msg.sender,
+                firstBid: uint64(firstBid),
+                highestBid: 0,
+                highestBidder: address(0),
+                end: 0,
+                minerIndex: uint16(minerIndex),
+                totalBids: 0
+            });
+        _auctionFromUserMiner[msg.sender][minerIndex] = auctionId;
+        _auctionUserStore[msg.sender].push(auctionId);
 
         // set miner auction bool to true
         _minersContract.setMinerStoreAuctioned(msg.sender, minerIndex, true);
@@ -340,7 +351,7 @@ contract GeniusAuctionHouse is ReentrancyGuard{
         uint256 bid
     ) internal {
         AuctionCache memory auction;
-        _loadAuction(_auctionPool[auctionIndex], auction);
+        _loadAuction(_auctionPool[auctionIndex + 1], auction);
         if (
             bid <= auction.highestBid || bid < auction.firstBid
         ) {
@@ -375,7 +386,7 @@ contract GeniusAuctionHouse is ReentrancyGuard{
             auction.end = block.timestamp + 1 days;
             _geniusContract.burn(msg.sender, auction.firstBid);
             _calendarContract.increaseBurnedSupply(auction.firstBid);
-            _saveAuction(_auctionPool[auctionIndex], auction);
+            _saveAuction(_auctionPool[auctionIndex + 1], auction);
             emit Bid(1, msg.sender, auction.firstBid, auction.minerIndex, owner);
             return;
         }
@@ -385,7 +396,7 @@ contract GeniusAuctionHouse is ReentrancyGuard{
         auction.highestBid = bid;
         auction.highestBidder = msg.sender;
         auction.totalBids++;
-        _saveAuction(_auctionPool[auctionIndex], auction);
+        _saveAuction(_auctionPool[auctionIndex + 1], auction);
         emit Bid(auction.totalBids, msg.sender, bid, auction.minerIndex, owner);
     }
 
@@ -399,7 +410,7 @@ contract GeniusAuctionHouse is ReentrancyGuard{
         external nonReentrant
     {
         AuctionCache memory auction;
-        _loadAuction(_auctionPool[auctionIndex], auction);
+        _loadAuction(_auctionPool[auctionIndex + 1], auction);
 
         // NOTE: if the auction index is invalid, auction.end will yield a 0
         // value, and thus, the system will incorrectly believe that the auction
@@ -536,32 +547,18 @@ contract GeniusAuctionHouse is ReentrancyGuard{
         view
         returns (AuctionStore memory)
     {
-        uint256[] memory indexes = _auctionUserStore[owner];
-
-        for (uint256 i; i < indexes.length; i++) {
-            if(_auctionPool[indexes[i]].minerIndex == minerIndex) {
-                return _auctionPool[i];
-            }
+        uint256 auctionId = _auctionFromUserMiner(owner, minerIndex);
+        if (auctionId == 0) {
+            revert ErrorAuctionIdInvalid();
         }
-
-        return
-            AuctionStore({
-                active: false,
-                owner: address(0),
-                firstBid: 0,
-                highestBid: 0,
-                highestBidder: address(0),
-                end: 0,
-                minerIndex: 0,
-                totalBids: 0
-            });
+        return _auctionPool[auctionId];
     }
 
     /**
      * @dev PUBLIC VIEW, return number of indexes in auction pool
      */
     function auctionPoolCount() external view returns (uint256) {
-        return _auctionPool.length;
+        return _auctionPoolSize.current();
     }
 
     /**
@@ -572,10 +569,13 @@ contract GeniusAuctionHouse is ReentrancyGuard{
         view
         returns (AuctionStore[] memory)
     {
+        if (numRecords == 0 || offset + numRecords > _auctionPoolSize.current()) {
+            revert ErrorOutOfRange();
+        }
         AuctionStore[] memory auctions = new AuctionStore[](numRecords);
         uint256 counter;
-
-        for (uint256 i = offset; i < offset + numRecords; i++) {
+        
+        for (uint256 i = offset + 1; i < offset + 1 + numRecords; i++) {
             auctions[counter++] = _auctionPool[i];
         }
         return auctions;
