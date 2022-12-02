@@ -26,6 +26,7 @@ interface IGnft {
 contract Calendar is ReentrancyGuard {
 
     // Errors
+    error ErrorNullAddress();
     error ErrorNo10DaysSummary();
     error ErrorNo100DaysSummary();
     error ErrorNo1000DaysSummary();
@@ -35,10 +36,12 @@ contract Calendar is ReentrancyGuard {
     error ErrorNeed100daySummaries();
 
     // Variables
+
     uint256 public geniusDay;
     uint256 public current10DayPeriod;
     uint256 public current100DayPeriod;
     uint256 public current1000DayPeriod;
+
     uint256 public shareRate = INITIAL_SHARE_RATE;
     uint256 public basicShares;
     uint256 public basicSharesNext; // for local testing = 1111000000000000;
@@ -186,6 +189,9 @@ contract Calendar is ReentrancyGuard {
      * @param _auction address of auction contract
      */
     constructor(address _genius, address _auction) {
+        if (_genius == address(0) || _auction == address(0)) {
+            revert ErrorNullAddress();
+        }
         genius = IGenius(_genius);
         auctionAddress = _auction;
         geniusAddress = _genius;
@@ -195,6 +201,7 @@ contract Calendar is ReentrancyGuard {
      * @dev only callable by genius, set penalty contract (only callable once)
      */
     function setPenaltyContract(address _penaltyAddress) external {
+        if (_penaltyAddress == address(0)) revert ErrorNullAddress();
         if (msg.sender != geniusAddress) revert ErrorUnauthorized();
         penaltyContract = IPenalty(_penaltyAddress);
         penaltyAddress = _penaltyAddress;
@@ -204,11 +211,13 @@ contract Calendar is ReentrancyGuard {
      * @dev only callable by genius, set miners contract (only callable once)
      */
     function setMinersContract(address _minersAddress) external {
+        if (_minersAddress == address(0)) revert ErrorNullAddress();
         if (msg.sender != geniusAddress) revert ErrorUnauthorized();
         minersAddress = _minersAddress;
     }
 
     function setHexodusContract(address _hexodus) external {
+        if (_hexodus == address(0)) revert ErrorNullAddress();
         if (msg.sender != geniusAddress) revert ErrorUnauthorized();
         hexodusAddress = _hexodus;
     }
@@ -219,6 +228,7 @@ contract Calendar is ReentrancyGuard {
      * @param   _gnftAddress  address of genius NFT controller
      */
     function setGnftContract(address _gnftAddress) external {
+        if (_gnftAddress == address(0)) revert ErrorNullAddress();
         if (msg.sender != geniusAddress) revert ErrorUnauthorized();
         _gnftContract = IGnft(_gnftAddress);
     }

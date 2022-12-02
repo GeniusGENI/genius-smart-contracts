@@ -166,7 +166,6 @@ interface IMiners {
     function minerStoreLength(address owner) external view returns (uint256 length);
     function getMiners(address owner) external view returns(Utilities.MinerCache[] memory miners);
     function setMinerEnded(address owner, uint256 minerIndex, uint256 ended) external;
-    function setMinerStoreExodus(address owner, uint256 minerIndex, bool exodus) external;
     function setMinerStoreLemClaimDay(address owner, uint256 minerIndex, uint256 lemClaimDay) external;
     function setHexodusContract(address _hexodus) external;
     function setGnftContract(address _gnftAddress) external;
