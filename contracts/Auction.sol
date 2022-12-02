@@ -584,6 +584,9 @@ contract GeniusAuctionHouse is ReentrancyGuard{
         returns (bool)
     {
         uint256 auctionId = _auctionFromUserMiner[owner][minerIndex];
+        if (auctionId == 0) {
+            revert ErrorAuctionIdInvalid();
+        }
         AuctionStore memory auction = _auctionPool[auctionId];
         return auction.active && auction.totalBids == 0;
     }
