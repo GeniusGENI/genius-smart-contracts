@@ -320,7 +320,7 @@ contract GeniusAuctionHouse is ReentrancyGuard{
         bytes32 s
     ) external nonReentrant {
         _geniusContract.permit(msg.sender, address(this), bid, deadline, v, r, s);
-        _auctionBid(owner, auctionIndex, bid);
+        _auctionBid(auctionIndex, bid);
     }
 
     /**
@@ -332,7 +332,7 @@ contract GeniusAuctionHouse is ReentrancyGuard{
         uint256 auctionIndex,
         uint256 bid
     ) external nonReentrant {
-        _auctionBid(owner, auctionIndex, bid);
+        _auctionBid(auctionIndex, bid);
     }
 
     /**
