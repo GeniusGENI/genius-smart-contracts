@@ -9,6 +9,8 @@
     "format": "prettier --write 'contracts/**/*.sol' && prettier --write 'test/*/*' && prettier --write 'utils/*'",
     "size": "yarn hardhat size-contracts",
     "deploy-localhost": "yarn hardhat run scripts/deploy-localhost.js --network localhost",
+    "deploy-localhost": "yarn hardhat run scripts/future-dash.js --network localhost",
+
     "deploy-testnet-ropsten": "yarn hardhat run scripts/deploy-ropsten.js --network ropsten",
     "deploy-testnet-bsc": "yarn hardhat run scripts/deploy-bsc.js --network tbsc",
     "deploy-testnet-pulsechain": "yarn hardhat run scripts/deploy-tpls.js --network tpls",
