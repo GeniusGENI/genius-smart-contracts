@@ -306,7 +306,6 @@ contract GeniusAuctionHouse is ReentrancyGuard{
 
     /**
      * @dev permit token approval and bid on an auction
-     * @param owner address of the auction owner
      * @param auctionIndex index of the auction
      * @param bid bid amount
      * @param v signature value
@@ -314,7 +313,6 @@ contract GeniusAuctionHouse is ReentrancyGuard{
      * @param s signature value
      */
     function auctionBidWithPermit(
-        address owner,
         uint256 auctionIndex,
         uint256 bid,
         uint8 v,
@@ -327,12 +325,10 @@ contract GeniusAuctionHouse is ReentrancyGuard{
 
     /**
      * @dev bid on an auction
-     * @param owner address of the auction owner
      * @param auctionIndex index of the auction
      * @param bid bid amount
      */
     function auctionBid(
-        address owner,
         uint256 auctionIndex,
         uint256 bid
     ) external nonReentrant {
@@ -341,12 +337,10 @@ contract GeniusAuctionHouse is ReentrancyGuard{
 
     /**
      * @dev bid on an auction
-     * @param owner address of the auction owner
      * @param auctionIndex index of the auction
      * @param bid bid amount
      */
     function _auctionBid(
-        address owner,
         uint256 auctionIndex,
         uint256 bid
     ) internal {
@@ -400,11 +394,10 @@ contract GeniusAuctionHouse is ReentrancyGuard{
 
     /**
      * @dev claim miner won by auction winner
-     * @param owner previous owner of the auction
      * @param auctionIndex index of the auction
      * @param mintNft If true, the end user has a chance of minting an NFT.
      */
-    function claimAuction(address owner, uint256 auctionIndex, bool mintNft)
+    function claimAuction(uint256 auctionIndex, bool mintNft)
         external nonReentrant
     {
         AuctionCache memory auction;
