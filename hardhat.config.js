@@ -101,50 +101,50 @@ module.exports = {
         auctionPrivKey, stabilityPrivKey, minersPrivKey, penaltyPrivKey],
     },
     // MAINNET ///////////////////
-    eth: {
-      url: eth,
-      accounts: [
-        geniusPrivKeyMainnet,
-        calendarPrivKeyMainnet,
-        auctionPrivKeyMainnet,
-        stabilityPrivKeyMainnet,
-        minersPrivKeyMainnet,
-        penaltyPrivKeyMainnet,
-      ],
-    },
-    bsc: {
-      url: bsc,
-      accounts: [
-        geniusPrivKeyMainnet,
-        calendarPrivKeyMainnet,
-        auctionPrivKeyMainnet,
-        stabilityPrivKeyMainnet,
-        minersPrivKeyMainnet,
-        penaltyPrivKeyMainnet,
-      ],
-    },
-    polygon: {
-      url: polygon,
-      accounts: [
-        geniusPrivKeyMainnet,
-        calendarPrivKeyMainnet,
-        auctionPrivKeyMainnet,
-        stabilityPrivKeyMainnet,
-        minersPrivKeyMainnet,
-        penaltyPrivKeyMainnet,
-      ],
-    },
-    avax: {
-      url: avax,
-      accounts: [
-        geniusPrivKeyMainnet,
-        calendarPrivKeyMainnet,
-        auctionPrivKeyMainnet,
-        stabilityPrivKeyMainnet,
-        minersPrivKeyMainnet,
-        penaltyPrivKeyMainnet,
-      ],
-    }
+//    eth: {
+//      url: eth,
+//      accounts: [
+//        geniusPrivKeyMainnet,
+//        calendarPrivKeyMainnet,
+//        auctionPrivKeyMainnet,
+//        stabilityPrivKeyMainnet,
+//        minersPrivKeyMainnet,
+//        penaltyPrivKeyMainnet,
+//      ],
+//    },
+//    bsc: {
+//      url: bsc,
+//      accounts: [
+//        geniusPrivKeyMainnet,
+//        calendarPrivKeyMainnet,
+//        auctionPrivKeyMainnet,
+//        stabilityPrivKeyMainnet,
+//        minersPrivKeyMainnet,
+//        penaltyPrivKeyMainnet,
+//      ],
+//    },
+//    polygon: {
+//      url: polygon,
+//      accounts: [
+//        geniusPrivKeyMainnet,
+//        calendarPrivKeyMainnet,
+//        auctionPrivKeyMainnet,
+//        stabilityPrivKeyMainnet,
+//        minersPrivKeyMainnet,
+//        penaltyPrivKeyMainnet,
+//      ],
+//    },
+//    avax: {
+//      url: avax,
+//      accounts: [
+//        geniusPrivKeyMainnet,
+//        calendarPrivKeyMainnet,
+//        auctionPrivKeyMainnet,
+//        stabilityPrivKeyMainnet,
+//        minersPrivKeyMainnet,
+//        penaltyPrivKeyMainnet,
+//      ],
+//    }
   },
 
 };
