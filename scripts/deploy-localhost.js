@@ -10,6 +10,7 @@ fs.writeFileSync("./data/genius-account-claims.json",claimsJson);
 const utils = require("../utils/index");
 const claimList = require("../data/genius-account-claims.json");
 const {beginCollateral} = require('../utils');
+const {ethers} = require('hardhat');
 const [root] = utils.genMTree(claimList);
 const configJSON = fs.readFileSync("./config.json", "utf-8");
 const config = JSON.parse(configJSON);
@@ -66,6 +67,10 @@ async function main() {
     {
       address: Dai.address,
       rate: 1400000000000000
+    },
+    {
+      address: ethers.constants.AddressZero,
+      rate: 1098039216000
     },
     {
       address: Weth.address,
