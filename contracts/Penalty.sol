@@ -137,8 +137,10 @@ contract PenaltyCounter is ReentrancyGuard {
      */
     function decreaseCounter() external {
         if (msg.sender != calendarAddress) revert ErrorUnauthorized();
-        counter = (counter * PHI_NPOW_1) / PHI_PRECISION;
-        emit PenaltyCounterDecrease(counter);
+        if (counter > 0) {
+            counter = (counter * PHI_NPOW_1) / PHI_PRECISION;
+            emit PenaltyCounterDecrease(counter);
+        }
     }
 
     /**
