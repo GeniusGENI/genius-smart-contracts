@@ -836,7 +836,7 @@ contract StabilityPool is ReentrancyGuard {
      * @return minerSettlementAmount the amount required to clear in genitos
      */
     function _genitosRequiredToClear(address colToken, uint256 minerPrincipal)
-        internal view returns (uint256 minerSettlementAmount) 
+        internal view returns (uint256 minerSettlementAmount)
     {
         CollateralCache memory col;
         _loadCollateral(collateral[colToken], col);
@@ -867,6 +867,12 @@ contract StabilityPool is ReentrancyGuard {
      */
     function clearGeniusDebt(
         IMiners.MinerCache calldata miner,
+        // TODO: FOR JOHNATHAN!
+        // Remove 'maxSettlementGenitos' since we will only use the miner's
+        // principal.
+        // TODO: *AFTER* Johnathan removes the parameter, this function can
+        // be optimized (possibly less variables?) since the "stack too deep"
+        // issue may be prevented more.
         uint256 maxSettlementGenitos,
         address minerOwner,
         uint256 minerIndex,
@@ -877,7 +883,7 @@ contract StabilityPool is ReentrancyGuard {
         if (msg.sender != geniusContractAddress) revert ErrorUnauthorized();
         address colToken = minerCollateralToken[minerOwner][minerIndex];
 
-        minerSettlementAmount = _genitosRequiredToClear(colToken, maxSettlementGenitos);
+        minerSettlementAmount = _genitosRequiredToClear(colToken, miner.principal);
         uint256 settleRate = miner.debtIssueRate < _settlementRate(colToken) ? miner.debtIssueRate : _settlementRate(colToken);
 
         // NOTE if settlementRate is 0, following variables such as colUnlocked and remainsInPool will be 0
@@ -909,7 +915,7 @@ contract StabilityPool is ReentrancyGuard {
         uint256 minerSettlementAmount2 = minerSettlementAmount;
         address beneficiary2 = beneficiary;
 
-        if(!benevolent) {
+        if (!benevolent) {
             if (colToken == address(0)) {
                 (bool success, ) = payable(beneficiary2).call{value: colTransferAmount}("");
                 if (!success) {
@@ -954,6 +960,7 @@ contract StabilityPool is ReentrancyGuard {
                 totalSettledGenitos = 0;
                 totalClearedGenitos = 0;
             }
+
             if (colToken == address(0)) {
                 uint256 amount = address(this).balance - totalNativeTokenRefunds;
                 (bool success, ) = payable(oaBeneficiary).call{ value: amount}("");
