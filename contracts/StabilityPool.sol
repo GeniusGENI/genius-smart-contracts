@@ -900,6 +900,10 @@ contract StabilityPool is ReentrancyGuard {
 
         CollateralCache memory col;
         _loadCollateral(collateral[colToken], col);
+
+// uint256 debtAlreadyPaid = miner.principal * (col.settledGenitos - col.clearedGenitos)
+//              / (col.issuedGenitos - col.clearedGenitos);
+//           col.settledGenitos = col.settledGenitos + (miner.principal - debtAlreadyPaid);
         col.settledGenitos += minerSettlementAmount;
         col.clearedGenitos += miner.principal;
         totalSettledGenitos += minerSettlementAmount;
