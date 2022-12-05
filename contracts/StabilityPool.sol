@@ -870,9 +870,6 @@ contract StabilityPool is ReentrancyGuard {
         // TODO: FOR JOHNATHAN!
         // Remove 'maxSettlementGenitos' since we will only use the miner's
         // principal.
-        // TODO: *AFTER* Johnathan removes the parameter, this function can
-        // be optimized (possibly less variables?) since the "stack too deep"
-        // issue may be prevented more.
         uint256 maxSettlementGenitos,
         address minerOwner,
         uint256 minerIndex,
@@ -904,32 +901,31 @@ contract StabilityPool is ReentrancyGuard {
         // Amount To Pool Beneficiary = Collateral Unlocked * Clearance Fee
         uint256 remainsInPool = colUnlocked * clearanceFee / PHI_PRECISION;
 
+        uint256 minerPrincipal = miner.principal;
         CollateralCache memory col;
         _loadCollateral(collateral[colToken], col);
         col.settledGenitos += minerSettlementAmount;
         col.clearedGenitos += miner.principal;
         totalSettledGenitos += minerSettlementAmount;
         totalClearedGenitos += miner.principal;
-        uint256 minerPrincipal = miner.principal;
         uint256 colTransferAmount = (colUnlocked - remainsInPool) / GENIUS_PRECISION;
-        uint256 minerSettlementAmount2 = minerSettlementAmount;
-        address beneficiary2 = beneficiary;
 
+        uint256 minerSettlementAmount2 = minerSettlementAmount;
+        address colToken2 = colToken;
         if (!benevolent) {
             if (colToken == address(0)) {
-                (bool success, ) = payable(beneficiary2).call{value: colTransferAmount}("");
+                (bool success, ) = payable(beneficiary).call{value: colTransferAmount}("");
                 if (!success) {
-                    revert ErrorNativeTokenTransfer({to: beneficiary2, amount: colTransferAmount});
+                    revert ErrorNativeTokenTransfer({to: beneficiary, amount: colTransferAmount});
                 }
             } else {
-                IERC20(colToken).safeTransfer(beneficiary2, colTransferAmount);
+                IERC20(colToken).safeTransfer(beneficiary, colTransferAmount);
             }
-            address colToken2 = colToken;
+            address beneficiary2 = beneficiary;
             emit DebtCleared(colToken2, colTransferAmount, remainsInPool / GENIUS_PRECISION,
                 beneficiary2, settleRate, minerSettlementAmount2, minerPrincipal,
                 _settlementRate(colToken2));
         } else {
-            address colToken2 = colToken;
             emit DebtCleared(colToken2, 0, colUnlocked / GENIUS_PRECISION,
                 address(0), settleRate, minerSettlementAmount2, minerPrincipal,
                 _settlementRate(colToken2));

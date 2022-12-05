@@ -552,20 +552,14 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
         uint256 _rewardPenalties,
         bool _benevolence
     ) internal returns (uint256 netPrincipalPayout, uint256 netRewardsPayout) {
-        address owner = _owner;
         uint256 rewardPenalties = _min(_rewards, _principalPenalties + _rewardPenalties);
         uint256 currentGeniusDay = _currentGeniusDay();
-        uint256 lemClaimed = penaltyContract.calcLemClaimed(_miner);
 
         // EM_06B
         if (_miner.lemClaimDay == 0) {
             advLockedSupply -= _miner.principal;
         }
 
-        // TODO: we do not need "availablePrincipal" any more :D
-        // Therefore, we may be able to free up extra variables that were used
-        // to prevent the "stack too deep" issue.
-//        uint256 availablePrincipal = _miner.principal > lemClaimed  ? _miner.principal - lemClaimed : 0;
         /*
             Utilities.MinerCache calldata miner,
             uint256 maxSettlementGenitos,
@@ -575,23 +569,13 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
             uint256 currentGeniusDay,
             bool benevolent
         */
-        MinerCache memory localMiner = _miner;
-        uint256 localMinerIndex = _minerIndex;
-        bool localBenevolence = _benevolence;
-        // TODO: 'availablePrincipal' may not be necessary. and then we can
-        // remove extra variables that we created to avoid Stack Too Deep,
-        // right? :)
-        //
-        // TODO: JOHNATHAN
-        // Remove the miner.principal parameter since your previous change
-        // would have been removing the need for this parameter in the Clear
-        // Genius Debt function definition.
+        address owner = _owner;
         uint256 minerSettlementAmount = stabilityPoolContract.clearGeniusDebt(
-            localMiner, localMiner.principal, owner, localMinerIndex, owner,
-            currentGeniusDay, localBenevolence);
+            _miner, _miner.principal, owner, _minerIndex, owner,
+            currentGeniusDay, _benevolence);
 //        netPrincipalPayout = availablePrincipal > minerSettlementAmount ? availablePrincipal - minerSettlementAmount : 0;
-        netPrincipalPayout = localMiner.principal > minerSettlementAmount ?
-            localMiner.principal - minerSettlementAmount : 0;
+        netPrincipalPayout = _miner.principal > minerSettlementAmount ?
+            _miner.principal - minerSettlementAmount : 0;
 
         // NOTE: _rewardPenalties is what was passed as a parameter, it is NOT
         // the recalculated local variable.  Use the local variable that was a
