@@ -562,7 +562,10 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
             advLockedSupply -= _miner.principal;
         }
 
-        uint256 availablePrincipal = _miner.principal > lemClaimed  ? _miner.principal - lemClaimed : 0;
+        // TODO: we do not need "availablePrincipal" any more :D
+        // Therefore, we may be able to free up extra variables that were used
+        // to prevent the "stack too deep" issue.
+//        uint256 availablePrincipal = _miner.principal > lemClaimed  ? _miner.principal - lemClaimed : 0;
         /*
             Utilities.MinerCache calldata miner,
             uint256 maxSettlementGenitos,
@@ -575,9 +578,20 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
         MinerCache memory localMiner = _miner;
         uint256 localMinerIndex = _minerIndex;
         bool localBenevolence = _benevolence;
-        uint256 minerSettlementAmount = stabilityPoolContract.clearGeniusDebt(localMiner, availablePrincipal, owner,
-            localMinerIndex, owner, currentGeniusDay, localBenevolence);
-        netPrincipalPayout = availablePrincipal > minerSettlementAmount ? availablePrincipal - minerSettlementAmount : 0;
+        // TODO: 'availablePrincipal' may not be necessary. and then we can
+        // remove extra variables that we created to avoid Stack Too Deep,
+        // right? :)
+        //
+        // TODO: JOHNATHAN
+        // Remove the miner.principal parameter since your previous change
+        // would have been removing the need for this parameter in the Clear
+        // Genius Debt function definition.
+        uint256 minerSettlementAmount = stabilityPoolContract.clearGeniusDebt(
+            localMiner, localMiner.principal, owner, localMinerIndex, owner,
+            currentGeniusDay, localBenevolence);
+//        netPrincipalPayout = availablePrincipal > minerSettlementAmount ? availablePrincipal - minerSettlementAmount : 0;
+        netPrincipalPayout = localMiner.principal > minerSettlementAmount ?
+            localMiner.principal - minerSettlementAmount : 0;
 
         // NOTE: _rewardPenalties is what was passed as a parameter, it is NOT
         // the recalculated local variable.  Use the local variable that was a
@@ -1003,7 +1017,10 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
 
         if (miner.debtIssueRate > 0) {
             address colAddr = stabilityPoolContract.getMinerColAddress(owner, minerId);
-            uint256 minerSettlementAmount = stabilityPoolContract.genitosRequiredToClear(colAddr, shutdownData.txPrincipalRewards);
+            // TODO: remove this extra step for 'genitos required to clear.
+            // TODO: also remove the interface for genitosRequiredToClear
+            // ...that's not necessary anymore, either!
+//            uint256 minerSettlementAmount = stabilityPoolContract.genitosRequiredToClear(colAddr, shutdownData.txPrincipalRewards);
 
             /*
                 Utilities.MinerCache calldata miner,
@@ -1017,12 +1034,19 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
             address lOwner = owner;
             MinerCache memory lMiner = miner;
             uint256 lMinerId = minerId;
-            uint256 doubleCheck = stabilityPoolContract.clearGeniusDebt(lMiner, minerSettlementAmount, lOwner,
-                lMinerId, msg.sender, _currentGeniusDay(), false);
-            uint256 principalSettled = _min(shutdownData.txPrincipalRewards, doubleCheck);
+            // TODO: JOHNATHAN
+            // After you remove the unnecessary parameter from Clear Genius Debt
+            // you can then remove it from this call.
+            uint256 minerSettlementAmount = stabilityPoolContract.clearGeniusDebt(
+                lMiner, lMiner.principal, lOwner, lMinerId, msg.sender,
+                _currentGeniusDay(), false);
+            // TODO: we can gas-optimize more now and remove unnecessary
+            // variables.  Maybe stack-too-deep won't happen?
+            uint256 principalSettled = _min(shutdownData.txPrincipalRewards,
+                minerSettlementAmount);
 
             shutdownData.txPerformanceRewards = maxTxRewards > principalSettled ? maxTxRewards - principalSettled : 0;
-            shutdownData.txPrincipalRewards = minerSettlementAmount > doubleCheck ? minerSettlementAmount - doubleCheck : 0;
+            shutdownData.txPrincipalRewards = 0; //minerSettlementAmount > doubleCheck ? minerSettlementAmount - doubleCheck : 0;
             shutdownData.principalToRedistribute = 0;
             shutdownData.rewardsToRedistribute = rewards > shutdownData.txPerformanceRewards ? rewards - shutdownData.txPerformanceRewards : 0;
             ShutdownDataCache memory shutdownData2 = shutdownData;
