@@ -909,27 +909,9 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
     {
         MinerCache memory miner = minersContract.minerStore(owner, minerId);
         // First Late Day = Start Day + Promise Days + 7
-// NOTE: removing this variable saves 3 bytes, lol.
-//        uint256 firstLateDay = miner.startDay + miner.promiseDays + 7;
-        // Miner Policy true? Forced Shutdown Day = First Late Day + 268 : Forced Shutdown Day = First Late Day + 433
-
-        // firstLateDay = miner.startDay + miner.promiseDays + 7;
         uint256 forcedShutdownDay = miner.policy ?
             miner.startDay + miner.promiseDays + 275 :
             miner.startDay + miner.promiseDays + 440;
-
-// NOTE: combining these 2 requires saves 0.039 KB
-        // Require: Current Genius Day >= Forced Shutdown Day
-//        require(_currentGeniusDay() >= forcedShutdownDay, "e");
-        // Require: miner.ended = 0 (no time set)
-//        require(miner.ended == 0 && !miner.auctioned, "f");
-
-// NOTE: setting this to a revert saves 20 bytes.
-//        require(
-//            _currentGeniusDay() >= forcedShutdownDay &&
-//            miner.ended == 0 &&
-//            !miner.auctioned
-//        , "%");
 
         if (
             _currentGeniusDay() < forcedShutdownDay ||
@@ -1000,12 +982,6 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
         shutdownData.txPrincipalRewards = _min(netPrincipal, maxTxRewards);
 
         if (miner.debtIssueRate > 0) {
-            address colAddr = stabilityPoolContract.getMinerColAddress(owner, minerId);
-            // TODO: remove this extra step for 'genitos required to clear.
-            // TODO: also remove the interface for genitosRequiredToClear
-            // ...that's not necessary anymore, either!
-//            uint256 minerSettlementAmount = stabilityPoolContract.genitosRequiredToClear(colAddr, shutdownData.txPrincipalRewards);
-
             /*
                 Utilities.MinerCache calldata miner,
                 uint256 maxSettlementGenitos,
@@ -1015,14 +991,14 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
                 uint256 currentGeniusDay,
                 bool benevolent
              */
-            address lOwner = owner;
-            MinerCache memory lMiner = miner;
-            uint256 lMinerId = minerId;
+            address owner2 = owner;
+            MinerCache memory miner2 = miner;
+            uint256 minerId2 = minerId;
             // TODO: JOHNATHAN
             // After you remove the unnecessary parameter from Clear Genius Debt
             // you can then remove it from this call.
             uint256 minerSettlementAmount = stabilityPoolContract.clearGeniusDebt(
-                lMiner, lMiner.principal, lOwner, lMinerId, msg.sender,
+                miner2, miner2.principal, owner2, minerId2, msg.sender,
                 _currentGeniusDay(), false);
             // TODO: we can gas-optimize more now and remove unnecessary
             // variables.  Maybe stack-too-deep won't happen?
@@ -1036,7 +1012,7 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
             ShutdownDataCache memory shutdownData2 = shutdownData;
             uint256 burnedForever = shutdownData2.rewardsToRedistribute * PHI_NPOW_3 / PHI_PRECISION;
 
-            if (lMiner.lemClaimDay > 0) {
+            if (miner2.lemClaimDay > 0) {
                 returned = true;
                 uint256 toAdvMiners = shutdownData2.rewardsToRedistribute * PHI_PRECISION / PHI;
                 uint256 toOa = shutdownData2.rewardsToRedistribute - toAdvMiners - (shutdownData2.rewardsToRedistribute * PHI_NPOW_3 / PHI_PRECISION);
@@ -1047,23 +1023,22 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
                 if (shutdownData2.txPerformanceRewards + shutdownData2.txPrincipalRewards > 0) {
                     _mint(msg.sender, shutdownData2.txPerformanceRewards + shutdownData2.txPrincipalRewards);
                 }
-                emit ShutdownMiner(lOwner, lMinerId, msg.sender, shutdownData2.txPrincipalRewards,
+                emit ShutdownMiner(owner2, minerId2, msg.sender, shutdownData2.txPrincipalRewards,
                     shutdownData2.txPerformanceRewards, toAdvMiners, toOa, burnedForever);
             } else {
-                advLockedSupply -= lMiner.principal;
+                advLockedSupply -= miner2.principal;
             }
         } else { // Debt Issue Rate == 0
-            MinerCache memory localMiner = miner;
             shutdownData.txPerformanceRewards = maxTxRewards > netPrincipal ? maxTxRewards - netPrincipal : 0;
             shutdownData.principalToRedistribute = netPrincipal > shutdownData.txPrincipalRewards ? netPrincipal - shutdownData.txPrincipalRewards : 0;
             shutdownData.rewardsToRedistribute = rewards > shutdownData.txPerformanceRewards ? rewards - shutdownData.txPerformanceRewards : 0;
 
-            if (localMiner.lemClaimDay == 0) {
-                calendar.increaseBurnedSupply(localMiner.principal);
-                if (localMiner.policy) {
-                    advLockedSupply -= localMiner.principal;
+            if (miner.lemClaimDay == 0) {
+                calendar.increaseBurnedSupply(miner.principal);
+                if (miner.policy) {
+                    advLockedSupply -= miner.principal;
                 } else {
-                    basicLockedSupply -= localMiner.principal;
+                    basicLockedSupply -= miner.principal;
                 }
             }
         }
