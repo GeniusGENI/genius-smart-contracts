@@ -11,10 +11,16 @@ import "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 
 import "./erc1155enu/token/ERC1155/enumerable/ERC1155Enumerable.sol";
 import "./erc1155enu/token/ERC1155/metadata/ERC1155Metadata.sol";
-import { IERC165, ERC165, ERC165Storage } from './erc1155enu/introspection/ERC165.sol';
-import { ERC1155Base, IERC1155 } from './erc1155enu/token/ERC1155/base/ERC1155Base.sol';
+import {IERC165, ERC165, ERC165Storage} from "./erc1155enu/introspection/ERC165.sol";
+import {ERC1155Base, IERC1155} from "./erc1155enu/token/ERC1155/base/ERC1155Base.sol";
 
-abstract contract EditionAbstract is EIP712, ERC165, ERC1155Base, ERC1155Metadata, ERC1155Enumerable {
+abstract contract EditionAbstract is
+    EIP712,
+    ERC165,
+    ERC1155Base,
+    ERC1155Metadata,
+    ERC1155Enumerable
+{
     using Strings for uint256;
     using ERC165Storage for ERC165Storage.Layout;
     error ErrorNotAllowed();
@@ -47,7 +53,6 @@ abstract contract EditionAbstract is EIP712, ERC165, ERC1155Base, ERC1155Metadat
      * Common Edition Variables
      */
     uint256 internal constant PHI_PRECISION = 10**27;
-    uint256[] public tokenIds;
     string _name;
     string _symbol;
     string _version;
@@ -62,8 +67,6 @@ abstract contract EditionAbstract is EIP712, ERC165, ERC1155Base, ERC1155Metadat
     mapping(uint256 => uint8) public tokenToRarity;
     // variety from token id
     mapping(uint256 => uint8) public tokenToVariety;
-    // token id used
-    mapping(uint256 => bool) public usedTokenId;
     // total amount of nft minted from rarity and variety
     mapping(uint8 => mapping(uint8 => uint256)) public cardCount;
 

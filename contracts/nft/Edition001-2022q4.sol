@@ -128,8 +128,8 @@ contract Edition001 is EditionAbstract {
         string memory _baseUri
     )
         EditionAbstract(
-            "Genius NFT First Edition 2022",
-            "GNFT-001",
+            "Genius Collectibles",
+            "GENFT-001",
             "1",
             _baseUri
         )
@@ -243,8 +243,6 @@ contract Edition001 is EditionAbstract {
         cardCount[rarity][variety] += quantity;
         tokenToRarity[tokenId] = rarity;
         tokenToVariety[tokenId] = variety;
-        tokenIds.push(tokenId);
-        usedTokenId[tokenId] = true;
         _mint(to, tokenId, quantity, "0x00");
         // NOTE: The examples below show how uri will be generated for opeansea compatability.
         // URI Example 1 : "ipfs://JGkARStQ5yBXgyfG2ZH3Jby8w6BgQmTRCQF5TrfB2hPjrD/Reserved.json"
