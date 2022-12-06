@@ -2,16 +2,21 @@
 // Genius is NOT LICENSED FOR COPYING.
 // Genius (C) 2022. All Rights Reserved.
 pragma solidity 0.8.4;
-import "@openzeppelin/contracts/token/ERC1155/extensions/ERC1155URIStorage.sol";
-import "@openzeppelin/contracts/token/ERC1155/extensions/ERC1155Supply.sol";
+//import "@openzeppelin/contracts/token/ERC1155/extensions/ERC1155URIStorage.sol";
+//import "@openzeppelin/contracts/token/ERC1155/extensions/ERC1155Supply.sol";
 import "@openzeppelin/contracts/utils/cryptography/draft-EIP712.sol";
 import "@openzeppelin/contracts/utils/Strings.sol";
 import "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
 import "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 
-abstract contract EditionAbstract is EIP712, ERC1155Supply, ERC1155URIStorage {
-    using Strings for uint256;
+import "./erc1155enu/token/ERC1155/enumerable/ERC1155Enumerable.sol";
+import "./erc1155enu/token/ERC1155/metadata/ERC1155Metadata.sol";
+import { IERC165, ERC165, ERC165Storage } from './erc1155enu/introspection/ERC165.sol';
+import { ERC1155Base, IERC1155 } from './erc1155enu/token/ERC1155/base/ERC1155Base.sol';
 
+abstract contract EditionAbstract is EIP712, ERC165, ERC1155Base, ERC1155Metadata, ERC1155Enumerable {
+    using Strings for uint256;
+    using ERC165Storage for ERC165Storage.Layout;
     error ErrorNotAllowed();
     error ErrorNullAddress();
 
@@ -67,7 +72,7 @@ abstract contract EditionAbstract is EIP712, ERC1155Supply, ERC1155URIStorage {
         string memory symbol_,
         string memory version_,
         string memory baseUri_
-    ) EIP712(name_, version_) ERC1155(baseUri_) {
+    ) EIP712(name_, version_) {
         _name = name_;
         _symbol = symbol_;
         _version = version_;
@@ -78,6 +83,15 @@ abstract contract EditionAbstract is EIP712, ERC1155Supply, ERC1155URIStorage {
         _setBaseURI(baseUri_);
         _baseUri = baseUri_;
         _owner = msg.sender;
+
+        ERC165Storage.layout().setSupportedInterface(
+            type(IERC165).interfaceId,
+            true
+        );
+        ERC165Storage.layout().setSupportedInterface(
+            type(IERC1155).interfaceId,
+            true
+        );
     }
 
     /**
@@ -122,15 +136,15 @@ abstract contract EditionAbstract is EIP712, ERC1155Supply, ERC1155URIStorage {
      * Clients calling this function must replace the `\{id\}` substring with the
      * actual token type ID.
      */
-    function uri(uint256 tokenId)
-        public
-        view
-        virtual
-        override(ERC1155, ERC1155URIStorage)
-        returns (string memory)
-    {
-        return ERC1155URIStorage.uri(tokenId);
-    }
+    // function uri(uint256 tokenId)
+    //     public
+    //     view
+    //     virtual
+    //     override()
+    //     returns (string memory)
+    // {
+    //     return ERC1155URIStorage.uri(tokenId);
+    // }
 
     /**
      * @dev adds a contractURI method to ERC1155 contract that
@@ -158,7 +172,6 @@ abstract contract EditionAbstract is EIP712, ERC1155Supply, ERC1155URIStorage {
         if (msg.sender != _owner) {
             revert ErrorNotAllowed();
         }
-        ERC1155._setURI(baseUri_);
         _setBaseURI(baseUri_);
         _baseUri = baseUri_;
     }
@@ -212,8 +225,8 @@ abstract contract EditionAbstract is EIP712, ERC1155Supply, ERC1155URIStorage {
         uint256[] memory ids,
         uint256[] memory amounts,
         bytes memory data
-    ) internal override(ERC1155, ERC1155Supply) {
-        ERC1155Supply._beforeTokenTransfer(
+    ) internal override(ERC1155BaseInternal, ERC1155EnumerableInternal) {
+        ERC1155EnumerableInternal._beforeTokenTransfer(
             operator,
             from,
             to,
@@ -222,34 +235,4 @@ abstract contract EditionAbstract is EIP712, ERC1155Supply, ERC1155URIStorage {
             data
         );
     }
-
-    /**
-     * @dev Hook that is called after any token transfer. This includes minting
-     * and burning, as well as batched variants.
-     *
-     * The same hook is called on both single and batched variants. For single
-     * transfers, the length of the `id` and `amount` arrays will be 1.
-     *
-     * Calling conditions (for each `id` and `amount` pair):
-     *
-     * - When `from` and `to` are both non-zero, `amount` of ``from``'s tokens
-     * of token type `id` will be  transferred to `to`.
-     * - When `from` is zero, `amount` tokens of token type `id` will be minted
-     * for `to`.
-     * - when `to` is zero, `amount` of ``from``'s tokens of token type `id`
-     * will be burned.
-     * - `from` and `to` are never both zero.
-     * - `ids` and `amounts` have the same, non-zero length.
-     *
-     */
-    function _afterTokenTransfer(
-        address operator,
-        address from,
-        address to,
-        uint256[] memory ids,
-        uint256[] memory amounts,
-        bytes memory data
-    ) internal override(ERC1155) {}
-
-    // The following functions are overrides required by Solidity.
 }

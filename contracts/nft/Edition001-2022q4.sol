@@ -145,12 +145,12 @@ contract Edition001 is EditionAbstract {
         geniContract = IGenius(_geniAddress);
         stabilityContract = IStability(_stabilityAddress);
 
-        _setURI(
+        _setTokenURI(
             BOOSTER_TOKEN_ID,
             string(abi.encodePacked("booster.json"))
         );
 
-        _setURI(
+        _setTokenURI(
             ULTIMATE_TOKEN_ID,
             string(abi.encodePacked("ultimate.json"))
         );
@@ -184,7 +184,7 @@ contract Edition001 is EditionAbstract {
     function _setURIs() private {
         for (uint8 rarity = 0; rarity < 8; rarity++) {
             for (uint256 variety = 0; variety < VARIETIES[rarity]; variety++) {
-                _setURI(
+                _setTokenURI(
                     // token id
                     ((uint256(rarity) << 8) | variety)
                     ,

@@ -5,8 +5,8 @@ pragma solidity 0.8.4;
 
 import "@openzeppelin/contracts/security/ReentrancyGuard.sol";
 import "@openzeppelin/contracts/access/Ownable.sol";
-import "@openzeppelin/contracts/token/ERC1155/IERC1155Receiver.sol";
 import "../nft/EditionAbstract.sol";
+import "../nft/erc1155enu/interfaces/IERC1155Receiver.sol";
 
 error LiveEdition(uint256 passedTime);
 error NoExistTokenIdInEdition();
@@ -267,7 +267,7 @@ contract StakingPoolMock is IERC1155Receiver, ReentrancyGuard, Ownable {
         public
         view
         virtual
-        override(IERC165)
+        override
         returns (bool)
     {
         return
