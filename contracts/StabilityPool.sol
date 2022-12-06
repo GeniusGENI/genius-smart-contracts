@@ -823,7 +823,7 @@ contract StabilityPool is ReentrancyGuard {
     /** @notice PUBLIC FACING
      * @return minerSettlementAmount the amount required to clear in genitos
      */
-    function genitosRequiredToClear(address colToken, uint256 minerPrincipal) 
+    function genitosRequiredToClear(address colToken, uint256 minerPrincipal)
         external view returns(uint256 minerSettlementAmount)
     {
         minerSettlementAmount = _genitosRequiredToClear(colToken, minerPrincipal);
@@ -859,7 +859,6 @@ contract StabilityPool is ReentrancyGuard {
      *      Miner is ended.  Also, this function assumes the owner is calling
      *      from end miner or shutdown miner
      * @param miner miner data struct
-     * @param maxSettlementGenitos the maximum amount of genitos that will be converted to collateral
      * @param minerOwner owner of the miner
      * @param minerIndex index of the debt miner
      * @param beneficiary the address of the receiver of the converted genitos
@@ -867,10 +866,6 @@ contract StabilityPool is ReentrancyGuard {
      */
     function clearGeniusDebt(
         IMiners.MinerCache calldata miner,
-        // TODO: FOR JOHNATHAN!
-        // Remove 'maxSettlementGenitos' since we will only use the miner's
-        // principal.
-        uint256 maxSettlementGenitos,
         address minerOwner,
         uint256 minerIndex,
         address beneficiary,

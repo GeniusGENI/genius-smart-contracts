@@ -562,7 +562,6 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
 
         /*
             Utilities.MinerCache calldata miner,
-            uint256 maxSettlementGenitos,
             address minerOwner,
             uint256 minerIndex,
             address beneficiary,
@@ -571,7 +570,7 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
         */
         address owner = _owner;
         uint256 minerSettlementAmount = stabilityPoolContract.clearGeniusDebt(
-            _miner, _miner.principal, owner, _minerIndex, owner,
+            _miner, owner, _minerIndex, owner,
             currentGeniusDay, _benevolence);
 //        netPrincipalPayout = availablePrincipal > minerSettlementAmount ? availablePrincipal - minerSettlementAmount : 0;
         netPrincipalPayout = _miner.principal > minerSettlementAmount ?
@@ -984,7 +983,6 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
         if (miner.debtIssueRate > 0) {
             /*
                 Utilities.MinerCache calldata miner,
-                uint256 maxSettlementGenitos,
                 address minerOwner,
                 uint256 minerIndex,
                 address beneficiary,
@@ -998,7 +996,7 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
             // After you remove the unnecessary parameter from Clear Genius Debt
             // you can then remove it from this call.
             uint256 minerSettlementAmount = stabilityPoolContract.clearGeniusDebt(
-                miner2, miner2.principal, owner2, minerId2, msg.sender,
+                miner2, owner2, minerId2, msg.sender,
                 _currentGeniusDay(), false);
             // TODO: we can gas-optimize more now and remove unnecessary
             // variables.  Maybe stack-too-deep won't happen?
