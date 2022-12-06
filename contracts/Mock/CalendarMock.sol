@@ -10,6 +10,7 @@ contract CalendarMock is Calendar {
     ) Calendar(_genius, _auction) {
         LAUNCH_TIMESTAMP = block.timestamp;
     }
+
     function daiSumPps(uint256 firstDay, uint256 endDay, bool policy) external view returns (uint256) {
         uint256 totalPps;
         for(uint256 i = firstDay; i <= endDay; i++) {
