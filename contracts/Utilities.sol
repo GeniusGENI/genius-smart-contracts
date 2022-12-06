@@ -62,7 +62,6 @@ interface IStabilityPool {
 
     function clearGeniusDebt(
         Utilities.MinerCache calldata miner,
-        uint256 maxSettlementGenitos,
         address minerOwner,
         uint256 minerIndex,
         address beneficiary,
