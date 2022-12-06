@@ -5,7 +5,7 @@ pragma solidity 0.8.4;
 
 import "@openzeppelin/contracts/security/ReentrancyGuard.sol";
 import "@openzeppelin/contracts/token/ERC1155/IERC1155Receiver.sol";
-import "./nft/EditionAbstract.sol";
+import "./EditionAbstract.sol";
 
 error LiveEdition(uint256 passedTime);
 error NoExistTokenIdInEdition();
@@ -31,7 +31,7 @@ interface IPenalty {
     function minerWeight(uint256 weight) external view returns (uint256);
 }
 
-contract Gnft is IERC1155Receiver, ReentrancyGuard {
+contract Genft is IERC1155Receiver, ReentrancyGuard {
 
     // Penalty Counter Precision: 10 ** 12
     uint256 internal constant PENALTY_COUNTER_PRECISION = 1000000000000;
