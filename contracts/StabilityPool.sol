@@ -823,7 +823,7 @@ contract StabilityPool is ReentrancyGuard {
     /** @notice PUBLIC FACING
      * @return minerSettlementAmount the amount required to clear in genitos
      */
-    function genitosRequiredToClear(address colToken, uint256 minerPrincipal) 
+    function genitosRequiredToClear(address colToken, uint256 minerPrincipal)
         external view returns(uint256 minerSettlementAmount)
     {
         minerSettlementAmount = _genitosRequiredToClear(colToken, minerPrincipal);
@@ -836,7 +836,7 @@ contract StabilityPool is ReentrancyGuard {
      * @return minerSettlementAmount the amount required to clear in genitos
      */
     function _genitosRequiredToClear(address colToken, uint256 minerPrincipal)
-        internal view returns (uint256 minerSettlementAmount) 
+        internal view returns (uint256 minerSettlementAmount)
     {
         CollateralCache memory col;
         _loadCollateral(collateral[colToken], col);
@@ -859,7 +859,6 @@ contract StabilityPool is ReentrancyGuard {
      *      Miner is ended.  Also, this function assumes the owner is calling
      *      from end miner or shutdown miner
      * @param miner miner data struct
-     * @param maxSettlementGenitos the maximum amount of genitos that will be converted to collateral
      * @param minerOwner owner of the miner
      * @param minerIndex index of the debt miner
      * @param beneficiary the address of the receiver of the converted genitos
@@ -867,7 +866,6 @@ contract StabilityPool is ReentrancyGuard {
      */
     function clearGeniusDebt(
         IMiners.MinerCache calldata miner,
-        uint256 maxSettlementGenitos,
         address minerOwner,
         uint256 minerIndex,
         address beneficiary,
@@ -877,7 +875,7 @@ contract StabilityPool is ReentrancyGuard {
         if (msg.sender != geniusContractAddress) revert ErrorUnauthorized();
         address colToken = minerCollateralToken[minerOwner][minerIndex];
 
-        minerSettlementAmount = _genitosRequiredToClear(colToken, maxSettlementGenitos);
+        minerSettlementAmount = _genitosRequiredToClear(colToken, miner.principal);
         uint256 settleRate = miner.debtIssueRate < _settlementRate(colToken) ? miner.debtIssueRate : _settlementRate(colToken);
 
         // NOTE if settlementRate is 0, following variables such as colUnlocked and remainsInPool will be 0
@@ -898,32 +896,31 @@ contract StabilityPool is ReentrancyGuard {
         // Amount To Pool Beneficiary = Collateral Unlocked * Clearance Fee
         uint256 remainsInPool = colUnlocked * clearanceFee / PHI_PRECISION;
 
+        uint256 minerPrincipal = miner.principal;
         CollateralCache memory col;
         _loadCollateral(collateral[colToken], col);
         col.settledGenitos += minerSettlementAmount;
         col.clearedGenitos += miner.principal;
         totalSettledGenitos += minerSettlementAmount;
         totalClearedGenitos += miner.principal;
-        uint256 minerPrincipal = miner.principal;
         uint256 colTransferAmount = (colUnlocked - remainsInPool) / GENIUS_PRECISION;
-        uint256 minerSettlementAmount2 = minerSettlementAmount;
-        address beneficiary2 = beneficiary;
 
-        if(!benevolent) {
+        uint256 minerSettlementAmount2 = minerSettlementAmount;
+        address colToken2 = colToken;
+        if (!benevolent) {
             if (colToken == address(0)) {
-                (bool success, ) = payable(beneficiary2).call{value: colTransferAmount}("");
+                (bool success, ) = payable(beneficiary).call{value: colTransferAmount}("");
                 if (!success) {
-                    revert ErrorNativeTokenTransfer({to: beneficiary2, amount: colTransferAmount});
+                    revert ErrorNativeTokenTransfer({to: beneficiary, amount: colTransferAmount});
                 }
             } else {
-                IERC20(colToken).safeTransfer(beneficiary2, colTransferAmount);
+                IERC20(colToken).safeTransfer(beneficiary, colTransferAmount);
             }
-            address colToken2 = colToken;
+            address beneficiary2 = beneficiary;
             emit DebtCleared(colToken2, colTransferAmount, remainsInPool / GENIUS_PRECISION,
                 beneficiary2, settleRate, minerSettlementAmount2, minerPrincipal,
                 _settlementRate(colToken2));
         } else {
-            address colToken2 = colToken;
             emit DebtCleared(colToken2, 0, colUnlocked / GENIUS_PRECISION,
                 address(0), settleRate, minerSettlementAmount2, minerPrincipal,
                 _settlementRate(colToken2));
@@ -954,6 +951,7 @@ contract StabilityPool is ReentrancyGuard {
                 totalSettledGenitos = 0;
                 totalClearedGenitos = 0;
             }
+
             if (colToken == address(0)) {
                 uint256 amount = address(this).balance - totalNativeTokenRefunds;
                 (bool success, ) = payable(oaBeneficiary).call{ value: amount}("");
