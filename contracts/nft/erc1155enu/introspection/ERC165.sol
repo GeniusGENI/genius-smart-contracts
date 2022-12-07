@@ -2,7 +2,7 @@
 
 pragma solidity 0.8.4;
 
-import { IERC165 } from '../interfaces/IERC165.sol';
+import "@openzeppelin/contracts/interfaces/IERC165.sol";
 import { ERC165Storage } from './ERC165Storage.sol';
 
 /**

@@ -1,51 +1,55 @@
 // SPDX-License-Identifier: MIT
 
 pragma solidity 0.8.4;
-
-import { EnumerableSet } from '../../../data/EnumerableSet.sol';
-import { ERC1155BaseInternal } from '../base/ERC1155BaseInternal.sol';
-import { IERC1155Enumerable } from './IERC1155Enumerable.sol';
+import "@openzeppelin/contracts/utils/structs/EnumerableSet.sol";
 import { ERC1155EnumerableInternal, ERC1155EnumerableStorage } from './ERC1155EnumerableInternal.sol';
 
 /**
  * @title ERC1155 implementation including enumerable and aggregate functions
  */
 abstract contract ERC1155Enumerable is
-    IERC1155Enumerable,
     ERC1155EnumerableInternal
 {
     using EnumerableSet for EnumerableSet.AddressSet;
     using EnumerableSet for EnumerableSet.UintSet;
 
     /**
-     * @inheritdoc IERC1155Enumerable
+     * @notice query total minted supply of given token
+     * @param id token id to query
+     * @return token supply
      */
-    function totalSupply(uint256 id) public view virtual override returns (uint256) {
+    function totalSupply(uint256 id) public view virtual returns (uint256) {
         return _totalSupply(id);
     }
 
     /**
-     * @inheritdoc IERC1155Enumerable
+     * @notice query total number of holders for given token
+     * @param id token id to query
+     * @return quantity of holders
      */
-    function totalHolders(uint256 id) public view virtual override returns (uint256) {
+    function totalHolders(uint256 id) public view virtual returns (uint256) {
         return _totalHolders(id);
     }
 
     /**
-     * @inheritdoc IERC1155Enumerable
+     * @notice query holders of given token
+     * @param id token id to query
+     * @return list of holder addresses
      */
     function accountsByToken(
         uint256 id
-    ) public view virtual override returns (address[] memory) {
+    ) public view virtual returns (address[] memory) {
         return _accountsByToken(id);
     }
 
     /**
-     * @inheritdoc IERC1155Enumerable
+     * @notice query tokens held by given address
+     * @param account address to query
+     * @return list of token ids
      */
     function tokensByAccount(
         address account
-    ) public view virtual override returns (uint256[] memory) {
+    ) public view virtual returns (uint256[] memory) {
         return _tokensByAccount(account);
     }
 }

@@ -2,13 +2,14 @@
 
 pragma solidity 0.8.4;
 
-import { IERC1155MetadataInternal } from './IERC1155MetadataInternal.sol';
 import { ERC1155MetadataStorage } from './ERC1155MetadataStorage.sol';
 
 /**
  * @title ERC1155Metadata internal functions
  */
-abstract contract ERC1155MetadataInternal is IERC1155MetadataInternal {
+abstract contract ERC1155MetadataInternal {
+
+    event TokenURI(string value, uint256 indexed tokenId);
     /**
      * @notice set base metadata URI
      * @dev base URI is a non-standard feature adapted from the ERC721 specification
@@ -25,6 +26,6 @@ abstract contract ERC1155MetadataInternal is IERC1155MetadataInternal {
      */
     function _setTokenURI(uint256 tokenId, string memory tokenURI) internal {
         ERC1155MetadataStorage.layout().tokenURIs[tokenId] = tokenURI;
-        emit URI(tokenURI, tokenId);
+        emit TokenURI(tokenURI, tokenId);
     }
 }

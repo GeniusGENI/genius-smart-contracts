@@ -2,7 +2,7 @@
 
 pragma solidity 0.8.4;
 
-import { EnumerableSet } from '../../../data/EnumerableSet.sol';
+import "@openzeppelin/contracts/utils/structs/EnumerableSet.sol";
 
 library ERC1155EnumerableStorage {
     struct Layout {

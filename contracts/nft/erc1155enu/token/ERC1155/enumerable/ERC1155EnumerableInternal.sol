@@ -2,7 +2,7 @@
 
 pragma solidity 0.8.4;
 
-import { EnumerableSet } from '../../../data/EnumerableSet.sol';
+import "@openzeppelin/contracts/utils/structs/EnumerableSet.sol";
 import { ERC1155BaseInternal, ERC1155BaseStorage } from '../base/ERC1155BaseInternal.sol';
 import { ERC1155EnumerableStorage } from './ERC1155EnumerableStorage.sol';
 

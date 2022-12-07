@@ -8,11 +8,12 @@ import "@openzeppelin/contracts/utils/cryptography/draft-EIP712.sol";
 import "@openzeppelin/contracts/utils/Strings.sol";
 import "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
 import "@openzeppelin/contracts/token/ERC20/IERC20.sol";
+import "@openzeppelin/contracts/token/ERC1155/IERC1155.sol";
 
+import "./erc1155enu/token/ERC1155/base/ERC1155Base.sol";
 import "./erc1155enu/token/ERC1155/enumerable/ERC1155Enumerable.sol";
 import "./erc1155enu/token/ERC1155/metadata/ERC1155Metadata.sol";
 import {IERC165, ERC165, ERC165Storage} from "./erc1155enu/introspection/ERC165.sol";
-import {ERC1155Base, IERC1155} from "./erc1155enu/token/ERC1155/base/ERC1155Base.sol";
 
 abstract contract EditionAbstract is
     EIP712,
@@ -48,7 +49,7 @@ abstract contract EditionAbstract is
      */
     uint256 public constant ULTIMATE_TOKEN_ID = 2**255 - 1;
     uint256 public constant BOOSTER_TOKEN_ID = 2**255 - 2;
-
+    uint256 public immutable LAUNCH_TIMESTAMP;
     /**
      * Common Edition Variables
      */
@@ -74,7 +75,8 @@ abstract contract EditionAbstract is
         string memory name_,
         string memory symbol_,
         string memory version_,
-        string memory baseUri_
+        string memory baseUri_,
+        uint256 _launchTime
     ) EIP712(name_, version_) {
         _name = name_;
         _symbol = symbol_;
@@ -95,6 +97,7 @@ abstract contract EditionAbstract is
             type(IERC1155).interfaceId,
             true
         );
+        LAUNCH_TIMESTAMP = _launchTime;
     }
 
     /**

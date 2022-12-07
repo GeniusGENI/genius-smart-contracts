@@ -5,7 +5,7 @@ pragma solidity 0.8.4;
 
 import "@openzeppelin/contracts/security/ReentrancyGuard.sol";
 import "./EditionAbstract.sol";
-import "./erc1155enu/interfaces/IERC1155Receiver.sol";
+import "@openzeppelin/contracts/token/ERC1155/IERC1155Receiver.sol";
 
 error LiveEdition(uint256 passedTime);
 error NoExistTokenIdInEdition();

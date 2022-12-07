@@ -2,17 +2,29 @@
 
 pragma solidity 0.8.4;
 
-import { IERC1155Receiver } from '../../../interfaces/IERC1155Receiver.sol';
+import "@openzeppelin/contracts/token/ERC1155/utils/ERC1155Receiver.sol";
+import "@openzeppelin/contracts/token/ERC1155/IERC1155.sol";
 import { AddressUtils } from '../../../utils/AddressUtils.sol';
-import { IERC1155BaseInternal } from './IERC1155BaseInternal.sol';
 import { ERC1155BaseStorage } from './ERC1155BaseStorage.sol';
 
 /**
  * @title Base ERC1155 internal functions
  * @dev derived from https://github.com/OpenZeppelin/openzeppelin-contracts/ (MIT license)
  */
-abstract contract ERC1155BaseInternal is IERC1155BaseInternal {
+abstract contract ERC1155BaseInternal is IERC1155 {
     using AddressUtils for address;
+
+    error ERC1155Base__ArrayLengthMismatch();
+    error ERC1155Base__BalanceQueryZeroAddress();
+    error ERC1155Base__NotOwnerOrApproved();
+    error ERC1155Base__SelfApproval();
+    error ERC1155Base__BurnExceedsBalance();
+    error ERC1155Base__BurnFromZeroAddress();
+    error ERC1155Base__ERC1155ReceiverRejected();
+    error ERC1155Base__ERC1155ReceiverNotImplemented();
+    error ERC1155Base__MintToZeroAddress();
+    error ERC1155Base__TransferExceedsBalance();
+    error ERC1155Base__TransferToZeroAddress();
 
     /**
      * @notice query the balance of given token held by given address

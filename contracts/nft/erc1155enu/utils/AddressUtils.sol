@@ -1,11 +1,10 @@
 // SPDX-License-Identifier: MIT
 
 pragma solidity 0.8.4;
-
-import { UintUtils } from './UintUtils.sol';
+import "@openzeppelin/contracts/utils/Strings.sol";
 
 library AddressUtils {
-    using UintUtils for uint256;
+    using Strings for uint256;
 
     error AddressUtils__InsufficientBalance();
     error AddressUtils__NotContract();

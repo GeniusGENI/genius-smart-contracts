@@ -2,21 +2,21 @@
 
 pragma solidity 0.8.4;
 
-import { UintUtils } from '../../../utils/UintUtils.sol';
-import { IERC1155Metadata } from './IERC1155Metadata.sol';
+import "@openzeppelin/contracts/utils/Strings.sol";
 import { ERC1155MetadataInternal } from './ERC1155MetadataInternal.sol';
 import { ERC1155MetadataStorage } from './ERC1155MetadataStorage.sol';
 
 /**
  * @title ERC1155 metadata extensions
  */
-abstract contract ERC1155Metadata is IERC1155Metadata, ERC1155MetadataInternal {
-    using UintUtils for uint256;
+abstract contract ERC1155Metadata is ERC1155MetadataInternal {
+    using Strings for uint256;
 
     /**
-     * @notice inheritdoc IERC1155Metadata
+     * @notice get generated URI for given token
+     * @return token URI
      */
-    function uri(uint256 tokenId) public view virtual override returns (string memory) {
+    function uri(uint256 tokenId) public view virtual returns (string memory) {
         ERC1155MetadataStorage.Layout storage l = ERC1155MetadataStorage
             .layout();
 

@@ -1,19 +1,21 @@
 // SPDX-License-Identifier: MIT
 
 pragma solidity 0.8.4;
-
-import { IERC1155 } from '../../../interfaces/IERC1155.sol';
-import { IERC1155Receiver } from '../../../interfaces/IERC1155Receiver.sol';
-import { IERC1155Base } from './IERC1155Base.sol';
+import "@openzeppelin/contracts/token/ERC1155/IERC1155Receiver.sol";
 import { ERC1155BaseInternal, ERC1155BaseStorage } from './ERC1155BaseInternal.sol';
 
 /**
  * @title Base ERC1155 contract
  * @dev derived from https://github.com/OpenZeppelin/openzeppelin-contracts/ (MIT license)
  */
-abstract contract ERC1155Base is IERC1155Base, ERC1155BaseInternal {
+abstract contract ERC1155Base is ERC1155BaseInternal {
+
     /**
-     * @inheritdoc IERC1155
+     * @dev See {IERC1155-balanceOf}.
+     *
+     * Requirements:
+     *
+     * - `account` cannot be the zero address.
      */
     function balanceOf(
         address account,
@@ -23,7 +25,11 @@ abstract contract ERC1155Base is IERC1155Base, ERC1155BaseInternal {
     }
 
     /**
-     * @inheritdoc IERC1155
+     * @dev See {IERC1155-balanceOfBatch}.
+     *
+     * Requirements:
+     *
+     * - `accounts` and `ids` must have the same length.
      */
     function balanceOfBatch(
         address[] memory accounts,
@@ -49,7 +55,7 @@ abstract contract ERC1155Base is IERC1155Base, ERC1155BaseInternal {
     }
 
     /**
-     * @inheritdoc IERC1155
+     * @dev See {IERC1155-isApprovedForAll}.
      */
     function isApprovedForAll(
         address account,
@@ -59,7 +65,7 @@ abstract contract ERC1155Base is IERC1155Base, ERC1155BaseInternal {
     }
 
     /**
-     * @inheritdoc IERC1155
+     * @dev See {IERC1155-setApprovalForAll}.
      */
     function setApprovalForAll(address operator, bool status) public virtual override {
         if (msg.sender == operator) revert ERC1155Base__SelfApproval();
@@ -70,7 +76,7 @@ abstract contract ERC1155Base is IERC1155Base, ERC1155BaseInternal {
     }
 
     /**
-     * @inheritdoc IERC1155
+     * @dev See {IERC1155-setApprovalForAll}.
      */
     function safeTransferFrom(
         address from,
@@ -85,7 +91,7 @@ abstract contract ERC1155Base is IERC1155Base, ERC1155BaseInternal {
     }
 
     /**
-     * @inheritdoc IERC1155
+     * @dev See {IERC1155-safeTransferFrom}.
      */
     function safeBatchTransferFrom(
         address from,
