@@ -33,8 +33,8 @@ async function main() {
       launchTime
     ]
   );
-
-  await Genft.newEdition(Edition.address);
+  const signer = await hre.ethers.getSigner(await Genius.oaGrantor());
+  await Genft.connect(signer).newEdition(Edition.address);
 }
 
 // We recommend this pattern to be able to use async/await everywhere
