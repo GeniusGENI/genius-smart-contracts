@@ -24,6 +24,10 @@
     "deploy-genft-mumbai": "npx hardhat run ./scripts/nft/deploy-genft.js --network mumbai",
     "deploy-genft-tpls": "npx hardhat run ./scripts/nft/deploy-genft.js --network tpls",
     "deploy-genft-fuji": "npx hardhat run ./scripts/nft/deploy-genft.js --network fuji",
+    "deploy-genft-eth": "npx hardhat run ./scripts/nft/deploy-genft.js --network eth",
+    "deploy-genft-bsc": "npx hardhat run ./scripts/nft/deploy-genft.js --network bsc",
+    "deploy-genft-polygon": "npx hardhat run ./scripts/nft/deploy-genft.js --network polygon",
+    "deploy-genft-avax": "npx hardhat run ./scripts/nft/deploy-genft.js --network avax",
 
     "deploy-edition-localhost": "npx hardhat run ./scripts/nft/deploy-edition.js --network localhost",
     "deploy-edition-tbsc": "npx hardhat run ./scripts/nft/deploy-edition.js --network tbsc",
@@ -31,6 +35,10 @@
     "deploy-edition-mumbai": "npx hardhat run ./scripts/nft/deploy-edition.js --network mumbai",
     "deploy-edition-tpls": "npx hardhat run ./scripts/nft/deploy-edition.js --network tpls",
     "deploy-edition-fuji": "npx hardhat run ./scripts/nft/deploy-edition.js --network fuji",
+    "deploy-edition-eth": "npx hardhat run ./scripts/nft/deploy-edition.js --network eth",
+    "deploy-edition-bsc": "npx hardhat run ./scripts/nft/deploy-edition.js --network bsc",
+    "deploy-edition-polygon": "npx hardhat run ./scripts/nft/deploy-edition.js --network polygon",
+    "deploy-edition-avax": "npx hardhat run ./scripts/nft/deploy-edition.js --network avax",
 
     "deploy-mainnet-eth": "yarn hardhat run scripts/deploy-mainnet-eth.js --network eth",
     "deploy-mainnet-bsc": "yarn hardhat run scripts/deploy-mainnet-bsc.js --network bsc",
