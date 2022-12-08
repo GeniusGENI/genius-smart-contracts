@@ -158,7 +158,7 @@ abstract contract EditionAbstract is
      */
     function contractURI() external view returns (string memory) {
         // https://docs.opensea.io/docs/contract-level-metadata
-        return string(abi.encodePacked(_baseUri, "metadata.json"));
+        return "ipfs://$PRODUCTION_CID/storefront.json";
     }
 
     /**
