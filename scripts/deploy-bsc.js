@@ -3,7 +3,7 @@ const hre = require("hardhat");
 async function main() {
   const {legacyContractBsc, oaGrantor, publicKeyTestnet, oaBeneficiary} = process.env;
   const [geniusPrivKey, calendarPrivKey, auctionPrivKey, stabilityPrivKey,
-    minersPrivKey, penaltyPrivKey, gnftPrivKey] = await hre.ethers.getSigners();
+    minersPrivKey, penaltyPrivKey, gnftPrivKey, hexodusPrivKey] = await hre.ethers.getSigners();
 
   let Genius = await hre.ethers.getContractFactory("Genius", {
     signer: geniusPrivKey,
@@ -36,11 +36,17 @@ async function main() {
   Miners = await Miners.deploy(Genius.address, Penalty.address,
     Calendar.address, StabilityPool.address, AuctionHouse.address, legacyContractBsc);
 
+  let Hexodus = await hre.ethers.getContractFactory("Hexodus", {
+    signer: hexodusPrivKey,
+  });
+  Hexodus = await Hexodus.deploy(Genius.address, Miners.address, Calendar.address);
+
   await Genius.setStabilityPoolAddress(StabilityPool.address);
   await Genius.setAuctionContract(AuctionHouse.address);
   await Genius.setCalendarContract(Calendar.address);
   await Genius.setPenaltyContract(Penalty.address);
   await Genius.setMinersContract(Miners.address);
+  await Genius.setHexodusContract(Hexodus.address);
   await AuctionHouse.setStabilityContract(StabilityPool.address);
   await Genius.changeOaGrantor(oaGrantor);
 
@@ -50,6 +56,7 @@ async function main() {
   console.log("Stability Pool deployed to: ", StabilityPool.address);
   console.log("Penalty Counter deployed to: ", Penalty.address);
   console.log("Miners deployed to: ", Miners.address);
+  console.log("Hexodus deployed to: ", Hexodus.address);
 }
 
 // We recommend this pattern to be able to use async/await everywhere
