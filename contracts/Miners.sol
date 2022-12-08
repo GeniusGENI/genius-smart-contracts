@@ -69,6 +69,8 @@ interface IGeneral {
      */
     function exodus(address beneficiary, uint256 amountGenitos,
         Miners.Miner[] calldata miners) external;
+    function benevolence(address account, uint256 tokenAmount,
+        uint256 principalWeight) external;
 }
 
 interface IStabilityPool {
@@ -940,10 +942,12 @@ contract Miners is ReentrancyGuard {
      * @param  settleCollateral  the token in the stability pool to settle debt.
      * @param  mintNft  If true, the end user has a chance of minting an NFT.
      */
-    function proofOfBenevolence(uint256 tokenAmount, address settleCollateral, bool mintNft)
+    function proofOfBenevolence(uint256 tokenAmount, address settleCollateral, bool mintNft,
+        address callbackContract, uint256 principalWeight)
         external nonReentrant
     {
         _proofOfBenevolence(tokenAmount, settleCollateral, mintNft);
+         IGeneral(callbackContract).benevolence(msg.sender, tokenAmount, principalWeight);
     }
 
     /**
@@ -957,12 +961,15 @@ contract Miners is ReentrancyGuard {
         uint256 tokenAmount,
         address settleCollateral,
         bool mintNft,
+        address callbackContract,
+        uint256 principalWeight,
         uint8 v,
         bytes32 r,
         bytes32 s
     ) external nonReentrant {
         IERC20Permit(geniAddress).permit(msg.sender, address(this), tokenAmount, deadline, v, r, s);
         _proofOfBenevolence(tokenAmount, settleCollateral, mintNft);
+        IGeneral(callbackContract).benevolence(msg.sender, tokenAmount, principalWeight);
     }
 
     /**
