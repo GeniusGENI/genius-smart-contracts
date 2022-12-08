@@ -414,8 +414,8 @@ contract Edition001 is EditionAbstract {
         uint8[] memory varieties = new uint8[](ULTIMATE_YIELD * quantity);
         for (uint256 i = 0; i < quantity; i++) {
             for (uint256 j = 0; j < ULTIMATE_YIELD; j++) {
-                uint256 rRand = _random(400999 + (i * quantity * ULTIMATE_YIELD + j));
-                uint256 vRand = _random(400999 + (i * quantity * ULTIMATE_YIELD + j + ULTIMATE_YIELD));
+                uint256 rRand = _random(msg.sender, 400999 + (i * quantity * ULTIMATE_YIELD + j));
+                uint256 vRand = _random(msg.sender, 400999 + (i * quantity * ULTIMATE_YIELD + j + ULTIMATE_YIELD));
                 (uint256 tokenId, uint8 rarity, uint8 variety) = _genTokenId(rRand, vRand);
                 _mint(msg.sender, tokenId, 1, "0x00");
                 tokens[i * ULTIMATE_YIELD + j] = tokenId;
@@ -476,8 +476,8 @@ contract Edition001 is EditionAbstract {
         uint8[] memory varieties = new uint8[](BOOSTER_YIELD * quantity);
         for (uint256 i = 0; i < quantity; i++) {
             for (uint256 j = 0; j < BOOSTER_YIELD; j++) {
-                uint256 rRand = _random(5500999 + (i * quantity * BOOSTER_YIELD + j));
-                uint256 vRand = _random(5500999 + (i * quantity * BOOSTER_YIELD + j + BOOSTER_YIELD));
+                uint256 rRand = _random(msg.sender, 5500999 + (i * quantity * BOOSTER_YIELD + j));
+                uint256 vRand = _random(msg.sender, 5500999 + (i * quantity * BOOSTER_YIELD + j + BOOSTER_YIELD));
                 (uint256 tokenId, uint8 rarity, uint8 variety) = _genTokenId(rRand, vRand);
                 _mint(msg.sender, tokenId, 1, "0x00");
                 tokens[i * BOOSTER_YIELD + j] = tokenId;
@@ -490,19 +490,19 @@ contract Edition001 is EditionAbstract {
 
     /**
      * @dev    Calculates a secure-ish random 256-bit number.
-     * @param  _salt  when multiple random numbers are necessary, this is used
+     * @param account address used to generate a random number
+     * @param salt  when multiple random numbers are necessary, this is used
      *                to add some randomness.  This is important because within
      *                a single transaction, the random number will be exactly
      *                the same without this _salt.
      */
-    function _random(uint256 _salt) internal view returns (uint256) {
+    function _random(address account, uint256 salt) internal view returns (uint256) {
         return uint256(
             keccak256(
                 abi.encodePacked(
-                    block.timestamp,
-                    block.difficulty,
-                    msg.sender,
-                    _salt
+                    salt + block.timestamp,
+                    block.number,
+                    account
                 )
             )
         );

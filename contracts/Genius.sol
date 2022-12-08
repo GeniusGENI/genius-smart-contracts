@@ -227,7 +227,7 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
         }
 
         // Sender may get an NFT if they opted-into minting :)
-        if (mintNft && _probability(PHI_NPOW_2, PHI_PRECISION, 0, 0)) {
+        if (mintNft && _probability(msg.sender, PHI_NPOW_2, PHI_PRECISION, 0, 0)) {
             _gnftContract.mintNft(msg.sender, 1);
         }
 
@@ -433,13 +433,13 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
             penaltyToMiners = _redistribution(miner, rewards, ptData.eemPrincipalFee, ptData.eemRewardFee);
 
             if (mintNft) {
-                if (_probability(PHI / (miner.policy ? 10 : 100),
+                if (_probability(owner, PHI / (miner.policy ? 10 : 100),
                     PHI_PRECISION, miner.principal, 0))
                 {
                     _gnftContract.mintNft(owner, 1);
                 }
                 else if (benevolence &&
-                    _probability(PHI_PRECISION, PHI_PRECISION, miner.principal, 2))
+                    _probability(owner, PHI_PRECISION, PHI_PRECISION, miner.principal, 2))
                 {
                     _gnftContract.mintNft(owner, 1);
                 }
@@ -452,14 +452,14 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
                 if (mintNft) {
                     bool minted = false;
                     if (benevolence) {
-                        if (_probability(PHI / 10, PHI_PRECISION, miner.principal, 10)) {
+                        if (_probability(owner, PHI / 10, PHI_PRECISION, miner.principal, 10)) {
                             _gnftContract.mintNft(owner, 11);
                             minted = true;
                         }
                     }
 
                     if (!minted) {
-                        if (_probability(PHI / (miner.policy ? 10 : 100),
+                        if (_probability(owner, PHI / (miner.policy ? 10 : 100),
                             PHI_PRECISION, miner.principal, 0))
                         {
                             _gnftContract.mintNft(owner, 1);
@@ -476,7 +476,7 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
                         // NOTE: if someone created a BASIC miner w/ 89 Promise
                         // Days on Day 0, then they get a free day and free NFT
                         // ...lucky!! :D
-                        if (_probability(PHI_PRECISION, PHI_PRECISION,
+                        if (_probability(owner, PHI_PRECISION, PHI_PRECISION,
                             miner.principal, 0))
                         {
                             _gnftContract.mintNft(owner, 1);
@@ -485,14 +485,14 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
                         // ALSO NOTE: if this end is a result of benevolence,
                         // then there will be another round of chance.
                         if (benevolence) {
-                            if (_probability(PHI_PRECISION, PHI_PRECISION,
+                            if (_probability(owner, PHI_PRECISION, PHI_PRECISION,
                                 miner.principal, 3))
                             {
                                 _gnftContract.mintNft(owner, 4);
                             }
                         }
                     }
-                    else if (_probability(PHI / 100, PHI_PRECISION,
+                    else if (_probability(owner, PHI / 100, PHI_PRECISION,
                         miner.principal, 0))
                     {
                         // Promise days will be < 90, and therefore this must be a
@@ -500,7 +500,7 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
                         _gnftContract.mintNft(owner, 1);
                     }
                     else if (benevolence && _probability(
-                        PHI_PRECISION, PHI_PRECISION, miner.principal, 20))
+                        owner, PHI_PRECISION, PHI_PRECISION, miner.principal, 20))
                     {
                         // if this condition is met, then this is a basic miner
                         // that was Proof Of Benevolence'd.
@@ -859,7 +859,7 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
             }
         }
 
-        if (mintNft && _probability(PHI_NPOW_3, PHI_PRECISION, 0, 0)) {
+        if (mintNft && _probability(msg.sender, PHI_NPOW_3, PHI_PRECISION, 0, 0)) {
             _gnftContract.mintNft(msg.sender, 1);
         }
 
@@ -930,7 +930,7 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
         // released prior to calling shutdownMiner.  In that situation, the GNFT
         // controller was not called if EOA set mintNft.  Do that here.
         if (returned) {
-            if (mintNft && _probability(PHI_NPOW_3, PHI_PRECISION, 0, 0)) {
+            if (mintNft && _probability(msg.sender, PHI_NPOW_3, PHI_PRECISION, 0, 0)) {
                 _gnftContract.mintNft(msg.sender, 1);
             }
             return;
@@ -1069,7 +1069,7 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
         // case, then the miner was likely a stale, "dust" miner with not much
         // principal and likely zero earnings.
         _mint(msg.sender, txPerformanceRewards + txPrincipalRewards);
-        if (mintNft && _probability(PHI_NPOW_3, PHI_PRECISION, 0, 0)) {
+        if (mintNft && _probability(msg.sender, PHI_NPOW_3, PHI_PRECISION, 0, 0)) {
             _gnftContract.mintNft(msg.sender, 1);
         }
 
@@ -1169,19 +1169,19 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
 
     /**
      * @dev    Calculates a secure-ish random 256-bit number.
-     * @param  _salt  when multiple random numbers are necessary, this is used
+     * @param account address used to generate a random number
+     * @param salt  when multiple random numbers are necessary, this is used
      *                to add some randomness.  This is important because within
      *                a single transaction, the random number will be exactly
      *                the same without this _salt.
      */
-    function _random(uint256 _salt) internal view returns (uint256) {
+    function _random(address account, uint256 salt) internal view returns (uint256) {
         return uint256(
             keccak256(
                 abi.encodePacked(
-                    block.timestamp,
-                    block.difficulty,
-                    msg.sender,
-                    _salt
+                    salt + block.timestamp,
+                    block.number,
+                    account
                 )
             )
         );
@@ -1190,6 +1190,7 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
     /**
      * @dev     You tell the function the "probability" that something will
      *          happen, and this function tells you if it happened :)
+     * @param   account address used for the calculation
      * @param   chances How many chances of successes will there be out of the entire...
      * @param   totals ...range of precision totals?
      * @param   weight will the weight be based on?  Use "0" for no weight.
@@ -1198,7 +1199,7 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
      *          time this function is invoked.
      * @return  Whether the probability test was succcessful :)
      */
-    function _probability(uint256 chances, uint256 totals, uint256 weight, uint256 nonce)
+    function _probability(address account, uint256 chances, uint256 totals, uint256 weight, uint256 nonce)
         internal view returns (bool)
     {
         // STEP 1: increase the weight of the chances if necessary.
@@ -1216,7 +1217,7 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
         // in an overflow.
 
         // STEP 2: Find a random number between 0 and the totals.
-        uint256 random = _random(nonce) % totals;
+        uint256 random = _random(account, nonce) % totals;
 
         // STEP 3: Is the random number within the probability range of chance?
         // The minimum that (totals - chances) will be is 1, so therefore, if

@@ -393,14 +393,14 @@ contract Miners is ReentrancyGuard {
 
         if (_mintNft) {
             if (_miningPolicy) {
-                if (_probability(_promiseDays == 4444 ? PHI_NPOW_1 : PHI / 10,
+                if (_probability(msg.sender, _promiseDays == 4444 ? PHI_NPOW_1 : PHI / 10,
                     PHI_PRECISION, _geniPrincipal, 0))
                 {
                     _gnftContract.mintNft(msg.sender, 1);
                 }
             }
             else {
-                if (_probability(PHI / (_promiseDays == 4444 ? 10 : 100),
+                if (_probability(msg.sender, PHI / (_promiseDays == 4444 ? 10 : 100),
                     PHI_PRECISION, _geniPrincipal, 0))
                 {
                     _gnftContract.mintNft(msg.sender, 1);
@@ -487,7 +487,7 @@ contract Miners is ReentrancyGuard {
         });
         _minerStore[msg.sender].push(miner);
 
-        if (_mintNft && _probability(_promiseDays == 4444 ? PHI_NPOW_1 : PHI / 10,
+        if (_mintNft && _probability(msg.sender, _promiseDays == 4444 ? PHI_NPOW_1 : PHI / 10,
             PHI_PRECISION, geniusTotal, 0))
         {
             _gnftContract.mintNft(msg.sender, 1);
@@ -551,7 +551,7 @@ contract Miners is ReentrancyGuard {
 
         // Does the EOA want an NFT?
         if (_mintNft &&
-            _probability(promiseDays == 4444 ? PHI_PRECISION : PHI_NPOW_1,
+            _probability(owner, promiseDays == 4444 ? PHI_PRECISION : PHI_NPOW_1,
                 PHI_PRECISION, principal, 0))
         {
             _gnftContract.mintNft(owner, 1);
@@ -630,7 +630,7 @@ contract Miners is ReentrancyGuard {
 
         // Does the EOA want an NFT?
         if (_mintNft &&
-            _probability(PHI_PRECISION, PHI_PRECISION, _geniPrincipal, 0))
+            _probability(msg.sender, PHI_PRECISION, PHI_PRECISION, _geniPrincipal, 0))
         {
             _gnftContract.mintNft(msg.sender, 1);
         }
@@ -911,13 +911,13 @@ contract Miners is ReentrancyGuard {
             // 100% chance is modified by the weight.
             // NOTE: "<= ... + 7" is now "< ... + 8" for better gas cost.
             if (day < miner.startDay + miner.promiseDays + 8) {
-                if (mintNft && _probability(PHI_PRECISION, PHI_PRECISION,
+                if (mintNft && _probability(msg.sender, PHI_PRECISION, PHI_PRECISION,
                     miner.principal, i))
                 {
                     _gnftContract.mintNft(msg.sender, 200000 + i);
                 }
             }
-            else if (mintNft && _probability(PHI / 10, PHI_PRECISION,
+            else if (mintNft && _probability(msg.sender, PHI / 10, PHI_PRECISION,
                 miner.principal, i))
             {
                 _gnftContract.mintNft(msg.sender, 200000 + i);
@@ -975,7 +975,7 @@ contract Miners is ReentrancyGuard {
     function _proofOfBenevolence(uint256 tokenAmount, address settleCollateral, bool mintNft)
         internal
     {
-        if (mintNft && _probability(PHI / 100, PHI_PRECISION, tokenAmount,
+        if (mintNft && _probability(msg.sender, PHI / 100, PHI_PRECISION, tokenAmount,
             123000))
         {
             _gnftContract.mintNft(msg.sender, 123444);
@@ -1114,19 +1114,19 @@ contract Miners is ReentrancyGuard {
 
     /**
      * @dev    Calculates a secure-ish random 256-bit number.
-     * @param  _salt  when multiple random numbers are necessary, this is used
+     * @param account address used to generate a random number
+     * @param salt  when multiple random numbers are necessary, this is used
      *                to add some randomness.  This is important because within
      *                a single transaction, the random number will be exactly
      *                the same without this _salt.
      */
-    function _random(uint256 _salt) internal view returns (uint256) {
+    function _random(address account, uint256 salt) internal view returns (uint256) {
         return uint256(
             keccak256(
                 abi.encodePacked(
-                    block.timestamp,
-                    block.difficulty,
-                    msg.sender,
-                    _salt
+                    salt + block.timestamp,
+                    block.number,
+                    account
                 )
             )
         );
@@ -1135,6 +1135,7 @@ contract Miners is ReentrancyGuard {
     /**
      * @dev     You tell the function the "probability" that something will
      *          happen, and this function tells you if it happened :)
+     * @param   account address used for the calculation
      * @param   chances How many chances of successes will there be out of the entire...
      * @param   totals ...range of precision totals?
      * @param   weight will the weight be based on?  Use "0" for no weight.
@@ -1143,7 +1144,7 @@ contract Miners is ReentrancyGuard {
      *          time this function is invoked.
      * @return  Whether the probability test was succcessful :)
      */
-    function _probability(uint256 chances, uint256 totals, uint256 weight, uint256 nonce)
+    function _probability(address account, uint256 chances, uint256 totals, uint256 weight, uint256 nonce)
         internal view returns (bool)
     {
         // STEP 1: increase the weight of the chances if necessary.
@@ -1161,7 +1162,7 @@ contract Miners is ReentrancyGuard {
         // in an overflow.
 
         // STEP 2: Find a random number between 0 and the totals.
-        uint256 random = _random(nonce) % totals;
+        uint256 random = _random(account, nonce) % totals;
 
         // STEP 3: Is the random number within the probability range of chance?
         // The minimum that (totals - chances) will be is 1, so therefore, if
