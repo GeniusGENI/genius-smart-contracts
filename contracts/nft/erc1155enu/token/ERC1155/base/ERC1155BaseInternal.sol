@@ -4,7 +4,6 @@ pragma solidity 0.8.4;
 
 import "@openzeppelin/contracts/token/ERC1155/utils/ERC1155Receiver.sol";
 import "@openzeppelin/contracts/token/ERC1155/IERC1155.sol";
-import { AddressUtils } from '../../../utils/AddressUtils.sol';
 import { ERC1155BaseStorage } from './ERC1155BaseStorage.sol';
 
 /**
@@ -12,8 +11,6 @@ import { ERC1155BaseStorage } from './ERC1155BaseStorage.sol';
  * @dev derived from https://github.com/OpenZeppelin/openzeppelin-contracts/ (MIT license)
  */
 abstract contract ERC1155BaseInternal is IERC1155 {
-    using AddressUtils for address;
-
     error ERC1155Base__ArrayLengthMismatch();
     error ERC1155Base__BalanceQueryZeroAddress();
     error ERC1155Base__NotOwnerOrApproved();
@@ -411,7 +408,7 @@ abstract contract ERC1155BaseInternal is IERC1155 {
         uint256 amount,
         bytes memory data
     ) private {
-        if (to.isContract()) {
+        if (_isContract(to)) {
             try
                 IERC1155Receiver(to).onERC1155Received(
                     operator,
@@ -432,6 +429,18 @@ abstract contract ERC1155BaseInternal is IERC1155 {
     }
 
     /**
+     * @notice check if it's contract address or not
+     * @param account address to be checked
+     */
+    function _isContract(address account) internal view returns (bool) {
+        uint256 size;
+        assembly {
+            size := extcodesize(account)
+        }
+        return size > 0;
+    }
+
+    /**
      * @notice revert if applicable transfer recipient is not valid ERC1155Receiver
      * @param operator executor of transfer
      * @param from sender of tokens
@@ -448,7 +457,7 @@ abstract contract ERC1155BaseInternal is IERC1155 {
         uint256[] memory amounts,
         bytes memory data
     ) private {
-        if (to.isContract()) {
+        if (_isContract(to)) {
             try
                 IERC1155Receiver(to).onERC1155BatchReceived(
                     operator,
