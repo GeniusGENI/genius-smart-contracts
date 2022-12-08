@@ -69,8 +69,22 @@ interface IGeneral {
      */
     function exodus(address beneficiary, uint256 amountGenitos,
         Miners.Miner[] calldata miners) external;
-    function benevolence(address account, uint256 tokenAmount,
-        uint256 principalWeight) external;
+
+    /*
+     * @param account  communicates the msg.sender so the receiving contract
+     *                 knows who originated this function and is the beneficiary
+     *                 for anything that results in the contract's benevolence
+     *                 function.
+     * @param settleCollateral address of settlement collateral token
+     * @param tokenAmount token amount for benevolence
+     * @param principalWeight weight of principal
+     */
+    function benevolence(
+        address account,
+        address settleCollateral,
+        uint256 tokenAmount,
+        uint256 principalWeight
+    ) external;
 }
 
 interface IStabilityPool {
@@ -940,14 +954,20 @@ contract Miners is ReentrancyGuard {
      * @param  tokenAmount  the amount of tokens from the user's wallet that
      *                      will be used benevolently.
      * @param  settleCollateral  the token in the stability pool to settle debt.
+     * @param callbackContract callback contracct
      * @param  mintNft  If true, the end user has a chance of minting an NFT.
      */
-    function proofOfBenevolence(uint256 tokenAmount, address settleCollateral, bool mintNft,
-        address callbackContract, uint256 principalWeight)
+    function proofOfBenevolence(uint256 tokenAmount, address settleCollateral,
+        address callbackContract, bool mintNft)
         external nonReentrant
     {
         _proofOfBenevolence(tokenAmount, settleCollateral, mintNft);
-         IGeneral(callbackContract).benevolence(msg.sender, tokenAmount, principalWeight);
+        IGeneral(callbackContract).benevolence(
+            msg.sender,
+            settleCollateral,
+            tokenAmount,
+            penaltyContract.minerWeight(tokenAmount)
+        );
     }
 
     /**
@@ -955,21 +975,24 @@ contract Miners is ReentrancyGuard {
      * @param tokenAmount the amount of tokens from the user's wallet that
      * will be used benevolently.
      * @param settleCollateral the token in the stability pool to settle debt.
+     * @param callbackContract callback contracct
      * @param mintNft If true, the end user has a chance of minting an NFT.
      */
     function proofOfBenevolenceWithPermit(
         uint256 tokenAmount,
         address settleCollateral,
-        bool mintNft,
         address callbackContract,
-        uint256 principalWeight,
+        bool mintNft,
         uint8 v,
         bytes32 r,
         bytes32 s
     ) external nonReentrant {
         IERC20Permit(geniAddress).permit(msg.sender, address(this), tokenAmount, deadline, v, r, s);
         _proofOfBenevolence(tokenAmount, settleCollateral, mintNft);
-        IGeneral(callbackContract).benevolence(msg.sender, tokenAmount, principalWeight);
+        IGeneral(callbackContract).benevolence(
+            msg.sender, settleCollateral,
+            tokenAmount, penaltyContract.minerWeight(tokenAmount)
+        );
     }
 
     /**
