@@ -10,8 +10,8 @@ async function main() {
   const StabilityPool = await getContract(eContractid.StabilityPool);
   const Penalty = await getContract(eContractid.Penalty);
 
-  const Gnft = await deployContract(
-    eContractid.Gnft,
+  const Genft = await deployContract(
+    eContractid.Genft,
     [
       Genius.address,
       AuctionHouse.address,
@@ -25,7 +25,7 @@ async function main() {
   console.log(await Genius.oaGrantor())
   const signer = await hre.ethers.getSigner(await Genius.oaGrantor());
   console.log(signer.address);
-  await Genius.connect(signer).setGnftContract(Gnft.address);
+  await Genius.connect(signer).setGnftContract(Genft.address);
 }
 
 // We recommend this pattern to be able to use async/await everywhere
