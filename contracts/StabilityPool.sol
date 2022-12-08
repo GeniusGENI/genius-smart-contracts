@@ -802,14 +802,14 @@ contract StabilityPool is ReentrancyGuard {
 
             if (weight > PENALTY_COUNTER_PRECISION / 2) {
                 // if the miner weight is >0.5
-                if (_probability(msg.sender, PHI_NPOW_3, PHI_PRECISION, weight, 50000)) {
-                    _gnftContract.mintNft(msg.sender, 50001);
+                if (_probability(beneficiary, PHI_NPOW_3, PHI_PRECISION, weight, 50000)) {
+                    _gnftContract.mintNft(beneficiary, 50001);
                 }
             }
             else {
                 // else if the weight is <= 0.5
-                if (_probability(msg.sender, PHI_NPOW_4, PHI_PRECISION, weight, 50000)) {
-                    _gnftContract.mintNft(msg.sender, 50001);
+                if (_probability(beneficiary, PHI_NPOW_4, PHI_PRECISION, weight, 50000)) {
+                    _gnftContract.mintNft(beneficiary, 50001);
                 }
             }
         }

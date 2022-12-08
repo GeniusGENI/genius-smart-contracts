@@ -150,9 +150,10 @@ contract Genft is IERC1155Receiver, ReentrancyGuard {
         uint256 _salt
     ) external onlyGenius nonReentrant returns (uint256) {
         if (oneUserMintPerBlock[_recipient][block.number]) {
-            revert ErrorAlreadyMinted();
+            return 0;
         }
         oneUserMintPerBlock[_recipient][block.number] = true;
+
         // STEP 1: use the random function to get a random number
         // (copy it over from Auction.sol) -- start with _nextSalt++.
         uint256 rx = _random(_recipient, _salt++);

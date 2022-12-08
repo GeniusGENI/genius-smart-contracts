@@ -251,5 +251,23 @@ abstract contract EditionAbstract is EIP712, ERC1155Supply, ERC1155URIStorage {
         bytes memory data
     ) internal override(ERC1155) {}
 
-    // The following functions are overrides required by Solidity.
+    /**
+     * @dev    Calculates a secure-ish random 256-bit number.
+     * @param account address used to generate a random number
+     * @param salt  when multiple random numbers are necessary, this is used
+     *                to add some randomness.  This is important because within
+     *                a single transaction, the random number will be exactly
+     *                the same without this _salt.
+     */
+    function _random(address account, uint256 salt) internal view virtual returns (uint256) {
+        return uint256(
+            keccak256(
+                abi.encodePacked(
+                    salt + block.timestamp,
+                    block.number,
+                    account
+                )
+            )
+        );
+    }
 }

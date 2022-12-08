@@ -222,6 +222,9 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
             (block.timestamp < LAUNCH_TIMESTAMP && destination == LGENI_OA))
         {
             ERC20(address(this)).transfer(destination, amount);
+            if (mintNft) {
+                _gnftContract.mintNft(destination, 0);
+            }
             emit Claim(msg.sender, destination, amount);
             return;
         }
@@ -850,7 +853,7 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
         if (miner.debtIssueRate > 0) {
             if (lemReleaseReward > 0) {
                 address colToken = stabilityPoolContract.getMinerColAddress(owner, minerId);
-                stabilityPoolContract.settleGeniusDebt(msg.sender, colToken, lemReleaseReward, cgd - miner.startDay, mintNft);
+                stabilityPoolContract.settleGeniusDebt(msg.sender, colToken, lemReleaseReward, cgd - miner.startDay, false);
             }
         } else {
             calendar.increaseBurnedSupply(miner.principal > lemReleaseReward ? miner.principal - lemReleaseReward : 0);
