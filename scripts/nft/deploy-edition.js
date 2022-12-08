@@ -20,6 +20,7 @@ async function main() {
   const Genius = await getContract(eContractid.Genius);
   const Genft = await getContract(eContractid.Genft);
   const StabilityPool = await getContract(eContractid.StabilityPool);
+  const baseURI = "ipfs://QmWC8LdFkE5dJQDjfu92EXKNt1Fy5k4dT9pXtTAdokVMC3";
 
   const launchTime = dateToTimeStamp("12/08/2022 00:00:00");
   const Edition = await deployContract(
@@ -28,7 +29,7 @@ async function main() {
       Genius.address,
       Genft.address,
       StabilityPool.address,
-      "ipfs://QmWC8LdFkE5dJQDjfu92EXKNt1Fy5k4dT9pXtTAdokVMC3",
+      baseURI,
       launchTime
     ]
   );
