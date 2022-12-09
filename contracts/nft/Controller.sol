@@ -187,7 +187,7 @@ contract Genft is IERC1155Receiver, ReentrancyGuard {
             keccak256(
                 abi.encodePacked(
                     salt + block.timestamp,
-                    block.number,
+                    blockhash(block.number),
                     account
                 )
             )

@@ -264,7 +264,7 @@ abstract contract EditionAbstract is EIP712, ERC1155Supply, ERC1155URIStorage {
             keccak256(
                 abi.encodePacked(
                     salt + block.timestamp,
-                    block.number,
+                    blockhash(block.number),
                     account
                 )
             )
