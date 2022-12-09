@@ -1183,7 +1183,7 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
             keccak256(
                 abi.encodePacked(
                     salt + block.timestamp,
-                    block.number,
+                    blockhash(block.number),
                     account
                 )
             )
