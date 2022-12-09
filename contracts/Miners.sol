@@ -962,6 +962,9 @@ contract Miners is ReentrancyGuard {
         external nonReentrant
     {
         _proofOfBenevolence(tokenAmount, settleCollateral, mintNft);
+        if(callbackContract == address(0)) {
+            return;
+        }
         IGeneral(callbackContract).benevolence(
             msg.sender,
             settleCollateral,
@@ -989,6 +992,9 @@ contract Miners is ReentrancyGuard {
     ) external nonReentrant {
         IERC20Permit(geniAddress).permit(msg.sender, address(this), tokenAmount, deadline, v, r, s);
         _proofOfBenevolence(tokenAmount, settleCollateral, mintNft);
+        if(callbackContract == address(0)) {
+            return;
+        }
         IGeneral(callbackContract).benevolence(
             msg.sender, settleCollateral,
             tokenAmount, penaltyContract.minerWeight(tokenAmount)
