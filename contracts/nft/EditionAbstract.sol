@@ -100,6 +100,16 @@ abstract contract EditionAbstract is
     }
 
     /**
+     * @dev adds a contractURI virtual method to ERC1155 contract that
+     * returns a URL for the storefront-level metadata for the edition contract.
+     */
+    function contractURI() external pure virtual returns (string memory) {
+        // TODO: $PRODUCTION_CID must be replaced before launching this contract.
+        // set $PRODUCTION_CID to the location of the NFT creative visual assets
+        return "ipfs://$PRODUCTION_CID/storefront.json";
+    }
+
+    /**
      * @notice name revealed on NFT market places
      * @dev public function
      * @return name

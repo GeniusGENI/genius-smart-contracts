@@ -26,10 +26,10 @@ async function main() {
     genftPrivateKey
   );
   //const wallet = hre.ethers.Wallet(privateKey);
-  console.log(await Genius.oaGrantor())
-  const signer = await hre.ethers.getSigner(await Genius.oaGrantor());
-  console.log(signer.address);
-  await Genius.connect(signer).setGnftContract(Genft.address);
+  // console.log(await Genius.oaGrantor())
+  // const signer = await hre.ethers.getSigner(await Genius.oaGrantor());
+  // console.log(signer.address);
+  // await Genius.connect(signer).setGnftContract(Genft.address);
 }
 
 // We recommend this pattern to be able to use async/await everywhere

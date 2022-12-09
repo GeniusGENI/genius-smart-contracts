@@ -147,12 +147,12 @@ contract Edition001 is EditionAbstract {
 
         _setTokenURI(
             BOOSTER_TOKEN_ID,
-            string(abi.encodePacked("booster.json"))
+            "booster.json"
         );
 
         _setTokenURI(
             ULTIMATE_TOKEN_ID,
-            string(abi.encodePacked("ultimate.json"))
+            "ultimate.json"
         );
 
         _setURIs();
@@ -179,12 +179,12 @@ contract Edition001 is EditionAbstract {
     }
 
     /**
-     * @dev adds a contractURI method to ERC1155 contract that
+     * @dev adds a contractURI overrided method to ERC1155 contract that
      * returns a URL for the storefront-level metadata for the edition contract.
      */
-    function contractURI() external pure returns (string memory) {
-        //NOTE: $PRODUCTION_CID will be replaced before the edition is deployed
-        //// set $PRODUCTION_CID to the location of the NFT creative visual assets
+    function contractURI() external pure override returns (string memory) {
+        // TODO: $PRODUCTION_CID must be replaced before launching this contract.
+        // set $PRODUCTION_CID to the location of the NFT creative visual assets
         return "ipfs://$PRODUCTION_CID/storefront.json";
     }
 
