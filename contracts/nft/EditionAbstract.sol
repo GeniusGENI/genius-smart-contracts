@@ -132,35 +132,6 @@ abstract contract EditionAbstract is
     function editionVersion() public pure virtual returns (uint256);
 
     /**
-     * @dev See {IERC1155MetadataURI-uri}.
-     *
-     * This implementation returns the same URI for *all* token types. It relies
-     * on the token type ID substitution mechanism
-     * https://eips.ethereum.org/EIPS/eip-1155#metadata[defined in the EIP].
-     *
-     * Clients calling this function must replace the `\{id\}` substring with the
-     * actual token type ID.
-     */
-    // function uri(uint256 tokenId)
-    //     public
-    //     view
-    //     virtual
-    //     override()
-    //     returns (string memory)
-    // {
-    //     return ERC1155URIStorage.uri(tokenId);
-    // }
-
-    /**
-     * @dev adds a contractURI method to ERC1155 contract that
-     * returns a URL for the storefront-level metadata for the edition contract.
-     */
-    function contractURI() external view returns (string memory) {
-        // https://docs.opensea.io/docs/contract-level-metadata
-        return "ipfs://$PRODUCTION_CID/storefront.json";
-    }
-
-    /**
      * @dev getter to base URI
      * returns baseURI.
      */

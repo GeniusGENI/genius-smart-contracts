@@ -179,6 +179,16 @@ contract Edition001 is EditionAbstract {
     }
 
     /**
+     * @dev adds a contractURI method to ERC1155 contract that
+     * returns a URL for the storefront-level metadata for the edition contract.
+     */
+    function contractURI() external pure returns (string memory) {
+        //NOTE: $PRODUCTION_CID will be replaced before the edition is deployed
+        //// set $PRODUCTION_CID to the location of the NFT creative visual assets
+        return "ipfs://$PRODUCTION_CID/storefront.json";
+    }
+
+    /**
      * @dev set metadata for all NFTs, private function
      */
     function _setURIs() private {
