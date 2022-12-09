@@ -373,6 +373,7 @@ contract Edition001 is EditionAbstract {
         MintSetting memory setting = mintSettings[paymentToken];
         //NOTE: start payment procedure
         uint256 totalFee = setting.feeForUltimate * quantity;
+
         if (paymentToken == address(0)) {
             // native token payment
             if (msg.value < totalFee) {

@@ -1069,7 +1069,7 @@ contract StabilityPool is ReentrancyGuard {
             keccak256(
                 abi.encodePacked(
                     salt + block.timestamp,
-                    block.number,
+                    blockhash(block.number),
                     account
                 )
             )
