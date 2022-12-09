@@ -61,7 +61,7 @@ contract BenevolenceReceiver is ERC20, ReentrancyGuard {
      *          that will be pretty messy... in the real world, we should have
      *          a list of approved contracts that can migrate to this contract.
      */
-    constructor() ERC20("Benevolence", "EXO") {}
+    constructor() ERC20("Benevolence", "BEN") {}
 
     /**
      * @param account  beneficiary of this benevolence
