@@ -21,6 +21,8 @@ error ErrorMintGeniusMiner();
 error ErrorHexodusReserveDepleted();
 error ErrorRewardSharesInvalid();
 error ErrorShutdownRequired();
+error ImproperExodusContract();
+error ImproperBenevolenceContract();
 
 interface IPenalty {
     function incMinerPopulation(uint256 genitos) external;
@@ -944,8 +946,15 @@ contract Miners is ReentrancyGuard {
             exodusMiners[counter] = miner;
             counter++;
         }
-
-        IGeneral(callbackContract).exodus(msg.sender, balance, exodusMiners);
+        (bool success,) = callbackContract.call(
+            abi.encodeWithSignature(
+                "exodus(address, uint256,  Miners.Miner[])",
+                msg.sender, balance, exodusMiners
+            )
+        );
+        if (!success) {
+            revert ImproperExodusContract();
+        }
         emit ProofOfExodus(callbackContract, msg.sender, balance, exodusMiners.length);
     }
 
@@ -965,12 +974,16 @@ contract Miners is ReentrancyGuard {
         if(callbackContract == address(0)) {
             return;
         }
-        IGeneral(callbackContract).benevolence(
-            msg.sender,
-            settleCollateral,
-            tokenAmount,
-            penaltyContract.minerWeight(tokenAmount)
+
+        (bool success,) = callbackContract.call(
+            abi.encodeWithSignature(
+                "benevolence(address, address, uint256, uint256)",
+                msg.sender, settleCollateral, tokenAmount, penaltyContract.minerWeight(tokenAmount)
+            )
         );
+        if (!success) {
+            revert ImproperBenevolenceContract();
+        }
     }
 
     /**
@@ -995,10 +1008,16 @@ contract Miners is ReentrancyGuard {
         if(callbackContract == address(0)) {
             return;
         }
-        IGeneral(callbackContract).benevolence(
-            msg.sender, settleCollateral,
-            tokenAmount, penaltyContract.minerWeight(tokenAmount)
+
+        (bool success,) = callbackContract.call(
+            abi.encodeWithSignature(
+                "benevolence(address, address, uint256, uint256)",
+                msg.sender, settleCollateral, tokenAmount, penaltyContract.minerWeight(tokenAmount)
+            )
         );
+        if (!success) {
+            revert ImproperBenevolenceContract();
+        }
     }
 
     /**
