@@ -954,7 +954,7 @@ contract Miners is ReentrancyGuard {
      * @param  tokenAmount  the amount of tokens from the user's wallet that
      *                      will be used benevolently.
      * @param  settleCollateral  the token in the stability pool to settle debt.
-     * @param callbackContract callback contracct
+     * @param  callbackContract callback contracct
      * @param  mintNft  If true, the end user has a chance of minting an NFT.
      */
     function proofOfBenevolence(uint256 tokenAmount, address settleCollateral,
