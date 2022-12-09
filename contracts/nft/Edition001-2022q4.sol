@@ -258,7 +258,7 @@ contract Edition001 is EditionAbstract {
      * @dev private function
      * @param rand1 random for rarity
      * @param rand2 random for variety
-     * @return token id
+     * @return token id must be a number > 0
      */
     function _genTokenId(uint256 rand1, uint256 rand2)
         private
@@ -291,8 +291,8 @@ contract Edition001 is EditionAbstract {
         // STEP 2: determine which variety of the rarity card will be selected.
         uint8 variety = uint8(rand2 % VARIETIES[rarity]);
 
-        // STEP 3: calculate the Token ID.
-        uint256 tokenId = ((uint256(rarity) << 8) | variety);
+        // STEP 3: calculate the TokenId. It can't be zero
+        uint256 tokenId = ((uint256(rarity) << 8) | variety) + 1;
         return (tokenId, rarity, variety);
     }
 

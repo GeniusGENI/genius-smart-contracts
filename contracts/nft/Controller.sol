@@ -7,13 +7,9 @@ import "@openzeppelin/contracts/security/ReentrancyGuard.sol";
 import "@openzeppelin/contracts/token/ERC1155/IERC1155Receiver.sol";
 import "./EditionAbstract.sol";
 
-error LiveEdition(uint256 passedTime);
-error NoExistTokenIdInEdition();
 error ErrorNullAddress();
 error ErrorNotGrantor();
 error ErrorNotGenius();
-error ErrorNotAllowed();
-error ErrorAlreadyMinted();
 
 interface IGenius {
     function oaBeneficiary() external view returns (address);

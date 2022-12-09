@@ -19,7 +19,7 @@ abstract contract EditionAbstract is EIP712, ERC1155Supply, ERC1155URIStorage {
     /**
      * @dev emit when calling mint function, only by Gnft contract
      * @param to account to mint nft
-     * @param tokenId token id
+     * @param tokenId token id, must a number > 0
      * @param quantity amount of the token minted
      * @param rarity rarity
      * @param variety variety
@@ -121,6 +121,7 @@ abstract contract EditionAbstract is EIP712, ERC1155Supply, ERC1155URIStorage {
      *
      * Clients calling this function must replace the `\{id\}` substring with the
      * actual token type ID.
+     * @param tokenId token id must a number > 0
      */
     function uri(uint256 tokenId)
         public
