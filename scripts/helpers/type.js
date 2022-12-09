@@ -7,7 +7,7 @@ const eContractid = Object.freeze({
     Penalty: "PenaltyCounter",
     Miners: "Miners",
     Hexodus: "Hexodus",
-    Gnft: "Gnft",
+    Genft: "Genft",
     Dai: "Dai",
     Weth: "WrappedEther",
 });
