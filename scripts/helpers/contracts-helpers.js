@@ -53,9 +53,9 @@ const saveContract = async (
   return instance;
 };
 
-const deployContract = async (contractName, args) => {
+const deployContract = async (contractName, args, signer = null) => {
   const contract = (await (await hre.ethers.getContractFactory(contractName))
-    .connect(await getFirstSigner())
+    .connect(signer == null ? await getFirstSigner() : signer)
     .deploy(...args));
   await waitForTx(contract.deployTransaction);
   await registerContractInJsonDb(contractName, contract);

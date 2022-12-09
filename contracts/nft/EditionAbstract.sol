@@ -75,8 +75,7 @@ abstract contract EditionAbstract is
         string memory name_,
         string memory symbol_,
         string memory version_,
-        string memory baseUri_,
-        uint256 _launchTime
+        string memory baseUri_
     ) EIP712(name_, version_) {
         _name = name_;
         _symbol = symbol_;
@@ -97,7 +96,7 @@ abstract contract EditionAbstract is
             type(IERC1155).interfaceId,
             true
         );
-        LAUNCH_TIMESTAMP = _launchTime;
+        LAUNCH_TIMESTAMP = block.timestamp;
     }
 
     /**

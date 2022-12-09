@@ -125,15 +125,13 @@ contract Edition001 is EditionAbstract {
         address _geniAddress,
         address _gnftAddress,
         address _stabilityAddress,
-        string memory _baseUri,
-        uint256 _launchTime
+        string memory _baseUri
     )
         EditionAbstract(
             "Genius Collectibles",
             "GENFT-001",
             "1",
-            _baseUri,
-            _launchTime
+            _baseUri
         )
     {
         if (_geniAddress == address(0) ||
