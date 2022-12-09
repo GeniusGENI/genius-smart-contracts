@@ -17,6 +17,10 @@ interface IStability {
     function activeCollaterals(address colToken) external view returns (bool);
 }
 
+interface IGenft {
+    function isEditionExpired(address editionAddress) external view returns (bool);
+}
+
 contract Edition001 is EditionAbstract {
     using SafeERC20 for IERC20;
 
@@ -27,7 +31,7 @@ contract Edition001 is EditionAbstract {
     error ErrorInvalidCollateral();
     error ErrorInsufficientDeposit();
     error ErrorUnknown();
-
+    error ErrorEditionExpired();
     /**
      * Edition custom Events
      */
@@ -102,6 +106,7 @@ contract Edition001 is EditionAbstract {
     address public stabilityAddress;
 
     IGenius geniContract;
+    IGenft genftContract;
     IStability stabilityContract;
 
     /**
@@ -143,6 +148,7 @@ contract Edition001 is EditionAbstract {
         geniAddress = _geniAddress;
         stabilityAddress = _stabilityAddress;
         geniContract = IGenius(_geniAddress);
+        genftContract = IGenft(_gnftAddress);
         stabilityContract = IStability(_stabilityAddress);
 
         _setTokenURI(
@@ -174,6 +180,16 @@ contract Edition001 is EditionAbstract {
     modifier paymentTokenAcceptable(address colToken) {
         if (settingConfigured[colToken] == false ) {
             revert ErrorNonMintSetting();
+        }
+        _;
+    }
+
+    /**
+     * @dev check if the edition is expired
+     */
+    modifier notEditionExpired() {
+        if(genftContract.isEditionExpired(address(this))) {
+            revert ErrorEditionExpired();
         }
         _;
     }
@@ -377,7 +393,9 @@ contract Edition001 is EditionAbstract {
      * @param quantity amount of token
      */
     function userMintUltimate(address paymentToken, uint256 quantity) external
-        paymentTokenAcceptable(paymentToken) payable {
+        notEditionExpired
+        paymentTokenAcceptable(paymentToken)
+        payable {
         MintSetting memory setting = mintSettings[paymentToken];
         //NOTE: start payment procedure
         uint256 totalFee = setting.feeForUltimate * quantity;
@@ -440,7 +458,9 @@ contract Edition001 is EditionAbstract {
      * @param quantity amount of token
      */
     function userMintBooster(address paymentToken, uint256 quantity) external
-        paymentTokenAcceptable(paymentToken) payable {
+        notEditionExpired
+        paymentTokenAcceptable(paymentToken)
+        payable {
         MintSetting memory setting = mintSettings[paymentToken];
         //NOTE: start payment procedure
         uint256 totalFee = setting.feeForBooster * quantity;

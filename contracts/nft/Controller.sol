@@ -13,6 +13,7 @@ error ErrorNullAddress();
 error ErrorNotGrantor();
 error ErrorNotGenius();
 error ErrorNotAllowed();
+error ErrorNoEdition();
 
 interface IGenius {
     function oaBeneficiary() external view returns (address);
@@ -43,9 +44,12 @@ contract Genft is IERC1155Receiver, ReentrancyGuard {
     struct Edition {
         address editionAddress;
         uint256 startTime;
+        bool editionExpired;
     }
 
-    Edition[] public editionList;
+    mapping(uint256 => Edition) public editionList;
+    mapping(address => uint256) public editionIds;
+    uint256 _editionCounter;
 
     address public geniAddress;
     address public minersAddress;
@@ -118,7 +122,7 @@ contract Genft is IERC1155Receiver, ReentrancyGuard {
 
     /**
      * @notice add a new edition
-     * @dev called by only owner
+     * @dev called by only owner, edition id starts from 1
      * @param _newEditionAddress address of a new edition
      */
     function newEdition(address _newEditionAddress) external {
@@ -126,14 +130,36 @@ contract Genft is IERC1155Receiver, ReentrancyGuard {
         if (msg.sender != _geniContract.oaGrantor()) {
             revert ErrorNotGrantor();
         }
-
+        editionList[_editionCounter].editionExpired = true;
         Edition memory _newEdition = Edition({
             editionAddress: _newEditionAddress,
-            startTime: block.timestamp
+            startTime: block.timestamp,
+            editionExpired: false
         });
         currentEdition = _newEdition;
         currentEditionContract = EditionAbstract(_newEditionAddress);
-        editionList.push(_newEdition);
+
+        _editionCounter++;
+        editionIds[_newEditionAddress] = _editionCounter;
+        editionList[_editionCounter] = _newEdition;
+    }
+
+    /**
+     * @notice check if the edition with the address is expired or not
+     * @dev called by an edition contract by default
+     * editionId must be a number > 0
+     * @param editionAddress edition contract address
+     * @return boolean type: if expired: true, else: false
+     */
+    function isEditionExpired(address editionAddress) external view returns (bool) {
+        uint256 editionId = editionIds[editionAddress];
+        if (editionId == 0) {
+            revert ErrorNoEdition();
+        }
+        if (editionList[editionId].editionExpired == true) {
+            return true;
+        }
+        return false;
     }
 
     /**
