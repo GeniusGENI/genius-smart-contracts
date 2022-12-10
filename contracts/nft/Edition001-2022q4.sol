@@ -258,7 +258,7 @@ contract Edition001 is EditionAbstract {
      * @dev private function
      * @param rand1 random for rarity
      * @param rand2 random for variety
-     * @return token id
+     * @return token id must be a number > 0
      */
     function _genTokenId(uint256 rand1, uint256 rand2)
         private
@@ -291,8 +291,8 @@ contract Edition001 is EditionAbstract {
         // STEP 2: determine which variety of the rarity card will be selected.
         uint8 variety = uint8(rand2 % VARIETIES[rarity]);
 
-        // STEP 3: calculate the Token ID.
-        uint256 tokenId = ((uint256(rarity) << 8) | variety);
+        // STEP 3: calculate the TokenId. It can't be zero
+        uint256 tokenId = ((uint256(rarity) << 8) | variety) + 1;
         return (tokenId, rarity, variety);
     }
 
@@ -373,6 +373,7 @@ contract Edition001 is EditionAbstract {
         MintSetting memory setting = mintSettings[paymentToken];
         //NOTE: start payment procedure
         uint256 totalFee = setting.feeForUltimate * quantity;
+
         if (paymentToken == address(0)) {
             // native token payment
             if (msg.value < totalFee) {
@@ -414,8 +415,8 @@ contract Edition001 is EditionAbstract {
         uint8[] memory varieties = new uint8[](ULTIMATE_YIELD * quantity);
         for (uint256 i = 0; i < quantity; i++) {
             for (uint256 j = 0; j < ULTIMATE_YIELD; j++) {
-                uint256 rRand = _random(400999 + (i * quantity * ULTIMATE_YIELD + j));
-                uint256 vRand = _random(400999 + (i * quantity * ULTIMATE_YIELD + j + ULTIMATE_YIELD));
+                uint256 rRand = _random(msg.sender, 400999 + (i * quantity * ULTIMATE_YIELD + j));
+                uint256 vRand = _random(msg.sender, 400999 + (i * quantity * ULTIMATE_YIELD + j + ULTIMATE_YIELD));
                 (uint256 tokenId, uint8 rarity, uint8 variety) = _genTokenId(rRand, vRand);
                 _mint(msg.sender, tokenId, 1, "0x00");
                 tokens[i * ULTIMATE_YIELD + j] = tokenId;
@@ -476,8 +477,8 @@ contract Edition001 is EditionAbstract {
         uint8[] memory varieties = new uint8[](BOOSTER_YIELD * quantity);
         for (uint256 i = 0; i < quantity; i++) {
             for (uint256 j = 0; j < BOOSTER_YIELD; j++) {
-                uint256 rRand = _random(5500999 + (i * quantity * BOOSTER_YIELD + j));
-                uint256 vRand = _random(5500999 + (i * quantity * BOOSTER_YIELD + j + BOOSTER_YIELD));
+                uint256 rRand = _random(msg.sender, 5500999 + (i * quantity * BOOSTER_YIELD + j));
+                uint256 vRand = _random(msg.sender, 5500999 + (i * quantity * BOOSTER_YIELD + j + BOOSTER_YIELD));
                 (uint256 tokenId, uint8 rarity, uint8 variety) = _genTokenId(rRand, vRand);
                 _mint(msg.sender, tokenId, 1, "0x00");
                 tokens[i * BOOSTER_YIELD + j] = tokenId;
@@ -486,25 +487,5 @@ contract Edition001 is EditionAbstract {
             }
         }
         emit UnpackBooster(msg.sender, quantity, tokens, rarities, varieties);
-    }
-
-    /**
-     * @dev    Calculates a secure-ish random 256-bit number.
-     * @param  _salt  when multiple random numbers are necessary, this is used
-     *                to add some randomness.  This is important because within
-     *                a single transaction, the random number will be exactly
-     *                the same without this _salt.
-     */
-    function _random(uint256 _salt) internal view returns (uint256) {
-        return uint256(
-            keccak256(
-                abi.encodePacked(
-                    block.timestamp,
-                    block.difficulty,
-                    msg.sender,
-                    _salt
-                )
-            )
-        );
     }
 }
