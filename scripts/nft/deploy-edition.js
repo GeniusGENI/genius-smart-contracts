@@ -1,21 +1,6 @@
 const { getFirstSigner, saveContract, deployContract, getContract} = require('../helpers/contracts-helpers');
 const {eContractid} = require('../helpers/type');
 
-function dateToTimeStamp(myDate = null) {
-  if (myDate == null)
-    return Math.floor(Date.now() / 1000);
-  // i.e. myDate = "02/26/2012 06:45:12";
-  const [dateComponents, timeComponents] = myDate.split(' ');
-  console.log(dateComponents); // "02/26/2012"
-  console.log(timeComponents); // "06:45:12"
-  
-  const [month, day, year] = dateComponents.split('/');
-  const [hours, minutes, seconds] = timeComponents.split(':');
-  
-  const date = new Date(+year, month - 1, +day, +hours, +minutes, +seconds);
-  return Math.floor(date.getTime() / 1000);
-}
-
 async function main() {
   const [geniusPrivKey, calendarPrivKey, auctionPrivKey, stabilityPrivKey,
     minersPrivKey, penaltyPrivKey, hexodusPrivateKey, genftPrivateKey, editionPrivKey] = await hre.ethers.getSigners();
