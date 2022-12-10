@@ -32,6 +32,8 @@ contract Edition001 is EditionAbstract {
     error ErrorInsufficientDeposit();
     error ErrorUnknown();
     error ErrorEditionExpired();
+    error MustWaitAnotherBlock();
+
     /**
      * Edition custom Events
      */
@@ -125,6 +127,7 @@ contract Edition001 is EditionAbstract {
     mapping(address => MintSetting) public mintSettings;
     mapping(address => bool) public settingConfigured;
     MintSetting[] public listMintCollaterals;
+    mapping(address => mapping(uint256 => bool)) public oneUnpackPerBlock;
 
     constructor(
         address _geniAddress,
@@ -431,6 +434,11 @@ contract Edition001 is EditionAbstract {
      */
     function unpackUltimate(uint256 quantity)
         external {
+        if (oneUnpackPerBlock[msg.sender][block.number]) {
+            revert MustWaitAnotherBlock();
+        }
+        oneUnpackPerBlock[msg.sender][block.number] = true;
+
         //_burn will be reverted if he has sufficient quantity.
         // no need to catch it up
         _burn(msg.sender, ULTIMATE_TOKEN_ID, quantity);
@@ -495,6 +503,11 @@ contract Edition001 is EditionAbstract {
      */
     function unpackBooster(uint256 quantity)
         external {
+        if (oneUnpackPerBlock[msg.sender][block.number]) {
+            revert MustWaitAnotherBlock();
+        }
+        oneUnpackPerBlock[msg.sender][block.number] = true;
+
         //_burn will be reverted if he has sufficient quantity.
         // no need to catch it up
         _burn(msg.sender, BOOSTER_TOKEN_ID, quantity);
