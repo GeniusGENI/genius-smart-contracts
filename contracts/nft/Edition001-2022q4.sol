@@ -27,6 +27,7 @@ contract Edition001 is EditionAbstract {
     error ErrorInvalidCollateral();
     error ErrorInsufficientDeposit();
     error ErrorUnknown();
+    error ErrorEditionExpired();
     error MustWaitAnotherBlock();
 
     /**
@@ -125,7 +126,7 @@ contract Edition001 is EditionAbstract {
 
     constructor(
         address _geniAddress,
-        address _gnftAddress,
+        address _genftAddress,
         address _stabilityAddress,
         string memory _baseUri
     )
@@ -137,11 +138,11 @@ contract Edition001 is EditionAbstract {
         )
     {
         if (_geniAddress == address(0) ||
-            _gnftAddress == address(0) ||
+            _genftAddress == address(0) ||
             _stabilityAddress == address(0)) {
             revert ErrorNullAddress();
         }
-        gnftAddress = _gnftAddress;
+        genftAddress = _genftAddress;
         geniAddress = _geniAddress;
         stabilityAddress = _stabilityAddress;
         geniContract = IGenius(_geniAddress);
@@ -176,6 +177,16 @@ contract Edition001 is EditionAbstract {
     modifier paymentTokenAcceptable(address colToken) {
         if (settingConfigured[colToken] == false ) {
             revert ErrorNonMintSetting();
+        }
+        _;
+    }
+
+    /**
+     * @dev check if the edition is expired
+     */
+    modifier notEditionExpired() {
+        if (expired > 0) {
+            revert ErrorEditionExpired();
         }
         _;
     }
@@ -245,14 +256,13 @@ contract Edition001 is EditionAbstract {
             uint8
         )
     {
-        require(msg.sender == gnftAddress, "u");
-        // determine token id
-        mintCount += quantity;
+        if (msg.sender != genftAddress) {
+            revert ErrorNotAllowed();
+        }
         (uint256 tokenId, uint8 rarity, uint8 variety) = _genTokenId(
             rarityRand,
             varietyRand
         );
-        cardCount[rarity][variety] += quantity;
         tokenToRarity[tokenId] = rarity;
         tokenToVariety[tokenId] = variety;
         _mint(to, tokenId, quantity, "0x00");
@@ -279,7 +289,9 @@ contract Edition001 is EditionAbstract {
             uint8
         )
     {
-        uint8 rarity; // if this is private...is it better on gas? ;x
+        // scale down between 0 to 1 (in phi precision)
+        rand1 %= PHI_PRECISION;
+        uint8 rarity;
         if (rand1 < MAX_MYTHIC_AMPED) {
             rarity = RARITY_MYTHIC_AMPED;
         } else if (rand1 < MAX_MYTHIC) {
@@ -379,7 +391,9 @@ contract Edition001 is EditionAbstract {
      * @param quantity amount of token
      */
     function userMintUltimate(address paymentToken, uint256 quantity) external
-        paymentTokenAcceptable(paymentToken) payable {
+        notEditionExpired
+        paymentTokenAcceptable(paymentToken)
+        payable {
         MintSetting memory setting = mintSettings[paymentToken];
         //NOTE: start payment procedure
         uint256 totalFee = setting.feeForUltimate * quantity;
@@ -448,7 +462,9 @@ contract Edition001 is EditionAbstract {
      * @param quantity amount of token
      */
     function userMintBooster(address paymentToken, uint256 quantity) external
-        paymentTokenAcceptable(paymentToken) payable {
+        notEditionExpired
+        paymentTokenAcceptable(paymentToken)
+        payable {
         MintSetting memory setting = mintSettings[paymentToken];
         //NOTE: start payment procedure
         uint256 totalFee = setting.feeForBooster * quantity;
