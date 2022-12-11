@@ -57,19 +57,17 @@ abstract contract EditionAbstract is
     string _name;
     string _symbol;
     string _version;
-    address public gnftAddress;
+    address public genftAddress;
     address public geniAddress;
     string private _baseUri;
     address private _owner;
 
-    // total amount minted
-    uint256 mintCount;
     // rarity from token id
     mapping(uint256 => uint8) public tokenToRarity;
     // variety from token id
     mapping(uint256 => uint8) public tokenToVariety;
-    // total amount of nft minted from rarity and variety
-    mapping(uint8 => mapping(uint8 => uint256)) public cardCount;
+    // expired time
+    uint256 public expired;
 
     constructor(
         string memory name_,
@@ -185,6 +183,12 @@ abstract contract EditionAbstract is
         )
     {}
 
+    function setExpired(uint256 _expired) external virtual {
+        if (msg.sender != genftAddress) {
+            revert ErrorNotAllowed();
+        }
+         expired = _expired;
+    }
     /**
      * @dev Hook that is called before any token transfer. This includes minting
      * and burning, as well as batched variants.

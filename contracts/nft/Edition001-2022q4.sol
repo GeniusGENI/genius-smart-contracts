@@ -17,10 +17,6 @@ interface IStability {
     function activeCollaterals(address colToken) external view returns (bool);
 }
 
-interface IGenft {
-    function isEditionExpired(address editionAddress) external view returns (bool);
-}
-
 contract Edition001 is EditionAbstract {
     using SafeERC20 for IERC20;
 
@@ -108,7 +104,6 @@ contract Edition001 is EditionAbstract {
     address public stabilityAddress;
 
     IGenius geniContract;
-    IGenft genftContract;
     IStability stabilityContract;
 
     /**
@@ -131,7 +126,7 @@ contract Edition001 is EditionAbstract {
 
     constructor(
         address _geniAddress,
-        address _gnftAddress,
+        address _genftAddress,
         address _stabilityAddress,
         string memory _baseUri
     )
@@ -143,15 +138,14 @@ contract Edition001 is EditionAbstract {
         )
     {
         if (_geniAddress == address(0) ||
-            _gnftAddress == address(0) ||
+            _genftAddress == address(0) ||
             _stabilityAddress == address(0)) {
             revert ErrorNullAddress();
         }
-        gnftAddress = _gnftAddress;
+        genftAddress = _genftAddress;
         geniAddress = _geniAddress;
         stabilityAddress = _stabilityAddress;
         geniContract = IGenius(_geniAddress);
-        genftContract = IGenft(_gnftAddress);
         stabilityContract = IStability(_stabilityAddress);
 
         _setTokenURI(
@@ -191,7 +185,7 @@ contract Edition001 is EditionAbstract {
      * @dev check if the edition is expired
      */
     modifier notEditionExpired() {
-        if(genftContract.isEditionExpired(address(this))) {
+        if (expired > 0) {
             revert ErrorEditionExpired();
         }
         _;
@@ -262,14 +256,13 @@ contract Edition001 is EditionAbstract {
             uint8
         )
     {
-        require(msg.sender == gnftAddress, "u");
-        // determine token id
-        mintCount += quantity;
+        if (msg.sender != genftAddress) {
+            revert ErrorNotAllowed();
+        }
         (uint256 tokenId, uint8 rarity, uint8 variety) = _genTokenId(
             rarityRand,
             varietyRand
         );
-        cardCount[rarity][variety] += quantity;
         tokenToRarity[tokenId] = rarity;
         tokenToVariety[tokenId] = variety;
         _mint(to, tokenId, quantity, "0x00");

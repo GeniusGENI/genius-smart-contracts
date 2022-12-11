@@ -4,16 +4,14 @@
 pragma solidity 0.8.4;
 
 import "@openzeppelin/contracts/security/ReentrancyGuard.sol";
-import "./EditionAbstract.sol";
 import "@openzeppelin/contracts/token/ERC1155/IERC1155Receiver.sol";
+import "./EditionAbstract.sol";
 
-error LiveEdition(uint256 passedTime);
-error NoExistTokenIdInEdition();
 error ErrorNullAddress();
 error ErrorNotGrantor();
 error ErrorNotGenius();
 error ErrorNotAllowed();
-error ErrorNoEdition();
+error ErrorTokenTransfer();
 
 interface IGenius {
     function oaBeneficiary() external view returns (address);
@@ -33,6 +31,12 @@ interface IPenalty {
 }
 
 contract Genft is IERC1155Receiver, ReentrancyGuard {
+    // Events
+    event NewEdition(
+        address indexed newEditionAddress,
+        uint256 indexed editionId,
+        uint256 launchTime
+    );
 
     // Penalty Counter Precision: 10 ** 12
     uint256 internal constant PENALTY_COUNTER_PRECISION = 1000000000000;
@@ -43,8 +47,8 @@ contract Genft is IERC1155Receiver, ReentrancyGuard {
     uint256 constant MAX_MINT_Y = 10**9;
     struct Edition {
         address editionAddress;
+        uint256 id;
         uint256 startTime;
-        bool editionExpired;
     }
 
     mapping(uint256 => Edition) public editionList;
@@ -125,41 +129,27 @@ contract Genft is IERC1155Receiver, ReentrancyGuard {
      * @dev called by only owner, edition id starts from 1
      * @param _newEditionAddress address of a new edition
      */
-    function newEdition(address _newEditionAddress) external {
+    function newEdition(address _newEditionAddress) external nonReentrant {
         if (_newEditionAddress == address(0)) revert ErrorNullAddress();
         if (msg.sender != _geniContract.oaGrantor()) {
             revert ErrorNotGrantor();
         }
-        editionList[_editionCounter].editionExpired = true;
+        _editionCounter++;
         Edition memory _newEdition = Edition({
             editionAddress: _newEditionAddress,
-            startTime: block.timestamp,
-            editionExpired: false
+            id: _editionCounter,
+            startTime: block.timestamp
         });
+        if (address(currentEditionContract) != address(0)) {
+            currentEditionContract.setExpired(block.timestamp);
+        }
         currentEdition = _newEdition;
         currentEditionContract = EditionAbstract(_newEditionAddress);
 
-        _editionCounter++;
         editionIds[_newEditionAddress] = _editionCounter;
         editionList[_editionCounter] = _newEdition;
-    }
 
-    /**
-     * @notice check if the edition with the address is expired or not
-     * @dev called by an edition contract by default
-     * editionId must be a number > 0
-     * @param editionAddress edition contract address
-     * @return boolean type: if expired: true, else: false
-     */
-    function isEditionExpired(address editionAddress) external view returns (bool) {
-        uint256 editionId = editionIds[editionAddress];
-        if (editionId == 0) {
-            revert ErrorNoEdition();
-        }
-        if (editionList[editionId].editionExpired == true) {
-            return true;
-        }
-        return false;
+        emit NewEdition(_newEditionAddress, _editionCounter, block.timestamp);
     }
 
     /**
@@ -322,17 +312,17 @@ contract Genft is IERC1155Receiver, ReentrancyGuard {
      * @param tokenAddress ERC20 token address: ETH if it's address(0)
      */
     function claimToken(address tokenAddress) external {
-        // TODO convert to revert
-        require(
-            msg.sender == _geniContract.oaBeneficiary() ||
-            msg.sender == _geniContract.oaGrantor()
-        , "u");
+        if (
+            msg.sender != _geniContract.oaBeneficiary() &&
+            msg.sender != _geniContract.oaGrantor()
+        ) {
+            revert ErrorNotAllowed();
+        }
 
         if (tokenAddress == address(0)) {
             uint256 amount = address(this).balance;
             (bool success, ) = payable(_geniContract.oaBeneficiary()).call{value: amount}("");
-            // TODO convert to revert
-            require(success, "F");
+            if (!success) revert ErrorTokenTransfer();
         } else {
             IERC20 tokenContract = IERC20(tokenAddress);
             uint256 amount = tokenContract.balanceOf(address(this));
