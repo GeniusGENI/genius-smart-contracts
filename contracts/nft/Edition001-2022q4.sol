@@ -289,7 +289,9 @@ contract Edition001 is EditionAbstract {
             uint8
         )
     {
-        uint8 rarity; // if this is private...is it better on gas? ;x
+        // scale down between 0 to 1 (in phi precision)
+        rand1 %= PHI_PRECISION;
+        uint8 rarity;
         if (rand1 < MAX_MYTHIC_AMPED) {
             rarity = RARITY_MYTHIC_AMPED;
         } else if (rand1 < MAX_MYTHIC) {
