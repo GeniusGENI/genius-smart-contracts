@@ -106,7 +106,7 @@ abstract contract EditionAbstract is
     function contractURI() external pure virtual returns (string memory) {
         // TODO: $PRODUCTION_CID must be replaced before launching this contract.
         // set $PRODUCTION_CID to the location of the NFT creative visual assets
-        return "ipfs://$PRODUCTION_CID/storefront.json";
+        return "ipfs://$GENFT_STORE_CID/storefront.json";
     }
 
     /**
