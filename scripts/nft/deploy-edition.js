@@ -2,21 +2,26 @@ const { getFirstSigner, saveContract, deployContract, getContract} = require('..
 const {eContractid} = require('../helpers/type');
 
 async function main() {
+  const [geniusPrivKey, calendarPrivKey, auctionPrivKey, stabilityPrivKey,
+    minersPrivKey, penaltyPrivKey, hexodusPrivateKey, genftPrivateKey, editionPrivKey] = await hre.ethers.getSigners();
   const Genius = await getContract(eContractid.Genius);
-  const Gnft = await getContract(eContractid.Gnft);
+  const Genft = await getContract(eContractid.Genft);
   const StabilityPool = await getContract(eContractid.StabilityPool);
-  
+  const baseURI = "ipfs://QmWC8LdFkE5dJQDjfu92EXKNt1Fy5k4dT9pXtTAdokVMC3";
+
+  // const launchTime = dateToTimeStamp("12/08/2022 00:00:00");
   const Edition = await deployContract(
     "Edition001",
     [
       Genius.address,
-      Gnft.address,
+      Genft.address,
       StabilityPool.address,
-      "ipfs://CID"
-    ]
+      baseURI
+    ],
+    editionPrivKey
   );
-
-  await Gnft.newEdition(Edition.address);
+  // const signer = await hre.ethers.getSigner(await Genius.oaGrantor());
+  // await Genft.connect(signer).newEdition(Edition.address);
 }
 
 // We recommend this pattern to be able to use async/await everywhere

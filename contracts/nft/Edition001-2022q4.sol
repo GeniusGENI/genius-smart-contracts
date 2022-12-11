@@ -27,6 +27,8 @@ contract Edition001 is EditionAbstract {
     error ErrorInvalidCollateral();
     error ErrorInsufficientDeposit();
     error ErrorUnknown();
+    error ErrorEditionExpired();
+    error MustWaitAnotherBlock();
 
     /**
      * Edition custom Events
@@ -120,39 +122,40 @@ contract Edition001 is EditionAbstract {
     mapping(address => MintSetting) public mintSettings;
     mapping(address => bool) public settingConfigured;
     MintSetting[] public listMintCollaterals;
+    mapping(address => mapping(uint256 => bool)) public oneUnpackPerBlock;
 
     constructor(
         address _geniAddress,
-        address _gnftAddress,
+        address _genftAddress,
         address _stabilityAddress,
         string memory _baseUri
     )
         EditionAbstract(
-            "Genius NFT First Edition 2022",
-            "GNFT-001",
+            "Genius Collectibles",
+            "GENFT-001",
             "1",
             _baseUri
         )
     {
         if (_geniAddress == address(0) ||
-            _gnftAddress == address(0) ||
+            _genftAddress == address(0) ||
             _stabilityAddress == address(0)) {
             revert ErrorNullAddress();
         }
-        gnftAddress = _gnftAddress;
+        genftAddress = _genftAddress;
         geniAddress = _geniAddress;
         stabilityAddress = _stabilityAddress;
         geniContract = IGenius(_geniAddress);
         stabilityContract = IStability(_stabilityAddress);
 
-        _setURI(
+        _setTokenURI(
             BOOSTER_TOKEN_ID,
-            string(abi.encodePacked("booster.json"))
+            "booster.json"
         );
 
-        _setURI(
+        _setTokenURI(
             ULTIMATE_TOKEN_ID,
-            string(abi.encodePacked("ultimate.json"))
+            "ultimate.json"
         );
 
         _setURIs();
@@ -179,12 +182,32 @@ contract Edition001 is EditionAbstract {
     }
 
     /**
+     * @dev check if the edition is expired
+     */
+    modifier notEditionExpired() {
+        if (expired > 0) {
+            revert ErrorEditionExpired();
+        }
+        _;
+    }
+
+    /**
+     * @dev adds a contractURI overrided method to ERC1155 contract that
+     * returns a URL for the storefront-level metadata for the edition contract.
+     */
+    function contractURI() external pure override returns (string memory) {
+        // TODO: $PRODUCTION_CID must be replaced before launching this contract.
+        // set $PRODUCTION_CID to the location of the NFT creative visual assets
+        return "ipfs://$PRODUCTION_CID/storefront.json";
+    }
+
+    /**
      * @dev set metadata for all NFTs, private function
      */
     function _setURIs() private {
         for (uint8 rarity = 0; rarity < 8; rarity++) {
             for (uint256 variety = 0; variety < VARIETIES[rarity]; variety++) {
-                _setURI(
+                _setTokenURI(
                     // token id
                     ((uint256(rarity) << 8) | variety)
                     ,
@@ -233,18 +256,15 @@ contract Edition001 is EditionAbstract {
             uint8
         )
     {
-        require(msg.sender == gnftAddress, "u");
-        // determine token id
-        mintCount += quantity;
+        if (msg.sender != genftAddress) {
+            revert ErrorNotAllowed();
+        }
         (uint256 tokenId, uint8 rarity, uint8 variety) = _genTokenId(
             rarityRand,
             varietyRand
         );
-        cardCount[rarity][variety] += quantity;
         tokenToRarity[tokenId] = rarity;
         tokenToVariety[tokenId] = variety;
-        tokenIds.push(tokenId);
-        usedTokenId[tokenId] = true;
         _mint(to, tokenId, quantity, "0x00");
         // NOTE: The examples below show how uri will be generated for opeansea compatability.
         // URI Example 1 : "ipfs://JGkARStQ5yBXgyfG2ZH3Jby8w6BgQmTRCQF5TrfB2hPjrD/Reserved.json"
@@ -269,7 +289,9 @@ contract Edition001 is EditionAbstract {
             uint8
         )
     {
-        uint8 rarity; // if this is private...is it better on gas? ;x
+        // scale down between 0 to 1 (in phi precision)
+        rand1 %= PHI_PRECISION;
+        uint8 rarity;
         if (rand1 < MAX_MYTHIC_AMPED) {
             rarity = RARITY_MYTHIC_AMPED;
         } else if (rand1 < MAX_MYTHIC) {
@@ -369,7 +391,9 @@ contract Edition001 is EditionAbstract {
      * @param quantity amount of token
      */
     function userMintUltimate(address paymentToken, uint256 quantity) external
-        paymentTokenAcceptable(paymentToken) payable {
+        notEditionExpired
+        paymentTokenAcceptable(paymentToken)
+        payable {
         MintSetting memory setting = mintSettings[paymentToken];
         //NOTE: start payment procedure
         uint256 totalFee = setting.feeForUltimate * quantity;
@@ -406,6 +430,11 @@ contract Edition001 is EditionAbstract {
      */
     function unpackUltimate(uint256 quantity)
         external {
+        if (oneUnpackPerBlock[msg.sender][block.number]) {
+            revert MustWaitAnotherBlock();
+        }
+        oneUnpackPerBlock[msg.sender][block.number] = true;
+
         //_burn will be reverted if he has sufficient quantity.
         // no need to catch it up
         _burn(msg.sender, ULTIMATE_TOKEN_ID, quantity);
@@ -433,7 +462,9 @@ contract Edition001 is EditionAbstract {
      * @param quantity amount of token
      */
     function userMintBooster(address paymentToken, uint256 quantity) external
-        paymentTokenAcceptable(paymentToken) payable {
+        notEditionExpired
+        paymentTokenAcceptable(paymentToken)
+        payable {
         MintSetting memory setting = mintSettings[paymentToken];
         //NOTE: start payment procedure
         uint256 totalFee = setting.feeForBooster * quantity;
@@ -468,6 +499,11 @@ contract Edition001 is EditionAbstract {
      */
     function unpackBooster(uint256 quantity)
         external {
+        if (oneUnpackPerBlock[msg.sender][block.number]) {
+            revert MustWaitAnotherBlock();
+        }
+        oneUnpackPerBlock[msg.sender][block.number] = true;
+
         //_burn will be reverted if he has sufficient quantity.
         // no need to catch it up
         _burn(msg.sender, BOOSTER_TOKEN_ID, quantity);

@@ -10,6 +10,9 @@ import "./EditionAbstract.sol";
 error ErrorNullAddress();
 error ErrorNotGrantor();
 error ErrorNotGenius();
+error ErrorNotAllowed();
+error ErrorTokenTransfer();
+error ErrorEditionIndex();
 
 interface IGenius {
     function oaBeneficiary() external view returns (address);
@@ -29,6 +32,12 @@ interface IPenalty {
 }
 
 contract Genft is IERC1155Receiver, ReentrancyGuard {
+    // Events
+    event NewEdition(
+        address indexed newEditionAddress,
+        uint256 indexed editionId,
+        uint256 launchTime
+    );
 
     // Penalty Counter Precision: 10 ** 12
     uint256 internal constant PENALTY_COUNTER_PRECISION = 1000000000000;
@@ -39,10 +48,13 @@ contract Genft is IERC1155Receiver, ReentrancyGuard {
     uint256 constant MAX_MINT_Y = 10**9;
     struct Edition {
         address editionAddress;
+        uint256 id;
         uint256 startTime;
     }
 
-    Edition[] public editionList;
+    mapping(uint256 => Edition) public editionList;
+    mapping(address => uint256) public editionIds;
+    uint256 _editionCounter;
 
     address public geniAddress;
     address public minersAddress;
@@ -61,8 +73,11 @@ contract Genft is IERC1155Receiver, ReentrancyGuard {
     Edition public currentEdition;
 
     EditionAbstract public currentEditionContract;
-    // mapping variable to check if the _recipient received a NFT in current block
-    mapping(address => mapping(uint256 => bool)) public oneUserMintPerBlock;
+
+    // mapping variable to check if the _recipient received a NFT in current
+    // block with the same "salt" for the hash.  The value stored in this
+    // mapping is the salt used.
+    mapping(address => mapping(uint256 => uint256)) public oneUserSaltPerBlock;
 
     constructor(
         address _geniAddress,
@@ -117,22 +132,32 @@ contract Genft is IERC1155Receiver, ReentrancyGuard {
 
     /**
      * @notice add a new edition
-     * @dev called by only owner
+     * @dev called by only owner, edition id starts from 1
      * @param _newEditionAddress address of a new edition
      */
-    function newEdition(address _newEditionAddress) external {
+    function newEdition(address _newEditionAddress) external nonReentrant {
         if (_newEditionAddress == address(0)) revert ErrorNullAddress();
         if (msg.sender != _geniContract.oaGrantor()) {
             revert ErrorNotGrantor();
         }
 
+        _editionCounter++;
         Edition memory _newEdition = Edition({
             editionAddress: _newEditionAddress,
+            id: _editionCounter,
             startTime: block.timestamp
         });
+
+        if (address(currentEditionContract) != address(0)) {
+            currentEditionContract.setExpired(block.timestamp);
+        }
+
         currentEdition = _newEdition;
         currentEditionContract = EditionAbstract(_newEditionAddress);
-        editionList.push(_newEdition);
+        editionIds[_newEditionAddress] = _editionCounter;
+        editionList[_editionCounter] = _newEdition;
+
+        emit NewEdition(_newEditionAddress, _editionCounter, block.timestamp);
     }
 
     /**
@@ -145,10 +170,10 @@ contract Genft is IERC1155Receiver, ReentrancyGuard {
         address _recipient,
         uint256 _salt
     ) external onlyGenius nonReentrant returns (uint256) {
-        if (oneUserMintPerBlock[_recipient][block.number]) {
+        if (oneUserSaltPerBlock[_recipient][block.number] == _salt) {
             return 0;
         }
-        oneUserMintPerBlock[_recipient][block.number] = true;
+        oneUserSaltPerBlock[_recipient][block.number] = _salt;
 
         // STEP 1: use the random function to get a random number
         // (copy it over from Auction.sol) -- start with _nextSalt++.
@@ -288,7 +313,7 @@ contract Genft is IERC1155Receiver, ReentrancyGuard {
         public
         view
         virtual
-        override(IERC165)
+        override
         returns (bool)
     {
         return
@@ -301,17 +326,17 @@ contract Genft is IERC1155Receiver, ReentrancyGuard {
      * @param tokenAddress ERC20 token address: ETH if it's address(0)
      */
     function claimToken(address tokenAddress) external {
-        // TODO convert to revert
-        require(
-            msg.sender == _geniContract.oaBeneficiary() ||
-            msg.sender == _geniContract.oaGrantor()
-        , "u");
+        if (
+            msg.sender != _geniContract.oaBeneficiary() &&
+            msg.sender != _geniContract.oaGrantor()
+        ) {
+            revert ErrorNotAllowed();
+        }
 
         if (tokenAddress == address(0)) {
             uint256 amount = address(this).balance;
             (bool success, ) = payable(_geniContract.oaBeneficiary()).call{value: amount}("");
-            // TODO convert to revert
-            require(success, "F");
+            if (!success) revert ErrorTokenTransfer();
         } else {
             IERC20 tokenContract = IERC20(tokenAddress);
             uint256 amount = tokenContract.balanceOf(address(this));
@@ -319,4 +344,36 @@ contract Genft is IERC1155Receiver, ReentrancyGuard {
         }
     }
 
+    /**
+     * @dev getter to eidtion by index given
+     * @param index must be > 0
+     * @return Edition struct
+     */
+    function getEditionByIndex(uint256 index) external view returns (Edition memory) {
+        if (index == 0) {
+            revert ErrorEditionIndex();
+        }
+        return editionList[index];
+    }
+
+    /**
+     * @dev getter to eidtion by address given
+     * @param editionAddress edition NFT contract address
+     * @return Edition struct
+     */
+    function getEditionByAddress(address editionAddress) external view returns (Edition memory) {
+        uint256 index = editionIds[editionAddress];
+        if (index == 0) {
+            revert ErrorEditionIndex();
+        }
+        return editionList[index];
+    }
+
+    /**
+     * @dev getter to next edition index
+     * @return next edition index
+     */
+    function nextIndex() external view returns (uint256) {
+        return _editionCounter + 1;
+    }
 }

@@ -2,16 +2,28 @@
 // Genius is NOT LICENSED FOR COPYING.
 // Genius (C) 2022. All Rights Reserved.
 pragma solidity 0.8.4;
-import "@openzeppelin/contracts/token/ERC1155/extensions/ERC1155URIStorage.sol";
-import "@openzeppelin/contracts/token/ERC1155/extensions/ERC1155Supply.sol";
+//import "@openzeppelin/contracts/token/ERC1155/extensions/ERC1155URIStorage.sol";
+//import "@openzeppelin/contracts/token/ERC1155/extensions/ERC1155Supply.sol";
 import "@openzeppelin/contracts/utils/cryptography/draft-EIP712.sol";
 import "@openzeppelin/contracts/utils/Strings.sol";
 import "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
 import "@openzeppelin/contracts/token/ERC20/IERC20.sol";
+import "@openzeppelin/contracts/token/ERC1155/IERC1155.sol";
 
-abstract contract EditionAbstract is EIP712, ERC1155Supply, ERC1155URIStorage {
+import "./erc1155enu/token/ERC1155/base/ERC1155Base.sol";
+import "./erc1155enu/token/ERC1155/enumerable/ERC1155Enumerable.sol";
+import "./erc1155enu/token/ERC1155/metadata/ERC1155Metadata.sol";
+import {IERC165, ERC165, ERC165Storage} from "./erc1155enu/introspection/ERC165.sol";
+
+abstract contract EditionAbstract is
+    EIP712,
+    ERC165,
+    ERC1155Base,
+    ERC1155Metadata,
+    ERC1155Enumerable
+{
     using Strings for uint256;
-
+    using ERC165Storage for ERC165Storage.Layout;
     error ErrorNotAllowed();
     error ErrorNullAddress();
 
@@ -37,37 +49,32 @@ abstract contract EditionAbstract is EIP712, ERC1155Supply, ERC1155URIStorage {
      */
     uint256 public constant ULTIMATE_TOKEN_ID = 2**255 - 1;
     uint256 public constant BOOSTER_TOKEN_ID = 2**255 - 2;
-
+    uint256 public immutable LAUNCH_TIMESTAMP;
     /**
      * Common Edition Variables
      */
     uint256 internal constant PHI_PRECISION = 10**27;
-    uint256[] public tokenIds;
     string _name;
     string _symbol;
     string _version;
-    address public gnftAddress;
+    address public genftAddress;
     address public geniAddress;
     string private _baseUri;
     address private _owner;
 
-    // total amount minted
-    uint256 mintCount;
     // rarity from token id
     mapping(uint256 => uint8) public tokenToRarity;
     // variety from token id
     mapping(uint256 => uint8) public tokenToVariety;
-    // token id used
-    mapping(uint256 => bool) public usedTokenId;
-    // total amount of nft minted from rarity and variety
-    mapping(uint8 => mapping(uint8 => uint256)) public cardCount;
+    // expired time
+    uint256 public expired;
 
     constructor(
         string memory name_,
         string memory symbol_,
         string memory version_,
         string memory baseUri_
-    ) EIP712(name_, version_) ERC1155(baseUri_) {
+    ) EIP712(name_, version_) {
         _name = name_;
         _symbol = symbol_;
         _version = version_;
@@ -78,6 +85,26 @@ abstract contract EditionAbstract is EIP712, ERC1155Supply, ERC1155URIStorage {
         _setBaseURI(baseUri_);
         _baseUri = baseUri_;
         _owner = msg.sender;
+
+        ERC165Storage.layout().setSupportedInterface(
+            type(IERC165).interfaceId,
+            true
+        );
+        ERC165Storage.layout().setSupportedInterface(
+            type(IERC1155).interfaceId,
+            true
+        );
+        LAUNCH_TIMESTAMP = block.timestamp;
+    }
+
+    /**
+     * @dev adds a contractURI virtual method to ERC1155 contract that
+     * returns a URL for the storefront-level metadata for the edition contract.
+     */
+    function contractURI() external pure virtual returns (string memory) {
+        // TODO: $PRODUCTION_CID must be replaced before launching this contract.
+        // set $PRODUCTION_CID to the location of the NFT creative visual assets
+        return "ipfs://$GENFT_STORE_CID/storefront.json";
     }
 
     /**
@@ -113,36 +140,6 @@ abstract contract EditionAbstract is EIP712, ERC1155Supply, ERC1155URIStorage {
     function editionVersion() public pure virtual returns (uint256);
 
     /**
-     * @dev See {IERC1155MetadataURI-uri}.
-     *
-     * This implementation returns the same URI for *all* token types. It relies
-     * on the token type ID substitution mechanism
-     * https://eips.ethereum.org/EIPS/eip-1155#metadata[defined in the EIP].
-     *
-     * Clients calling this function must replace the `\{id\}` substring with the
-     * actual token type ID.
-     * @param tokenId token id must a number > 0
-     */
-    function uri(uint256 tokenId)
-        public
-        view
-        virtual
-        override(ERC1155, ERC1155URIStorage)
-        returns (string memory)
-    {
-        return ERC1155URIStorage.uri(tokenId);
-    }
-
-    /**
-     * @dev adds a contractURI method to ERC1155 contract that
-     * returns a URL for the storefront-level metadata for the edition contract.
-     */
-    function contractURI() external view returns (string memory) {
-        // https://docs.opensea.io/docs/contract-level-metadata
-        return string(abi.encodePacked(_baseUri, "metadata.json"));
-    }
-
-    /**
      * @dev getter to base URI
      * returns baseURI.
      */
@@ -159,7 +156,6 @@ abstract contract EditionAbstract is EIP712, ERC1155Supply, ERC1155URIStorage {
         if (msg.sender != _owner) {
             revert ErrorNotAllowed();
         }
-        ERC1155._setURI(baseUri_);
         _setBaseURI(baseUri_);
         _baseUri = baseUri_;
     }
@@ -188,6 +184,17 @@ abstract contract EditionAbstract is EIP712, ERC1155Supply, ERC1155URIStorage {
     {}
 
     /**
+     * @dev set expired time, called only by Genft
+     * @param _expired expired time
+     */
+    function setExpired(uint256 _expired) external virtual {
+        if (msg.sender != genftAddress) {
+            revert ErrorNotAllowed();
+        }
+         expired = _expired;
+    }
+
+    /**
      * @dev Hook that is called before any token transfer. This includes minting
      * and burning, as well as batched variants.
      *
@@ -213,8 +220,8 @@ abstract contract EditionAbstract is EIP712, ERC1155Supply, ERC1155URIStorage {
         uint256[] memory ids,
         uint256[] memory amounts,
         bytes memory data
-    ) internal override(ERC1155, ERC1155Supply) {
-        ERC1155Supply._beforeTokenTransfer(
+    ) internal override(ERC1155BaseInternal, ERC1155EnumerableInternal) {
+        ERC1155EnumerableInternal._beforeTokenTransfer(
             operator,
             from,
             to,
@@ -223,34 +230,6 @@ abstract contract EditionAbstract is EIP712, ERC1155Supply, ERC1155URIStorage {
             data
         );
     }
-
-    /**
-     * @dev Hook that is called after any token transfer. This includes minting
-     * and burning, as well as batched variants.
-     *
-     * The same hook is called on both single and batched variants. For single
-     * transfers, the length of the `id` and `amount` arrays will be 1.
-     *
-     * Calling conditions (for each `id` and `amount` pair):
-     *
-     * - When `from` and `to` are both non-zero, `amount` of ``from``'s tokens
-     * of token type `id` will be  transferred to `to`.
-     * - When `from` is zero, `amount` tokens of token type `id` will be minted
-     * for `to`.
-     * - when `to` is zero, `amount` of ``from``'s tokens of token type `id`
-     * will be burned.
-     * - `from` and `to` are never both zero.
-     * - `ids` and `amounts` have the same, non-zero length.
-     *
-     */
-    function _afterTokenTransfer(
-        address operator,
-        address from,
-        address to,
-        uint256[] memory ids,
-        uint256[] memory amounts,
-        bytes memory data
-    ) internal override(ERC1155) {}
 
     /**
      * @dev   Calculates a secure-ish random 256-bit number for GENFTs.
@@ -313,9 +292,10 @@ abstract contract EditionAbstract is EIP712, ERC1155Supply, ERC1155URIStorage {
      *           ensure that the end users do not unpack the same GENFTs.
      *
      *        Finally, it should be noted that the GENFT controller prevents
-     *        EOAs from minting GENFTs or unpacking to mint multiple GENFTs
-     *        within the same block.  This is done to prevent the end user
-     *        from duplicating multiple copies of the same GENFTs.
+     *        EOAs from minting GENFTs with the same randomization salt or
+     *        unpacking to mint multiple GENFTs within the same block.  This is
+     *        done to prevent the end user from duplicating multiple copies of
+     *        the same GENFTs.
      *
      * @param account address used to generate a random number
      * @param salt  when multiple random numbers are necessary, this is used
