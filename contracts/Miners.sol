@@ -963,7 +963,7 @@ contract Miners is ReentrancyGuard {
      * @param  tokenAmount  the amount of tokens from the user's wallet that
      *                      will be used benevolently.
      * @param  settleCollateral  the token in the stability pool to settle debt.
-     * @param  callbackContract callback contracct
+     * @param callbackContract callback contract, pass address(0) if there is no callback.
      * @param  mintNft  If true, the end user has a chance of minting an NFT.
      */
     function proofOfBenevolence(uint256 tokenAmount, address settleCollateral,
@@ -971,7 +971,7 @@ contract Miners is ReentrancyGuard {
         external nonReentrant
     {
         _proofOfBenevolence(tokenAmount, settleCollateral, mintNft);
-        if(callbackContract == address(0)) {
+        if (callbackContract == address(0)) {
             return;
         }
 
@@ -991,7 +991,7 @@ contract Miners is ReentrancyGuard {
      * @param tokenAmount the amount of tokens from the user's wallet that
      * will be used benevolently.
      * @param settleCollateral the token in the stability pool to settle debt.
-     * @param callbackContract callback contracct
+     * @param callbackContract callback contract, pass address(0) if there is no callback.
      * @param mintNft If true, the end user has a chance of minting an NFT.
      */
     function proofOfBenevolenceWithPermit(
@@ -1005,7 +1005,7 @@ contract Miners is ReentrancyGuard {
     ) external nonReentrant {
         IERC20Permit(geniAddress).permit(msg.sender, address(this), tokenAmount, deadline, v, r, s);
         _proofOfBenevolence(tokenAmount, settleCollateral, mintNft);
-        if(callbackContract == address(0)) {
+        if (callbackContract == address(0)) {
             return;
         }
 
