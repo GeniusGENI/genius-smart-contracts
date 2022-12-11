@@ -183,12 +183,17 @@ abstract contract EditionAbstract is
         )
     {}
 
+    /**
+     * @dev set expired time, called only by Genft
+     * @param _expired expired time
+     */
     function setExpired(uint256 _expired) external virtual {
         if (msg.sender != genftAddress) {
             revert ErrorNotAllowed();
         }
          expired = _expired;
     }
+
     /**
      * @dev Hook that is called before any token transfer. This includes minting
      * and burning, as well as batched variants.
