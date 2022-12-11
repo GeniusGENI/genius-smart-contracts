@@ -12,6 +12,7 @@ error ErrorNotGrantor();
 error ErrorNotGenius();
 error ErrorNotAllowed();
 error ErrorTokenTransfer();
+error ErrorEditionIndex();
 
 interface IGenius {
     function oaBeneficiary() external view returns (address);
@@ -330,4 +331,36 @@ contract Genft is IERC1155Receiver, ReentrancyGuard {
         }
     }
 
+    /**
+     * @dev getter to eidtion by index given
+     * @param index must be > 0
+     * @return Edition struct
+     */
+    function getEditionByIndex(uint256 index) external view returns (Edition memory) {
+        if (index == 0) {
+            revert ErrorEditionIndex();
+        }
+        return editionList[index];
+    }
+
+    /**
+     * @dev getter to eidtion by address given
+     * @param editionAddress edition NFT contract address
+     * @return Edition struct
+     */
+    function getEditionByAddress(address editionAddress) external view returns (Edition memory) {
+        uint256 index = editionIds[editionAddress];
+        if (index == 0) {
+            revert ErrorEditionIndex();
+        }
+        return editionList[index];
+    }
+
+    /**
+     * @dev getter to next edition index
+     * @return next edition index
+     */
+    function nextIndex() external view returns (uint256) {
+        return _editionCounter + 1;
+    }
 }
