@@ -73,6 +73,11 @@ contract Genft is IERC1155Receiver, ReentrancyGuard {
 
     EditionAbstract public currentEditionContract;
 
+    // mapping variable to check if the _recipient received a NFT in current
+    // block with the same "salt" for the hash.  The value stored in this
+    // mapping is the salt used.
+    mapping(address => mapping(uint256 => uint256)) public oneUserSaltPerBlock;
+
     constructor(
         address _geniAddress,
         address _auctionAddress,
@@ -162,13 +167,18 @@ contract Genft is IERC1155Receiver, ReentrancyGuard {
         address _recipient,
         uint256 _salt
     ) external onlyGenius nonReentrant returns (uint256) {
+        if (oneUserSaltPerBlock[_recipient][block.number] == _salt) {
+            return 0;
+        }
+        oneUserSaltPerBlock[_recipient][block.number] = _salt;
+
         // STEP 1: use the random function to get a random number
         // (copy it over from Auction.sol) -- start with _nextSalt++.
-        uint256 rx = _random(_salt++);
+        uint256 rx = _random(_recipient, _salt++);
 
         // STEP 2: get a second number by using the random number function
         // by passing the first random number as the nonce.  Use _nextSalt++.
-        uint256 ry = _random(_salt++);
+        uint256 ry = _random(_recipient, _salt++);
 
         // STEP 3: call the edition's "public mint" function, which will
         // use random number 1 and 2 to select the card from the 2-dimensional
@@ -184,19 +194,19 @@ contract Genft is IERC1155Receiver, ReentrancyGuard {
 
     /**
      * @dev    Calculates a secure-ish random 256-bit number.
-     * @param  _salt  when multiple random numbers are necessary, this is used
+     * @param account address used to generate a random number
+     * @param salt  when multiple random numbers are necessary, this is used
      *                to add some randomness.  This is important because within
      *                a single transaction, the random number will be exactly
      *                the same without this _salt.
      */
-    function _random(uint256 _salt) internal view returns (uint256) {
+    function _random(address account, uint256 salt) internal view returns (uint256) {
         return uint256(
             keccak256(
                 abi.encodePacked(
-                    block.timestamp,
-                    block.difficulty,
-                    msg.sender,
-                    _salt
+                    salt + block.timestamp,
+                    blockhash(block.number),
+                    account
                 )
             )
         );
@@ -205,6 +215,7 @@ contract Genft is IERC1155Receiver, ReentrancyGuard {
     /**
      * @dev     You tell the function the "probability" that something will
      *          happen, and this function tells you if it happened :)
+     * @param   account address used for the calculation
      * @param   chances How many chances of successes will there be out of the entire...
      * @param   totals ...range of precision totals?
      * @param   weight will the weight be based on?  Use "0" for no weight.
@@ -213,7 +224,7 @@ contract Genft is IERC1155Receiver, ReentrancyGuard {
      *          time this function is invoked.
      * @return  Whether the probability test was succcessful :)
      */
-    function _probability(uint256 chances, uint256 totals, uint256 weight, uint256 nonce)
+    function _probability(address account, uint256 chances, uint256 totals, uint256 weight, uint256 nonce)
         internal view returns (bool)
     {
         // STEP 1: increase the weight of the chances if necessary.
@@ -231,7 +242,7 @@ contract Genft is IERC1155Receiver, ReentrancyGuard {
         // in an overflow.
 
         // STEP 2: Find a random number between 0 and the totals.
-        uint256 random = _random(nonce) % totals;
+        uint256 random = _random(account, nonce) % totals;
 
         // STEP 3: Is the random number within the probability range of chance?
         // The minimum that (totals - chances) will be is 1, so therefore, if
