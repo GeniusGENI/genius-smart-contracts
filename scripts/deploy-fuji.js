@@ -3,7 +3,7 @@ const hre = require("hardhat");
 async function main() {
   const {legacyContractFuji, publicKeyTestnet, oaBeneficiary} = process.env;
   const [geniusPrivKey, calendarPrivKey, auctionPrivKey, stabilityPrivKey,
-    minersPrivKey, penaltyPrivKey, gnftPrivKey] = await hre.ethers.getSigners();
+    minersPrivKey, penaltyPrivKey, gnftPrivKey, hexodusPrivKey] = await hre.ethers.getSigners();
 
   let Genius = await hre.ethers.getContractFactory("Genius", {
     signer: geniusPrivKey,
@@ -48,6 +48,13 @@ async function main() {
   await Miners.deployed();
   console.log("Miners deployed to: ", Miners.address);
 
+  let Hexodus = await hre.ethers.getContractFactory("Hexodus", {
+    signer: hexodusPrivKey,
+  });
+  Hexodus = await Hexodus.deploy(Genius.address, Miners.address, Calendar.address);
+  await Hexodus.deployed();
+  console.log("Hexodus deployed to: ", Hexodus.address);
+
   console.log('setting aux');
   let tx = await Genius.setStabilityPoolAddress(StabilityPool.address);
   await tx.wait();
@@ -74,6 +81,7 @@ async function main() {
   console.log("Stability Pool deployed to: ", StabilityPool.address);
   console.log("Penalty Counter deployed to: ", Penalty.address);
   console.log("Miners deployed to: ", Miners.address);
+  console.log("Hexodus deployed to: ", Hexodus.address);
 }
 
 // We recommend this pattern to be able to use async/await everywhere
