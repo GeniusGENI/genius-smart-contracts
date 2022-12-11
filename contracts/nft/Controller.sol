@@ -61,8 +61,11 @@ contract Genft is IERC1155Receiver, ReentrancyGuard {
     Edition public currentEdition;
 
     EditionAbstract public currentEditionContract;
-    // mapping variable to check if the _recipient received a NFT in current block
-    mapping(address => mapping(uint256 => bool)) public oneUserMintPerBlock;
+
+    // mapping variable to check if the _recipient received a NFT in current
+    // block with the same "salt" for the hash.  The value stored in this
+    // mapping is the salt used.
+    mapping(address => mapping(uint256 => uint256)) public oneUserSaltPerBlock;
 
     constructor(
         address _geniAddress,
@@ -145,10 +148,10 @@ contract Genft is IERC1155Receiver, ReentrancyGuard {
         address _recipient,
         uint256 _salt
     ) external onlyGenius nonReentrant returns (uint256) {
-        if (oneUserMintPerBlock[_recipient][block.number]) {
+        if (oneUserSaltPerBlock[_recipient][block.number] == _salt) {
             return 0;
         }
-        oneUserMintPerBlock[_recipient][block.number] = true;
+        oneUserSaltPerBlock[_recipient][block.number] = _salt;
 
         // STEP 1: use the random function to get a random number
         // (copy it over from Auction.sol) -- start with _nextSalt++.

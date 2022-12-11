@@ -283,9 +283,10 @@ abstract contract EditionAbstract is
      *           ensure that the end users do not unpack the same GENFTs.
      *
      *        Finally, it should be noted that the GENFT controller prevents
-     *        EOAs from minting GENFTs or unpacking to mint multiple GENFTs
-     *        within the same block.  This is done to prevent the end user
-     *        from duplicating multiple copies of the same GENFTs.
+     *        EOAs from minting GENFTs with the same randomization salt or
+     *        unpacking to mint multiple GENFTs within the same block.  This is
+     *        done to prevent the end user from duplicating multiple copies of
+     *        the same GENFTs.
      *
      * @param account address used to generate a random number
      * @param salt  when multiple random numbers are necessary, this is used
