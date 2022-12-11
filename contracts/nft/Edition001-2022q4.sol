@@ -317,6 +317,83 @@ contract Edition001 is EditionAbstract {
     }
 
     /**
+     * @notice generates token id for unpacking BOOSTER token from rx and ry
+     * @dev private function
+     * @param rand1 random for rarity
+     * @param rand2 random for variety
+     * @param cardIndex booster card index
+     * @return token id must be a number > 0
+     */
+    function _genTokenIdForBoosterUnpack(uint256 rand1, uint256 rand2, uint256 cardIndex)
+        private
+        view
+        returns (
+            uint256,
+            uint8,
+            uint8
+        )
+    {
+        uint8 rarity;
+        if (cardIndex == 0) {
+            rarity = RARITY_COMMON;
+        } else if (cardIndex == 1) {
+            
+        } else if (cardIndex == 2) {
+            
+        } else if (cardIndex == 3) {
+            
+        }
+
+        // STEP 2: determine which variety of the rarity card will be selected.
+        uint8 variety = uint8(rand2 % VARIETIES[rarity]);
+
+        // STEP 3: calculate the TokenId. It can't be zero
+        uint256 tokenId = ((uint256(rarity) << 8) | variety) + 1;
+        return (tokenId, rarity, variety);
+    }
+
+    /**
+     * @notice generates token id for unpacking ULTIMATE token from rx and ry
+     * @dev private function
+     * @param rand1 random for rarity
+     * @param rand2 random for variety
+     * @param cardIndex ultimate card index
+     * @return token id must be a number > 0
+     */
+    function _genTokenIdForUltimateUnpack(uint256 rand1, uint256 rand2, uint256 cardIndex)
+        private
+        view
+        returns (
+            uint256,
+            uint8,
+            uint8
+        )
+    {
+        uint8 rarity;
+        if (cardIndex < 4) {
+            rarity = RARITY_COMMON;
+        } else if (cardIndex < 9) {
+            
+        } else if (cardIndex < 11) {
+            
+        } else if (cardIndex < 14) {
+            
+        } else if (cardIndex == 14) {
+            
+        } else if (cardIndex == 15) {
+            
+        }
+
+        // STEP 2: determine which variety of the rarity card will be selected.
+        uint8 variety = uint8(rand2 % VARIETIES[rarity]);
+
+        // STEP 3: calculate the TokenId. It can't be zero
+        uint256 tokenId = ((uint256(rarity) << 8) | variety) + 1;
+        return (tokenId, rarity, variety);
+    }
+
+
+    /**
      * @notice burn token
      * @dev burn tokn
      * @param from account
@@ -444,7 +521,8 @@ contract Edition001 is EditionAbstract {
             for (uint256 j = 0; j < ULTIMATE_YIELD; j++) {
                 uint256 rRand = _random(msg.sender, 400999 + (i * quantity * ULTIMATE_YIELD + j));
                 uint256 vRand = _random(msg.sender, 400999 + (i * quantity * ULTIMATE_YIELD + j + ULTIMATE_YIELD));
-                (uint256 tokenId, uint8 rarity, uint8 variety) = _genTokenId(rRand, vRand);
+                (uint256 tokenId, uint8 rarity, uint8 variety) = _genTokenIdForUltimateUnpack(rRand, vRand, j);
+                if (tokenId == 0) continue;
                 _mint(msg.sender, tokenId, 1, "0x00");
                 tokens[i * ULTIMATE_YIELD + j] = tokenId;
                 rarities[i * ULTIMATE_YIELD + j] = rarity;
@@ -513,7 +591,8 @@ contract Edition001 is EditionAbstract {
             for (uint256 j = 0; j < BOOSTER_YIELD; j++) {
                 uint256 rRand = _random(msg.sender, 5500999 + (i * quantity * BOOSTER_YIELD + j));
                 uint256 vRand = _random(msg.sender, 5500999 + (i * quantity * BOOSTER_YIELD + j + BOOSTER_YIELD));
-                (uint256 tokenId, uint8 rarity, uint8 variety) = _genTokenId(rRand, vRand);
+                (uint256 tokenId, uint8 rarity, uint8 variety) = _genTokenIdForBoosterUnpack(rRand, vRand, j);
+                if (tokenId == 0) continue;
                 _mint(msg.sender, tokenId, 1, "0x00");
                 tokens[i * BOOSTER_YIELD + j] = tokenId;
                 rarities[i * BOOSTER_YIELD + j] = rarity;
