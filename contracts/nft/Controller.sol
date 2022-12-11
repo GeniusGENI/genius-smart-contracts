@@ -140,18 +140,20 @@ contract Genft is IERC1155Receiver, ReentrancyGuard {
         if (msg.sender != _geniContract.oaGrantor()) {
             revert ErrorNotGrantor();
         }
+
         _editionCounter++;
         Edition memory _newEdition = Edition({
             editionAddress: _newEditionAddress,
             id: _editionCounter,
             startTime: block.timestamp
         });
+
         if (address(currentEditionContract) != address(0)) {
             currentEditionContract.setExpired(block.timestamp);
         }
+
         currentEdition = _newEdition;
         currentEditionContract = EditionAbstract(_newEditionAddress);
-
         editionIds[_newEditionAddress] = _editionCounter;
         editionList[_editionCounter] = _newEdition;
 
