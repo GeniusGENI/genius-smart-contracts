@@ -989,6 +989,7 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
             bool mintNft2 = mintNft;
             address owner2 = owner;
             uint256 minerId2 = minerId;
+
             uint256 txSettledRewards = stabilityPoolContract.settleGeniusDebt(
                 msg.sender, 
                 stabilityPoolContract.getMinerColAddress(owner2, minerId2),
@@ -996,6 +997,7 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
                 _currentGeniusDay() - miner2.startDay,
                 mintNft2
             );
+
             uint256 minerDebtCleared = stabilityPoolContract.clearGeniusDebt(
                 miner2, owner2, minerId2, msg.sender,
                 _currentGeniusDay(), false);
@@ -1015,7 +1017,7 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
             }
             shutdownData.rewardsToRedistribute = rewards > shutdownData.txPerformanceRewards ? rewards - shutdownData.txPerformanceRewards : 0;
 
-            if (miner2.lemClaimDay == 0)  {
+            if (miner2.lemClaimDay == 0) {
                 if (miner2.policy) {
                     advLockedSupply -= miner2.principal;
                 } else {
