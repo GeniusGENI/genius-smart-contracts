@@ -226,14 +226,6 @@ contract Edition001 is EditionAbstract {
     }
 
     /**
-     * @dev the number of edition version
-     * @return version
-     */
-    function editionVersion() public pure override returns (uint256) {
-        return 1;
-    }
-
-    /**
      * @notice mint ERC1155 token
      * @dev virtual function, should be overriden in the implementation contract
      * should be called only by Gnft contract
