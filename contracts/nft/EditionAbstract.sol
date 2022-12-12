@@ -137,7 +137,9 @@ abstract contract EditionAbstract is
      * @dev the number of edition version
      * @return version
      */
-    function editionVersion() public pure virtual returns (uint256);
+    function editionVersion() public view virtual returns (string memory) {
+        return _version;
+    }
 
     /**
      * @dev getter to base URI
