@@ -1015,20 +1015,28 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
             }
             shutdownData.rewardsToRedistribute = rewards > shutdownData.txPerformanceRewards ? rewards - shutdownData.txPerformanceRewards : 0;
 
+            if (miner2.lemClaimDay == 0)  {
+                if (miner2.policy) {
+                    advLockedSupply -= miner2.principal;
+                } else {
+                    basicLockedSupply -= miner2.principal;
+                }
+            }
         } else { // Debt Issue Rate == 0
             shutdownData.txPerformanceRewards = maxTxRewards > netPrincipal ? maxTxRewards - netPrincipal : 0;
             shutdownData.principalToRedistribute = netPrincipal > shutdownData.txPrincipalRewards ? netPrincipal - shutdownData.txPrincipalRewards : 0;
             shutdownData.rewardsToRedistribute = rewards > shutdownData.txPerformanceRewards ? rewards - shutdownData.txPerformanceRewards : 0;
-        }
 
-        if (miner.lemClaimDay == 0)  {
-            calendar.increaseBurnedSupply(miner.principal);
-            if (miner.policy) {
-                advLockedSupply -= miner.principal;
-            } else {
-                basicLockedSupply -= miner.principal;
+            if (miner.lemClaimDay == 0)  {
+                calendar.increaseBurnedSupply(miner.principal);
+                if (miner.policy) {
+                    advLockedSupply -= miner.principal;
+                } else {
+                    basicLockedSupply -= miner.principal;
+                }
             }
         }
+
     }
 
     function _mintTokenToOa(
