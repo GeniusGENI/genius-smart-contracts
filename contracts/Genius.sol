@@ -992,55 +992,45 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
                 uint256 currentGeniusDay,
                 bool benevolent
              */
-            address owner2 = owner;
-            MinerCache memory miner2 = miner;
-            uint256 minerId2 = minerId;
-            // TODO: JOHNATHAN
-            // After you remove the unnecessary parameter from Clear Genius Debt
-            // you can then remove it from this call.
-            uint256 minerSettlementAmount = stabilityPoolContract.clearGeniusDebt(
-                miner2, owner2, minerId2, msg.sender,
+            address colToken = stabilityPoolContract.getMinerColAddress(owner, minerId);
+
+            MinerCache memory miner2  = miner;
+            uint256 txSettledRewards = stabilityPoolContract.settleGeniusDebt(
+                msg.sender, colToken, shutdownData.txPrincipalRewards, 
+                _currentGeniusDay() - miner2.startDay, mintNft
+            );
+            uint256 minerDebtCleared = stabilityPoolContract.clearGeniusDebt(
+                miner, owner, minerId, msg.sender,
                 _currentGeniusDay(), false);
-            // TODO: we can gas-optimize more now and remove unnecessary
-            // variables.  Maybe stack-too-deep won't happen?
-            uint256 principalSettled = _min(shutdownData.txPrincipalRewards,
-                minerSettlementAmount);
 
-            shutdownData.txPerformanceRewards = maxTxRewards > principalSettled ? maxTxRewards - principalSettled : 0;
-            shutdownData.txPrincipalRewards = 0; //minerSettlementAmount > doubleCheck ? minerSettlementAmount - doubleCheck : 0;
-            shutdownData.principalToRedistribute = 0;
-            shutdownData.rewardsToRedistribute = rewards > shutdownData.txPerformanceRewards ? rewards - shutdownData.txPerformanceRewards : 0;
-            ShutdownDataCache memory shutdownData2 = shutdownData;
-            uint256 burnedForever = shutdownData2.rewardsToRedistribute * PHI_NPOW_3 / PHI_PRECISION;
-
-            if (miner2.lemClaimDay > 0) {
-                returned = true;
-                uint256 toAdvMiners = shutdownData2.rewardsToRedistribute * PHI_PRECISION / PHI;
-                uint256 toOa = shutdownData2.rewardsToRedistribute - toAdvMiners - (shutdownData2.rewardsToRedistribute * PHI_NPOW_3 / PHI_PRECISION);
-                calendar.incDailyPenalties(toAdvMiners);
-                calendar.decreaseBurnedSupply(toOa);
-                _mint(oaBeneficiary, toOa);
-
-                if (shutdownData2.txPerformanceRewards + shutdownData2.txPrincipalRewards > 0) {
-                    _mint(msg.sender, shutdownData2.txPerformanceRewards + shutdownData2.txPrincipalRewards);
-                }
-                emit ShutdownMiner(owner2, minerId2, msg.sender, shutdownData2.txPrincipalRewards,
-                    shutdownData2.txPerformanceRewards, toAdvMiners, toOa, burnedForever);
+            shutdownData.txPerformanceRewards = maxTxRewards > txSettledRewards ? maxTxRewards - txSettledRewards : 0;
+            shutdownData.txPrincipalRewards -= txSettledRewards;
+            // shutdownData.principalToRedistribute = netPrincipal - txSettledRewards - minerDebtCleared - 
+            // (shutdownData.txPrincipalRewards - txSettledRewards)
+            // = netPrincipal - minerDebtCleared - shutdownData.txPrincipalRewards
+            // it might be underflow
+            uint256 totalSub =  txSettledRewards + minerDebtCleared + shutdownData.txPrincipalRewards;
+            if ( netPrincipal > totalSub) {
+                shutdownData.principalToRedistribute = netPrincipal - totalSub;
+                calendar.increaseBurnedSupply(shutdownData.principalToRedistribute);
             } else {
-                advLockedSupply -= miner2.principal;
+                shutdownData.principalToRedistribute = 0;
             }
+            
+            shutdownData.rewardsToRedistribute = rewards > shutdownData.txPerformanceRewards ? rewards - shutdownData.txPerformanceRewards : 0;
+
         } else { // Debt Issue Rate == 0
             shutdownData.txPerformanceRewards = maxTxRewards > netPrincipal ? maxTxRewards - netPrincipal : 0;
             shutdownData.principalToRedistribute = netPrincipal > shutdownData.txPrincipalRewards ? netPrincipal - shutdownData.txPrincipalRewards : 0;
             shutdownData.rewardsToRedistribute = rewards > shutdownData.txPerformanceRewards ? rewards - shutdownData.txPerformanceRewards : 0;
+        }
 
-            if (miner.lemClaimDay == 0) {
-                calendar.increaseBurnedSupply(miner.principal);
-                if (miner.policy) {
-                    advLockedSupply -= miner.principal;
-                } else {
-                    basicLockedSupply -= miner.principal;
-                }
+        if (miner.lemClaimDay == 0)  {
+            calendar.increaseBurnedSupply(miner.principal);
+            if (miner.policy) {
+                advLockedSupply -= miner.principal;
+            } else {
+                basicLockedSupply -= miner.principal;
             }
         }
     }
@@ -1072,6 +1062,7 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
         // case, then the miner was likely a stale, "dust" miner with not much
         // principal and likely zero earnings.
         _mint(msg.sender, txPerformanceRewards + txPrincipalRewards);
+
         if (mintNft && _probability(msg.sender, PHI_NPOW_3, PHI_PRECISION, 0, 0)) {
             _gnftContract.mintNft(msg.sender, 1);
         }
