@@ -924,24 +924,16 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
             revert CannotShutdown();
         }
 
-        (
-            ShutdownDataCache memory shutdownData,
-            bool returned
-        ) = _shutdownMiner(miner, owner, minerId, forcedShutdownDay, mintNft);
+        ShutdownDataCache memory shutdownData =
+            _shutdownMiner(miner, owner, minerId, forcedShutdownDay, mintNft);
 
-        // If returned, then this is a Collateral Miner with its shares already
-        // released prior to calling shutdownMiner.  In that situation, the GNFT
-        // controller was not called if EOA set mintNft.  Do that here.
-        if (returned) {
-            if (mintNft && _probability(msg.sender, PHI_NPOW_3, PHI_PRECISION, 0, 0)) {
-                _gnftContract.mintNft(msg.sender, 1);
-            }
-            return;
+        if (mintNft && _probability(msg.sender, PHI_NPOW_3, PHI_PRECISION, 0, 0)) {
+            _gnftContract.mintNft(msg.sender, 1);
         }
 
         _mintTokenToOa(owner, minerId, shutdownData.principalToRedistribute,
             shutdownData.rewardsToRedistribute, shutdownData.txPrincipalRewards,
-            shutdownData.txPerformanceRewards, mintNft);
+            shutdownData.txPerformanceRewards);
     }
 
     function _shutdownMiner(
@@ -950,7 +942,7 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
         uint256 minerId,
         uint256 forcedShutdownDay,
         bool mintNft
-    ) private returns (ShutdownDataCache memory shutdownData, bool returned) {
+    ) private returns (ShutdownDataCache memory shutdownData) {
         // Set Miner "ended" to the current time
         minersContract.setMinerEnded(owner, minerId, block.timestamp);
         penaltyContract.decMinerPopulation(miner.principal);
@@ -992,15 +984,20 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
                 uint256 currentGeniusDay,
                 bool benevolent
              */
-            address colToken = stabilityPoolContract.getMinerColAddress(owner, minerId);
 
             MinerCache memory miner2  = miner;
+            bool mintNft2 = mintNft;
+            address owner2 = owner;
+            uint256 minerId2 = minerId;
             uint256 txSettledRewards = stabilityPoolContract.settleGeniusDebt(
-                msg.sender, colToken, shutdownData.txPrincipalRewards, 
-                _currentGeniusDay() - miner2.startDay, mintNft
+                msg.sender, 
+                stabilityPoolContract.getMinerColAddress(owner2, minerId2),
+                shutdownData.txPrincipalRewards,
+                _currentGeniusDay() - miner2.startDay,
+                mintNft2
             );
             uint256 minerDebtCleared = stabilityPoolContract.clearGeniusDebt(
-                miner, owner, minerId, msg.sender,
+                miner2, owner2, minerId2, msg.sender,
                 _currentGeniusDay(), false);
 
             shutdownData.txPerformanceRewards = maxTxRewards > txSettledRewards ? maxTxRewards - txSettledRewards : 0;
@@ -1010,13 +1007,12 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
             // = netPrincipal - minerDebtCleared - shutdownData.txPrincipalRewards
             // it might be underflow
             uint256 totalSub =  txSettledRewards + minerDebtCleared + shutdownData.txPrincipalRewards;
-            if ( netPrincipal > totalSub) {
+            if (netPrincipal > totalSub) {
                 shutdownData.principalToRedistribute = netPrincipal - totalSub;
                 calendar.increaseBurnedSupply(shutdownData.principalToRedistribute);
             } else {
                 shutdownData.principalToRedistribute = 0;
             }
-            
             shutdownData.rewardsToRedistribute = rewards > shutdownData.txPerformanceRewards ? rewards - shutdownData.txPerformanceRewards : 0;
 
         } else { // Debt Issue Rate == 0
@@ -1041,8 +1037,7 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
         uint256 principalToRedistribute,
         uint256 rewardsToRedistribute,
         uint256 txPrincipalRewards,
-        uint256 txPerformanceRewards,
-        bool mintNft
+        uint256 txPerformanceRewards
     ) private {
         uint256 totalPenalties = principalToRedistribute + rewardsToRedistribute;
         uint256 redistributedPenalties = totalPenalties * PHI_PRECISION / PHI;
@@ -1062,10 +1057,6 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
         // case, then the miner was likely a stale, "dust" miner with not much
         // principal and likely zero earnings.
         _mint(msg.sender, txPerformanceRewards + txPrincipalRewards);
-
-        if (mintNft && _probability(msg.sender, PHI_NPOW_3, PHI_PRECISION, 0, 0)) {
-            _gnftContract.mintNft(msg.sender, 1);
-        }
 
         emit ShutdownMiner(owner, minerId, msg.sender,
             txPrincipalRewards, txPerformanceRewards,
