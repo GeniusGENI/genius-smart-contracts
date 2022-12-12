@@ -198,7 +198,7 @@ contract Edition001 is EditionAbstract {
     function contractURI() external pure override returns (string memory) {
         // TODO: $PRODUCTION_CID must be replaced before launching this contract.
         // set $PRODUCTION_CID to the location of the NFT creative visual assets
-        return "ipfs://$PRODUCTION_CID/storefront.json";
+        return "ipfs://$GENFT_STORE_CID/storefront.json";
     }
 
     /**
