@@ -48,8 +48,8 @@ contract Genft is IERC1155Receiver, ReentrancyGuard {
     uint256 constant MAX_MINT_Y = 10**9;
     struct Edition {
         address editionAddress;
-        uint256 id;
-        uint256 startTime;
+        uint56 id;
+        uint40 startTime;
     }
 
     mapping(uint256 => Edition) public editionList;
@@ -144,8 +144,8 @@ contract Genft is IERC1155Receiver, ReentrancyGuard {
         _editionCounter++;
         Edition memory _newEdition = Edition({
             editionAddress: _newEditionAddress,
-            id: _editionCounter,
-            startTime: block.timestamp
+            id: uint56(_editionCounter),
+            startTime: uint40(block.timestamp)
         });
 
         if (address(currentEditionContract) != address(0)) {
