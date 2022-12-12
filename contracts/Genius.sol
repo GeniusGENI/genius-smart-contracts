@@ -1100,7 +1100,8 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
     }
 
     /**
-     * @dev only callable by calendar, mint summary rewards calculated by summarize functions in calendar
+     * @dev only callable by calendar, mint summary rewards calculated by
+     * summarize functions in calendar.
      */
     function mintSummaryReward(address _to, uint256 _amount) external {
         if (msg.sender != calendarAddress) {
@@ -1110,7 +1111,7 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
     }
 
     /**
-     * @dev only callable by penalty, advLockedSupply accounting
+     * @dev only callable by Penalty contract, advLockedSupply accounting.
      */
     function decAdvLockedSupply(uint256 _amount) external {
         if (msg.sender != penaltyAddress) revert ErrorUnauthorized();
@@ -1118,7 +1119,7 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
     }
 
     /**
-     * @dev only callable by penalty, basicLockedSupply accounting
+     * @dev only callable by Penalty contract, basicLockedSupply accounting.
      */
     function decBasicLockedSupply(uint256 _amount) external {
         if (msg.sender != penaltyAddress) revert ErrorUnauthorized();
@@ -1126,7 +1127,7 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
     }
 
     /**
-     * @dev only callable by penalty, advLockedSupply accounting
+     * @dev only callable by Miners contract, advLockedSupply accounting.
      */
     function incAdvLockedSupply(uint256 _amount) external {
         if (msg.sender != minersAddress) revert ErrorUnauthorized();
@@ -1134,16 +1135,28 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
     }
 
     /**
-     * @dev only callable by penalty, basicLockedSupply accounting
+     * @dev only callable by Miners contract, basicLockedSupply accounting.
      */
     function incBasicLockedSupply(uint256 _amount) external {
         if (msg.sender != minersAddress) revert ErrorUnauthorized();
         basicLockedSupply += _amount;
     }
 
-    function _redistribution(MinerCache memory miner, uint256 rewards,
-        uint256 principalPenalties, uint256 rewardPenalties) internal
-        returns (uint256 redistributedPenalties) {
+    /**
+     * @dev only called by the End Miner functionality; this redistributes
+     * fees incurrred for ending the miner.
+     * @param rewards the performance earnings of the miner.
+     * @param principalPenalties penalties applied to the principal.
+     * @param rewardPenalties penalties applied to the rewards.
+     * @return redistributedPenalties the amount of penalties that will be
+     * redistributed to Advanced Miners that are currently active.
+     */
+    function _redistribution(
+        MinerCache memory miner,
+        uint256 rewards,
+        uint256 principalPenalties,
+        uint256 rewardPenalties
+    ) internal returns (uint256 redistributedPenalties) {
         uint256 totalPenalties;
         if (miner.debtIssueRate > 0) {
             totalPenalties = _min(rewards, principalPenalties + rewardPenalties);
