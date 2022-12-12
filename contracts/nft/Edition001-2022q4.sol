@@ -244,6 +244,9 @@ contract Edition001 is EditionAbstract {
      */
     function mint(
         address to,
+        // TODO: Dai, quantity is always 1.  If we will never have the "mint"
+        // function mint more than 1 quantity, then can we just remove this
+        // parameter?
         uint256 quantity,
         uint256 rarityRand,
         uint256 varietyRand
@@ -334,14 +337,40 @@ contract Edition001 is EditionAbstract {
         )
     {
         uint8 rarity;
+
         if (cardIndex == 0) {
+            // Guaranteed to be Common.
             rarity = RARITY_COMMON;
         } else if (cardIndex == 1) {
-            
+            // normal possibilities for token minting.
+            return _genTokenId(rand1, rand2);
         } else if (cardIndex == 2) {
-            
+            // Guaranteed to be Uncommon
+            rarity = RARITY_UNCOMMON;
         } else if (cardIndex == 3) {
-            
+            // Scale down to 100,000 so the new percentages of minting an Amped
+            // or Rare/Mythic is minted.
+            rand1 %= 100000;
+
+            if (rand1 < 3444) {
+                // there is a 3.444% chance for an Amped Mythic
+                rarity = RARITY_MYTHIC_AMPED;
+            } else if (rand1 < 9017) {
+                // there is a 5.573% chance for a Mythic: 9.017 - 3.444 = 5.573
+                rarity = RARITY_MYTHIC;
+            } else if (rand1 < 14590) {
+                // 5.573% chance for an Amped Rare.
+                rarity = RARITY_RARE_AMPED;
+            } else if (rand1 < 38197) {
+                // 23.607% chance for a Rare.
+                rarity = RARITY_RARE;
+            } else if (rand1 < 61804) {
+                // 23.607% chance for an Amped Uncommon.
+                rarity = RARITY_UNCOMMON_AMPED;
+            } else {
+                // The remainder (~38.2% chance) is for an Amped Common.
+                rarity = RARITY_COMMON_AMPED;
+            }
         }
 
         // STEP 2: determine which variety of the rarity card will be selected.
@@ -371,17 +400,56 @@ contract Edition001 is EditionAbstract {
     {
         uint8 rarity;
         if (cardIndex < 4) {
+            // Guaranteed to be Common.
             rarity = RARITY_COMMON;
         } else if (cardIndex < 9) {
-            
+            // normal possibilities for token minting.
+            return _genTokenId(rand1, rand2);
         } else if (cardIndex < 11) {
-            
+            // Guaranteed to be Uncommon.
+            rarity = RARITY_UNCOMMON;
         } else if (cardIndex < 14) {
-            
+            // Guaranteed to be Uncommon or an Amped (Un)Common.
+            // Scale down to 100,000 so percentages can be specified.
+            rand1 %= 100000;
+
+            if (rand1 < 10557) {
+                // 10.557% chance for Amped Uncommon.
+                rarity = RARITY_UNCOMMON;
+            } else if (rand1 < 27639) {
+                // 17.082% chance for Amped Common.
+                rarity = RARITY_COMMON_AMPED;
+            } else {
+                // The remainder (~72.4% chance) is for an Uncommon.
+                rarity = RARITY_UNCOMMON;
+            }
         } else if (cardIndex == 14) {
-            
-        } else if (cardIndex == 15) {
-            
+            // Card 14 is guaranteed to be Amped; Common or Uncommon only.
+            rand1 %= 100000;
+
+            if (rand1 < 61803) {
+                // 61.803% chance for an Amped Common.
+                rarity = RARITY_COMMON_AMPED;
+            } else {
+                rarity = RARITY_UNCOMMON_AMPED;
+            }
+        } else {
+            // The last card is guaranteed to be at least a Rare, and it could be Amped.
+            rand1 %= 100000;
+
+            if (rand1 < 9017) {
+                // 9.017% Amped Mythic
+                rarity = RARITY_MYTHIC_AMPED;
+            } else if (rand1 < 23607) {
+                // 14.59% Mythic
+                rarity = RARITY_MYTHIC;
+            } else if (rand1 < 38197) {
+                // 14.59% Amped Rare
+                rarity = RARITY_RARE_AMPED;
+            } else {
+                // The remainder (~61.8%) will be Rare.
+                rarity = RARITY_RARE;
+            }
         }
 
         // STEP 2: determine which variety of the rarity card will be selected.
@@ -522,6 +590,9 @@ contract Edition001 is EditionAbstract {
                 uint256 rRand = _random(msg.sender, 400999 + (i * quantity * ULTIMATE_YIELD + j));
                 uint256 vRand = _random(msg.sender, 400999 + (i * quantity * ULTIMATE_YIELD + j + ULTIMATE_YIELD));
                 (uint256 tokenId, uint8 rarity, uint8 variety) = _genTokenIdForUltimateUnpack(rRand, vRand, j);
+
+                // TODO: is it even possible for tokenId to be 0?  If not,
+                // remove this line.
                 if (tokenId == 0) continue;
                 _mint(msg.sender, tokenId, 1, "0x00");
                 tokens[i * ULTIMATE_YIELD + j] = tokenId;
@@ -592,6 +663,9 @@ contract Edition001 is EditionAbstract {
                 uint256 rRand = _random(msg.sender, 5500999 + (i * quantity * BOOSTER_YIELD + j));
                 uint256 vRand = _random(msg.sender, 5500999 + (i * quantity * BOOSTER_YIELD + j + BOOSTER_YIELD));
                 (uint256 tokenId, uint8 rarity, uint8 variety) = _genTokenIdForBoosterUnpack(rRand, vRand, j);
+
+                // TODO: is it even possible for tokenId to be 0?  If not,
+                // remove this line.
                 if (tokenId == 0) continue;
                 _mint(msg.sender, tokenId, 1, "0x00");
                 tokens[i * BOOSTER_YIELD + j] = tokenId;
