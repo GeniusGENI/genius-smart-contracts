@@ -9,6 +9,7 @@ async function main() {
     stabilityPrivKeyMainnet,
     minersPrivKeyMainnet,
     penaltyPrivKeyMainnet,
+    hexodusPrivKeyMainnet
   ] = await hre.ethers.getSigners();
 
   let Genius = await hre.ethers.getContractFactory("Genius", {
@@ -54,6 +55,13 @@ async function main() {
   await Miners.deployed();
   console.log("Miners deployed to: ", Miners.address);
 
+  let Hexodus = await hre.ethers.getContractFactory("Hexodus", {
+    signer: hexodusPrivKeyMainnet,
+  });
+  Hexodus = await Hexodus.deploy(Genius.address, Miners.address, Calendar.address);
+  await Hexodus.deployed();
+  console.log("Hexodus deployed to: ", Hexodus.address);
+
   console.log('setting aux');
   let tx = await Genius.setStabilityPoolAddress(StabilityPool.address);
   await tx.wait();
@@ -70,6 +78,9 @@ async function main() {
   tx = await Genius.setMinersContract(Miners.address);
   await tx.wait();
   console.log('setMinersContract');
+  tx = await Genius.setHexodusContract(Hexodus.address);
+  await tx.wait();
+  console.log('setHexodusContract');
   tx = await AuctionHouse.setStabilityContract(StabilityPool.address);
   await tx.wait();
   console.log('setStabilityContract');
@@ -80,6 +91,7 @@ async function main() {
   console.log("Stability Pool deployed to: ", StabilityPool.address);
   console.log("Penalty Counter deployed to: ", Penalty.address);
   console.log("Miners deployed to: ", Miners.address);
+  console.log("Hexodus deployed to: ", Hexodus.address);
 }
 
 // We recommend this pattern to be able to use async/await everywhere
