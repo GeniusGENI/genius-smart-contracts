@@ -70,7 +70,7 @@ interface IStabilityPool {
     ) external returns (uint256);
 
     function settleGeniusDebt(address beneficiary, address token,
-        uint256 amount, uint256 settlementFeeDays, bool mintNft) external;
+        uint256 amount, uint256 settlementFeeDays, bool mintNft) external returns (uint256);
 
     function setOaGrantor(address grantor) external;
 
@@ -215,7 +215,7 @@ contract Utilities {
     uint8 internal constant GENIUS_DECIMALS = 9;
 
     // TODO: remove this timestamp, and replace with the next code...
-    uint256 public LAUNCH_TIMESTAMP = 1669499044;
+    uint256 public LAUNCH_TIMESTAMP = 1670801418;
     // Thu Dec 01 2022 21:44:04 GMT+0000
     // Thu Dec 01 2022 14:44:04 GMT-0700 (Mountain Standard Time)
     // Thu Dec 01 2022 4:44 PM EST (+4 seconds) GMT-0500 (Eastern Standard)
@@ -298,7 +298,7 @@ contract Utilities {
     );
 
     event LemRewardsClaimEvent(
-        address executorRewardAddress,
+        address indexed executorRewardAddress,
         address owner,
         uint256 minerIndex,
         uint256 executorReward
