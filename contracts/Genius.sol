@@ -709,10 +709,10 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
             uint256 penaltyToMiners
         )
         = _endMinerDeep(msg.sender, minerIndex, rewards, benevolence, mintNft);
-
+        MinerCache memory miner2 = miner;
         emit EndMiner(msg.sender, minerIndex, benevolence,
             netPrincipalPayout, rewards,
-            netRewardsPayout, penaltyToMiners);
+            netRewardsPayout, penaltyToMiners, miner2);
     }
 
     /**
@@ -933,7 +933,7 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
 
         _mintTokenToOa(owner, minerId, shutdownData.principalToRedistribute,
             shutdownData.rewardsToRedistribute, shutdownData.txPrincipalRewards,
-            shutdownData.txPerformanceRewards);
+            shutdownData.txPerformanceRewards, miner);
     }
 
     function _shutdownMiner(
@@ -1047,7 +1047,8 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
         uint256 principalToRedistribute,
         uint256 rewardsToRedistribute,
         uint256 txPrincipalRewards,
-        uint256 txPerformanceRewards
+        uint256 txPerformanceRewards,
+        MinerCache memory miner
     ) private {
         uint256 totalPenalties = principalToRedistribute + rewardsToRedistribute;
         uint256 redistributedPenalties = totalPenalties * PHI_PRECISION / PHI;
@@ -1070,7 +1071,8 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
 
         emit ShutdownMiner(owner, minerId, msg.sender,
             txPrincipalRewards, txPerformanceRewards,
-            redistributedPenalties, toOa, (totalPenalties * PHI_NPOW_3 / PHI_PRECISION)
+            redistributedPenalties, toOa, (totalPenalties * PHI_NPOW_3 / PHI_PRECISION),
+            miner
         );
     }
 
