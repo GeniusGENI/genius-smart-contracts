@@ -274,30 +274,32 @@ contract GeniusAuctionHouse is ReentrancyGuard{
         if (miner.exodus) revert ErrorAlreadyExodused();
         if (miner.nonTransferable) revert ErrorCannotTransfer();
 
-        // miner must be active (current day < start+promised)
-        uint256 currentDay = _calendarContract.getCurrentGeniusDay();
-        if (miner.startDay + miner.promiseDays <= currentDay) {
-            revert ErrorMinerNotActive();
-        }
+        unchecked {
+            // miner must be active (current day < start+promised)
+            uint256 currentDay = _calendarContract.getCurrentGeniusDay();
+            if (miner.startDay + miner.promiseDays <= currentDay) {
+                revert ErrorMinerNotActive();
+            }
 
-        uint256 firstBid = miner.principal * PHI_NPOW_5 / PHI_PRECISION;
-        
-        // NOTE: auction Id can't be zero in this version.
-        _auctionPoolSize.increment();
-        uint256 auctionId = _auctionPoolSize.current();
-        _auctionPool[auctionId] = 
-            AuctionStore({
-                active: true,
-                owner: msg.sender,
-                firstBid: uint64(firstBid),
-                highestBid: 0,
-                highestBidder: address(0),
-                end: 0,
-                minerIndex: uint16(minerIndex),
-                totalBids: 0
-            });
-        _auctionFromUserMiner[msg.sender][minerIndex] = auctionId;
-        _auctionUserStore[msg.sender].push(auctionId);
+            uint256 firstBid = miner.principal * PHI_NPOW_5 / PHI_PRECISION;
+            
+            // NOTE: auction Id can't be zero in this version.
+            _auctionPoolSize.increment();
+            uint256 auctionId = _auctionPoolSize.current();
+            _auctionPool[auctionId] = 
+                AuctionStore({
+                    active: true,
+                    owner: msg.sender,
+                    firstBid: uint64(firstBid),
+                    highestBid: 0,
+                    highestBidder: address(0),
+                    end: 0,
+                    minerIndex: uint16(minerIndex),
+                    totalBids: 0
+                });
+            _auctionFromUserMiner[msg.sender][minerIndex] = auctionId;
+            _auctionUserStore[msg.sender].push(auctionId);
+        }
 
         // set miner auction bool to true
         _minersContract.setMinerStoreAuctioned(msg.sender, minerIndex, true);
@@ -352,44 +354,46 @@ contract GeniusAuctionHouse is ReentrancyGuard{
             revert ErrorBidInvalid();
         }
 
-        /** @notice non first bid */
-        if (auction.end != 0) {
-            // people are permitted to get in a bid within a second of auction
-            // the end time...thus extending the auction.
-            if (auction.end < block.timestamp) revert ErrorAuctionEnded();
+        unchecked {
+            /** @notice non first bid */
+            if (auction.end != 0) {
+                // people are permitted to get in a bid within a second of auction
+                // the end time...thus extending the auction.
+                if (auction.end < block.timestamp) revert ErrorAuctionEnded();
 
-            _handleAuctionOutBid(
-                auction.highestBidder,
-                auction.highestBid
-            );
+                _handleAuctionOutBid(
+                    auction.highestBidder,
+                    auction.highestBid
+                );
 
-            _geniusContract.burn(msg.sender, bid);
-            _calendarContract.increaseBurnedSupply(bid);
+                _geniusContract.burn(msg.sender, bid);
+                _calendarContract.increaseBurnedSupply(bid);
 
-            // if (auction.end - block.timestamp) (time left) is less than 5 min
-            if (auction.end - block.timestamp < 5 minutes) {
-                auction.end = block.timestamp + 5 minutes;
+                // if (auction.end - block.timestamp) (time left) is less than 5 min
+                if (auction.end - block.timestamp < 5 minutes) {
+                    auction.end = block.timestamp + 5 minutes;
+                }
+            /** @notice first bid */
+            } else {
+                if (auction.owner == msg.sender) revert ErrorOwnerCannotBidFirst();
+                auction.highestBid = auction.firstBid;
+                auction.highestBidder = msg.sender;
+                auction.totalBids++;
+
+                auction.end = block.timestamp + 1 days;
+                _geniusContract.burn(msg.sender, auction.firstBid);
+                _calendarContract.increaseBurnedSupply(auction.firstBid);
+                _saveAuction(_auctionPool[auctionIndex + 1], auction);
+                emit Bid(1, msg.sender, auction.firstBid, auction.minerIndex, auction.owner);
+                return;
             }
-        /** @notice first bid */
-        } else {
-            if (auction.owner == msg.sender) revert ErrorOwnerCannotBidFirst();
-            auction.highestBid = auction.firstBid;
+
+            auction.highestBid = bid;
             auction.highestBidder = msg.sender;
             auction.totalBids++;
-
-            auction.end = block.timestamp + 1 days;
-            _geniusContract.burn(msg.sender, auction.firstBid);
-            _calendarContract.increaseBurnedSupply(auction.firstBid);
             _saveAuction(_auctionPool[auctionIndex + 1], auction);
-            emit Bid(1, msg.sender, auction.firstBid, auction.minerIndex, auction.owner);
-            return;
+            emit Bid(auction.totalBids, msg.sender, bid, auction.minerIndex, auction.owner);
         }
-
-        auction.highestBid = bid;
-        auction.highestBidder = msg.sender;
-        auction.totalBids++;
-        _saveAuction(_auctionPool[auctionIndex + 1], auction);
-        emit Bid(auction.totalBids, msg.sender, bid, auction.minerIndex, auction.owner);
     }
 
     /**
@@ -414,41 +418,43 @@ contract GeniusAuctionHouse is ReentrancyGuard{
             revert ErrorAuctionInprogress();
         }
 
-        uint256 rtd = auction.highestBid - auction.firstBid;
-        uint256 sellerLiquidity = rtd * PHI_NPOW_2 / PHI_PRECISION;
-        uint256 excess = rtd - sellerLiquidity;
-        uint256 toAdvancedMiners = excess * PHI_NPOW_3 / PHI_PRECISION;
-        uint256 toOa = excess - (excess * PHI_NPOW_1 / PHI_PRECISION) - toAdvancedMiners;
+        unchecked {
+            uint256 rtd = auction.highestBid - auction.firstBid;
+            uint256 sellerLiquidity = rtd * PHI_NPOW_2 / PHI_PRECISION;
+            uint256 excess = rtd - sellerLiquidity;
+            uint256 toAdvancedMiners = excess * PHI_NPOW_3 / PHI_PRECISION;
+            uint256 toOa = excess - (excess * PHI_NPOW_1 / PHI_PRECISION) - toAdvancedMiners;
 
-        _handleMinerOwnershipTransfer(
-            auction.owner,
-            auction.minerIndex,
-            auction.highestBidder,
-            sellerLiquidity,
-            toOa,
-            toAdvancedMiners
-        );
+            _handleMinerOwnershipTransfer(
+                auction.owner,
+                auction.minerIndex,
+                auction.highestBidder,
+                sellerLiquidity,
+                toOa,
+                toAdvancedMiners
+            );
 
-        if (mintNft &&
-            _probability(msg.sender, PHI / 100, PHI_PRECISION, auction.highestBid, 0))
-        {
-            _gnftContract.mintNft(msg.sender, 1);
-        }
-        delete _auctionPool[auctionIndex + 1];
-        delete _auctionFromUserMiner[auction.owner][auction.minerIndex];
-
-        uint256[] memory auctionIds = _auctionUserStore[auction.owner];
-
-        for (uint i; i < auctionIds.length; i++) {
-            if (auctionIds[i] == auctionIndex + 1) {
-                _auctionUserStore[auction.owner][i] = _auctionUserStore[auction.owner][auctionIds.length - 1];
-                _auctionUserStore[auction.owner].pop();
-                break;
+            if (mintNft &&
+                _probability(msg.sender, PHI / 100, PHI_PRECISION, auction.highestBid, 0))
+            {
+                _gnftContract.mintNft(msg.sender, 1);
             }
+            delete _auctionPool[auctionIndex + 1];
+            delete _auctionFromUserMiner[auction.owner][auction.minerIndex];
+
+            uint256[] memory auctionIds = _auctionUserStore[auction.owner];
+
+            for (uint i; i < auctionIds.length; i++) {
+                if (auctionIds[i] == auctionIndex + 1) {
+                    _auctionUserStore[auction.owner][i] = _auctionUserStore[auction.owner][auctionIds.length - 1];
+                    _auctionUserStore[auction.owner].pop();
+                    break;
+                }
+            }
+            emit OwnershipTransfer(auction.owner, auction.minerIndex, auction.highestBidder,
+                auction.highestBid, sellerLiquidity, toAdvancedMiners);
         }
 
-        emit OwnershipTransfer(auction.owner, auction.minerIndex, auction.highestBidder,
-            auction.highestBid, sellerLiquidity, toAdvancedMiners);
     }
     
     /**
@@ -513,12 +519,13 @@ contract GeniusAuctionHouse is ReentrancyGuard{
         delete _auctionFromUserMiner[owner][minerIndex];
 
         uint256[] memory auctionIds = _auctionUserStore[owner];
-        for(uint i; i < auctionIds.length; i++) {
+        for(uint i; i < auctionIds.length;) {
             if (auctionIds[i] == auctionId) {
                 _auctionUserStore[owner][i] = _auctionUserStore[owner][auctionIds.length - 1];
                 _auctionUserStore[owner].pop();
                 break;
             }
+            unchecked { i++; }
         }
 
         emit AuctionCancelled(msg.sender, minerIndex);
@@ -590,9 +597,11 @@ contract GeniusAuctionHouse is ReentrancyGuard{
      * @param amount amount of original bid
      */
     function _handleAuctionOutBid(address owner, uint256 amount) internal {
-        uint256 realAmount = amount * 9999 / 10000;
-        _geniusContract.mint(owner, realAmount);
-        _calendarContract.decreaseBurnedSupply(realAmount);
+        unchecked {
+            uint256 realAmount = amount * 9999 / 10000;
+            _geniusContract.mint(owner, realAmount);
+            _calendarContract.decreaseBurnedSupply(realAmount);
+        }
     }
 
     /**
@@ -622,28 +631,30 @@ contract GeniusAuctionHouse is ReentrancyGuard{
         miner.nonTransferable = false;
         _minersContract.addMiner(newOwner, miner);
 
-        // Handle the transfer of the collateral record (if one exists)
-        if (miner.debtIssueRate > 0) {
-            _stabilityContract.newMinerCollateralToken(
-                newOwner,
-                _stabilityContract.getMinerColAddress(prevOwner, minerIndex),
-                _minersContract.minerStoreLength(newOwner) - 1
-            );
-        }
+        unchecked {
+            // Handle the transfer of the collateral record (if one exists)
+            if (miner.debtIssueRate > 0) {
+                _stabilityContract.newMinerCollateralToken(
+                    newOwner,
+                    _stabilityContract.getMinerColAddress(prevOwner, minerIndex),
+                    _minersContract.minerStoreLength(newOwner) - 1
+                );
+            }
 
-        if (oaAmount > 0) {
-            _geniusContract.mint(_geniusContract.oaBeneficiary(), oaAmount);
-        }
+            if (oaAmount > 0) {
+                _geniusContract.mint(_geniusContract.oaBeneficiary(), oaAmount);
+            }
 
-        if (sellerAmount > 0) {
-            _geniusContract.mint(prevOwner, sellerAmount);
-        }
+            if (sellerAmount > 0) {
+                _geniusContract.mint(prevOwner, sellerAmount);
+            }
 
-        if (toAdvancedMiners > 0) {
-            _calendarContract.incDailyPenalties(toAdvancedMiners);
-        }
+            if (toAdvancedMiners > 0) {
+                _calendarContract.incDailyPenalties(toAdvancedMiners);
+            }
 
-        _calendarContract.decreaseBurnedSupply(sellerAmount + oaAmount);
+            _calendarContract.decreaseBurnedSupply(sellerAmount + oaAmount);
+        }
     }
 
     /**
@@ -655,15 +666,17 @@ contract GeniusAuctionHouse is ReentrancyGuard{
      *                the same without this _salt.
      */
     function _random(address account, uint256 salt) internal view returns (uint256) {
-        return uint256(
-            keccak256(
-                abi.encodePacked(
-                    salt + block.timestamp,
-                    blockhash(block.number),
-                    account
+        unchecked {
+            return uint256(
+                keccak256(
+                    abi.encodePacked(
+                        salt + block.timestamp,
+                        blockhash(block.number),
+                        account
+                    )
                 )
-            )
-        );
+            );
+        }
     }
 
     /**
@@ -681,29 +694,31 @@ contract GeniusAuctionHouse is ReentrancyGuard{
     function _probability(address account, uint256 chances, uint256 totals, uint256 weight, uint256 nonce)
         internal view returns (bool)
     {
-        // STEP 1: increase the weight of the chances if necessary.
-        if (weight > 0) {
-            chances = chances * _penaltyContract.minerWeight(weight)
-                / PENALTY_COUNTER_PRECISION;
+        unchecked {
+            // STEP 1: increase the weight of the chances if necessary.
+            if (weight > 0) {
+                chances = chances * _penaltyContract.minerWeight(weight)
+                    / PENALTY_COUNTER_PRECISION;
+            }
+
+            if (chances >= totals) {
+                return true;
+            }
+
+            // NOTE: beyond this point, chances < totals, and therefore, it is not
+            // possible for chances to be equal to or greater than totals, resulting
+            // in an overflow.
+
+            // STEP 2: Find a random number between 0 and the totals.
+            uint256 random = _random(account, nonce) % totals;
+
+            // STEP 3: Is the random number within the probability range of chance?
+            // The minimum that (totals - chances) will be is 1, so therefore, if
+            // the random number is 0, then the return value will be false.  In the
+            // situation where this is a "1 in X" chance, "random" must be 0 in
+            // order for the logical expression (below) to be true.
+            return random >= totals - chances;
         }
-
-        if (chances >= totals) {
-            return true;
-        }
-
-        // NOTE: beyond this point, chances < totals, and therefore, it is not
-        // possible for chances to be equal to or greater than totals, resulting
-        // in an overflow.
-
-        // STEP 2: Find a random number between 0 and the totals.
-        uint256 random = _random(account, nonce) % totals;
-
-        // STEP 3: Is the random number within the probability range of chance?
-        // The minimum that (totals - chances) will be is 1, so therefore, if
-        // the random number is 0, then the return value will be false.  In the
-        // situation where this is a "1 in X" chance, "random" must be 0 in
-        // order for the logical expression (below) to be true.
-        return random >= totals - chances;
     }
 
     function _loadAuction(AuctionStore storage auctionStore, AuctionCache memory auction)
