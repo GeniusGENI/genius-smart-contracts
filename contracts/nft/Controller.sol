@@ -175,6 +175,7 @@ contract Genft is IERC1155Receiver, ReentrancyGuard {
         }
         oneUserSaltPerBlock[_recipient][block.number] = _salt;
 
+        unchecked {
         // STEP 1: use the random function to get a random number
         // (copy it over from Auction.sol) -- start with _nextSalt++.
         uint256 rx = _random(_recipient, _salt++);
@@ -193,6 +194,7 @@ contract Genft is IERC1155Receiver, ReentrancyGuard {
             _recipient, 1, rx, ry);
 
         return tokenId;
+        } // end unchecked
     }
 
     /**
@@ -204,6 +206,7 @@ contract Genft is IERC1155Receiver, ReentrancyGuard {
      *                the same without this _salt.
      */
     function _random(address account, uint256 salt) internal view returns (uint256) {
+        unchecked {
         return uint256(
             keccak256(
                 abi.encodePacked(
@@ -213,6 +216,7 @@ contract Genft is IERC1155Receiver, ReentrancyGuard {
                 )
             )
         );
+        } // end unchecked
     }
 
     /**
@@ -230,6 +234,7 @@ contract Genft is IERC1155Receiver, ReentrancyGuard {
     function _probability(address account, uint256 chances, uint256 totals, uint256 weight, uint256 nonce)
         internal view returns (bool)
     {
+        unchecked {
         // STEP 1: increase the weight of the chances if necessary.
         if (weight > 0) {
             chances = chances * _penaltyContract.minerWeight(weight)
@@ -253,6 +258,7 @@ contract Genft is IERC1155Receiver, ReentrancyGuard {
         // situation where this is a "1 in X" chance, "random" must be 0 in
         // order for the logical expression (below) to be true.
         return random >= totals - chances;
+        } // end unchecked
     }
 
     /**
