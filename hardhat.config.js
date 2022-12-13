@@ -29,6 +29,7 @@ const {
   minersPrivKeyMainnet,
   penaltyPrivKeyMainnet,
   hexodusPrivKeyMainnet,
+  genftPrivKeyMainnet
 } = process.env;
 
 // You need to export an object to set up your config
@@ -111,7 +112,8 @@ module.exports = {
        stabilityPrivKeyMainnet,
        minersPrivKeyMainnet,
        penaltyPrivKeyMainnet,
-       hexodusPrivKeyMainnet
+       hexodusPrivKeyMainnet,
+       genftPrivKeyMainnet
      ],
    },
    bsc: {
@@ -123,7 +125,8 @@ module.exports = {
        stabilityPrivKeyMainnet,
        minersPrivKeyMainnet,
        penaltyPrivKeyMainnet,
-       hexodusPrivKeyMainnet
+       hexodusPrivKeyMainnet,
+       genftPrivKeyMainnet
      ],
    },
    polygon: {
@@ -135,7 +138,8 @@ module.exports = {
        stabilityPrivKeyMainnet,
        minersPrivKeyMainnet,
        penaltyPrivKeyMainnet,
-       hexodusPrivKeyMainnet
+       hexodusPrivKeyMainnet,
+       genftPrivKeyMainnet
      ],
    },
    avax: {
@@ -147,7 +151,8 @@ module.exports = {
        stabilityPrivKeyMainnet,
        minersPrivKeyMainnet,
        penaltyPrivKeyMainnet,
-       hexodusPrivKeyMainnet
+       hexodusPrivKeyMainnet,
+       genftPrivKeyMainnet
      ],
    }
   },
