@@ -50,6 +50,7 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
         if (msg.sender != oaGrantor) revert ErrorUnauthorized();
         oaBeneficiary = _oaBeneficiary;
         stabilityPoolContract.setOaBeneficiary(_oaBeneficiary);
+        emit ChangeOaBeneficiary(_oaBeneficiary, block.timestamp);
     }
 
     /**
@@ -60,6 +61,7 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
         if (msg.sender != oaGrantor) revert ErrorUnauthorized();
         oaGrantor = _newOaGrantor;
         stabilityPoolContract.setOaGrantor(_newOaGrantor);
+        emit ChangeOaGrantor(_newOaGrantor, block.timestamp);
     }
 
     /**
