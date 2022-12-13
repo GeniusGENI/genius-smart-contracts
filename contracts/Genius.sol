@@ -15,6 +15,7 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
     error ErrorUnauthorized();
     error ErrorCannotReleaseShares();
     error ErrorCannotReleaseAuctionedShares();
+    error ErrorNotLaunchedYet();
 
     struct ShutdownDataCache {
         uint256 principalToRedistribute;
@@ -187,6 +188,7 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
     }
 
     function _currentGeniusDay() internal view returns (uint256) {
+        if (block.timestamp < LAUNCH_TIMESTAMP) revert ErrorNotLaunchedYet();
         unchecked {
             return (block.timestamp - LAUNCH_TIMESTAMP) / 1 days;
         }
