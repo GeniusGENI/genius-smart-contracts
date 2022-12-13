@@ -391,6 +391,7 @@ contract StabilityPool is ReentrancyGuard {
 
         CollateralCache memory col;
         _loadCollateral(collateral[collateralToken], col);
+        unchecked {
         uint256 daysSinceLastIssue = (block.timestamp - col.lastIssuance) * PHI / (1 days * PHI_PRECISION);
 
         if (daysSinceLastIssue == 0) {
@@ -405,6 +406,7 @@ contract StabilityPool is ReentrancyGuard {
         } else {
             return 1;
         }
+        } // end unchecked
     }
 
      /** @notice PUBLIC FACING
@@ -426,7 +428,7 @@ contract StabilityPool is ReentrancyGuard {
 
         CollateralCache memory col;
         _loadCollateral(collateral[collateralToken], col);
-
+        unchecked {
         if (col.issuedGenitos > col.settledGenitos) {
             return collateralToken == address(0)
             ?
@@ -436,6 +438,7 @@ contract StabilityPool is ReentrancyGuard {
             IERC20(collateralToken).balanceOf(address(this)) *
             GENIUS_PRECISION / (col.issuedGenitos - col.settledGenitos);
         }
+        } // end unchecked
         return 0;
     }
 
@@ -548,6 +551,7 @@ contract StabilityPool is ReentrancyGuard {
         // Step 1: calculate the Genitos to issue as new debt
         uint256 rate = _issueRate(collateralToken);
 
+        unchecked {
         // Step 2: calculate Genius Debt Amount
         uint256 geniusDebtAmount = collateralAmount * GENIUS_PRECISION / rate;
 
@@ -612,6 +616,7 @@ contract StabilityPool is ReentrancyGuard {
 
         emit DebtIssued(lCollateralToken, lCollateralAmount,
             msg.sender, rate, col.latestIssueBidRate, _settlementRate(lCollateralToken));
+        } // end unchecked
     }
 
     /**
@@ -627,7 +632,7 @@ contract StabilityPool is ReentrancyGuard {
         _loadNativeTokenRefund(nativeTokenRefund[msg.sender], refund);
         // nullify this account's refund tracking
         delete nativeTokenRefund[msg.sender];
-        totalNativeTokenRefunds -= refund.amount;
+        unchecked { totalNativeTokenRefunds -= refund.amount; }
 
         (bool success, ) = payable(msg.sender).call{value: refund.amount}("");
         if (!success) {
@@ -735,6 +740,7 @@ contract StabilityPool is ReentrancyGuard {
         _loadCollateral(collateral[colToken], col);
         // for an initialized collateral, lastIssuance will always be greater than zero.
         if (col.lastIssuance == 0) revert ErrorLastIssuanceInvalid();
+        unchecked {
         uint256 unsettledDebt = col.issuedGenitos - col.settledGenitos;
 
         // NOTE: since this is an internal function that can be used from
@@ -818,6 +824,7 @@ contract StabilityPool is ReentrancyGuard {
         emit DebtSettled(colToken2, colTransferAmount, beneficiary,
             minerSettlementAmount, _settlementRate(colToken2));
         return minerSettlementAmount;
+        } // end unchecked
     }
 
     /** @notice PUBLIC FACING
@@ -846,10 +853,12 @@ contract StabilityPool is ReentrancyGuard {
         if (col.settledGenitos == col.clearedGenitos) {
             return minerPrincipal;
         }
+        unchecked {
         uint256 debtAlreadyPaid = minerPrincipal * (col.settledGenitos - col.clearedGenitos)
             / (col.issuedGenitos - col.clearedGenitos);
 
         minerSettlementAmount = minerPrincipal - debtAlreadyPaid;
+        } // end unchecked
     }
 
     /**
@@ -878,6 +887,7 @@ contract StabilityPool is ReentrancyGuard {
         minerSettlementAmount = _genitosRequiredToClear(colToken, miner.principal);
         uint256 settleRate = miner.debtIssueRate < _settlementRate(colToken) ? miner.debtIssueRate : _settlementRate(colToken);
 
+        unchecked {
         // NOTE if settlementRate is 0, following variables such as colUnlocked and remainsInPool will be 0
         // So here is a chance to save gas fee by checking the settlementRate.
         // If the probability for settlement fee to be zero is very rare, we don't need to take care of the gas fee
@@ -966,6 +976,7 @@ contract StabilityPool is ReentrancyGuard {
         else {
             _saveCollateral(collateral[colToken], col);
         }
+        } // end unchecked
     }
 
     function getMinerColAddress(address owner, uint256 minerIndex) external view returns (address) {
@@ -978,14 +989,16 @@ contract StabilityPool is ReentrancyGuard {
         if (existingCollaterals[token]) {
             CollateralCache memory c;
             _loadCollateral(collateral[token], c);
-            return c.issuedGenitos - c.settledGenitos;
+            unchecked { return c.issuedGenitos - c.settledGenitos; } // end unchecked
         } else {
             return 0;
         }
     }
 
     function _maxSystemDebt(uint256 _reserveSupply) internal view returns(uint256) {
+        unchecked {
         return (_reserveSupply - totalIssuedGenitos + totalClearedGenitos) * PHI_NPOW_3 / PHI_PRECISION;
+        } // end unchecked
     }
 
     function maxSystemDebt(uint256 _reserveSupply) external view returns (uint256) {
@@ -1031,6 +1044,7 @@ contract StabilityPool is ReentrancyGuard {
     function _probability(address account, uint256 chances, uint256 totals, uint256 weight, uint256 nonce)
         internal view returns (bool)
     {
+        unchecked {
         // STEP 1: increase the weight of the chances if necessary.
         if (weight > 0) {
             chances = chances * penaltyContract.minerWeight(weight)
@@ -1054,6 +1068,7 @@ contract StabilityPool is ReentrancyGuard {
         // situation where this is a "1 in X" chance, "random" must be 0 in
         // order for the logical expression (below) to be true.
         return random >= totals - chances;
+        } // end unchecked
     }
 
     /**
@@ -1065,6 +1080,7 @@ contract StabilityPool is ReentrancyGuard {
      *                the same without this _salt.
      */
     function _random(address account, uint256 salt) internal view returns (uint256) {
+        unchecked {
         return uint256(
             keccak256(
                 abi.encodePacked(
@@ -1074,5 +1090,6 @@ contract StabilityPool is ReentrancyGuard {
                 )
             )
         );
+        } // end unchecked
     }
 }
