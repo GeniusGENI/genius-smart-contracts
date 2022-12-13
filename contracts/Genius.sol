@@ -991,7 +991,7 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
             uint256 minerId2 = minerId;
 
             uint256 txSettledRewards = stabilityPoolContract.settleGeniusDebt(
-                msg.sender, 
+                msg.sender,
                 stabilityPoolContract.getMinerColAddress(owner2, minerId2),
                 shutdownData.txPrincipalRewards,
                 _currentGeniusDay() - miner2.startDay,
@@ -1008,7 +1008,7 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
             // (shutdownData.txPrincipalRewards - txSettledRewards)
             // = netPrincipal - minerDebtCleared - shutdownData.txPrincipalRewards
             // it might be underflow
-            uint256 totalSub =  txSettledRewards + minerDebtCleared + shutdownData.txPrincipalRewards;
+            uint256 totalSub = txSettledRewards + minerDebtCleared + shutdownData.txPrincipalRewards;
             if (netPrincipal > totalSub) {
                 shutdownData.principalToRedistribute = netPrincipal - totalSub;
                 calendar.increaseBurnedSupply(shutdownData.principalToRedistribute);
