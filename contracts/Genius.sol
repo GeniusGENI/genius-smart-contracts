@@ -842,10 +842,14 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
             }
         }
 
+        // Enforce that at least the first day of the miner was summarized.
+        // This prevents a possible underflow when removing the shares from the
+        // calendar's share pool.
         uint256 gDay = calendar.geniusDay();
         if (gDay < miner.startDay + 1) {
             calendar.localSummarizeGeniusDay(miner.startDay + 1 - gDay, msg.sender, mintNft);
         }
+
         if (miner.policy) {
             advLockedSupply -= miner.principal;
             calendar.decAdvShares(miner.rewardShares);
