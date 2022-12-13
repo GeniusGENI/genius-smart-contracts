@@ -327,4 +327,8 @@ contract Utilities {
         address indexed executorRewardAddress, uint256 executorReward,
         uint256 performanceRewards, uint256 redistributedPenalties,
         uint256 toOa, uint256 burnedForever, Utilities.MinerCache miner);
+
+    event ChangeOaGrantor(address newOaGrantor, uint256 updated);
+
+    event ChangeOaBeneficiary(address newOaBeneficiary, uint256 updated);
 }
