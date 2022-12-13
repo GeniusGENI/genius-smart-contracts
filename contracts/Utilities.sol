@@ -321,10 +321,10 @@ contract Utilities {
      */
     event EndMiner(address indexed owner, uint256 minerIndex, bool benevolence,
         uint256 principalPayout, uint256 totalMinerRewards,
-        uint256 rewardsPayout, uint256 penaltyToMiners);
+        uint256 rewardsPayout, uint256 penaltyToMiners, Utilities.MinerCache miner);
 
     event ShutdownMiner(address indexed minerAddress, uint256 minerIndex,
         address indexed executorRewardAddress, uint256 executorReward,
         uint256 performanceRewards, uint256 redistributedPenalties,
-        uint256 toOa, uint256 burnedForever);
+        uint256 toOa, uint256 burnedForever, Utilities.MinerCache miner);
 }
