@@ -712,9 +712,9 @@ contract Miners is ReentrancyGuard {
         // at this point, the current day falls outside of the current periods range, so the mint summary store must be updated.
         uint256 nextMultiplier = _geniusBonusMultiplier(_currentDay);
         /**
-        *  @notice bonusLostForever = oaMintableBalance for this period
-        *  @dev bonusLostForever = Bonus Multiplier - Next Multiplier) * (Max Burnable - Actual Burned) / 10^9
-        */
+         *  @notice bonusLostForever = oaMintableBalance for this period
+         *  @dev bonusLostForever = Bonus Multiplier - Next Multiplier) * (Max Burnable - Actual Burned) / 10^9
+         */
         uint256 bonusLostForever = ((summary.bonusMultiplier - nextMultiplier) *
             (summary.maxBurnableLegacy - summary.actualBurned)) /
             (LGENI_GENI_DIFF_PRECISION * 10);
@@ -722,9 +722,9 @@ contract Miners is ReentrancyGuard {
         geniContract.incOaMintableBalance(bonusLostForever);
 
         /**
-        *  @dev construct new summary and set it to the current mint summary
-        *       and update values
-        */
+         *  @dev construct new summary and set it to the current mint summary
+         *       and update values
+         */
         mintSummary = MintSummary({
             periodStart: uint8(summary.periodEnd + 1),
             periodEnd: uint8(summary.periodEnd + 4),
@@ -735,8 +735,8 @@ contract Miners is ReentrancyGuard {
         });
 
         /**
-        *  @notice emit the latest record of our mint summaries
-        */
+         *  @notice emit the latest record of our mint summaries
+         */
         emit MintSummaryRecord(mintSummary, bonusLostForever);
 
         return legacyGenius * nextMultiplier / LGENI_GENI_DIFF_PRECISION;
