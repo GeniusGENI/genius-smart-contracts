@@ -999,8 +999,8 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
             );
 
             uint256 minerDebtCleared = stabilityPoolContract.clearGeniusDebt(
-                miner2, owner2, minerId2, msg.sender,
-                _currentGeniusDay(), false);
+                miner2, owner2, minerId2, address(0),
+                _currentGeniusDay(), true);
 
             shutdownData.txPerformanceRewards = maxTxRewards > txSettledRewards ? maxTxRewards - txSettledRewards : 0;
             shutdownData.txPrincipalRewards -= txSettledRewards;
