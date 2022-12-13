@@ -49,12 +49,22 @@ async function main() {
   let Hexodus = await hre.ethers.getContractFactory("Hexodus");
   Hexodus = await Hexodus.deploy(Genius.address, Miners.address, Calendar.address);
 
+  let Genft = await hre.ethers.getContractFactory("Genft");
+  Genft = await Genft.deploy(Genius.address,
+    AuctionHouse.address,
+    Calendar.address,
+    Miners.address,
+    StabilityPool.address,
+    Penalty.address
+  );
+
   await Genius.setStabilityPoolAddress(StabilityPool.address);
   await Genius.setAuctionContract(AuctionHouse.address);
   await Genius.setCalendarContract(Calendar.address);
   await Genius.setPenaltyContract(Penalty.address);
   await Genius.setMinersContract(Miners.address);
   await Genius.setHexodusContract(Hexodus.address);
+  await Genius.setGnftContract(Genft.address);
   await AuctionHouse.setStabilityContract(StabilityPool.address);
 
   let Dai = await hre.ethers.getContractFactory("Dai");
@@ -85,6 +95,7 @@ async function main() {
   console.log("Penalty Counter deployed to: ", Penalty.address);
   console.log("Miners deployed to: ", Miners.address);
   console.log("Hexodus deployed to: ", Hexodus.address);
+  console.log("GNFT deployed to: ", Genft.address);
   console.log("Dai deployed to: ", Dai.address);
   console.log("Weth deployed to: ", Weth.address);
 }
