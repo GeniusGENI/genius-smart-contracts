@@ -400,6 +400,7 @@ contract Miners is ReentrancyGuard {
 
         calendarContract.localSummarizeGeniusDay(0, msg.sender, _mintNft);
 
+        unchecked {
         uint256 rewardShares = _calculateRewardShares(
             _geniPrincipal,
             _promiseDays
@@ -452,8 +453,8 @@ contract Miners is ReentrancyGuard {
         }
         penaltyContract.incMinerPopulation(_geniPrincipal);
         geniContract.burn(msg.sender, _geniPrincipal);
-
         emit NewGeniusMiner(msg.sender, miner);
+        } // end unchecked
     }
 
     /**
@@ -473,6 +474,7 @@ contract Miners is ReentrancyGuard {
 
         calendarContract.localSummarizeGeniusDay(0, msg.sender, _mintNft);
 
+        unchecked {
         uint256 geniusDay = calendarContract.getCurrentGeniusDay();
         uint256 geniusTotal = (
             _updateMintSummary(geniusDay, _legacyGeni)
@@ -517,6 +519,7 @@ contract Miners is ReentrancyGuard {
 
         legacyGeni.transferFrom(msg.sender, address(0), _legacyGeni);
         emit MintGeniusMiner(msg.sender, miner);
+        } // end unchecked
     }
 
     /**
@@ -549,6 +552,7 @@ contract Miners is ReentrancyGuard {
 
         if (rewardShares == 0) revert ErrorRewardSharesInvalid();
 
+        unchecked {
         uint256 start = calendarContract.getCurrentGeniusDay() + 1;
 
         Miner memory miner = Miner({
@@ -581,6 +585,7 @@ contract Miners is ReentrancyGuard {
         penaltyContract.incMinerPopulation(principal);
 
         emit MintDebtMiner(owner, miner);
+        } // end unchecked
     }
 
     /**
@@ -603,6 +608,7 @@ contract Miners is ReentrancyGuard {
         if (_promiseDays > 4444 || _promiseDays < 90) revert ErrorPromiseDays();
         if (hexodusReserve == 0) revert ErrorHexodusReserveDepleted();
 
+        unchecked {
         // multiply by 10 to convert HEX precision to GENI precision.
         uint256 _geniPrincipal = req.totalHexNuked * PHI * 10 / PHI_PRECISION;
 
@@ -659,6 +665,7 @@ contract Miners is ReentrancyGuard {
 
         hexodusContract.setRequestMinted(msg.sender, requestIndex, _geniPrincipal);
         emit MintHexodusMiner(msg.sender, miner);
+        } // end unchecked
     }
 
     /**
@@ -668,12 +675,14 @@ contract Miners is ReentrancyGuard {
         uint256 _genitoPrincipal,
         uint256 _promiseDays
     ) public view returns (uint256 rewardShares) {
+        unchecked {
         // @notice genitoPrincipal, promiseDayBonus, genitoSizebonus, AND shareRate are all in genitos precision WHILE share precision is 12.
         rewardShares =
             ((_genitoPrincipal +
                 _promiseDayBonus(_genitoPrincipal, _promiseDays) +
                 _genitoSizeBonus(_genitoPrincipal)) * SHARE_PRECISION) /
             (calendarContract.shareRate());
+        } // end unchecked
     }
 
     /**
@@ -692,6 +701,7 @@ contract Miners is ReentrancyGuard {
             bonusMultiplier: mintSummary.bonusMultiplier
         });
 
+        unchecked {
         // check max burnable out of bounds condition
         uint256 legacyGenius = _legacyGenius;
         if (_legacyGenius + summary.actualBurned > summary.maxBurnableLegacy) {
@@ -730,6 +740,7 @@ contract Miners is ReentrancyGuard {
         emit MintSummaryRecord(mintSummary, bonusLostForever);
 
         return legacyGenius * nextMultiplier / LGENI_GENI_DIFF_PRECISION;
+        } // end unchecked
     }
 
     /**
@@ -740,8 +751,10 @@ contract Miners is ReentrancyGuard {
         pure
         returns (uint256 multiplier)
     {
+        unchecked {
         uint256 floor = _currentDay / 4;
         multiplier = 10000 * (295 - _min(floor * 4 * 10, 290)) / 295;
+        } // end unchecked
     }
 
 
@@ -753,6 +766,7 @@ contract Miners is ReentrancyGuard {
         pure
         returns (uint256 cappedPromiseDayBonus)
     {
+        unchecked {
         uint256 genitosPhi = (_genitoPrincipal * PHI_POW_PHI) / (PHI_PRECISION);
 
         uint256 genitosDays = (_genitoPrincipal * (_promiseDays - 1)) / (1456);
@@ -760,6 +774,7 @@ contract Miners is ReentrancyGuard {
         cappedPromiseDayBonus = genitosPhi <= genitosDays
             ? genitosPhi
             : genitosDays;
+        } // end unchecked
     }
 
     /** 
@@ -773,7 +788,9 @@ contract Miners is ReentrancyGuard {
         // we are upscaling genito principal to compare accurately with the raw PHI number
         // MIN(Genitos, φ/10 * 10^18)
         // genitoSizeBonus = Genitos * MIN(Genitos, φ/10 * 10^18) / 10^18 / PHI_PRECISION (from previous upscaling)
+        unchecked {
         cappedSizeBonus = _genitoPrincipal * _min(_genitoPrincipal * PHI_PRECISION, PHI * 10**17) / 10**18 / PHI_PRECISION;
+        } // end unchecked
     }
 
     /**
@@ -917,6 +934,7 @@ contract Miners is ReentrancyGuard {
         Miner[] memory exodusMiners = new Miner[](length);
         uint256 counter = 0;
 
+        unchecked {
         for (uint256 i = 0; i < length; i++) {
             Miner memory miner = miners[i];
             // cannot exodus a miner that has already been exodused,
@@ -946,6 +964,7 @@ contract Miners is ReentrancyGuard {
             exodusMiners[counter] = miner;
             counter++;
         }
+        } // end unchecked
         (bool success,) = callbackContract.call(
             abi.encodeWithSignature(
                 "exodus(address, uint256,  Miners.Miner[])",
@@ -1036,6 +1055,7 @@ contract Miners is ReentrancyGuard {
             _gnftContract.mintNft(msg.sender, 123444);
         }
 
+        unchecked {
         // distribute the tokens benevolently
         uint256 toAdv = tokenAmount * PHI_PRECISION / PHI;
         uint256 burnedIndefinitely = tokenAmount * PHI_NPOW_3 / PHI_PRECISION;
@@ -1080,6 +1100,7 @@ contract Miners is ReentrancyGuard {
         IERC20(geniAddress).transferFrom(msg.sender,
             geniContract.oaBeneficiary(), toOa);
         emit ProofOfBenevolence(msg.sender, settleCollateral, tokenAmount);
+        } // end unchecked
     }
 
     /** This function checks all miner config requirements, enforces calendar rules, and basic miner blackout days */
@@ -1107,6 +1128,7 @@ contract Miners is ReentrancyGuard {
         if (miner.ended > 0) {
             revert ErrorAlreadyEnded();
         }
+        unchecked {
         uint256 forcedEndDay = miner.policy ?
             miner.startDay + miner.promiseDays + 274 :
             miner.startDay + miner.promiseDays + 439;
@@ -1168,6 +1190,7 @@ contract Miners is ReentrancyGuard {
         _minerStore[owner][minerIndex].ended = uint40(block.timestamp);
         miner.ended = block.timestamp;
         penaltyContract.decMinerPopulation(miner.principal);
+        } // end unchecked
     }
 
     /**
@@ -1179,6 +1202,7 @@ contract Miners is ReentrancyGuard {
      *                the same without this _salt.
      */
     function _random(address account, uint256 salt) internal view returns (uint256) {
+        unchecked {
         return uint256(
             keccak256(
                 abi.encodePacked(
@@ -1188,6 +1212,7 @@ contract Miners is ReentrancyGuard {
                 )
             )
         );
+        } // end unchecked
     }
 
     /**
@@ -1205,6 +1230,7 @@ contract Miners is ReentrancyGuard {
     function _probability(address account, uint256 chances, uint256 totals, uint256 weight, uint256 nonce)
         internal view returns (bool)
     {
+        unchecked {
         // STEP 1: increase the weight of the chances if necessary.
         if (weight > 0) {
             chances = chances * penaltyContract.minerWeight(weight)
@@ -1228,6 +1254,7 @@ contract Miners is ReentrancyGuard {
         // situation where this is a "1 in X" chance, "random" must be 0 in
         // order for the logical expression (below) to be true.
         return random >= totals - chances;
+        } // end unchecked
     }
 
 }
