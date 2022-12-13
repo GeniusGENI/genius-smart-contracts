@@ -34,6 +34,7 @@ contract Calendar is ReentrancyGuard {
     error ErrorNoSummariesToDo();
     error ErrorNeed10daySummaries();
     error ErrorNeed100daySummaries();
+    error ErrorNotLaunchedYet();
 
     // Variables
 
@@ -245,7 +246,10 @@ contract Calendar is ReentrancyGuard {
      * @dev INTERNAL, helper to get current genius day
      */
     function _currentGeniusDay() internal view returns (uint256) {
-        return (block.timestamp - LAUNCH_TIMESTAMP) / 1 days;
+        if (block.timestamp < LAUNCH_TIMESTAMP) revert ErrorNotLaunchedYet();
+        unchecked {
+            return (block.timestamp - LAUNCH_TIMESTAMP) / 1 days;
+        }
     }
 
     /**
@@ -376,6 +380,7 @@ contract Calendar is ReentrancyGuard {
     {
         uint256 currentGeniusDay = _currentGeniusDay();
         uint256 localGeniusDay = geniusDay; // we keep track of this to save gas
+        unchecked {
         if (currentGeniusDay > localGeniusDay) {
             uint256 iterCount;
             if (
@@ -452,6 +457,7 @@ contract Calendar is ReentrancyGuard {
             return iterCount;
         } else {
             return 0;
+        }
         }
     }
 
@@ -597,6 +603,7 @@ contract Calendar is ReentrancyGuard {
         }
 
         uint256 startDay;
+        unchecked {
         for (
             uint256 i = current10DayPeriod;
             i < current10DayPeriod + iterCount;
@@ -697,6 +704,7 @@ contract Calendar is ReentrancyGuard {
         genius.mintSummaryReward(summarizer, SUMMARY_REWARD * iterCount);
         current10DayPeriod += iterCount;
         return iterCount;
+        }
     }
 
      /**
@@ -721,6 +729,7 @@ contract Calendar is ReentrancyGuard {
         if (period <= current100DayPeriod) {
             return 0;
         }
+        unchecked {
         uint256 leftPeriods = period - current100DayPeriod;
         uint256 iterCount;
 
@@ -763,6 +772,7 @@ contract Calendar is ReentrancyGuard {
         genius.mintSummaryReward(summarizer, 10 * SUMMARY_REWARD * iterCount);
         current100DayPeriod += iterCount;
         return iterCount;
+        }
     }
 
     /**
@@ -777,6 +787,7 @@ contract Calendar is ReentrancyGuard {
         if (period <= current1000DayPeriod) {
             return 0;
         }
+        unchecked {
         uint256 leftPeriods = period - current1000DayPeriod;
 
 
@@ -826,6 +837,7 @@ contract Calendar is ReentrancyGuard {
         genius.mintSummaryReward(summarizer, 100 * SUMMARY_REWARD * iterCount);
         current1000DayPeriod += iterCount;
         return iterCount;
+        }
     }
 
     /**
@@ -951,7 +963,7 @@ contract Calendar is ReentrancyGuard {
             revert ErrorUnauthorized();
         }
         if(_amount <= burnedSupply) {
-            burnedSupply -= _amount;
+            unchecked { burnedSupply -= _amount; }
         } else {
             burnedSupply = 0;
         }
@@ -966,7 +978,7 @@ contract Calendar is ReentrancyGuard {
             msg.sender != hexodusAddress) {
                 revert ErrorUnauthorized();
         }
-        burnedSupply += _amount;
+        unchecked { burnedSupply += _amount; }
     }
 
     /**
@@ -974,7 +986,7 @@ contract Calendar is ReentrancyGuard {
      */
     function decAdvShares(uint256 _amount) external {
         if (msg.sender != geniusAddress) revert ErrorUnauthorized();
-        advShares -= _amount;
+        unchecked { advShares -= _amount; }
     }
 
     /**
@@ -982,7 +994,7 @@ contract Calendar is ReentrancyGuard {
      */
     function decBasicShares(uint256 _amount) external {
         if (msg.sender != geniusAddress) revert ErrorUnauthorized();
-        basicShares -= _amount;
+        unchecked { basicShares -= _amount; }
     }
 
     /**
@@ -992,7 +1004,7 @@ contract Calendar is ReentrancyGuard {
         if (msg.sender != minersAddress) {
             revert ErrorUnauthorized();
         }
-        advSharesNext += _amount;
+        unchecked { advSharesNext += _amount; }
     }
 
     /**
@@ -1000,7 +1012,7 @@ contract Calendar is ReentrancyGuard {
      */
     function incBasicSharesNext(uint256 _amount) external {
         if (msg.sender != minersAddress) revert ErrorUnauthorized();
-        basicSharesNext += _amount;
+        unchecked { basicSharesNext += _amount; }
     }
 
     /**
@@ -1043,7 +1055,7 @@ contract Calendar is ReentrancyGuard {
         uint256 totalPps = 0;
         // calculate startOffset
         startOffset[0] = _startDay;
-
+        unchecked {
         for(uint256 i = 0; i < 7; i++) {
             uint256 period = geniusPeriods[i];
             if(i == 0) {
@@ -1077,6 +1089,7 @@ contract Calendar is ReentrancyGuard {
             // if so, don't forget to initialize the value!  totalPps = 0;
             totalPps += _calcPps(period, startOffset[i]/period, numOfReads[i],  _minerPolicy);
         }
+        }
         return totalPps;
     }
 
@@ -1089,6 +1102,7 @@ contract Calendar is ReentrancyGuard {
         }
         uint256 totalPps;
         uint256 startIndex = periodStart;
+        unchecked {
         uint256 endIndex = periodStart + periodCount - 1;
         if(summaryKey == 1) {
             for(uint256 i = startIndex; i <= endIndex; i++) {
@@ -1115,6 +1129,7 @@ contract Calendar is ReentrancyGuard {
                 totalPps += policy ? summary.advPayoutPerShare : summary.basicPayoutPerShare;
             }
         }
+        }
         return totalPps;
     }
 
@@ -1132,6 +1147,7 @@ contract Calendar is ReentrancyGuard {
 
         uint dailyIncentive;
         uint dayBasicPayout;
+        unchecked {
         if (iDay % 1000 == 0) {
             dailyIncentive = SUMMARY_REWARD * 112;
         } else if (iDay % 100 == 0) {
@@ -1175,6 +1191,7 @@ contract Calendar is ReentrancyGuard {
                 dayBasicPayout;
             return (dayAdvPayout * SHARE_PRECISION) / summary.advShares;
         }
+        }
     }
 
     /**
@@ -1188,7 +1205,7 @@ contract Calendar is ReentrancyGuard {
         ) {
             revert ErrorUnauthorized();
         }
-        dailyPenalties += _amount;
+        unchecked { dailyPenalties += _amount; }
     }
 
     /**
@@ -1207,6 +1224,7 @@ contract Calendar is ReentrancyGuard {
     ) external {
         if (msg.sender != geniusAddress) revert ErrorUnauthorized();
         uint256 currentGeniusDay = _currentGeniusDay();
+        unchecked {
         uint256 servedDays = (
             currentGeniusDay < (startDay + promiseDays)
                 ? currentGeniusDay
@@ -1217,6 +1235,7 @@ contract Calendar is ReentrancyGuard {
         _summarize10Days(lastServedDay / 10, beneficiary, mintNft);
         _summarize100Days(lastServedDay / 100, beneficiary, mintNft);
         _summarize1000Days(lastServedDay / 1000, beneficiary, mintNft);
+        }
     }
 
 }
