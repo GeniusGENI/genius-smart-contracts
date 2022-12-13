@@ -15,6 +15,7 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
     error ErrorUnauthorized();
     error ErrorCannotReleaseShares();
     error ErrorCannotReleaseAuctionedShares();
+    error ErrorNotLaunchedYet();
 
     struct ShutdownDataCache {
         uint256 principalToRedistribute;
@@ -189,14 +190,19 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
     }
 
     function _currentGeniusDay() internal view returns (uint256) {
-        return (block.timestamp - LAUNCH_TIMESTAMP) / 1 days;
+        if (block.timestamp < LAUNCH_TIMESTAMP) revert ErrorNotLaunchedYet();
+        unchecked {
+            return (block.timestamp - LAUNCH_TIMESTAMP) / 1 days;
+        }
     }
 
     /**
      * @dev PUBLIC FACING VIEW, view function that returns the total reserved supply accounting
      */
     function reserveSupply() external view returns (uint256) {
-        return totalSupply() + calendar.burnedSupply() + advLockedSupply + basicLockedSupply;
+        unchecked {
+            return totalSupply() + calendar.burnedSupply() + advLockedSupply + basicLockedSupply;
+        }
     }
 
     /**
@@ -236,10 +242,12 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
             _gnftContract.mintNft(msg.sender, 1);
         }
 
-        // the msg.sender will receive 100 GENI, and the remainder goes to the
-        // lazy owner of the claim :)
-        ERC20(address(this)).transfer(msg.sender, 100000000000);
-        ERC20(address(this)).transfer(destination, amount - 100000000000);
+        unchecked {
+            // the msg.sender will receive 100 GENI, and the remainder goes to the
+            // lazy owner of the claim :)
+            ERC20(address(this)).transfer(msg.sender, 100000000000);
+            ERC20(address(this)).transfer(destination, amount - 100000000000);
+        }
         emit Claim(msg.sender, destination, amount);
     }
 
@@ -287,24 +295,26 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
      * @dev INTERNAL, calculates new share rate based on eem payout
      */
     function _newShareRate(MinerCache memory miner, uint256 neemPayout) internal view returns(uint256 newShareRate) {
-        newShareRate = (neemPayout * PHI_PRECISION +
-            _min(
-                neemPayout * PHI_POW_PHI,
-                (neemPayout *
-                    _min(
-                        4444 * PHI_PRECISION,
-                        _ceiling(
-                            miner.promiseDays *
-                                (PHI_PRECISION + PHI_NPOW_3),
-                            PHI_PRECISION
-                        ) - PHI_PRECISION
-                    )) /
-                    1456
-            ) +
-            neemPayout * _min(neemPayout * PHI_PRECISION, PHI * 10**17) / 10**18) /
-            miner.rewardShares /
-            PHI_PRECISION;
-        return newShareRate;
+        unchecked {
+            newShareRate = (neemPayout * PHI_PRECISION +
+                _min(
+                    neemPayout * PHI_POW_PHI,
+                    (neemPayout *
+                        _min(
+                            4444 * PHI_PRECISION,
+                            _ceiling(
+                                miner.promiseDays *
+                                    (PHI_PRECISION + PHI_NPOW_3),
+                                PHI_PRECISION
+                            ) - PHI_PRECISION
+                        )) /
+                        1456
+                ) +
+                neemPayout * _min(neemPayout * PHI_PRECISION, PHI * 10**17) / 10**18) /
+                miner.rewardShares /
+                PHI_PRECISION;
+            return newShareRate;
+        }
     }
 
     /**
@@ -324,20 +334,21 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
                 calendar.decAdvShares(miner.rewardShares);
             }
         }
+        unchecked {
+            uint256 neemPayout = miner.principal + rewards -
+                (currentGeniusDay < miner.startDay + miner.promiseDays ? eemPenalty : 0);
+    //        uint256 neemPayout = _neemPayout(
+    //            miner.principal,
+    //            rewards,
+    //            currentGeniusDay,
+    //            miner.startDay + miner.promiseDays,
+    //            eemPenalty
+    //        ); // NEEMP - Non-Early End Mining Payout
 
-        uint256 neemPayout = miner.principal + rewards -
-            (currentGeniusDay < miner.startDay + miner.promiseDays ? eemPenalty : 0);
-//        uint256 neemPayout = _neemPayout(
-//            miner.principal,
-//            rewards,
-//            currentGeniusDay,
-//            miner.startDay + miner.promiseDays,
-//            eemPenalty
-//        ); // NEEMP - Non-Early End Mining Payout
-
-        if (neemPayout >= miner.principal) {
-            // calculate new Share Rate
-            calendar.setShareRate(_newShareRate(miner, neemPayout));
+            if (neemPayout >= miner.principal) {
+                // calculate new Share Rate
+                calendar.setShareRate(_newShareRate(miner, neemPayout));
+            }
         }
     }
 
@@ -354,7 +365,9 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
             // if net principal payout > 0:
             //      mint ( principal + rewards )
             if (netPrincipalPayout > 0) {
-                _mint(owner, netPrincipalPayout + netRewardsPayout);
+                unchecked {
+                    _mint(owner, netPrincipalPayout + netRewardsPayout);
+                }
             }
 
             // if net rewards payout > 0:
@@ -378,78 +391,79 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
         uint256 rewards,
         bool benevolence
     ) internal returns (uint256 netPrincipalPayout, uint256 netRewardsPayout) {
-        uint256 principalPenalties = _max(eemPrincipalFee, lemPrincipalFee + penaltyContract.calcLemClaimed(miner));
-        uint256 rewardPenalties = _max(eemRewardFee, lemRewardFee);
-        netPrincipalPayout = miner.principal > principalPenalties ? miner.principal - principalPenalties : 0;
-        netRewardsPayout = rewards > rewardPenalties ? rewards - rewardPenalties : 0;
+        unchecked {
+            uint256 principalPenalties = _max(eemPrincipalFee, lemPrincipalFee + penaltyContract.calcLemClaimed(miner));
+            uint256 rewardPenalties = _max(eemRewardFee, lemRewardFee);
+            netPrincipalPayout = miner.principal > principalPenalties ? miner.principal - principalPenalties : 0;
+            netRewardsPayout = rewards > rewardPenalties ? rewards - rewardPenalties : 0;
 
-        if (miner.lemClaimDay == 0) {
-            // NOTE: the Release Shares function is responsible for moving the
-            // entire principal out of the Locked Supply--because that principal
-            // is no-longer "locked".  However, when LEM Claim Day is not set,
-            // then the Release Shares function was not called, and the miner's
-            // principal must be completely removed from the locked supply.
+            if (miner.lemClaimDay == 0) {
+                // NOTE: the Release Shares function is responsible for moving the
+                // entire principal out of the Locked Supply--because that principal
+                // is no-longer "locked".  However, when LEM Claim Day is not set,
+                // then the Release Shares function was not called, and the miner's
+                // principal must be completely removed from the locked supply.
 
-            if (miner.policy) {
-                // TODO: shouldn't the Principal Penalties STILL be removed from
-                // the locked supply?  In other words, the entire principal must
-                // be removed.  The Lucid Chart specs were wrong; remove the
-                // entire supply.
-                advLockedSupply -= miner.principal;
+                if (miner.policy) {
+                    // TODO: shouldn't the Principal Penalties STILL be removed from
+                    // the locked supply?  In other words, the entire principal must
+                    // be removed.  The Lucid Chart specs were wrong; remove the
+                    // entire supply.
+                    advLockedSupply -= miner.principal;
+                } else {
+                    // TODO: i think this is also wrong... the entire principal
+                    // should be removed from any of the Locked supplies because
+                    // the principal is no-longer "locked".  Of course, any
+                    // principal that does not get "minted" to the EOA or OA will
+                    // need to be added to the Burned Supply.
+                    basicLockedSupply -= miner.principal;
+                }
+
+                if (netRewardsPayout > 0 && !benevolence) {
+                    calendar.decreaseBurnedSupply(netRewardsPayout);
+                }
+
+                // NOTE: if this is Benevolence, then is the entire principal must
+                // be moved over to the Burned Supply.
+                if (benevolence) {
+                    calendar.increaseBurnedSupply(miner.principal);
+                }
+                else {
+                    // But when the miner was not ended benevolently, then we will
+                    // increase the burned supply by only the principal penalties,
+                    // which *will not* include the LEM Claim Reward.  That reward
+                    // will not be included in the 'principalPenalties' calculation
+                    // because the lemClaimDay property is 0 :)
+                    calendar.increaseBurnedSupply(principalPenalties);
+                }
             } else {
-                // TODO: i think this is also wrong... the entire principal
-                // should be removed from any of the Locked supplies because
-                // the principal is no-longer "locked".  Of course, any
-                // principal that does not get "minted" to the EOA or OA will
-                // need to be added to the Burned Supply.
-                basicLockedSupply -= miner.principal;
+                // WARNING: in this scope, the shares were released by the Release
+                // Shares function, and therefore, all principal (minus the LEM
+                // Claim Reward) was already moved over to the Burned Supply.
+
+                // THEREFORE: we will not increase the Burned Supply here.  We will
+                // only decrease the burned supply by the amount of principal and
+                // rewards that get removed from the Burned Supply.
+
+                // NOTE: When a non-collateral miner ends, if the shares were
+                // released, like in this conditional scope, then the entire
+                // principal was already unlocked and moved over to the burned
+                // supply.  Therefore, we need to remove any principal (and rewards)
+                // that will be minted out of the Burned Supply.
+                calendar.decreaseBurnedSupply(netPrincipalPayout + netRewardsPayout);
             }
 
-            if (netRewardsPayout > 0 && !benevolence) {
-                calendar.decreaseBurnedSupply(netRewardsPayout);
-            }
+            // NOTE: all "penalized principal" must move over to the Burned Supply,
+            // except for the LEM Claim Reward, because that was given to the EOA
+            // that called the Release Shares function.  Furthermore, the payout
+            // accounting is handled automatically by _mint -- Total Supply will be
+            // increased, and the amount increased was already removed, or not added
+            // to, the Burned Supply in the scope, above.
 
-            // NOTE: if this is Benevolence, then is the entire principal must
-            // be moved over to the Burned Supply.
-            if (benevolence) {
-                calendar.increaseBurnedSupply(miner.principal);
+            if (!benevolence && netPrincipalPayout + netRewardsPayout > 0) {
+                _mint(owner, netPrincipalPayout + netRewardsPayout);
             }
-            else {
-                // But when the miner was not ended benevolently, then we will
-                // increase the burned supply by only the principal penalties,
-                // which *will not* include the LEM Claim Reward.  That reward
-                // will not be included in the 'principalPenalties' calculation
-                // because the lemClaimDay property is 0 :)
-                calendar.increaseBurnedSupply(principalPenalties);
-            }
-        } else {
-            // WARNING: in this scope, the shares were released by the Release
-            // Shares function, and therefore, all principal (minus the LEM
-            // Claim Reward) was already moved over to the Burned Supply.
-
-            // THEREFORE: we will not increase the Burned Supply here.  We will
-            // only decrease the burned supply by the amount of principal and
-            // rewards that get removed from the Burned Supply.
-
-            // NOTE: When a non-collateral miner ends, if the shares were
-            // released, like in this conditional scope, then the entire
-            // principal was already unlocked and moved over to the burned
-            // supply.  Therefore, we need to remove any principal (and rewards)
-            // that will be minted out of the Burned Supply.
-            calendar.decreaseBurnedSupply(netPrincipalPayout + netRewardsPayout);
         }
-
-        // NOTE: all "penalized principal" must move over to the Burned Supply,
-        // except for the LEM Claim Reward, because that was given to the EOA
-        // that called the Release Shares function.  Furthermore, the payout
-        // accounting is handled automatically by _mint -- Total Supply will be
-        // increased, and the amount increased was already removed, or not added
-        // to, the Burned Supply in the scope, above.
-
-        if (!benevolence && netPrincipalPayout + netRewardsPayout > 0) {
-            _mint(owner, netPrincipalPayout + netRewardsPayout);
-        }
-
     }
 
     /**
@@ -469,129 +483,131 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
             uint256 netPrincipalPayout, uint256 netRewardsPayout, uint256 penaltyToMiners
         ) {
         MinerCache memory miner = minersContract.minerStore(owner, minerIndex);
-        uint256 currentGeniusDay = _currentGeniusDay();
-        uint256 servedDays = (
-            currentGeniusDay < (miner.startDay + miner.promiseDays)
-                ? currentGeniusDay
-                : (miner.startDay + miner.promiseDays)
-            ) - miner.startDay;
+        unchecked {
+            uint256 currentGeniusDay = _currentGeniusDay();
+            uint256 servedDays = (
+                currentGeniusDay < (miner.startDay + miner.promiseDays)
+                    ? currentGeniusDay
+                    : (miner.startDay + miner.promiseDays)
+                ) - miner.startDay;
 
-        // EM_03
-        PenaltyData memory ptData = penaltyContract.endMinerPenalties(miner, servedDays, currentGeniusDay, rewards);
+            // EM_03
+            PenaltyData memory ptData = penaltyContract.endMinerPenalties(miner, servedDays, currentGeniusDay, rewards);
 
-        // EM_04
-        if (servedDays < miner.promiseDays) {
-            // @dev miner is ending early.
-            penaltyToMiners = _redistribution(miner, rewards, ptData.eemPrincipalFee, ptData.eemRewardFee);
-
-            if (mintNft) {
-                if (_probability(owner, PHI / (miner.policy ? 10 : 100),
-                    PHI_PRECISION, miner.principal, 0))
-                {
-                    _gnftContract.mintNft(owner, 1);
-                }
-                else if (benevolence &&
-                    _probability(owner, PHI_PRECISION, PHI_PRECISION, miner.principal, 2))
-                {
-                    _gnftContract.mintNft(owner, 1);
-                }
-            }
-        } else {
-            if (currentGeniusDay > miner.startDay + miner.promiseDays + 7) {
-                // @dev miner ended late and will serve late penalties.
-                penaltyToMiners = _redistribution(miner, rewards, ptData.lemPrincipalFee, ptData.lemRewardFee);
+            // EM_04
+            if (servedDays < miner.promiseDays) {
+                // @dev miner is ending early.
+                penaltyToMiners = _redistribution(miner, rewards, ptData.eemPrincipalFee, ptData.eemRewardFee);
 
                 if (mintNft) {
-                    bool minted = false;
-                    if (benevolence) {
-                        if (_probability(owner, PHI / 10, PHI_PRECISION, miner.principal, 10)) {
-                            _gnftContract.mintNft(owner, 11);
-                            minted = true;
-                        }
+                    if (_probability(owner, PHI / (miner.policy ? 10 : 100),
+                        PHI_PRECISION, miner.principal, 0))
+                    {
+                        _gnftContract.mintNft(owner, 1);
                     }
-
-                    if (!minted) {
-                        if (_probability(owner, PHI / (miner.policy ? 10 : 100),
-                            PHI_PRECISION, miner.principal, 0))
-                        {
-                            _gnftContract.mintNft(owner, 1);
-                        }
+                    else if (benevolence &&
+                        _probability(owner, PHI_PRECISION, PHI_PRECISION, miner.principal, 2))
+                    {
+                        _gnftContract.mintNft(owner, 1);
                     }
                 }
             } else {
-                // @dev miner ended on time, as promised by the EOA.
+                if (currentGeniusDay > miner.startDay + miner.promiseDays + 7) {
+                    // @dev miner ended late and will serve late penalties.
+                    penaltyToMiners = _redistribution(miner, rewards, ptData.lemPrincipalFee, ptData.lemRewardFee);
 
-                // if the EOA opted-in to mint an NFT...
-                if (mintNft) {
-                    // if this miner had 90 or more promise days...
-                    if (miner.promiseDays > 89) {
-                        // NOTE: if someone created a BASIC miner w/ 89 Promise
-                        // Days on Day 0, then they get a free day and free NFT
-                        // ...lucky!! :D
-                        if (_probability(owner, PHI_PRECISION, PHI_PRECISION,
-                            miner.principal, 0))
-                        {
-                            _gnftContract.mintNft(owner, 1);
+                    if (mintNft) {
+                        bool minted = false;
+                        if (benevolence) {
+                            if (_probability(owner, PHI / 10, PHI_PRECISION, miner.principal, 10)) {
+                                _gnftContract.mintNft(owner, 11);
+                                minted = true;
+                            }
                         }
 
-                        // ALSO NOTE: if this end is a result of benevolence,
-                        // then there will be another round of chance.
-                        if (benevolence) {
-                            if (_probability(owner, PHI_PRECISION, PHI_PRECISION,
-                                miner.principal, 3))
+                        if (!minted) {
+                            if (_probability(owner, PHI / (miner.policy ? 10 : 100),
+                                PHI_PRECISION, miner.principal, 0))
                             {
-                                _gnftContract.mintNft(owner, 4);
+                                _gnftContract.mintNft(owner, 1);
                             }
                         }
                     }
-                    else if (_probability(owner, PHI / 100, PHI_PRECISION,
-                        miner.principal, 0))
-                    {
-                        // Promise days will be < 90, and therefore this must be a
-                        // Basic Miner.
-                        _gnftContract.mintNft(owner, 1);
-                    }
-                    else if (benevolence && _probability(
-                        owner, PHI_PRECISION, PHI_PRECISION, miner.principal, 20))
-                    {
-                        // if this condition is met, then this is a basic miner
-                        // that was Proof Of Benevolence'd.
-                        _gnftContract.mintNft(owner, 1);
+                } else {
+                    // @dev miner ended on time, as promised by the EOA.
+
+                    // if the EOA opted-in to mint an NFT...
+                    if (mintNft) {
+                        // if this miner had 90 or more promise days...
+                        if (miner.promiseDays > 89) {
+                            // NOTE: if someone created a BASIC miner w/ 89 Promise
+                            // Days on Day 0, then they get a free day and free NFT
+                            // ...lucky!! :D
+                            if (_probability(owner, PHI_PRECISION, PHI_PRECISION,
+                                miner.principal, 0))
+                            {
+                                _gnftContract.mintNft(owner, 1);
+                            }
+
+                            // ALSO NOTE: if this end is a result of benevolence,
+                            // then there will be another round of chance.
+                            if (benevolence) {
+                                if (_probability(owner, PHI_PRECISION, PHI_PRECISION,
+                                    miner.principal, 3))
+                                {
+                                    _gnftContract.mintNft(owner, 4);
+                                }
+                            }
+                        }
+                        else if (_probability(owner, PHI / 100, PHI_PRECISION,
+                            miner.principal, 0))
+                        {
+                            // Promise days will be < 90, and therefore this must be a
+                            // Basic Miner.
+                            _gnftContract.mintNft(owner, 1);
+                        }
+                        else if (benevolence && _probability(
+                            owner, PHI_PRECISION, PHI_PRECISION, miner.principal, 20))
+                        {
+                            // if this condition is met, then this is a basic miner
+                            // that was Proof Of Benevolence'd.
+                            _gnftContract.mintNft(owner, 1);
+                        }
                     }
                 }
             }
-        }
 
-        // EM_05 Manage System Shares
-        _manageSystemShares(
-            miner,
-            currentGeniusDay,
-            ptData.eemPenalty,
-            ptData.lemPenalty,
-            rewards
-        );
-
-        if (miner.debtIssueRate > 0) {
-            // EM_06B Manage Collateral Payouts
-            (netPrincipalPayout, netRewardsPayout) = _manageCollateralPayouts(
-                miner, owner, minerIndex, rewards,
-                ptData.lemPrincipalFee, ptData.lemRewardFee, benevolence);
-        } else {
-            // EM_06A Manage Payouts
-            // uint256 principalPenalties = _max(eemPrincipalFee, lemPrincipalFee + lemClaimed);
-            // address localOwner = owner;
-            uint256 rewards = rewards;
-            bool benevolence = benevolence;
-            (netPrincipalPayout, netRewardsPayout) = _manageMinerPayouts(
+            // EM_05 Manage System Shares
+            _manageSystemShares(
                 miner,
-                owner,
-                ptData.eemPrincipalFee,
-                ptData.lemPrincipalFee,
-                ptData.eemRewardFee,
-                ptData.lemRewardFee,
-                rewards,
-                benevolence
+                currentGeniusDay,
+                ptData.eemPenalty,
+                ptData.lemPenalty,
+                rewards
             );
+
+            if (miner.debtIssueRate > 0) {
+                // EM_06B Manage Collateral Payouts
+                (netPrincipalPayout, netRewardsPayout) = _manageCollateralPayouts(
+                    miner, owner, minerIndex, rewards,
+                    ptData.lemPrincipalFee, ptData.lemRewardFee, benevolence);
+            } else {
+                // EM_06A Manage Payouts
+                // uint256 principalPenalties = _max(eemPrincipalFee, lemPrincipalFee + lemClaimed);
+                // address localOwner = owner;
+                uint256 rewards = rewards;
+                bool benevolence = benevolence;
+                (netPrincipalPayout, netRewardsPayout) = _manageMinerPayouts(
+                    miner,
+                    owner,
+                    ptData.eemPrincipalFee,
+                    ptData.lemPrincipalFee,
+                    ptData.eemRewardFee,
+                    ptData.lemRewardFee,
+                    rewards,
+                    benevolence
+                );
+            }
         }
     }
 
@@ -604,35 +620,38 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
         uint256 _rewardPenalties,
         bool _benevolence
     ) internal returns (uint256 netPrincipalPayout, uint256 netRewardsPayout) {
-        uint256 rewardPenalties = _min(_rewards, _principalPenalties + _rewardPenalties);
-        uint256 currentGeniusDay = _currentGeniusDay();
 
-        // EM_06B
-        if (_miner.lemClaimDay == 0) {
-            advLockedSupply -= _miner.principal;
+        unchecked {
+            uint256 rewardPenalties = _min(_rewards, _principalPenalties + _rewardPenalties);
+            uint256 currentGeniusDay = _currentGeniusDay();
+
+            // EM_06B
+            if (_miner.lemClaimDay == 0) {
+                advLockedSupply -= _miner.principal;
+            }
+
+            /*
+                Utilities.MinerCache calldata miner,
+                address minerOwner,
+                uint256 minerIndex,
+                address beneficiary,
+                uint256 currentGeniusDay,
+                bool benevolent
+            */
+            address owner = _owner;
+            uint256 minerSettlementAmount = stabilityPoolContract.clearGeniusDebt(
+                _miner, owner, _minerIndex, owner,
+                currentGeniusDay, _benevolence);
+    //        netPrincipalPayout = availablePrincipal > minerSettlementAmount ? availablePrincipal - minerSettlementAmount : 0;
+            netPrincipalPayout = _miner.principal > minerSettlementAmount ?
+                _miner.principal - minerSettlementAmount : 0;
+
+            // NOTE: _rewardPenalties is what was passed as a parameter, it is NOT
+            // the recalculated local variable.  Use the local variable that was a
+            // recalculation of the Reward Penalties.
+            netRewardsPayout = _rewards - rewardPenalties;
+            _manageCollateralMinerPayouts(owner, netPrincipalPayout, netRewardsPayout, _benevolence);
         }
-
-        /*
-            Utilities.MinerCache calldata miner,
-            address minerOwner,
-            uint256 minerIndex,
-            address beneficiary,
-            uint256 currentGeniusDay,
-            bool benevolent
-        */
-        address owner = _owner;
-        uint256 minerSettlementAmount = stabilityPoolContract.clearGeniusDebt(
-            _miner, owner, _minerIndex, owner,
-            currentGeniusDay, _benevolence);
-//        netPrincipalPayout = availablePrincipal > minerSettlementAmount ? availablePrincipal - minerSettlementAmount : 0;
-        netPrincipalPayout = _miner.principal > minerSettlementAmount ?
-            _miner.principal - minerSettlementAmount : 0;
-
-        // NOTE: _rewardPenalties is what was passed as a parameter, it is NOT
-        // the recalculated local variable.  Use the local variable that was a
-        // recalculation of the Reward Penalties.
-        netRewardsPayout = _rewards - rewardPenalties;
-        _manageCollateralMinerPayouts(owner, netPrincipalPayout, netRewardsPayout, _benevolence);
     }
 
     /**
@@ -647,121 +666,123 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
         bool mintNft
     ) external nonReentrant {
         MinerCache memory miner = minersContract.minerStore(msg.sender, minerIndex);
-        uint256 currentGeniusDay = _currentGeniusDay();
+        unchecked {
+            uint256 currentGeniusDay = _currentGeniusDay();
 
-        // Promise End Day = miner.startDay + miner.promiseDays
-        // Served Days = MIN(Current Genius Day, Promise End Day) - miner.startDay
-        // NOTE: if the miner index is invalid, then the "servedDays" value will
-        // result in 0.
-        uint256 servedDays = (
-            currentGeniusDay < (miner.startDay + miner.promiseDays)
-                ? currentGeniusDay
-                : (miner.startDay + miner.promiseDays)
-        ) - miner.startDay;
+            // Promise End Day = miner.startDay + miner.promiseDays
+            // Served Days = MIN(Current Genius Day, Promise End Day) - miner.startDay
+            // NOTE: if the miner index is invalid, then the "servedDays" value will
+            // result in 0.
+            uint256 servedDays = (
+                currentGeniusDay < (miner.startDay + miner.promiseDays)
+                    ? currentGeniusDay
+                    : (miner.startDay + miner.promiseDays)
+            ) - miner.startDay;
 
-        // Start EM_01
-        minersContract.checkMinerForEnd(
-            miner,
-            msg.sender,
-            minerIndex,
-            currentGeniusDay,
-            servedDays
-        );
+            // Start EM_01
+            minersContract.checkMinerForEnd(
+                miner,
+                msg.sender,
+                minerIndex,
+                currentGeniusDay,
+                servedDays
+            );
 
-        // Start Phase EM_02 Summarize Served Days
-        //uint256 lastServedDay = miner.startDay + servedDays - 1;
-        uint256 lastSummarizedDay = calendar.geniusDay() - 1;
-        
-        // if the miner is ending early OR the miner is ending beyond the grace period...
-        if (servedDays < miner.promiseDays || miner.startDay + miner.promiseDays + 7 <= currentGeniusDay) {
-            //calendar.localSummarizeGeniusDay(_currentGeniusDay() - lastServedDay, msg.sender);
-            //calendar.localSummarizeGeniusDay(_currentGeniusDay() - (miner.startDay + servedDays - 1), msg.sender);
+            // Start Phase EM_02 Summarize Served Days
+            //uint256 lastServedDay = miner.startDay + servedDays - 1;
+            uint256 lastSummarizedDay = calendar.geniusDay() - 1;
+            
+            // if the miner is ending early OR the miner is ending beyond the grace period...
+            if (servedDays < miner.promiseDays || miner.startDay + miner.promiseDays + 7 <= currentGeniusDay) {
+                //calendar.localSummarizeGeniusDay(_currentGeniusDay() - lastServedDay, msg.sender);
+                //calendar.localSummarizeGeniusDay(_currentGeniusDay() - (miner.startDay + servedDays - 1), msg.sender);
 
-            calendar.localSummarizeGeniusDay(0, msg.sender, mintNft);
-            calendar.local10daySummary(0, msg.sender, mintNft);
-            calendar.local100daySummary(0, msg.sender, mintNft);
-            calendar.local1000daySummary(0, msg.sender, mintNft);
-        }
-        else {
-            // NOTE: when the miner ends "on-time", we won't catch-up and
-            // summarize every single day, 10-day, 100-day, and 1,000-day
-            // period summary.  Instead, since the owner of the miner was a
-            // "good end user" and did the "good thing" by ending on-time, we
-            // will only summarize the days and periods that enclose the days
-            // served.
-            //
-            // Therefore, we must do this before we calculate the Total PPS and
-            // rewards:
-            //
-            // 1) summarize all single-day summaries: only summarize the served
-            //    days that have not yet been summarized.
-            //if (lastServedDay > lastSummarizedDay) {
-            uint256 lastServedDay = miner.startDay + servedDays - 1;
-            if (lastServedDay > lastSummarizedDay) {
-                //calendar.localSummarizeGeniusDay(lastServedDay - lastSummarizedDay, msg.sender);
-                calendar.localSummarizeGeniusDay(
-                    lastServedDay - lastSummarizedDay,
-                    msg.sender,
-                    mintNft
-                );
+                calendar.localSummarizeGeniusDay(0, msg.sender, mintNft);
+                calendar.local10daySummary(0, msg.sender, mintNft);
+                calendar.local100daySummary(0, msg.sender, mintNft);
+                calendar.local1000daySummary(0, msg.sender, mintNft);
+            }
+            else {
+                // NOTE: when the miner ends "on-time", we won't catch-up and
+                // summarize every single day, 10-day, 100-day, and 1,000-day
+                // period summary.  Instead, since the owner of the miner was a
+                // "good end user" and did the "good thing" by ending on-time, we
+                // will only summarize the days and periods that enclose the days
+                // served.
+                //
+                // Therefore, we must do this before we calculate the Total PPS and
+                // rewards:
+                //
+                // 1) summarize all single-day summaries: only summarize the served
+                //    days that have not yet been summarized.
+                //if (lastServedDay > lastSummarizedDay) {
+                uint256 lastServedDay = miner.startDay + servedDays - 1;
+                if (lastServedDay > lastSummarizedDay) {
+                    //calendar.localSummarizeGeniusDay(lastServedDay - lastSummarizedDay, msg.sender);
+                    calendar.localSummarizeGeniusDay(
+                        lastServedDay - lastSummarizedDay,
+                        msg.sender,
+                        mintNft
+                    );
+                }
+
+                // 2) Summarize all full 10-day periods within the SERVED DAYS.
+                //    Therefore, if the miner served all days (including) 100-415
+                //    and we realize that the only 10-day summaries that exist are
+                //    for all days prior to 390, then we must create the 10-day
+                //    summary for 390-399 (index 39) and 400-409 (index 40).
+                //    Summary 410-419 (index 41) WILL NOT BE CREATED because the
+                //    miner did not serve the entire period of days 410-419; that
+                //    miner only served days 410-415.  We also won't summarize the
+                //    index 41 to save the end user gas :)  And because the end user
+                //    does not need index 41 to calculate their Total PPS.
+                    // Dai Proving the calculation of index and full period
+                    // Summaring example and index and period change
+                    // startDay = 0, servedDays = 10, lastServedDay = 9 =>
+                    //      10summary index 0, period 1
+                    //      100summary index 0, period 1
+                    //      1000summary index 0, period 1
+                    // startDay = 0, servedDays = 100, lastServedDay = 99 =>
+                    //      10summary index 9, period 10
+                    //      100summary index 9, period 0
+                    //      1000summary index 9, period 0
+                    // ... ...
+                    // start day = 100, servedDays = 316 lastServedDay = startDay + servedDays - 1 = 415 =>
+                    //      10summary index 41, period 42
+                    //      100summary index 4, period 5
+                    //      1000summary index 0, period 0
+                    // Generalizing....
+                    // maxXIndex = (miner.startDay +servedDays - 1) / X-days;
+                    // maxXPeriod = max10Index + 1 = (miner.startDay +servedDays - 1) / X-days + 1;
+                    // actualXPeriod = maxXPeriod - 1 = (miner.startDay +servedDays - 1) / X-days + 1 - 1 = (miner.startDay +servedDays - 1) / X-days
+                    calendar.local10daySummary(lastServedDay / 10, msg.sender, mintNft);
+
+                // 3) Just like with the 10-day periods, we must summarize all
+                //    100-day periods that the miner needs to calculate the Total
+                //    PPS / rewards, properly.
+                    calendar.local100daySummary(lastServedDay / 100, msg.sender, mintNft);
+
+                // 4) And then, finally, we must make sure that all 1,000-day
+                //    periods within the SERVED DAYS are summarized.
+                    calendar.local1000daySummary(lastServedDay / 1000, msg.sender, mintNft);
             }
 
-            // 2) Summarize all full 10-day periods within the SERVED DAYS.
-            //    Therefore, if the miner served all days (including) 100-415
-            //    and we realize that the only 10-day summaries that exist are
-            //    for all days prior to 390, then we must create the 10-day
-            //    summary for 390-399 (index 39) and 400-409 (index 40).
-            //    Summary 410-419 (index 41) WILL NOT BE CREATED because the
-            //    miner did not serve the entire period of days 410-419; that
-            //    miner only served days 410-415.  We also won't summarize the
-            //    index 41 to save the end user gas :)  And because the end user
-            //    does not need index 41 to calculate their Total PPS.
-                // Dai Proving the calculation of index and full period
-                // Summaring example and index and period change
-                // startDay = 0, servedDays = 10, lastServedDay = 9 =>
-                //      10summary index 0, period 1
-                //      100summary index 0, period 1
-                //      1000summary index 0, period 1
-                // startDay = 0, servedDays = 100, lastServedDay = 99 =>
-                //      10summary index 9, period 10
-                //      100summary index 9, period 0
-                //      1000summary index 9, period 0
-                // ... ...
-                // start day = 100, servedDays = 316 lastServedDay = startDay + servedDays - 1 = 415 =>
-                //      10summary index 41, period 42
-                //      100summary index 4, period 5
-                //      1000summary index 0, period 0
-                // Generalizing....
-                // maxXIndex = (miner.startDay +servedDays - 1) / X-days;
-                // maxXPeriod = max10Index + 1 = (miner.startDay +servedDays - 1) / X-days + 1;
-                // actualXPeriod = maxXPeriod - 1 = (miner.startDay +servedDays - 1) / X-days + 1 - 1 = (miner.startDay +servedDays - 1) / X-days
-                calendar.local10daySummary(lastServedDay / 10, msg.sender, mintNft);
+            //calendar.minerTotalPps(miner.startDay, lastServedDay, miner.policy)
+            uint256 totalMinerPps = calendar.minerTotalPps(miner.startDay, (miner.startDay + servedDays - 1), miner.policy);
+            uint256 rewards = miner.rewardShares * totalMinerPps / SHARE_PRECISION;
 
-            // 3) Just like with the 10-day periods, we must summarize all
-            //    100-day periods that the miner needs to calculate the Total
-            //    PPS / rewards, properly.
-                calendar.local100daySummary(lastServedDay / 100, msg.sender, mintNft);
-
-            // 4) And then, finally, we must make sure that all 1,000-day
-            //    periods within the SERVED DAYS are summarized.
-                calendar.local1000daySummary(lastServedDay / 1000, msg.sender, mintNft);
+            // End Phase EM_02
+            (
+                uint256 netPrincipalPayout,
+                uint256 netRewardsPayout,
+                uint256 penaltyToMiners
+            )
+            = _endMinerDeep(msg.sender, minerIndex, rewards, benevolence, mintNft);
+            MinerCache memory miner2 = miner;
+            emit EndMiner(msg.sender, minerIndex, benevolence,
+                netPrincipalPayout, rewards,
+                netRewardsPayout, penaltyToMiners, miner2);
         }
-
-        //calendar.minerTotalPps(miner.startDay, lastServedDay, miner.policy)
-        uint256 totalMinerPps = calendar.minerTotalPps(miner.startDay, (miner.startDay + servedDays - 1), miner.policy);
-        uint256 rewards = miner.rewardShares * totalMinerPps / SHARE_PRECISION;
-
-        // End Phase EM_02
-        (
-            uint256 netPrincipalPayout,
-            uint256 netRewardsPayout,
-            uint256 penaltyToMiners
-        )
-        = _endMinerDeep(msg.sender, minerIndex, rewards, benevolence, mintNft);
-        MinerCache memory miner2 = miner;
-        emit EndMiner(msg.sender, minerIndex, benevolence,
-            netPrincipalPayout, rewards,
-            netRewardsPayout, penaltyToMiners, miner2);
     }
 
     /**
@@ -774,23 +795,25 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
         uint256 penalties,
         bool policy
     ) internal pure returns (uint256) {
-        uint256 lateDays = geniusDay - promiseEndDay - 7;
-        uint256 min;
+        unchecked {
+            uint256 lateDays = geniusDay - promiseEndDay - 7;
+            uint256 min;
 
-        if (!policy) {
-            uint256 ceil = (principal * PHI * 100) / (7 * PHI_PRECISION);
-            ceil =
-                ((ceil + GENIUS_PRECISION) - GENIUS_PRECISION) *
-                GENIUS_PRECISION;
-            min = ceil > principal ? principal : ceil;
-        } else {
-            uint256 ceil = (principal * PHI_POW_2 * 100) / (7 * PHI_PRECISION);
-            ceil =
-                ((ceil + GENIUS_PRECISION) - GENIUS_PRECISION) *
-                GENIUS_PRECISION;
-            min = ceil > principal ? principal : ceil;
+            if (!policy) {
+                uint256 ceil = (principal * PHI * 100) / (7 * PHI_PRECISION);
+                ceil =
+                    ((ceil + GENIUS_PRECISION) - GENIUS_PRECISION) *
+                    GENIUS_PRECISION;
+                min = ceil > principal ? principal : ceil;
+            } else {
+                uint256 ceil = (principal * PHI_POW_2 * 100) / (7 * PHI_PRECISION);
+                ceil =
+                    ((ceil + GENIUS_PRECISION) - GENIUS_PRECISION) *
+                    GENIUS_PRECISION;
+                min = ceil > principal ? principal : ceil;
+            }
+            return (penalties / 1000) - (lateDays * min);
         }
-        return (penalties / 1000) - (lateDays * min);
     }
 
     /**
@@ -841,93 +864,95 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
          */
         // Require: Miner Ended is False
         MinerCache memory miner = minersContract.minerStore(owner, minerId);
-// NOTE: combining the 3 requires below saves 0.078 KB.
-//        require(miner.ended == 0, "f");
+        unchecked {
+    // NOTE: combining the 3 requires below saves 0.078 KB.
+    //        require(miner.ended == 0, "f");
 
-        // Require: Miner LEM Claim Day == 0
-//        require(miner.lemClaimDay == 0, "L");
+            // Require: Miner LEM Claim Day == 0
+    //        require(miner.lemClaimDay == 0, "L");
 
-        uint256 promiseEndDay = miner.startDay + miner.promiseDays;
-        uint256 cgd = _currentGeniusDay();
+            uint256 promiseEndDay = miner.startDay + miner.promiseDays;
+            uint256 cgd = _currentGeniusDay();
 
-        // Require: CGD >= Promise End Day
-//        require(cgd >= promiseEndDay, "E");
-        if (miner.auctioned && miner.nonTransferable) {
-            revert ErrorCannotReleaseAuctionedShares();
-        }
-        if (
-            miner.ended > 0 ||
-            miner.lemClaimDay > 0 ||
-            cgd < promiseEndDay ||
-            miner.promiseDays == 0
-        ) {
-            revert ErrorCannotReleaseShares();
-        }
-
-        // Set the Miner LEM Claim Day to CGD
-        minersContract.setMinerStoreLemClaimDay(owner, minerId, cgd);
-
-        // Calculate Daily Late Fee
-        uint256 ceil;
-        if (miner.policy) {
-            // Need to consider PHI precision
-            ceil = _ceiling(miner.principal * PHI_POW_2 / 7 / 100, PHI_PRECISION) / PHI_PRECISION;
-        } else {
-            // Need to consider PHI precision
-            ceil = _ceiling(miner.principal * PHI / 7 / 100, PHI_PRECISION) / PHI_PRECISION;
-        }
-
-        // Calculate the LEM Release Reward
-
-        // lemReleaseReward = MIN(principal, lateDayCount * dailyLateFee)
-        // NOTE: dailyLateFee = MIN(principal, CEILING(calculation here))
-        uint256 lemReleaseReward = _min(miner.principal, (cgd > promiseEndDay + 7 ? cgd - promiseEndDay - 7 : 0)
-            * _min(miner.principal, ceil));
-
-        // Check if the miner is under auction and the auction has zero bids.
-        if (miner.auctioned) {
-            if (auctionHouse.verifyAuctionNoBid(owner, minerId)) {
-                auctionHouse.cancelAuction(owner, minerId);
+            // Require: CGD >= Promise End Day
+    //        require(cgd >= promiseEndDay, "E");
+            if (miner.auctioned && miner.nonTransferable) {
+                revert ErrorCannotReleaseAuctionedShares();
             }
-        }
-
-        // Enforce that at least the first day of the miner was summarized.
-        // This prevents a possible underflow when removing the shares from the
-        // calendar's share pool.
-        uint256 gDay = calendar.geniusDay();
-        if (gDay < miner.startDay + 1) {
-            calendar.localSummarizeGeniusDay(miner.startDay + 1 - gDay, msg.sender, mintNft);
-        }
-
-        if (miner.policy) {
-            advLockedSupply -= miner.principal;
-            calendar.decAdvShares(miner.rewardShares);
-        } else {
-            basicLockedSupply -= miner.principal;
-            calendar.decBasicShares(miner.rewardShares);
-        }
-
-        uint256 minerSettlementAmount;
-        if (miner.debtIssueRate > 0) {
-            if (lemReleaseReward > 0) {
-                address colToken = stabilityPoolContract.getMinerColAddress(owner, minerId);
-                minerSettlementAmount = 
-                    stabilityPoolContract.settleGeniusDebt(msg.sender, colToken, lemReleaseReward, cgd - miner.startDay, false);
-                lemReleaseReward = _min(minerSettlementAmount, lemReleaseReward);
+            if (
+                miner.ended > 0 ||
+                miner.lemClaimDay > 0 ||
+                cgd < promiseEndDay ||
+                miner.promiseDays == 0
+            ) {
+                revert ErrorCannotReleaseShares();
             }
-        } else {
-            calendar.increaseBurnedSupply(miner.principal > lemReleaseReward ? miner.principal - lemReleaseReward : 0);
-            if (lemReleaseReward > 0) {
-                _mint(msg.sender, lemReleaseReward);
+
+            // Set the Miner LEM Claim Day to CGD
+            minersContract.setMinerStoreLemClaimDay(owner, minerId, cgd);
+
+            // Calculate Daily Late Fee
+            uint256 ceil;
+            if (miner.policy) {
+                // Need to consider PHI precision
+                ceil = _ceiling(miner.principal * PHI_POW_2 / 7 / 100, PHI_PRECISION) / PHI_PRECISION;
+            } else {
+                // Need to consider PHI precision
+                ceil = _ceiling(miner.principal * PHI / 7 / 100, PHI_PRECISION) / PHI_PRECISION;
             }
-        }
 
-        if (mintNft && _probability(msg.sender, PHI_NPOW_3, PHI_PRECISION, 0, 0)) {
-            _gnftContract.mintNft(msg.sender, 1);
-        }
+            // Calculate the LEM Release Reward
 
-        // By checking the event param, we can have people know that if there is no debt to settle, they actually get no reward.
-        emit LemRewardsClaim(msg.sender, owner, minerId, lemReleaseReward);
+            // lemReleaseReward = MIN(principal, lateDayCount * dailyLateFee)
+            // NOTE: dailyLateFee = MIN(principal, CEILING(calculation here))
+            uint256 lemReleaseReward = _min(miner.principal, (cgd > promiseEndDay + 7 ? cgd - promiseEndDay - 7 : 0)
+                * _min(miner.principal, ceil));
+
+            // Check if the miner is under auction and the auction has zero bids.
+            if (miner.auctioned) {
+                if (auctionHouse.verifyAuctionNoBid(owner, minerId)) {
+                    auctionHouse.cancelAuction(owner, minerId);
+                }
+            }
+
+            // Enforce that at least the first day of the miner was summarized.
+            // This prevents a possible underflow when removing the shares from the
+            // calendar's share pool.
+            uint256 gDay = calendar.geniusDay();
+            if (gDay < miner.startDay + 1) {
+                calendar.localSummarizeGeniusDay(miner.startDay + 1 - gDay, msg.sender, mintNft);
+            }
+
+            if (miner.policy) {
+                advLockedSupply -= miner.principal;
+                calendar.decAdvShares(miner.rewardShares);
+            } else {
+                basicLockedSupply -= miner.principal;
+                calendar.decBasicShares(miner.rewardShares);
+            }
+
+            uint256 minerSettlementAmount;
+            if (miner.debtIssueRate > 0) {
+                if (lemReleaseReward > 0) {
+                    address colToken = stabilityPoolContract.getMinerColAddress(owner, minerId);
+                    minerSettlementAmount = 
+                        stabilityPoolContract.settleGeniusDebt(msg.sender, colToken, lemReleaseReward, cgd - miner.startDay, false);
+                    lemReleaseReward = _min(minerSettlementAmount, lemReleaseReward);
+                }
+            } else {
+                calendar.increaseBurnedSupply(miner.principal > lemReleaseReward ? miner.principal - lemReleaseReward : 0);
+                if (lemReleaseReward > 0) {
+                    _mint(msg.sender, lemReleaseReward);
+                }
+            }
+
+            if (mintNft && _probability(msg.sender, PHI_NPOW_3, PHI_PRECISION, 0, 0)) {
+                _gnftContract.mintNft(msg.sender, 1);
+            }
+
+            // By checking the event param, we can have people know that if there is no debt to settle, they actually get no reward.
+            emit LemRewardsClaim(msg.sender, owner, minerId, lemReleaseReward);
+        }
     }
 
     /**
@@ -938,7 +963,9 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
      */
     function _ceiling(uint256 a, uint256 m) internal pure returns (uint256) {
         //return ((a + m - 1) / m) * m;
-        return (a / m + (a % m == 0 ? 0 : 1)) * m;
+        unchecked {
+            return (a / m + (a % m == 0 ? 0 : 1)) * m;
+        }
     }
 
     /**
@@ -970,30 +997,32 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
         external nonReentrant
     {
         MinerCache memory miner = minersContract.minerStore(owner, minerId);
-        // First Late Day = Start Day + Promise Days + 7
-        uint256 forcedShutdownDay = miner.policy ?
-            miner.startDay + miner.promiseDays + 275 :
-            miner.startDay + miner.promiseDays + 440;
+        unchecked {
+            // First Late Day = Start Day + Promise Days + 7
+            uint256 forcedShutdownDay = miner.policy ?
+                miner.startDay + miner.promiseDays + 275 :
+                miner.startDay + miner.promiseDays + 440;
 
-        if (
-            _currentGeniusDay() < forcedShutdownDay ||
-            miner.ended > 0 ||
-            miner.auctioned ||
-            miner.promiseDays == 0
-        ) {
-            revert CannotShutdown();
+            if (
+                _currentGeniusDay() < forcedShutdownDay ||
+                miner.ended > 0 ||
+                miner.auctioned ||
+                miner.promiseDays == 0
+            ) {
+                revert CannotShutdown();
+            }
+
+            ShutdownDataCache memory shutdownData =
+                _shutdownMiner(miner, owner, minerId, forcedShutdownDay, mintNft);
+
+            if (mintNft && _probability(msg.sender, PHI_NPOW_3, PHI_PRECISION, 0, 0)) {
+                _gnftContract.mintNft(msg.sender, 1);
+            }
+
+            _mintTokenToOa(owner, minerId, shutdownData.principalToRedistribute,
+                shutdownData.rewardsToRedistribute, shutdownData.txPrincipalRewards,
+                shutdownData.txPerformanceRewards, miner);
         }
-
-        ShutdownDataCache memory shutdownData =
-            _shutdownMiner(miner, owner, minerId, forcedShutdownDay, mintNft);
-
-        if (mintNft && _probability(msg.sender, PHI_NPOW_3, PHI_PRECISION, 0, 0)) {
-            _gnftContract.mintNft(msg.sender, 1);
-        }
-
-        _mintTokenToOa(owner, minerId, shutdownData.principalToRedistribute,
-            shutdownData.rewardsToRedistribute, shutdownData.txPrincipalRewards,
-            shutdownData.txPerformanceRewards, miner);
     }
 
     function _shutdownMiner(
@@ -1022,80 +1051,81 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
         // within the SERVED DAYS are summarized.
         calendar.summarizeServedDays(msg.sender, miner.startDay,
             miner.promiseDays, mintNft);
+        unchecked {
+            uint256 netPrincipal = miner.principal > lemClaimed ? miner.principal - lemClaimed : 0;
+            uint256 rewards = miner.rewardShares *
+                calendar.minerTotalPps(miner.startDay, miner.startDay + miner.promiseDays - 1, miner.policy)
+                / SHARE_PRECISION;
+            uint256 netPayout = netPrincipal + rewards;
 
-        uint256 netPrincipal = miner.principal > lemClaimed ? miner.principal - lemClaimed : 0;
-        uint256 rewards = miner.rewardShares *
-            calendar.minerTotalPps(miner.startDay, miner.startDay + miner.promiseDays - 1, miner.policy)
-            / SHARE_PRECISION;
-        uint256 netPayout = netPrincipal + rewards;
+            // Start Phase EM_04
+            _manageShutdownMinerShares(miner, forcedShutdownDay, rewards);
+            // End Phase EM_04
 
-        // Start Phase EM_04
-        _manageShutdownMinerShares(miner, forcedShutdownDay, rewards);
-        // End Phase EM_04
+            uint256 maxTxRewards = netPayout * PHI_NPOW_3 / PHI_PRECISION;
+            shutdownData.txPrincipalRewards = _min(netPrincipal, maxTxRewards);
 
-        uint256 maxTxRewards = netPayout * PHI_NPOW_3 / PHI_PRECISION;
-        shutdownData.txPrincipalRewards = _min(netPrincipal, maxTxRewards);
+            if (miner.debtIssueRate > 0) {
+                /*
+                    Utilities.MinerCache calldata miner,
+                    address minerOwner,
+                    uint256 minerIndex,
+                    address beneficiary,
+                    uint256 currentGeniusDay,
+                    bool benevolent
+                */
 
-        if (miner.debtIssueRate > 0) {
-            /*
-                Utilities.MinerCache calldata miner,
-                address minerOwner,
-                uint256 minerIndex,
-                address beneficiary,
-                uint256 currentGeniusDay,
-                bool benevolent
-             */
+                MinerCache memory miner2  = miner;
+                bool mintNft2 = mintNft;
+                address owner2 = owner;
+                uint256 minerId2 = minerId;
 
-            MinerCache memory miner2  = miner;
-            bool mintNft2 = mintNft;
-            address owner2 = owner;
-            uint256 minerId2 = minerId;
+                uint256 txSettledRewards = stabilityPoolContract.settleGeniusDebt(
+                    msg.sender,
+                    stabilityPoolContract.getMinerColAddress(owner2, minerId2),
+                    shutdownData.txPrincipalRewards,
+                    _currentGeniusDay() - miner2.startDay,
+                    mintNft2
+                );
 
-            uint256 txSettledRewards = stabilityPoolContract.settleGeniusDebt(
-                msg.sender,
-                stabilityPoolContract.getMinerColAddress(owner2, minerId2),
-                shutdownData.txPrincipalRewards,
-                _currentGeniusDay() - miner2.startDay,
-                mintNft2
-            );
+                uint256 minerDebtCleared = stabilityPoolContract.clearGeniusDebt(
+                    miner2, owner2, minerId2, address(0),
+                    _currentGeniusDay(), true);
 
-            uint256 minerDebtCleared = stabilityPoolContract.clearGeniusDebt(
-                miner2, owner2, minerId2, address(0),
-                _currentGeniusDay(), true);
-
-            shutdownData.txPerformanceRewards = maxTxRewards > txSettledRewards ? maxTxRewards - txSettledRewards : 0;
-            shutdownData.txPrincipalRewards -= txSettledRewards;
-            // shutdownData.principalToRedistribute = netPrincipal - txSettledRewards - minerDebtCleared - 
-            // (shutdownData.txPrincipalRewards - txSettledRewards)
-            // = netPrincipal - minerDebtCleared - shutdownData.txPrincipalRewards
-            // it might be underflow
-            uint256 totalSub = txSettledRewards + minerDebtCleared + shutdownData.txPrincipalRewards;
-            if (netPrincipal > totalSub) {
-                shutdownData.principalToRedistribute = netPrincipal - totalSub;
-                calendar.increaseBurnedSupply(shutdownData.principalToRedistribute);
-            } else {
-                shutdownData.principalToRedistribute = 0;
-            }
-            shutdownData.rewardsToRedistribute = rewards > shutdownData.txPerformanceRewards ? rewards - shutdownData.txPerformanceRewards : 0;
-
-            if (miner2.lemClaimDay == 0) {
-                if (miner2.policy) {
-                    advLockedSupply -= miner2.principal;
+                shutdownData.txPerformanceRewards = maxTxRewards > txSettledRewards ? maxTxRewards - txSettledRewards : 0;
+                shutdownData.txPrincipalRewards -= txSettledRewards;
+                // shutdownData.principalToRedistribute = netPrincipal - txSettledRewards - minerDebtCleared - 
+                // (shutdownData.txPrincipalRewards - txSettledRewards)
+                // = netPrincipal - minerDebtCleared - shutdownData.txPrincipalRewards
+                // it might be underflow
+                uint256 totalSub = txSettledRewards + minerDebtCleared + shutdownData.txPrincipalRewards;
+                if (netPrincipal > totalSub) {
+                    shutdownData.principalToRedistribute = netPrincipal - totalSub;
+                    calendar.increaseBurnedSupply(shutdownData.principalToRedistribute);
                 } else {
-                    basicLockedSupply -= miner2.principal;
+                    shutdownData.principalToRedistribute = 0;
                 }
-            }
-        } else { // Debt Issue Rate == 0
-            shutdownData.txPerformanceRewards = maxTxRewards > netPrincipal ? maxTxRewards - netPrincipal : 0;
-            shutdownData.principalToRedistribute = netPrincipal > shutdownData.txPrincipalRewards ? netPrincipal - shutdownData.txPrincipalRewards : 0;
-            shutdownData.rewardsToRedistribute = rewards > shutdownData.txPerformanceRewards ? rewards - shutdownData.txPerformanceRewards : 0;
+                shutdownData.rewardsToRedistribute = rewards > shutdownData.txPerformanceRewards ? rewards - shutdownData.txPerformanceRewards : 0;
 
-            if (miner.lemClaimDay == 0)  {
-                calendar.increaseBurnedSupply(miner.principal);
-                if (miner.policy) {
-                    advLockedSupply -= miner.principal;
-                } else {
-                    basicLockedSupply -= miner.principal;
+                if (miner2.lemClaimDay == 0) {
+                    if (miner2.policy) {
+                        advLockedSupply -= miner2.principal;
+                    } else {
+                        basicLockedSupply -= miner2.principal;
+                    }
+                }
+            } else { // Debt Issue Rate == 0
+                shutdownData.txPerformanceRewards = maxTxRewards > netPrincipal ? maxTxRewards - netPrincipal : 0;
+                shutdownData.principalToRedistribute = netPrincipal > shutdownData.txPrincipalRewards ? netPrincipal - shutdownData.txPrincipalRewards : 0;
+                shutdownData.rewardsToRedistribute = rewards > shutdownData.txPerformanceRewards ? rewards - shutdownData.txPerformanceRewards : 0;
+
+                if (miner.lemClaimDay == 0)  {
+                    calendar.increaseBurnedSupply(miner.principal);
+                    if (miner.policy) {
+                        advLockedSupply -= miner.principal;
+                    } else {
+                        basicLockedSupply -= miner.principal;
+                    }
                 }
             }
         }
@@ -1111,30 +1141,32 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
         uint256 txPerformanceRewards,
         MinerCache memory miner
     ) private {
-        uint256 totalPenalties = principalToRedistribute + rewardsToRedistribute;
-        uint256 redistributedPenalties = totalPenalties * PHI_PRECISION / PHI;
-        calendar.incDailyPenalties(redistributedPenalties);
-        uint256 toOa = totalPenalties - redistributedPenalties - (totalPenalties * PHI_NPOW_3 / PHI_PRECISION);
-        uint256 resurrection = toOa + txPrincipalRewards + txPerformanceRewards;
+        unchecked {
+            uint256 totalPenalties = principalToRedistribute + rewardsToRedistribute;
+            uint256 redistributedPenalties = totalPenalties * PHI_PRECISION / PHI;
+            calendar.incDailyPenalties(redistributedPenalties);
+            uint256 toOa = totalPenalties - redistributedPenalties - (totalPenalties * PHI_NPOW_3 / PHI_PRECISION);
+            uint256 resurrection = toOa + txPrincipalRewards + txPerformanceRewards;
 
-        if (resurrection > 0) {
-            calendar.decreaseBurnedSupply(resurrection);
+            if (resurrection > 0) {
+                calendar.decreaseBurnedSupply(resurrection);
+            }
+
+            if (toOa > 0) {
+                _mint(oaBeneficiary, toOa);
+            }
+
+            // we will not check if txPerf + txPrinc is > 0 because if this is the
+            // case, then the miner was likely a stale, "dust" miner with not much
+            // principal and likely zero earnings.
+            _mint(msg.sender, txPerformanceRewards + txPrincipalRewards);
+
+            emit ShutdownMiner(owner, minerId, msg.sender,
+                txPrincipalRewards, txPerformanceRewards,
+                redistributedPenalties, toOa, (totalPenalties * PHI_NPOW_3 / PHI_PRECISION),
+                miner
+            );
         }
-
-        if (toOa > 0) {
-            _mint(oaBeneficiary, toOa);
-        }
-
-        // we will not check if txPerf + txPrinc is > 0 because if this is the
-        // case, then the miner was likely a stale, "dust" miner with not much
-        // principal and likely zero earnings.
-        _mint(msg.sender, txPerformanceRewards + txPrincipalRewards);
-
-        emit ShutdownMiner(owner, minerId, msg.sender,
-            txPrincipalRewards, txPerformanceRewards,
-            redistributedPenalties, toOa, (totalPenalties * PHI_NPOW_3 / PHI_PRECISION),
-            miner
-        );
     }
 
     /**
@@ -1150,8 +1182,9 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
                 calendar.decAdvShares(miner.rewardShares);
             }
         }
-
-        calendar.setShareRate(_newShareRate(miner, miner.principal + rewards));
+        unchecked {
+            calendar.setShareRate(_newShareRate(miner, miner.principal + rewards));
+        }
     }
 
     /**
@@ -1170,7 +1203,7 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
      */
     function decAdvLockedSupply(uint256 _amount) external {
         if (msg.sender != penaltyAddress) revert ErrorUnauthorized();
-        advLockedSupply -= _amount;
+        unchecked { advLockedSupply -= _amount; }
     }
 
     /**
@@ -1178,7 +1211,7 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
      */
     function decBasicLockedSupply(uint256 _amount) external {
         if (msg.sender != penaltyAddress) revert ErrorUnauthorized();
-        basicLockedSupply -= _amount;
+        unchecked { basicLockedSupply -= _amount; }
     }
 
     /**
@@ -1186,7 +1219,7 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
      */
     function incAdvLockedSupply(uint256 _amount) external {
         if (msg.sender != minersAddress) revert ErrorUnauthorized();
-        advLockedSupply += _amount;
+        unchecked { advLockedSupply += _amount; }
     }
 
     /**
@@ -1194,7 +1227,7 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
      */
     function incBasicLockedSupply(uint256 _amount) external {
         if (msg.sender != minersAddress) revert ErrorUnauthorized();
-        basicLockedSupply += _amount;
+        unchecked { basicLockedSupply += _amount; }
     }
 
     /**
@@ -1212,30 +1245,32 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
         uint256 principalPenalties,
         uint256 rewardPenalties
     ) internal returns (uint256 redistributedPenalties) {
-        uint256 totalPenalties;
-        if (miner.debtIssueRate > 0) {
-            totalPenalties = _min(rewards, principalPenalties + rewardPenalties);
-            rewardPenalties = totalPenalties;
-            principalPenalties = 0;
-        } else {
-            if (miner.lemClaimDay == 0) {
-                if (miner.policy) {
-                    advLockedSupply -= principalPenalties;
-                } else {
-                    basicLockedSupply -= principalPenalties;
+        unchecked {
+            uint256 totalPenalties;
+            if (miner.debtIssueRate > 0) {
+                totalPenalties = _min(rewards, principalPenalties + rewardPenalties);
+                rewardPenalties = totalPenalties;
+                principalPenalties = 0;
+            } else {
+                if (miner.lemClaimDay == 0) {
+                    if (miner.policy) {
+                        advLockedSupply -= principalPenalties;
+                    } else {
+                        basicLockedSupply -= principalPenalties;
+                    }
+                    calendar.increaseBurnedSupply(principalPenalties);
                 }
-                calendar.increaseBurnedSupply(principalPenalties);
+                totalPenalties = principalPenalties + rewardPenalties;
             }
-            totalPenalties = principalPenalties + rewardPenalties;
+
+            redistributedPenalties = totalPenalties * PHI_PRECISION / PHI;
+            calendar.incDailyPenalties(redistributedPenalties);
+            uint256 oaReceivingAmount = totalPenalties - redistributedPenalties
+                - totalPenalties * PHI_NPOW_3 / PHI_PRECISION;
+
+            _mint(oaBeneficiary, oaReceivingAmount);
+            calendar.decreaseBurnedSupply(oaReceivingAmount);
         }
-
-        redistributedPenalties = totalPenalties * PHI_PRECISION / PHI;
-        calendar.incDailyPenalties(redistributedPenalties);
-        uint256 oaReceivingAmount = totalPenalties - redistributedPenalties
-            - totalPenalties * PHI_NPOW_3 / PHI_PRECISION;
-
-        _mint(oaBeneficiary, oaReceivingAmount);
-        calendar.decreaseBurnedSupply(oaReceivingAmount);
     }
 
     /**
@@ -1311,15 +1346,17 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
      *                the same without this _salt.
      */
     function _random(address account, uint256 salt) internal view returns (uint256) {
-        return uint256(
-            keccak256(
-                abi.encodePacked(
-                    salt + block.timestamp,
-                    blockhash(block.number),
-                    account
+        unchecked {
+            return uint256(
+                keccak256(
+                    abi.encodePacked(
+                        salt + block.timestamp,
+                        blockhash(block.number),
+                        account
+                    )
                 )
-            )
-        );
+            );
+        }
     }
 
     /**
@@ -1337,29 +1374,31 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
     function _probability(address account, uint256 chances, uint256 totals, uint256 weight, uint256 nonce)
         internal view returns (bool)
     {
-        // STEP 1: increase the weight of the chances if necessary.
-        if (weight > 0) {
-            chances = chances * penaltyContract.minerWeight(weight)
-                / PENALTY_COUNTER_PRECISION;
+        unchecked {
+            // STEP 1: increase the weight of the chances if necessary.
+            if (weight > 0) {
+                chances = chances * penaltyContract.minerWeight(weight)
+                    / PENALTY_COUNTER_PRECISION;
+            }
+
+            if (chances >= totals) {
+                return true;
+            }
+
+            // NOTE: beyond this point, chances < totals, and therefore, it is not
+            // possible for chances to be equal to or greater than totals, resulting
+            // in an overflow.
+
+            // STEP 2: Find a random number between 0 and the totals.
+            uint256 random = _random(account, nonce) % totals;
+
+            // STEP 3: Is the random number within the probability range of chance?
+            // The minimum that (totals - chances) will be is 1, so therefore, if
+            // the random number is 0, then the return value will be false.  In the
+            // situation where this is a "1 in X" chance, "random" must be 0 in
+            // order for the logical expression (below) to be true.
+            return random >= totals - chances;
         }
-
-        if (chances >= totals) {
-            return true;
-        }
-
-        // NOTE: beyond this point, chances < totals, and therefore, it is not
-        // possible for chances to be equal to or greater than totals, resulting
-        // in an overflow.
-
-        // STEP 2: Find a random number between 0 and the totals.
-        uint256 random = _random(account, nonce) % totals;
-
-        // STEP 3: Is the random number within the probability range of chance?
-        // The minimum that (totals - chances) will be is 1, so therefore, if
-        // the random number is 0, then the return value will be false.  In the
-        // situation where this is a "1 in X" chance, "random" must be 0 in
-        // order for the logical expression (below) to be true.
-        return random >= totals - chances;
     }
 
 }
