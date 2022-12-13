@@ -297,7 +297,7 @@ contract Utilities {
         uint256 amount
     );
 
-    event LemRewardsClaimEvent(
+    event LemRewardsClaim(
         address indexed executorRewardAddress,
         address owner,
         uint256 minerIndex,
