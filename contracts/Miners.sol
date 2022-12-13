@@ -1164,6 +1164,7 @@ contract Miners is ReentrancyGuard {
             }
         }
         _minerStore[owner][minerIndex].ended = uint40(block.timestamp);
+        miner.ended = block.timestamp;
         penaltyContract.decMinerPopulation(miner.principal);
     }
 

@@ -952,6 +952,7 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
     ) private returns (ShutdownDataCache memory shutdownData) {
         // Set Miner "ended" to the current time
         minersContract.setMinerEnded(owner, minerId, block.timestamp);
+        miner.ended = block.timestamp;
         penaltyContract.decMinerPopulation(miner.principal);
         uint256 lemClaimed = penaltyContract.calcLemClaimed(miner);
 
