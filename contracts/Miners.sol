@@ -1147,12 +1147,13 @@ contract Miners is ReentrancyGuard {
                 ) {
                     revert ErrorBlackoutDays();
                 }
+
                 if (
                     currentDay > miner.startDay + miner.promiseDays + 6 + 443
                 ) {
                     revert ErrorDaysLate();
                 }
-                
+
             } else {
                 /** This is an advanced miner */
                 if (servedDays < miner.promiseDays && servedDays < 180) {
@@ -1163,6 +1164,7 @@ contract Miners is ReentrancyGuard {
                 }
             }
         }
+
         _minerStore[owner][minerIndex].ended = uint40(block.timestamp);
         penaltyContract.decMinerPopulation(miner.principal);
     }
