@@ -405,17 +405,17 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
                 // principal must be completely removed from the locked supply.
 
                 if (miner.policy) {
-                    // TODO: shouldn't the Principal Penalties STILL be removed from
-                    // the locked supply?  In other words, the entire principal must
-                    // be removed.  The Lucid Chart specs were wrong; remove the
-                    // entire supply.
+                    // NOTE: the Principal Penalties will STILL be removed from
+                    // the locked supply.  In other words, the entire principal
+                    // must be removed.  The Lucid Chart specs were wrong;
+                    // remove the entire supply.
                     advLockedSupply -= miner.principal;
                 } else {
-                    // TODO: i think this is also wrong... the entire principal
-                    // should be removed from any of the Locked supplies because
-                    // the principal is no-longer "locked".  Of course, any
-                    // principal that does not get "minted" to the EOA or OA will
-                    // need to be added to the Burned Supply.
+                    // NOTE: the entire principal should be removed from any of
+                    // the Locked supplies because the principal is no-longer
+                    // "locked".  Of course, any principal that does not get
+                    // "minted" to the EOA or OA will need to be added to the
+                    // Burned Supply.
                     basicLockedSupply -= miner.principal;
                 }
 
