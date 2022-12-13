@@ -850,10 +850,13 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
             calendar.decBasicShares(miner.rewardShares);
         }
 
+        uint256 minerSettlementAmount;
         if (miner.debtIssueRate > 0) {
             if (lemReleaseReward > 0) {
                 address colToken = stabilityPoolContract.getMinerColAddress(owner, minerId);
-                stabilityPoolContract.settleGeniusDebt(msg.sender, colToken, lemReleaseReward, cgd - miner.startDay, false);
+                minerSettlementAmount = 
+                    stabilityPoolContract.settleGeniusDebt(msg.sender, colToken, lemReleaseReward, cgd - miner.startDay, false);
+                lemReleaseReward = _min(minerSettlementAmount, lemReleaseReward);
             }
         } else {
             calendar.increaseBurnedSupply(miner.principal > lemReleaseReward ? miner.principal - lemReleaseReward : 0);
@@ -867,7 +870,7 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
         }
 
         // By checking the event param, we can have people know that if there is no debt to settle, they actually get no reward.
-        emit LemRewardsClaimEvent(msg.sender, owner, minerId, lemReleaseReward);
+        emit LemRewardsClaim(msg.sender, owner, minerId, lemReleaseReward);
     }
 
     /**
