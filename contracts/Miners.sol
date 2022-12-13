@@ -400,60 +400,61 @@ contract Miners is ReentrancyGuard {
 
         calendarContract.localSummarizeGeniusDay(0, msg.sender, _mintNft);
 
-        uint256 rewardShares = _calculateRewardShares(
-            _geniPrincipal,
-            _promiseDays
-        );
-        if (_geniPrincipal == 0 || _geniPrincipal >= MAX_GENITO_PRINCIPAL
-            || rewardShares == 0) {
-                revert ErrorNewGeniusMiner();
+        unchecked {
+            uint256 rewardShares = _calculateRewardShares(
+                _geniPrincipal,
+                _promiseDays
+            );
+            if (_geniPrincipal == 0 || _geniPrincipal >= MAX_GENITO_PRINCIPAL
+                || rewardShares == 0) {
+                    revert ErrorNewGeniusMiner();
+                }
+
+            if (_mintNft) {
+                if (_miningPolicy) {
+                    if (_probability(msg.sender, _promiseDays == 4444 ? PHI_NPOW_1 : PHI / 10,
+                        PHI_PRECISION, _geniPrincipal, 0))
+                    {
+                        _gnftContract.mintNft(msg.sender, 1);
+                    }
+                }
+                else {
+                    if (_probability(msg.sender, PHI / (_promiseDays == 4444 ? 10 : 100),
+                        PHI_PRECISION, _geniPrincipal, 0))
+                    {
+                        _gnftContract.mintNft(msg.sender, 1);
+                    }
+                }
             }
 
-        if (_mintNft) {
+            uint256 start = calendarContract.getCurrentGeniusDay() + 1;
+            Miner memory miner = Miner({
+                lemClaimDay: 0,
+                policy: _miningPolicy,
+                principal: uint64(_geniPrincipal),
+                promiseDays: uint16(start == 1 ? _promiseDays + 1 : _promiseDays),
+                startDay: uint16(start == 1 ? 0 : start),
+                penaltyDelta: uint96(penaltyContract.counter()),
+                rewardShares: uint88(rewardShares),
+                debtIssueRate: 0,
+                auctioned: false,
+                exodus: false,
+                ended: 0,
+                nonTransferable: _nonTransferable
+            });
+            _minerStore[msg.sender].push(miner);
+
             if (_miningPolicy) {
-                if (_probability(msg.sender, _promiseDays == 4444 ? PHI_NPOW_1 : PHI / 10,
-                    PHI_PRECISION, _geniPrincipal, 0))
-                {
-                    _gnftContract.mintNft(msg.sender, 1);
-                }
+                calendarContract.incAdvSharesNext(rewardShares);
+                geniContract.incAdvLockedSupply(_geniPrincipal);
+            } else {
+                calendarContract.incBasicSharesNext(rewardShares);
+                geniContract.incBasicLockedSupply(_geniPrincipal);
             }
-            else {
-                if (_probability(msg.sender, PHI / (_promiseDays == 4444 ? 10 : 100),
-                    PHI_PRECISION, _geniPrincipal, 0))
-                {
-                    _gnftContract.mintNft(msg.sender, 1);
-                }
-            }
+            penaltyContract.incMinerPopulation(_geniPrincipal);
+            geniContract.burn(msg.sender, _geniPrincipal);
+            emit NewGeniusMiner(msg.sender, miner);
         }
-
-        uint256 start = calendarContract.getCurrentGeniusDay() + 1;
-        Miner memory miner = Miner({
-            lemClaimDay: 0,
-            policy: _miningPolicy,
-            principal: uint64(_geniPrincipal),
-            promiseDays: uint16(start == 1 ? _promiseDays + 1 : _promiseDays),
-            startDay: uint16(start == 1 ? 0 : start),
-            penaltyDelta: uint96(penaltyContract.counter()),
-            rewardShares: uint88(rewardShares),
-            debtIssueRate: 0,
-            auctioned: false,
-            exodus: false,
-            ended: 0,
-            nonTransferable: _nonTransferable
-        });
-        _minerStore[msg.sender].push(miner);
-
-        if (_miningPolicy) {
-            calendarContract.incAdvSharesNext(rewardShares);
-            geniContract.incAdvLockedSupply(_geniPrincipal);
-        } else {
-            calendarContract.incBasicSharesNext(rewardShares);
-            geniContract.incBasicLockedSupply(_geniPrincipal);
-        }
-        penaltyContract.incMinerPopulation(_geniPrincipal);
-        geniContract.burn(msg.sender, _geniPrincipal);
-
-        emit NewGeniusMiner(msg.sender, miner);
     }
 
     /**
@@ -473,50 +474,52 @@ contract Miners is ReentrancyGuard {
 
         calendarContract.localSummarizeGeniusDay(0, msg.sender, _mintNft);
 
-        uint256 geniusDay = calendarContract.getCurrentGeniusDay();
-        uint256 geniusTotal = (
-            _updateMintSummary(geniusDay, _legacyGeni)
-        ) / 10;
+        unchecked {
+            uint256 geniusDay = calendarContract.getCurrentGeniusDay();
+            uint256 geniusTotal = (
+                _updateMintSummary(geniusDay, _legacyGeni)
+            ) / 10;
 
-        uint256 rewardShares = _calculateRewardShares(
-            geniusTotal,
-            _promiseDays
-        );
-        if (_legacyGeni >= MAX_LGENI_PRINCIPAL || geniusTotal == 0
-            || rewardShares == 0) {
-                revert ErrorMintGeniusMiner();
+            uint256 rewardShares = _calculateRewardShares(
+                geniusTotal,
+                _promiseDays
+            );
+            if (_legacyGeni >= MAX_LGENI_PRINCIPAL || geniusTotal == 0
+                || rewardShares == 0) {
+                    revert ErrorMintGeniusMiner();
+                }
+
+            uint256 start = geniusDay + 1;
+
+            Miner memory miner = Miner({
+                lemClaimDay: 0,
+                policy: true,
+                principal: uint64(geniusTotal),
+                promiseDays: uint16(start == 1 ? _promiseDays + 1 : _promiseDays),
+                startDay: uint16(start == 1 ? 0 : start),
+                penaltyDelta: uint96(penaltyContract.counter()),
+                rewardShares: uint88(rewardShares),
+                debtIssueRate: 0,
+                auctioned: false,
+                exodus: false,
+                ended: 0,
+                nonTransferable: false
+            });
+            _minerStore[msg.sender].push(miner);
+
+            if (_mintNft && _probability(msg.sender, _promiseDays == 4444 ? PHI_NPOW_1 : PHI / 10,
+                PHI_PRECISION, geniusTotal, 0))
+            {
+                _gnftContract.mintNft(msg.sender, 1);
             }
 
-        uint256 start = geniusDay + 1;
+            calendarContract.incAdvSharesNext(rewardShares);
+            geniContract.incAdvLockedSupply(geniusTotal);
+            penaltyContract.incMinerPopulation(geniusTotal);
 
-        Miner memory miner = Miner({
-            lemClaimDay: 0,
-            policy: true,
-            principal: uint64(geniusTotal),
-            promiseDays: uint16(start == 1 ? _promiseDays + 1 : _promiseDays),
-            startDay: uint16(start == 1 ? 0 : start),
-            penaltyDelta: uint96(penaltyContract.counter()),
-            rewardShares: uint88(rewardShares),
-            debtIssueRate: 0,
-            auctioned: false,
-            exodus: false,
-            ended: 0,
-            nonTransferable: false
-        });
-        _minerStore[msg.sender].push(miner);
-
-        if (_mintNft && _probability(msg.sender, _promiseDays == 4444 ? PHI_NPOW_1 : PHI / 10,
-            PHI_PRECISION, geniusTotal, 0))
-        {
-            _gnftContract.mintNft(msg.sender, 1);
+            legacyGeni.transferFrom(msg.sender, address(0), _legacyGeni);
+            emit MintGeniusMiner(msg.sender, miner);
         }
-
-        calendarContract.incAdvSharesNext(rewardShares);
-        geniContract.incAdvLockedSupply(geniusTotal);
-        penaltyContract.incMinerPopulation(geniusTotal);
-
-        legacyGeni.transferFrom(msg.sender, address(0), _legacyGeni);
-        emit MintGeniusMiner(msg.sender, miner);
     }
 
     /**
@@ -549,38 +552,40 @@ contract Miners is ReentrancyGuard {
 
         if (rewardShares == 0) revert ErrorRewardSharesInvalid();
 
-        uint256 start = calendarContract.getCurrentGeniusDay() + 1;
+        unchecked {
+            uint256 start = calendarContract.getCurrentGeniusDay() + 1;
 
-        Miner memory miner = Miner({
-            lemClaimDay: 0,
-            policy: true,
-            principal: uint64(principal),
-            promiseDays: uint16(start == 1 ? promiseDays + 1 : promiseDays),
-            startDay: uint16(start == 1 ? 0 : start),
-            penaltyDelta: uint96(penaltyContract.counter()),
-            rewardShares: uint88(rewardShares),
-            debtIssueRate: uint96(issueRate),
-            auctioned: false,
-            exodus: false,
-            ended: 0,
-            nonTransferable: _nonTransferable
-        });
-        _minerStore[owner].push(miner);
+            Miner memory miner = Miner({
+                lemClaimDay: 0,
+                policy: true,
+                principal: uint64(principal),
+                promiseDays: uint16(start == 1 ? promiseDays + 1 : promiseDays),
+                startDay: uint16(start == 1 ? 0 : start),
+                penaltyDelta: uint96(penaltyContract.counter()),
+                rewardShares: uint88(rewardShares),
+                debtIssueRate: uint96(issueRate),
+                auctioned: false,
+                exodus: false,
+                ended: 0,
+                nonTransferable: _nonTransferable
+            });
+            _minerStore[owner].push(miner);
 
-        // Does the EOA want an NFT?
-        if (_mintNft &&
-            _probability(owner, promiseDays == 4444 ? PHI_PRECISION : PHI_NPOW_1,
-                PHI_PRECISION, principal, 0))
-        {
-            _gnftContract.mintNft(owner, 1);
+            // Does the EOA want an NFT?
+            if (_mintNft &&
+                _probability(owner, promiseDays == 4444 ? PHI_PRECISION : PHI_NPOW_1,
+                    PHI_PRECISION, principal, 0))
+            {
+                _gnftContract.mintNft(owner, 1);
+            }
+            uint256 minerIndex = _minerStore[owner].length - 1;
+            stabilityPoolContract.newMinerCollateralToken(owner, collateralToken, minerIndex);
+            calendarContract.incAdvSharesNext(rewardShares);
+            geniContract.incAdvLockedSupply(principal);
+            penaltyContract.incMinerPopulation(principal);
+
+            emit MintDebtMiner(owner, miner);
         }
-        uint256 minerIndex = _minerStore[owner].length - 1;
-        stabilityPoolContract.newMinerCollateralToken(owner, collateralToken, minerIndex);
-        calendarContract.incAdvSharesNext(rewardShares);
-        geniContract.incAdvLockedSupply(principal);
-        penaltyContract.incMinerPopulation(principal);
-
-        emit MintDebtMiner(owner, miner);
     }
 
     /**
@@ -603,62 +608,64 @@ contract Miners is ReentrancyGuard {
         if (_promiseDays > 4444 || _promiseDays < 90) revert ErrorPromiseDays();
         if (hexodusReserve == 0) revert ErrorHexodusReserveDepleted();
 
-        // multiply by 10 to convert HEX precision to GENI precision.
-        uint256 _geniPrincipal = req.totalHexNuked * PHI * 10 / PHI_PRECISION;
+        unchecked {
+            // multiply by 10 to convert HEX precision to GENI precision.
+            uint256 _geniPrincipal = req.totalHexNuked * PHI * 10 / PHI_PRECISION;
 
-        // NOTE: OA Grantor will be trusted *NOT* to allow minting of 0 GENI
-        // miners from Hexodus requests -- to save the end user on gas.
-        if (_geniPrincipal >= MAX_GENITO_PRINCIPAL) {
-            _geniPrincipal = MAX_GENITO_PRINCIPAL - 1;
+            // NOTE: OA Grantor will be trusted *NOT* to allow minting of 0 GENI
+            // miners from Hexodus requests -- to save the end user on gas.
+            if (_geniPrincipal >= MAX_GENITO_PRINCIPAL) {
+                _geniPrincipal = MAX_GENITO_PRINCIPAL - 1;
+            }
+
+            if (_geniPrincipal < hexodusReserve) {
+                hexodusReserve -= _geniPrincipal;
+            } else {
+                _geniPrincipal = hexodusReserve;
+                hexodusReserve = 0;
+            }
+
+            calendarContract.localSummarizeGeniusDay(0, msg.sender, _mintNft);
+
+            uint256 rewardShares = _calculateRewardShares(
+                _geniPrincipal,
+                _promiseDays
+            );
+            // Hexodus miners will be pardoned for 0 rewardshare yielding miners.
+            // This allows Hexicans to still receive Genius tokens.
+
+            uint256 start = calendarContract.getCurrentGeniusDay() + 1;
+
+            Miner memory miner = Miner({
+                lemClaimDay: 0,
+                policy: true,
+                principal: uint64(_geniPrincipal),
+                promiseDays: uint16(start == 1 ? _promiseDays + 1 : _promiseDays),
+                startDay: uint16(start == 1 ? 0 : start),
+                penaltyDelta: uint96(penaltyContract.counter()),
+                rewardShares: uint88(rewardShares),
+                debtIssueRate: 0,
+                auctioned: false,
+                exodus: false,
+                ended: 0,
+                nonTransferable: false
+            });
+            _minerStore[msg.sender].push(miner);
+
+            // Does the EOA want an NFT?
+            if (_mintNft &&
+                _probability(msg.sender, PHI_PRECISION, PHI_PRECISION, _geniPrincipal, 0))
+            {
+                _gnftContract.mintNft(msg.sender, 1);
+            }
+
+            calendarContract.incAdvSharesNext(rewardShares);
+            geniContract.incAdvLockedSupply(_geniPrincipal);
+            penaltyContract.incMinerPopulation(_geniPrincipal);
+
+            hexodusContract.setRequestMinted(msg.sender, requestIndex, _geniPrincipal);
+            emit MintHexodusMiner(msg.sender, miner);
         }
-
-        if (_geniPrincipal < hexodusReserve) {
-            hexodusReserve -= _geniPrincipal;
-        } else {
-            _geniPrincipal = hexodusReserve;
-            hexodusReserve = 0;
-        }
-
-        calendarContract.localSummarizeGeniusDay(0, msg.sender, _mintNft);
-
-        uint256 rewardShares = _calculateRewardShares(
-            _geniPrincipal,
-            _promiseDays
-        );
-        // Hexodus miners will be pardoned for 0 rewardshare yielding miners.
-        // This allows Hexicans to still receive Genius tokens.
-
-        uint256 start = calendarContract.getCurrentGeniusDay() + 1;
-
-        Miner memory miner = Miner({
-            lemClaimDay: 0,
-            policy: true,
-            principal: uint64(_geniPrincipal),
-            promiseDays: uint16(start == 1 ? _promiseDays + 1 : _promiseDays),
-            startDay: uint16(start == 1 ? 0 : start),
-            penaltyDelta: uint96(penaltyContract.counter()),
-            rewardShares: uint88(rewardShares),
-            debtIssueRate: 0,
-            auctioned: false,
-            exodus: false,
-            ended: 0,
-            nonTransferable: false
-        });
-        _minerStore[msg.sender].push(miner);
-
-        // Does the EOA want an NFT?
-        if (_mintNft &&
-            _probability(msg.sender, PHI_PRECISION, PHI_PRECISION, _geniPrincipal, 0))
-        {
-            _gnftContract.mintNft(msg.sender, 1);
-        }
-
-        calendarContract.incAdvSharesNext(rewardShares);
-        geniContract.incAdvLockedSupply(_geniPrincipal);
-        penaltyContract.incMinerPopulation(_geniPrincipal);
-
-        hexodusContract.setRequestMinted(msg.sender, requestIndex, _geniPrincipal);
-        emit MintHexodusMiner(msg.sender, miner);
     }
 
     /**
@@ -668,12 +675,14 @@ contract Miners is ReentrancyGuard {
         uint256 _genitoPrincipal,
         uint256 _promiseDays
     ) public view returns (uint256 rewardShares) {
-        // @notice genitoPrincipal, promiseDayBonus, genitoSizebonus, AND shareRate are all in genitos precision WHILE share precision is 12.
-        rewardShares =
-            ((_genitoPrincipal +
-                _promiseDayBonus(_genitoPrincipal, _promiseDays) +
-                _genitoSizeBonus(_genitoPrincipal)) * SHARE_PRECISION) /
-            (calendarContract.shareRate());
+        unchecked {
+            // @notice genitoPrincipal, promiseDayBonus, genitoSizebonus, AND shareRate are all in genitos precision WHILE share precision is 12.
+            rewardShares =
+                ((_genitoPrincipal +
+                    _promiseDayBonus(_genitoPrincipal, _promiseDays) +
+                    _genitoSizeBonus(_genitoPrincipal)) * SHARE_PRECISION) /
+                (calendarContract.shareRate());
+        }
     }
 
     /**
@@ -692,44 +701,46 @@ contract Miners is ReentrancyGuard {
             bonusMultiplier: mintSummary.bonusMultiplier
         });
 
-        // check max burnable out of bounds condition
-        uint256 legacyGenius = _legacyGenius;
-        if (_legacyGenius + summary.actualBurned > summary.maxBurnableLegacy) {
-            // threshold exceeded, take the difference and set the above values
-            legacyGenius = _legacyGenius + summary.actualBurned - summary.maxBurnableLegacy;
+        unchecked {
+            // check max burnable out of bounds condition
+            uint256 legacyGenius = _legacyGenius;
+            if (_legacyGenius + summary.actualBurned > summary.maxBurnableLegacy) {
+                // threshold exceeded, take the difference and set the above values
+                legacyGenius = _legacyGenius + summary.actualBurned - summary.maxBurnableLegacy;
+            }
+
+            // at this point, the current day falls outside of the current periods range, so the mint summary store must be updated.
+            uint256 nextMultiplier = _geniusBonusMultiplier(_currentDay);
+            /**
+            *  @notice bonusLostForever = oaMintableBalance for this period
+            *  @dev bonusLostForever = Bonus Multiplier - Next Multiplier) * (Max Burnable - Actual Burned) / 10^9
+            */
+            uint256 bonusLostForever = ((summary.bonusMultiplier - nextMultiplier) *
+                (summary.maxBurnableLegacy - summary.actualBurned)) /
+                (LGENI_GENI_DIFF_PRECISION * 10);
+
+            geniContract.incOaMintableBalance(bonusLostForever);
+
+            /**
+            *  @dev construct new summary and set it to the current mint summary
+            *       and update values
+            */
+            mintSummary = MintSummary({
+                periodStart: uint8(summary.periodEnd + 1),
+                periodEnd: uint8(summary.periodEnd + 4),
+                maxBurnableLegacy: uint88(summary.maxBurnableLegacy - summary.actualBurned),
+                bonusMultiplier: uint16(nextMultiplier),
+                actualBurned: uint88(legacyGenius),
+                bonusLostForever: uint72(bonusLostForever)
+            });
+
+            /**
+            *  @notice emit the latest record of our mint summaries
+            */
+            emit MintSummaryRecord(mintSummary, bonusLostForever);
+
+            return legacyGenius * nextMultiplier / LGENI_GENI_DIFF_PRECISION;
         }
-
-        // at this point, the current day falls outside of the current periods range, so the mint summary store must be updated.
-        uint256 nextMultiplier = _geniusBonusMultiplier(_currentDay);
-        /**
-         *  @notice bonusLostForever = oaMintableBalance for this period
-         *  @dev bonusLostForever = Bonus Multiplier - Next Multiplier) * (Max Burnable - Actual Burned) / 10^9
-         */
-        uint256 bonusLostForever = ((summary.bonusMultiplier - nextMultiplier) *
-            (summary.maxBurnableLegacy - summary.actualBurned)) /
-            (LGENI_GENI_DIFF_PRECISION * 10);
-
-        geniContract.incOaMintableBalance(bonusLostForever);
-
-        /**
-         *  @dev construct new summary and set it to the current mint summary
-         *       and update values
-         */
-        mintSummary = MintSummary({
-            periodStart: uint8(summary.periodEnd + 1),
-            periodEnd: uint8(summary.periodEnd + 4),
-            maxBurnableLegacy: uint88(summary.maxBurnableLegacy - summary.actualBurned),
-            bonusMultiplier: uint16(nextMultiplier),
-            actualBurned: uint88(legacyGenius),
-            bonusLostForever: uint72(bonusLostForever)
-        });
-
-        /**
-         *  @notice emit the latest record of our mint summaries
-         */
-        emit MintSummaryRecord(mintSummary, bonusLostForever);
-
-        return legacyGenius * nextMultiplier / LGENI_GENI_DIFF_PRECISION;
     }
 
     /**
@@ -740,8 +751,10 @@ contract Miners is ReentrancyGuard {
         pure
         returns (uint256 multiplier)
     {
-        uint256 floor = _currentDay / 4;
-        multiplier = 10000 * (295 - _min(floor * 4 * 10, 290)) / 295;
+        unchecked {
+            uint256 floor = _currentDay / 4;
+            multiplier = 10000 * (295 - _min(floor * 4 * 10, 290)) / 295;
+        }
     }
 
 
@@ -753,13 +766,15 @@ contract Miners is ReentrancyGuard {
         pure
         returns (uint256 cappedPromiseDayBonus)
     {
-        uint256 genitosPhi = (_genitoPrincipal * PHI_POW_PHI) / (PHI_PRECISION);
+        unchecked {
+            uint256 genitosPhi = (_genitoPrincipal * PHI_POW_PHI) / (PHI_PRECISION);
 
-        uint256 genitosDays = (_genitoPrincipal * (_promiseDays - 1)) / (1456);
+            uint256 genitosDays = (_genitoPrincipal * (_promiseDays - 1)) / (1456);
 
-        cappedPromiseDayBonus = genitosPhi <= genitosDays
-            ? genitosPhi
-            : genitosDays;
+            cappedPromiseDayBonus = genitosPhi <= genitosDays
+                ? genitosPhi
+                : genitosDays;
+        }
     }
 
     /** 
@@ -773,7 +788,9 @@ contract Miners is ReentrancyGuard {
         // we are upscaling genito principal to compare accurately with the raw PHI number
         // MIN(Genitos, φ/10 * 10^18)
         // genitoSizeBonus = Genitos * MIN(Genitos, φ/10 * 10^18) / 10^18 / PHI_PRECISION (from previous upscaling)
-        cappedSizeBonus = _genitoPrincipal * _min(_genitoPrincipal * PHI_PRECISION, PHI * 10**17) / 10**18 / PHI_PRECISION;
+        unchecked {
+            cappedSizeBonus = _genitoPrincipal * _min(_genitoPrincipal * PHI_PRECISION, PHI * 10**17) / 10**18 / PHI_PRECISION;
+        }
     }
 
     /**
@@ -917,34 +934,36 @@ contract Miners is ReentrancyGuard {
         Miner[] memory exodusMiners = new Miner[](length);
         uint256 counter = 0;
 
-        for (uint256 i = 0; i < length; i++) {
-            Miner memory miner = miners[i];
-            // cannot exodus a miner that has already been exodused,
-            // is currently being (or was) auctioned, or has ended.
-            if (miner.exodus || miner.auctioned || miner.ended > 0) {
-                continue;
-            }
+        unchecked {
+            for (uint256 i = 0; i < length; i++) {
+                Miner memory miner = miners[i];
+                // cannot exodus a miner that has already been exodused,
+                // is currently being (or was) auctioned, or has ended.
+                if (miner.exodus || miner.auctioned || miner.ended > 0) {
+                    continue;
+                }
 
-            // 100% chance of minting an NFT if miner is not late. This
-            // 100% chance is modified by the weight.
-            // NOTE: "<= ... + 7" is now "< ... + 8" for better gas cost.
-            if (day < miner.startDay + miner.promiseDays + 8) {
-                if (mintNft && _probability(msg.sender, PHI_PRECISION, PHI_PRECISION,
+                // 100% chance of minting an NFT if miner is not late. This
+                // 100% chance is modified by the weight.
+                // NOTE: "<= ... + 7" is now "< ... + 8" for better gas cost.
+                if (day < miner.startDay + miner.promiseDays + 8) {
+                    if (mintNft && _probability(msg.sender, PHI_PRECISION, PHI_PRECISION,
+                        miner.principal, i))
+                    {
+                        _gnftContract.mintNft(msg.sender, 200000 + i);
+                    }
+                }
+                else if (mintNft && _probability(msg.sender, PHI / 10, PHI_PRECISION,
                     miner.principal, i))
                 {
                     _gnftContract.mintNft(msg.sender, 200000 + i);
                 }
-            }
-            else if (mintNft && _probability(msg.sender, PHI / 10, PHI_PRECISION,
-                miner.principal, i))
-            {
-                _gnftContract.mintNft(msg.sender, 200000 + i);
-            }
 
-            miner.exodus = true;
-            _minerStore[msg.sender][i].exodus = true;
-            exodusMiners[counter] = miner;
-            counter++;
+                miner.exodus = true;
+                _minerStore[msg.sender][i].exodus = true;
+                exodusMiners[counter] = miner;
+                counter++;
+            }
         }
         (bool success,) = callbackContract.call(
             abi.encodeWithSignature(
@@ -1036,50 +1055,52 @@ contract Miners is ReentrancyGuard {
             _gnftContract.mintNft(msg.sender, 123444);
         }
 
-        // distribute the tokens benevolently
-        uint256 toAdv = tokenAmount * PHI_PRECISION / PHI;
-        uint256 burnedIndefinitely = tokenAmount * PHI_NPOW_3 / PHI_PRECISION;
-        uint256 toOa = tokenAmount - toAdv - burnedIndefinitely;
+        unchecked {
+            // distribute the tokens benevolently
+            uint256 toAdv = tokenAmount * PHI_PRECISION / PHI;
+            uint256 burnedIndefinitely = tokenAmount * PHI_NPOW_3 / PHI_PRECISION;
+            uint256 toOa = tokenAmount - toAdv - burnedIndefinitely;
 
-        // NOTE: if the settle collateral is the GENI token itself, then POB
-        // will not settle Stability Pool debt.  Instead, it will redistribute
-        // and burn the EOA's tokens according to the same tokenomics of
-        // redistributing mining penalties.
-        //
-        // OR: if the settle collateral is not a collateral in the stability
-        // pool that can be settled, then also do not attempt to settle.
-        if (settleCollateral == geniAddress ||
-            !stabilityPoolContract.existingCollaterals(settleCollateral))
-        {
-            // STEP 1: Increase Daily Penalties so that Advanced Miners will
-            // receive the burned tokens.
-            calendarContract.incDailyPenalties(toAdv);
+            // NOTE: if the settle collateral is the GENI token itself, then POB
+            // will not settle Stability Pool debt.  Instead, it will redistribute
+            // and burn the EOA's tokens according to the same tokenomics of
+            // redistributing mining penalties.
+            //
+            // OR: if the settle collateral is not a collateral in the stability
+            // pool that can be settled, then also do not attempt to settle.
+            if (settleCollateral == geniAddress ||
+                !stabilityPoolContract.existingCollaterals(settleCollateral))
+            {
+                // STEP 1: Increase Daily Penalties so that Advanced Miners will
+                // receive the burned tokens.
+                calendarContract.incDailyPenalties(toAdv);
+            }
+            else {
+                // STEP 0: settle as much debt with toAdv as possible.  Record the
+                // amount that didn't get settled, because we will distribute that
+                // amount back to the advanced miners.
+                uint256 unsettled = toAdv - stabilityPoolContract.pobSettleGeniusDebt(
+                    settleCollateral, toAdv);
+
+                // NOTE: the Settle Genius Debt functionality will not burn the
+                // Genius that is used for settlement because the Settle function
+                // does not burn Genius when it is called by Genius or Miners--this
+                // contract.
+
+                // STEP 1: For the amount that did not get settled, distribute that
+                // to advanced miners.
+                calendarContract.incDailyPenalties(unsettled);
+            }
+
+            // STEP 2: Burn toAdv and burnedIndefinitely amount.
+            geniContract.burn(msg.sender, toAdv + burnedIndefinitely);
+            calendarContract.increaseBurnedSupply(toAdv + burnedIndefinitely);
+
+            // FINALLY: Send the OA Beneficiary their portion.
+            IERC20(geniAddress).transferFrom(msg.sender,
+                geniContract.oaBeneficiary(), toOa);
+            emit ProofOfBenevolence(msg.sender, settleCollateral, tokenAmount);
         }
-        else {
-            // STEP 0: settle as much debt with toAdv as possible.  Record the
-            // amount that didn't get settled, because we will distribute that
-            // amount back to the advanced miners.
-            uint256 unsettled = toAdv - stabilityPoolContract.pobSettleGeniusDebt(
-                settleCollateral, toAdv);
-
-            // NOTE: the Settle Genius Debt functionality will not burn the
-            // Genius that is used for settlement because the Settle function
-            // does not burn Genius when it is called by Genius or Miners--this
-            // contract.
-
-            // STEP 1: For the amount that did not get settled, distribute that
-            // to advanced miners.
-            calendarContract.incDailyPenalties(unsettled);
-        }
-
-        // STEP 2: Burn toAdv and burnedIndefinitely amount.
-        geniContract.burn(msg.sender, toAdv + burnedIndefinitely);
-        calendarContract.increaseBurnedSupply(toAdv + burnedIndefinitely);
-
-        // FINALLY: Send the OA Beneficiary their portion.
-        IERC20(geniAddress).transferFrom(msg.sender,
-            geniContract.oaBeneficiary(), toOa);
-        emit ProofOfBenevolence(msg.sender, settleCollateral, tokenAmount);
     }
 
     /** This function checks all miner config requirements, enforces calendar rules, and basic miner blackout days */
@@ -1107,67 +1128,69 @@ contract Miners is ReentrancyGuard {
         if (miner.ended > 0) {
             revert ErrorAlreadyEnded();
         }
-        uint256 forcedEndDay = miner.policy ?
-            miner.startDay + miner.promiseDays + 274 :
-            miner.startDay + miner.promiseDays + 439;
-        if (currentDay > forcedEndDay) {
-            revert ErrorShutdownRequired();
-        }
-
-        // NOTE: if miner.debtIssueRate > 0, then miner.policy will always be TRUE.
-        if (miner.debtIssueRate > 0) {
-            /** This is a debt miner */
-            if (servedDays != miner.promiseDays) {
-                revert ErrorServedDaysNotMatched();
+        unchecked {
+            uint256 forcedEndDay = miner.policy ?
+                miner.startDay + miner.promiseDays + 274 :
+                miner.startDay + miner.promiseDays + 439;
+            if (currentDay > forcedEndDay) {
+                revert ErrorShutdownRequired();
             }
 
-        } else {
-            if (!miner.policy) {
-                /** This is a basic miner */
-                uint256 penaltyMultiplier = penaltyContract.multiplier(miner.penaltyDelta, false);
-                uint256 phi_0_1 = PHI_PRECISION / 10;
-
-                // Strict calculation
-                // uint256 min = _min(
-                //     PHI_NPOW_2 / PHI_PRECISION,
-                //     phi_0_1 * PHI_NPOW_35 * penaltyMultiplier / (PHI_PRECISION * PHI_PRECISION * PENALTY_COUNTER_PRECISION)
-                // );
-                // uint256 blackoutPeriod = _max(phi_0_1 / PHI_PRECISION, min);
-                uint256 min = _min(
-                    PHI_NPOW_2 * PHI_PRECISION * PENALTY_COUNTER_PRECISION,
-                    phi_0_1 * PHI_NPOW_35 * penaltyMultiplier
-                ) / (PHI_PRECISION * PENALTY_COUNTER_PRECISION);
-                uint256 blackoutPeriod = _max(phi_0_1, min);
-                uint256 blackoutDays = miner.promiseDays * blackoutPeriod / PHI_PRECISION;
-                blackoutDays = blackoutDays > 0 ? blackoutDays - 1 : 0;
-
-                if (
-                    servedDays != miner.promiseDays && 
-                    (blackoutDays > servedDays || servedDays + blackoutDays >= miner.promiseDays)
-                ) {
-                    revert ErrorBlackoutDays();
-                }
-
-                if (
-                    currentDay > miner.startDay + miner.promiseDays + 6 + 443
-                ) {
-                    revert ErrorDaysLate();
+            // NOTE: if miner.debtIssueRate > 0, then miner.policy will always be TRUE.
+            if (miner.debtIssueRate > 0) {
+                /** This is a debt miner */
+                if (servedDays != miner.promiseDays) {
+                    revert ErrorServedDaysNotMatched();
                 }
 
             } else {
-                /** This is an advanced miner */
-                if (servedDays < miner.promiseDays && servedDays < 180) {
-                    revert ErrorServedDaysNotMatched();
-                }
-                if (currentDay > (miner.startDay + miner.promiseDays + 6 + 268)) {
-                    revert ErrorDaysLate();
+                if (!miner.policy) {
+                    /** This is a basic miner */
+                    uint256 penaltyMultiplier = penaltyContract.multiplier(miner.penaltyDelta, false);
+                    uint256 phi_0_1 = PHI_PRECISION / 10;
+
+                    // Strict calculation
+                    // uint256 min = _min(
+                    //     PHI_NPOW_2 / PHI_PRECISION,
+                    //     phi_0_1 * PHI_NPOW_35 * penaltyMultiplier / (PHI_PRECISION * PHI_PRECISION * PENALTY_COUNTER_PRECISION)
+                    // );
+                    // uint256 blackoutPeriod = _max(phi_0_1 / PHI_PRECISION, min);
+                    uint256 min = _min(
+                        PHI_NPOW_2 * PHI_PRECISION * PENALTY_COUNTER_PRECISION,
+                        phi_0_1 * PHI_NPOW_35 * penaltyMultiplier
+                    ) / (PHI_PRECISION * PENALTY_COUNTER_PRECISION);
+                    uint256 blackoutPeriod = _max(phi_0_1, min);
+                    uint256 blackoutDays = miner.promiseDays * blackoutPeriod / PHI_PRECISION;
+                    blackoutDays = blackoutDays > 0 ? blackoutDays - 1 : 0;
+
+                    if (
+                        servedDays != miner.promiseDays && 
+                        (blackoutDays > servedDays || servedDays + blackoutDays >= miner.promiseDays)
+                    ) {
+                        revert ErrorBlackoutDays();
+                    }
+
+                    if (
+                        currentDay > miner.startDay + miner.promiseDays + 6 + 443
+                    ) {
+                        revert ErrorDaysLate();
+                    }
+
+                } else {
+                    /** This is an advanced miner */
+                    if (servedDays < miner.promiseDays && servedDays < 180) {
+                        revert ErrorServedDaysNotMatched();
+                    }
+                    if (currentDay > (miner.startDay + miner.promiseDays + 6 + 268)) {
+                        revert ErrorDaysLate();
+                    }
                 }
             }
-        }
 
-        _minerStore[owner][minerIndex].ended = uint40(block.timestamp);
-        miner.ended = block.timestamp;
-        penaltyContract.decMinerPopulation(miner.principal);
+            _minerStore[owner][minerIndex].ended = uint40(block.timestamp);
+            miner.ended = block.timestamp;
+            penaltyContract.decMinerPopulation(miner.principal);
+        }
     }
 
     /**
@@ -1179,15 +1202,17 @@ contract Miners is ReentrancyGuard {
      *                the same without this _salt.
      */
     function _random(address account, uint256 salt) internal view returns (uint256) {
-        return uint256(
-            keccak256(
-                abi.encodePacked(
-                    salt + block.timestamp,
-                    blockhash(block.number),
-                    account
+        unchecked {
+            return uint256(
+                keccak256(
+                    abi.encodePacked(
+                        salt + block.timestamp,
+                        blockhash(block.number),
+                        account
+                    )
                 )
-            )
-        );
+            );
+        }
     }
 
     /**
@@ -1205,29 +1230,31 @@ contract Miners is ReentrancyGuard {
     function _probability(address account, uint256 chances, uint256 totals, uint256 weight, uint256 nonce)
         internal view returns (bool)
     {
-        // STEP 1: increase the weight of the chances if necessary.
-        if (weight > 0) {
-            chances = chances * penaltyContract.minerWeight(weight)
-                / PENALTY_COUNTER_PRECISION;
+        unchecked {
+            // STEP 1: increase the weight of the chances if necessary.
+            if (weight > 0) {
+                chances = chances * penaltyContract.minerWeight(weight)
+                    / PENALTY_COUNTER_PRECISION;
+            }
+
+            if (chances >= totals) {
+                return true;
+            }
+
+            // NOTE: beyond this point, chances < totals, and therefore, it is not
+            // possible for chances to be equal to or greater than totals, resulting
+            // in an overflow.
+
+            // STEP 2: Find a random number between 0 and the totals.
+            uint256 random = _random(account, nonce) % totals;
+
+            // STEP 3: Is the random number within the probability range of chance?
+            // The minimum that (totals - chances) will be is 1, so therefore, if
+            // the random number is 0, then the return value will be false.  In the
+            // situation where this is a "1 in X" chance, "random" must be 0 in
+            // order for the logical expression (below) to be true.
+            return random >= totals - chances;
         }
-
-        if (chances >= totals) {
-            return true;
-        }
-
-        // NOTE: beyond this point, chances < totals, and therefore, it is not
-        // possible for chances to be equal to or greater than totals, resulting
-        // in an overflow.
-
-        // STEP 2: Find a random number between 0 and the totals.
-        uint256 random = _random(account, nonce) % totals;
-
-        // STEP 3: Is the random number within the probability range of chance?
-        // The minimum that (totals - chances) will be is 1, so therefore, if
-        // the random number is 0, then the return value will be false.  In the
-        // situation where this is a "1 in X" chance, "random" must be 0 in
-        // order for the logical expression (below) to be true.
-        return random >= totals - chances;
     }
 
 }
