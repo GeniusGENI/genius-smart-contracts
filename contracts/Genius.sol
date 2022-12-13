@@ -842,6 +842,10 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
             }
         }
 
+        uint256 gDay = calendar.geniusDay();
+        if ( gDay < miner.startDay + 1) {
+            calendar.localSummarizeGeniusDay(miner.startDay + 1 - gDay, msg.sender, mintNft);
+        }
         if (miner.policy) {
             advLockedSupply -= miner.principal;
             calendar.decAdvShares(miner.rewardShares);
