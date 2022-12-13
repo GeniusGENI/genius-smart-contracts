@@ -16,7 +16,7 @@ const {
   stabilityPrivKey,
   minersPrivKey,
   penaltyPrivKey,
-  hexodusPrivateKey,
+  hexodusPrivKey,
   ////////////////////////////////////////////////
   eth,
   bsc,
@@ -28,6 +28,7 @@ const {
   stabilityPrivKeyMainnet,
   minersPrivKeyMainnet,
   penaltyPrivKeyMainnet,
+  hexodusPrivKeyMainnet,
 } = process.env;
 
 // You need to export an object to set up your config
@@ -70,7 +71,7 @@ module.exports = {
     tbsc: {
       url: tbsc,
       accounts: [privateKeyTestnet, geniusPrivKey, calendarPrivKey,
-        auctionPrivKey, stabilityPrivKey, minersPrivKey, penaltyPrivKey, hexodusPrivateKey],
+        auctionPrivKey, stabilityPrivKey, minersPrivKey, penaltyPrivKey, hexodusPrivKey],
       gasPrice: 20000000000,
       gas: 6000000,
     },
@@ -100,51 +101,55 @@ module.exports = {
       accounts: [privateKeyTestnet, geniusPrivKey, calendarPrivKey,
         auctionPrivKey, stabilityPrivKey, minersPrivKey, penaltyPrivKey],
     },
-    // MAINNET ///////////////////
-//    eth: {
-//      url: eth,
-//      accounts: [
-//        geniusPrivKeyMainnet,
-//        calendarPrivKeyMainnet,
-//        auctionPrivKeyMainnet,
-//        stabilityPrivKeyMainnet,
-//        minersPrivKeyMainnet,
-//        penaltyPrivKeyMainnet,
-//      ],
-//    },
-//    bsc: {
-//      url: bsc,
-//      accounts: [
-//        geniusPrivKeyMainnet,
-//        calendarPrivKeyMainnet,
-//        auctionPrivKeyMainnet,
-//        stabilityPrivKeyMainnet,
-//        minersPrivKeyMainnet,
-//        penaltyPrivKeyMainnet,
-//      ],
-//    },
-//    polygon: {
-//      url: polygon,
-//      accounts: [
-//        geniusPrivKeyMainnet,
-//        calendarPrivKeyMainnet,
-//        auctionPrivKeyMainnet,
-//        stabilityPrivKeyMainnet,
-//        minersPrivKeyMainnet,
-//        penaltyPrivKeyMainnet,
-//      ],
-//    },
-//    avax: {
-//      url: avax,
-//      accounts: [
-//        geniusPrivKeyMainnet,
-//        calendarPrivKeyMainnet,
-//        auctionPrivKeyMainnet,
-//        stabilityPrivKeyMainnet,
-//        minersPrivKeyMainnet,
-//        penaltyPrivKeyMainnet,
-//      ],
-//    }
+   /////MAINNET ///////////////////
+   eth: {
+     url: eth,
+     accounts: [
+       geniusPrivKeyMainnet,
+       calendarPrivKeyMainnet,
+       auctionPrivKeyMainnet,
+       stabilityPrivKeyMainnet,
+       minersPrivKeyMainnet,
+       penaltyPrivKeyMainnet,
+       hexodusPrivKeyMainnet
+     ],
+   },
+   bsc: {
+     url: bsc,
+     accounts: [
+       geniusPrivKeyMainnet,
+       calendarPrivKeyMainnet,
+       auctionPrivKeyMainnet,
+       stabilityPrivKeyMainnet,
+       minersPrivKeyMainnet,
+       penaltyPrivKeyMainnet,
+       hexodusPrivKeyMainnet
+     ],
+   },
+   polygon: {
+     url: polygon,
+     accounts: [
+       geniusPrivKeyMainnet,
+       calendarPrivKeyMainnet,
+       auctionPrivKeyMainnet,
+       stabilityPrivKeyMainnet,
+       minersPrivKeyMainnet,
+       penaltyPrivKeyMainnet,
+       hexodusPrivKeyMainnet
+     ],
+   },
+   avax: {
+     url: avax,
+     accounts: [
+       geniusPrivKeyMainnet,
+       calendarPrivKeyMainnet,
+       auctionPrivKeyMainnet,
+       stabilityPrivKeyMainnet,
+       minersPrivKeyMainnet,
+       penaltyPrivKeyMainnet,
+       hexodusPrivKeyMainnet
+     ],
+   }
   },
 
 };
