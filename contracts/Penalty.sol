@@ -91,7 +91,9 @@ contract PenaltyCounter is ReentrancyGuard {
      */
     function _ceiling(uint256 a, uint256 m) internal pure returns (uint256) {
         //return ((a + m - 1) / m) * m;
-        return (a / m + (a % m == 0 ? 0 : 1)) * m;
+        unchecked {
+            return (a / m + (a % m == 0 ? 0 : 1)) * m;
+        }
     }
 
     /**
@@ -138,7 +140,9 @@ contract PenaltyCounter is ReentrancyGuard {
     function decreaseCounter() external {
         if (msg.sender != calendarAddress) revert ErrorUnauthorized();
         if (counter > 0) {
-            counter = (counter * PHI_NPOW_1) / PHI_PRECISION;
+            unchecked {
+                counter = (counter * PHI_NPOW_1) / PHI_PRECISION;
+            }
             emit PenaltyCounterDecrease(counter);
         }
     }
@@ -172,7 +176,9 @@ contract PenaltyCounter is ReentrancyGuard {
         if (counter == MAX_PENALTY_COUNTER) {
             return;
         }
-        counter += _getCounterDelta(_genitoPrincipal);
+        unchecked {
+            counter += _getCounterDelta(_genitoPrincipal);
+        }
         if (counter > MAX_PENALTY_COUNTER) {
             counter = MAX_PENALTY_COUNTER;
         }
@@ -201,44 +207,46 @@ contract PenaltyCounter is ReentrancyGuard {
         view
         returns (uint256)
     {
-        uint256 maxOrder = getMaxOrder();
-        uint256 order = _getMinerOrder(_genitoPrincipal);
-        uint256 minerOrder;
-        uint256 minerOrder2;
-        minerOrder = order > 0 ? order - 1 : 0;
-        if (10**order == _genitoPrincipal) {
-            minerOrder2 = minerOrder;
-        } else {
-            minerOrder2 = minerOrder + 1;
+        unchecked {
+            uint256 maxOrder = getMaxOrder();
+            uint256 order = _getMinerOrder(_genitoPrincipal);
+            uint256 minerOrder;
+            uint256 minerOrder2;
+            minerOrder = order > 0 ? order - 1 : 0;
+            if (10**order == _genitoPrincipal) {
+                minerOrder2 = minerOrder;
+            } else {
+                minerOrder2 = minerOrder + 1;
+            }
+            uint256 underOrders;
+            uint256 underOrders2;
+            uint256 totalOrders;
+
+            for (uint256 i = 0; i <= minerOrder; i++) {
+                underOrders += minerPopulation[i];
+            }
+            underOrders2 = (minerOrder2 == minerOrder)
+                ? underOrders
+                : underOrders + minerPopulation[minerOrder2];
+            for (uint256 j = 0; j <= maxOrder; j++) {
+                totalOrders += minerPopulation[j];
+            }
+
+            if (totalOrders == 0) return 0;
+
+            uint256 x = _genitoPrincipal;
+            uint256 x1 = 10**minerOrder2;
+            uint256 x2 = 10**(minerOrder2 + 1);
+            uint256 y1 = totalOrders > 0 ? underOrders : 0;
+            uint256 y2 = totalOrders > 0 ? underOrders2 : 0;
+
+            uint256 percentile = minerOrder < minerOrder2
+                ? (MINER_PERCENTILE_PRECISION *
+                    (y1 + ((x - x1) * (y2 - y1)) / (x2 - x1))) / totalOrders
+                : (MINER_PERCENTILE_PRECISION * y1) / totalOrders;
+
+            return percentile;
         }
-        uint256 underOrders;
-        uint256 underOrders2;
-        uint256 totalOrders;
-
-        for (uint256 i = 0; i <= minerOrder; i++) {
-            underOrders += minerPopulation[i];
-        }
-        underOrders2 = (minerOrder2 == minerOrder)
-            ? underOrders
-            : underOrders + minerPopulation[minerOrder2];
-        for (uint256 j = 0; j <= maxOrder; j++) {
-            totalOrders += minerPopulation[j];
-        }
-
-        if (totalOrders == 0) return 0;
-
-        uint256 x = _genitoPrincipal;
-        uint256 x1 = 10**minerOrder2;
-        uint256 x2 = 10**(minerOrder2 + 1);
-        uint256 y1 = totalOrders > 0 ? underOrders : 0;
-        uint256 y2 = totalOrders > 0 ? underOrders2 : 0;
-
-        uint256 percentile = minerOrder < minerOrder2
-            ? (MINER_PERCENTILE_PRECISION *
-                (y1 + ((x - x1) * (y2 - y1)) / (x2 - x1))) / totalOrders
-            : (MINER_PERCENTILE_PRECISION * y1) / totalOrders;
-
-        return percentile;
     }
      
     /**
@@ -247,113 +255,115 @@ contract PenaltyCounter is ReentrancyGuard {
      * @return  PENALTY_COUNTER_PRECISION number
      */
     function _calcPenaltyCounter(uint256 per) internal pure returns (uint256) {
-        uint256 x1;
-        uint256 x2;
-        uint256 y1;
-        uint256 y2;
-        if (0 <= per && per < 5) {
-            x1 = 0;
-            x2 = 5;
-            y1 = 158436219;
-            y2 = 911051194;
-        } else if (5 <= per && per < 10) {
-            x1 = 5;
-            x2 = 10;
-            y1 = 911051194;
-            y2 = 5220125694;
-        } else if (10 <= per && per < 15) {
-            x1 = 10;
-            x2 = 15;
-            y1 = 5220125694;
-            y2 = 29312230751;
-        } else if (15 <= per && per < 20) {
-            x1 = 15;
-            x2 = 20;
-            y1 = 29312230751;
-            y2 = 148047198032;
-        } else if (20 <= per && per < 25) {
-            x1 = 20;
-            x2 = 25;
-            y1 = 148047198032;
-            y2 = 500000000000;
-        } else if (25 <= per && per < 30) {
-            x1 = 25;
-            x2 = 30;
-            y1 = 500000000000;
-            y2 = 851952801968;
-        } else if (30 <= per && per < 35) {
-            x1 = 30;
-            x2 = 35;
-            y1 = 851952801968;
-            y2 = 970687769249;
-        } else if (35 <= per && per < 40) {
-            x1 = 35;
-            x2 = 40;
-            y1 = 970687769249;
-            y2 = 994779874306;
-        } else if (40 <= per && per < 45) {
-            x1 = 40;
-            x2 = 45;
-            y1 = 994779874306;
-            y2 = 999088948806;
-        } else if (45 <= per && per < 50) {
-            x1 = 45;
-            x2 = 50;
-            y1 = 999088948806;
-            y2 = 1000000000000;
-        } else if (50 <= per && per < 55) {
-            x1 = 50;
-            x2 = 55;
-            y1 = 1000000000000;
-            y2 = 1358357398351;
-        } else if (55 <= per && per < 60) {
-            x1 = 55;
-            x2 = 60;
-            y1 = 1358357398351;
-            y2 = 1635148952387;
-        } else if (60 <= per && per < 65) {
-            x1 = 60;
-            x2 = 65;
-            y1 = 1635148952387;
-            y2 = 1809301070202;
-        } else if (65 <= per && per < 70) {
-            x1 = 65;
-            x2 = 70;
-            y1 = 1809301070202;
-            y2 = 1905148253645;
-        } else if (70 <= per && per < 75) {
-            x1 = 70;
-            x2 = 75;
-            y1 = 1905148253645;
-            y2 = 1954045260180;
-        } else if (75 <= per && per < 80) {
-            x1 = 75;
-            x2 = 80;
-            y1 = 1954045260180;
-            y2 = 1978026114739;
-        } else if (80 <= per && per < 85) {
-            x1 = 80;
-            x2 = 85;
-            y1 = 1978026114739;
-            y2 = 1989559748613;
-        } else if (85 <= per && per < 90) {
-            x1 = 85;
-            x2 = 90;
-            y1 = 1989559748613;
-            y2 = 1995054753687;
-        } else if (90 <= per && per < 95) {
-            x1 = 90;
-            x2 = 95;
-            y1 = 1995054753687;
-            y2 = 1997660979470;
-        } else if (95 <= per && per <= 100) {
-            x1 = 95;
-            x2 = 100;
-            y1 = 1997660979470;
-            y2 = 1998894442726;
+        unchecked {
+            uint256 x1;
+            uint256 x2;
+            uint256 y1;
+            uint256 y2;
+            if (0 <= per && per < 5) {
+                x1 = 0;
+                x2 = 5;
+                y1 = 158436219;
+                y2 = 911051194;
+            } else if (5 <= per && per < 10) {
+                x1 = 5;
+                x2 = 10;
+                y1 = 911051194;
+                y2 = 5220125694;
+            } else if (10 <= per && per < 15) {
+                x1 = 10;
+                x2 = 15;
+                y1 = 5220125694;
+                y2 = 29312230751;
+            } else if (15 <= per && per < 20) {
+                x1 = 15;
+                x2 = 20;
+                y1 = 29312230751;
+                y2 = 148047198032;
+            } else if (20 <= per && per < 25) {
+                x1 = 20;
+                x2 = 25;
+                y1 = 148047198032;
+                y2 = 500000000000;
+            } else if (25 <= per && per < 30) {
+                x1 = 25;
+                x2 = 30;
+                y1 = 500000000000;
+                y2 = 851952801968;
+            } else if (30 <= per && per < 35) {
+                x1 = 30;
+                x2 = 35;
+                y1 = 851952801968;
+                y2 = 970687769249;
+            } else if (35 <= per && per < 40) {
+                x1 = 35;
+                x2 = 40;
+                y1 = 970687769249;
+                y2 = 994779874306;
+            } else if (40 <= per && per < 45) {
+                x1 = 40;
+                x2 = 45;
+                y1 = 994779874306;
+                y2 = 999088948806;
+            } else if (45 <= per && per < 50) {
+                x1 = 45;
+                x2 = 50;
+                y1 = 999088948806;
+                y2 = 1000000000000;
+            } else if (50 <= per && per < 55) {
+                x1 = 50;
+                x2 = 55;
+                y1 = 1000000000000;
+                y2 = 1358357398351;
+            } else if (55 <= per && per < 60) {
+                x1 = 55;
+                x2 = 60;
+                y1 = 1358357398351;
+                y2 = 1635148952387;
+            } else if (60 <= per && per < 65) {
+                x1 = 60;
+                x2 = 65;
+                y1 = 1635148952387;
+                y2 = 1809301070202;
+            } else if (65 <= per && per < 70) {
+                x1 = 65;
+                x2 = 70;
+                y1 = 1809301070202;
+                y2 = 1905148253645;
+            } else if (70 <= per && per < 75) {
+                x1 = 70;
+                x2 = 75;
+                y1 = 1905148253645;
+                y2 = 1954045260180;
+            } else if (75 <= per && per < 80) {
+                x1 = 75;
+                x2 = 80;
+                y1 = 1954045260180;
+                y2 = 1978026114739;
+            } else if (80 <= per && per < 85) {
+                x1 = 80;
+                x2 = 85;
+                y1 = 1978026114739;
+                y2 = 1989559748613;
+            } else if (85 <= per && per < 90) {
+                x1 = 85;
+                x2 = 90;
+                y1 = 1989559748613;
+                y2 = 1995054753687;
+            } else if (90 <= per && per < 95) {
+                x1 = 90;
+                x2 = 95;
+                y1 = 1995054753687;
+                y2 = 1997660979470;
+            } else if (95 <= per && per <= 100) {
+                x1 = 95;
+                x2 = 100;
+                y1 = 1997660979470;
+                y2 = 1998894442726;
+            }
+            uint256 ret = y1 + (y2 - y1) * (per - x1) / (x2 - x1);
+            return ret;
         }
-        uint256 ret = y1 + (y2 - y1) * (per - x1) / (x2 - x1);
-        return ret;
     }
 
     /**
@@ -368,11 +378,12 @@ contract PenaltyCounter is ReentrancyGuard {
         bool flag;
         uint256 maxOrder = getMaxOrder();
 
-        for (uint256 i = 0; i <= maxOrder && !flag; i++) {
+        for (uint256 i = 0; i <= maxOrder && !flag;) {
             if (_genitoPrincipal / (10**i) < 10) {
                 flag = true;
                 order = i;
             }
+            unchecked { i++; }
         }
     }
 
@@ -382,11 +393,12 @@ contract PenaltyCounter is ReentrancyGuard {
     function getMaxOrder() public view returns (uint256 maxOrder) {
         bool flag;
         uint256 _reserveSupply = IGenius(geniusAddress).reserveSupply();
-        for (uint256 i = 0; !flag; i++) {
+        for (uint256 i = 0; !flag;) {
             if (_reserveSupply / (10**i) < 10) {
                 flag = true;
                 maxOrder = i;
             }
+            unchecked { i++; }
         }
     }
 
@@ -416,9 +428,11 @@ contract PenaltyCounter is ReentrancyGuard {
         public view returns (uint256)
     {
         if (counter > minerPenaltyDelta) {    // underflow check :)
-            return (counter - minerPenaltyDelta) * PHI_NPOW_5
-                / (policy ? PHI * 10 : PHI_PRECISION)
-                + PENALTY_COUNTER_PRECISION;
+            unchecked {
+                return (counter - minerPenaltyDelta) * PHI_NPOW_5
+                    / (policy ? PHI * 10 : PHI_PRECISION)
+                    + PENALTY_COUNTER_PRECISION;   
+            }
         }
         return PENALTY_COUNTER_PRECISION;
     }
@@ -461,34 +475,37 @@ contract PenaltyCounter is ReentrancyGuard {
         if (msg.sender != geniusAddress) revert ErrorUnauthorized();
         if (servedDays < miner.promiseDays) {
             _increasePenaltyCounter(miner.principal);
-
-            if (miner.policy) {
-                eemPenalty = _eemPenalty(miner, rewards, servedDays);
-                eemPrincipalFee = _min(miner.principal, eemPenalty);
-                eemRewardFee = _min(
-                    rewards,
-                    eemPenalty > miner.principal ? eemPenalty - miner.principal : 0
-                );
-            } else {
-                eemRewardFee = _min(
-                    rewards,
-                    miner.promiseDays * PHI_NPOW_1 * rewards / (servedDays * PHI_PRECISION)
-                );
-                // eemRewardFee = EEM Penalty
-                eemPenalty = eemRewardFee;
-                eemPrincipalFee = 0;
+            unchecked {
+                if (miner.policy) {
+                    eemPenalty = _eemPenalty(miner, rewards, servedDays);
+                    eemPrincipalFee = _min(miner.principal, eemPenalty);
+                    eemRewardFee = _min(
+                        rewards,
+                        eemPenalty > miner.principal ? eemPenalty - miner.principal : 0
+                    );
+                } else {
+                    eemRewardFee = _min(
+                        rewards,
+                        miner.promiseDays * PHI_NPOW_1 * rewards / (servedDays * PHI_PRECISION)
+                    );
+                    // eemRewardFee = EEM Penalty
+                    eemPenalty = eemRewardFee;
+                    eemPrincipalFee = 0;
+                }
             }
         } else {
-            // Miner served all of their promise days
-            uint256 firstLateDay = miner.startDay + miner.promiseDays + 7;
-            uint256 lateDayCount = currentGeniusDay > firstLateDay ? currentGeniusDay - firstLateDay : 0;
-            if (lateDayCount > 0) {
-                uint256 lemDailyFee = _lemDailyFee(miner, rewards);
-                uint256 lemClaimed = _lemClaimed(miner);
+            unchecked {
+                // Miner served all of their promise days
+                uint256 firstLateDay = miner.startDay + miner.promiseDays + 7;
+                uint256 lateDayCount = currentGeniusDay > firstLateDay ? currentGeniusDay - firstLateDay : 0;
+                if (lateDayCount > 0) {
+                    uint256 lemDailyFee = _lemDailyFee(miner, rewards);
+                    uint256 lemClaimed = _lemClaimed(miner);
 
-                lemPenalty = _lemPenalty(miner, rewards, lateDayCount, lemDailyFee, lemClaimed);
-                lemPrincipalFee = _min(miner.principal, lemPenalty);
-                lemRewardFee = _lemRewardFee(miner, rewards, lemPenalty, lemClaimed);
+                    lemPenalty = _lemPenalty(miner, rewards, lateDayCount, lemDailyFee, lemClaimed);
+                    lemPrincipalFee = _min(miner.principal, lemPenalty);
+                    lemRewardFee = _lemRewardFee(miner, rewards, lemPenalty, lemClaimed);
+                }
             }
         }
 
@@ -512,13 +529,15 @@ contract PenaltyCounter is ReentrancyGuard {
         uint256 rewards,
         uint256 servedDays
     ) internal view returns(uint256 eemPenalty) {
-        //EEM Penalty = MIN(Principal + Rewards, Penalty Multiplier * Promise Days / φ / Served Days * Rewards)
-        return _min(
-            miner.principal + rewards,
-            multiplier(miner.penaltyDelta, true) * miner.promiseDays *
-                PHI_NPOW_1 * rewards / servedDays
-                / PHI_PRECISION / PENALTY_COUNTER_PRECISION
-        );
+        unchecked {
+            //EEM Penalty = MIN(Principal + Rewards, Penalty Multiplier * Promise Days / φ / Served Days * Rewards)
+            return _min(
+                miner.principal + rewards,
+                multiplier(miner.penaltyDelta, true) * miner.promiseDays *
+                    PHI_NPOW_1 * rewards / servedDays
+                    / PHI_PRECISION / PENALTY_COUNTER_PRECISION
+            );
+        }
     }
 
     /**
@@ -528,13 +547,15 @@ contract PenaltyCounter is ReentrancyGuard {
         IMiner.MinerCache memory miner,
         uint256 rewards
     ) internal view returns(uint256 lemDailyFee) {
-        return _min(
-            miner.principal + rewards,
-            _ceiling(
-                (miner.principal + rewards) * (miner.policy ? PHI_POW_2 : PHI) / 7 / 100,
-                PHI_PRECISION
-            ) / PHI_PRECISION
-        );
+        unchecked {
+            return _min(
+                miner.principal + rewards,
+                _ceiling(
+                    (miner.principal + rewards) * (miner.policy ? PHI_POW_2 : PHI) / 7 / 100,
+                    PHI_PRECISION
+                ) / PHI_PRECISION
+            );
+        }
     }
 
     /**
@@ -547,24 +568,26 @@ contract PenaltyCounter is ReentrancyGuard {
 
     function _lemClaimed(IMiner.MinerCache memory miner) internal
         view returns(uint256 lemClaimed) {
-        uint256 firstLateDay = miner.startDay + miner.promiseDays + 7;
-        uint256 phiPolicy = miner.policy ? PHI_POW_2 : PHI;
-        if (miner.lemClaimDay > 0) {
-            uint256 lemClaimDailyFee = _min(
-                miner.principal,
-                _ceiling(
-                    miner.principal * phiPolicy / 7 / 100,
-                    PHI_PRECISION
-                ) / PHI_PRECISION
-            );
-            lemClaimed = _min(
+        unchecked {
+            uint256 firstLateDay = miner.startDay + miner.promiseDays + 7;
+            uint256 phiPolicy = miner.policy ? PHI_POW_2 : PHI;
+            if (miner.lemClaimDay > 0) {
+                uint256 lemClaimDailyFee = _min(
                     miner.principal,
-                    (miner.lemClaimDay >= firstLateDay ? miner.lemClaimDay - firstLateDay : 0) * lemClaimDailyFee
+                    _ceiling(
+                        miner.principal * phiPolicy / 7 / 100,
+                        PHI_PRECISION
+                    ) / PHI_PRECISION
                 );
-        } else {
-            lemClaimed = 0;
+                lemClaimed = _min(
+                        miner.principal,
+                        (miner.lemClaimDay >= firstLateDay ? miner.lemClaimDay - firstLateDay : 0) * lemClaimDailyFee
+                    );
+            } else {
+                lemClaimed = 0;
+            }
+            return lemClaimed;
         }
-        return lemClaimed;
     }
 
     /**
@@ -572,14 +595,16 @@ contract PenaltyCounter is ReentrancyGuard {
      */
     function _lemPenalty(IMiner.MinerCache memory miner, uint256 rewards, uint256 lateDayCount,
         uint256 lemDailyFee, uint256 lemClaimed ) internal view returns(uint256 lemPenalty) {
-        return 
-            _min(
-                miner.principal + rewards,
-                lateDayCount * lemDailyFee
-            ) > lemClaimed ? _min(
-                miner.principal + rewards,
-                lateDayCount * lemDailyFee
-            ) - lemClaimed : 0;
+        unchecked {
+            return
+                _min(
+                    miner.principal + rewards,
+                    lateDayCount * lemDailyFee
+                ) > lemClaimed ? _min(
+                    miner.principal + rewards,
+                    lateDayCount * lemDailyFee
+                ) - lemClaimed : 0;
+        }
     }
 
     /**
@@ -587,9 +612,11 @@ contract PenaltyCounter is ReentrancyGuard {
      */
     function _lemRewardFee(IMiner.MinerCache memory miner, uint256 rewards, uint256 lemPenalty,
         uint256 lemClaimed) internal view returns(uint256 lemRewardFee) {
-        return _min(
-                rewards,
-                lemClaimed + lemPenalty > miner.principal ? lemClaimed + lemPenalty - miner.principal : 0
-            );
+        unchecked {
+            return _min(
+                    rewards,
+                    lemClaimed + lemPenalty > miner.principal ? lemClaimed + lemPenalty - miner.principal : 0
+                );
+        }
     }
 }

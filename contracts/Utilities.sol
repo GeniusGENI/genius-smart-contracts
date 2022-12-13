@@ -215,11 +215,11 @@ contract Utilities {
     uint8 internal constant GENIUS_DECIMALS = 9;
 
     // TODO: remove this timestamp, and replace with the next code...
-    uint256 public LAUNCH_TIMESTAMP = 1670801418;
-    // Thu Dec 01 2022 21:44:04 GMT+0000
-    // Thu Dec 01 2022 14:44:04 GMT-0700 (Mountain Standard Time)
-    // Thu Dec 01 2022 4:44 PM EST (+4 seconds) GMT-0500 (Eastern Standard)
-    //uint256 public constant LAUNCH_TIMESTAMP = 1669931044;
+    //uint256 public LAUNCH_TIMESTAMP = 1670801418;
+    // Tue Dec 13 2022 20:44:06 GMT+0000
+    // Tue Dec 13 2022 13:44:06 GMT-0700 (Mountain Standard Time)
+    // Tue Dec 13 2022 14:44:06 PM CST GMT-0600 (Central Standard)
+    uint256 public constant LAUNCH_TIMESTAMP = 1670964246;
 
     // 10 ** 18
     uint256 internal constant SHARE_PRECISION = 1000000000000000000;

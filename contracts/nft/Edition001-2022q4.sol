@@ -36,11 +36,11 @@ contract Edition001 is EditionAbstract {
     event MintUltimatePacks(address indexed to, uint256 tokenId, uint256 quantity);
     event MintBoosterPacks(address indexed to, uint256 tokenId, uint256 quantity);
     event UnpackUltimate(
-        address indexed to, uint256 quantity, 
+        address indexed to, uint256 quantity,
         uint256[] tokens, uint8[] rarities, uint8[] varieties
     );
     event UnpackBooster(
-        address indexed to, uint256 quantity, 
+        address indexed to, uint256 quantity,
         uint256[] tokens, uint8[] rarities, uint8[] varieties
     );
 

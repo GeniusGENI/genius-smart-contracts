@@ -10,6 +10,8 @@
     "size": "yarn hardhat size-contracts",
     "deploy-localhost": "yarn hardhat run scripts/deploy-localhost.js --network localhost",
     "future-dash": "yarn hardhat run scripts/future-dash.js --network localhost",
+    "92-day-dash": "yarn hardhat run scripts/92-day-dash.js --network localhost",
+    "300-day-dash": "yarn hardhat run scripts/300-day-dash.js --network localhost",
 
     "deploy-testnet-ropsten": "yarn hardhat run scripts/deploy-ropsten.js --network ropsten",
     "deploy-testnet-bsc": "yarn hardhat run scripts/deploy-bsc.js --network tbsc",

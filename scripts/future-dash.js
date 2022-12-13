@@ -20,7 +20,7 @@ fs.writeFileSync("./contracts/Utilities.sol", utilitiesSol.replace(rootToReplace
 console.log('merkle root set');
 
 async function main() {
-    await ethers.provider.send("evm_increaseTime", [86400 * 60000 / 100]);
+    await ethers.provider.send("evm_increaseTime", [86400 * 44600 / 100]);
     await ethers.provider.send("evm_mine");
     return;
 
