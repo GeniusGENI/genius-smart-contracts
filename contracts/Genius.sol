@@ -392,28 +392,74 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
             uint256 rewardPenalties = _max(eemRewardFee, lemRewardFee);
             netPrincipalPayout = miner.principal > principalPenalties ? miner.principal - principalPenalties : 0;
             netRewardsPayout = rewards > rewardPenalties ? rewards - rewardPenalties : 0;
-            if(miner.lemClaimDay == 0) {
-                if(miner.policy) {
-                    if (netPrincipalPayout > 0) {
-                        advLockedSupply -= netPrincipalPayout;
-                    }
+
+            if (miner.lemClaimDay == 0) {
+                // NOTE: the Release Shares function is responsible for moving the
+                // entire principal out of the Locked Supply--because that principal
+                // is no-longer "locked".  However, when LEM Claim Day is not set,
+                // then the Release Shares function was not called, and the miner's
+                // principal must be completely removed from the locked supply.
+
+                if (miner.policy) {
+                    // TODO: shouldn't the Principal Penalties STILL be removed from
+                    // the locked supply?  In other words, the entire principal must
+                    // be removed.  The Lucid Chart specs were wrong; remove the
+                    // entire supply.
+                    advLockedSupply -= miner.principal;
                 } else {
-                    if (netPrincipalPayout > 0) {
-                        basicLockedSupply -= netPrincipalPayout;
-                    }
+                    // TODO: i think this is also wrong... the entire principal
+                    // should be removed from any of the Locked supplies because
+                    // the principal is no-longer "locked".  Of course, any
+                    // principal that does not get "minted" to the EOA or OA will
+                    // need to be added to the Burned Supply.
+                    basicLockedSupply -= miner.principal;
                 }
+
                 if (netRewardsPayout > 0 && !benevolence) {
                     calendar.decreaseBurnedSupply(netRewardsPayout);
                 }
+
+                // NOTE: if this is Benevolence, then is the entire principal must
+                // be moved over to the Burned Supply.
+                if (benevolence) {
+                    calendar.increaseBurnedSupply(miner.principal);
+                }
+                else {
+                    // But when the miner was not ended benevolently, then we will
+                    // increase the burned supply by only the principal penalties,
+                    // which *will not* include the LEM Claim Reward.  That reward
+                    // will not be included in the 'principalPenalties' calculation
+                    // because the lemClaimDay property is 0 :)
+                    calendar.increaseBurnedSupply(principalPenalties);
+                }
             } else {
+                // WARNING: in this scope, the shares were released by the Release
+                // Shares function, and therefore, all principal (minus the LEM
+                // Claim Reward) was already moved over to the Burned Supply.
+
+                // THEREFORE: we will not increase the Burned Supply here.  We will
+                // only decrease the burned supply by the amount of principal and
+                // rewards that get removed from the Burned Supply.
+
+                // NOTE: When a non-collateral miner ends, if the shares were
+                // released, like in this conditional scope, then the entire
+                // principal was already unlocked and moved over to the burned
+                // supply.  Therefore, we need to remove any principal (and rewards)
+                // that will be minted out of the Burned Supply.
                 calendar.decreaseBurnedSupply(netPrincipalPayout + netRewardsPayout);
             }
+
+            // NOTE: all "penalized principal" must move over to the Burned Supply,
+            // except for the LEM Claim Reward, because that was given to the EOA
+            // that called the Release Shares function.  Furthermore, the payout
+            // accounting is handled automatically by _mint -- Total Supply will be
+            // increased, and the amount increased was already removed, or not added
+            // to, the Burned Supply in the scope, above.
 
             if (!benevolence && netPrincipalPayout + netRewardsPayout > 0) {
                 _mint(owner, netPrincipalPayout + netRewardsPayout);
             }
         }
-
     }
 
     /**
