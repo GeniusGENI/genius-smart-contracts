@@ -205,6 +205,7 @@ contract Edition001 is EditionAbstract {
      * @dev set metadata for all NFTs, private function
      */
     function _setURIs() private {
+        unchecked {
         for (uint8 rarity = 0; rarity < 8; rarity++) {
             for (uint256 variety = 0; variety < VARIETIES[rarity]; variety++) {
                 _setTokenURI(
@@ -223,6 +224,7 @@ contract Edition001 is EditionAbstract {
                 );
             }
         }
+        } // end unchecked
     }
 
     /**
@@ -307,10 +309,11 @@ contract Edition001 is EditionAbstract {
 
         // STEP 2: determine which variety of the rarity card will be selected.
         uint8 variety = uint8(rand2 % VARIETIES[rarity]);
-
+        unchecked {
         // STEP 3: calculate the TokenId. It can't be zero
         uint256 tokenId = ((uint256(rarity) << 8) | variety) + 1;
         return (tokenId, rarity, variety);
+        } // end unchecked
     }
 
     /**
@@ -369,10 +372,11 @@ contract Edition001 is EditionAbstract {
 
         // STEP 2: determine which variety of the rarity card will be selected.
         uint8 variety = uint8(rand2 % VARIETIES[rarity]);
-
+        unchecked {
         // STEP 3: calculate the TokenId. It can't be zero
         uint256 tokenId = ((uint256(rarity) << 8) | variety) + 1;
         return (tokenId, rarity, variety);
+        } // end unchecked
     }
 
     /**
@@ -448,10 +452,11 @@ contract Edition001 is EditionAbstract {
 
         // STEP 2: determine which variety of the rarity card will be selected.
         uint8 variety = uint8(rand2 % VARIETIES[rarity]);
-
+        unchecked {
         // STEP 3: calculate the TokenId. It can't be zero
         uint256 tokenId = ((uint256(rarity) << 8) | variety) + 1;
         return (tokenId, rarity, variety);
+        } // end unchecked
     }
 
 
@@ -513,12 +518,14 @@ contract Edition001 is EditionAbstract {
         delete settingConfigured[paymentToken];
         // load storage variable to memory for txn gas optimization
         MintSetting[] memory list = listMintCollaterals;
+        unchecked {
         for (uint256 i = 0; i < list.length; i++) {
             if (list[i].paymentToken != paymentToken) continue;
             // apply the gas opt algo for array
             listMintCollaterals[i] = list[list.length - 1];
             listMintCollaterals.pop();
             break;
+        }
         }
     }
 
@@ -532,6 +539,7 @@ contract Edition001 is EditionAbstract {
         paymentTokenAcceptable(paymentToken)
         payable {
         MintSetting memory setting = mintSettings[paymentToken];
+        unchecked {
         //NOTE: start payment procedure
         uint256 totalFee = setting.feeForUltimate * quantity;
 
@@ -558,6 +566,7 @@ contract Edition001 is EditionAbstract {
         // NOTE: start minting tokens
         _mint(msg.sender, ULTIMATE_TOKEN_ID, quantity, "0x00");
         emit MintUltimatePacks(msg.sender, ULTIMATE_TOKEN_ID, quantity);
+        } // end unchecked
 
     }
 
@@ -579,6 +588,7 @@ contract Edition001 is EditionAbstract {
         uint256[] memory tokens = new uint256[](ULTIMATE_YIELD * quantity);
         uint8[] memory rarities = new uint8[](ULTIMATE_YIELD * quantity);
         uint8[] memory varieties = new uint8[](ULTIMATE_YIELD * quantity);
+        unchecked {
         for (uint256 i = 0; i < quantity; i++) {
             for (uint256 j = 0; j < ULTIMATE_YIELD; j++) {
                 uint256 rRand = _random(msg.sender, 400999 + (i * quantity * ULTIMATE_YIELD + j));
@@ -595,6 +605,7 @@ contract Edition001 is EditionAbstract {
             }
         }
         emit UnpackUltimate(msg.sender, quantity, tokens, rarities, varieties);
+        } // end unchecked
     }
 
     /**
@@ -607,6 +618,7 @@ contract Edition001 is EditionAbstract {
         paymentTokenAcceptable(paymentToken)
         payable {
         MintSetting memory setting = mintSettings[paymentToken];
+        unchecked {
         //NOTE: start payment procedure
         uint256 totalFee = setting.feeForBooster * quantity;
         if (paymentToken == address(0)) {
@@ -632,6 +644,7 @@ contract Edition001 is EditionAbstract {
         // NOTE: start minting tokens
         _mint(msg.sender, BOOSTER_TOKEN_ID, quantity, "0x00");
         emit MintBoosterPacks(msg.sender, BOOSTER_TOKEN_ID, quantity);
+        } // end unchecked
     }
 
     /**
@@ -652,6 +665,7 @@ contract Edition001 is EditionAbstract {
         uint256[] memory tokens = new uint256[](BOOSTER_YIELD * quantity);
         uint8[] memory rarities = new uint8[](BOOSTER_YIELD * quantity);
         uint8[] memory varieties = new uint8[](BOOSTER_YIELD * quantity);
+        unchecked {
         for (uint256 i = 0; i < quantity; i++) {
             for (uint256 j = 0; j < BOOSTER_YIELD; j++) {
                 uint256 rRand = _random(msg.sender, 5500999 + (i * quantity * BOOSTER_YIELD + j));
@@ -668,5 +682,6 @@ contract Edition001 is EditionAbstract {
             }
         }
         emit UnpackBooster(msg.sender, quantity, tokens, rarities, varieties);
+        } // end unchecked
     }
 }

@@ -306,6 +306,7 @@ abstract contract EditionAbstract is
      *                the same without this _salt.
      */
     function _random(address account, uint256 salt) internal view virtual returns (uint256) {
+        unchecked {
         return uint256(
             keccak256(
                 abi.encodePacked(
@@ -315,5 +316,6 @@ abstract contract EditionAbstract is
                 )
             )
         );
+        } // end unchecked
     }
 }
