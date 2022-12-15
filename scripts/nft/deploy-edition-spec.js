@@ -10,7 +10,7 @@
  *
  */
 const hre = require("hardhat");
-const { ethers } = require("hardhat");
+const { ethers } = require("ethers");
 
 const { deployContract, getContract} = require('../helpers/contracts-helpers');
 const {eContractid} = require('../helpers/type');
@@ -18,6 +18,13 @@ const {eContractid} = require('../helpers/type');
 // Replace edition001.conf, if you want to deploy new edition (e.g Edition002)
 // and nothing else to do
 const { edition } = require('../config/edition001.conf');
+
+const logger = (colName, colAddress, ultimateCost, boosterCost) => {
+  console.log(`=> Define ${colName} for user minting`);
+  console.log(`   Collateral token address: ${colAddress}`);
+  console.log(`   Ultimate Cost:            ${ultimateCost}`);
+  console.log(`   Booster Cost:             ${boosterCost}`);
+}
 
 async function main() {
   const config = edition[hre.network.name];
@@ -40,12 +47,11 @@ async function main() {
     console.log(`The contract "${edition.name}" is not deployed yet`);
   }
   
-  if (!Edition || Edition.address == undefined || trim(Edition.address) == "") {
+  if (!Edition || Edition.address == undefined || Edition.address.trim() == "") {
     console.log(`Deploying ${edition.name} ...`);
 
-    // creating a signer from private key
-    const signer = new hre.ethers.Wallet(config.privateKey, ethers.getDefaultProvider());
-
+    // getting a signer from public key (account address)
+    const signer = await hre.ethers.getSigner(config.publicKey);
     // deploy edition.name contract
     // NOTE(important): the contract address is automatically saved into data/contracts-genius.json
     await deployContract(
@@ -58,6 +64,9 @@ async function main() {
       ],
       signer
     );
+
+    // Reloading edition contract
+    Edition = await getContract(edition.name);
   }
 
   // Call newEdition under oaGranter permission
@@ -66,12 +75,13 @@ async function main() {
   const oaGrantor = await hre.ethers.getSigner(await Genius.oaGrantor());
   await (
     await Genft.connect(oaGrantor).newEdition(Edition.address)
-  ).await(1);
+  ).wait(1);
 
   // Call for the Native Token, Stable Coin, and Genius token.
   // Waiting until the txn has 1 confirmation
+  logger("Native Token", ethers.constants.AddressZero, config.nativeTokenUltimateCost, config.nativeTokenUltimateCost);
   await (
-    await Edition.connect(signer).defineUserMints(
+    await Edition.connect(oaGrantor).defineUserMints(
           ethers.constants.AddressZero,
           config.nativeTokenUltimateCost,
           config.nativeTokenBoosterCost
@@ -79,8 +89,9 @@ async function main() {
   ).wait(1);
 
   // Waiting until the txn has 1 confirmation
+  logger("Stable Coin", config.stableCoinAddress, config.stableCoinUltimateCost, config.stableCoinBoosterCost);
   await (
-    await Edition.connect(signer).defineUserMints(
+    await Edition.connect(oaGrantor).defineUserMints(
           config.stableCoinAddress,
           config.stableCoinUltimateCost,
           config.stableCoinBoosterCost
@@ -88,9 +99,10 @@ async function main() {
   ).wait(1);
 
   // Waiting until the txn has 1 confirmation
+  logger("Genius Token", config.genftPublicKey, config.geniusUltimateCost, config.geniusBoosterCost);
   await (
-    await Edition.connect(signer).defineUserMints(
-          ethers.constants.AddressZero,
+    await Edition.connect(oaGrantor).defineUserMints(
+          config.genftPublicKey,
           config.geniusUltimateCost,
           config.geniusBoosterCost
       )

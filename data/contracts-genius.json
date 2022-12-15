@@ -5,11 +5,11 @@
       "deployer": ""
     },
     "Genius": {
-      "address": "0x51A1ceB83B83F1985a81C295d1fF28Afef186E02",
+      "address": "0x5FbDB2315678afecb367f032d93F642f64180aa3",
       "deployer": ""
     },
     "StabilityPool": {
-      "address": "0x8198f5d8F8CfFE8f9C413d98a0A55aEB8ab9FbB7",
+      "address": "0x9fE46736679d2D9a65F0992F2272dE9f3c7fa6e0",
       "deployer": ""
     },
     "GeniusAuctionHouse": {
@@ -32,13 +32,13 @@
       "address": "0x4EE6eCAD1c2Dae9f525404De8555724e3c35d07B",
       "deployer": ""
     },
-    "Gnft": {
-      "address": "0x4631BCAbD6dF18D94796344963cB60d44a4136b6",
+    "Genft": {
+      "address": "0x2279B7A0a67DB372996a5FaB50D91eAA73d2eBe6",
       "deployer": "0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266"
     },
     "Edition001": {
-      "address": "0xA4899D35897033b927acFCf422bc745916139776",
-      "deployer": "0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266"
+      "address": "0x663F3ad617193148711d28f5334eE4Ed07016602",
+      "deployer": "0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC"
     }
   },
   "tbsc": {
@@ -74,7 +74,7 @@
       "address": "0xE6E340D132b5f46d1e472DebcD681B2aBc16e57E",
       "deployer": ""
     },
-    "Gnft": {
+    "Genft": {
       "address": "0xc3e53F4d16Ae77Db1c982e75a937B9f60FE63690",
       "deployer": ""
     }

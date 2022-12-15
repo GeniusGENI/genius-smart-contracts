@@ -3,7 +3,7 @@
  * All costs are based on ETH unit
  * 
  * baseURI: base uri for token metadat
- * privateKey: private key to the account used to deploy Edition001 contract
+ * publicKey: account address used to deploy Edition001 contract
  * genftPublicKey: Genft controller contract address
  * geniusPublicKey: Genius contract address
  * geniusUltimateCost: Ultimate cost for Genius
@@ -19,21 +19,21 @@
 const edition = {
     name: "Edition001",
     baseURI: "ipfs://QmWC8LdFkE5dJQDjfu92EXKNt1Fy5k4dT9pXtTAdokVMC3/",
-    hardhat: {
-        privateKey: "0x4970732a871d08489798f9736a722c825d33c1cfd79a013ddff6d409c63bf4cc",
-        genftPublicKey: "0x43626f0246E268983fd5439F21fd46f2eA745634",
-        geniusPublicKey: "0xfd5439F21fd46f2eA74563443626f0246E268983",
+    localhost: {
+        publicKey: "0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC",
+        genftPublicKey: "0x2279B7A0a67DB372996a5FaB50D91eAA73d2eBe6",
+        geniusPublicKey: "0x5FbDB2315678afecb367f032d93F642f64180aa3",
         geniusUltimateCost: "1000000000",
         geniusBoosterCost: "1000000000",
         nativeTokenUltimateCost: "1000000000",
         nativeTokenBoosterCost: "1000000000",
-        stableCoinAddress: "0x85630083e5284c4F33700cD2699038B35607beB0",
+        stableCoinAddress: "0x9A9f2CCfdE556A7E9Ff0848998Aa4a0CFD8863AE",
         stableCoinUltimateCost: "1000000000",
         stableCoinBoosterCost: "1000000000",
-        stabilityPublicKey: "0x3fd5439643626f0246E2689834F21fd46f2eA745",
+        stabilityPublicKey: "0x9fE46736679d2D9a65F0992F2272dE9f3c7fa6e0",
     },
     tbsc: {
-        privateKey: "replace_me",
+        publicKey: "replace_me",
         genftPublicKey: "replace_me",
         geniusPublicKey: "replace_me",
         geniusUltimateCost: "replace_me",
@@ -46,7 +46,7 @@ const edition = {
         stabilityPublicKey: "replace_me",
     },
     tpls: {
-        privateKey: "replace_me",
+        publicKey: "replace_me",
         genftPublicKey: "replace_me",
         geniusPublicKey: "replace_me",
         geniusUltimateCost: "replace_me",
@@ -59,7 +59,7 @@ const edition = {
         stabilityPublicKey: "replace_me",
     },
     goerli: {
-        privateKey: "replace_me",
+        publicKey: "replace_me",
         genftPublicKey: "replace_me",
         geniusPublicKey: "replace_me",
         geniusUltimateCost: "replace_me",
@@ -72,7 +72,7 @@ const edition = {
         stabilityPublicKey: "replace_me",
     },
     mumbai: {
-        privateKey: "replace_me",
+        publicKey: "replace_me",
         genftPublicKey: "replace_me",
         geniusPublicKey: "replace_me",
         geniusUltimateCost: "replace_me",
@@ -85,7 +85,7 @@ const edition = {
         stabilityPublicKey: "replace_me",
     },
     fuji: {
-        privateKey: "replace_me",
+        publicKey: "replace_me",
         genftPublicKey: "replace_me",
         geniusPublicKey: "replace_me",
         geniusUltimateCost: "replace_me",
@@ -98,7 +98,7 @@ const edition = {
         stabilityPublicKey: "replace_me",
     },
     eth: {
-        privateKey: "replace_me",
+        publicKey: "replace_me",
         genftPublicKey: "replace_me",
         geniusPublicKey: "replace_me",
         geniusUltimateCost: "replace_me",
@@ -111,7 +111,7 @@ const edition = {
         stabilityPublicKey: "replace_me",
     },
     bsc: {
-        privateKey: "replace_me",
+        publicKey: "replace_me",
         genftPublicKey: "replace_me",
         geniusPublicKey: "replace_me",
         geniusUltimateCost: "replace_me",
@@ -124,7 +124,7 @@ const edition = {
         stabilityPublicKey: "replace_me",
     },
     polygon: {
-        privateKey: "replace_me",
+        publicKey: "replace_me",
         genftPublicKey: "replace_me",
         geniusPublicKey: "replace_me",
         geniusUltimateCost: "replace_me",
@@ -137,7 +137,7 @@ const edition = {
         stabilityPublicKey: "replace_me",
     },
     avax: {
-        privateKey: "replace_me",
+        publicKey: "replace_me",
         genftPublicKey: "replace_me",
         geniusPublicKey: "replace_me",
         geniusUltimateCost: "replace_me",
