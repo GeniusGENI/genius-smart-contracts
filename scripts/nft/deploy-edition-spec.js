@@ -1,60 +1,91 @@
+/**
+ * @title deployment script to deploy and set up edition contract
+ * @description  No need to edit/modify this script, unless extra transactions need to be automated.
+ * for new edition (e.g: Edition002), replace edition001.conf to edition002.conf
+ * @author dai
+ * @notice how to use
+ * full command: npx hardhat run scripts/nft/deploy-edition-spec.js --network eth
+ * short command: yarn deploy-edition-<network name>
+ * e.g: yarn deploy-edition-eth
+ *
+ */
 const hre = require("hardhat");
 const { ethers } = require("hardhat");
 
 const { deployContract, getContract} = require('../helpers/contracts-helpers');
 const {eContractid} = require('../helpers/type');
-const { edition001 } = require('../config/edition001.conf');
+
+// Replace edition001.conf, if you want to deploy new edition (e.g Edition002)
+// and nothing else to do
+const { edition } = require('../config/edition001.conf');
 
 async function main() {
-  const config = edition001[hre.network.name];
+  const config = edition[hre.network.name];
+  if (edition.name == undefined || config == undefined || config == null) {
+    console.error("the network is not configured for Edition, please check edition.config.js...");
+  }
+
   const Genius = await getContract(eContractid.Genius, config.geniusPublicKey);
   const Genft = await getContract(eContractid.Genft, config.genftPublicKey);
   const StabilityPool = await getContract(eContractid.StabilityPool, config.stabilityPublicKey);
-  // creating a siner from private key
-  const signer = new hre.ethers.Wallet(config.privateKey, hre.network.provider);
-  // deploy edition contract
-  const Edition = await deployContract(
-    "Edition001",
-    [
-      Genius.address,
-      Genft.address,
-      StabilityPool.address,
-      edition001.baseURI
-    ],
-    signer
-  );
 
-  await Edition.deployed();
+  // Loading edition.name contract connected to the edition.name address in db.
+  // NOTE: if you want to change the address, simply modify relevant address in data/contracts-genius.json
+  // It will be loaded from db, as the second parameter is not speficied
+  // You don't need to edit/modify this script, unless extra transactions need to be automated
+  const Edition = await getContract(edition.name);
+  
+  if (Edition.address == undefined || trim(Edition.address) =="") {
+    // creating a signer from private key
+    const signer = new hre.ethers.Wallet(config.privateKey, hre.network.provider);
+
+    // deploy edition.name contract
+    // NOTE(important): the contract address is automatically saved into data/contracts-genius.json
+    await deployContract(
+      edition.name,
+      [
+        Genius.address,
+        Genft.address,
+        StabilityPool.address,
+        edition.baseURI
+      ],
+      signer
+    );
+  }
 
   // Call newEdition under oaGranter permission
   // Make sure that oaGrantor account is configured in accounts in hardhat config.
+  // Waiting until the txn has 1 confirmation
   const oaGrantor = await hre.ethers.getSigner(await Genius.oaGrantor());
   await (
     await Genft.connect(oaGrantor).newEdition(Edition.address)
   ).await(1);
 
   // Call for the Native Token, Stable Coin, and Genius token.
+  // Waiting until the txn has 1 confirmation
   await (
     await Edition.connect(signer).defineUserMints(
           ethers.constants.AddressZero,
-          ethers.utils.parseEther(config.nativeTokenUltimateCost),
-          ethers.utils.parseEther(config.nativeTokenBoosterCost)
+          config.nativeTokenUltimateCost,
+          config.nativeTokenBoosterCost
       )
   ).wait(1);
 
+  // Waiting until the txn has 1 confirmation
   await (
     await Edition.connect(signer).defineUserMints(
           config.stableCoinAddress,
-          ethers.utils.parseEther(config.stableCoinUltimateCost),
-          ethers.utils.parseEther(config.stableCoinBoosterCost)
+          config.stableCoinUltimateCost,
+          config.stableCoinBoosterCost
       )
   ).wait(1);
 
+  // Waiting until the txn has 1 confirmation
   await (
     await Edition.connect(signer).defineUserMints(
           ethers.constants.AddressZero,
-          ethers.utils.parseEther(config.geniusUltimateCost),
-          ethers.utils.parseEther(config.geniusCoinBoosterCost)
+          config.geniusUltimateCost,
+          config.geniusCoinBoosterCost
       )
   ).wait(1);
 
