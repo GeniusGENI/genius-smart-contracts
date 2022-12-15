@@ -35,7 +35,7 @@ async function main() {
   // You don't need to edit/modify this script, unless extra transactions need to be automated
   const Edition = await getContract(edition.name);
   
-  if (Edition.address == undefined || trim(Edition.address) =="") {
+  if (Edition.address == undefined || trim(Edition.address) == "") {
     // creating a signer from private key
     const signer = new hre.ethers.Wallet(config.privateKey, hre.network.provider);
 
