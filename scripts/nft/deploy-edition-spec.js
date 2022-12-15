@@ -85,7 +85,7 @@ async function main() {
     await Edition.connect(signer).defineUserMints(
           ethers.constants.AddressZero,
           config.geniusUltimateCost,
-          config.geniusCoinBoosterCost
+          config.geniusBoosterCost
       )
   ).wait(1);
 
