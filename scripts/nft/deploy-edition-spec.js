@@ -33,11 +33,18 @@ async function main() {
   // NOTE: if you want to change the address, simply modify relevant address in data/contracts-genius.json
   // It will be loaded from db, as the second parameter is not speficied
   // You don't need to edit/modify this script, unless extra transactions need to be automated
-  const Edition = await getContract(edition.name);
+  let Edition;
+  try {
+    Edition = await getContract(edition.name);
+  } catch (e) {
+    console.log(`The contract "${edition.name}" is not deployed yet`);
+  }
   
-  if (Edition.address == undefined || trim(Edition.address) == "") {
+  if (!Edition || Edition.address == undefined || trim(Edition.address) == "") {
+    console.log(`Deploying ${edition.name} ...`);
+
     // creating a signer from private key
-    const signer = new hre.ethers.Wallet(config.privateKey, hre.network.provider);
+    const signer = new hre.ethers.Wallet(config.privateKey, ethers.getDefaultProvider());
 
     // deploy edition.name contract
     // NOTE(important): the contract address is automatically saved into data/contracts-genius.json
