@@ -109,10 +109,10 @@ async function main() {
   ).wait(1);
 
   // Waiting until the txn has 1 confirmation
-  logger("Genius Token", config.genftPublicKey, config.geniusUltimateCost, config.geniusBoosterCost);
+  logger("Genius Token", config.geniusPublicKey, config.geniusUltimateCost, config.geniusBoosterCost);
   await (
     await Edition.connect(oaGrantor).defineUserMints(
-          config.genftPublicKey,
+          config.geniusPublicKey,
           config.geniusUltimateCost,
           config.geniusBoosterCost
       )
