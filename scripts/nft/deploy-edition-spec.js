@@ -76,10 +76,13 @@ async function main() {
   await (
     await Genft.connect(oaGrantor).newEdition(Edition.address)
   ).wait(1);
+  
+  console.log(`oaGrantor account address: ${oaGrantor.address}`);
+  console.log(`oaGrantor successfully set up the new Edition ${Edition.address} into Genft`);
 
   // Call for the Native Token, Stable Coin, and Genius token.
   // Waiting until the txn has 1 confirmation
-  logger("Native Token", ethers.constants.AddressZero, config.nativeTokenUltimateCost, config.nativeTokenUltimateCost);
+  logger("Native Token", ethers.constants.AddressZero, config.nativeTokenUltimateCost, config.nativeTokenBoosterCost);
   await (
     await Edition.connect(oaGrantor).defineUserMints(
           ethers.constants.AddressZero,
