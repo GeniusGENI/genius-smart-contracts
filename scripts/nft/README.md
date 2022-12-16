@@ -3,7 +3,7 @@ This script will be used to deploy Genius Edition contracts according to their v
 
 If the edition already is deployed, the script will never deploy it again, but will update the user mint settings.
 
-If you would like to re-deploy an edition to replace it with new one, you can simply remove the item with edition name in given network in `contracts-genius.json` in data folder and run the script on the network.
+If you would like to re-deploy an edition to replace it with new one, you can simply remove the item with edition name in given network in `contracts-genius.json` in `data` folder and run the script on the network.
 
 If you would like to create a new edition, create a `editionXXX.conf.js` file in `scripts/config` folder and set up the config parameters like below.
 
@@ -16,9 +16,12 @@ Make sure lowdb version 1.0.0 is installed
     npm install lowdb@1.0.0
 `
 
+
 ## How to Use
 
-Whenever you need to create a new version edition, you should create edition config file called `editionXXX.conf.js` in s`cripts/config` folder.
+Whenever you need to create a new version edition, you should create edition config file called `editionXXX.conf.js` in `scripts/config` folder.
+
+And nothing else to do, excepting for running the command.
 
 ### Structure of Edition config file
 
@@ -62,7 +65,7 @@ The network names such as `eth` or `bsc` should be identical to ones which are i
 
 `publicKey` should be an account address that can be used for deployment that listed already in hardhat config, with its private key.
 
-Warning: Do not save `private key` into any source file, keep them in .env file.
+Warning: Do not save `private key` into any source file, keep them in `.env` file.
 
 ### Run the script
 
@@ -82,4 +85,55 @@ You can use either commands below on the terminal.
 
 You will be able to monitor deploying progresses.
 
-Edition contract address deployed can be checked and read on the terminal or /data/contracts-genius.json
+Edition contract address deployed can be checked and read on the terminal or ` /data/contracts-genius.json`
+
+
+## Example on Ethereum mainnet
+
+### Creating new Edition contract
+
+1. Determine edition name - `Edition001`
+
+2. Create `edition001.conf.js` in `scripts/config` folder
+
+3. Set up parameter values on `eth: {... }`
+
+Make sure that you have got correct contract addresses on eth mainnet
+
+4. Make sure you have imported correct config file `edition001.conf` in deploy-edition-spec.js in scripts/nft folder
+
+```
+...
+const { edition } = require('../config/edition001.conf');
+...
+
+```
+
+5. Run a deployment command
+
+`npx hardhat run scripts/nft/deploy-edition-spec.js --network eth`
+
+Or
+
+`yarn deploy-edition-eth`
+
+6. DONE
+
+Check the edition001 address in the terminal or `contracts-genius.json` in data folder.
+
+
+### Updating/Redepoying Edition001 contract
+
+1. Go to data folder and open contracts-genius.json file.
+
+2. Seek `{}` named with `Edition001` in `eth` section
+
+You will see `address` and `deployer`
+
+3. Remove the `Edition001` section or Leave empty string for `address` item
+
+4. Run deployment command above
+
+5. Done
+
+Check the edition001 address in the erminal or `contracts-genius.json` in data folder.
