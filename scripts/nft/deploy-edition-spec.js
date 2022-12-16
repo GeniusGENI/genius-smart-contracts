@@ -73,12 +73,19 @@ async function main() {
   // Make sure that oaGrantor account is configured in accounts in hardhat config.
   // Waiting until the txn has 1 confirmation
   const oaGrantor = await hre.ethers.getSigner(await Genius.oaGrantor());
-  await (
-    await Genft.connect(oaGrantor).newEdition(Edition.address)
-  ).wait(1);
-  
   console.log(`oaGrantor account address: ${oaGrantor.address}`);
-  console.log(`oaGrantor successfully set up the new Edition ${Edition.address} into Genft`);
+
+  const editionId = await Genft.editionIds(Edition.address);
+  if (editionId == 0) {
+    await (
+      await Genft.connect(oaGrantor).newEdition(Edition.address)
+    ).wait(1);
+    console.log(`oaGrantor successfully set up the new Edition ${Edition.address} into Genft`);
+  
+  } else {
+    console.log(`Edition ${Edition.address} already was set up into Genft with index ${editionId}`);
+  }
+
 
   // Call for the Native Token, Stable Coin, and Genius token.
   // Waiting until the txn has 1 confirmation
