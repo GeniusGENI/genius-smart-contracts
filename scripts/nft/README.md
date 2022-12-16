@@ -1,4 +1,5 @@
-# deployment script to deploy and set up edition contract
+# Deployment script to deploy and set up Edition contract
+
 This script will be used to deploy Genius Edition contracts according to their version. There is no need to edit and modify the script, unless extra transactions need to be automated.
 
 If the edition already is deployed, the script will never deploy it again, but will update the user mint settings.
