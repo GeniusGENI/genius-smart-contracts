@@ -41,6 +41,132 @@
       "deployer": "0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC"
     }
   },
+  "eth": {
+    "LegacyGenius": {
+      "address": "0xAAC1abdb4fB7a91a0e2E036dFacC45F708ed6a39",
+      "deployer": ""
+    },
+    "Genius": {
+      "address": "0x444444444444C1a66F394025Ac839A535246FCc8",
+      "deployer": ""
+    },
+    "StabilityPool": {
+      "address": "0xDCA692d433Fe291ef72c84652Af2fe04DA4B4444",
+      "deployer": ""
+    },
+    "GeniusAuctionHouse": {
+      "address": "0x4444445594EE5DeF125A9a30C9962dB911f24444",
+      "deployer": ""
+    },
+    "Calendar": {
+      "address": "0x44444489FA9588870d4e06003B516d54A2af4444",
+      "deployer": ""
+    },
+    "PenaltyCounter": {
+      "address": "0x44444444444FBb03DDee0cce1B8191d0A64BC5Ee",
+      "deployer": ""
+    },
+    "Miners": {
+      "address": "0x4444444ffA9bD8AF854Ea4E353756b06472F4444",
+      "deployer": ""
+    },
+    "Hexodus": {
+      "address": "0x3692DAb89BC1F77c9FD4D42F6a69E858f5da5555",
+      "deployer": ""
+    },
+    "Genft": {
+      "address": "0x4444444444329C1eC1E8e5aC8903d183F91f3A3f",
+      "deployer": ""
+    },
+    "Edition001": {
+      "address": "0x001D763c42751edc67686eEE9efA844924434444",
+      "deployer": "0x049b4b5fA9fA9f985C97543f30559cE79Dd35141"
+    }
+  },
+  "bsc": {
+    "LegacyGenius": {
+      "address": "0xAAC1abdb4fB7a91a0e2E036dFacC45F708ed6a39",
+      "deployer": ""
+    },
+    "Genius": {
+      "address": "0x444444444444C1a66F394025Ac839A535246FCc8",
+      "deployer": ""
+    },
+    "StabilityPool": {
+      "address": "0xDCA692d433Fe291ef72c84652Af2fe04DA4B4444",
+      "deployer": ""
+    },
+    "GeniusAuctionHouse": {
+      "address": "0x4444445594EE5DeF125A9a30C9962dB911f24444",
+      "deployer": ""
+    },
+    "Calendar": {
+      "address": "0x44444489FA9588870d4e06003B516d54A2af4444",
+      "deployer": ""
+    },
+    "PenaltyCounter": {
+      "address": "0x44444444444FBb03DDee0cce1B8191d0A64BC5Ee",
+      "deployer": ""
+    },
+    "Miners": {
+      "address": "0x4444444ffA9bD8AF854Ea4E353756b06472F4444",
+      "deployer": ""
+    },
+    "Hexodus": {
+      "address": "0x3692DAb89BC1F77c9FD4D42F6a69E858f5da5555",
+      "deployer": ""
+    },
+    "Genft": {
+      "address": "0x4444444444329C1eC1E8e5aC8903d183F91f3A3f",
+      "deployer": ""
+    },
+    "Edition001": {
+      "address": "0x001D763c42751edc67686eEE9efA844924434444",
+      "deployer": "0x049b4b5fA9fA9f985C97543f30559cE79Dd35141"
+    }
+  },
+  "avax": {
+    "LegacyGenius": {
+      "address": "0xAAC1abdb4fB7a91a0e2E036dFacC45F708ed6a39",
+      "deployer": ""
+    },
+    "Genius": {
+      "address": "0x444444444444C1a66F394025Ac839A535246FCc8",
+      "deployer": ""
+    },
+    "StabilityPool": {
+      "address": "0xDCA692d433Fe291ef72c84652Af2fe04DA4B4444",
+      "deployer": ""
+    },
+    "GeniusAuctionHouse": {
+      "address": "0x4444445594EE5DeF125A9a30C9962dB911f24444",
+      "deployer": ""
+    },
+    "Calendar": {
+      "address": "0x44444489FA9588870d4e06003B516d54A2af4444",
+      "deployer": ""
+    },
+    "PenaltyCounter": {
+      "address": "0x44444444444FBb03DDee0cce1B8191d0A64BC5Ee",
+      "deployer": ""
+    },
+    "Miners": {
+      "address": "0x4444444ffA9bD8AF854Ea4E353756b06472F4444",
+      "deployer": ""
+    },
+    "Hexodus": {
+      "address": "0x3692DAb89BC1F77c9FD4D42F6a69E858f5da5555",
+      "deployer": ""
+    },
+    "Genft": {
+      "address": "0x4444444444329C1eC1E8e5aC8903d183F91f3A3f",
+      "deployer": ""
+    },
+    "Edition001": {
+      "address": "0x001D763c42751edc67686eEE9efA844924434444",
+      "deployer": "0x049b4b5fA9fA9f985C97543f30559cE79Dd35141"
+    }
+  },
   "tbsc": {
     "LegacyGenius": {
       "address": "0xa85233C63b9Ee964Add6F2cffe00Fd84eb32338f",
@@ -77,6 +203,12 @@
     "Genft": {
       "address": "0xc3e53F4d16Ae77Db1c982e75a937B9f60FE63690",
       "deployer": ""
+    }
+  },
+  "polygon": {
+    "Edition001": {
+      "address": "0x001D763c42751edc67686eEE9efA844924434444",
+      "deployer": "0x049b4b5fA9fA9f985C97543f30559cE79Dd35141"
     }
   }
 }

@@ -17,6 +17,7 @@ const {
   minersPrivKey,
   penaltyPrivKey,
   hexodusPrivKey,
+  genftPrivKey,
   ////////////////////////////////////////////////
   eth,
   bsc,
@@ -29,7 +30,9 @@ const {
   minersPrivKeyMainnet,
   penaltyPrivKeyMainnet,
   hexodusPrivKeyMainnet,
-  genftPrivKeyMainnet
+  genftPrivKeyMainnet,
+  edition001PrivKeyMainnet,
+  oaGrantorPrivKeyMainnet
 } = process.env;
 
 // You need to export an object to set up your config
@@ -69,92 +72,103 @@ module.exports = {
       blockGasLimit: 352450000,
       allowUnlimitedContractSize: true
     },
-    tbsc: {
-      url: tbsc,
-      accounts: [privateKeyTestnet, geniusPrivKey, calendarPrivKey,
-        auctionPrivKey, stabilityPrivKey, minersPrivKey, penaltyPrivKey, hexodusPrivKey],
-      gasPrice: 20000000000,
-      gas: 6000000,
-    },
+//    tbsc: {
+//      url: tbsc,
+//      accounts: [privateKeyTestnet, geniusPrivKey, calendarPrivKey,
+//        auctionPrivKey, stabilityPrivKey, minersPrivKey, penaltyPrivKey, hexodusPrivKey],
+//      gasPrice: 20000000000,
+//      gas: 6000000,
+//    },
+
     tpls: {
       url: tpls,
-      accounts: [privateKeyTestnet, geniusPrivKey, calendarPrivKey,
-        auctionPrivKey, stabilityPrivKey, minersPrivKey, penaltyPrivKey],
+      accounts: [geniusPrivKey, calendarPrivKey,
+        auctionPrivKey, stabilityPrivKey, minersPrivKey, penaltyPrivKey,
+        hexodusPrivKey, genftPrivKey],
       gasPrice: 20000000000,
       gas: 6000000,
     },
-    goerli: {
-      url: goerli,
-      accounts: [privateKeyTestnet, geniusPrivKey, calendarPrivKey,
-        auctionPrivKey, stabilityPrivKey, minersPrivKey, penaltyPrivKey],
-      gasPrice: 20000000000,
-      gas: 6000000,
+
+//    goerli: {
+//      url: goerli,
+//      accounts: [privateKeyTestnet, geniusPrivKey, calendarPrivKey,
+//        auctionPrivKey, stabilityPrivKey, minersPrivKey, penaltyPrivKey],
+//      gasPrice: 20000000000,
+//      gas: 6000000,
+//    },
+//    mumbai: {
+//      url: mumbai,
+//      accounts: [privateKeyTestnet, geniusPrivKey, calendarPrivKey,
+//        auctionPrivKey, stabilityPrivKey, minersPrivKey, penaltyPrivKey],
+//      gasPrice: 20000000000,
+//      gas: 6000000,
+//    },
+//    fuji: {
+//      url: fuji,
+//      accounts: [privateKeyTestnet, geniusPrivKey, calendarPrivKey,
+//        auctionPrivKey, stabilityPrivKey, minersPrivKey, penaltyPrivKey],
+//    },
+    // MAINNET ///////////////////
+    eth: {
+      url: eth,
+      accounts: [
+        geniusPrivKeyMainnet,
+        calendarPrivKeyMainnet,
+        auctionPrivKeyMainnet,
+        stabilityPrivKeyMainnet,
+        minersPrivKeyMainnet,
+        penaltyPrivKeyMainnet,
+        hexodusPrivKeyMainnet,
+        genftPrivKeyMainnet,
+        edition001PrivKeyMainnet,
+        oaGrantorPrivKeyMainnet
+      ],
     },
-    mumbai: {
-      url: mumbai,
-      accounts: [privateKeyTestnet, geniusPrivKey, calendarPrivKey,
-        auctionPrivKey, stabilityPrivKey, minersPrivKey, penaltyPrivKey],
-      gasPrice: 20000000000,
-      gas: 6000000,
+    bsc: {
+      url: bsc,
+      accounts: [
+        geniusPrivKeyMainnet,
+        calendarPrivKeyMainnet,
+        auctionPrivKeyMainnet,
+        stabilityPrivKeyMainnet,
+        minersPrivKeyMainnet,
+        penaltyPrivKeyMainnet,
+        hexodusPrivKeyMainnet,
+        genftPrivKeyMainnet,
+        edition001PrivKeyMainnet,
+        oaGrantorPrivKeyMainnet
+      ],
     },
-    fuji: {
-      url: fuji,
-      accounts: [privateKeyTestnet, geniusPrivKey, calendarPrivKey,
-        auctionPrivKey, stabilityPrivKey, minersPrivKey, penaltyPrivKey],
+    polygon: {
+      url: polygon,
+      accounts: [
+        geniusPrivKeyMainnet,
+        calendarPrivKeyMainnet,
+        auctionPrivKeyMainnet,
+        stabilityPrivKeyMainnet,
+        minersPrivKeyMainnet,
+        penaltyPrivKeyMainnet,
+        hexodusPrivKeyMainnet,
+        genftPrivKeyMainnet,
+        edition001PrivKeyMainnet,
+        oaGrantorPrivKeyMainnet
+      ],
     },
-   /////MAINNET ///////////////////
-   eth: {
-     url: eth,
-     accounts: [
-       geniusPrivKeyMainnet,
-       calendarPrivKeyMainnet,
-       auctionPrivKeyMainnet,
-       stabilityPrivKeyMainnet,
-       minersPrivKeyMainnet,
-       penaltyPrivKeyMainnet,
-       hexodusPrivKeyMainnet,
-       genftPrivKeyMainnet
-     ],
-   },
-   bsc: {
-     url: bsc,
-     accounts: [
-       geniusPrivKeyMainnet,
-       calendarPrivKeyMainnet,
-       auctionPrivKeyMainnet,
-       stabilityPrivKeyMainnet,
-       minersPrivKeyMainnet,
-       penaltyPrivKeyMainnet,
-       hexodusPrivKeyMainnet,
-       genftPrivKeyMainnet
-     ],
-   },
-   polygon: {
-     url: polygon,
-     accounts: [
-       geniusPrivKeyMainnet,
-       calendarPrivKeyMainnet,
-       auctionPrivKeyMainnet,
-       stabilityPrivKeyMainnet,
-       minersPrivKeyMainnet,
-       penaltyPrivKeyMainnet,
-       hexodusPrivKeyMainnet,
-       genftPrivKeyMainnet
-     ],
-   },
-   avax: {
-     url: avax,
-     accounts: [
-       geniusPrivKeyMainnet,
-       calendarPrivKeyMainnet,
-       auctionPrivKeyMainnet,
-       stabilityPrivKeyMainnet,
-       minersPrivKeyMainnet,
-       penaltyPrivKeyMainnet,
-       hexodusPrivKeyMainnet,
-       genftPrivKeyMainnet
-     ],
-   }
+    avax: {
+      url: avax,
+      accounts: [
+        geniusPrivKeyMainnet,
+        calendarPrivKeyMainnet,
+        auctionPrivKeyMainnet,
+        stabilityPrivKeyMainnet,
+        minersPrivKeyMainnet,
+        penaltyPrivKeyMainnet,
+        hexodusPrivKeyMainnet,
+        genftPrivKeyMainnet,
+        edition001PrivKeyMainnet,
+        oaGrantorPrivKeyMainnet
+      ],
+    }
   },
 
 };
