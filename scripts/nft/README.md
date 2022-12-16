@@ -137,4 +137,4 @@ You will see `address` and `deployer`
 
 5. Done
 
-Check the edition001 address in the erminal or `contracts-genius.json` in data folder.
+Check the edition001 address in the terminal or `contracts-genius.json` in data folder.
