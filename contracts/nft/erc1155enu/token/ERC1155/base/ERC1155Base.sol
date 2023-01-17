@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 
 pragma solidity 0.8.4;
-import "@openzeppelin/contracts/token/ERC1155/IERC1155Receiver.sol";
+
 import { ERC1155BaseInternal, ERC1155BaseStorage } from './ERC1155BaseInternal.sol';
 
 /**
