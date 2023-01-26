@@ -217,7 +217,7 @@ contract Utilities {
     // Tue Dec 13 2022 20:44:06 GMT+0000
     // Tue Dec 13 2022 13:44:06 GMT-0700 (Mountain Standard Time)
     // Tue Dec 13 2022 14:44:06 PM CST GMT-0600 (Central Standard)
-    uint256 public constant LAUNCH_TIMESTAMP = 1670964246;
+    uint256 public constant LAUNCH_TIMESTAMP = 1673047436;
 
     // 10 ** 18
     uint256 internal constant SHARE_PRECISION = 1000000000000000000;
@@ -228,7 +228,7 @@ contract Utilities {
     // claims root for airdrop
     /** @notice MAKE CONSTANT FOR PRODUCTION */
     bytes32 internal constant MERKLE_ROOT =
-        0xcad71776a60b1a4ca80bfa5452bfc50beeb645b7f64e97f5c464ef45a41d548d;
+        0x73e0856c9a18acb2ef48b62f9562902742188067079bb1ba353e5151983f23d6;
 
     /* ~ Variables ~ */
 

@@ -62,7 +62,7 @@ contract Calendar is ReentrancyGuard {
     // Tue Dec 13 2022 20:44:06 GMT+0000
     // Tue Dec 13 2022 13:44:06 GMT-0700 (Mountain Standard Time)
     // Tue Dec 13 2022 14:44:06 PM CST GMT-0600 (Central Standard)
-    uint256 public constant LAUNCH_TIMESTAMP = 1670964246;
+    uint256 public constant LAUNCH_TIMESTAMP = 1673047436;
 
     uint256 internal constant PHI = 1618033988749894848204586834;
     uint256 internal constant GENIUS_RATIO =  115251152511525115251152;
@@ -251,12 +251,12 @@ contract Calendar is ReentrancyGuard {
     }
 
     /**
-     * @dev loads values from a day summary store into a day summary store cache 
+     * @dev loads values from a day summary store into a day summary store cache
      * @param summaryStore "GeniusDaySummaryStore" object to be loaded
      * @param summary "GeniusDaySummaryCache" object to be populated with storage data
      */
     function _loadDaySummary(
-        GeniusDaySummaryStore storage summaryStore, 
+        GeniusDaySummaryStore storage summaryStore,
         GeniusDaySummaryCache memory summary
     ) internal view {
         summary.newInflation = summaryStore.newInflation;
@@ -266,12 +266,12 @@ contract Calendar is ReentrancyGuard {
     }
 
     /**
-     * @dev saves values from a day summary store cache into a day summary store 
+     * @dev saves values from a day summary store cache into a day summary store
      * @param summaryStore "GeniusDaySummaryStore" object to be saved
      * @param summary "GeniusDaySummaryCache" object with saved values
      */
     function _saveDaySummary(
-        GeniusDaySummaryStore storage summaryStore, 
+        GeniusDaySummaryStore storage summaryStore,
         GeniusDaySummaryCache memory summary
     ) internal {
         summaryStore.newInflation = uint64(summary.newInflation);
@@ -281,12 +281,12 @@ contract Calendar is ReentrancyGuard {
     }
 
     /**
-     * @dev loads values from a 10 day summary store into a 10 day summary store cache 
+     * @dev loads values from a 10 day summary store into a 10 day summary store cache
      * @param summaryStore "Genius10DaySummaryStore" object to be loaded
      * @param summary "Genius10DaySummaryCache" object to be populated with storage data
      */
     function _load10daySummary(
-        Genius10DaySummaryStore storage summaryStore, 
+        Genius10DaySummaryStore storage summaryStore,
         Genius10DaySummaryCache memory summary
     ) internal view {
         summary.newInflation = summaryStore.newInflation;
@@ -296,12 +296,12 @@ contract Calendar is ReentrancyGuard {
     }
 
     /**
-     * @dev saves values from a 10 day summary store cache into a 10 day summary store 
+     * @dev saves values from a 10 day summary store cache into a 10 day summary store
      * @param summaryStore "Genius10DaySummaryStore" object to be saved
      * @param summary "Genius10DaySummaryCache" object with saved values
      */
     function _save10daySummary(
-        Genius10DaySummaryStore storage summaryStore, 
+        Genius10DaySummaryStore storage summaryStore,
         Genius10DaySummaryCache memory summary
     ) internal {
         summaryStore.newInflation = uint72(summary.newInflation);
@@ -311,12 +311,12 @@ contract Calendar is ReentrancyGuard {
     }
 
     /**
-     * @dev loads values from a 100 day summary store into a 100 day summary store cache 
+     * @dev loads values from a 100 day summary store into a 100 day summary store cache
      * @param summaryStore "Genius100DaySummaryStore" object to be loaded
      * @param summary "Genius100DaySummaryCache" object to be populated with storage data
      */
     function _load100daySummary(
-        Genius100DaySummaryStore storage summaryStore, 
+        Genius100DaySummaryStore storage summaryStore,
         Genius100DaySummaryCache memory summary
     ) internal view {
         summary.newInflation = summaryStore.newInflation;
@@ -326,12 +326,12 @@ contract Calendar is ReentrancyGuard {
     }
 
     /**
-     * @dev saves values from a 100 day summary store cache into a 100 day summary store 
+     * @dev saves values from a 100 day summary store cache into a 100 day summary store
      * @param summaryStore "Genius100DaySummaryStore" object to be saved
      * @param summary "Genius100DaySummaryCache" object with saved values
      */
     function _save100daySummary(
-        Genius100DaySummaryStore storage summaryStore, 
+        Genius100DaySummaryStore storage summaryStore,
         Genius100DaySummaryCache memory summary
     ) internal {
         summaryStore.newInflation = uint72(summary.newInflation);
@@ -341,12 +341,12 @@ contract Calendar is ReentrancyGuard {
     }
 
     /**
-     * @dev loads values from a 1000 day summary store into a 1000 day summary store cache 
+     * @dev loads values from a 1000 day summary store into a 1000 day summary store cache
      * @param summaryStore "Genius1000DaySummaryStore" object to be loaded
      * @param summary "Genius1000DaySummaryCache" object to be populated with storage data
      */
     function _load1000daySummary(
-        Genius1000DaySummaryStore storage summaryStore, 
+        Genius1000DaySummaryStore storage summaryStore,
         Genius1000DaySummaryCache memory summary
     ) internal view {
         summary.advPayoutPerShare = summaryStore.advPayoutPerShare;
@@ -354,12 +354,12 @@ contract Calendar is ReentrancyGuard {
     }
 
     /**
-     * @dev saves values from a 1000 day summary store cache into a 1000 day summary store 
+     * @dev saves values from a 1000 day summary store cache into a 1000 day summary store
      * @param summaryStore "Genius1000DaySummaryStore" object to be saved
      * @param summary "Genius1000DaySummaryCache" object with saved values
      */
     function _save1000daySummary(
-        Genius1000DaySummaryStore storage summaryStore, 
+        Genius1000DaySummaryStore storage summaryStore,
         Genius1000DaySummaryCache memory summary
     ) internal {
         summaryStore.advPayoutPerShare = uint104(summary.advPayoutPerShare);
@@ -422,7 +422,7 @@ contract Calendar is ReentrancyGuard {
 
                 // If msg.sender comes from a contract, it will be either miner or genius contract
                 // contract calls forward msg.sender to _summarizer
-                // If it comes from EOA, then msg.sender is a _summarizer as beneficiary 
+                // If it comes from EOA, then msg.sender is a _summarizer as beneficiary
                 emit NewDaySummary(_summarizer, localGeniusDay,
                     newInflation, geniusDaySummary.redistribution,
                     basicPps, advPps,
@@ -664,7 +664,7 @@ contract Calendar is ReentrancyGuard {
                 } else {
                   dayAdvPayout =
                       daySummary.newInflation +
-                      daySummary.redistribution - 
+                      daySummary.redistribution -
                       dailyIncentive -
                       dayBasicPayout;
                 }
@@ -748,7 +748,7 @@ contract Calendar is ReentrancyGuard {
         ) {
             uint256 startPeriod = i * 10;
             Genius100DaySummaryCache memory summary;
-                    
+
             for (uint256 j = startPeriod; j < (startPeriod + 10); j++) {
                 summary.basicPayoutPerShare += genius10DaySummaryStore[j]
                     .basicPayoutPerShare;
@@ -792,7 +792,7 @@ contract Calendar is ReentrancyGuard {
         uint256 iterCount;
         uint256 newInflation;
         uint256 redistribution;
-        
+
         if (periodsMax == 0 || periodsMax >= leftPeriods) {
             iterCount = leftPeriods;
         } else {
@@ -1171,7 +1171,7 @@ contract Calendar is ReentrancyGuard {
                     MIN(φ^-3, φ^-3 * Day Summary Simple Shares / Day Summary Advanced Shares)
                   Return = (Total Simple Payout / Day Summary Simple Shares)
                  */
-                dayBasicPayout = (summary.newInflation - dailyIncentive)  * 
+                dayBasicPayout = (summary.newInflation - dailyIncentive)  *
                     _min(PHI_NPOW_3, PHI_NPOW_3 * summary.basicShares / summary.advShares) / PHI_PRECISION;
                 return
                     dayBasicPayout * SHARE_PRECISION / summary.basicShares;
@@ -1184,7 +1184,7 @@ contract Calendar is ReentrancyGuard {
             uint256 dayAdvPayout;
             dayAdvPayout =
                 summary.newInflation +
-                summary.redistribution - 
+                summary.redistribution -
                 dailyIncentive -
                 dayBasicPayout;
             return (dayAdvPayout * SHARE_PRECISION) / summary.advShares;

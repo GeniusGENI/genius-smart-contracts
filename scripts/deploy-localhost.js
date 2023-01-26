@@ -58,6 +58,17 @@ async function main() {
     Penalty.address
   );
 
+  let Royalty = await hre.ethers.getContractFactory("RoyaltyReceiver");
+  Royalty = await Royalty.deploy(Genius.address);
+
+  let Edition001Old = await hre.ethers.getContractFactory("Edition001");
+  Edition001Old = await Edition001Old.deploy(Genius.address, Genft.address, StabilityPool.address, 'ipfs://QmYVVwTmpfCRvbM6HskFZ87CBt9ZWst361Nuonp2SrcWX6');
+
+
+  // let Edition001 = await hre.ethers.getContractFactory("Edition001V2");
+  // Edition001 = await Edition001.deploy(Genius.address, Genft.address, StabilityPool.address, Royalty.address, Edition001Old.address, 'ipfs://QmYVVwTmpfCRvbM6HskFZ87CBt9ZWst361Nuonp2SrcWX6');
+
+
   await Genius.setStabilityPoolAddress(StabilityPool.address);
   await Genius.setAuctionContract(AuctionHouse.address);
   await Genius.setCalendarContract(Calendar.address);
@@ -65,10 +76,14 @@ async function main() {
   await Genius.setMinersContract(Miners.address);
   await Genius.setHexodusContract(Hexodus.address);
   await Genius.setGnftContract(Genft.address);
+  // await Genft.newEdition(Edition001.address);
   await AuctionHouse.setStabilityContract(StabilityPool.address);
 
   let Dai = await hre.ethers.getContractFactory("Dai");
   Dai = await Dai.deploy();
+
+  let USDC = await hre.ethers.getContractFactory("UsdCoin");
+  USDC = await USDC.deploy();
 
   let Weth = await hre.ethers.getContractFactory("WrappedEther");
   Weth = await Weth.deploy();
@@ -79,6 +94,14 @@ async function main() {
       rate: 1400000000000000
     },
     {
+      address: USDC.address,
+      rate: 1400000000000000
+    },
+    {
+      address: Genius.address,
+      rate: 1098039216000
+    },
+    {
       address: ethers.constants.AddressZero,
       rate: 1098039216000
     },
@@ -87,6 +110,12 @@ async function main() {
       rate: 638103919800000
     },
   ]);
+
+
+  // await Edition001.defineUserMints(Dai.address, 1400000000000000, 1400000000000000);
+  // await Edition001.defineUserMints(USDC.address, 140000000, 140000000);
+  // await Edition001.defineUserMints(Genius.address, 22220000000000, 22220000000000);
+
   console.log("Legacy Genius deployed to:", LGenius.address);
   console.log("Genius deployed to:", Genius.address);
   console.log("Calendar deployed to:", Calendar.address);
@@ -96,7 +125,11 @@ async function main() {
   console.log("Miners deployed to: ", Miners.address);
   console.log("Hexodus deployed to: ", Hexodus.address);
   console.log("GNFT deployed to: ", Genft.address);
+  console.log("EDITION001 OLD deployed to: ", Edition001Old.address);
+  // console.log("EDITION001 deployed to: ", Edition001.address);
+  console.log("Royalty deployed to: ", Royalty.address);
   console.log("Dai deployed to: ", Dai.address);
+  console.log("Usdc deployed to: ", USDC.address);
   console.log("Weth deployed to: ", Weth.address);
 }
 

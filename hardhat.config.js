@@ -80,14 +80,7 @@ module.exports = {
 //      gas: 6000000,
 //    },
 
-    tpls: {
-      url: tpls,
-      accounts: [geniusPrivKey, calendarPrivKey,
-        auctionPrivKey, stabilityPrivKey, minersPrivKey, penaltyPrivKey,
-        hexodusPrivKey, genftPrivKey],
-      gasPrice: 20000000000,
-      gas: 6000000,
-    },
+
 
 //    goerli: {
 //      url: goerli,
@@ -109,66 +102,6 @@ module.exports = {
 //        auctionPrivKey, stabilityPrivKey, minersPrivKey, penaltyPrivKey],
 //    },
     // MAINNET ///////////////////
-    eth: {
-      url: eth,
-      accounts: [
-        geniusPrivKeyMainnet,
-        calendarPrivKeyMainnet,
-        auctionPrivKeyMainnet,
-        stabilityPrivKeyMainnet,
-        minersPrivKeyMainnet,
-        penaltyPrivKeyMainnet,
-        hexodusPrivKeyMainnet,
-        genftPrivKeyMainnet,
-        edition001PrivKeyMainnet,
-        oaGrantorPrivKeyMainnet
-      ],
-    },
-    bsc: {
-      url: bsc,
-      accounts: [
-        geniusPrivKeyMainnet,
-        calendarPrivKeyMainnet,
-        auctionPrivKeyMainnet,
-        stabilityPrivKeyMainnet,
-        minersPrivKeyMainnet,
-        penaltyPrivKeyMainnet,
-        hexodusPrivKeyMainnet,
-        genftPrivKeyMainnet,
-        edition001PrivKeyMainnet,
-        oaGrantorPrivKeyMainnet
-      ],
-    },
-    polygon: {
-      url: polygon,
-      accounts: [
-        geniusPrivKeyMainnet,
-        calendarPrivKeyMainnet,
-        auctionPrivKeyMainnet,
-        stabilityPrivKeyMainnet,
-        minersPrivKeyMainnet,
-        penaltyPrivKeyMainnet,
-        hexodusPrivKeyMainnet,
-        genftPrivKeyMainnet,
-        edition001PrivKeyMainnet,
-        oaGrantorPrivKeyMainnet
-      ],
-    },
-    avax: {
-      url: avax,
-      accounts: [
-        geniusPrivKeyMainnet,
-        calendarPrivKeyMainnet,
-        auctionPrivKeyMainnet,
-        stabilityPrivKeyMainnet,
-        minersPrivKeyMainnet,
-        penaltyPrivKeyMainnet,
-        hexodusPrivKeyMainnet,
-        genftPrivKeyMainnet,
-        edition001PrivKeyMainnet,
-        oaGrantorPrivKeyMainnet
-      ],
-    }
   },
 
 };
