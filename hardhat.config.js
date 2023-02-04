@@ -89,13 +89,13 @@ module.exports = {
       gas: 6000000,
     },
 
-//    goerli: {
-//      url: goerli,
-//      accounts: [privateKeyTestnet, geniusPrivKey, calendarPrivKey,
-//        auctionPrivKey, stabilityPrivKey, minersPrivKey, penaltyPrivKey],
-//      gasPrice: 20000000000,
-//      gas: 6000000,
-//    },
+    goerli: {
+      url: goerli,
+      accounts: [privateKeyTestnet, geniusPrivKey, calendarPrivKey,
+        auctionPrivKey, stabilityPrivKey, minersPrivKey, penaltyPrivKey, genftPrivKey],
+      gasPrice: 20000000000,
+      gas: 6000000,
+    },
 //    mumbai: {
 //      url: mumbai,
 //      accounts: [privateKeyTestnet, geniusPrivKey, calendarPrivKey,

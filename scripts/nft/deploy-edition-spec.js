@@ -14,7 +14,7 @@ const { ethers } = require("ethers");
 
 const { deployContract, getContract} = require('../helpers/contracts-helpers');
 const {eContractid} = require('../helpers/type');
-
+const {parse, beginCollateral} = require('../../utils');
 // Replace edition001.conf, if you want to deploy new edition (e.g Edition002)
 // and nothing else to do
 const { edition } = require('../config/edition001.conf');
@@ -85,39 +85,6 @@ async function main() {
   } else {
     console.log(`Edition ${Edition.address} already was set up into Genft with index ${editionId}`);
   }
-
-
-  // Call for the Native Token, Stable Coin, and Genius token.
-  // Waiting until the txn has 1 confirmation
-  logger("Native Token", ethers.constants.AddressZero, config.nativeTokenUltimateCost, config.nativeTokenBoosterCost);
-  await (
-    await Edition.connect(oaGrantor).defineUserMints(
-          ethers.constants.AddressZero,
-          config.nativeTokenUltimateCost,
-          config.nativeTokenBoosterCost
-      )
-  ).wait(1);
-
-  // Waiting until the txn has 1 confirmation
-  logger("Stable Coin", config.stableCoinAddress, config.stableCoinUltimateCost, config.stableCoinBoosterCost);
-  await (
-    await Edition.connect(oaGrantor).defineUserMints(
-          config.stableCoinAddress,
-          config.stableCoinUltimateCost,
-          config.stableCoinBoosterCost
-      )
-  ).wait(1);
-
-  // Waiting until the txn has 1 confirmation
-  logger("Genius Token", config.geniusPublicKey, config.geniusUltimateCost, config.geniusBoosterCost);
-  await (
-    await Edition.connect(oaGrantor).defineUserMints(
-          config.geniusPublicKey,
-          config.geniusUltimateCost,
-          config.geniusBoosterCost
-      )
-  ).wait(1);
-
 }
 
 // We recommend this pattern to be able to use async/await everywhere
