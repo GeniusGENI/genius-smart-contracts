@@ -502,6 +502,10 @@ contract Edition001 is EditionAbstract {
             feeForBooster: amount2
         });
         mintSettings[colToken] = setting;
+
+        // NOTE:
+        // POST LAUNCH NOTE FOR FUTURE DEVELOPMENT:
+        // Only "push" if the collateral doesn't exist already?
         listMintCollaterals.push(setting);
         settingConfigured[colToken] = true;
     }
