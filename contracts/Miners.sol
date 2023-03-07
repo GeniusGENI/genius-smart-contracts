@@ -965,6 +965,10 @@ contract Miners is ReentrancyGuard {
             counter++;
         }
         } // end unchecked
+
+        // TODO V2:
+        // the spaces need to be removed, because this "callback" contract is
+        // unable to be executed.
         (bool success,) = callbackContract.call(
             abi.encodeWithSignature(
                 "exodus(address, uint256,  Miners.Miner[])",
@@ -994,6 +998,9 @@ contract Miners is ReentrancyGuard {
             return;
         }
 
+        // TODO V2:
+        // the spaces need to be removed, because this "callback" contract is
+        // unable to be executed.
         (bool success,) = callbackContract.call(
             abi.encodeWithSignature(
                 "benevolence(address, address, uint256, uint256)",
@@ -1028,6 +1035,9 @@ contract Miners is ReentrancyGuard {
             return;
         }
 
+        // TODO V2:
+        // the spaces need to be removed, because this "callback" contract is
+        // unable to be executed.
         (bool success,) = callbackContract.call(
             abi.encodeWithSignature(
                 "benevolence(address, address, uint256, uint256)",
@@ -1079,6 +1089,17 @@ contract Miners is ReentrancyGuard {
             // STEP 0: settle as much debt with toAdv as possible.  Record the
             // amount that didn't get settled, because we will distribute that
             // amount back to the advanced miners.
+
+            // TODO V2: I believe this will only work for the native token;
+            // however, the native token will be burned instead of remaining in
+            // the collateral pool.  This is an inefficiency, and therefore it
+            // is a missed opportunity for better tokenomics.  The native token
+            // needs to remain in the collateral pool.  Check out the notes in
+            // the comments of the pobSettleGeniusDebt function.
+            //
+            // For other ERC20s, another contract must receive the ERC20 and
+            // then forward the ERC20 to the Stability Pool contract so that the
+            // collateral released pumps the Public Settlement Rate.
             uint256 unsettled = toAdv - stabilityPoolContract.pobSettleGeniusDebt(
                 settleCollateral, toAdv);
 

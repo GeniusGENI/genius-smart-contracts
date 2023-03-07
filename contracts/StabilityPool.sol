@@ -64,6 +64,9 @@ interface IGnft {
     function mintNft(address recipient, uint256 nextSalt) external;
 }
 
+// TODO V2: since this contract is not payable, end users are unable to send
+// the native token to the stability pool.  And because of this, the PSR is
+// unable to be pumped by GENFTs or any other special-purpose items.
 contract StabilityPool is ReentrancyGuard {
     using SafeERC20 for IERC20;
 
@@ -783,6 +786,13 @@ contract StabilityPool is ReentrancyGuard {
         }
 
         if (colToken == address(0)) {
+            // TODO V2: if the beneficiary is address(0), then keep the released
+            // collateral in the Collateral Pool (this contract) instead of
+            // burning the collateral.  Therefore, to keep the released tokens
+            // in this contract, wrap the payable transfer and the if (!success)
+            // with...
+            //      if (beneficiary != address(0)) {
+            //      }
             (bool success, ) = payable(beneficiary).call{value: colTransferAmount}("");
             if (!success) {
                 revert ErrorNativeTokenTransfer({to: beneficiary, amount: colTransferAmount});
@@ -792,6 +802,10 @@ contract StabilityPool is ReentrancyGuard {
             // address, then that will be considered an unaccounted tokenomic
             // burn.  The GENI must still be transferred out of the Stability
             // Pool.
+
+            // TODO V2: keep the collateral in the pool--it will pump the PSR.
+            // The code, as it is, will revert if beneficiary == address(0) :(
+            // to keep the collateral in the pool, do not do a transfer.
             IERC20(colToken).safeTransfer(beneficiary, colTransferAmount);
 
             if (colToken == geniusContractAddress) {
