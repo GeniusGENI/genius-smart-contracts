@@ -219,6 +219,10 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
         bytes32[] calldata merkleProof,
         bool mintNft
     ) external nonReentrant {
+        // TODO V2: in version 2, we can likely remove all "claim" functionality
+        // if all coins have already been claimed, which they can!  Ultimately,
+        // the community can group together to claim all unclaimed coins on the
+        // behalf of the account that will receive the claim.
 //        require(canClaim(destination, amount, merkleProof), "I");
         if (!canClaim(destination, amount, merkleProof)) {
             revert NoClaimExists();
@@ -238,6 +242,8 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
         }
 
         // Sender may get an NFT if they opted-into minting :)
+        // TODO V2: if we ever call 'probability', we can never use 0 as the
+        // salt.  Having this value will always fail to mint an NFT :)
         if (mintNft && _probability(msg.sender, PHI_NPOW_2, PHI_PRECISION, 0, 0)) {
             _gnftContract.mintNft(msg.sender, 1);
         }
@@ -779,6 +785,10 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
             )
             = _endMinerDeep(msg.sender, minerIndex, rewards, benevolence, mintNft);
             MinerCache memory miner2 = miner;
+            // TODO V2: we should not emit the entire miner2 information...it is
+            // just not all necessary.  ALSO: there's a problem!  The miner.end
+            // timestamp that gets emitted is 0 for basic miners :(  And it is
+            // possibly always 0...
             emit EndMiner(msg.sender, minerIndex, benevolence,
                 netPrincipalPayout, rewards,
                 netRewardsPayout, penaltyToMiners, miner2);
