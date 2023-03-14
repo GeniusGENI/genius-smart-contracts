@@ -61,8 +61,8 @@ const edition = {
 //    },
    goerli: {
        publicKey: "0x70884C20F9C057A7B396719fa0bf1F659C98D0Bf",
-       genftPublicKey: "0x5721f0b80e5d1dc889BF906565715428a960fE25",
-       geniusPublicKey: "0x112ec839ab7e237639Efe75DdB123c069c41f973",
+       genftPublicKey: "0x53DD90Cad5030976a17f0928929f7A76A1685DcE",
+       geniusPublicKey: "0xD71976509E62De1C1Bc735da41e8eFa03AC2BBfd",
        geniusUltimateCost: "88800000000000",
        geniusBoosterCost: "22220000000000",
        nativeTokenUltimateCost: "1000000000000000",
@@ -70,7 +70,7 @@ const edition = {
        stableCoinAddress: "0xeF5C6b0e42ca730264779F65A8CE0Ca192ff2723",
        stableCoinUltimateCost: "1000000000",
        stableCoinBoosterCost: "1000000000",
-       stabilityPublicKey: "0x0189AfD6b184858A8B8ED6c9fCD87019097d316b",
+       stabilityPublicKey: "0x1Db694BD2D31eaadF43A0dDd1554223Ad534b732",
    },
 //    mumbai: {
 //        publicKey: "replace_me",

@@ -7,13 +7,13 @@ async function main() {
       minersPrivKey, penaltyPrivKey, hexodusPrivateKey, genftPrivKey, editionPrivKey] = await hre.ethers.getSigners();
 
   const contracts = {
-    Genius: "0x112ec839ab7e237639Efe75DdB123c069c41f973",
-    Calendar: "0x377216E226aebec2B42e4E642995531CaEFd4eB4",
-    Auction: "0x8656996710CF52fBaCB8CacE1b670fea52Da695E",
-    Stability:  "0x0189AfD6b184858A8B8ED6c9fCD87019097d316b",
-    Penalty:  "0xAd06894B82D1b12F4e391Bc001dE07ccDB9CeDAC",
-    Miners:  "0x63e7aF5Effb6F009aCDAca986f183f77DbFF8ba8",
-    Hexodus:  "0xeAc9015c1fd48e1123B91EbCBF86c8aA02eD61eD"
+    Genius: "0xD71976509E62De1C1Bc735da41e8eFa03AC2BBfd",
+    Calendar: "0x4de8Df58d0c1edc9927DD085c1d67ee5774EF7A4",
+    Auction: "0x1F0B3E0eb756ab56719A70bA88211bAcb882152C",
+    Stability:  "0x1Db694BD2D31eaadF43A0dDd1554223Ad534b732",
+    Penalty:  "0x824250a1144FA3bd320b805D74Eb6125b3FBB0b3",
+    Miners:  "0xbC6C1a8F7814773ae439dE726eBcE8506c08cea9",
+    Hexodus:  "0x0C655485D6a91f00ac061bC9A82AA920cb230d83"
   };
   const Genius = await getContract(eContractid.Genius, contracts.Genius);
   const AuctionHouse = await getContract(eContractid.AuctionHouse, contracts.Auction);

@@ -99,33 +99,33 @@ async function main() {
   // Call for the Native Token, Stable Coin, and Genius token.
   // Waiting until the txn has 1 confirmation
   logger("Native Token", ethers.constants.AddressZero, config.nativeTokenUltimateCost, config.nativeTokenBoosterCost);
-  await (
+  // await (
     await Edition.connect(oaGrantor).defineUserMints(
           ethers.constants.AddressZero,
           config.nativeTokenUltimateCost,
           config.nativeTokenBoosterCost
       )
-  ).wait(1);
+  // ).wait(1);
 
   // Waiting until the txn has 1 confirmation
   logger("Stable Coin", config.stableCoinAddress, config.stableCoinUltimateCost, config.stableCoinBoosterCost);
-  await (
+  // await (
     await Edition.connect(oaGrantor).defineUserMints(
           config.stableCoinAddress,
           config.stableCoinUltimateCost,
           config.stableCoinBoosterCost
       )
-  ).wait(1);
+  // ).wait(1);
 
   // Waiting until the txn has 1 confirmation
   logger("Genius Token", config.geniusPublicKey, config.geniusUltimateCost, config.geniusBoosterCost);
-  await (
+  // await (
     await Edition.connect(oaGrantor).defineUserMints(
           config.geniusPublicKey,
           config.geniusUltimateCost,
           config.geniusBoosterCost
       )
-  ).wait(1);
+  // ).wait(1);
 
 }
 
