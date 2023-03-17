@@ -7,13 +7,13 @@ async function main() {
       minersPrivKey, penaltyPrivKey, hexodusPrivateKey, genftPrivKey, editionPrivKey] = await hre.ethers.getSigners();
 
   const contracts = {
-    Genius: "0xD71976509E62De1C1Bc735da41e8eFa03AC2BBfd",
-    Calendar: "0x4de8Df58d0c1edc9927DD085c1d67ee5774EF7A4",
-    Auction: "0x1F0B3E0eb756ab56719A70bA88211bAcb882152C",
-    Stability:  "0x1Db694BD2D31eaadF43A0dDd1554223Ad534b732",
-    Penalty:  "0x824250a1144FA3bd320b805D74Eb6125b3FBB0b3",
-    Miners:  "0xbC6C1a8F7814773ae439dE726eBcE8506c08cea9",
-    Hexodus:  "0x0C655485D6a91f00ac061bC9A82AA920cb230d83"
+    Genius: "0x1448cf0e964460CA18a2E2d8D56eb1eD5Aae085f",
+    Calendar: "0xBD98D40DEF0D6BC462E62af8e775A74A984A2cD6",
+    Auction: "0x2293097265D9E92ECC761b61a294dDAB149C3E43",
+    Stability:  "0x9b122945152Db5EdF42A09b3eabf93C9b9b17490",
+    Penalty:  "0x135F2eeA67eC8e418ca57fB45E0320b65d2A8D21",
+    Miners:  "0x020983C9eFd12863B74618E25d978A25D1121afe",
+    Hexodus:  "0x2B4ED9B6e0d1A0F11DaC4bc5a570010b551F5d8D"
   };
   const Genius = await getContract(eContractid.Genius, contracts.Genius);
   const AuctionHouse = await getContract(eContractid.AuctionHouse, contracts.Auction);
@@ -34,7 +34,9 @@ async function main() {
     ],
     genftPrivKey
   );
-  //const wallet = hre.ethers.Wallet(privateKey);
+  
+  await (await Genius.setGnftContract(Genft.address)).wait(1);
+  // const wallet = hre.ethers.Wallet(privateKey);
   // console.log(await Genius.oaGrantor())
   // const signer = await hre.ethers.getSigner(await Genius.oaGrantor());
   // console.log(signer.address);

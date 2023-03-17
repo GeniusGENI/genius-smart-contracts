@@ -76,9 +76,12 @@ async function main() {
   console.log(`oaGrantor account address: ${oaGrantor.address}`);
 
   const editionId = await Genft.editionIds(Edition.address);
+  console.log("editionId: ", editionId);
+  console.log("Edition.address: ", Edition.address);
+  console.log("Genft: ", Genft.address);
   if (editionId == 0) {
     await (
-      await Genft.connect(oaGrantor).newEdition(Edition.address)
+      await Genft.newEdition(Edition.address)
     ).wait(1);
     console.log(`oaGrantor successfully set up the new Edition ${Edition.address} into Genft`);
   
