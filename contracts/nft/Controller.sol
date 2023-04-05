@@ -170,6 +170,10 @@ contract Genft is IERC1155Receiver, ReentrancyGuard {
         address _recipient,
         uint256 _salt
     ) external onlyGenius nonReentrant returns (uint256) {
+        // TODO V2:
+        // perhaps we should just NOT allow a salt of 0 to be used?
+        // we can throw a revert message... and hopefully this will help
+        // developers while they are developing!
         if (oneUserSaltPerBlock[_recipient][block.number] == _salt) {
             return 0;
         }
