@@ -400,6 +400,10 @@ contract StabilityPool is ReentrancyGuard {
         if (daysSinceLastIssue == 0) {
             return col.latestIssueBidRate;
         }
+
+        // TODO V2: if the max debt amount has been reached, DO NOT DECAY the
+        // issue rate.  return the latestIssueBidRate.
+
         // @dev this is the correct calculation verified
         if (daysSinceLastIssue < 94) {
             uint256 phiDecayDay = PHI_DECAY_DAY[daysSinceLastIssue < 20 ? daysSinceLastIssue : 19]

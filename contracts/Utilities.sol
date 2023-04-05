@@ -317,6 +317,11 @@ contract Utilities {
      * @param  penaltyToMiners    From ending, this amount of penalties was
      *                            redistributed to other Advanced Miners.
      */
+
+    // TODO V2: wouldn't it be nice to know the number of days SERVED? :D
+    // ...without having to calculate it? :)
+    // Also, it's redundant to pass "miner cache" through here.  This is a gas-
+    // savings opportunity...
     event EndMiner(address indexed owner, uint256 minerIndex, bool benevolence,
         uint256 principalPayout, uint256 totalMinerRewards,
         uint256 rewardsPayout, uint256 penaltyToMiners, Utilities.MinerCache miner);
