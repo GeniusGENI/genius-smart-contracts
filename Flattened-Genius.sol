@@ -8,6 +8,7 @@
 //
 // First DAPP: https://start.geni.app
 // Community Website: https://thegeniustoken.com
+// Data and Analytics: https: //geni.best
 // Development Telegram: https://t.me/genicryptodev
 //
 // Buy $GENI here:
@@ -19,8 +20,6 @@
 // Third-Party Security Reviews:
 // * Gleipnir: https://www.gleipnirsecurity.com/_files/ugd/a4dd88_02edf4a4aeef4e6d950db85175488ebb.pdf
 // * CertiK: https://www.certik.com/projects/genius
-
-// Sources flattened with hardhat v2.9.9 https://hardhat.org
 
 // File @openzeppelin/contracts/token/ERC20/IERC20.sol@v4.6.0
 
