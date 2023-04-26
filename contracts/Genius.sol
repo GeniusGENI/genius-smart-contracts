@@ -671,6 +671,12 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
         bool benevolence,
         bool mintNft
     ) external nonReentrant {
+        // TODO V2: unfortunately, it is possible for an end-user to receive
+        // 0 ERC-20 tokens.  This is a problem on gas :(  and therefore, there
+        // should be a logical check for moments where the 'already paid' debt
+        // is 100%.  When the Genius debt is completely paid off for all
+        // Collateral Miners, then no extra transfer of 0 tokens shall happen.
+        // Reference: https://snowtrace.io/tx/0x4e55d9992ebde659c66d35a23f95db35aaa11ee2e856f6a1e492fd91201bf260
         MinerCache memory miner = minersContract.minerStore(msg.sender, minerIndex);
         unchecked {
             uint256 currentGeniusDay = _currentGeniusDay();
