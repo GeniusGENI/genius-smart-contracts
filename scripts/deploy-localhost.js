@@ -64,11 +64,6 @@ async function main() {
   let Edition001Old = await hre.ethers.getContractFactory("Edition001");
   Edition001Old = await Edition001Old.deploy(Genius.address, Genft.address, StabilityPool.address, 'ipfs://QmYVVwTmpfCRvbM6HskFZ87CBt9ZWst361Nuonp2SrcWX6');
 
-
-  // let Edition001 = await hre.ethers.getContractFactory("Edition001V2");
-  // Edition001 = await Edition001.deploy(Genius.address, Genft.address, StabilityPool.address, Royalty.address, Edition001Old.address, 'ipfs://QmYVVwTmpfCRvbM6HskFZ87CBt9ZWst361Nuonp2SrcWX6');
-
-
   await Genius.setStabilityPoolAddress(StabilityPool.address);
   await Genius.setAuctionContract(AuctionHouse.address);
   await Genius.setCalendarContract(Calendar.address);
@@ -82,19 +77,9 @@ async function main() {
   let Dai = await hre.ethers.getContractFactory("Dai");
   Dai = await Dai.deploy();
 
-  let USDC = await hre.ethers.getContractFactory("UsdCoin");
-  USDC = await USDC.deploy();
-
-  let Weth = await hre.ethers.getContractFactory("WrappedEther");
-  Weth = await Weth.deploy();
-
   await beginCollateral(StabilityPool, [
     {
       address: Dai.address,
-      rate: 1400000000000000
-    },
-    {
-      address: USDC.address,
       rate: 1400000000000000
     },
     {
@@ -105,16 +90,10 @@ async function main() {
       address: ethers.constants.AddressZero,
       rate: 1098039216000
     },
-    {
-      address: Weth.address,
-      rate: 638103919800000
-    },
   ]);
 
-
-  // await Edition001.defineUserMints(Dai.address, 1400000000000000, 1400000000000000);
-  // await Edition001.defineUserMints(USDC.address, 140000000, 140000000);
-  // await Edition001.defineUserMints(Genius.address, 22220000000000, 22220000000000);
+  await Edition001Old.defineUserMints(Dai.address, 1400000000000000, 1400000000000000);
+  await Edition001Old.defineUserMints(Genius.address, 22220000000000, 22220000000000);
 
   console.log("Legacy Genius deployed to:", LGenius.address);
   console.log("Genius deployed to:", Genius.address);
@@ -126,11 +105,8 @@ async function main() {
   console.log("Hexodus deployed to: ", Hexodus.address);
   console.log("GNFT deployed to: ", Genft.address);
   console.log("EDITION001 OLD deployed to: ", Edition001Old.address);
-  // console.log("EDITION001 deployed to: ", Edition001.address);
   console.log("Royalty deployed to: ", Royalty.address);
   console.log("Dai deployed to: ", Dai.address);
-  console.log("Usdc deployed to: ", USDC.address);
-  console.log("Weth deployed to: ", Weth.address);
 }
 
 // We recommend this pattern to be able to use async/await everywhere
