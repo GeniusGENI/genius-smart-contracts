@@ -131,7 +131,22 @@ contract StabilityPool is ReentrancyGuard {
     uint256 public totalIssuedGenitos;
     uint256 public totalSettledGenitos;
     uint256 public totalClearedGenitos;
-   // 10**27
+
+    // TODO V2:
+    // Below, the phith day decay rate is PHI^-5 (~9%) per day.  There have been
+    // questions on whether this is too aggressive, where the lack of open-
+    // market interest could pull the Genius price down too quickly.  For
+    // example, if a whale buys at the beginning of the decay, which can be as
+    // much as ~9% under the open-market rate,
+    //
+    // Therefore, after a phith day has past and no debt has been issued, the
+    // issue rate will be less ~9% (PHI^-5).  Perhaps the phith-day should not
+    // decay so quickly.  This is currently being evaluated in the "New Problem-
+    // Solution Calculations" spreadsheet.  By the current results, it appears
+    // that a decay of PHI^-6 (~5.6%) will be more beneficial to the economy as
+    // a whole.
+
+    // 10**27
     uint256[] public PHI_DECAY_DAY = [
         1000000000000000000000000000,
         909830056250525758977065828,
@@ -965,11 +980,15 @@ contract StabilityPool is ReentrancyGuard {
         address colToken2 = colToken;
         if (!benevolent) {
             if (colToken == address(0)) {
+                // TODO V2:
+                // Only pay if the colTransferAmount is greater than 0 :)
                 (bool success, ) = payable(beneficiary).call{value: colTransferAmount}("");
                 if (!success) {
                     revert ErrorNativeTokenTransfer({to: beneficiary, amount: colTransferAmount});
                 }
             } else {
+                // TODO V2:
+                // Only pay if the colTransferAmount is greater than 0 :)
                 IERC20(colToken).safeTransfer(beneficiary, colTransferAmount);
             }
             address beneficiary2 = beneficiary;
