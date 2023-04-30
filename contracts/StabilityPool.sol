@@ -584,6 +584,25 @@ contract StabilityPool is ReentrancyGuard {
 
         if (totalIssuedGenitos + newIssuedGenitos > MAX_ISSUED_GENITOS) {
             newIssuedGenitos = MAX_ISSUED_GENITOS - totalIssuedGenitos;
+// TODO V2:
+//
+// Once this point is reached, we need a solution to stop all collaterals from
+// decaying in price. Collateral can then resume decaying once this flag is
+// reset.
+//
+// Here's a possible solution:
+//  - 1. During this scope, set: "public pauseCollateralDecay = true"
+//  - 2. Write the current "debt issue rate" values to the collateral struct.
+//
+// Next, when the latest Genius Day is calculated via the Calendar's summary,
+// if the Pause Collateral Decay flag is true, then we must 'un-pause' all
+// collateral decaying.  That will happen like so:
+//  - 1. Set Pause Collateral Decay to false.
+//  - 2. For all collaterals, set the "last issuance" property to the "now"
+//       unix time-stamp.
+//
+// Therefore, there will be a side-effect: the rate will not be able to decay
+// until ~15 hours after the new Genius Day has been summarized.
         }
         if (newIssuedGenitos == 0) revert ErrorIssuedGenitosInvalid();
 
