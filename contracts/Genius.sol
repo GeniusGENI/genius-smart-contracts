@@ -371,6 +371,27 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
             // if net principal payout > 0:
             //      mint ( principal + rewards )
             if (netPrincipalPayout > 0) {
+                // TODO V2:
+                // Here, no "settlement fee" is being applied to the GENI
+                // principal that is paid out to the owner of the miner.  They
+                // will also pay the fee according to the tokenomics improvement
+                // proposals.  Therefore, only mint 1 - fee of the net principal
+                // payout.  For simplicity, will the GENI fee always be the min
+                // fee?  (Was: PHI^1.275.  Now: PHI^2)  Or will the end user
+                // ultimately pay extra gas to do the proper settlement fee
+                // considering the number of days they held the Genius Credit?
+                //
+                // IMPORTANT: only apply the fee to the NET PRINCIPAL PAYOUT.
+                // The rewards will be un-taxed :D  That is the other discount
+                // benefit to Genius Credit.  In exchange for Collateral and
+                // allowing Unsettled Debt to be greater than the Liquid supply,
+                // the owner benefits with a potential discount and un-taxed
+                // rewards.
+                //
+                // NOTE: for all GENI that is redeemed--used for settling debt
+                // and receiving collateral from the Collateral Vault--both the
+                // redeemer and the Collateral Depositor pay a fee to the Genius
+                // economy for the benefit of having Genius Credit.
                 unchecked {
                     _mint(owner, netPrincipalPayout + netRewardsPayout);
                 }
