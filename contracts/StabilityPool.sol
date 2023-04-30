@@ -573,6 +573,15 @@ contract StabilityPool is ReentrancyGuard {
             newIssuedGenitos = MAX_GENITO_PRINCIPAL - totalIssuedGenitos;
         }
 
+        // TODO V2:
+        // The above condition should be changed.  How it exists, now, will
+        // prevent the total issued debt from going beyond the MAX_ GENITO_
+        // PRINCIPAL until all Collateral Miners have ended.  Here is the new
+        // code that shall replace the above code...
+//        if (newIssuedGenitos > MAX_GENITO_PRINCIPAL) {
+//            newIssuedGenitos -= MAX_GENITO_PRINCIPAL;
+//        }
+
         if (totalIssuedGenitos + newIssuedGenitos > MAX_ISSUED_GENITOS) {
             newIssuedGenitos = MAX_ISSUED_GENITOS - totalIssuedGenitos;
         }
