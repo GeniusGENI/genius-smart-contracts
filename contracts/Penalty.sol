@@ -393,6 +393,8 @@ contract PenaltyCounter is ReentrancyGuard {
     function getMaxOrder() public view returns (uint256 maxOrder) {
         bool flag;
         uint256 _reserveSupply = IGenius(geniusAddress).reserveSupply();
+        // TODO V2:
+        // Will it cost less in gas to simply grab the LOG of reserve supply?
         for (uint256 i = 0; !flag;) {
             if (_reserveSupply / (10**i) < 10) {
                 flag = true;
