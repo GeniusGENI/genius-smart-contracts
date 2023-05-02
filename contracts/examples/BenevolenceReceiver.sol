@@ -39,7 +39,6 @@ contract BenevolenceReceiver is ERC20, ReentrancyGuard {
         emit BenevolenceReceived(
             msg.sender,
             account,
-            settleCollateral,
             amount,
             weight,
             params
