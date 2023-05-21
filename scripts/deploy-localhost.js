@@ -70,23 +70,27 @@ async function main() {
   let Dai = await hre.ethers.getContractFactory("Dai");
   Dai = await Dai.deploy();
 
-  let Weth = await hre.ethers.getContractFactory("WrappedEther");
-  Weth = await Weth.deploy();
-
   await beginCollateral(StabilityPool, [
     {
       address: Dai.address,
       rate: 1400000000000000
     },
     {
-      address: ethers.constants.AddressZero,
+      address: Genius.address,
       rate: 1098039216000
     },
     {
-      address: Weth.address,
-      rate: 638103919800000
+      address: ethers.constants.AddressZero,
+      rate: 1098039216000
     },
   ]);
+
+  let Edition001Old = await hre.ethers.getContractFactory("Edition001");
+  Edition001Old = await Edition001Old.deploy(Genius.address, Genft.address, StabilityPool.address, 'ipfs://QmYVVwTmpfCRvbM6HskFZ87CBt9ZWst361Nuonp2SrcWX6');
+
+  await Edition001Old.defineUserMints(Dai.address, 1400000000000000, 1400000000000000);
+  await Edition001Old.defineUserMints(Genius.address, 22220000000000, 22220000000000);
+
   console.log("Legacy Genius deployed to:", LGenius.address);
   console.log("Genius deployed to:", Genius.address);
   console.log("Calendar deployed to:", Calendar.address);
@@ -96,8 +100,8 @@ async function main() {
   console.log("Miners deployed to: ", Miners.address);
   console.log("Hexodus deployed to: ", Hexodus.address);
   console.log("GNFT deployed to: ", Genft.address);
+  console.log("EDITION001 OLD deployed to: ", Edition001Old.address);
   console.log("Dai deployed to: ", Dai.address);
-  console.log("Weth deployed to: ", Weth.address);
 }
 
 // We recommend this pattern to be able to use async/await everywhere
