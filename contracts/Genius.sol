@@ -673,6 +673,15 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
             netPrincipalPayout = _miner.principal > minerSettlementAmount ?
                 _miner.principal - minerSettlementAmount : 0;
 
+            // TODO V2:
+            // if the net principal payout is > 0, then let's subtract the
+            // settlement fee.  Look at stabilityPoolContract.clearGeniusDebt on
+            // how to calculate the settlement fee,  The settlement fee will be
+            // moved from the "locked supply" to the burned supply.  However,
+            // RESEARCH THIS: if shares were already released, then we will do
+            // no operations so that the settlement fee is kept in the Burned
+            // Supply, right?
+
             // NOTE: _rewardPenalties is what was passed as a parameter, it is NOT
             // the recalculated local variable.  Use the local variable that was a
             // recalculation of the Reward Penalties.

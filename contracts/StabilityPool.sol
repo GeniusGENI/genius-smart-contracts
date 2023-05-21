@@ -1039,6 +1039,19 @@ contract StabilityPool is ReentrancyGuard {
             }
         }
         else {
+            // TODO V2: how about "clearedGenitos" is always zero?
+            //      1. we could get rid of the need to store "cleared Genitos",
+            //      2. this would simplify math where ever clearedGenitos (or
+            //         totalClearedGenitos) is used.
+            //
+            // We could have an "else if
+            //      (col.issuedGenitos == col.settledGenitos)",
+            //
+            // I think it would happen like this:
+            //      When clearing:
+            //          Subtract principal from Issued Genitos,
+            //          Subtract (principal - minerSettlementAmount) from Settled Genitos
+            //              i.e. subtract the 'already settled' amount of Miner from Settled Genitos.
             _saveCollateral(collateral[colToken], col);
         }
         } // end unchecked
