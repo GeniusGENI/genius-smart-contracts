@@ -619,6 +619,17 @@ contract Calendar is ReentrancyGuard {
                 _loadDaySummary(geniusDaySummaryStore[j], daySummary);
                 uint dailyIncentive;
 
+                // TODO V2: why is this happening? :(
+                // Need a test to verify that the 10-day summarizer is ONLY ever
+                // giving a reward of 10,000 GENI ... (no matter what 10-day
+                // summaries are being summarized! and no matter on what day they
+                // are being summarized!)
+                //
+                // likewise, single-day summarizations only give 10,000 GENI as
+                // the reward,
+                //
+                // 100-day summaries only ever give a 100k GENI reward.
+                // And 1,000-day summaries only ever give a 1M GENI reward.
                 if (j > 999) {
                     if (j % 1000 == 0) {
                         dailyIncentive = SUMMARY_REWARD * 112;
