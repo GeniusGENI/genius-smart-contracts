@@ -10,6 +10,31 @@ import "./Utilities.sol";
 
 
 contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
+    // TODO V2
+    // Consider creating an Exodus Receiver contract.  This way, this contract
+    // can receive an Exodus from future "accepted" contract.  The acceptable
+    // receiver could be set by the Grantor at any time.  However, the Grantor
+    // then becomes a problem...
+    // ...perhaps the "acceptable" accounts is the list of accounts that the
+    // end user had exodused FROM this contract to?
+    //
+    // for example, when someone exoduses to contract 0x2222, then we set the
+    // mapping exoduses[0x2222][account] = true -- actually, this mapping should
+    // have an array of all miner indexes that were exodused! and then, if
+    // someone wants to exodus BACK to this contract from 0x2222, the Exodus
+    // receiver will...
+    //      1. check exoduses[0x2222][account] == a non-empty array?
+    //      2. find miners (is there a way to do this?? if there is not a way to
+    //         do this...then we must create one)) and re-enable those mienrs.
+    //         as in, set exodus=false :) lots of security issues here...
+    //         NOTE: this is important because remember...when EXODUS happens,
+    //         the IQ-Shares are not burned.
+    //      3. re-mint GENI.
+    //
+    // this may be useless, tho, considering if the new contract was "fucked up"
+    // then the end user should just go to another one...?  then again, there
+    // will be an initial issue with liquidity for all future contracts, so
+    // therefore... we may want that backwards compatibility...
 
     error ErrorNullAddress();
     error ErrorUnauthorized();
