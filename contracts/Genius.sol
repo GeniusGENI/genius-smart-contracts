@@ -1159,6 +1159,9 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
                     mintNft2
                 );
 
+                // TODO V2: inspect this.  Will any Genius Debt be cleared?  And
+                // if so, who receives that?  I see that it is done benevolently
+                // and keeps the collateral tokens within the contract...
                 uint256 minerDebtCleared = stabilityPoolContract.clearGeniusDebt(
                     miner2, owner2, minerId2, address(0),
                     _currentGeniusDay(), true);

@@ -137,6 +137,8 @@ contract Genft is IERC1155Receiver, ReentrancyGuard {
      */
     function newEdition(address _newEditionAddress) external nonReentrant {
         if (_newEditionAddress == address(0)) revert ErrorNullAddress();
+        // TODO V2:
+        // Revert if the new edition is the same as the old edition.
         if (msg.sender != _geniContract.oaGrantor()) {
             revert ErrorNotGrantor();
         }

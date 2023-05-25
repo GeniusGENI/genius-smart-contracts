@@ -643,6 +643,17 @@ contract StabilityPool is ReentrancyGuard {
         col.lastIssuance = block.timestamp;
         _saveCollateral(collateral[lCollateralToken], col);
 
+        // TODO V2: save on gas by removing the stability pool function from the
+        // mintDebtMiner call and simply setting the stability pool collateral
+        // token from within this contract, itself.  Hopefully, we do not run
+        // into the Stack Too Deep issue :)  We probably will just from the
+        // looks of this function... :(
+        //
+        // Idea: save ourselves from "stack too deep" by splitting this function
+        // into 2 functions: _issueGeniusDebt, and _regulateGeniusDebt.  The
+        // regulation function can handle issuance limitations, end user payment
+        // transfers, and event emission.
+//        minerCollateralToken[owner][minerIndex] = token;
         minersContract.mintDebtMiner(msg.sender, newIssuedGenitos, lPromiseDays,
             lRate, lCollateralToken, lNonTransferable, lMintNft);
 
@@ -697,6 +708,7 @@ contract StabilityPool is ReentrancyGuard {
      * @param minerIndex index of the miner
      */
     function newMinerCollateralToken(address owner, address token, uint256 minerIndex) external {
+        // TODO V2: remember that the Auction contract needs this function.
         if (msg.sender != minersContractAddress && msg.sender != auctionContractAddress) {
             revert ErrorUnauthorized();
         }
@@ -944,6 +956,9 @@ contract StabilityPool is ReentrancyGuard {
     ) external nonReentrant returns (uint256 minerSettlementAmount) {
         if (msg.sender != geniusContractAddress) revert ErrorUnauthorized();
         address colToken = minerCollateralToken[minerOwner][minerIndex];
+        // TODO V2:
+        // Test that ending a Credit Miner (where collateral is GENI) results
+        // in the expected return amount of GENI :)
 
         minerSettlementAmount = _genitosRequiredToClear(colToken, miner.principal);
         uint256 settleRate = miner.debtIssueRate < _settlementRate(colToken) ? miner.debtIssueRate : _settlementRate(colToken);
@@ -966,6 +981,14 @@ contract StabilityPool is ReentrancyGuard {
 
         // Amount To Pool Beneficiary = Collateral Unlocked * Clearance Fee
         uint256 remainsInPool = colUnlocked * clearanceFee / PHI_PRECISION;
+        // TODO V2:
+        // If this is a nonTransferable miner with GENI as the collateral
+        // deposit, is there a way to find the Embassy (or Sovereign) for where
+        // to redistribute the GENI to 1) Advanced Miners, 2) Burned
+        // Indefinitely, and 3) the Embassy?  If no Embassy, Treasury?
+        //
+        // Will need to check the Grantor if there's a function that will find
+        // and return the embassy address for us...
 
         uint256 minerPrincipal = miner.principal;
         CollateralCache memory col;

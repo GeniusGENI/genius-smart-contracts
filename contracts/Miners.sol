@@ -351,6 +351,13 @@ contract Miners is ReentrancyGuard {
             _mintNft);
     }
 
+    // TODO V2:
+    // External function that will allow a user to set their miner as
+    // "non-transferable".  Note: there will be NO WAY for the user to set
+    // the miner back to being transferable!  This is a 1-way function that is
+    // used to make an "existing" miner nonTransferable for special future
+    // purposes...such as Project Autonomous Nations (PAN).
+
     /**
      * @dev Permits token approval and initiates a new non-transferrable genius miner
      * @param _geniPrincipal amount of GENI allocated to this miner
@@ -579,6 +586,9 @@ contract Miners is ReentrancyGuard {
             _gnftContract.mintNft(owner, 1);
         }
         uint256 minerIndex = _minerStore[owner].length - 1;
+        // TODO V2: why not just set this information from within the Stability
+        // Pool contract anyways?  Since the Stability Pool *is* calling this
+        // function... saves on gas, right? :)
         stabilityPoolContract.newMinerCollateralToken(owner, collateralToken, minerIndex);
         calendarContract.incAdvSharesNext(rewardShares);
         geniContract.incAdvLockedSupply(principal);
