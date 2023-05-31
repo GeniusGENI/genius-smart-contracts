@@ -63,12 +63,15 @@ contract Genft is IERC1155Receiver, ReentrancyGuard {
     address public calendarAddress;
     address public penaltyAddress;
 
-    IGenius  _geniContract;
+    IGenius _geniContract;
+    IPenalty _penaltyContract;
+
+    // TODO V2: remove these? I don't get it... the contract items below are not
+    // in use by the GENFT Controller contract.
     IMiners _minersContract;
     IStability _stabilityContract;
     IAuction _auctionContract;
     ICalendar _calendarContract;
-    IPenalty _penaltyContract;
 
     Edition public currentEdition;
 
@@ -338,6 +341,12 @@ contract Genft is IERC1155Receiver, ReentrancyGuard {
      * @param tokenAddress ERC20 token address: ETH if it's address(0)
      */
     function claimToken(address tokenAddress) external {
+        // TODO V2: we may not even need this function any more since tokens
+        // are expected to be sent to the Royalty Receiver contract.  Consider
+        // having a 'claimToken' function for the Genius ERC20 contract since it
+        // is common for people to accidentally send tokens to there :D
+        // ...however, it will be a security issue if the GENI token itself can
+        // be 'claimed' because this is where the Sacrifice tokens are stored.
         if (
             msg.sender != _geniContract.oaBeneficiary() &&
             msg.sender != _geniContract.oaGrantor()

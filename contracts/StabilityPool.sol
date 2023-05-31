@@ -398,6 +398,11 @@ contract StabilityPool is ReentrancyGuard {
      * @param collateralToken the token to calculate the issue rate for
      */
     function _issueRate(address collateralToken) internal view returns (uint256 val) {
+        // TODO V2: consider removing GENIUS as a possible item in the
+        // stability pool. Its use is for a "special purpose" (DAO) that may
+        // be better used with a POB function that specifies a 'proxy' EOA
+        // that will be responsible for having the GENI balance...
+
         // if the collateral is GENI itself, return "1 GENI"
         if (collateralToken == geniusContractAddress) {
             return GENIUS_PRECISION;
@@ -520,6 +525,9 @@ contract StabilityPool is ReentrancyGuard {
         _issueGeniusDebt(collateralToken, collateralAmount, promiseDays, true, _mintNft);
     }
 
+    // TODO V2: ^-- version of this function that will do this with the non-
+    // standard DAI permit.
+
     /**
      * @dev   permit token approval and settle genius debt for the specified collateral
      * with nonTransferable = false so that it can be auctioned
@@ -544,6 +552,9 @@ contract StabilityPool is ReentrancyGuard {
         }
         _issueGeniusDebt(collateralToken, collateralAmount, promiseDays, false, _mintNft);
     }
+
+    // TODO V2: ^-- version of this function that will do this with the non-
+    // standard DAI permit.
 
     /**
      * @dev calculate and issue genius debt to a new debt miner
