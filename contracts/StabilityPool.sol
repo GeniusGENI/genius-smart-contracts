@@ -10,6 +10,7 @@ import "@openzeppelin/contracts/token/ERC20/extensions/draft-IERC20Permit.sol";
 error ErrorNullAddress();
 error ErrorNativeTokenTransfer(address to, uint256 amount);
 error ErrorInsufficientDeposit();
+// TODO V2: remove this unused thing
 error ErrorInvalidRefund();
 error RefundNotExpiredYet();
 error ErrorUnauthorized();
@@ -192,6 +193,7 @@ contract StabilityPool is ReentrancyGuard {
         uint96 amount;
         uint40 expiration;
     }
+
     struct NativeTokenRefundCache {
         uint256 amount;
         uint256 expiration;
