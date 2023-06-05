@@ -25,7 +25,7 @@ contract BenevolenceReceiver is ERC20, ReentrancyGuard {
     // merely an example, and it is not known whether this address actually
     // exists.
     address public constant AUTHORIZED_SENDER =
-        0x888844444444c1a66f394025ac839a5352468888;
+        0x4444444ffA9bD8AF854Ea4E353756b06472F4444;
 
     event BenevolenceReceived(
         // NOTE: you may want to emit this if multiple contracts can be
