@@ -83,7 +83,7 @@ contract GeniusAuctionHouse is ReentrancyGuard{
     error ErrorOutOfRange();
 
     // PHI = 1.618033988749894848205
-    uint256 internal constant PHI = 1618033988749894848204586834;
+    uint256 public constant PHI = 1618033988749894848204586834;
     uint256 internal constant PHI_NPOW_1 = 618033988749894848204586834;
     uint256 internal constant PHI_NPOW_2 = 381966011250105151795413165;
     uint256 internal constant PHI_NPOW_3 = 236067977499789696409173668;
