@@ -64,7 +64,7 @@ contract Calendar is ReentrancyGuard {
     // Tue Dec 13 2022 14:44:06 PM CST GMT-0600 (Central Standard)
     uint256 public constant LAUNCH_TIMESTAMP = 1670964246;
 
-    uint256 internal constant PHI = 1618033988749894848204586834;
+    uint256 public constant PHI = 1618033988749894848204586834;
     uint256 internal constant GENIUS_RATIO =  115251152511525115251152;
     uint256 internal constant PHI_PRECISION = 1000000000000000000000000000;
     uint256 internal constant PHI_NPOW_3 = 236067977499789696409173668;

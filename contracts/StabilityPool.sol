@@ -83,7 +83,7 @@ contract StabilityPool is ReentrancyGuard {
     uint256 public constant PHI_NPOW_4 = 145898033750315455386239496;
     uint256 public constant PHI_NPOW_6 = 55728090000841214363305325;
     // PHI = 1.618033988749894848205
-    uint256 internal constant PHI = 1618033988749894848204586834;
+    uint256 public constant PHI = 1618033988749894848204586834;
 
     // Phi precision: 10 ** 27
     uint256 public constant PHI_PRECISION = 1000000000000000000000000000;

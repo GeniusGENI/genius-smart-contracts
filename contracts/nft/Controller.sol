@@ -41,7 +41,7 @@ contract Genft is IERC1155Receiver, ReentrancyGuard {
 
     // Penalty Counter Precision: 10 ** 12
     uint256 internal constant PENALTY_COUNTER_PRECISION = 1000000000000;
-    uint256 constant PHI_PRECISION = 10**27;
+    uint256 public constant PHI_PRECISION = 10**27;
     uint256 constant MAX_UINT =
         0xffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff;
     uint256 constant MAX_MINT_X = 10**9;
