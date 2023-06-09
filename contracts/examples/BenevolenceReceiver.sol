@@ -21,9 +21,7 @@ contract BenevolenceReceiver is ERC20, ReentrancyGuard {
     error ErrorUnauthorizedSender();
 
     // Set the exclusive contract that is authorized to use the Benevolence
-    // Receiver.  This is an important security measure.  The example here is
-    // merely an example, and it is not known whether this address actually
-    // exists.
+    // Receiver.  This is an important security measure.
     address public constant AUTHORIZED_SENDER =
         0x4444444ffA9bD8AF854Ea4E353756b06472F4444;
 
