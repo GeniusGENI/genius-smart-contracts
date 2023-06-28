@@ -246,7 +246,7 @@ contract PenaltyCounter is ReentrancyGuard {
                 : (MINER_PERCENTILE_PRECISION * y1) / totalOrders;
 
             return percentile;
-        }
+        } // end unchecked
     }
      
     /**
@@ -433,7 +433,7 @@ contract PenaltyCounter is ReentrancyGuard {
             unchecked {
                 return (counter - minerPenaltyDelta) * PHI_NPOW_5
                     / (policy ? PHI * 10 : PHI_PRECISION)
-                    + PENALTY_COUNTER_PRECISION;   
+                    + PENALTY_COUNTER_PRECISION;
             }
         }
         return PENALTY_COUNTER_PRECISION;

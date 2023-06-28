@@ -334,6 +334,21 @@ contract Miners is ReentrancyGuard {
             _mintNft);
     }
 
+    // TODO: function to EXTEND a miner.
+    // There should be a cost to do this.  Considerations...
+    //      1. Burn a GENFT?
+    //          (use Controller.getEditionByAddress, catch ErrorEditionIndex
+    //      2. Burn an amount of GENI equal to phi/100 of the miner's
+    //          revenue?  Rule: length can only be extended by 1 year.
+    //
+    // Another rule:
+    //      * Can only extend UP TO 4,444 days!!
+    //      * For example, if miner is 500 days, extension can only be a maximum
+    //        of +3,944 days.
+    //      * When they extend, the "promise days" property changes.
+    //      * Be weary of miners with 4,445 promise days.  we don't want a weird
+    //        bug or security issue... :)
+
     /**
      * @dev Initiates a new non-transferable Genius miner
      * @param  _geniPrincipal  amount of GENI allocated to this miner
