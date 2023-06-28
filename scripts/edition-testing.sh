@@ -1,3 +1,6 @@
+# Note: this script requires that you...
+# 1. run it from the GSFC repository root directory.
+# 2. the parent directory contains the genft-editions directory (repository).
 if ps aux | grep -v grep | grep "hardhat node" > /dev/null
 then
     pkill -f "hardhat node"
@@ -5,9 +8,7 @@ then
 fi
 
 npx hardhat node &
-sleep 5 &&
-cd ~/dev/gsfc &&
-npm run deploy-localhost-edition-testing &&
-cd ~/dev/genft-editions &&
+sleep 5
 npm run deploy-localhost-edition-testing
-
+cd ../genft-editions
+npm run deploy-localhost-edition-testing
