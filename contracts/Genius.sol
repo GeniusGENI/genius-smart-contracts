@@ -7,6 +7,9 @@ import "@openzeppelin/contracts/token/ERC20/extensions/draft-ERC20Permit.sol";
 import "@openzeppelin/contracts/security/ReentrancyGuard.sol";
 import "@openzeppelin/contracts/utils/cryptography/MerkleProof.sol";
 import "./Utilities.sol";
+import "@openzeppelin/contracts/utils/Strings.sol";
+// TODO V2: remove irrelevant console comments
+//import "hardhat/console.sol";
 
 
 contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
@@ -225,6 +228,15 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
      * @dev PUBLIC FACING VIEW, view function that returns the total reserved supply accounting
      */
     function reserveSupply() external view returns (uint256) {
+//        console.log("total supply:");
+//        console.log(Strings.toString(totalSupply()));
+//        console.log("burned supply:");
+//        console.log(Strings.toString(calendar.burnedSupply()));
+//        console.log("advLocked supply:");
+//        console.log(Strings.toString(advLockedSupply));
+//        console.log("basicLocked supply:");
+//        console.log(Strings.toString(basicLockedSupply));
+
         unchecked {
             return totalSupply() + calendar.burnedSupply() + advLockedSupply + basicLockedSupply;
         }
