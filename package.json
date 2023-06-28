@@ -9,6 +9,8 @@
     "format": "prettier --write 'contracts/**/*.sol' && prettier --write 'test/*/*' && prettier --write 'utils/*'",
     "size": "yarn hardhat size-contracts",
     "deploy-localhost": "yarn hardhat run scripts/deploy-localhost.js --network localhost",
+    "edition-testing": "./scripts/edition-testing.sh",
+    "deploy-localhost-edition-testing": "yarn hardhat run scripts/deploy-localhost-edition-testing.js --network localhost",
     "future-dash": "yarn hardhat run scripts/future-dash.js --network localhost",
     "92-day-dash": "yarn hardhat run scripts/92-day-dash.js --network localhost",
     "300-day-dash": "yarn hardhat run scripts/300-day-dash.js --network localhost",
