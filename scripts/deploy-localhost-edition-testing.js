@@ -21,6 +21,7 @@ const mintNftEnabled = true;
 
 async function main() {
   await hre.ethers.provider.send("hardhat_reset");
+  await new Promise(resolve => setTimeout(resolve, 3000));
   const [account0, account1] = await hre.ethers.getSigners();
   let Genius = await hre.ethers.getContractFactory("Genius");
   Genius = await Genius.deploy(account0.address, account0.address);
@@ -88,6 +89,7 @@ async function main() {
   //   1. Set New Edition to v1
   let Edition001Old = await hre.ethers.getContractFactory("Edition001");
   Edition001Old = await Edition001Old.deploy(Genius.address, Genft.address, StabilityPool.address, 'ipfs://QmYVVwTmpfCRvbM6HskFZ87CBt9ZWst361Nuonp2SrcWX6');
+  await Edition001Old.deployed();
 
   await Edition001Old.defineUserMints(Dai.address, 1400000000000000, 1400000000000000);
   await Edition001Old.defineUserMints(Genius.address, 22220000000000, 22220000000000);
@@ -123,26 +125,12 @@ async function main() {
   //   2. Set BENE to someone else
   console.log('change beneficiary');
   await Genius.changeOaBeneficiary(account1.address);
-  //   3. Summarize 100 1-days
+  //   3.,4.,5 Summarize 100 1-days
   try {
     console.log('day summary');
-    await Calendar.connect(account0).makeGeniusDaySummary(100, mintNftEnabled);
+    await Calendar.connect(account0).makeGeniusDaySummary(300, mintNftEnabled);
   } catch(err) {
-    console.error(err.reason);
-  }
-  //   4. Summarize 100 1-days
-  try {
-    console.log('day summary');
-    await Calendar.connect(account0).makeGeniusDaySummary(100, false);
-  } catch(err) {
-    console.error(err.reason);
-  }
-  //   5. Summarize 100 1-days
-  try {
-    console.log('day summary');
-    await Calendar.connect(account0).makeGeniusDaySummary(100, false);
-  } catch(err) {
-    console.error(err.reason);
+    console.error(err);
   }
   //   6. Summarize 35 10-days
   try {
