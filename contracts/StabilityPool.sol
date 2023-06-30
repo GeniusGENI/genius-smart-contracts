@@ -396,14 +396,35 @@ contract StabilityPool is ReentrancyGuard {
     }
 
     /**
-     * @dev calculates and returns the latest collateral issue rate for issuing debt into a collateral miner
-     * @param collateralToken the token to calculate the issue rate for
+     * @dev  calculates and returns the latest collateral issue rate for
+     *       issuing debt into a collateral miner.  This "issueRate" calculator
+     *       must enforce a rule that if the Miner's Weight is a weighted value
+     *       within the 25-30th percentile, then 36 units for a precision 6
+     *       ERC-20 token's issue rate will effectively increase the issue rate
+     *       when it is pumped by the "_issueGeniusDebt" function.
+     *
+     * @param   collateralToken the token to calculate the issue rate for
+     * @return  The Debt Issue Rate for the collateral token.  This value must
+     *          not be less than a certain value, or else it will become
+     *          impossible for the Debt Issue Rate to be pumped by math.  This
+     *          value is effectively a "Market Value" for receiving GENI Credit.
      */
-    function _issueRate(address collateralToken) internal view returns (uint256 val) {
+    function _issueRate(address collateralToken)
+        internal view returns (uint256 val)
+    {
         // TODO V2: consider removing GENIUS as a possible item in the
         // stability pool. Its use is for a "special purpose" (DAO) that may
         // be better used with a POB function that specifies a 'proxy' EOA
         // that will be responsible for having the GENI balance...
+        //
+        // UPDATED: BETTER IDEA!!!
+        //
+        // Since it is useful to use GENI as Collateral for Genius Credit,
+        // REMOVE the accounting for issued Genius Credit with GENI collateral,
+        // instead.  Will this work?  Research it!  To do this, I believe all we
+        // need to do is not update totalIssued/Settled/ClearedGenitos when the
+        // collateral is GENI and not write/read the totals for the GENI token's
+        // Collateral struct.
 
         // if the collateral is GENI itself, return "1 GENI"
         if (collateralToken == geniusContractAddress) {
@@ -433,6 +454,9 @@ contract StabilityPool is ReentrancyGuard {
             uint256 latestIssueRate = col.latestIssueBidRate * phiDecayDay / PHI_PRECISION;
             return latestIssueRate == 0 ? 1 : latestIssueRate;
         } else {
+            // TODO V2: the minimum issue rate should not be 1, because it will
+            // then become impossible to pump it's value (the Debt Issue Rate)
+            // once it goes below a certain point.
             return 1;
         }
         } // end unchecked
@@ -646,6 +670,49 @@ contract StabilityPool is ReentrancyGuard {
         bool lMintNft = mintNft;
         uint256 lPromiseDays = promiseDays;
         uint256 lCollateralAmount = collateralAmount;
+
+        // NOTE: as mentioned in the "_issueRate" function in this contract,
+        // if the issue bid rate is < 36 units, then the issue bid rate will
+        // not be increased.  The DAO or Grantor must be aware of this rate
+        // limitation in regards to the Collateral Token's precision.
+        //
+        // For example, let's take an ERC-20 that requires less than 36 units
+        // to represent the market value (or debt issue rate) of a single Genito
+        // unit (0.000000001 GENI / 1 Genito).  In order to pump the issue rate
+        // within this Collateral Vault (StabilityPool contract), the Miner's
+        // Percentile (See: Penalty.sol) must be greater than 25%.  For any
+        // lower percentile, the issue rate will never pump.
+        //
+        // Therefore, if the market rate for GENI is less than 36 units of
+        // another token, that token becomes a dangerous option for the Genius
+        // DAO or Grantor to activate in the Stability Pool.  Here's an example
+        // of a token that would be dangerous to use should its market value be
+        // less than 36 units:
+        //
+        // 1 GENI = 0.000036 USDC
+        //
+        // USDC from Circle has a precision of 6, meaning that 0.000036 * 10^6
+        // = 36 units.
+        //
+        // Any Debt Issue Rate under 36 units requires significant collateral to
+        // mint enough Genius Credit (debt) in order to increase the DIR (Debt
+        // Issue Rate) to be able to grow higher than 36 units.
+
+        // TODO V2:
+        // Is there a solution to resolve the possibility of the Native Token
+        // becoming less than 36 units?  For example, is there a condition we
+        // can find to give the DAO / Grantor the ability to change the Native
+        // Token's Issue Rate?
+        //
+        // Alternatively, the DAPP UI can always wrap the Native Token, give it
+        // a standard "permit" for spending, and then scale up the precision of
+        // the ERC-20 so that super low prices of GENI (versus the Native Token)
+        // are compatible with the CV.  Still, the Genius contract would suffer
+        // the reality that the Native Token itself depends on a DAO.
+        //
+        // Recommendation: find a way to describe the "special condition" that
+        // allows the DAO / Grantor to access a function to "reset" the Native
+        // Token's value.
         col.latestIssueBidRate = lRate *
             (PHI_NPOW_6 * penaltyContract.getCounterDelta(newIssuedGenitos) +
                 (PENALTY_COUNTER_PRECISION * PHI_PRECISION)) /

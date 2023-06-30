@@ -361,6 +361,9 @@ contract PenaltyCounter is ReentrancyGuard {
                 y1 = 1997660979470;
                 y2 = 1998894442726;
             }
+
+            // TODO V2:
+            // We can just save gas and do return (calculation) ... right?
             uint256 ret = y1 + (y2 - y1) * (per - x1) / (x2 - x1);
             return ret;
         }
