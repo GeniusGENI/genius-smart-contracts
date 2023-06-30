@@ -403,11 +403,13 @@ contract StabilityPool is ReentrancyGuard {
      *       ERC-20 token's issue rate will effectively increase the issue rate
      *       when it is pumped by the "_issueGeniusDebt" function.
      *
-     * @param   collateralToken the token to calculate the issue rate for
-     * @return  The Debt Issue Rate for the collateral token.  This value must
+     *  This value must
      *          not be less than a certain value, or else it will become
      *          impossible for the Debt Issue Rate to be pumped by math.  This
      *          value is effectively a "Market Value" for receiving GENI Credit.
+     *
+     * @param   collateralToken  the token to calculate the issue rate for
+     * @return  val  The Debt Issue Rate for the collateral token.
      */
     function _issueRate(address collateralToken)
         internal view returns (uint256 val)
