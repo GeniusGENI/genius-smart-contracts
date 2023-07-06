@@ -622,19 +622,22 @@ contract StabilityPool is ReentrancyGuard {
             newIssuedGenitos = localMaxSystemDebt - totalIssuedGenitos;
         }
 
+// TODO V2:
+// REMOVE THIS CODE...new code appears to work nice <3
         // be sure the new issued is not greater than the max.
-        if (totalIssuedGenitos + newIssuedGenitos > MAX_GENITO_PRINCIPAL) {
-            newIssuedGenitos = MAX_GENITO_PRINCIPAL - totalIssuedGenitos;
-        }
+//        if (totalIssuedGenitos + newIssuedGenitos > MAX_GENITO_PRINCIPAL) {
+//            newIssuedGenitos = MAX_GENITO_PRINCIPAL - totalIssuedGenitos;
+//        }
 
         // TODO V2:
         // The above condition should be changed.  How it exists, now, will
         // prevent the total issued debt from going beyond the MAX_ GENITO_
         // PRINCIPAL until all Collateral Miners have ended.  Here is the new
         // code that shall replace the above code...
-//        if (newIssuedGenitos > MAX_GENITO_PRINCIPAL) {
-//            newIssuedGenitos -= MAX_GENITO_PRINCIPAL;
-//        }
+        if (newIssuedGenitos > MAX_GENITO_PRINCIPAL) {
+            newIssuedGenitos -= MAX_GENITO_PRINCIPAL;
+        }
+// ^-- TODO V2: testing new code :)
 
         if (totalIssuedGenitos + newIssuedGenitos > MAX_ISSUED_GENITOS) {
             newIssuedGenitos = MAX_ISSUED_GENITOS - totalIssuedGenitos;
@@ -1197,7 +1200,7 @@ contract StabilityPool is ReentrancyGuard {
     }
 
     /**
-     * @dev external function for anyone to get refunded for native token
+     * @dev  removes an expired refund, thus pumping the redeem rate.
      */
     function expireRefund(address account) external nonReentrant {
         NativeTokenRefundCache memory refund;
@@ -1211,6 +1214,21 @@ contract StabilityPool is ReentrancyGuard {
         delete nativeTokenRefund[account];
         emit ExpireRefund(account, refund.amount);
     }
+
+    // TODO V2: allow an account to expire their own refund -- such as the RRC
+    // logic (or any other contract's logic) allowing the refund to pump the
+    // Collateral Vault when totalSupply() < Total Unsettled Debt.
+//    /**
+//     * @dev external function for anyone to immediately expire their own refund.
+//     */
+//    function expireOwnRefund() external nonReentrant {
+//        NativeTokenRefundCache memory refund;
+//        _loadNativeTokenRefund(nativeTokenRefund[msg.sender], refund);
+//        totalNativeTokenRefunds -= refund.amount;
+//        delete nativeTokenRefund[msg.sender];
+//        // TODO V2: instead -- do not emit?  how much gas to emit?
+//        emit ExpireRefund(msg.sender, refund.amount);
+//    }
 
     /**
      * @dev     You tell the function the "probability" that something will
