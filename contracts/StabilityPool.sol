@@ -1218,17 +1218,18 @@ contract StabilityPool is ReentrancyGuard {
     // TODO V2: allow an account to expire their own refund -- such as the RRC
     // logic (or any other contract's logic) allowing the refund to pump the
     // Collateral Vault when totalSupply() < Total Unsettled Debt.
-//    /**
-//     * @dev external function for anyone to immediately expire their own refund.
-//     */
-//    function expireOwnRefund() external nonReentrant {
-//        NativeTokenRefundCache memory refund;
-//        _loadNativeTokenRefund(nativeTokenRefund[msg.sender], refund);
-//        totalNativeTokenRefunds -= refund.amount;
-//        delete nativeTokenRefund[msg.sender];
-//        // TODO V2: instead -- do not emit?  how much gas to emit?
-//        emit ExpireRefund(msg.sender, refund.amount);
-//    }
+    /**
+     * @dev external function for anyone to immediately expire their own refund.
+     */
+    function expireOwnRefund() external nonReentrant {
+        NativeTokenRefundCache memory refund;
+        _loadNativeTokenRefund(nativeTokenRefund[msg.sender], refund);
+        totalNativeTokenRefunds -= refund.amount;
+        delete nativeTokenRefund[msg.sender];
+        // TODO V2: instead -- do not emit?  how much gas to emit?
+        emit ExpireRefund(msg.sender, refund.amount);
+    }
+// ^-- TODO V2: testing new code :)
 
     /**
      * @dev     You tell the function the "probability" that something will
