@@ -54,7 +54,8 @@ interface IGenius {
     function burn(address owner, uint256 amount) external;
     function incBasicLockedSupply(uint256 amount) external;
     function incAdvLockedSupply(uint256 amount) external;
-    function incOaMintableBalance(uint256 bonusLostForever) external;
+// TODO V2: not necessary since LGENI phased out.
+//    function incOaMintableBalance(uint256 bonusLostForever) external;
     function balanceOf(address owner) external view returns (uint256);
     function permit(address owner, address spender, uint256 value, uint256 deadline, uint8 v, bytes32 r, bytes32 s) external;
 }
@@ -121,7 +122,8 @@ interface IGnft {
 contract Miners is ReentrancyGuard {
     event NewGeniusMiner(address owner, Miner miner);
     event MintGeniusMiner(address owner, Miner miner);
-    event MintSummaryRecord(MintSummary mintSummary, uint256 bonusLostForever);
+    // TODO V2: removed
+//    event MintSummaryRecord(MintSummary mintSummary, uint256 bonusLostForever);
     event MintDebtMiner(address owner, Miner miner);
     event MintHexodusMiner(address owner, Miner miner);
     event ProofOfBenevolence(address owner, address settledCollateral,
@@ -192,23 +194,24 @@ contract Miners is ReentrancyGuard {
         uint256 debtIssueRate;
     }
 
-    struct MintSummary {
-        uint8 periodStart;
-        uint8 periodEnd;
-        uint16 bonusMultiplier;
-        uint72 bonusLostForever;
-        uint88 maxBurnableLegacy;
-        uint88 actualBurned;
-    }
-
-    struct MintSummaryCache {
-        uint256 periodStart;
-        uint256 periodEnd;
-        uint256 bonusMultiplier;
-        uint256 bonusLostForever;
-        uint256 maxBurnableLegacy;
-        uint256 actualBurned;
-    }
+    // TODO V2: removed
+//    struct MintSummary {
+//        uint8 periodStart;
+//        uint8 periodEnd;
+//        uint16 bonusMultiplier;
+//        uint72 bonusLostForever;
+//        uint88 maxBurnableLegacy;
+//        uint88 actualBurned;
+//    }
+//
+//    struct MintSummaryCache {
+//        uint256 periodStart;
+//        uint256 periodEnd;
+//        uint256 bonusMultiplier;
+//        uint256 bonusLostForever;
+//        uint256 maxBurnableLegacy;
+//        uint256 actualBurned;
+//    }
 
     address public geniAddress;
     address public penaltyAddress;
@@ -231,15 +234,16 @@ contract Miners is ReentrancyGuard {
 
     mapping(address => Miner[]) _minerStore;
 
-    MintSummary public mintSummary =
-        MintSummary({
-            periodStart: 0,
-            periodEnd: 3,
-            maxBurnableLegacy: 35000000000000000000000000, // 35,000,000 * 10**18
-            bonusMultiplier: 10000,
-            actualBurned: 0,
-            bonusLostForever: 0
-        });
+    // TODO V2: removed
+//    MintSummary public mintSummary =
+//        MintSummary({
+//            periodStart: 0,
+//            periodEnd: 3,
+//            maxBurnableLegacy: 35000000000000000000000000, // 35,000,000 * 10**18
+//            bonusMultiplier: 10000,
+//            actualBurned: 0,
+//            bonusLostForever: 0
+//        });
 
     constructor(
         address _geniAddress,
@@ -498,21 +502,30 @@ contract Miners is ReentrancyGuard {
 
         unchecked {
         uint256 geniusDay = calendarContract.getCurrentGeniusDay();
-        uint256 geniusTotal = (
-            _updateMintSummary(geniusDay, _legacyGeni)
-        ) / 10;
+// TODO V2: the genius Total will be 16.9x per LGENI.  1 LGENI = 16.9 GENI
+//        uint256 geniusTotal = (
+//            _updateMintSummary(geniusDay, _legacyGeni)
+//        ) / 10;
+        uint256 geniusTotal = _legacyGeni * 169 / LGENI_GENI_DIFF_PRECISION / 10;
+// ^-- TODO V2: end code changes
 
         uint256 rewardShares = _calculateRewardShares(
             geniusTotal,
             _promiseDays
         );
-        if (_legacyGeni >= MAX_LGENI_PRINCIPAL || geniusTotal == 0
-            || rewardShares == 0) {
-                revert ErrorMintGeniusMiner();
-            }
+
+        if (
+            _legacyGeni >= MAX_LGENI_PRINCIPAL ||
+            geniusTotal == 0 ||
+            rewardShares == 0
+        ) {
+            revert ErrorMintGeniusMiner();
+        }
 
         uint256 start = geniusDay + 1;
 
+// TODO V2: all Miner data creation code does NOT need the "start == 1" check
+// anymore.  Consider cleaning all of this up.
         Miner memory miner = Miner({
             lemClaimDay: 0,
             policy: true,
@@ -710,63 +723,66 @@ contract Miners is ReentrancyGuard {
         } // end unchecked
     }
 
-    /**
-        @notice this is an internal helper function to update the current mint summary
-    */
-    function _updateMintSummary(
-        uint256 _currentDay,
-        uint256 _legacyGenius
-    ) internal returns (uint256) {
-        MintSummaryCache memory summary = MintSummaryCache({
-            periodStart: mintSummary.periodStart,
-            periodEnd: mintSummary.periodEnd,
-            maxBurnableLegacy: mintSummary.maxBurnableLegacy,
-            actualBurned: mintSummary.actualBurned,
-            bonusLostForever: mintSummary.bonusLostForever,
-            bonusMultiplier: mintSummary.bonusMultiplier
-        });
-
-        unchecked {
-        // check max burnable out of bounds condition
-        uint256 legacyGenius = _legacyGenius;
-        if (_legacyGenius + summary.actualBurned > summary.maxBurnableLegacy) {
-            // threshold exceeded, take the difference and set the above values
-            legacyGenius = _legacyGenius + summary.actualBurned - summary.maxBurnableLegacy;
-        }
-
-        // at this point, the current day falls outside of the current periods range, so the mint summary store must be updated.
-        uint256 nextMultiplier = _geniusBonusMultiplier(_currentDay);
-        /**
-         *  @notice bonusLostForever = oaMintableBalance for this period
-         *  @dev bonusLostForever = Bonus Multiplier - Next Multiplier) * (Max Burnable - Actual Burned) / 10^9
-         */
-        uint256 bonusLostForever = ((summary.bonusMultiplier - nextMultiplier) *
-            (summary.maxBurnableLegacy - summary.actualBurned)) /
-            (LGENI_GENI_DIFF_PRECISION * 10);
-
-        geniContract.incOaMintableBalance(bonusLostForever);
-
-        /**
-         *  @dev construct new summary and set it to the current mint summary
-         *       and update values
-         */
-        mintSummary = MintSummary({
-            periodStart: uint8(summary.periodEnd + 1),
-            periodEnd: uint8(summary.periodEnd + 4),
-            maxBurnableLegacy: uint88(summary.maxBurnableLegacy - summary.actualBurned),
-            bonusMultiplier: uint16(nextMultiplier),
-            actualBurned: uint88(legacyGenius),
-            bonusLostForever: uint72(bonusLostForever)
-        });
-
-        /**
-         *  @notice emit the latest record of our mint summaries
-         */
-        emit MintSummaryRecord(mintSummary, bonusLostForever);
-
-        return legacyGenius * nextMultiplier / LGENI_GENI_DIFF_PRECISION;
-        } // end unchecked
-    }
+// TODO V2: not necessary since LGENI phased out.
+//    /**
+//     *  @notice this is an internal helper function to update the current mint summary
+//     */
+//    function _updateMintSummary(
+//        uint256 _currentDay,
+//        uint256 _legacyGenius
+//    ) internal returns (uint256) {
+//        MintSummaryCache memory summary = MintSummaryCache({
+//            periodStart: mintSummary.periodStart,
+//            periodEnd: mintSummary.periodEnd,
+//            maxBurnableLegacy: mintSummary.maxBurnableLegacy,
+//            actualBurned: mintSummary.actualBurned,
+//            bonusLostForever: mintSummary.bonusLostForever,
+//            bonusMultiplier: mintSummary.bonusMultiplier
+//        });
+//
+//        unchecked {
+//        // check max burnable out of bounds condition
+//        uint256 legacyGenius = _legacyGenius;
+//        if (_legacyGenius + summary.actualBurned > summary.maxBurnableLegacy) {
+//            // threshold exceeded, take the difference and set the above values
+//            legacyGenius = _legacyGenius + summary.actualBurned - summary.maxBurnableLegacy;
+//        }
+//
+//        // at this point, the current day falls outside of the current periods range, so the mint summary store must be updated.
+//        uint256 nextMultiplier = _geniusBonusMultiplier(_currentDay);
+//        /**
+//         *  @notice bonusLostForever = oaMintableBalance for this period
+//         *  @dev bonusLostForever = Bonus Multiplier - Next Multiplier) * (Max Burnable - Actual Burned) / 10^9
+//         */
+//        uint256 bonusLostForever = ((summary.bonusMultiplier - nextMultiplier) *
+//            (summary.maxBurnableLegacy - summary.actualBurned)) /
+//            (LGENI_GENI_DIFF_PRECISION * 10);
+//
+//// TODO V2: not necessary since LGENI phased out.
+////        geniContract.incOaMintableBalance(bonusLostForever);
+//
+//        /**
+//         *  @dev construct new summary and set it to the current mint summary
+//         *       and update values
+//         */
+//        mintSummary = MintSummary({
+//            periodStart: uint8(summary.periodEnd + 1),
+//            periodEnd: uint8(summary.periodEnd + 4),
+//            maxBurnableLegacy: uint88(summary.maxBurnableLegacy - summary.actualBurned),
+//            bonusMultiplier: uint16(nextMultiplier),
+//            actualBurned: uint88(legacyGenius),
+//            bonusLostForever: uint72(bonusLostForever)
+//        });
+//
+//        /**
+//         *  @notice emit the latest record of our mint summaries
+//         */
+//        emit MintSummaryRecord(mintSummary, bonusLostForever);
+//
+//        return legacyGenius * nextMultiplier / LGENI_GENI_DIFF_PRECISION;
+//        } // end unchecked
+//    }
+// ^-- TODO V2: end code
 
     /**
      * @notice internal function that calculates the bonus multipler for the beginning period of genius
