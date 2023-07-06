@@ -237,10 +237,52 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
 //        console.log("basicLocked supply:");
 //        console.log(Strings.toString(basicLockedSupply));
 
+        // NOTE: this includes all Genius Credit that is locked up with miners
         unchecked {
             return totalSupply() + calendar.burnedSupply() + advLockedSupply + basicLockedSupply;
         }
     }
+
+// TODO V2: a view that gives us the "raw supply".  The Raw Supply is the amount
+// of GENI accounted for in the entire system.
+//    /**
+//     * @dev gives the raw GENI supply, which does not include Genius Credit
+//     */
+//    function rawSupply() external view returns (uint256) {
+//        unchecked {
+//        return totalSupply() + calendar.burnedSupply() + advLockedSupply +
+//            basicLockedSupply - stabilityPoolContract.totalIssuedGenitos() +
+//            stabilityPoolContract.totalClearedGenitos();
+//        }
+//    }
+// ^-- TODO V2: end code
+
+// TODO V2: phase3 boolean function -- tells end user if we're in Phase 3 or not.
+    /**
+     * @dev  let's the world know if we are in "phase 3" or not.
+     */
+    function phase3() external view returns (bool) {
+        // Genius is in Phase 3 if the circulating supply is less than the CV's
+
+        // TODO V2:
+        // While the miners contract may contain the balance of GENI that is
+        // committed for Mining, it's safer for us to use the reserve supply
+        // variables.
+
+        // NOTE: this depends on tokens locked up being sent to the Miners contract,
+        // and then the ending of all non-CV miners then returning those tokens to
+        // the end user.  To be frank, the burning / minting is better... perhaps
+        // INSTEAD OF DOING AN ERC-20 TRANSFER, we do a mint/burn instead?
+
+        // miner balance = basicLockedSupply + advLockedSupply - unclearedGenitos
+        // unclearedGenitos = total issued - total cleared
+//        return totalSupply() - minersContract.balanceOf(address(this)) <
+//        return totalSupply() - basicLockedSupply - (advLockedSupply - unsettled debt)  <
+        return totalSupply() <
+            stabilityPoolContract.totalIssuedGenitos() -
+            stabilityPoolContract.totalSettledGenitos();
+    }
+// ^-- TODO V2: end code
 
     /**
      * @dev Claims for initial GENI distribution
@@ -271,9 +313,11 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
             (block.timestamp < LAUNCH_TIMESTAMP && destination == LGENI_OA))
         {
             ERC20(address(this)).transfer(destination, amount);
-            if (mintNft) {
-                _gnftContract.mintNft(destination, 0);
-            }
+// TODO V2: this functionality is not necessary any more -- plus it's a "dud"
+// and never yields a GENFT.
+//            if (mintNft) {
+//                _gnftContract.mintNft(destination, 0);
+//            }
             emit Claim(msg.sender, destination, amount);
             return;
         }
@@ -899,37 +943,41 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
         }
     }
 
-    /**
-     * @dev mint amount stored in oaMintableBalance to the oaBeneficiary
-     */
-    function claimLostMintBonus() external nonReentrant {
-// NOTE: converting this to a revert saves ... only 2 bytes :(
-//        require(
-//            msg.sender == oaGrantor &&
-//            _currentGeniusDay() > 31 &&
-//            oaMintableBalance > 0
-//        , "u");
-        if (msg.sender != oaGrantor ||
-            _currentGeniusDay() < 32 ||
-            oaMintableBalance == 0)
-        {
-            revert UnauthorizedLostBonusClaiming();
-        }
+// TODO V2: this functionality is not necessary after 30 days.
+//    /**
+//     * @dev mint amount stored in oaMintableBalance to the oaBeneficiary
+//     */
+//    function claimLostMintBonus() external nonReentrant {
+//// NOTE: converting this to a revert saves ... only 2 bytes :(
+////        require(
+////            msg.sender == oaGrantor &&
+////            _currentGeniusDay() > 31 &&
+////            oaMintableBalance > 0
+////        , "u");
+//        if (msg.sender != oaGrantor ||
+//            _currentGeniusDay() < 32 ||
+//            oaMintableBalance == 0)
+//        {
+//            revert UnauthorizedLostBonusClaiming();
+//        }
+//
+//// NOTE: combining these saves 0.039 KB
+////        require(msg.sender == oaGrantor, "u");
+////        require(_currentGeniusDay() > 31 && oaMintableBalance > 0, "o");
+//        _mint(oaBeneficiary, oaMintableBalance);
+//        oaMintableBalance = 0;
+//    }
+// ^-- TODO V2: code end
 
-// NOTE: combining these saves 0.039 KB
-//        require(msg.sender == oaGrantor, "u");
-//        require(_currentGeniusDay() > 31 && oaMintableBalance > 0, "o");
-        _mint(oaBeneficiary, oaMintableBalance);
-        oaMintableBalance = 0;
-    }
-
-    /**
-     * @dev only callable by miners, increase oaMintableBalance
-     */
-    function incOaMintableBalance(uint256 bonusLostForever) external {
-        if (msg.sender != minersAddress) revert ErrorUnauthorized();
-        oaMintableBalance += bonusLostForever;
-    }
+// TODO V2: not necessary any more, since LGENI is phased out.
+//    /**
+//     * @dev only callable by miners, increase oaMintableBalance
+//     */
+//    function incOaMintableBalance(uint256 bonusLostForever) external {
+//        if (msg.sender != minersAddress) revert ErrorUnauthorized();
+//        oaMintableBalance += bonusLostForever;
+//    }
+// ^-- TODO V2: code end
 
     /**
      * @dev PUBLIC FACING, executes releaseShares core functionality (releases shares from pool)
