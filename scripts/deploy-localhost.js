@@ -67,8 +67,10 @@ async function main() {
   await Genius.setGnftContract(Genft.address);
   await AuctionHouse.setStabilityContract(StabilityPool.address);
 
+  const chainId = (await hre.ethers.provider.getNetwork()).chainId;
   let Dai = await hre.ethers.getContractFactory("Dai");
-  Dai = await Dai.deploy();
+  Dai = await Dai.deploy(chainId);
+  await Dai.deployed();
 
   await beginCollateral(StabilityPool, [
     {
