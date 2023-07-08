@@ -60,6 +60,8 @@ interface IGenius {
     function permit(address owner, address spender, uint256 value, uint256 deadline, uint8 v, bytes32 r, bytes32 s) external;
 }
 
+// TODO V2: use this damn interface!!! :)  Will need to update the exodus and
+// benevolence definitions to support callback parameters.
 interface IGeneral {
     /*
      * @param address  communicates the msg.sender so the receiving contract
@@ -115,8 +117,22 @@ interface IHexodus {
         uint256 _geniPrincipal) external;
 }
 
-interface IGnft {
+// TODO V2: renamed to IGenftController so that it is more clear what this
+// interface is all about.
+interface IGenftController {
     function mintNft(address recipient, uint256 nextSalt) external;
+
+    // TODO V2: added public member declaration so we can retrieve its value:)
+    struct EditionCache {
+        address editionAddress;
+        uint256 id;
+        uint256 startTime;
+//        uint56 id;
+//        uint40 startTime;
+    }
+
+    function currentEdition() external view returns (EditionCache);
+// ^-- TODO V2: end code
 }
 
 contract Miners is ReentrancyGuard {
@@ -224,7 +240,8 @@ contract Miners is ReentrancyGuard {
     ICalendar public calendarContract;
     IStabilityPool public stabilityPoolContract;
     IHexodus public hexodusContract;
-    IGnft internal _gnftContract;
+    // TODO V2: all instances of _gnftContract were renamed to the following.
+    IGenftController internal _genftController;
 
     IERC20 public legacyGeni;
 
@@ -290,8 +307,10 @@ contract Miners is ReentrancyGuard {
      * @param _gnftAddress address of genius NFT controller
      */
     function setGnftContract(address _gnftAddress) external {
+        // ^-- TODO V2: this function will not be renamed so that the deploy
+        // scripts and styles will still work as documented and expected.
         if (msg.sender != geniAddress) revert ErrorUnauthorized();
-        _gnftContract = IGnft(_gnftAddress);
+        _genftController = IGenftController(_gnftAddress);
     }
 
     /**
@@ -338,7 +357,7 @@ contract Miners is ReentrancyGuard {
             _mintNft);
     }
 
-    // TODO: function to EXTEND a miner.
+    // TODO V2: function to EXTEND a miner.
     // There should be a cost to do this.  Considerations...
     //      1. Burn a GENFT?
     //          (use Controller.getEditionByAddress, catch ErrorEditionIndex
@@ -352,6 +371,85 @@ contract Miners is ReentrancyGuard {
     //      * When they extend, the "promise days" property changes.
     //      * Be weary of miners with 4,445 promise days.  we don't want a weird
     //        bug or security issue... :)
+
+    /**
+     * @dev  increases the promise days of the Miner
+     * @param  minerIndex  the user's miner
+     * @param  extraDays  the number of days to extend the promise, must be
+     *                    at least 360 days.
+     * @param  genftId  the GENFT necessary for "extra functionality"
+     */
+    function extendMinerPromise(
+        uint minerIndex,
+        uint256 extraDays,
+        uint256 genftId
+    ) external {
+        // How about having a callback and params? a GENFT project could call
+        // this and have some cool things happen...
+        if (extraDays < 360) {
+            revert ErrorPromiseDays();
+        }
+
+        // STEP 0: "burn" the user's latest edition GENFT.  Since that cannot
+        // even happen here, transfer the GENFT to the Miners contract?
+        // Alternatively, GENFTs can "gate" a public "burn" function for the
+        // Miners Contract and as well any other Genius contracts that will work
+        // with GENFT burning...
+        IEditionAbstract(_genftController.currentEdition().editionAddress)
+            .safeTransferFrom(
+                msg.sender,
+                address(this),
+                genftId,
+                1,
+                "0x00"
+            );
+
+        // TODO: Is this the most gas efficient way?
+        // STEP 1: load the miner
+        Miner memory m = _minerStore[msg.sender][minerIndex];
+
+        // TODO: test case for both of these should yield no problems.  Remember
+        // that promiseDays is uint16.
+        // STEP 2: change the number of days.  NOTE: end users will waste gas if
+        // they run this function on a miner that is already at the maximum of
+        // 4,444 days.
+        if (m.promiseDays + extraDays > 4444) {
+            _minerStore[msg.sender][minerIndex].promiseDays = 4444;
+        }
+        else {
+            _minerStore[msg.sender][minerIndex].promiseDays = m.promiseDays + extraDays;
+        }
+    }
+// ^-- TODO V2: code end
+
+    // TODO V2:
+    // External function that will allow a user to set their miner as
+    // "non-transferable".  Note: there will be NO WAY for the user to set
+    // the miner back to being transferable!  This is a 1-way function that is
+    // used to make an "existing" miner nonTransferable for special future
+    // purposes...such as Project Autonomous Nations (PAN).
+
+    /**
+     * @dev  Sets the Miner nonTransferable attribute to True.
+     * @param  minerIndex  the end user's miner ID.
+     */
+    function setNonTransferable(uint256 minerIndex) external {
+        // TODO V2: BUT, shouldn't this function cost something...?
+        // Such as a Genius NFT?  Maybe the whole idea of "GENFTs" is that you
+        // can "use it as a pass to do things that you normally are not allowed
+        // to do in the Genius world."  That would be pretty cool :)
+        //
+        // Pass on this for now...
+        //
+        // How about having a callback and params? a GENFT project could call
+        // this and have some cool things happen...
+
+        // What happens if the miner index is wrong?  Does the end user risk
+        // creating a miner (in the future) that will become nonTransferable?
+        // or will a revert error happen?
+        _minerStore[msg.sender][minerIndex].nonTransferable = true;
+    }
+// ^-- TODO V2: end code
 
     /**
      * @dev Initiates a new non-transferable Genius miner
@@ -369,13 +467,6 @@ contract Miners is ReentrancyGuard {
         _newGeniusMiner(_geniPrincipal, _miningPolicy, _promiseDays, true,
             _mintNft);
     }
-
-    // TODO V2:
-    // External function that will allow a user to set their miner as
-    // "non-transferable".  Note: there will be NO WAY for the user to set
-    // the miner back to being transferable!  This is a 1-way function that is
-    // used to make an "existing" miner nonTransferable for special future
-    // purposes...such as Project Autonomous Nations (PAN).
 
     /**
      * @dev Permits token approval and initiates a new non-transferrable genius miner
@@ -441,14 +532,14 @@ contract Miners is ReentrancyGuard {
                 if (_probability(msg.sender, _promiseDays == 4444 ? PHI_NPOW_1 : PHI / 10,
                     PHI_PRECISION, _geniPrincipal, 0))
                 {
-                    _gnftContract.mintNft(msg.sender, 1);
+                    _genftController.mintNft(msg.sender, 1);
                 }
             }
             else {
                 if (_probability(msg.sender, PHI / (_promiseDays == 4444 ? 10 : 100),
                     PHI_PRECISION, _geniPrincipal, 0))
                 {
-                    _gnftContract.mintNft(msg.sender, 1);
+                    _genftController.mintNft(msg.sender, 1);
                 }
             }
         }
@@ -545,7 +636,7 @@ contract Miners is ReentrancyGuard {
         if (_mintNft && _probability(msg.sender, _promiseDays == 4444 ? PHI_NPOW_1 : PHI / 10,
             PHI_PRECISION, geniusTotal, 0))
         {
-            _gnftContract.mintNft(msg.sender, 1);
+            _genftController.mintNft(msg.sender, 1);
         }
 
         calendarContract.incAdvSharesNext(rewardShares);
@@ -611,9 +702,16 @@ contract Miners is ReentrancyGuard {
             _probability(owner, promiseDays == 4444 ? PHI_PRECISION : PHI_NPOW_1,
                 PHI_PRECISION, principal, 0))
         {
-            _gnftContract.mintNft(owner, 1);
+            _genftController.mintNft(owner, 1);
         }
+
+        // TODO V2: anywhere we use 'length', in regards to the account's number
+        // of miners, can get pretty crazy expensive...right?  May want to
+        // consider refactoring this OR having a recommended number of miners.
+        // For example, WITH THE ROYALTY RECEIVER CONTRACT, this will become
+        // more and more expensive for the royalty receiver.
         uint256 minerIndex = _minerStore[owner].length - 1;
+
         // TODO V2: why not just set this information from within the Stability
         // Pool contract anyways?  Since the Stability Pool *is* calling this
         // function... saves on gas, right? :)
@@ -694,7 +792,7 @@ contract Miners is ReentrancyGuard {
         if (_mintNft &&
             _probability(msg.sender, PHI_PRECISION, PHI_PRECISION, _geniPrincipal, 0))
         {
-            _gnftContract.mintNft(msg.sender, 1);
+            _genftController.mintNft(msg.sender, 1);
         }
 
         calendarContract.incAdvSharesNext(rewardShares);
@@ -991,13 +1089,13 @@ contract Miners is ReentrancyGuard {
                 if (mintNft && _probability(msg.sender, PHI_PRECISION, PHI_PRECISION,
                     miner.principal, i))
                 {
-                    _gnftContract.mintNft(msg.sender, 200000 + i);
+                    _genftController.mintNft(msg.sender, 200000 + i);
                 }
             }
             else if (mintNft && _probability(msg.sender, PHI / 10, PHI_PRECISION,
                 miner.principal, i))
             {
-                _gnftContract.mintNft(msg.sender, 200000 + i);
+                _genftController.mintNft(msg.sender, 200000 + i);
             }
 
             miner.exodus = true;
@@ -1103,7 +1201,7 @@ contract Miners is ReentrancyGuard {
         if (mintNft && _probability(msg.sender, PHI / 100, PHI_PRECISION, tokenAmount,
             123000))
         {
-            _gnftContract.mintNft(msg.sender, 123444);
+            _genftController.mintNft(msg.sender, 123444);
         }
 
         unchecked {

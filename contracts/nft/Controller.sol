@@ -19,13 +19,14 @@ interface IGenius {
     function oaGrantor() external view returns (address);
 }
 
-interface IMiners {}
-
-interface IAuction {}
-
-interface ICalendar {}
-
-interface IStability {}
+// TODO V2: removed because these are not in use
+//interface IMiners {}
+//
+//interface IAuction {}
+//
+//interface ICalendar {}
+//
+//interface IStability {}
 
 interface IPenalty {
     function minerWeight(uint256 weight) external view returns (uint256);
@@ -68,10 +69,10 @@ contract Genft is IERC1155Receiver, ReentrancyGuard {
 
     // TODO V2: remove these? I don't get it... the contract items below are not
     // in use by the GENFT Controller contract.
-    IMiners _minersContract;
-    IStability _stabilityContract;
-    IAuction _auctionContract;
-    ICalendar _calendarContract;
+//    IMiners _minersContract;
+//    IStability _stabilityContract;
+//    IAuction _auctionContract;
+//    ICalendar _calendarContract;
 
     Edition public currentEdition;
 
@@ -110,11 +111,11 @@ contract Genft is IERC1155Receiver, ReentrancyGuard {
         penaltyAddress = _penaltyAddress;
 
         _geniContract = IGenius(_geniAddress);
-        _auctionContract = IAuction(_auctionAddress);
-        _minersContract = IMiners(_minersAddress);
-        _calendarContract = ICalendar(_calendarAddress);
-        _stabilityContract = IStability(_stabilityAddress);
         _penaltyContract = IPenalty(_penaltyAddress);
+//        _auctionContract = IAuction(_auctionAddress);
+//        _minersContract = IMiners(_minersAddress);
+//        _calendarContract = ICalendar(_calendarAddress);
+//        _stabilityContract = IStability(_stabilityAddress);
     }
 
     /**
@@ -335,35 +336,37 @@ contract Genft is IERC1155Receiver, ReentrancyGuard {
             interfaceId == type(IERC1155).interfaceId;
     }
 
-    /**
-     * @notice Claims ETH or ERC20 token balace existing in this contract to oaBeneficiary
-     * @dev oaBeneficiary or oaGrantor is allowed to call it
-     * @param tokenAddress ERC20 token address: ETH if it's address(0)
-     */
-    function claimToken(address tokenAddress) external {
-        // TODO V2: we may not even need this function any more since tokens
-        // are expected to be sent to the Royalty Receiver contract.  Consider
-        // having a 'claimToken' function for the Genius ERC20 contract since it
-        // is common for people to accidentally send tokens to there :D
-        // ...however, it will be a security issue if the GENI token itself can
-        // be 'claimed' because this is where the Sacrifice tokens are stored.
-        if (
-            msg.sender != _geniContract.oaBeneficiary() &&
-            msg.sender != _geniContract.oaGrantor()
-        ) {
-            revert ErrorNotAllowed();
-        }
-
-        if (tokenAddress == address(0)) {
-            uint256 amount = address(this).balance;
-            (bool success, ) = payable(_geniContract.oaBeneficiary()).call{value: amount}("");
-            if (!success) revert ErrorTokenTransfer();
-        } else {
-            IERC20 tokenContract = IERC20(tokenAddress);
-            uint256 amount = tokenContract.balanceOf(address(this));
-            tokenContract.transfer(_geniContract.oaBeneficiary(), amount);
-        }
-    }
+// TODO V2: remove this.  And btw, this contract is not "payable", so the
+// native token functionality here is a waste...
+//    /**
+//     * @notice Claims ETH or ERC20 token balace existing in this contract to oaBeneficiary
+//     * @dev oaBeneficiary or oaGrantor is allowed to call it
+//     * @param tokenAddress ERC20 token address: ETH if it's address(0)
+//     */
+//    function claimToken(address tokenAddress) external {
+//        // TODO V2: we may not even need this function any more since tokens
+//        // are expected to be sent to the Royalty Receiver contract.  Consider
+//        // having a 'claimToken' function for the Genius ERC20 contract since it
+//        // is common for people to accidentally send tokens to there :D
+//        // ...however, it will be a security issue if the GENI token itself can
+//        // be 'claimed' because this is where the Sacrifice tokens are stored.
+//        if (
+//            msg.sender != _geniContract.oaBeneficiary() &&
+//            msg.sender != _geniContract.oaGrantor()
+//        ) {
+//            revert ErrorNotAllowed();
+//        }
+//
+//        if (tokenAddress == address(0)) {
+//            uint256 amount = address(this).balance;
+//            (bool success, ) = payable(_geniContract.oaBeneficiary()).call{value: amount}("");
+//            if (!success) revert ErrorTokenTransfer();
+//        } else {
+//            IERC20 tokenContract = IERC20(tokenAddress);
+//            uint256 amount = tokenContract.balanceOf(address(this));
+//            tokenContract.transfer(_geniContract.oaBeneficiary(), amount);
+//        }
+//    }
 
     /**
      * @dev getter to eidtion by index given
