@@ -11,7 +11,8 @@ error ErrorNullAddress();
 error ErrorNotGrantor();
 error ErrorNotGenius();
 error ErrorNotAllowed();
-error ErrorTokenTransfer();
+// TODO V2: removed because it's not used.
+//error ErrorTokenTransfer();
 error ErrorEditionIndex();
 
 interface IGenius {
