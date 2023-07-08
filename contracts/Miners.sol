@@ -1086,6 +1086,13 @@ contract Miners is ReentrancyGuard {
             // 100% chance is modified by the weight.
             // NOTE: "<= ... + 7" is now "< ... + 8" for better gas cost.
             if (day < miner.startDay + miner.promiseDays + 8) {
+                // TODO V2: WAIT, if there is a 100% chance, then why do we call
+                // the _probability function?  The only reason I can think of is
+                // so that the function gives a higher chance of giving a mythic
+                // or something like that.  End users can game this system, so
+                // therefore, we should also discuss removing the GENFT ability.
+                //
+                // Alternative idea: maybe give a special "exodus" token? xD
                 if (mintNft && _probability(msg.sender, PHI_PRECISION, PHI_PRECISION,
                     miner.principal, i))
                 {
@@ -1106,11 +1113,22 @@ contract Miners is ReentrancyGuard {
         } // end unchecked
 
         // TODO V2:
+        // There will be some "blank" miners due to exodus, auctioning, ending,
+        // etc.  Here are items that need to be discussed:
+        //      1: Should we just exodus these anyways...?  Probably not...
+        //         they are likely to not serve new utility in an ended state.
+        //      2: The Exodus receiver needs to be aware that some miner structs
+        //         COULD BE BLANK and should be disregarded.
+        //      3: Or, do we remove the blank entries?  They should be removed
+        //         if their removal will ultimately save the end user on gas.
+
+        // TODO V2:
         // the spaces need to be removed, because this "callback" contract is
         // unable to be executed.
         (bool success,) = callbackContract.call(
             abi.encodeWithSignature(
-                "exodus(address, uint256,  Miners.Miner[])",
+                // TODO V2: Spaces removed after the commas
+                "exodus(address,uint256,Miners.Miner[])",
                 msg.sender, balance, exodusMiners
             )
         );
@@ -1120,18 +1138,30 @@ contract Miners is ReentrancyGuard {
         emit ProofOfExodus(callbackContract, msg.sender, balance, exodusMiners.length);
     }
 
+// TODO V2: removed 'settleCollateral' parameter, and this will only be added
+// back if it is determined necessary for potential future features.  At the
+// worst case scenario, a settleCollateral address can be packed into the params
+// parameter for the callback contract.
+//   * @param  settleCollateral  the token in the stability pool to settle debt.
+
     /**
      * @dev    External facing, burns supply specified by sender.
      * @param  tokenAmount  the amount of tokens from the user's wallet that
-     *                      will be used benevolently.
-     * @param  settleCollateral  the token in the stability pool to settle debt.
-     * @param callbackContract callback contract, pass address(0) if there is no callback.
+     *         will be used benevolently.
+     * @param  callbackContract callback contract, pass address(0) if there is
+     *         no callback.
+     * @param  params  extra parameters that the caller wants to send to the
+     *         callback contract--the receiver.
      * @param  mintNft  If true, the end user has a chance of minting an NFT.
      */
-    function proofOfBenevolence(uint256 tokenAmount, address settleCollateral,
-        address callbackContract, bool mintNft)
-        external nonReentrant
-    {
+    function proofOfBenevolence(
+        uint256 tokenAmount,
+// TODO V2: removed
+//        address settleCollateral,
+        address callbackContract,
+        uint256 params,
+        bool mintNft
+    ) external nonReentrant {
         _proofOfBenevolence(tokenAmount, settleCollateral, mintNft);
         if (callbackContract == address(0)) {
             return;
@@ -1142,14 +1172,23 @@ contract Miners is ReentrancyGuard {
         // unable to be executed.
         (bool success,) = callbackContract.call(
             abi.encodeWithSignature(
-                "benevolence(address, address, uint256, uint256)",
-                msg.sender, settleCollateral, tokenAmount, penaltyContract.minerWeight(tokenAmount)
+                // TODO V2: Spaces removed after the commas
+                "benevolence(address,uint256,uint256,uint256)",
+                msg.sender, tokenAmount, penaltyContract.minerWeight(tokenAmount), params
+                // TODO V2: here's a copy of the old parameters
+                //"benevolence(address, address, uint256, uint256)",
+                //msg.sender, settleCollateral, tokenAmount, penaltyContract.minerWeight(tokenAmount)
+                // TODO V2: do we still want to specify the 'settleCollateral'?
+                // Can the POB also be a way to send collateral to the receiver?
             )
         );
         if (!success) {
             revert ImproperBenevolenceContract();
         }
     }
+
+// TODO V2: update this implementation (and the above implementation) to use an
+// internal function that handles calling the Benevolence Callback contract.
 
     /**
      * @dev proof of benevolence with permit.
@@ -1174,9 +1213,8 @@ contract Miners is ReentrancyGuard {
             return;
         }
 
-        // TODO V2:
-        // the spaces need to be removed, because this "callback" contract is
-        // unable to be executed.
+        // TODO V2: the implementation will be changed to the above contract.
+        // See the TODO note above this function's declaration.
         (bool success,) = callbackContract.call(
             abi.encodeWithSignature(
                 "benevolence(address, address, uint256, uint256)",
