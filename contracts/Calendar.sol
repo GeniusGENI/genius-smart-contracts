@@ -620,6 +620,9 @@ contract Calendar is ReentrancyGuard {
                 uint dailyIncentive;
 
                 // TODO V2: why is this happening? :(
+                // The 10-day summaries are only supposed to yield a reward of
+                // 10,000 GENI.  Verify this!
+                //
                 // Need a test to verify that the 10-day summarizer is ONLY ever
                 // giving a reward of 10,000 GENI ... (no matter what 10-day
                 // summaries are being summarized! and no matter on what day they
