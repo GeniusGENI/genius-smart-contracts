@@ -135,6 +135,11 @@ interface IGenftController {
 // ^-- TODO V2: end code
 }
 
+interface IEditionAbstract {
+    function safeTransferFrom(address from, address to, uint256 id, uint256 amount, bytes data) external;
+}
+
+
 contract Miners is ReentrancyGuard {
     event NewGeniusMiner(address owner, Miner miner);
     event MintGeniusMiner(address owner, Miner miner);
