@@ -6,6 +6,7 @@ import "@openzeppelin/contracts/security/ReentrancyGuard.sol";
 import "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import "@openzeppelin/contracts/token/ERC20/extensions/draft-IERC20Permit.sol";
 
+
 error ErrorNullAddress();
 error ErrorUnauthorized();
 error ErrorNotServed();
@@ -127,16 +128,21 @@ interface IGenftController {
         address editionAddress;
         uint256 id;
         uint256 startTime;
-//        uint56 id;
-//        uint40 startTime;
     }
 
-    function currentEdition() external view returns (EditionCache);
+    function currentEdition() external view returns
+        (IGenftController.EditionCache memory);
 // ^-- TODO V2: end code
 }
 
-interface IEditionAbstract {
-    function safeTransferFrom(address from, address to, uint256 id, uint256 amount, bytes data) external;
+interface IERC1155 {
+    function safeTransferFrom(
+        address from,
+        address to,
+        uint256 id,
+        uint256 amount,
+        bytes calldata data
+    ) external;
 }
 
 
@@ -147,8 +153,8 @@ contract Miners is ReentrancyGuard {
 //    event MintSummaryRecord(MintSummary mintSummary, uint256 bonusLostForever);
     event MintDebtMiner(address owner, Miner miner);
     event MintHexodusMiner(address owner, Miner miner);
-    event ProofOfBenevolence(address owner, address settledCollateral,
-        uint256 tokenAmount);
+// TODO V2: removed 'address settledCollateral' from 2nd parameter
+    event ProofOfBenevolence(address owner, uint256 tokenAmount);
     event ProofOfExodus(address callbackContract,
         address beneficiary, uint256 amountGenitos, uint256 totalMiners);
 
@@ -400,7 +406,7 @@ contract Miners is ReentrancyGuard {
         // Alternatively, GENFTs can "gate" a public "burn" function for the
         // Miners Contract and as well any other Genius contracts that will work
         // with GENFT burning...
-        IEditionAbstract(_genftController.currentEdition().editionAddress)
+        IERC1155(_genftController.currentEdition().editionAddress)
             .safeTransferFrom(
                 msg.sender,
                 address(this),
@@ -422,7 +428,8 @@ contract Miners is ReentrancyGuard {
             _minerStore[msg.sender][minerIndex].promiseDays = 4444;
         }
         else {
-            _minerStore[msg.sender][minerIndex].promiseDays = m.promiseDays + extraDays;
+            _minerStore[msg.sender][minerIndex].promiseDays = m.promiseDays
+                + uint16(extraDays);
         }
     }
 // ^-- TODO V2: code end
@@ -1167,7 +1174,8 @@ contract Miners is ReentrancyGuard {
         uint256 params,
         bool mintNft
     ) external nonReentrant {
-        _proofOfBenevolence(tokenAmount, settleCollateral, mintNft);
+// TODO V2: removed settleCollateral
+        _proofOfBenevolence(tokenAmount, mintNft);//settleCollateral, mintNft);
         if (callbackContract == address(0)) {
             return;
         }
@@ -1179,7 +1187,8 @@ contract Miners is ReentrancyGuard {
             abi.encodeWithSignature(
                 // TODO V2: Spaces removed after the commas
                 "benevolence(address,uint256,uint256,uint256)",
-                msg.sender, tokenAmount, penaltyContract.minerWeight(tokenAmount), params
+                msg.sender, tokenAmount,
+                penaltyContract.minerWeight(tokenAmount), params
                 // TODO V2: here's a copy of the old parameters
                 //"benevolence(address, address, uint256, uint256)",
                 //msg.sender, settleCollateral, tokenAmount, penaltyContract.minerWeight(tokenAmount)
@@ -1196,24 +1205,29 @@ contract Miners is ReentrancyGuard {
 // internal function that handles calling the Benevolence Callback contract.
 
     /**
-     * @dev proof of benevolence with permit.
-     * @param tokenAmount the amount of tokens from the user's wallet that
-     * will be used benevolently.
-     * @param settleCollateral the token in the stability pool to settle debt.
-     * @param callbackContract callback contract, pass address(0) if there is no callback.
-     * @param mintNft If true, the end user has a chance of minting an NFT.
+     * @dev  proof of benevolence with permit.
+     * @param  tokenAmount  the amount of tokens from the user's wallet that
+     *         will be used benevolently.
+     * @param  callbackContract  callback contract, pass address(0) if there is
+     *         no callback.
+     * @param  params  extra parameters that the caller wants to send to the
+     *         callback contract--the receiver.
+     * @param  mintNft  If true, the end user has a chance of minting an NFT.
      */
     function proofOfBenevolenceWithPermit(
         uint256 tokenAmount,
-        address settleCollateral,
+// TODO V2: removed settleCollateral
+        //address settleCollateral,
         address callbackContract,
+        uint256 params,
         bool mintNft,
         uint8 v,
         bytes32 r,
         bytes32 s
     ) external nonReentrant {
         IERC20Permit(geniAddress).permit(msg.sender, address(this), tokenAmount, deadline, v, r, s);
-        _proofOfBenevolence(tokenAmount, settleCollateral, mintNft);
+// TODO V2: removed settleCollateral
+        _proofOfBenevolence(tokenAmount, mintNft);//settleCollateral, mintNft);
         if (callbackContract == address(0)) {
             return;
         }
@@ -1222,8 +1236,11 @@ contract Miners is ReentrancyGuard {
         // See the TODO note above this function's declaration.
         (bool success,) = callbackContract.call(
             abi.encodeWithSignature(
-                "benevolence(address, address, uint256, uint256)",
-                msg.sender, settleCollateral, tokenAmount, penaltyContract.minerWeight(tokenAmount)
+// TODO V2: removed settleCollateral (address) and inserted params
+                "benevolence(address,uint256,uint256,uint256)",
+// TODO V2: removed settleCollateral
+                msg.sender, tokenAmount,
+                penaltyContract.minerWeight(tokenAmount), params
             )
         );
         if (!success) {
@@ -1232,15 +1249,18 @@ contract Miners is ReentrancyGuard {
     }
 
     /**
-     * @dev Internal function for the proof of benevolence, burns supply specified by sender.
-     * @param tokenAmount the amount of tokens from the user's wallet that
+     * @dev  Internal function for the proof of benevolence, burns supply
+     * specified by sender.
+     * @param  tokenAmount  the amount of tokens from the user's wallet that
      * will be used benevolently.
-     * @param settleCollateral the token in the stability pool to settle debt.
-     * @param mintNft If true, the end user has a chance of minting an NFT.
+     * @param  mintNft  If true, the end user has a chance of minting an NFT.
      */
-    function _proofOfBenevolence(uint256 tokenAmount, address settleCollateral, bool mintNft)
-        internal
-    {
+    function _proofOfBenevolence(
+        uint256 tokenAmount,
+// TODO V2: removed settleCollateral
+        //address settleCollateral,
+        bool mintNft
+    ) internal {
         if (mintNft && _probability(msg.sender, PHI / 100, PHI_PRECISION, tokenAmount,
             123000))
         {
@@ -1260,40 +1280,41 @@ contract Miners is ReentrancyGuard {
         //
         // OR: if the settle collateral is not a collateral in the stability
         // pool that can be settled, then also do not attempt to settle.
-        if (settleCollateral == geniAddress ||
-            !stabilityPoolContract.existingCollaterals(settleCollateral))
-        {
+// TODO V2: removed settleCollateral ability for now
+//        if (settleCollateral == geniAddress ||
+//            !stabilityPoolContract.existingCollaterals(settleCollateral))
+//        {
             // STEP 1: Increase Daily Penalties so that Advanced Miners will
             // receive the burned tokens.
             calendarContract.incDailyPenalties(toAdv);
-        }
-        else {
-            // STEP 0: settle as much debt with toAdv as possible.  Record the
-            // amount that didn't get settled, because we will distribute that
-            // amount back to the advanced miners.
-
-            // TODO V2: I believe this will only work for the native token;
-            // however, the native token will be burned instead of remaining in
-            // the collateral pool.  This is an inefficiency, and therefore it
-            // is a missed opportunity for better tokenomics.  The native token
-            // needs to remain in the collateral pool.  Check out the notes in
-            // the comments of the pobSettleGeniusDebt function.
-            //
-            // For other ERC20s, another contract must receive the ERC20 and
-            // then forward the ERC20 to the Stability Pool contract so that the
-            // collateral released pumps the Public Settlement Rate.
-            uint256 unsettled = toAdv - stabilityPoolContract.pobSettleGeniusDebt(
-                settleCollateral, toAdv);
-
-            // NOTE: the Settle Genius Debt functionality will not burn the
-            // Genius that is used for settlement because the Settle function
-            // does not burn Genius when it is called by Genius or Miners--this
-            // contract.
-
-            // STEP 1: For the amount that did not get settled, distribute that
-            // to advanced miners.
-            calendarContract.incDailyPenalties(unsettled);
-        }
+//        }
+//        else {
+//            // STEP 0: settle as much debt with toAdv as possible.  Record the
+//            // amount that didn't get settled, because we will distribute that
+//            // amount back to the advanced miners.
+//
+//            // TODO V2: I believe this will only work for the native token;
+//            // however, the native token will be burned instead of remaining in
+//            // the collateral pool.  This is an inefficiency, and therefore it
+//            // is a missed opportunity for better tokenomics.  The native token
+//            // needs to remain in the collateral pool.  Check out the notes in
+//            // the comments of the pobSettleGeniusDebt function.
+//            //
+//            // For other ERC20s, another contract must receive the ERC20 and
+//            // then forward the ERC20 to the Stability Pool contract so that the
+//            // collateral released pumps the Public Settlement Rate.
+//            uint256 unsettled = toAdv - stabilityPoolContract.pobSettleGeniusDebt(
+//                settleCollateral, toAdv);
+//
+//            // NOTE: the Settle Genius Debt functionality will not burn the
+//            // Genius that is used for settlement because the Settle function
+//            // does not burn Genius when it is called by Genius or Miners--this
+//            // contract.
+//
+//            // STEP 1: For the amount that did not get settled, distribute that
+//            // to advanced miners.
+//            calendarContract.incDailyPenalties(unsettled);
+//        }
 
         // STEP 2: Burn toAdv and burnedIndefinitely amount.
         geniContract.burn(msg.sender, toAdv + burnedIndefinitely);
@@ -1302,7 +1323,9 @@ contract Miners is ReentrancyGuard {
         // FINALLY: Send the OA Beneficiary their portion.
         IERC20(geniAddress).transferFrom(msg.sender,
             geniContract.oaBeneficiary(), toOa);
-        emit ProofOfBenevolence(msg.sender, settleCollateral, tokenAmount);
+// TODO V2: removed settleCollateral
+        //emit ProofOfBenevolence(msg.sender, settleCollateral, tokenAmount);
+        emit ProofOfBenevolence(msg.sender, tokenAmount);
         } // end unchecked
     }
 

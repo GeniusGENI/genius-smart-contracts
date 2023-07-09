@@ -3,7 +3,7 @@
 // Genius (C) 2022. All Rights Reserved.
 pragma solidity 0.8.4;
 
-import "./EditionAbstract001.sol";
+import "./EditionAbstract.sol";
 
 interface IGenius {
     function oaGrantor() external view returns (address);
