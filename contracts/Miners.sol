@@ -48,6 +48,8 @@ interface ICalendar {
     function incBasicSharesNext(uint256 _amount) external;
     function increaseBurnedSupply(uint256 _amount) external;
     function incDailyPenalties(uint256 _amount) external;
+// TODO V2: needed for 'upgrade to basic' functionality
+    function moveBasicToAdvancedShares(uint256 _amount) external;
 }
 
 interface IGenius {
@@ -59,6 +61,10 @@ interface IGenius {
 //    function incOaMintableBalance(uint256 bonusLostForever) external;
     function balanceOf(address owner) external view returns (uint256);
     function permit(address owner, address spender, uint256 value, uint256 deadline, uint8 v, bytes32 r, bytes32 s) external;
+// TODO V2: needed for 'upgrade to basic' functionality
+    function LAUNCH_TIMESTAMP() external view returns(uint256);
+    function moveBasicToAdvancedSupply(uint256 _amount) external;
+// ^-- TODO V2: end code
 }
 
 // TODO V2: use this damn interface!!! :)  Will need to update the exodus and
@@ -135,14 +141,16 @@ interface IGenftController {
 // ^-- TODO V2: end code
 }
 
-interface IERC1155 {
-    function safeTransferFrom(
-        address from,
-        address to,
-        uint256 id,
-        uint256 amount,
-        bytes calldata data
-    ) external;
+interface GenftAbstract {//IERC1155 {
+//    function safeTransferFrom(
+//        address from,
+//        address to,
+//        uint256 id,
+//        uint256 amount,
+//        bytes calldata data
+//    ) external;
+
+    function burn(address account, uint256 id, uint256 amount) external;
 }
 
 
@@ -369,6 +377,27 @@ contract Miners is ReentrancyGuard {
     }
 
     // TODO V2: function to EXTEND a miner.
+    //
+    // Implementation thoughts: Consider implementing this into GENFT First
+    // Edition v2.  Here are the pros and cons to doing that:
+    //
+    // PROS:
+    //      1. No need to implement burning access
+    //      2. The Web3 DAPP has more "intuitive" access to the smart contract?
+    //         "Intuitive" meaning that it makes sense to call the function
+    //         directly from the GENFT ERC1155 instead of calling it from the
+    //         Miner UI...but wait, end users will want to call it from the
+    //         Miner UI anyways, right?
+    //
+    // CONS:
+    //      1. Need to implement GENFT access -- maybe implement access from the
+    //         GENFT Controller?  This could be easier since the Controller has
+    //         direct access to the array of all approved GENFT editions... and
+    //         it can be implemented to count backwards to save gas...?  Or use
+    //         a mapping to see if it were an edition?
+    //      2. Every future edition of GENFTs must have the same implementation
+    //
+    //
     // There should be a cost to do this.  Considerations...
     //      1. Burn a GENFT?
     //          (use Controller.getEditionByAddress, catch ErrorEditionIndex
@@ -382,6 +411,11 @@ contract Miners is ReentrancyGuard {
     //      * When they extend, the "promise days" property changes.
     //      * Be weary of miners with 4,445 promise days.  we don't want a weird
     //        bug or security issue... :)
+    //      * The Miner's Shares MUST BE IN-TACT, i.e. if the shares were
+    //        previously released using the ReleaseShares function, then the
+    //        miner is ineligible :(
+    //      * Extending much be a minimum number of 360 days, but how about 90?
+    //        Currently this is set to 180 days.
 
     /**
      * @dev  increases the promise days of the Miner
@@ -391,46 +425,187 @@ contract Miners is ReentrancyGuard {
      * @param  genftId  the GENFT necessary for "extra functionality"
      */
     function extendMinerPromise(
-        uint minerIndex,
+        uint256 minerIndex,
         uint256 extraDays,
         uint256 genftId
     ) external {
+
+// TODO V2!!! MINER CANNOT BE IN THE AUCTION POOL!!!!
+// ...and do we also make it nonTransferable?
+
+
         // How about having a callback and params? a GENFT project could call
         // this and have some cool things happen...
-        if (extraDays < 360) {
+        if (extraDays < 180) {// || extraDays > 4444) {
+            // ^-- TODO V2: we won't need the || extraDays > 4444 if overflow not possible
             revert ErrorPromiseDays();
         }
-
-        // STEP 0: "burn" the user's latest edition GENFT.  Since that cannot
-        // even happen here, transfer the GENFT to the Miners contract?
-        // Alternatively, GENFTs can "gate" a public "burn" function for the
-        // Miners Contract and as well any other Genius contracts that will work
-        // with GENFT burning...
-        IERC1155(_genftController.currentEdition().editionAddress)
-            .safeTransferFrom(
-                msg.sender,
-                address(this),
-                genftId,
-                1,
-                "0x00"
-            );
 
         // TODO: Is this the most gas efficient way?
         // STEP 1: load the miner
         Miner memory m = _minerStore[msg.sender][minerIndex];
 
+        // STEP 2: "burn" the user's latest edition GENFT.  Since that cannot
+        // even happen here, transfer the GENFT to the Miners contract?
+        // Alternatively, GENFTs can "gate" a public "burn" function for the
+        // Miners Contract and as well any other Genius contracts that will work
+        // with GENFT burning...
+        GenftAbstract(_genftController.currentEdition().editionAddress)
+            .burn(msg.sender, genftId, 1);
+//            .safeTransferFrom(
+//                msg.sender,
+//                address(this),
+//                genftId,
+//                1,
+//                "0x00"
+//            );
+
+        // STEP 3: ensure that the miner still has its shares!  And hopefully
+        // the miner has not already ended, else the end user is going to have
+        // extended this miner for nothin'!
+
+        // Checklist of things to be sure this remains compatible...
+        //  -> Policy?
+        //  -> Auctioned?
+        //  -> startDay?
+        //  -> promiseDays?
+        //  -> lemClaimDay?
+        //  -> rewardShares?
+        //  -> penaltyDelta?
+        //  -> ended?
+        //  -> principal?
+        //  -> debtIssueRate?
+
+        // Other ideas... convert Basic -> Advanced *IF* promiseDays > 90.
+
+        if (m.lemClaimDay != 0) {
+            // Users can only extend a miner that still has its reward shares.
+            revert ErrorRewardSharesInvalid();
+        }
+
         // TODO: test case for both of these should yield no problems.  Remember
         // that promiseDays is uint16.
-        // STEP 2: change the number of days.  NOTE: end users will waste gas if
+        // STEP 4: change the number of days.  NOTE: end users will waste gas if
         // they run this function on a miner that is already at the maximum of
         // 4,444 days.
         if (m.promiseDays + extraDays > 4444) {
+            // ^-- TODO V2: ensure that setting extraDays to 2^256-1 will fail:)
             _minerStore[msg.sender][minerIndex].promiseDays = 4444;
         }
         else {
-            _minerStore[msg.sender][minerIndex].promiseDays = m.promiseDays
-                + uint16(extraDays);
+            unchecked {
+                _minerStore[msg.sender][minerIndex].promiseDays = m.promiseDays
+                    + uint16(extraDays);
+            }
         }
+    }
+// ^-- TODO V2: code end
+
+
+// TODO V2: cancel Miner:)
+    /**
+     * @dev  Cancel Miner.  This can only happen if you make a mistake!
+     */
+    function cancelMiner(
+        uint256 minerIndex,
+        uint256 genftId
+    ) external {
+
+// TODO V2!!! MINER CANNOT BE IN THE AUCTION POOL!!!!
+// ...and do we also make it nonTransferable?
+
+        // STEP 1: require that the current Genius Day is before the start day
+
+        // STEP 2: delete
+    }
+// ^-- TODO V2: code end
+
+// TODO V2: upgrade to an advanced miner.
+    /**
+     * @dev  Upgrades a Basic Miner to an Advanced Miner
+     * @param  minerIndex  the user's miner
+     * @param  genftId  the GENFT necessary for "extra functionality"
+     */
+    function upgradeToAdvanced(
+        uint256 minerIndex,
+        uint256 genftId
+    ) external {
+
+// TODO V2!!! MINER CANNOT BE IN THE AUCTION POOL!!!!
+// ...and do we also make it nonTransferable?
+
+        // TODO V2: should this be non-reentrant? o.O
+        // my guess is YES because supply accounting is adjusted here...
+
+        // TODO: Is this the most gas efficient way?
+        // STEP 1: load the miner
+        Miner memory m = _minerStore[msg.sender][minerIndex];
+
+        // STEP 2: "burn" the user's latest edition GENFT.  Since that cannot
+        // even happen here, transfer the GENFT to the Miners contract?
+        // Alternatively, GENFTs can "gate" a public "burn" function for the
+        // Miners Contract and as well any other Genius contracts that will work
+        // with GENFT burning...
+        GenftAbstract(_genftController.currentEdition().editionAddress)
+            .burn(msg.sender, genftId, 1);
+//            .safeTransferFrom(
+//                msg.sender,
+//                address(this),
+//                genftId,
+//                1,
+//                "0x00"
+//            );
+
+        // STEP 3: promise days cannot be less than 90
+        if (m.promiseDays < 90) {
+            revert ErrorPromiseDays();
+        }
+
+        // STEP 4: user has a grace period of 7 days to upgrade!
+        unchecked {
+        uint256 cgd = (block.timestamp - geniContract.LAUNCH_TIMESTAMP())
+            / 1 days;
+        if (cgd < m.startDay + 7) {
+            revert ErrorDaysLate();
+        }
+        } // end unchecked
+
+        // STEP 5: the miner MUST BE AN ADVANCED MINER, else the accounting will
+        // get messed up :(
+        if (m.policy) {
+            // These are "Basic Shares", they must be Advanced Shares :(
+            revert ErrorRewardSharesInvalid();
+        }
+
+        // STEP 6: update miner
+        _minerStore[msg.sender][minerIndex].policy = true;
+
+        // STEP 7: adjust accounting accordingly!
+        // TODO V2: this is pretty dangerous... needs to be researched!!!
+        geniContract.moveBasicToAdvancedSupply(m.principal);
+        calendarContract.moveBasicToAdvancedShares(m.rewardShares);
+//        if (_miningPolicy) {
+//            calendarContract.incAdvSharesNext(rewardShares);
+//            geniContract.incAdvLockedSupply(_geniPrincipal);
+//        } else {
+//            calendarContract.incBasicSharesNext(rewardShares);
+//            geniContract.incBasicLockedSupply(_geniPrincipal);
+//        }
+
+        // shares: dec adv shares, inc basic shares
+        // supply: dec adv supply, inc basic locked supply
+
+        // Checklist of things to be sure this remains compatible...
+        //  -> Policy?
+        //  -> Auctioned?
+        //  -> startDay?
+        //  -> promiseDays?
+        //  -> lemClaimDay?
+        //  -> rewardShares?
+        //  -> penaltyDelta?
+        //  -> ended?
+        //  -> principal?
+        //  -> debtIssueRate?
     }
 // ^-- TODO V2: code end
 
@@ -446,10 +621,20 @@ contract Miners is ReentrancyGuard {
      * @param  minerIndex  the end user's miner ID.
      */
     function setNonTransferable(uint256 minerIndex) external {
+
+// TODO V2!!! MINER CANNOT BE IN THE AUCTION POOL!!!!
+// ...and do we also make it nonTransferable?
+
         // TODO V2: BUT, shouldn't this function cost something...?
         // Such as a Genius NFT?  Maybe the whole idea of "GENFTs" is that you
         // can "use it as a pass to do things that you normally are not allowed
         // to do in the Genius world."  That would be pretty cool :)
+        //
+        // Probably better for there to be a cost, but what's the cost?  Maybe
+        // the "nonTransferable" cost can be passed as a parameter...? o.O
+        // Another contract can read that nonTransferable cost from a mapping
+        // that they add to their own contract, and then they can know that
+        // the cost was paid.  But where does the cost go to?
         //
         // Pass on this for now...
         //
@@ -556,6 +741,12 @@ contract Miners is ReentrancyGuard {
             }
         }
 
+        // TODO V2: GAS SAVINGS FOR STARTING / ENDING MINERS!
+        // What can be done to save gas?
+
+        // TODO V2: FOR ALL INSTANCES OF THIS CALL -- use copyo/paste
+        // calculation instead, like from the upgradeToAdvanced function
+        // above.  This will likely save a HUGE chunk of gas!
         uint256 start = calendarContract.getCurrentGeniusDay() + 1;
         Miner memory miner = Miner({
             lemClaimDay: 0,
@@ -1003,7 +1194,7 @@ contract Miners is ReentrancyGuard {
     }
 
     /**
-     * @notice only callable by genius contract, push a new miner to array
+     * @notice only callable by Auctions contract, push a new miner to array
      */
     function addMiner(address newOwner, MinerCache calldata miner) external {
         if (msg.sender != auctionAddress) revert ErrorUnauthorized();

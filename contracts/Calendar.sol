@@ -1027,6 +1027,20 @@ contract Calendar is ReentrancyGuard {
         unchecked { basicSharesNext += _amount; }
     }
 
+// TODO V2:
+// Functionality that supports a Basic Miner converting to an Advanced Miner
+
+    /**
+     * @dev  only callable by miners; moves basic shares to adv shares.
+     */
+    function moveBasicToAdvancedShares(uint256 _amount) external {
+        if (msg.sender != minersAddress) revert ErrorUnauthorized();
+        unchecked {
+            basicShares -= _amount;
+            advShares += _amount;
+        }
+    }
+
     /**
      * @dev INTERNAL, does necessary for max share rate and sets the share rate
      */
