@@ -7,9 +7,9 @@ import "@openzeppelin/contracts/token/ERC20/extensions/draft-ERC20Permit.sol";
 import "@openzeppelin/contracts/security/ReentrancyGuard.sol";
 import "@openzeppelin/contracts/utils/cryptography/MerkleProof.sol";
 import "./Utilities.sol";
-import "@openzeppelin/contracts/utils/Strings.sol";
 // TODO V2: remove irrelevant console comments
-//import "hardhat/console.sol";
+import "@openzeppelin/contracts/utils/Strings.sol";
+import "hardhat/console.sol";
 
 
 contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
@@ -278,6 +278,26 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
         // unclearedGenitos = total issued - total cleared
 //        return totalSupply() - minersContract.balanceOf(address(this)) <
 //        return totalSupply() - basicLockedSupply - (advLockedSupply - unsettled debt)  <
+
+        console.log("==========================================================");
+        console.log("total supply:");
+        console.log(Strings.toString(totalSupply()));
+        console.log("burned supply:");
+        console.log(Strings.toString(calendar.burnedSupply()));
+        console.log("advLocked supply:");
+        console.log(Strings.toString(advLockedSupply));
+        console.log("basicLocked supply:");
+        console.log(Strings.toString(basicLockedSupply));
+        console.log("----------------------------------------------------------");
+        console.log("CV - Total Issued:");
+        console.log(Strings.toString(stabilityPoolContract.totalIssuedGenitos()));
+        console.log("CV - Total Settled:");
+        console.log(Strings.toString(stabilityPoolContract.totalSettledGenitos()));
+//        console.log("CV - Total Cleared:");
+//        console.log(Strings.toString(stabilityPoolContract.totalClearedGenitos()));
+        console.log("==========================================================");
+
+        // TODO V2: update the calculation based on V2 "Supply Accounting"
         return totalSupply() <
             stabilityPoolContract.totalIssuedGenitos() -
             stabilityPoolContract.totalSettledGenitos();
@@ -907,8 +927,7 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
             // timestamp that gets emitted is 0 for basic miners :(  And it is
             // possibly always 0...
             emit EndMiner(msg.sender, minerIndex, benevolence,
-                netPrincipalPayout, rewards,
-                netRewardsPayout, penaltyToMiners, miner2);
+                netPrincipalPayout, rewards, netRewardsPayout, penaltyToMiners);
         }
     }
 

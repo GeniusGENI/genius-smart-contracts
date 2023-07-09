@@ -332,7 +332,8 @@ contract Utilities {
     // savings opportunity...
     event EndMiner(address indexed owner, uint256 minerIndex, bool benevolence,
         uint256 principalPayout, uint256 totalMinerRewards,
-        uint256 rewardsPayout, uint256 penaltyToMiners, Utilities.MinerCache miner);
+        uint256 rewardsPayout, uint256 penaltyToMiners);
+    // ^-- TODO V2: implemented
 
     event ShutdownMiner(address indexed minerAddress, uint256 minerIndex,
         address indexed executorRewardAddress, uint256 executorReward,
