@@ -355,7 +355,7 @@ contract Miners is ReentrancyGuard {
         uint256 _promiseDays,
         bool _mintNft
     ) external nonReentrant {
-        _newGeniusMiner(_geniPrincipal, _miningPolicy, _promiseDays, false,
+        _newGeniusMiner(_geniPrincipal, _miningPolicy, _promiseDays,// false,
             _mintNft);
     }
 
@@ -382,7 +382,7 @@ contract Miners is ReentrancyGuard {
     ) external nonReentrant {
         geniContract.permit(msg.sender, address(this), _approvalAmount,
             deadline, v, r, s);
-        _newGeniusMiner(_geniPrincipal, _miningPolicy, _promiseDays, false,
+        _newGeniusMiner(_geniPrincipal, _miningPolicy, _promiseDays,// false,
             _mintNft);
     }
 
@@ -762,62 +762,68 @@ contract Miners is ReentrancyGuard {
     }
 // ^-- TODO V2: end code
 
-    /**
-     * @dev Initiates a new non-transferable Genius miner
-     * @param  _geniPrincipal  amount of GENI allocated to this miner
-     * @param  _miningPolicy   false = basic, true = advanced
-     * @param  _promiseDays    amount of time pledged to mine
-     * @param  _mintNft        spend extra gas to possibly mint an NFT.
-     */
-    function nonTransferableMiner(
-        uint256 _geniPrincipal,
-        bool _miningPolicy,
-        uint256 _promiseDays,
-        bool _mintNft
-    ) external nonReentrant {
-        _newGeniusMiner(_geniPrincipal, _miningPolicy, _promiseDays, true,
-            _mintNft);
-    }
+// TODO V2: Consider removing the code to make a nonTransferable miner.
+// -- WHY??? because it's making the Miners contract way too big...
 
-    /**
-     * @dev Permits token approval and initiates a new non-transferrable genius miner
-     * @param _geniPrincipal amount of GENI allocated to this miner
-     * @param _miningPolicy 0 = basic, 1 = advanced
-     * @param _promiseDays amount of time pledged to mine
-     * @param _mintNft          spend extra gas to possibly mint an NFT.
-     * @param _approvalAmount amount of GENI to approve
-     * @param v signature value
-     * @param r signature value
-     * @param s signature value
-     */
-    function nonTransferableMinerWithPermit(
-        uint256 _geniPrincipal,
-        bool _miningPolicy,
-        uint256 _promiseDays,
-        bool _mintNft,
-        uint256 _approvalAmount,
-        uint8 v,
-        bytes32 r,
-        bytes32 s
-    ) external nonReentrant {
-        geniContract.permit(msg.sender, address(this), _approvalAmount, deadline, v, r, s);
-        _newGeniusMiner(_geniPrincipal, _miningPolicy, _promiseDays, true,
-            _mintNft);
-    }
+//    /**
+//     * @dev Initiates a new non-transferable Genius miner
+//     * @param  _geniPrincipal  amount of GENI allocated to this miner
+//     * @param  _miningPolicy   false = basic, true = advanced
+//     * @param  _promiseDays    amount of time pledged to mine
+//     * @param  _mintNft        spend extra gas to possibly mint an NFT.
+//     */
+//    function nonTransferableMiner(
+//        uint256 _geniPrincipal,
+//        bool _miningPolicy,
+//        uint256 _promiseDays,
+//        bool _mintNft
+//    ) external nonReentrant {
+//        _newGeniusMiner(_geniPrincipal, _miningPolicy, _promiseDays, true,
+//            _mintNft);
+//    }
+//
+//    /**
+//     * @dev Permits token approval and initiates a new non-transferrable genius miner
+//     * @param _geniPrincipal amount of GENI allocated to this miner
+//     * @param _miningPolicy 0 = basic, 1 = advanced
+//     * @param _promiseDays amount of time pledged to mine
+//     * @param _mintNft          spend extra gas to possibly mint an NFT.
+//     * @param _approvalAmount amount of GENI to approve
+//     * @param v signature value
+//     * @param r signature value
+//     * @param s signature value
+//     */
+//    function nonTransferableMinerWithPermit(
+//        uint256 _geniPrincipal,
+//        bool _miningPolicy,
+//        uint256 _promiseDays,
+//        bool _mintNft,
+//        uint256 _approvalAmount,
+//        uint8 v,
+//        bytes32 r,
+//        bytes32 s
+//    ) external nonReentrant {
+//        geniContract.permit(msg.sender, address(this), _approvalAmount, deadline, v, r, s);
+//        _newGeniusMiner(_geniPrincipal, _miningPolicy, _promiseDays, true,
+//            _mintNft);
+//    }
 
+// TODO V2: removing the 'nonTransferable' functionality.  Why?  Because non-
+// transferable miners are bloating this contract and making it larger than
+// allowed by Solidity's limitations.
+//     * @param _nonTransferable  if it's transferable or not
     /**
      * @dev Initiates a new genius miner
      * @param _geniPrincipal    amount of GENI allocated to this miner
      * @param _miningPolicy     false = basic, true = advanced
      * @param _promiseDays      amount of time pledged to mine
-     * @param _nonTransferable  if it's transferable or not
      * @param _mintNft          spend extra gas to possibly mint an NFT.
      */
     function _newGeniusMiner(
         uint256 _geniPrincipal,
         bool _miningPolicy,
         uint256 _promiseDays,
-        bool _nonTransferable,
+//        bool _nonTransferable,
         bool _mintNft
     ) internal {
         if (_promiseDays > 4444 || _promiseDays == 0) {
@@ -874,7 +880,7 @@ contract Miners is ReentrancyGuard {
             auctioned: false,
             exodus: false,
             ended: 0,
-            nonTransferable: _nonTransferable
+            nonTransferable: false//_nonTransferable
         });
         _minerStore[msg.sender].push(miner);
 
@@ -978,6 +984,9 @@ contract Miners is ReentrancyGuard {
         uint256 promiseDays,
         uint256 issueRate,
         address collateralToken,
+// TODO V2: if we have 'nonTransferable', then we should consider: who will
+// benefit from the interest?  Should it be some pool that DAO Embassies receive
+// their share of GENI from?
         bool _nonTransferable,
         bool _mintNft
     ) external nonReentrant {
@@ -1199,20 +1208,20 @@ contract Miners is ReentrancyGuard {
 //    }
 // ^-- TODO V2: end code
 
-    /**
-     * @notice internal function that calculates the bonus multipler for the beginning period of genius
-     */
-    function _geniusBonusMultiplier(uint256 _currentDay)
-        internal
-        pure
-        returns (uint256 multiplier)
-    {
-        unchecked {
-        uint256 floor = _currentDay / 4;
-        multiplier = 10000 * (295 - _min(floor * 4 * 10, 290)) / 295;
-        } // end unchecked
-    }
-
+// TODO V2: not needed any more :)
+//    /**
+//     * @notice internal function that calculates the bonus multiplier for the beginning period of Genius
+//     */
+//    function _geniusBonusMultiplier(uint256 _currentDay)
+//        internal
+//        pure
+//        returns (uint256 multiplier)
+//    {
+//        unchecked {
+//        uint256 floor = _currentDay / 4;
+//        multiplier = 10000 * (295 - _min(floor * 4 * 10, 290)) / 295;
+//        } // end unchecked
+//    }
 
     /**
      *  @notice MIN(Genitos * φ^φ, Genitos * (Promise Days - 1) / 1456)
@@ -1248,6 +1257,13 @@ contract Miners is ReentrancyGuard {
         cappedSizeBonus = _genitoPrincipal * _min(_genitoPrincipal * PHI_PRECISION, PHI * 10**17) / 10**18 / PHI_PRECISION;
         } // end unchecked
     }
+
+
+// TODO V2: do the min/max functions HAVE to be inside the class?  Isn't it
+// better that these are part of an include file containing "helper" functions?
+//
+// Consider this for min, max, and ceiling functions throughout the entire
+// project space...
 
     /**
      * @dev compare two numbers and return smaller one.

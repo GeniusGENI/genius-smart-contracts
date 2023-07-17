@@ -398,6 +398,9 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
         ) {
             revert ErrorUnauthorized();
         }
+        // TODO V2: so eh, this "burn" will reduce the totalSupply(); make sure
+        // that the burnedSupply is increased for every function that calls the
+        // Genius#burn functionality :)
         _burn(owner, amount);
     }
 
