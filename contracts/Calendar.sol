@@ -1036,10 +1036,11 @@ contract Calendar is ReentrancyGuard {
     function moveBasicToAdvancedShares(uint256 _amount) external {
         if (msg.sender != minersAddress) revert ErrorUnauthorized();
         unchecked {
-            basicShares -= _amount;
-            advShares += _amount;
+            basicSharesNext -= _amount;
+            advSharesNext += _amount;
         }
     }
+// ^-- TODO V2: code end
 
     /**
      * @dev INTERNAL, does necessary for max share rate and sets the share rate

@@ -14,6 +14,10 @@ import "./Utilities.sol";
 
 contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
     // TODO V2
+    // Indicator that this is V2.  Returns 0 if this is version 1.
+    uint8 public constant VERSION = 2;
+
+    // TODO V2
     // Consider creating an Exodus Receiver contract.  This way, this contract
     // can receive an Exodus from future "accepted" contract.  The acceptable
     // receiver could be set by the Grantor at any time.  However, the Grantor
