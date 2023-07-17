@@ -76,6 +76,7 @@ contract Genft is IERC1155Receiver, ReentrancyGuard {
 //    ICalendar _calendarContract;
 
     Edition public currentEdition;
+    address public currentEditionAddress;
 
     EditionAbstract public currentEditionContract;
 
@@ -161,6 +162,7 @@ contract Genft is IERC1155Receiver, ReentrancyGuard {
 
         currentEdition = _newEdition;
         currentEditionContract = EditionAbstract(_newEditionAddress);
+        currentEditionAddress = _newEditionAddress;
         editionIds[_newEditionAddress] = _editionCounter;
         editionList[_editionCounter] = _newEdition;
 
