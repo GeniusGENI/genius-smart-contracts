@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: UNLICENSED
 // Genius is NOT LICENSED FOR COPYING.
-// Genius (C) 2022. All Rights Reserved.
+// Genius (C) 2022-2023. All Rights Reserved.
 pragma solidity 0.8.4;
 import "@openzeppelin/contracts/security/ReentrancyGuard.sol";
 import "@openzeppelin/contracts/token/ERC20/IERC20.sol";
@@ -165,12 +165,13 @@ interface IGenftAbstract {//IERC1155 {
 
 
 contract Miners is ReentrancyGuard {
-    event NewGeniusMiner(address owner, Miner miner);
-    event MintGeniusMiner(address owner, Miner miner);
+    // TODO V2: the events had the "miner" parameter stripped out.
+    event NewGeniusMiner(address owner);//, Miner miner);
+    event MintGeniusMiner(address owner);//, Miner miner);
     // TODO V2: removed
 //    event MintSummaryRecord(MintSummary mintSummary, uint256 bonusLostForever);
-    event MintDebtMiner(address owner, Miner miner);
-    event MintHexodusMiner(address owner, Miner miner);
+    event MintDebtMiner(address owner);//, Miner miner);
+    event MintHexodusMiner(address owner);//, Miner miner);
 // TODO V2: removed 'address settledCollateral' from 2nd parameter
     event ProofOfBenevolence(address owner, uint256 tokenAmount);
     event ProofOfExodus(address callbackContract,
@@ -893,7 +894,7 @@ contract Miners is ReentrancyGuard {
         }
         penaltyContract.incMinerPopulation(_geniPrincipal);
         geniContract.burn(msg.sender, _geniPrincipal);
-        emit NewGeniusMiner(msg.sender, miner);
+        emit NewGeniusMiner(msg.sender);//, miner);
         } // end unchecked
     }
 
@@ -967,7 +968,7 @@ contract Miners is ReentrancyGuard {
         penaltyContract.incMinerPopulation(geniusTotal);
 
         legacyGeni.transferFrom(msg.sender, address(0), _legacyGeni);
-        emit MintGeniusMiner(msg.sender, miner);
+        emit MintGeniusMiner(msg.sender);//, miner);
         } // end unchecked
     }
 
@@ -1046,7 +1047,7 @@ contract Miners is ReentrancyGuard {
         geniContract.incAdvLockedSupply(principal);
         penaltyContract.incMinerPopulation(principal);
 
-        emit MintDebtMiner(owner, miner);
+        emit MintDebtMiner(owner);//, miner);
         } // end unchecked
     }
 
@@ -1126,7 +1127,7 @@ contract Miners is ReentrancyGuard {
         penaltyContract.incMinerPopulation(_geniPrincipal);
 
         hexodusContract.setRequestMinted(msg.sender, requestIndex, _geniPrincipal);
-        emit MintHexodusMiner(msg.sender, miner);
+        emit MintHexodusMiner(msg.sender);//, miner);
         } // end unchecked
     }
 
@@ -1468,6 +1469,7 @@ contract Miners is ReentrancyGuard {
         if (!success) {
             revert ImproperExodusContract();
         }
+        // TODO V2: instead of using '.length', just create a counter?
         emit ProofOfExodus(callbackContract, msg.sender, balance, exodusMiners.length);
     }
 
