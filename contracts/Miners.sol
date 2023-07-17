@@ -29,6 +29,7 @@ error ImproperBenevolenceContract();
 error ErrorAuctionsNotAllowed();
 error ErrorMinerAlreadyStarted();
 error ExtendingBasicPolicyNotAllowed();
+error CannotCancelExodusNonTransferable();
 
 interface IPenalty {
     function incMinerPopulation(uint256 genitos) external;
@@ -426,6 +427,10 @@ contract Miners is ReentrancyGuard {
     //      * Extending must have a minimum number of days.  Maybe 90?  Or 30?
     //        Maybe any minimum is fine since this is ultimately good for every-
     //        one in the ecosystem and there are no negative consequences.
+    //
+    // Extra Gotcha:
+    //      * If someone wants to extend an EXODUSed miner's promise, then go
+    //        ahead!  Not much benefit in that, but ok...
 
     /**
      * @dev  increases the promise days of the Miner
@@ -446,6 +451,8 @@ contract Miners is ReentrancyGuard {
             // ^-- TODO V2: we won't need the || extraDays > 4444 if overflow
             // not possible.
             revert ErrorPromiseDays();
+            // TODO: instead of failing, how about just like, set the days to
+            // the minimum? (30)
         }
 
         // TODO: Is this the most gas efficient way?
@@ -478,6 +485,8 @@ contract Miners is ReentrancyGuard {
 
         // TODO !!!!
         // Checklist of things to be sure this remains compatible...
+//        //  -> Exodus
+//        //  -> Non Transferable
 //        //  -> Policy?
 //        //  -> Auctioned?
 //        //  -> startDay?
@@ -559,6 +568,8 @@ contract Miners is ReentrancyGuard {
 
         // TODO !!!!
         // Checklist of things to be sure this remains compatible...
+//        //  -> Exodus
+//        //  -> Non Transferable
 //        //  -> Policy?
 //        //  -> Auctioned?
 //        //  -> startDay?
@@ -572,6 +583,12 @@ contract Miners is ReentrancyGuard {
 
         // Miner cannot be in the auction pool!
         if (m.auctioned) revert ErrorAuctionsNotAllowed();
+
+        // Miner cannot be Non-Transferable and it also cannot have already been
+        // Exodused to another contract...
+        if (m.exodus || m.nonTransferable) {
+            revert CannotCancelExodusNonTransferable();
+        }
 
         // STEP 3: burn both GENFTs
         if (genftId1 == genftId2) {
@@ -591,7 +608,8 @@ contract Miners is ReentrancyGuard {
         // is that the '.length' will be too costly...
         uint256 numMiners = _minerStore[msg.sender].length;
         if (minerIndex < numMiners - 1) {
-            _minerStore[msg.sender][minerIndex] = _minerStore[msg.sender][numMiners - 1];
+            _minerStore[msg.sender][minerIndex] =
+                _minerStore[msg.sender][numMiners - 1];
         }
         // TODO: is this the proper way to delete the miner? :D
         _minerStore[msg.sender].pop();
@@ -637,6 +655,8 @@ contract Miners is ReentrancyGuard {
 
         // TODO !!!!
         // Checklist of things to be sure this remains compatible...
+//        //  -> Exodus
+//        //  -> Non Transferable
 //        //  -> Policy?
 //        //  -> Auctioned?
 //        //  -> startDay?
@@ -676,6 +696,9 @@ contract Miners is ReentrancyGuard {
     // the miner back to being transferable!  This is a 1-way function that is
     // used to make an "existing" miner nonTransferable for special future
     // purposes...such as Project Autonomous Nations (PAN).
+    //
+    // Non Transferable Miner?  Sure, you're wasting gas tho...
+    // Exodus?  Sure, you're wasting gas tho...
 
     /**
      * @dev  Sets the Miner nonTransferable attribute to True.
@@ -701,6 +724,8 @@ contract Miners is ReentrancyGuard {
 
         // TODO !!!!
         // Checklist of things to be sure this remains compatible...
+//        //  -> Exodus
+//        //  -> Non Transferable
 //        //  -> Policy?
 //        //  -> Auctioned?
 //        //  -> startDay?
