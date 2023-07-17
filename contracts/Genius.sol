@@ -1399,6 +1399,7 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
             advLockedSupply += _amount;
         }
     }
+// ^-- TODO V2: end code
 
     /**
      * @dev only called by the End Miner functionality; this redistributes

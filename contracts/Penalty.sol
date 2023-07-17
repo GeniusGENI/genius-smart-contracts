@@ -33,6 +33,11 @@ interface IGenius {
 
 contract PenaltyCounter is ReentrancyGuard {
 
+// TODO V2:
+// Consider calculating a "share weight" -- this will be significantly more
+// valuable for the DAO to calculate someone's weight based on "how long" they
+// have committed to be in the Genius ecosystem.
+
     // Errors
     error ErrorNullAddress();
     error ErrorUnauthorized();
@@ -158,6 +163,9 @@ contract PenaltyCounter is ReentrancyGuard {
      * @dev PUBLIC VIEW, see _getCounterDelta()
      */
     function getCounterDelta(uint256 _genitoPrincipal) external view returns(uint256) {
+        // TODO V2: the 'get counter delta' function has GOT to be cleaned up!
+        // it just simply calls other internal functions... does it need to call
+        // so many?  Something seems too redundant and also a waste of gas...
         return _getCounterDelta(_genitoPrincipal);
     }
 

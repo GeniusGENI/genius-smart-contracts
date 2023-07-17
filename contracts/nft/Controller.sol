@@ -76,6 +76,9 @@ contract Genft is IERC1155Receiver, ReentrancyGuard {
 //    ICalendar _calendarContract;
 
     Edition public currentEdition;
+    // TODO V2: these variables will only be available for V2.  This helps save
+    // a lot of gas :)
+    address public currentEditionAddress;
 
     EditionAbstract public currentEditionContract;
 
@@ -160,6 +163,9 @@ contract Genft is IERC1155Receiver, ReentrancyGuard {
         }
 
         currentEdition = _newEdition;
+        // TODO V2: save the current edition address for easier and tx cost-
+        // efficient access.
+        currentEditionAddress = _newEditionAddress;
         currentEditionContract = EditionAbstract(_newEditionAddress);
         editionIds[_newEditionAddress] = _editionCounter;
         editionList[_editionCounter] = _newEdition;
@@ -393,6 +399,16 @@ contract Genft is IERC1155Receiver, ReentrancyGuard {
         }
         return editionList[index];
     }
+
+// TODO V2: prune editions OUT OF THE CONTRACT.  This is important in case an
+// edition has been deployed and shown to be destructive to the ecosystem of
+// Genius or introduces any level of vulnerability to the Genius ecosystem.
+//
+// Rules:
+//      1. It *can* be the latest edition, but then the latest edition structure
+//          must be reverted to the prior edition.
+//      2. The edition cannot be older than 60 days. -- perhaps this variable
+//          can be changed in the future by the Grantor?
 
     /**
      * @dev getter to next edition index
