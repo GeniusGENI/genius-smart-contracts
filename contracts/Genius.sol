@@ -56,6 +56,17 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
         uint256 txPerformanceRewards;
     }
 
+    // TODO V2: have a "whitelist" so that people never have to permit or pay
+    // gas to do anything within the GENI ecosystem @.@  This would render all
+    // core contracts within this directory, as well as the nft/Controller.sol
+    // contract, to be white-listed.
+    //
+    // Requirements:
+    //      * The "set" functions must register the address to be white listed.
+    //      * The whitelist functionality must only allow certain contracts to
+    //        set white-listed addresses.
+    //      * Consider the extra cost for gas!
+
     constructor(
         address _oaGrantor,
         address _oaBeneficiary
@@ -65,6 +76,10 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
         }
         oaGrantor = _oaGrantor;
         oaBeneficiary = _oaBeneficiary;
+        // TODO V2: migration should grab this value from the official GENI
+        // contract's "GENI Balance" AFTER copying the mapping of all people
+        // who have claimed?  Then again, these people could try to game the
+        // system to receive double the coins... >[
         _mint(address(this), 240000000000000000000);
     }
 
@@ -74,6 +89,15 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
     function decimals() public pure override returns (uint8) {
         return GENIUS_DECIMALS;
     }
+
+    // TODO V2: Account Subscription Cost -- consider there to be an "account"
+    // cost for maintaining Genius.  This cost always ensures that at least
+    // 1 Genito remains in the account at all times.  This will increase the
+    // number of 'holders' on the blockchain, and the 'holders' will refer more
+    // to the value of the COMBINED holders throughout all of history :)
+    //
+    // To do this, the ERC20 needs to be overridden to always consider--only
+    // during transactional computation--the account to hold 1 Genito less.
 
     /**
      * @dev only callable by oaGrantor, set oaBeneficiary address

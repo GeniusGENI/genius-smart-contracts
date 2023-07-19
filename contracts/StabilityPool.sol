@@ -446,6 +446,17 @@ contract StabilityPool is ReentrancyGuard {
             return col.latestIssueBidRate;
         }
 
+        // TODO V2: consider implementing an "emergency explode" feature, which
+        // will multiply the result by 1000.  These would be the fundamental
+        // mechanics:
+        //
+        //      emergencyExplode value: only the Grantor/DAO may set this.
+        //      Contract views: apply emergency explode to return value of this
+        //          function.
+        //      Contract 'write' functions: applies the emergency explode value
+        //          to the return of this function and then sets the emergency
+        //          explode flag back to false.
+
         // TODO V2: if the max debt amount has been reached, DO NOT DECAY the
         // issue rate.  return the latestIssueBidRate.
 
