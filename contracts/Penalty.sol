@@ -3,6 +3,10 @@
 // Genius (C) 2022-2023. All Rights Reserved.
 pragma solidity 0.8.4;
 import "@openzeppelin/contracts/security/ReentrancyGuard.sol";
+// TODO: remove these -- no need for console output
+import "@openzeppelin/contracts/utils/Strings.sol";
+import "hardhat/console.sol";
+
 
 interface IMiner {
     struct MinerCache {
@@ -30,6 +34,7 @@ interface IGenius {
     function decBasicLockedSupply(uint256 _amount) external;
     function decAdvLockedSupply(uint256 _amount) external;
 }
+
 
 contract PenaltyCounter is ReentrancyGuard {
 
@@ -152,76 +157,54 @@ contract PenaltyCounter is ReentrancyGuard {
         }
     }
 
+// TODO V2: for the UI, consider renaming 'minerWeight' to just 'weight' and
+// 'minerPercentile' to just 'percentile'.
+//
+// Then we will use these function names for the Shares:
+//      - weightByShares
+//      - percentileByShares
+
     /**
-     * @dev EXTERNAL VIEW, see _getCounterDelta()
+     * @dev EXTERNAL VIEW, see _calcPenaltyCounter()
      */
-    function minerWeight(uint256 _principal) external view returns (uint256) {
-        return _getCounterDelta(_principal);
+// TODO: SET THIS BACK TO 'view' !!!
+    function minerWeight(uint256 _principal) external returns (uint256) {//view returns (uint256) {
+// TODO V2: replace _getCounterDelta with _calcPenaltyCounter
+// 1. _getCounterDelta is an ambiguous term and is misleading.
+// 2. _getCounterDelta simply calls _calcPenaltyCounter -- unnecessary gas!
+//        return _getCounterDelta(_principal);
+        return _calcPenaltyCounterByPrincipal(_principal);
     }
 
     /**
-     * @dev PUBLIC VIEW, see _getCounterDelta()
-     */
-    function getCounterDelta(uint256 _genitoPrincipal) external view returns(uint256) {
-        // TODO V2: the 'get counter delta' function has GOT to be cleaned up!
-        // it just simply calls other internal functions... does it need to call
-        // so many?  Something seems too redundant and also a waste of gas...
-        return _getCounterDelta(_genitoPrincipal);
-    }
-
-    /**
-     * @dev only callable by auction, see _increasePenaltyCounter()
-     */
-    function increasePenaltyCounter(uint256 _genitoPrincipal) external {
-        if (msg.sender != auctionAddress) revert ErrorUnauthorized();
-        _increasePenaltyCounter(_genitoPrincipal);
-    }
-
-    /**
-     * @dev INTERNAL, increase penalty counter store by value returned by _getCounterDelta()
-     */
-    function _increasePenaltyCounter(uint256 _genitoPrincipal) internal {
-        if (counter == MAX_PENALTY_COUNTER) {
-            return;
-        }
-        unchecked {
-            counter += _getCounterDelta(_genitoPrincipal);
-        }
-        if (counter > MAX_PENALTY_COUNTER) {
-            counter = MAX_PENALTY_COUNTER;
-        }
-        emit PenaltyCounterIncrease(counter);
-    }
-
-    /**
-     * @dev INTERNAL VIEW, see _calcPenaltyCounter()
-     */
-    function _getCounterDelta(uint256 _genitoPrincipal) internal view returns(uint256) {
-        return _calcPenaltyCounter(getPercentile(_genitoPrincipal));
-    }
-
-    /**
-     * @dev EXTERNAL VIEW, see getPercentile()
+     * @dev EXTERNAL VIEW, see minerPercentile()
      */
     function minerPercentile(uint256 _principal) external view returns (uint256) {
-        return getPercentile(_principal);
+        return _percentile(_principal);
     }
 
-    /**
-     * @dev PUBLIC VIEW, get the percentile of specified genito principal amount
-     */
-    function getPercentile(uint256 _genitoPrincipal)
-        public
-        view
-        returns (uint256)
-    {
+// TODO V2: UI will remove this call... just use "percentile".
+//    /**
+//     * @dev PUBLIC VIEW, get the percentile of specified genito principal amount
+//     */
+//    function getPercentile(uint256 _genitoPrincipal)
+//        public
+//        view
+//        returns (uint256)
+//    {
+//        return _percentile(_genitoPrincipal);
+//    }
+
+// TODO V2: implemented an internal way to get the percentile -- refactoring
+// code so that it is easier to read and understand.
+    function _percentile(uint256 _principal) internal view returns (uint256) {
         unchecked {
             uint256 maxOrder = getMaxOrder();
-            uint256 order = _getMinerOrder(_genitoPrincipal);
+            uint256 order = _getMinerOrder(_principal);
             uint256 minerOrder;
             uint256 minerOrder2;
             minerOrder = order > 0 ? order - 1 : 0;
-            if (10**order == _genitoPrincipal) {
+            if (10**order == _principal) {
                 minerOrder2 = minerOrder;
             } else {
                 minerOrder2 = minerOrder + 1;
@@ -239,30 +222,95 @@ contract PenaltyCounter is ReentrancyGuard {
             for (uint256 j = 0; j <= maxOrder; j++) {
                 totalOrders += minerPopulation[j];
             }
-
             if (totalOrders == 0) return 0;
 
-            uint256 x = _genitoPrincipal;
+            uint256 x = _principal;
             uint256 x1 = 10**minerOrder2;
             uint256 x2 = 10**(minerOrder2 + 1);
             uint256 y1 = totalOrders > 0 ? underOrders : 0;
             uint256 y2 = totalOrders > 0 ? underOrders2 : 0;
 
-            uint256 percentile = minerOrder < minerOrder2
+// TODO V2: no need to store this variable, just return it!
+//            uint256 percentile = minerOrder < minerOrder2
+            return minerOrder < minerOrder2
                 ? (MINER_PERCENTILE_PRECISION *
                     (y1 + ((x - x1) * (y2 - y1)) / (x2 - x1))) / totalOrders
                 : (MINER_PERCENTILE_PRECISION * y1) / totalOrders;
-
-            return percentile;
+//            return percentile;
         } // end unchecked
     }
-     
+
+// TODO V2: implement 'weightByShares' to calculate the counter weight by shares
+
+// TODO V2: implement 'percentileByShares' to calculate the percentile by shares
+
+// It will be useful for the Genius dev ecosystem to also be able to make
+// calculations by the number of Genius Shares.  This may be done for the Genius
+// v2 contracts themselves or for future GENFTs / DAOs.
+
+// TODO V2: all UI's need to stop using this view.
+//    /**
+//     * @dev PUBLIC VIEW, see _calcPenaltyCounter()
+//     */
+//    function getCounterDelta(uint256 _genitoPrincipal) external view returns(uint256) {
+//        // TODO V2: the 'get counter delta' function has GOT to be cleaned up!
+//        // it just simply calls other internal functions... does it need to call
+//        // so many?  Something seems too redundant and also a waste of gas...
+//        return _getCounterDelta(_genitoPrincipal);
+//    }
+
+    /**
+     * @dev only callable by auction, see _increasePenaltyCounter()
+     */
+    function increasePenaltyCounter(uint256 _genitoPrincipal) external {
+        if (msg.sender != auctionAddress) revert ErrorUnauthorized();
+        _increasePenaltyCounter(_genitoPrincipal);
+    }
+
+    /**
+     * @dev INTERNAL, increase penalty counter store by value returned by _calcPenaltyCounter()
+     */
+    function _increasePenaltyCounter(uint256 _genitoPrincipal) internal {
+        if (counter == MAX_PENALTY_COUNTER) {
+            return;
+        }
+        unchecked {
+            counter += _calcPenaltyCounter(_genitoPrincipal);
+        }
+        if (counter > MAX_PENALTY_COUNTER) {
+            counter = MAX_PENALTY_COUNTER;
+        }
+        emit PenaltyCounterIncrease(counter);
+    }
+
+// TODO V2: deprecate this internal call
+//    /**
+//     * @dev INTERNAL VIEW, see _calcPenaltyCounter()
+//     */
+//    function _getCounterDelta(uint256 _genitoPrincipal) internal view returns(uint256) {
+//        return _calcPenaltyCounter(getPercentile(_genitoPrincipal));
+//    }
+
+
+    /**
+     *
+     */
+    function _calcPenaltyCounterByPrincipal(
+        uint256 _principal
+    ) internal returns (uint256) {
+// TODO: return to pure
+//    ) internal pure returns (uint256) {
+        return _calcPenaltyCounter(_percentile(_principal));
+    }
+
     /**
      * @dev INTERNAL PURE, calculate penalty counter value based on percentage passed in
      * @param   per  percentile to calculate penalty counter for.
      * @return  PENALTY_COUNTER_PRECISION number
      */
-    function _calcPenaltyCounter(uint256 per) internal pure returns (uint256) {
+// TODO: SET THIS BACK TO 'pure' !!!
+    function _calcPenaltyCounter(uint256 per) internal returns (uint256) {//pure returns (uint256) {
+        console.log("inside _calcPenaltyCounter");
         unchecked {
             uint256 x1;
             uint256 x2;
@@ -363,17 +411,26 @@ contract PenaltyCounter is ReentrancyGuard {
                 x2 = 95;
                 y1 = 1995054753687;
                 y2 = 1997660979470;
-            } else if (95 <= per && per <= 100) {
+// TODO V2: that'll be weird if the percentage is unexpectedly greater than 100%
+// ...and if that is the case, just return the highest value!
+//            } else if (95 <= per && per <= 100) {
+            }
+            else {
                 x1 = 95;
                 x2 = 100;
                 y1 = 1997660979470;
                 y2 = 1998894442726;
             }
 
+            console.log("gunna return shiz -- don't make a variable!");
             // TODO V2:
             // We can just save gas and do return (calculation) ... right?
-            uint256 ret = y1 + (y2 - y1) * (per - x1) / (x2 - x1);
-            return ret;
+//            uint256 ret = y1 + (y2 - y1) * (per - x1) / (x2 - x1);
+//            return ret;
+
+            // TODO V2: bug fix :)
+            // Note: if x1 and x2 are the same, then there's no range.
+            return y1 + (y2 - y1) * (per - x1) / (x2 - x1);
         }
     }
 
