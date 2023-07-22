@@ -160,6 +160,8 @@ contract PenaltyCounter is ReentrancyGuard {
 // TODO V2: for the UI, consider renaming 'minerWeight' to just 'weight' and
 // 'minerPercentile' to just 'percentile'.
 //
+//  -> NOTE: this will be too much extra work for RRC >.<
+//
 // Then we will use these function names for the Shares:
 //      - weightByShares
 //      - percentileByShares
@@ -167,14 +169,13 @@ contract PenaltyCounter is ReentrancyGuard {
     /**
      * @dev EXTERNAL VIEW, see _calcPenaltyCounter()
      */
-// TODO: SET THIS BACK TO 'view' !!!
-    function minerWeight(uint256 _principal) external returns (uint256) {//view returns (uint256) {
-        console.log("inside MINER WEIGHT. Principal is:", Strings.toString(_principal / 10**9), "GENI");
+    function minerWeight(uint256 _principal) external view returns (uint256) {
+//        console.log("inside MINER WEIGHT. Principal is:", Strings.toString(_principal / 10**9), "GENI");
 // TODO V2: replace _getCounterDelta with _calcPenaltyCounter
 // 1. _getCounterDelta is an ambiguous term and is misleading.
 // 2. _getCounterDelta simply calls _calcPenaltyCounter -- unnecessary gas!
 //        return _getCounterDelta(_principal);
-        console.log("calling the _calc Penalty Counter By Principal function");
+//        console.log("calling the _calc Penalty Counter By Principal function");
         return _calcPenaltyCounterByPrincipal(_principal);
     }
 
@@ -298,16 +299,15 @@ contract PenaltyCounter is ReentrancyGuard {
 //        return _calcPenaltyCounter(getPercentile(_genitoPrincipal));
 //    }
 
-
     /**
-     *
+     * @dev  INTERNAL, calculates penalty counter based on Miner Principal.
+     * @param  _principal  the principal amount used to create the miner
+     * @return  PENALTY_COUNTER_PRECISION number
      */
     function _calcPenaltyCounterByPrincipal(
         uint256 _principal
-    ) internal returns (uint256) {
-// TODO: return to pure
-//    ) internal pure returns (uint256) {
-        console.log("inside the function, gunna call _calcPenaltyCounter");
+    ) internal view returns (uint256) {
+//        console.log("inside the function, gunna call _calcPenaltyCounter");
         return _calcPenaltyCounter(_percentile(_principal));
     }
 
@@ -316,15 +316,14 @@ contract PenaltyCounter is ReentrancyGuard {
      * @param   per  percentile to calculate penalty counter for.
      * @return  PENALTY_COUNTER_PRECISION number
      */
-// TODO: SET THIS BACK TO 'pure' !!!
-    function _calcPenaltyCounter(uint256 per) internal returns (uint256) {//pure returns (uint256) {
-        console.log("inside _calcPenaltyCounter");
+    function _calcPenaltyCounter(uint256 per) internal pure returns (uint256) {
+//        console.log("inside _calcPenaltyCounter");
         unchecked {
             uint256 x1;
             uint256 x2;
             uint256 y1;
             uint256 y2;
-            console.log("time to check the 'per':", Strings.toString(per));
+//            console.log("time to check the 'per':", Strings.toString(per));
             if (0 <= per && per < 5) {
                 x1 = 0;
                 x2 = 5;
@@ -431,7 +430,7 @@ contract PenaltyCounter is ReentrancyGuard {
                 y2 = 1998894442726;
             }
 
-            console.log("gunna return shiz -- don't make a variable!");
+//            console.log("gunna return shiz -- don't make a variable!");
             // TODO V2:
             // We can just save gas and do return (calculation) ... right?
 //            uint256 ret = y1 + (y2 - y1) * (per - x1) / (x2 - x1);
@@ -625,7 +624,7 @@ contract PenaltyCounter is ReentrancyGuard {
     function _lemDailyFee(
         IMiner.MinerCache memory miner,
         uint256 rewards
-    ) internal view returns(uint256 lemDailyFee) {
+    ) internal pure returns(uint256 lemDailyFee) {
         unchecked {
             return _min(
                 miner.principal + rewards,
@@ -638,15 +637,19 @@ contract PenaltyCounter is ReentrancyGuard {
     }
 
     /**
-     * @dev INTERNAL VIEW, helper function for endMinerPenalties()
+     * @dev INTERNAL PURE, helper function for endMinerPenalties()
      */
-    function calcLemClaimed(IMiner.MinerCache memory miner) external
-        view returns(uint256 lemClaimed) {
+    function calcLemClaimed(IMiner.MinerCache memory miner)
+// TODO V2: cleaned up declaration
+        external pure returns(uint256)
+    {
         return _lemClaimed(miner);
     }
 
-    function _lemClaimed(IMiner.MinerCache memory miner) internal
-        view returns(uint256 lemClaimed) {
+// TODO V2: changed to PURE
+    function _lemClaimed(IMiner.MinerCache memory miner)
+        internal pure returns(uint256 lemClaimed)
+    {
         unchecked {
             uint256 firstLateDay = miner.startDay + miner.promiseDays + 7;
             uint256 phiPolicy = miner.policy ? PHI_POW_2 : PHI;
@@ -665,15 +668,22 @@ contract PenaltyCounter is ReentrancyGuard {
             } else {
                 lemClaimed = 0;
             }
-            return lemClaimed;
+// TODO V2: is this even necessary?
+//            return lemClaimed;
         }
     }
 
     /**
-     * @dev INTERNAL VIEW, helper function for endMinerPenalties()
+     * @dev INTERNAL PURE, helper function for endMinerPenalties()
      */
-    function _lemPenalty(IMiner.MinerCache memory miner, uint256 rewards, uint256 lateDayCount,
-        uint256 lemDailyFee, uint256 lemClaimed ) internal view returns(uint256 lemPenalty) {
+    function _lemPenalty(
+        IMiner.MinerCache memory miner,
+        uint256 rewards,
+        uint256 lateDayCount,
+        uint256 lemDailyFee,
+        uint256 lemClaimed
+// TODO V2: cleaned up declaration
+    ) internal pure returns(uint256) {
         unchecked {
             return
                 _min(
@@ -687,15 +697,23 @@ contract PenaltyCounter is ReentrancyGuard {
     }
 
     /**
-     * @dev INTERNAL VIEW, helper function for endMinerPenalties()
+     * @dev INTERNAL PURE, helper function for endMinerPenalties()
      */
-    function _lemRewardFee(IMiner.MinerCache memory miner, uint256 rewards, uint256 lemPenalty,
-        uint256 lemClaimed) internal view returns(uint256 lemRewardFee) {
+// TODO V2: cleaned up the formatting :)
+    function _lemRewardFee(
+        IMiner.MinerCache memory miner,
+        uint256 rewards,
+        uint256 lemPenalty,
+        uint256 lemClaimed
+    ) internal pure returns(uint256 lemRewardFee) {
         unchecked {
-            return _min(
-                    rewards,
-                    lemClaimed + lemPenalty > miner.principal ? lemClaimed + lemPenalty - miner.principal : 0
-                );
-        }
+        return _min(
+            rewards,
+            lemClaimed + lemPenalty > miner.principal
+                ? lemClaimed + lemPenalty - miner.principal
+                : 0
+        );
+        } // end unchecked
     }
+
 }
