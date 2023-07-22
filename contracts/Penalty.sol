@@ -169,10 +169,12 @@ contract PenaltyCounter is ReentrancyGuard {
      */
 // TODO: SET THIS BACK TO 'view' !!!
     function minerWeight(uint256 _principal) external returns (uint256) {//view returns (uint256) {
+        console.log("inside MINER WEIGHT. Principal is:", Strings.toString(_principal / 10**9), "GENI");
 // TODO V2: replace _getCounterDelta with _calcPenaltyCounter
 // 1. _getCounterDelta is an ambiguous term and is misleading.
 // 2. _getCounterDelta simply calls _calcPenaltyCounter -- unnecessary gas!
 //        return _getCounterDelta(_principal);
+        console.log("calling the _calc Penalty Counter By Principal function");
         return _calcPenaltyCounterByPrincipal(_principal);
     }
 
@@ -198,6 +200,8 @@ contract PenaltyCounter is ReentrancyGuard {
 // TODO V2: implemented an internal way to get the percentile -- refactoring
 // code so that it is easier to read and understand.
     function _percentile(uint256 _principal) internal view returns (uint256) {
+        // TODO: should this be pure? maybe not...
+        console.log("inside percentile.");
         unchecked {
             uint256 maxOrder = getMaxOrder();
             uint256 order = _getMinerOrder(_principal);
@@ -213,6 +217,7 @@ contract PenaltyCounter is ReentrancyGuard {
             uint256 underOrders2;
             uint256 totalOrders;
 
+            console.log("calculating the total Orders. OOM.");
             for (uint256 i = 0; i <= minerOrder; i++) {
                 underOrders += minerPopulation[i];
             }
@@ -224,6 +229,7 @@ contract PenaltyCounter is ReentrancyGuard {
             }
             if (totalOrders == 0) return 0;
 
+            console.log("calculating the x/y coordinates of our line.");
             uint256 x = _principal;
             uint256 x1 = 10**minerOrder2;
             uint256 x2 = 10**(minerOrder2 + 1);
@@ -232,6 +238,7 @@ contract PenaltyCounter is ReentrancyGuard {
 
 // TODO V2: no need to store this variable, just return it!
 //            uint256 percentile = minerOrder < minerOrder2
+            console.log("going to return the percentile");
             return minerOrder < minerOrder2
                 ? (MINER_PERCENTILE_PRECISION *
                     (y1 + ((x - x1) * (y2 - y1)) / (x2 - x1))) / totalOrders
@@ -300,6 +307,7 @@ contract PenaltyCounter is ReentrancyGuard {
     ) internal returns (uint256) {
 // TODO: return to pure
 //    ) internal pure returns (uint256) {
+        console.log("inside the function, gunna call _calcPenaltyCounter");
         return _calcPenaltyCounter(_percentile(_principal));
     }
 
@@ -316,6 +324,7 @@ contract PenaltyCounter is ReentrancyGuard {
             uint256 x2;
             uint256 y1;
             uint256 y2;
+            console.log("time to check the 'per':", Strings.toString(per));
             if (0 <= per && per < 5) {
                 x1 = 0;
                 x2 = 5;

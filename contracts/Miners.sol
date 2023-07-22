@@ -5,6 +5,9 @@ pragma solidity 0.8.4;
 import "@openzeppelin/contracts/security/ReentrancyGuard.sol";
 import "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import "@openzeppelin/contracts/token/ERC20/extensions/draft-IERC20Permit.sol";
+// TODO: remove these -- no need for console output
+import "@openzeppelin/contracts/utils/Strings.sol";
+import "hardhat/console.sol";
 
 
 error ErrorNullAddress();
@@ -1494,14 +1497,20 @@ contract Miners is ReentrancyGuard {
 // TODO V2: removed
 //        address settleCollateral,
         address callbackContract,
+// TODO V2: added params
         uint256 params,
         bool mintNft
     ) external nonReentrant {
 // TODO V2: removed settleCollateral
+        console.log("inside miners#proofOfBenevolence");
+        console.log("gunna call internal proof of benev.");
         _proofOfBenevolence(tokenAmount, mintNft);//settleCollateral, mintNft);
+        console.log("oh shiz we done calling it already!");
         if (callbackContract == address(0)) {
+            console.log("things are good so we return.");
             return;
         }
+        console.log("looks like a callback was called so we gone do it...");
 
         // TODO V2:
         // the spaces need to be removed, because this "callback" contract is
