@@ -1619,6 +1619,9 @@ contract Miners is ReentrancyGuard {
         // OR: if the settle collateral is not a collateral in the stability
         // pool that can be settled, then also do not attempt to settle.
 // TODO V2: removed settleCollateral ability for now
+// TODO V2: SECOND THOUGHT: *absolutely* remove benevolent settling!  See the
+//          notes within the StabilityPool.sol document.
+//
 //        if (settleCollateral == geniAddress ||
 //            !stabilityPoolContract.existingCollaterals(settleCollateral))
 //        {

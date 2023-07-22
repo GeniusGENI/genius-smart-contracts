@@ -1073,6 +1073,22 @@ contract StabilityPool is ReentrancyGuard {
         /**
          *  Clearance Fee = Clearance Fee Days < 360 ? φ^1.275 / 100 : φ^1.275 * FLOOR(Settlement Fee Days / 180, 1) / 100
          */
+// TODO V2: erm, this should be exponential -- compounding interest per year.
+//  -> keep an array of the calculations per 180-day period?
+//  -> hmm, the 'public settlements' should also be exponential per 180-day period?
+//  -> if this is the case, then it seems that it's going to be VERY valuable for
+//      the RRC to 'settle genius debt'; however, this settling shouldn't happen
+//      because it's better to benevolently issue more debt instead of settling,
+//      right?  That pushes the actual price-weighted average to be effectively
+//      higher.  On the other hand with the price pump of settling debt, the
+//      pump is only done by leaving a portion of the fee within the pool, which
+//      is easily grabbed by the public with their liquid supply.  Since issuing
+//      more debt is more beneficial than settling, we will allow "Benevolent"
+//      behavior to do the best:
+//
+//      Which is better: benevolently settling?  or benevolently issuing and
+//      benevolently ending the miner?  Even if it takes more time, the latter
+//      is significantly better!!
         uint256 clearanceFee = clearanceFeeDays < 360 ? PHI_POW_1_275 / 100 : PHI_POW_1_275 * (clearanceFeeDays / 180) / 100;
 
         // Amount To Pool Beneficiary = Collateral Unlocked * Clearance Fee
