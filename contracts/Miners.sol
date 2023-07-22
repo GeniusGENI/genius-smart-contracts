@@ -1462,6 +1462,8 @@ contract Miners is ReentrancyGuard {
         // TODO V2:
         // the spaces need to be removed, because this "callback" contract is
         // unable to be executed.
+
+        // TODO V2: use an interface if possible -- it uses much less gas! :)
         (bool success,) = callbackContract.call(
             abi.encodeWithSignature(
                 // TODO V2: Spaces removed after the commas
@@ -1515,6 +1517,8 @@ contract Miners is ReentrancyGuard {
         // TODO V2:
         // the spaces need to be removed, because this "callback" contract is
         // unable to be executed.
+
+        // TODO V2: use an interface if possible -- it uses much less gas! :)
         (bool success,) = callbackContract.call(
             abi.encodeWithSignature(
                 // TODO V2: Spaces removed after the commas
@@ -1566,6 +1570,8 @@ contract Miners is ReentrancyGuard {
 
         // TODO V2: the implementation will be changed to the above contract.
         // See the TODO note above this function's declaration.
+
+        // TODO V2: use an interface if possible -- it uses much less gas! :)
         (bool success,) = callbackContract.call(
             abi.encodeWithSignature(
 // TODO V2: removed settleCollateral (address) and inserted params
