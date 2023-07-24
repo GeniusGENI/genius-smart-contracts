@@ -8,8 +8,8 @@ import "@openzeppelin/contracts/security/ReentrancyGuard.sol";
 import "@openzeppelin/contracts/utils/cryptography/MerkleProof.sol";
 import "./Utilities.sol";
 // TODO V2: remove irrelevant console comments
-//import "@openzeppelin/contracts/utils/Strings.sol";
-//import "hardhat/console.sol";
+import "@openzeppelin/contracts/utils/Strings.sol";
+import "hardhat/console.sol";
 
 
 contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
@@ -307,23 +307,17 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
 //        return totalSupply() - minersContract.balanceOf(address(this)) <
 //        return totalSupply() - basicLockedSupply - (advLockedSupply - unsettled debt)  <
 
-//        console.log("==========================================================");
-//        console.log("total supply:");
-//        console.log(Strings.toString(totalSupply()));
-//        console.log("burned supply:");
-//        console.log(Strings.toString(calendar.burnedSupply()));
-//        console.log("advLocked supply:");
-//        console.log(Strings.toString(advLockedSupply));
-//        console.log("basicLocked supply:");
-//        console.log(Strings.toString(basicLockedSupply));
-//        console.log("----------------------------------------------------------");
-//        console.log("CV - Total Issued:");
-//        console.log(Strings.toString(stabilityPoolContract.totalIssuedGenitos()));
-//        console.log("CV - Total Settled:");
-//        console.log(Strings.toString(stabilityPoolContract.totalSettledGenitos()));
-////        console.log("CV - Total Cleared:");
-////        console.log(Strings.toString(stabilityPoolContract.totalClearedGenitos()));
-//        console.log("==========================================================");
+        console.log("==========================================================");
+        console.log("total supply:", Strings.toString(totalSupply()));
+        console.log("CV - Total Issued:", Strings.toString(stabilityPoolContract.totalIssuedGenitos()));
+        console.log("CV - Total Settled:", Strings.toString(stabilityPoolContract.totalSettledGenitos()));
+        console.log("----------------------------------------------------------");
+        console.log("Phase 3 states total supply < issued - settled");
+        console.log("Total Supply < Issued - Settled?");
+//        console.log("test:", Strings.toString(totalSupply()), "<",
+//            Strings.toString(stabilityPoolContract.totalIssuedGenitos()), "-",
+//            Strings.toString(stabilityPoolContract.totalSettledGenitos()));
+        console.log("----------------------------------------------------------");
 
         // TODO V2: update the calculation based on V2 "Supply Accounting"
         return totalSupply() <
