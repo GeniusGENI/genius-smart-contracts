@@ -6,6 +6,9 @@ import "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
 import "@openzeppelin/contracts/security/ReentrancyGuard.sol";
 import "@openzeppelin/contracts/token/ERC20/extensions/draft-IERC20Permit.sol";
+// TODO: remove these -- no need for console output
+import "@openzeppelin/contracts/utils/Strings.sol";
+import "hardhat/console.sol";
 
 error ErrorNullAddress();
 error ErrorNativeTokenTransfer(address to, uint256 amount);
@@ -609,6 +612,7 @@ contract StabilityPool is ReentrancyGuard {
         bool _nonTransferable,
         bool mintNft
     ) internal {
+        console.log("Inside _issueGeniusDebt");
         uint256 rSupply = geniContract.reserveSupply();
         uint256 localMaxSystemDebt = _maxSystemDebt(rSupply);
 
@@ -621,11 +625,18 @@ contract StabilityPool is ReentrancyGuard {
         if (col.issuedGenitos >= MAX_ISSUED_GENITOS) revert ErrorMaxIssuedGenitos();
 
         // Step 1: calculate the Genitos to issue as new debt
+        console.log("getting the rate");
         uint256 rate = _issueRate(collateralToken);
+        console.log("DIR for", collateralToken, "is:", Strings.toString(rate));
 
+// TODO V2: very important to consider this!  Maybe the 'unchecked' amount needs
+// to go AFTER the Genius Debt Amount calculation, because... what if the Debt
+// amount overflows? =X  It would only overflow, tho, if the amount of the token
+// is 68 decimal places, including the precision decimal places!
         unchecked {
         // Step 2: calculate Genius Debt Amount
         uint256 geniusDebtAmount = collateralAmount * GENIUS_PRECISION / rate;
+        console.log("genius debt amount will be:", Strings.toString(geniusDebtAmount));
 
         // Step 3: adjust the Genius Deb Amount if .... localMaxTxDebt was removed due to stack too deep
         uint256 newIssuedGenitos = geniusDebtAmount > _maxTxDebt(rSupply) ? _maxTxDebt(rSupply) : geniusDebtAmount;
@@ -648,6 +659,7 @@ contract StabilityPool is ReentrancyGuard {
         if (newIssuedGenitos > MAX_GENITO_PRINCIPAL) {
             newIssuedGenitos -= MAX_GENITO_PRINCIPAL;
         }
+        console.log("new issued Genitos:", Strings.toString(newIssuedGenitos));
 // ^-- TODO V2: testing new code :)
 
         if (totalIssuedGenitos + newIssuedGenitos > MAX_ISSUED_GENITOS) {
@@ -677,6 +689,7 @@ contract StabilityPool is ReentrancyGuard {
         // Final Step: if the Genius Debt Amount changed, then we we need to
         // alter the Collateral Amount.
         if (newIssuedGenitos != geniusDebtAmount) {
+            console.log("new issued genitos <> original genius debt amount");
             collateralAmount = newIssuedGenitos * rate / GENIUS_PRECISION;
             if (collateralAmount == 0) revert ErrorCollateralAmountInvalid();
         }
@@ -729,15 +742,21 @@ contract StabilityPool is ReentrancyGuard {
         // Recommendation: find a way to describe the "special condition" that
         // allows the DAO / Grantor to access a function to "reset" the Native
         // Token's value.
+        console.log("calculating the (new) latest issue bid rate");
+// TODO V2: don't use 'getCounterDelta' -- it's too ambiguous.  Use something
+// else that's NOT DEPRECATED and is not verbally ambiguous :)
         col.latestIssueBidRate = lRate *
-            (PHI_NPOW_6 * penaltyContract.getCounterDelta(newIssuedGenitos) +
+            (PHI_NPOW_6 * penaltyContract.minerWeight(newIssuedGenitos) +
+//            (PHI_NPOW_6 * penaltyContract.getCounterDelta(newIssuedGenitos) +
                 (PENALTY_COUNTER_PRECISION * PHI_PRECISION)) /
             (PENALTY_COUNTER_PRECISION * PHI_PRECISION);
+        console.log("new rate:", Strings.toString(col.latestIssueBidRate));
 
         totalIssuedGenitos += newIssuedGenitos;
         col.issuedGenitos += newIssuedGenitos;
         col.lastIssuance = block.timestamp;
         _saveCollateral(collateral[lCollateralToken], col);
+        console.log("saved the collateral info");
 
         // TODO V2: save on gas by removing the stability pool function from the
         // mintDebtMiner call and simply setting the stability pool collateral
@@ -750,8 +769,11 @@ contract StabilityPool is ReentrancyGuard {
         // regulation function can handle issuance limitations, end user payment
         // transfers, and event emission.
 //        minerCollateralToken[owner][minerIndex] = token;
+        console.log("MINERS: mint debt miner");
+        console.log("miners contract addy:", address(minersContract));
         minersContract.mintDebtMiner(msg.sender, newIssuedGenitos, lPromiseDays,
             lRate, lCollateralToken, lNonTransferable, lMintNft);
+        console.log("done! :)");
 
         if (lCollateralToken == address(0)) {
             if (msg.value < lCollateralAmount) {
@@ -759,18 +781,22 @@ contract StabilityPool is ReentrancyGuard {
             }
 
             if (newIssuedGenitos != geniusDebtAmount) {
+                console.log("gunna create dat refund");
                 // Register a refund for the end user :)  Refunds can be
                 // claimed by using the claimRefund function.
                 nativeTokenRefund[msg.sender].amount += uint96(msg.value - lCollateralAmount);
                 nativeTokenRefund[msg.sender].expiration = uint40(block.timestamp + 30 days);
                 totalNativeTokenRefunds += (msg.value - lCollateralAmount);
+                console.log("created the native token refund");
             }
         }
         else {
+            console.log("time to do dat mawfawkin' safe transfer");
             IERC20(lCollateralToken).safeTransferFrom(msg.sender, address(this),
                 lCollateralAmount);
         }
 
+        console.log("heh");
         emit DebtIssued(lCollateralToken, lCollateralAmount,
             msg.sender, rate, col.latestIssueBidRate, _settlementRate(lCollateralToken));
         } // end unchecked

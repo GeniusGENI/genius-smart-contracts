@@ -169,13 +169,13 @@ contract PenaltyCounter is ReentrancyGuard {
     /**
      * @dev EXTERNAL VIEW, see _calcPenaltyCounter()
      */
-    function minerWeight(uint256 _principal) external view returns (uint256) {
-//        console.log("inside MINER WEIGHT. Principal is:", Strings.toString(_principal / 10**9), "GENI");
+    function minerWeight(uint256 _principal) external returns (uint256) { // TODO: view
+        console.log("inside MINER WEIGHT. Principal is:", Strings.toString(_principal / 10**9), "GENI");
 // TODO V2: replace _getCounterDelta with _calcPenaltyCounter
 // 1. _getCounterDelta is an ambiguous term and is misleading.
 // 2. _getCounterDelta simply calls _calcPenaltyCounter -- unnecessary gas!
 //        return _getCounterDelta(_principal);
-//        console.log("calling the _calc Penalty Counter By Principal function");
+        console.log("calling the _calc Penalty Counter By Principal function");
         return _calcPenaltyCounterByPrincipal(_principal);
     }
 
@@ -257,6 +257,7 @@ contract PenaltyCounter is ReentrancyGuard {
 // v2 contracts themselves or for future GENFTs / DAOs.
 
 // TODO V2: all UI's need to stop using this view.
+// Genius v1 uses this (The Stability Pool) -- but let's stop using this.
 //    /**
 //     * @dev PUBLIC VIEW, see _calcPenaltyCounter()
 //     */
@@ -292,6 +293,7 @@ contract PenaltyCounter is ReentrancyGuard {
     }
 
 // TODO V2: deprecate this internal call
+// Genius v1 uses this (Stability Pool)
 //    /**
 //     * @dev INTERNAL VIEW, see _calcPenaltyCounter()
 //     */
@@ -306,8 +308,8 @@ contract PenaltyCounter is ReentrancyGuard {
      */
     function _calcPenaltyCounterByPrincipal(
         uint256 _principal
-    ) internal view returns (uint256) {
-//        console.log("inside the function, gunna call _calcPenaltyCounter");
+    ) internal returns (uint256) { // TODO view
+        console.log("inside the _calcPenaltyCounterByPrincipal function, gunna call _calcPenaltyCounter");
         return _calcPenaltyCounter(_percentile(_principal));
     }
 
@@ -316,14 +318,14 @@ contract PenaltyCounter is ReentrancyGuard {
      * @param   per  percentile to calculate penalty counter for.
      * @return  PENALTY_COUNTER_PRECISION number
      */
-    function _calcPenaltyCounter(uint256 per) internal pure returns (uint256) {
-//        console.log("inside _calcPenaltyCounter");
+    function _calcPenaltyCounter(uint256 per) internal returns (uint256) { // TODO pure
+        console.log("inside _calcPenaltyCounter");
         unchecked {
             uint256 x1;
             uint256 x2;
             uint256 y1;
             uint256 y2;
-//            console.log("time to check the 'per':", Strings.toString(per));
+            console.log("time to check the 'per':", Strings.toString(per));
             if (0 <= per && per < 5) {
                 x1 = 0;
                 x2 = 5;
@@ -430,7 +432,7 @@ contract PenaltyCounter is ReentrancyGuard {
                 y2 = 1998894442726;
             }
 
-//            console.log("gunna return shiz -- don't make a variable!");
+            console.log("gunna return shiz -- don't make a variable!");
             // TODO V2:
             // We can just save gas and do return (calculation) ... right?
 //            uint256 ret = y1 + (y2 - y1) * (per - x1) / (x2 - x1);
