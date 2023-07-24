@@ -26,8 +26,12 @@ interface IMiner {
 }
 
 interface ICalendar {
-    function decreaseBurnedSupply(uint256 _amount) external;
-    function increaseBurnedSupply(uint256 _amount) external;
+// TODO V2: remove these because they're not used
+//    function decreaseBurnedSupply(uint256 _amount) external;
+//    function increaseBurnedSupply(uint256 _amount) external;
+// TODO V2: share stuff
+    function basicShares() external view returns (uint256);
+    function advShares() external view returns (uint256);
 }
 interface IGenius {
     function reserveSupply() external view returns (uint256);
@@ -68,6 +72,7 @@ contract PenaltyCounter is ReentrancyGuard {
     // the actual Penalty Counter itself!
     uint256 public counter;
     mapping(uint256 => uint256) public minerPopulation;
+    mapping(uint256 => uint256) public sharePopulation;
 
     address public geniusAddress;
     address public calendarAddress;
@@ -75,7 +80,9 @@ contract PenaltyCounter is ReentrancyGuard {
     address public minersAddress;
 
     // Percentile Precision: 10 ** 2
-    uint256 internal constant MINER_PERCENTILE_PRECISION = 100;
+// TODO V2: renamed for clarity -- this refers to BOTH the Miner Principal and
+// Share precision.
+    uint256 internal constant PERCENTILE_PRECISION = 100;
 
     // Penalty Counter Precision: 10 ** 12
     uint256 internal constant PENALTY_COUNTER_PRECISION = 1000000000000;
@@ -167,7 +174,7 @@ contract PenaltyCounter is ReentrancyGuard {
 //      - percentileByShares
 
     /**
-     * @dev EXTERNAL VIEW, see _calcPenaltyCounter()
+     * @dev EXTERNAL VIEW, see _calcPenaltyCounter() / ...byPrincipal()
      */
     function minerWeight(uint256 _principal) external returns (uint256) { // TODO: view
         console.log("inside MINER WEIGHT. Principal is:", Strings.toString(_principal / 10**9), "GENI");
@@ -180,10 +187,24 @@ contract PenaltyCounter is ReentrancyGuard {
     }
 
     /**
-     * @dev EXTERNAL VIEW, see minerPercentile()
+     * @dev EXTERNAL VIEW, see _calcWeightByShares()
+     */
+    function shareWeight(uint256 _shares) external returns (uint256) { // TODO: view
+        return _calcWeightByShares(_shares);
+    }
+
+    /**
+     * @dev EXTERNAL VIEW, see _percentile()
      */
     function minerPercentile(uint256 _principal) external view returns (uint256) {
         return _percentile(_principal);
+    }
+
+    /**
+     * @dev EXTERNAL VIEW, see _sharePercentile()
+     */
+    function sharePercentile(uint256 _shares) external view returns (uint256) {
+        return _sharePercentile(_shares);
     }
 
 // TODO V2: UI will remove this call... just use "percentile".
@@ -198,8 +219,93 @@ contract PenaltyCounter is ReentrancyGuard {
 //        return _percentile(_genitoPrincipal);
 //    }
 
+    /**
+     * @dev EXTERNAL VIEW, see _sharePercentile()
+     */
+    function _sharePercentile(uint256 _shares) internal view returns (uint256) {
+        console.log("inside (internal) SHARE PERCENTILE");
+        unchecked {
+            // STEP 1: get the max OOM (Order of Magnitude) of all of the Genius
+            // Shares in the contract.
+            uint256 _totalShares;
+            uint256 _maxOrder;// = getMaxOrder();
+            {
+                _totalShares = ICalendar(calendarAddress).basicShares() +
+                    ICalendar(calendarAddress).advShares();
+                for (uint256 i = 0; true; ) {
+                    if (_totalShares / (10**i) < 10) {
+                        _maxOrder = i;
+                        break;
+                    }
+                    i++;
+                }
+            }
+
+            // STEP 2: get the OOM of this amount of _shares
+            // TODO: implement like done below... in fact, just call the function?
+            uint256 _order;// = _getMinerOrder(_principal);
+            {
+
+                // STEP 1: get the maximum order -- "mo"
+                for (uint256 i = 0; i <= _maxOrder; ) {
+                    if (_shares / (10**i) < 10) {
+                        _order = i;
+                        break;
+                    }
+                    i++;
+                }
+            }
+
+            // STEP 3:
+            uint256 shareOrder;
+            uint256 shareOrder2;
+            shareOrder = _order > 0 ? _order - 1 : 0;
+            if (10**_order == _shares) {
+                shareOrder2 = shareOrder;
+            } else {
+                shareOrder2 = shareOrder + 1;
+            }
+
+            uint256 underOrders;
+            uint256 underOrders2;
+            uint256 totalOrders;
+            console.log("calculating the total Orders. OOM.");
+            for (uint256 i = 0; i <= shareOrder; i++) {
+                underOrders += sharePopulation[i];
+            }
+            underOrders2 = (shareOrder2 == shareOrder)
+                ? underOrders
+                : underOrders + sharePopulation[shareOrder2];
+            for (uint256 j = 0; j <= _maxOrder; j++) {
+                totalOrders += sharePopulation[j];
+            }
+            if (totalOrders == 0) return 0;
+
+            console.log("calculating the x/y coordinates of our line.");
+            uint256 x = _shares;
+            uint256 x1 = 10**shareOrder2;
+            uint256 x2 = 10**(shareOrder2 + 1);
+            uint256 y1 = totalOrders > 0 ? underOrders : 0;
+            uint256 y2 = totalOrders > 0 ? underOrders2 : 0;
+
+// TODO V2: no need to store this variable, just return it!
+            console.log("going to return the percentile");
+            return shareOrder < shareOrder2
+                ? (PERCENTILE_PRECISION *
+                    (y1 + ((x - x1) * (y2 - y1)) / (x2 - x1))) / totalOrders
+                : (PERCENTILE_PRECISION * y1) / totalOrders;
+//            return percentile;
+        } // end unchecked
+    }
+
+
 // TODO V2: implemented an internal way to get the percentile -- refactoring
 // code so that it is easier to read and understand.
+    /**
+     * @dev calculates Miner's percentile by comparing principal to other miners
+     * @param _principal the Miner's principal amount
+     * @return the percentile; a number from 0.00 to 100.00
+     */
     function _percentile(uint256 _principal) internal view returns (uint256) {
         // TODO: should this be pure? maybe not...
         console.log("inside percentile.");
@@ -241,9 +347,9 @@ contract PenaltyCounter is ReentrancyGuard {
 //            uint256 percentile = minerOrder < minerOrder2
             console.log("going to return the percentile");
             return minerOrder < minerOrder2
-                ? (MINER_PERCENTILE_PRECISION *
+                ? (PERCENTILE_PRECISION *
                     (y1 + ((x - x1) * (y2 - y1)) / (x2 - x1))) / totalOrders
-                : (MINER_PERCENTILE_PRECISION * y1) / totalOrders;
+                : (PERCENTILE_PRECISION * y1) / totalOrders;
 //            return percentile;
         } // end unchecked
     }
@@ -302,7 +408,7 @@ contract PenaltyCounter is ReentrancyGuard {
 //    }
 
     /**
-     * @dev  INTERNAL, calculates penalty counter based on Miner Principal.
+     * @dev  INTERNAL, calculates penalty counter (weight) based on Miner Principal.
      * @param  _principal  the principal amount used to create the miner
      * @return  PENALTY_COUNTER_PRECISION number
      */
@@ -311,6 +417,16 @@ contract PenaltyCounter is ReentrancyGuard {
     ) internal returns (uint256) { // TODO view
         console.log("inside the _calcPenaltyCounterByPrincipal function, gunna call _calcPenaltyCounter");
         return _calcPenaltyCounter(_percentile(_principal));
+    }
+
+    /**
+     * @dev  INTERNAL, calculates weight based on the Miner's Shares.
+     * @param  _shares  the amount of shares held by the Miner.
+     * @return  PENALTY_COUNTER_PRECISION number
+     */
+    function _calcWeightByShares(uint256 _shares) internal returns (uint256) {
+        console.log("inside _calcWeightByShares");
+        return _calcPenaltyCounter(_sharePercentile(_shares));
     }
 
     /**
@@ -465,6 +581,30 @@ contract PenaltyCounter is ReentrancyGuard {
         }
     }
 
+// TODO V2: implemented this for shares :)
+    /**
+     * @dev INTERNAL VIEW, get the order of magnitude for miner amount of shares
+     * @param _shares the shares to find the order of magnitude for
+     * @return the order of magnitude
+     */
+    function _getShareOrder(uint256 _shares)
+        private
+        view
+        returns (uint256)
+    {
+// TODO V2: consider implementing the _getMinerOrder this way, too :)
+        unchecked {
+            uint256 i;
+            while (true) {
+                if (_shares / (10**i) < 10) {
+                    // we found this amount of shares' OOM :)
+                    return i;
+                }
+                i++;
+            }
+        } // end unchecked
+    }
+
     /**
      * @dev PUBLIC VIEW, get the maximum possible order of magnitude based on reserved supply
      */
@@ -478,15 +618,31 @@ contract PenaltyCounter is ReentrancyGuard {
                 flag = true;
                 maxOrder = i;
             }
+// TODO V2: implement unchecked for the whole function, because even doing other
+// calculations will be beneficial for us to do them in the unchecked fashion :D
             unchecked { i++; }
         }
     }
+
+// TODO V2: getMaxOrder implementation for Shares
+// -- only implement this if we will actually use it.
+// -- Ask Johnathan: do we use getMaxOrder (above) in the UI?
+// -- Research Code: do we use getMaxOrder (above) outside of this contract?
+// If we do not use the above function, DO NOT implement it for Shares and
+// remove the function above.
 
     /**
      * @dev PUBLIC VIEW, return current population count for a order of magnitude
      */
     function getMinerPopulation(uint256 _order) external view returns (uint256) {
         return minerPopulation[_order];
+    }
+
+    /**
+     * @dev PUBLIC VIEW, returns current population for a Share OOM.
+     */
+    function getSharePopulation(uint256 _order) external view returns (uint256) {
+        return sharePopulation[_order];
     }
 
     /**
@@ -520,19 +676,31 @@ contract PenaltyCounter is ReentrancyGuard {
     /**
      * @dev only callable by miners, increase miner population store
      */
+// TODO V2: whenever the Miner Population is increased or decreased, we will now
+// accept both the amount of Genitos (principal) and Shares of the Miner.
     function incMinerPopulation(uint256 _genitos) external {
+// TODO V2: update interfaces for every contract that calls these functions.
+//    function incMinerPopulation(uint256 _genitos, _shares) external {
         if (msg.sender != minersAddress) revert ErrorUnauthorized();
         minerPopulation[_getMinerOrder(_genitos)]++;
+// TODO V2: add this
+//        sharePopulation[_getShareOrder(_shares)]++;
     }
 
     /**
      * @dev only callable by genius, decrease miner population store
      */
+// TODO V2: whenever the Miner Population is increased or decreased, we will now
+// accept both the amount of Genitos (principal) and Shares of the Miner.
     function decMinerPopulation(uint256 _genitos) external {
+// TODO V2: update interfaces for every contract that calls these functions.
+//    function decMinerPopulation(uint256 _genitos, _shares) external {
         if (msg.sender != geniusAddress && msg.sender != minersAddress) {
             revert ErrorUnauthorized();
         }
         minerPopulation[_getMinerOrder(_genitos)]--;
+// TODO V2: add this
+//        sharePopulation[_getShareOrder(_shares)]--;
     }
 
     /** Reducing the size of Genius contract */

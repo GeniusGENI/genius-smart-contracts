@@ -11,7 +11,8 @@ interface IPenalty {
         returns (uint256 oaReceivingAmount, uint256 redistributedPenalties);
     function decMinerPopulation(uint256 genitos) external;
     function incMinerPopulation(uint256 genitos) external;
-    function getMaxOrder() external view returns (uint256 maxOrder);
+// TODO V2: remove because ... I cannot see where this is actually called?
+//    function getMaxOrder() external view returns (uint256 maxOrder);
     function counter() external view returns (uint256);
     function calcLemClaimed(Utilities.MinerCache memory miner) external view returns(uint256);
     function endMinerPenalties(Utilities.MinerCache calldata miner, uint256 servedDays,
