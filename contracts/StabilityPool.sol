@@ -34,7 +34,8 @@ interface IGenius {
 
 interface IPenalty {
     function minerWeight(uint256 principal) external view returns (uint256);
-    function getCounterDelta(uint256 principal) external returns (uint256);
+// TODO V2: deprecated
+//    function getCounterDelta(uint256 principal) external returns (uint256);
 }
 
 interface IMiners {
@@ -646,7 +647,7 @@ contract StabilityPool is ReentrancyGuard {
 
 // TODO V2:
 // REMOVE THIS CODE...new code appears to work nice <3
-        // be sure the new issued is not greater than the max.
+        // be sure the new issued is not greater than the Miner max principal.
 //        if (totalIssuedGenitos + newIssuedGenitos > MAX_GENITO_PRINCIPAL) {
 //            newIssuedGenitos = MAX_GENITO_PRINCIPAL - totalIssuedGenitos;
 //        }
@@ -693,12 +694,16 @@ contract StabilityPool is ReentrancyGuard {
             collateralAmount = newIssuedGenitos * rate / GENIUS_PRECISION;
             if (collateralAmount == 0) revert ErrorCollateralAmountInvalid();
         }
-        uint256 lRate = rate;
-        address lCollateralToken = collateralToken;
-        bool lNonTransferable = _nonTransferable;
-        bool lMintNft = mintNft;
-        uint256 lPromiseDays = promiseDays;
-        uint256 lCollateralAmount = collateralAmount;
+// TODO V2: remove these extra variables to solve the Stack Too Deep without
+// using so much gas :)
+//        uint256 lRate = rate;
+//        address lCollateralToken = collateralToken;
+//        bool lNonTransferable = _nonTransferable;
+//        bool lMintNft = mintNft;
+//        uint256 lPromiseDays = promiseDays;
+//        uint256 lCollateralAmount = collateralAmount;
+// S: +6, 16
+// ^-- TODO V2: end code
 
         // NOTE: as mentioned in the "_issueRate" function in this contract,
         // if the issue bid rate is < 36 units, then the issue bid rate will
@@ -743,20 +748,36 @@ contract StabilityPool is ReentrancyGuard {
         // allows the DAO / Grantor to access a function to "reset" the Native
         // Token's value.
         console.log("calculating the (new) latest issue bid rate");
+
+        // Stack Management -- new scope
+        {
 // TODO V2: don't use 'getCounterDelta' -- it's too ambiguous.  Use something
 // else that's NOT DEPRECATED and is not verbally ambiguous :)
-        col.latestIssueBidRate = lRate *
-            (PHI_NPOW_6 * penaltyContract.minerWeight(newIssuedGenitos) +
-//            (PHI_NPOW_6 * penaltyContract.getCounterDelta(newIssuedGenitos) +
-                (PENALTY_COUNTER_PRECISION * PHI_PRECISION)) /
+            uint256 minerWeight = penaltyContract.minerWeight(newIssuedGenitos);
+            col.latestIssueBidRate = rate *
+                (PHI_NPOW_6 * minerWeight +
+// TODO V2: we do not need these extra parenthesis -.- ...right?
+// Remember the lesson, "if it is not broke, don't fix it" -- that might apply here :)
+                PENALTY_COUNTER_PRECISION * PHI_PRECISION) /
             (PENALTY_COUNTER_PRECISION * PHI_PRECISION);
-        console.log("new rate:", Strings.toString(col.latestIssueBidRate));
+// ^-- TODO V2: at what point does this overflow?  Fix it!
 
-        totalIssuedGenitos += newIssuedGenitos;
-        col.issuedGenitos += newIssuedGenitos;
-        col.lastIssuance = block.timestamp;
-        _saveCollateral(collateral[lCollateralToken], col);
-        console.log("saved the collateral info");
+            console.log("miner weight:", Strings.toString(minerWeight));
+// TODO V2: if a weight of 1.5 is not significant enough to change the latest
+// issue bid rate, then perform the "emergency pump".
+            // If Miner Weight > 1.5
+            if (minerWeight > 1500000000000 && col.latestIssueBidRate == rate) {
+                col.latestIssueBidRate *= 100;
+                console.log("rate wasn't changed so we gone PUMP!!!");
+            }
+            console.log("new rate:", Strings.toString(col.latestIssueBidRate));
+
+            totalIssuedGenitos += newIssuedGenitos;
+            col.issuedGenitos += newIssuedGenitos;
+            col.lastIssuance = block.timestamp;
+            _saveCollateral(collateral[collateralToken], col);
+            console.log("saved the collateral info");
+        } // scope
 
         // TODO V2: save on gas by removing the stability pool function from the
         // mintDebtMiner call and simply setting the stability pool collateral
@@ -771,12 +792,18 @@ contract StabilityPool is ReentrancyGuard {
 //        minerCollateralToken[owner][minerIndex] = token;
         console.log("MINERS: mint debt miner");
         console.log("miners contract addy:", address(minersContract));
-        minersContract.mintDebtMiner(msg.sender, newIssuedGenitos, lPromiseDays,
-            lRate, lCollateralToken, lNonTransferable, lMintNft);
+
+        // Stack Management: these variables exist to preventthe stack from
+        // getting too deep beyond the EVM's limitations.
+        address ct = collateralToken;
+        bool nt = _nonTransferable;
+        bool mnft = mintNft;
+        minersContract.mintDebtMiner(msg.sender, newIssuedGenitos, promiseDays,
+            rate, ct, nt, mnft);
         console.log("done! :)");
 
-        if (lCollateralToken == address(0)) {
-            if (msg.value < lCollateralAmount) {
+        if (collateralToken == address(0)) {
+            if (msg.value < collateralAmount) {
                 revert ErrorInsufficientDeposit();
             }
 
@@ -784,21 +811,20 @@ contract StabilityPool is ReentrancyGuard {
                 console.log("gunna create dat refund");
                 // Register a refund for the end user :)  Refunds can be
                 // claimed by using the claimRefund function.
-                nativeTokenRefund[msg.sender].amount += uint96(msg.value - lCollateralAmount);
+                nativeTokenRefund[msg.sender].amount += uint96(msg.value - collateralAmount);
                 nativeTokenRefund[msg.sender].expiration = uint40(block.timestamp + 30 days);
-                totalNativeTokenRefunds += (msg.value - lCollateralAmount);
+                totalNativeTokenRefunds += (msg.value - collateralAmount);
                 console.log("created the native token refund");
             }
         }
         else {
             console.log("time to do dat mawfawkin' safe transfer");
-            IERC20(lCollateralToken).safeTransferFrom(msg.sender, address(this),
-                lCollateralAmount);
+            IERC20(ct).safeTransferFrom(msg.sender, address(this),
+                collateralAmount);
         }
 
-        console.log("heh");
-        emit DebtIssued(lCollateralToken, lCollateralAmount,
-            msg.sender, rate, col.latestIssueBidRate, _settlementRate(lCollateralToken));
+        emit DebtIssued(collateralToken, collateralAmount,
+            msg.sender, rate, col.latestIssueBidRate, _settlementRate(ct));
         } // end unchecked
     }
 
