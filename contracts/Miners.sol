@@ -1429,6 +1429,8 @@ contract Miners is ReentrancyGuard {
                 // or something like that.  End users can game this system, so
                 // therefore, we should also discuss removing the GENFT ability.
                 //
+                // ANSWER: the miner principal is considered for the weight.
+                //
                 // Alternative idea: maybe give a special "exodus" token? xD
                 if (mintNft && _probability(msg.sender, PHI_PRECISION, PHI_PRECISION,
                     miner.principal, i))
@@ -1800,6 +1802,12 @@ contract Miners is ReentrancyGuard {
         unchecked {
         // STEP 1: increase the weight of the chances if necessary.
         if (weight > 0) {
+            // TODO V2: for documentation, be clear with all of the probability
+            // variables that "weight" is actually the PRINCIPAL amount of the
+            // GENI miner.  Then that principal is used here to calculate the
+            // weight.  These functions need to be ported to a separate include
+            // file so that the implementation is consistent.  How about we
+            // also have an include file for the min/max/ceil functions?
             chances = chances * penaltyContract.minerWeight(weight)
                 / PENALTY_COUNTER_PRECISION;
         }
