@@ -1416,6 +1416,16 @@ contract Miners is ReentrancyGuard {
                 continue;
             }
 
+            // TODO V2: why 100% chance for exodus tho?  If someone is doing an
+            // exodus, then the idea is that they're moving onto another eco-
+            // system.  It is likely that this ecosystem is a Genius upgrade,
+            // too.  So, shouldn't the incentive be carried out on the next
+            // contract?
+            //
+            // Idea: do not give a 100% chance of minting a GENFT.  Instead,
+            // remove this code entirely so that the gas fees are less.  There
+            // is a lot of room for gas optimization within Genius!
+
             // 100% chance of minting an NFT if miner is not late. This
             // 100% chance is modified by the weight.
             // NOTE: "<= ... + 7" is now "< ... + 8" for better gas cost.
