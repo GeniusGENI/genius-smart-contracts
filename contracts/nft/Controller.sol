@@ -29,6 +29,7 @@ interface IGenius {
 //
 //interface IStability {}
 
+// TODO V2: when _probability is removed, we do not need this any more.
 interface IPenalty {
     function minerWeight(uint256 weight) external view returns (uint256);
 }
@@ -47,18 +48,28 @@ contract Genft is IERC1155Receiver, ReentrancyGuard {
 //    uint256 public constant PHI_PRECISION = 10**27;
 // TODO V2: therefore, add PHI to signal "this is Genius"
     uint256 public constant PHI = 1618033988749894848204586834;
-    uint256 constant MAX_UINT =
-        0xffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff;
-    uint256 constant MAX_MINT_X = 10**9;
-    uint256 constant MAX_MINT_Y = 10**9;
+
+// TODO V2:
+// ...where are we using this...?
+//    uint256 constant MAX_UINT =
+//        0xffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff;
+
+// TODO V2: these aren't used...remove them
+//    uint256 constant MAX_MINT_X = 10**9;
+//    uint256 constant MAX_MINT_Y = 10**9;
+
     struct Edition {
         address editionAddress;
         uint56 id;
         uint40 startTime;
     }
 
+// TODO V2: set the initial values for editionList / editionIds based on the
+// sanitized data from the Genius v1 GENFT Controller contract.
     mapping(uint256 => Edition) public editionList;
+// TODO V2: do we really need this? refactor plz?
     mapping(address => uint256) public editionIds;
+// TODO V2: do we really need this? refactor plz?
     uint256 _editionCounter;
 
     address public geniAddress;
@@ -66,9 +77,11 @@ contract Genft is IERC1155Receiver, ReentrancyGuard {
     address public stabilityAddress;
     address public auctionAddress;
     address public calendarAddress;
+// TODO V2: when _probability is removed, we do not need this any more.
     address public penaltyAddress;
 
     IGenius _geniContract;
+// TODO V2: when _probability is removed, we do not need this any more.
     IPenalty _penaltyContract;
 
     // TODO V2: remove these? I don't get it... the contract items below are not
@@ -128,6 +141,7 @@ contract Genft is IERC1155Receiver, ReentrancyGuard {
     /**
      * @dev allows only Genius contracts
      */
+// TODO V2: this is only used once.  do we really need it?
     modifier onlyGenius() {
         if (
             msg.sender != auctionAddress &&
@@ -154,6 +168,9 @@ contract Genft is IERC1155Receiver, ReentrancyGuard {
             revert ErrorNotGrantor();
         }
 
+// TODO V2: this can be majorly refactored.  When adding a new edition,
+// All we need to do is 1) add it to the mapping, and 2) add it to a historical
+// and sequential record of all GENFT editions ever created.
         _editionCounter++;
         Edition memory _newEdition = Edition({
             editionAddress: _newEditionAddress,
@@ -251,6 +268,7 @@ contract Genft is IERC1155Receiver, ReentrancyGuard {
      *          time this function is invoked.
      * @return  Whether the probability test was succcessful :)
      */
+// TODO V2: this isn't used -.- remove it
     function _probability(address account, uint256 chances, uint256 totals, uint256 weight, uint256 nonce)
         internal view returns (bool)
     {
@@ -379,7 +397,7 @@ contract Genft is IERC1155Receiver, ReentrancyGuard {
 //    }
 
     /**
-     * @dev getter to eidtion by index given
+     * @dev getter to edition by index given
      * @param index must be > 0
      * @return Edition struct
      */

@@ -1425,10 +1425,26 @@ contract Miners is ReentrancyGuard {
             // Idea: do not give a 100% chance of minting a GENFT.  Instead,
             // remove this code entirely so that the gas fees are less.  There
             // is a lot of room for gas optimization within Genius!
+            //
+            // WHY NOT MINT A GENFT?  Because ANYONE can create an Exodus
+            // Receiver contract!  And then anyone can get GENFTs for free.
+            // BUT, at the same time... the GENFT is gone...
+            //
+            // How about mint an ERC-721 that "marks" the account as being
+            // Exodus'd?  What's interesting is that ERC-721s could be "fines"
+            // that the account can only remove by paying the contract that is
+            // able to burn the fine NFT...
+
+            // Another idea...
+            // CREATE AN EXODUS RECEIVER CONTRACT!!!  This can be a way to allow
+            // us to upgrade tokens and miners within the same contract, eh? :D
+            // no? :D  ok nevermind...
 
             // 100% chance of minting an NFT if miner is not late. This
             // 100% chance is modified by the weight.
             // NOTE: "<= ... + 7" is now "< ... + 8" for better gas cost.
+            // TODO V2: BTW!  if the miner isn't late, then the actual logic is
+            // day < miner.startDay + miner.promiseDays + 7
             if (day < miner.startDay + miner.promiseDays + 8) {
                 // TODO V2: WAIT, if there is a 100% chance, then why do we call
                 // the _probability function?  The only reason I can think of is
