@@ -32,7 +32,8 @@ const {
   hexodusPrivKeyMainnet,
   genftPrivKeyMainnet,
   edition001PrivKeyMainnet,
-  oaGrantorPrivKeyMainnet
+  oaGrantorPrivKeyMainnet,
+  privateKeyGoerli
 } = process.env;
 
 // You need to export an object to set up your config
@@ -79,14 +80,9 @@ module.exports = {
 //      gasPrice: 20000000000,
 //      gas: 6000000,
 //    },
-
-    tpls: {
-      url: tpls,
-      accounts: [geniusPrivKey, calendarPrivKey,
-        auctionPrivKey, stabilityPrivKey, minersPrivKey, penaltyPrivKey,
-        hexodusPrivKey, genftPrivKey],
-      gasPrice: 20000000000,
-      gas: 6000000,
+    goerli: {
+      url: goerli,
+      accounts: [privateKeyGoerli]
     },
 
 //    goerli: {
@@ -109,66 +105,66 @@ module.exports = {
 //        auctionPrivKey, stabilityPrivKey, minersPrivKey, penaltyPrivKey],
 //    },
     // MAINNET ///////////////////
-    eth: {
-      url: eth,
-      accounts: [
-        geniusPrivKeyMainnet,
-        calendarPrivKeyMainnet,
-        auctionPrivKeyMainnet,
-        stabilityPrivKeyMainnet,
-        minersPrivKeyMainnet,
-        penaltyPrivKeyMainnet,
-        hexodusPrivKeyMainnet,
-        genftPrivKeyMainnet,
-        edition001PrivKeyMainnet,
-        oaGrantorPrivKeyMainnet
-      ],
-    },
-    bsc: {
-      url: bsc,
-      accounts: [
-        geniusPrivKeyMainnet,
-        calendarPrivKeyMainnet,
-        auctionPrivKeyMainnet,
-        stabilityPrivKeyMainnet,
-        minersPrivKeyMainnet,
-        penaltyPrivKeyMainnet,
-        hexodusPrivKeyMainnet,
-        genftPrivKeyMainnet,
-        edition001PrivKeyMainnet,
-        oaGrantorPrivKeyMainnet
-      ],
-    },
-    polygon: {
-      url: polygon,
-      accounts: [
-        geniusPrivKeyMainnet,
-        calendarPrivKeyMainnet,
-        auctionPrivKeyMainnet,
-        stabilityPrivKeyMainnet,
-        minersPrivKeyMainnet,
-        penaltyPrivKeyMainnet,
-        hexodusPrivKeyMainnet,
-        genftPrivKeyMainnet,
-        edition001PrivKeyMainnet,
-        oaGrantorPrivKeyMainnet
-      ],
-    },
-    avax: {
-      url: avax,
-      accounts: [
-        geniusPrivKeyMainnet,
-        calendarPrivKeyMainnet,
-        auctionPrivKeyMainnet,
-        stabilityPrivKeyMainnet,
-        minersPrivKeyMainnet,
-        penaltyPrivKeyMainnet,
-        hexodusPrivKeyMainnet,
-        genftPrivKeyMainnet,
-        edition001PrivKeyMainnet,
-        oaGrantorPrivKeyMainnet
-      ],
-    }
+    // eth: {
+    //   url: eth,
+    //   accounts: [
+    //     geniusPrivKeyMainnet,
+    //     calendarPrivKeyMainnet,
+    //     auctionPrivKeyMainnet,
+    //     stabilityPrivKeyMainnet,
+    //     minersPrivKeyMainnet,
+    //     penaltyPrivKeyMainnet,
+    //     hexodusPrivKeyMainnet,
+    //     genftPrivKeyMainnet,
+    //     edition001PrivKeyMainnet,
+    //     oaGrantorPrivKeyMainnet
+    //   ],
+    // },
+    // bsc: {
+    //   url: bsc,
+    //   accounts: [
+    //     geniusPrivKeyMainnet,
+    //     calendarPrivKeyMainnet,
+    //     auctionPrivKeyMainnet,
+    //     stabilityPrivKeyMainnet,
+    //     minersPrivKeyMainnet,
+    //     penaltyPrivKeyMainnet,
+    //     hexodusPrivKeyMainnet,
+    //     genftPrivKeyMainnet,
+    //     edition001PrivKeyMainnet,
+    //     oaGrantorPrivKeyMainnet
+    //   ],
+    // },
+    // polygon: {
+    //   url: polygon,
+    //   accounts: [
+    //     geniusPrivKeyMainnet,
+    //     calendarPrivKeyMainnet,
+    //     auctionPrivKeyMainnet,
+    //     stabilityPrivKeyMainnet,
+    //     minersPrivKeyMainnet,
+    //     penaltyPrivKeyMainnet,
+    //     hexodusPrivKeyMainnet,
+    //     genftPrivKeyMainnet,
+    //     edition001PrivKeyMainnet,
+    //     oaGrantorPrivKeyMainnet
+    //   ],
+    // },
+    // avax: {
+    //   url: avax,
+    //   accounts: [
+    //     geniusPrivKeyMainnet,
+    //     calendarPrivKeyMainnet,
+    //     auctionPrivKeyMainnet,
+    //     stabilityPrivKeyMainnet,
+    //     minersPrivKeyMainnet,
+    //     penaltyPrivKeyMainnet,
+    //     hexodusPrivKeyMainnet,
+    //     genftPrivKeyMainnet,
+    //     edition001PrivKeyMainnet,
+    //     oaGrantorPrivKeyMainnet
+    //   ],
+    // }
   },
 
 };
