@@ -193,6 +193,15 @@ contract Genft is IERC1155Receiver, ReentrancyGuard {
         emit NewEdition(_newEditionAddress, _editionCounter, block.timestamp);
     }
 
+// TODO V2: we need a function that will "expel" an edition.  This will be
+// useful for editions that were launched and happen to have a SERIOUS issue
+// with the contract, or vulnerability.  Here's the process:
+//
+// Step 1A: is it the latest edition? then pop it off!
+// Step 1B: ...so that the latest edition is set to the prior edition.
+
+// TODO V2: let's have a function that handles "transfers" :)
+
     /**
      * @notice mint NFT with salt
      * @dev called by only owner

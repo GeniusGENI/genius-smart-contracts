@@ -179,6 +179,9 @@ contract Miners is ReentrancyGuard {
 
     /* ~ CONSTANTS ~ */
 
+// TODO V2: move these constants to a "numbers" file.  These take up a lot of
+// contract space!!
+
     // PHI = 1.618033988749894848205
     uint256 public constant PHI = 1618033988749894848204586834;
     // PHI^-1 = 0.61803398874989484820458683436563811772030917980576
@@ -207,6 +210,8 @@ contract Miners is ReentrancyGuard {
     uint256 internal constant PENALTY_COUNTER_PRECISION = 1000000000000;
     uint256 deadline = 0x7fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff;
 
+// TODO V2: shouldn't these all be inside of include files...?  Because that
+// would really save a lot of programming space... :)
     struct Miner {
         // slot 1: 256
         bool policy;
@@ -1224,6 +1229,10 @@ contract Miners is ReentrancyGuard {
 //        } // end unchecked
 //    }
 
+// TODO V2: shouldn't pure functions just be inside of an include?  Why not?
+// What would be wrong with doing that?  This could save significant contract
+// space :)
+
     /**
      *  @notice MIN(Genitos * φ^φ, Genitos * (Promise Days - 1) / 1456)
      */
@@ -1382,6 +1391,40 @@ contract Miners is ReentrancyGuard {
     function getMiners(address owner) external view returns(Miner[] memory miners) {
         return _minerStore[owner];
     }
+
+// TODO V2:
+// Allow miners to be transferred to contracts that are managed and approved by
+// the Grantor.  Is this a good idea...?  What are the security issues?
+//
+// RULE: people can transfer--at any time--Miners to the following...
+//      1. Any prior or current GENFT.
+//       a. If the GENFT contract has a "transfer tax", then that amount or
+//          percentage must be accounted for during the transfer.  The GENFT
+//          itself will hold the balance.  Who can grab that balance?  Is it
+//          simply burnt or POB'd?  At this point, should we allow the POB
+//          contract to accept giving the "extra revenue accounting" to these
+//          contracts?  Probably not, because then Genius's security WILL ALWAYS
+//          DEPEND on the security of new contracts... that's not a good idea...
+//       b. The GENFT contract pay specify a GENFT tax -- where the end user
+//          must provide X number of their own GENFTs to be burnt from the
+//          contract's own edition.
+//      2. The Beneficiary -- if the bene is a contract with a hook function,
+//          then call that function.
+//      3. The Grantor -- if the grantor is a contract with a hook function,
+//          then call that function.
+//
+// We are trusting that miners are going to be managed properly...
+//
+// IDEA: allow users to transfer their miners to be managed by GENFTS *IF*...
+//      1. They pay a "tax" of PHI/100 percent of the principal in GENI.
+//      2. They burn a GENFT.
+//      3. The "Bene" can pre-fund this contract (and withdraw at any time)
+//         to provide a service to allow people to withdraw funds early.
+//
+// IDEA: a contract can "send GENI" to allow miners to end early.  And in return
+// they get more GENI?  Eh, it may not be as great of an idea as just making a
+// miner, lawlz.
+
 
     /**
      * @dev    public facing, sets all miners owned by the sender as exodus
@@ -1767,6 +1810,10 @@ contract Miners is ReentrancyGuard {
         penaltyContract.decMinerPopulation(miner.principal);
         } // end unchecked
     }
+
+// TODO V2: can these functions go to an include file? =X  will that help reduce
+// contract size?  Maybe the blockchain variables can be passed as parameters so
+// that the function can become pure...
 
     /**
      * @dev    Calculates a secure-ish random 256-bit number.

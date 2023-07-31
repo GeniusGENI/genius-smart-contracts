@@ -833,6 +833,9 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
         bool benevolence,
         bool mintNft
     ) external nonReentrant {
+        // TODO V2: when *ANY* miner ends, make sure the Gross principal and
+        // gross rewards are used to figure out the new Share rate :)
+
         // TODO V2: unfortunately, it is possible for an end-user to receive
         // 0 ERC-20 tokens.  This is a problem on gas :(  and therefore, there
         // should be a logical check for moments where the 'already paid' debt
