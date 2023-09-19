@@ -4,9 +4,9 @@ const claimsJson = fs.readFileSync("./data/genius-account-claims.json", "utf-8")
 claimsJson.replace("0xb72070f64aa23bce06231a47973a24bfa96b39ec", "0xdf3e18d64bc6a983f673ab319ccae4f1a57c7097");
 claimsJson.replace("0xc6f6d39abba940bb1d86cb3d448aa470670c0975", "0xf39fd6e51aad88f6f4ce6ab8827279cfffb92266");
 fs.writeFileSync("./data/genius-account-claims.json", claimsJson);
-const utils = require("../utils/index");
-const claimList = require("../data/genius-account-claims.json");
-const {beginCollateral, parse} = require('../utils');
+const utils = require("../../utils");
+const claimList = require("../../data/genius-account-claims.json");
+const {beginCollateral, parse} = require('../../utils');
 const {ethers} = require('hardhat');
 const [root] = utils.genMTree(claimList);
 const configJSON = fs.readFileSync("./config.json", "utf-8");

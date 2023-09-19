@@ -7,9 +7,9 @@ claimsJson.replace("0xb72070f64aa23bce06231a47973a24bfa96b39ec", "0xdf3e18d64bc6
 claimsJson.replace("0xc6f6d39abba940bb1d86cb3d448aa470670c0975", "0xf39fd6e51aad88f6f4ce6ab8827279cfffb92266");
 fs.writeFileSync("./data/genius-account-claims.json",claimsJson);
 // generate new merkle root and write to contract and UI
-const utils = require("../utils/index");
-const claimList = require("../data/genius-account-claims.json");
-const {beginCollateral} = require('../utils');
+const utils = require("../../utils");
+const claimList = require("../../data/genius-account-claims.json");
+const {beginCollateral} = require('../../utils');
 const [root] = utils.genMTree(claimList);
 const configJSON = fs.readFileSync("./config.json", "utf-8");
 const config = JSON.parse(configJSON);

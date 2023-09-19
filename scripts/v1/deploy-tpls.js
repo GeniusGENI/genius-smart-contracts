@@ -113,7 +113,7 @@
 
 
 const hre = require("hardhat");
-const {getContract} = require('./helpers/contracts-helpers');
+const {getContract} = require('../helpers/contracts-helpers');
 
 async function main() {
   const [geniusPrivKey] = await hre.ethers.getSigners();

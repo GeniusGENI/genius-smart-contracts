@@ -1,5 +1,5 @@
 const hre = require("hardhat");
-const {getContract} = require('./helpers/contracts-helpers');
+const {getContract} = require('../helpers/contracts-helpers');
 
 async function main() {
   const {legacyContractEthMainnet, oaGrantorMainnet, oaBeneficiaryMainnet} = process.env;
