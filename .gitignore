@@ -16,4 +16,4 @@ package-lock.json
 
 *.swp
 *.swo
-scripts/future-dash.js
+scripts/v1/future-dash.js
