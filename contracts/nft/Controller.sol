@@ -447,4 +447,9 @@ contract Genft is IERC1155Receiver, ReentrancyGuard {
     function nextIndex() external view returns (uint256) {
         return _editionCounter + 1;
     }
+
+// TODO V2:
+// Need a function to determine if a contract address was a prior GENFT address.
+// This will allow GENFTs to have "long lasting" permissions, such as allowing a
+// Miner to be transferred within or without a GENFT.
 }

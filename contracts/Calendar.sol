@@ -37,7 +37,7 @@ contract Calendar is ReentrancyGuard {
     error ErrorNotLaunchedYet();
 
     // Variables
-
+// TODO V2: pack these!
     uint256 public geniusDay;
     uint256 public current10DayPeriod;
     uint256 public current100DayPeriod;
@@ -68,8 +68,11 @@ contract Calendar is ReentrancyGuard {
     uint256 internal constant GENIUS_RATIO =  115251152511525115251152;
     uint256 internal constant PHI_PRECISION = 1000000000000000000000000000;
     uint256 internal constant PHI_NPOW_3 = 236067977499789696409173668;
+// TODO V2:
+// In 1,000 years -- the minimum share rate will be < 2^64 ... consider changing!
     uint256 internal constant SHARE_RATE_INT_SIZE = 80;
     uint256 internal constant MAX_SHARE_RATE = 2 ** SHARE_RATE_INT_SIZE - 1;
+// TODO V2: WAIT...isn't this supposed to be like 2^72 ???
     uint256 internal constant MAX_DAILY_INFLATION = 2 ** 64 - 1;
 
     // Addresses
@@ -84,6 +87,8 @@ contract Calendar is ReentrancyGuard {
     IGnft _gnftContract;
     IPenalty penaltyContract;
 
+// TODO V2: is it more optimal to have this be uint24 => Struct?  Since the
+// maximum number of days Genius will run is capped at ~16.7 million...
     mapping(uint256 => GeniusDaySummaryStore) public geniusDaySummaryStore;
     mapping(uint256 => Genius10DaySummaryStore) public genius10DaySummaryStore;
     mapping(uint256 => Genius100DaySummaryStore)
@@ -97,12 +102,35 @@ contract Calendar is ReentrancyGuard {
         uint256 basicShares;
         uint256 advShares;
     }
+
+// TODO V2:
+// is there any way to get this to 1 slot of 256? :(
+// it is currently: 336 bits (80 bits over!)
+//
+// Since this is >256 bits, how about store a separate one for basic and advanced?
+// That way, it'll cost less to read based on policy <3
     struct GeniusDaySummaryStore {
-        uint64 newInflation;
-        uint80 redistribution;
+        uint64 newInflation;            // this is the absolute minimum number.
+        uint80 redistribution;          // it's hard to calculate this...
         uint96 basicShares;
         uint96 advShares;
     }
+
+// TODO V2: coding idea
+    struct GeniusSummaryBasic {
+        // 1-160 bits
+        uint72 newInflation;
+        uint88 basicShares;     // for the first 1000 days, this will be compressed (divided by 2)
+    }
+
+    struct GeniusSummaryAdvanced {
+        uint72 newInflation;
+        uint88 advShares;
+// Technically, the entire supply in 1000 years could be redistributed?  I doubt it :D
+        uint80 redistribution;
+    }
+
+// ^-- TODO V2: end coding ideas :)
 
     struct Genius10DaySummaryCache {
         uint256 newInflation;
@@ -111,6 +139,7 @@ contract Calendar is ReentrancyGuard {
         uint256 advPayoutPerShare;
     }
 
+// TODO V2: the total is 368.
     struct Genius10DaySummaryStore {
         uint72 newInflation;
         uint80 redistribution;
@@ -125,6 +154,7 @@ contract Calendar is ReentrancyGuard {
         uint256 advPayoutPerShare;
     }
 
+// TODO V2: the total is 368.
     struct Genius100DaySummaryStore {
         uint72 newInflation;
         uint88 redistribution;
@@ -137,6 +167,7 @@ contract Calendar is ReentrancyGuard {
         uint256 advPayoutPerShare;
     }
 
+// TODO V2: this may as well be 128 + 128
     struct Genius1000DaySummaryStore {
         uint104 basicPayoutPerShare;
         uint104 advPayoutPerShare;
@@ -256,7 +287,7 @@ contract Calendar is ReentrancyGuard {
      * @param summary "GeniusDaySummaryCache" object to be populated with storage data
      */
     function _loadDaySummary(
-        GeniusDaySummaryStore storage summaryStore, 
+        GeniusDaySummaryStore storage summaryStore,
         GeniusDaySummaryCache memory summary
     ) internal view {
         summary.newInflation = summaryStore.newInflation;
@@ -271,7 +302,7 @@ contract Calendar is ReentrancyGuard {
      * @param summary "GeniusDaySummaryCache" object with saved values
      */
     function _saveDaySummary(
-        GeniusDaySummaryStore storage summaryStore, 
+        GeniusDaySummaryStore storage summaryStore,
         GeniusDaySummaryCache memory summary
     ) internal {
         summaryStore.newInflation = uint64(summary.newInflation);
@@ -286,7 +317,7 @@ contract Calendar is ReentrancyGuard {
      * @param summary "Genius10DaySummaryCache" object to be populated with storage data
      */
     function _load10daySummary(
-        Genius10DaySummaryStore storage summaryStore, 
+        Genius10DaySummaryStore storage summaryStore,
         Genius10DaySummaryCache memory summary
     ) internal view {
         summary.newInflation = summaryStore.newInflation;
@@ -301,7 +332,7 @@ contract Calendar is ReentrancyGuard {
      * @param summary "Genius10DaySummaryCache" object with saved values
      */
     function _save10daySummary(
-        Genius10DaySummaryStore storage summaryStore, 
+        Genius10DaySummaryStore storage summaryStore,
         Genius10DaySummaryCache memory summary
     ) internal {
         summaryStore.newInflation = uint72(summary.newInflation);
@@ -316,7 +347,7 @@ contract Calendar is ReentrancyGuard {
      * @param summary "Genius100DaySummaryCache" object to be populated with storage data
      */
     function _load100daySummary(
-        Genius100DaySummaryStore storage summaryStore, 
+        Genius100DaySummaryStore storage summaryStore,
         Genius100DaySummaryCache memory summary
     ) internal view {
         summary.newInflation = summaryStore.newInflation;
@@ -331,7 +362,7 @@ contract Calendar is ReentrancyGuard {
      * @param summary "Genius100DaySummaryCache" object with saved values
      */
     function _save100daySummary(
-        Genius100DaySummaryStore storage summaryStore, 
+        Genius100DaySummaryStore storage summaryStore,
         Genius100DaySummaryCache memory summary
     ) internal {
         summaryStore.newInflation = uint72(summary.newInflation);
@@ -346,7 +377,7 @@ contract Calendar is ReentrancyGuard {
      * @param summary "Genius1000DaySummaryCache" object to be populated with storage data
      */
     function _load1000daySummary(
-        Genius1000DaySummaryStore storage summaryStore, 
+        Genius1000DaySummaryStore storage summaryStore,
         Genius1000DaySummaryCache memory summary
     ) internal view {
         summary.advPayoutPerShare = summaryStore.advPayoutPerShare;
@@ -359,7 +390,7 @@ contract Calendar is ReentrancyGuard {
      * @param summary "Genius1000DaySummaryCache" object with saved values
      */
     function _save1000daySummary(
-        Genius1000DaySummaryStore storage summaryStore, 
+        Genius1000DaySummaryStore storage summaryStore,
         Genius1000DaySummaryCache memory summary
     ) internal {
         summaryStore.advPayoutPerShare = uint104(summary.advPayoutPerShare);
@@ -492,6 +523,8 @@ contract Calendar is ReentrancyGuard {
      * @param periodsMax maximum number of 100 day periods to summarize
      * @param mintNft  if true, the end user has a chance of minting an NFT.
      */
+// TODO: require the public 100 day function to burn 1 GENFT.
+// ...and no chance to mint an NFT.
     function makeGenius100DaySummary(uint256 periodsMax, bool mintNft)
         external nonReentrant returns (uint256)
     {
@@ -507,6 +540,8 @@ contract Calendar is ReentrancyGuard {
      * @param periodsMax maximum number of 1000 day periods to summarize
      * @param mintNft  if true, the end user has a chance of minting an NFT.
      */
+// TODO: require the public 1,000 day function to burn... 10 GENFTs?
+// ...and no chance to mint an NFT.
     function makeGenius1000DaySummary(uint256 periodsMax, bool mintNft)
         external nonReentrant returns (uint256)
     {
@@ -974,7 +1009,10 @@ contract Calendar is ReentrancyGuard {
         ) {
             revert ErrorUnauthorized();
         }
-        if(_amount <= burnedSupply) {
+
+// TODO V2: wait, so this is technically "checking" if the burned supply would
+// go under 0?  This is already proven to never happen.  Consider removing this.
+        if (_amount <= burnedSupply) {
             unchecked { burnedSupply -= _amount; }
         } else {
             burnedSupply = 0;
@@ -1082,6 +1120,7 @@ contract Calendar is ReentrancyGuard {
         uint256 totalPps = 0;
         // calculate startOffset
         startOffset[0] = _startDay;
+
         unchecked {
         for(uint256 i = 0; i < 7; i++) {
             uint256 period = geniusPeriods[i];
@@ -1112,8 +1151,6 @@ contract Calendar is ReentrancyGuard {
                 }
             }
 
-            // NOTE: shouldn't this be +=
-            // if so, don't forget to initialize the value!  totalPps = 0;
             totalPps += _calcPps(period, startOffset[i]/period, numOfReads[i],  _minerPolicy);
         }
         }
@@ -1259,6 +1296,16 @@ contract Calendar is ReentrancyGuard {
         ) - startDay;
         uint256 lastServedDay = startDay + servedDays - 1;
 
+// TODO V2: this function could be called from the "end miner" contract to
+// simplify things greatly!
+//
+// Also, the gas savings can be done here... (for example, do not call function
+// if there are no served days to be summarized!)
+//
+// THIS FUNCTION DOES NOT SUMMARIZE THE SINGLE DAY PERIODS!
+//
+// This function intended to summarize the single day periods, and therefore,
+// this is considered a bug that needs to be fixed!
         _summarize10Days(lastServedDay / 10, beneficiary, mintNft);
         _summarize100Days(lastServedDay / 100, beneficiary, mintNft);
         _summarize1000Days(lastServedDay / 1000, beneficiary, mintNft);

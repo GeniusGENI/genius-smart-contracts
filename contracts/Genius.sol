@@ -15,6 +15,8 @@ import "./Utilities.sol";
 contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
     // TODO V2
     // Indicator that this is V2.  Returns 0 if this is version 1.
+    // If possible: set this to 1, instead.  This way, "0" is considered like
+    // the first public beta.
     uint8 public constant VERSION = 2;
 
     // TODO V2
@@ -103,6 +105,21 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
      * @dev only callable by oaGrantor, set oaBeneficiary address
      */
     function changeOaBeneficiary(address _oaBeneficiary) external {
+// TODO V2: perhaps all of the beneficiary and things should be part of a
+// "Dao Controller" contract? instead of nft/Controller.sol, it will be:
+//      an/VoteController.sol
+//
+// TODO V2: rename to Treasury?
+// DAO should have President / Vice President, Treasury, and Technologist
+//  -> technologist is expected to be the one to deploy contracts to extend
+//  -> the Genius DAO?  These contracts can be the things that people vote
+//  -> upon... cool :)
+
+// TODO V2: this should only be changed if the beneficiary account is able to
+// accept the change.  Therefore, this proves that the account is actually a
+// real account.  I think in order for this to happen, there has to be proof
+// that 1) it is an EOA, or 2) it is a contract with the proper functionality
+// to spend native tokens, ERC20s, and ERC-1155's (GENFTs).
         if (_oaBeneficiary == address(0)) revert ErrorNullAddress();
         if (msg.sender != oaGrantor) revert ErrorUnauthorized();
         oaBeneficiary = _oaBeneficiary;
@@ -255,6 +272,8 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
     /**
      * @dev PUBLIC FACING VIEW, view function that returns the total reserved supply accounting
      */
+// TODO V2: can this be renamed to the "entire supply"?  Many functions that
+// depend on this value will need to update to use the new function name.
     function reserveSupply() external view returns (uint256) {
 //        console.log("total supply:");
 //        console.log(Strings.toString(totalSupply()));
@@ -270,6 +289,7 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
             return totalSupply() + calendar.burnedSupply() + advLockedSupply + basicLockedSupply;
         }
     }
+// TODO V2: have a function to grab the Stability Pool's total issued - total settled.
 
 // TODO V2: a view that gives us the "raw supply".  The Raw Supply is the amount
 // of GENI accounted for in the entire system.
@@ -326,6 +346,11 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
 //        console.log("==========================================================");
 
         // TODO V2: update the calculation based on V2 "Supply Accounting"
+        // IMPORTANT: if this calculation does 2 contract calls (extra gas!) then simplify
+        // this function to simply call stabilityPool.phase3() and pass the total supply.
+// TODO V2: OR!!! you could also do this: have a view in the CV to return the total amount
+// of GENI that is "unsettled".  Then you can keep the phase3 function here... and it's much
+// better to keep that function here :)
         return totalSupply() <
             stabilityPoolContract.totalIssuedGenitos() -
             stabilityPoolContract.totalSettledGenitos();
@@ -362,7 +387,8 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
         {
             ERC20(address(this)).transfer(destination, amount);
 // TODO V2: this functionality is not necessary any more -- plus it's a "dud"
-// and never yields a GENFT.
+// and never yields a GENFT.  However, it would yield the GENFT if it passed
+// the value 1 as the salt.
 //            if (mintNft) {
 //                _gnftContract.mintNft(destination, 0);
 //            }
@@ -532,6 +558,10 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
             // if net rewards payout > 0:
             //      decrease burned supply ( net rewards payout )
             if (netRewardsPayout > 0) {
+                // TODO V2: move 'burned supply' decrease / increase
+                // to the contract that manages ending a miner?
+                // remember, we want that function to cost as little
+                // as possible..
                 calendar.decreaseBurnedSupply(netRewardsPayout);
             }
         }
@@ -551,6 +581,7 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
         bool benevolence
     ) internal returns (uint256 netPrincipalPayout, uint256 netRewardsPayout) {
         unchecked {
+            // TODO V2: we only need to check this information if the miner ended early or late...right?
             uint256 principalPenalties = _max(eemPrincipalFee, lemPrincipalFee + penaltyContract.calcLemClaimed(miner));
             uint256 rewardPenalties = _max(eemRewardFee, lemRewardFee);
             netPrincipalPayout = miner.principal > principalPenalties ? miner.principal - principalPenalties : 0;
@@ -641,6 +672,10 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
         returns (
             uint256 netPrincipalPayout, uint256 netRewardsPayout, uint256 penaltyToMiners
         ) {
+
+// TODO V2: hmmm, the miner was already loaded from storage previously.  We may not
+// need to load this again.  For example, would it cost less to pass the miner as a
+// callback or memory parameter?
         MinerCache memory miner = minersContract.minerStore(owner, minerIndex);
         unchecked {
             uint256 currentGeniusDay = _currentGeniusDay();
@@ -651,6 +686,7 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
                 ) - miner.startDay;
 
             // EM_03
+            // TODO V2: we only need to call this if servedDays != promiseDays, right?
             PenaltyData memory ptData = penaltyContract.endMinerPenalties(miner, servedDays, currentGeniusDay, rewards);
 
             // EM_04
@@ -835,6 +871,7 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
     ) external nonReentrant {
         // TODO V2: when *ANY* miner ends, make sure the Gross principal and
         // gross rewards are used to figure out the new Share rate :)
+        //      -> NOTE: I'm pretty sure this is already happening...
 
         // TODO V2: unfortunately, it is possible for an end-user to receive
         // 0 ERC-20 tokens.  This is a problem on gas :(  and therefore, there
@@ -874,6 +911,8 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
                 //calendar.localSummarizeGeniusDay(_currentGeniusDay() - lastServedDay, msg.sender);
                 //calendar.localSummarizeGeniusDay(_currentGeniusDay() - (miner.startDay + servedDays - 1), msg.sender);
 
+// TODO V2: we seriously need to calculate if this is even necessary... hopefully we can!
+// Idea: all of these "days" could be loaded from the contract once, then the logic done here =X
                 calendar.localSummarizeGeniusDay(0, msg.sender, mintNft);
                 calendar.local10daySummary(0, msg.sender, mintNft);
                 calendar.local100daySummary(0, msg.sender, mintNft);
@@ -896,12 +935,23 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
                 uint256 lastServedDay = miner.startDay + servedDays - 1;
                 if (lastServedDay > lastSummarizedDay) {
                     //calendar.localSummarizeGeniusDay(lastServedDay - lastSummarizedDay, msg.sender);
+// TODO V2: we can specify 0 as the first parameter to calculate this, right?
+// or will that cost more gas to re-do the calculations (and fetch the data) on the local summarize function?
                     calendar.localSummarizeGeniusDay(
                         lastServedDay - lastSummarizedDay,
                         msg.sender,
                         mintNft
                     );
                 }
+
+
+// TODO V2: conditionally call these summarizing functions if possible :(
+// For example, if we do the divide thing for the first parameter, doesn't this mean
+// (when the value is zero) that we do not need to do these calculations and we can
+// just ignore doing the function call to the calendar?
+//
+// Also, the above condition can be used here since the miner wasn't late or ending
+// early.
 
                 // 2) Summarize all full 10-day periods within the SERVED DAYS.
                 //    Therefore, if the miner served all days (including) 100-415
@@ -960,6 +1010,8 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
             // just not all necessary.  ALSO: there's a problem!  The miner.end
             // timestamp that gets emitted is 0 for basic miners :(  And it is
             // possibly always 0...
+            //
+            // Re-work the End Miner struct!
             emit EndMiner(msg.sender, minerIndex, benevolence,
                 netPrincipalPayout, rewards, netRewardsPayout, penaltyToMiners);
         }
@@ -1038,6 +1090,10 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
      * @param  minerId  the INDEX of the owner's miner
      * @param  mintNft  end user opt-in to spend gas and possibly get an NFT
      */
+// TODO V2: require user burns a GENFT to get the LEM Reward? =X
+// if no GENFT, how about just set the LEM Day so the principal is burned or
+// the collateral remains in the CV?  If this happens, there will be no chance
+// to mint a GENFT.
     function releaseShares(address owner, uint256 minerId, bool mintNft) external nonReentrant {
         /*
             Inspect the lucid chart spec carefully, and be sure to update the flow and implementation of the RED TEXT AREAS.
@@ -1177,6 +1233,7 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
      * @param owner owner of the miner
      * @param minerId ID(index) of the miner
      */
+// TODO V2: require that a GENFT is burned?  Will have to remove mintNft param.
     function shutdownMiner(address owner, uint256 minerId, bool mintNft)
         external nonReentrant
     {
@@ -1191,6 +1248,9 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
                 _currentGeniusDay() < forcedShutdownDay ||
                 miner.ended > 0 ||
                 miner.auctioned ||
+                // TODO V2: Remember, this is how we tell whether or not the miner existed
+                // But then again, so what if we allow them to shutdown a non-existent miner?
+                // They won't receive any principal or anything...
                 miner.promiseDays == 0
             ) {
                 revert CannotShutdown();
@@ -1233,6 +1293,10 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
         //
         // And then, finally, we must make sure that all 1,000-day periods
         // within the SERVED DAYS are summarized.
+
+// TODO V2: BUG FIX!!
+// This 'summarizeServedDays' function does not summarize the single days! :O
+
         calendar.summarizeServedDays(msg.sender, miner.startDay,
             miner.promiseDays, mintNft);
         unchecked {
@@ -1275,6 +1339,8 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
                 // TODO V2: inspect this.  Will any Genius Debt be cleared?  And
                 // if so, who receives that?  I see that it is done benevolently
                 // and keeps the collateral tokens within the contract...
+                //
+                // ah yes, benevolent=true
                 uint256 minerDebtCleared = stabilityPoolContract.clearGeniusDebt(
                     miner2, owner2, minerId2, address(0),
                     _currentGeniusDay(), true);

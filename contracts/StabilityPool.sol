@@ -68,6 +68,8 @@ interface IGnft {
 // TODO V2: since this contract is not payable, end users are unable to send
 // the native token to the stability pool.  And because of this, the PSR is
 // unable to be pumped by GENFTs or any other special-purpose items.
+//
+// MAKE THIS CONTRACT PAYABLE!!! :)
 contract StabilityPool is ReentrancyGuard {
     using SafeERC20 for IERC20;
 
@@ -106,6 +108,8 @@ contract StabilityPool is ReentrancyGuard {
     mapping(address => Collateral) public collateral;
     mapping(address => bool) public existingCollaterals;
     mapping(address => bool) public activeCollaterals;
+// TODO V2:
+// We will store a struct w/ (160) collateral and (96) credit issue rate
     mapping(address => mapping(uint256 => address)) public minerCollateralToken;
 
     // Refunds Tracker:
@@ -173,6 +177,12 @@ contract StabilityPool is ReentrancyGuard {
 
     /** Data Structure */
 
+// TODO V2: issuedGenitos should not be larger than 1000-year estimate for 1/phi
+// of the reserved supply.  Right?
+//
+// TODO V2: with v2, miner's can "clear" their credit any time, and therefore,
+// the 'cleared' and 'issued genitos' should be deducted, making the number
+// smaller.
     struct Collateral {
         uint40 lastIssuance;
         uint96 latestIssueBidRate;
@@ -464,6 +474,7 @@ contract StabilityPool is ReentrancyGuard {
         if (daysSinceLastIssue < 94) {
             uint256 phiDecayDay = PHI_DECAY_DAY[daysSinceLastIssue < 20 ? daysSinceLastIssue : 19]
                 / (daysSinceLastIssue < 20 ? 1 : 2 ** (daysSinceLastIssue - 19));
+            // TODO V2: also consider NOT decaying by a power of 2.
             uint256 latestIssueRate = col.latestIssueBidRate * phiDecayDay / PHI_PRECISION;
             return latestIssueRate == 0 ? 1 : latestIssueRate;
         } else {
@@ -486,6 +497,7 @@ contract StabilityPool is ReentrancyGuard {
      * @dev calculates and returns the number of collateral units the user will receive per genius settled
      * @param collateralToken the collateral token to calculate the rate for
      */
+// TODO V2: rename this to "redeem rate" so that it is less ambiguous.
     function _settlementRate(address collateralToken) internal view returns (uint256) {
         // if the collateral is GENI itself, return "1 GENI"
         if (collateralToken == geniusContractAddress) {
@@ -623,6 +635,7 @@ contract StabilityPool is ReentrancyGuard {
         // Step 1: calculate the Genitos to issue as new debt
         uint256 rate = _issueRate(collateralToken);
 
+// TODO V2: multiplication (which can overflow!) should absolutely NOT be unchecked!
         unchecked {
         // Step 2: calculate Genius Debt Amount
         uint256 geniusDebtAmount = collateralAmount * GENIUS_PRECISION / rate;
@@ -825,6 +838,10 @@ contract StabilityPool is ReentrancyGuard {
      * @param  s signature value
      * @return minerSettlementAmount the total amount settled
      */
+// TODO V2: do not allow GENI to be the collateral token to settle.  Why?
+// Because it makes no sense!  Also, someone could settle with GENI to cause a
+// crazy overflow :(  This overflow would be created when we stop accounting for
+// the Genius Collateral used to issue/settle/clear Genius Credit.
     function settleGeniusDebtWithPermit(
         address beneficiary,
         address colToken,
@@ -867,6 +884,8 @@ contract StabilityPool is ReentrancyGuard {
      * @param  settleAmount the amount of genius debt to settle
      * @return minerSettlementAmount the total amount settled
      */
+// TODO: consider removing this, OR consider only allowing this to run if Genius
+// is in Phase 3.  POB Settlement is less efficient when not in Phase 3.
     function pobSettleGeniusDebt(
         address colToken,
         uint256 settleAmount
@@ -1047,6 +1066,8 @@ contract StabilityPool is ReentrancyGuard {
         address minerOwner,
         uint256 minerIndex,
         address beneficiary,
+// TODO V2: if we have a beneficiary for the miner ending, should there also be
+// a beneficiary for the interest?
         uint256 currentGeniusDay,
         bool benevolent
     ) external nonReentrant returns (uint256 minerSettlementAmount) {
@@ -1073,6 +1094,8 @@ contract StabilityPool is ReentrancyGuard {
         /**
          *  Clearance Fee = Clearance Fee Days < 360 ? φ^1.275 / 100 : φ^1.275 * FLOOR(Settlement Fee Days / 180, 1) / 100
          */
+
+        // wow, max clearance fee is 0.456 (0983504) ~45.6%
         uint256 clearanceFee = clearanceFeeDays < 360 ? PHI_POW_1_275 / 100 : PHI_POW_1_275 * (clearanceFeeDays / 180) / 100;
 
         // Amount To Pool Beneficiary = Collateral Unlocked * Clearance Fee
@@ -1101,6 +1124,15 @@ contract StabilityPool is ReentrancyGuard {
             if (colToken == address(0)) {
                 // TODO V2:
                 // Only pay if the colTransferAmount is greater than 0 :)
+                //
+                //
+                // BUG FIX!!!
+                //
+                // If the beneficiary is the null address, then do not transfer.
+                // This will keep the collateral in the vault, thus pumping the
+                // redeem rate :)
+                //
+                // Actually wait...for that to happen, the "benevolent" flag was set :)
                 (bool success, ) = payable(beneficiary).call{value: colTransferAmount}("");
                 if (!success) {
                     revert ErrorNativeTokenTransfer({to: beneficiary, amount: colTransferAmount});
@@ -1108,9 +1140,15 @@ contract StabilityPool is ReentrancyGuard {
             } else {
                 // TODO V2:
                 // Only pay if the colTransferAmount is greater than 0 :)
+                //
+                // BUG FIX!!!
+                //
+                // If beneficiary is the null address, do not transfer.
                 IERC20(colToken).safeTransfer(beneficiary, colTransferAmount);
             }
             address beneficiary2 = beneficiary;
+// TODO V2: if we are shutting down the miner, then beneficiary will be address(0).
+// Then, technically, isn't this "benevolent"?
             emit DebtCleared(colToken2, colTransferAmount, remainsInPool / GENIUS_PRECISION,
                 beneficiary2, settleRate, minerSettlementAmount2, minerPrincipal,
                 _settlementRate(colToken2));

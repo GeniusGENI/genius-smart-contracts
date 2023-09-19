@@ -60,7 +60,7 @@ interface IGnft {
     function mintNft(address recipient, uint256 nextSalt) external;
 }
 
-contract GeniusAuctionHouse is ReentrancyGuard{
+contract GeniusAuctionHouse is ReentrancyGuard {
 
     using Counters for Counters.Counter;
 
@@ -125,14 +125,34 @@ contract GeniusAuctionHouse is ReentrancyGuard{
     Counters.Counter private _auctionPoolSize;
 
     struct AuctionStore {
+        // Slot 1: 256 bits
+// TODO V2: remember, Genius's supply can get super high.  Therefore, uint72 firstBid.
+// And also, realistically, how many total bids can there be within a 24-hour period?
+//  -> if we say a max of 2^16, then that's 1.31 bids per second in 1 day.  Therefore,
+//     24 bits is more than enough :)
         uint32 totalBids;
         uint64 firstBid;
         address highestBidder;
+
+        // Slot 2: 256 bits
+// TODO V2:
+// minerIndex was changed to uint24 (right? verify!), and therefore, it must be larger.
+// We can take 8 of those bits from the highestBid, because realistically, if the largest
+// size of a miner is 2^64 and the most inflation PER YEAR (in the future) is 2^72, then
+// it's safe to say that a miner's bid will not surpass uint72 :)
         uint16 minerIndex;
         uint80 highestBid;
         address owner;
+
+        // Slot 3: 48 bits.  (208 remaining)
+// TODO V2: we can tell if this auction is in the pool simply by checking the value of
+// "owner" -- if it's null, then this auction isn't active.  Also, hmmm, can we put this
+// "end" variable somewhere else so there aren't 3 slots? :(
         bool active;
         uint40 end;
+// TODO V2: will need to fit in here...
+//      address collateral -- +160 bits (48 remaining)
+// TODO V2: to support Collateral Auctions, a new contract may be created.
     }
 
     struct AuctionCache {
@@ -248,9 +268,19 @@ contract GeniusAuctionHouse is ReentrancyGuard{
     }
 
     /**
-        @dev initializes an auction
-        @param minerIndex user's miner to be put up for auction
+     *  @dev initializes an auction
+     *  @param minerIndex user's miner to be put up for auction
      */
+// TODO V2:
+// Allow COLLATERAL AUCTIONS TO START!!!!!
+//      -> These auctions require multiple GENFTs (2?  3?  4?  5?)
+//      -> Of the entire collateral amount, 14.6% (phi^-4) will be...
+//          -> If Phase 3 and Collateral still acceptable: Transferred to the CV
+//          -> Else: left within the Auction contract, and 14.6% of the Miner's
+//              GENI amount will be accounted as "GENI Credit" in the Auction
+//              Pool.  People can POB their GENI to receive the collateral at
+//              the Collateral/Credit value, and the Collateral Vault's default
+//              fee remains in there...only to be grabbed by the last person.
     function startGeniusAuction(uint256 minerIndex) external nonReentrant {
         // load miner info from genius
         IMiner.MinerCache memory miner = _minersContract.minerStore(
@@ -342,6 +372,8 @@ contract GeniusAuctionHouse is ReentrancyGuard{
      * @param auctionIndex index of the auction
      * @param bid bid amount
      */
+// TODO V2:
+// Bidding needs to be upgraded to support Collateral bids.
     function _auctionBid(
         uint256 auctionIndex,
         uint256 bid
@@ -401,6 +433,9 @@ contract GeniusAuctionHouse is ReentrancyGuard{
      * @param auctionIndex index of the auction
      * @param mintNft If true, the end user has a chance of minting an NFT.
      */
+// TODO V2:
+// Maybe someone gets a free GENFT if they are not the owner or prior owner of
+// the Miner?
     function claimAuction(uint256 auctionIndex, bool mintNft)
         external nonReentrant
     {
@@ -465,6 +500,8 @@ contract GeniusAuctionHouse is ReentrancyGuard{
         view
         returns (AuctionCache memory)
     {
+// TODO V2: do we even need this function?  What is the difference if the
+// auction array is public?  (Does it cost a lot of gas?)
         AuctionCache memory auction;
         _loadAuction(_auctionPool[auctionIndex + 1], auction);
         return auction;
@@ -628,6 +665,8 @@ contract GeniusAuctionHouse is ReentrancyGuard{
         // For the New Owner: auctioned and transferred are both FALSE
         IMiner.MinerCache memory miner = _minersContract.minerStore(prevOwner, minerIndex);
         miner.auctioned = false;
+// TODO V2: everything that is "nonTransferable" will need to be updated to the
+// new miner struct.
         miner.nonTransferable = false;
         _minersContract.addMiner(newOwner, miner);
 
@@ -650,6 +689,9 @@ contract GeniusAuctionHouse is ReentrancyGuard{
             }
 
             if (toAdvancedMiners > 0) {
+                // TODO V2: would be nice to rename this to something less ambiguous,
+                // like Increase Extra Revenue :(  (these "penalties" are extra revenue
+                // for the Advanced Miners).
                 _calendarContract.incDailyPenalties(toAdvancedMiners);
             }
 
@@ -657,6 +699,8 @@ contract GeniusAuctionHouse is ReentrancyGuard{
         }
     }
 
+// TODO V2: have all of the random and probability functions be declared
+// outside of the contract.  That'll save on deploy size...?  Maybe?  Maybe not?
     /**
      * @dev    Calculates a secure-ish random 256-bit number.
      * @param account address used to generate a random number
@@ -669,6 +713,9 @@ contract GeniusAuctionHouse is ReentrancyGuard{
         unchecked {
             return uint256(
                 keccak256(
+                // TODO V2: the _random function (where ever it ends up being located) should
+                // only pass a uint256 value to keccak256.  Strings become INSANELY EXPENSIVE
+                // on gas!
                     abi.encodePacked(
                         salt + block.timestamp,
                         blockhash(block.number),

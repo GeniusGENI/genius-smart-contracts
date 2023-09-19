@@ -180,7 +180,8 @@ contract Miners is ReentrancyGuard {
     /* ~ CONSTANTS ~ */
 
 // TODO V2: move these constants to a "numbers" file.  These take up a lot of
-// contract space!!
+// contract space!!  But of course, keep "PHI" because it is a way to signal
+// that this contract is part of the Genius ecosystem :)
 
     // PHI = 1.618033988749894848205
     uint256 public constant PHI = 1618033988749894848204586834;
@@ -210,6 +211,180 @@ contract Miners is ReentrancyGuard {
     uint256 internal constant PENALTY_COUNTER_PRECISION = 1000000000000;
     uint256 deadline = 0x7fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff;
 
+
+// TODO V2: consider having a Legacy Miner struct that is conditionally used.
+// I believe it would only be used for the Royalty Receiver contract.
+//    struct LegacyMiner {
+//        // slot 1: 256
+//        bool policy;
+//        bool auctioned;
+//        bool exodus;
+//        uint16 startDay;
+//        uint16 promiseDays;
+//        uint16 lemClaimDay;
+//        uint88 rewardShares;
+//        uint96 penaltyDelta;
+//
+//        // slot 2: 208
+//        bool nonTransferable;
+//        uint40 ended;
+//        uint64 principal; // in genitos (10^9)
+//        uint96 debtIssueRate;
+//    }
+//
+// Idea for new Miner struct:
+//
+
+    // TODO: this won't actually be the name of the new miner struct :)
+    struct MinerV2 {
+        // Slot 1: 232 -- DAMN!  if we can get this down to 192, then a miner can be only 256-bits :)
+        // sooo, is there anywhere we can shave 40 bits??? :)
+
+        // OLD DATA STORAGE.  These will be packed into the following variables:
+        // bool policy;     // bit 63 of 'principal' -- also, we could store this in 'promiseDays'
+        // bool auctioned;  // bit 64 of 'principal' -- also, we could store this in 'promiseDays'
+        // bool exodus;     // bit 3 of 'state'
+
+        // Slot 1: 8 of 256
+        uint8 state;        // < 8: the miner is considered active or will be active within 1 day :)
+            //  -> 1        // Rewards are being scraped early; therefore, cannot end early!
+            //  -> 2        // Exodus?
+            //  -> 3        // The miner ended early -- NOTE: if bit 5 and 6 are both true, then the
+            //  -> 4        // The miner ended late     miner ended early + late = ON TIME! :)
+            //  -> 5        // Shutdown?
+            //  -> 6        // Under Auction
+            //  -> 7        // Transferred to another owner (basically, this is 'disabled' now)
+            //  -> 8        // Reserved: CANNOT END EARLY OR BE TRANSFERRED.  This is a forced commitment.
+                            // Will be useful for voting / autonomous nations items.  Once this value is
+                            // set by the user or another contract, it cannot be unset.
+
+        // MOVING TO rewardShares as a flag.
+            //  -> 1        // Collateral Must be cleared before the miner ends!  Therefore, the end
+                            // mining function will clear the collateral.  Oh SHAITH ... this is going
+                            // to become a problem for the Royalty Receiver Contract... =X
+                            //
+                            // ^-- wait, this could allow the debt to be cleared any time... REQUIRE
+                            //           GENFT TO BE BURNED???
+                            //
+            //  -> 7        // Shares Released  (the LEM Day will be stored in the End Mining details)
+
+            // NOTE: this idea should really be saved for the txFlags :)
+            //  -> 128      // Reserved: another contract manages the end state of this miner, and
+                            // therefore, the owner (and co-owner) are unable to end the miner. This
+                            // Miner is considered to be Managed -- another contract manages the end
+                            // state of this miner.
+                            // ...if we do not save the contract address, then only that contract
+                            // will know!
+
+        // OLD DATA STORAGE.  These will be packed into another variable or moved to another place of
+        // contract storage.
+        // uint16 startDay;         // Stored in the LOG, but retrieved from the "extra miner" information.
+        // uint16 promiseDays;      // Will remain in the struct.
+        // uint16 lemClaimDay;      // Will remain in the Genius contract for "End Miner" data?  MUST BE uint24 !!
+        // uint88 rewardShares;     // Will remain in this struct?
+        // uint96 penaltyDelta;     // Will remain in the Genius contract for "End Miner" data?
+
+        // ^--
+        // TODO: Ask Johnathan, "Can we just hash all of the LOG variables with the primary owner account
+        // being used as the salt?  Then, we could just accept the variables as a function's input as long
+        // as the hash matches.  However, this will require additional solutions when the miner is auctioned
+        // or transferred in some way :(
+
+        // OLD DATA STORAGE.  These will be packed into another variable or moved to another place of
+        // contract storage.
+        // bool nonTransferable;    // became uint8 txFlags
+        // uint40 ended;            // now stored in the 'state' variable bit 4
+        // uint64 principal;        // this will stay :) but more data will be packed into it.
+        // uint96 debtIssueRate;    // will be stored in the Stability Pool (CV) Contract
+
+        // Slot 1: 72 of 256
+        uint64 principal;   // The highest 2 bits will be available to flag the following:
+            //  ->   1      // Bits 1-62 store the mining principal (max number is 4.6 Billion GENI)
+            //  ->   2^63   // Is this the basic (0) or advanced (1) mining policy?
+            //  ->   2^64   // Is this miner being auctioned or was transferred by auction?
+
+        // TODO: Ask Johnathan, "Can the start day be stored in a log and then saved to the Miner's
+        // contract?"  Also, what other information is pertinent for the UI?
+        //
+        // Emit: NewMiner(
+        //      1-160: index address,          // The miner's primary owner
+        //      161-184: uint24 index(?) minerIndex,    // Do we really need this to use the solidity 'index'
+                                                // keyword?  uint24 supports >16 million miners per account.
+                                                // But eh, could this one day be a problem for the Royalty
+                                                // Receiver contract?  If it does, then maybe another Genius
+                                                // Edition contract could use a new RRC?  Get answers...
+        //      185-192: uint8 state,           // Remember: the state can change, so only rely on whether/not
+                                                // this is a Credit Miner.
+        //      193-200: bool policy,           // Is this an Advanced Policy?
+        //      201-224: uint24 startDay,       // uint24 because ... 45,934 years into the future should not
+                                                // have Genius :)
+
+        //      EXTRA: 32 bits -- what can we use this for?  I think the "timestamp" values should be relative
+        //      to the LAUNCH_TIME of Genius...
+        // );
+
+// This will be stored in the LOG, as well as the End Miner data.
+//        uint16 startDay;            // The start day can be <179.4 years from the first Genius day,
+//                                    // or around late April of 2202.
+//                                    // IDEA: we can store this in the "end state" and save 16 bits?
+
+        // Slot 1: 88 of 256
+        uint16 promiseDays;         // We only need 13 bits to store a maximum of 4,444 Promise Days, so this
+                                    // means that we have an extra 3 bits to store shit!!
+//        uint16 lemClaimDay;         // this could be stored in a mapping!  This mapping is only
+//                                    // necessary once the miner is late :)
+
+    //
+
+        // Slot 1: 176 of 256
+        uint88 rewardShares;        // IDEA: as time goes on, this number gets smaller and smaller,
+                                    // probably better to store it elsewhere and not in the struct:)
+
+        // Store this information for pertinent "End Miner" data (within the Genius contract?)
+//        uint96 penaltyDelta;        // does this REALLY need to be 96 bits? Maybe shaving some for
+//                                    // accuracy will be acceptable... :)
+
+        // Slot 1: 184 of 256
+        // 72 bits remaining...
+        uint8 txFlags;              // I do not believe we even need this any more...
+
+        // TODO: Ask Johnathan, "Is it better to store the End Miners?"
+        // Emit: EndMiner(
+        //      1-160: index address,          // The miner's primary owner
+        //      uint16 days served
+
+        //      161-184: uint24 index(?) minerIndex,    // Do we really need this to use the solidity 'index'
+                                                // keyword?  uint24 supports >16 million miners per account.
+                                                // But eh, could this one day be a problem for the Royalty
+                                                // Receiver contract?  If it does, then maybe another Genius
+                                                // Edition contract could use a new RRC?  Get answers...
+        //      185-192: uint8 state,           // Remember: the state can change, so only rely on whether/not
+                                                // this is a Credit Miner.
+        //      193-200: bool policy,           // Is this an Advanced Policy?
+        //      201-224: uint24 startDay,        // uint24 because ... 45,934 years into the future should not have Genius :)
+        //      rewardShares,           // true
+        //      penaltyDelta,
+        //      txFlags
+        // );
+
+
+//        // uint16 endDay;   // we could do uint16 instead.
+//        uint40 ended;       // Btw, this goes into the year 36,812...
+//                            // HOW ABOUT, 'ended' is just the day the miner ended?  Really, we don't need
+//                            // to know the date that it ended... we can just emit that information...?
+//                            // SOLUTION: this will be stored in the 'state' flags.
+        // remove this
+        //uint96 debtIssueRate;
+
+
+        // IDEA: Miner Cached will be the unpacked version...also the version
+        // that loads other blockchain information such as debt issue rate,
+        // ERC20 collateral contract, etc.
+    }
+
+
+// TODO V2: Miner Struct.  Consider repacking it.
+
 // TODO V2: shouldn't these all be inside of include files...?  Because that
 // would really save a lot of programming space... :)
     struct Miner {
@@ -217,6 +392,8 @@ contract Miners is ReentrancyGuard {
         bool policy;
         bool auctioned;
         bool exodus;
+// TODO V2: do not use "Start Day" as a way to keep track of scraped interest!
+// Do not do this because so much of the code relies on the value of Start Day.
         uint16 startDay;
         uint16 promiseDays;
         uint16 lemClaimDay;
@@ -224,10 +401,68 @@ contract Miners is ReentrancyGuard {
         uint96 penaltyDelta;
 
         // slot 2: 208
+// TODO V2: nonTransferable miners will have a "mapping" that says where the
+// interest (if any) will be sent to.  If there is no record in the mapping,
+// then the end user receives all of their interest.
+//
+// mapping(address => Embassy) public interestTransfers
+// Where Embassy is a struct copy from the DAO.  Perhaps "Embassy" can just be
+// the Embassy's account address or Array Index.  Embassies should have 3
+// accounts that handle changes to the DAO:
+//      1 of 3 -> President (can be removed at any time)
+//          -> Vice President (cannot vote differently than the President)
+//      2 of 3 -> Congressional Representative (can be removed at any time)
+//      3 of 3 -> Treasurer
+//
+// NOTE: there is no "judicial" or "justification" representative.  Users of the
+// contract may not enforce judgement or anything beyond someone's will.
+//
+// This will allow GENFTs to specify an owner of the miner's interest.  For
+// example, let's say someone transfers their miner to a GENFT, or they create a
+// miner from the GENFT contract (e.g. the DAO).  If the GENFT holds onto the
+// miner, then chances are that miner.nonTransferable = true and interestMapping
+// will say that the USER account (or the GENFT) gets the interest.
         bool nonTransferable;
+
+// TODO V2: Ideas for nonTransferable flags -- will be renamed to transferFlags
+//
+//      1 - Disables transferring miners across all systems.
+//          * Auction pool will not accept this miner
+//      2 - User opted to NOT allow the miner to ever be transferable
+//      3 - 
+//      4 - 
+//      5 - 
+//      6 - 
+//      7 - 
+//      8 - 
+//
+
         uint40 ended;
         uint64 principal; // in genitos (10^9)
+// TODO V2: REMEMBER!  Debt Issue Rate could climb to infinity in Phase 3 =X
+// Sooooo...we may want to figure this out.
+// TODO V2: we may need a RRC that supports these new changes to the Miner
+// Struct, unfortunately... >.<
         uint96 debtIssueRate;
+
+// TODO V2: planning
+        // Total bits: 464
+        // If the 4 booleans were compressed into 1 uint8: 440 bits total
+        // NOTE: it will likely only be possible to compress 3 of the bools.
+        // How about we have another flag that let's us know how the miner
+        // was ended?
+        //      - Benevolenced
+        //      - Forced Shutdown
+        //      - NEM
+        //      - LEM
+        //      - EEM ...
+
+// TODO V2: there are 48 bits available to use!
+// WAIT!!! Is there?  Can we use more bits?  There's only one way to find out:
+// add more variables and see if the RRC is able to "End Miner".
+        // scrapeStartDay: defaults to 0, meaning that the end user has not
+        // scraped any interest.
+        //uint16 scrapeStartDay
     }
 
     struct MinerCache {
@@ -361,6 +596,9 @@ contract Miners is ReentrancyGuard {
         uint256 _promiseDays,
         bool _mintNft
     ) external nonReentrant {
+// TODO V2: allow the user to say who the owner is.  Therefore, this function
+// will need to be updated.  Look at the "nonTransferable" property for the
+// Miner struct for more information on the nonTransferable rules.
         _newGeniusMiner(_geniPrincipal, _miningPolicy, _promiseDays,// false,
             _mintNft);
     }
@@ -549,6 +787,12 @@ contract Miners is ReentrancyGuard {
 
 
 // TODO V2: cancel Miner:)
+//
+// NEEDS TO BE IMPLEMENTED NEXT:
+// TODO V2: if this were a Credit Miner, than the credit must be canceled.  So eh.  Unfortunately,
+// when someone does this, there are serious issues...
+//
+// WELP!  Looks like it's settled: Collateral Miners cannot be canceled.
     /**
      * @dev  Cancel Miner (if user made a mistake) -- requires burning 2 GENFTs
      * @param  minerIndex  Account's Miner ID
@@ -565,6 +809,8 @@ contract Miners is ReentrancyGuard {
 
         // STEP 2: require that the current Genius Day is before the start day
         unchecked {
+// TODO V2: why not make these common things a library function?
+// It'd be nice to have a .sol Library function for everyone else to work with :)
         uint256 cgd = (block.timestamp - geniContract.LAUNCH_TIMESTAMP())
             / 1 days;
         if (cgd >= m.startDay) {
@@ -621,6 +867,17 @@ contract Miners is ReentrancyGuard {
         _minerStore[msg.sender].pop();
     }
 // ^-- TODO V2: code end
+
+// TODO V2:
+    /**
+     * GENFT upgrade idea: co-owner?
+     *
+     * This function allows another account to be the "co-owner" of a miner.
+     * Therefore, that account is allowed to do things with the miner (extend,
+     * end, POB, etc.) as if they are the owner.  They receive the Genius token
+     * principal and interest.  They do not receive the interest if there is an
+     * Interest Beneficiary specified.
+     */
 
 // TODO V2: upgrade to an advanced miner.
     /**
@@ -723,6 +980,10 @@ contract Miners is ReentrancyGuard {
             revert ErrorAuctionsNotAllowed();
         }
 
+        // TODO V2:
+        // Check a flag to make sure the end user is even allowed to set the
+        // nonTransferable flags.
+
         // STEP 2: "burn" the user's latest edition GENFT.  Since that cannot
         // even happen here, transfer the GENFT to the Miners contract?
         IGenftAbstract(_genftController.currentEditionAddress())
@@ -742,7 +1003,6 @@ contract Miners is ReentrancyGuard {
 //        //  -> ended? -- -- -- not possible for 'ended' to be set!
 //        //  -> principal?
 //        //  -> debtIssueRate?
-
 
 
         // TODO V2: BUT, shouldn't this function cost something...?
@@ -765,8 +1025,17 @@ contract Miners is ReentrancyGuard {
         // creating a miner (in the future) that will become nonTransferable?
         // or will a revert error happen?
         _minerStore[msg.sender][minerIndex].nonTransferable = true;
+        // TODO V2: ^-- this must change because setting nonTransferable is
+        // going to become a native Genius thing =X
     }
 // ^-- TODO V2: end code
+
+// TODO V2: can we have a contract's "set non-transferable"?  This will not use
+// msg.sender, and it will directly affect an account *OR* contract's miner.
+//
+// In this case, there needs to be a flag where someone MAY NOT set the transfer
+// stuff.
+
 
 // TODO V2: Consider removing the code to make a nonTransferable miner.
 // -- WHY??? because it's making the Miners contract way too big...
@@ -817,6 +1086,12 @@ contract Miners is ReentrancyGuard {
 // TODO V2: removing the 'nonTransferable' functionality.  Why?  Because non-
 // transferable miners are bloating this contract and making it larger than
 // allowed by Solidity's limitations.
+//
+// To set it as nonTransferable, a user has to use a special contract to do this
+// or they have to purposely set it as nonTransferable.
+//
+// SHEIT!!! the "non-transferable" upgrade for RRC must change :(  because this
+// can be a major problem...
 //     * @param _nonTransferable  if it's transferable or not
     /**
      * @dev Initiates a new genius miner
@@ -836,6 +1111,20 @@ contract Miners is ReentrancyGuard {
             revert ErrorPromiseDays();
         }
 
+        // TODO V2: what if it is eventually impossible to own 1 Share of
+        // Genius?  I guess it only makes sense that no one does Genius mining!
+        // So then what do people do?  We need to allow miners to be created
+        // even if they yield 0 Shares.  This allows people to still use the
+        // Collateral Vault to potentially get GENI for "under market rate".
+        //
+        // Let's figure out "how far into the future" it will take GENI to get
+        // to this point.  Then what do we want to do, then?  We may want to
+        // increase the precision of Genius Shares.
+        //
+        // Proposal: if someone wants to create a 0-share miner that has not
+        // deposited liquidity (i.e. this is a regular basic or advanced miner)
+        // then require a GENFT to be burned!
+
         if (_miningPolicy && _promiseDays < 90) revert ErrorPromiseDays();
 
         calendarContract.localSummarizeGeniusDay(0, msg.sender, _mintNft);
@@ -845,6 +1134,10 @@ contract Miners is ReentrancyGuard {
             _geniPrincipal,
             _promiseDays
         );
+
+        // TODO V2: we should find a way to resolve an issue where there are
+        // reward shares.  We should still allow users to lock up their tokens,
+        // right?  I mean, why not?
         if (_geniPrincipal == 0 || _geniPrincipal >= MAX_GENITO_PRINCIPAL
             || rewardShares == 0) {
                 revert ErrorNewGeniusMiner();
@@ -1004,6 +1297,12 @@ contract Miners is ReentrancyGuard {
         // NOTE: this requirement is performed in the Stability Pool
         //require(promiseDays <= 4444 && promiseDays >= 90, "d");
 
+// TODO V2: compare the current day with the last summarized day.  This way we save gas
+// and don't call these contract functions!
+//
+// TODO V2: Optimization for all contracts!  Do not call external contracts unless we
+// have to.  Check those things.  Also, for global variables, use a struct instead!!!
+// And pack the structs based on when they are accessed.
         calendarContract.localSummarizeGeniusDay(0, owner, _mintNft);
 
         uint256 rewardShares = _calculateRewardShares(principal, promiseDays);
@@ -1011,6 +1310,7 @@ contract Miners is ReentrancyGuard {
         if (rewardShares == 0) revert ErrorRewardSharesInvalid();
 
         unchecked {
+// TODO V2: bruh! calculate it instead!
         uint256 start = calendarContract.getCurrentGeniusDay() + 1;
 
         Miner memory miner = Miner({
@@ -1576,6 +1876,8 @@ contract Miners is ReentrancyGuard {
         // the spaces need to be removed, because this "callback" contract is
         // unable to be executed.
         (bool success,) = callbackContract.call(
+// TODO V2: all of these bytes and characters make this pretty expensive... how
+// about we just make and call the interface? -.-
             abi.encodeWithSignature(
                 // TODO V2: Spaces removed after the commas
                 "benevolence(address,uint256,uint256,uint256)",
@@ -1764,6 +2066,7 @@ contract Miners is ReentrancyGuard {
         } else {
             if (!miner.policy) {
                 /** This is a basic miner */
+                // TODO V2: we only need to check this if the basic miner is ending early, right??
                 uint256 penaltyMultiplier = penaltyContract.multiplier(miner.penaltyDelta, false);
                 uint256 phi_0_1 = PHI_PRECISION / 10;
 
@@ -1806,6 +2109,9 @@ contract Miners is ReentrancyGuard {
         }
 
         _minerStore[owner][minerIndex].ended = uint40(block.timestamp);
+        // TODO V2: updating this parameter's value does not update the miner struct that was
+        // passed as a parameter to this contract, right?  Apparently this value is not recognized
+        // by the calling contract, and that is likely because this information does not persist.
         miner.ended = block.timestamp;
         penaltyContract.decMinerPopulation(miner.principal);
         } // end unchecked

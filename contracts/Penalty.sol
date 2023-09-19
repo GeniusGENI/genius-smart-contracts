@@ -21,6 +21,21 @@ interface IMiner {
     }
 }
 
+// TODO V2: IMPORTANT!!!!!!
+// Since the global PENALTY COUNTER decays, it's best to make miners on day 89, 179, etc.
+// So people can take advantage of this.  HOWEVER, if we implement an "adjusted Miner
+// Penalty Delta" that also decays on the days that the global counter decays, then we
+// can get a better representation of how many miners have ended early since a single
+// miner's start.
+//
+// Therefore, this may be a useful thing to do... but also, it may be a way to entice
+// more of the population to create miners at the END of a quarter and at the beginning
+// of a quarter.  Right? o.O
+//
+// Other suggestion, if a Miner's Premium Points goes over the maximum, revert.  The
+// miner (and all miners) will not be allowed to end early.  Instead, they should consider
+// auctioning the miner -- or especially doing a Collateral Auction ;D
+
 interface ICalendar {
     function decreaseBurnedSupply(uint256 _amount) external;
     function increaseBurnedSupply(uint256 _amount) external;
@@ -62,6 +77,39 @@ contract PenaltyCounter is ReentrancyGuard {
 
     // the actual Penalty Counter itself!
     uint256 public counter;
+
+// TODO V2: since we know the maximum OOM for principal is 18, should we have
+// an array of 19 values instead?  (Because then this would be a fixed length
+// array).
+//
+// https://medium.com/coinmonks/gas-optimization-in-solidity-part-i-variables-9d5775e43dde
+//
+// For example:
+// uint256[18] public minerPopulation;  // wait, will this store indexes 0-18 ?
+//
+// Since Miners must be created with at least 1 genito, then in 1,000 years, if everyone
+// had a miner of 1 genito, then the "1 genito" population would be held within 83 bits.
+// If the miner was 10 genitos, then the population would be within 79 bits,
+//
+//      ->                 1 genito  = within 83 bits       -> 80 bits if population evenly distributed between 6 OOMs
+//      ->                10 genitos = within 79 bits       -> 77
+//      ->               100 genitos = within 76 bits       -> 74
+//      ->             1,000 genitos = within 73            ->
+//      ->            10,000 genitos = 70                   -> 67
+//      ->           100,000 genitos = 66                   ->
+//      ->         1,000,000 genitos = 63                   -> 60
+//      ->        10,000,000 genitos = 60                   ->
+//      ->       100,000,000 genitos = 56                   -> 54
+//      ->     1,000,000,000 genitos = 53                   ->
+//      ->                   10 GENI = 50                   -> 46
+//      ->                  100 GENI = 47                   ->
+//      ->                1,000 GENI = 43                   -> 41
+//      ->               10,000 GENI = 40                   ->
+//      ->              100,000 GENI = 37                   -> 33
+//      ->            1,000,000 GENI = 33                   ->
+//      ->           10,000,000 GENI = 30                   -> 27
+//      ->          100,000,000 GENI = 27                   ->
+//      ->        1,000,000,000 GENI = 23                   -> 20
     mapping(uint256 => uint256) public minerPopulation;
 
     address public geniusAddress;
@@ -185,6 +233,8 @@ contract PenaltyCounter is ReentrancyGuard {
             return;
         }
         unchecked {
+            // TODO V2: why not just use the internal function that this internal function
+            // calls? o.O
             counter += _getCounterDelta(_genitoPrincipal);
         }
         if (counter > MAX_PENALTY_COUNTER) {
@@ -215,6 +265,8 @@ contract PenaltyCounter is ReentrancyGuard {
         view
         returns (uint256)
     {
+        // TODO: find the smallest percentile value :D
+
         unchecked {
             uint256 maxOrder = getMaxOrder();
             uint256 order = _getMinerOrder(_genitoPrincipal);
@@ -236,6 +288,10 @@ contract PenaltyCounter is ReentrancyGuard {
             underOrders2 = (minerOrder2 == minerOrder)
                 ? underOrders
                 : underOrders + minerPopulation[minerOrder2];
+
+// TODO V2:
+// wouldn't it be better on gas to just store the entire miner population?
+// This is better than reading sooooo many arrays every time... right?
             for (uint256 j = 0; j <= maxOrder; j++) {
                 totalOrders += minerPopulation[j];
             }
@@ -389,6 +445,7 @@ contract PenaltyCounter is ReentrancyGuard {
         bool flag;
         uint256 maxOrder = getMaxOrder();
 
+        // TODO V2: the maximum OOM for a miner is 18 .. so this can be i < 19.
         for (uint256 i = 0; i <= maxOrder && !flag;) {
             if (_genitoPrincipal / (10**i) < 10) {
                 flag = true;
@@ -401,11 +458,17 @@ contract PenaltyCounter is ReentrancyGuard {
     /**
      * @dev PUBLIC VIEW, get the maximum possible order of magnitude based on reserved supply
      */
+// TODO V2: WAIT!  why is this based on the reserved supply??? shouldn't it be based on:
+// -> The Miner's Genius ?
+// -> The Miner's Shares ?
     function getMaxOrder() public view returns (uint256 maxOrder) {
         bool flag;
         uint256 _reserveSupply = IGenius(geniusAddress).reserveSupply();
         // TODO V2:
         // Will it cost less in gas to simply grab the LOG of reserve supply?
+        //
+        // OH!  We know the maximum miner Genius is 4.444 Billion, so therefore
+        // The max OOM will be for the number 4.444 * 10^18
         for (uint256 i = 0; !flag;) {
             if (_reserveSupply / (10**i) < 10) {
                 flag = true;
