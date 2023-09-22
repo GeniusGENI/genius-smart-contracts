@@ -166,6 +166,9 @@ contract GeniusAuctionHouse is ReentrancyGuard {
         uint256 end;
     }
 
+// TODO V2: new First Bid event, described in the specifications
+
+// TODO V2: include new data for this event, described in the specs.
     event Bid(
         uint256 totalBids,
         address bidder,
@@ -174,10 +177,16 @@ contract GeniusAuctionHouse is ReentrancyGuard {
         address indexed owner
     );
 
+// TODO V2:
+// The "auction started" event will be named differently and contain different
+// data.
+
     event AuctionStarted(
         address owner,
         uint256 minerIndex
     );
+
+// TODO V2: keep this one :) -- it was renamed and stuff.
     event AuctionCancelled(
         address owner,
         uint256 minerIndex
