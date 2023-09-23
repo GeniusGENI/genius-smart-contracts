@@ -73,7 +73,10 @@ contract PenaltyCounter is ReentrancyGuard {
     uint256 internal constant PHI_NPOW_3 = 236067977499789696409173668;
     uint256 internal constant PHI_NPOW_5 = 90169943749474241022934171;
     uint256 internal constant PHI_PRECISION = 1000000000000000000000000000;
-    uint256 internal constant MAX_PENALTY_COUNTER = 2**96 - 1;
+// TODO V2: changed this size -- will need to convert the actual value from v1 to v2
+// suggestion: rename public 'counter' to 'premium'?
+    //uint256 internal constant MAX_PENALTY_COUNTER = 2**96 - 1;
+    uint256 internal constant MAX_PENALTY_COUNTER = 2**32 - 1;
 
     // the actual Penalty Counter itself!
     uint256 public counter;
@@ -121,8 +124,12 @@ contract PenaltyCounter is ReentrancyGuard {
     uint256 internal constant MINER_PERCENTILE_PRECISION = 100;
 
     // Penalty Counter Precision: 10 ** 12
-    uint256 internal constant PENALTY_COUNTER_PRECISION = 1000000000000;
+// TODO V2: this was changed to 10 ** 4
+// suggestion: rename and put into library?
+    //uint256 internal constant PENALTY_COUNTER_PRECISION = 1000000000000;
+    uint256 internal constant PENALTY_COUNTER_PRECISION = 10_000;
 
+// TODO V2: resize these bad boys to save any pip of gas we can easily save
     event PenaltyCounterIncrease(uint256 counter);
     event PenaltyCounterDecrease(uint256 counter);
 

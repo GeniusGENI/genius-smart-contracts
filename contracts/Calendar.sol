@@ -43,11 +43,13 @@ contract Calendar is ReentrancyGuard {
     uint256 public current100DayPeriod;
     uint256 public current1000DayPeriod;
 
+// TODO V2: pack these, too!
     uint256 public shareRate = INITIAL_SHARE_RATE;
     uint256 public basicShares;
     uint256 public basicSharesNext; // for local testing = 1111000000000000;
     uint256 public advShares;
     uint256 public advSharesNext; // for local testing = 981790700000000000;
+// TODO V2: move this to the GENI v2 ERC20
     uint256 public burnedSupply;
 
     // Constants

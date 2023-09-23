@@ -817,11 +817,17 @@ contract StabilityPool is ReentrancyGuard {
      * @param minerIndex index of the miner
      */
     function newMinerCollateralToken(address owner, address token, uint256 minerIndex) external {
-        // TODO V2: remember that the Auction contract needs this function.
+// TODO V2: remember that the Auction contract needs this function. -- and CollateralAuction contract?
+// TODO V2: we may be able to save gas from within the Miners contract by adding this functionality to
+// issueGeniusDebt ... and as for transfers of ownership, we'll just have to do an external contract
+// call :(
         if (msg.sender != minersContractAddress && msg.sender != auctionContractAddress) {
             revert ErrorUnauthorized();
         }
 
+// TODO V2:
+// WAIT!!!!!!!!  If the collateral was Native Token, then we never had to set this variable...
+// damn xD
         minerCollateralToken[owner][minerIndex] = token;
     }
 

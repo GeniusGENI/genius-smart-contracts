@@ -262,6 +262,9 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
         stabilityPoolContract.setGnftContract(_gnftAddress);
     }
 
+// TODO V2:
+// This can be replaced by GeniusLib.currentGeniusDay() :D  ...I think?  Maybe?
+// If so, we can do this for other places, such as the Genius Calendar.
     function _currentGeniusDay() internal view returns (uint256) {
         if (block.timestamp < LAUNCH_TIMESTAMP) revert ErrorNotLaunchedYet();
         unchecked {
