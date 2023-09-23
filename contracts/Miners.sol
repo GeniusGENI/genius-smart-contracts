@@ -61,20 +61,6 @@ interface ICalendar {
     function moveBasicToAdvancedShares(uint256 _amount) external;
 }
 
-interface IGenius {
-    function oaBeneficiary() external view returns(address);
-    function burn(address owner, uint256 amount) external;
-    function incBasicLockedSupply(uint256 amount) external;
-    function incAdvLockedSupply(uint256 amount) external;
-// TODO V2: not necessary since LGENI phased out.
-//    function incOaMintableBalance(uint256 bonusLostForever) external;
-    function balanceOf(address owner) external view returns (uint256);
-    function permit(address owner, address spender, uint256 value, uint256 deadline, uint8 v, bytes32 r, bytes32 s) external;
-// TODO V2: needed for 'upgrade to basic' functionality
-    function LAUNCH_TIMESTAMP() external view returns(uint256);
-    function moveBasicToAdvancedSupply(uint256 _amount) external;
-// ^-- TODO V2: end code
-}
 
 // TODO V2: use this damn interface!!! :)  Will need to update the exodus and
 // benevolence definitions to support callback parameters.
@@ -1264,7 +1250,7 @@ contract Miners is ReentrancyGuard {
         } // end unchecked
     }
 
-    /** 
+    /**
      *  @notice Genitos * MIN(Genitos, φ/10 * 10^18) / 10^18
      */
     function _genitoSizeBonus(uint256 _genitoPrincipal)
@@ -1317,7 +1303,7 @@ contract Miners is ReentrancyGuard {
 
     /**
      * @notice only callable by genius contract, set transferred status of a miner
-     * 
+     *
      * When a miner is auctioned and then transferred to a new owner, the prior
      * owner keeps a copy of their miner data.  To prevent them from auctioning
      * the miner again -- or from ending or shutting down a miner that they have
@@ -1393,8 +1379,7 @@ contract Miners is ReentrancyGuard {
 
         for (uint i; i < miners.length; ) {
             // STEP 2: Add the Miner to storage
-            _miners[owner][i] = MinerV2({
-            });
+            _miners[owner][i] = MinerV2();
 
             // STEP 3: add reserved data if necessary
 
@@ -1402,7 +1387,7 @@ contract Miners is ReentrancyGuard {
 // TODO: account for Shares within the Miner contract.
 
             // STEP 3: Update Genius accounting
-            unchecked { ++i };
+            unchecked { ++i; }
         }
     }
 
@@ -1842,7 +1827,7 @@ contract Miners is ReentrancyGuard {
                 blackoutDays = blackoutDays > 0 ? blackoutDays - 1 : 0;
 
                 if (
-                    servedDays != miner.promiseDays && 
+                    servedDays != miner.promiseDays &&
                     (blackoutDays > servedDays || servedDays + blackoutDays >= miner.promiseDays)
                 ) {
                     revert ErrorBlackoutDays();

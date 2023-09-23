@@ -3,18 +3,6 @@
 // Genius (C) 2022-2023. All Rights Reserved.
 pragma solidity 0.8.4;
 
-
-library GeniusLib {
-
-// Constants
-uint256 constant GENIUS_LAUNCH_TIME = 1670964246;
-address constant LEGACY_GENI = 0xAAC1abdb4fB7a91a0e2E036dFacC45F708ed6a39;
-
-// Errors
-error EConstructorParams;
-error ENullGenius;
-error EInvalidGenius;
-
 interface IGenius {
     // TODO: suggestion to rename this (if possible) to Grantor.
     function oaGrantor() external returns(address);
@@ -26,11 +14,35 @@ interface IGenius {
     function permit(address owner, address spender, uint256 value,
         uint256 deadline, uint8 v, bytes32 r, bytes32 s) external;
 
-    function VERSION() external returns(uint8);
+    function VERSION() external returns(uint256);
+    function PHI() external returns(uint256);
+    function LAUNCH_TIMESTAMP() external returns(uint256);
+    function moveBasicToAdvancedSupply(uint256 amount) external;
+    function incAdvLockedSupply(uint256 amount) external;
+    function incBasicLockedSupply(uint256 amount) external;
 }
 
 // TODO: remove if we don't use this.  i'm sure we will tho...
-interface IMiners { }
+interface IMinersV2 {
+    function migrationAddMiners(address owner, GeniusLib.Miner[] calldata miners)
+    external;
+}
+
+interface ICalendarV2 {
+    function geniusDay() external view returns(uint256);
+}
+
+library GeniusLib {
+
+// Constants
+uint256 constant GENIUS_LAUNCH_TIME = 1670964246;
+address constant LEGACY_GENI = 0xAAC1abdb4fB7a91a0e2E036dFacC45F708ed6a39;
+
+// Errors
+error EConstructorParams();
+error ENullGenius();
+error EInvalidGenius(string message);
+
 
 // TODO: put all errors within here. -- it won't cost more gas versus removing "library GeniusLib", right? =X
 // TODO: All constants within here. -- as long as it doesn't cost more gas versus removing "library" declaration.
@@ -163,7 +175,7 @@ function checkForGenius(address _contractToCheck) external view {
 
     try IGenius(_contractToCheck).PHI() returns(uint256 phi) {
         if (phi == 0) {
-            revert EInvalidGenius();
+            revert EInvalidGenius('phi 0');
         }
     }
     catch {
@@ -172,14 +184,15 @@ function checkForGenius(address _contractToCheck) external view {
         // another exception so that we can be sure whether or not this is
         // a proper Genius contract.  Therefore, this function remains
         // compatible with v1 and v2.
-        revert EInvalidGenius();
+        // TODO better error message
+        revert EInvalidGenius('some other exception');
     }
 }
 
 /**
  *
  */
-function currentGeniusDay() view returns(uint256) {
+function currentGeniusDay() public view returns(uint256) {
     // TODO: can this be a pure function?
     unchecked {
         return (block.timestamp - GENIUS_LAUNCH_TIME) / 1 days;

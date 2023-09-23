@@ -10,10 +10,10 @@ import "./GeniusLib.sol";
 
 
 // Errors
-error ERequiresGrantor;
-error EDeadlineReached;
-error EWaitUntilDeadline;
-error EMustSummarizeDays;
+error ERequiresGrantor();
+error EDeadlineReached();
+error EWaitUntilDeadline();
+error EMustSummarizeDays();
 // TODO: only use this error if we do single miner registrations -- and we should!  because it's expensive!
 //error EMinerRegistrationIneligible();
 // TODO: only use this error if we do single miner upgrades -- and we should!  because it's expensive!
@@ -45,6 +45,7 @@ interface IGeniusV1 {
     function oaBeneficiary() external returns(address);
     function permit(address owner, address spender, uint256 value,
         uint256 deadline, uint8 v, bytes32 r, bytes32 s) external;
+    function transferFrom(address sender, address recipient, uint256 amount) external returns(bool);
 }
 
 interface IMinersV1 {
@@ -59,12 +60,6 @@ interface IMinersV1 {
         returns(GeniusLib.LegacyMiner[] memory);
     // ^-- TODO: is it proper to just say "memory" and no variable name? =X
     // ^-- should it be callback?
-}
-
-// Interface for v2 Miners privileged function access
-interface IMinersMigrationAccess {
-    function migrationAddMiners(address owner, GeniusLib.Miner[] calldata miners)
-        external;
 }
 
 interface ICollateralVaultV1 {
@@ -123,19 +118,20 @@ contract Migration is ReentrancyGuard, Multicall {
     ICollateralVaultV1 internal immutable v1cv;
 
     // Version 2 contracts
-    GeniusLib.IGenius internal immutable v2genius;
-    GeniusLib.IMiners internal immutable v2miners;
+    IGenius internal immutable v2genius;
+    IMinersV2 internal immutable v2miners;
+    ICalendarV2 internal immutable v2calendar;
 
     /**
      * @dev checks if the contract is exactly version 2.
-     * @param address: the contract to check if it's version 2.
+     * @param _contractToCheck: the contract address to check if it's version 2.
      */
     function _v2check(address _contractToCheck) internal view {
         if (_contractToCheck == address(0)) {
             revert GeniusLib.ENullGenius();
         }
 
-        try GeniusLib.IGenius(_contractToCheck).VERSION
+        try IGenius(_contractToCheck).VERSION()
             returns(uint256 version)
         {
             if (version != 2) {
@@ -143,7 +139,8 @@ contract Migration is ReentrancyGuard, Multicall {
             }
         }
         catch {
-            revert GeniusLib.EInvalidGenius();
+            // TODO better error message
+            revert GeniusLib.EInvalidGenius('some other exception');
         }
     }
 
@@ -156,6 +153,7 @@ contract Migration is ReentrancyGuard, Multicall {
         address _v1cv,
         address _v2genius,
         address _v2miners,
+        address _v2calendar
     ) {
         // Check whether Version 1 contracts are valid.  This function call will
         // properly identify Version 1 and Version 2 contracts; however, we will
@@ -172,6 +170,7 @@ contract Migration is ReentrancyGuard, Multicall {
         // the library because we need to know if it is Genius v2.
         _v2check(_v2genius);
         _v2check(_v2miners);
+        _v2check(_v2calendar);
 
         // Set version 1 contracts
         v1genius = IGeniusV1(_v1genius);
@@ -179,14 +178,15 @@ contract Migration is ReentrancyGuard, Multicall {
         v1cv = ICollateralVaultV1(_v1cv);
 
         // Set version 2 contracts
-        v2genius = GeniusLib.IGenius(_v2genius);
-        v2miners = GeniusLib.IMiners(_v2miners);
+        v2genius = IGenius(_v2genius);
+        v2miners = IMinersV2(_v2miners);
+        v2calendar = ICalendarV2(_v2calendar);
     }
 
     /**
      *
      */
-    function _g() internal view returns(GlobalCache) {
+    function _g() internal view returns (GlobalCache memory) {
         return GlobalCache({
             // TODO: question: does each assignment below load the 'global' from
             // storage every time?   If so, how to prevent that?
@@ -280,12 +280,12 @@ GENI V1 Tokens burned for Genius V2 Tokens, via the “mintUpgradeToken” funct
 
         // TODO: maybe we want "multisend" from Openzeppelin?
         // https://github.com/safe-global/safe-contracts/blob/main/contracts/libraries/MultiSend.sol
-        multicall([v1sendTokenCall, v2receiveTokenCall]);
+//        multicall([v1sendTokenCall, v2receiveTokenCall]);
         // ^-- reference: https://docs.openzeppelin.com/contracts/4.x/api/utils#Multicall-multicall-bytes---
 
         // Original intended function calls:
-//        v1genius.transferFrom(msg.sender, address(this), userBalance);
-//        v2genius.transfer(msg.sender, userBalance);
+        v1genius.transferFrom(msg.sender, address(this), userBalance);
+        v2genius.transfer(msg.sender, userBalance);
 
         emit GeniusTokensUpgraded(msg.sender, uint72(userBalance));
     }
@@ -323,7 +323,7 @@ GENI V1 Tokens burned for Genius V2 Tokens, via the “mintUpgradeToken” funct
         GeniusLib.LegacyMiner[] memory m = v1miners.getMiners(msg.sender);
         for (uint i; i < m.length; ) {
             if (
-                m[i].auction == false &&
+                m[i].auctioned == false &&
                 m[i].ended == 0 &&
                 m[i].startDay < MIGRATION_DEADLINE_DAY &&
                 m[i].startDay + m[i].promiseDays >= MIGRATION_DEADLINE_DAY
@@ -386,24 +386,24 @@ GENI V1 Tokens burned for Genius V2 Tokens, via the “mintUpgradeToken” funct
         // name within the receiving contract's function name.
         uint256 numberUpgraded;
         GeniusLib.LegacyMiner[] memory m = v1miners.getMiners(msg.sender);
-        GeniusLib.Miner[] memory newMiners;
+        GeniusLib.Miner[] storage newMiners;
 
         // STEP 2: upgrade all of the eligible miners
         for (uint i; i < m.length; ) {
             if (
                 registration[msg.sender][i] &&
-                m[i].auction == false &&
+                m[i].auctioned == false &&
                 m[i].ended == 0
             ) {
                 // TODO:
                 // STEP 3: Upgrade the Miner!
-                newMiners.add(GeniusLib.Miner({
+                newMiners.push(GeniusLib.Miner({
 
                     state: GeniusLib.MinerStateFlags({
                         collecting: false,
                         exodus: false,
                         allowReserve: false,
-                        lemClaimed: m.lemClaimDay > 0,
+                        lemClaimed: m[i].lemClaimDay > 0,
                         reserved: false,
 // TODO: UI can allow a Registered Miner right here, right now...
                         ruAccess: false,
@@ -411,11 +411,11 @@ GENI V1 Tokens burned for Genius V2 Tokens, via the “mintUpgradeToken” funct
                         guaranteed: false
                     }),
 
-                    genius: m.genius,
-                    promiseDays: m.promiseDays,
+                    genius: m[i].genius,
+                    promiseDays: m[i].promiseDays,
 
                     share: GeniusLib.MinerShare({
-                        amount: m.rewardShares,
+                        amount: m[i].rewardShares,
 // TODO: we can use this 'reserved' flag to silently (without publicly-
 // documented knowledge) let things be known that these shares were minted from
 // a Miner that was upgraded from v1...
@@ -427,43 +427,43 @@ GENI V1 Tokens burned for Genius V2 Tokens, via the “mintUpgradeToken” funct
                         beneficiary: false,
                         coAccess: false,
                         released: false,
-                        credit: m.creditIssueRate > 0,
-                        policy: m.policy
+                        credit: m[i].creditIssueRate > 0,
+                        policy: m[i].policy
                     }),
 
-                    startDay: m.startDay,
+                    startDay: m[i].startDay,
                     collectStart: 0,
 // TODO: we do not have to do the conversion here.  Shall we do it in the Miners
 // contract instead?  Miners contract will need to use GeniusLib.PREMIUM_NEW_CONVERSION
 // ...but we don't want to expose that... so how about we definitely do what we
 // do not want exposed inside of the Migration library? :)
                     premiumStart: uint256(uint32(
-                        m.premiumStart / PREMIUM_NEW_CONVERSION)),
+                        m[i].premiumStart / PREMIUM_NEW_CONVERSION)),
 
                     reserved: GeniusLib.MinerReserved({
-                        lemClaimDay: m.lemClaimDay,
+                        lemClaimDay: m[i].lemClaimDay,
                         reserved: 0
                     }),
 
 // TODO: miner function that adds 'credit' needs to ignore these variables when
 // creditIssueRate == 0.
                     credit: GeniusLib.MinerCredit({
-                        collateral: m.creditIssueRate > 0
+                        collateral: m[i].creditIssueRate > 0
                             ? v1cv.minerCollateralToken(msg.sender, i)
                             : address(0),
-                        creditIssueRate: m.creditIssueRate
+                        creditIssueRate: m[i].creditIssueRate
                     })
 
                 }));
 
                 // STEP 4: Add the miners to storage.  This functionality is
                 // expected to also update all of the accounting for us.  Yay.
-                IMinersMigrationAccess(v2miners)
+                IMinersV2(v2miners)
                     .migrationAddMiners(msg.sender, newMiners);
 
                 // TODO: if any of this can avoid a cross-contract call, then avoid it! :D
                 // STEP 4: Upgrade the Genius Accounting
-                if (m.policy) {
+                if (m[i].policy) {
                     // This is an advanced miner
                     // PART A: Advanced Supply
 
@@ -507,7 +507,8 @@ GENI V1 Tokens burned for Genius V2 Tokens, via the “mintUpgradeToken” funct
         // FINALLY: Clean up the entire registration mapping for the gas rebate.
         // Note that if we upgrade miners "out of sequence", the end user will
         // not be able to get this final gas rebate.
-        delete registration[msg.sender];
+        // TODO cant delete directly from mapping
+//        delete registration[msg.sender];
     }
 
     /**
@@ -529,7 +530,7 @@ GENI V1 Tokens burned for Genius V2 Tokens, via the “mintUpgradeToken” funct
     // Maybe we don't run an "exodus receiver" function, but instead, we have an "abort" function that inspects all v2
     // miners, verifies that they can do POE, marks them as exodus=True, and then transfers GENI v1 to the primary
     // owner's account?
-    function exodusReceiver(address beneficiary, uint256 amountGenitos, ) external nonReentrant {
+    function exodusReceiver(address beneficiary, uint256 amountGenitos) external nonReentrant {
         // TODO: discuss
         // We have a problem.  That problem is that we want to redeem GENI v2 tokens for GENI v1 tokens locked up within
         // this contract.  It's not that simple because even if all GENI v1 tokens were transferred to this contract,
