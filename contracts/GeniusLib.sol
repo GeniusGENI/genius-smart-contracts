@@ -1,8 +1,40 @@
 // SPDX-License-Identifier: UNLICENSED
 // Genius is NOT LICENSED FOR COPYING.
 // Genius (C) 2022-2023. All Rights Reserved.
-pragma solidity 0.8.4;
+pragma solidity ^0.8.4;
 
+
+interface IGeniusPublic {
+    // Genius Standard
+    function VERSION() external view returns(uint8);
+    function PHI() external view returns(uint256);
+
+    // ERC-20 Standard
+    function transferFrom(address sender, address recipient, uint256 amount) external returns(bool);
+    function transfer(address recipient, uint256 amount) external returns(bool);
+    function permit(address owner, address spender, uint256 value, uint256 deadline, uint8 v, bytes32 r, bytes32 s)
+        external;
+
+    // Genius Implementation
+    // TODO: suggestion to rename this (if possible) to Grantor.
+    function oaGrantor() external returns(address);
+    function grantor() external returns(address);
+
+    // TODO: suggestion to rename this (if possible) to Treasury.
+    function oaBeneficiary() external returns(address);
+    function treasury() external returns(address);
+}
+
+interface ICalendarPublic {
+    // TODO: suggest renaming to "last summarized Genius day" or something
+    // or "latestGeniusDaySummary", or "latestGeniusSummary", where it's a struct or something.
+    // Because remember: all of those globals for the "latest summarized periods" can be packed
+    // into a single slot.
+    function geniusDay() external returns(uint256);
+}
+
+// TODO: remove if we don't use this.  i'm sure we will tho...
+//interface IMiners { }
 
 library GeniusLib {
 
@@ -11,26 +43,9 @@ uint256 constant GENIUS_LAUNCH_TIME = 1670964246;
 address constant LEGACY_GENI = 0xAAC1abdb4fB7a91a0e2E036dFacC45F708ed6a39;
 
 // Errors
-error EConstructorParams;
-error ENullGenius;
-error EInvalidGenius;
-
-interface IGenius {
-    // TODO: suggestion to rename this (if possible) to Grantor.
-    function oaGrantor() external returns(address);
-    function grantor() external returns(address);
-
-    // TODO: suggestion to rename this (if possible) to Treasury.
-    function oaBeneficiary() external returns(address);
-
-    function permit(address owner, address spender, uint256 value,
-        uint256 deadline, uint8 v, bytes32 r, bytes32 s) external;
-
-    function VERSION() external returns(uint8);
-}
-
-// TODO: remove if we don't use this.  i'm sure we will tho...
-interface IMiners { }
+error EConstructorParams();
+error ENullGenius();
+error EInvalidGenius();
 
 // TODO: put all errors within here. -- it won't cost more gas versus removing "library GeniusLib", right? =X
 // TODO: All constants within here. -- as long as it doesn't cost more gas versus removing "library" declaration.
@@ -161,7 +176,7 @@ function checkForGenius(address _contractToCheck) external view {
         revert ENullGenius();
     }
 
-    try IGenius(_contractToCheck).PHI() returns(uint256 phi) {
+    try IGeniusPublic(_contractToCheck).PHI() returns(uint256 phi) {
         if (phi == 0) {
             revert EInvalidGenius();
         }
@@ -179,7 +194,7 @@ function checkForGenius(address _contractToCheck) external view {
 /**
  *
  */
-function currentGeniusDay() view returns(uint256) {
+function currentGeniusDay() external view returns(uint256) {
     // TODO: can this be a pure function?
     unchecked {
         return (block.timestamp - GENIUS_LAUNCH_TIME) / 1 days;

@@ -1393,8 +1393,8 @@ contract Miners is ReentrancyGuard {
 
         for (uint i; i < miners.length; ) {
             // STEP 2: Add the Miner to storage
-            _miners[owner][i] = MinerV2({
-            });
+//            _miners[owner][i] = MinerV2({
+//            });
 
             // STEP 3: add reserved data if necessary
 
@@ -1402,7 +1402,7 @@ contract Miners is ReentrancyGuard {
 // TODO: account for Shares within the Miner contract.
 
             // STEP 3: Update Genius accounting
-            unchecked { ++i };
+            unchecked { ++i; }
         }
     }
 
