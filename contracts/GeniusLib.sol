@@ -37,170 +37,167 @@ interface ICalendarPublic {
 //interface IMiners { }
 
 library GeniusLib {
+    // Constants
+    uint256 constant GENIUS_LAUNCH_TIME = 1670964246;
+    address constant LEGACY_GENI = 0xAAC1abdb4fB7a91a0e2E036dFacC45F708ed6a39;
 
-// Constants
-uint256 constant GENIUS_LAUNCH_TIME = 1670964246;
-address constant LEGACY_GENI = 0xAAC1abdb4fB7a91a0e2E036dFacC45F708ed6a39;
+    // Errors
+    error EConstructorParams();
+    error ENullGenius();
+    error EInvalidGenius();
 
-// Errors
-error EConstructorParams();
-error ENullGenius();
-error EInvalidGenius();
+    // TODO: put all errors within here. -- it won't cost more gas versus removing "library GeniusLib", right? =X
+    // TODO: All constants within here. -- as long as it doesn't cost more gas versus removing "library" declaration.
 
-// TODO: put all errors within here. -- it won't cost more gas versus removing "library GeniusLib", right? =X
-// TODO: All constants within here. -- as long as it doesn't cost more gas versus removing "library" declaration.
-
-// Fundamental data for Miners created by the existing Dapp UI.  This data will
-// not help developers become aware of more complicated states for the Genius
-// Miner, because the Transfer Flags only communicate whether or not the Miner
-// can be transferred to another account.
-//
-// TODO: consider calling this a name that lets you know it is the "smaller"
-// Miner data set.  "Simple"?  "Simplified"?
-struct LegacyMiner {
-    bool policy;
-    bool auctioned;
-    bool exodus;
-    uint256 startDay;
-    uint256 promiseDays;
-    // The day that a Late End Mining reward was claimed from the Miner's Genius
-    uint256 lemClaimDay;
-    uint256 rewardShares;
-    uint256 premiumStart;
-    // Although this is uint8 within storage, ultimately in memory it is treated
-    // as the boolean data type because any flag set renders the Miner unable to
-    // be transferred, resulting in a value greater than 0.  Therefore, boolean
-    // is used for the data in memory.
-    bool nonTransferable;
-    uint256 ended;
-    // The original amount of Genius used to create the Miner
-    uint256 genius;
-    uint256 creditIssueRate;
-}
-
-// A complete representation of the Miner's fundamental data
-struct Miner {
-    // 8 bits of encoded data to describe the Miner's most current condition
-    // TODO: is it better to leave this out?  keep it as a struct?  or keep the
-    // data as 256 bits?
-    MinerStateFlags state;
-    // The original amount of Genius used to create the Miner
-    uint256 genius;
-    uint256 promiseDays;
-    // 8 bits of encoded data for the Miner's share of the Genius economy
-    // TODO: is it better to leave this out?  keep it as a struct?  or keep the
-    // data as 256 bits?  Or separate the "shares" and the data struct?
-    // or even just have a separate MinerShareFlags struct and 'rewardShares'
-    // data will be uint256?  This will be more compatible with Genius's code...
-    MinerShare share;
-    uint256 startDay;
-    // The first day that the Miner begins collecting revenue.  This value
-    // defaults to the startDay if it is set to zero.
-    uint256 collectStart;
-    // The market premium for Early End Mining at the time the Miner was created
-    uint256 premiumStart;
-
-    // Extra information
+    // Fundamental data for Miners created by the existing Dapp UI.  This data will
+    // not help developers become aware of more complicated states for the Genius
+    // Miner, because the Transfer Flags only communicate whether or not the Miner
+    // can be transferred to another account.
     //
-    // TODO: only populate this information if a function asks for it... because
-    // we don't always need to do all of these extra reads just to get this info
-    MinerReserved reserved;
-    MinerCredit credit;
-}
-
-// The MinerStorage State data converted to descriptive flags.  This only exists
-// in memory, hence it does not follow the "Storage" convention.  "Cache" isn't
-// used because Genius naming always implies that the structure is to be used in
-// the EVM memory when "Storage" is not specified at the end of the name.
-struct MinerStateFlags {
-    bool collecting;
-    bool exodus;
-    bool allowReserve;
-    bool lemClaimed;
-    // This is currently unused in storage by the Genius contract ecosystem.
-    // This may also be removed from this memory data structure in the future
-    // before officially publishing this Genius Library.
-    bool reserved;
-    // The Account's Registered User (RU) has access to transfer the Miner under
-    // its own exclusive control.
-    bool ruAccess;
-    bool auction;
-    // The Miner's user guarantees that the Miner will fulfill serving all of
-    // the Genius days that it promised to serve.  Therefore, this flag signals
-    // for the Genius contract to lock-in that promise.
-    bool guaranteed;
-}
-
-struct MinerShare {
-    // The maximum value is 82 bits
-    uint256 amount;
-    // TODO: the first flag is not used in storage.  Should remove this.
-    bool reserved;
-    // The rewards are paid to a beneficiary and not the Miner's primary owner.
-    bool beneficiary;
-    // This Miner has a specified account with "co-ownership" that allows the
-    // account to transfer the Miner under its own exclusive control.
-    bool coAccess;
-    // The Miner's shares are no-longer accounted for by the Genius contracts.
-    bool released;
-    // The shares were assigned via Genius Credit.
-    bool credit;
-    // If true, this Miner uses the Advanced Policy.
-    bool policy;
-}
-
-struct MinerReserved {
-    // Maximum value is 24 bits
-    uint256 lemClaimDay;
-    // Data bits for the Miner's reserved data.  The actual reserved data spans
-    // only 232 bits.
-    uint256 reserved;
-}
-
-struct MinerCredit {
-    // The collateral's token contract address
-    address collateral;
-    // Maximum value of 96 bits
-    uint256 creditIssueRate;
-}
-
-// Functions
-
-// TODO: is there a better member visibility to put here that "costs less" in
-// gas?  Check during compilation/execution.
-/**
- * @dev cheap way to check if a contract should be in the Genius ecosystem
- */
-function checkForGenius(address _contractToCheck) external view {
-    if (_contractToCheck == address(0)) {
-        revert ENullGenius();
+    // TODO: consider calling this a name that lets you know it is the "smaller"
+    // Miner data set.  "Simple"?  "Simplified"?
+    struct LegacyMiner {
+        bool policy;
+        bool auctioned;
+        bool exodus;
+        uint256 startDay;
+        uint256 promiseDays;
+        // The day that a Late End Mining reward was claimed from the Miner's Genius
+        uint256 lemClaimDay;
+        uint256 rewardShares;
+        uint256 premiumStart;
+        // Although this is uint8 within storage, ultimately in memory it is treated
+        // as the boolean data type because any flag set renders the Miner unable to
+        // be transferred, resulting in a value greater than 0.  Therefore, boolean
+        // is used for the data in memory.
+        bool nonTransferable;
+        uint256 ended;
+        // The original amount of Genius used to create the Miner
+        uint256 genius;
+        uint256 creditIssueRate;
     }
 
-    try IGeniusPublic(_contractToCheck).PHI() returns(uint256 phi) {
-        if (phi == 0) {
+    // A complete representation of the Miner's fundamental data
+    struct Miner {
+        // 8 bits of encoded data to describe the Miner's most current condition
+        // TODO: is it better to leave this out?  keep it as a struct?  or keep the
+        // data as 256 bits?
+        MinerStateFlags state;
+        // The original amount of Genius used to create the Miner
+        uint256 genius;
+        uint256 promiseDays;
+        // 8 bits of encoded data for the Miner's share of the Genius economy
+        // TODO: is it better to leave this out?  keep it as a struct?  or keep the
+        // data as 256 bits?  Or separate the "shares" and the data struct?
+        // or even just have a separate MinerShareFlags struct and 'rewardShares'
+        // data will be uint256?  This will be more compatible with Genius's code...
+        MinerShare share;
+        uint256 startDay;
+        // The first day that the Miner begins collecting revenue.  This value
+        // defaults to the startDay if it is set to zero.
+        uint256 collectStart;
+        // The market premium for Early End Mining at the time the Miner was created
+        uint256 premiumStart;
+
+        // Extra information
+        //
+        // TODO: only populate this information if a function asks for it... because
+        // we don't always need to do all of these extra reads just to get this info
+        MinerReserved reserved;
+        MinerCredit credit;
+    }
+
+    // The MinerStorage State data converted to descriptive flags.  This only exists
+    // in memory, hence it does not follow the "Storage" convention.  "Cache" isn't
+    // used because Genius naming always implies that the structure is to be used in
+    // the EVM memory when "Storage" is not specified at the end of the name.
+    struct MinerStateFlags {
+        bool collecting;
+        bool exodus;
+        bool allowReserve;
+        bool lemClaimed;
+        // This is currently unused in storage by the Genius contract ecosystem.
+        // This may also be removed from this memory data structure in the future
+        // before officially publishing this Genius Library.
+        bool reserved;
+        // The Account's Registered User (RU) has access to transfer the Miner under
+        // its own exclusive control.
+        bool ruAccess;
+        bool auction;
+        // The Miner's user guarantees that the Miner will fulfill serving all of
+        // the Genius days that it promised to serve.  Therefore, this flag signals
+        // for the Genius contract to lock-in that promise.
+        bool guaranteed;
+    }
+
+    struct MinerShare {
+        // The maximum value is 82 bits
+        uint256 amount;
+        // TODO: the first flag is not used in storage.  Should remove this.
+        bool reserved;
+        // The rewards are paid to a beneficiary and not the Miner's primary owner.
+        bool beneficiary;
+        // This Miner has a specified account with "co-ownership" that allows the
+        // account to transfer the Miner under its own exclusive control.
+        bool coAccess;
+        // The Miner's shares are no-longer accounted for by the Genius contracts.
+        bool released;
+        // The shares were assigned via Genius Credit.
+        bool credit;
+        // If true, this Miner uses the Advanced Policy.
+        bool policy;
+    }
+
+    struct MinerReserved {
+        // Maximum value is 24 bits
+        uint256 lemClaimDay;
+        // Data bits for the Miner's reserved data.  The actual reserved data spans
+        // only 232 bits.
+        uint256 reserved;
+    }
+
+    struct MinerCredit {
+        // The collateral's token contract address
+        address collateral;
+        // Maximum value of 96 bits
+        uint256 creditIssueRate;
+    }
+
+    // Functions
+
+    // TODO: is there a better member visibility to put here that "costs less" in
+    // gas?  Check during compilation/execution.
+    /**
+     * @dev cheap way to check if a contract should be in the Genius ecosystem
+     */
+    function checkForGenius(address _contractToCheck) external view {
+        if (_contractToCheck == address(0)) {
+            revert ENullGenius();
+        }
+
+        try IGeniusPublic(_contractToCheck).PHI() returns(uint256 phi) {
+            if (phi == 0) {
+                revert EInvalidGenius();
+            }
+        }
+        catch {
+            // TODO: note that since not all Genius contracts have public PHI,
+            // when we catch this exception, we should absolutely try catching
+            // another exception so that we can be sure whether or not this is
+            // a proper Genius contract.  Therefore, this function remains
+            // compatible with v1 and v2.
             revert EInvalidGenius();
         }
     }
-    catch {
-        // TODO: note that since not all Genius contracts have public PHI,
-        // when we catch this exception, we should absolutely try catching
-        // another exception so that we can be sure whether or not this is
-        // a proper Genius contract.  Therefore, this function remains
-        // compatible with v1 and v2.
-        revert EInvalidGenius();
+
+    /**
+     *
+     */
+    function currentGeniusDay() external view returns(uint256) {
+    // TODO: move this outside of the library
+        // TODO: can this be a pure function?
+        unchecked {
+            return (block.timestamp - GENIUS_LAUNCH_TIME) / 1 days;
+        }
     }
 }
-
-/**
- *
- */
-function currentGeniusDay() external view returns(uint256) {
-    // TODO: can this be a pure function?
-    unchecked {
-        return (block.timestamp - GENIUS_LAUNCH_TIME) / 1 days;
-    }
-}
-
-
-
-}   // end library Genius

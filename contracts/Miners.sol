@@ -167,16 +167,13 @@ interface IGenftAbstract {//IERC1155 {
 }
 
 
-contract Miners is ReentrancyGuard {
-    // TODO V2 - does it make more sense to extend a Genius2 contract that has
-    // all of the necessities / bare minimums for Genius2? :D  such as the PHI
-    // and VERSION constants...
-    //
-    // Indicator that this is V2.  Returns 0 if this is version 1.
-    // If possible: set this to 1, instead.  This way, "0" is considered like
-    // the first public beta.
+contract GeniusCore {
     uint8 public constant VERSION = 2;
+    uint256 public constant PHI = 1618033988749894848204586834;
+}
 
+
+contract Miners is GeniusCore, ReentrancyGuard {
     // TODO V2: the events had the "miner" parameter stripped out.
     event NewGeniusMiner(address owner);//, Miner miner);
     event MintGeniusMiner(address owner);//, Miner miner);
@@ -196,7 +193,7 @@ contract Miners is ReentrancyGuard {
 // that this contract is part of the Genius ecosystem :)
 
     // PHI = 1.618033988749894848205
-    uint256 public constant PHI = 1618033988749894848204586834;
+//    uint256 public constant PHI = 1618033988749894848204586834;
     // PHI^-1 = 0.61803398874989484820458683436563811772030917980576
     uint256 internal constant PHI_NPOW_1 = 618033988749894848204586834;
     // PHI^PHI = 2.1784575679375991473725457028712458518070433016933
@@ -223,8 +220,7 @@ contract Miners is ReentrancyGuard {
     uint256 internal constant PENALTY_COUNTER_PRECISION = 1000000000000;
     uint256 deadline = 0x7fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff;
 
-    // TODO: this won't actually be the name of the new miner struct :)
-    struct MinerV2 {
+    struct MinerStorage {
         uint8 state;
         uint64 genius;
         uint16 promiseDays;
@@ -320,8 +316,8 @@ contract Miners is ReentrancyGuard {
     mapping(address => Miner[]) _minerStore;
 
 // TODO V2: new V2 Miner Storage -- should we use uint24 for miner key?
-    // Maps the Owner (address) and Miner Key (uint256) to the MinerV2 struct
-    mapping(address => mapping(uint256 => MinerV2)) internal _miners;
+    // Maps the Owner (address) and Miner Key (uint256) to the MinerStorage struct
+    mapping(address => mapping(uint256 => MinerStorage)) internal _miners;
 
     constructor(
         address _geniAddress,
@@ -1393,7 +1389,7 @@ contract Miners is ReentrancyGuard {
 
         for (uint i; i < miners.length; ) {
             // STEP 2: Add the Miner to storage
-//            _miners[owner][i] = MinerV2({
+//            _miners[owner][i] = MinerStorage({
 //            });
 
             // STEP 3: add reserved data if necessary
