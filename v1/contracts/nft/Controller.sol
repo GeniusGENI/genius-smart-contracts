@@ -1,0 +1,385 @@
+// SPDX-License-Identifier: UNLICENSED
+// Genius is NOT LICENSED FOR COPYING.
+// Genius (C) 2022. All Rights Reserved.
+pragma solidity 0.8.4;
+
+import "@openzeppelin/contracts/security/ReentrancyGuard.sol";
+import "@openzeppelin/contracts/token/ERC1155/IERC1155Receiver.sol";
+import "./EditionAbstract.sol";
+
+error ErrorNullAddress();
+error ErrorNotGrantor();
+error ErrorNotGenius();
+error ErrorNotAllowed();
+error ErrorTokenTransfer();
+error ErrorEditionIndex();
+
+interface IGenius {
+    function oaBeneficiary() external view returns (address);
+    function oaGrantor() external view returns (address);
+}
+
+interface IMiners {}
+
+interface IAuction {}
+
+interface ICalendar {}
+
+interface IStability {}
+
+interface IPenalty {
+    function minerWeight(uint256 weight) external view returns (uint256);
+}
+
+contract Genft is IERC1155Receiver, ReentrancyGuard {
+    // Events
+    event NewEdition(
+        address indexed newEditionAddress,
+        uint256 indexed editionId,
+        uint256 launchTime
+    );
+
+    // Penalty Counter Precision: 10 ** 12
+    uint256 internal constant PENALTY_COUNTER_PRECISION = 1000000000000;
+    uint256 constant PHI_PRECISION = 10**27;
+    uint256 constant MAX_UINT =
+        0xffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff;
+    uint256 constant MAX_MINT_X = 10**9;
+    uint256 constant MAX_MINT_Y = 10**9;
+    struct Edition {
+        address editionAddress;
+        uint56 id;
+        uint40 startTime;
+    }
+
+    mapping(uint256 => Edition) public editionList;
+    mapping(address => uint256) public editionIds;
+    uint256 _editionCounter;
+
+    address public geniAddress;
+    address public minersAddress;
+    address public stabilityAddress;
+    address public auctionAddress;
+    address public calendarAddress;
+    address public penaltyAddress;
+
+    IGenius  _geniContract;
+    IMiners _minersContract;
+    IStability _stabilityContract;
+    IAuction _auctionContract;
+    ICalendar _calendarContract;
+    IPenalty _penaltyContract;
+
+    Edition public currentEdition;
+
+    EditionAbstract public currentEditionContract;
+
+    // mapping variable to check if the _recipient received a NFT in current
+    // block with the same "salt" for the hash.  The value stored in this
+    // mapping is the salt used.
+    mapping(address => mapping(uint256 => uint256)) public oneUserSaltPerBlock;
+
+    constructor(
+        address _geniAddress,
+        address _auctionAddress,
+        address _calendarAddress,
+        address _minersAddress,
+        address _stabilityAddress,
+        address _penaltyAddress
+    ) {
+
+        if (
+            _geniAddress == address(0) ||
+            _auctionAddress == address(0) ||
+            _calendarAddress == address(0) ||
+            _minersAddress == address(0) ||
+            _stabilityAddress == address(0) ||
+            _penaltyAddress == address(0)
+        ) {
+            revert ErrorNullAddress();
+        }
+
+        geniAddress = _geniAddress;
+        minersAddress = _minersAddress;
+        auctionAddress = _auctionAddress;
+        calendarAddress = _calendarAddress;
+        stabilityAddress = _stabilityAddress;
+        penaltyAddress = _penaltyAddress;
+
+        _geniContract = IGenius(_geniAddress);
+        _auctionContract = IAuction(_auctionAddress);
+        _minersContract = IMiners(_minersAddress);
+        _calendarContract = ICalendar(_calendarAddress);
+        _stabilityContract = IStability(_stabilityAddress);
+        _penaltyContract = IPenalty(_penaltyAddress);
+    }
+
+    /**
+     * @dev allows only Genius contracts
+     */
+    modifier onlyGenius() {
+        if (
+            msg.sender != auctionAddress &&
+            msg.sender != calendarAddress &&
+            msg.sender != geniAddress &&
+            msg.sender != minersAddress &&
+            msg.sender != stabilityAddress
+        ) {
+            revert ErrorNotGenius();
+        }
+        _;
+    }
+
+    /**
+     * @notice add a new edition
+     * @dev called by only owner, edition id starts from 1
+     * @param _newEditionAddress address of a new edition
+     */
+    function newEdition(address _newEditionAddress) external nonReentrant {
+        if (_newEditionAddress == address(0)) revert ErrorNullAddress();
+        if (msg.sender != _geniContract.oaGrantor()) {
+            revert ErrorNotGrantor();
+        }
+
+        _editionCounter++;
+        Edition memory _newEdition = Edition({
+            editionAddress: _newEditionAddress,
+            id: uint56(_editionCounter),
+            startTime: uint40(block.timestamp)
+        });
+
+        if (address(currentEditionContract) != address(0)) {
+            currentEditionContract.setExpired(block.timestamp);
+        }
+
+        currentEdition = _newEdition;
+        currentEditionContract = EditionAbstract(_newEditionAddress);
+        editionIds[_newEditionAddress] = _editionCounter;
+        editionList[_editionCounter] = _newEdition;
+
+        emit NewEdition(_newEditionAddress, _editionCounter, block.timestamp);
+    }
+
+    /**
+     * @notice mint NFT with salt
+     * @dev called by only owner
+     * @param _recipient address of a new edition
+     * @param _salt salt for randomization
+     */
+    function mintNft(
+        address _recipient,
+        uint256 _salt
+    ) external onlyGenius nonReentrant returns (uint256) {
+        if (oneUserSaltPerBlock[_recipient][block.number] == _salt) {
+            return 0;
+        }
+        oneUserSaltPerBlock[_recipient][block.number] = _salt;
+
+        unchecked {
+        // STEP 1: use the random function to get a random number
+        // (copy it over from Auction.sol) -- start with _nextSalt++.
+        uint256 rx = _random(_recipient, _salt++);
+
+        // STEP 2: get a second number by using the random number function
+        // by passing the first random number as the nonce.  Use _nextSalt++.
+        uint256 ry = _random(_recipient, _salt++);
+
+        // STEP 3: call the edition's "public mint" function, which will
+        // use random number 1 and 2 to select the card from the 2-dimensional
+        // mapping that is found within the Edition.
+        // NOTE: r1 and r2 should be restricted with MAX values
+        // because they occur overflow when generating tokenId within edition's mint function
+        // determine how to generate token id from r1 and r2 within edition's mint function
+        (uint256 tokenId, uint8 r, uint8 v) = currentEditionContract.mint(
+            _recipient, 1, rx, ry);
+
+        return tokenId;
+        } // end unchecked
+    }
+
+    /**
+     * @dev    Calculates a secure-ish random 256-bit number.
+     * @param account address used to generate a random number
+     * @param salt  when multiple random numbers are necessary, this is used
+     *                to add some randomness.  This is important because within
+     *                a single transaction, the random number will be exactly
+     *                the same without this _salt.
+     */
+    function _random(address account, uint256 salt) internal view returns (uint256) {
+        unchecked {
+        return uint256(
+            keccak256(
+                abi.encodePacked(
+                    salt + block.timestamp,
+                    blockhash(block.number),
+                    account
+                )
+            )
+        );
+        } // end unchecked
+    }
+
+    /**
+     * @dev     You tell the function the "probability" that something will
+     *          happen, and this function tells you if it happened :)
+     * @param   account address used for the calculation
+     * @param   chances How many chances of successes will there be out of the entire...
+     * @param   totals ...range of precision totals?
+     * @param   weight will the weight be based on?  Use "0" for no weight.
+     * @param   nonce "nonce" so that if this function is called multiple times
+     *          within a transaction, the random number will be different each
+     *          time this function is invoked.
+     * @return  Whether the probability test was succcessful :)
+     */
+    function _probability(address account, uint256 chances, uint256 totals, uint256 weight, uint256 nonce)
+        internal view returns (bool)
+    {
+        unchecked {
+        // STEP 1: increase the weight of the chances if necessary.
+        if (weight > 0) {
+            chances = chances * _penaltyContract.minerWeight(weight)
+                / PENALTY_COUNTER_PRECISION;
+        }
+
+        if (chances >= totals) {
+            return true;
+        }
+
+        // NOTE: beyond this point, chances < totals, and therefore, it is not
+        // possible for chances to be equal to or greater than totals, resulting
+        // in an overflow.
+
+        // STEP 2: Find a random number between 0 and the totals.
+        uint256 random = _random(account, nonce) % totals;
+
+        // STEP 3: Is the random number within the probability range of chance?
+        // The minimum that (totals - chances) will be is 1, so therefore, if
+        // the random number is 0, then the return value will be false.  In the
+        // situation where this is a "1 in X" chance, "random" must be 0 in
+        // order for the logical expression (below) to be true.
+        return random >= totals - chances;
+        } // end unchecked
+    }
+
+    /**
+     * @dev Handles the receipt of a single ERC1155 token type. This function is
+     * called at the end of a `safeTransferFrom` after the balance has been updated.
+     *
+     * NOTE: To accept the transfer, this must return
+     * `bytes4(keccak256("onERC1155Received(address,address,uint256,uint256,bytes)"))`
+     * (i.e. 0xf23a6e61, or its own function selector).
+     *
+     * @param operator The address which initiated the transfer (i.e. msg.sender)
+     * @param from The address which previously owned the token
+     * @param id The ID of the token being transferred
+     * @param value The amount of tokens being transferred
+     * @param data Additional data with no specified format
+     * @return `bytes4(keccak256("onERC1155Received(address,address,uint256,uint256,bytes)"))` if transfer is allowed
+     */
+    function onERC1155Received(
+        address operator,
+        address from,
+        uint256 id,
+        uint256 value,
+        bytes calldata data
+    ) external pure override returns (bytes4) {
+        return IERC1155Receiver.onERC1155Received.selector;
+    }
+
+    /**
+     * @dev Handles the receipt of a multiple ERC1155 token types. This function
+     * is called at the end of a `safeBatchTransferFrom` after the balances have
+     * been updated.
+     *
+     * NOTE: To accept the transfer(s), this must return
+     * `bytes4(keccak256("onERC1155BatchReceived(address,address,uint256[],uint256[],bytes)"))`
+     * (i.e. 0xbc197c81, or its own function selector).
+     *
+     * @param operator The address which initiated the batch transfer (i.e. msg.sender)
+     * @param from The address which previously owned the token
+     * @param ids An array containing ids of each token being transferred (order and length must match values array)
+     * @param values An array containing amounts of each token being transferred (order and length must match ids array)
+     * @param data Additional data with no specified format
+     * @return `bytes4(keccak256("onERC1155BatchReceived(address,address,uint256[],uint256[],bytes)"))` if transfer is allowed
+     */
+    function onERC1155BatchReceived(
+        address operator,
+        address from,
+        uint256[] calldata ids,
+        uint256[] calldata values,
+        bytes calldata data
+    ) external pure override returns (bytes4) {
+        return IERC1155Receiver.onERC1155BatchReceived.selector;
+    }
+
+    /**
+     * @dev See {IERC165-supportsInterface}.
+     */
+    function supportsInterface(bytes4 interfaceId)
+        public
+        view
+        virtual
+        override
+        returns (bool)
+    {
+        return
+            interfaceId == type(IERC1155).interfaceId;
+    }
+
+    /**
+     * @notice Claims ETH or ERC20 token balace existing in this contract to oaBeneficiary
+     * @dev oaBeneficiary or oaGrantor is allowed to call it
+     * @param tokenAddress ERC20 token address: ETH if it's address(0)
+     */
+    function claimToken(address tokenAddress) external {
+        if (
+            msg.sender != _geniContract.oaBeneficiary() &&
+            msg.sender != _geniContract.oaGrantor()
+        ) {
+            revert ErrorNotAllowed();
+        }
+
+        if (tokenAddress == address(0)) {
+            uint256 amount = address(this).balance;
+            (bool success, ) = payable(_geniContract.oaBeneficiary()).call{value: amount}("");
+            if (!success) revert ErrorTokenTransfer();
+        } else {
+            IERC20 tokenContract = IERC20(tokenAddress);
+            uint256 amount = tokenContract.balanceOf(address(this));
+            tokenContract.transfer(_geniContract.oaBeneficiary(), amount);
+        }
+    }
+
+    /**
+     * @dev getter to eidtion by index given
+     * @param index must be > 0
+     * @return Edition struct
+     */
+    function getEditionByIndex(uint256 index) external view returns (Edition memory) {
+        if (index == 0) {
+            revert ErrorEditionIndex();
+        }
+        return editionList[index];
+    }
+
+    /**
+     * @dev getter to eidtion by address given
+     * @param editionAddress edition NFT contract address
+     * @return Edition struct
+     */
+    function getEditionByAddress(address editionAddress) external view returns (Edition memory) {
+        uint256 index = editionIds[editionAddress];
+        if (index == 0) {
+            revert ErrorEditionIndex();
+        }
+        return editionList[index];
+    }
+
+    /**
+     * @dev getter to next edition index
+     * @return next edition index
+     */
+    function nextIndex() external view returns (uint256) {
+        return _editionCounter + 1;
+    }
+}
