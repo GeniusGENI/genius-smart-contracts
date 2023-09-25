@@ -171,4 +171,11 @@ module.exports = {
 //    }
   },
 
+  paths: {
+    sources: "./v2/contracts",
+    tests: "./v2/test",
+    cache: "./cache",
+    artifacts: "./artifacts"
+  }
+
 };

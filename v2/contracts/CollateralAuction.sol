@@ -60,7 +60,7 @@ interface IGnft {
     function mintNft(address recipient, uint256 nextSalt) external;
 }
 
-contract GeniusAuctionHouse is ReentrancyGuard {
+contract CollateralAuction is ReentrancyGuard {
 
     using Counters for Counters.Counter;
 
@@ -108,6 +108,7 @@ contract GeniusAuctionHouse is ReentrancyGuard {
     address public penaltyAddress;
     address public minersAddress;
     address public stabilityAddress;
+    address[] public approvedCollateral;
 
     // genius interface
     IGenius _geniusContract;
@@ -130,8 +131,8 @@ contract GeniusAuctionHouse is ReentrancyGuard {
 // And also, realistically, how many total bids can there be within a 24-hour period?
 //  -> if we say a max of 2^16, then that's 1.31 bids per second in 1 day.  Therefore,
 //     24 bits is more than enough :)
-        uint32 totalBids;
-        uint64 firstBid;
+        uint24 totalBids;
+        uint72 firstBid;
         address highestBidder;
 
         // Slot 2: 256 bits
@@ -140,9 +141,9 @@ contract GeniusAuctionHouse is ReentrancyGuard {
 // We can take 8 of those bits from the highestBid, because realistically, if the largest
 // size of a miner is 2^64 and the most inflation PER YEAR (in the future) is 2^72, then
 // it's safe to say that a miner's bid will not surpass uint72 :)
-        uint16 minerIndex;
-        uint80 highestBid;
-        address owner;
+        uint24 minerIndex;
+        uint72 highestBid;
+        address pOwner;
 
         // Slot 3: 48 bits.  (208 remaining)
 // TODO V2: we can tell if this auction is in the pool simply by checking the value of
@@ -153,6 +154,18 @@ contract GeniusAuctionHouse is ReentrancyGuard {
 // TODO V2: will need to fit in here...
 //      address collateral -- +160 bits (48 remaining)
 // TODO V2: to support Collateral Auctions, a new contract may be created.
+// TODO V2: storage optimizations needed (slot organization)
+        address newOwner;
+        address priorBidder;
+        uint24 newMinerIndex;
+        uint72 amount;
+        uint40 expiration;
+        uint40 newExpiration;
+        uint72 winningBid;
+        uint72 pOwnerTokens;
+        uint72 extraRevenue;
+        uint160 collateral;
+//TODO V2:total bytes 1432
     }
 
     struct AuctionCache {
@@ -161,9 +174,19 @@ contract GeniusAuctionHouse is ReentrancyGuard {
         address highestBidder;
         uint256 minerIndex;
         uint256 highestBid;
-        address owner;
+        address pOwner;
         bool active;
         uint256 end;
+        address newOwner;
+        address priorBidder;
+        uint256 newMinerIndex;
+        uint256 amount;
+        uint256 expiration;
+        uint256 newExpiration;
+        uint256 winningBid;
+        uint256 pOwnerTokens;
+        uint256 extraRevenue;
+        uint256 collateral;
     }
 
 // TODO V2: new First Bid event, described in the specifications
@@ -290,7 +313,7 @@ contract GeniusAuctionHouse is ReentrancyGuard {
 //              Pool.  People can POB their GENI to receive the collateral at
 //              the Collateral/Credit value, and the Collateral Vault's default
 //              fee remains in there...only to be grabbed by the last person.
-    function startGeniusAuction(uint256 minerIndex) external nonReentrant {
+    function startGeniusAuction(uint256 minerIndex, address collateral) external nonReentrant {
         // load miner info from genius
         IMiner.MinerCache memory miner = _minersContract.minerStore(
             msg.sender,
@@ -314,6 +337,8 @@ contract GeniusAuctionHouse is ReentrancyGuard {
         if (miner.nonTransferable) revert ErrorCannotTransfer();
 
         unchecked {
+
+            //TODO update logic to accomodate MINERV2
             // miner must be active (current day < start+promised)
             uint256 currentDay = _calendarContract.getCurrentGeniusDay();
             if (miner.startDay + miner.promiseDays <= currentDay) {
@@ -328,13 +353,23 @@ contract GeniusAuctionHouse is ReentrancyGuard {
             _auctionPool[auctionId] = 
                 AuctionStore({
                     active: true,
-                    owner: msg.sender,
+                    pOwner: msg.sender,
                     firstBid: uint64(firstBid),
                     highestBid: 0,
                     highestBidder: address(0),
                     end: 0,
                     minerIndex: uint16(minerIndex),
-                    totalBids: 0
+                    totalBids: 0,
+                    newOwner: address(0),
+                    priorBidder: address(0),
+                    newMinerIndex: 0,
+                    amount: 0,
+                    expiration: 0,
+                    newExpiration: 0,
+                    winningBid: 0,
+                    pOwnerTokens: 0,
+                    extraRevenue: 0,
+                    collateral: uint160(collateral)
                 });
             _auctionFromUserMiner[msg.sender][minerIndex] = auctionId;
             _auctionUserStore[msg.sender].push(auctionId);
@@ -416,7 +451,7 @@ contract GeniusAuctionHouse is ReentrancyGuard {
                 }
             /** @notice first bid */
             } else {
-                if (auction.owner == msg.sender) revert ErrorOwnerCannotBidFirst();
+                if (auction.pOwner == msg.sender) revert ErrorOwnerCannotBidFirst();
                 auction.highestBid = auction.firstBid;
                 auction.highestBidder = msg.sender;
                 auction.totalBids++;
@@ -425,7 +460,7 @@ contract GeniusAuctionHouse is ReentrancyGuard {
                 _geniusContract.burn(msg.sender, auction.firstBid);
                 _calendarContract.increaseBurnedSupply(auction.firstBid);
                 _saveAuction(_auctionPool[auctionIndex + 1], auction);
-                emit Bid(1, msg.sender, auction.firstBid, auction.minerIndex, auction.owner);
+                emit Bid(1, msg.sender, auction.firstBid, auction.minerIndex, auction.pOwner);
                 return;
             }
 
@@ -433,7 +468,7 @@ contract GeniusAuctionHouse is ReentrancyGuard {
             auction.highestBidder = msg.sender;
             auction.totalBids++;
             _saveAuction(_auctionPool[auctionIndex + 1], auction);
-            emit Bid(auction.totalBids, msg.sender, bid, auction.minerIndex, auction.owner);
+            emit Bid(auction.totalBids, msg.sender, bid, auction.minerIndex, auction.pOwner);
         }
     }
 
@@ -470,7 +505,7 @@ contract GeniusAuctionHouse is ReentrancyGuard {
             uint256 toOa = excess - (excess * PHI_NPOW_1 / PHI_PRECISION) - toAdvancedMiners;
 
             _handleMinerOwnershipTransfer(
-                auction.owner,
+                auction.pOwner,
                 auction.minerIndex,
                 auction.highestBidder,
                 sellerLiquidity,
@@ -484,18 +519,18 @@ contract GeniusAuctionHouse is ReentrancyGuard {
                 _gnftContract.mintNft(msg.sender, 1);
             }
             delete _auctionPool[auctionIndex + 1];
-            delete _auctionFromUserMiner[auction.owner][auction.minerIndex];
+            delete _auctionFromUserMiner[auction.pOwner][auction.minerIndex];
 
-            uint256[] memory auctionIds = _auctionUserStore[auction.owner];
+            uint256[] memory auctionIds = _auctionUserStore[auction.pOwner];
 
             for (uint i; i < auctionIds.length; i++) {
                 if (auctionIds[i] == auctionIndex + 1) {
-                    _auctionUserStore[auction.owner][i] = _auctionUserStore[auction.owner][auctionIds.length - 1];
-                    _auctionUserStore[auction.owner].pop();
+                    _auctionUserStore[auction.pOwner][i] = _auctionUserStore[auction.pOwner][auctionIds.length - 1];
+                    _auctionUserStore[auction.pOwner].pop();
                     break;
                 }
             }
-            emit OwnershipTransfer(auction.owner, auction.minerIndex, auction.highestBidder,
+            emit OwnershipTransfer(auction.pOwner, auction.minerIndex, auction.highestBidder,
                 auction.highestBid, sellerLiquidity, toAdvancedMiners);
         }
 
@@ -786,7 +821,17 @@ contract GeniusAuctionHouse is ReentrancyGuard {
             auction.highestBidder = auctionStore.highestBidder;
             auction.minerIndex = auctionStore.minerIndex;
             auction.totalBids = auctionStore.totalBids;
-            auction.owner = auctionStore.owner;
+            auction.pOwner = auctionStore.pOwner;
+            auction.newOwner = auctionStore.newOwner;
+            auction.priorBidder = auctionStore.priorBidder;
+            auction.newMinerIndex = auctionStore.newMinerIndex;
+            auction.amount = auctionStore.amount;
+            auction.expiration = auctionStore.expiration;
+            auction.newExpiration = auctionStore.newExpiration;
+            auction.winningBid = auctionStore.winningBid;
+            auction.pOwnerTokens = auctionStore.pOwnerTokens;
+            auction.extraRevenue = auctionStore.extraRevenue;
+            auction.collateral = auctionStore.collateral;
     }
 
     function _saveAuction(AuctionStore storage auctionStore, AuctionCache memory auction)
@@ -794,10 +839,20 @@ contract GeniusAuctionHouse is ReentrancyGuard {
             auctionStore.active = auction.active;
             auctionStore.end = uint40(auction.end);
             auctionStore.firstBid = uint64(auction.firstBid);
-            auctionStore.highestBid = uint80(auction.highestBid);
+            auctionStore.highestBid = uint72(auction.highestBid);
             auctionStore.highestBidder = auction.highestBidder;
             auctionStore.minerIndex = uint16(auction.minerIndex);
-            auctionStore.totalBids = uint32(auction.totalBids);
-            auctionStore.owner = auction.owner;
+            auctionStore.totalBids = uint24(auction.totalBids);
+            auctionStore.pOwner = auction.pOwner;
+            auctionStore.newOwner = auction.newOwner;
+            auctionStore.priorBidder = auction.priorBidder;
+            auctionStore.newMinerIndex = uint24(auction.newMinerIndex);
+            auctionStore.amount = uint72(auction.amount);
+            auctionStore.expiration = uint40(auction.expiration);
+            auctionStore.newExpiration = uint40(auction.newExpiration);
+            auctionStore.winningBid = uint72(auction.winningBid);
+            auctionStore.pOwnerTokens = uint72(auction.pOwnerTokens);
+            auctionStore.extraRevenue = uint72(auction.extraRevenue);
+            auctionStore.collateral = uint160(auction.collateral);
     }
 }
