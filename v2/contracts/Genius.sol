@@ -1,18 +1,19 @@
 // SPDX-License-Identifier: UNLICENSED
 // Genius is NOT LICENSED FOR COPYING.
 // Genius (C) 2022-2023. All Rights Reserved.
-pragma solidity 0.8.4;
+pragma solidity ^0.8.4;
 import "@openzeppelin/contracts/token/ERC20/ERC20.sol";
 import "@openzeppelin/contracts/token/ERC20/extensions/draft-ERC20Permit.sol";
-import "@openzeppelin/contracts/security/ReentrancyGuard.sol";
 import "@openzeppelin/contracts/utils/cryptography/MerkleProof.sol";
+import "./GeniusCore.sol";
 import "./Utilities.sol";
 // TODO V2: remove irrelevant console comments
 //import "@openzeppelin/contracts/utils/Strings.sol";
 //import "hardhat/console.sol";
 
 
-contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
+// TODO V2: remove Utilities >.<
+contract Genius is GeniusCore, ERC20, ERC20Permit, Utilities {
     // TODO V2
     // Indicator that this is V2.  Returns 0 if this is version 1.
     // If possible: set this to 1, instead.  This way, "0" is considered like

@@ -10,17 +10,18 @@ interface IGeniusPublic {
     function PHI() external view returns(uint256);
 
     // ERC-20 Standard
-    function transferFrom(address sender, address recipient, uint256 amount) external returns(bool);
+    function transferFrom(address sender, address recipient, uint256 amount)
+        external returns(bool);
     function transfer(address recipient, uint256 amount) external returns(bool);
-    function permit(address owner, address spender, uint256 value, uint256 deadline, uint8 v, bytes32 r, bytes32 s)
-        external;
+    function permit(address owner, address spender, uint256 value,
+        uint256 deadline, uint8 v, bytes32 r, bytes32 s) external;
 
     // Genius Implementation
-    // TODO: suggestion to rename this (if possible) to Grantor.
+// TODO: rename this -- oaGrantor will become grantor()
     function oaGrantor() external returns(address);
     function grantor() external returns(address);
 
-    // TODO: suggestion to rename this (if possible) to Treasury.
+// TODO: rename this -- oaBeneficiary will become treasury()
     function oaBeneficiary() external returns(address);
     function treasury() external returns(address);
 }
@@ -181,11 +182,6 @@ library GeniusLib {
             }
         }
         catch {
-            // TODO: note that since not all Genius contracts have public PHI,
-            // when we catch this exception, we should absolutely try catching
-            // another exception so that we can be sure whether or not this is
-            // a proper Genius contract.  Therefore, this function remains
-            // compatible with v1 and v2.
             revert EInvalidGenius();
         }
     }
