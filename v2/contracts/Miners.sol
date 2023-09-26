@@ -283,6 +283,11 @@ contract Miners is GeniusCore {
         uint256 debtIssueRate;
     }
 
+    // TODO V2: ask Johnathan: isn't it redundant to have the "addresses" of
+    // these when we have the contract itself?  I just realized that we can
+    // always simply cast address(), and I don't believe it costs anything for
+    // gas to do this because of how interfaces work.  ...right?  Also ask
+    // Allan about this to find out and supply a reference...
     address public geniAddress;
     address public penaltyAddress;
     address public calendarAddress;
@@ -290,7 +295,7 @@ contract Miners is GeniusCore {
     address public stabilityPoolAddress;
     // TODO: discuss
     // Do we need to expose the migration address?  Only if it saves us gas! :)
-    address internal _migrationAddress;
+    address public migrationAddress;
 
     IGenius public geniContract;
     IPenalty public penaltyContract;
@@ -323,8 +328,10 @@ contract Miners is GeniusCore {
 // this can now become a constant.  Yay.  (This parameter is no-longer used!)
         address _legacyGeni,
 // TODO V2: Johnathan
-// deploy scripts must add the migration contract's address.
-        address migrationAddress_
+// The migration contract no-longer depends on the Miners contract.  Check the source code for an update on how the
+// Migration contract should be deployed.  Deploy scripts will still add the migration contract's address to this
+// constructor now.
+        address _migrationAddress
     ) {
 // TODO V2: upgrade these functions to simply check for Genius.
         //if (
@@ -343,7 +350,7 @@ contract Miners is GeniusCore {
         GeniusLib.checkForGenius(_calendarAddress);
         GeniusLib.checkForGenius(_stabilityPoolAddress);
         GeniusLib.checkForGenius(_auctionAddress);
-        GeniusLib.checkForGenius(migrationAddress_);
+        GeniusLib.checkForGenius(_migrationAddress);
         // ^-- TODO V2: end code
 
         // TODO V2: since we already know the legacy GENI contract address, how
@@ -361,7 +368,7 @@ contract Miners is GeniusCore {
         stabilityPoolContract = IStabilityPool(_stabilityPoolAddress);
 
         auctionAddress = _auctionAddress;
-        _migrationAddress = migrationAddress_;
+        migrationAddress = _migrationAddress;
 // TODO V2: use the constant from the library instead <3
         //legacyGeni = IERC20(_legacyGeni);
         legacyGeni = IERC20(GeniusLib.LEGACY_GENI);
@@ -1371,12 +1378,12 @@ contract Miners is GeniusCore {
     /**
      *
      */
-    function migrationAddMiners(address owner, GeniusLib.Miner[] calldata miners)
-        external
-    {
-// TODO V2: new "addMiner" function for Migration script
+    function migrationAddMiners(
+        address owner,
+        GeniusLib.Miner[] calldata miners
+    ) external nonReentrant {
         // STEP 1: only allow the Migration contract access
-        if (msg.sender != _migrationAddress) {
+        if (msg.sender != migrationAddress) {
             revert ErrorUnauthorized();
         }
 
@@ -1391,6 +1398,48 @@ contract Miners is GeniusCore {
 // TODO: account for Shares within the Miner contract.
 
             // STEP 3: Update Genius accounting
+
+
+
+                // TODO: if any of this can avoid a cross-contract call, then avoid it! :D
+                // STEP 4: Upgrade the Genius Accounting
+                if (m[i].policy) {
+                    // This is an advanced miner
+                    // PART A: Advanced Supply
+
+                    // TODO:
+                    // Advanced Supply: need to mint that supply to the Miners
+                    // contract so that it can transfer the Genius back to the owner...
+
+                    // PART B: Advanced IQ Shares
+
+                    // PART C: Miner Population - tracking and calculations for
+                    // calculating Miner EEM premiums.
+
+                    // PART D: update the Collateral's credit accounting
+                    // TODO: do we save gas if the Miner's contract does a cross-contract call? ;x
+                    // I doubt it ;x
+                }
+                else {
+                    // This is a basic miner
+
+                    // PART A: Basic Supply
+
+                    // PART B: Basic IQ Shares
+
+                    // PART C: Miner population
+
+                    // PART D: Credit Accounting
+                    // Do nothing.  Basic miners cannot be created from credit.
+                }
+
+
+
+
+
+
+
+
             unchecked { ++i; }
         }
     }
