@@ -3,8 +3,8 @@
 // Genius (C) 2022. All Rights Reserved.
 pragma solidity 0.8.4;
 import "@openzeppelin/contracts/token/ERC20/IERC20.sol";
-import "@openzeppelin/contracts/security/ReentrancyGuard.sol";
 import "@openzeppelin/contracts/utils/Counters.sol";
+import "./GeniusCore.sol";
 
 interface IGenius {
     function mint(address owner, uint256 amount) external;
@@ -60,9 +60,15 @@ interface IGnft {
     function mintNft(address recipient, uint256 nextSalt) external;
 }
 
-contract CollateralAuction is ReentrancyGuard {
+contract CollateralAuction is GeniusCore {
 
-    address[] public approvedCollateral;
+    error ErrorInvalidCollateral();
+    error ErrorUnauthorized();
+
+
+    address[] public collateralList;
+
+    mapping(address => bool) public approvedCollateral;
 
     struct AuctionStore{
         uint160 owner;
@@ -113,8 +119,14 @@ contract CollateralAuction is ReentrancyGuard {
         uint256 extraRevenue
     );
 
+    function approveCollateral(address collateral) public {
+        //TODO check if msg.sender is approved
+        approvedCollateral[collateral] = true;
+        collateralList.push(collateral);
+    }
+
     function startCollateralAuction(uint256 minerIndex, address collateral) public nonReentrant {
-        
+        if (!approvedCollateral[collateral]) revert ErrorInvalidCollateral();
     }
   
 }
