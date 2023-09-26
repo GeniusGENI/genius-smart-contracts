@@ -1,11 +1,24 @@
 // SPDX-License-Identifier: UNLICENSED
 // Genius is NOT LICENSED FOR COPYING.
 // Genius (C) 2023. All Rights Reserved.
+pragma solidity ^0.8.4;
 
-// TODO: should we upgrade this?  And why?
-pragma solidity 0.8.4;
-import "@openzeppelin/contracts/security/ReentrancyGuard.sol";
-import "@openzeppelin/contracts/utils/Multicall.sol";
+/**
+ * Genius Migration
+ *
+ * This contract manages the migration of contract state data from Genius v1 to
+ * Genius v2.  The intention is that this Migration contract is deployed in the
+ * following order:
+ *
+ *      1. EOA deploys this Migration contract to mainnet.
+ *      2. Vanity EOAs deploy the Genius v2 contracts, specifying this contract
+ *         address as the "migration" contract in each Genius v2 contract's
+ *         constructor.
+ *      3. After the EOA confirms that each v2 contract was deployed properly,
+ *         the EOA calls the "ownerSetUpgradeContracts" to set each Genius v2
+ *         contract.
+ */
+import "./GeniusCore.sol";
 import "./GeniusLib.sol";
 
 
@@ -21,6 +34,7 @@ error EMustSummarizeDays();
 // ^-- maybe we can make the gas worth it?  For example, if we give out 1 Billion GENI (and it comes from
 // the hexodus supply remaining), then we eh... then that might be worth the gas for people? :D
 // But then we gotta remember that they may be able to redeem those v2 tokens for v1 tokens later...
+
 //error ECannotUpgradeMiners;     // not used yet
 //error ECannotRegisterMiners;    // not used yet
 
@@ -72,15 +86,9 @@ interface ICollateralVaultV1 {
 }
 
 
-contract Migration is ReentrancyGuard, Multicall {
-    // TODO: discuss
-    // Will be it useful for us to just "is GeniusV2"?  The "GeniusV2" contract
-    // can provide these by default.
-    uint8 public constant VERSION = 2;
-    uint256 public constant PHI = 1618033988749894848204586834;
-
+contract Migration is GeniusCore {
     // Structs
-    struct Global {
+    struct GlobalStorage {
         // If the Migration must be aborted due to a serious flaw discovered,
         // then the Genius Grantor specifying this will be the community's only
         // hope!
@@ -88,7 +96,7 @@ contract Migration is ReentrancyGuard, Multicall {
         uint16 abortDay;
     }
 
-    struct GlobalCache {
+    struct Global {
         bool abort;
         uint256 abortDay;
     }
@@ -97,6 +105,7 @@ contract Migration is ReentrancyGuard, Multicall {
     // TODO: Johnathan
     // will these even be useful?
     event GeniusMigrationAbort();
+
     // TODO: indexed for account?
     // TODO: only the Genius Treasury has a balance >18 Billion (uint16).  Can
     // their stuff be split up into 2 tx's? ;x  Because remember... if SHTF, the
@@ -109,21 +118,24 @@ contract Migration is ReentrancyGuard, Multicall {
     event GeniusTokensUpgraded(address account, uint72 userBalance);
 
     // TODO: are the values easily readable from the UI?
-    Global public global;
+    GlobalStorage public global;
     // TODO: Does creating/accessing cost less gas if this is internal? :D
     // it may not matter (if the write/read/update gas is the same) since the UI
     // should know whether the address/index is registered already...
     mapping(address => mapping(uint256 => bool)) public registration;
 
-    // Version 1 contracts
-    IGeniusV1 internal immutable v1genius;
-    IMinersV1 internal immutable v1miners;
-    ICollateralVaultV1 internal immutable v1cv;
+    address public immutable owner;
 
-    // Version 2 contracts
-    IGeniusPublic internal immutable v2genius;
-    IMinersMigrationAccess internal immutable v2miners;
-    ICalendarPublic internal immutable v2calendar;
+    // Version 1 contracts -- these are public so they can be verified before
+    // setting the Version 2 contracts.
+    IGeniusV1 public immutable v1genius;
+    IMinersV1 public immutable v1miners;
+    ICollateralVaultV1 public immutable v1cv;
+
+    // Version 2 contracts -- public so they can be verified.
+    IGeniusPublic public v2genius;
+    IMinersMigrationAccess public v2miners;
+    ICalendarPublic public v2calendar;
 
     /**
      * @dev pass the Genius v1 and v2 contract addresses through here.
@@ -131,32 +143,49 @@ contract Migration is ReentrancyGuard, Multicall {
     constructor(
         address _v1genius,
         address _v1miners,
-        address _v1cv,
-        address _v2genius,
-        address _v2miners,
-        address _v2calendar
+        address _v1cv
     ) {
-        // Check whether Version 1 contracts are valid.  This function call will
-        // properly identify Version 1 and Version 2 contracts; however, we will
-        // not use this function to check whether contracts are Version 2.
-        //
-        // TODO: note that not all of these contracts have public PHI(), and we
-        // may need to implement an additional verification method for different
-        // Genius v1 contracts.  See notes in the library.
-        GeniusLib.checkForGenius(_v1genius);
-        GeniusLib.checkForGenius(_v1miners);
-        GeniusLib.checkForGenius(_v1cv);
-
-        // Check whether Version 2 contracts are valid.  Here, we will not use
-        // the library because we need to know if it is Genius v2.
-        _v2check(_v2genius);
-        _v2check(_v2miners);
-        _v2check(_v2calendar);
+        // TODO: Remove the "false" scope once this goes to production.  All
+        // Genius v1 contract addresses will be specified here, directly.
+        if (false) {
+        if (
+            // Source of contract addresses:  Check any Security Audit documents
+            // on the deployed mainnet contracts.
+            _v1genius != 0x444444444444C1a66F394025Ac839A535246FCc8
+            || _v1miners != 0x4444444ffA9bD8AF854Ea4E353756b06472F4444
+            || _v1cv != 0xDCA692d433Fe291ef72c84652Af2fe04DA4B4444
+        ) {
+            revert GeniusLib.EInvalidGenius();
+        }
+        }   // end if false
 
         // Set version 1 contracts
         v1genius = IGeniusV1(_v1genius);
         v1miners = IMinersV1(_v1miners);
         v1cv = ICollateralVaultV1(_v1cv);
+
+        // This "owner" will be the only one capable of calling the owner
+        // functions, which all begin with "owner".
+        owner = msg.sender;
+    }
+
+    /**
+     * @dev sets the Genius Upgraded contracts
+     */
+    function ownerSetUpgradeContracts(
+        address _v2genius,
+        address _v2miners,
+        address _v2calendar
+    ) {
+        // Check whether Version 2 contracts are valid.  Here, we will add an
+        // additional check (other than the library) because we need to know if
+        // these are indeed Genius v2 contracts.
+        GeniusLib.checkForGenius(_v2genius);
+        GeniusLib.checkForGenius(_v2miners);
+        GeniusLib.checkForGenius(_v2calendar);
+        __v2check(_v2genius);
+        __v2check(_v2miners);
+        __v2check(_v2calendar);
 
         // Set version 2 contracts
         v2genius = IGeniusPublic(_v2genius);
@@ -184,8 +213,12 @@ contract Migration is ReentrancyGuard, Multicall {
         // TODO: does this do 2 1-slot updates?  Or 1 1-slot update?  Just for
         // my own knowledge...saving the gas likely isn't worth the time spent
         // implementing this :)
-        global.abort = true;
-        global.abortDay = uint16(cgd);
+        global = GlobalStorage({
+            abort: true,
+            abortDay: uint16(cgd)
+        });
+//        global.abort = true;
+//        global.abortDay = uint16(cgd);
         emit GeniusMigrationAbort();
     }
 
@@ -210,9 +243,6 @@ GENI V1 Tokens burned for Genius V2 Tokens, via the “mintUpgradeToken” funct
     function upgradeTokens(uint256 userBalance, uint8 v, bytes32 r, bytes32 s)
         external nonReentrant
     {
-// TODO: may as well remove this because reading 'global.abort' (1 slot) is the
-// same (but more gas) to call _g();
-//        GlobalCache memory g = _g();
         if (GeniusLib.currentGeniusDay() >= MIGRATION_DEADLINE_DAY ||
             global.abort)
         {
@@ -224,37 +254,17 @@ GENI V1 Tokens burned for Genius V2 Tokens, via the “mintUpgradeToken” funct
         // to reading address?  Apparently it's the same.
         //
         // https://ethereum.stackexchange.com/questions/112260/how-much-storage-is-required-to-store-an-interface
-        IGeniusPublic(address(v1genius)).permit(msg.sender, address(this), userBalance, 30 minutes, v, r, s);
+        IGeniusPublic(address(v1genius)).permit(
+            msg.sender, address(this), userBalance, 30 minutes, v, r, s);
         //v1genius.permit(msg.sender, address(this), userBalance, deadline, v, r, s);
 
-        // if the user's balance is zero, then they're going to waste gas! :(
+        // If the user's balance is zero, then they're going to waste gas! :(
         // TODO: should we revert if user balance is 0? why?
-
-        // TODO: UI
-        // Apparently we can save gas by doing a "multicall" here.  Is
-        // that correct?  Can that be done within the contract?  Or can it only
-        // be done from the UI?
-
-        // TODO: check that open zeppelin's "multicall" actually preserves more
-        // gas than calling both of these functions separately.
-
-        // TODO: do we use 'bytes32' or 'bytes'???  I must learn the diff...
-        bytes memory v1sendTokenCall = abi.encodeWithSelector(
-            IGeniusPublic(address(v1genius)).transferFrom.selector, msg.sender, address(this), userBalance);
-
-        // TODO: make sure the original 'msg.sender' remains as this contract
-        bytes memory v2receiveTokenCall = abi.encodeWithSelector(
-            v2genius.transfer.selector, msg.sender, userBalance);
-
-        // TODO: maybe we want "multisend" from Openzeppelin?
-        // https://github.com/safe-global/safe-contracts/blob/main/contracts/libraries/MultiSend.sol
-// I have no idea how to do this...
-//        Multicall.multicall([v1sendTokenCall, v2receiveTokenCall]);
-        // ^-- reference: https://docs.openzeppelin.com/contracts/4.x/api/utils#Multicall-multicall-bytes---
-
-        // Original intended function calls:
-//        v1genius.transferFrom(msg.sender, address(this), userBalance);
-//        v2genius.transfer(msg.sender, userBalance);
+        if (userBalance > 0) {
+            IGeniusPublic(address(v1genius)).transferFrom(
+                msg.sender, address(this), userBalance);
+            IGeniusPublic(address(v2genius)).transfer(msg.sender, userBalance);
+        }
 
         emit GeniusTokensUpgraded(msg.sender, uint72(userBalance));
     }
@@ -543,7 +553,7 @@ GENI V1 Tokens burned for Genius V2 Tokens, via the “mintUpgradeToken” funct
      * @dev checks if the contract is exactly version 2.
      * @param _contractToCheck is the contract to check if it's version 2.
      */
-    function _v2check(address _contractToCheck) internal view {
+    function __v2check(address _contractToCheck) private view {
         if (_contractToCheck == address(0)) {
             revert GeniusLib.ENullGenius();
         }
@@ -563,8 +573,8 @@ GENI V1 Tokens burned for Genius V2 Tokens, via the “mintUpgradeToken” funct
     /**
      *
      */
-    function _g() internal view returns(GlobalCache memory) {
-        return GlobalCache({
+    function _g() internal view returns(Global memory) {
+        return Global({
             // TODO: question: does each assignment below load the 'global' from
             // storage every time?   If so, how to prevent that?
             abort: global.abort,

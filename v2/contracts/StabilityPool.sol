@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: UNLICENSED
 // Genius is NOT LICENSED FOR COPYING.
 // Genius (C) 2022-2023. All Rights Reserved.
-pragma solidity 0.8.4;
+pragma solidity ^0.8.4;
 import "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
-import "@openzeppelin/contracts/security/ReentrancyGuard.sol";
 import "@openzeppelin/contracts/token/ERC20/extensions/draft-IERC20Permit.sol";
+import "./GeniusCore.sol";
 
 error ErrorNullAddress();
 error ErrorNativeTokenTransfer(address to, uint256 amount);
@@ -65,12 +65,13 @@ interface IGnft {
     function mintNft(address recipient, uint256 nextSalt) external;
 }
 
+
 // TODO V2: since this contract is not payable, end users are unable to send
 // the native token to the stability pool.  And because of this, the PSR is
 // unable to be pumped by GENFTs or any other special-purpose items.
 //
 // MAKE THIS CONTRACT PAYABLE!!! :)
-contract StabilityPool is ReentrancyGuard {
+contract StabilityPool is GeniusCore {
     using SafeERC20 for IERC20;
 
     /** CONSTANTS */

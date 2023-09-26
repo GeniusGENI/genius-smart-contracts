@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: UNLICENSED
 // Genius is NOT LICENSED FOR COPYING.
 // Genius (C) 2022-2023. All Rights Reserved.
-pragma solidity 0.8.4;
-import "@openzeppelin/contracts/security/ReentrancyGuard.sol";
+pragma solidity ^0.8.4;
+import "./GeniusCore.sol";
 
 interface IMiner {
     struct MinerCache {
@@ -46,7 +46,8 @@ interface IGenius {
     function decAdvLockedSupply(uint256 _amount) external;
 }
 
-contract PenaltyCounter is ReentrancyGuard {
+
+contract PenaltyCounter is GeniusCore {
 
 // TODO V2:
 // Consider calculating a "share weight" -- this will be significantly more

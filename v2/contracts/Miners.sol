@@ -1,11 +1,10 @@
 // SPDX-License-Identifier: UNLICENSED
 // Genius is NOT LICENSED FOR COPYING.
 // Genius (C) 2022-2023. All Rights Reserved.
-pragma solidity 0.8.4;
-import "@openzeppelin/contracts/security/ReentrancyGuard.sol";
+pragma solidity ^0.8.4;
 import "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import "@openzeppelin/contracts/token/ERC20/extensions/draft-IERC20Permit.sol";
-// TODO V2: this library should help the transition...
+import "./GeniusCore.sol";
 import "./GeniusLib.sol";
 
 
@@ -167,13 +166,7 @@ interface IGenftAbstract {//IERC1155 {
 }
 
 
-contract GeniusCore {
-    uint8 public constant VERSION = 2;
-    uint256 public constant PHI = 1618033988749894848204586834;
-}
-
-
-contract Miners is GeniusCore, ReentrancyGuard {
+contract Miners is GeniusCore {
     // TODO V2: the events had the "miner" parameter stripped out.
     event NewGeniusMiner(address owner);//, Miner miner);
     event MintGeniusMiner(address owner);//, Miner miner);

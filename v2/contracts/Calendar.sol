@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: UNLICENSED
 // Genius is NOT LICENSED FOR COPYING.
 // Genius (C) 2022-2023. All Rights Reserved.
-pragma solidity 0.8.4;
-import "@openzeppelin/contracts/security/ReentrancyGuard.sol";
+pragma solidity ^0.8.4;
 import "@openzeppelin/contracts/token/ERC20/IERC20.sol";
+import "./GeniusCore.sol";
 
 interface IPenalty {
     function decreaseCounter() external;
@@ -23,7 +23,7 @@ interface IGnft {
     function mintNft(address recipient, uint256 nextSalt) external;
 }
 
-contract Calendar is ReentrancyGuard {
+contract Calendar is GeniusCore {
 
     // Errors
     error ErrorNullAddress();
