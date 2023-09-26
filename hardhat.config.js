@@ -171,11 +171,18 @@ module.exports = {
 //    }
   },
 
+//set up monorepo setup?
   paths: {
     sources: "./v2/contracts",
     tests: "./v2/test",
     cache: "./cache",
     artifacts: "./artifacts"
-  }
+  },
+  contractSizer: {
+    alphaSort: true,
+    disambiguatePaths: false,
+    runOnCompile: true,
+    strict: true,
+  },
 
 };
