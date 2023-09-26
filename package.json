@@ -47,7 +47,9 @@
     "deploy-mainnet-eth": "npx hardhat run scripts/deploy-mainnet-eth.js --network eth",
     "deploy-mainnet-bsc": "npx hardhat run scripts/deploy-mainnet-bsc.js --network bsc",
     "deploy-mainnet-polygon": "npx hardhat run scripts/deploy-mainnet-polygon.js --network polygon",
-    "deploy-mainnet-avax": "npx hardhat run scripts/deploy-mainnet-avax.js --network avax"
+    "deploy-mainnet-avax": "npx hardhat run scripts/deploy-mainnet-avax.js --network avax",
+
+    "deploy-localhost-v2": "yarn hardhat run v2/scripts/deploy-localhost.js --network localhost"
   },
   "keywords": [],
   "author": "",
