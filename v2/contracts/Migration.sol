@@ -176,7 +176,7 @@ contract Migration is GeniusCore {
         address _v2genius,
         address _v2miners,
         address _v2calendar
-    ) {
+    ) external {
         // Check whether Version 2 contracts are valid.  Here, we will add an
         // additional check (other than the library) because we need to know if
         // these are indeed Genius v2 contracts.
