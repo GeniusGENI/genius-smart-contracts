@@ -62,6 +62,8 @@ library GeniusLib {
     error EConstructorParams();
     error ENullGenius();
     error EInvalidGenius();
+    error EInvalidCollateral();
+    error EUnauthorized();
 
     // TODO: put all errors within here. -- it won't cost more gas versus removing "library GeniusLib", right? =X
     // TODO: All constants within here. -- as long as it doesn't cost more gas versus removing "library" declaration.
