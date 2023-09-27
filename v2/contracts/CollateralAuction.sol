@@ -70,8 +70,8 @@ contract CollateralAuction is GeniusCore {
         address indexed newOwner,
         uint24 newMinerKey,
         uint104 winningBid,
-        uint72 pownerTokens,
-        uint72 extraRevenue
+        uint104 pownerTokens,
+        uint104 extraRevenue
     );
 
     constructor(address collateralVaultAddress) {
