@@ -831,6 +831,14 @@ contract StabilityPool is GeniusCore {
         minerCollateralToken[owner][minerIndex] = token;
     }
 
+// TODO V2:
+// We must check whether any of these ERC20 tokens return False when transferring for
+// the "Settle Genius Debt".  If false, then we must revert the Settle functions.
+// SafeERC20 (from OZ?) can wrap the ERC20 to ensure it reverts if False is returned.
+//
+// ^-- we must do the same for the functions that Issue and Clear debt.  The tokens
+// must successfully transfer.
+
     /**
      * @dev   permit token approval and settle genius debt for the specified collateral
      * @param  beneficiary the beneficiary to receive the collateral
