@@ -6,6 +6,7 @@ import "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import "./GeniusLib.sol";
 import "./GeniusCore.sol";
 
+//TODO update ICollateralVault with necessary functions
 interface ICollateralVault {
     function price() external returns(uint256);
 }
