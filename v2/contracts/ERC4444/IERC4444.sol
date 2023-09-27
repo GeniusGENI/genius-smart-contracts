@@ -1,7 +1,5 @@
 // SPDX-License-Identifier: MIT
-// OpenZeppelin Contracts (last updated v4.9.0) (token/ERC20/IERC20.sol)
 pragma solidity ^0.8.4;
-//pragma solidity ^0.8.20;
 
 /**
  * @dev Interface of the ERC444 standard as defined in the Genius Standard.
@@ -26,14 +24,51 @@ interface IERC4444 {
     event Approval(address indexed owner, address indexed spender, uint256 value);
 
     /**
-     * @dev Returns the value of tokens in existence.
+     * @dev This memory-intended structure does not store the "overage".  The
+     * overage is not meant to be handled by child contracts.
      */
-    function totalSupply() external view returns (uint256);
+    struct SupplyAccounting {
+        uint256 total;
+        uint256 locked;
+        uint256 unminted;
+    }
+
+    /**
+     * @dev Returns the name of the token.
+     */
+    function name() external view returns(string memory);
+
+    /**
+     * @dev Returns the symbol of the token, usually a shorter version of the
+     * name.
+     */
+    function symbol() external view returns(string memory);
+
+    /**
+     * @dev Returns the decimals of precision for _display_ purposes.
+     */
+    function decimals() external view returns(uint8);
+
+    /**
+     * @dev Returns the maximum tokens that can be locked per transaction.
+     */
+    function maxLock() external view returns(uint256);
+
+    /**
+     * @dev Returns the accounting of tokens in existence.
+     */
+    function supply() external view returns(SupplyAccounting memory);
+
+    function totalSupply() external view returns(uint256);
+
+    function lockedSupply() external view returns(uint256);
+
+    function unmintedSupply() external view returns(uint256);
 
     /**
      * @dev Returns the value of tokens owned by `account`.
      */
-    function balanceOf(address account) external view returns (uint256);
+    function balanceOf(address account) external view returns(uint256);
 
     /**
      * @dev Moves a `value` amount of tokens from the caller's account to `to`.
@@ -42,7 +77,7 @@ interface IERC4444 {
      *
      * Emits a {Transfer} event.
      */
-    function transfer(address to, uint256 value) external returns (bool);
+    function transfer(address to, uint256 value) external returns(bool);
 
     /**
      * @dev Returns the remaining number of tokens that `spender` will be
@@ -51,7 +86,7 @@ interface IERC4444 {
      *
      * This value changes when {approve} or {transferFrom} are called.
      */
-    function allowance(address owner, address spender) external view returns (uint256);
+    function allowance(address owner, address spender) external view returns(uint256);
 
     /**
      * @dev Sets a `value` amount of tokens as the allowance of `spender` over the
@@ -68,7 +103,7 @@ interface IERC4444 {
      *
      * Emits an {Approval} event.
      */
-    function approve(address spender, uint256 value) external returns (bool);
+    function approve(address spender, uint256 value) external returns(bool);
 
     /**
      * @dev Moves a `value` amount of tokens from `from` to `to` using the
@@ -79,5 +114,5 @@ interface IERC4444 {
      *
      * Emits a {Transfer} event.
      */
-    function transferFrom(address from, address to, uint256 value) external returns (bool);
+    function transferFrom(address from, address to, uint256 value) external returns(bool);
 }
