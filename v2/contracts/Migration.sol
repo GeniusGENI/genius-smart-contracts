@@ -125,8 +125,6 @@ contract Migration is GeniusCore {
     // should know whether the address/index is registered already...
     mapping(address => mapping(uint256 => bool)) public registration;
 
-    address public immutable owner;
-
     // Version 1 contracts -- these are public so they can be verified before
     // setting the Version 2 contracts.
     IGeniusV1 public immutable v1genius;
@@ -134,9 +132,9 @@ contract Migration is GeniusCore {
     ICollateralVaultV1 public immutable v1cv;
 
     // Version 2 contracts -- public so they can be verified.
-    IGeniusPublic public v2genius;
-    IMinersMigrationAccess public v2miners;
-    ICalendarPublic public v2calendar;
+    IGeniusPublic public immutable v2genius;
+    IMinersMigrationAccess public immutable v2miners;
+    ICalendarPublic public immutable v2calendar;
 
     /**
      * @dev pass the Genius v1 and v2 contract addresses through here.
@@ -146,63 +144,62 @@ contract Migration is GeniusCore {
         address _v1miners,
         address _v1cv
     ) {
-        // TODO: Remove the "false" scope once this goes to production.  All
-        // Genius v1 contract addresses will be specified here, directly.
-        if (false) {
-        if (
-            // Source of contract addresses:  Check any Security Audit documents
-            // on the deployed mainnet contracts.
-            _v1genius != 0x444444444444C1a66F394025Ac839A535246FCc8
-            || _v1miners != 0x4444444ffA9bD8AF854Ea4E353756b06472F4444
-            || _v1cv != 0xDCA692d433Fe291ef72c84652Af2fe04DA4B4444
-        ) {
-            revert GeniusLib.EInvalidGenius();
+        // Set version 1 and version 2 contracts
+        if (GENIUS_ENVIRONMENT == ENV_MAINNET) {
+            // This will ignore the parameters passed during construction.
+            //
+            // TODO: before launch, test this code during a testnet run, as if
+            // it were mainnet, to ensure this functionality works properly.
+            //
+            // Or, Johnathan: have the deploy scripts' test suite do this?
+            v1genius = IGeniusV1(V1_GENIUS_TOKEN_CONTRACT);
+            v1miners = IMinersV1(V1_GENIUS_MINERS_CONTRACT);
+            v1cv = ICollateralVaultV1(V1_GENIUS_COLLATERAL_VAULT_CONTRACT);
+
+            // Set Version 2
+            // Check whether Version 2 contracts are valid.  Here, we will add an
+            // additional check (other than the library) because we need to know if
+            // these are indeed Genius v2 contracts.
+            _v2genius = GENIUS_TOKEN_CONTRACT;
+            _v2miners = GENIUS_MINERS_CONTRACT;
+            _v2calendar = GENIUS_CALENDAR_CONTRACT;
+            GeniusLib.checkForGenius(_v2genius);
+            GeniusLib.checkForGenius(_v2miners);
+            GeniusLib.checkForGenius(_v2calendar);
+            _v2check(_v2genius);
+            _v2check(_v2miners);
+            _v2check(_v2calendar);
+
+            // Set version 2 contracts
+            v2genius = IGeniusPublic(_v2genius);
+            v2miners = IMinersMigrationAccess(_v2miners);
+            v2calendar = ICalendarPublic(_v2calendar);
+
+            // TODO: we need a way to verify that each of these contracts are
+            // provably the expected contract.  I suggest we call a function that we
+            // know is the contract.
+            //
+            // Example:
+            // v2genius.totalSupply()
         }
-        }   // end if false
+        else if (GENIUS_ENVIRONMENT == ENV_TESTNET) {
+            // Use the constructor parameters
+            v1genius = IGeniusV1(_v1genius);
+            v1miners = IMinersV1(_v1miners);
+            v1cv = ICollateralVaultV1(_v1cv);
 
-        // Set version 1 contracts
-        v1genius = IGeniusV1(_v1genius);
-        v1miners = IMinersV1(_v1miners);
-        v1cv = ICollateralVaultV1(_v1cv);
-
-        // This "owner" will be the only one capable of calling the owner
-        // functions, which all begin with "owner".
-        owner = msg.sender;
-    }
-
-    /**
-     * @dev sets the Genius Upgraded contracts
-     */
-    function ownerSetUpgradeContracts(
-        address _v2genius,
-        address _v2miners,
-        address _v2calendar
-    ) external {
-        if (msg.sender != owner) {
-            revert EUnauthorized();
+            // Version 2
         }
+        else {
+            // Environment is assumed to be ENV_HARDHAT.
+            // TODO: Johnathan, work your magic here :)  Set the contracts as
+            // they are determined with the hardhat addresses.
 
-        // Check whether Version 2 contracts are valid.  Here, we will add an
-        // additional check (other than the library) because we need to know if
-        // these are indeed Genius v2 contracts.
-        GeniusLib.checkForGenius(_v2genius);
-        GeniusLib.checkForGenius(_v2miners);
-        GeniusLib.checkForGenius(_v2calendar);
-        __v2check(_v2genius);
-        __v2check(_v2miners);
-        __v2check(_v2calendar);
-
-        // Set version 2 contracts
-        v2genius = IGeniusPublic(_v2genius);
-        v2miners = IMinersMigrationAccess(_v2miners);
-        v2calendar = ICalendarPublic(_v2calendar);
-
-        // TODO: we need a way to verify that each of these contracts are
-        // provably the expected contract.  I suggest we call a function that we
-        // know is the contract.
-        //
-        // Example:
-        // v2genius.totalSupply()
+            // Version 2
+            // TODO: set these contracts the same exact way in the prior
+            // conditional scope.  This way, we know that the code is working
+            // properly.
+        }
     }
 
     /**
@@ -556,7 +553,7 @@ GENI V1 Tokens burned for Genius V2 Tokens, via the “mintUpgradeToken” funct
      * @dev checks if the contract is exactly version 2.
      * @param _contractToCheck is the contract to check if it's version 2.
      */
-    function __v2check(address _contractToCheck) private view {
+    function _v2check(address _contractToCheck) private view {
         if (_contractToCheck == address(0)) {
             revert GeniusLib.ENullGenius();
         }
