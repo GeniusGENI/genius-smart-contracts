@@ -49,7 +49,7 @@ contract CollateralAuction is GeniusCore {
         address indexed powner,
         uint24 minerKey,
         address indexed bidder,
-        uint72 amount,
+        uint104 amount,
         uint40 expiration
     );
 
@@ -59,7 +59,7 @@ contract CollateralAuction is GeniusCore {
         uint24 minerKey,
         address priorBidder,
         address indexed bidder,
-        uint72 amount,
+        uint104 amount,
         uint40 newExpiration
     );
 
@@ -69,7 +69,7 @@ contract CollateralAuction is GeniusCore {
         uint24 minerKey,
         address indexed newOwner,
         uint24 newMinerKey,
-        uint72 winningBid,
+        uint104 winningBid,
         uint72 pownerTokens,
         uint72 extraRevenue
     );
