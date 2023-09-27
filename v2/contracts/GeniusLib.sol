@@ -173,7 +173,7 @@ library GeniusLib {
         uint256 reserved;
     }
 
-    struct MinerCredit {
+    struct CreditMinerStorage {
         // The collateral's token contract address
         address collateral;
         // Maximum value of 96 bits

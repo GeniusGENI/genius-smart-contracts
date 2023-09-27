@@ -6,14 +6,27 @@ import "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import "@openzeppelin/contracts/utils/Counters.sol";
 import "./GeniusCore.sol";
 
+interface ICollateralVault {
+    function price() external returns(uint256);
+}
+
 contract CollateralAuction is GeniusCore {
+
+    using Counters for Counters.Counter;
 
     error ErrorInvalidCollateral();
     error ErrorUnauthorized();
 
+    address public collateralVault;
+
     address[] public collateralList;
 
     mapping(address => bool) public approvedCollateral;
+
+    mapping(address => uint256[]) _collateralAuctionUserStore;
+    mapping(uint256 => CollateralAuctionStore) _collateralAuctionPool;
+
+    uint256 private _auctionPoolSize;
 
     struct CollateralAuctionStore{
         uint160 owner;
@@ -70,8 +83,27 @@ contract CollateralAuction is GeniusCore {
         collateralList.push(collateral);
     }
 
-    function startCollateralAuction(uint256 minerIndex, address collateral) public nonReentrant {
+    function startCollateralAuction(uint256 minerIndex, address collateral) public {
         if (!approvedCollateral[collateral]) revert ErrorInvalidCollateral();
+        
+        uint256 auctionId = ++_auctionPoolSize;
+        _collateralAuctionPool[auctionId] = CollateralAuctionStore({
+            owner: uint160(msg.sender),
+            minerIndex: uint24(minerIndex),
+            totalBids: 0,
+            end: 0,
+            overage: 0,
+            collateral: uint160(collateral),
+            highestBid: 0,
+            highestBidder: 0,
+            reserved: 0
+        });
+
+        emit MinerAuctionOffered(msg.sender, auctionId);
+    }
+
+    function bidOnCollateralAuction(uint256 auctionId) public nonReentrant {
+
     }
   
 }
