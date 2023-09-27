@@ -77,10 +77,11 @@ contract CollateralAuction is GeniusCore {
         uint104 extraRevenue
     );
 
-    constructor() {
+    constructor(address collateralVaultAddress) {
+        collateralVault = collateralVaultAddress;
           // Set version 1 and version 2 contracts
         if (GENIUS_ENVIRONMENT == ENV_MAINNET) {
-
+            //TODO implement logic properly!
             // Set Version 2
             // Check whether Version 2 contracts are valid.  Here, we will add an
             // additional check (other than the library) because we need to know if
