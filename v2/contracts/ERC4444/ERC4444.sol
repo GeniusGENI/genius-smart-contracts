@@ -165,7 +165,7 @@ abstract contract ERC4444 is IERC4444, IERC4444Errors {
 
         SupplyAccountingStorage memory cache = _supplyStorage;
 
-        supply = SupplyAccounting({
+        SupplyAccounting memory s = SupplyAccounting({
             total: cache.total,
             locked: cache.locked,
             unminted: cache.unminted
@@ -185,7 +185,7 @@ abstract contract ERC4444 is IERC4444, IERC4444Errors {
             // Bits 1-5 are bits 1, 2, 4, 8, 16 = 31
             //if (cache.overage & 1 || cache.overage & 2) {
             if (cache.overage & 31) {
-                supply.total |= (cache.overage & 31) << 80;
+                s.total |= (cache.overage & 31) << 80;
             }
 
 
@@ -193,18 +193,18 @@ abstract contract ERC4444 is IERC4444, IERC4444Errors {
             // Bits 6-10 are bits 32, 64, 128, 256, 512 = 992
             //if (s.overage & 4 || s.overage & 8) {
             if (cache.overage & 992) {
-                supply.locked |= (cache.overage & 992) << 80;
+                s.locked |= (cache.overage & 992) << 80;
             }
 
             // STEP 3: increase Unminted Supply if necessary
             // Bits 11-16 are bits 1024, 2048, 4096, 8192, 16384, 32768
             // = 64512
             if (cache.overage & 64512) {
-                supply.unminted |= (cache.overage & 64512) << 80;
+                s.unminted |= (cache.overage & 64512) << 80;
             }
         }
 
-        return supply;
+        return s;
     }
 
     /**
@@ -233,8 +233,8 @@ abstract contract ERC4444 is IERC4444, IERC4444Errors {
         // and logic.  However, there is never the initial write cost for the
         // first person that locks up tokens xD
         if (account == _lockAccount) {
-            SupplyAccounting memory supply = supply();
-            return supply.locked;
+            SupplyAccounting memory s = supply();
+            return s.locked;
         }
         return _balances[account];
     }
@@ -407,7 +407,7 @@ abstract contract ERC4444 is IERC4444, IERC4444Errors {
         // consider handling this overflow.
 
         // STEP 2: check that account balances are sufficient.
-        SupplyAccounting memory supply = supply();
+        SupplyAccounting memory s = supply();
 
         uint256 fromBalance = _balances[from];
         if (fromBalance < value) {
@@ -418,13 +418,13 @@ abstract contract ERC4444 is IERC4444, IERC4444Errors {
         unchecked {
             // Overflow not possible: value <= fromBalance <= totalSupply.
             _balances[from] = fromBalance - value;
-            supply.total -= value;
+            s.total -= value;
 
             // Overflow not possible: balance + value is at most the sum of all
             // supply variables, which we know fits into a uint80 + 6 bits of
             // allowed overage.  Furthermore, `to` is the lockAccount -- its
             // balance is stored in the supply.
-            supply.locked += value;
+            s.locked += value;
 
             // Since the locked account is directly within SupplyAccounting, we
             // do not modify _balances[_lockAccount];
@@ -432,7 +432,7 @@ abstract contract ERC4444 is IERC4444, IERC4444Errors {
         }
 
         // FINALLY: save and log data updates
-        _saveSupply(supply);
+        _saveSupply(s);
         emit Transfer(from, _lockAccount, value);
     }
 
@@ -449,10 +449,10 @@ abstract contract ERC4444 is IERC4444, IERC4444Errors {
         }
 
         // STEP 2: check that account balances are sufficient.
-        SupplyAccounting memory supply = supply();
+        SupplyAccounting memory s = supply();
         // Since the locked account is directly within Supply Accounting, we
         // will save gas by not directly modifying _balances[_lockAccount];
-        if (supply.locked < value) {
+        if (s.locked < value) {
             revert ERC4444LockedSupplyInsufficient();
         }
 
@@ -461,12 +461,12 @@ abstract contract ERC4444 is IERC4444, IERC4444Errors {
             // Overflow not possible: balance + value is at most the totalSupply, which we know fits into a uint256 and
             // uint80 + 5 bits allowed overage.
             _balances[to] += value;
-            supply.locked -= value;
-            supply.total += value;
+            s.locked -= value;
+            s.total += value;
         }
 
         // FINALLY: save and log data updates
-        _saveSupply(supply);
+        _saveSupply(s);
         emit Transfer(_lockAccount, to, value);
     }
 
@@ -496,28 +496,28 @@ abstract contract ERC4444 is IERC4444, IERC4444Errors {
         }
 
         // STEP 3: transact and adjust accounting
-        SupplyAccounting memory supply = supply();
+        SupplyAccounting memory s = supply();
 
         if (account != address(0)) {
             // Overflow not possible: value <= accountBalance <= totalSupply.
             unchecked {
                 _balances[account] = accountBalance - value;
-                supply.total -= value;
-                supply.unminted += value;
+                s.total -= value;
+                s.unminted += value;
             }
         }
         else {
             // This is the same as minting, except tokens are minted into the
             // unminted supply instead of the total supply.  Therefore, an
             // overflow check is required.
-            supply.unminted += value;
+            s.unminted += value;
 
             // The combined supplies cannot be greater than the maximum unminted
             // supply.  Note that this check is compared differently when new
             // tokens are minted into the total supply.
             if (
                 MAX_UNMINTED_SUPPLY <
-                supply.total + supply.locked + supply.unminted
+                s.total + s.locked + s.unminted
             ) {
                 revert ERC4444Overflow();
             }
@@ -533,7 +533,7 @@ abstract contract ERC4444 is IERC4444, IERC4444Errors {
 // complicating too... that security logic was cray :(
 
         // FINALLY: save and log data updates
-        _saveSupply(supply);
+        _saveSupply(s);
         emit Transfer(account, address(0), value);
     }
 
@@ -542,19 +542,19 @@ abstract contract ERC4444 is IERC4444, IERC4444Errors {
      */
     function _lockUnmint(uint256 value) internal {
         // STEP 1: check that account balances are sufficient.
-        SupplyAccounting memory supply = supply();
-        if (supply.locked < value) {
-            revert ERC4444InsufficientBalance(_lockAccount, supply.locked, value);
+        SupplyAccounting memory s = supply();
+        if (s.locked < value) {
+            revert ERC4444InsufficientBalance(_lockAccount, s.locked, value);
         }
 
         // STEP 2: transact and adjust accounting
         unchecked {
-            supply.locked -= value;
-            supply.unminted += value;
+            s.locked -= value;
+            s.unminted += value;
         }
 
         // FINALLY: save and log data updates
-        _saveSupply(supply);
+        _saveSupply(s);
         emit Transfer(_lockAccount, address(0), value);
     }
 
@@ -569,27 +569,27 @@ abstract contract ERC4444 is IERC4444, IERC4444Errors {
         }
 
         // STEP 2: check that account balances are sufficient.
-        SupplyAccounting memory supply = supply();
-        if (supply.unminted < value) {
+        SupplyAccounting memory s = supply();
+        if (s.unminted < value) {
             revert ERC4444UnmintedSupplyInsufficient();
         }
 
         // STEP 3: transact and adjust accounting
         if (
             MAX_TOTAL_SUPPLY <
-            supply.total + supply.locked + supply.unminted
+            s.total + s.locked + s.unminted
         ) {
             revert ERC4444Overflow();
         }
 
         unchecked {
             _balances[to] += value;
-            supply.unminted -= value;
-            supply.total += value;
+            s.unminted -= value;
+            s.total += value;
         }
 
         // FINALLY: save and log data updates
-        _saveSupply(supply);
+        _saveSupply(s);
         emit Transfer(address(0), to, value);
     }
 
@@ -608,21 +608,21 @@ abstract contract ERC4444 is IERC4444, IERC4444Errors {
         }
 
         // STEP 2: check that account balances are sufficient.
-        SupplyAccounting memory supply = supply();
-        if (supply.locked < valueA + valueB) {
+        SupplyAccounting memory s = supply();
+        if (s.locked < valueA + valueB) {
             revert ERC4444LockedSupplyInsufficient();
         }
 
         // STEP 3: transact and adjust accounting
         unchecked {
-            supply.locked -= valueA + valueB;
-            supply.unminted += valueA;
-            supply.total += valueB;
+            s.locked -= valueA + valueB;
+            s.unminted += valueA;
+            s.total += valueB;
             _balances[to] += valueB;
         }
 
         // FINALLY: save and log data updates
-        _saveSupply(supply);
+        _saveSupply(s);
         emit Transfer(_lockAccount, address(0), valueA);
         emit Transfer(_lockAccount, to, valueB);
     }
@@ -735,19 +735,19 @@ abstract contract ERC4444 is IERC4444, IERC4444Errors {
         }
 
         if (from == address(0)) {
-            SupplyAccounting memory supply = supply();
+            SupplyAccounting memory s = supply();
             // Overflow check required: The rest of the code assumes that totalSupply never overflows
-            supply.total += value;
+            s.total += value;
             // Total Supply cannot overflow its maximum supported size :(  (85 bits)
             if (
                 MAX_TOTAL_SUPPLY <
-                supply.total + supply.locked + supply.unminted
+                s.total + s.locked + s.unminted
             ) {
                 revert ERC4444Overflow();
             }
 
             // _saveSupply handle proper storage of the supply accounts
-            _saveSupply(supply);
+            _saveSupply(s);
         }
         else {
             uint256 fromBalance = _balances[from];
@@ -761,13 +761,13 @@ abstract contract ERC4444 is IERC4444, IERC4444Errors {
         }
 
         if (to == address(0)) {
-            SupplyAccounting memory supply = supply();
+            SupplyAccounting memory s = supply();
             unchecked {
                 // Overflow not possible: value <= totalSupply or value <= fromBalance <= totalSupply.
-                supply.total -= value;
+                s.total -= value;
             }
             // _saveSupply handle proper storage of the supply accounts
-            _saveSupply(supply);
+            _saveSupply(s);
         }
         else {
             unchecked {
@@ -814,47 +814,47 @@ abstract contract ERC4444 is IERC4444, IERC4444Errors {
         _update(from, to, value);
     }
 
-    function _saveSupply(SupplyAccounting calldata supply) private {
+    function _saveSupply(SupplyAccounting calldata s) private {
         // TODO: needs test cases
         _supplyStorage = SupplyAccountingStorage({
-            total: uint80(supply.total),
-            unlocked: uint80(supply.locked),
-            unminted: uint80(supply.unminted),
-            overage: _overageBits(supply)
+            total: uint80(s.total),
+            unlocked: uint80(s.locked),
+            unminted: uint80(s.unminted),
+            overage: _overageBits(s)
         });
     }
 
     /**
      * @dev calculates the `overage` bits from the supply accounts
      */
-    function _overageBits(SupplyAccounting calldata supply) private pure
+    function _overageBits(SupplyAccounting calldata s) private pure
         returns(uint16)
     {
         // TODO: needs test cases
         uint16 overage;
 
         // STEP 1: is Total over the max?
-        if (supply.total > MAX_TOTAL_SUPPLY) {
+        if (s.total > MAX_TOTAL_SUPPLY) {
             // PART A: get the bits for the amount over
             // PART B: zero all bits above 5 bits.
             // PART C: put the bits into position 1-5 of overage
             // NOTE: 2^5 - 1 = 31
-            overage |= (supply.total >> 80) & 31;
+            overage |= (s.total >> 80) & 31;
         }
 
         // STEP 2: is Locked over the max?
-        if (supply.locked > MAX_LOCKED_SUPPLY) {
-            uint8 bits = supply.locked >> 80;
+        if (s.locked > MAX_LOCKED_SUPPLY) {
+            uint8 bits = s.locked >> 80;
             bits &= 31;
             // NOTE: shift 5 bits to the left so bits are in positions 6-10
-            overage |= ((supply.locked >> 80) & 31) << 5;
+            overage |= ((s.locked >> 80) & 31) << 5;
         }
 
         // STEP 3: is Unminted over the max?
-        if (supply.unminted > MAX_UNMINTED_SUPPLY) {
+        if (s.unminted > MAX_UNMINTED_SUPPLY) {
             // NOTE: 2^6 - 1 = 63
             // Shift 10 bits to the left so bits are in positions 11-16
-            overage |= ((supply.unminted >> 80) & 63) << 10;
+            overage |= ((s.unminted >> 80) & 63) << 10;
         }
 
         return overage;
