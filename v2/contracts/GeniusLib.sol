@@ -5,19 +5,17 @@ pragma solidity ^0.8.4;
 
 // TODO: only use this for the LEGACY_GENI contract address
 address constant GENIUS_LEGACY_CONTRACT = 0xAAC1abdb4fB7a91a0e2E036dFacC45F708ed6a39;
-//address constant GENIUS_NFT_CONTROLLER_CONTRACT = ;
-//address constant GENIUS_AUCTION_CONTRACT = ;
-//address constant GENIUS_CALENDAR_CONTRACT = ;
-//address constant GENIUS_COLLATERAL_AUCTION_CONTRACT = ;
-//address constant GENIUS_COLLATERAL_VAULT_CONTRACT = ;
-//address constant GENIUS_TOKEN_CONTRACT = ;
+//address constant GENIUS_NFT_CONTROLLER_CONTRACT = address(0);
+//address constant GENIUS_AUCTION_CONTRACT = address(0);
+address constant GENIUS_CALENDAR_CONTRACT = address(0);
+//address constant GENIUS_COLLATERAL_AUCTION_CONTRACT = address(0);
+//address constant GENIUS_COLLATERAL_VAULT_CONTRACT = address(0);
+address constant GENIUS_TOKEN_CONTRACT = address(0);
 //// NOTE: the Hexodus contract may be upgraded!  it may just fizzle
-//address constant GENIUS_HEXODUS_CONTRACT = ;
-//// TODO: remove this comment...because the Migration contract will be quiet ;x
-//address constant GENIUS_MIGRATION_CONTRACT = ;
-//address constant GENIUS_MINERS_CONTRACT = ;
-//address constant GENIUS_PREMIUM_CONTRACT = ;
-//address constant GENIUS_REWARD_COLLECTION_CONTRACT = ;
+//address constant GENIUS_HEXODUS_CONTRACT = address(0);
+address constant GENIUS_MINERS_CONTRACT = address(0);
+//address constant GENIUS_PREMIUM_CONTRACT = address(0);
+//address constant GENIUS_REWARD_COLLECTION_CONTRACT = address(0);
 
 
 interface IGeniusPublic {
@@ -61,6 +59,7 @@ library GeniusLib {
     // Errors
     error EConstructorParams();
     error ENullGenius();
+    // TODO: may not need this anymore... check during final code merge.
     error EInvalidGenius();
     error EInvalidCollateral();
     error EUnauthorized();
