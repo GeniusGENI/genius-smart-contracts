@@ -49,7 +49,7 @@ interface ICalendarPublic {
 }
 
 // TODO: remove if we don't use this.  i'm sure we will tho...
-//interface IMiners { }
+interface IMiners { }
 
 library GeniusLib {
     // Constants
@@ -122,7 +122,7 @@ library GeniusLib {
         // TODO: only populate this information if a function asks for it... because
         // we don't always need to do all of these extra reads just to get this info
         MinerReserved reserved;
-        MinerCredit credit;
+        // MinerCredit credit;
     }
 
     // The MinerStorage State data converted to descriptive flags.  This only exists

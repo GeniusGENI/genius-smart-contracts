@@ -6,7 +6,7 @@ import "@openzeppelin/contracts/security/ReentrancyGuard.sol";
 
 
 /**
- *  DEVELOPER NOTE:
+ *  DEVELOPER :
  *
  *  This file acts as a "Private Library" for all Genius functionality shared between contracts.  Most information is
  *  also acceptable for GeniusLib.sol; however, keep in mind that the purpose of GeniusLib.sol is to be public

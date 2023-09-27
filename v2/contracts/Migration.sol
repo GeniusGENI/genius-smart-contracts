@@ -188,68 +188,18 @@ contract Migration is GeniusCore {
             v1miners = IMinersV1(_v1miners);
             v1cv = ICollateralVaultV1(_v1cv);
 
-<<<<<<< HEAD
-        // Set version 1 contracts
-        v1genius = IGeniusV1(_v1genius);
-        v1miners = IMinersV1(_v1miners);
-        v1cv = ICollateralVaultV1(_v1cv);
-
-        // This "owner" will be the only one capable of calling the owner
-        // functions, which all begin with "owner".
-        owner = msg.sender;
-    }
-
-    /**
-     * @dev sets the Genius Upgraded contracts
-     */
-    function ownerSetUpgradeContracts(
-        address _v2genius,
-        address _v2miners,
-        address _v2calendar
-    ) external {
-<<<<<<< HEAD
-=======
-        if (msg.sender != owner) {
-            revert EUnauthorized();
-=======
             // Version 2
->>>>>>> dc17f9f776c66b0a0569dddc199c44516a44894f
         }
         else {
             // Environment is assumed to be ENV_HARDHAT.
             // TODO: Johnathan, work your magic here :)  Set the contracts as
             // they are determined with the hardhat addresses.
 
-<<<<<<< HEAD
->>>>>>> 9822687084ce90ff50b1c44391b69be7bb9f2bbc
-        // Check whether Version 2 contracts are valid.  Here, we will add an
-        // additional check (other than the library) because we need to know if
-        // these are indeed Genius v2 contracts.
-        GeniusLib.checkForGenius(_v2genius);
-        GeniusLib.checkForGenius(_v2miners);
-        GeniusLib.checkForGenius(_v2calendar);
-        __v2check(_v2genius);
-        __v2check(_v2miners);
-        __v2check(_v2calendar);
-
-        // Set version 2 contracts
-        v2genius = IGeniusPublic(_v2genius);
-        v2miners = IMinersMigrationAccess(_v2miners);
-        v2calendar = ICalendarPublic(_v2calendar);
-
-        // TODO: we need a way to verify that each of these contracts are
-        // provably the expected contract.  I suggest we call a function that we
-        // know is the contract.
-        //
-        // Example:
-        // v2genius.totalSupply()
-=======
             // Version 2
             // TODO: set these contracts the same exact way in the prior
             // conditional scope.  This way, we know that the code is working
             // properly.
         }
->>>>>>> dc17f9f776c66b0a0569dddc199c44516a44894f
     }
 
     /**

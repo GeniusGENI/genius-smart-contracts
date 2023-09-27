@@ -16,9 +16,12 @@ contract CollateralAuction is GeniusCore {
     address public immutable collateralVault;
 
     mapping(address => uint256[]) _collateralAuctionUserStore;
-    mapping(uint256 => CollateralAuctionStorage) _collateralAuctionPool;
+    CollateralAuctionStorage[] internal _collateralAuctionPool;
 
-    uint256 private _auctionPoolSize;
+    // Version 2 contracts -- public so they can be verified.
+    IGeniusPublic public immutable v2genius;
+    IMiners public immutable v2miners;
+    ICalendarPublic public immutable v2calendar;
 
     struct CollateralAuctionStorage {
         address owner;
@@ -74,8 +77,47 @@ contract CollateralAuction is GeniusCore {
         uint104 extraRevenue
     );
 
-    constructor(address collateralVaultAddress) {
-        collateralVault = collateralVaultAddress;
+    constructor() {
+          // Set version 1 and version 2 contracts
+        if (GENIUS_ENVIRONMENT == ENV_MAINNET) {
+
+            // Set Version 2
+            // Check whether Version 2 contracts are valid.  Here, we will add an
+            // additional check (other than the library) because we need to know if
+            // these are indeed Genius v2 contracts.
+       
+            GeniusLib.checkForGenius(GENIUS_TOKEN_CONTRACT);
+            GeniusLib.checkForGenius(GENIUS_MINERS_CONTRACT);
+            GeniusLib.checkForGenius(GENIUS_CALENDAR_CONTRACT);
+
+            // Set version 2 contracts
+            v2genius = IGeniusPublic(GENIUS_TOKEN_CONTRACT);
+            v2miners = IMiners(GENIUS_MINERS_CONTRACT);
+            v2calendar = ICalendarPublic(GENIUS_CALENDAR_CONTRACT);
+
+            // TODO: we need a way to verify that each of these contracts are
+            // provably the expected contract.  I suggest we call a function that we
+            // know is the contract.
+            //
+            // Example:
+            // v2genius.totalSupply()
+        }
+        else if (GENIUS_ENVIRONMENT == ENV_TESTNET) {
+            // Use the constructor parameters
+            // Instead of using constructor parameters wouldn't it be better to just have them as constants?
+
+            // Version 2
+        }
+        else {
+            // Environment is assumed to be ENV_HARDHAT.
+            // TODO: Johnathan, work your magic here :)  Set the contracts as
+            // they are determined with the hardhat addresses.
+
+            // Version 2
+            // TODO: set these contracts the same exact way in the prior
+            // conditional scope.  This way, we know that the code is working
+            // properly.
+        }
     }
 
     //TODO calldata uint24 minerKey + address collateral (single word)?
