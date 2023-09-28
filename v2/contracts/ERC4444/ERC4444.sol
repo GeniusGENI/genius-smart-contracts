@@ -249,6 +249,56 @@ abstract contract ERC4444 is IERC4444, IERC4444Errors {
      * - the caller must have a balance of at least `value`.
      */
     function transfer(address to, uint256 value) public virtual returns(bool) {
+        return _unpackedTransfer(to, value);
+    }
+
+    /**
+     * @dev There is also a packed version of {transfer}, and this version only
+     * accepts 1 uint256 as the parameter.  This is the parameters packed into
+     * a single array.  Very little gas savings, but who is to say that won't be
+     * a tremendous amount of gas savings in the future?
+     *
+     * NOTE: the only way for this to work is to implement the function so that
+     * it puts no variables into memory.  The private function that is called
+     * should be prepended with "_implemented" so that it is known that the core
+     * implementation resides in that function.
+     *
+     * Having 1 less parameter, even with bit-shifting, saves ~223 gas when we
+     * both public functions call the private _implemented function, and we save
+     * ~175 gas when the packed function calls the original public function.  We
+     * spend more gas when the original public function packs the parameters to
+     * call the packed function.  Therefore, the proper implementation to save
+     * gas will be extending ERC20 public functionality to add a packed function
+     * with the same name and have both functions (thus updating the original
+     * public function) to both call the private _unpacked{function}.
+     *
+     * This gas saved is the amount saved FOR EACH PARAMETER LESS by calling the
+     * packed parameters function instead of the standard public function.
+     *
+     * To put this into perspective, with the following Ethereum gas rates and
+     * USD rates of ETH, this is how much ~223 gas will save you:
+     *
+     *
+     *
+     * Packed:
+     *      address `to`
+     *      uint96 `value`
+     */
+    function transfer(uint256 packed) public virtual returns(bool) {
+        // TODO: needs a test case :D
+        return _unpackedTransfer(
+            // 32 bytes, or 64 nibbles
+            // 0x1         2         3         4         5         6         1234
+            // 0xffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff
+            address(uint160((packed & 0xffffffffffffffffffffffffffffffffffffffff000000000000000000000000) >> 96)),
+            uint256(packed & 0x0000000000000000000000000000000000000000ffffffffffffffffffffffff)
+        );
+    }
+
+    /**
+     * @dev See doc block for {transfer}.
+     */
+    function _unpackedTransfer(address to, uint256 value) private returns(bool) {
         // All of the security rules are listed for `transfer` when the Locked
         // Account is involved.  Check out the rules on the "Locked Supply
         // Security" sheet for this Google Document:
@@ -273,7 +323,8 @@ abstract contract ERC4444 is IERC4444, IERC4444Errors {
     }
 
     /**
-     * @dev See {IERC4444-allowance}.
+     * @dev See {IERC4444-allowance}.  This cannot be packed because 2 addresses
+     * cannot be packed into 1 parameter.
      */
     function allowance(address owner, address spender) public view virtual returns(uint256) {
         if (spender == _lockAccount) {
@@ -303,6 +354,29 @@ abstract contract ERC4444 is IERC4444, IERC4444Errors {
     }
 
     /**
+     * @dev the packed version of of {IERC4444-approve}.  There is no need to
+     * call a separate _unpacked{function} because there is already an internal
+     * function for this.
+     *
+     * Packed:
+     *      address `spender`
+     *      uint96 `value`
+     */
+    function approve(uint256 packed) public virtual returns(bool) {
+        // NOTE: the Lock Account gate is handled within the internal function.
+        address owner = _msgSender();
+        _approve(
+            owner,
+            // 32 bytes, or 64 nibbles
+            // 0x1         2         3         4         5         6         1234
+            // 0xffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff
+            address(uint160((packed & 0xffffffffffffffffffffffffffffffffffffffff000000000000000000000000) >> 96)),
+            uint256(packed & 0x0000000000000000000000000000000000000000ffffffffffffffffffffffff)
+        );
+        return true;
+    }
+
+    /**
      * @dev See {IERC4444-transferFrom}.
      *
      * Emits an {Approval} event indicating the updated allowance. This is not
@@ -319,6 +393,37 @@ abstract contract ERC4444 is IERC4444, IERC4444Errors {
      * `value`.
      */
     function transferFrom(address from, address to, uint256 value) public virtual returns(bool) {
+        return _unpackedTransferFrom(from, to, value);
+    }
+
+
+    /**
+     * @dev the packed version of of {IERC4444-approve}.  There is no need to
+     * call a separate _unpacked{function} because there is already an internal
+     * function for this.
+     *
+     * Non-packed:
+     *      address `from`
+     *
+     * Packed:
+     *      address `to`
+     *      uint96 `value`
+     */
+    function transferFrom(address from, uint256 packed) public virtual returns(bool) {
+        return _unpackedTransferFrom(
+            from,
+            // 32 bytes, or 64 nibbles
+            // 0x1         2         3         4         5         6         1234
+            // 0xffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff
+            address(uint160((packed & 0xffffffffffffffffffffffffffffffffffffffff000000000000000000000000) >> 96)),
+            uint256(packed & 0x0000000000000000000000000000000000000000ffffffffffffffffffffffff)
+        );
+    }
+
+    /**
+     * @dev See doc block for {transferFrom}.
+     */
+    function _unpackedTransferFrom(address from, address to, uint256 value) private returns(bool) {
         address spender = _msgSender();
 
         if (spender == _lockAccount) {
@@ -709,6 +814,14 @@ abstract contract ERC4444 is IERC4444, IERC4444Errors {
         if (owner == _lockAccount || spender == _lockAccount) {
             revert ERC4444LockAccountApprovalUnnecessary();
         }
+
+        // Since the "unlimited" allowance for packed functions is the maximum
+        // of uint96, if the allowance is set to the max of uint96, it will be
+        // considered to be the max of uint256.
+        if (value == type(uint96).max) {
+            value = type(uint256).max;
+        }
+
 
         _allowances[owner][spender] = value;
         if (emitEvent) {
