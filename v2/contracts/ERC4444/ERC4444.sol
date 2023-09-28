@@ -278,7 +278,18 @@ abstract contract ERC4444 is IERC4444, IERC4444Errors {
      * To put this into perspective, with the following Ethereum gas rates and
      * USD rates of ETH, this is how much ~223 gas will save you:
      *
+     * $1,600 @ 10 gwei: $0.0036
+     * $1,600 @ 40 gwei: $0.0143
+     * $3,000 @ 15 gwei: $0.01
      *
+     * And the price during a typical "market rush" where everyone's trying to
+     * liquidate...
+     *
+     * $2,000 @ 120 gwei: $0.0535
+     * $2,500 @ 180 gwei: $0.1004
+     *
+     * Worth it?  Probably much more worth it when many parameters turn into
+     * just 1 parameter :)  Other than that, maybe not worth it!
      *
      * Packed:
      *      address `to`
