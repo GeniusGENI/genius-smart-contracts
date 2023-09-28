@@ -97,11 +97,12 @@ abstract contract ERC4444 is IERC4444, IERC4444Errors {
 
     uint256 internal constant MAX_TOTAL_SUPPLY = 2**85 - 1;
     uint256 internal constant MAX_LOCKED_SUPPLY = 2**85 - 1;
+    // Look carefully: this max bits is 86, not 85 like the prior 2 maxes
     uint256 internal constant MAX_UNMINTED_SUPPLY = 2**86 - 1;
 
     address private immutable _lockAccount;
-    string private _name;
-    string private _symbol;
+    string private immutable _name;
+    string private immutable _symbol;
 
     /**
      * @dev Sets the values for {name} and {symbol}.
@@ -292,7 +293,7 @@ abstract contract ERC4444 is IERC4444, IERC4444Errors {
      *
      * Requirements:
      *
-     * - `spender` cannot be the zero address.
+     * - `spender` cannot be the zero address or the Lock Account.
      */
     function approve(address spender, uint256 value) public virtual returns(bool) {
         // NOTE: the Lock Account gate is handled within the internal function.
@@ -328,12 +329,27 @@ abstract contract ERC4444 is IERC4444, IERC4444Errors {
             // Only the Lock Account is permitted to spend ("unlock") its tokens
             revert ERC4444DeveloperMustUnlock();
         }
+        else if (from != address(0) && to == _lockAccount) {
+            // In this scenario, tokens are coming from an account other than
+            // a reserved account (null address / Lock Account) to the Lock
+            // Account.
+            //
+            // Although this may never be economical for the end user, it is
+            // also permitted.  The only intention on not gating (and thus
+            // permitting) this logic is in case this new fungible mining token
+            // standard has an unexpected issue that could cause the Locked
+            // Supply to underflow as a result of unlocking supply.
+            _lock(from, value);
+            return true;
+        }
 
         // Else: both the from and to address are NOT the Lock Account.  This
         // functionality is permitted by all users, and the transfer procedure
         // can proceed :)
 
         _spendAllowance(from, spender, value);
+        // NOTE: _transfer prevents specifying the null address as the sender
+        // and/or receiver.
         _transfer(from, to, value);
         return true;
     }
@@ -341,6 +357,10 @@ abstract contract ERC4444 is IERC4444, IERC4444Errors {
     function _transferSenderIsLockAccount(address from, address to, uint256 value) internal returns(bool) {
         // See full security, transaction, and accounting rules here:
         // https://docs.google.com/spreadsheets/d/1dG0mKwubzsVSVx-wW4ZJ_jbwBcmtqDhqVU3JBaJSlD4/edit?usp=sharing
+
+        // Not allowed to lock/unlock with the null address.  Both {_lock} and
+        // {_unlock} already manage this restriction.
+
         if (from != _lockAccount && to == _lockAccount) {
             _lock(from, value);
         }
@@ -348,6 +368,8 @@ abstract contract ERC4444 is IERC4444, IERC4444Errors {
             _unlock(to, value);
         }
         else {
+            // `from` and `to` are both from a non-reserved account.  The Lock
+            // Account is not permitted to do these types of transfers.  Ever.
             revert ERC4444TransferNotAllowed();
         }
 
@@ -481,6 +503,10 @@ abstract contract ERC4444 is IERC4444, IERC4444Errors {
         // Lock Account.  If the desire is to "unmint" from the lock account to
         // the unminted supply, then the developer wants to use the function
         // {_lockUnmint}.
+        //
+        // NOTE: it is acceptable to unmint from the null `account`.  In these
+        // situations, the Unminted Supply is only increasing to reserve the
+        // tokens to be (possibly) minted in the future.
         if (account == _lockAccount) {
             revert ERC4444DeveloperMustLockUnmint();
         }
@@ -534,6 +560,8 @@ abstract contract ERC4444 is IERC4444, IERC4444Errors {
 
         // FINALLY: save and log data updates
         _saveSupply(s);
+        // NOTE: when reserving a supply that can (possibly) be minted in the
+        // future, the from 'account' will also be address(0).  See above notes.
         emit Transfer(account, address(0), value);
     }
 
@@ -692,15 +720,24 @@ abstract contract ERC4444 is IERC4444, IERC4444Errors {
      * @dev Updates `owner` s allowance for `spender` based on spent `value`.
      *
      * Does not update the allowance value in case of infinite allowance.
-     * Revert if not enough allowance is available.
+     * Revert if not enough allowance is available, or revert if the owner or
+     * spender account is the null address or Lock Account.
      *
      * Does not emit an {Approval} event.
      */
     function _spendAllowance(address owner, address spender, uint256 value) internal virtual {
-        if (spender == _lockAccount) {
-            // Developers are not allowed to revoke (or "spend all" of) the
-            // Locked Account's allowance.
-            revert ERC4444NotAllowed();
+        // Since contract developers can use this contract, the 'internal'
+        // function visibility can be a problem and introduce bugs for the
+        // developer.  Recommendation to OpenZeppelin: change the visibility to
+        // 'private' (non-virtual) or check here to ensure the owner and spender
+        // are both not special accounts such as the Null Address or the Lock
+        // Account.
+        if (owner == address(0) || owner == _lockAccount) {
+            revert ERC4444InvalidOwner(owner);
+        }
+
+        if (spender == address(0) || spender == _lockAccount) {
+            revert ERC4444InvalidSpender(spender);
         }
 
         uint256 currentAllowance = allowance(owner, spender);

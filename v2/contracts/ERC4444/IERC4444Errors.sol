@@ -47,6 +47,12 @@ interface IERC4444Errors {
     error ERC4444InvalidSpender(address spender);
 
     /**
+     * @dev Indicates a failure with the `owner` to be approved for spending. Used in {_spendAllowance}.
+     * @param spender Address that may be allowed to operate on tokens without being their owner.
+     */
+    error ERC4444InvalidOwner(address owner);
+
+    /**
      * @dev Indicates that a null Lock Account was specified.
      */
     error ERC4444NullLockAccount();
@@ -64,13 +70,6 @@ interface IERC4444Errors {
      * transaction limit size.
      */
     error ERC4444MaxLockTxOverflow();
-
-    /**
-     * @dev Indicates that the developer attempted to revoke the Lock Account's
-     * spending allowance.  This cannot be done, and the Lock Account contract
-     * must be implemented with security in mind.
-     */
-    error ERC4444NotAllowed();
 
     /**
      * @dev Indicates that the Lock Account contract attempted to move tokens
