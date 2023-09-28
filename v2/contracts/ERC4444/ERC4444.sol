@@ -209,9 +209,67 @@ abstract contract ERC4444 is IERC4444, IERC4444Errors {
     }
 
     /**
+     * @dev Token Credit Supply
+     */
+
+// TODO: consider putting the Genius Credit Issued / Settled / Cleared accounts
+// into another ERC4444 storage data set.  This way, the amount of unsettled
+// Genius Credit can be calculated easily and within this contract.
+
+    function creditIssued() public view virtual returns(uint256) {
+        return 0;
+    }
+
+    function creditSettled() public view virtual returns(uint256) {
+        return 0;
+    }
+
+    /**
+     * @dev helper function so that you do not have to calculate it yourself :)
+     */
+    function creditUnsettled() public view virtual returns(uint256) {
+        return 0;
+    }
+
+    function creditCleared() public view virtual returns(uint256) {
+        return 0;
+    }
+
+    /**
+     * @dev Token Supply
+     */
+
+    /**
      * @dev See {IERC4444-totalSupply}.
+     *
+     * Since most Price / Listing aggregate data websites consider the "total
+     * supply" to be the liquid amount that is readily available for transacting
+     * to/from other accounts, this ERC20-compatible function will return just
+     * that.
+     *
+     * However, with fungible mining tokens, the way to calculate the liquid
+     * supply is very different than an ERC20's stored `_totalSupply`.  With
+     * the ERC4444 standard, the liquid supply is calculated as:
+     *
+     *      Total Supply + Locked Supply - Genius Unsettled Credit.
+     *
+     * To get the amount of tokens currently in circulation, with the under-
+     * standing that this supply can change within 1 single transaction, see
+     * {circulatingSupply}.
      */
     function totalSupply() public view virtual returns(uint256) {
+        SupplyAccounting memory s = supply();
+        return s.total + s.locked - creditUnsettled();
+    }
+
+    /**
+     * @dev For those who wish to know the true "circulating supply" at any
+     * given moment, call this view.  The developer should be aware that this
+     * "circulating supply" can change in a moment's instant--with simply 1
+     * transaction--and it should not be used to calculate the token's Market
+     * Cap.
+     */
+    function circulatingSupply() public view virtual returns(uint256) {
         SupplyAccounting memory s = supply();
         return s.total;
     }
@@ -224,6 +282,21 @@ abstract contract ERC4444 is IERC4444, IERC4444Errors {
     function unmintedSupply() public view virtual returns(uint256) {
         SupplyAccounting memory s = supply();
         return s.unminted;
+    }
+
+    function reserveSupply() public view virtual returns(uint256) {
+        SupplyAccounting memory s = supply();
+        return s.total + s.locked + s.unminted;
+    }
+
+    /**
+     * @dev For Aggregate websites that want to know the token's "Maximum
+     * Supply", use this.  This can be used to calculate the token's Fully-
+     * Diluted Market Cap.
+     */
+    function maxSupply() public view virtual returns(uint256) {
+        SupplyAccounting memory s = supply();
+        return s.total + s.locked - creditUnsettled() + s.unminted;
     }
 
     /**
