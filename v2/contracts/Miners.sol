@@ -1502,14 +1502,18 @@ contract Miners is GeniusCore {
 //                creditMiners[i] = true;
 //            }
 
-            // STEP 4: Update Miner accounting (Shares)
+            if (miner.policy) {
+                // STEP 4: Update Miner accounting (Shares)
 // TODO: account for Shares within the Miner contract.
-            shares
+//                shares?
 
-            // STEP 5: Update Genius accounting
+                // STEP 5: Update Genius accounting
+            }
+            else {
+                // See notes below...
+            }
 
-
-// STEP 3A:
+// STEP 6-ish ?
 // oh shaith... we will need to copy the SUMMARY DAY (and summary periods) over to Genius v2...
 // Maybe this should be done by the calendar contract for ONLY until the MIGRATION DEADLINE DAY? =X
 
