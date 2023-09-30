@@ -1048,6 +1048,7 @@ contract Calendar is GeniusCore {
         unchecked { basicShares -= _amount; }
     }
 
+// TODO V2: move this to Miners so we can do that accounting here.
     /**
      * @dev only callable by miners, increase adv shares next store
      */

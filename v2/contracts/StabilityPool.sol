@@ -91,6 +91,7 @@ contract StabilityPool is GeniusCore {
     uint256 public constant PHI_PRECISION = 1000000000000000000000000000;
 
     // deadline for permit
+// TODO: wow, pretty sure this should be a constant...
     uint256 deadline = 0x7fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff;
 
     // Penalty Counter Precision: 10 ** 12
@@ -104,29 +105,27 @@ contract StabilityPool is GeniusCore {
     // GENIUS PRECISION
     uint256 public constant GENIUS_PRECISION = 10**9;
 
+    /***************************************************************************
+     *
+     * LEGACY
+     * GENIUS V1 STATE DATA
+     * --> These will all be deprecated
+     *
+     **************************************************************************/
+
     /** variables */
     mapping(address => Collateral) public collateral;
     mapping(address => bool) public existingCollaterals;
     mapping(address => bool) public activeCollaterals;
-// TODO V2:
-// We will store a struct w/ (160) collateral and (96) credit issue rate
-    mapping(address => mapping(uint256 => address)) public minerCollateralToken;
 
     // Refunds Tracker:
     //
     // The individual (mapping) amount of native token due to each account as
     // a refund.
     mapping(address => NativeTokenRefund) public nativeTokenRefund;
-    address[] public collateralPool;
-    address public immutable geniusContractAddress;
-    address public minersContractAddress;
-    address public auctionContractAddress;
-    // NOTE: genius contract interface
-    IGenius immutable geniContract;
-    IMiners minersContract;
-    IPenalty penaltyContract;
-    IGnft _gnftContract;
 
+// Is there a "cached" way to read this?  For example, the end user can "save
+// gas" by providing (via parameter) the OAB and OAG?
     // NOTE: same oa grantor as the genius contract
     address public oaBeneficiary;
     address public oaGrantor;
@@ -136,6 +135,98 @@ contract StabilityPool is GeniusCore {
     uint256 public totalIssuedGenitos;
     uint256 public totalSettledGenitos;
     uint256 public totalClearedGenitos;
+
+    /***************************************************************************
+     * Both v1 and v2 state data
+     **************************************************************************/
+
+    // A list of all existing collateral tokens.
+    address[] public collateralPool;
+
+// TODO V2:
+// We will store a struct w/ (160) collateral and (96) credit issue rate
+
+// v1: remove
+    mapping(address => mapping(uint256 => address)) public minerCollateralToken;
+
+// v2: rename and set all `minerCollateralToken` to `minerCreditStorage`
+    mapping(address => mapping(uint256 => MinerCreditStorage)) public v2minerCreditStorage;
+
+    /***************************************************************************
+     *
+     *
+     * NEW STATE DATA
+     *
+     *
+     **************************************************************************/
+
+    struct TotalCreditStorage {
+        uint88 issued;
+        uint88 settled;
+        uint40 autoPause;
+        uint40 autoResume;
+    }
+
+    struct MinerCreditStorage {
+        address collateral;
+        uint96 creditIssueRate;
+    }
+
+// 2 slots each :(  shiz was over by only 64 bits :(
+    struct CollateralCreditStorage {
+        uint88 issued;
+        uint88 settled;
+        // collateral exists and this isn't just a zero-record!  Once this flag
+        // is set, it remains set indefinitely.
+        bool exists;
+        // active: collateral is active versus being paused.  Note that once
+        //         this is set for the Native Token (zero address), it can never
+        //         be set back to false.
+        bool active;
+        // The latest issue bid rate.  If this value is 0, then the collateral
+        // must be activated by the Grantor calling {beginCollateral}.
+        uint96 issueRate;
+        // and the time that it was set
+        uint40 lastIssuance;
+        // The amount of refunds for the Native Tokens (NTs), or zero if this
+        // token collateral is not the NT.
+        uint128 refunds;
+        // Unused and reserved for the future.
+        uint56 reserved;
+    }
+
+// TODO:
+    // The sum of all collateral credit -- is this automatically in storage with
+    // the default 0 values?
+    TotalCreditStorage internal _totalCredit;
+
+    // Credit accounting mapped to the collateral address. A null address
+    // represents the blockchain network's Native Token.
+    mapping(address => CollateralCreditStorage) internal _collateralCredit;
+// TODO: ^-- is it a bad idea to have this `credit` name for a parameter in a function?
+
+    // Is this the max for the SYSTEM credit?  Or the collateral credit?
+// TODO: update!
+    uint256 internal constant MAX_ISSUED_CREDIT = type(uint88).max;
+    uint256 internal constant MAX_SETTLED_CREDIT = type(uint88).max;
+
+    /***************************************************************************
+     *
+     * END END END
+     * >> (NEW STATE DATA) <<
+     * END END END
+     *
+     **************************************************************************/
+
+    // Contracts
+    address public immutable geniusContractAddress;
+    address public minersContractAddress;
+    address public auctionContractAddress;
+    // NOTE: genius contract interface
+    IGenius immutable geniContract;
+    IMiners minersContract;
+    IPenalty penaltyContract;
+    IGnft _gnftContract;
 
     // TODO V2:
     // Below, the phith day decay rate is PHI^-5 (~9%) per day.  There have been
@@ -152,6 +243,9 @@ contract StabilityPool is GeniusCore {
     // a whole.
 
     // 10**27
+// TODO V2:
+// IS THERE A BETTER WAY TO STORE THIS???
+// Maybe by specifying this to be a known array size uint256[20] ?
     uint256[] public PHI_DECAY_DAY = [
         1000000000000000000000000000,
         909830056250525758977065828,
@@ -199,6 +293,7 @@ contract StabilityPool is GeniusCore {
         uint256 clearedGenitos;
     }
 
+// TODO V2: may as well use the entire slot...
     struct NativeTokenRefund {
         uint96 amount;
         uint40 expiration;
@@ -324,6 +419,10 @@ contract StabilityPool is GeniusCore {
         _gnftContract = IGnft(_gnftAddress);
     }
 
+// TODO V2: do not use these OA functions.  Just grab this information directly
+// from the Genius contract.  And in fact, whatever contract calls "End Mining"
+// can simply pass the OA via the function parameters... or the UI can pass
+// the OA through the public function, and this is checked against cache.
     /** @notice OA functions */
     function setOaBeneficiary(address _oaBeneficiary) external {
         if (msg.sender != geniusContractAddress) revert ErrorUnauthorized();
@@ -450,6 +549,7 @@ contract StabilityPool is GeniusCore {
         CollateralCache memory col;
         _loadCollateral(collateral[collateralToken], col);
         unchecked {
+// NOTE: these are the number of phi'th days (1/phi'th) since last issuance...
         uint256 daysSinceLastIssue = (block.timestamp - col.lastIssuance) * PHI / (1 days * PHI_PRECISION);
 
         if (daysSinceLastIssue == 0) {
@@ -608,6 +708,128 @@ contract StabilityPool is GeniusCore {
     // standard DAI permit.
 
     /**
+     * @dev Migrates Genius v1 Credit Miner and accounting to v2.  This assumes
+     * that all Genius v1 Credit is settled.  Which it is :)
+     */
+    function migrationAddMiner(address owner, uint256 minerKey, uint256 genius, GeniusLib.MinerCredit calldata credit)
+        external
+        nonReentrant
+    {
+        // STEP 1: Only allow the migration contract
+// TODO:
+//        if (msg.sender != _migration) {
+//// TODO: which library function is it again? :D
+//            revert EUnauthorized;
+//        }
+
+        // STEP 2: CV contract initialization -- and Update Collateral Account
+        //
+        // If the collateral pool does not yet exist in this contract, then add
+        // it.  The default status for the collateral will be inactive so that
+        // an Issue Rate can be specified by the Grantor.
+        //
+// TODO: need to implement the "begin collateral" function so that it anticipates that the collateral could've been one
+// that was migrated and never added by the Grantor in the past.  The Grantor will need to specify an issue rate!
+// Another restriction we need is in regards to "resume collateral".  When we resume, we should tell the Grantor to call
+// the "begin collateral" function when they resume collateral if we discover that the collateral's issue rate is 0.
+
+        // STEP 2: update collateral credit accounting
+        GeniusLib.CollateralCredit memory cc = collateralCredit(credit.collateral);
+        cc.issued += genius;
+
+        if (!cc.exists) {
+            _saveCollateralCredit(cc);
+        }
+
+        // STEP 2: save miner's collateral mapping
+// TODO: remember, Do Repeat Yourself until it becomes a problem :)
+        v2minerCreditStorage[owner][minerKey] = MinerCreditStorage({
+            collateral: credit.collateral,
+            creditIssueRate: uint96(credit.creditIssueRate)
+        });
+
+        // STEP 3: update the total credit accounting
+        _totalCredit.issued = uint88(genius);
+    }
+
+    /**
+     * @notice Public facing way to get the Collateral Credit.
+     */
+    function collateralCredit(address addr) public view returns(GeniusLib.CollateralCredit memory) {
+// TODO: which is more efficient with gas processing?  packed memory -> unpacked memory?
+// or just straight unpacked memory by re-accessing storage?  (see below)
+//        CollateralCreditStorage memory cc = _collateralCredit(addr);
+        return GeniusLib.CollateralCredit({
+            issued: _collateralCredit(addr).issued,
+            settled: _collateralCredit(addr).settled,
+            exists: _collateralCredit(addr).exists,
+            active: _collateralCredit(addr).active,
+            issueRate: _collateralCredit(addr).issueRate,
+            lastIssuance: _collateralCredit(addr).lastIssuance,
+            refund: _collateralCredit(addr).refund,
+            reserved: _collateralCredit(addr).reserved
+//            issued: cc.issued,
+//            settledcc.settled,
+//            exists: cc.exists,
+//            active: cc.active,
+//            issueRate: cc.issueRate,
+//            lastIssuance: cc.lastIssuance,
+//            refund: cc.refund,
+//            reserved: cc.reserved
+        });
+    }
+
+    function _saveCollateralCredit(address addr, GeniusLib.CollateralCredit calldata credit) internal {
+        if (!credit.exists) {
+            collateralPool.push(addr);
+        }
+
+        _collateralCredit[addr] = CollateralCreditStorage({
+            issued: uint88(credit.issued),
+            settled: uint88(credit.settled),
+            exists: true,
+            active: credit.active,
+            issueRate: uint96(credit.issueRate),
+            lastIssuance: uint40(credit.lastIssuance),
+            refund: uint128(credit.refunds),
+            reserved: uint56(credit.reserved)
+        });
+    }
+
+    /**
+     * @notice Public facing way to get the Total Credit accounting.
+     */
+    function totalCredit() public view returns(GeniusLib.TotalCredit memory) {
+// TODO: make this a coding practice!
+//      1. Save contract space (deployment): function public view
+//      2. read from storage as many times as possible -- do not copy to memory!
+//        TotalCreditStorage memory total = _totalCredit;
+// TODO: ^-- only do this if it is more gas efficient for the end user.  This is
+// gas efficient for contract deployment; however, if it is not gas efficient
+// for the user, then don't do it.
+        return GeniusLib.TotalCredit({
+            issued: _totalCredit.issued,
+            settled: _totalCredit.settled,
+            autoPause: _totalCredit.autoPause,
+            autoResume: _totalCredit.autoResume
+        });
+    }
+
+    function _saveTotalCredit(GeniusLib.TotalCredit calldata total) internal {
+// TODO:
+// also test setting each one individually calling _totalCredit.issued,
+// _totalCredit.settled, etc.
+// Which one is better on gas for the end user?
+        _totalCredit = TotalCreditStorage({
+            issued: uint88(total.issued),
+            settled: uint88(total.settled),
+            autoPause: uint40(total.autoPause),
+            autoResume: uint40(total.autoResume)
+        });
+    }
+
+
+    /**
      * @dev calculate and issue genius debt to a new debt miner
      * @param collateralToken the collateral to calculate the debt for
      * @param collateralAmount the amount of the collateral to issue debt for
@@ -637,6 +859,7 @@ contract StabilityPool is GeniusCore {
 
 // TODO V2: multiplication (which can overflow!) should absolutely NOT be unchecked!
         unchecked {
+            // Maximum value will still be uint88, so there are still 64 bits unused...
         // Step 2: calculate Genius Debt Amount
         uint256 geniusDebtAmount = collateralAmount * GENIUS_PRECISION / rate;
 
@@ -672,19 +895,41 @@ contract StabilityPool is GeniusCore {
 // reset.
 //
 // Here's a possible solution:
-//  - 1. During this scope, set: "public pauseCollateralDecay = true"
+//  - 1. During this scope, set: "lastAutoPauseTime = timestamp"
+//          lastAutoResumeTime will remain unset (so possibly zero).
+//          Do this because as long as last Auto Pause Time is GREATER THAN the
+//          resume time, then we know that collaterals are paused right now :)
+//          else they have resumed ;D
 //  - 2. Write the current "debt issue rate" values to the collateral struct.
+//          ^-- we don't need to do this if we set all "last issuance" times
+//              to "now" once the collateral resumes.
 //
 // Next, when the latest Genius Day is calculated via the Calendar's summary,
 // if the Pause Collateral Decay flag is true, then we must 'un-pause' all
 // collateral decaying.  That will happen like so:
+//      ^-- may not be necessary.  Instead, do the procedure below...
+//
+// Next, when the "issue rate" is calculated for a collateral, if the "last issuance
+// rate" is LESS THAN the lastAutoPauseTime, then:
 //  - 1. Set Pause Collateral Decay to false.
 //  - 2. For all collaterals, set the "last issuance" property to the "now"
 //       unix time-stamp.
 //
+//      ^-- IS THIS COMPATIBLE WITH THE "pause" feature for the Grantor manually
+//          pausing collateral acceptance?
+//          ^-- consider this: when Grantor resumes debt issuance for a collateral,
+//              allow the Grantor to specify a new rate that is HIGHER than the
+//              previous rate.  They cannot select a lower rate because this may
+//              negatively affect the Genius economy.
+//
 // Therefore, there will be a side-effect: the rate will not be able to decay
 // until ~15 hours after the new Genius Day has been summarized.
         }
+
+        // TODO V2:
+        // Whether the condition above happened or not, we will only reach this
+        // section if the condition already happened in the past.  Right? o.O
+        // Should prove this situation...
         if (newIssuedGenitos == 0) revert ErrorIssuedGenitosInvalid();
 
         // Final Step: if the Genius Debt Amount changed, then we we need to

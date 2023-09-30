@@ -324,13 +324,16 @@ GENI V1 Tokens burned for Genius V2 Tokens, via the “mintUpgradeToken” funct
         // (if exodus were possible to be True, then the Miner can still be
         // registered for migration.)
 
-        GeniusLib.LegacyMiner[] memory m = v1miners.getMiners(msg.sender);
-        for (uint i; i < m.length; ) {
+        GeniusLib.LegacyMiner[] memory miners = v1miners.getMiners(msg.sender);
+        // miners.length is not cached because the value is already in memory.
+        for (uint256 i; i < miners.length; ) {
+            // TODO: is gas saved by using `m` instead of `miners[i]`?
+            GeniusLib.LegacyMiner memory m = miners[i];
             if (
-                m[i].auctioned == false &&
-                m[i].ended == 0 &&
-                m[i].startDay < MIGRATION_DEADLINE_DAY &&
-                m[i].startDay + m[i].promiseDays >= MIGRATION_DEADLINE_DAY
+                m.auctioned == false &&
+                m.ended == 0 &&
+                m.startDay < MIGRATION_DEADLINE_DAY &&
+                m.startDay + m.promiseDays >= MIGRATION_DEADLINE_DAY
             ) {
                 registration[msg.sender][i] = true;
             }
@@ -351,9 +354,20 @@ GENI V1 Tokens burned for Genius V2 Tokens, via the “mintUpgradeToken” funct
     }
 
     /**
-     *
+     * @dev Upgrades the user's Miners that were previously registered.
+     * @param  registeredUser is set to address(0) if no registered user will be
+     *         set, yet.  However, keep in mind that if a registered user is
+     *         already set for the Mining account, then this parameter will be
+     *         ignored.
      */
-    function upgradeMiners() external nonReentrant {
+    function upgradeMiners(address registeredUser) external nonReentrant {
+// TODO: gas savings pointers
+// - Specify an offset and length for miners.
+// - If only 1 miner is being upgraded at a time, then call a different function
+// - Make a separate external call for extra parameters, such as registered user
+// - implement miner IDs as a parameter (array calldata) ?  This would be like a
+//   batch call.
+
         // TODO
         // NOTE: some accounts have 100's of miners... yeaaa...
         // So should we also allow a method that only upgrades a range of certain miner indexes?
@@ -395,40 +409,44 @@ GENI V1 Tokens burned for Genius V2 Tokens, via the “mintUpgradeToken” funct
         // then use a special naming convention to include the calling contract
         // name within the receiving contract's function name.
 //        uint256 numberUpgraded;
-        GeniusLib.LegacyMiner[] memory m = v1miners.getMiners(msg.sender);
-        GeniusLib.Miner[m.length] memory newMiners;
+        GeniusLib.LegacyMiner[] memory miners = v1miners.getMiners(msg.sender);
+        GeniusLib.Miner[miners.length] memory newMiners;
 
         // STEP 2: upgrade all of the eligible miners
-        for (uint i; i < m.length; ) {
+        // miners.length will not be cached because it is already in memory
+        for (uint256 i; i < miners.length; ) {
+            // TODO: is it better on gas to store the array element into `m`?
+            GeniusLib.LegacyMiner memory m = miners[i];
+
             if (
                 // Users who failed to register their miner cannot upgrade
                 registration[msg.sender][i] &&
                 // Users who auctioned their miner cannot Upgrade
-                m[i].auctioned == false &&
+                m.auctioned == false &&
                 // Users who ended their miner early cannot Upgrade
-                m[i].ended == 0
+                m.ended == 0
             ) {
                 // STEP 3: Upgrade the Miner by converting the v1 Miner data to
                 // the new v2 data.
                 newMiners[i] = GeniusLib.Miner({
 
-                    state: GeniusLib.MinerStateFlags({
+                    state: GeniusLib.MinerState({
                         collecting: false,
                         exodus: false,
                         allowReserve: false,
-                        lemClaimed: m[i].lemClaimDay > 0,
-                        reserved: false,
+                        lemClaimed: m.lemClaimDay > 0,
+                        nonTransferable: false,
 // TODO: UI can allow a Registered Miner right here, right now...
-                        ruAccess: false,
+                        ruAccess: (registeredUser != address(0)),
                         auction: false,
                         guaranteed: false
                     }),
 
-                    genius: m[i].genius,
-                    promiseDays: m[i].promiseDays,
+                    genius: m.genius,
+                    promiseDays: m.promiseDays,
 
                     share: GeniusLib.MinerShare({
-                        amount: m[i].rewardShares,
+                        amount: m.rewardShares,
 // TODO: we can use this 'reserved' flag to silently (without publicly-
 // documented knowledge) let things be known that these shares were minted from
 // a Miner that was upgraded from v1... do any of you see this flag to possibly
@@ -447,28 +465,28 @@ GENI V1 Tokens burned for Genius V2 Tokens, via the “mintUpgradeToken” funct
                         beneficiary: false,
                         coAccess: false,
                         released: false,
-                        credit: m[i].creditIssueRate > 0,
-                        policy: m[i].policy
+                        credit: m.creditIssueRate > 0,
+                        policy: m.policy
                     }),
 
-                    startDay: m[i].startDay,
+                    startDay: m.startDay,
                     collectStart: 0,
                     premiumStart: uint256(uint32(
-                        m[i].premiumStart / PREMIUM_NEW_CONVERSION)),
+                        m.premiumStart / PREMIUM_NEW_CONVERSION)),
 
 // TODO: hmm, it's going to be pretty rare that we have reserved data...
                     reserved: GeniusLib.MinerReserved({
-                        lemClaimDay: m[i].lemClaimDay,
+                        lemClaimDay: m.lemClaimDay,
                         reserved: 0
                     }),
 
 // TODO: miner function that adds 'credit' needs to ignore these variables when
 // creditIssueRate == 0.
                     credit: GeniusLib.MinerCredit({
-                        collateral: m[i].creditIssueRate > 0
+                        collateral: m.creditIssueRate > 0
                             ? v1cv.minerCollateralToken(msg.sender, i)
                             : address(0),
-                        creditIssueRate: m[i].creditIssueRate
+                        creditIssueRate: m.creditIssueRate
                     })
 
                 });
@@ -485,9 +503,7 @@ GENI V1 Tokens burned for Genius V2 Tokens, via the “mintUpgradeToken” funct
         // FINALLY: Add the miners to storage.  This functionality is expected
         // to also update all of the accounting for us.  Yay.
         IMinersMigrationAccess(v2miners).migrationAddMiners(
-            msg.sender, newMiners);
-// TODO:
-// ...how expensive is it to use newMiners as calldata? =X
+            msg.sender, registeredUser, newMiners);
     }
 
     /**
