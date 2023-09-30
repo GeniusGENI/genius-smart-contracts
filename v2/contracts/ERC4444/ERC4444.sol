@@ -90,7 +90,8 @@ abstract contract ERC4444 is IERC4444, IERC4444Errors {
         uint16 overage;
     }
 
-    // This replaces ERC20's uint256 private _totalSupply
+    // This replaces ERC20's uint256 private _totalSupply.  This state variable
+    // is private because it's important that the data is unpacked properly.
     SupplyAccountingStorage private _supplyStorage;
     mapping(address => uint256) private _balances;
     mapping(address => mapping(address => uint256)) private _allowances;
@@ -101,8 +102,8 @@ abstract contract ERC4444 is IERC4444, IERC4444Errors {
     uint256 internal constant MAX_UNMINTED_SUPPLY = 2**86 - 1;
 
     address private immutable _lockAccount;
-    string private immutable _name;
-    string private immutable _symbol;
+    string internal _name;
+    string internal _symbol;
 
     /**
      * @dev Sets the values for {name} and {symbol}.
@@ -159,20 +160,17 @@ abstract contract ERC4444 is IERC4444, IERC4444Errors {
     }
 
     function supply() public view virtual returns(SupplyAccounting memory) {
-        // TODO: does this read a total of 4-slots from storage?  I'm assuming
-        // this implementation only reads 1 slot to put together the cache.  To
-        // be safe, I'll leave this commented and implement it the way I believe
-        // is necessary for gas savings.
-
-        SupplyAccountingStorage memory cache = _supplyStorage;
-
+// TODO: test if the `cache` version is better on gas costs (when this function
+// is invoked internally).  To test the `cache` version, uncomment the line
+// below and swap all `_supplyStorage` variables in this function with `cache`.
+//        SupplyAccountingStorage memory cache = _supplyStorage;
         SupplyAccounting memory s = SupplyAccounting({
-            total: cache.total,
-            locked: cache.locked,
-            unminted: cache.unminted
+            total: _supplyStorage.total,
+            locked: _supplyStorage.locked,
+            unminted: _supplyStorage.unminted
         });
 
-        if (cache.overage > 0) {
+        if (_supplyStorage.overage > 0) {
             // TODO: make some test cases.
             // TODO: a test case can simply count a uint256 from 2^80 - 10
             // and all of the way to 2^80 + 10 to make sure it's stored in
@@ -184,24 +182,24 @@ abstract contract ERC4444 is IERC4444, IERC4444Errors {
             // STEP 1: Increase Total Supply if necessary
             // Are any bits for the Total Supply set?  Then increase it!
             // Bits 1-5 are bits 1, 2, 4, 8, 16 = 31
-            //if (cache.overage & 1 || cache.overage & 2) {
-            if (cache.overage & 31) {
-                s.total |= (cache.overage & 31) << 80;
+            //if (_supplyStorage.overage & 1 || _supplyStorage.overage & 2) {
+            if (_supplyStorage.overage & 31) {
+                s.total |= (_supplyStorage.overage & 31) << 80;
             }
 
 
             // STEP 2: Increase Locked Supply if necessary
             // Bits 6-10 are bits 32, 64, 128, 256, 512 = 992
             //if (s.overage & 4 || s.overage & 8) {
-            if (cache.overage & 992) {
-                s.locked |= (cache.overage & 992) << 80;
+            if (_supplyStorage.overage & 992) {
+                s.locked |= (_supplyStorage.overage & 992) << 80;
             }
 
             // STEP 3: increase Unminted Supply if necessary
             // Bits 11-16 are bits 1024, 2048, 4096, 8192, 16384, 32768
             // = 64512
-            if (cache.overage & 64512) {
-                s.unminted |= (cache.overage & 64512) << 80;
+            if (_supplyStorage.overage & 64512) {
+                s.unminted |= (_supplyStorage.overage & 64512) << 80;
             }
         }
 
@@ -209,31 +207,12 @@ abstract contract ERC4444 is IERC4444, IERC4444Errors {
     }
 
     /**
-     * @dev Token Credit Supply
+     * @dev Token Credit Supply.  Functions here should all be overridden by
+     * the child contract so that it can provide the proper data and method of
+     * calculation.
      */
 
-// TODO: consider putting the Genius Credit Issued / Settled / Cleared accounts
-// into another ERC4444 storage data set.  This way, the amount of unsettled
-// Genius Credit can be calculated easily and within this contract.
-
-    function creditIssued() public view virtual returns(uint256) {
-        return 0;
-    }
-
-    function creditSettled() public view virtual returns(uint256) {
-        return 0;
-    }
-
-    /**
-     * @dev helper function so that you do not have to calculate it yourself :)
-     */
-    function creditUnsettled() public view virtual returns(uint256) {
-        return 0;
-    }
-
-    function creditCleared() public view virtual returns(uint256) {
-        return 0;
-    }
+    function creditUnsettled() public view virtual returns(uint256);
 
     /**
      * @dev Token Supply
@@ -307,8 +286,10 @@ abstract contract ERC4444 is IERC4444, IERC4444Errors {
         // and logic.  However, there is never the initial write cost for the
         // first person that locks up tokens xD
         if (account == _lockAccount) {
-            SupplyAccounting memory s = supply();
-            return s.locked;
+//            SupplyAccounting memory s = supply();
+//            return s.locked;
+// TODO: test if we can actually do this :D
+            return supply().locked;
         }
         return _balances[account];
     }
@@ -375,7 +356,7 @@ abstract contract ERC4444 is IERC4444, IERC4444Errors {
             // 0x1         2         3         4         5         6         1234
             // 0xffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff
             address(uint160((packed & 0xffffffffffffffffffffffffffffffffffffffff000000000000000000000000) >> 96)),
-            uint256(packed & 0x0000000000000000000000000000000000000000ffffffffffffffffffffffff)
+                     uint256(packed & 0x0000000000000000000000000000000000000000ffffffffffffffffffffffff)
         );
     }
 
@@ -432,8 +413,8 @@ abstract contract ERC4444 is IERC4444, IERC4444Errors {
      */
     function approve(address spender, uint256 value) public virtual returns(bool) {
         // NOTE: the Lock Account gate is handled within the internal function.
-        address owner = _msgSender();
-        _approve(owner, spender, value);
+//        address owner = _msgSender();
+        _approve(_msgSender(), spender, value);
         return true;
     }
 
@@ -448,14 +429,14 @@ abstract contract ERC4444 is IERC4444, IERC4444Errors {
      */
     function approve(uint256 packed) public virtual returns(bool) {
         // NOTE: the Lock Account gate is handled within the internal function.
-        address owner = _msgSender();
+//        address owner = _msgSender();
         _approve(
-            owner,
+            _msgSender(),
             // 32 bytes, or 64 nibbles
             // 0x1         2         3         4         5         6         1234
             // 0xffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff
             address(uint160((packed & 0xffffffffffffffffffffffffffffffffffffffff000000000000000000000000) >> 96)),
-            uint256(packed & 0x0000000000000000000000000000000000000000ffffffffffffffffffffffff)
+                     uint256(packed & 0x0000000000000000000000000000000000000000ffffffffffffffffffffffff)
         );
         return true;
     }
@@ -500,7 +481,7 @@ abstract contract ERC4444 is IERC4444, IERC4444Errors {
             // 0x1         2         3         4         5         6         1234
             // 0xffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff
             address(uint160((packed & 0xffffffffffffffffffffffffffffffffffffffff000000000000000000000000) >> 96)),
-            uint256(packed & 0x0000000000000000000000000000000000000000ffffffffffffffffffffffff)
+                     uint256(packed & 0x0000000000000000000000000000000000000000ffffffffffffffffffffffff)
         );
     }
 
