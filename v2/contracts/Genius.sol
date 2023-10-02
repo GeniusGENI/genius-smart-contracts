@@ -87,6 +87,27 @@ contract Genius is GeniusCore, ERC20, ERC20Permit, Utilities {
         return GENIUS_DECIMALS;
     }
 
+    /**
+     * @dev Receives a Genius Exodus, thereby minting the upgraded token.
+     */
+    function exodus(address account, uint256 amount) external nonReentrant {
+        if (msg.sender != GeniusLib.GENIUS_EXODUS_CONTRACT) {
+            revert GeniusLib.EUnauthorized();
+        }
+
+// TODO: there will possibly be many functions calling this "mint" function, and
+// if that is the case, then consider implementing an internal _mintGated which
+// ONLY allows approved functions.  Then again, these functions should all be
+// within their own internal function with their own gate and their own
+// descriptive function name (and comment block) so that the public can be made
+// aware of what's going on!  They're going to want an explanation.
+        _mint(account, amount);
+        // NOTE: since this is a Genius-to-Genius exodus, the msg.sender
+        // contract will be responsible for emitting the event log.
+    }
+
+
+
     // TODO V2: Account Subscription Cost -- consider there to be an "account"
     // cost for maintaining Genius.  This cost always ensures that at least
     // 1 Genito remains in the account at all times.  This will increase the

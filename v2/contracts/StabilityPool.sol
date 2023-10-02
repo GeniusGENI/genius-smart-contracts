@@ -7,6 +7,16 @@ import "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
 import "@openzeppelin/contracts/token/ERC20/extensions/draft-IERC20Permit.sol";
 import "./GeniusCore.sol";
 
+/*******************************************************************************
+ *
+ * PRIVATE ERRORS SPECIFIC TO THIS CONTRACT
+ *
+ * Only put errors here if there is a reason to not show these errors to the
+ * public, such as Migration errors or errors that specifically refer to Genius
+ * "version 1" or "version 2".
+ *
+ ******************************************************************************/
+
 error ErrorNullAddress();
 error ErrorNativeTokenTransfer(address to, uint256 amount);
 error ErrorInsufficientDeposit();
@@ -22,6 +32,17 @@ error ErrorLastIssuanceInvalid();
 error ErrorCollateralAmountInvalid();
 error ErrorPromiseDaysInvalid();
 error ErrorExistingCollateral();
+
+/*******************************************************************************
+ *
+ * PRIVATE INTERFACES SPECIFIC TO THIS CONTRACT
+ *
+ * Only put interfaces here if there's a reason to not show the interface data,
+ * such as Migration-specific functions within other contracts or interfaces
+ * only for Genius v1.  Genius v1 information will not be made public in the
+ * Genius Library.
+ *
+ ******************************************************************************/
 
 interface IGenius {
     function reserveSupply() external returns (uint256);
@@ -195,18 +216,14 @@ contract StabilityPool is GeniusCore {
         uint56 reserved;
     }
 
-// TODO:
-    // The sum of all collateral credit -- is this automatically in storage with
-    // the default 0 values?
-    TotalCreditStorage internal _totalCredit;
+    // The sum of all collateral credit
+    TotalCreditStorage public totalCredit;
 
     // Credit accounting mapped to the collateral address. A null address
     // represents the blockchain network's Native Token.
-    mapping(address => CollateralCreditStorage) internal _collateralCredit;
-// TODO: ^-- is it a bad idea to have this `credit` name for a parameter in a function?
+    mapping(address => CollateralCreditStorage) internal collateralCredit;
 
-    // Is this the max for the SYSTEM credit?  Or the collateral credit?
-// TODO: update!
+    // These are the maximum values for the system credit
     uint256 internal constant MAX_ISSUED_CREDIT = type(uint88).max;
     uint256 internal constant MAX_SETTLED_CREDIT = type(uint88).max;
 
@@ -756,26 +773,19 @@ contract StabilityPool is GeniusCore {
      * @notice Public facing way to get the Collateral Credit.
      */
     function collateralCredit(address addr) public view returns(GeniusLib.CollateralCredit memory) {
-// TODO: which is more efficient with gas processing?  packed memory -> unpacked memory?
-// or just straight unpacked memory by re-accessing storage?  (see below)
-//        CollateralCreditStorage memory cc = _collateralCredit(addr);
+// TODO: if the collateral storage will be public, then this this function will be internal with the
+// "_" prepended.
+        CollateralCreditStorage memory cc = _collateralCredit(addr);
+
         return GeniusLib.CollateralCredit({
-            issued: _collateralCredit(addr).issued,
-            settled: _collateralCredit(addr).settled,
-            exists: _collateralCredit(addr).exists,
-            active: _collateralCredit(addr).active,
-            issueRate: _collateralCredit(addr).issueRate,
-            lastIssuance: _collateralCredit(addr).lastIssuance,
-            refund: _collateralCredit(addr).refund,
-            reserved: _collateralCredit(addr).reserved
-//            issued: cc.issued,
-//            settledcc.settled,
-//            exists: cc.exists,
-//            active: cc.active,
-//            issueRate: cc.issueRate,
-//            lastIssuance: cc.lastIssuance,
-//            refund: cc.refund,
-//            reserved: cc.reserved
+            issued: cc.issued,
+            settled: cc.settled,
+            exists: cc.exists,
+            active: cc.active,
+            issueRate: cc.issueRate,
+            lastIssuance: cc.lastIssuance,
+            refund: cc.refund,
+            reserved: cc.reserved
         });
     }
 
@@ -795,6 +805,35 @@ contract StabilityPool is GeniusCore {
             reserved: uint56(credit.reserved)
         });
     }
+
+// Read 1 property (128bit)
+// used for logic:
+//      -> 2100 gas.
+// used for a formula:
+//      -> 2100 gas (only the formula will take the extra gas: +96 gas)
+// used for CACHE (to cache the whole storage object)
+//      -> 2100 gas + 96 gas per property.
+//          (2292)
+
+// Read 2 property
+
+
+// Answer: will I cache this storage object?
+//      How many slots is the storage struct?
+//      Total # of properties?
+//      How many properties will be used for Logic?
+//      How many properties will be used within a formula's stored result?
+//      (how many formula stored results?)
+//      otherwise, is an issue w/ stack size?
+
+
+// Read 2 properties (128bit * 2)
+// 2100 storage read
+//      -> what's happening with this storage?
+//      -> is it used in a formula?  (no extra gas)
+//      -> saved to memory?
+//
+//
 
     /**
      * @notice Public facing way to get the Total Credit accounting.

@@ -1454,6 +1454,10 @@ contract Miners is GeniusCore {
      * @param  owner  of the miners.
      * @param  offset  the Miner Key to begin populating miners.
      */
+// TODO: we could...
+//      1. implement external function migrationAddMiner(singular!)
+//      2. implement internal function _migrationAddMiner(singular!)
+//          which handled the stuff in-between the for loop.
     function migrationAddMiners(
         address owner,
         address registeredUser,
@@ -1560,6 +1564,9 @@ contract Miners is GeniusCore {
         // FINALLY: update the user's miners account.
         if (registeredUser != address(0)) {
             GeniusLib.MinerAccount memory ma = minerAccount(owner);
+            // The registered user can only be set once.
+            // TODO: consider refactoring this once "registered user" functions
+            // are created to manage the MinerAccount data.
             if (ma.registeredUser == address(0)) {
                 ma.registeredUser = registeredUser;
                 ma.nextMinerKey = newestKey;

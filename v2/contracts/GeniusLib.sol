@@ -40,6 +40,10 @@ address constant GENIUS_MINERS_CONTRACT = address(0);
 //address constant GENIUS_PREMIUM_CONTRACT = address(0);
 //address constant GENIUS_REWARD_COLLECTION_CONTRACT = address(0);
 
+// TODO: this will be set to the Migration contract -- remove this TODO before
+// publicizing this Genius Library source code.
+address constant GENIUS_EXODUS_CONTRACT = address(0);
+
 
 interface IGeniusPublic {
     // Genius Standard
