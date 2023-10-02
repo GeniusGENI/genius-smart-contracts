@@ -67,6 +67,7 @@ contract DevTemplate is GeniusCore {
      *
      *
      * GENIUS CONTRACTS
+     * TODO: remove this comment line after reading: append name with v1/v2
      *
      *
      **************************************************************************/
