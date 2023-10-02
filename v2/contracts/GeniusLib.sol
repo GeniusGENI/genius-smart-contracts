@@ -3,6 +3,29 @@
 // Genius (C) 2022-2023. All Rights Reserved.
 pragma solidity ^0.8.4;
 
+/*******************************************************************************
+ *
+ *
+ * ERROR CODES
+ *
+ *
+ ******************************************************************************/
+
+// General (all contracts)
+error EUnauthorized();
+error ERequiresGrantor();
+
+// Calendar Calculations
+error EMustSummarizeDays();
+
+/*******************************************************************************
+ *
+ *
+ * GENIUS CONTRACTS
+ *
+ *
+ ******************************************************************************/
+
 // TODO: only use this for the LEGACY_GENI contract address
 address constant GENIUS_LEGACY_CONTRACT = 0xAAC1abdb4fB7a91a0e2E036dFacC45F708ed6a39;
 //address constant GENIUS_NFT_CONTROLLER_CONTRACT = address(0);

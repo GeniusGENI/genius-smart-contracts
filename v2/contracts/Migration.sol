@@ -2,8 +2,11 @@
 // Genius is NOT LICENSED FOR COPYING.
 // Genius (C) 2023. All Rights Reserved.
 pragma solidity ^0.8.4;
+import "./GeniusCore.sol";
+import "./GeniusLib.sol";
 
-/**
+/*******************************************************************************
+ *
  * Genius Migration
  *
  * This contract manages the migration of contract state data from Genius v1 to
@@ -17,17 +20,23 @@ pragma solidity ^0.8.4;
  *      3. After the EOA confirms that each v2 contract was deployed properly,
  *         the EOA calls the "ownerSetUpgradeContracts" to set each Genius v2
  *         contract.
- */
-import "./GeniusCore.sol";
-import "./GeniusLib.sol";
+ *
+ ******************************************************************************/
 
+/*******************************************************************************
+ *
+ * PRIVATE ERRORS SPECIFIC TO THIS CONTRACT
+ *
+ * Only put errors here if there is a reason to not show these errors to the
+ * public, such as Migration errors or errors that specifically refer to Genius
+ * "version 1" or "version 2".  Genius v1 errors will not be made public in the
+ * Genius Library.
+ *
+ ******************************************************************************/
 
-// Errors
-error EUnauthorized();
-error ERequiresGrantor();
 error EDeadlineReached();
 error EWaitUntilDeadline();
-error EMustSummarizeDays();
+
 // TODO: only use this error if we do single miner registrations -- and we should!  because it's expensive!
 //error EMinerRegistrationIneligible();
 // TODO: only use this error if we do single miner upgrades -- and we should!  because it's expensive!
@@ -39,20 +48,16 @@ error EMustSummarizeDays();
 //error ECannotUpgradeMiners;     // not used yet
 //error ECannotRegisterMiners;    // not used yet
 
-// Constants
-// TODO: is it better for gas if this is uint16?
-    // TODO: should this be uint256?  why?
-    // Since the Genius contracts respect the first day as "0" and the UI shows
-    // the first day as "1", this deadline will be displayed to Genius users as
-    // 1 day higher than the contract constant.
-    //
-    // Whatever this value is, it must provide ample time (at least 180 days)
-    // for users to begin the migration.
-uint256 constant MIGRATION_DEADLINE_DAY = 554;
-
-// To convert the v1 Penalty Counter to the v2 Premium, divide by this
-uint256 constant PREMIUM_NEW_CONVERSION = 10**8;
-
+/*******************************************************************************
+ *
+ * PRIVATE INTERFACES SPECIFIC TO THIS CONTRACT
+ *
+ * Only put interfaces here if there's a reason to not show the interface data,
+ * such as Migration-specific functions within other contracts or interfaces
+ * only for Genius v1.  Genius v1 information will not be made public in the
+ * Genius Library.
+ *
+ ******************************************************************************/
 
 // This interface can only be used for Genius v1
 interface IGeniusV1 {
@@ -86,55 +91,47 @@ interface ICollateralVaultV1 {
         returns(address);
 }
 
+/*******************************************************************************
+ *
+ * PRIVATE CONSTANTS SPECIFIC TO THIS CONTRACT
+ *
+ * Only put constants here if there's a reason to not show the constant data,
+ * such as Migration-specific functions within other contracts or interfaces
+ * only for Genius v1.  Genius v1 information will not be made public in the
+ * Genius Library.
+ *
+ ******************************************************************************/
+
+// Constants
+// TODO: is it better for gas if this is uint16?
+    // TODO: should this be uint256?  why?
+    // Since the Genius contracts respect the first day as "0" and the UI shows
+    // the first day as "1", this deadline will be displayed to Genius users as
+    // 1 day higher than the contract constant.
+    //
+    // Whatever this value is, it must provide ample time (at least 180 days)
+    // for users to begin the migration.
+uint256 constant MIGRATION_DEADLINE_DAY = 554;
+
+// To convert the v1 Penalty Counter to the v2 Premium, divide by this
+uint256 constant PREMIUM_NEW_CONVERSION = 10**8;
+
+/*******************************************************************************
+ *
+ *
+ * CONTRACT IMPLEMENTATION
+ *
+ *
+ ******************************************************************************/
 
 contract Migration is GeniusCore {
-    // Structs
-    struct GlobalStorage {
-        // If the Migration must be aborted due to a serious flaw discovered,
-        // then the Genius Grantor specifying this will be the community's only
-        // hope!
-        bool abort;
-        uint16 abortDay;
-    }
-
-    struct Global {
-        bool abort;
-        uint256 abortDay;
-    }
-
-// Events
-    // TODO: Johnathan
-    // will these even be useful?
-    event GeniusMigrationAbort();
-
-    // TODO: indexed for account?
-    // TODO: only the Genius Treasury has a balance >18 Billion (uint16).  Can
-    // their stuff be split up into 2 tx's? ;x  Because remember... if SHTF, the
-    // Treasury will not be able to "go back" without creating Miners before the
-    // Grantor orders the contract to abort the migration.  There are lots of
-    // solutions I see...
-    //      -> max 4,444 Billion GENI per token upgrade?  (do a multi call?)
-    //      -> just increase the damn userBalance to 72 bits? :D
-    // For now, 72 bits (max 4.7 Trillion GENI) will be the one :D
-    event GeniusTokensUpgraded(address account, uint72 userBalance);
-
-    // TODO: are the values easily readable from the UI?
-    GlobalStorage public global;
-    // TODO: Does creating/accessing cost less gas if this is internal? :D
-    // it may not matter (if the write/read/update gas is the same) since the UI
-    // should know whether the address/index is registered already...
-    mapping(address => mapping(uint256 => bool)) public registration;
-
-    // Version 1 contracts -- these are public so they can be verified before
-    // setting the Version 2 contracts.
-    IGeniusV1 public immutable v1genius;
-    IMinersV1 public immutable v1miners;
-    ICollateralVaultV1 public immutable v1cv;
-
-    // Version 2 contracts -- public so they can be verified.
-    IGeniusPublic public immutable v2genius;
-    IMinersMigrationAccess public immutable v2miners;
-    ICalendarPublic public immutable v2calendar;
+    /***************************************************************************
+     *
+     * Contract Construction: will always go at the top of the contract!
+     *
+     * Remove this comment block.  It is not necessary :)
+     *
+     **************************************************************************/
 
     /**
      * @dev pass the Genius v1 and v2 contract addresses through here.
@@ -160,34 +157,33 @@ contract Migration is GeniusCore {
             // Check whether Version 2 contracts are valid.  Here, we will add an
             // additional check (other than the library) because we need to know if
             // these are indeed Genius v2 contracts.
-            _v2genius = GENIUS_TOKEN_CONTRACT;
-            _v2miners = GENIUS_MINERS_CONTRACT;
-            _v2calendar = GENIUS_CALENDAR_CONTRACT;
-            GeniusLib.checkForGenius(_v2genius);
-            GeniusLib.checkForGenius(_v2miners);
-            GeniusLib.checkForGenius(_v2calendar);
-            _v2check(_v2genius);
-            _v2check(_v2miners);
-            _v2check(_v2calendar);
-
-            // Set version 2 contracts
-            v2genius = IGeniusPublic(_v2genius);
-            v2miners = IMinersMigrationAccess(_v2miners);
-            v2calendar = ICalendarPublic(_v2calendar);
+            GeniusLib.checkForGenius(GENIUS_TOKEN_CONTRACT);
+            GeniusLib.checkForGenius(GENIUS_MINERS_CONTRACT);
+            GeniusLib.checkForGenius(GENIUS_CALENDAR_CONTRACT);
+            _v2check(GENIUS_TOKEN_CONTRACT);
+            _v2check(GENIUS_MINERS_CONTRACT);
+            _v2check(GENIUS_CALENDAR_CONTRACT);
+            v2genius = GeniusLib.IGeniusPublic(GENIUS_TOKEN_CONTRACT);
+            v2miners = IMinersMigrationAccess(GENIUS_MINERS_CONTRACT);
+            v2calendar = GeniusLib.ICalendarPublic(GENIUS_CALENDAR_CONTRACT);
 
             // TODO: we need a way to verify that each of these contracts are
             // provably the expected contract.  I suggest we call a function that we
             // know is the contract.
             //
+            // BUT DO WE REALLY NEED THIS???
+            //
             // Example:
             // v2genius.totalSupply()
         }
         else if (GENIUS_ENVIRONMENT == ENV_TESTNET) {
-            // Use the constructor parameters
+            // TODO: Use the GeniusCore contract constants once the official
+            // Genius v1 is deployed to testnets.
             v1genius = IGeniusV1(_v1genius);
             v1miners = IMinersV1(_v1miners);
             v1cv = ICollateralVaultV1(_v1cv);
 
+            // TODO: Johnathan
             // Version 2
         }
         else {
@@ -201,6 +197,120 @@ contract Migration is GeniusCore {
             // properly.
         }
     }
+
+    /***************************************************************************
+     *
+     *
+     * GENIUS CONTRACTS
+     *
+     *
+     **************************************************************************/
+
+    // Genius v1 -- it is mandatory for these members to be internal.
+// TODO: Only during development will these contracts remain as public.  After
+// the QA phrase is complete, these contracts will become internal again.
+    IGeniusV1 public immutable v1genius;
+    IMinersV1 public immutable v1miners;
+    ICollateralVaultV1 public immutable v1cv;
+
+    // Genius v2 -- should be internal.  If you believe that any of these should
+    // be public, discuss it with the team before changing the visibility.
+// TODO: Only during development will these contracts remain as public.  After
+// the QA phrase is complete, these contracts will become internal again.
+    GeniusLib.IGeniusPublic public immutable v2genius;
+    IMinersMigrationAccess public immutable v2miners;
+    GeniusLib.ICalendarPublic public immutable v2calendar;
+
+    /***************************************************************************
+     *
+     *
+     * Event Logging
+     *
+     * TODO: is it possible to put events into the Genius Library?  This will
+     * allow us to publicize all events.  Then again, maybe that's not a good
+     * idea for people to use our events...?  Could it mess with our UIs
+     *
+     **************************************************************************/
+
+    // TODO: Johnathan
+    // will these even be useful?
+    // modify as you see useful for the interface
+    event MigrationAbort(uint16 abortDay);
+
+    // TODO: indexed for account?
+    // TODO: only the Genius Treasury has a balance >18 Billion (uint16).  Can
+    // their stuff be split up into 2 tx's? ;x  Because remember... if SHTF, the
+    // Treasury will not be able to "go back" without creating Miners before the
+    // Grantor orders the contract to abort the migration.  There are lots of
+    // solutions I see...
+    //      -> max 4,444 Billion GENI per token upgrade?  (do a multi call?)
+    //      -> just increase the damn userBalance to 72 bits? :D
+    // For now, 72 bits (max 4.7 Trillion GENI) will be the one :D
+    event TokensUpgraded(address account, uint72 userBalance);
+
+    // TODO: Johnathan
+    // Is the 'owner' all we want?  I think so... I cannot imagine how having
+    // the miner index and/or total number of miners will matter for the UI :)
+    event MinersRegistered(address owner);
+    event MinersUpgraded(address owner);
+
+    /***************************************************************************
+     *
+     *
+     * Storage Data Structs
+     *
+     *
+     **************************************************************************/
+
+    // Structs
+    struct GlobalStorage {
+        // If the Migration must be aborted due to a serious flaw discovered,
+        // then the Genius Grantor specifying this will be the community's only
+        // hope!
+        bool abort;
+// TODO: this is not used for any meaningful context yet
+        uint16 abortDay;
+    }
+
+    /***************************************************************************
+     *
+     * PUBLIC ACCESS STATE DATA
+     *
+     * This is state data from Genius v1 that will be re-used for Genius v2.
+     * This section is meant to help the developer understand what legacy data
+     * we will re-use and is compatible with Genius v1.  Compatibility does not
+     * matter; however, being aware of how the state data changes (or does not
+     * change) is useful.
+     *
+     **************************************************************************/
+
+// TODO: are the values easily readable from the UI?
+    GlobalStorage public global;
+
+    // TODO: Does creating/accessing cost less gas if this is internal? :D
+    // it may not matter (if the write/read/update gas is the same) since the UI
+    // should know whether the address/index is registered already...
+    mapping(address => mapping(uint256 => bool)) public registration;
+
+    /***************************************************************************
+     *
+     * INTERNAL ACCESS STATE DATA
+     *
+     * This is state data from Genius v1 that will be re-used for Genius v2.
+     * This section is meant to help the developer understand what legacy data
+     * we will re-use and is compatible with Genius v1.  Compatibility does not
+     * matter; however, being aware of how the state data changes (or does not
+     * change) is useful.
+     *
+     **************************************************************************/
+
+    /***************************************************************************
+     *
+     *
+     * GRANTOR OR CONTRACT PRIVILEGE FUNCTIONALITY
+     *
+     *
+     **************************************************************************/
 
     /**
      * @dev Signals to abort the v2 Migration.  Only callable by the v2 Grantor.
@@ -243,10 +353,16 @@ contract Migration is GeniusCore {
             abort: true,
             abortDay: uint16(cgd)
         });
-//        global.abort = true;
-//        global.abortDay = uint16(cgd);
-        emit GeniusMigrationAbort();
+        emit MigrationAbort(uint16(cgd));
     }
+
+    /***************************************************************************
+     *
+     *
+     * EXTERNAL FUNCTIONALITY for the user's interface
+     *
+     *
+     **************************************************************************/
 
     /*
 GENI V1 Tokens burned for Genius V2 Tokens, via the “mintUpgradeToken” function that is found within the V2 Genius ERC20 contract.  Contract storage space can be reserved by removing old, no-longer necessary functionality from V2 Genius.
@@ -292,7 +408,7 @@ GENI V1 Tokens burned for Genius V2 Tokens, via the “mintUpgradeToken” funct
             IGeniusPublic(address(v2genius)).transfer(msg.sender, userBalance);
         }
 
-        emit GeniusTokensUpgraded(msg.sender, uint72(userBalance));
+        emit TokensUpgraded(msg.sender, uint72(userBalance));
     }
 
     /**
@@ -351,6 +467,8 @@ GENI V1 Tokens burned for Genius V2 Tokens, via the “mintUpgradeToken” funct
 //          functionality for the Genius token contract...
             IGeniusPublic(address(v2genius)).transfer(
                 address(v2miners), minersTotalGenius);
+
+        emit MinersRegistered(msg.sender);
     }
 
     /**
@@ -504,6 +622,8 @@ GENI V1 Tokens burned for Genius V2 Tokens, via the “mintUpgradeToken” funct
         // to also update all of the accounting for us.  Yay.
         IMinersMigrationAccess(v2miners).migrationAddMiners(
             msg.sender, registeredUser, newMiners);
+
+        emit MinersUpgraded(msg.sender);
     }
 
     /**
@@ -565,11 +685,27 @@ GENI V1 Tokens burned for Genius V2 Tokens, via the “mintUpgradeToken” funct
     // Is it better that once the deadline day is reached, that we burn all of
     // this contract's GENI v2 tokens?
 
+    /***************************************************************************
+     *
+     *
+     * PUBLIC AND INTERNAL ACCESS FUNCTIONALITY for the user and this contract
+     *
+     *
+     **************************************************************************/
+
+    /***************************************************************************
+     *
+     *
+     * INTERNAL FUNCTIONALITY
+     *
+     *
+     **************************************************************************/
+
     /**
      * @dev checks if the contract is exactly version 2.
      * @param _contractToCheck is the contract to check if it's version 2.
      */
-    function _v2check(address _contractToCheck) private view {
+    function _v2check(address _contractToCheck) internal view {
         if (_contractToCheck == address(0)) {
             revert GeniusLib.ENullGenius();
         }
@@ -587,18 +723,8 @@ GENI V1 Tokens burned for Genius V2 Tokens, via the “mintUpgradeToken” funct
     }
 
     /**
-     *
+     * @dev who will be able to redeem their tokens again?
      */
-    function _g() internal view returns(Global memory) {
-        return Global({
-            // TODO: question: does each assignment below load the 'global' from
-            // storage every time?   If so, how to prevent that?
-            abort: global.abort,
-            abortDay: global.abortDay
-        });
-    }
-
     function _redeemTokens() internal {
     }
-
 }
