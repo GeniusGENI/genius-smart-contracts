@@ -75,7 +75,6 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
         // Supply of ~38.6 Quintillion fungible tokens.
         uint80 total;
 
-        // TODO: Move this to the Miners contract
         // TODO: the Miners contract will keep track of the Basic Supply that
         // locked up.  This way, with just 1 read from Supply Storage, we can
         // determine both the Advanced and Basic Supply.
@@ -96,17 +95,13 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
         //      the unminted supply, and
         // {_remint} moves the unminted supply back to the total supply.
 
-// TODO: Move to Genius v1 contract or wherever is the home of Release Shares
-// TODO: with Genius v1, do we ever move the "burned supply" to the "locked
-// supply"?  I believe we do this when ending a miner that had an EOA call
-// Release Shares.  I think the term for this action was, "revive" or something.
-// Actually, no... I'm pretty sure that when we release shares, the locked
-// supply is moved to both the total supply (the Release Shares reward) and the
-// burned supply (the principal that is waiting to possibly be minted again...)
+// When a Genius user performs Release Shares on a Miner, the locked supply is
+// moved to both the total supply (the Release Shares reward) and the burned
+// supply (the principal that is waiting to possibly be minted again...)
 //
 // If we keep this behavior (instead of what is proposed below), can we have an
 // implemented function:
-//      {_lockUnmintUnlock}(A, B)
+//      {_lockUnmintAndTotal}(A, B)
 //      Moves the A tokens from the locked supply to the unminted supply and the
 //          B tokens from the locked supply to the total supply.
 //
@@ -602,18 +597,15 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
 
     /**
      * @dev Destroys a `value` amount of tokens from `account`, lowering the total supply.
-     * Relies on the `_update` mechanism.
      *
      * Emits a {Transfer} event with `to` set to the zero address.
-     *
-     * NOTE: This function is not virtual, {_update} should be overridden instead
      */
     function _burn(address account, uint256 value) internal {
-        // TODO: need to account for the burned supply.  This amount will be put
-        // into the unminted supply.  So instead, how about call {_unmint} ?
         if (account == address(0) || account == _lockAccount) {
             revert ERC1618InvalidSender(address(0));
         }
+
+        // The burned supply is accounted.
         _unmint(account, value);
     }
 
@@ -758,7 +750,6 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
             }
         }
 
-// TODO: Genius
 // TODO: perhaps the "unminted supply" should be the Miner Collect account?
 // Or the Calendar contract?  Since the Calendar contract is the one creating
 // the base "unminted" supply of revenue... ;x
@@ -834,10 +825,7 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
      * @dev moves value from the locked supply in the amounts of `valueA` to the
      * unminted supply and `valueB` to the total supply.
      */
-    function _lockUnmintUnlock(address to, uint256 valueA, uint256 valueB) internal {
-// TODO: I am proposing, and thinking about whether, to rename this function to
-// _lockUnmintAndTotal, meaning that supply is being moved from the locked
-// state to the unminted AND total state.
+    function _lockUnmintAndTotal(address to, uint256 valueA, uint256 valueB) internal {
         // STEP 1: account restrictions are that the to account is not null nor
         // is it the Lock Account.
         if (to == address(0) || to == _lockAccount) {
