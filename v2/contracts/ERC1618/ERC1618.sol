@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 pragma solidity ^0.8.4;
-import {IERC4444} from "./IERC4444.sol";
-import {IERC4444Errors} from "./IERC4444Errors.sol";
+import {IERC1618} from "./IERC1618.sol";
+import {IERC1618Errors} from "./IERC1618Errors.sol";
 
 /*******************************************************************************
  *
@@ -21,12 +21,12 @@ import {IERC4444Errors} from "./IERC4444Errors.sol";
 
 // TODO: biggest question!  Will this be compatible with existing RRC and GENFTs?  They should be since these
 // contracts are ultimately using the Genius contract, directly, along with the ERC20 wrapper -- which the
-// ERC4444 wrapper will support with compatibility for ERC20 calls.  Definitely double check that all RRC and
+// ERC1618 wrapper will support with compatibility for ERC20 calls.  Definitely double check that all RRC and
 // GENFTs that use ERC20 functionality are doing so properly.
 
 // TODO: propose that this is ERC "quad 4", i.e. ERC-Quad4
 // TODO: rename to ERC1618
-abstract contract ERC4444 is IERC4444, IERC4444Errors {
+abstract contract ERC1618 is IERC1618, IERC1618Errors {
     /***************************************************************************
      *
      * PRIVATE CONSTANTS SPECIFIC TO THIS CONTRACT
@@ -53,7 +53,7 @@ abstract contract ERC4444 is IERC4444, IERC4444Errors {
      */
     constructor(string memory name_, string memory symbol_, address lockAccount_) {
         if (lockAccount_ == address(0)) {
-            revert ERC4444NullLockAccount();
+            revert ERC1618NullLockAccount();
         }
 
         _name = name_;
@@ -196,7 +196,7 @@ abstract contract ERC4444 is IERC4444, IERC4444Errors {
      *
      * NOTE: This information is only used for _display_ purposes: it in
      * no way affects any of the arithmetic of the contract, including
-     * {IERC4444-balanceOf} and {IERC4444-transfer}.
+     * {IERC1618-balanceOf} and {IERC1618-transfer}.
      */
     function decimals() public pure override returns(uint8) {
         return 9;
@@ -268,7 +268,7 @@ abstract contract ERC4444 is IERC4444, IERC4444Errors {
      */
 
     /**
-     * @dev See {IERC4444-totalSupply}.
+     * @dev See {IERC1618-totalSupply}.
      *
      * Since most Price / Listing aggregate data websites consider the "total
      * supply" to be the liquid amount that is readily available for transacting
@@ -277,7 +277,7 @@ abstract contract ERC4444 is IERC4444, IERC4444Errors {
      *
      * However, with fungible mining tokens, the way to calculate the liquid
      * supply is very different than an ERC20's stored `_totalSupply`.  With
-     * the ERC4444 standard, the liquid supply is calculated as:
+     * the ERC1618 standard, the liquid supply is calculated as:
      *
      *      Total Supply + Locked Supply - Genius Unsettled Credit.
      *
@@ -328,7 +328,7 @@ abstract contract ERC4444 is IERC4444, IERC4444Errors {
     }
 
     /**
-     * @dev See {IERC4444-balanceOf}.
+     * @dev See {IERC1618-balanceOf}.
      */
     function balanceOf(address account) public view override returns(uint256) {
         // NOTE: the read cost remains the same, plus some extra gas for memory
@@ -344,7 +344,7 @@ abstract contract ERC4444 is IERC4444, IERC4444Errors {
     }
 
     /**
-     * @dev See {IERC4444-transfer}.
+     * @dev See {IERC1618-transfer}.
      *
      * Requirements:
      *
@@ -438,7 +438,7 @@ abstract contract ERC4444 is IERC4444, IERC4444Errors {
     }
 
     /**
-     * @dev See {IERC4444-allowance}.  This cannot be packed because 2 addresses
+     * @dev See {IERC1618-allowance}.  This cannot be packed because 2 addresses
      * cannot be packed into 1 parameter.
      */
     function allowance(address owner, address spender) public view override returns(uint256) {
@@ -452,7 +452,7 @@ abstract contract ERC4444 is IERC4444, IERC4444Errors {
     }
 
     /**
-     * @dev See {IERC4444-approve}.
+     * @dev See {IERC1618-approve}.
      *
      * NOTE: If `value` is the maximum `uint256`, the allowance is not updated on
      * `transferFrom`. This is semantically equivalent to an infinite approval.
@@ -468,7 +468,7 @@ abstract contract ERC4444 is IERC4444, IERC4444Errors {
     }
 
     /**
-     * @dev See {IERC4444-transferFrom}.
+     * @dev See {IERC1618-transferFrom}.
      *
      * Emits an {Approval} event indicating the updated allowance. This is not
      * required by the EIP. See the note at the beginning of {ERC20}.
@@ -490,7 +490,7 @@ abstract contract ERC4444 is IERC4444, IERC4444Errors {
         }
         else if (from == _lockAccount) {
             // Only the Lock Account is permitted to spend ("unlock") its tokens
-            revert ERC4444DeveloperMustUnlock();
+            revert ERC1618DeveloperMustUnlock();
         }
         else if (from != address(0) && to == _lockAccount) {
             // In this scenario, tokens are coming from an account other than
@@ -518,7 +518,7 @@ abstract contract ERC4444 is IERC4444, IERC4444Errors {
     }
 
     /**
-     * @dev the packed version of of {IERC4444-approve}.  There is no need to
+     * @dev the packed version of of {IERC1618-approve}.  There is no need to
      * call a separate _unpacked{function} because there is already an internal
      * function for this.
      *
@@ -538,7 +538,7 @@ abstract contract ERC4444 is IERC4444, IERC4444Errors {
         }
         else if (from == _lockAccount) {
             // Only the Lock Account is permitted to spend ("unlock") its tokens
-            revert ERC4444DeveloperMustUnlock();
+            revert ERC1618DeveloperMustUnlock();
         }
         else if (from != address(0) && address(uint160(packed >> 96)) == _lockAccount) {
             // In this scenario, tokens are coming from an account other than
@@ -581,7 +581,7 @@ abstract contract ERC4444 is IERC4444, IERC4444Errors {
         else {
             // `from` and `to` are both from a non-reserved account.  The Lock
             // Account is not permitted to do these types of transfers.  Ever.
-            revert ERC4444TransferNotAllowed();
+            revert ERC1618TransferNotAllowed();
         }
 
         return true;
@@ -597,7 +597,7 @@ abstract contract ERC4444 is IERC4444, IERC4444Errors {
      */
     function _mint(address account, uint256 value) internal {
         if (account == address(0) || account == _lockAccount) {
-            revert ERC4444InvalidReceiver(address(0));
+            revert ERC1618InvalidReceiver(address(0));
         }
         _update(address(0), account, value);
     }
@@ -614,29 +614,29 @@ abstract contract ERC4444 is IERC4444, IERC4444Errors {
         // TODO: need to account for the burned supply.  This amount will be put
         // into the unminted supply.  So instead, how about call {_unmint} ?
         if (account == address(0) || account == _lockAccount) {
-            revert ERC4444InvalidSender(address(0));
+            revert ERC1618InvalidSender(address(0));
         }
         _unmint(account, value);
     }
 
     /**
      * @dev moves value from the total supply to the locked supply.  The Lock
-     * Account has access to call this function by calling ERC4444.transfer() or
-     * ERC4444.transferFrom().
+     * Account has access to call this function by calling ERC1618.transfer() or
+     * ERC1618.transferFrom().
      */
     function _lock(address from, uint256 value) internal {
         // STEP 1: lock restrictions are that the `from` account isn't null.
         // We also may not lock a supply that is already locked.
         if (from == address(0) || from == _lockAccount) {
-            revert ERC4444InvalidSender(address(0));
+            revert ERC1618InvalidSender(address(0));
         }
 
         if (maxLock() < value) {
-            revert ERC4444MaxLockTxOverflow();
+            revert ERC1618MaxLockTxOverflow();
         }
 
         // NOTE: there is no overflow for 85 bits < value.  Although this may
-        // never be possible with Genius, developers who extend ERC4444 should
+        // never be possible with Genius, developers who extend ERC1618 should
         // consider handling this overflow.
 
         // STEP 2: check that account balances are sufficient.
@@ -644,7 +644,7 @@ abstract contract ERC4444 is IERC4444, IERC4444Errors {
 
         uint256 fromBalance = _balances[from];
         if (fromBalance < value) {
-            revert ERC4444InsufficientBalance(from, fromBalance, value);
+            revert ERC1618InsufficientBalance(from, fromBalance, value);
         }
 
         // STEP 3: transact and adjust accounting
@@ -671,14 +671,14 @@ abstract contract ERC4444 is IERC4444, IERC4444Errors {
 
     /**
      * @dev moves value from the locked supply to the total supply.  The Lock
-     * Account has access to call this function by calling ERC4444.transfer() or
-     * ERC4444.transferFrom().
+     * Account has access to call this function by calling ERC1618.transfer() or
+     * ERC1618.transferFrom().
      */
     function _unlock(address to, uint256 value) internal {
         // STEP 1: unlock restrictions are that the `from` account isn't null
         // and that we cannot unlock to the Lock Account.
         if (to == address(0) || to == _lockAccount) {
-            revert ERC4444InvalidReceiver(address(0));
+            revert ERC1618InvalidReceiver(address(0));
         }
 
         // STEP 2: check that account balances are sufficient.
@@ -686,7 +686,7 @@ abstract contract ERC4444 is IERC4444, IERC4444Errors {
         // Since the locked account is directly within Supply Accounting, we
         // will save gas by not directly modifying _balances[_lockAccount];
         if (s.locked < value) {
-            revert ERC4444LockedSupplyInsufficient();
+            revert ERC1618LockedSupplyInsufficient();
         }
 
         // STEP 3: transact and adjust accounting
@@ -719,7 +719,7 @@ abstract contract ERC4444 is IERC4444, IERC4444Errors {
         // situations, the Unminted Supply is only increasing to reserve the
         // tokens to be (possibly) minted in the future.
         if (account == _lockAccount) {
-            revert ERC4444DeveloperMustLockUnmint();
+            revert ERC1618DeveloperMustLockUnmint();
         }
 
         // STEP 2: check that account balances are sufficient.
@@ -727,7 +727,7 @@ abstract contract ERC4444 is IERC4444, IERC4444Errors {
         if (account != address(0)) {
             accountBalance = _balances[account];
             if (accountBalance < value) {
-                revert ERC4444InsufficientBalance(
+                revert ERC1618InsufficientBalance(
                     account, accountBalance, value);
             }
         }
@@ -756,7 +756,7 @@ abstract contract ERC4444 is IERC4444, IERC4444Errors {
                 MAX_UNMINTED_SUPPLY <
                 s.total + s.locked + s.unminted
             ) {
-                revert ERC4444Overflow();
+                revert ERC1618Overflow();
             }
         }
 
@@ -765,7 +765,7 @@ abstract contract ERC4444 is IERC4444, IERC4444Errors {
 // Or the Calendar contract?  Since the Calendar contract is the one creating
 // the base "unminted" supply of revenue... ;x
 //
-// The only problem is that will make deployment and this ERC4444 contract more
+// The only problem is that will make deployment and this ERC1618 contract more
 // complex.  Still do-able.  Oh ya, the "transfer" function will get way more
 // complicating too... that security logic was cray :(
 
@@ -783,7 +783,7 @@ abstract contract ERC4444 is IERC4444, IERC4444Errors {
         // STEP 1: check that account balances are sufficient.
         SupplyAccounting memory s = supply();
         if (s.locked < value) {
-            revert ERC4444InsufficientBalance(_lockAccount, s.locked, value);
+            revert ERC1618InsufficientBalance(_lockAccount, s.locked, value);
         }
 
         // STEP 2: transact and adjust accounting
@@ -804,13 +804,13 @@ abstract contract ERC4444 is IERC4444, IERC4444Errors {
         // STEP 1: account restrictions are that the `to` account is not null
         // nor is it the Lock Account.
         if (to == address(0) || to == _lockAccount) {
-            revert ERC4444InvalidReceiver(address(0));
+            revert ERC1618InvalidReceiver(address(0));
         }
 
         // STEP 2: check that account balances are sufficient.
         SupplyAccounting memory s = supply();
         if (s.unminted < value) {
-            revert ERC4444UnmintedSupplyInsufficient();
+            revert ERC1618UnmintedSupplyInsufficient();
         }
 
         // STEP 3: transact and adjust accounting
@@ -818,7 +818,7 @@ abstract contract ERC4444 is IERC4444, IERC4444Errors {
             MAX_TOTAL_SUPPLY <
             s.total + s.locked + s.unminted
         ) {
-            revert ERC4444Overflow();
+            revert ERC1618Overflow();
         }
 
         unchecked {
@@ -843,13 +843,13 @@ abstract contract ERC4444 is IERC4444, IERC4444Errors {
         // STEP 1: account restrictions are that the to account is not null nor
         // is it the Lock Account.
         if (to == address(0) || to == _lockAccount) {
-            revert ERC4444InvalidReceiver(address(0));
+            revert ERC1618InvalidReceiver(address(0));
         }
 
         // STEP 2: check that account balances are sufficient.
         SupplyAccounting memory s = supply();
         if (s.locked < valueA + valueB) {
-            revert ERC4444LockedSupplyInsufficient();
+            revert ERC1618LockedSupplyInsufficient();
         }
 
         // STEP 3: transact and adjust accounting
@@ -905,20 +905,20 @@ abstract contract ERC4444 is IERC4444, IERC4444Errors {
      */
     function _approve(address owner, address spender, uint256 value, bool emitEvent) internal virtual {
         if (owner == address(0)) {
-            revert ERC4444InvalidApprover(address(0));
+            revert ERC1618InvalidApprover(address(0));
         }
 
         if (spender == address(0)) {
-            revert ERC4444InvalidSpender(address(0));
+            revert ERC1618InvalidSpender(address(0));
         }
 
         // NOTE: specifying the owner account as the Lock Account is invalid
         // because it is unnecessary.  Besides, why would a developer ever
         // need to do this?  They can skip the step.
         //
-        // Inform the developer that this step is not necessary for ERC4444
+        // Inform the developer that this step is not necessary for ERC1618
         if (owner == _lockAccount || spender == _lockAccount) {
-            revert ERC4444LockAccountApprovalUnnecessary();
+            revert ERC1618LockAccountApprovalUnnecessary();
         }
 
         // Since the "unlimited" allowance for packed functions is the maximum
@@ -952,17 +952,17 @@ abstract contract ERC4444 is IERC4444, IERC4444Errors {
         // are both not special accounts such as the Null Address or the Lock
         // Account.
         if (owner == address(0) || owner == _lockAccount) {
-            revert ERC4444InvalidOwner(owner);
+            revert ERC1618InvalidOwner(owner);
         }
 
         if (spender == address(0) || spender == _lockAccount) {
-            revert ERC4444InvalidSpender(spender);
+            revert ERC1618InvalidSpender(spender);
         }
 
         uint256 currentAllowance = allowance(owner, spender);
         if (currentAllowance != type(uint256).max) {
             if (currentAllowance < value) {
-                revert ERC4444InsufficientAllowance(spender, currentAllowance, value);
+                revert ERC1618InsufficientAllowance(spender, currentAllowance, value);
             }
             unchecked {
                 _approve(owner, spender, currentAllowance - value, false);
@@ -987,7 +987,7 @@ abstract contract ERC4444 is IERC4444, IERC4444Errors {
      */
     function _update(address from, address to, uint256 value) internal virtual {
         if (from == _lockAccount || to == _lockAccount) {
-            revert ERC4444DeveloperMustUnlock();
+            revert ERC1618DeveloperMustUnlock();
         }
 
         if (from == address(0)) {
@@ -999,7 +999,7 @@ abstract contract ERC4444 is IERC4444, IERC4444Errors {
                 MAX_TOTAL_SUPPLY <
                 s.total + s.locked + s.unminted
             ) {
-                revert ERC4444Overflow();
+                revert ERC1618Overflow();
             }
 
             // _saveSupply handle proper storage of the supply accounts
@@ -1008,7 +1008,7 @@ abstract contract ERC4444 is IERC4444, IERC4444Errors {
         else {
             uint256 fromBalance = _balances[from];
             if (fromBalance < value) {
-                revert ERC4444InsufficientBalance(from, fromBalance, value);
+                revert ERC1618InsufficientBalance(from, fromBalance, value);
             }
             unchecked {
                 // Overflow not possible: value <= fromBalance <= totalSupply.
@@ -1052,20 +1052,20 @@ abstract contract ERC4444 is IERC4444, IERC4444Errors {
         // Account.  If you wish to change this function back to internal, then
         // you should add the Lock Account checks, commented below.
         //
-        // Otherwise, the ERC4444 contract will have to be mistaken to call this
+        // Otherwise, the ERC1618 contract will have to be mistaken to call this
         // internal function to do a transfer to/from the Lock Account.
         //
         // Instead of using this function directly, the developer should have
-        // the ERC4444 contract use the {_lock} and {_unlock} functions.
+        // the ERC1618 contract use the {_lock} and {_unlock} functions.
 
         // if (from == address(0) || from == _lockAccount) {
         if (from == address(0)) {
-            revert ERC4444InvalidSender(address(0));
+            revert ERC1618InvalidSender(address(0));
         }
 
         // if (to == address(0) || to == _lockAccount) {
         if (to == address(0)) {
-            revert ERC4444InvalidReceiver(address(0));
+            revert ERC1618InvalidReceiver(address(0));
         }
         _update(from, to, value);
     }

@@ -8,7 +8,7 @@ pragma solidity ^0.8.4;
  * https://geni.to/smartcontract
  * https://geni.to/upgrades
  */
-interface IERC4444 {
+interface IERC1618 {
     /**
      * @dev Emitted when `value` tokens are moved from one account (`from`) to
      * another (`to`).
