@@ -59,6 +59,13 @@ error UnauthorizedLostBonusClaiming();
  *
  ******************************************************************************/
 
+interface IGeniusV1 {
+// TODO: We may not need to access these.  If that's the case, remove them.  If we do need to access
+// them, then put them ABOVE this TODO.
+    function advLockedSupply() external view returns(uint256);
+    function basicLockedSupply() external view returns(uint256);
+}
+
 // TODO: this interface is marked 'temporary' because this interface is only
 // TEMPORARY so that Genius v1 can be upgraded to v2.
 interface ItemporaryCollateralVault {
@@ -118,19 +125,28 @@ contract Genius is GeniusCore, ERC1618, Utilities {
      *
      *
      * GENIUS CONTRACTS
-     * TODO: remove this comment line after reading: append name with v1/v2
      *
      *
      **************************************************************************/
 
+// TODO: everything within this file will be PUBLIC.  So be public about things :)
+
     // Genius v1 -- it is mandatory for these members to be internal.
 // TODO: Only during development will these contracts remain as public.  After
 // the QA phrase is complete, these contracts will become internal again.
+    IGeniusV1 public immutable v1genius;
 
     // Genius v2 -- should be internal.  If you believe that any of these should
     // be public, discuss it with the team before changing the visibility.
 // TODO: Only during development will these contracts remain as public.  After
 // the QA phrase is complete, these contracts will become internal again.
+    ICollateralVaultPublic public immutable v2cv;
+    IAuctionPublic public immutable v2auction;
+    ICalendarPublic public immutable v2calendar;
+    IPremiumPublic public immutable v2premium;
+    IMinersPublic public immutable v2miners;
+    IHexodusPublic public immutable v2hexodus;
+    IGenftControllerPublic public immutable v2genftController;
 
     /***************************************************************************
      *
@@ -184,6 +200,84 @@ contract Genius is GeniusCore, ERC1618, Utilities {
         uint256 txPrincipalRewards;
         uint256 txPerformanceRewards;
     }
+
+    /***************************************************************************
+     *
+     * LEGACY
+     * GENIUS V1 STATE DATA
+     * --> These will all be deprecated
+     *
+     * TODO: delete this line after reading this: if there is no Genius v1 state
+     * data, such as with brand new contracts or Genius v2-only contracts, then
+     * this comment block is useless and should be removed entirely.
+     *
+     * The purpose of this coding section is to help with converting the Genius v1
+     * contract to a Genius v2 contract.  We should organize the code so that we are
+     * completely aware of which state data will *only* remain as Genius v1.  Once
+     * we are done with the contract, all state variables under this section can be
+     * removed to lessen the contract byte size.
+     *
+     **************************************************************************/
+
+    uint256 public advLockedSupply;
+    uint256 public basicLockedSupply;
+
+    // contracts to deprecate
+    address public stabilityPoolAddress;
+    IStabilityPool stabilityPoolContract;
+    address public auctionAddress;
+    IGeniusAuction auctionHouse;
+    address public calendarAddress;
+    IGeniusCalendar calendar;
+    address public penaltyAddress;
+    IPenalty penaltyContract;
+    address public minersAddress;
+    IMiners minersContract;
+    address public hexodusAddress;
+    address public gnftAddress;
+    IGnft _gnftContract;
+
+    /***************************************************************************
+     *
+     * PUBLIC ACCESS STATE DATA
+     *
+     * This is state data from Genius v1 that will be re-used for Genius v2.
+     * This section is meant to help the developer understand what legacy data
+     * we will re-use and is compatible with Genius v1.  Compatibility does not
+     * matter; however, being aware of how the state data changes (or does not
+     * change) is useful.
+     *
+     **************************************************************************/
+
+    // Genius v1
+// TODO: remove OAG/OAB once the new state variables are used.
+    address public oaGrantor;
+    address public oaBeneficiary;
+
+    // Genius v2
+    // Renamed from oaGrantor and oaBeneficiary (respectively)
+    address public grantor;
+    address public treasury;
+
+    // Have these users claimed their sacrifice?
+    mapping(address => bool) public claimed;
+
+    /***************************************************************************
+     *
+     * INTERNAL ACCESS STATE DATA
+     *
+     * This is state data from Genius v1 that will be re-used for Genius v2.
+     * This section is meant to help the developer understand what legacy data
+     * we will re-use and is compatible with Genius v1.  Compatibility does not
+     * matter; however, being aware of how the state data changes (or does not
+     * change) is useful.
+     *
+     **************************************************************************/
+
+    // Genius v1
+
+    // Genius v2
+
 
     /**
      * @dev Receives a Genius Exodus, thereby minting the upgraded token.
