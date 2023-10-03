@@ -6,6 +6,7 @@ import "@openzeppelin/contracts/token/ERC20/ERC20.sol";
 import "@openzeppelin/contracts/token/ERC20/extensions/draft-ERC20Permit.sol";
 import "@openzeppelin/contracts/utils/cryptography/MerkleProof.sol";
 import "./GeniusCore.sol";
+import "./GeniusLib.sol";
 import "./Utilities.sol";
 // TODO V2: remove irrelevant console comments
 //import "@openzeppelin/contracts/utils/Strings.sol";
@@ -85,6 +86,38 @@ contract Genius is GeniusCore, ERC20, ERC20Permit, Utilities {
      */
     function decimals() public pure override returns (uint8) {
         return GENIUS_DECIMALS;
+    }
+
+    /**
+     * @dev Receives a Genius Exodus, thereby minting the upgraded token.
+     */
+    function exodus(address account, uint256 amount) external nonReentrant {
+        if (msg.sender != GENIUS_EXODUS_CONTRACT) {
+            revert EUnauthorized();
+        }
+
+// TODO: there will possibly be many functions calling this "mint" function, and
+// if that is the case, then consider implementing an internal _mintGated which
+// ONLY allows approved functions.  Then again, these functions should all be
+// within their own internal function with their own gate and their own
+// descriptive function name (and comment block) so that the public can be made
+// aware of what's going on!  They're going to want an explanation.
+        _mint(account, amount);
+        // NOTE: since this is a Genius-to-Genius exodus, the msg.sender
+        // contract will be responsible for emitting the event log.
+    }
+
+    /**
+     * @dev Exodus Receiver for the Miner tokens -- This only comes from the
+     * Miners Contract.
+     */
+    function exodusMiners(address account, uint256 amount) external nonReentrant {
+        if (msg.sender != GENIUS_MINERS_CONTRACT) {
+            revert EUnauthorized();
+        }
+
+// TODO: implement a version of 'mint' that 'locks tokens directly'
+//        _mintLocked(account, amount);
     }
 
     // TODO V2: Account Subscription Cost -- consider there to be an "account"
