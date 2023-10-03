@@ -2,6 +2,7 @@
 pragma solidity ^0.8.4;
 import {IERC1618} from "./IERC1618.sol";
 import {IERC1618Errors} from "./IERC1618Errors.sol";
+import "../GeniusLib.sol";
 
 /*******************************************************************************
  *
@@ -9,7 +10,7 @@ import {IERC1618Errors} from "./IERC1618Errors.sol";
  * Mining tokens--a version of Staking tokens that also "mine" for a supply that
  * is waiting to be minted--have more complex accounting than ERC20's and the
  * general Staking tokens.  This ERC1618 addresses this complex accounting in a
- * gas-efficient manner.
+ * gas-efficient manner.  Note: this will add about 281 bytes to your contract!
  *
  * ERC1618
  *
@@ -41,7 +42,9 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
     // Look carefully: this max bits is 86, not 85 like the prior 2 maxes
     uint256 internal constant MAX_UNMINTED_SUPPLY = 2**86 - 1;
     // The account that will hold all "locked" supply
-    address private immutable _lockAccount;
+    address internal constant _lockAccount = GENIUS_MINERS_CONTRACT;
+
+//    address private constant ERC1618_LOCK_ACCOUNT = ;
 
     /**
      * @dev Sets the values for {name} and {symbol}.
@@ -49,14 +52,13 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
      * All two of these values are immutable: they can only be set once during
      * construction.
      */
-    constructor(string memory name_, string memory symbol_, address lockAccount_) {
-        if (lockAccount_ == address(0)) {
+    constructor(string memory name_, string memory symbol_) {
+        if (_lockAccount == address(0)) {
             revert ERC1618NullLockAccount();
         }
 
         _name = name_;
         _symbol = symbol_;
-        _lockAccount = lockAccount_;
     }
 
     /***************************************************************************

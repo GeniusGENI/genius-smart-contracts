@@ -5,6 +5,7 @@ pragma solidity ^0.8.4;
 import "@openzeppelin/contracts/token/ERC20/ERC20.sol";
 import "@openzeppelin/contracts/token/ERC20/extensions/draft-ERC20Permit.sol";
 import "@openzeppelin/contracts/utils/cryptography/MerkleProof.sol";
+import "./ERC1618/ERC1618.sol";
 import "./GeniusCore.sol";
 import "./GeniusLib.sol";
 import "./Utilities.sol";
@@ -12,9 +13,140 @@ import "./Utilities.sol";
 //import "@openzeppelin/contracts/utils/Strings.sol";
 //import "hardhat/console.sol";
 
+/*******************************************************************************
+ *
+ * The Genius Token
+ *
+ * Official Dapp:
+ * https://geni.app
+ *
+ * Community Website:
+ * https://theGeniusToken.com
+ *
+ ******************************************************************************/
+
+/*******************************************************************************
+ *
+ * PRIVATE ERRORS SPECIFIC TO THIS CONTRACT
+ *
+ * Only put errors here if there is a reason to not show these errors to the
+ * public, such as Migration errors or errors that specifically refer to Genius
+ * "version 1" or "version 2".  Genius v1 errors will not be made public in the
+ * Genius Library.
+ *
+ ******************************************************************************/
+
+// TODO: version 1 errors -- consider using what's in GeniusLib instead
+error ErrorNullAddress();
+error ErrorUnauthorized();
+error ErrorCannotReleaseShares();
+error ErrorCannotReleaseAuctionedShares();
+error ErrorNotLaunchedYet();
+
+/*******************************************************************************
+ *
+ * PRIVATE INTERFACES SPECIFIC TO THIS CONTRACT
+ *
+ * Only put interfaces here if there's a reason to not show the interface data,
+ * such as Migration-specific functions within other contracts or interfaces
+ * only for Genius v1.  Genius v1 information will not be made public in the
+ * Genius Library.
+ *
+ ******************************************************************************/
+
+// TODO: this interface is marked 'temporary' because this interface is only
+// TEMPORARY so that Genius v1 can be upgraded to v2.
+interface ItemporaryCollateralVault {
+    function totalClearedGenitos() external view returns(uint256);
+}
+
+/*******************************************************************************
+ *
+ * PRIVATE CONSTANTS SPECIFIC TO THIS CONTRACT
+ *
+ * Only put constants here if there's a reason to not show the constant data,
+ * such as Migration-specific functions within other contracts or interfaces
+ * only for Genius v1.  Genius v1 information will not be made public in the
+ * Genius Library.
+ *
+ ******************************************************************************/
+
+/*******************************************************************************
+ *
+ *
+ * CONTRACT IMPLEMENTATION
+ *
+ *
+ ******************************************************************************/
 
 // TODO V2: remove Utilities >.<
-contract Genius is GeniusCore, ERC20, ERC20Permit, Utilities {
+contract Genius is GeniusCore, ERC1618, Utilities {
+    // TODO V2: have a "whitelist" so that people never have to permit or pay
+    // gas to do anything within the GENI ecosystem @.@  This would render all
+    // core contracts within this directory, as well as the nft/Controller.sol
+    // contract, to be white-listed.
+    //
+    // Requirements:
+    //      * The "set" functions must register the address to be white listed.
+    //      * The whitelist functionality must only allow certain contracts to
+    //        set white-listed addresses.
+    //      * Consider the extra cost for gas!
+
+    constructor(
+        address _oaGrantor,
+        address _oaBeneficiary
+    ) ERC1618("Genius", "GENI") {// TODO: ERC20Permit("Genius") {
+        if (_oaGrantor == address(0) || _oaBeneficiary == address(0)) {
+            revert ErrorNullAddress();
+        }
+        oaGrantor = _oaGrantor;
+        oaBeneficiary = _oaBeneficiary;
+
+        // TODO V2: migration should grab this value from the official GENI
+        // contract's "GENI Balance" AFTER copying the mapping of all people
+        // who have claimed?  Then again, these people could try to game the
+        // system to receive double the coins... >[
+        _mint(address(this), 240000000000000000000);
+    }
+
+    /***************************************************************************
+     *
+     *
+     * GENIUS CONTRACTS
+     * TODO: remove this comment line after reading: append name with v1/v2
+     *
+     *
+     **************************************************************************/
+
+    // Genius v1 -- it is mandatory for these members to be internal.
+// TODO: Only during development will these contracts remain as public.  After
+// the QA phrase is complete, these contracts will become internal again.
+
+    // Genius v2 -- should be internal.  If you believe that any of these should
+    // be public, discuss it with the team before changing the visibility.
+// TODO: Only during development will these contracts remain as public.  After
+// the QA phrase is complete, these contracts will become internal again.
+
+    /***************************************************************************
+     *
+     *
+     * Event Logging
+     *
+     * TODO: is it possible to put events into the Genius Library?  This will
+     * allow us to publicize all events.  Then again, maybe that's not a good
+     * idea for people to use our events...?  Could it mess with our UIs
+     *
+     **************************************************************************/
+
+    /***************************************************************************
+     *
+     *
+     * Storage Data Structs
+     *
+     *
+     **************************************************************************/
+
+
     // TODO V2
     // Consider creating an Exodus Receiver contract.  This way, this contract
     // can receive an Exodus from future "accepted" contract.  The acceptable
@@ -41,51 +173,11 @@ contract Genius is GeniusCore, ERC20, ERC20Permit, Utilities {
     // will be an initial issue with liquidity for all future contracts, so
     // therefore... we may want that backwards compatibility...
 
-    error ErrorNullAddress();
-    error ErrorUnauthorized();
-    error ErrorCannotReleaseShares();
-    error ErrorCannotReleaseAuctionedShares();
-    error ErrorNotLaunchedYet();
-
     struct ShutdownDataCache {
         uint256 principalToRedistribute;
         uint256 rewardsToRedistribute;
         uint256 txPrincipalRewards;
         uint256 txPerformanceRewards;
-    }
-
-    // TODO V2: have a "whitelist" so that people never have to permit or pay
-    // gas to do anything within the GENI ecosystem @.@  This would render all
-    // core contracts within this directory, as well as the nft/Controller.sol
-    // contract, to be white-listed.
-    //
-    // Requirements:
-    //      * The "set" functions must register the address to be white listed.
-    //      * The whitelist functionality must only allow certain contracts to
-    //        set white-listed addresses.
-    //      * Consider the extra cost for gas!
-
-    constructor(
-        address _oaGrantor,
-        address _oaBeneficiary
-    ) ERC20("Genius", "GENI") ERC20Permit("Genius") {
-        if (_oaGrantor == address(0) || _oaBeneficiary == address(0)) {
-            revert ErrorNullAddress();
-        }
-        oaGrantor = _oaGrantor;
-        oaBeneficiary = _oaBeneficiary;
-        // TODO V2: migration should grab this value from the official GENI
-        // contract's "GENI Balance" AFTER copying the mapping of all people
-        // who have claimed?  Then again, these people could try to game the
-        // system to receive double the coins... >[
-        _mint(address(this), 240000000000000000000);
-    }
-
-    /**
-     * @notice public facing pure, returns decimal precision value of genius
-     */
-    function decimals() public pure override returns (uint8) {
-        return GENIUS_DECIMALS;
     }
 
     /**
@@ -290,6 +382,14 @@ contract Genius is GeniusCore, ERC20, ERC20Permit, Utilities {
         stabilityPoolContract.setGnftContract(_gnftAddress);
     }
 
+    function creditUnsettled() public view override returns(uint256) {
+// TODO: update this to just use 1 accounting thing :)
+// btw, should the Stability Pool just use the Genius contract for accounting
+// for issued credit???
+        return stabilityPoolContract.totalIssuedGenitos()
+            + ItemporaryCollateralVault(address(stabilityPoolContract)).totalClearedGenitos();
+    }
+
 // TODO V2:
 // This can be replaced by GeniusLib.currentGeniusDay() :D  ...I think?  Maybe?
 // If so, we can do this for other places, such as the Genius Calendar.
@@ -300,27 +400,27 @@ contract Genius is GeniusCore, ERC20, ERC20Permit, Utilities {
         }
     }
 
-    /**
-     * @dev PUBLIC FACING VIEW, view function that returns the total reserved supply accounting
-     */
-// TODO V2: can this be renamed to the "entire supply"?  Many functions that
-// depend on this value will need to update to use the new function name.
-    function reserveSupply() external view returns (uint256) {
-//        console.log("total supply:");
-//        console.log(Strings.toString(totalSupply()));
-//        console.log("burned supply:");
-//        console.log(Strings.toString(calendar.burnedSupply()));
-//        console.log("advLocked supply:");
-//        console.log(Strings.toString(advLockedSupply));
-//        console.log("basicLocked supply:");
-//        console.log(Strings.toString(basicLockedSupply));
-
-        // NOTE: this includes all Genius Credit that is locked up with miners
-        unchecked {
-            return totalSupply() + calendar.burnedSupply() + advLockedSupply + basicLockedSupply;
-        }
-    }
-// TODO V2: have a function to grab the Stability Pool's total issued - total settled.
+//    /**
+//     * @dev PUBLIC FACING VIEW, view function that returns the total reserved supply accounting
+//     */
+//// TODO V2: can this be renamed to the "entire supply"?  Many functions that
+//// depend on this value will need to update to use the new function name.
+//    function reserveSupply() external view returns (uint256) {
+////        console.log("total supply:");
+////        console.log(Strings.toString(totalSupply()));
+////        console.log("burned supply:");
+////        console.log(Strings.toString(calendar.burnedSupply()));
+////        console.log("advLocked supply:");
+////        console.log(Strings.toString(advLockedSupply));
+////        console.log("basicLocked supply:");
+////        console.log(Strings.toString(basicLockedSupply));
+//
+//        // NOTE: this includes all Genius Credit that is locked up with miners
+//        unchecked {
+//            return totalSupply() + calendar.burnedSupply() + advLockedSupply + basicLockedSupply;
+//        }
+//    }
+//// TODO V2: have a function to grab the Stability Pool's total issued - total settled.
 
 // TODO V2: a view that gives us the "raw supply".  The Raw Supply is the amount
 // of GENI accounted for in the entire system.
