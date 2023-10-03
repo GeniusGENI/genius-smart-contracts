@@ -3,17 +3,21 @@ pragma solidity ^0.8.4;
 import {IERC4444} from "./IERC4444.sol";
 import {IERC4444Errors} from "./IERC4444Errors.sol";
 
-// Inspired by OpenZeppelin's documentation...
-// https://github.com/OpenZeppelin/openzeppelin-contracts/blob/master/contracts/token/ERC20/README.adoc
-// https://github.com/OpenZeppelin/openzeppelin-contracts/blob/master/contracts/token/ERC20/ERC20.sol
-
-
-/**
- * @dev A gas-lean, ERC20-compatible standard for fungible mining tokens.
+/*******************************************************************************
  *
- * Mining tokens have more complex accounting.  That will be documented here
- * further in the future.
- */
+ * @dev A gas-lean, ERC20-compatible standard for fungible mining tokens.
+ * Mining tokens--a version of Staking tokens that also "mine" for a supply that
+ * is waiting to be minted--have more complex accounting than ERC20's and the
+ * general Staking tokens.  This ERC1618 addresses this complex accounting in a
+ * gas-efficient manner.
+ *
+ * ERC1618
+ *
+ * Inspired by OpenZeppelin's documentation...
+ * https://github.com/OpenZeppelin/openzeppelin-contracts/blob/master/contracts/token/ERC20/README.adoc
+ * https://github.com/OpenZeppelin/openzeppelin-contracts/blob/master/contracts/token/ERC20/ERC20.sol
+ *
+ ******************************************************************************/
 
 // TODO: biggest question!  Will this be compatible with existing RRC and GENFTs?  They should be since these
 // contracts are ultimately using the Genius contract, directly, along with the ERC20 wrapper -- which the
@@ -21,7 +25,50 @@ import {IERC4444Errors} from "./IERC4444Errors.sol";
 // GENFTs that use ERC20 functionality are doing so properly.
 
 // TODO: propose that this is ERC "quad 4", i.e. ERC-Quad4
+// TODO: rename to ERC1618
 abstract contract ERC4444 is IERC4444, IERC4444Errors {
+    /***************************************************************************
+     *
+     * PRIVATE CONSTANTS SPECIFIC TO THIS CONTRACT
+     *
+     * Only put constants here if there's a reason to not show the constant
+     * data, such as Migration-specific functions within other contracts or
+     * interfaces only for Genius v1.  Genius v1 information will not be made
+     * public in the Genius Library.
+     *
+     **************************************************************************/
+
+    uint256 internal constant MAX_TOTAL_SUPPLY = 2**85 - 1;
+    uint256 internal constant MAX_LOCKED_SUPPLY = 2**85 - 1;
+    // Look carefully: this max bits is 86, not 85 like the prior 2 maxes
+    uint256 internal constant MAX_UNMINTED_SUPPLY = 2**86 - 1;
+    // The account that will hold all "locked" supply
+    address private immutable _lockAccount;
+
+    /**
+     * @dev Sets the values for {name} and {symbol}.
+     *
+     * All two of these values are immutable: they can only be set once during
+     * construction.
+     */
+    constructor(string memory name_, string memory symbol_, address lockAccount_) {
+        if (lockAccount_ == address(0)) {
+            revert ERC4444NullLockAccount();
+        }
+
+        _name = name_;
+        _symbol = symbol_;
+        _lockAccount = lockAccount_;
+    }
+
+    /***************************************************************************
+     *
+     *
+     * Storage Data Structs
+     *
+     *
+     **************************************************************************/
+
     struct SupplyAccountingStorage {
         // The Total Supply's max storage size (with `overage`) is 85 bits.
         // If the digit precision is 18, then the maximum value is a little over
@@ -90,36 +137,38 @@ abstract contract ERC4444 is IERC4444, IERC4444Errors {
         uint16 overage;
     }
 
+    /***************************************************************************
+     *
+     *
+     * INTERNAL ACCESS STATE DATA
+     *
+     *
+     **************************************************************************/
+
+    string internal _name;
+    string internal _symbol;
+
+    /***************************************************************************
+     *
+     *
+     * PRIVATE STATE DATA -- Abstract Contracts ONLY!!!
+     *
+     *
+     **************************************************************************/
+
     // This replaces ERC20's uint256 private _totalSupply.  This state variable
     // is private because it's important that the data is unpacked properly.
     SupplyAccountingStorage private _supplyStorage;
     mapping(address => uint256) private _balances;
     mapping(address => mapping(address => uint256)) private _allowances;
 
-    uint256 internal constant MAX_TOTAL_SUPPLY = 2**85 - 1;
-    uint256 internal constant MAX_LOCKED_SUPPLY = 2**85 - 1;
-    // Look carefully: this max bits is 86, not 85 like the prior 2 maxes
-    uint256 internal constant MAX_UNMINTED_SUPPLY = 2**86 - 1;
-
-    address private immutable _lockAccount;
-    string internal _name;
-    string internal _symbol;
-
-    /**
-     * @dev Sets the values for {name} and {symbol}.
+    /***************************************************************************
      *
-     * All two of these values are immutable: they can only be set once during
-     * construction.
-     */
-    constructor(string memory name_, string memory symbol_, address lockAccount_) {
-        if (lockAccount_ == address(0)) {
-            revert ERC4444NullLockAccount();
-        }
-
-        _name = name_;
-        _symbol = symbol_;
-        _lockAccount = lockAccount_;
-    }
+     *
+     * PUBLIC AND INTERNAL ACCESS FUNCTIONALITY for the user and this contract
+     *
+     *
+     **************************************************************************/
 
     /**
      * @dev Returns the name of the token.
@@ -160,17 +209,15 @@ abstract contract ERC4444 is IERC4444, IERC4444Errors {
     }
 
     function supply() public view virtual returns(SupplyAccounting memory) {
-// TODO: test if the `cache` version is better on gas costs (when this function
-// is invoked internally).  To test the `cache` version, uncomment the line
-// below and swap all `_supplyStorage` variables in this function with `cache`.
-//        SupplyAccountingStorage memory cache = _supplyStorage;
+        SupplyAccountingStorage memory cache = _supplyStorage;
+
         SupplyAccounting memory s = SupplyAccounting({
-            total: _supplyStorage.total,
-            locked: _supplyStorage.locked,
-            unminted: _supplyStorage.unminted
+            total: cache.total,
+            locked: cache.locked,
+            unminted: cache.unminted
         });
 
-        if (_supplyStorage.overage > 0) {
+        if (cache.overage > 0) {
             // TODO: make some test cases.
             // TODO: a test case can simply count a uint256 from 2^80 - 10
             // and all of the way to 2^80 + 10 to make sure it's stored in
@@ -181,25 +228,27 @@ abstract contract ERC4444 is IERC4444, IERC4444Errors {
 
             // STEP 1: Increase Total Supply if necessary
             // Are any bits for the Total Supply set?  Then increase it!
-            // Bits 1-5 are bits 1, 2, 4, 8, 16 = 31
-            //if (_supplyStorage.overage & 1 || _supplyStorage.overage & 2) {
-            if (_supplyStorage.overage & 31) {
-                s.total |= (_supplyStorage.overage & 31) << 80;
+            // Bits 1-5 are bits 1, 2, 4, 8, 16 = 31 (0x1f)
+            //if (cache.overage & 1 || cache.overage & 2) {
+            if (cache.overage & 0x1f) {
+// TODO: does 0x1f mask the same as 0x001f ?
+                s.total |= (cache.overage & 0x1f) << 80;
             }
 
 
             // STEP 2: Increase Locked Supply if necessary
-            // Bits 6-10 are bits 32, 64, 128, 256, 512 = 992
+            // Bits 6-10 are bits 32, 64, 128, 256, 512 = 992 (0x3e0)
             //if (s.overage & 4 || s.overage & 8) {
-            if (_supplyStorage.overage & 992) {
-                s.locked |= (_supplyStorage.overage & 992) << 80;
+            if (cache.overage & 0x3e0) {
+// TODO: does 0x3e0 mask the same as 0x03e0 ?
+                s.locked |= (cache.overage & 0x3e0) << 80;
             }
 
             // STEP 3: increase Unminted Supply if necessary
             // Bits 11-16 are bits 1024, 2048, 4096, 8192, 16384, 32768
-            // = 64512
-            if (_supplyStorage.overage & 64512) {
-                s.unminted |= (_supplyStorage.overage & 64512) << 80;
+            // = 64512 (0xfc00)
+            if (cache.overage & 0xfc00) {
+                s.unminted |= (cache.overage & 0xfc00) << 80;
             }
         }
 
@@ -350,6 +399,8 @@ abstract contract ERC4444 is IERC4444, IERC4444Errors {
      *      uint96 `value`
      */
     function transfer(uint256 packed) public virtual returns(bool) {
+// TODO: we are allocating memory for this anyways......
+// we may as well remove the _unpackedTransfer and this 'transfer' function -.-
         // TODO: needs a test case :D
         return _unpackedTransfer(
             // 32 bytes, or 64 nibbles
@@ -413,7 +464,6 @@ abstract contract ERC4444 is IERC4444, IERC4444Errors {
      */
     function approve(address spender, uint256 value) public virtual returns(bool) {
         // NOTE: the Lock Account gate is handled within the internal function.
-//        address owner = _msgSender();
         _approve(_msgSender(), spender, value);
         return true;
     }
@@ -428,6 +478,8 @@ abstract contract ERC4444 is IERC4444, IERC4444Errors {
      *      uint96 `value`
      */
     function approve(uint256 packed) public virtual returns(bool) {
+// TODO: we are allocating memory for this anyways......
+// we may as well remove the _unpackedTransfer and this 'transfer' function -.-
         // NOTE: the Lock Account gate is handled within the internal function.
 //        address owner = _msgSender();
         _approve(
@@ -475,6 +527,8 @@ abstract contract ERC4444 is IERC4444, IERC4444Errors {
      *      uint96 `value`
      */
     function transferFrom(address from, uint256 packed) public virtual returns(bool) {
+// TODO: we are allocating memory for this anyways......
+// we may as well remove the _unpackedTransfer and this 'transfer' function -.-
         return _unpackedTransferFrom(
             from,
             // 32 bytes, or 64 nibbles
@@ -933,7 +987,7 @@ abstract contract ERC4444 is IERC4444, IERC4444Errors {
         return msg.sender;
     }
 
-    function _msgData() internal view virtual returns(bytes calldata) {
+    function _msgData() internal view virtual returns(bytes memory) {
         return msg.data;
     }
 
@@ -1029,7 +1083,7 @@ abstract contract ERC4444 is IERC4444, IERC4444Errors {
         _update(from, to, value);
     }
 
-    function _saveSupply(SupplyAccounting calldata s) private {
+    function _saveSupply(SupplyAccounting memory s) private {
         // TODO: needs test cases
         _supplyStorage = SupplyAccountingStorage({
             total: uint80(s.total),
@@ -1042,7 +1096,7 @@ abstract contract ERC4444 is IERC4444, IERC4444Errors {
     /**
      * @dev calculates the `overage` bits from the supply accounts
      */
-    function _overageBits(SupplyAccounting calldata s) private pure
+    function _overageBits(SupplyAccounting memory s) private pure
         returns(uint16)
     {
         // TODO: needs test cases
@@ -1053,23 +1107,24 @@ abstract contract ERC4444 is IERC4444, IERC4444Errors {
             // PART A: get the bits for the amount over
             // PART B: zero all bits above 5 bits.
             // PART C: put the bits into position 1-5 of overage
-            // NOTE: 2^5 - 1 = 31
-            overage |= (s.total >> 80) & 31;
+            // NOTE: 2^5 - 1 = 31 (0x1f)
+// TODO: check that 0x1f is the same as 0x001f
+            overage |= (s.total >> 80) & 0x1f;
         }
 
         // STEP 2: is Locked over the max?
         if (s.locked > MAX_LOCKED_SUPPLY) {
-            uint8 bits = s.locked >> 80;
-            bits &= 31;
             // NOTE: shift 5 bits to the left so bits are in positions 6-10
-            overage |= ((s.locked >> 80) & 31) << 5;
+// TODO: check that 0x1f is the same as 0x001f
+            overage |= ((s.locked >> 80) & 0x1f) << 5;
         }
 
         // STEP 3: is Unminted over the max?
         if (s.unminted > MAX_UNMINTED_SUPPLY) {
             // NOTE: 2^6 - 1 = 63
             // Shift 10 bits to the left so bits are in positions 11-16
-            overage |= ((s.unminted >> 80) & 63) << 10;
+// TODO: check that 0x3f is the same as 0x003f (63)
+            overage |= ((s.unminted >> 80) & 0x3f) << 10;
         }
 
         return overage;
