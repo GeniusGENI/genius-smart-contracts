@@ -47,12 +47,12 @@ interface IERC4444 {
     /**
      * @dev Returns the decimals of precision for _display_ purposes.
      */
-    function decimals() external view returns(uint8);
+    function decimals() external pure returns(uint8);
 
     /**
      * @dev Returns the maximum tokens that can be locked per transaction.
      */
-    function maxLock() external view returns(uint256);
+    function maxLock() external pure returns(uint256);
 
     /**
      * @dev Returns the accounting of tokens in existence.
@@ -61,9 +61,15 @@ interface IERC4444 {
 
     function totalSupply() external view returns(uint256);
 
+    function circulatingSupply() external view returns(uint256);
+
     function lockedSupply() external view returns(uint256);
 
     function unmintedSupply() external view returns(uint256);
+
+    function reserveSupply() external view returns(uint256);
+
+    function maxSupply() external view returns(uint256);
 
     /**
      * @dev Returns the value of tokens owned by `account`.
@@ -78,6 +84,8 @@ interface IERC4444 {
      * Emits a {Transfer} event.
      */
     function transfer(address to, uint256 value) external returns(bool);
+
+    function transfer(uint256 packed) external returns(bool);
 
     /**
      * @dev Returns the remaining number of tokens that `spender` will be
@@ -115,4 +123,6 @@ interface IERC4444 {
      * Emits a {Transfer} event.
      */
     function transferFrom(address from, address to, uint256 value) external returns(bool);
+
+    function transferFrom(address from, uint256 packed) external returns(bool);
 }

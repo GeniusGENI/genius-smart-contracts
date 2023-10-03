@@ -48,7 +48,7 @@ interface IERC4444Errors {
 
     /**
      * @dev Indicates a failure with the `owner` to be approved for spending. Used in {_spendAllowance}.
-     * @param spender Address that may be allowed to operate on tokens without being their owner.
+     * @param owner Address that is not allowed to operate on tokens without being their owner.
      */
     error ERC4444InvalidOwner(address owner);
 

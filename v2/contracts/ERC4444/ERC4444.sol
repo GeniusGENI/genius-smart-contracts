@@ -173,7 +173,7 @@ abstract contract ERC4444 is IERC4444, IERC4444Errors {
     /**
      * @dev Returns the name of the token.
      */
-    function name() public view virtual returns(string memory) {
+    function name() public view override returns(string memory) {
         return _name;
     }
 
@@ -181,7 +181,7 @@ abstract contract ERC4444 is IERC4444, IERC4444Errors {
      * @dev Returns the symbol of the token, usually a shorter version of the
      * name.
      */
-    function symbol() public view virtual returns(string memory) {
+    function symbol() public view override returns(string memory) {
         return _symbol;
     }
 
@@ -198,17 +198,17 @@ abstract contract ERC4444 is IERC4444, IERC4444Errors {
      * no way affects any of the arithmetic of the contract, including
      * {IERC4444-balanceOf} and {IERC4444-transfer}.
      */
-    function decimals() public view virtual returns(uint8) {
+    function decimals() public pure override returns(uint8) {
         return 9;
     }
 
-    function maxLock() public view virtual returns(uint256) {
+    function maxLock() public pure override returns(uint256) {
         // The maximum number of tokens that can be locked
         // 4.444 Billion * 10^9 decimal precision
         return 4444000000000000000;
     }
 
-    function supply() public view virtual returns(SupplyAccounting memory) {
+    function supply() public view override returns(SupplyAccounting memory) {
         SupplyAccountingStorage memory cache = _supplyStorage;
 
         SupplyAccounting memory s = SupplyAccounting({
@@ -230,7 +230,7 @@ abstract contract ERC4444 is IERC4444, IERC4444Errors {
             // Are any bits for the Total Supply set?  Then increase it!
             // Bits 1-5 are bits 1, 2, 4, 8, 16 = 31 (0x1f)
             //if (cache.overage & 1 || cache.overage & 2) {
-            if (cache.overage & 0x1f) {
+            if (cache.overage & 0x1f > 0) {
 // TODO: does 0x1f mask the same as 0x001f ?
                 s.total |= (cache.overage & 0x1f) << 80;
             }
@@ -239,7 +239,7 @@ abstract contract ERC4444 is IERC4444, IERC4444Errors {
             // STEP 2: Increase Locked Supply if necessary
             // Bits 6-10 are bits 32, 64, 128, 256, 512 = 992 (0x3e0)
             //if (s.overage & 4 || s.overage & 8) {
-            if (cache.overage & 0x3e0) {
+            if (cache.overage & 0x3e0 > 0) {
 // TODO: does 0x3e0 mask the same as 0x03e0 ?
                 s.locked |= (cache.overage & 0x3e0) << 80;
             }
@@ -247,7 +247,7 @@ abstract contract ERC4444 is IERC4444, IERC4444Errors {
             // STEP 3: increase Unminted Supply if necessary
             // Bits 11-16 are bits 1024, 2048, 4096, 8192, 16384, 32768
             // = 64512 (0xfc00)
-            if (cache.overage & 0xfc00) {
+            if (cache.overage & 0xfc00 > 0) {
                 s.unminted |= (cache.overage & 0xfc00) << 80;
             }
         }
@@ -285,7 +285,7 @@ abstract contract ERC4444 is IERC4444, IERC4444Errors {
      * standing that this supply can change within 1 single transaction, see
      * {circulatingSupply}.
      */
-    function totalSupply() public view virtual returns(uint256) {
+    function totalSupply() public view override returns(uint256) {
         SupplyAccounting memory s = supply();
         return s.total + s.locked - creditUnsettled();
     }
@@ -297,22 +297,22 @@ abstract contract ERC4444 is IERC4444, IERC4444Errors {
      * transaction--and it should not be used to calculate the token's Market
      * Cap.
      */
-    function circulatingSupply() public view virtual returns(uint256) {
+    function circulatingSupply() public view override returns(uint256) {
         SupplyAccounting memory s = supply();
         return s.total;
     }
 
-    function lockedSupply() public view virtual returns(uint256) {
+    function lockedSupply() public view override returns(uint256) {
         SupplyAccounting memory s = supply();
         return s.locked;
     }
 
-    function unmintedSupply() public view virtual returns(uint256) {
+    function unmintedSupply() public view override returns(uint256) {
         SupplyAccounting memory s = supply();
         return s.unminted;
     }
 
-    function reserveSupply() public view virtual returns(uint256) {
+    function reserveSupply() public view override returns(uint256) {
         SupplyAccounting memory s = supply();
         return s.total + s.locked + s.unminted;
     }
@@ -322,7 +322,7 @@ abstract contract ERC4444 is IERC4444, IERC4444Errors {
      * Supply", use this.  This can be used to calculate the token's Fully-
      * Diluted Market Cap.
      */
-    function maxSupply() public view virtual returns(uint256) {
+    function maxSupply() public view override returns(uint256) {
         SupplyAccounting memory s = supply();
         return s.total + s.locked - creditUnsettled() + s.unminted;
     }
@@ -330,7 +330,7 @@ abstract contract ERC4444 is IERC4444, IERC4444Errors {
     /**
      * @dev See {IERC4444-balanceOf}.
      */
-    function balanceOf(address account) public view virtual returns(uint256) {
+    function balanceOf(address account) public view override returns(uint256) {
         // NOTE: the read cost remains the same, plus some extra gas for memory
         // and logic.  However, there is never the initial write cost for the
         // first person that locks up tokens xD
@@ -351,8 +351,26 @@ abstract contract ERC4444 is IERC4444, IERC4444Errors {
      * - `to` cannot be the zero address.
      * - the caller must have a balance of at least `value`.
      */
-    function transfer(address to, uint256 value) public virtual returns(bool) {
-        return _unpackedTransfer(to, value);
+    function transfer(address to, uint256 value) public override returns(bool) {
+        // All of the security rules are listed for `transfer` when the Locked
+        // Account is involved.  Check out the rules on the "Locked Supply
+        // Security" sheet for this Google Document:
+        //
+        // https://docs.google.com/spreadsheets/d/1dG0mKwubzsVSVx-wW4ZJ_jbwBcmtqDhqVU3JBaJSlD4/edit?usp=sharing
+        if (_msgSender() == _lockAccount) {
+            // This complex logic will be performed by the internal function.
+            return _transferSenderIsLockAccount(_lockAccount, to, value);
+        }
+        else if (to == _lockAccount) {
+            // Sender is NOT the Lock Account, so we do not use complex logic.
+            // Therefore, the from account is also not the Lock Account.  When
+            // executing {_lock}, the `to` will always be the Locked Account.
+            _lock(_msgSender(), value);
+            return true;
+        }
+
+        _transfer(_msgSender(), to, value);
+        return true;
     }
 
     /**
@@ -370,10 +388,7 @@ abstract contract ERC4444 is IERC4444, IERC4444Errors {
      * both public functions call the private _implemented function, and we save
      * ~175 gas when the packed function calls the original public function.  We
      * spend more gas when the original public function packs the parameters to
-     * call the packed function.  Therefore, the proper implementation to save
-     * gas will be extending ERC20 public functionality to add a packed function
-     * with the same name and have both functions (thus updating the original
-     * public function) to both call the private _unpacked{function}.
+     * call the packed function.
      *
      * This gas saved is the amount saved FOR EACH PARAMETER LESS by calling the
      * packed parameters function instead of the standard public function.
@@ -391,50 +406,34 @@ abstract contract ERC4444 is IERC4444, IERC4444Errors {
      * $2,000 @ 120 gwei: $0.0535
      * $2,500 @ 180 gwei: $0.1004
      *
-     * Worth it?  Probably much more worth it when many parameters turn into
-     * just 1 parameter :)  Other than that, maybe not worth it!
+     * Worth it?  Probably much more worth it when many more than 2 parameters
+     * turn into just 1 parameter :)  Other than that, probably not worth it!
      *
      * Packed:
-     *      address `to`
-     *      uint96 `value`
+     *      address `to`        --> address(uint160(packed >> 96))
+     *      uint96 `value`      --> uint96(packed)
      */
-    function transfer(uint256 packed) public virtual returns(bool) {
-// TODO: we are allocating memory for this anyways......
-// we may as well remove the _unpackedTransfer and this 'transfer' function -.-
-        // TODO: needs a test case :D
-        return _unpackedTransfer(
-            // 32 bytes, or 64 nibbles
-            // 0x1         2         3         4         5         6         1234
-            // 0xffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff
-            address(uint160((packed & 0xffffffffffffffffffffffffffffffffffffffff000000000000000000000000) >> 96)),
-                     uint256(packed & 0x0000000000000000000000000000000000000000ffffffffffffffffffffffff)
-        );
-    }
-
-    /**
-     * @dev See doc block for {transfer}.
-     */
-    function _unpackedTransfer(address to, uint256 value) private returns(bool) {
+    function transfer(uint256 packed) public override returns(bool) {
+// TODO: test case to determine if this saves any gas compared to transfer(to, value);
         // All of the security rules are listed for `transfer` when the Locked
         // Account is involved.  Check out the rules on the "Locked Supply
         // Security" sheet for this Google Document:
         //
         // https://docs.google.com/spreadsheets/d/1dG0mKwubzsVSVx-wW4ZJ_jbwBcmtqDhqVU3JBaJSlD4/edit?usp=sharing
-        address owner = _msgSender();
-
-        if (owner == _lockAccount) {
+        if (_msgSender() == _lockAccount) {
             // This complex logic will be performed by the internal function.
-            return _transferSenderIsLockAccount(_lockAccount, to, value);
+            return _transferSenderIsLockAccount(
+                _lockAccount, address(uint160(packed >> 96)), uint96(packed));
         }
-        else if (to == _lockAccount) {
+        else if (address(uint160(packed >> 96)) == _lockAccount) {
             // Sender is NOT the Lock Account, so we do not use complex logic.
             // Therefore, the from account is also not the Lock Account.  When
             // executing {_lock}, the `to` will always be the Locked Account.
-            _lock(owner, value);
+            _lock(_msgSender(), uint96(packed));
             return true;
         }
 
-        _transfer(owner, to, value);
+        _transfer(_msgSender(), address(uint160(packed >> 96)), uint96(packed));
         return true;
     }
 
@@ -442,7 +441,7 @@ abstract contract ERC4444 is IERC4444, IERC4444Errors {
      * @dev See {IERC4444-allowance}.  This cannot be packed because 2 addresses
      * cannot be packed into 1 parameter.
      */
-    function allowance(address owner, address spender) public view virtual returns(uint256) {
+    function allowance(address owner, address spender) public view override returns(uint256) {
         if (spender == _lockAccount) {
             // It makes more sense to return the maximum allowance per
             // transaction because that's the maximum that the Lock Account is
@@ -462,34 +461,9 @@ abstract contract ERC4444 is IERC4444, IERC4444Errors {
      *
      * - `spender` cannot be the zero address or the Lock Account.
      */
-    function approve(address spender, uint256 value) public virtual returns(bool) {
+    function approve(address spender, uint256 value) public override returns(bool) {
         // NOTE: the Lock Account gate is handled within the internal function.
         _approve(_msgSender(), spender, value);
-        return true;
-    }
-
-    /**
-     * @dev the packed version of of {IERC4444-approve}.  There is no need to
-     * call a separate _unpacked{function} because there is already an internal
-     * function for this.
-     *
-     * Packed:
-     *      address `spender`
-     *      uint96 `value`
-     */
-    function approve(uint256 packed) public virtual returns(bool) {
-// TODO: we are allocating memory for this anyways......
-// we may as well remove the _unpackedTransfer and this 'transfer' function -.-
-        // NOTE: the Lock Account gate is handled within the internal function.
-//        address owner = _msgSender();
-        _approve(
-            _msgSender(),
-            // 32 bytes, or 64 nibbles
-            // 0x1         2         3         4         5         6         1234
-            // 0xffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff
-            address(uint160((packed & 0xffffffffffffffffffffffffffffffffffffffff000000000000000000000000) >> 96)),
-                     uint256(packed & 0x0000000000000000000000000000000000000000ffffffffffffffffffffffff)
-        );
         return true;
     }
 
@@ -509,43 +483,8 @@ abstract contract ERC4444 is IERC4444, IERC4444Errors {
      * - the caller must have allowance for ``from``'s tokens of at least
      * `value`.
      */
-    function transferFrom(address from, address to, uint256 value) public virtual returns(bool) {
-        return _unpackedTransferFrom(from, to, value);
-    }
-
-
-    /**
-     * @dev the packed version of of {IERC4444-approve}.  There is no need to
-     * call a separate _unpacked{function} because there is already an internal
-     * function for this.
-     *
-     * Non-packed:
-     *      address `from`
-     *
-     * Packed:
-     *      address `to`
-     *      uint96 `value`
-     */
-    function transferFrom(address from, uint256 packed) public virtual returns(bool) {
-// TODO: we are allocating memory for this anyways......
-// we may as well remove the _unpackedTransfer and this 'transfer' function -.-
-        return _unpackedTransferFrom(
-            from,
-            // 32 bytes, or 64 nibbles
-            // 0x1         2         3         4         5         6         1234
-            // 0xffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff
-            address(uint160((packed & 0xffffffffffffffffffffffffffffffffffffffff000000000000000000000000) >> 96)),
-                     uint256(packed & 0x0000000000000000000000000000000000000000ffffffffffffffffffffffff)
-        );
-    }
-
-    /**
-     * @dev See doc block for {transferFrom}.
-     */
-    function _unpackedTransferFrom(address from, address to, uint256 value) private returns(bool) {
-        address spender = _msgSender();
-
-        if (spender == _lockAccount) {
+    function transferFrom(address from, address to, uint256 value) public override returns(bool) {
+        if (_msgSender() == _lockAccount) {
             // This complex logic will be performed by the internal function.
             return _transferSenderIsLockAccount(_lockAccount, to, value);
         }
@@ -571,10 +510,58 @@ abstract contract ERC4444 is IERC4444, IERC4444Errors {
         // functionality is permitted by all users, and the transfer procedure
         // can proceed :)
 
-        _spendAllowance(from, spender, value);
+        _spendAllowance(from, _msgSender(), value);
         // NOTE: _transfer prevents specifying the null address as the sender
         // and/or receiver.
         _transfer(from, to, value);
+        return true;
+    }
+
+    /**
+     * @dev the packed version of of {IERC4444-approve}.  There is no need to
+     * call a separate _unpacked{function} because there is already an internal
+     * function for this.
+     *
+     * Non-packed:
+     *      address `from`
+     *
+     * Packed:
+     *      address `to`        --> address(uint160(packed >> 96))
+     *      uint96 `value`      --> uint96(packed)
+     */
+    function transferFrom(address from, uint256 packed) public override returns(bool) {
+// TODO: test case to determine if this saves any gas compared to transfer(to, value);
+        if (_msgSender() == _lockAccount) {
+            // This complex logic will be performed by the internal function.
+            return _transferSenderIsLockAccount(
+                _lockAccount, address(uint160(packed >> 96)), uint96(packed));
+        }
+        else if (from == _lockAccount) {
+            // Only the Lock Account is permitted to spend ("unlock") its tokens
+            revert ERC4444DeveloperMustUnlock();
+        }
+        else if (from != address(0) && address(uint160(packed >> 96)) == _lockAccount) {
+            // In this scenario, tokens are coming from an account other than
+            // a reserved account (null address / Lock Account) to the Lock
+            // Account.
+            //
+            // Although this may never be economical for the end user, it is
+            // also permitted.  The only intention on not gating (and thus
+            // permitting) this logic is in case this new fungible mining token
+            // standard has an unexpected issue that could cause the Locked
+            // Supply to underflow as a result of unlocking supply.
+            _lock(from, uint96(packed));
+            return true;
+        }
+
+        // Else: both the from and to address are NOT the Lock Account.  This
+        // functionality is permitted by all users, and the transfer procedure
+        // can proceed :)
+
+        _spendAllowance(from, _msgSender(), uint96(packed));
+        // NOTE: _transfer prevents specifying the null address as the sender
+        // and/or receiver.
+        _transfer(from, address(uint160(packed >> 96)), uint96(packed));
         return true;
     }
 
@@ -1084,10 +1071,10 @@ abstract contract ERC4444 is IERC4444, IERC4444Errors {
     }
 
     function _saveSupply(SupplyAccounting memory s) private {
-        // TODO: needs test cases
+// TODO: needs test cases
         _supplyStorage = SupplyAccountingStorage({
             total: uint80(s.total),
-            unlocked: uint80(s.locked),
+            locked: uint80(s.locked),
             unminted: uint80(s.unminted),
             overage: _overageBits(s)
         });
@@ -1109,14 +1096,14 @@ abstract contract ERC4444 is IERC4444, IERC4444Errors {
             // PART C: put the bits into position 1-5 of overage
             // NOTE: 2^5 - 1 = 31 (0x1f)
 // TODO: check that 0x1f is the same as 0x001f
-            overage |= (s.total >> 80) & 0x1f;
+            overage |= uint16((s.total >> 80) & 0x1f);
         }
 
         // STEP 2: is Locked over the max?
         if (s.locked > MAX_LOCKED_SUPPLY) {
             // NOTE: shift 5 bits to the left so bits are in positions 6-10
 // TODO: check that 0x1f is the same as 0x001f
-            overage |= ((s.locked >> 80) & 0x1f) << 5;
+            overage |= uint16(((s.locked >> 80) & 0x1f) << 5);
         }
 
         // STEP 3: is Unminted over the max?
@@ -1124,7 +1111,7 @@ abstract contract ERC4444 is IERC4444, IERC4444Errors {
             // NOTE: 2^6 - 1 = 63
             // Shift 10 bits to the left so bits are in positions 11-16
 // TODO: check that 0x3f is the same as 0x003f (63)
-            overage |= ((s.unminted >> 80) & 0x3f) << 10;
+            overage |= uint16(((s.unminted >> 80) & 0x3f) << 10);
         }
 
         return overage;
