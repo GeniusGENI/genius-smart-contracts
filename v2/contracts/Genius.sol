@@ -43,6 +43,11 @@ error ErrorCannotReleaseShares();
 error ErrorCannotReleaseAuctionedShares();
 error ErrorNotLaunchedYet();
 
+// TODO: see if these constants are even used -- or can be moved to Genius Lib
+error NoClaimExists();
+error CannotShutdown();
+error UnauthorizedLostBonusClaiming();
+
 /*******************************************************************************
  *
  * PRIVATE INTERFACES SPECIFIC TO THIS CONTRACT
@@ -390,16 +395,6 @@ contract Genius is GeniusCore, ERC1618, Utilities {
             + ItemporaryCollateralVault(address(stabilityPoolContract)).totalClearedGenitos();
     }
 
-// TODO V2:
-// This can be replaced by GeniusLib.currentGeniusDay() :D  ...I think?  Maybe?
-// If so, we can do this for other places, such as the Genius Calendar.
-    function _currentGeniusDay() internal view returns (uint256) {
-        if (block.timestamp < LAUNCH_TIMESTAMP) revert ErrorNotLaunchedYet();
-        unchecked {
-            return (block.timestamp - LAUNCH_TIMESTAMP) / 1 days;
-        }
-    }
-
 //    /**
 //     * @dev PUBLIC FACING VIEW, view function that returns the total reserved supply accounting
 //     */
@@ -513,7 +508,7 @@ contract Genius is GeniusCore, ERC1618, Utilities {
 
         claimed[destination] = true;
 
-        if (destination == msg.sender || _currentGeniusDay() < 181 ||
+        if (destination == msg.sender || GeniusLib.currentGeniusDay() < 181 ||
             (block.timestamp < LAUNCH_TIMESTAMP && destination == LGENI_OA))
         {
             ERC20(address(this)).transfer(destination, amount);
@@ -617,6 +612,7 @@ contract Genius is GeniusCore, ERC1618, Utilities {
      */
     function _manageSystemShares(
         MinerCache memory miner,
+// TODO V2: no need for this parameter since this is now stored in GeniusLib.currentGeniusDay() :)
         uint256 currentGeniusDay,
         uint256 eemPenalty,
         uint256 lemPenalty,
@@ -809,7 +805,7 @@ contract Genius is GeniusCore, ERC1618, Utilities {
 // callback or memory parameter?
         MinerCache memory miner = minersContract.minerStore(owner, minerIndex);
         unchecked {
-            uint256 currentGeniusDay = _currentGeniusDay();
+            uint256 currentGeniusDay = GeniusLib.currentGeniusDay();
             uint256 servedDays = (
                 currentGeniusDay < (miner.startDay + miner.promiseDays)
                     ? currentGeniusDay
@@ -949,7 +945,7 @@ contract Genius is GeniusCore, ERC1618, Utilities {
 
         unchecked {
             uint256 rewardPenalties = _min(_rewards, _principalPenalties + _rewardPenalties);
-            uint256 currentGeniusDay = _currentGeniusDay();
+            uint256 currentGeniusDay = GeniusLib.currentGeniusDay();
 
             // EM_06B
             if (_miner.lemClaimDay == 0) {
@@ -1012,7 +1008,7 @@ contract Genius is GeniusCore, ERC1618, Utilities {
         // Reference: https://snowtrace.io/tx/0x4e55d9992ebde659c66d35a23f95db35aaa11ee2e856f6a1e492fd91201bf260
         MinerCache memory miner = minersContract.minerStore(msg.sender, minerIndex);
         unchecked {
-            uint256 currentGeniusDay = _currentGeniusDay();
+            uint256 currentGeniusDay = GeniusLib.currentGeniusDay();
 
             // Promise End Day = miner.startDay + miner.promiseDays
             // Served Days = MIN(Current Genius Day, Promise End Day) - miner.startDay
@@ -1039,8 +1035,8 @@ contract Genius is GeniusCore, ERC1618, Utilities {
             
             // if the miner is ending early OR the miner is ending beyond the grace period...
             if (servedDays < miner.promiseDays || miner.startDay + miner.promiseDays + 7 <= currentGeniusDay) {
-                //calendar.localSummarizeGeniusDay(_currentGeniusDay() - lastServedDay, msg.sender);
-                //calendar.localSummarizeGeniusDay(_currentGeniusDay() - (miner.startDay + servedDays - 1), msg.sender);
+                //calendar.localSummarizeGeniusDay(GeniusLib.currentGeniusDay() - lastServedDay, msg.sender);
+                //calendar.localSummarizeGeniusDay(GeniusLib.currentGeniusDay() - (miner.startDay + servedDays - 1), msg.sender);
 
 // TODO V2: we seriously need to calculate if this is even necessary... hopefully we can!
 // Idea: all of these "days" could be loaded from the contract once, then the logic done here =X
@@ -1187,11 +1183,11 @@ contract Genius is GeniusCore, ERC1618, Utilities {
 //// NOTE: converting this to a revert saves ... only 2 bytes :(
 ////        require(
 ////            msg.sender == oaGrantor &&
-////            _currentGeniusDay() > 31 &&
+////            GeniusLib.currentGeniusDay() > 31 &&
 ////            oaMintableBalance > 0
 ////        , "u");
 //        if (msg.sender != oaGrantor ||
-//            _currentGeniusDay() < 32 ||
+//            GeniusLib.currentGeniusDay() < 32 ||
 //            oaMintableBalance == 0)
 //        {
 //            revert UnauthorizedLostBonusClaiming();
@@ -1199,7 +1195,7 @@ contract Genius is GeniusCore, ERC1618, Utilities {
 //
 //// NOTE: combining these saves 0.039 KB
 ////        require(msg.sender == oaGrantor, "u");
-////        require(_currentGeniusDay() > 31 && oaMintableBalance > 0, "o");
+////        require(GeniusLib.currentGeniusDay() > 31 && oaMintableBalance > 0, "o");
 //        _mint(oaBeneficiary, oaMintableBalance);
 //        oaMintableBalance = 0;
 //    }
@@ -1243,7 +1239,7 @@ contract Genius is GeniusCore, ERC1618, Utilities {
     //        require(miner.lemClaimDay == 0, "L");
 
             uint256 promiseEndDay = miner.startDay + miner.promiseDays;
-            uint256 cgd = _currentGeniusDay();
+            uint256 cgd = GeniusLib.currentGeniusDay();
 
             // Require: CGD >= Promise End Day
     //        require(cgd >= promiseEndDay, "E");
@@ -1376,7 +1372,7 @@ contract Genius is GeniusCore, ERC1618, Utilities {
                 miner.startDay + miner.promiseDays + 440;
 
             if (
-                _currentGeniusDay() < forcedShutdownDay ||
+                GeniusLib.currentGeniusDay() < forcedShutdownDay ||
                 miner.ended > 0 ||
                 miner.auctioned ||
                 // TODO V2: Remember, this is how we tell whether or not the miner existed
@@ -1463,7 +1459,7 @@ contract Genius is GeniusCore, ERC1618, Utilities {
                     msg.sender,
                     stabilityPoolContract.getMinerColAddress(owner2, minerId2),
                     shutdownData.txPrincipalRewards,
-                    _currentGeniusDay() - miner2.startDay,
+                    GeniusLib.currentGeniusDay() - miner2.startDay,
                     mintNft2
                 );
 
@@ -1474,7 +1470,7 @@ contract Genius is GeniusCore, ERC1618, Utilities {
                 // ah yes, benevolent=true
                 uint256 minerDebtCleared = stabilityPoolContract.clearGeniusDebt(
                     miner2, owner2, minerId2, address(0),
-                    _currentGeniusDay(), true);
+                    GeniusLib.currentGeniusDay(), true);
 
                 shutdownData.txPerformanceRewards = maxTxRewards > txSettledRewards ? maxTxRewards - txSettledRewards : 0;
                 shutdownData.txPrincipalRewards -= txSettledRewards;

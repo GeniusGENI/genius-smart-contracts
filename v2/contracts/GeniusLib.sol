@@ -18,32 +18,23 @@ error ERequiresGrantor();
 // Calendar Calculations
 error EMustSummarizeDays();
 
+// TODO: are these used?  check!
+error EConstructorParams();
+error ENullGenius();
+error EInvalidGenius();
+
+
 /*******************************************************************************
  *
  *
- * GENIUS CONTRACTS
+ * GENIUS FINANCIAL SMART CONTRACT INTERFACES
  *
+ * Only put interfaces here if there's a reason to not show the interface data,
+ * such as Migration-specific functions within other contracts or interfaces
+ * only for Genius v1.  Genius v1 information will not be made public in the
+ * Genius Library.
  *
  ******************************************************************************/
-
-// TODO: only use this for the LEGACY_GENI contract address
-address constant GENIUS_LEGACY_CONTRACT = 0xAAC1abdb4fB7a91a0e2E036dFacC45F708ed6a39;
-//address constant GENIUS_NFT_CONTROLLER_CONTRACT = address(0);
-//address constant GENIUS_AUCTION_CONTRACT = address(0);
-address constant GENIUS_CALENDAR_CONTRACT = address(0);
-//address constant GENIUS_COLLATERAL_AUCTION_CONTRACT = address(0);
-//address constant GENIUS_COLLATERAL_VAULT_CONTRACT = address(0);
-address constant GENIUS_TOKEN_CONTRACT = address(0);
-//// NOTE: the Hexodus contract may be upgraded!  it may just fizzle
-//address constant GENIUS_HEXODUS_CONTRACT = address(0);
-address constant GENIUS_MINERS_CONTRACT = address(0);
-//address constant GENIUS_PREMIUM_CONTRACT = address(0);
-//address constant GENIUS_REWARD_COLLECTION_CONTRACT = address(0);
-
-// TODO: this will be set to the Migration contract -- remove this TODO before
-// publicizing this Genius Library source code.
-address constant GENIUS_EXODUS_CONTRACT = address(0);
-
 
 interface IGeniusPublic {
     // Genius Standard
@@ -74,19 +65,101 @@ interface ICalendarPublic {
     function geniusDay() external returns(uint256);
 }
 
+/*******************************************************************************
+ *
+ *
+ * CONSTANTS
+ *
+ *
+ ******************************************************************************/
+
+uint256 constant GENIUS_LAUNCH_TIME = 1670964246;
+uint256 constant GENIUS_DECIMALS = 9;
+// Merkle Root for all sacrifice participants and their claimable amount of GENI
+bytes32 constant MERKLE_ROOT = 0xcad71776a60b1a4ca80bfa5452bfc50beeb645b7f64e97f5c464ef45a41d548d;
+
+/**
+ * @dev System math number precisions
+ */
+uint256 constant GENIUS_PRECISION = 10**9;
+uint256 constant PHI_PRECISION = 10**27;
+uint256 constant SHARE_PRECISION = 10**18;
+uint256 constant PREMIUM_PRECISION = 10**12;
+
+/**
+ * @dev PHI ratio numbers
+ *
+ * Naming guidelines:
+ *      - POW means "to the power of"
+ *      - NPOW means "to the negative power of"
+ */
+
+uint256 constant PHI = 1618033988749894848204586834;
+uint256 constant PHI_POW_PHI = 2178457567937599147372545702;
+uint256 constant PHI_POW_2 = 2618033988749894848204586834;
+
+uint256 constant PHI_NPOW_2 = 381966011250105151795413165;
+uint256 constant PHI_NPOW_3 = 236067977499789696409173668;
+uint256 constant PHI_NPOW_35 = 185585165755868070296169165;
+
+
+
+/*******************************************************************************
+ *
+ *
+ * GENIUS CONTRACTS
+ *
+ *
+ ******************************************************************************/
+
+// TODO: only use this for the LEGACY_GENI contract address
+address constant GENIUS_LEGACY_CONTRACT = 0xAAC1abdb4fB7a91a0e2E036dFacC45F708ed6a39;
+//address constant GENIUS_NFT_CONTROLLER_CONTRACT = address(0);
+//address constant GENIUS_AUCTION_CONTRACT = address(0);
+address constant GENIUS_CALENDAR_CONTRACT = address(0);
+//address constant GENIUS_COLLATERAL_AUCTION_CONTRACT = address(0);
+//address constant GENIUS_COLLATERAL_VAULT_CONTRACT = address(0);
+address constant GENIUS_TOKEN_CONTRACT = address(0);
+//// NOTE: the Hexodus contract may be upgraded!  it may just fizzle
+//address constant GENIUS_HEXODUS_CONTRACT = address(0);
+address constant GENIUS_MINERS_CONTRACT = address(0);
+//address constant GENIUS_PREMIUM_CONTRACT = address(0);
+//address constant GENIUS_REWARD_COLLECTION_CONTRACT = address(0);
+
+// TODO: this will be set to the Migration contract -- remove this TODO before
+// publicizing this Genius Library source code.
+address constant GENIUS_EXODUS_CONTRACT = address(0);
+
 // TODO: remove if we don't use this.  i'm sure we will tho...
 //interface IMiners { }
 
-library GeniusLib {
-    // Constants
-    uint256 constant GENIUS_LAUNCH_TIME = 1670964246;
-    address constant LEGACY_GENI = 0xAAC1abdb4fB7a91a0e2E036dFacC45F708ed6a39;
+/*******************************************************************************
+ *
+ *
+ * GENIUS LIBRARY IMPLEMENTATION
+ *
+ *
+ ******************************************************************************/
 
-    // Errors
-    error EConstructorParams();
-    error ENullGenius();
-    // TODO: may not need this anymore... check during final code merge.
-    error EInvalidGenius();
+library GeniusLib {
+    /***************************************************************************
+     *
+     *
+     * Event Logging
+     *
+     * TODO: is it possible to put events into the Genius Library?  This will
+     * allow us to publicize all events.  Then again, maybe that's not a good
+     * idea for people to use our events...?  Could it mess with our UIs
+     *
+     **************************************************************************/
+
+    /***************************************************************************
+     *
+     *
+     * Data Structures
+     *
+     *
+     **************************************************************************/
 
     // TODO: put all errors within here. -- it won't cost more gas versus removing "library GeniusLib", right? =X
     // TODO: All constants within here. -- as long as it doesn't cost more gas versus removing "library" declaration.
@@ -251,10 +324,31 @@ library GeniusLib {
         uint256 reserved;
     }
 
-    // Functions
+    /***************************************************************************
+     *
+     *
+     * FUNCTION MODIFIERS
+     *
+     *
+     **************************************************************************/
 
-    // TODO: is there a better member visibility to put here that "costs less" in
-    // gas?  Check during compilation/execution.
+    /***************************************************************************
+     *
+     *
+     * GRANTOR FUNCTIONALITY
+     *
+     *
+     **************************************************************************/
+
+    /***************************************************************************
+     *
+     *
+     * FUNCTIONS -- These are important functions when working with Genius
+     * contracts.
+     *
+     *
+     **************************************************************************/
+
     /**
      * @dev cheap way to check if a contract should be in the Genius ecosystem
      */
@@ -274,11 +368,9 @@ library GeniusLib {
     }
 
     /**
-     *
+     * @dev calculates the Current Genius Day
      */
     function currentGeniusDay() external view returns(uint256) {
-    // TODO: move this outside of the library
-        // TODO: can this be a pure function?
         unchecked {
             return (block.timestamp - GENIUS_LAUNCH_TIME) / 1 days;
         }
