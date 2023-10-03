@@ -24,8 +24,6 @@ import {IERC1618Errors} from "./IERC1618Errors.sol";
 // ERC1618 wrapper will support with compatibility for ERC20 calls.  Definitely double check that all RRC and
 // GENFTs that use ERC20 functionality are doing so properly.
 
-// TODO: propose that this is ERC "quad 4", i.e. ERC-Quad4
-// TODO: rename to ERC1618
 abstract contract ERC1618 is IERC1618, IERC1618Errors {
     /***************************************************************************
      *
@@ -218,13 +216,13 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
         });
 
         if (cache.overage > 0) {
-            // TODO: make some test cases.
-            // TODO: a test case can simply count a uint256 from 2^80 - 10
-            // and all of the way to 2^80 + 10 to make sure it's stored in
-            // proper.
-            //
-            // Then do from 2^81 - 10 to 2^81 + 10, and finally 2^82 -/+ 10
-            // and 2^83 -/+ 10.
+// TODO: make some test cases.
+// TODO: a test case can simply count a uint256 from 2^80 - 10
+// and all of the way to 2^80 + 10 to make sure it's stored in
+// proper.
+//
+// Then do from 2^81 - 10 to 2^81 + 10, and finally 2^82 -/+ 10
+// and 2^83 -/+ 10.
 
             // STEP 1: Increase Total Supply if necessary
             // Are any bits for the Total Supply set?  Then increase it!
