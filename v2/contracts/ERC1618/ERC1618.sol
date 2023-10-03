@@ -610,6 +610,18 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
     }
 
     /**
+     * @dev Destroys a `value` amount of tokens from `account`, lowering the total supply without accounting
+     * for the amount "exiled".
+     */
+    function _exile(address account, uint256 value) internal {
+        if (account == address(0) || account == _lockAccount) {
+            revert ERC1618InvalidSender(address(0));
+        }
+
+        _update(account, address(0), value);
+    }
+
+    /**
      * @dev moves value from the total supply to the locked supply.  The Lock
      * Account has access to call this function by calling ERC1618.transfer() or
      * ERC1618.transferFrom().
