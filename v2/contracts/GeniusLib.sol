@@ -47,7 +47,6 @@ address constant GENIUS_EXODUS_CONTRACT = address(0);
 
 interface IGeniusPublic {
     // Genius Standard
-    function VERSION() external view returns(uint8);
     function PHI() external view returns(uint256);
 
     // ERC-20 Standard

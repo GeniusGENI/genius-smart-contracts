@@ -6,6 +6,7 @@ import "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
 import "@openzeppelin/contracts/token/ERC20/extensions/draft-IERC20Permit.sol";
 import "./GeniusCore.sol";
+import "./GeniusLib.sol";
 
 /*******************************************************************************
  *
@@ -751,11 +752,11 @@ contract StabilityPool is GeniusCore {
 // the "begin collateral" function when they resume collateral if we discover that the collateral's issue rate is 0.
 
         // STEP 2: update collateral credit accounting
-        GeniusLib.CollateralCredit memory cc = collateralCredit(credit.collateral);
+        GeniusLib.CollateralCredit memory cc = _cacheCollateralCredit(credit.collateral);
         cc.issued += genius;
 
         if (!cc.exists) {
-            _saveCollateralCredit(cc);
+            _saveCollateralCredit(credit.collateral, cc);
         }
 
         // STEP 2: save miner's collateral mapping
@@ -766,16 +767,18 @@ contract StabilityPool is GeniusCore {
         });
 
         // STEP 3: update the total credit accounting
-        _totalCredit.issued = uint88(genius);
+        totalCredit.issued = uint88(genius);
     }
 
     /**
-     * @notice Public facing way to get the Collateral Credit.
+     * @dev caches the Collateral Credit.
      */
-    function collateralCredit(address addr) public view returns(GeniusLib.CollateralCredit memory) {
+    function _cacheCollateralCredit(address addr)
+        internal view returns(GeniusLib.CollateralCredit memory)
+    {
 // TODO: if the collateral storage will be public, then this this function will be internal with the
-// "_" prepended.
-        CollateralCreditStorage memory cc = _collateralCredit(addr);
+// "_cache" prepended.
+        CollateralCreditStorage memory cc = collateralCredit[addr];
 
         return GeniusLib.CollateralCredit({
             issued: cc.issued,
@@ -784,24 +787,24 @@ contract StabilityPool is GeniusCore {
             active: cc.active,
             issueRate: cc.issueRate,
             lastIssuance: cc.lastIssuance,
-            refund: cc.refund,
+            refunds: cc.refunds,
             reserved: cc.reserved
         });
     }
 
-    function _saveCollateralCredit(address addr, GeniusLib.CollateralCredit calldata credit) internal {
+    function _saveCollateralCredit(address addr, GeniusLib.CollateralCredit memory credit) internal {
         if (!credit.exists) {
             collateralPool.push(addr);
         }
 
-        _collateralCredit[addr] = CollateralCreditStorage({
+        collateralCredit[addr] = CollateralCreditStorage({
             issued: uint88(credit.issued),
             settled: uint88(credit.settled),
             exists: true,
             active: credit.active,
             issueRate: uint96(credit.issueRate),
             lastIssuance: uint40(credit.lastIssuance),
-            refund: uint128(credit.refunds),
+            refunds: uint128(credit.refunds),
             reserved: uint56(credit.reserved)
         });
     }
@@ -838,28 +841,28 @@ contract StabilityPool is GeniusCore {
     /**
      * @notice Public facing way to get the Total Credit accounting.
      */
-    function totalCredit() public view returns(GeniusLib.TotalCredit memory) {
+    function _cacheTotalCredit() internal view returns(GeniusLib.TotalCredit memory) {
 // TODO: make this a coding practice!
 //      1. Save contract space (deployment): function public view
 //      2. read from storage as many times as possible -- do not copy to memory!
-//        TotalCreditStorage memory total = _totalCredit;
+//        TotalCreditStorage memory total = totalCredit;
 // TODO: ^-- only do this if it is more gas efficient for the end user.  This is
 // gas efficient for contract deployment; however, if it is not gas efficient
 // for the user, then don't do it.
         return GeniusLib.TotalCredit({
-            issued: _totalCredit.issued,
-            settled: _totalCredit.settled,
-            autoPause: _totalCredit.autoPause,
-            autoResume: _totalCredit.autoResume
+            issued: totalCredit.issued,
+            settled: totalCredit.settled,
+            autoPause: totalCredit.autoPause,
+            autoResume: totalCredit.autoResume
         });
     }
 
-    function _saveTotalCredit(GeniusLib.TotalCredit calldata total) internal {
+    function _saveTotalCredit(GeniusLib.TotalCredit memory total) internal {
 // TODO:
-// also test setting each one individually calling _totalCredit.issued,
-// _totalCredit.settled, etc.
+// also test setting each one individually calling totalCredit.issued,
+// totalCredit.settled, etc.
 // Which one is better on gas for the end user?
-        _totalCredit = TotalCreditStorage({
+        totalCredit = TotalCreditStorage({
             issued: uint88(total.issued),
             settled: uint88(total.settled),
             autoPause: uint40(total.autoPause),

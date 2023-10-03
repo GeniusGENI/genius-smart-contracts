@@ -2,8 +2,22 @@
 // Genius is NOT LICENSED FOR COPYING.
 // Genius (C) 2023. All Rights Reserved.
 pragma solidity ^0.8.4;
+import "@openzeppelin/contracts/token/ERC20/ERC20.sol";
 import "./GeniusCore.sol";
 import "./GeniusLib.sol";
+
+// TODO: put this into the new ERC Standard for Genius.
+//
+// TODO: note
+// With Genius v2, having our own standard may break the 'permit' feature.
+// Therefore, make sure there is testing to ensure that the standard permit
+// method works for Genius v2 :)
+//
+// https://soliditydeveloper.com/erc20-permit
+//
+// Hehe, nice one on DAI:
+// https://github.com/makerdao/developerguides/blob/master/dai/how-to-use-permit-function/how-to-use-permit-function.md
+
 
 /*******************************************************************************
  *
@@ -36,17 +50,11 @@ import "./GeniusLib.sol";
 
 error EDeadlineReached();
 error EWaitUntilDeadline();
-
-// TODO: only use this error if we do single miner registrations -- and we should!  because it's expensive!
-//error EMinerRegistrationIneligible();
-// TODO: only use this error if we do single miner upgrades -- and we should!  because it's expensive!
-//error EMinerUpgradeIneligible();
-// ^-- maybe we can make the gas worth it?  For example, if we give out 1 Billion GENI (and it comes from
-// the hexodus supply remaining), then we eh... then that might be worth the gas for people? :D
-// But then we gotta remember that they may be able to redeem those v2 tokens for v1 tokens later...
-
-//error ECannotUpgradeMiners;     // not used yet
-//error ECannotRegisterMiners;    // not used yet
+error EMustAbortFirst();
+error EMinerRegistrationIneligible();
+error EMinerUpgradeIneligible();
+error ECannotRegisterMiners();
+error ECannotUpgradeMiners();
 
 /*******************************************************************************
  *
@@ -75,16 +83,29 @@ interface IMinersV1 {
         returns(GeniusLib.LegacyMiner[] memory);
 }
 
-// Interface for v2 Miners privileged function access
-interface IMinersMigrationAccess {
-    function migrationAddMiners(address owner, GeniusLib.Miner[] calldata miners)
-        external;
-}
-
 interface ICollateralVaultV1 {
-// TODO: for v2's interface, is it better on gas to do uint96? ;x  less memory...
     function minerCollateralToken(address owner, uint256 minerIndex) external
         returns(address);
+}
+
+interface IGeniusMigrationAccess {
+    function VERSION() external view returns(uint8);
+    function exodus(address account, uint256 amount) external;
+}
+
+// Interface for v2 Miners privileged function access
+interface IMinersMigrationAccess {
+    function migrationAddMiner(
+        address owner,
+        address registeredUser,
+        GeniusLib.Miner calldata miners
+    ) external;
+
+    function migrationBatchAddMiners(
+        address owner,
+        address registeredUser,
+        GeniusLib.Miner[] calldata miners
+    ) external;
 }
 
 /*******************************************************************************
@@ -122,85 +143,35 @@ contract Migration is GeniusCore {
      * @dev pass the Genius v1 and v2 contract addresses through here only for
      * testnet and hardhat.
      */
-    constructor(
-        address _v1genius,
-        address _v1miners,
-        address _v1cv
-    ) {
-        // Set version 1 and version 2 contracts
-        if (GENIUS_ENVIRONMENT == ENV_MAINNET) {
-            // This will ignore the parameters passed during construction.
-            v1genius = IGeniusV1(V1_GENIUS_TOKEN_CONTRACT);
-            v1miners = IMinersV1(V1_GENIUS_MINERS_CONTRACT);
-            v1cv = ICollateralVaultV1(V1_GENIUS_COLLATERAL_VAULT_CONTRACT);
+    constructor() {
+        // Set version 1 contracts
+        v1genius = IGeniusV1(V1_GENIUS_TOKEN_CONTRACT);
+        v1miners = IMinersV1(V1_GENIUS_MINERS_CONTRACT);
+        v1cv = ICollateralVaultV1(V1_GENIUS_COLLATERAL_VAULT_CONTRACT);
 
-            // Set Version 2 and check whether Version 2 contracts are valid.
-            // Here, we will add an additional check (other than the library)
-            // because we need to know if these are indeed Genius v2 contracts.
-            // These checks will revert if there's an issue.
-            GeniusLib.checkForGenius(GENIUS_TOKEN_CONTRACT);
-            GeniusLib.checkForGenius(GENIUS_MINERS_CONTRACT);
-            GeniusLib.checkForGenius(GENIUS_CALENDAR_CONTRACT);
-            _v2check(GENIUS_TOKEN_CONTRACT);
-            _v2check(GENIUS_MINERS_CONTRACT);
-            _v2check(GENIUS_CALENDAR_CONTRACT);
+        // Set Version 2 and check whether Version 2 contracts are valid.
+        // Here, we will add an additional check (other than the library)
+        // because we need to know if these are indeed Genius v2 contracts.
+        // These checks will revert if there's an issue.
+        GeniusLib.checkForGenius(GENIUS_TOKEN_CONTRACT);
+        GeniusLib.checkForGenius(GENIUS_MINERS_CONTRACT);
+        GeniusLib.checkForGenius(GENIUS_CALENDAR_CONTRACT);
+        _v2check(GENIUS_TOKEN_CONTRACT);
+        _v2check(GENIUS_MINERS_CONTRACT);
+        _v2check(GENIUS_CALENDAR_CONTRACT);
 
-            // Set the Version 2 contracts
-            v2genius = GeniusLib.IGeniusPublic(GENIUS_TOKEN_CONTRACT);
-            v2miners = IMinersMigrationAccess(GENIUS_MINERS_CONTRACT);
-            v2calendar = GeniusLib.ICalendarPublic(GENIUS_CALENDAR_CONTRACT);
+        // Set the Version 2 contracts
+        v2genius = IGeniusPublic(GENIUS_TOKEN_CONTRACT);
+        v2miners = IMinersMigrationAccess(GENIUS_MINERS_CONTRACT);
+        v2calendar = ICalendarPublic(GENIUS_CALENDAR_CONTRACT);
 
-            // TODO: we need a way to verify that each of these contracts are
-            // provably the expected contract.  I suggest we call a function that we
-            // know is the contract.
-            //
-            // BUT DO WE REALLY NEED THIS???
-            //
-            // Example:
-            // v2genius.totalSupply()
-        }
-        else if (GENIUS_ENVIRONMENT == ENV_TESTNET) {
-            // TODO: Use the GeniusCore contract constants once the official
-            // Genius v1 is deployed to testnets.
-            //
-            // TODO: before launch, test this code during a testnet run, as if
-            // it were mainnet, to ensure this functionality works properly.
-            //
-            // Or, Johnathan: have the deploy scripts' test suite do this?
-            v1genius = IGeniusV1(_v1genius);
-            v1miners = IMinersV1(_v1miners);
-            v1cv = ICollateralVaultV1(_v1cv);
-
-            // TODO: Johnathan
-
-            // Set Version 2 and check whether Version 2 contracts are valid.
-            // Here, we will add an additional check (other than the library)
-            // because we need to know if these are indeed Genius v2 contracts.
-            // These checks will revert if there's an issue.
-//            GeniusLib.checkForGenius(...);
-//            GeniusLib.checkForGenius(...);
-//            GeniusLib.checkForGenius(...);
-//            _v2check(...);
-//            _v2check(...);
-//            _v2check(...);
-
-            // TODO: Johnathan
-
-            // Set the Version 2 contracts
-//            v2genius = GeniusLib.IGeniusPublic(...);
-//            v2miners = IMinersMigrationAccess(...);
-//            v2calendar = GeniusLib.ICalendarPublic(...);
-        }
-        else {
-            // Environment is assumed to be ENV_HARDHAT.
-            // TODO: Johnathan, work your magic here :)  Set the contracts as
-            // they are determined with the hardhat addresses.
-
-            // Version 2
-            // TODO: set these contracts the same exact way in the prior
-            // conditional scope.  This way, we know that the code is working
-            // properly.
-        }
+// TODO: we need a way to verify that each of these contracts are provably the
+// expected contract.  I suggest we call a function known to be in the contract.
+//
+// BUT DO WE REALLY NEED THIS???
+//
+// Example:
+// v2genius.totalSupply()
     }
 
     /***************************************************************************
@@ -225,9 +196,9 @@ contract Migration is GeniusCore {
     // be public, discuss it with the team before changing the visibility.
 // TODO: Only during development will these contracts remain as public.  After
 // the QA phrase is complete, these contracts will become internal again.
-    GeniusLib.IGeniusPublic public immutable v2genius;
+    IGeniusPublic public immutable v2genius;
     IMinersMigrationAccess public immutable v2miners;
-    GeniusLib.ICalendarPublic public immutable v2calendar;
+    ICalendarPublic public immutable v2calendar;
 
     /***************************************************************************
      *
@@ -240,20 +211,20 @@ contract Migration is GeniusCore {
      *
      **************************************************************************/
 
-    // TODO: Johnathan
-    // Will these even be useful?
-    // Please mark the event variables that you want to be indexed.
-    //
-    // modify as you see useful for the interface
+// TODO: Johnathan
+// Will these even be useful?
+// Please mark the event variables that you want to be indexed.
+//
+// modify as you see useful for the interface
     event MigrationAbort(uint16 abortDay);
 
     // NOTE: only the Genius Treasury has a balance >18 Billion (uint64).
     // 72 bits (max 4.7 Trillion GENI) will be the balance storage.
     event TokensUpgraded(address account, uint72 userBalance);
 
-    // TODO: Johnathan
-    // Is the 'owner' all we want?  I think so... I cannot imagine how having
-    // the miner index and/or total number of miners will matter for the UI :)
+// TODO: Johnathan
+// Is the 'owner' all we want?  I think so... I cannot imagine how having the miner index and/or total
+// number of miners will matter for the UI :)
     event MinersRegistered(address owner);//, uint16 offset, uint16 total);
     event MinersUpgraded(address owner);
 
@@ -288,9 +259,6 @@ contract Migration is GeniusCore {
 
     GlobalStorage public global;
 
-    // TODO: Does creating/accessing cost less gas if this is internal? :D
-    // it may not matter (if the write/read/update gas is the same) since the UI
-    // should know whether the address/index is registered already...
     mapping(address => mapping(uint256 => bool)) public registration;
 
     /***************************************************************************
@@ -322,9 +290,39 @@ contract Migration is GeniusCore {
         _;
     }
 
+    /**
+     * @dev only on/after the migration deadline.  Daily summaries must be done.
+     */
+    modifier onlyOnAfterDeadline {
+        // STEP 1: fail if any Genius days need to be summarized
+        //
+        // If the latest summarized Genius Day is less than the current Genius
+        // day, then we must summarize the days until they are caught-up ;(  So
+        // let's do the user a solid and revert with an error that let's them
+        // know that the Days must be summarized before upgrading.  And you wish
+        // to save them all the gas.
+        if (v2calendar.geniusDay() < GeniusLib.currentGeniusDay()) {
+            revert EMustSummarizeDays();
+        }
+
+        // STEP 2: fail if the deadline has not been reached
+        if (GeniusLib.currentGeniusDay() < MIGRATION_DEADLINE_DAY) {
+            revert EWaitUntilDeadline();
+        }
+
+        _;
+    }
+
     modifier onlyGrantor {
         if (msg.sender != v2genius.grantor()) {
             revert ERequiresGrantor();
+        }
+        _;
+    }
+
+    modifier onlyWhenAborted {
+        if (!global.abort) {
+            revert EMustAbortFirst();
         }
         _;
     }
@@ -338,27 +336,10 @@ contract Migration is GeniusCore {
      **************************************************************************/
 
     /**
-     * @dev Signals to abort the v2 Migration.  Only callable by the v2 Grantor.
+     * @dev Signals to abort the v2 Migration.  Only callable by the v2 Grantor
+     * before the deadline.
      */
     function orderAbort() external onlyGrantor onlyBeforeDeadline {
-        // The Grantor can only order to abort BEFORE the migration deadline
-// TODO: discuss!  Should we always allow the Grantor to order for an "abort"?  This would be like the Grantor
-// telling everyone that they can redeem v2 for v1 tokens if they "want to go back" because of some serious flaw
-// discovered...  likewise, when the Grantor aborts, can users with upgraded miners get their v1 tokens back
-// upon POE?
-//
-//      -> No.  Upgraded Miners cannot get back their v1 tokens.
-//
-// I do not believe there is a perfect solution to allow anyone to get back their v1 tokens.  I believe the best
-// we can do is only allow tokens to be converted on a first-come, first-serve basis.  Here's why:
-//
-//      -> All users will still have their v1 miners.
-//      -> The only people who lost v1 tokens are people who converted their v1 tokens to v2.
-//
-// The safest thing anyone can do in case SHTF is allocate all of their v1 tokens into Miners and then register
-// the miners to be migrated.  The end day for the Miners should be the deadline day so that everyone will have
-// v1 and v2 tokens on the deadline day.
-
         global = GlobalStorage({
             abort: true,
             abortDay: uint16(GeniusLib.currentGeniusDay())
@@ -380,12 +361,12 @@ contract Migration is GeniusCore {
      * had been registered.
      */
     function registrationBatch(address owner, uint256 offset, uint256 length)
-        external view returns(uint16[] memory)
+        external view returns(bool[] memory)
     {
 // TODO: Johnathan, heads up!  remove this TODO if you agree to this view being created, and if you will
 // also implement it in the UI and find it useful... ask me in a meeting if you have any questions about
 // this! :)
-        uint16[length] keys;
+        bool[] memory keys = new bool[](length);
         for (uint256 i; i < length; ) {
             keys[i] = registration[owner][i + offset];
             unchecked { ++i; }
@@ -402,29 +383,50 @@ contract Migration is GeniusCore {
 // the UI call?  The worst that could happen is--before calling this function--the balance changes and the
 // UI is not aware of it...then the user's tx will fail...right?  I'm not sure.  Need help.
     function upgradeTokens(uint256 userBalance, uint8 v, bytes32 r, bytes32 s)
-        external nonReentrant
+        external nonReentrant onlyBeforeDeadline
     {
-        if (GeniusLib.currentGeniusDay() >= MIGRATION_DEADLINE_DAY ||
-            global.abort)
-        {
-            revert EDeadlineReached();
-        }
-
-        GeniusLib.IGeniusPublic(address(v1genius)).permit(
+        IGeniusPublic(address(v1genius)).permit(
             msg.sender, address(this), userBalance, 30 minutes, v, r, s);
         //v1genius.permit(msg.sender, address(this), userBalance, deadline, v, r, s);
 
-        GeniusLib.IGeniusPublic(address(v1genius)).transferFrom(
+        IGeniusPublic(address(v1genius)).transferFrom(
             msg.sender, address(this), userBalance);
 
         // Genius v2's "exodus receiver" will mint the tokens
-        v2genius.exodus(msg.sender, userBalance);
+        IGeniusMigrationAccess(address(v2genius)).exodus(
+            msg.sender, userBalance);
 
         emit TokensUpgraded(msg.sender, uint72(userBalance));
     }
 
-    function registerMiner(uint256 minerIndex) external {
-        if (GeniusLib.currentGeniusDay
+    /**
+     * @dev registers a single miner
+     */
+    function registerMiner(uint256 minerIndex) external onlyBeforeDeadline {
+        // Only register a Miner when it is eligible by the following specifics:
+        //      auctioned == false
+        //      ended == 0
+        //      startDay < deadline
+        //      end day >= deadline
+        //
+        // NOTE: if exodus were possible from v1, then the Miner can still be
+        // registered for migration regardless of the status of `exodus`.
+        GeniusLib.LegacyMiner memory miner = v1miners.minerStore(
+            msg.sender, minerIndex);
+
+        if (
+            miner.auctioned == false &&
+            miner.ended == 0 &&
+            miner.startDay < MIGRATION_DEADLINE_DAY &&
+            miner.startDay + miner.promiseDays >= MIGRATION_DEADLINE_DAY
+        ) {
+            registration[msg.sender][minerIndex] = true;
+        }
+        else {
+            revert EMinerRegistrationIneligible();
+        }
+
+        emit MinersRegistered(msg.sender);
     }
 
     /**
@@ -433,34 +435,18 @@ contract Migration is GeniusCore {
      * uint16  offset   --> data [ 15:  0]
      * uint16  length   --> data [ 31: 16]
      */
-    function registerMinersBatch(uint256 data) external {
-        // STEP 1: revert if we reached the deadline day.
-        if (GeniusLib.currentGeniusDay() >= MIGRATION_DEADLINE_DAY ||
-            global.abort)
-        {
-            revert EDeadlineReached();
-        }
-
-        // STEP 2: only register Miners that are eligible.
-        // auctioned = False
-        // ended = 0
-        // startDay < deadline
-        // startDay + promiseDays >= deadline
-        // (if exodus were possible to be True, then the Miner can still be
-        // registered for migration.)
+    function registerMinersBatch(uint256 data) external onlyBeforeDeadline {
+        bool eligible;
 
         for (
             // offset of the first miner to read within this batch
             uint256 i;
             // the number of of miners (length) to read for this batch
-            i < uint256((uint32(data) & 0xffff0000) >> 16);
+            i < uint256(uint32(data) >> 16);
         ) {
             GeniusLib.LegacyMiner memory m = v1miners.minerStore(
                 msg.sender,
                 // i + offset
-//                i + uint256(uint32(data) & 0x0000ffff)
-// TODO: if uint16 chops off the larger bits (as assumed), then keep this functionality and remove
-// this TODO.  If it does not, then keep the line of code (above).
                 i + uint256(uint16(data))
             );
 
@@ -471,13 +457,15 @@ contract Migration is GeniusCore {
                 m.startDay + m.promiseDays >= MIGRATION_DEADLINE_DAY
             ) {
                 // i + offset
-//                registration[msg.sender][i + uint256(uint32(data) & 0x0000ffff)]
-// TODO: if uint16 chops off the larger bits (as assumed), then keep this functionality and remove
-// this TODO.  If it does not, then keep the line of code (above).
                 registration[msg.sender][i + uint256(uint16(data))]
                     = true;
+                eligible = true;
             }
             unchecked { ++i; }
+        }
+
+        if (!eligible) {
+            revert ECannotRegisterMiners();
         }
 
         emit MinersRegistered(msg.sender);
@@ -494,36 +482,14 @@ contract Migration is GeniusCore {
     /**
      * @dev registers all existing Miners to be upgraded on/after the deadline.
      */
-    function registerMiners() external {
-// TODO: we should inform users that registering their miners is going to be expensive...
-// ...and so is upgrading them :( !  Perhaps we can have a "scholarship" to give people funds to do this?
-// for example, we can give people "shill work" to do...  and in exchange, they get gas moneyz <3
-
-// TODO: we should have a function where the end user can specify a single Miner's index or specify
-// an entire range.  For example: offset, total.  if total = 0, then read ALL.  If total = 1, then
-// read only 1.  If total + offet > length, then only read until length...
-        // NOTE: some accounts have 100's of miners... yeaaa...
-        // So should we also allow a method that only registers a range of certain miner indexes?
-
-        // STEP 1: revert if we reached the deadline day.
-        if (GeniusLib.currentGeniusDay() >= MIGRATION_DEADLINE_DAY ||
-            global.abort)
-        {
-            revert EDeadlineReached();
-        }
-
-        // STEP 2: only register Miners that are eligible.
-        // auctioned = False
-        // ended = 0
-        // startDay < deadline
-        // startDay + promiseDays >= deadline
-        // (if exodus were possible to be True, then the Miner can still be
-        // registered for migration.)
-
+    function registerAllMiners() external onlyBeforeDeadline {
+// TODO: Why not save gas by asking the Miners contract if the miner can be registered?  There will be no
+// need to pay for the memory gas.
         GeniusLib.LegacyMiner[] memory miners = v1miners.getMiners(msg.sender);
+        bool eligible;
+
         // miners.length is not cached because the value is already in memory.
         for (uint256 i; i < miners.length; ) {
-            // TODO: is gas saved by using `m` instead of `miners[i]`?
             GeniusLib.LegacyMiner memory m = miners[i];
             if (
                 m.auctioned == false &&
@@ -532,25 +498,71 @@ contract Migration is GeniusCore {
                 m.startDay + m.promiseDays >= MIGRATION_DEADLINE_DAY
             ) {
                 registration[msg.sender][i] = true;
+                eligible = true;
             }
             unchecked { ++i; }
         }
 
-// TODO: IMPLEMENTATION
-// need to move the Miners' Genius to the Miners contract.
-            // FINALLY: move the allocated miner tokens from this Migration
-            // contract to the v2 Miners contract.  The allocated amount of tokens.
-// TODO: WAIT!!! discuss how this accounting will work!!  shouldn't these tokens be minted? :|
-// Here are our options...
-//      1. With each Registration, do we really need tokens locked up into the Miners contract?
-//      2. For the "upgrade", shall we mint the locked up tokens?  This will have to be special
-//          functionality for the Genius token contract...
-            IGeniusPublic(address(v2genius)).transfer(
-                address(v2miners), minersTotalGenius);
+        if (!eligible) {
+            revert ECannotRegisterMiners();
+        }
 
 // TODO: uncomment and remove the first 'emit' if we'll have the offset and length logged
         emit MinersRegistered(msg.sender);//, 0, uint16(miners.length));
 //        emit MinersRegistered(msg.sender, 0, uint16(miners.length));
+    }
+
+    /**
+     * @dev upgrades a single miner
+     *
+     * uint16  offset           --> data [ 15:  0]
+     * address registeredUser   --> data [175: 16]
+     */
+    function upgradeMiner(uint256 data) external onlyOnAfterDeadline {
+        GeniusLib.LegacyMiner memory miner = v1miners.minerStore(
+            msg.sender,
+            uint256(uint16(data))
+        );
+
+        if (
+            // Users who failed to register their miner cannot upgrade.
+            // Likewise, when the end user upgrades their miners, then this
+            // registration mapping will be deleted so that the end user cannot
+            // upgrade the miner again.
+            registration[msg.sender][uint256(uint16(data))] &&
+            // Users who auctioned their miner cannot Upgrade
+            miner.auctioned == false &&
+            // Users who ended their miner early cannot Upgrade
+            miner.ended == 0
+        ) {
+            // STEP 1: Upgrade the Miner by converting the v1 Miner data to the
+            // new v2 data.
+            GeniusLib.Miner memory newMiner = _upgradeLegacyMiner(
+                // the registered user
+                address(uint160(data >> 16)),
+                // Miner Index
+                uint256(uint16(data)),
+                miner
+            );
+
+            // STEP 2: Clean up for that gas rebate
+            delete registration[msg.sender][uint256(uint16(data))];
+
+            // FINALLY: Add the miners to storage.  This functionality is
+            // expected to also update all of the accounting for us.  Yay.
+            IMinersMigrationAccess(v2miners).migrationAddMiner(
+                msg.sender,
+                // the registered user
+                address(uint160(data >> 16)),
+                newMiner
+            );
+        }
+        else {
+            revert EMinerUpgradeIneligible();
+        }
+
+// TODO: do we emit the offset?
+        emit MinersUpgraded(msg.sender);
     }
 
     /**
@@ -560,24 +572,16 @@ contract Migration is GeniusCore {
      * uint16  length           --> data [ 31: 16]
      * address registeredUser   --> data [191: 32]
      */
-    function upgradeMinersBatch(uint256 data) external nonReentrant {
-        // STEP 0: fail if any Genius days need to be summarized
-        uint256 cgd = GeniusLib.currentGeniusDay();
-        if (v2calendar.geniusDay() < cgd) {
-            // TODO: UI ask user if they want to do the summary?
-            revert EMustSummarizeDays();
-        }
+    function upgradeMinersBatch(uint256 data)
+        external nonReentrant onlyOnAfterDeadline
+    {
+        GeniusLib.Miner[] memory newMiners
+            = new GeniusLib.Miner[](uint256(uint32(data) >> 16));
+        bool eligible;
 
-        // STEP 1: revert if today is the deadline
-        if (cgd < MIGRATION_DEADLINE_DAY) {
-            revert EWaitUntilDeadline();
-        }
-
-        // STEP 2: upgrade the batch of eligible miners
+        // STEP 1: upgrade the batch of eligible miners
         // for i; i < length;
-// TODO: these uint32(data) are assuming that casting down simply ignores the higher bits...
-// HELP: does casting work like this?  Need to research... and leave the answer here in a NOTE :)
-        for (uint256 i; i < uint256((uint32(data) & 0xffff0000) >> 16); ) {
+        for (uint256 i; i < uint256(uint32(data) >> 16); ) {
             GeniusLib.LegacyMiner memory miner = v1miners.minerStore(
                 msg.sender,
                 // miner index = i + offset
@@ -585,40 +589,38 @@ contract Migration is GeniusCore {
             );
 
             if (
-                // Users who failed to register their miner cannot upgrade.
-                // Likewise, when the end user upgrades their miners, then this
-                // registration mapping will be deleted so that the end user
-                // cannot upgrade the miner again.
                 // miner index = i + offset
                 registration[msg.sender][i + uint256(uint16(data))] &&
-                // Users who auctioned their miner cannot Upgrade
-                m.auctioned == false &&
-                // Users who ended their miner early cannot Upgrade
-                m.ended == 0
+                miner.auctioned == false &&
+                miner.ended == 0
             ) {
-                // STEP 3: Upgrade the Miner by converting the v1 Miner data to
-                // the new v2 data.
-                GeniusLib.Miner memory newMiner = _upgradeLegacyMiner(
+                // STEP 2: Upgrade the Miner
+                newMiners[i] = _upgradeLegacyMiner(
                     // the registered user
                     address(uint160(data >> 32)),
+                    i + uint256(uint16(data)),
                     miner
                 );
 
-                // STEP 4: Clean up for that gas rebate
+                // STEP 3: Clean up for that gas rebate
                 // miner index = i + offset
                 delete registration[msg.sender][i + uint256(uint16(data))];
-
-                // FINALLY: Add the miners to storage.  This functionality is
-                // expected to also update all of the accounting for us.  Yay.
-                IMinersMigrationAccess(v2miners).migrationAddMiners(
-                    msg.sender,
-                    // the registered user
-                    address(uint160(data >> 32)),
-                    newMiner
-                );
+                eligible = true;
             }
             unchecked { ++i; }
         }
+
+        if (!eligible) {
+            revert ECannotUpgradeMiners();
+        }
+
+        // FINALLY: Add the miners to storage.
+        IMinersMigrationAccess(v2miners).migrationBatchAddMiners(
+            msg.sender,
+            // the registered user
+            address(uint160(data >> 32)),
+            newMiners
+        );
 
 // TODO: update this if we're going to log the offset and number of miners
         emit MinersUpgraded(msg.sender);
@@ -631,155 +633,85 @@ contract Migration is GeniusCore {
      *         already set for the Mining account, then this parameter will be
      *         ignored.
      */
-    function upgradeMiners(address registeredUser) external nonReentrant {
-// TODO: gas savings pointers
-// - Specify an offset and length for miners.
-// - If only 1 miner is being upgraded at a time, then call a different function
-// - Make a separate external call for extra parameters, such as registered user
-// - implement miner IDs as a parameter (array calldata) ?  This would be like a
-//   batch call.
-
-        // TODO
-        // NOTE: some accounts have 100's of miners... yeaaa...
-        // So should we also allow a method that only upgrades a range of certain miner indexes?
-
-        // STEP 0: VERY IMPORTANT!!!
-        // If the latest summarized Genius Day is less than the current Genius
-        // day, then we must summarize the days until they are caught-up ;(  So
-        // let's do the user a solid and revert with an error that let's them
-        // know that the Days must be summarized before upgrading.  And you wish
-        // to save them all the gas.
-
-        // Extra scope used to prevent stack too deep.  If that will be the case
-        // then we may as well just call the GeniusLib function twice.
-        //{
-        uint256 cgd = GeniusLib.currentGeniusDay();
-        if (v2calendar.geniusDay() < cgd) {
-            // TODO: UI ask user if they want to do the summary?
-            revert EMustSummarizeDays();
-        }
-
-        // STEP 1: revert if today is before the deadline day.  The account must
-        // wait until the deadline comes.
-        //
-        // NOTE: if the Grantor ordered the Migration contract to abort, then it
-        // will not prevent people from experimenting and upgrading all of their
-        // Miners!
-        if (cgd < MIGRATION_DEADLINE_DAY) {
-            revert EWaitUntilDeadline();
-        }
-        //}
-        // ^-- end extra scope to prevent stack too deep
-
-// NOTE: we won't need this variable any more.
-        // We will need to track the number of miners upgraded, because the
-        // Miners contract's GeniusAccount that accounts for the number of
-        // Miners must be incremented by this many.
-        //
-        // TODO: idea - if only 1 contract has access to a certain function,
-        // then use a special naming convention to include the calling contract
-        // name within the receiving contract's function name.
-//        uint256 numberUpgraded;
+    function upgradeAllMiners(address registeredUser)
+        external nonReentrant onlyOnAfterDeadline
+    {
         GeniusLib.LegacyMiner[] memory miners = v1miners.getMiners(msg.sender);
-        GeniusLib.Miner[miners.length] memory newMiners;
+        GeniusLib.Miner[] memory newMiners = new GeniusLib.Miner[](miners.length);
+        bool eligible;
 
-        // STEP 2: upgrade all of the eligible miners
+        // STEP 1: upgrade all of the eligible miners
         // miners.length will not be cached because it is already in memory
         for (uint256 i; i < miners.length; ) {
-            // TODO: is it better on gas to store the array element into `m`?
             GeniusLib.LegacyMiner memory m = miners[i];
 
             if (
-                // Users who failed to register their miner cannot upgrade.
-                // Likewise, when the end user upgrades their miners, then this
-                // registration mapping will be deleted so that the end user
-                // cannot upgrade the miner again.
                 registration[msg.sender][i] &&
-                // Users who auctioned their miner cannot Upgrade
                 m.auctioned == false &&
-                // Users who ended their miner early cannot Upgrade
                 m.ended == 0
             ) {
-                // STEP 3: Upgrade the Miner by converting the v1 Miner data to
-                // the new v2 data.
-                newMiners[i] = _upgradeLegacyMiner(registeredUser, m);
+                // STEP 2: Upgrade the Miner
+                newMiners[i] = _upgradeLegacyMiner(registeredUser, i, m);
 
-                // STEP 4: Clean up for that gas rebate
+                // STEP 3: Clean up for that gas rebate
                 delete registration[msg.sender][i];
-// It looks like we do not need this variable...the miner's contract can figure
-// it out.
-//                unchecked { ++numberUpgraded; }
+                eligible = true;
             }
             unchecked { ++i; }
         }
 
-        // FINALLY: Add the miners to storage.  This functionality is expected
-        // to also update all of the accounting for us.  Yay.
-        IMinersMigrationAccess(v2miners).migrationAddMiners(
+        if (!eligible) {
+            revert ECannotUpgradeMiners();
+        }
+
+        // FINALLY: Add the miners to storage.
+        IMinersMigrationAccess(v2miners).migrationBatchAddMiners(
             msg.sender, registeredUser, newMiners);
 
 // TODO: update this if we're going to log the offset and number of miners
         emit MinersUpgraded(msg.sender);
     }
 
+// TODO: discuss!  Should we always allow the Grantor to order for an "abort"?  This would be like the Grantor
+// telling everyone that they can redeem v2 for v1 tokens if they "want to go back" because of some serious flaw
+// discovered...  likewise, when the Grantor aborts, can users with upgraded miners get their v1 tokens back
+// upon POE?
+//
+//      -> No.  Upgraded Miners cannot get back their v1 tokens.
+//
+// I do not believe there is a perfect solution to allow anyone to get back their v1 tokens.  I believe the best
+// we can do is only allow tokens to be converted on a first-come, first-serve basis.  Here's why:
+//
+//      -> All users will still have their v1 miners.
+//      -> The only people who lost v1 tokens are people who converted their v1 tokens to v2.
+//
+// The safest thing anyone can do in case SHTF is allocate all of their v1 tokens into Miners and then register
+// the miners to be migrated.  The end day for the Miners should be the deadline day so that everyone will have
+// v1 and v2 tokens on the deadline day.
+
     /**
      * @dev redeems Genius v2 tokens for Genius v1 tokens
+     *
+     * @param amount  of Genius v2 tokens to exchange for v1.
      */
-// TODO: discuss
-// is there a way that liquidity providers can redeem their v1 if SHTF? @.@
-// We may need to allow tokens to do this... FCFS, and only after 1 week of the abort day?
-// ...or allow people to redeem anytime after 1 week of abort day *OR* 1 week after the deadline day?
-    function redeemTokens() external nonReentrant {
-        // TODO: implement restrictions
-        _redeemTokens();
+    function redeemTokens(uint256 amount) external nonReentrant onlyWhenAborted {
+        // STEP 1: set the maximum number of tokens the end user can redeem.
+        // This is equal to the balance of v1 tokens held within this contract.
+        {
+            uint256 maxTokens = ERC20(address(v1genius)).balanceOf(
+                address(this));
+
+            if (amount > maxTokens) {
+                amount = maxTokens;
+            }
+        }
+
+        // STEP 2: receive user's v2 tokens to this contract
+        ERC20(address(v2genius)).transferFrom(msg.sender, address(this), amount);
+
+        // STEP 3: return v1 tokens to the user
+        ERC20(address(v1genius)).transfer(msg.sender, amount);
     }
-
-    // TODO: discuss
-    // Maybe we don't run an "exodus receiver" function, but instead, we have an "abort" function that inspects all v2
-    // miners, verifies that they can do POE, marks them as exodus=True, and then transfers GENI v1 to the primary
-    // owner's account?
-//    function exodusReceiver(address beneficiary, uint256 amountGenitos, ) external nonReentrant {
-//        // TODO: discuss
-//        // We have a problem.  That problem is that we want to redeem GENI v2 tokens for GENI v1 tokens locked up within
-//        // this contract.  It's not that simple because even if all GENI v1 tokens were transferred to this contract,
-//        // the amount of available GENI v2 tokens will ultimately grow larger than the "locked up" GENI v1 supply.  This
-//        // is because GENI v2 tokens are not only minted from v1 tokens, but they're also minted by summarizing and v2
-//        // mining.
-//        //
-//        // Suggestion:
-//        // How about only Advanced Miners that start "before abort day" (or deadline day) and end after "abort day" (or
-//        // deadline day) are able to get their v1 back in the amount equal to the Miner's Genius on a FIRST COME, FIRST
-//        // SERVE basis?  Those miners must also have the right "state".  Here are all of the parameters necessary:
-//        //
-//        // 1. Start Day is before the Abort Day or Deadline, and is not 0 (miner didn't exist).
-//        // 2. End Day is after the Abort Day or Deadline , and is not 0 (miner didn't exist).
-//        // 3. State.collecting = False
-//        // 4. State.exodus = False
-//        // 5. State.auction = False
-//        // 6. Share.credit = False      <-- this miner was created with collateral and NOT possibly Genius v1! :)
-//        // 7. First come, first serve.
-//        //
-//        // Other States to discuss:
-//        // 1. State.allowReserve = ?
-//        // 2. State.lemClaimed = ?
-//        // 3. State.auction = ?
-//        // 4. State.guaranteed = ?
-//        // 5. Share.policy = ?          <-- This shouldn't matter as long as rewards not scraped and start/end day
-//    }
-
-    // TODO: note
-    // With Genius v2, having our own standard may break the 'permit' feature.
-    // Therefore, make sure there is testing to ensure that the standard permit
-    // method works for Genius v2 :)
-    //
-    // https://soliditydeveloper.com/erc20-permit
-    //
-    // Hehe, nice one on DAI:
-    // https://github.com/makerdao/developerguides/blob/master/dai/how-to-use-permit-function/how-to-use-permit-function.md
-
-    // TODO: suggestion
-    // Is it better that once the deadline day is reached, that we burn all of
-    // this contract's GENI v2 tokens?
 
     /***************************************************************************
      *
@@ -806,7 +738,7 @@ contract Migration is GeniusCore {
             revert GeniusLib.ENullGenius();
         }
 
-        try IGeniusPublic(_contractToCheck).VERSION()
+        try IGeniusMigrationAccess(_contractToCheck).VERSION()
             returns(uint8 version)
         {
             if (version != 2) {
@@ -826,67 +758,54 @@ contract Migration is GeniusCore {
     }
 
     function _upgradeLegacyMiner(
-        address calldata registeredUser,
-        GeniusLib.LegacyMiner calldata miner
+        address registeredUser,
+        uint256 minerIndex,
+        GeniusLib.LegacyMiner memory miner
     ) internal returns(GeniusLib.Miner memory) {
         return GeniusLib.Miner({
             state: GeniusLib.MinerState({
                 collecting: false,
                 exodus: false,
                 allowReserve: false,
-                lemClaimed: m.lemClaimDay > 0,
+                lemClaimed: miner.lemClaimDay > 0,
                 nonTransferable: false,
-// TODO: UI can allow a Registered Miner right here, right now...
                 ruAccess: (registeredUser != address(0)),
                 auction: false,
                 guaranteed: false
             }),
 
-            genius: m.genius,
-            promiseDays: m.promiseDays,
+            genius: miner.genius,
+            promiseDays: miner.promiseDays,
 
             share: GeniusLib.MinerShare({
-                amount: m.rewardShares,
+                amount: miner.rewardShares,
 // TODO: we can use this 'reserved' flag to silently (without publicly-
 // documented knowledge) let things be known that these shares were minted from
 // a Miner that was upgraded from v1... do any of you see this flag to possibly
 // be useful at all??
-//
-// With this information, we can prevent V2 Miners from POE-ing (in the event
-// that SHTF) to receive V1 tokens.  THEY SHOULD NOT RECEIVE V1 TOKENS BECAUSE
-// THEY NEVER BURNED THEM!!!
-//
-// In other words, w/ this info, only v2 miners that were a result of locking
-// up v2 tokens
-//
-// The idea is that v2 tokens can be redeemed for v1 tokens if the admin calls
-// for there to be an "abort".
                 reserved: false,
                 beneficiary: false,
                 coAccess: false,
                 released: false,
-                credit: m.creditIssueRate > 0,
-                policy: m.policy
+                credit: miner.creditIssueRate > 0,
+                policy: miner.policy
             }),
 
-            startDay: m.startDay,
+            startDay: miner.startDay,
             collectStart: 0,
             premiumStart: uint256(uint32(
-                m.premiumStart / PREMIUM_NEW_CONVERSION)),
+                miner.premiumStart / PREMIUM_NEW_CONVERSION)),
 
-// TODO: hmm, it's going to be pretty rare that we have reserved data...
             reserved: GeniusLib.MinerReserved({
-                lemClaimDay: m.lemClaimDay,
+                lemClaimDay: miner.lemClaimDay,
                 reserved: 0
             }),
 
-// TODO: miner function that adds 'credit' needs to ignore these variables when
-// creditIssueRate == 0.
             credit: GeniusLib.MinerCredit({
-                collateral: m.creditIssueRate > 0
-                    ? v1cv.minerCollateralToken(msg.sender, i)
+                collateral: miner.creditIssueRate > 0
+                    ? v1cv.minerCollateralToken(msg.sender, minerIndex)
                     : address(0),
-                creditIssueRate: m.creditIssueRate
+                creditIssueRate: miner.creditIssueRate
             })
 
         });

@@ -6,6 +6,7 @@ import "@openzeppelin/contracts/token/ERC20/ERC20.sol";
 import "@openzeppelin/contracts/token/ERC20/extensions/draft-ERC20Permit.sol";
 import "@openzeppelin/contracts/utils/cryptography/MerkleProof.sol";
 import "./GeniusCore.sol";
+import "./GeniusLib.sol";
 import "./Utilities.sol";
 // TODO V2: remove irrelevant console comments
 //import "@openzeppelin/contracts/utils/Strings.sol";
@@ -91,8 +92,8 @@ contract Genius is GeniusCore, ERC20, ERC20Permit, Utilities {
      * @dev Receives a Genius Exodus, thereby minting the upgraded token.
      */
     function exodus(address account, uint256 amount) external nonReentrant {
-        if (msg.sender != GeniusLib.GENIUS_EXODUS_CONTRACT) {
-            revert GeniusLib.EUnauthorized();
+        if (msg.sender != GENIUS_EXODUS_CONTRACT) {
+            revert EUnauthorized();
         }
 
 // TODO: there will possibly be many functions calling this "mint" function, and
@@ -106,7 +107,18 @@ contract Genius is GeniusCore, ERC20, ERC20Permit, Utilities {
         // contract will be responsible for emitting the event log.
     }
 
+    /**
+     * @dev Exodus Receiver for the Miner tokens -- This only comes from the
+     * Miners Contract.
+     */
+    function exodusMiners(address account, uint256 amount) external nonReentrant {
+        if (msg.sender != GENIUS_MINERS_CONTRACT) {
+            revert EUnauthorized();
+        }
 
+// TODO: implement a version of 'mint' that 'locks tokens directly'
+//        _mintLocked(account, amount);
+    }
 
     // TODO V2: Account Subscription Cost -- consider there to be an "account"
     // cost for maintaining Genius.  This cost always ensures that at least
