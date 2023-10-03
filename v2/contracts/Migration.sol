@@ -308,6 +308,30 @@ contract Migration is GeniusCore {
     /***************************************************************************
      *
      *
+     * FUNCTION MODIFIERS
+     *
+     *
+     **************************************************************************/
+
+    modifier onlyBeforeDeadline {
+        if (GeniusLib.currentGeniusDay() >= MIGRATION_DEADLINE_DAY ||
+            global.abort)
+        {
+            revert EDeadlineReached();
+        }
+        _;
+    }
+
+    modifier onlyGrantor {
+        if (msg.sender != v2genius.grantor()) {
+            revert ERequiresGrantor();
+        }
+        _;
+    }
+
+    /***************************************************************************
+     *
+     *
      * GRANTOR OR CONTRACT PRIVILEGE FUNCTIONALITY
      *
      *
@@ -316,14 +340,7 @@ contract Migration is GeniusCore {
     /**
      * @dev Signals to abort the v2 Migration.  Only callable by the v2 Grantor.
      */
-    function orderAbort() external {
-        // NOTE: if the Grantor has already aborted, then they will only waste
-        // gas by running this transaction.
-        if (msg.sender != v2genius.grantor()) {
-            revert ERequiresGrantor();
-        }
-
-        uint256 cgd = GeniusLib.currentGeniusDay();
+    function orderAbort() external onlyGrantor onlyBeforeDeadline {
         // The Grantor can only order to abort BEFORE the migration deadline
 // TODO: discuss!  Should we always allow the Grantor to order for an "abort"?  This would be like the Grantor
 // telling everyone that they can redeem v2 for v1 tokens if they "want to go back" because of some serious flaw
@@ -341,15 +358,12 @@ contract Migration is GeniusCore {
 // The safest thing anyone can do in case SHTF is allocate all of their v1 tokens into Miners and then register
 // the miners to be migrated.  The end day for the Miners should be the deadline day so that everyone will have
 // v1 and v2 tokens on the deadline day.
-        if (cgd >= MIGRATION_DEADLINE_DAY) {
-            revert EDeadlineReached();
-        }
 
         global = GlobalStorage({
             abort: true,
-            abortDay: uint16(cgd)
+            abortDay: uint16(GeniusLib.currentGeniusDay())
         });
-        emit MigrationAbort(uint16(cgd));
+        emit MigrationAbort(uint16(GeniusLib.currentGeniusDay()));
     }
 
     /***************************************************************************
@@ -407,6 +421,10 @@ contract Migration is GeniusCore {
         v2genius.exodus(msg.sender, userBalance);
 
         emit TokensUpgraded(msg.sender, uint72(userBalance));
+    }
+
+    function registerMiner(uint256 minerIndex) external {
+        if (GeniusLib.currentGeniusDay
     }
 
     /**
