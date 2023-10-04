@@ -42,7 +42,7 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
     // Look carefully: this max bits is 86, not 85 like the prior 2 maxes
     uint256 internal constant MAX_UNMINTED_SUPPLY = 2**86 - 1;
     // The account that will hold all "locked" supply
-    address internal constant _lockAccount = GENIUS_MINERS_CONTRACT;
+    address internal constant _lockAccount = GENIUS_CONTRACT_MINERS;
 
 //    address private constant ERC1618_LOCK_ACCOUNT = ;
 
