@@ -294,6 +294,8 @@ contract Genius is GeniusCore, ERC1618 {
         address _oaGrantor,
         address _oaBeneficiary
     ) ERC1618("Genius", "GENI") {// TODO: ERC20Permit("Genius") {
+        v1genius = IGeniusV1(V1_GENIUS_CONTRACT_TOKEN);
+
         if (_oaGrantor == address(0) || _oaBeneficiary == address(0)) {
             revert ErrorNullAddress();
         }
@@ -306,8 +308,9 @@ contract Genius is GeniusCore, ERC1618 {
         // system to receive double the coins... >[
         _mint(address(this), 240000000000000000000);
 
+        // STEP 1: Migrate Pertinent Genius accounting
+
 // TODO: this source code will be PUBLIC.  Remove instances of V1/V2 throughout the entire source.
-//        v1genius = IGeniusV1(V1_GENIUS_CONTRACT_TOKEN);
 //        v2cv = ICollateralVaultPublic(GENIUS_CONTRACT_COLLATERAL_VAULT);
 //        v2auction = IAuctionPublic(GENIUS_CONTRACT_AUCTION);
 //        v2calendar = ICalendarPublic(GENIUS_CONTRACT_CALENDAR);
@@ -315,12 +318,147 @@ contract Genius is GeniusCore, ERC1618 {
 //        v2miners = IMinersPublic(GENIUS_CONTRACT_MINERS);
 //        v2hexodus = IHexodusPublic(GENIUS_CONTRACT_HEXODUS);
 //        v2nftController = IGenftControllerPublic(GENIUS_CONTRACT_NFT_CONTROLLER);
+
     }
 
-    function postConstructor(
-    ) external {
-        // Items that must be done immediately after deployment of Genius
-    }
+/**
+ * @dev Contract Setter Functions
+ *
+ * TODO: The goal is to remove all of these functions, entirely.  They will exist here, and be
+ * removed from time-to-time, once the constructors for all other contracts have been finished
+ * and are verified / peer-reviewed to "setup" properly.
+ */
+
+// TODO: remove setAuctionContract.  Having constants will likely resolve the need to do this :)
+//    /**
+//     * @notice public facing, shielded. Only OA can set the auction.
+//     * @notice auction house must be set before auction functions are operable
+//     */
+//    function setAuctionContract(address _auction) external {
+//// NOTE: OA Grantor check removed because deployment will include these "set"
+//// functions.  The actual gate that will prevent the Auction Contract being
+//// set again is the requirement that auctionAddress is not yet set.
+////        require(msg.sender == oaGrantor && auctionAddress == address(0), "u");
+//        if (_auction == address(0)) revert ErrorNullAddress();
+//        if (auctionAddress != address(0)) revert ErrorUnauthorized();
+//        auctionAddress = _auction;
+//        auctionHouse = IGeniusAuction(_auction);
+//        stabilityPoolContract.setAuctionContract(_auction);
+//    }
+
+// TODO: remove setStabilityPoolAddress.  Contract constants will likely resolve the need for this.
+//    /**
+//     * @dev only callable by oaGrantor, set stability pool address (only callable once)
+//     */
+//    function setStabilityPoolAddress(address _stabilityPool) external {
+//// NOTE: this prevents Stability Pool from being set again AFTER deployment
+//// by ensuring that the contract address has not already been set.
+////        require(msg.sender == oaGrantor && stabilityPoolAddress == address(0), "u");
+//        if (_stabilityPool == address(0)) revert ErrorNullAddress();
+//        if (stabilityPoolAddress != address(0)) revert ErrorUnauthorized();
+//        stabilityPoolAddress = _stabilityPool;
+//        stabilityPoolContract = IStabilityPool(_stabilityPool);
+//        // NOTE: to prevent a circular dependency, the OA Grantor will need to
+//        // call this separately.
+//        //auctionHouse.setStabilityContract(_stabilityPool);
+//    }
+
+// TODO: remove setCalendarContract.  New constants will likely resolve the need for this.
+//    /**
+//     * @dev only callable by oaGrantor, set calendar address and calls setters on calendar and auction (only callable once)
+//     */
+//    function setCalendarContract(address _calendar) external {
+//// NOTE: this prevents Calendar from being set again AFTER deployment by
+//// ensuring that the contract address has not already been set.
+//        if (_calendar == address(0)) revert ErrorNullAddress();
+//        if (calendarAddress != address(0)) revert ErrorUnauthorized();
+//        calendarAddress = _calendar;
+//        calendar = IGeniusCalendar(_calendar);
+//        auctionHouse.setCalendarContract(_calendar);
+//    }
+
+// TODO: remove setPenaltyContract.  New constants will likely resolve the need for this.
+//    /**
+//     * @dev only callable by oaGrantor, set penalty address and calls setters on calendar, stability pool and auction (only callable once)
+//     */
+//    function setPenaltyContract(address _pcAddress) external {
+//// NOTE: this prevents Penalty from being set again AFTER deployment by
+//// ensuring that the contract address has not already been set.  The deploy
+//// scripts manage and ensure that this is set at launch.
+//        if (_pcAddress == address(0)) revert ErrorNullAddress();
+//        if (penaltyAddress != address(0)) revert ErrorUnauthorized();
+////        require(
+////            msg.sender == oaGrantor &&
+////            penaltyAddress == address(0) &&
+////            calendarAddress != address(0) &&
+////            stabilityPoolAddress != address(0) &&
+////            auctionAddress != address(0)
+////        , "u");
+//
+//// NOTE: combining these saves 0.111 KB.
+////        require(msg.sender == oaGrantor && penaltyAddress == address(0), "u");
+////        require(calendarAddress != address(0), "1");
+////        require(stabilityPoolAddress != address(0), "2");
+////        require(auctionAddress != address(0), "3");
+//        penaltyContract = IPenalty(_pcAddress);
+//        penaltyAddress = _pcAddress;
+//        calendar.setPenaltyContract(_pcAddress);
+//        stabilityPoolContract.setPenaltyContract(_pcAddress);
+//        auctionHouse.setPenaltyAddress(_pcAddress);
+//    }
+
+// TODO: remove setMinersContract.  New constants will likely resolve the need for this.
+//    /**
+//     * @dev only callable by oaGrantor, sets miners address and calls setters on auction, calendar and stability pool (only callable once)
+//     */
+//    function setMinersContract(address _minersAddress) external {
+//// NOTE: this prevents Miners from being set again AFTER deployment by
+//// ensuring that the contract address has not already been set.  The deploy
+//// scripts manage and ensure that this is set at launch.
+////        require(msg.sender == oaGrantor && minersAddress == address(0), "u");
+//        if (_minersAddress == address(0)) revert ErrorNullAddress();
+//        if (minersAddress != address(0)) revert ErrorUnauthorized();
+//        minersAddress = _minersAddress;
+//        minersContract = IMiners(_minersAddress);
+//        auctionHouse.setMinersContract(_minersAddress);
+//        calendar.setMinersContract(_minersAddress);
+//        stabilityPoolContract.setMinersContract(_minersAddress);
+//        penaltyContract.setMinersContract(_minersAddress);
+//    }
+
+// TODO: remove setHexodusContract.  New constants will likely resolve the need for this.
+//    function setHexodusContract(address _hexodus) external {
+//        if (_hexodus == address(0)) revert ErrorNullAddress();
+//        if (msg.sender != oaGrantor || hexodusAddress != address(0)) {
+//            revert ErrorUnauthorized();
+//        }
+//        hexodusAddress = _hexodus;
+//        minersContract.setHexodusContract(_hexodus);
+//        calendar.setHexodusContract(_hexodus);
+//    }
+
+// TODO: remove setGnftContract.  New constants will likely resolve the need for this.
+//    /**
+//     * @notice set up Genius NFT controller
+//     * @dev allowed only by OA grantor or deployer
+//     * @param _gnftAddress address of genius NFT controller
+//     */
+//    function setGnftContract(address _gnftAddress) external {
+//// NOTE: GNFT will be launched after the core Genius contracts, and therefore,
+//// it is necessary to also gate the setting of GNFT's address by limiting this
+//// action to the OA Grantor.
+//        if (_gnftAddress == address(0)) revert ErrorNullAddress();
+//        if (msg.sender != oaGrantor || gnftAddress != address(0)) {
+//            revert ErrorUnauthorized();
+//        }
+//        gnftAddress = _gnftAddress;
+//        _gnftContract = IGnft(_gnftAddress);
+//
+//        auctionHouse.setGnftContract(_gnftAddress);
+//        calendar.setGnftContract(_gnftAddress);
+//        minersContract.setGnftContract(_gnftAddress);
+//        stabilityPoolContract.setGnftContract(_gnftAddress);
+//    }
 
     /***************************************************************************
      *
@@ -335,7 +473,7 @@ contract Genius is GeniusCore, ERC1618 {
     // Genius v1 -- it is mandatory for these members to be internal.
 // TODO: Only during development will these contracts remain as public.  After
 // the QA phrase is complete, these contracts will become internal again.
-//    IGeniusV1 public immutable v1genius;
+    IGeniusV1 public immutable v1genius;
 
     // Genius v2 -- should be internal.  If you believe that any of these should
     // be public, discuss it with the team before changing the visibility.
@@ -630,130 +768,6 @@ contract Genius is GeniusCore, ERC1618 {
         oaGrantor = _newOaGrantor;
         stabilityPoolContract.setOaGrantor(_newOaGrantor);
         emit ChangeOaGrantor(_newOaGrantor, block.timestamp);
-    }
-
-    /**
-     * @notice public facing, shielded. Only OA can set the auction.
-     * @notice auction house must be set before auction functions are operable
-     */
-    function setAuctionContract(address _auction) external {
-// NOTE: OA Grantor check removed because deployment will include these "set"
-// functions.  The actual gate that will prevent the Auction Contract being
-// set again is the requirement that auctionAddress is not yet set.
-//        require(msg.sender == oaGrantor && auctionAddress == address(0), "u");
-        if (_auction == address(0)) revert ErrorNullAddress();
-        if (auctionAddress != address(0)) revert ErrorUnauthorized();
-        auctionAddress = _auction;
-        auctionHouse = IGeniusAuction(_auction);
-        stabilityPoolContract.setAuctionContract(_auction);
-    }
-
-    /**
-     * @dev only callable by oaGrantor, set stability pool address (only callable once)
-     */
-    function setStabilityPoolAddress(address _stabilityPool) external {
-// NOTE: this prevents Stability Pool from being set again AFTER deployment
-// by ensuring that the contract address has not already been set.
-//        require(msg.sender == oaGrantor && stabilityPoolAddress == address(0), "u");
-        if (_stabilityPool == address(0)) revert ErrorNullAddress();
-        if (stabilityPoolAddress != address(0)) revert ErrorUnauthorized();
-        stabilityPoolAddress = _stabilityPool;
-        stabilityPoolContract = IStabilityPool(_stabilityPool);
-        // NOTE: to prevent a circular dependency, the OA Grantor will need to
-        // call this separately.
-        //auctionHouse.setStabilityContract(_stabilityPool);
-    }
-
-    /**
-     * @dev only callable by oaGrantor, set calendar address and calls setters on calendar and auction (only callable once)
-     */
-    function setCalendarContract(address _calendar) external {
-// NOTE: this prevents Calendar from being set again AFTER deployment by
-// ensuring that the contract address has not already been set.
-        if (_calendar == address(0)) revert ErrorNullAddress();
-        if (calendarAddress != address(0)) revert ErrorUnauthorized();
-        calendarAddress = _calendar;
-        calendar = IGeniusCalendar(_calendar);
-        auctionHouse.setCalendarContract(_calendar);
-    }
-
-    /**
-     * @dev only callable by oaGrantor, set penalty address and calls setters on calendar, stability pool and auction (only callable once)
-     */
-    function setPenaltyContract(address _pcAddress) external {
-// NOTE: this prevents Penalty from being set again AFTER deployment by
-// ensuring that the contract address has not already been set.  The deploy
-// scripts manage and ensure that this is set at launch.
-        if (_pcAddress == address(0)) revert ErrorNullAddress();
-        if (penaltyAddress != address(0)) revert ErrorUnauthorized();
-//        require(
-//            msg.sender == oaGrantor &&
-//            penaltyAddress == address(0) &&
-//            calendarAddress != address(0) &&
-//            stabilityPoolAddress != address(0) &&
-//            auctionAddress != address(0)
-//        , "u");
-
-// NOTE: combining these saves 0.111 KB.
-//        require(msg.sender == oaGrantor && penaltyAddress == address(0), "u");
-//        require(calendarAddress != address(0), "1");
-//        require(stabilityPoolAddress != address(0), "2");
-//        require(auctionAddress != address(0), "3");
-        penaltyContract = IPenalty(_pcAddress);
-        penaltyAddress = _pcAddress;
-        calendar.setPenaltyContract(_pcAddress);
-        stabilityPoolContract.setPenaltyContract(_pcAddress);
-        auctionHouse.setPenaltyAddress(_pcAddress);
-    }
-
-    /**
-     * @dev only callable by oaGrantor, sets miners address and calls setters on auction, calendar and stability pool (only callable once)
-     */
-    function setMinersContract(address _minersAddress) external {
-// NOTE: this prevents Miners from being set again AFTER deployment by
-// ensuring that the contract address has not already been set.  The deploy
-// scripts manage and ensure that this is set at launch.
-//        require(msg.sender == oaGrantor && minersAddress == address(0), "u");
-        if (_minersAddress == address(0)) revert ErrorNullAddress();
-        if (minersAddress != address(0)) revert ErrorUnauthorized();
-        minersAddress = _minersAddress;
-        minersContract = IMiners(_minersAddress);
-        auctionHouse.setMinersContract(_minersAddress);
-        calendar.setMinersContract(_minersAddress);
-        stabilityPoolContract.setMinersContract(_minersAddress);
-        penaltyContract.setMinersContract(_minersAddress);
-    }
-
-    function setHexodusContract(address _hexodus) external {
-        if (_hexodus == address(0)) revert ErrorNullAddress();
-        if (msg.sender != oaGrantor || hexodusAddress != address(0)) {
-            revert ErrorUnauthorized();
-        }
-        hexodusAddress = _hexodus;
-        minersContract.setHexodusContract(_hexodus);
-        calendar.setHexodusContract(_hexodus);
-    }
-
-    /**
-     * @notice set up Genius NFT controller
-     * @dev allowed only by OA grantor or deployer
-     * @param _gnftAddress address of genius NFT controller
-     */
-    function setGnftContract(address _gnftAddress) external {
-// NOTE: GNFT will be launched after the core Genius contracts, and therefore,
-// it is necessary to also gate the setting of GNFT's address by limiting this
-// action to the OA Grantor.
-        if (_gnftAddress == address(0)) revert ErrorNullAddress();
-        if (msg.sender != oaGrantor || gnftAddress != address(0)) {
-            revert ErrorUnauthorized();
-        }
-        gnftAddress = _gnftAddress;
-        _gnftContract = IGnft(_gnftAddress);
-
-        auctionHouse.setGnftContract(_gnftAddress);
-        calendar.setGnftContract(_gnftAddress);
-        minersContract.setGnftContract(_gnftAddress);
-        stabilityPoolContract.setGnftContract(_gnftAddress);
     }
 
     function creditUnsettled() public view override returns(uint256) {

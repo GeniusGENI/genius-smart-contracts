@@ -264,6 +264,9 @@ contract StabilityPool is GeniusCore {
 // TODO V2:
 // IS THERE A BETTER WAY TO STORE THIS???
 // Maybe by specifying this to be a known array size uint256[20] ?
+//
+// OMG YES.  THIS NEEDS TO BE IN MEMORY!!!  That's terrible to read it from
+// storage all the time... holy shit!
     uint256[] public PHI_DECAY_DAY = [
         1000000000000000000000000000,
         909830056250525758977065828,

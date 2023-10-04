@@ -82,6 +82,8 @@ contract Calendar is GeniusCore {
     address public minersAddress;
     address public auctionAddress;
     address public hexodusAddress;
+
+// NOT AN ADDRESS >.<
     uint256 public dailyPenalties;
 
     IGenius genius;

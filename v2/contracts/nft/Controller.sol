@@ -102,6 +102,8 @@ contract Genft is IERC1155Receiver, ReentrancyGuard {
     // block with the same "salt" for the hash.  The value stored in this
     // mapping is the salt used.
     mapping(address => mapping(uint256 => uint256)) public oneUserSaltPerBlock;
+// TODO: WAIT...this is expensive AF.  Is there a better way to do this?
+// like JUST STORE THE BLOCK NUMBER??? :D
 
     constructor(
         address _geniAddress,
