@@ -84,7 +84,7 @@ bytes32 constant MERKLE_ROOT = 0xcad71776a60b1a4ca80bfa5452bfc50beeb645b7f64e97f
 uint256 constant GENIUS_PRECISION = 10**9;
 uint256 constant PHI_PRECISION = 10**27;
 uint256 constant SHARE_PRECISION = 10**18;
-uint256 constant PREMIUM_PRECISION = 10**12;
+uint256 constant PREMIUM_PRECISION = 10**4;
 
 /**
  * @dev PHI ratio numbers
@@ -352,7 +352,9 @@ library GeniusLib {
     /**
      * @dev cheap way to check if a contract should be in the Genius ecosystem
      */
-    function checkForGenius(address _contractToCheck) external view {
+// TODO: for better function clarity, consider naming functions that revert:
+// "revertWhenNotGenius" ? :D
+    function checkForGenius(address _contractToCheck) view {
         if (_contractToCheck == address(0)) {
             revert ENullGenius();
         }
@@ -370,9 +372,192 @@ library GeniusLib {
     /**
      * @dev calculates the Current Genius Day
      */
-    function currentGeniusDay() external view returns(uint256) {
+    function currentGeniusDay() view returns(uint256) {
         unchecked {
             return (block.timestamp - GENIUS_LAUNCH_TIME) / 1 days;
+        }
+    }
+
+    /**
+     * @dev compare two numbers and return smaller one.
+     * @param a number a
+     * @param b number b
+     * @return smaller value
+     */
+    function min(uint256 a, uint256 b) pure returns (uint256) {
+        return a < b ? a : b;
+    }
+
+    /**
+     * @dev compare two numbers and return greater one.
+     * @param a number a
+     * @param b number b
+     * @return greater value
+     */
+    function max(uint256 a, uint256 b) pure returns (uint256) {
+        return a > b ? a : b;
+    }
+
+    /**
+     * @dev round up or ceil a number with the precision specified.
+     * @param a number to be rounded up or ceiled
+     * @param m precision (10^x, where x >= 0) of ceiling the number
+     * @return ceiled value
+     */
+    function ceil(uint256 a, uint256 m) pure returns (uint256) {
+        //return ((a + m - 1) / m) * m;
+        unchecked {
+            return (a / m + (a % m == 0 ? 0 : 1)) * m;
+        }
+    }
+
+    /**
+     * @dev Calculates a secure-ish random 256-bit number for GENFTs.  These are
+     * the motivations and purposes behind each parameter to calculate the
+     * random number:
+     *
+     * 1. salt: each function that initially invokes the first {probability} or
+     *      {random} function will originate with its own unique `salt`.  This
+     *      is to ensure that when multiple functions are called by the EOA
+     *      within the same transaction, the EOA will have equally-random
+     *      chances to yield a completely different GENFT.  The block timestamp
+     *      is added to salt to make it more difficult for an end user to
+     *      predict which GENFT they'll mint.
+     *
+     * 2. blockhash: the only EOAs that can reasonably use this to their
+     *      advantage without adding significant costs for the transaction, such
+     *      as the capital required to create a miner with a weight of 1 or
+     *      greater, are EOAs that run the function to "claim" their sacrifice
+     *      tokens and EOAs that run the function to summarize a Genius Calendar
+     *      period.  That is because these functions have a 100% chance to mint
+     *      a GENFT.
+     *
+     *      However, the "claim" function can only be run once per EOA that
+     *      participated in the Genius Sacrifice Event.  Therefore, this will
+     *      not be useful for the EOA, even if they have the ability to
+     *      influence the blockhash.  See: https://sacrifice.to
+     *
+     *      In regards to the Calendar summarize functions, the EOA cannot waste
+     *      time figuring out their best chances because if they are not the
+     *      first EOA to run the function, then they lose the ability to run the
+     *      function for the day/period.
+     *
+     *      For every other function, the EOA is prevented from spamming these
+     *      functions not only from the blockchain's gas fee, but spam is
+     *      additional prevented because every other function has one of the
+     *      following qualities:
+     *
+     *      a. It is a "first-come, first-to-benefit" function, e.g. the
+     *         functions to claimAuction, releaseShares, etc.
+     *      b. The function is necessary for "cleaning up" or updating Genius'
+     *         environment, active shares, etc., and therefore, the EOA should
+     *         be rewarded as they wish.
+     *      c. The EOA had to have input something of value to the network, i.e.
+     *         they had to put up a significant, non-dust amount of GENI
+     *         capital, which ultimately benefitted the Genius end users.
+     *
+     *      Therefore, if it is worth it for the EOA to exert the positioning
+     *      and effort to influence random numbers for their purpose, then this
+     *      action is also not guaranteed, and its repeated action is designed
+     *      to benefit the Genius end user.  Since the purpose of GENFTs is
+     *      purely as collectibles and *not* for significant financial value, it
+     *      is perfectly acceptable for EOAs to "game" the possibilities of
+     *      yielding the GENFT that they desire.
+     *
+     * 3. account: used so that different EOAs running the same GENFT minting
+     *      functions within the same block will not generate the same GENFTs.
+     *      Likewise, if different accounts are unpacking booster/ultimate packs
+     *      within the same transaction, this will ensure that the end users do
+     *      not unpack the same GENFTs.
+     *
+     * Finally, it should be noted that the GENFT controller prevents EOAs from
+     * minting GENFTs with the same randomization salt or unpacking to mint
+     * multiple GENFTs within the same block.  This is done to prevent the end
+     * user from duplicating multiple copies of the same GENFTs.
+     *
+     * @param account address used to generate a random number
+     *
+     * @param salt  when multiple random numbers are necessary, this is used to
+     * add some randomness.  This is important because within a single
+     * transaction, the random number will be exactly the same without this
+     * `salt`.
+     */
+    function random(address account, uint256 salt) view returns(uint256) {
+        // this is unchecked because these operations will definitely overflow,
+        // and they are intended to overflow :)
+        unchecked {
+        return uint256(
+            keccak256(
+                salt
+                + block.timestamp
+                + uint256(blockhash(block.number))
+                + uint256(account)
+
+//                abi.encodePacked(
+//                    salt + block.timestamp,
+//                    blockhash(block.number),
+//                    account
+//                )
+            )
+        );
+        }
+    }
+
+    /**
+     * @dev You tell the function the "probability" that something will happen,
+     * and this function tells you if it happened :)
+     *
+     * @param   account  address used for the calculation.
+     *
+     * @param   chances  The number of chances of successes if this function
+     * were called the "total" number of times.
+     *
+     * @param   totals  The denominator for chances of success; in other words,
+     * this builds the probability for `chances` of success out of `total`.
+     *
+     * @param   weight  A number between 0 and 20,000.  This number will be
+     * divided by 10**4 (the Premium Precision) and a value of 2 will double the
+     * probability.  It is suggested to set the Premium "weight" of a Miner's
+     * Genius (or Shares) to this value.
+     *
+     * @param   nonce  The developer must anticipate that this function will be
+     * called multiple times within a transaction, and therefore, this nonce
+     * value will make the "random" number different each time this function is
+     * invoked within the same transaction.
+     *
+     * @return  Whether the probability test was succcessful :)
+     */
+    function probability(
+        address account,
+        uint256 chances,
+        uint256 total,
+        uint256 weight,
+        uint256 nonce
+    ) internal view returns(bool) {
+        // STEP 1: increase the weight of the chances if necessary.
+        if (weight > 0) {
+            chances = chances * penaltyContract.minerWeight(weight)
+                / PENALTY_COUNTER_PRECISION;
+        }
+
+        if (chances >= total) {
+            return true;
+        }
+
+        // NOTE: beyond this point, chances < total, and therefore, it is not
+        // possible for chances to be equal to or greater than total, resulting
+        // in an overflow.
+
+        // STEP 2: Find a random number between 0 and the total.
+        uint256 random = _random(account, nonce) % total;
+
+        // STEP 3: Is the random number within the probability range of chance?
+        // The minimum that (total - chances) will be is 1, so therefore, if
+        // the random number is 0, then the return value will be false.  In the
+        // situation where this is a "1 in X" chance, "random" must be 0 in
+        // order for the logical expression (below) to be true.
+        unchecked {
+            return random >= total - chances;
         }
     }
 }
