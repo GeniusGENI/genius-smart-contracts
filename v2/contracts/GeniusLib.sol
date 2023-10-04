@@ -32,11 +32,13 @@ address constant GENIUS_LEGACY_CONTRACT = 0xAAC1abdb4fB7a91a0e2E036dFacC45F708ed
 //address constant GENIUS_AUCTION_CONTRACT = address(0);
 address constant GENIUS_CALENDAR_CONTRACT = address(0);
 //address constant GENIUS_COLLATERAL_AUCTION_CONTRACT = address(0);
-//address constant GENIUS_COLLATERAL_VAULT_CONTRACT = address(0);
+address constant GENIUS_COLLATERAL_VAULT_CONTRACT = address(0);
+address constant GENIUS_PENALTY_CONTRACT = address(0);
 address constant GENIUS_TOKEN_CONTRACT = address(0);
 //// NOTE: the Hexodus contract may be upgraded!  it may just fizzle
 //address constant GENIUS_HEXODUS_CONTRACT = address(0);
 address constant GENIUS_MINERS_CONTRACT = address(0);
+address constant GENIUS_GENFT_CONTRACT = address(0);
 //address constant GENIUS_PREMIUM_CONTRACT = address(0);
 //address constant GENIUS_REWARD_COLLECTION_CONTRACT = address(0);
 
@@ -56,6 +58,8 @@ interface IGeniusPublic {
     function transfer(address recipient, uint256 amount) external returns(bool);
     function permit(address owner, address spender, uint256 value,
         uint256 deadline, uint8 v, bytes32 r, bytes32 s) external;
+    function burn(address account, uint256 value) external;
+    function mint(address account, uint256 value) external;
 
     // Genius Implementation
 // TODO: rename this -- oaGrantor will become grantor()
@@ -73,7 +77,33 @@ interface ICalendarPublic {
     // Because remember: all of those globals for the "latest summarized periods" can be packed
     // into a single slot.
     function geniusDay() external returns(uint256);
+    function getCurrentGeniusDay() external returns(uint256);
+    function increaseBurnedSupply(uint256 amount) external;
+    function decreaseBurnedSupply(uint256 amount) external;
+    function incDailyPenalties(uint256 amount) external;
 }
+
+interface IPenaltyPublic {
+    function minerWeight(uint256 principal) external view returns (uint256);
+}
+
+interface IMinersPublic {
+    function minerStore(address owner, uint256 minerIndex) external view returns(GeniusLib.Miner memory miner);
+    function setMinerStoreAuctioned(address owner, uint256 minerIndex, bool auctioned) external;
+    function setMinerStoreTransferred(address prevOwner, uint256 minerIndex, bool transferred) external;
+    function addMiner(address newOwner, GeniusLib.Miner memory miner) external;
+    function minerStoreLength(address owner) external view returns (uint256 length);
+}
+
+interface ICollateralVaultPublic {
+    function getMinerColAddress(address owner, uint256 minerIndex) external view returns (address);
+    function newMinerCollateralToken(address owner, address token, uint256 minerIndex) external;
+}
+
+interface IGnftPublic {
+    function mintNft(address recipient, uint256 nextSalt) external;
+}
+
 
 // TODO: remove if we don't use this.  i'm sure we will tho...
 //interface IMiners { }

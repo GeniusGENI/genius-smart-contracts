@@ -67,5 +67,15 @@ uint256 constant GENIUS_ENVIRONMENT = ENV_HARDHAT;
 // what you mean by implementing that here?
 abstract contract GeniusCore is ReentrancyGuard {
     uint8 public constant VERSION = 2;
+    uint256 public constant PHI_PRECISION = 1000000000000000000000000000;
     uint256 public constant PHI = 1618033988749894848204586834;
+    uint256 public constant PHI_NPOW_1 = 618033988749894848204586834;
+    uint256 public constant PHI_NPOW_2 = 381966011250105151795413165;
+    uint256 public constant PHI_NPOW_3 = 236067977499789696409173668;
+    uint256 public constant PHI_NPOW_4 = 145898033750315455386239496;
+    uint256 public constant PHI_NPOW_5 = 90169943749474241022934171;
+    uint256 public constant PENALTY_COUNTER_PRECISION = 1000000000000;
+    uint256 public constant MAX_AUCTION_MINER_INDEX = 2**16 - 1;
+    uint256 public constant deadline = 0x7fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff;
+
 }
