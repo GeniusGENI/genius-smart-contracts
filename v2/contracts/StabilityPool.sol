@@ -101,16 +101,16 @@ contract StabilityPool is GeniusCore {
     // the simple > operator instead of >=.
     uint256 public constant MAX_GENITO_PRINCIPAL = 4444000000000000000;
 
-    // PHI^1.275
-    uint256 public constant PHI_POW_1_275 = 1846967448267348537935309369;
-    uint256 public constant PHI_NPOW_2 = 381966011250105151795413165;
-    uint256 public constant PHI_NPOW_3 = 236067977499789696409173668;
-    uint256 public constant PHI_NPOW_4 = 145898033750315455386239496;
-    uint256 public constant PHI_NPOW_6 = 55728090000841214363305325;
-    // PHI = 1.618033988749894848205
+//    // PHI^1.275
+//    uint256 public constant PHI_POW_1_275 = 1846967448267348537935309369;
+//    uint256 public constant PHI_NPOW_2 = 381966011250105151795413165;
+//    uint256 public constant PHI_NPOW_3 = 236067977499789696409173668;
+//    uint256 public constant PHI_NPOW_4 = 145898033750315455386239496;
+//    uint256 public constant PHI_NPOW_6 = 55728090000841214363305325;
+//    // PHI = 1.618033988749894848205
 
     // Phi precision: 10 ** 27
-    uint256 public constant PHI_PRECISION = 1000000000000000000000000000;
+//    uint256 public constant PHI_PRECISION = 1000000000000000000000000000;
 
     // deadline for permit
 // TODO: wow, pretty sure this should be a constant...
@@ -125,7 +125,7 @@ contract StabilityPool is GeniusCore {
     uint256 public constant MAX_ISSUED_GENITOS = 2**254 - 1;
 
     // GENIUS PRECISION
-    uint256 public constant GENIUS_PRECISION = 10**9;
+//    uint256 public constant GENIUS_PRECISION = 10**9;
 
     /***************************************************************************
      *
@@ -1360,7 +1360,7 @@ contract StabilityPool is GeniusCore {
      * @param minerOwner owner of the miner
      * @param minerIndex index of the debt miner
      * @param beneficiary the address of the receiver of the converted genitos
-     * @param currentGeniusDay used to calculate the settle amount
+     * @param cgd Current Genius Day used to calculate the settle amount
      */
     function clearGeniusDebt(
         IMiners.MinerCache calldata miner,
@@ -1369,7 +1369,7 @@ contract StabilityPool is GeniusCore {
         address beneficiary,
 // TODO V2: if we have a beneficiary for the miner ending, should there also be
 // a beneficiary for the interest?
-        uint256 currentGeniusDay,
+        uint256 cgd,
         bool benevolent
     ) external nonReentrant returns (uint256 minerSettlementAmount) {
         if (msg.sender != geniusContractAddress) revert ErrorUnauthorized();
@@ -1390,7 +1390,7 @@ contract StabilityPool is GeniusCore {
         uint256 colUnlocked = minerSettlementAmount * settleRate;
 
         // Clearance Fee Days = Current Genius Day - miner.startDay
-        uint256 clearanceFeeDays = currentGeniusDay - miner.startDay;
+        uint256 clearanceFeeDays = cgd - miner.startDay;
 
         /**
          *  Clearance Fee = Clearance Fee Days < 360 ? φ^1.275 / 100 : φ^1.275 * FLOOR(Settlement Fee Days / 180, 1) / 100

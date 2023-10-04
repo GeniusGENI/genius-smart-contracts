@@ -48,9 +48,6 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
 
     /**
      * @dev Sets the values for {name} and {symbol}.
-     *
-     * All two of these values are immutable: they can only be set once during
-     * construction.
      */
     constructor(string memory name_, string memory symbol_) {
         if (_lockAccount == address(0)) {

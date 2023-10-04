@@ -192,23 +192,23 @@ contract Miners is GeniusCore {
 // contract space!!  But of course, keep "PHI" because it is a way to signal
 // that this contract is part of the Genius ecosystem :)
 
-    // PHI = 1.618033988749894848205
-//    uint256 public constant PHI = 1618033988749894848204586834;
-    // PHI^-1 = 0.61803398874989484820458683436563811772030917980576
-    uint256 internal constant PHI_NPOW_1 = 618033988749894848204586834;
-    // PHI^PHI = 2.1784575679375991473725457028712458518070433016933
-    uint256 internal constant PHI_POW_PHI = 2178457567937599147372545702;
-    // PHI^-2 = 0.38196601125010515179541316563436188227969082019424
-    uint256 internal constant PHI_NPOW_2 = 381966011250105151795413165;
-    // PHI^-3 = 0.23606797749978969640917366873127623544061835961153
-    uint256 internal constant PHI_NPOW_3 = 236067977499789696409173668;
-    // PHI^-3.5 = 0.18558516575586807029616916594610619486184991016702
-    uint256 internal constant PHI_NPOW_35 = 185585165755868070296169165;
-    uint256 internal constant PHI_PRECISION = 1000000000000000000000000000;
+//    // PHI = 1.618033988749894848205
+////    uint256 public constant PHI = 1618033988749894848204586834;
+//    // PHI^-1 = 0.61803398874989484820458683436563811772030917980576
+//    uint256 internal constant PHI_NPOW_1 = 618033988749894848204586834;
+//    // PHI^PHI = 2.1784575679375991473725457028712458518070433016933
+//    uint256 internal constant PHI_POW_PHI = 2178457567937599147372545702;
+//    // PHI^-2 = 0.38196601125010515179541316563436188227969082019424
+//    uint256 internal constant PHI_NPOW_2 = 381966011250105151795413165;
+//    // PHI^-3 = 0.23606797749978969640917366873127623544061835961153
+//    uint256 internal constant PHI_NPOW_3 = 236067977499789696409173668;
+//    // PHI^-3.5 = 0.18558516575586807029616916594610619486184991016702
+//    uint256 internal constant PHI_NPOW_35 = 185585165755868070296169165;
+////    uint256 internal constant PHI_PRECISION = 1000000000000000000000000000;
 
     uint256 internal constant LGENI_GENI_DIFF_PRECISION = 1000000000;
     // 10 ** 18
-    uint256 internal constant SHARE_PRECISION = 1000000000000000000;
+//    uint256 internal constant SHARE_PRECISION = 1000000000000000000;
 
     // 4.444 Billion GENI
     uint256 internal constant MAX_GENITO_PRINCIPAL = 4444000000000000001;
@@ -397,7 +397,7 @@ contract Miners is GeniusCore {
 // TODO V2: Johnathan
 // deploy script can be updated to not include the _legacyGeni address because
 // this can now become a constant.  Yay.  (This parameter is no-longer used!)
-        address _legacyGeni,
+//        address _legacyGeni,
 // TODO V2: Johnathan
 // The migration contract no-longer depends on the Miners contract.  Check the source code for an update on how the
 // Migration contract should be deployed.  Deploy scripts will still add the migration contract's address to this
@@ -416,12 +416,12 @@ contract Miners is GeniusCore {
         //}
         //
         // Will revert if any of these addresses are not Genius compatible.
-        GeniusLib.checkForGenius(_geniAddress);
-        GeniusLib.checkForGenius(_penaltyAddress);
-        GeniusLib.checkForGenius(_calendarAddress);
-        GeniusLib.checkForGenius(_stabilityPoolAddress);
-        GeniusLib.checkForGenius(_auctionAddress);
-        GeniusLib.checkForGenius(_migrationAddress);
+        checkForGenius(_geniAddress);
+        checkForGenius(_penaltyAddress);
+        checkForGenius(_calendarAddress);
+        checkForGenius(_stabilityPoolAddress);
+        checkForGenius(_auctionAddress);
+        checkForGenius(_migrationAddress);
         // ^-- TODO V2: end code
 
         // TODO V2: since we already know the legacy GENI contract address, how
@@ -443,7 +443,7 @@ contract Miners is GeniusCore {
         migrationAddress = _migrationAddress;
 // TODO V2: use the constant from the library instead <3
         //legacyGeni = IERC20(_legacyGeni);
-        legacyGeni = IERC20(GeniusLib.LEGACY_GENI);
+        legacyGeni = IERC20(GENIUS_CONTRACT_LEGACY);
 // ^-- TODO V2: end code
     }
 
@@ -1363,25 +1363,25 @@ contract Miners is GeniusCore {
 // Consider this for min, max, and ceiling functions throughout the entire
 // project space...
 
-    /**
-     * @dev compare two numbers and return smaller one.
-     * @param a number a
-     * @param b number b
-     * @return smaller value
-     */
-    function _min(uint256 a, uint256 b) internal pure returns (uint256) {
-        return a < b ? a : b;
-    }
-
-    /**
-     * @dev compare two numbers and return greater one.
-     * @param a number a
-     * @param b number b
-     * @return greater value
-     */
-    function _max(uint256 a, uint256 b) internal pure returns (uint256) {
-        return a > b ? a : b;
-    }
+//    /**
+//     * @dev compare two numbers and return smaller one.
+//     * @param a number a
+//     * @param b number b
+//     * @return smaller value
+//     */
+//    function _min(uint256 a, uint256 b) internal pure returns (uint256) {
+//        return a < b ? a : b;
+//    }
+//
+//    /**
+//     * @dev compare two numbers and return greater one.
+//     * @param a number a
+//     * @param b number b
+//     * @return greater value
+//     */
+//    function _max(uint256 a, uint256 b) internal pure returns (uint256) {
+//        return a > b ? a : b;
+//    }
 
     /**
      * @notice only callable by genius and auction contracts, set auctioned status of a miner
@@ -1493,7 +1493,8 @@ contract Miners is GeniusCore {
 //        }
 
         // Indexes of all of the credit miners added.
-        bool[] memory creditMiners = new bool[](miners.length);
+// TODO: unused for now... we need to use it!  gotta handle credit miners separately?
+//        bool[] memory creditMiners = new bool[](miners.length);
 
         // Start migrating from the 'next index' and go to 'next index +
         // miners.length.
@@ -1651,7 +1652,7 @@ contract Miners is GeniusCore {
         });
     }
 
-    function _packMinerState(GeniusLib.MinerState memory state) private returns(uint8 packed) {
+    function _packMinerState(GeniusLib.MinerState memory state) private pure returns(uint8 packed) {
 // TODO: there's gotta be a better way to encode / implement this... any ideas?
         if (state.collecting) {
             packed |= 1;
@@ -1679,7 +1680,7 @@ contract Miners is GeniusCore {
         }
     }
 
-    function _packMinerShare(GeniusLib.MinerShare memory share) private returns(uint88 packed) {
+    function _packMinerShare(GeniusLib.MinerShare memory share) private pure returns(uint88 packed) {
         // bits 0-81 is share.amount
         // bit 82 is share.reserved
         // bit 83 is share.beneficiary

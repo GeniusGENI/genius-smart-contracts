@@ -1206,7 +1206,7 @@ contract Calendar is GeniusCore {
         uint256 iDay,
         GeniusDaySummaryCache memory summary,
         bool policy
-    ) internal view returns (uint256) {
+    ) internal pure returns (uint256) {
         if (iDay == 0) return 0;
         if (!policy && summary.basicShares == 0) return 0;
         if (policy && summary.advShares == 0) return 0;
