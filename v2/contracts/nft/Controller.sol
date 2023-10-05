@@ -11,27 +11,11 @@ error ErrorNullAddress();
 error ErrorNotGrantor();
 error ErrorNotGenius();
 error ErrorNotAllowed();
-// TODO V2: removed because it's not used.
-//error ErrorTokenTransfer();
 error ErrorEditionIndex();
 
 interface IGenius {
     function oaBeneficiary() external view returns (address);
     function oaGrantor() external view returns (address);
-}
-
-// TODO V2: removed because these are not in use
-//interface IMiners {}
-//
-//interface IAuction {}
-//
-//interface ICalendar {}
-//
-//interface IStability {}
-
-// TODO V2: when _probability is removed, we do not need this any more.
-interface IPenalty {
-    function minerWeight(uint256 weight) external view returns (uint256);
 }
 
 contract Genft is IERC1155Receiver, ReentrancyGuard {
@@ -48,15 +32,6 @@ contract Genft is IERC1155Receiver, ReentrancyGuard {
 //    uint256 public constant PHI_PRECISION = 10**27;
 // TODO V2: therefore, add PHI to signal "this is Genius"
     uint256 public constant PHI = 1618033988749894848204586834;
-
-// TODO V2:
-// ...where are we using this...?
-//    uint256 constant MAX_UINT =
-//        0xffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff;
-
-// TODO V2: these aren't used...remove them
-//    uint256 constant MAX_MINT_X = 10**9;
-//    uint256 constant MAX_MINT_Y = 10**9;
 
     struct Edition {
         address editionAddress;
@@ -77,19 +52,8 @@ contract Genft is IERC1155Receiver, ReentrancyGuard {
     address public stabilityAddress;
     address public auctionAddress;
     address public calendarAddress;
-// TODO V2: when _probability is removed, we do not need this any more.
-    address public penaltyAddress;
 
     IGenius _geniContract;
-// TODO V2: when _probability is removed, we do not need this any more.
-    IPenalty _penaltyContract;
-
-    // TODO V2: remove these? I don't get it... the contract items below are not
-    // in use by the GENFT Controller contract.
-//    IMiners _minersContract;
-//    IStability _stabilityContract;
-//    IAuction _auctionContract;
-//    ICalendar _calendarContract;
 
     Edition public currentEdition;
     // TODO V2: these variables will only be available for V2.  This helps save
@@ -109,16 +73,13 @@ contract Genft is IERC1155Receiver, ReentrancyGuard {
         address _calendarAddress,
         address _minersAddress,
         address _stabilityAddress,
-        address _penaltyAddress
     ) {
-
         if (
             _geniAddress == address(0) ||
             _auctionAddress == address(0) ||
             _calendarAddress == address(0) ||
             _minersAddress == address(0) ||
             _stabilityAddress == address(0) ||
-            _penaltyAddress == address(0)
         ) {
             revert ErrorNullAddress();
         }
@@ -128,14 +89,8 @@ contract Genft is IERC1155Receiver, ReentrancyGuard {
         auctionAddress = _auctionAddress;
         calendarAddress = _calendarAddress;
         stabilityAddress = _stabilityAddress;
-        penaltyAddress = _penaltyAddress;
 
         _geniContract = IGenius(_geniAddress);
-        _penaltyContract = IPenalty(_penaltyAddress);
-//        _auctionContract = IAuction(_auctionAddress);
-//        _minersContract = IMiners(_minersAddress);
-//        _calendarContract = ICalendar(_calendarAddress);
-//        _stabilityContract = IStability(_stabilityAddress);
     }
 
     /**
@@ -266,49 +221,6 @@ contract Genft is IERC1155Receiver, ReentrancyGuard {
     }
 
     /**
-     * @dev     You tell the function the "probability" that something will
-     *          happen, and this function tells you if it happened :)
-     * @param   account address used for the calculation
-     * @param   chances How many chances of successes will there be out of the entire...
-     * @param   totals ...range of precision totals?
-     * @param   weight will the weight be based on?  Use "0" for no weight.
-     * @param   nonce "nonce" so that if this function is called multiple times
-     *          within a transaction, the random number will be different each
-     *          time this function is invoked.
-     * @return  Whether the probability test was succcessful :)
-     */
-// TODO V2: this isn't used -.- remove it
-    function _probability(address account, uint256 chances, uint256 totals, uint256 weight, uint256 nonce)
-        internal view returns (bool)
-    {
-        unchecked {
-        // STEP 1: increase the weight of the chances if necessary.
-        if (weight > 0) {
-            chances = chances * _penaltyContract.minerWeight(weight)
-                / PENALTY_COUNTER_PRECISION;
-        }
-
-        if (chances >= totals) {
-            return true;
-        }
-
-        // NOTE: beyond this point, chances < totals, and therefore, it is not
-        // possible for chances to be equal to or greater than totals, resulting
-        // in an overflow.
-
-        // STEP 2: Find a random number between 0 and the totals.
-        uint256 random = _random(account, nonce) % totals;
-
-        // STEP 3: Is the random number within the probability range of chance?
-        // The minimum that (totals - chances) will be is 1, so therefore, if
-        // the random number is 0, then the return value will be false.  In the
-        // situation where this is a "1 in X" chance, "random" must be 0 in
-        // order for the logical expression (below) to be true.
-        return random >= totals - chances;
-        } // end unchecked
-    }
-
-    /**
      * @dev Handles the receipt of a single ERC1155 token type. This function is
      * called at the end of a `safeTransferFrom` after the balance has been updated.
      *
@@ -372,38 +284,6 @@ contract Genft is IERC1155Receiver, ReentrancyGuard {
         return
             interfaceId == type(IERC1155).interfaceId;
     }
-
-// TODO V2: remove this.  And btw, this contract is not "payable", so the
-// native token functionality here is a waste...
-//    /**
-//     * @notice Claims ETH or ERC20 token balace existing in this contract to oaBeneficiary
-//     * @dev oaBeneficiary or oaGrantor is allowed to call it
-//     * @param tokenAddress ERC20 token address: ETH if it's address(0)
-//     */
-//    function claimToken(address tokenAddress) external {
-//        // TODO V2: we may not even need this function any more since tokens
-//        // are expected to be sent to the Royalty Receiver contract.  Consider
-//        // having a 'claimToken' function for the Genius ERC20 contract since it
-//        // is common for people to accidentally send tokens to there :D
-//        // ...however, it will be a security issue if the GENI token itself can
-//        // be 'claimed' because this is where the Sacrifice tokens are stored.
-//        if (
-//            msg.sender != _geniContract.oaBeneficiary() &&
-//            msg.sender != _geniContract.oaGrantor()
-//        ) {
-//            revert ErrorNotAllowed();
-//        }
-//
-//        if (tokenAddress == address(0)) {
-//            uint256 amount = address(this).balance;
-//            (bool success, ) = payable(_geniContract.oaBeneficiary()).call{value: amount}("");
-//            if (!success) revert ErrorTokenTransfer();
-//        } else {
-//            IERC20 tokenContract = IERC20(tokenAddress);
-//            uint256 amount = tokenContract.balanceOf(address(this));
-//            tokenContract.transfer(_geniContract.oaBeneficiary(), amount);
-//        }
-//    }
 
     /**
      * @dev getter to edition by index given
