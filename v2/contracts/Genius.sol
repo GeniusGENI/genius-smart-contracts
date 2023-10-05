@@ -82,8 +82,8 @@ interface IPenalty {
     function incMinerPopulation(uint256 genitos) external;
     function getMaxOrder() external view returns (uint256 maxOrder);
     function counter() external view returns (uint256);
-    function calcLemClaimed(Genius.MinerCache memory miner) external view returns(uint256);
-    function endMinerPenalties(Genius.MinerCache calldata miner, uint256 servedDays,
+    function calcLemClaimed(GeniusLib.LegacyMiner memory miner) external view returns(uint256);
+    function endMinerPenalties(GeniusLib.LegacyMiner calldata miner, uint256 servedDays,
         uint256 cgd, uint256 rewards) external
         returns (Genius.PenaltyData memory ptData);
     function minerWeight(uint256 weight) external view returns (uint256);
@@ -130,7 +130,7 @@ interface IStabilityPool {
     function getMinerColAddress(address owner, uint256 minerIndex) external returns (address);
 
     function clearGeniusDebt(
-        Genius.MinerCache calldata miner,
+        GeniusLib.LegacyMiner calldata miner,
         address minerOwner,
         uint256 minerIndex,
         address beneficiary,
@@ -238,15 +238,15 @@ interface IGeniusCalendar {
 }
 
 interface IMiners {
-    function minerStore(address owner, uint256 minerIndex) external view returns(Genius.MinerCache memory miner);
+    function minerStore(address owner, uint256 minerIndex) external view returns(GeniusLib.LegacyMiner memory miner);
     function minerStoreLength(address owner) external view returns (uint256 length);
-    function getMiners(address owner) external view returns(Genius.MinerCache[] memory miners);
+    function getMiners(address owner) external view returns(GeniusLib.LegacyMiner[] memory miners);
     function setMinerEnded(address owner, uint256 minerIndex, uint256 ended) external;
     function setMinerStoreLemClaimDay(address owner, uint256 minerIndex, uint256 lemClaimDay) external;
     function setHexodusContract(address _hexodus) external;
     function setGnftContract(address _gnftAddress) external;
     function checkMinerForEnd(
-        Genius.MinerCache memory miner,
+        GeniusLib.LegacyMiner memory miner,
         address owner,
         uint256 minerIndex,
         uint256 currentDay,
@@ -540,7 +540,7 @@ contract Genius is GeniusCore, ERC1618 {
     event ShutdownMiner(address indexed minerAddress, uint256 minerIndex,
         address indexed executorRewardAddress, uint256 executorReward,
         uint256 performanceRewards, uint256 redistributedPenalties,
-        uint256 toOa, uint256 burnedForever, MinerCache miner);
+        uint256 toOa, uint256 burnedForever, GeniusLib.LegacyMiner miner);
 // ^-- END deprecated events that will be later removed.
 
 // TODO: Johnathan heads up!  these events were renamed.  Remove TODOs with your name on them
@@ -561,21 +561,6 @@ contract Genius is GeniusCore, ERC1618 {
 
 // TODO: remove these until you see "END REMOVE".  These are only to help the code "compile" quicker while the v2 upgrade is
 // implemented.
-    struct MinerCache {
-        bool policy;
-        bool auctioned;
-        bool exodus;
-        uint256 startDay;
-        uint256 promiseDays;
-        uint256 lemClaimDay;
-        uint256 rewardShares;
-        uint256 penaltyDelta;
-        bool nonTransferable;
-        uint256 ended;
-        uint256 principal; // in genitos (10^9)
-        uint256 debtIssueRate;
-    }
-
     struct PenaltyData {
         uint256 eemRewardFee;
         uint256 eemPrincipalFee;
@@ -969,7 +954,7 @@ contract Genius is GeniusCore, ERC1618 {
     /**
      * @dev INTERNAL, calculates new share rate based on eem payout
      */
-    function _newShareRate(MinerCache memory miner, uint256 neemPayout)
+    function _newShareRate(GeniusLib.LegacyMiner memory miner, uint256 neemPayout)
         internal pure returns(uint256 newShareRate)
     {
         unchecked {
@@ -998,7 +983,7 @@ contract Genius is GeniusCore, ERC1618 {
      * @dev manage share rate calculations for end miner functionality
      */
     function _manageSystemShares(
-        MinerCache memory miner,
+        GeniusLib.LegacyMiner memory miner,
 // TODO V2: no need for this parameter since this is now stored in currentGeniusDay() :)
         uint256 cgd,
         uint256 eemPenalty,
@@ -1014,17 +999,17 @@ contract Genius is GeniusCore, ERC1618 {
             }
         }
         unchecked {
-            uint256 neemPayout = miner.principal + rewards -
+            uint256 neemPayout = miner.genius + rewards -
                 (cgd < miner.startDay + miner.promiseDays ? eemPenalty : 0);
     //        uint256 neemPayout = _neemPayout(
-    //            miner.principal,
+    //            miner.genius,
     //            rewards,
     //            cgd,
     //            miner.startDay + miner.promiseDays,
     //            eemPenalty
     //        ); // NEEMP - Non-Early End Mining Payout
 
-            if (neemPayout >= miner.principal) {
+            if (neemPayout >= miner.genius) {
                 // calculate new Share Rate
                 calendar.setShareRate(_newShareRate(miner, neemPayout));
             }
@@ -1041,8 +1026,8 @@ contract Genius is GeniusCore, ERC1618 {
         bool benevolence
     ) internal {
         if (!benevolence) {
-            // if net principal payout > 0:
-            //      mint ( principal + rewards )
+            // if net genius payout > 0:
+            //      mint ( genius + rewards )
             if (netPrincipalPayout > 0) {
                 // TODO V2:
                 // Here, no "settlement fee" is being applied to the GENI
@@ -1086,7 +1071,7 @@ contract Genius is GeniusCore, ERC1618 {
      * @dev send miner payouts foe ended miners
      */
     function _manageMinerPayouts(
-        MinerCache memory miner,
+        GeniusLib.LegacyMiner memory miner,
         address owner,
         uint256 eemPrincipalFee,
         uint256 lemPrincipalFee,
@@ -1099,7 +1084,7 @@ contract Genius is GeniusCore, ERC1618 {
             // TODO V2: we only need to check this information if the miner ended early or late...right?
             uint256 principalPenalties = _max(eemPrincipalFee, lemPrincipalFee + penaltyContract.calcLemClaimed(miner));
             uint256 rewardPenalties = _max(eemRewardFee, lemRewardFee);
-            netPrincipalPayout = miner.principal > principalPenalties ? miner.principal - principalPenalties : 0;
+            netPrincipalPayout = miner.genius > principalPenalties ? miner.genius - principalPenalties : 0;
             netRewardsPayout = rewards > rewardPenalties ? rewards - rewardPenalties : 0;
 
             if (miner.lemClaimDay == 0) {
@@ -1114,14 +1099,14 @@ contract Genius is GeniusCore, ERC1618 {
                     // the locked supply.  In other words, the entire principal
                     // must be removed.  The Lucid Chart specs were wrong;
                     // remove the entire supply.
-                    advLockedSupply -= miner.principal;
+                    advLockedSupply -= miner.genius;
                 } else {
                     // NOTE: the entire principal should be removed from any of
                     // the Locked supplies because the principal is no-longer
                     // "locked".  Of course, any principal that does not get
                     // "minted" to the EOA or OA will need to be added to the
                     // Burned Supply.
-                    basicLockedSupply -= miner.principal;
+                    basicLockedSupply -= miner.genius;
                 }
 
                 if (netRewardsPayout > 0 && !benevolence) {
@@ -1131,7 +1116,7 @@ contract Genius is GeniusCore, ERC1618 {
                 // NOTE: if this is Benevolence, then is the entire principal must
                 // be moved over to the Burned Supply.
                 if (benevolence) {
-                    calendar.increaseBurnedSupply(miner.principal);
+                    calendar.increaseBurnedSupply(miner.genius);
                 }
                 else {
                     // But when the miner was not ended benevolently, then we will
@@ -1191,7 +1176,7 @@ contract Genius is GeniusCore, ERC1618 {
 // TODO V2: hmmm, the miner was already loaded from storage previously.  We may not
 // need to load this again.  For example, would it cost less to pass the miner as a
 // callback or memory parameter?
-        MinerCache memory miner = minersContract.minerStore(owner, minerIndex);
+        GeniusLib.LegacyMiner memory miner = minersContract.minerStore(owner, minerIndex);
         unchecked {
             uint256 cgd = currentGeniusDay();
             uint256 servedDays = (
@@ -1211,12 +1196,12 @@ contract Genius is GeniusCore, ERC1618 {
 
                 if (mintNft) {
                     if (probability(owner, PHI / (miner.policy ? 10 : 100),
-                        PHI_PRECISION, miner.principal, 0))
+                        PHI_PRECISION, miner.genius, 0))
                     {
                         _gnftContract.mintNft(owner, 1);
                     }
                     else if (benevolence &&
-                        probability(owner, PHI_PRECISION, PHI_PRECISION, miner.principal, 2))
+                        probability(owner, PHI_PRECISION, PHI_PRECISION, miner.genius, 2))
                     {
                         _gnftContract.mintNft(owner, 1);
                     }
@@ -1229,7 +1214,7 @@ contract Genius is GeniusCore, ERC1618 {
                     if (mintNft) {
                         bool minted = false;
                         if (benevolence) {
-                            if (probability(owner, PHI / 10, PHI_PRECISION, miner.principal, 10)) {
+                            if (probability(owner, PHI / 10, PHI_PRECISION, miner.genius, 10)) {
                                 _gnftContract.mintNft(owner, 11);
                                 minted = true;
                             }
@@ -1237,7 +1222,7 @@ contract Genius is GeniusCore, ERC1618 {
 
                         if (!minted) {
                             if (probability(owner, PHI / (miner.policy ? 10 : 100),
-                                PHI_PRECISION, miner.principal, 0))
+                                PHI_PRECISION, miner.genius, 0))
                             {
                                 _gnftContract.mintNft(owner, 1);
                             }
@@ -1254,7 +1239,7 @@ contract Genius is GeniusCore, ERC1618 {
                             // Days on Day 0, then they get a free day and free NFT
                             // ...lucky!! :D
                             if (probability(owner, PHI_PRECISION, PHI_PRECISION,
-                                miner.principal, 0))
+                                miner.genius, 0))
                             {
                                 _gnftContract.mintNft(owner, 1);
                             }
@@ -1263,21 +1248,21 @@ contract Genius is GeniusCore, ERC1618 {
                             // then there will be another round of chance.
                             if (benevolence) {
                                 if (probability(owner, PHI_PRECISION, PHI_PRECISION,
-                                    miner.principal, 3))
+                                    miner.genius, 3))
                                 {
                                     _gnftContract.mintNft(owner, 4);
                                 }
                             }
                         }
                         else if (probability(owner, PHI / 100, PHI_PRECISION,
-                            miner.principal, 0))
+                            miner.genius, 0))
                         {
                             // Promise days will be < 90, and therefore this must be a
                             // Basic Miner.
                             _gnftContract.mintNft(owner, 1);
                         }
                         else if (benevolence && probability(
-                            owner, PHI_PRECISION, PHI_PRECISION, miner.principal, 20))
+                            owner, PHI_PRECISION, PHI_PRECISION, miner.genius, 20))
                         {
                             // if this condition is met, then this is a basic miner
                             // that was Proof Of Benevolence'd.
@@ -1296,7 +1281,7 @@ contract Genius is GeniusCore, ERC1618 {
                 rewards
             );
 
-            if (miner.debtIssueRate > 0) {
+            if (miner.creditIssueRate > 0) {
                 // EM_06B Manage Collateral Payouts
                 (netPrincipalPayout, netRewardsPayout) = _manageCollateralPayouts(
                     miner, owner, minerIndex, rewards,
@@ -1322,7 +1307,7 @@ contract Genius is GeniusCore, ERC1618 {
     }
 
     function _manageCollateralPayouts(
-        MinerCache memory _miner,
+        GeniusLib.LegacyMiner memory _miner,
         address _owner,
         uint256 _minerIndex,
         uint256 _rewards,
@@ -1337,11 +1322,11 @@ contract Genius is GeniusCore, ERC1618 {
 
             // EM_06B
             if (_miner.lemClaimDay == 0) {
-                advLockedSupply -= _miner.principal;
+                advLockedSupply -= _miner.genius;
             }
 
             /*
-                MinerCache calldata miner,
+                GeniusLib.LegacyMiner calldata miner,
                 address minerOwner,
                 uint256 minerIndex,
                 address beneficiary,
@@ -1353,8 +1338,8 @@ contract Genius is GeniusCore, ERC1618 {
                 _miner, owner, _minerIndex, owner,
                 cgd, _benevolence);
     //        netPrincipalPayout = availablePrincipal > minerSettlementAmount ? availablePrincipal - minerSettlementAmount : 0;
-            netPrincipalPayout = _miner.principal > minerSettlementAmount ?
-                _miner.principal - minerSettlementAmount : 0;
+            netPrincipalPayout = _miner.genius > minerSettlementAmount ?
+                _miner.genius - minerSettlementAmount : 0;
 
             // TODO V2:
             // if the net principal payout is > 0, then let's subtract the
@@ -1394,7 +1379,7 @@ contract Genius is GeniusCore, ERC1618 {
         // is 100%.  When the Genius debt is completely paid off for all
         // Collateral Miners, then no extra transfer of 0 tokens shall happen.
         // Reference: https://snowtrace.io/tx/0x4e55d9992ebde659c66d35a23f95db35aaa11ee2e856f6a1e492fd91201bf260
-        MinerCache memory miner = minersContract.minerStore(msg.sender, minerIndex);
+        GeniusLib.LegacyMiner memory miner = minersContract.minerStore(msg.sender, minerIndex);
         unchecked {
             uint256 cgd = currentGeniusDay();
 
@@ -1520,7 +1505,7 @@ contract Genius is GeniusCore, ERC1618 {
                 uint256 penaltyToMiners
             )
             = _endMinerDeep(msg.sender, minerIndex, rewards, benevolence, mintNft);
-//            MinerCache memory miner2 = miner;
+//            GeniusLib.LegacyMiner memory miner2 = miner;
             // TODO V2: we should not emit the entire miner2 information...it is
             // just not all necessary.  ALSO: there's a problem!  The miner.end
             // timestamp that gets emitted is 0 for basic miners :(  And it is
@@ -1582,7 +1567,7 @@ contract Genius is GeniusCore, ERC1618 {
             https://docs.google.com/spreadsheets/d/16JXDzM2PwEOQD-324uwTPVYQbhWbUWnavtKcusaWjzs/edit?usp=sharing
          */
         // Require: Miner Ended is False
-        MinerCache memory miner = minersContract.minerStore(owner, minerId);
+        GeniusLib.LegacyMiner memory miner = minersContract.minerStore(owner, minerId);
         unchecked {
     // NOTE: combining the 3 requires below saves 0.078 KB.
     //        require(miner.ended == 0, "f");
@@ -1614,18 +1599,18 @@ contract Genius is GeniusCore, ERC1618 {
             uint256 ceil;
             if (miner.policy) {
                 // Need to consider PHI precision
-                ceil = _ceil(miner.principal * PHI_POW_2 / 7 / 100, PHI_PRECISION) / PHI_PRECISION;
+                ceil = _ceil(miner.genius * PHI_POW_2 / 7 / 100, PHI_PRECISION) / PHI_PRECISION;
             } else {
                 // Need to consider PHI precision
-                ceil = _ceil(miner.principal * PHI / 7 / 100, PHI_PRECISION) / PHI_PRECISION;
+                ceil = _ceil(miner.genius * PHI / 7 / 100, PHI_PRECISION) / PHI_PRECISION;
             }
 
             // Calculate the LEM Release Reward
 
             // lemReleaseReward = MIN(principal, lateDayCount * dailyLateFee)
             // NOTE: dailyLateFee = MIN(principal, CEILING(calculation here))
-            uint256 lemReleaseReward = _min(miner.principal, (cgd > promiseEndDay + 7 ? cgd - promiseEndDay - 7 : 0)
-                * _min(miner.principal, ceil));
+            uint256 lemReleaseReward = _min(miner.genius, (cgd > promiseEndDay + 7 ? cgd - promiseEndDay - 7 : 0)
+                * _min(miner.genius, ceil));
 
             // Check if the miner is under auction and the auction has zero bids.
             if (miner.auctioned) {
@@ -1643,15 +1628,15 @@ contract Genius is GeniusCore, ERC1618 {
             }
 
             if (miner.policy) {
-                advLockedSupply -= miner.principal;
+                advLockedSupply -= miner.genius;
                 calendar.decAdvShares(miner.rewardShares);
             } else {
-                basicLockedSupply -= miner.principal;
+                basicLockedSupply -= miner.genius;
                 calendar.decBasicShares(miner.rewardShares);
             }
 
             uint256 minerSettlementAmount;
-            if (miner.debtIssueRate > 0) {
+            if (miner.creditIssueRate > 0) {
                 if (lemReleaseReward > 0) {
                     address colToken = stabilityPoolContract.getMinerColAddress(owner, minerId);
                     minerSettlementAmount = 
@@ -1659,7 +1644,7 @@ contract Genius is GeniusCore, ERC1618 {
                     lemReleaseReward = _min(minerSettlementAmount, lemReleaseReward);
                 }
             } else {
-                calendar.increaseBurnedSupply(miner.principal > lemReleaseReward ? miner.principal - lemReleaseReward : 0);
+                calendar.increaseBurnedSupply(miner.genius > lemReleaseReward ? miner.genius - lemReleaseReward : 0);
                 if (lemReleaseReward > 0) {
                     _mint(msg.sender, lemReleaseReward);
                 }
@@ -1683,7 +1668,7 @@ contract Genius is GeniusCore, ERC1618 {
     function shutdownMiner(address owner, uint256 minerId, bool mintNft)
         external nonReentrant
     {
-        MinerCache memory miner = minersContract.minerStore(owner, minerId);
+        GeniusLib.LegacyMiner memory miner = minersContract.minerStore(owner, minerId);
         unchecked {
             // First Late Day = Start Day + Promise Days + 7
             uint256 forcedShutdownDay = miner.policy ?
@@ -1716,7 +1701,7 @@ contract Genius is GeniusCore, ERC1618 {
     }
 
     function _shutdownMiner(
-        MinerCache memory miner,
+        GeniusLib.LegacyMiner memory miner,
         address owner,
         uint256 minerId,
 // TODO: remove. unused
@@ -1726,7 +1711,7 @@ contract Genius is GeniusCore, ERC1618 {
         // Set Miner "ended" to the current time
         minersContract.setMinerEnded(owner, minerId, block.timestamp);
         miner.ended = block.timestamp;
-        penaltyContract.decMinerPopulation(miner.principal);
+        penaltyContract.decMinerPopulation(miner.genius);
         uint256 lemClaimed = penaltyContract.calcLemClaimed(miner);
 
         // Before we calculate the rewards, we need to be sure that all
@@ -1747,7 +1732,7 @@ contract Genius is GeniusCore, ERC1618 {
         calendar.summarizeServedDays(msg.sender, miner.startDay,
             miner.promiseDays, mintNft);
         unchecked {
-            uint256 netPrincipal = miner.principal > lemClaimed ? miner.principal - lemClaimed : 0;
+            uint256 netPrincipal = miner.genius > lemClaimed ? miner.genius - lemClaimed : 0;
             uint256 rewards = miner.rewardShares *
                 calendar.minerTotalPps(miner.startDay, miner.startDay + miner.promiseDays - 1, miner.policy)
                 / SHARE_PRECISION;
@@ -1760,9 +1745,9 @@ contract Genius is GeniusCore, ERC1618 {
             uint256 maxTxRewards = netPayout * PHI_NPOW_3 / PHI_PRECISION;
             shutdownData.txPrincipalRewards = _min(netPrincipal, maxTxRewards);
 
-            if (miner.debtIssueRate > 0) {
+            if (miner.creditIssueRate > 0) {
                 /*
-                    MinerCache calldata miner,
+                    GeniusLib.LegacyMiner calldata miner,
                     address minerOwner,
                     uint256 minerIndex,
                     address beneficiary,
@@ -1770,7 +1755,7 @@ contract Genius is GeniusCore, ERC1618 {
                     bool benevolent
                 */
 
-                MinerCache memory miner2  = miner;
+                GeniusLib.LegacyMiner memory miner2  = miner;
                 bool mintNft2 = mintNft;
                 address owner2 = owner;
                 uint256 minerId2 = minerId;
@@ -1809,9 +1794,9 @@ contract Genius is GeniusCore, ERC1618 {
 
                 if (miner2.lemClaimDay == 0) {
                     if (miner2.policy) {
-                        advLockedSupply -= miner2.principal;
+                        advLockedSupply -= miner2.genius;
                     } else {
-                        basicLockedSupply -= miner2.principal;
+                        basicLockedSupply -= miner2.genius;
                     }
                 }
             } else { // Debt Issue Rate == 0
@@ -1820,11 +1805,11 @@ contract Genius is GeniusCore, ERC1618 {
                 shutdownData.rewardsToRedistribute = rewards > shutdownData.txPerformanceRewards ? rewards - shutdownData.txPerformanceRewards : 0;
 
                 if (miner.lemClaimDay == 0)  {
-                    calendar.increaseBurnedSupply(miner.principal);
+                    calendar.increaseBurnedSupply(miner.genius);
                     if (miner.policy) {
-                        advLockedSupply -= miner.principal;
+                        advLockedSupply -= miner.genius;
                     } else {
-                        basicLockedSupply -= miner.principal;
+                        basicLockedSupply -= miner.genius;
                     }
                 }
             }
@@ -1839,7 +1824,7 @@ contract Genius is GeniusCore, ERC1618 {
         uint256 rewardsToRedistribute,
         uint256 txPrincipalRewards,
         uint256 txPerformanceRewards,
-        MinerCache memory miner
+        GeniusLib.LegacyMiner memory miner
     ) private {
         unchecked {
             uint256 totalPenalties = principalToRedistribute + rewardsToRedistribute;
@@ -1874,8 +1859,8 @@ contract Genius is GeniusCore, ERC1618 {
      */
     function _manageShutdownMinerShares(
 // TODO: remove.  `forcedShutdownDay` wasn't used... wtf -.-
-//        MinerCache memory miner, uint256 forcedShutdownDay, uint256 rewards
-        MinerCache memory miner, uint256 rewards
+//        GeniusLib.LegacyMiner memory miner, uint256 forcedShutdownDay, uint256 rewards
+        GeniusLib.LegacyMiner memory miner, uint256 rewards
     ) internal {
         if (miner.lemClaimDay == 0) {
             if (!miner.policy) {
@@ -1885,7 +1870,7 @@ contract Genius is GeniusCore, ERC1618 {
             }
         }
         unchecked {
-            calendar.setShareRate(_newShareRate(miner, miner.principal + rewards));
+            calendar.setShareRate(_newShareRate(miner, miner.genius + rewards));
         }
     }
 
@@ -1958,14 +1943,14 @@ contract Genius is GeniusCore, ERC1618 {
      * redistributed to Advanced Miners that are currently active.
      */
     function _redistribution(
-        MinerCache memory miner,
+        GeniusLib.LegacyMiner memory miner,
         uint256 rewards,
         uint256 principalPenalties,
         uint256 rewardPenalties
     ) internal returns (uint256 redistributedPenalties) {
         unchecked {
             uint256 totalPenalties;
-            if (miner.debtIssueRate > 0) {
+            if (miner.creditIssueRate > 0) {
                 totalPenalties = _min(rewards, principalPenalties + rewardPenalties);
                 rewardPenalties = totalPenalties;
                 principalPenalties = 0;
