@@ -293,7 +293,7 @@ contract Genius is GeniusCore, ERC1618 {
     constructor(
         address _oaGrantor,
         address _oaBeneficiary
-    ) ERC1618("Genius", "GENI") {// TODO: ERC20Permit("Genius") {
+    ) ERC1618("Genius", "GENI") { // TODO: ERC20Permit("Genius") {
         v1genius = IGeniusV1(V1_GENIUS_CONTRACT_TOKEN);
 
         if (_oaGrantor == address(0) || _oaBeneficiary == address(0)) {
@@ -531,6 +531,7 @@ contract Genius is GeniusCore, ERC1618 {
     // ...without having to calculate it? :)
     // Also, it's redundant to pass "miner cache" through here.  This is a gas-
     // savings opportunity...
+// TODO: EndMiner and ShutdownMiner (here) are deprecated and moved to the Rewards contract.
     event EndMiner(address indexed owner, uint256 minerIndex, bool benevolence,
         uint256 principalPayout, uint256 totalMinerRewards,
         uint256 rewardsPayout, uint256 penaltyToMiners);
@@ -540,10 +541,15 @@ contract Genius is GeniusCore, ERC1618 {
         address indexed executorRewardAddress, uint256 executorReward,
         uint256 performanceRewards, uint256 redistributedPenalties,
         uint256 toOa, uint256 burnedForever, MinerCache miner);
+// ^-- END deprecated events that will be later removed.
 
-    event ChangeOaGrantor(address newOaGrantor, uint256 updated);
+// TODO: Johnathan heads up!  these events were renamed.  Remove TODOs with your name on them
+// once you have done them (and have Pull Request)
+    event NewGrantor(address account);
 
-    event ChangeOaBeneficiary(address newOaBeneficiary, uint256 updated);
+// TODO: Johnathan heads up!  these events were renamed.  Remove TODOs with your name on them
+// once you have done them (and have Pull Request)
+    event NewTreasury(address account);
 
     /***************************************************************************
      *
@@ -756,7 +762,7 @@ contract Genius is GeniusCore, ERC1618 {
         if (msg.sender != oaGrantor) revert ErrorUnauthorized();
         oaBeneficiary = _oaBeneficiary;
         stabilityPoolContract.setOaBeneficiary(_oaBeneficiary);
-        emit ChangeOaBeneficiary(_oaBeneficiary, block.timestamp);
+        emit NewTreasury(_oaBeneficiary);
     }
 
     /**
@@ -767,7 +773,7 @@ contract Genius is GeniusCore, ERC1618 {
         if (msg.sender != oaGrantor) revert ErrorUnauthorized();
         oaGrantor = _newOaGrantor;
         stabilityPoolContract.setOaGrantor(_newOaGrantor);
-        emit ChangeOaGrantor(_newOaGrantor, block.timestamp);
+        emit NewGrantor(_newOaGrantor);
     }
 
     function creditUnsettled() public view override returns(uint256) {
