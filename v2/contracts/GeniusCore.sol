@@ -52,8 +52,15 @@ address constant V1_GENIUS_PREMIUM_CONTRACT = 0x44444444444FBb03DDee0cce1B8191d0
  * These are the contract addresses that are not exposed to community developers via GeniusLib.sol.
  */
 // TODO: update with a vanity address -- this is null because it is currently unknown.
+address constant GENIUS_NFT_CONTROLLER_CONTRACT = address(0);
+address constant GENIUS_AUCTION_CONTRACT = address(0);
+address constant GENIUS_CALENDAR_CONTRACT = address(0);
+address constant GENIUS_COLLATERAL_VAULT_CONTRACT = address(0);
+address constant GENIUS_TOKEN_CONTRACT = address(0);
+address constant GENIUS_HEXODUS_CONTRACT = address(0);
 address constant GENIUS_MIGRATION_CONTRACT = address(0);
-
+address constant GENIUS_MINERS_CONTRACT = address(0);
+address constant GENIUS_PREMIUM_CONTRACT = address(0);
 
 /**
  * @dev Genius v2 State Constants
