@@ -202,8 +202,8 @@ contract GeniusAuctionHouse is GeniusCore {
     mapping(address => uint256[]) internal _auctionUserStorage;
     // mapping from owner and miner index -> auction id;
     mapping(address => mapping(uint256 => uint256)) internal _auctionFromUserMinerStorage;
-    MinerAuction[] internal _auctionStorage;
-    Counters.Counter internal _auctionStorageSize;
+    MinerAuction[] public auctionStorage;
+    Counters.Counter public auctionStorageSize;
 
     /***************************************************************************
      *
@@ -246,9 +246,9 @@ contract GeniusAuctionHouse is GeniusCore {
             uint256 firstBid = miner.principal * PHI_NPOW_5 / PHI_PRECISION;
 
         // NOTE: auction Id can't be zero in this version.
-            _auctionStorageSize.increment();
-            uint256 auctionId = _auctionStorageSize.current();
-            _auctionStorage.push(MinerAuction({
+            auctionStorageSize.increment();
+            uint256 auctionId = auctionStorageSize.current();
+            auctionStorage.push(MinerAuction({
                 active: true,
                 owner: msg.sender,
                 firstBid: uint64(firstBid),
@@ -303,14 +303,12 @@ contract GeniusAuctionHouse is GeniusCore {
      * @param auctionIndex index of the auction
      * @param bid bid amount
      */
-// TODO V2:
-// Bidding needs to be upgraded to support Collateral bids.
     function _auctionBid(
         uint256 auctionIndex,
         uint256 bid
     ) internal {
         MinerAuctionCache memory auction;
-        _loadAuction(_auctionStorage[auctionIndex + 1], auction);
+        _loadAuction(auctionStorage[auctionIndex + 1], auction);
         if (
             !auction.active || bid <= auction.highestBid || bid < auction.firstBid
         ) {
@@ -346,7 +344,7 @@ contract GeniusAuctionHouse is GeniusCore {
                 auction.end = block.timestamp + 1 days;
                 _v2genius.burn(msg.sender, auction.firstBid);
                 _v2calendar.increaseBurnedSupply(auction.firstBid);
-                _saveAuction(_auctionStorage[auctionIndex + 1], auction);
+                _saveAuction(auctionStorage[auctionIndex + 1], auction);
                 emit AuctionFirstBid(auction.owner, auction.minerIndex, msg.sender, bid, auction.end);
                 return;
             }
@@ -355,7 +353,7 @@ contract GeniusAuctionHouse is GeniusCore {
             auction.highestBid = bid;
             auction.highestBidder = msg.sender;
             auction.totalBids++;
-            _saveAuction(_auctionStorage[auctionIndex + 1], auction);
+            _saveAuction(auctionStorage[auctionIndex + 1], auction);
             emit AuctionBid(auction.owner, auction.minerIndex, priorBidder, msg.sender, bid, auction.end);
         }
     }
@@ -372,7 +370,7 @@ contract GeniusAuctionHouse is GeniusCore {
     external nonReentrant
     {
         MinerAuctionCache memory auction;
-        _loadAuction(_auctionStorage[auctionIndex + 1], auction);
+        _loadAuction(auctionStorage[auctionIndex + 1], auction);
 
         // NOTE: if the auction index is invalid, auction.end will yield a 0
         // value, and thus, the system will incorrectly believe that the auction
@@ -402,7 +400,7 @@ contract GeniusAuctionHouse is GeniusCore {
             );
 
             if (mintNft &&
-                _probability(msg.sender, PHI / 100, PHI_PRECISION, auction.highestBid, 0))
+                GeniusLib.probability(msg.sender, PHI / 100, PHI_PRECISION, auction.highestBid, 0, _v2penalty.minerWeight(auction.highestBid)))
             {
                 _v2genft.mintNft(msg.sender, 1);
             }
@@ -418,28 +416,11 @@ contract GeniusAuctionHouse is GeniusCore {
                     break;
                 }
             }
-            // TODO JW
+
             emit MiningAuctionTransfer(auction.owner, auction.minerIndex, auction.highestBidder, auction.minerIndex,
-                auction.highestBid, sellerLiquidity, toAdvancedMiners);
+                auction.highestBid, sellerLiquidity, excess);
         }
 
-    }
-
-
-    /**
-     * @dev PUBLIC VIEW, get single auction of specified index
-     */
-    function getGeniusAuction(uint256 auctionIndex)
-    external
-    view
-    returns (MinerAuctionCache memory)
-    {
-// TODO V2: do we even need this function?  What is the difference if the
-// auction array is public?  (Does it cost a lot of gas?)
-        MinerAuctionCache memory auction;
-
-        _loadAuction(_auctionStorage[auctionIndex + 1], auction);
-        return auction;
     }
 
     /**
@@ -455,7 +436,7 @@ contract GeniusAuctionHouse is GeniusCore {
         if (len == 0) revert ErrorNoAuction();
         MinerAuction[] memory userAuctions = new MinerAuction[](len);
         for (uint256 i; i < len; i++) {
-            userAuctions[i] = (_auctionStorage[auctionIds[i]]);
+            userAuctions[i] = (auctionStorage[auctionIds[i]]);
         }
 
         return userAuctions;
@@ -479,7 +460,7 @@ contract GeniusAuctionHouse is GeniusCore {
         }
 
         MinerAuctionCache memory auction;
-        _loadAuction(_auctionStorage[auctionId], auction);
+        _loadAuction(auctionStorage[auctionId], auction);
         // require auction has no bids
         if (auction.totalBids > 0) {
             revert ErrorAuctionHasBid();
@@ -517,14 +498,14 @@ contract GeniusAuctionHouse is GeniusCore {
         if (auctionId == 0) {
             revert ErrorAuctionIdInvalid();
         }
-        return _auctionStorage[auctionId];
+        return auctionStorage[auctionId];
     }
 
     /**
      * @dev PUBLIC VIEW, return number of indexes in auction pool
      */
     function auctionPoolCount() external view returns (uint256) {
-        return _auctionStorageSize.current();
+        return auctionStorageSize.current();
     }
 
     /**
@@ -535,14 +516,14 @@ contract GeniusAuctionHouse is GeniusCore {
     view
     returns (MinerAuction[] memory)
     {
-        if (numRecords == 0 || offset + numRecords > _auctionStorageSize.current()) {
+        if (numRecords == 0 || offset + numRecords > auctionStorageSize.current()) {
             revert ErrorOutOfRange();
         }
 
         MinerAuction[] memory auctions = new MinerAuction[](numRecords);
         uint256 counter;
         for (uint256 i = offset + 1; i < offset + 1 + numRecords; i++) {
-            auctions[counter++] = _auctionStorage[i];
+            auctions[counter++] = auctionStorage[i];
         }
         return auctions;
     }
@@ -559,7 +540,7 @@ contract GeniusAuctionHouse is GeniusCore {
         if (auctionId == 0) {
             revert ErrorAuctionIdInvalid();
         }
-        MinerAuction memory auction = _auctionStorage[auctionId];
+        MinerAuction memory auction = auctionStorage[auctionId];
         return auction.active && auction.totalBids == 0;
     }
 
@@ -607,11 +588,9 @@ contract GeniusAuctionHouse is GeniusCore {
 
         // For the New Owner: auctioned and transferred are both FALSE
         GeniusLib.Miner memory miner = _v2miners.minerStore(prevOwner, minerIndex);
-        // TODO JW
         miner.state.auction = false;
-        // TODO V2: everything that is "nonTransferable" will need to be updated to the
-        // new miner struct.
         miner.state.nonTransferable = false;
+
         _v2miners.addMiner(newOwner, miner);
 
         unchecked {
@@ -643,75 +622,6 @@ contract GeniusAuctionHouse is GeniusCore {
         }
     }
 
-    // TODO V2: have all of the random and probability functions be declared
-    // outside of the contract.  That'll save on deploy size...?  Maybe?  Maybe not?
-    /**
-     * @dev    Calculates a secure-ish random 256-bit number.
-     * @param account address used to generate a random number
-     * @param salt  when multiple random numbers are necessary, this is used
-     *                to add some randomness.  This is important because within
-     *                a single transaction, the random number will be exactly
-     *                the same without this _salt.
-     */
-    function _random(address account, uint256 salt) internal view returns (uint256) {
-        unchecked {
-            return uint256(
-                keccak256(
-                // TODO V2: the _random function (where ever it ends up being located) should
-                // only pass a uint256 value to keccak256.  Strings become INSANELY EXPENSIVE
-                // on gas!
-                    abi.encodePacked(
-                        salt + block.timestamp,
-                        blockhash(block.number),
-                        account
-                    )
-                )
-            );
-        }
-    }
-
-    /**
-     * @dev     You tell the function the "probability" that something will
-     *          happen, and this function tells you if it happened :)
-     * @param   account address used for the calculation
-     * @param   chances How many chances of successes will there be out of the entire...
-     * @param   totals ...range of precision totals?
-     * @param   weight will the weight be based on?  Use "0" for no weight.
-     * @param   nonce A "nonce" so that if this function is called multiple times
-     *          within a transaction, the random number will be different each
-     *          time this function is invoked.
-     * @return  Whether the probability test was succcessful :)
-     */
-    function _probability(address account, uint256 chances, uint256 totals, uint256 weight, uint256 nonce)
-    internal view returns (bool)
-    {
-        unchecked {
-        // STEP 1: increase the weight of the chances if necessary.
-            if (weight > 0) {
-                chances = chances * _v2penalty.minerWeight(weight)
-                    / PENALTY_COUNTER_PRECISION;
-            }
-
-            if (chances >= totals) {
-                return true;
-            }
-
-        // NOTE: beyond this point, chances < totals, and therefore, it is not
-        // possible for chances to be equal to or greater than totals, resulting
-        // in an overflow.
-
-        // STEP 2: Find a random number between 0 and the totals.
-            uint256 random = _random(account, nonce) % totals;
-
-        // STEP 3: Is the random number within the probability range of chance?
-        // The minimum that (totals - chances) will be is 1, so therefore, if
-        // the random number is 0, then the return value will be false.  In the
-        // situation where this is a "1 in X" chance, "random" must be 0 in
-        // order for the logical expression (below) to be true.
-            return random >= totals - chances;
-        }
-    }
-
     function _loadAuction(MinerAuction storage MinerAuction, MinerAuctionCache memory auction)
     internal view {
         auction.active = MinerAuction.active;
@@ -737,9 +647,9 @@ contract GeniusAuctionHouse is GeniusCore {
     }
 
     function _removeAuctionFromStorage(uint256 auctionIndex) internal {
-        require(auctionIndex + 1 < _auctionStorage.length, "Invalid index");
-        _auctionStorage[auctionIndex + 1] = _auctionStorage[_auctionStorage.length - 1];
-        _auctionStorage.pop();
+        require(auctionIndex + 1 < auctionStorage.length, "Invalid index");
+        auctionStorage[auctionIndex + 1] = auctionStorage[auctionStorage.length - 1];
+        auctionStorage.pop();
     }
 
 }

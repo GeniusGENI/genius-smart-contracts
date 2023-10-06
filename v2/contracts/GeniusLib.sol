@@ -112,7 +112,7 @@ library GeniusLib {
     // Constants
     uint256 constant GENIUS_LAUNCH_TIME = 1670964246;
     address constant LEGACY_GENI = 0xAAC1abdb4fB7a91a0e2E036dFacC45F708ed6a39;
-
+    uint256 public constant PENALTY_COUNTER_PRECISION = 1000000000000;
     // Errors
     error EConstructorParams();
     error ENullGenius();
@@ -312,6 +312,73 @@ library GeniusLib {
         // TODO: can this be a pure function?
         unchecked {
             return (block.timestamp - GENIUS_LAUNCH_TIME) / 1 days;
+        }
+    }
+
+    /**
+     * @dev    Calculates a secure-ish random 256-bit number.
+     * @param account address used to generate a random number
+     * @param salt  when multiple random numbers are necessary, this is used
+     *                to add some randomness.  This is important because within
+     *                a single transaction, the random number will be exactly
+     *                the same without this _salt.
+     */
+    function _randomNumber(address account, uint256 salt) internal view returns (uint256) {
+        unchecked {
+            return uint256(
+                keccak256(
+                    abi.encodePacked(
+                        salt + block.timestamp,
+                        blockhash(block.number),
+                        account
+                    )
+                )
+            );
+        }
+    }
+
+
+    /**
+     * @dev     You tell the function the "probability" that something will
+     *          happen, and this function tells you if it happened :)
+     * @param   account address used for the calculation
+     * @param   chances How many chances of successes will there be out of the entire...
+     * @param   totals ...range of precision totals?
+     * @param   weight will the weight be based on?  Use "0" for no weight.
+     * @param   nonce A "nonce" so that if this function is called multiple times
+     *          within a transaction, the random number will be different each
+     *          time this function is invoked.
+     * @param   extraWeight to increase the weight of the chances if necessary
+     * @return  Whether the probability test was succcessful :)
+     */
+
+    function probability(address account, uint256 chances, uint256 totals, uint256 weight, uint256 nonce, uint256 extraWeight)
+    external view returns (bool)
+    {
+        unchecked {
+        // STEP 1: increase the weight of the chances if necessary.
+            if (weight > 0) {
+                chances = chances * extraWeight
+                    / PENALTY_COUNTER_PRECISION;
+            }
+
+            if (chances >= totals) {
+                return true;
+            }
+
+        // NOTE: beyond this point, chances < totals, and therefore, it is not
+        // possible for chances to be equal to or greater than totals, resulting
+        // in an overflow.
+
+        // STEP 2: Find a random number between 0 and the totals.
+            uint256 random = _randomNumber(account, nonce) % totals;
+
+        // STEP 3: Is the random number within the probability range of chance?
+        // The minimum that (totals - chances) will be is 1, so therefore, if
+        // the random number is 0, then the return value will be false.  In the
+        // situation where this is a "1 in X" chance, "random" must be 0 in
+        // order for the logical expression (below) to be true.
+            return random >= totals - chances;
         }
     }
 }
