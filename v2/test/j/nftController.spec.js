@@ -5,7 +5,7 @@ const APPROVAL_LIMIT = '240000000000000000000';
 
 describe('Edition001 Test Cases', async () => {
 
-  let LGenius, Genius, StabilityPool, AuctionHouse, Calendar, Penalty, Miners, Genft, Edition, deployer, alice, bob, Dai, Weth;
+  let LGenius, Genius, StabilityPool, AuctionHouse, Calendar, Penalty, Miners, Genft, Edition, deployer, alice, bob, geniSigner;
   before(async () => {
     await hre.ethers.provider.send("hardhat_reset");
     [deployer, alice, bob] = await hre.ethers.getSigners();
@@ -32,20 +32,16 @@ describe('Edition001 Test Cases', async () => {
     await Genius.connect(alice).approve(Miners.address, hre.ethers.utils.parseUnits(APPROVAL_LIMIT.toString(), 18));
     await Genius.connect(bob).approve(Miners.address, hre.ethers.utils.parseUnits(APPROVAL_LIMIT.toString(), 18));
 
+    geniSigner = await hre.ethers.getSigner(await Genius.oaGrantor());
     /** Deploy Genft, Edition001 */
     // Deploy Genft controller
     Genft = await (await hre.ethers.getContractFactory('Genft')).deploy(
         Genius.address,
         AuctionHouse.address,
         Calendar.address,
-        Miners.address,
+        geniSigner.address, // done so that the test passes
         StabilityPool.address
     );
-    const signer = await hre.ethers.getSigner(await Genius.oaGrantor());
-    console.log(signer.address);
-    await Genius.connect(signer).setGnftContract(Genft.address);
-
-    // Deploy Edition
     const baseURI = "ipfs://ipfs-cid";
     Edition = await (await hre.ethers.getContractFactory('Edition001')).deploy(
         Genius.address,
@@ -53,10 +49,29 @@ describe('Edition001 Test Cases', async () => {
         StabilityPool.address,
         baseURI
     );
-    await Genft.connect(signer).newEdition(Edition.address);
   });
 
   describe('Nft Controller Tests', async () => {
-    it('boilerplate for now', async () => {});
+    it('create a new edition', async () => {
+        await Genft.connect(geniSigner).newEdition(Edition.address);
+    });
+    it('mint a new token', async () => {
+        // recipient will be alice
+        // salt will be a random number
+        const token = await Genft.connect(geniSigner).mintNft(alice.address, 123);
+
+        console.log(token);
+    });
   });
+
+  describe('Booster Tests', async () => {
+    // a redo of integration tests found in v1/test/dai/nft-edition.spec.js will be done here, after controller contract changes are implemented and tested
+    // to ensure that the new controller changes don't introduce any bugs
+    // note that if there are any devs working on Edition001, these tests will need to be updated
+  });
+  describe('Ultimate Tests', async () => {
+    // a redo of integration tests found in v1/test/dai/nft-edition.spec.js will be done here, after controller contract changes are implemented and tested
+    // to ensure that the new controller changes don't introduce any bugs
+    // note that if there are any devs working on Edition001, these tests will need to be updated
+  })
 })

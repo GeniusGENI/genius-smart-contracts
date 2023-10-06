@@ -67,6 +67,9 @@ module.exports = {
       }
     ]
   },
+  paths: {
+    sources: "./v2/contracts",
+  },
   networks: {
     hardhat: {
       blockGasLimit: 352450000,

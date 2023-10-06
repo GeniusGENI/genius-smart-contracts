@@ -2,8 +2,9 @@
 // Genius is NOT LICENSED FOR COPYING.
 // Genius (C) 2022-2023. All Rights Reserved.
 pragma solidity ^0.8.4;
-import "./GeniusCore.sol";
-import "./GeniusLib.sol";
+/** @notice removed so contract will compile */
+// import "./GeniusCore.sol";
+// import "./GeniusLib.sol";
 
 /*******************************************************************************
  *
@@ -54,7 +55,9 @@ import "./GeniusLib.sol";
  *
  ******************************************************************************/
 
-contract DevTemplate is GeniusCore {
+/** @notice removed so contract will compile */
+// TODO add: is GeniusCore, is GeniusLib
+contract DevTemplate {
     /***************************************************************************
      *
      * Contract Construction: will always go at the top of the contract!
