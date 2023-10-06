@@ -577,6 +577,7 @@ contract PenaltyCounter is GeniusCore {
                 }
             }
         } else {
+// NOTE: no need to calculate penalties if late day count == 0.
             unchecked {
                 // Miner served all of their promise days
                 uint256 firstLateDay = miner.startDay + miner.promiseDays + 7;
@@ -654,6 +655,9 @@ contract PenaltyCounter is GeniusCore {
         unchecked {
             uint256 firstLateDay = miner.startDay + miner.promiseDays + 7;
             uint256 phiPolicy = miner.policy ? PHI_POW_2 : PHI;
+// TODO: why not do....
+// if (miner.lemClaimDay == 0) return 0;
+// return [calculation here]
             if (miner.lemClaimDay > 0) {
                 uint256 lemClaimDailyFee = _min(
                     miner.principal,

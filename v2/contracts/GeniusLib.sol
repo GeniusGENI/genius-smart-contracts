@@ -117,6 +117,7 @@ uint256 constant PREMIUM_PRECISION = 10**4;
 // grab the lowercase "phi" constant.
 uint256 constant phi = 1618033988749894848204586834;
 // TODO: may be removed for another constant...
+// phi ^ 1.275
 uint256 constant PHI_POW_1_275 = 1846967448267348537935309369;
 uint256 constant PHI_POW_PHI = 2178457567937599147372545702;
 uint256 constant PHI_POW_2 = 2618033988749894848204586834;
@@ -124,6 +125,7 @@ uint256 constant PHI_POW_2 = 2618033988749894848204586834;
 uint256 constant PHI_NPOW_1 = 618033988749894848204586834;
 uint256 constant PHI_NPOW_2 = 381966011250105151795413165;
 uint256 constant PHI_NPOW_3 = 236067977499789696409173668;
+// phi ^ -3.5
 uint256 constant PHI_NPOW_35 = 185585165755868070296169165;
 uint256 constant PHI_NPOW_4 = 145898033750315455386239496;
 uint256 constant PHI_NPOW_6 = 55728090000841214363305325;
@@ -147,7 +149,6 @@ address constant GENIUS_CONTRACT_CALENDAR = address(0);
 address constant GENIUS_CONTRACT_COLLATERAL_VAULT = address(0);
 address constant GENIUS_CONTRACT_TOKEN = address(0);
 //// NOTE: the Hexodus contract may be upgraded!  it may just fizzle
-address constant GENIUS_CONTRACT_HEXODUS = address(0);
 address constant GENIUS_CONTRACT_MINERS = address(0);
 address constant GENIUS_CONTRACT_PREMIUM = address(0);
 //address constant GENIUS_CONTRACT_REWARD_COLLECTION = address(0);
