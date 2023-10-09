@@ -18,6 +18,8 @@ import "@openzeppelin/contracts/security/ReentrancyGuard.sol";
 import "@openzeppelin/contracts/token/ERC1155/IERC1155Receiver.sol";
 import "./EditionAbstract.sol";
 
+import "hardhat/console.sol";
+
 /*******************************************************************************
  *
  * Genft (NFT Controller)
@@ -261,13 +263,9 @@ contract Genft is IERC1155Receiver, ReentrancyGuard {
 
         uint256 cachedSalt = oneUserSaltPerBlock[_recipient][block.number];
 
-        /**
-            @dev is this necessary if we are reverting on salt == 0?
-
         if (cachedSalt == _salt) {
             return 0;
         }
-        */
         cachedSalt = _salt;
 
         unchecked {
