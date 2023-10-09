@@ -612,6 +612,20 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
      * @dev Destroys a `value` amount of tokens from `account`, lowering the total supply without accounting
      * for the amount "exiled".
      */
+// TODO: This is "burned" when total -> NULL.  Why not consider "exiled" to be...
+// total -> unminted ?  Anything "exiled" can be brought back, but it can only be
+// brought back by a miner.
+//
+// If this happens...
+//
+// The "unminted" supply will become "exiled".  This makes more sense :)
+//      -> "remint" becomes "admit" (the exiled supply becomes admitted, just like the 'locked' supply becomes unlocked)
+//      -> other functions get another name xD
+//
+// The "burn" function will actually do this.  BE CAREFUL WITH ACCOUNTING!!!  Must update all "burn" calls (if any)
+// to be changed to "exile" if their amount intends to go to the "exiled" amount".
+//
+//
     function _exile(address account, uint256 value) internal {
         if (account == address(0) || account == _lockAccount) {
             revert ERC1618InvalidSender(address(0));
@@ -831,6 +845,20 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
         _saveSupply(s);
         emit Transfer(address(0), to, value);
     }
+
+// TODO: only implement if this is useful for Genius / Miners / Calendar, etc
+//    function _batchAccountsReceivable(
+//        int256[] total,
+//        int256[] locked,
+//        int256[] unminted,
+//        address[] calldata receiver
+//    ) internal {
+//        // NOTE: the length of all arrays must match
+//
+//        revert ERC1618BatchAccountingMismatch();
+//
+//        revert ERC1618BatchAccountingUnbalanced();
+//    }
 
     /**
      * @dev moves value from the locked supply in the amounts of `valueA` to the

@@ -1214,9 +1214,48 @@ contract Genius is GeniusCore, ERC1618 {
                     address colToken = v2cv.getMinerColAddress(owner, minerId);
                     minerSettlementAmount =
                         v2cv.settleGeniusDebt(msg.sender, colToken, lemReleaseReward, cgd - miner.startDay, false);
+                    // NOTE: the full reward may not be available -- the amount
+                    // of reward available ALSO depends on how much Credit can
+                    // be settled.
                     lemReleaseReward = _min(minerSettlementAmount, lemReleaseReward);
                 }
-            } else {
+// TODO:
+// OK so if this is a credit miner, the principal is moved:
+// locked -> NO WHERE.  This makes sense, but, does it just become "unaccounted" for?
+//
+// ...better at least make sure the following does NOT happen for a Credit Miner (which has no more shares).
+//      1. 'burned supply' (based on miner's genius amount) does not change!!!
+//      2. 'adv locked supply' does not change!!!
+//      ++ OK CHECKED!  Looks good...works good...no bugs :)
+//
+// ...non-credit miners BETTER:
+//      1. 'adv locked supply' does not change!!!
+//      1. 'burned supply' decreases :)  to get that principal out of there...
+//
+// Consequences:
+// =============
+//      --> Shouldn't the Genius Credit now become Genius ?  No, because then the user gets their collateral even
+//          thought they have not ended their miner >.<
+//
+// Think about this -- this was originally written for the non-credit miners, but then I realized that this was wrong
+// for credit miners, but  maybe it is correct for regular miners?  This is what is to be thought about:
+//
+// Therefore, as each new Genius day moves forward, the inflated supply moves higher than expected =X
+// This should not happen... even though it's good because the inflated supply increases the Exiled amount...
+// (and thus allowing more GENI Credit to be issued, but also giving the Miners more PPS than expected!!!)
+
+            }
+            else {
+
+// TODO:
+// OK so if THIS IS NOT A CREDIT MINER, the principal is moved:
+// locked ->
+//      -> unminted + (Genius - LEM Release Reward)
+//      -> total + (LEM Release Reward)
+//
+// Consequences:
+// =============
+// None.  The inflation supply continues as normal :D
                 v2calendar.increaseBurnedSupply(miner.genius > lemReleaseReward ? miner.genius - lemReleaseReward : 0);
                 if (lemReleaseReward > 0) {
                     _mint(msg.sender, lemReleaseReward);
@@ -1471,7 +1510,17 @@ contract Genius is GeniusCore, ERC1618 {
                 // redeemer and the Collateral Depositor pay a fee to the Genius
                 // economy for the benefit of having Genius Credit.
                 unchecked {
-// TODO: Accounting: unminted -> total
+// TODO V2:  POSSIBLE BUG??
+// WAIT!  If lem != 0, we need to decrease the Exiled supply, right?
+
+
+
+// TODO: Accounting: unminted -> total  (for rewards)
+// Since this is a Credit Miner, we _mint to the TOTAL supply.
+// Accounting: NULL -> Total Supply (if LEM Claim Day > 0)
+// If LEM Claim Day == 0, then what ended up happening is:
+//      Locked -= Miner.Genius
+//      Total += Net Principal Payout (+ Net Rewards)
                     _mint(owner, netPrincipalPayout + netRewardsPayout);
 // TODO: ^-- yea but what if netRewardsPayout > 0 and netPrincipalPayout == 0?
 // Does the netRewardsPayout never get paid?
@@ -1717,6 +1766,9 @@ contract Genius is GeniusCore, ERC1618 {
 // TODO: or creditIssueRate == 0 ...
             if (miner.creditIssueRate > 0) {
                 // EM_06B Manage Collateral Payouts
+// TODO: note that when we are BENEVOLENCING, the Net Genius Credit (GENI that gets minted due to
+// the Credit already being settled), MUST go to the Exiled supply.  More pumpz :)
+// Right?  Think abt it =X
                 (netPrincipalPayout, netRewardsPayout) = _manageCollateralPayouts(
                     miner, owner, minerIndex, rewards,
                     ptData.lemPrincipalFee, ptData.lemRewardFee, benevolence);
@@ -2055,5 +2107,4 @@ contract Genius is GeniusCore, ERC1618 {
             _remint(treasury, oaReceivingAmount);
         }
     }
-
 }

@@ -1437,6 +1437,9 @@ contract StabilityPool is GeniusCore {
                 // redeem rate :)
                 //
                 // Actually wait...for that to happen, the "benevolent" flag was set :)
+                //
+                // It appears that clearGeniusDebt is only called by Genius (when end mining happens),
+                // and a zero address is never specified.
                 (bool success, ) = payable(beneficiary).call{value: colTransferAmount}("");
                 if (!success) {
                     revert ErrorNativeTokenTransfer({to: beneficiary, amount: colTransferAmount});
@@ -1447,7 +1450,10 @@ contract StabilityPool is GeniusCore {
                 //
                 // BUG FIX!!!
                 //
-                // If beneficiary is the null address, do not transfer.
+                // If beneficiary is the null address, do not transfer.  However,
+                //
+                // It appears that clearGeniusDebt is only called by Genius (when end mining happens),
+                // and a zero address is never specified.
                 IERC20(colToken).safeTransfer(beneficiary, colTransferAmount);
             }
             address beneficiary2 = beneficiary;

@@ -962,7 +962,7 @@ contract Miners is GeniusCore {
 
         if (_miningPolicy && _promiseDays < 90) revert ErrorPromiseDays();
 
-// TODO V2: do not call contrat unless absolutely necessary.  Is it better to
+// TODO V2: do not call contract unless absolutely necessary.  Is it better to
 // read the last summarized day to check if this must be called?  Or is it more
 // expensive to just call this function?
         calendarContract.localSummarizeGeniusDay(0, msg.sender, _mintNft);
@@ -2178,6 +2178,9 @@ contract Miners is GeniusCore {
         // passed as a parameter to this contract, right?  Apparently this value is not recognized
         // by the calling contract, and that is likely because this information does not persist.
         miner.ended = block.timestamp;
+// TODO: maybe miner population could be stored in the Miners
+// contract =X  if we gone save some gas with the other functions...
+// probably not since Penalty Contract really needs a reliable version of this value :D
         penaltyContract.decMinerPopulation(miner.principal);
         } // end unchecked
     }

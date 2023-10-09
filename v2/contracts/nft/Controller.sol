@@ -43,6 +43,7 @@ contract Genft is IERC1155Receiver, ReentrancyGuard {
     );
 
     // Penalty Counter Precision: 10 ** 12
+// TODO: btw I do not believe this is used... should probably remove it ;D
     uint256 internal constant PENALTY_COUNTER_PRECISION = 1000000000000;
 // TODO V2: I believe PHI_PRECISION is not used anywhere,
 //    uint256 public constant PHI_PRECISION = 10**27;
