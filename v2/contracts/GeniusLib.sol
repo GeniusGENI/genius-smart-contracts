@@ -57,7 +57,16 @@ interface IGeniusPublic {
     function treasury() external returns(address);
 }
 
-interface IAuctionPublic {}
+interface IAuctionPublic {
+
+    // TODO: remove these because they only temporarily help migrate from v1 -> v2
+
+    /**
+     * @dev USED BY GENIUS.SOL
+     */
+    function verifyAuctionNoBid(address owner, uint256 minerIndex) external view returns(bool);
+    function cancelAuction(address owner, uint256 minerIndex) external;
+}
 
 interface ICalendarPublic {
     // TODO: suggest renaming to "last summarized Genius day" or something
@@ -65,13 +74,114 @@ interface ICalendarPublic {
     // Because remember: all of those globals for the "latest summarized periods" can be packed
     // into a single slot.
     function geniusDay() external returns(uint256);
+
+    // TODO: remove these because they only temporarily help migrate from v1 -> v2
+
+    /**
+     * @dev USED BY GENIUS.SOL
+     */
+    function localSummarizeGeniusDay(uint256 _summarizeLimit, address _summarizer, bool mintNft) external
+        returns(uint256);
+    function local10daySummary(uint256 _summarizeLimit, address _summarizer, bool mintNft) external
+        returns(uint256);
+    function local100daySummary(uint256 _summarizeLimit, address _summarizer, bool mintNft) external
+        returns(uint256);
+    function local1000daySummary(uint256 _summarizeLimit, address _summarizer, bool mintNft) external
+        returns(uint256);
+    function minerTotalPps(uint256 startDay, uint256 lastServedDay, bool minerPolicy) external view returns(uint256);
+    function decAdvShares(uint256 _amount) external;
+    function decBasicShares(uint256 _amount) external;
+    function increaseBurnedSupply(uint256 _amount) external;
+    function setShareRate(uint256 _shareRate) external;
+    function decreaseBurnedSupply(uint256 _amount) external;
+    function summarizeServedDays(address beneficiary, uint256 startDay, uint256 promiseDays, bool mintNft) external;
+    function incDailyPenalties(uint256 _amount) external;
 }
 
-interface ICollateralAuctionPublic {}
-interface ICollateralVaultPublic {}
+interface ICollateralAuctionPublic {
+
+    // TODO: remove these because they only temporarily help migrate from v1 -> v2
+}
+
+interface ICollateralVaultPublic {
+
+    // TODO: this is 'temporary' functionality to allow Genius v1 to migrate to v2
+    // TODO: replace this functionality once it is upgraded to v2
+
+    /**
+     * @dev USED BY GENIUS.SOL
+     */
+    function totalClearedGenitos() external view returns(uint256);
+    function totalIssuedGenitos() external view returns(uint256);
+    function totalSettledGenitos() external view returns(uint256);
+    function getMinerColAddress(address owner, uint256 minerIndex) external view returns(address);
+    function settleGeniusDebt(
+        address beneficiary, address colToken, uint256 settleAmount, uint256 settleFeeDays, bool mintNft)
+        external returns(uint256);
+
+    function clearGeniusDebt(
+        GeniusLib.LegacyMiner calldata miner,
+        address minerOwner,
+        uint256 minerIndex,
+        address beneficiary,
+// TODO V2: if we have a beneficiary for the miner ending, should there also be
+// a beneficiary for the interest?
+        uint256 cgd,
+        bool benevolent
+    ) external returns (uint256);
+}
+
+// TODO: Hexodus will be gone...remove this
 interface IHexodusPublic {}
-interface IMinersPublic {}
-interface IPremiumPublic {}
+
+interface IMinersPublic {
+
+    // TODO: remove these because they only temporarily help migrate from v1 -> v2
+
+    /**
+     * @dev USED BY GENIUS.SOL
+     */
+    function minerStore(address owner, uint256 minerIndex) external view
+        returns(GeniusLib.LegacyMiner memory);
+    function checkMinerForEnd(
+        GeniusLib.LegacyMiner memory miner,
+        address owner,
+        uint256 minerIndex,
+        uint256 currentDay,
+        uint256 servedDays
+    ) external;
+    function setMinerStoreLemClaimDay(address owner, uint256 minerIndex, uint256 lemClaimDay) external;
+    function setMinerEnded(address owner, uint256 minerIndex, uint256 ended) external;
+}
+
+interface IPremiumPublic {
+
+    // TODO: remove these because they only temporarily help migrate from v1 -> v2
+
+    /**
+     * @dev USED BY GENIUS.SOL
+     */
+    function calcLemClaimed(GeniusLib.LegacyMiner memory miner) external pure returns(uint256);
+
+    struct PenaltyDataCache {
+        uint256 eemRewardFee;
+        uint256 eemPrincipalFee;
+        uint256 eemPenalty;
+        uint256 lemRewardFee;
+        uint256 lemPrincipalFee;
+        uint256 lemPenalty;
+    }
+
+    function endMinerPenalties(
+        GeniusLib.LegacyMiner calldata miner,
+        uint256 servedDays,
+        uint256 cgd,
+        uint256 rewards
+    ) external returns(IPremiumPublic.PenaltyDataCache memory);
+
+    function decMinerPopulation(uint256 _genitos) external;
+}
+
 interface IRewardsPublic {}
 interface IGenftControllerPublic {}
 interface IRoyaltyReceiverPublic {}

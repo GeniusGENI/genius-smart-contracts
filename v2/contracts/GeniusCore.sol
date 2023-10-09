@@ -62,6 +62,15 @@ address constant GENIUS_CONTRACT_MIGRATION = address(0);
 // TODO: changing this value will (should) change the behavior of all tests, contract constructors, etc.
 uint256 constant GENIUS_ENVIRONMENT = ENV_HARDHAT;
 
+/**
+ * @dev Genius Core interfaces -- includes "private" functionality that non-Genius applications will
+ * not be able to access.
+ */
+interface IGenftController {
+    function mintNft(address _recipient, uint256 _salt) external returns(uint256);
+    function currentEditionAddress() external view returns(address);
+}
+
 
 // TODO: Allan, you stated that this should be an 'abstract'.  Can you show me
 // what you mean by implementing that here?
