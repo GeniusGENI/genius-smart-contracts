@@ -24,16 +24,8 @@ import "./GeniusLib.sol";
  * Genius Migration
  *
  * This contract manages the migration of contract state data from Genius v1 to
- * Genius v2.  The intention is that this Migration contract is deployed in the
- * following order:
- *
- *      1. EOA deploys this Migration contract to mainnet.
- *      2. Vanity EOAs deploy the Genius v2 contracts, specifying this contract
- *         address as the "migration" contract in each Genius v2 contract's
- *         constructor.
- *      3. After the EOA confirms that each v2 contract was deployed properly,
- *         the EOA calls the "ownerSetUpgradeContracts" to set each Genius v2
- *         contract.
+ * Genius v2.  Within the public Genius source code, this is referred to as the
+ * "Exodus Contract".
  *
  ******************************************************************************/
 
@@ -51,10 +43,9 @@ import "./GeniusLib.sol";
 error EDeadlineReached();
 error EWaitUntilDeadline();
 error EMustAbortFirst();
-error EMinerRegistrationIneligible();
-error EMinerUpgradeIneligible();
-error ECannotRegisterMiners();
+error EMinerUnlockFailed();
 error ECannotUpgradeMiners();
+error ECannotUnlockMiners();
 
 /*******************************************************************************
  *
@@ -95,13 +86,13 @@ interface IGeniusMigrationAccess {
 
 // Interface for v2 Miners privileged function access
 interface IMinersMigrationAccess {
-    function migrationAddMiner(
+    function exodusAddMiner(
         address owner,
         address registeredUser,
         GeniusLib.Miner calldata miners
     ) external;
 
-    function migrationBatchAddMiners(
+    function exodusBatchAddMiners(
         address owner,
         address registeredUser,
         GeniusLib.Miner[] calldata miners
@@ -220,13 +211,15 @@ contract Migration is GeniusCore {
 
     // NOTE: only the Genius Treasury has a balance >18 Billion (uint64).
     // 72 bits (max 4.7 Trillion GENI) will be the balance storage.
-    event TokensUpgraded(address account, uint72 userBalance);
+// TODO: Johnathan - what do you think about the account being indexed for these?
+    event TokensUpgraded(address indexed account, uint72 userBalance);
+    event PreExodusTokensRedeemed(address indexed account, uint72 amount);
 
 // TODO: Johnathan
 // Is the 'owner' all we want?  I think so... I cannot imagine how having the miner index and/or total
 // number of miners will matter for the UI :)
-    event MinersRegistered(address owner);//, uint16 offset, uint16 total);
-    event MinersUpgraded(address owner);
+    event MinersUpgraded(address owner);//, uint16 offset, uint16 total);
+    event MinersUnlocked(address owner);
 
     /***************************************************************************
      *
@@ -259,7 +252,9 @@ contract Migration is GeniusCore {
 
     GlobalStorage public global;
 
-    mapping(address => mapping(uint256 => bool)) public registration;
+    // For miners that are listed as "upgraded", they are able to have their V2
+    // functionality "unlocked" on/after the Deadline Day.
+    mapping(address => mapping(uint256 => bool)) public upgraded;
 
     /***************************************************************************
      *
@@ -356,11 +351,11 @@ contract Migration is GeniusCore {
      **************************************************************************/
 
     /**
-     * @dev instead of the UI calling registration(owner, miner key) one-at-a-
+     * @dev instead of the UI calling upgraded(owner, miner key) one-at-a-
      * time, the UI can use this view to get a batch of miners to see if they
-     * had been registered.
+     * had been upgraded.
      */
-    function registrationBatch(address owner, uint256 offset, uint256 length)
+    function upgradedBatch(address owner, uint256 offset, uint256 length)
         external view returns(bool[] memory)
     {
 // TODO: Johnathan, heads up!  remove this TODO if you agree to this view being created, and if you will
@@ -368,7 +363,7 @@ contract Migration is GeniusCore {
 // this! :)
         bool[] memory keys = new bool[](length);
         for (uint256 i; i < length; ) {
-            keys[i] = registration[owner][i + offset];
+            keys[i] = upgraded[owner][i + offset];
             unchecked { ++i; }
         }
         return keys;
@@ -400,17 +395,17 @@ contract Migration is GeniusCore {
     }
 
     /**
-     * @dev registers a single miner
+     * @dev upgrades a single miner
      */
-    function registerMiner(uint256 minerIndex) external onlyBeforeDeadline {
-        // Only register a Miner when it is eligible by the following specifics:
+    function upgradeMiner(uint256 minerIndex) external onlyBeforeDeadline {
+        // Only upgrade a Miner when it is eligible by the following specifics:
         //      auctioned == false
         //      ended == 0
         //      startDay < deadline
         //      end day >= deadline
         //
         // NOTE: if exodus were possible from v1, then the Miner can still be
-        // registered for migration regardless of the status of `exodus`.
+        // upgraded for migration regardless of the status of `exodus`.
         GeniusLib.LegacyMiner memory miner = v1miners.minerStore(
             msg.sender, minerIndex);
 
@@ -420,22 +415,22 @@ contract Migration is GeniusCore {
             miner.startDay < MIGRATION_DEADLINE_DAY &&
             miner.startDay + miner.promiseDays >= MIGRATION_DEADLINE_DAY
         ) {
-            registration[msg.sender][minerIndex] = true;
+            upgraded[msg.sender][minerIndex] = true;
         }
         else {
-            revert EMinerRegistrationIneligible();
+            revert ECannotUpgradeMiners();
         }
 
-        emit MinersRegistered(msg.sender);
+        emit MinersUpgraded(msg.sender);
     }
 
     /**
-     * @dev registers user's miners by the batch
+     * @dev upgrades the user's miners by the batch
      *
      * uint16  offset   --> data [ 15:  0]
      * uint16  length   --> data [ 31: 16]
      */
-    function registerMinersBatch(uint256 data) external onlyBeforeDeadline {
+    function upgradeMinersBatch(uint256 data) external onlyBeforeDeadline {
         bool eligible;
 
         for (
@@ -457,7 +452,7 @@ contract Migration is GeniusCore {
                 m.startDay + m.promiseDays >= MIGRATION_DEADLINE_DAY
             ) {
                 // i + offset
-                registration[msg.sender][i + uint256(uint16(data))]
+                upgraded[msg.sender][i + uint256(uint16(data))]
                     = true;
                 eligible = true;
             }
@@ -465,10 +460,10 @@ contract Migration is GeniusCore {
         }
 
         if (!eligible) {
-            revert ECannotRegisterMiners();
+            revert ECannotUpgradeMiners();
         }
 
-        emit MinersRegistered(msg.sender);
+        emit MinersUpgraded(msg.sender);
 // TODO: uncomment if we'll have the offset and length emitted
 //            msg.sender,
 //            // offset parameter
@@ -480,9 +475,9 @@ contract Migration is GeniusCore {
     }
 
     /**
-     * @dev registers all existing Miners to be upgraded on/after the deadline.
+     * @dev registers all existing Miners to be unlocked on/after the deadline.
      */
-    function registerAllMiners() external onlyBeforeDeadline {
+    function upgradeAllMiners() external onlyBeforeDeadline {
 // TODO: Why not save gas by asking the Miners contract if the miner can be registered?  There will be no
 // need to pay for the memory gas.
         GeniusLib.LegacyMiner[] memory miners = v1miners.getMiners(msg.sender);
@@ -497,47 +492,47 @@ contract Migration is GeniusCore {
                 m.startDay < MIGRATION_DEADLINE_DAY &&
                 m.startDay + m.promiseDays >= MIGRATION_DEADLINE_DAY
             ) {
-                registration[msg.sender][i] = true;
+                upgraded[msg.sender][i] = true;
                 eligible = true;
             }
             unchecked { ++i; }
         }
 
         if (!eligible) {
-            revert ECannotRegisterMiners();
+            revert ECannotUpgradeMiners();
         }
 
 // TODO: uncomment and remove the first 'emit' if we'll have the offset and length logged
-        emit MinersRegistered(msg.sender);//, 0, uint16(miners.length));
-//        emit MinersRegistered(msg.sender, 0, uint16(miners.length));
+        emit MinersUpgraded(msg.sender);//, 0, uint16(miners.length));
+//        emit MinersUpgraded(msg.sender, 0, uint16(miners.length));
     }
 
     /**
-     * @dev upgrades a single miner
+     * @dev unlocks a single miner's Genius v2 features.
      *
      * uint16  offset           --> data [ 15:  0]
      * address registeredUser   --> data [175: 16]
      */
-    function upgradeMiner(uint256 data) external onlyOnAfterDeadline {
+    function unlockMiner(uint256 data) external onlyOnAfterDeadline {
         GeniusLib.LegacyMiner memory miner = v1miners.minerStore(
             msg.sender,
             uint256(uint16(data))
         );
 
         if (
-            // Users who failed to register their miner cannot upgrade.
-            // Likewise, when the end user upgrades their miners, then this
-            // registration mapping will be deleted so that the end user cannot
-            // upgrade the miner again.
-            registration[msg.sender][uint256(uint16(data))] &&
-            // Users who auctioned their miner cannot Upgrade
+            // Users who failed to register their miner cannot unlock.
+            // Likewise, when the end user unlocks their miners, then this
+            // upgraded mapping will be deleted so that the end user cannot
+            // unlock the miner again.
+            upgraded[msg.sender][uint256(uint16(data))] &&
+            // Users who auctioned their miner cannot Unlock
             miner.auctioned == false &&
-            // Users who ended their miner early cannot Upgrade
+            // Users who ended their miner early cannot Unlock
             miner.ended == 0
         ) {
-            // STEP 1: Upgrade the Miner by converting the v1 Miner data to the
+            // STEP 1: Unlock the Miner by converting the v1 Miner data to the
             // new v2 data.
-            GeniusLib.Miner memory newMiner = _upgradeLegacyMiner(
+            GeniusLib.Miner memory newMiner = _unlockV2(
                 // the registered user
                 address(uint160(data >> 16)),
                 // Miner Index
@@ -546,11 +541,11 @@ contract Migration is GeniusCore {
             );
 
             // STEP 2: Clean up for that gas rebate
-            delete registration[msg.sender][uint256(uint16(data))];
+            delete upgraded[msg.sender][uint256(uint16(data))];
 
             // FINALLY: Add the miners to storage.  This functionality is
             // expected to also update all of the accounting for us.  Yay.
-            IMinersMigrationAccess(v2miners).migrationAddMiner(
+            IMinersMigrationAccess(v2miners).exodusAddMiner(
                 msg.sender,
                 // the registered user
                 address(uint160(data >> 16)),
@@ -558,11 +553,11 @@ contract Migration is GeniusCore {
             );
         }
         else {
-            revert EMinerUpgradeIneligible();
+            revert EMinerUnlockFailed();
         }
 
 // TODO: do we emit the offset?
-        emit MinersUpgraded(msg.sender);
+        emit MinersUnlocked(msg.sender);
     }
 
     /**
@@ -572,14 +567,14 @@ contract Migration is GeniusCore {
      * uint16  length           --> data [ 31: 16]
      * address registeredUser   --> data [191: 32]
      */
-    function upgradeMinersBatch(uint256 data)
+    function unlockMinersBatch(uint256 data)
         external nonReentrant onlyOnAfterDeadline
     {
         GeniusLib.Miner[] memory newMiners
             = new GeniusLib.Miner[](uint256(uint32(data) >> 16));
         bool eligible;
 
-        // STEP 1: upgrade the batch of eligible miners
+        // STEP 1: unlock the batch of eligible miners
         // for i; i < length;
         for (uint256 i; i < uint256(uint32(data) >> 16); ) {
             GeniusLib.LegacyMiner memory miner = v1miners.minerStore(
@@ -590,12 +585,12 @@ contract Migration is GeniusCore {
 
             if (
                 // miner index = i + offset
-                registration[msg.sender][i + uint256(uint16(data))] &&
+                upgraded[msg.sender][i + uint256(uint16(data))] &&
                 miner.auctioned == false &&
                 miner.ended == 0
             ) {
-                // STEP 2: Upgrade the Miner
-                newMiners[i] = _upgradeLegacyMiner(
+                // STEP 2: Unlock the Miner
+                newMiners[i] = _unlockV2(
                     // the registered user
                     address(uint160(data >> 32)),
                     i + uint256(uint16(data)),
@@ -604,18 +599,18 @@ contract Migration is GeniusCore {
 
                 // STEP 3: Clean up for that gas rebate
                 // miner index = i + offset
-                delete registration[msg.sender][i + uint256(uint16(data))];
+                delete upgraded[msg.sender][i + uint256(uint16(data))];
                 eligible = true;
             }
             unchecked { ++i; }
         }
 
         if (!eligible) {
-            revert ECannotUpgradeMiners();
+            revert ECannotUnlockMiners();
         }
 
         // FINALLY: Add the miners to storage.
-        IMinersMigrationAccess(v2miners).migrationBatchAddMiners(
+        IMinersMigrationAccess(v2miners).exodusBatchAddMiners(
             msg.sender,
             // the registered user
             address(uint160(data >> 32)),
@@ -623,61 +618,61 @@ contract Migration is GeniusCore {
         );
 
 // TODO: update this if we're going to log the offset and number of miners
-        emit MinersUpgraded(msg.sender);
+        emit MinersUnlocked(msg.sender);
     }
 
     /**
-     * @dev Upgrades the user's Miners that were previously registered.
+     * @dev Unlocks the user's Miners that were previously registered.
      * @param  registeredUser is set to address(0) if no registered user will be
      *         set, yet.  However, keep in mind that if a registered user is
      *         already set for the Mining account, then this parameter will be
      *         ignored.
      */
-    function upgradeAllMiners(address registeredUser)
+    function unlockAllMiners(address registeredUser)
         external nonReentrant onlyOnAfterDeadline
     {
         GeniusLib.LegacyMiner[] memory miners = v1miners.getMiners(msg.sender);
         GeniusLib.Miner[] memory newMiners = new GeniusLib.Miner[](miners.length);
         bool eligible;
 
-        // STEP 1: upgrade all of the eligible miners
+        // STEP 1: unlock all of the upgraded miners
         // miners.length will not be cached because it is already in memory
         for (uint256 i; i < miners.length; ) {
             GeniusLib.LegacyMiner memory m = miners[i];
 
             if (
-                registration[msg.sender][i] &&
+                upgraded[msg.sender][i] &&
                 m.auctioned == false &&
                 m.ended == 0
             ) {
-                // STEP 2: Upgrade the Miner
-                newMiners[i] = _upgradeLegacyMiner(registeredUser, i, m);
+                // STEP 2: Unlock the Miner
+                newMiners[i] = _unlockV2(registeredUser, i, m);
 
                 // STEP 3: Clean up for that gas rebate
-                delete registration[msg.sender][i];
+                delete upgraded[msg.sender][i];
                 eligible = true;
             }
             unchecked { ++i; }
         }
 
         if (!eligible) {
-            revert ECannotUpgradeMiners();
+            revert ECannotUnlockMiners();
         }
 
         // FINALLY: Add the miners to storage.
-        IMinersMigrationAccess(v2miners).migrationBatchAddMiners(
+        IMinersMigrationAccess(v2miners).exodusBatchAddMiners(
             msg.sender, registeredUser, newMiners);
 
 // TODO: update this if we're going to log the offset and number of miners
-        emit MinersUpgraded(msg.sender);
+        emit MinersUnlocked(msg.sender);
     }
 
 // TODO: discuss!  Should we always allow the Grantor to order for an "abort"?  This would be like the Grantor
 // telling everyone that they can redeem v2 for v1 tokens if they "want to go back" because of some serious flaw
-// discovered...  likewise, when the Grantor aborts, can users with upgraded miners get their v1 tokens back
+// discovered...  likewise, when the Grantor aborts, can users with unlocked miners get their v1 tokens back
 // upon POE?
 //
-//      -> No.  Upgraded Miners cannot get back their v1 tokens.
+//      -> No.  Unlocked Miners cannot get back their v1 tokens.
 //
 // I do not believe there is a perfect solution to allow anyone to get back their v1 tokens.  I believe the best
 // we can do is only allow tokens to be converted on a first-come, first-serve basis.  Here's why:
@@ -711,6 +706,8 @@ contract Migration is GeniusCore {
 
         // STEP 3: return v1 tokens to the user
         ERC20(address(v1genius)).transfer(msg.sender, amount);
+
+        emit PreExodusTokensRedeemed(msg.sender, uint72(amount));
     }
 
     /***************************************************************************
@@ -757,7 +754,7 @@ contract Migration is GeniusCore {
 // TODO: design and implement
     }
 
-    function _upgradeLegacyMiner(
+    function _unlockV2(
         address registeredUser,
         uint256 minerIndex,
         GeniusLib.LegacyMiner memory miner
@@ -781,7 +778,7 @@ contract Migration is GeniusCore {
                 amount: miner.rewardShares,
 // TODO: we can use this 'reserved' flag to silently (without publicly-
 // documented knowledge) let things be known that these shares were minted from
-// a Miner that was upgraded from v1... do any of you see this flag to possibly
+// a Miner that was unlocked from v1... do any of you see this flag to possibly
 // be useful at all??
                 reserved: false,
                 beneficiary: false,

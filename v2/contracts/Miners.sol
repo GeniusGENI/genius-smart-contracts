@@ -114,7 +114,7 @@ interface IStabilityPool {
     function pobSettleGeniusDebt(address colToken, uint256 settleAmount) external returns (uint256);
     function existingCollaterals(address colToken) external view returns (bool);
 
-    function migrationAddMiner(
+    function exodusAddMiner(
         address owner,
         uint256 minerKey,
         uint256 genius,
@@ -321,10 +321,6 @@ contract Miners is GeniusCore {
     address public calendarAddress;
     address public auctionAddress;
     address public stabilityPoolAddress;
-    // TODO: discuss
-    // Do we need to expose the migration address?  Only if it saves us gas! :)
-// TODO: immutable, save as interface? internal?
-    address public migrationAddress;
 
 // TODO V2: Johnathan, do these need to be public?  I understand if the UI is
 // working with the contracts, but ultimately we may need the space for the
@@ -399,10 +395,10 @@ contract Miners is GeniusCore {
 // this can now become a constant.  Yay.  (This parameter is no-longer used!)
         address _legacyGeni,
 // TODO V2: Johnathan
-// The migration contract no-longer depends on the Miners contract.  Check the source code for an update on how the
-// Migration contract should be deployed.  Deploy scripts will still add the migration contract's address to this
+// The exodus contract no-longer depends on the Miners contract.  Check the source code for an update on how the
+// Migration contract should be deployed.  Deploy scripts will still add the exodus contract's address to this
 // constructor now.
-        address _migrationAddress
+        address _exodusAddress
     ) {
 // TODO V2: upgrade these functions to simply check for Genius.
         //if (
@@ -421,7 +417,7 @@ contract Miners is GeniusCore {
         GeniusLib.checkForGenius(_calendarAddress);
         GeniusLib.checkForGenius(_stabilityPoolAddress);
         GeniusLib.checkForGenius(_auctionAddress);
-        GeniusLib.checkForGenius(_migrationAddress);
+        GeniusLib.checkForGenius(_exodusAddress);
         // ^-- TODO V2: end code
 
         // TODO V2: since we already know the legacy GENI contract address, how
@@ -440,7 +436,6 @@ contract Miners is GeniusCore {
         v2cv = IStabilityPool(_stabilityPoolAddress);
 
         auctionAddress = _auctionAddress;
-        migrationAddress = _migrationAddress;
 // TODO V2: use the constant from the library instead <3
         //legacyGeni = IERC20(_legacyGeni);
         legacyGeni = IERC20(GeniusLib.LEGACY_GENI);
@@ -1455,8 +1450,8 @@ contract Miners is GeniusCore {
             );
     }
 
-    modifier onlyMigrationContract {
-        if (msg.sender != migrationAddress) {
+    modifier onlyExodusContract {
+        if (msg.sender != GENIUS_EXODUS_CONTRACT) {
             revert EUnauthorized();
         }
         _;
@@ -1465,7 +1460,7 @@ contract Miners is GeniusCore {
     /**
      * @dev adds an account's single miner
      */
-    function migrationAddMiner(
+    function exodusAddMiner(
         address owner,
         address registeredUser,
         GeniusLib.Miner calldata miner
@@ -1480,23 +1475,18 @@ contract Miners is GeniusCore {
      * @param  miners  array of GeniusLib.Miner (cache)
      */
 // TODO: we could...
-//      1. implement external function migrationAddMiner(singular!)
-//      2. implement internal function _migrationAddMiner(singular!)
+//      1. implement external function exodusAddMiner(singular!)
+//      2. implement internal function _exodusAddMiner(singular!)
 //          which handled the stuff in-between the for loop.
-    function migrationBatchAddMiners(
+    function exodusBatchAddMiners(
         address owner,
         address registeredUser,
         GeniusLib.Miner[] calldata miners
-    ) external nonReentrant onlyMigrationContract {
-//        if (msg.sender != migrationAddress) {
-//            revert ErrorUnauthorized();
-//        }
-
+    ) external nonReentrant onlyExodusContract {
         // Indexes of all of the credit miners added.
         bool[] memory creditMiners = new bool[](miners.length);
 
-        // Start migrating from the 'next index' and go to 'next index +
-        // miners.length.
+        // Start from the 'next index' and go to 'next index' + miners.length
         uint256 newestKey = uint256(minerAccount[owner].nextMinerKey);
         for (uint256 i; i < miners.length; ) {
             // TODO: notice that this may not even populate the miner.reserved
@@ -1522,7 +1512,7 @@ contract Miners is GeniusCore {
             // TODO: only directly call the CV now if the amount of memory (per
             // miner) is more than the extra gas to call the Migration contract.
             if (miner.share.credit) {
-                v2cv.migrationAddMiner(
+                v2cv.exodusAddMiner(
                     owner, i + newestKey, miner.genius, miner.credit);
             }
 
