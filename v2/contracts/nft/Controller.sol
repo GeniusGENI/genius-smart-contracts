@@ -18,8 +18,6 @@ import "@openzeppelin/contracts/security/ReentrancyGuard.sol";
 import "@openzeppelin/contracts/token/ERC1155/IERC1155Receiver.sol";
 import "./EditionAbstract.sol";
 
-import "hardhat/console.sol";
-
 /*******************************************************************************
  *
  * Genft (NFT Controller)
@@ -128,7 +126,6 @@ contract Genft is IERC1155Receiver, ReentrancyGuard {
     /**
         * @dev how/should is the above condition to be enforced? eg, If we are adding editions from v1 to seed this contract.
      */
-    address public currentEditionAddress;
     uint256 public maxAgeToExpel = 60 days;
 
     // mapping variable to check if the _recipient received a NFT in current
@@ -182,26 +179,17 @@ contract Genft is IERC1155Receiver, ReentrancyGuard {
         EditionStorage memory targetEdition = editionStorage[_editionAddress];
 
         if (targetEdition.editionAddress == address(0)) revert ErrorEditionNotFound();
-        if (block.timestamp - targetEdition.startTime < maxAgeToExpel) revert ErrorMaxExpelAge();
+        if (block.timestamp - targetEdition.startTime > maxAgeToExpel) revert ErrorMaxExpelAge();
 
         address[] memory editions = historicalEditions;
-
         uint256 editionsListLength = editions.length;
         uint256 lastEdition = editionsListLength - 1;
         address latestEditionAddress = editions[lastEdition];
 
         if (latestEditionAddress == _editionAddress) {
-            /**
-            @dev this will underflow if we are removing the first edition and there are no more editions.
-            Assuming this state will not be possible as v2 will launch with an edition.
-             */
-            currentEditionAddress = editions[lastEdition - 1];
-            currentEditionContract = EditionAbstract(currentEditionAddress);
+            currentEditionContract = EditionAbstract(editions[lastEdition - 1]);
             historicalEditions.pop();
         } else {
-            /**
-                @dev can we pass in the targetEditionIndex in the parameter? Should be able to get this from a frontend. Gas savings.
-             */
             uint256 targetEditionIndex;
             for (uint256 i; i < editionsListLength;) {
                 if (editions[i] == _editionAddress) {
@@ -212,8 +200,8 @@ contract Genft is IERC1155Receiver, ReentrancyGuard {
                     ++i;
                 }
             }
-            console.log(targetEditionIndex);
-            historicalEditions[targetEditionIndex] = historicalEditions[lastEdition];
+            
+            historicalEditions[targetEditionIndex] = editions[lastEdition];
             historicalEditions.pop();
         }
         delete editionStorage[_editionAddress];
@@ -226,7 +214,8 @@ contract Genft is IERC1155Receiver, ReentrancyGuard {
     */
     function newEdition(address _newEditionAddress) external nonReentrant {
         if (_newEditionAddress == address(0)) revert ErrorNullAddress();
-        if (_newEditionAddress == currentEditionAddress) revert ErrorEditionAddress();
+        address[] memory editions = historicalEditions;
+        if (_newEditionAddress == editions[editions.length - 1]) revert ErrorEditionAddress();
         if (msg.sender != _geniContract.oaGrantor()) revert ErrorNotGrantor();
 
         historicalEditions.push(_newEditionAddress);
@@ -236,8 +225,6 @@ contract Genft is IERC1155Receiver, ReentrancyGuard {
             reserved: 0
         });
         currentEditionContract = EditionAbstract(_newEditionAddress);
-        currentEditionAddress = _newEditionAddress;
-
         emit NewEdition(_newEditionAddress, block.timestamp);
     }
 

@@ -37,9 +37,11 @@ describe('Edition001 Test Cases', async () => {
     /** Deploy Genft, Edition001 */
     // Deploy Genft controller
 
+    const block = await hre.ethers.provider.getBlock('latest');
+
     const editionStorage = {
       editionAddress: editionV1Address.address, 
-      startTime: 50,
+      startTime: block.timestamp,
       reserved: 1
     }
 
@@ -68,25 +70,55 @@ describe('Edition001 Test Cases', async () => {
     
       const storedEdition = await Genft.editionStorage(editionV1Address.address);
       expect(storedEdition.editionAddress).to.equal(editionV1Address.address);
-      expect(storedEdition.startTime).to.equal(50); 
       expect(storedEdition.reserved).to.equal(1);
     });
     it('create a new edition', async () => {
         await Genft.connect(geniSigner).newEdition(Edition.address);
+
+        // Validate the edition was added
+        const storedEdition = await Genft.editionStorage(Edition.address);
+        expect(storedEdition.editionAddress).to.equal(Edition.address);
+        const secondEdition = await Genft.historicalEditions(1);
+        expect(secondEdition).to.equal(Edition.address);
     });
-    it('mint a new token', async () => {
-        // recipient will be alice
-        // salt will be a random number
-        await Genft.connect(geniSigner).mintNft(alice.address, 123);
+    it('can expel latest edition', async () => {
+      await Genft.connect(geniSigner).expelEdition(Edition.address);
+    
+      const storedEdition = await Genft.editionStorage(Edition.address);
+      expect(storedEdition.editionAddress).to.equal(ZERO_ADDRESS);
+      expect(storedEdition.startTime).to.equal(0); 
+      expect(storedEdition.reserved).to.equal(0);
+
+      const currentEdition = await Genft.historicalEditions(0);
+      expect(currentEdition).to.equal(editionV1Address.address);
     });
-    it('can expel edition', async () => {
+    it('can expel older editions edition', async () => {
+      const Edition002 = await (await hre.ethers.getContractFactory('Edition001')).deploy(
+          Genius.address,
+          Genft.address,
+          StabilityPool.address,
+          "ipfs://ipfs-cid2"
+      );
+      await Genft.connect(geniSigner).newEdition(Edition002.address);
+    
+      // Expel the first edition (editionV1Address)
       await Genft.connect(geniSigner).expelEdition(editionV1Address.address);
     
+      // Validate the edition was expelled
       const storedEdition = await Genft.editionStorage(editionV1Address.address);
       expect(storedEdition.editionAddress).to.equal(ZERO_ADDRESS);
       expect(storedEdition.startTime).to.equal(0); 
       expect(storedEdition.reserved).to.equal(0);
+    
+      // Ensure the historical editions still include the first edition and not the expelled one
+      const firstEdition = await Genft.historicalEditions(0);
+      expect(firstEdition).to.equal(Edition002.address);
     });
+    it('mint a new token', async () => {
+      // recipient will be alice
+      // salt will be a random number
+      await Genft.connect(geniSigner).mintNft(alice.address, 123);
+  });
   });
 
   describe('Booster Tests', async () => {
