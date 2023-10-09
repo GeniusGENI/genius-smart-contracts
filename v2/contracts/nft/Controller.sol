@@ -76,7 +76,6 @@ contract Genft is IERC1155Receiver, ReentrancyGuard {
 
         _geniContract = IGenius(_geniAddress);
 
-        // TODO: add the historical editions from Genius v1
         historicalEditions.push(_editionAddressV1);
         editionStorage[_editionAddressV1] = _editionStorageV1;
     }
@@ -103,7 +102,7 @@ contract Genft is IERC1155Receiver, ReentrancyGuard {
      **************************************************************************/
     event NewEdition(
         address indexed newEditionAddress,
-        uint256 launchTime
+        uint256 indexed launchTime
     );
 
     /**
@@ -204,10 +203,13 @@ contract Genft is IERC1155Receiver, ReentrancyGuard {
                 @dev can we pass in the targetEditionIndex in the parameter? Should be able to get this from a frontend. Gas savings.
              */
             uint256 targetEditionIndex;
-            for (uint256 i; i < editionsListLength; ++i) {
+            for (uint256 i; i < editionsListLength;) {
                 if (editions[i] == _editionAddress) {
                     targetEditionIndex = i;
                     break;
+                }
+                unchecked {
+                    ++i;
                 }
             }
             console.log(targetEditionIndex);
@@ -255,6 +257,9 @@ contract Genft is IERC1155Receiver, ReentrancyGuard {
         address _recipient,
         uint256 _salt
     ) external nonReentrant returns (uint256) {
+        /**
+        @dev we should order these by the most likely contract to call this function first for short circuting.
+         */
         if (
             msg.sender != auctionAddressV2 &&
             msg.sender != calendarAddressV2 &&
