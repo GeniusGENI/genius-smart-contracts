@@ -61,7 +61,6 @@ error UnauthorizedLostBonusClaiming();
 interface IGeniusV1 {
     function canClaim(address participant, uint256 amount, bytes32[] calldata proof) external view returns(bool);
 
-
 // TODO: We may not need to access these.  If that's the case, remove them.  If we do need to access
 // them, then put them ABOVE this TODO.
     function advLockedSupply() external view returns(uint256);
