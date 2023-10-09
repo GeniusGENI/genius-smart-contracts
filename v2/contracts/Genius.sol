@@ -63,6 +63,10 @@ interface IGeniusV1 {
 // them, then put them ABOVE this TODO.
     function advLockedSupply() external view returns(uint256);
     function basicLockedSupply() external view returns(uint256);
+
+// TODO: may not use these either...
+    function oaGrantor() external returns(address);
+    function oaBeneficiary() external returns(address);
 }
 
 /*******************************************************************************
@@ -85,17 +89,6 @@ interface IGeniusV1 {
  ******************************************************************************/
 
 contract Genius is GeniusCore, ERC1618 {
-    // TODO V2: have a "whitelist" so that people never have to permit or pay
-    // gas to do anything within the GENI ecosystem @.@  This would render all
-    // core contracts within this directory, as well as the nft/Controller.sol
-    // contract, to be white-listed.
-    //
-    // Requirements:
-    //      * The "set" functions must register the address to be white listed.
-    //      * The whitelist functionality must only allow certain contracts to
-    //        set white-listed addresses.
-    //      * Consider the extra cost for gas!
-
     constructor(
         address _grantor,
         address _treasury
@@ -105,6 +98,7 @@ contract Genius is GeniusCore, ERC1618 {
         }
         grantor = _grantor;
         treasury = _treasury;
+
 
         // TODO V2: migration should grab this value from the official GENI
         // contract's "GENI Balance" AFTER copying the mapping of all people
@@ -116,6 +110,10 @@ contract Genius is GeniusCore, ERC1618 {
 
 // TODO: this source code will be PUBLIC.  Remove instances of V1/V2 throughout the entire source.
         v1genius = IGeniusV1(V1_GENIUS_CONTRACT_TOKEN);
+// TODO: alternatively, set the grantor/treasury that is within the Genius v1 contract.
+//        grantor = v1genius.oaGrantor();
+//        treasury = v1genius.oaBeneficiary();
+
         v2cv = ICollateralVaultPublic(GENIUS_CONTRACT_COLLATERAL_VAULT);
         v2auction = IAuctionPublic(GENIUS_CONTRACT_AUCTION);
 // TODO: we will likely need the following contracts, too:
@@ -379,25 +377,6 @@ contract Genius is GeniusCore, ERC1618 {
     uint256 public advLockedSupply;
     uint256 public basicLockedSupply;
 
-    // contracts to deprecate
-//    address public stabilityPoolAddress;
-//    IStabilityPool stabilityPoolContract;
-//    address public auctionAddress;
-//    IGeniusAuction auctionHouse;
-//    address public calendarAddress;
-//    IGeniusCalendar calendar;
-//    address public penaltyAddress;
-//    IPenalty penaltyContract;
-//    address public minersAddress;
-//    IMiners minersContract;
-
-// TODO: 'hexodus' is being hexodused xD
-//    address public hexodusAddress;
-
-// TODO: turns out we don't use the address...
-//    address public gnftAddress;
-//    IGnft _gnftContract;
-
     /***************************************************************************
      *
      * PUBLIC ACCESS STATE DATA
@@ -409,11 +388,6 @@ contract Genius is GeniusCore, ERC1618 {
      * change) is useful.
      *
      **************************************************************************/
-
-    // Genius v1
-// TODO: remove OAG/OAB once the new state variables are used.
-//    address public oaGrantor;
-//    address public oaBeneficiary;
 
     // Genius v2
     // Renamed from oaGrantor and oaBeneficiary (respectively)
@@ -449,15 +423,21 @@ contract Genius is GeniusCore, ERC1618 {
 
 // TODO: remove these until you see "END REMOVE".  These are only to help the code "compile" quicker while the v2 upgrade is
 // implemented.
-    struct PenaltyData {
-        uint256 eemRewardFee;
-        uint256 eemPrincipalFee;
-        uint256 eemPenalty;
-        uint256 lemRewardFee;
-        uint256 lemPrincipalFee;
-        uint256 lemPenalty;
+    struct ShutdownDataCache {
+        uint256 principalToRedistribute;
+        uint256 rewardsToRedistribute;
+        uint256 txPrincipalRewards;
+        uint256 txPerformanceRewards;
     }
+// END REMOVE
 
+    /***************************************************************************
+     *
+     *
+     * GRANTOR OR CONTRACT PRIVILEGE FUNCTIONALITY
+     *
+     *
+     **************************************************************************/
 
     // TODO V2
     // Consider creating an Exodus Receiver contract.  This way, this contract
@@ -484,22 +464,6 @@ contract Genius is GeniusCore, ERC1618 {
     // then the end user should just go to another one...?  then again, there
     // will be an initial issue with liquidity for all future contracts, so
     // therefore... we may want that backwards compatibility...
-
-    struct ShutdownDataCache {
-        uint256 principalToRedistribute;
-        uint256 rewardsToRedistribute;
-        uint256 txPrincipalRewards;
-        uint256 txPerformanceRewards;
-    }
-// END REMOVE
-
-    /***************************************************************************
-     *
-     *
-     * GRANTOR OR CONTRACT PRIVILEGE FUNCTIONALITY
-     *
-     *
-     **************************************************************************/
 
     /**
      * @dev Receives a Genius Exodus, thereby minting the upgraded token.
@@ -533,15 +497,6 @@ contract Genius is GeniusCore, ERC1618 {
 ////        _mintLocked(account, amount);
 //    }
 
-    // TODO V2: Account Subscription Cost -- consider there to be an "account"
-    // cost for maintaining Genius.  This cost always ensures that at least
-    // 1 Genito remains in the account at all times.  This will increase the
-    // number of 'holders' on the blockchain, and the 'holders' will refer more
-    // to the value of the COMBINED holders throughout all of history :)
-    //
-    // To do this, the ERC20 needs to be overridden to always consider--only
-    // during transactional computation--the account to hold 1 Genito less.
-
     /**
      * @dev only callable by Grantor, set oaBeneficiary address
      */
@@ -551,7 +506,6 @@ contract Genius is GeniusCore, ERC1618 {
 // "Dao Controller" contract? instead of nft/Controller.sol, it will be:
 //      an/VoteController.sol
 //
-// TODO V2: rename to Treasury?
 // DAO should have President / Vice President, Treasury, and Technologist
 //  -> technologist is expected to be the one to deploy contracts to extend
 //  -> the Genius DAO?  These contracts can be the things that people vote
@@ -565,8 +519,6 @@ contract Genius is GeniusCore, ERC1618 {
         if (_treasury == address(0)) revert ErrorNullAddress();
         if (msg.sender != grantor) revert ErrorUnauthorized();
         treasury = _treasury;
-// TODO: deprecated -- CV will cache and load oaBene (if supplied by user)
-//        v2cv.setOaBeneficiary(_treasury);
         emit NewTreasury(_treasury);
     }
 
@@ -578,8 +530,6 @@ contract Genius is GeniusCore, ERC1618 {
         if (_newGrantor == address(0)) revert ErrorNullAddress();
         if (msg.sender != grantor) revert ErrorUnauthorized();
         grantor = _newGrantor;
-// TODO: deprecated -- CV will cache and load oaBene (if supplied by user)
-//        v2cv.setOaGrantor(_newGrantor);
         emit NewGrantor(_newGrantor);
     }
 
@@ -600,8 +550,6 @@ contract Genius is GeniusCore, ERC1618 {
             msg.sender != address(v2cv) &&
             msg.sender != address(v2auction) &&
             msg.sender != address(v2miners)
-// &&
-//            msg.sender != hexodusAddress
         ) {
             revert ErrorUnauthorized();
         }
@@ -623,66 +571,20 @@ contract Genius is GeniusCore, ERC1618 {
 // TODO: update this to just use 1 accounting thing :)
 // btw, should the Stability Pool just use the Genius contract for accounting
 // for issued credit???
+
+// TODO: call the cv only once instead of twice.
         return v2cv.totalIssuedGenitos() + v2cv.totalClearedGenitos();
     }
 
-//    /**
-//     * @dev PUBLIC FACING VIEW, view function that returns the total reserved supply accounting
-//     */
-//// TODO V2: can this be renamed to the "entire supply"?  Many functions that
-//// depend on this value will need to update to use the new function name.
-//    function reserveSupply() external view returns (uint256) {
-////        console.log("total supply:");
-////        console.log(Strings.toString(totalSupply()));
-////        console.log("burned supply:");
-////        console.log(Strings.toString(v2calendar.burnedSupply()));
-////        console.log("advLocked supply:");
-////        console.log(Strings.toString(advLockedSupply));
-////        console.log("basicLocked supply:");
-////        console.log(Strings.toString(basicLockedSupply));
-//
-//        // NOTE: this includes all Genius Credit that is locked up with miners
-//        unchecked {
-//            return totalSupply() + v2calendar.burnedSupply() + advLockedSupply + basicLockedSupply;
-//        }
-//    }
 //// TODO V2: have a function to grab the Stability Pool's total issued - total settled.
-
-// TODO V2: a view that gives us the "raw supply".  The Raw Supply is the amount
-// of GENI accounted for in the entire system.
-//    /**
-//     * @dev gives the raw GENI supply, which does not include Genius Credit
-//     */
-//    function rawSupply() external view returns (uint256) {
-//        unchecked {
-//        return totalSupply() + v2calendar.burnedSupply() + advLockedSupply +
-//            basicLockedSupply - v2cv.totalIssuedGenitos() +
-//            v2cv.totalClearedGenitos();
-//        }
-//    }
-// ^-- TODO V2: end code
 
 // TODO V2: phase3 boolean function -- tells end user if we're in Phase 3 or not.
     /**
      * @dev  let's the world know if we are in "phase 3" or not.
      */
     function phase3() external view returns (bool) {
-        // Genius is in Phase 3 if the circulating supply is less than the CV's
-
-        // TODO V2:
-        // While the miners contract may contain the balance of GENI that is
-        // committed for Mining, it's safer for us to use the reserve supply
-        // variables.
-
-        // NOTE: this depends on tokens locked up being sent to the Miners contract,
-        // and then the ending of all non-CV miners then returning those tokens to
-        // the end user.  To be frank, the burning / minting is better... perhaps
-        // INSTEAD OF DOING AN ERC-20 TRANSFER, we do a mint/burn instead?
-
-        // miner balance = basicLockedSupply + advLockedSupply - unclearedGenitos
-        // unclearedGenitos = total issued - total cleared
-//        return totalSupply() - v2miners.balanceOf(address(this)) <
-//        return totalSupply() - basicLockedSupply - (advLockedSupply - unsettled debt)  <
+        // Genius is in Phase 3 if the circulating supply (not locked) is not
+        // enough to drain the Collateral Vault.
 
 //        console.log("==========================================================");
 //        console.log("total supply:");
@@ -702,13 +604,21 @@ contract Genius is GeniusCore, ERC1618 {
 ////        console.log(Strings.toString(v2cv.totalClearedGenitos()));
 //        console.log("==========================================================");
 
-        // TODO V2: update the calculation based on V2 "Supply Accounting"
+        // TODO V2:
         // IMPORTANT: if this calculation does 2 contract calls (extra gas!) then simplify
         // this function to simply call stabilityPool.phase3() and pass the total supply.
-// TODO V2: OR!!! you could also do this: have a view in the CV to return the total amount
-// of GENI that is "unsettled".  Then you can keep the phase3 function here... and it's much
-// better to keep that function here :)
+        // Or another way.  Right now, there are 2 calls.  This must be simplified.
+
+// TODO V2: totalSuppy() - _balanceOf(v2miners) <
+// ^-- do this because the Miners contract will include the total supply.
+// NOTE: shouldn't the Rewards contract have it?  Because the rewards contract is where people
+// end mining....
+//
+// In that case, this will be easier with new ERC1618 accounting:
+// return supply.total - supply.locked < cv.totalIssued - cv.totalSettled;
+// NOTE: there may be something now (ERC1618) for determining the 'circulating supply'.
         return totalSupply() <
+            // TODO: call the cv only once instead of twice.
             v2cv.totalIssuedGenitos() -
             v2cv.totalSettledGenitos();
     }
@@ -728,11 +638,7 @@ contract Genius is GeniusCore, ERC1618 {
         bytes32[] calldata merkleProof,
         bool mintNft
     ) external nonReentrant {
-        // TODO V2: in version 2, we can likely remove all "claim" functionality
-        // if all coins have already been claimed, which they can!  Ultimately,
-        // the community can group together to claim all unclaimed coins on the
-        // behalf of the account that will receive the claim.
-//        require(canClaim(destination, amount, merkleProof), "I");
+// TODO V2: upgrade this to check claim amounts on token
         if (!canClaim(destination, amount, merkleProof)) {
             revert NoClaimExists();
         }

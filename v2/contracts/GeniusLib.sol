@@ -48,12 +48,7 @@ interface IGeniusPublic {
         uint256 deadline, uint8 v, bytes32 r, bytes32 s) external;
 
     // Genius Implementation
-// TODO: rename this -- oaGrantor will become grantor()
-    function oaGrantor() external returns(address);
     function grantor() external returns(address);
-
-// TODO: rename this -- oaBeneficiary will become treasury()
-    function oaBeneficiary() external returns(address);
     function treasury() external returns(address);
 }
 
