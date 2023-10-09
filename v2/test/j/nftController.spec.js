@@ -2,13 +2,14 @@ const {expect} = require('chai');
 const hre = require('hardhat');
 
 const APPROVAL_LIMIT = '240000000000000000000';
+const ZERO_ADDRESS = '0x0000000000000000000000000000000000000000'
 
 describe('Edition001 Test Cases', async () => {
 
-  let LGenius, Genius, StabilityPool, AuctionHouse, Calendar, Penalty, Miners, Genft, Edition, deployer, alice, bob, geniSigner;
+  let LGenius, Genius, StabilityPool, AuctionHouse, Calendar, Penalty, Miners, Genft, Edition, deployer, alice, bob, geniSigner, editionV1Address;
   before(async () => {
     await hre.ethers.provider.send("hardhat_reset");
-    [deployer, alice, bob] = await hre.ethers.getSigners();
+    [deployer, alice, bob, editionV1Address] = await hre.ethers.getSigners();
     const key = deployer.address;
 
     Genius = await (await hre.ethers.getContractFactory('GeniusMock')).deploy(key, key);
@@ -35,12 +36,21 @@ describe('Edition001 Test Cases', async () => {
     geniSigner = await hre.ethers.getSigner(await Genius.oaGrantor());
     /** Deploy Genft, Edition001 */
     // Deploy Genft controller
+
+    const editionStorage = {
+      editionAddress: editionV1Address.address, 
+      startTime: 50,
+      reserved: 1
+    }
+
     Genft = await (await hre.ethers.getContractFactory('Genft')).deploy(
         Genius.address,
         AuctionHouse.address,
         Calendar.address,
         geniSigner.address, // done so that the test passes
-        StabilityPool.address
+        StabilityPool.address,
+        editionV1Address.address,
+        editionStorage
     );
     const baseURI = "ipfs://ipfs-cid";
     Edition = await (await hre.ethers.getContractFactory('Edition001')).deploy(
@@ -52,15 +62,30 @@ describe('Edition001 Test Cases', async () => {
   });
 
   describe('Nft Controller Tests', async () => {
+    it('initializes state properly', async () => {
+      const firstEdition = await Genft.historicalEditions(0);
+      expect(firstEdition).to.equal(editionV1Address.address);
+    
+      const storedEdition = await Genft.editionStorage(editionV1Address.address);
+      expect(storedEdition.editionAddress).to.equal(editionV1Address.address);
+      expect(storedEdition.startTime).to.equal(50); 
+      expect(storedEdition.reserved).to.equal(1);
+    });
     it('create a new edition', async () => {
         await Genft.connect(geniSigner).newEdition(Edition.address);
     });
     it('mint a new token', async () => {
         // recipient will be alice
         // salt will be a random number
-        const token = await Genft.connect(geniSigner).mintNft(alice.address, 123);
-
-        console.log(token);
+        await Genft.connect(geniSigner).mintNft(alice.address, 123);
+    });
+    it('can expel edition', async () => {
+      await Genft.connect(geniSigner).expelEdition(editionV1Address.address);
+    
+      const storedEdition = await Genft.editionStorage(editionV1Address.address);
+      expect(storedEdition.editionAddress).to.equal(ZERO_ADDRESS);
+      expect(storedEdition.startTime).to.equal(0); 
+      expect(storedEdition.reserved).to.equal(0);
     });
   });
 

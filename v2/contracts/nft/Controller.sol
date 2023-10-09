@@ -3,7 +3,7 @@
 // Genius (C) 2022-2023. All Rights Reserved.
 pragma solidity ^0.8.4;
 /**
-@notice
+@dev
     - assumed that GeniusCore & GeniusLib will be top level imports
     - commented out as unimplemented
 
@@ -12,11 +12,13 @@ import "../GeniusLib.sol";
 */
 
 /**
-    * @notice we probably don't need this reentrancy guard, but it's here and in the functions that use it (for now).
+    * @dev we probably don't need this reentrancy guard, but it's here and in the functions that use it (for now).
  */
 import "@openzeppelin/contracts/security/ReentrancyGuard.sol";
 import "@openzeppelin/contracts/token/ERC1155/IERC1155Receiver.sol";
 import "./EditionAbstract.sol";
+
+import "hardhat/console.sol";
 
 /*******************************************************************************
  *
@@ -26,7 +28,7 @@ import "./EditionAbstract.sol";
  *
  ******************************************************************************/
 /**
-    * @notice these errors are assumed to be private and not shown to the public, from v1 contract.
+    * @dev these errors are assumed to be private and not shown to the public, from v1 contract.
  */
 error ErrorNullAddress();
 error ErrorNotGrantor();
@@ -51,14 +53,17 @@ contract Genft is IERC1155Receiver, ReentrancyGuard {
         address _auctionAddress,
         address _calendarAddress,
         address _minersAddress,
-        address _stabilityAddress
+        address _stabilityAddress,
+        address _editionAddressV1,
+        EditionStorage memory _editionStorageV1
     ) {
         if (
             _geniAddress == address(0) ||
             _auctionAddress == address(0) ||
             _calendarAddress == address(0) ||
             _minersAddress == address(0) ||
-            _stabilityAddress == address(0)
+            _stabilityAddress == address(0) ||
+            _editionAddressV1 == address(0)
         ) {
             revert ErrorNullAddress();
         }
@@ -70,11 +75,12 @@ contract Genft is IERC1155Receiver, ReentrancyGuard {
         calendarAddressV2 = _stabilityAddress;
 
         _geniContract = IGenius(_geniAddress);
+
+        // TODO: add the historical editions from Genius v1
+        historicalEditions.push(_editionAddressV1);
+        editionStorage[_editionAddressV1] = _editionStorageV1;
     }
 
-    /***************************************************************************
-     * @notice should these genius contracts be immutable? Gas savings.
-     **************************************************************************/
     // Genius v2 -- should be internal.  If you believe that any of these should
     // be public, discuss it with the team before changing the visibility.
     // TODO: Only during development will these contracts remain as public.  After
@@ -101,7 +107,7 @@ contract Genft is IERC1155Receiver, ReentrancyGuard {
     );
 
     /**
-        * @notice v2 - id field removed from Edition struct
+    @dev v2 - id field removed from Edition struct
      */
     struct EditionStorage {
         address editionAddress;
@@ -109,17 +115,6 @@ contract Genft is IERC1155Receiver, ReentrancyGuard {
         uint56 reserved;
     }
 
-    /***************************************************************************
-     *
-     * PUBLIC ACCESS STATE DATA
-     *
-     * This is state data from Genius v1 that will be re-used for Genius v2.
-     * This section is meant to help the developer understand what legacy data
-     * we will re-use and is compatible with Genius v1.  Compatibility does not
-     * matter; however, being aware of how the state data changes (or does not
-     * change) is useful.
-     *
-     **************************************************************************/
     // Genius v1
     // TODO V2: set the initial values for editionList / editionIds based on the
     // sanitized data from the Genius v1 GENFT Controller contract.
@@ -132,7 +127,7 @@ contract Genft is IERC1155Receiver, ReentrancyGuard {
     // TODO V2: these variables will only be available for V2.  This helps save
     // a lot of gas :)
     /**
-        * @notice how/should is the above condition to be enforced? eg, If we are adding editions from v1 to seed this contract. (line ____)
+        * @dev how/should is the above condition to be enforced? eg, If we are adding editions from v1 to seed this contract.
      */
     address public currentEditionAddress;
     uint256 public maxAgeToExpel = 60 days;
@@ -144,7 +139,7 @@ contract Genft is IERC1155Receiver, ReentrancyGuard {
 
     // Genius v1
     /**
-        * @notice should this be explicitly marked private or internal?
+        * @dev should this be explicitly marked private or internal?
      */
     IGenius _geniContract;
 
@@ -157,22 +152,6 @@ contract Genft is IERC1155Receiver, ReentrancyGuard {
      *
      *
      **************************************************************************/
-     /**
-      * @notice add historical editions
-      * @dev called by only grantor
-      * @param _historicalEditions array of historical editions
-      */
-    function addHistoricalEditions(address[] calldata _historicalEditions)
-        external
-        nonReentrant
-    {
-        if (msg.sender != _geniContract.oaGrantor()) revert ErrorNotGrantor();
-
-        for (uint256 i = 0; i < _historicalEditions.length; i++) {
-            if (_historicalEditions[i] == address(0)) revert ErrorNullAddress();
-            historicalEditions.push(_historicalEditions[i]);
-        }
-    }
 
     // TODO V2: we need a function that will "expel" an edition.  This will be
     // useful for editions that were launched and happen to have a SERIOUS issue
@@ -193,7 +172,7 @@ contract Genft is IERC1155Receiver, ReentrancyGuard {
 
 
      /**
-      * @notice expel editions
+      * @dev expel editions
       * @dev called by only grantor
       * @param _editionAddress edition to expel
       */
@@ -206,47 +185,48 @@ contract Genft is IERC1155Receiver, ReentrancyGuard {
         if (targetEdition.editionAddress == address(0)) revert ErrorEditionNotFound();
         if (block.timestamp - targetEdition.startTime < maxAgeToExpel) revert ErrorMaxExpelAge();
 
-        uint256 editionsListLength = historicalEditions.length;
-        uint256 lastEdition = editionsListLength - 1;
-        address latestEditionAddress = historicalEditions[lastEdition];
+        address[] memory editions = historicalEditions;
 
-        /**
-            @notice should we zero out the editionStorage mapping as well?
-         */
+        uint256 editionsListLength = editions.length;
+        uint256 lastEdition = editionsListLength - 1;
+        address latestEditionAddress = editions[lastEdition];
 
         if (latestEditionAddress == _editionAddress) {
-            currentEditionAddress = historicalEditions[lastEdition - 1];
+            /**
+            @dev this will underflow if we are removing the first edition and there are no more editions.
+            Assuming this state will not be possible as v2 will launch with an edition.
+             */
+            currentEditionAddress = editions[lastEdition - 1];
             currentEditionContract = EditionAbstract(currentEditionAddress);
             historicalEditions.pop();
         } else {
+            /**
+                @dev can we pass in the targetEditionIndex in the parameter? Should be able to get this from a frontend. Gas savings.
+             */
             uint256 targetEditionIndex = 0;
             for (uint256 i = 0; i < editionsListLength; i++) {
-                if (historicalEditions[i] == _editionAddress) {
+                if (editions[i] == _editionAddress) {
                     targetEditionIndex = i;
                     break;
                 }
             }
-            historicalEditions[targetEditionIndex] = historicalEditions[historicalEditions.length - 1];
+            console.log(targetEditionIndex);
+            historicalEditions[targetEditionIndex] = historicalEditions[lastEdition];
             historicalEditions.pop();
         }
         delete editionStorage[_editionAddress];
     }
 
     /**
-     * @notice add a new edition
+     * @dev add a new edition
      * @dev called by only owner, edition id starts from 1
      * @param _newEditionAddress address of a new edition
     */
     function newEdition(address _newEditionAddress) external nonReentrant {
         if (_newEditionAddress == address(0)) revert ErrorNullAddress();
-        // TODO V2:
-        // Revert if the new edition is the same as the old edition.
         if (_newEditionAddress == currentEditionAddress) revert ErrorEditionAddress();
         if (msg.sender != _geniContract.oaGrantor()) revert ErrorNotGrantor();
 
-        /**
-            @notice editionsList mapping can be assumed to be populated previously by v1 editions (line ___)
-         */
         historicalEditions.push(_newEditionAddress);
         editionStorage[_newEditionAddress] = EditionStorage({
             editionAddress: _newEditionAddress,
@@ -260,12 +240,13 @@ contract Genft is IERC1155Receiver, ReentrancyGuard {
     }
 
     // TODO V2: let's have a function that handles "transfers" :)
+
     /**
-        @notice transfer handling - what functionality would this override have?
+        @dev transfer handling - what functionality would this override have?
     */
 
     /**
-    * @notice mint NFT with salt
+    * @dev mint NFT with salt
     * @dev called by only owner
     * @param _recipient address of a new edition
     * @param _salt salt for randomization
@@ -289,7 +270,7 @@ contract Genft is IERC1155Receiver, ReentrancyGuard {
         uint256 cachedSalt = oneUserSaltPerBlock[_recipient][block.number];
 
         /**
-            @notice is this necessary if we are reverting on salt == 0?
+            @dev is this necessary if we are reverting on salt == 0?
 
         if (cachedSalt == _salt) {
             return 0;
