@@ -59,6 +59,9 @@ error UnauthorizedLostBonusClaiming();
  ******************************************************************************/
 
 interface IGeniusV1 {
+    function canClaim(address participant, uint256 amount, bytes32[] calldata proof) external view returns(bool);
+
+
 // TODO: We may not need to access these.  If that's the case, remove them.  If we do need to access
 // them, then put them ABOVE this TODO.
     function advLockedSupply() external view returns(uint256);
@@ -626,50 +629,68 @@ contract Genius is GeniusCore, ERC1618 {
 
     /**
      * @dev Claims for initial GENI distribution
-     * @param destination is the claimant, based on off chain data
+     * @param participant is the sacrifice participant that can claim
      * @param amount claimant's amount of GENI to distribute
-     * @param merkleProof array of hashes up the merkleTree
+     * @param proof  array of hashes up the merkleTree
      * @param mintNft  The EOA's preference of whether or not to spend gas for
      *                 the chance of minting an NFT.
      */
     function claimGenius(
-        address destination,
+        address participant,
         uint256 amount,
-        bytes32[] calldata merkleProof,
+        bytes32[] calldata proof,
         bool mintNft
     ) external nonReentrant {
-// TODO V2: upgrade this to check claim amounts on token
-        if (!canClaim(destination, amount, merkleProof)) {
+        // STEP 1: use the pre-exodus Genius contract to claim sacrifice tokens
+        if (currentGeniusDay() < EXODUS_DEADLINE_DAY) {
+            revert EWaitUntilDeadline();
+        }
+
+        // STEP 2: may only claim Genius if it had not been claimed on the pre-
+        // exodus contract AND their Genius had not been claimed on this
+        // contract.
+        if (
+            !canClaim(participant, amount, proof) &&
+            !v1genius.canClaim(participant, amount, proof)
+        ) {
             revert NoClaimExists();
         }
 
-        claimed[destination] = true;
-
-        if (destination == msg.sender || currentGeniusDay() < 181) {
-            ERC20(address(this)).transfer(destination, amount);
-            if (mintNft) {
-                v2nftController.mintNft(destination, 1);
-            }
-            emit GeniusLib.ClaimGenius(destination, uint64(amount));
-            return;
+        // STEP 3: they will now claim their Genius!
+        claimed[participant] = true;
+        if (mintNft) {
+            v2nftController.mintNft(participant, 1);
         }
 
-        // Sender may get an NFT if they opted-into minting :)
-// TODO: need to update all _probability and _random functions (if any) to fetch the miner weight and
-// pass that as a parameter to _probability.
-        if (mintNft && probability(msg.sender, PHI_NPOW_2, PHI_PRECISION, 0, 1)) {
-            v2nftController.mintNft(msg.sender, 1);
+// TODO: need test cases for this new implementation of {claimGenius}
+        if (participant == msg.sender) {
+//            ERC20(address(this)).transfer(participant, amount);
+            _mint(participant, amount);
+            emit GeniusLib.ClaimGenius(participant, uint64(amount));
+            return;
         }
 
         // the msg.sender will receive 100 GENI, and the remainder goes to the
         // lazy owner of the claim :)
-        ERC20(address(this)).transfer(msg.sender, 100000000000);
+//        ERC20(address(this)).transfer(msg.sender, 100000000000);
+        _mint(msg.sender, 100000000000);
         unchecked {
-            ERC20(address(this)).transfer(destination, amount - 100000000000);
+//            ERC20(address(this)).transfer(participant, amount - 100000000000);
+            _mint(participant, amount - 100000000000);
         }
 
-        emit GeniusLib.ClaimGenius(destination, uint64(amount));
+        emit GeniusLib.ClaimGenius(participant, uint64(amount));
     }
+
+// TODO: if we have time, allow us to "claimToken" on any Genius contract -.-
+// Implement on the GeniusCore.lib level.  It's ridiculous how much value people
+// send to contracts!!!  Of course, this functionality must be overridden on the
+// Collateral Vault so that the Grantor may only take collateral tokens that do
+// not 'exist' as a CV managed token.
+//
+// Likewise, GENI token on other contracts, which are expected to utilize a GENI
+// balance within the contract, should also not allow the Grantor to claim those
+// tokens.
 
     /**
      * @dev handle miner end functionalities
@@ -972,6 +993,8 @@ contract Genius is GeniusCore, ERC1618 {
                 }
             }
 
+// TODO: need to update all _probability and _random functions (if any) to fetch the miner weight and
+// pass that as a parameter to _probability.
             if (mintNft && probability(msg.sender, PHI_NPOW_3, PHI_PRECISION, 0, 0)) {
                 v2nftController.mintNft(msg.sender, 1);
             }
@@ -1028,6 +1051,10 @@ contract Genius is GeniusCore, ERC1618 {
      */
 // TODO: instead, have users call this function from here.
 // This way, the address(v2calendar) gate doesn't freak people out :)
+//
+// Users will need to call the "makeSummary" functions from Genius instead of
+// calling them directly on the Calendar contract.  Maybe that'll help people
+// chill out and not rushingly jump-to-conclusions to call Genius a scam?
     function mintSummaryReward(address _to, uint256 _amount) external {
         if (msg.sender != address(v2calendar)) {
             revert ErrorUnauthorized();
@@ -1036,29 +1063,11 @@ contract Genius is GeniusCore, ERC1618 {
     }
 
     /**
-     * @dev only callable by Penalty contract, advLockedSupply accounting.
-     */
-    function decAdvLockedSupply(uint256 _amount) external {
-// TODO: wait, why is this function decreasing the locked supply?  see what that function's intentions
-// are.  Likely there is a different accounting operation that needs to be done.
-        if (msg.sender != address(v2premium)) revert ErrorUnauthorized();
-// TODO: locked -> ?
-        unchecked { advLockedSupply -= _amount; }
-    }
-
-    /**
-     * @dev only callable by Penalty contract, basicLockedSupply accounting.
-     */
-    function decBasicLockedSupply(uint256 _amount) external {
-        if (msg.sender != address(v2premium)) revert ErrorUnauthorized();
-// TODO: locked -> ?
-        unchecked { basicLockedSupply -= _amount; }
-    }
-
-    /**
      * @dev only callable by Miners contract, advLockedSupply accounting.
      */
     function incAdvLockedSupply(uint256 _amount) external {
+// TODO: I believe this function will be unnecessary since the Miners contract
+// will have the ability to lock supply on its own.
         if (msg.sender != address(v2miners)) revert ErrorUnauthorized();
 // TODO: ? -> locked
         unchecked { advLockedSupply += _amount; }
@@ -1068,6 +1077,8 @@ contract Genius is GeniusCore, ERC1618 {
      * @dev only callable by Miners contract, basicLockedSupply accounting.
      */
     function incBasicLockedSupply(uint256 _amount) external {
+// TODO: I believe this function will be unnecessary since the Miners contract
+// will have the ability to lock supply on its own.
         if (msg.sender != address(v2miners)) revert ErrorUnauthorized();
 // TODO: ? -> locked
         unchecked { basicLockedSupply += _amount; }
@@ -1102,14 +1113,14 @@ contract Genius is GeniusCore, ERC1618 {
      * @return true if claimant has not already claimed and the data is valid, false otherwise
      */
     function canClaim(
-        address destination,
+        address participant,
         uint256 amount,
-        bytes32[] calldata merkleProof
+        bytes32[] calldata proof
     ) public view returns (bool) {
-        bytes32 node = keccak256(abi.encodePacked(destination, amount));
+        bytes32 node = keccak256(abi.encodePacked(participant, amount));
         return
-            !claimed[destination] &&
-            MerkleProof.verify(merkleProof, MERKLE_ROOT, node);
+            !claimed[participant] &&
+            MerkleProof.verify(proof, MERKLE_ROOT, node);
     }
 
     /***************************************************************************

@@ -18,6 +18,10 @@ error ERequiresGrantor();
 // Calendar Calculations
 error EMustSummarizeDays();
 
+// Exodus Contract -- for when users exodus from legacy Genius to Genius
+error EDeadlineReached();
+error EWaitUntilDeadline();
+
 // TODO: are these used?  check!
 error EConstructorParams();
 error ENullGenius();
@@ -234,6 +238,11 @@ uint256 constant PHI_NPOW_3 = 236067977499789696409173668;
 uint256 constant PHI_NPOW_35 = 185585165755868070296169165;
 uint256 constant PHI_NPOW_4 = 145898033750315455386239496;
 uint256 constant PHI_NPOW_6 = 55728090000841214363305325;
+
+/**
+ * @dev important contract management constants
+ */
+uint256 constant EXODUS_DEADLINE_DAY = 554;
 
 
 

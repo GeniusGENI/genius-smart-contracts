@@ -48,8 +48,6 @@ import "./GeniusLib.sol";
  *
  ******************************************************************************/
 
-error EDeadlineReached();
-error EWaitUntilDeadline();
 error EMustAbortFirst();
 error EMinerRegistrationIneligible();
 error EMinerUpgradeIneligible();
@@ -125,7 +123,9 @@ interface IMinersMigrationAccess {
 //
 // Whatever this value is, it must provide ample time (at least 180 days) for
 // users to begin the migration.
-uint256 constant MIGRATION_DEADLINE_DAY = 554;
+//
+// NOTE: this will now live within the GeniusLib.sol as EXODUS_DEADLINE_DAY
+//uint256 constant MIGRATION_DEADLINE_DAY = 554;
 
 // To convert the v1 Penalty Counter to the v2 Premium, divide by this
 uint256 constant PREMIUM_NEW_CONVERSION = 10**8;
@@ -282,7 +282,7 @@ contract Migration is GeniusCore {
      **************************************************************************/
 
     modifier onlyBeforeDeadline {
-        if (currentGeniusDay() >= MIGRATION_DEADLINE_DAY ||
+        if (currentGeniusDay() >= EXODUS_DEADLINE_DAY ||
             global.abort)
         {
             revert EDeadlineReached();
@@ -306,7 +306,7 @@ contract Migration is GeniusCore {
         }
 
         // STEP 2: fail if the deadline has not been reached
-        if (currentGeniusDay() < MIGRATION_DEADLINE_DAY) {
+        if (currentGeniusDay() < EXODUS_DEADLINE_DAY) {
             revert EWaitUntilDeadline();
         }
 
@@ -417,8 +417,8 @@ contract Migration is GeniusCore {
         if (
             miner.auctioned == false &&
             miner.ended == 0 &&
-            miner.startDay < MIGRATION_DEADLINE_DAY &&
-            miner.startDay + miner.promiseDays >= MIGRATION_DEADLINE_DAY
+            miner.startDay < EXODUS_DEADLINE_DAY &&
+            miner.startDay + miner.promiseDays >= EXODUS_DEADLINE_DAY
         ) {
             registration[msg.sender][minerIndex] = true;
         }
@@ -453,8 +453,8 @@ contract Migration is GeniusCore {
             if (
                 m.auctioned == false &&
                 m.ended == 0 &&
-                m.startDay < MIGRATION_DEADLINE_DAY &&
-                m.startDay + m.promiseDays >= MIGRATION_DEADLINE_DAY
+                m.startDay < EXODUS_DEADLINE_DAY &&
+                m.startDay + m.promiseDays >= EXODUS_DEADLINE_DAY
             ) {
                 // i + offset
                 registration[msg.sender][i + uint256(uint16(data))]
@@ -494,8 +494,8 @@ contract Migration is GeniusCore {
             if (
                 m.auctioned == false &&
                 m.ended == 0 &&
-                m.startDay < MIGRATION_DEADLINE_DAY &&
-                m.startDay + m.promiseDays >= MIGRATION_DEADLINE_DAY
+                m.startDay < EXODUS_DEADLINE_DAY &&
+                m.startDay + m.promiseDays >= EXODUS_DEADLINE_DAY
             ) {
                 registration[msg.sender][i] = true;
                 eligible = true;

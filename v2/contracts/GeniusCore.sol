@@ -71,7 +71,6 @@ interface IGenftController {
     function currentEditionAddress() external view returns(address);
 }
 
-
 // TODO: Allan, you stated that this should be an 'abstract'.  Can you show me
 // what you mean by implementing that here?
 abstract contract GeniusCore is ReentrancyGuard {
