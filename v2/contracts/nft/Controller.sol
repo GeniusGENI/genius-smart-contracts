@@ -203,7 +203,7 @@ contract Genft is IERC1155Receiver, ReentrancyGuard {
             /**
                 @dev can we pass in the targetEditionIndex in the parameter? Should be able to get this from a frontend. Gas savings.
              */
-            uint256 targetEditionIndex = 0;
+            uint256 targetEditionIndex;
             for (uint256 i = 0; i < editionsListLength; i++) {
                 if (editions[i] == _editionAddress) {
                     targetEditionIndex = i;
