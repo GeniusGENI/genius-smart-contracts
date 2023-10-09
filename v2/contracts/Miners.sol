@@ -68,7 +68,9 @@ interface IGenius {
 // TODO V2: not necessary since LGENI phased out.
 //    function incOaMintableBalance(uint256 bonusLostForever) external;
     function balanceOf(address owner) external view returns (uint256);
-    function permit(address owner, address spender, uint256 value, uint256 deadline, uint8 v, bytes32 r, bytes32 s) external;
+    function permit(
+        address owner, address spender, uint256 value, uint256 deadline, uint8 v, bytes32 r, bytes32 s)
+        external;
 // TODO V2: needed for 'upgrade to basic' functionality
     function LAUNCH_TIMESTAMP() external view returns(uint256);
     function moveBasicToAdvancedSupply(uint256 _amount) external;
