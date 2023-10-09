@@ -178,7 +178,7 @@ contract Genft is IERC1155Receiver, ReentrancyGuard {
         if (msg.sender != _geniContract.oaGrantor()) revert ErrorNotGrantor();
         if (_editionAddress == address(0)) revert ErrorNullAddress();
 
-        EditionStorage memory targetEdition = editionStorage[_editionAddress];
+        EditionStorage storage targetEdition = editionStorage[_editionAddress];
 
         if (targetEdition.editionAddress == address(0)) revert ErrorEditionNotFound();
         if (block.timestamp - targetEdition.startTime > maxAgeToExpel) revert ErrorMaxExpelAge();
