@@ -130,9 +130,6 @@ interface ICollateralVaultPublic {
     ) external returns (uint256);
 }
 
-// TODO: Hexodus will be gone...remove this
-interface IHexodusPublic {}
-
 interface IMinersPublic {
 
     // TODO: remove these because they only temporarily help migrate from v1 -> v2
@@ -181,11 +178,20 @@ interface IPremiumPublic {
     function decMinerPopulation(uint256 _genitos) external;
 }
 
+// TODO:
+// OMGGGGGG seeing how inefficient this contract is... MAKES ME want to have it
+// updated... xD  Is it possible?
+interface IRoyaltyReceiverPublic {
+// TODO: can we just specify returns uint256 to have a nice cached value? :D
+    function subscription(address account) external returns(uint40);
+}
+
 interface IRewardsPublic {}
 interface IGenftControllerPublic {}
-interface IRoyaltyReceiverPublic {}
 interface IExodusReceiverPublic {}
 interface IBenevolenceReceiverPublic {}
+// TODO: Hexodus will be gone...remove this
+interface IHexodusPublic {}
 
 /**
  * @dev For Genius NFT Edition Interfaces, see:
@@ -257,6 +263,7 @@ uint256 constant EXODUS_DEADLINE_DAY = 554;
 // TODO: only use this for the LEGACY_GENI contract address
 address constant GENIUS_CONTRACT_LEGACY = 0xAAC1abdb4fB7a91a0e2E036dFacC45F708ed6a39;
 address constant GENIUS_CONTRACT_NFT_CONTROLLER = address(0);
+address constant GENIUS_CONTRACT_NFT_ROYALTIES = address(0);
 address constant GENIUS_CONTRACT_AUCTION = address(0);
 address constant GENIUS_CONTRACT_CALENDAR = address(0);
 //address constant GENIUS_CONTRACT_COLLATERAL_AUCTION = address(0);
@@ -265,7 +272,7 @@ address constant GENIUS_CONTRACT_TOKEN = address(0);
 //// NOTE: the Hexodus contract may be upgraded!  it may just fizzle
 address constant GENIUS_CONTRACT_MINERS = address(0);
 address constant GENIUS_CONTRACT_PREMIUM = address(0);
-//address constant GENIUS_CONTRACT_REWARD_COLLECTION = address(0);
+address constant GENIUS_CONTRACT_REWARDS = address(0);
 
 // TODO: this will be set to the Migration contract -- remove this TODO before
 // publicizing this Genius Library source code.
