@@ -502,6 +502,38 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
         // functionality is permitted by all users, and the transfer procedure
         // can proceed :)
 
+// TODO: SECURITY!!!
+//
+// This TODO is reserved for when the code matures more -- it is to be answered
+// in the future.  The intent here is to allow any of the 'spenders' to simply
+// spend *IF* they are a known Genius Core contract.  Note: the DAO contracts
+// and all Genius Edition NFT contracts may not have this ability for security
+// purposes.  All other Genius Core contracts are permitted to spend because
+// they will all be verified by teams to not maliciously spend from a user's
+// account.
+        if (
+            // TODO: start with the most common contracts first
+            // Populate this during development...  and remove the 'false' once
+            // those contracts start getting put into here :)
+            false
+//            (sender == to == GENIUS_CONTRACT_NFT_CONTROLLER) || ...
+//            (sender == to == _AUCTION) || ...
+//            ... == _CALENDAR || ...
+//            ... == _COLLATERAL_VAULT || ...
+//            ... == _TOKEN || ...
+//            ... == _MINERS || ...
+//            ... == _CALENDAR || ...
+//            ... == _MIGRATION??? || ...
+        ) {
+            // _transfer here
+            // return true;
+            // ^-- thereby we skip _spendAllowance (next scope) without checking
+            // the logic for EVERY SINGLE CONDITION.
+        }
+
+// TODO: NOTE:
+// We can save gas by not passing _msgSender context... =X
+
         _spendAllowance(from, _msgSender(), value);
         // NOTE: _transfer prevents specifying the null address as the sender
         // and/or receiver.
@@ -549,6 +581,9 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
         // Else: both the from and to address are NOT the Lock Account.  This
         // functionality is permitted by all users, and the transfer procedure
         // can proceed :)
+
+// TODO: copy 'TODO: SECURITY!!!' and 'TODO: NOTE:' functionality from the non-
+// packed {transferFrom} and paste it here.
 
         _spendAllowance(from, _msgSender(), uint96(packed));
         // NOTE: _transfer prevents specifying the null address as the sender
