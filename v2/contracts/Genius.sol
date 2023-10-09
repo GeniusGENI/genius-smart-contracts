@@ -98,16 +98,9 @@ contract Genius is GeniusCore, ERC1618 {
         grantor = _grantor;
         treasury = _treasury;
 
-
-        // TODO V2: migration should grab this value from the official GENI
-        // contract's "GENI Balance" AFTER copying the mapping of all people
-        // who have claimed?  Then again, these people could try to game the
-        // system to receive double the coins... >[
-        _mint(address(this), 240000000000000000000);
-
+        // TODO: this is still being determined and specified
         // STEP 1: Migrate Pertinent Genius accounting
 
-// TODO: this source code will be PUBLIC.  Remove instances of V1/V2 throughout the entire source.
         v1genius = IGeniusV1(V1_GENIUS_CONTRACT_TOKEN);
 // TODO: alternatively, set the grantor/treasury that is within the Genius v1 contract.
 //        grantor = v1genius.oaGrantor();
@@ -116,7 +109,7 @@ contract Genius is GeniusCore, ERC1618 {
         v2cv = ICollateralVaultPublic(GENIUS_CONTRACT_COLLATERAL_VAULT);
         v2auction = IAuctionPublic(GENIUS_CONTRACT_AUCTION);
 // TODO: we will likely need the following contracts, too:
-//      - v2cAuction (collateral auction)
+//      - v2colAuction (collateral auction)
 //      - v2rewards
         v2calendar = ICalendarPublic(GENIUS_CONTRACT_CALENDAR);
         v2premium = IPremiumPublic(GENIUS_CONTRACT_PREMIUM);
@@ -271,8 +264,6 @@ contract Genius is GeniusCore, ERC1618 {
      *
      **************************************************************************/
 
-// TODO: everything within this file will be PUBLIC.  So be public about things :)
-
     // Genius v1 -- it is mandatory for these members to be internal.
 // TODO: Only during development will these contracts remain as public.  After
 // the QA phrase is complete, these contracts will become internal again.
@@ -296,7 +287,7 @@ contract Genius is GeniusCore, ERC1618 {
      *
      * TODO: is it possible to put events into the Genius Library?  This will
      * allow us to publicize all events.  Then again, maybe that's not a good
-     * idea for people to use our events...?  Could it mess with our UIs
+     * idea for people to use our events...?  Could it mess with our UIs?
      *
      **************************************************************************/
 
@@ -359,10 +350,6 @@ contract Genius is GeniusCore, ERC1618 {
      * GENIUS V1 STATE DATA
      * --> These will all be deprecated
      *
-     * TODO: delete this line after reading this: if there is no Genius v1 state
-     * data, such as with brand new contracts or Genius v2-only contracts, then
-     * this comment block is useless and should be removed entirely.
-     *
      * The purpose of this coding section is to help with converting the Genius v1
      * contract to a Genius v2 contract.  We should organize the code so that we are
      * completely aware of which state data will *only* remain as Genius v1.  Once
@@ -389,7 +376,6 @@ contract Genius is GeniusCore, ERC1618 {
      **************************************************************************/
 
     // Genius v2
-    // Renamed from oaGrantor and oaBeneficiary (respectively)
     address public grantor;
     address public treasury;
 
