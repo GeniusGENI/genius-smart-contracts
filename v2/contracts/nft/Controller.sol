@@ -245,7 +245,7 @@ contract Genft is IERC1155Receiver, ReentrancyGuard {
     function mintNft(
         address _recipient,
         uint256 _salt
-    ) external nonReentrant returns (uint256) {
+    ) external nonReentrant returns (uint256 t) {
         /**
         @dev we should order these by the most likely contract to call this function first for short circuting.
          */
@@ -286,7 +286,7 @@ contract Genft is IERC1155Receiver, ReentrancyGuard {
             (uint256 tokenId, uint8 r, uint8 v) = currentEditionContract.mint(
                 _recipient, 1, rx, ry);
             
-            return tokenId;
+            t = tokenId;
         }
     }
     
