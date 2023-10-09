@@ -41,11 +41,8 @@ error ErrorUnauthorized();
 error ErrorCannotReleaseShares();
 error ErrorCannotReleaseAuctionedShares();
 error ErrorNotLaunchedYet();
-
-// TODO: see if these constants are even used -- or can be moved to Genius Lib
 error NoClaimExists();
 error CannotShutdown();
-error UnauthorizedLostBonusClaiming();
 
 /*******************************************************************************
  *
