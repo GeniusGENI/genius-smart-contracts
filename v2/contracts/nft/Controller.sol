@@ -214,7 +214,7 @@ contract Genft is IERC1155Receiver, ReentrancyGuard {
     function mintNft(
         address _recipient,
         uint256 _salt
-    ) external onlyGenius nonReentrant returns (uint256) {
+    ) external onlyGenius nonReentrant returns(uint256) {
         // TODO V2:
         // perhaps we should just NOT allow a salt of 0 to be used?
         // we can throw a revert message... and hopefully this will help

@@ -143,22 +143,22 @@ interface IHexodus {
 
 // TODO V2: renamed to IGenftController so that it is more clear what this
 // interface is all about.
-interface IGenftController {
-    function mintNft(address recipient, uint256 nextSalt) external;
-
-    // TODO V2: added public member declaration so we can retrieve its value:)
-//    struct EditionCache {
-//        address editionAddress;
-//        uint256 id;
-//        uint256 startTime;
-//    }
+//interface IGenftController {
+//    function mintNft(address recipient, uint256 nextSalt) external;
 //
-//    function currentEdition() external view returns
-//        (IGenftController.EditionCache memory);
-
-    function currentEditionAddress() external view returns (address);
-// ^-- TODO V2: end code
-}
+//    // TODO V2: added public member declaration so we can retrieve its value:)
+////    struct EditionCache {
+////        address editionAddress;
+////        uint256 id;
+////        uint256 startTime;
+////    }
+////
+////    function currentEdition() external view returns
+////        (IGenftController.EditionCache memory);
+//
+//    function currentEditionAddress() external view returns (address);
+//// ^-- TODO V2: end code
+//}
 
 interface IGenftAbstract {//IERC1155 {
 //    function safeTransferFrom(

@@ -65,12 +65,6 @@ interface IGeniusV1 {
     function basicLockedSupply() external view returns(uint256);
 }
 
-// TODO: this interface is marked 'temporary' because this interface is only
-// TEMPORARY so that Genius v1 can be upgraded to v2.
-interface ItemporaryCollateralVault {
-    function totalClearedGenitos() external view returns(uint256);
-}
-
 // TODO: Remove all of these interfaces -- they will be converted to the latest interfaces to be used
 // by Genius.  Remove until the line "END REMOVE", below.
 interface IPenalty {
@@ -319,7 +313,7 @@ contract Genius is GeniusCore, ERC1618 {
         v2calendar = ICalendarPublic(GENIUS_CONTRACT_CALENDAR);
         v2premium = IPremiumPublic(GENIUS_CONTRACT_PREMIUM);
         v2miners = IMinersPublic(GENIUS_CONTRACT_MINERS);
-        v2nftController = IGenftControllerPublic(GENIUS_CONTRACT_NFT_CONTROLLER);
+        v2nftController = IGenftController(GENIUS_CONTRACT_NFT_CONTROLLER);
     }
 
 /**
@@ -485,7 +479,7 @@ contract Genius is GeniusCore, ERC1618 {
     ICalendarPublic public immutable v2calendar;
     IPremiumPublic public immutable v2premium;
     IMinersPublic public immutable v2miners;
-    IGenftControllerPublic public immutable v2nftController;
+    IGenftController public immutable v2nftController;
 
     /***************************************************************************
      *
@@ -818,8 +812,7 @@ contract Genius is GeniusCore, ERC1618 {
 // TODO: update this to just use 1 accounting thing :)
 // btw, should the Stability Pool just use the Genius contract for accounting
 // for issued credit???
-        return v2cv.totalIssuedGenitos()
-            + ItemporaryCollateralVault(address(v2cv)).totalClearedGenitos();
+        return v2cv.totalIssuedGenitos() + v2cv.totalClearedGenitos();
     }
 
 //    /**
@@ -1524,7 +1517,7 @@ contract Genius is GeniusCore, ERC1618 {
                     _mint(owner, netPrincipalPayout + netRewardsPayout);
 // TODO: ^-- yea but what if netRewardsPayout > 0 and netPrincipalPayout == 0?
 // Does the netRewardsPayout never get paid?
-                    //_remint(owner, netPrincipalPayout + netRewardsPayout);
+                    //_admit(owner, netPrincipalPayout + netRewardsPayout);
                 }
             }
 
@@ -1669,7 +1662,8 @@ contract Genius is GeniusCore, ERC1618 {
 
             // EM_03
             // TODO V2: we only need to call this if servedDays != promiseDays, right?
-            PenaltyData memory ptData = v2premium.endMinerPenalties(miner, servedDays, cgd, rewards);
+//            PenaltyData memory ptData = v2premium.endMinerPenalties(miner, servedDays, cgd, rewards);
+            IPremiumPublic.PenaltyDataCache memory ptData = v2premium.endMinerPenalties(miner, servedDays, cgd, rewards);
 
             // EM_04
             if (servedDays < miner.promiseDays) {
@@ -2090,7 +2084,7 @@ contract Genius is GeniusCore, ERC1618 {
 
                     // locked -> unminted
 // TODO: does this need to emit a log?  Or log 'SupplyUnlocked' instead?
-                    _lockUnmint(principalPenalties);
+                    _lockExile(principalPenalties);
                 }
 
                 totalPenalties = principalPenalties + rewardPenalties;
@@ -2104,7 +2098,7 @@ contract Genius is GeniusCore, ERC1618 {
 // TODO: unminted -> total
 //            _mint(treasury, oaReceivingAmount);
 //            v2calendar.decreaseBurnedSupply(oaReceivingAmount);
-            _remint(treasury, oaReceivingAmount);
+            _admit(treasury, oaReceivingAmount);
         }
     }
 }
