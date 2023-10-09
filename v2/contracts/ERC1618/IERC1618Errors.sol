@@ -83,9 +83,9 @@ interface IERC1618Errors {
 
     error ERC1618LockedSupplyInsufficient();
 
-    error ERC1618UnmintedSupplyInsufficient();
+    error ERC1618ExiledSupplyInsufficient();
 
-    error ERC1618DeveloperMustLockUnmint();
+    error ERC1618DeveloperMustLockExile();
 
     error ERC1618DeveloperMustUnlock();
 }

@@ -40,7 +40,7 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
     uint256 internal constant MAX_TOTAL_SUPPLY = 2**85 - 1;
     uint256 internal constant MAX_LOCKED_SUPPLY = 2**85 - 1;
     // Look carefully: this max bits is 86, not 85 like the prior 2 maxes
-    uint256 internal constant MAX_UNMINTED_SUPPLY = 2**86 - 1;
+    uint256 internal constant MAX_EXILED_SUPPLY = 2**86 - 1;
     // The account that will hold all "locked" supply.  THIS MUST BE SET AND CANNOT BE address(0) !!!
     address internal constant _lockAccount = GENIUS_CONTRACT_MINERS;
 
@@ -87,12 +87,12 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
         // {_unlock} moves the locked supply to the total supply.
         uint80 locked;
 
-        // This should be considered the burned (or unminted) supply.  The
-        // Unminted Supply's max storage size (with `overage`) is 86 bits.
-        // {_unmint} moves the total supply to the unminted supply,
-        // {_lockUnmint} "unmints the locked supply" moves the locked supply to
-        //      the unminted supply, and
-        // {_remint} moves the unminted supply back to the total supply.
+        // This should be considered the burned (or exiled) supply.  The
+        // Exiled Supply's max storage size (with `overage`) is 86 bits.
+        // {_exile} moves the total supply to the exiled supply,
+        // {_lockExile} "exiles the locked supply" moves the locked supply to
+        //      the exiled supply, and
+        // {_admit} moves the exiled supply back to the total supply.
 
 // When a Genius user performs Release Shares on a Miner, the locked supply is
 // moved to both the total supply (the Release Shares reward) and the burned
@@ -100,8 +100,8 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
 //
 // If we keep this behavior (instead of what is proposed below), can we have an
 // implemented function:
-//      {_lockUnmintAndTotal}(A, B)
-//      Moves the A tokens from the locked supply to the unminted supply and the
+//      {_lockExileAndTotal}(A, B)
+//      Moves the A tokens from the locked supply to the exiled supply and the
 //          B tokens from the locked supply to the total supply.
 //
 // PROPOSAL:
@@ -114,18 +114,18 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
 // https://lucid.app/lucidchart/4daebc97-9dfe-4fa4-9ff8-809f0e89eba6/edit?viewport_loc=-1640%2C-194%2C3154%2C1746%2C0_0&invitationId=inv_539d3c90-a214-4d57-bdd2-be6ee5d0e367
 
         // which will remove a supply from the
-        // minted Total Supply and put it into the unminted supply.  Note that
+        // minted Total Supply and put it into the exiled supply.  Note that
         // there is also {_burn}, which simply removes from the total supply and
         // affects the values of no other account.
         //
-        uint80 unminted;
+        uint80 exiled;
 
         // This is the amount of bits that are allowed to go over the uint80
         // storage amount.
         //
         // Bits 1-5: the Total Supply's bits 81 through 85 (+5 bits extra)
         // Bits 6-10: the Locked Supply's bits 81 through 85 (+5 bits extra)
-        // Bits 11-16: the Unminted Supply's bits 81 through 86 (+6 bits extra)
+        // Bits 11-16: the Exiled Supply's bits 81 through 86 (+6 bits extra)
         uint16 overage;
     }
 
@@ -206,7 +206,7 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
         SupplyAccounting memory s = SupplyAccounting({
             total: cache.total,
             locked: cache.locked,
-            unminted: cache.unminted
+            exiled: cache.exiled
         });
 
         if (cache.overage > 0) {
@@ -236,11 +236,11 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
                 s.locked |= (cache.overage & 0x3e0) << 80;
             }
 
-            // STEP 3: increase Unminted Supply if necessary
+            // STEP 3: increase Exiled Supply if necessary
             // Bits 11-16 are bits 1024, 2048, 4096, 8192, 16384, 32768
             // = 64512 (0xfc00)
             if (cache.overage & 0xfc00 > 0) {
-                s.unminted |= (cache.overage & 0xfc00) << 80;
+                s.exiled |= (cache.overage & 0xfc00) << 80;
             }
         }
 
@@ -299,14 +299,14 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
         return s.locked;
     }
 
-    function unmintedSupply() public view override returns(uint256) {
+    function exiledSupply() public view override returns(uint256) {
         SupplyAccounting memory s = supply();
-        return s.unminted;
+        return s.exiled;
     }
 
     function reserveSupply() public view override returns(uint256) {
         SupplyAccounting memory s = supply();
-        return s.total + s.locked + s.unminted;
+        return s.total + s.locked + s.exiled;
     }
 
     /**
@@ -316,7 +316,7 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
      */
     function maxSupply() public view override returns(uint256) {
         SupplyAccounting memory s = supply();
-        return s.total + s.locked - creditUnsettled() + s.unminted;
+        return s.total + s.locked - creditUnsettled() + s.exiled;
     }
 
     /**
@@ -595,7 +595,8 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
     }
 
     /**
-     * @dev Destroys a `value` amount of tokens from `account`, lowering the total supply.
+     * @dev Destroys a `value` amount of tokens from `account`, lowering the total supply without
+     * accounting for how much was destroyed.
      *
      * Emits a {Transfer} event with `to` set to the zero address.
      */
@@ -604,8 +605,7 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
             revert ERC1618InvalidSender(address(0));
         }
 
-        // The burned supply is accounted.
-        _unmint(account, value);
+        _update(account, address(0), value);
     }
 
     /**
@@ -613,12 +613,12 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
      * for the amount "exiled".
      */
 // TODO: This is "burned" when total -> NULL.  Why not consider "exiled" to be...
-// total -> unminted ?  Anything "exiled" can be brought back, but it can only be
+// total -> exiled ?  Anything "exiled" can be brought back, but it can only be
 // brought back by a miner.
 //
 // If this happens...
 //
-// The "unminted" supply will become "exiled".  This makes more sense :)
+// The "exiled" supply will become "exiled".  This makes more sense :)
 //      -> "remint" becomes "admit" (the exiled supply becomes admitted, just like the 'locked' supply becomes unlocked)
 //      -> other functions get another name xD
 //
@@ -626,13 +626,13 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
 // to be changed to "exile" if their amount intends to go to the "exiled" amount".
 //
 //
-    function _exile(address account, uint256 value) internal {
-        if (account == address(0) || account == _lockAccount) {
-            revert ERC1618InvalidSender(address(0));
-        }
-
-        _update(account, address(0), value);
-    }
+//    function _exile(address account, uint256 value) internal {
+//        if (account == address(0) || account == _lockAccount) {
+//            revert ERC1618InvalidSender(address(0));
+//        }
+//
+//        _update(account, address(0), value);
+//    }
 
     /**
      * @dev moves value from the total supply to the locked supply.  The Lock
@@ -719,22 +719,22 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
     }
 
     /**
-     * @dev increases the unminted supply, and optionally removes value from the
+     * @dev increases the exiled supply, and optionally removes value from the
      * total supply.  This is like a {_burn} except the amount is still stored
      * in the supply accounting.  This is also like a {_mint} except the supply
-     * remains accounted for in its unminted state.
+     * remains accounted for in its exiled state.
      */
-    function _unmint(address account, uint256 value) internal {
-        // STEP 1: unmint restrictions require that the `account` is not the
-        // Lock Account.  If the desire is to "unmint" from the lock account to
-        // the unminted supply, then the developer wants to use the function
-        // {_lockUnmint}.
+    function _exile(address account, uint256 value) internal {
+        // STEP 1: exile restrictions require that the `account` is not the
+        // Lock Account.  If the desire is to "exile" from the lock account to
+        // the exiled supply, then the developer wants to use the function
+        // {_lockExile}.
         //
-        // NOTE: it is acceptable to unmint from the null `account`.  In these
-        // situations, the Unminted Supply is only increasing to reserve the
+        // NOTE: it is acceptable to exile from the null `account`.  In these
+        // situations, the Exiled Supply is only increasing to reserve the
         // tokens to be (possibly) minted in the future.
         if (account == _lockAccount) {
-            revert ERC1618DeveloperMustLockUnmint();
+            revert ERC1618DeveloperMustLockExile();
         }
 
         // STEP 2: check that account balances are sufficient.
@@ -755,29 +755,29 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
             unchecked {
                 _balances[account] = accountBalance - value;
                 s.total -= value;
-                s.unminted += value;
+                s.exiled += value;
             }
         }
         else {
             // This is the same as minting, except tokens are minted into the
-            // unminted supply instead of the total supply.  Therefore, an
+            // exiled supply instead of the total supply.  Therefore, an
             // overflow check is required.
-            s.unminted += value;
+            s.exiled += value;
 
-            // The combined supplies cannot be greater than the maximum unminted
+            // The combined supplies cannot be greater than the maximum exiled
             // supply.  Note that this check is compared differently when new
             // tokens are minted into the total supply.
             if (
-                MAX_UNMINTED_SUPPLY <
-                s.total + s.locked + s.unminted
+                MAX_EXILED_SUPPLY <
+                s.total + s.locked + s.exiled
             ) {
                 revert ERC1618Overflow();
             }
         }
 
-// TODO: perhaps the "unminted supply" should be the Miner Collect account?
+// TODO: perhaps the "exiled supply" should be the Miner Collect account?
 // Or the Calendar contract?  Since the Calendar contract is the one creating
-// the base "unminted" supply of revenue... ;x
+// the base "exiled" supply of revenue... ;x
 //
 // The only problem is that will make deployment and this ERC1618 contract more
 // complex.  Still do-able.  Oh ya, the "transfer" function will get way more
@@ -791,9 +791,9 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
     }
 
     /**
-     * @dev moves supply from the locked supply to the unminted supply.
+     * @dev moves supply from the locked supply to the exiled supply.
      */
-    function _lockUnmint(uint256 value) internal {
+    function _lockExile(uint256 value) internal {
         // STEP 1: check that account balances are sufficient.
         SupplyAccounting memory s = supply();
         if (s.locked < value) {
@@ -803,7 +803,7 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
         // STEP 2: transact and adjust accounting
         unchecked {
             s.locked -= value;
-            s.unminted += value;
+            s.exiled += value;
         }
 
         // FINALLY: save and log data updates
@@ -812,9 +812,9 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
     }
 
     /**
-     * @dev moves supply from the unminted supply to the total supply.
+     * @dev moves supply from the exiled supply to the total supply.
      */
-    function _remint(address to, uint256 value) internal {
+    function _admit(address to, uint256 value) internal {
         // STEP 1: account restrictions are that the `to` account is not null
         // nor is it the Lock Account.
         if (to == address(0) || to == _lockAccount) {
@@ -823,21 +823,21 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
 
         // STEP 2: check that account balances are sufficient.
         SupplyAccounting memory s = supply();
-        if (s.unminted < value) {
-            revert ERC1618UnmintedSupplyInsufficient();
+        if (s.exiled < value) {
+            revert ERC1618ExiledSupplyInsufficient();
         }
 
         // STEP 3: transact and adjust accounting
         if (
             MAX_TOTAL_SUPPLY <
-            s.total + s.locked + s.unminted
+            s.total + s.locked + s.exiled
         ) {
             revert ERC1618Overflow();
         }
 
         unchecked {
             _balances[to] += value;
-            s.unminted -= value;
+            s.exiled -= value;
             s.total += value;
         }
 
@@ -850,7 +850,7 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
 //    function _batchAccountsReceivable(
 //        int256[] total,
 //        int256[] locked,
-//        int256[] unminted,
+//        int256[] exiled,
 //        address[] calldata receiver
 //    ) internal {
 //        // NOTE: the length of all arrays must match
@@ -862,9 +862,9 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
 
     /**
      * @dev moves value from the locked supply in the amounts of `valueA` to the
-     * unminted supply and `valueB` to the total supply.
+     * exiled supply and `valueB` to the total supply.
      */
-    function _lockUnmintAndTotal(address to, uint256 valueA, uint256 valueB) internal {
+    function _lockExileAndTotal(address to, uint256 valueA, uint256 valueB) internal {
         // STEP 1: account restrictions are that the to account is not null nor
         // is it the Lock Account.
         if (to == address(0) || to == _lockAccount) {
@@ -880,7 +880,7 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
         // STEP 3: transact and adjust accounting
         unchecked {
             s.locked -= valueA + valueB;
-            s.unminted += valueA;
+            s.exiled += valueA;
             s.total += valueB;
             _balances[to] += valueB;
         }
@@ -1022,7 +1022,7 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
             // Total Supply cannot overflow its maximum supported size :(  (85 bits)
             if (
                 MAX_TOTAL_SUPPLY <
-                s.total + s.locked + s.unminted
+                s.total + s.locked + s.exiled
             ) {
                 revert ERC1618Overflow();
             }
@@ -1100,7 +1100,7 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
         _supplyStorage = SupplyAccountingStorage({
             total: uint80(s.total),
             locked: uint80(s.locked),
-            unminted: uint80(s.unminted),
+            exiled: uint80(s.exiled),
             overage: _overageBits(s)
         });
     }
@@ -1131,12 +1131,12 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
             overage |= uint16(((s.locked >> 80) & 0x1f) << 5);
         }
 
-        // STEP 3: is Unminted over the max?
-        if (s.unminted > MAX_UNMINTED_SUPPLY) {
+        // STEP 3: is Exiled over the max?
+        if (s.exiled > MAX_EXILED_SUPPLY) {
             // NOTE: 2^6 - 1 = 63
             // Shift 10 bits to the left so bits are in positions 11-16
 // TODO: check that 0x3f is the same as 0x003f (63)
-            overage |= uint16(((s.unminted >> 80) & 0x3f) << 10);
+            overage |= uint16(((s.exiled >> 80) & 0x3f) << 10);
         }
 
         return overage;

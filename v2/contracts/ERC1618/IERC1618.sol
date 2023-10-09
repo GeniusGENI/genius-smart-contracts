@@ -30,7 +30,7 @@ interface IERC1618 {
     struct SupplyAccounting {
         uint256 total;
         uint256 locked;
-        uint256 unminted;
+        uint256 exiled;
     }
 
     /**
@@ -65,7 +65,7 @@ interface IERC1618 {
 
     function lockedSupply() external view returns(uint256);
 
-    function unmintedSupply() external view returns(uint256);
+    function exiledSupply() external view returns(uint256);
 
     function reserveSupply() external view returns(uint256);
 
