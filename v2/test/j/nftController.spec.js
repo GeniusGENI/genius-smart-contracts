@@ -9,12 +9,12 @@ describe('Edition001 Test Cases', async () => {
   let LGenius, Genius, StabilityPool, AuctionHouse, Calendar, Penalty, Miners, Genft, Edition, deployer, alice, bob, geniSigner, editionV1Address;
   before(async () => {
     await hre.ethers.provider.send("hardhat_reset");
-    [deployer, alice, bob, editionV1Address] = await hre.ethers.getSigners();
+    [deployer, alice, bob, editionV1Address, geniSigner] = await hre.ethers.getSigners();
     const key = deployer.address;
 
-    Genius = await (await hre.ethers.getContractFactory('GeniusMock')).deploy(key, key);
-    await Genius.deployed();
+    Genius = await (await hre.ethers.getContractFactory('GeniusMock')).deploy(geniSigner.address, geniSigner.address);
 
+    /*
     LGenius = await (await hre.ethers.getContractFactory('LegacyGenius')).deploy();
     await LGenius.deployed();
 
@@ -32,8 +32,7 @@ describe('Edition001 Test Cases', async () => {
     await Genius.setMinersContract(Miners.address);
     await Genius.connect(alice).approve(Miners.address, hre.ethers.utils.parseUnits(APPROVAL_LIMIT.toString(), 18));
     await Genius.connect(bob).approve(Miners.address, hre.ethers.utils.parseUnits(APPROVAL_LIMIT.toString(), 18));
-
-    geniSigner = await hre.ethers.getSigner(await Genius.oaGrantor());
+    */
     /** Deploy Genft, Edition001 */
     // Deploy Genft controller
 
@@ -47,10 +46,10 @@ describe('Edition001 Test Cases', async () => {
 
     Genft = await (await hre.ethers.getContractFactory('GenftController')).deploy(
         Genius.address,
-        AuctionHouse.address,
-        Calendar.address,
+        Genius.address,
+        Genius.address,
         geniSigner.address, // done so that the test passes
-        StabilityPool.address,
+        Genius.address,
         editionV1Address.address,
         editionStorage
     );
@@ -58,7 +57,7 @@ describe('Edition001 Test Cases', async () => {
     Edition = await (await hre.ethers.getContractFactory('Edition001')).deploy(
         Genius.address,
         Genft.address,
-        StabilityPool.address,
+        Genius.address,
         baseURI
     );
   });
@@ -99,7 +98,7 @@ describe('Edition001 Test Cases', async () => {
       const Edition002 = await (await hre.ethers.getContractFactory('Edition001')).deploy(
           Genius.address,
           Genft.address,
-          StabilityPool.address,
+          Genius.address,
           "ipfs://ipfs-cid2"
       );
       await Genft.connect(geniSigner).newEdition(Edition002.address);
@@ -122,6 +121,8 @@ describe('Edition001 Test Cases', async () => {
       // recipient will be alice
       // salt will be a random number
       await Genft.connect(geniSigner).mintNft(alice.address, 123);
+      await Genft.connect(geniSigner).mintNft(alice.address, 1234);
+      await Genft.connect(geniSigner).mintNft(alice.address, 1235);
   });
   });
 

@@ -81,21 +81,6 @@ contract GenftController is GeniusCore, IERC1155Receiver {
     address public immutable auctionAddressV2;
     address public immutable calendarAddressV2;
 
-    /***************************************************************************
-     *
-     *
-     * Event Logging
-     *
-     * TODO: is it possible to put events into the Genius Library?  This will
-     * allow us to publicize all events.  Then again, maybe that's not a good
-     * idea for people to use our events...?  Could it mess with our UIs
-     *
-     **************************************************************************/
-    event NewEdition(
-        address indexed newEditionAddress,
-        uint256 indexed launchTime
-    );
-
     /**
     @dev v2 - id field removed from Edition struct
      */
@@ -105,39 +90,21 @@ contract GenftController is GeniusCore, IERC1155Receiver {
         uint56 reserved;
     }
 
-    // Genius v1
-    // sanitized data from the Genius v1 GENFT Controller contract.
     address[] public historicalEditions;
+    EditionAbstract public currentEditionContract;
+
     mapping(address => EditionStorage) public editionStorage;
 
-    // Genius v2
-    // Edition public currentEdition;
-    EditionAbstract public currentEditionContract;
-    // TODO V2: these variables will only be available for V2.  This helps save
-    // a lot of gas :)
-    /**
-        * @dev how/should is the above condition to be enforced? eg, If we are adding editions from v1 to seed this contract.
-     */
-    uint256 public maxAgeToExpel = 60 days;
-
+    
     // mapping variable to check if the _recipient received a NFT in current
     // block with the same "salt" for the hash.  The value stored in this
     // mapping is the salt used.
     mapping(address => mapping(uint256 => uint256)) public oneUserSaltPerBlock;
 
-    // Genius v1
-    /**
-        * @dev should this be explicitly marked private or internal?
-     */
     IGenius _geniContract;
+    uint256 internal maxAgeToExpel = 60 days;
 
-    /***************************************************************************
-     *
-     *
-     * GRANTOR OR CONTRACT PRIVILEGE FUNCTIONALITY
-     *
-     *
-     **************************************************************************/
+
      /**
       * @dev expel editions
       * @dev called by only grantor
@@ -196,12 +163,10 @@ contract GenftController is GeniusCore, IERC1155Receiver {
             reserved: 0
         });
         currentEditionContract = EditionAbstract(_newEditionAddress);
-        emit NewEdition(_newEditionAddress, block.timestamp);
+        emit GeniusLib.NewEdition(_newEditionAddress, block.timestamp);
     }
-
-    // TODO V2: let's have a function that handles "transfers" :)
-
     /**
+        TODO V2: let's have a function that handles "transfers" :)
         @dev transfer handling - what functionality would this override have?
     */
 
@@ -214,28 +179,26 @@ contract GenftController is GeniusCore, IERC1155Receiver {
     function mintNft(
         address _recipient,
         uint256 _salt
-    ) external nonReentrant returns (uint256 t) {
+    ) external returns (uint256 t) {
         /**
         @dev we should order these by the most likely contract to call this function first for short circuting.
+        @dev alternatively having a router contract that handles the logic of which contract to call this function.
          */
         if (
             msg.sender != auctionAddressV2 &&
             msg.sender != calendarAddressV2 &&
-            msg.sender != geniAddressV2 &&
             msg.sender != minersAddressV2 &&
-            msg.sender != stabilityAddressV2
-        ) {
-            revert ErrorNotGenius();
-        }
+            msg.sender != stabilityAddressV2 &&
+            msg.sender != geniAddressV2 
+        ) revert ErrorNotAllowed();
 
         if (_salt == 0) revert SaltIsZero();
 
-        uint256 cachedSalt = oneUserSaltPerBlock[_recipient][block.number];
-
-        if (cachedSalt == _salt) {
+        if (oneUserSaltPerBlock[_recipient][block.number] == _salt) {
             return 0;
         }
-        cachedSalt = _salt;
+
+        oneUserSaltPerBlock[_recipient][block.number] = _salt;
 
         unchecked {
             // STEP 1: use the random function to get a random number
@@ -259,14 +222,6 @@ contract GenftController is GeniusCore, IERC1155Receiver {
         }
     }
     
-
-    /***************************************************************************
-     *
-     *
-     * EXTERNAL FUNCTIONALITY for the user's interface
-     *
-     *
-     **************************************************************************/
     function setReserved(address _editionAddress, uint256 _reserved)
         external
     {
@@ -276,13 +231,6 @@ contract GenftController is GeniusCore, IERC1155Receiver {
         editionStorage[_editionAddress].reserved = uint56(_reserved);
     }
 
-    /***************************************************************************
-     *
-     *
-     * PUBLIC AND INTERNAL ACCESS FUNCTIONALITY for the user and this contract
-     *
-     *
-     **************************************************************************/
     /**
      * @dev Handles the receipt of a single ERC1155 token type. This function is
      * called at the end of a `safeTransferFrom` after the balance has been updated.
@@ -347,11 +295,4 @@ contract GenftController is GeniusCore, IERC1155Receiver {
         return
             interfaceId == type(IERC1155).interfaceId;
     }
-    /***************************************************************************
-     *
-     *
-     * INTERNAL FUNCTIONALITY
-     *
-     *
-     **************************************************************************/
 }

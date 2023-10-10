@@ -314,6 +314,12 @@ library GeniusLib {
         uint64 amount
     );
 
+    // Genft Edition creation event
+    event NewEdition(
+        address indexed newEditionAddress,
+        uint256 indexed launchTime
+    );
+
     /***************************************************************************
      *
      *
