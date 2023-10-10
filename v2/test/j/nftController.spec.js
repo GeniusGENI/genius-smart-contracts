@@ -45,7 +45,7 @@ describe('Edition001 Test Cases', async () => {
       reserved: 1
     }
 
-    Genft = await (await hre.ethers.getContractFactory('Genft')).deploy(
+    Genft = await (await hre.ethers.getContractFactory('GenftController')).deploy(
         Genius.address,
         AuctionHouse.address,
         Calendar.address,

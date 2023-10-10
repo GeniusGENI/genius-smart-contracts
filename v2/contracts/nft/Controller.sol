@@ -297,13 +297,13 @@ contract GenftController is IERC1155Receiver, ReentrancyGuard {
      **************************************************************************/
     
     // TODO: implement after discussion
-    function setReserved(address _editionAddress, uint56 _reserved)
+    function setReserved(address _editionAddress, uint256 _reserved)
         external
     {
         if (msg.sender != _geniContract.oaGrantor()) revert ErrorNotGrantor();
         if (_editionAddress == address(0)) revert ErrorNullAddress();
 
-        editionStorage[_editionAddress].reserved = _reserved;
+        editionStorage[_editionAddress].reserved = uint56(_reserved);
     }
 
     /***************************************************************************
