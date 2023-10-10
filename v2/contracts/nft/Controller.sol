@@ -26,6 +26,7 @@ import "@openzeppelin/contracts/token/ERC1155/IERC1155Receiver.sol";
  * Genius Library.
  *
  ******************************************************************************/
+
 error ErrorNullAddress();
 error ErrorNotGrantor();
 error ErrorNotGenius();
@@ -60,6 +61,7 @@ error ErrorMaxExpelAge();
  *
  *
  ******************************************************************************/
+
 contract GenftController is GeniusCore, IERC1155Receiver {
     constructor() {
         // TODO: Set contracts from GeniusLib
@@ -117,6 +119,7 @@ contract GenftController is GeniusCore, IERC1155Receiver {
      * change) is useful.
      *
      **************************************************************************/
+
     // Genius v2
     IGenius internal immutable _geniContract;
     uint256 internal maxAgeToExpel = 60 days;
@@ -144,7 +147,6 @@ contract GenftController is GeniusCore, IERC1155Receiver {
      *
      *
      **************************************************************************/
-
 
      /**
       * @dev expel editions
@@ -239,11 +241,6 @@ contract GenftController is GeniusCore, IERC1155Receiver {
 
         editionStorage[_editionAddress].reserved = uint56(_reserved);
     }
-
-    /**
-        TODO V2: let's have a function that handles "transfers" :)
-        @dev transfer handling - what functionality would this override have?
-    */
 
     /***************************************************************************
      *
