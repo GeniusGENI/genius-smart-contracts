@@ -1,23 +1,396 @@
 // SPDX-License-Identifier: UNLICENSED
 // Genius is NOT LICENSED FOR COPYING.
 // Genius (C) 2022-2023. All Rights Reserved.
-pragma solidity 0.8.4;
+pragma solidity ^0.8.4;
 import "@openzeppelin/contracts/token/ERC20/ERC20.sol";
 import "@openzeppelin/contracts/token/ERC20/extensions/draft-ERC20Permit.sol";
-import "@openzeppelin/contracts/security/ReentrancyGuard.sol";
 import "@openzeppelin/contracts/utils/cryptography/MerkleProof.sol";
-import "./Utilities.sol";
+import "./ERC1618/ERC1618.sol";
+import "./GeniusCore.sol";
+import "./GeniusLib.sol";
 // TODO V2: remove irrelevant console comments
 //import "@openzeppelin/contracts/utils/Strings.sol";
 //import "hardhat/console.sol";
 
+/*******************************************************************************
+ *
+ * The Genius Token
+ *
+ * Official Dapp:
+ * https://geni.app
+ *
+ * Community Website:
+ * https://theGeniusToken.com
+ *
+ ******************************************************************************/
 
-contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
-    // TODO V2
-    // Indicator that this is V2.  Returns 0 if this is version 1.
-    // If possible: set this to 1, instead.  This way, "0" is considered like
-    // the first public beta.
-    uint8 public constant VERSION = 2;
+/*******************************************************************************
+ *
+ * PRIVATE ERRORS SPECIFIC TO THIS CONTRACT
+ *
+ * Only put errors here if there is a reason to not show these errors to the
+ * public, such as Migration errors or errors that specifically refer to Genius
+ * "version 1" or "version 2".  Genius v1 errors will not be made public in the
+ * Genius Library.
+ *
+ ******************************************************************************/
+
+// TODO: version 1 errors -- consider using what's in GeniusLib instead
+error ErrorNullAddress();
+error ErrorUnauthorized();
+error ErrorCannotReleaseShares();
+error ErrorCannotReleaseAuctionedShares();
+error ErrorNotLaunchedYet();
+error NoClaimExists();
+error CannotShutdown();
+
+/*******************************************************************************
+ *
+ * PRIVATE INTERFACES SPECIFIC TO THIS CONTRACT
+ *
+ * Only put interfaces here if there's a reason to not show the interface data,
+ * such as Migration-specific functions within other contracts or interfaces
+ * only for Genius v1.  Genius v1 information will not be made public in the
+ * Genius Library.
+ *
+ ******************************************************************************/
+
+interface IGeniusV1 {
+    function canClaim(address participant, uint256 amount, bytes32[] calldata proof) external view returns(bool);
+
+// TODO: We may not need to access these.  If that's the case, remove them.  If we do need to access
+// them, then put them ABOVE this TODO.
+    function advLockedSupply() external view returns(uint256);
+    function basicLockedSupply() external view returns(uint256);
+
+// TODO: may not use these either...
+    function oaGrantor() external returns(address);
+    function oaBeneficiary() external returns(address);
+}
+
+/*******************************************************************************
+ *
+ * PRIVATE CONSTANTS SPECIFIC TO THIS CONTRACT
+ *
+ * Only put constants here if there's a reason to not show the constant data,
+ * such as Migration-specific functions within other contracts or interfaces
+ * only for Genius v1.  Genius v1 information will not be made public in the
+ * Genius Library.
+ *
+ ******************************************************************************/
+
+/*******************************************************************************
+ *
+ *
+ * CONTRACT IMPLEMENTATION
+ *
+ *
+ ******************************************************************************/
+
+contract Genius is GeniusCore, ERC1618 {
+    constructor(
+        address _grantor,
+        address _treasury
+    ) ERC1618("Genius", "GENI") { // TODO: ERC20Permit("Genius") {
+        if (_grantor == address(0) || _treasury == address(0)) {
+            revert ErrorNullAddress();
+        }
+        grantor = _grantor;
+        treasury = _treasury;
+
+        // TODO: this is still being determined and specified
+        // STEP 1: Migrate Pertinent Genius accounting
+
+        v1genius = IGeniusV1(V1_GENIUS_CONTRACT_TOKEN);
+// TODO: alternatively, set the grantor/treasury that is within the Genius v1 contract.
+//        grantor = v1genius.oaGrantor();
+//        treasury = v1genius.oaBeneficiary();
+
+        v2cv = ICollateralVaultPublic(GENIUS_CONTRACT_COLLATERAL_VAULT);
+        v2auction = IAuctionPublic(GENIUS_CONTRACT_AUCTION);
+// TODO: we will likely need the following contracts, too:
+//      - v2colAuction (collateral auction)
+//      - v2rewards
+        v2calendar = ICalendarPublic(GENIUS_CONTRACT_CALENDAR);
+        v2premium = IPremiumPublic(GENIUS_CONTRACT_PREMIUM);
+        v2miners = IMinersPublic(GENIUS_CONTRACT_MINERS);
+        v2nftController = IGenftController(GENIUS_CONTRACT_NFT_CONTROLLER);
+    }
+
+/**
+ * @dev Contract Setter Functions
+ *
+ * TODO: The goal is to remove all of these functions, entirely.  They will exist here, and be
+ * removed from time-to-time, once the constructors for all other contracts have been finished
+ * and are verified / peer-reviewed to "setup" properly.
+ */
+
+// TODO: remove setAuctionContract.  Having constants will likely resolve the need to do this :)
+//    /**
+//     * @notice public facing, shielded. Only OA can set the auction.
+//     * @notice auction house must be set before auction functions are operable
+//     */
+//    function setAuctionContract(address _auction) external {
+//// NOTE: OA Grantor check removed because deployment will include these "set"
+//// functions.  The actual gate that will prevent the Auction Contract being
+//// set again is the requirement that address(v2auction) is not yet set.
+////        require(msg.sender == oaGrantor && address(v2auction) == address(0), "u");
+//        if (_auction == address(0)) revert ErrorNullAddress();
+//        if (address(v2auction) != address(0)) revert ErrorUnauthorized();
+//        address(v2auction) = _auction;
+//        v2auction = IGeniusAuction(_auction);
+//        v2cv.setAuctionContract(_auction);
+//    }
+
+// TODO: remove setStabilityPoolAddress.  Contract constants will likely resolve the need for this.
+//    /**
+//     * @dev only callable by oaGrantor, set stability pool address (only callable once)
+//     */
+//    function setStabilityPoolAddress(address _stabilityPool) external {
+//// NOTE: this prevents Stability Pool from being set again AFTER deployment
+//// by ensuring that the contract address has not already been set.
+////        require(msg.sender == oaGrantor && address(v2cv) == address(0), "u");
+//        if (_stabilityPool == address(0)) revert ErrorNullAddress();
+//        if (address(v2cv) != address(0)) revert ErrorUnauthorized();
+//        address(v2cv) = _stabilityPool;
+//        v2cv = IStabilityPool(_stabilityPool);
+//        // NOTE: to prevent a circular dependency, the OA Grantor will need to
+//        // call this separately.
+//        //v2auction.setStabilityContract(_stabilityPool);
+//    }
+
+// TODO: remove setCalendarContract.  New constants will likely resolve the need for this.
+//    /**
+//     * @dev only callable by oaGrantor, set calendar address and calls setters on calendar and auction (only callable once)
+//     */
+//    function setCalendarContract(address _calendar) external {
+//// NOTE: this prevents Calendar from being set again AFTER deployment by
+//// ensuring that the contract address has not already been set.
+//        if (_calendar == address(0)) revert ErrorNullAddress();
+//        if (address(v2calendar) != address(0)) revert ErrorUnauthorized();
+//        address(v2calendar) = _calendar;
+//        v2calendar = IGeniusCalendar(_calendar);
+//        v2auction.setCalendarContract(_calendar);
+//    }
+
+// TODO: remove setPenaltyContract.  New constants will likely resolve the need for this.
+//    /**
+//     * @dev only callable by oaGrantor, set penalty address and calls setters on calendar, stability pool and auction (only callable once)
+//     */
+//    function setPenaltyContract(address _pcAddress) external {
+//// NOTE: this prevents Penalty from being set again AFTER deployment by
+//// ensuring that the contract address has not already been set.  The deploy
+//// scripts manage and ensure that this is set at launch.
+//        if (_pcAddress == address(0)) revert ErrorNullAddress();
+//        if (address(v2premium) != address(0)) revert ErrorUnauthorized();
+////        require(
+////            msg.sender == oaGrantor &&
+////            address(v2premium) == address(0) &&
+////            address(v2calendar) != address(0) &&
+////            address(v2cv) != address(0) &&
+////            address(v2auction) != address(0)
+////        , "u");
+//
+//// NOTE: combining these saves 0.111 KB.
+////        require(msg.sender == oaGrantor && address(v2premium) == address(0), "u");
+////        require(address(v2calendar) != address(0), "1");
+////        require(address(v2cv) != address(0), "2");
+////        require(address(v2auction) != address(0), "3");
+//        v2premium = IPenalty(_pcAddress);
+//        address(v2premium) = _pcAddress;
+//        v2calendar.setPenaltyContract(_pcAddress);
+//        v2cv.setPenaltyContract(_pcAddress);
+//        v2auction.setPenaltyAddress(_pcAddress);
+//    }
+
+// TODO: remove setMinersContract.  New constants will likely resolve the need for this.
+//    /**
+//     * @dev only callable by oaGrantor, sets miners address and calls setters on auction, calendar and stability pool (only callable once)
+//     */
+//    function setMinersContract(address _minersAddress) external {
+//// NOTE: this prevents Miners from being set again AFTER deployment by
+//// ensuring that the contract address has not already been set.  The deploy
+//// scripts manage and ensure that this is set at launch.
+////        require(msg.sender == oaGrantor && address(v2miners) == address(0), "u");
+//        if (_minersAddress == address(0)) revert ErrorNullAddress();
+//        if (address(v2miners) != address(0)) revert ErrorUnauthorized();
+//        address(v2miners) = _minersAddress;
+//        v2miners = IMiners(_minersAddress);
+//        v2auction.setMinersContract(_minersAddress);
+//        v2calendar.setMinersContract(_minersAddress);
+//        v2cv.setMinersContract(_minersAddress);
+//        v2premium.setMinersContract(_minersAddress);
+//    }
+
+// TODO: remove setHexodusContract.  New constants will likely resolve the need for this.
+//    function setHexodusContract(address _hexodus) external {
+//        if (_hexodus == address(0)) revert ErrorNullAddress();
+//        if (msg.sender != oaGrantor || hexodusAddress != address(0)) {
+//            revert ErrorUnauthorized();
+//        }
+//        hexodusAddress = _hexodus;
+//        v2miners.setHexodusContract(_hexodus);
+//        v2calendar.setHexodusContract(_hexodus);
+//    }
+
+// TODO: remove setGnftContract.  New constants will likely resolve the need for this.
+//    /**
+//     * @notice set up Genius NFT controller
+//     * @dev allowed only by OA grantor or deployer
+//     * @param _gnftAddress address of genius NFT controller
+//     */
+//    function setGnftContract(address _gnftAddress) external {
+//// NOTE: GNFT will be launched after the core Genius contracts, and therefore,
+//// it is necessary to also gate the setting of GNFT's address by limiting this
+//// action to the OA Grantor.
+//        if (_gnftAddress == address(0)) revert ErrorNullAddress();
+//        if (msg.sender != oaGrantor || address(v2nftController) != address(0)) {
+//            revert ErrorUnauthorized();
+//        }
+//        address(v2nftController) = _gnftAddress;
+//        v2nftController = IGnft(_gnftAddress);
+//
+//        v2auction.setGnftContract(_gnftAddress);
+//        v2calendar.setGnftContract(_gnftAddress);
+//        v2miners.setGnftContract(_gnftAddress);
+//        v2cv.setGnftContract(_gnftAddress);
+//    }
+
+    /***************************************************************************
+     *
+     *
+     * GENIUS CONTRACTS
+     *
+     *
+     **************************************************************************/
+
+    // Genius v1 -- it is mandatory for these members to be internal.
+// TODO: Only during development will these contracts remain as public.  After
+// the QA phrase is complete, these contracts will become internal again.
+    IGeniusV1 public immutable v1genius;
+
+    // Genius v2 -- should be internal.  If you believe that any of these should
+    // be public, discuss it with the team before changing the visibility.
+// TODO: Only during development will these contracts remain as public.  After
+// the QA phrase is complete, these contracts will become internal again.
+    ICollateralVaultPublic public immutable v2cv;
+    IAuctionPublic public immutable v2auction;
+    ICalendarPublic public immutable v2calendar;
+    IPremiumPublic public immutable v2premium;
+    IMinersPublic public immutable v2miners;
+    IGenftController public immutable v2nftController;
+
+    /***************************************************************************
+     *
+     *
+     * Event Logging
+     *
+     * TODO: is it possible to put events into the Genius Library?  This will
+     * allow us to publicize all events.  Then again, maybe that's not a good
+     * idea for people to use our events...?  Could it mess with our UIs?
+     *
+     **************************************************************************/
+
+    event SacrificeClaim(
+        address claimant,
+        // NOTE: this is the "helper"
+        uint64 amount
+    );
+
+    event LemRewardsClaim(
+        address indexed executorRewardAddress,
+        address owner,
+        uint256 minerIndex,
+        uint256 executorReward
+    );
+
+// TODO: Johnathan heads up!  these events were renamed.  Remove TODOs with your name on them
+// once you have done them (and have Pull Request)
+    event NewGrantor(address account);
+
+// TODO: Johnathan heads up!  these events were renamed.  Remove TODOs with your name on them
+// once you have done them (and have Pull Request)
+    event NewTreasury(address account);
+
+    /***************************************************************************
+     *
+     * LEGACY
+     * GENIUS V1 STATE DATA
+     * --> These will all be deprecated
+     *
+     * The purpose of this coding section is to help with converting the Genius v1
+     * contract to a Genius v2 contract.  We should organize the code so that we are
+     * completely aware of which state data will *only* remain as Genius v1.  Once
+     * we are done with the contract, all state variables under this section can be
+     * removed to lessen the contract byte size.
+     *
+     **************************************************************************/
+
+// NOTE: adv+basic locked is now stored in this._supplyStorage.locked
+// TODO: IMPLEMENT MIGRATION
+    uint256 public advLockedSupply;
+    uint256 public basicLockedSupply;
+
+    /***************************************************************************
+     *
+     * PUBLIC ACCESS STATE DATA
+     *
+     * This is state data from Genius v1 that will be re-used for Genius v2.
+     * This section is meant to help the developer understand what legacy data
+     * we will re-use and is compatible with Genius v1.  Compatibility does not
+     * matter; however, being aware of how the state data changes (or does not
+     * change) is useful.
+     *
+     **************************************************************************/
+
+    // Genius v2
+    address public grantor;
+    address public treasury;
+
+    // Have these users claimed their sacrifice?
+    mapping(address => bool) public claimed;
+
+    /***************************************************************************
+     *
+     * INTERNAL ACCESS STATE DATA
+     *
+     * This is state data from Genius v1 that will be re-used for Genius v2.
+     * This section is meant to help the developer understand what legacy data
+     * we will re-use and is compatible with Genius v1.  Compatibility does not
+     * matter; however, being aware of how the state data changes (or does not
+     * change) is useful.
+     *
+     **************************************************************************/
+
+    // Genius v1
+
+    // Genius v2
+
+    /***************************************************************************
+     *
+     *
+     * Cache Data Structs
+     *
+     *
+     **************************************************************************/
+
+// TODO: remove these until you see "END REMOVE".  These are only to help the code "compile" quicker while the v2 upgrade is
+// implemented.
+    struct ShutdownDataCache {
+        uint256 principalToRedistribute;
+        uint256 rewardsToRedistribute;
+        uint256 txPrincipalRewards;
+        uint256 txPerformanceRewards;
+    }
+// END REMOVE
+
+    /***************************************************************************
+     *
+     *
+     * GRANTOR OR CONTRACT PRIVILEGE FUNCTIONALITY
+     *
+     *
+     **************************************************************************/
 
     // TODO V2
     // Consider creating an Exodus Receiver contract.  This way, this contract
@@ -45,71 +418,47 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
     // will be an initial issue with liquidity for all future contracts, so
     // therefore... we may want that backwards compatibility...
 
-    error ErrorNullAddress();
-    error ErrorUnauthorized();
-    error ErrorCannotReleaseShares();
-    error ErrorCannotReleaseAuctionedShares();
-    error ErrorNotLaunchedYet();
-
-    struct ShutdownDataCache {
-        uint256 principalToRedistribute;
-        uint256 rewardsToRedistribute;
-        uint256 txPrincipalRewards;
-        uint256 txPerformanceRewards;
-    }
-
-    // TODO V2: have a "whitelist" so that people never have to permit or pay
-    // gas to do anything within the GENI ecosystem @.@  This would render all
-    // core contracts within this directory, as well as the nft/Controller.sol
-    // contract, to be white-listed.
-    //
-    // Requirements:
-    //      * The "set" functions must register the address to be white listed.
-    //      * The whitelist functionality must only allow certain contracts to
-    //        set white-listed addresses.
-    //      * Consider the extra cost for gas!
-
-    constructor(
-        address _oaGrantor,
-        address _oaBeneficiary
-    ) ERC20("Genius", "GENI") ERC20Permit("Genius") {
-        if (_oaGrantor == address(0) || _oaBeneficiary == address(0)) {
-            revert ErrorNullAddress();
+    /**
+     * @dev Receives a Genius Exodus, thereby minting the upgraded token.
+     */
+    function exodus(address account, uint256 amount) external nonReentrant {
+        if (msg.sender != GENIUS_CONTRACT_EXODUS) {
+            revert EUnauthorized();
         }
-        oaGrantor = _oaGrantor;
-        oaBeneficiary = _oaBeneficiary;
-        // TODO V2: migration should grab this value from the official GENI
-        // contract's "GENI Balance" AFTER copying the mapping of all people
-        // who have claimed?  Then again, these people could try to game the
-        // system to receive double the coins... >[
-        _mint(address(this), 240000000000000000000);
+
+// TODO: there will possibly be many functions calling this "mint" function, and
+// if that is the case, then consider implementing an internal _mintGated which
+// ONLY allows approved functions.  Then again, these functions should all be
+// within their own internal function with their own gate and their own
+// descriptive function name (and comment block) so that the public can be made
+// aware of what's going on!  They're going to want an explanation.
+        _mint(account, amount);
+        // NOTE: since this is a Genius-to-Genius exodus, the msg.sender
+        // contract will be responsible for emitting the event log.
     }
 
     /**
-     * @notice public facing pure, returns decimal precision value of genius
+     * @dev Exodus Receiver for the Miner tokens -- This only comes from the
+     * Miners Contract.
      */
-    function decimals() public pure override returns (uint8) {
-        return GENIUS_DECIMALS;
-    }
-
-    // TODO V2: Account Subscription Cost -- consider there to be an "account"
-    // cost for maintaining Genius.  This cost always ensures that at least
-    // 1 Genito remains in the account at all times.  This will increase the
-    // number of 'holders' on the blockchain, and the 'holders' will refer more
-    // to the value of the COMBINED holders throughout all of history :)
-    //
-    // To do this, the ERC20 needs to be overridden to always consider--only
-    // during transactional computation--the account to hold 1 Genito less.
+//    function exodusMiners(address account, uint256 amount) external nonReentrant {
+//        if (msg.sender != GENIUS_CONTRACT_MINERS) {
+//            revert EUnauthorized();
+//        }
+//
+//// TODO: implement a version of 'mint' that 'locks tokens directly'
+////        _mintLocked(account, amount);
+//    }
 
     /**
-     * @dev only callable by oaGrantor, set oaBeneficiary address
+     * @dev only callable by Grantor, set oaBeneficiary address
      */
-    function changeOaBeneficiary(address _oaBeneficiary) external {
+// TODO: Johnathan abi change
+    function changeTreasury(address _treasury) external {
 // TODO V2: perhaps all of the beneficiary and things should be part of a
 // "Dao Controller" contract? instead of nft/Controller.sol, it will be:
 //      an/VoteController.sol
 //
-// TODO V2: rename to Treasury?
 // DAO should have President / Vice President, Treasury, and Technologist
 //  -> technologist is expected to be the one to deploy contracts to extend
 //  -> the Genius DAO?  These contracts can be the things that people vote
@@ -120,318 +469,28 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
 // real account.  I think in order for this to happen, there has to be proof
 // that 1) it is an EOA, or 2) it is a contract with the proper functionality
 // to spend native tokens, ERC20s, and ERC-1155's (GENFTs).
-        if (_oaBeneficiary == address(0)) revert ErrorNullAddress();
-        if (msg.sender != oaGrantor) revert ErrorUnauthorized();
-        oaBeneficiary = _oaBeneficiary;
-        stabilityPoolContract.setOaBeneficiary(_oaBeneficiary);
-        emit ChangeOaBeneficiary(_oaBeneficiary, block.timestamp);
+        if (_treasury == address(0)) revert ErrorNullAddress();
+        if (msg.sender != grantor) revert ErrorUnauthorized();
+        treasury = _treasury;
+        emit NewTreasury(_treasury);
     }
 
     /**
-     * @dev only callable by oaGrantor, change oaGrantor
+     * @dev only callable by Grantor, change Grantor
      */
-    function changeOaGrantor(address _newOaGrantor) external {
-        if (_newOaGrantor == address(0)) revert ErrorNullAddress();
-        if (msg.sender != oaGrantor) revert ErrorUnauthorized();
-        oaGrantor = _newOaGrantor;
-        stabilityPoolContract.setOaGrantor(_newOaGrantor);
-        emit ChangeOaGrantor(_newOaGrantor, block.timestamp);
-    }
-
-    /**
-     * @notice public facing, shielded. Only OA can set the auction.
-     * @notice auction house must be set before auction functions are operable
-     */
-    function setAuctionContract(address _auction) external {
-// NOTE: OA Grantor check removed because deployment will include these "set"
-// functions.  The actual gate that will prevent the Auction Contract being
-// set again is the requirement that auctionAddress is not yet set.
-//        require(msg.sender == oaGrantor && auctionAddress == address(0), "u");
-        if (_auction == address(0)) revert ErrorNullAddress();
-        if (auctionAddress != address(0)) revert ErrorUnauthorized();
-        auctionAddress = _auction;
-        auctionHouse = IGeniusAuction(_auction);
-        stabilityPoolContract.setAuctionContract(_auction);
-    }
-
-    /**
-     * @dev only callable by oaGrantor, set stability pool address (only callable once)
-     */
-    function setStabilityPoolAddress(address _stabilityPool) external {
-// NOTE: this prevents Stability Pool from being set again AFTER deployment
-// by ensuring that the contract address has not already been set.
-//        require(msg.sender == oaGrantor && stabilityPoolAddress == address(0), "u");
-        if (_stabilityPool == address(0)) revert ErrorNullAddress();
-        if (stabilityPoolAddress != address(0)) revert ErrorUnauthorized();
-        stabilityPoolAddress = _stabilityPool;
-        stabilityPoolContract = IStabilityPool(_stabilityPool);
-        // NOTE: to prevent a circular dependency, the OA Grantor will need to
-        // call this separately.
-        //auctionHouse.setStabilityContract(_stabilityPool);
-    }
-
-    /**
-     * @dev only callable by oaGrantor, set calendar address and calls setters on calendar and auction (only callable once)
-     */
-    function setCalendarContract(address _calendar) external {
-// NOTE: this prevents Calendar from being set again AFTER deployment by
-// ensuring that the contract address has not already been set.
-        if (_calendar == address(0)) revert ErrorNullAddress();
-        if (calendarAddress != address(0)) revert ErrorUnauthorized();
-        calendarAddress = _calendar;
-        calendar = IGeniusCalendar(_calendar);
-        auctionHouse.setCalendarContract(_calendar);
-    }
-
-    /**
-     * @dev only callable by oaGrantor, set penalty address and calls setters on calendar, stability pool and auction (only callable once)
-     */
-    function setPenaltyContract(address _pcAddress) external {
-// NOTE: this prevents Penalty from being set again AFTER deployment by
-// ensuring that the contract address has not already been set.  The deploy
-// scripts manage and ensure that this is set at launch.
-        if (_pcAddress == address(0)) revert ErrorNullAddress();
-        if (penaltyAddress != address(0)) revert ErrorUnauthorized();
-//        require(
-//            msg.sender == oaGrantor &&
-//            penaltyAddress == address(0) &&
-//            calendarAddress != address(0) &&
-//            stabilityPoolAddress != address(0) &&
-//            auctionAddress != address(0)
-//        , "u");
-
-// NOTE: combining these saves 0.111 KB.
-//        require(msg.sender == oaGrantor && penaltyAddress == address(0), "u");
-//        require(calendarAddress != address(0), "1");
-//        require(stabilityPoolAddress != address(0), "2");
-//        require(auctionAddress != address(0), "3");
-        penaltyContract = IPenalty(_pcAddress);
-        penaltyAddress = _pcAddress;
-        calendar.setPenaltyContract(_pcAddress);
-        stabilityPoolContract.setPenaltyContract(_pcAddress);
-        auctionHouse.setPenaltyAddress(_pcAddress);
-    }
-
-    /**
-     * @dev only callable by oaGrantor, sets miners address and calls setters on auction, calendar and stability pool (only callable once)
-     */
-    function setMinersContract(address _minersAddress) external {
-// NOTE: this prevents Miners from being set again AFTER deployment by
-// ensuring that the contract address has not already been set.  The deploy
-// scripts manage and ensure that this is set at launch.
-//        require(msg.sender == oaGrantor && minersAddress == address(0), "u");
-        if (_minersAddress == address(0)) revert ErrorNullAddress();
-        if (minersAddress != address(0)) revert ErrorUnauthorized();
-        minersAddress = _minersAddress;
-        minersContract = IMiners(_minersAddress);
-        auctionHouse.setMinersContract(_minersAddress);
-        calendar.setMinersContract(_minersAddress);
-        stabilityPoolContract.setMinersContract(_minersAddress);
-        penaltyContract.setMinersContract(_minersAddress);
-    }
-
-    function setHexodusContract(address _hexodus) external {
-        if (_hexodus == address(0)) revert ErrorNullAddress();
-        if (msg.sender != oaGrantor || hexodusAddress != address(0)) {
-            revert ErrorUnauthorized();
-        }
-        hexodusAddress = _hexodus;
-        minersContract.setHexodusContract(_hexodus);
-        calendar.setHexodusContract(_hexodus);
-    }
-
-    /**
-     * @notice set up Genius NFT controller
-     * @dev allowed only by OA grantor or deployer
-     * @param _gnftAddress address of genius NFT controller
-     */
-    function setGnftContract(address _gnftAddress) external {
-// NOTE: GNFT will be launched after the core Genius contracts, and therefore,
-// it is necessary to also gate the setting of GNFT's address by limiting this
-// action to the OA Grantor.
-        if (_gnftAddress == address(0)) revert ErrorNullAddress();
-        if (msg.sender != oaGrantor || gnftAddress != address(0)) {
-            revert ErrorUnauthorized();
-        }
-        gnftAddress = _gnftAddress;
-        _gnftContract = IGnft(_gnftAddress);
-
-        auctionHouse.setGnftContract(_gnftAddress);
-        calendar.setGnftContract(_gnftAddress);
-        minersContract.setGnftContract(_gnftAddress);
-        stabilityPoolContract.setGnftContract(_gnftAddress);
-    }
-
-    function _currentGeniusDay() internal view returns (uint256) {
-        if (block.timestamp < LAUNCH_TIMESTAMP) revert ErrorNotLaunchedYet();
-        unchecked {
-            return (block.timestamp - LAUNCH_TIMESTAMP) / 1 days;
-        }
-    }
-
-    /**
-     * @dev PUBLIC FACING VIEW, view function that returns the total reserved supply accounting
-     */
-// TODO V2: can this be renamed to the "entire supply"?  Many functions that
-// depend on this value will need to update to use the new function name.
-    function reserveSupply() external view returns (uint256) {
-//        console.log("total supply:");
-//        console.log(Strings.toString(totalSupply()));
-//        console.log("burned supply:");
-//        console.log(Strings.toString(calendar.burnedSupply()));
-//        console.log("advLocked supply:");
-//        console.log(Strings.toString(advLockedSupply));
-//        console.log("basicLocked supply:");
-//        console.log(Strings.toString(basicLockedSupply));
-
-        // NOTE: this includes all Genius Credit that is locked up with miners
-        unchecked {
-            return totalSupply() + calendar.burnedSupply() + advLockedSupply + basicLockedSupply;
-        }
-    }
-// TODO V2: have a function to grab the Stability Pool's total issued - total settled.
-
-// TODO V2: a view that gives us the "raw supply".  The Raw Supply is the amount
-// of GENI accounted for in the entire system.
-//    /**
-//     * @dev gives the raw GENI supply, which does not include Genius Credit
-//     */
-//    function rawSupply() external view returns (uint256) {
-//        unchecked {
-//        return totalSupply() + calendar.burnedSupply() + advLockedSupply +
-//            basicLockedSupply - stabilityPoolContract.totalIssuedGenitos() +
-//            stabilityPoolContract.totalClearedGenitos();
-//        }
-//    }
-// ^-- TODO V2: end code
-
-// TODO V2: phase3 boolean function -- tells end user if we're in Phase 3 or not.
-    /**
-     * @dev  let's the world know if we are in "phase 3" or not.
-     */
-    function phase3() external view returns (bool) {
-        // Genius is in Phase 3 if the circulating supply is less than the CV's
-
-        // TODO V2:
-        // While the miners contract may contain the balance of GENI that is
-        // committed for Mining, it's safer for us to use the reserve supply
-        // variables.
-
-        // NOTE: this depends on tokens locked up being sent to the Miners contract,
-        // and then the ending of all non-CV miners then returning those tokens to
-        // the end user.  To be frank, the burning / minting is better... perhaps
-        // INSTEAD OF DOING AN ERC-20 TRANSFER, we do a mint/burn instead?
-
-        // miner balance = basicLockedSupply + advLockedSupply - unclearedGenitos
-        // unclearedGenitos = total issued - total cleared
-//        return totalSupply() - minersContract.balanceOf(address(this)) <
-//        return totalSupply() - basicLockedSupply - (advLockedSupply - unsettled debt)  <
-
-//        console.log("==========================================================");
-//        console.log("total supply:");
-//        console.log(Strings.toString(totalSupply()));
-//        console.log("burned supply:");
-//        console.log(Strings.toString(calendar.burnedSupply()));
-//        console.log("advLocked supply:");
-//        console.log(Strings.toString(advLockedSupply));
-//        console.log("basicLocked supply:");
-//        console.log(Strings.toString(basicLockedSupply));
-//        console.log("----------------------------------------------------------");
-//        console.log("CV - Total Issued:");
-//        console.log(Strings.toString(stabilityPoolContract.totalIssuedGenitos()));
-//        console.log("CV - Total Settled:");
-//        console.log(Strings.toString(stabilityPoolContract.totalSettledGenitos()));
-////        console.log("CV - Total Cleared:");
-////        console.log(Strings.toString(stabilityPoolContract.totalClearedGenitos()));
-//        console.log("==========================================================");
-
-        // TODO V2: update the calculation based on V2 "Supply Accounting"
-        // IMPORTANT: if this calculation does 2 contract calls (extra gas!) then simplify
-        // this function to simply call stabilityPool.phase3() and pass the total supply.
-// TODO V2: OR!!! you could also do this: have a view in the CV to return the total amount
-// of GENI that is "unsettled".  Then you can keep the phase3 function here... and it's much
-// better to keep that function here :)
-        return totalSupply() <
-            stabilityPoolContract.totalIssuedGenitos() -
-            stabilityPoolContract.totalSettledGenitos();
-    }
-// ^-- TODO V2: end code
-
-    /**
-     * @dev Claims for initial GENI distribution
-     * @param destination is the claimant, based on off chain data
-     * @param amount claimant's amount of GENI to distribute
-     * @param merkleProof array of hashes up the merkleTree
-     * @param mintNft  The EOA's preference of whether or not to spend gas for
-     *                 the chance of minting an NFT.
-     */
-    function claimGenius(
-        address destination,
-        uint256 amount,
-        bytes32[] calldata merkleProof,
-        bool mintNft
-    ) external nonReentrant {
-        // TODO V2: in version 2, we can likely remove all "claim" functionality
-        // if all coins have already been claimed, which they can!  Ultimately,
-        // the community can group together to claim all unclaimed coins on the
-        // behalf of the account that will receive the claim.
-//        require(canClaim(destination, amount, merkleProof), "I");
-        if (!canClaim(destination, amount, merkleProof)) {
-            revert NoClaimExists();
-        }
-
-        claimed[destination] = true;
-
-        if (destination == msg.sender || _currentGeniusDay() < 181 ||
-            (block.timestamp < LAUNCH_TIMESTAMP && destination == LGENI_OA))
-        {
-            ERC20(address(this)).transfer(destination, amount);
-// TODO V2: this functionality is not necessary any more -- plus it's a "dud"
-// and never yields a GENFT.  However, it would yield the GENFT if it passed
-// the value 1 as the salt.
-//            if (mintNft) {
-//                _gnftContract.mintNft(destination, 0);
-//            }
-            emit Claim(msg.sender, destination, amount);
-            return;
-        }
-
-        // Sender may get an NFT if they opted-into minting :)
-        // TODO V2: if we ever call 'probability', we can never use 0 as the
-        // salt.  Having this value will always fail to mint an NFT :)
-        if (mintNft && _probability(msg.sender, PHI_NPOW_2, PHI_PRECISION, 0, 0)) {
-            _gnftContract.mintNft(msg.sender, 1);
-        }
-
-        unchecked {
-            // the msg.sender will receive 100 GENI, and the remainder goes to the
-            // lazy owner of the claim :)
-            ERC20(address(this)).transfer(msg.sender, 100000000000);
-            ERC20(address(this)).transfer(destination, amount - 100000000000);
-        }
-        emit Claim(msg.sender, destination, amount);
-    }
-
-    /**
-     * @dev helper for validating if an address has GENI to claim
-     * @return true if claimant has not already claimed and the data is valid, false otherwise
-     */
-    function canClaim(
-        address destination,
-        uint256 amount,
-        bytes32[] calldata merkleProof
-    ) public view returns (bool) {
-        bytes32 node = keccak256(abi.encodePacked(destination, amount));
-        return
-            !claimed[destination] &&
-            MerkleProof.verify(merkleProof, MERKLE_ROOT, node);
+// TODO: Johnathan abi change
+    function changeGrantor(address _newGrantor) external {
+        if (_newGrantor == address(0)) revert ErrorNullAddress();
+        if (msg.sender != grantor) revert ErrorUnauthorized();
+        grantor = _newGrantor;
+        emit NewGrantor(_newGrantor);
     }
 
     /**
      * @dev only callable by auction contract.  Mints Genius token.
      */
     function mint(address owner, uint256 amount) external {
-        if (msg.sender != auctionAddress) revert ErrorUnauthorized();
+        if (msg.sender != address(v2auction)) revert ErrorUnauthorized();
         _mint(owner, amount);
     }
 
@@ -441,10 +500,9 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
      */
     function burn(address owner, uint256 amount) external {
         if (
-            msg.sender != stabilityPoolAddress &&
-            msg.sender != auctionAddress &&
-            msg.sender != minersAddress &&
-            msg.sender != hexodusAddress
+            msg.sender != address(v2cv) &&
+            msg.sender != address(v2auction) &&
+            msg.sender != address(v2miners)
         ) {
             revert ErrorUnauthorized();
         }
@@ -454,1024 +512,161 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
         _burn(owner, amount);
     }
 
+    /***************************************************************************
+     *
+     *
+     * EXTERNAL FUNCTIONALITY for the user's interface
+     *
+     *
+     **************************************************************************/
 
-    /**
-     * @dev INTERNAL, calculates new share rate based on eem payout
-     */
-    function _newShareRate(MinerCache memory miner, uint256 neemPayout) internal view returns(uint256 newShareRate) {
-        unchecked {
-            newShareRate = (neemPayout * PHI_PRECISION +
-                _min(
-                    neemPayout * PHI_POW_PHI,
-                    (neemPayout *
-                        _min(
-                            4444 * PHI_PRECISION,
-                            _ceiling(
-                                miner.promiseDays *
-                                    (PHI_PRECISION + PHI_NPOW_3),
-                                PHI_PRECISION
-                            ) - PHI_PRECISION
-                        )) /
-                        1456
-                ) +
-                neemPayout * _min(neemPayout * PHI_PRECISION, PHI * 10**17) / 10**18) /
-                miner.rewardShares /
-                PHI_PRECISION;
-            return newShareRate;
-        }
+    function creditUnsettled() public view override returns(uint256) {
+// TODO: update this to just use 1 accounting thing :)
+// btw, should the Stability Pool just use the Genius contract for accounting
+// for issued credit???
+
+// TODO: call the cv only once instead of twice.
+        return v2cv.totalIssuedGenitos() + v2cv.totalClearedGenitos();
     }
 
+//// TODO V2: have a function to grab the Stability Pool's total issued - total settled.
+
+// TODO V2: phase3 boolean function -- tells end user if we're in Phase 3 or not.
     /**
-     * @dev manage share rate calculations for end miner functionality
+     * @dev  let's the world know if we are in "phase 3" or not.
      */
-    function _manageSystemShares(
-        MinerCache memory miner,
-        uint256 currentGeniusDay,
-        uint256 eemPenalty,
-        uint256 lemPenalty,
-        uint256 rewards
-    ) internal {
-        if (miner.lemClaimDay == 0) {
-            if (!miner.policy) {
-                calendar.decBasicShares(miner.rewardShares);
-            } else {
-                calendar.decAdvShares(miner.rewardShares);
-            }
-        }
-        unchecked {
-            uint256 neemPayout = miner.principal + rewards -
-                (currentGeniusDay < miner.startDay + miner.promiseDays ? eemPenalty : 0);
-    //        uint256 neemPayout = _neemPayout(
-    //            miner.principal,
-    //            rewards,
-    //            currentGeniusDay,
-    //            miner.startDay + miner.promiseDays,
-    //            eemPenalty
-    //        ); // NEEMP - Non-Early End Mining Payout
+    function phase3() external view returns (bool) {
+        // Genius is in Phase 3 if the circulating supply (not locked) is not
+        // enough to drain the Collateral Vault.
 
-            if (neemPayout >= miner.principal) {
-                // calculate new Share Rate
-                calendar.setShareRate(_newShareRate(miner, neemPayout));
-            }
-        }
+//        console.log("==========================================================");
+//        console.log("total supply:");
+//        console.log(Strings.toString(totalSupply()));
+//        console.log("burned supply:");
+//        console.log(Strings.toString(v2calendar.burnedSupply()));
+//        console.log("advLocked supply:");
+//        console.log(Strings.toString(advLockedSupply));
+//        console.log("basicLocked supply:");
+//        console.log(Strings.toString(basicLockedSupply));
+//        console.log("----------------------------------------------------------");
+//        console.log("CV - Total Issued:");
+//        console.log(Strings.toString(v2cv.totalIssuedGenitos()));
+//        console.log("CV - Total Settled:");
+//        console.log(Strings.toString(v2cv.totalSettledGenitos()));
+////        console.log("CV - Total Cleared:");
+////        console.log(Strings.toString(v2cv.totalClearedGenitos()));
+//        console.log("==========================================================");
+
+        // TODO V2:
+        // IMPORTANT: if this calculation does 2 contract calls (extra gas!) then simplify
+        // this function to simply call stabilityPool.phase3() and pass the total supply.
+        // Or another way.  Right now, there are 2 calls.  This must be simplified.
+
+// TODO V2: totalSuppy() - _balanceOf(v2miners) <
+// ^-- do this because the Miners contract will include the total supply.
+// NOTE: shouldn't the Rewards contract have it?  Because the rewards contract is where people
+// end mining....
+//
+// In that case, this will be easier with new ERC1618 accounting:
+// return supply.total - supply.locked < cv.totalIssued - cv.totalSettled;
+// NOTE: there may be something now (ERC1618) for determining the 'circulating supply'.
+        return totalSupply() <
+            // TODO: call the cv only once instead of twice.
+            v2cv.totalIssuedGenitos() -
+            v2cv.totalSettledGenitos();
     }
-
-    /**
-     * @dev send collateral miner payouts for ended miners
-     */
-    function _manageCollateralMinerPayouts(
-        address owner,
-        uint256 netPrincipalPayout,
-        uint256 netRewardsPayout,
-        bool benevolence
-    ) internal {
-        if (!benevolence) {
-            // if net principal payout > 0:
-            //      mint ( principal + rewards )
-            if (netPrincipalPayout > 0) {
-                // TODO V2:
-                // Here, no "settlement fee" is being applied to the GENI
-                // principal that is paid out to the owner of the miner.  They
-                // will also pay the fee according to the tokenomics improvement
-                // proposals.  Therefore, only mint 1 - fee of the net principal
-                // payout.  For simplicity, will the GENI fee always be the min
-                // fee?  (Was: PHI^1.275.  Now: PHI^2)  Or will the end user
-                // ultimately pay extra gas to do the proper settlement fee
-                // considering the number of days they held the Genius Credit?
-                //
-                // IMPORTANT: only apply the fee to the NET PRINCIPAL PAYOUT.
-                // The rewards will be un-taxed :D  That is the other discount
-                // benefit to Genius Credit.  In exchange for Collateral and
-                // allowing Unsettled Debt to be greater than the Liquid supply,
-                // the owner benefits with a potential discount and un-taxed
-                // rewards.
-                //
-                // NOTE: for all GENI that is redeemed--used for settling debt
-                // and receiving collateral from the Collateral Vault--both the
-                // redeemer and the Collateral Depositor pay a fee to the Genius
-                // economy for the benefit of having Genius Credit.
-                unchecked {
-                    _mint(owner, netPrincipalPayout + netRewardsPayout);
-                }
-            }
-
-            // if net rewards payout > 0:
-            //      decrease burned supply ( net rewards payout )
-            if (netRewardsPayout > 0) {
-                // TODO V2: move 'burned supply' decrease / increase
-                // to the contract that manages ending a miner?
-                // remember, we want that function to cost as little
-                // as possible..
-                calendar.decreaseBurnedSupply(netRewardsPayout);
-            }
-        }
-    }
+// ^-- TODO V2: end code
 
     /**
-     * @dev send miner payouts foe ended miners
+     * @dev Claims for initial GENI distribution
+     * @param participant is the sacrifice participant that can claim
+     * @param amount claimant's amount of GENI to distribute
+     * @param proof  array of hashes up the merkleTree
+     * @param mintNft  The EOA's preference of whether or not to spend gas for
+     *                 the chance of minting an NFT.
      */
-    function _manageMinerPayouts(
-        MinerCache memory miner,
-        address owner,
-        uint256 eemPrincipalFee,
-        uint256 lemPrincipalFee,
-        uint256 eemRewardFee,
-        uint256 lemRewardFee,
-        uint256 rewards,
-        bool benevolence
-    ) internal returns (uint256 netPrincipalPayout, uint256 netRewardsPayout) {
-        unchecked {
-            // TODO V2: we only need to check this information if the miner ended early or late...right?
-            uint256 principalPenalties = _max(eemPrincipalFee, lemPrincipalFee + penaltyContract.calcLemClaimed(miner));
-            uint256 rewardPenalties = _max(eemRewardFee, lemRewardFee);
-            netPrincipalPayout = miner.principal > principalPenalties ? miner.principal - principalPenalties : 0;
-            netRewardsPayout = rewards > rewardPenalties ? rewards - rewardPenalties : 0;
-
-            if (miner.lemClaimDay == 0) {
-                // NOTE: the Release Shares function is responsible for moving the
-                // entire principal out of the Locked Supply--because that principal
-                // is no-longer "locked".  However, when LEM Claim Day is not set,
-                // then the Release Shares function was not called, and the miner's
-                // principal must be completely removed from the locked supply.
-
-                if (miner.policy) {
-                    // NOTE: the Principal Penalties will STILL be removed from
-                    // the locked supply.  In other words, the entire principal
-                    // must be removed.  The Lucid Chart specs were wrong;
-                    // remove the entire supply.
-                    advLockedSupply -= miner.principal;
-                } else {
-                    // NOTE: the entire principal should be removed from any of
-                    // the Locked supplies because the principal is no-longer
-                    // "locked".  Of course, any principal that does not get
-                    // "minted" to the EOA or OA will need to be added to the
-                    // Burned Supply.
-                    basicLockedSupply -= miner.principal;
-                }
-
-                if (netRewardsPayout > 0 && !benevolence) {
-                    calendar.decreaseBurnedSupply(netRewardsPayout);
-                }
-
-                // NOTE: if this is Benevolence, then is the entire principal must
-                // be moved over to the Burned Supply.
-                if (benevolence) {
-                    calendar.increaseBurnedSupply(miner.principal);
-                }
-                else {
-                    // But when the miner was not ended benevolently, then we will
-                    // increase the burned supply by only the principal penalties,
-                    // which *will not* include the LEM Claim Reward.  That reward
-                    // will not be included in the 'principalPenalties' calculation
-                    // because the lemClaimDay property is 0 :)
-                    calendar.increaseBurnedSupply(principalPenalties);
-                }
-            } else {
-                // WARNING: in this scope, the shares were released by the Release
-                // Shares function, and therefore, all principal (minus the LEM
-                // Claim Reward) was already moved over to the Burned Supply.
-
-                // THEREFORE: we will not increase the Burned Supply here.  We will
-                // only decrease the burned supply by the amount of principal and
-                // rewards that get removed from the Burned Supply.
-
-                // NOTE: When a non-collateral miner ends, if the shares were
-                // released, like in this conditional scope, then the entire
-                // principal was already unlocked and moved over to the burned
-                // supply.  Therefore, we need to remove any principal (and rewards)
-                // that will be minted out of the Burned Supply.
-                calendar.decreaseBurnedSupply(netPrincipalPayout + netRewardsPayout);
-            }
-
-            // NOTE: all "penalized principal" must move over to the Burned Supply,
-            // except for the LEM Claim Reward, because that was given to the EOA
-            // that called the Release Shares function.  Furthermore, the payout
-            // accounting is handled automatically by _mint -- Total Supply will be
-            // increased, and the amount increased was already removed, or not added
-            // to, the Burned Supply in the scope, above.
-
-            if (!benevolence && netPrincipalPayout + netRewardsPayout > 0) {
-                _mint(owner, netPrincipalPayout + netRewardsPayout);
-            }
-        }
-    }
-
-    /**
-     * @dev extended logic for endMiner() function
-     * @param  owner  the owner of the miner -- it is the responsibility of the
-     *                external functions that call this function to provide end
-     *                user security.  Only the msg sender can end a miner.
-     * @param  minerIndex   miner index
-     * @param  rewards      all performance rewards earned during this miner's
-     *                      serving period.
-     * @param  benevolence  is this miner ending for the sake of benevolence?
-     *                      then anything minted will be burned.
-     * @param  mintNft      end user opt-in to spend gas and possibly get an NFT
-     */
-    function _endMinerDeep(address owner, uint256 minerIndex, uint256 rewards, bool benevolence, bool mintNft) internal
-        returns (
-            uint256 netPrincipalPayout, uint256 netRewardsPayout, uint256 penaltyToMiners
-        ) {
-
-// TODO V2: hmmm, the miner was already loaded from storage previously.  We may not
-// need to load this again.  For example, would it cost less to pass the miner as a
-// callback or memory parameter?
-        MinerCache memory miner = minersContract.minerStore(owner, minerIndex);
-        unchecked {
-            uint256 currentGeniusDay = _currentGeniusDay();
-            uint256 servedDays = (
-                currentGeniusDay < (miner.startDay + miner.promiseDays)
-                    ? currentGeniusDay
-                    : (miner.startDay + miner.promiseDays)
-                ) - miner.startDay;
-
-            // EM_03
-            // TODO V2: we only need to call this if servedDays != promiseDays, right?
-            PenaltyData memory ptData = penaltyContract.endMinerPenalties(miner, servedDays, currentGeniusDay, rewards);
-
-            // EM_04
-            if (servedDays < miner.promiseDays) {
-                // @dev miner is ending early.
-                penaltyToMiners = _redistribution(miner, rewards, ptData.eemPrincipalFee, ptData.eemRewardFee);
-
-                if (mintNft) {
-                    if (_probability(owner, PHI / (miner.policy ? 10 : 100),
-                        PHI_PRECISION, miner.principal, 0))
-                    {
-                        _gnftContract.mintNft(owner, 1);
-                    }
-                    else if (benevolence &&
-                        _probability(owner, PHI_PRECISION, PHI_PRECISION, miner.principal, 2))
-                    {
-                        _gnftContract.mintNft(owner, 1);
-                    }
-                }
-            } else {
-                if (currentGeniusDay > miner.startDay + miner.promiseDays + 7) {
-                    // @dev miner ended late and will serve late penalties.
-                    penaltyToMiners = _redistribution(miner, rewards, ptData.lemPrincipalFee, ptData.lemRewardFee);
-
-                    if (mintNft) {
-                        bool minted = false;
-                        if (benevolence) {
-                            if (_probability(owner, PHI / 10, PHI_PRECISION, miner.principal, 10)) {
-                                _gnftContract.mintNft(owner, 11);
-                                minted = true;
-                            }
-                        }
-
-                        if (!minted) {
-                            if (_probability(owner, PHI / (miner.policy ? 10 : 100),
-                                PHI_PRECISION, miner.principal, 0))
-                            {
-                                _gnftContract.mintNft(owner, 1);
-                            }
-                        }
-                    }
-                } else {
-                    // @dev miner ended on time, as promised by the EOA.
-
-                    // if the EOA opted-in to mint an NFT...
-                    if (mintNft) {
-                        // if this miner had 90 or more promise days...
-                        if (miner.promiseDays > 89) {
-                            // NOTE: if someone created a BASIC miner w/ 89 Promise
-                            // Days on Day 0, then they get a free day and free NFT
-                            // ...lucky!! :D
-                            if (_probability(owner, PHI_PRECISION, PHI_PRECISION,
-                                miner.principal, 0))
-                            {
-                                _gnftContract.mintNft(owner, 1);
-                            }
-
-                            // ALSO NOTE: if this end is a result of benevolence,
-                            // then there will be another round of chance.
-                            if (benevolence) {
-                                if (_probability(owner, PHI_PRECISION, PHI_PRECISION,
-                                    miner.principal, 3))
-                                {
-                                    _gnftContract.mintNft(owner, 4);
-                                }
-                            }
-                        }
-                        else if (_probability(owner, PHI / 100, PHI_PRECISION,
-                            miner.principal, 0))
-                        {
-                            // Promise days will be < 90, and therefore this must be a
-                            // Basic Miner.
-                            _gnftContract.mintNft(owner, 1);
-                        }
-                        else if (benevolence && _probability(
-                            owner, PHI_PRECISION, PHI_PRECISION, miner.principal, 20))
-                        {
-                            // if this condition is met, then this is a basic miner
-                            // that was Proof Of Benevolence'd.
-                            _gnftContract.mintNft(owner, 1);
-                        }
-                    }
-                }
-            }
-
-            // EM_05 Manage System Shares
-            _manageSystemShares(
-                miner,
-                currentGeniusDay,
-                ptData.eemPenalty,
-                ptData.lemPenalty,
-                rewards
-            );
-
-            if (miner.debtIssueRate > 0) {
-                // EM_06B Manage Collateral Payouts
-                (netPrincipalPayout, netRewardsPayout) = _manageCollateralPayouts(
-                    miner, owner, minerIndex, rewards,
-                    ptData.lemPrincipalFee, ptData.lemRewardFee, benevolence);
-            } else {
-                // EM_06A Manage Payouts
-                // uint256 principalPenalties = _max(eemPrincipalFee, lemPrincipalFee + lemClaimed);
-                // address localOwner = owner;
-                uint256 rewards = rewards;
-                bool benevolence = benevolence;
-                (netPrincipalPayout, netRewardsPayout) = _manageMinerPayouts(
-                    miner,
-                    owner,
-                    ptData.eemPrincipalFee,
-                    ptData.lemPrincipalFee,
-                    ptData.eemRewardFee,
-                    ptData.lemRewardFee,
-                    rewards,
-                    benevolence
-                );
-            }
-        }
-    }
-
-    function _manageCollateralPayouts(
-        MinerCache memory _miner,
-        address _owner,
-        uint256 _minerIndex,
-        uint256 _rewards,
-        uint256 _principalPenalties,
-        uint256 _rewardPenalties,
-        bool _benevolence
-    ) internal returns (uint256 netPrincipalPayout, uint256 netRewardsPayout) {
-
-        unchecked {
-            uint256 rewardPenalties = _min(_rewards, _principalPenalties + _rewardPenalties);
-            uint256 currentGeniusDay = _currentGeniusDay();
-
-            // EM_06B
-            if (_miner.lemClaimDay == 0) {
-                advLockedSupply -= _miner.principal;
-            }
-
-            /*
-                Utilities.MinerCache calldata miner,
-                address minerOwner,
-                uint256 minerIndex,
-                address beneficiary,
-                uint256 currentGeniusDay,
-                bool benevolent
-            */
-            address owner = _owner;
-            uint256 minerSettlementAmount = stabilityPoolContract.clearGeniusDebt(
-                _miner, owner, _minerIndex, owner,
-                currentGeniusDay, _benevolence);
-    //        netPrincipalPayout = availablePrincipal > minerSettlementAmount ? availablePrincipal - minerSettlementAmount : 0;
-            netPrincipalPayout = _miner.principal > minerSettlementAmount ?
-                _miner.principal - minerSettlementAmount : 0;
-
-            // TODO V2:
-            // if the net principal payout is > 0, then let's subtract the
-            // settlement fee.  Look at stabilityPoolContract.clearGeniusDebt on
-            // how to calculate the settlement fee,  The settlement fee will be
-            // moved from the "locked supply" to the burned supply.  However,
-            // RESEARCH THIS: if shares were already released, then we will do
-            // no operations so that the settlement fee is kept in the Burned
-            // Supply, right?
-
-            // NOTE: _rewardPenalties is what was passed as a parameter, it is NOT
-            // the recalculated local variable.  Use the local variable that was a
-            // recalculation of the Reward Penalties.
-            netRewardsPayout = _rewards - rewardPenalties;
-            _manageCollateralMinerPayouts(owner, netPrincipalPayout, netRewardsPayout, _benevolence);
-        }
-    }
-
-    /**
-     * @dev handle miner end functionalities
-     * @param  minerIndex   index of the miner
-     * @param  benevolence  is the miner benevolenced?
-     * @param  mintNft      end user opt-in to spend gas and possibly get an NFT
-     */
-    function endMiner(
-        uint256 minerIndex,
-        bool benevolence,
+    function claimGenius(
+        address participant,
+        uint256 amount,
+        bytes32[] calldata proof,
         bool mintNft
     ) external nonReentrant {
-        // TODO V2: when *ANY* miner ends, make sure the Gross principal and
-        // gross rewards are used to figure out the new Share rate :)
-        //      -> NOTE: I'm pretty sure this is already happening...
+        // STEP 1: use the pre-exodus Genius contract to claim sacrifice tokens
+        if (currentGeniusDay() < EXODUS_DEADLINE_DAY) {
+            revert EWaitUntilDeadline();
+        }
 
-        // TODO V2: unfortunately, it is possible for an end-user to receive
-        // 0 ERC-20 tokens.  This is a problem on gas :(  and therefore, there
-        // should be a logical check for moments where the 'already paid' debt
-        // is 100%.  When the Genius debt is completely paid off for all
-        // Collateral Miners, then no extra transfer of 0 tokens shall happen.
-        // Reference: https://snowtrace.io/tx/0x4e55d9992ebde659c66d35a23f95db35aaa11ee2e856f6a1e492fd91201bf260
-        MinerCache memory miner = minersContract.minerStore(msg.sender, minerIndex);
+        // STEP 2: may only claim Genius if it had not been claimed on the pre-
+        // exodus contract AND their Genius had not been claimed on this
+        // contract.
+        if (
+            !canClaim(participant, amount, proof) &&
+            !v1genius.canClaim(participant, amount, proof)
+        ) {
+            revert NoClaimExists();
+        }
+
+        // STEP 3: they will now claim their Genius!
+        claimed[participant] = true;
+        if (mintNft) {
+            v2nftController.mintNft(participant, 1);
+        }
+
+// TODO: need test cases for this new implementation of {claimGenius}
+        if (participant == msg.sender) {
+//            ERC20(address(this)).transfer(participant, amount);
+            _mint(participant, amount);
+            emit GeniusLib.ClaimGenius(participant, uint64(amount));
+            return;
+        }
+
+        // the msg.sender will receive 100 GENI, and the remainder goes to the
+        // lazy owner of the claim :)
+//        ERC20(address(this)).transfer(msg.sender, 100000000000);
+        _mint(msg.sender, 100000000000);
         unchecked {
-            uint256 currentGeniusDay = _currentGeniusDay();
+//            ERC20(address(this)).transfer(participant, amount - 100000000000);
+            _mint(participant, amount - 100000000000);
+        }
 
-            // Promise End Day = miner.startDay + miner.promiseDays
-            // Served Days = MIN(Current Genius Day, Promise End Day) - miner.startDay
-            // NOTE: if the miner index is invalid, then the "servedDays" value will
-            // result in 0.
-            uint256 servedDays = (
-                currentGeniusDay < (miner.startDay + miner.promiseDays)
-                    ? currentGeniusDay
-                    : (miner.startDay + miner.promiseDays)
-            ) - miner.startDay;
+        emit GeniusLib.ClaimGenius(participant, uint64(amount));
+    }
 
-            // Start EM_01
-            minersContract.checkMinerForEnd(
-                miner,
-                msg.sender,
-                minerIndex,
-                currentGeniusDay,
-                servedDays
-            );
-
-            // Start Phase EM_02 Summarize Served Days
-            //uint256 lastServedDay = miner.startDay + servedDays - 1;
-            uint256 lastSummarizedDay = calendar.geniusDay() - 1;
-            
-            // if the miner is ending early OR the miner is ending beyond the grace period...
-            if (servedDays < miner.promiseDays || miner.startDay + miner.promiseDays + 7 <= currentGeniusDay) {
-                //calendar.localSummarizeGeniusDay(_currentGeniusDay() - lastServedDay, msg.sender);
-                //calendar.localSummarizeGeniusDay(_currentGeniusDay() - (miner.startDay + servedDays - 1), msg.sender);
-
-// TODO V2: we seriously need to calculate if this is even necessary... hopefully we can!
-// Idea: all of these "days" could be loaded from the contract once, then the logic done here =X
-                calendar.localSummarizeGeniusDay(0, msg.sender, mintNft);
-                calendar.local10daySummary(0, msg.sender, mintNft);
-                calendar.local100daySummary(0, msg.sender, mintNft);
-                calendar.local1000daySummary(0, msg.sender, mintNft);
-            }
-            else {
-                // NOTE: when the miner ends "on-time", we won't catch-up and
-                // summarize every single day, 10-day, 100-day, and 1,000-day
-                // period summary.  Instead, since the owner of the miner was a
-                // "good end user" and did the "good thing" by ending on-time, we
-                // will only summarize the days and periods that enclose the days
-                // served.
-                //
-                // Therefore, we must do this before we calculate the Total PPS and
-                // rewards:
-                //
-                // 1) summarize all single-day summaries: only summarize the served
-                //    days that have not yet been summarized.
-                //if (lastServedDay > lastSummarizedDay) {
-                uint256 lastServedDay = miner.startDay + servedDays - 1;
-                if (lastServedDay > lastSummarizedDay) {
-                    //calendar.localSummarizeGeniusDay(lastServedDay - lastSummarizedDay, msg.sender);
-// TODO V2: we can specify 0 as the first parameter to calculate this, right?
-// or will that cost more gas to re-do the calculations (and fetch the data) on the local summarize function?
-                    calendar.localSummarizeGeniusDay(
-                        lastServedDay - lastSummarizedDay,
-                        msg.sender,
-                        mintNft
-                    );
-                }
-
-
-// TODO V2: conditionally call these summarizing functions if possible :(
-// For example, if we do the divide thing for the first parameter, doesn't this mean
-// (when the value is zero) that we do not need to do these calculations and we can
-// just ignore doing the function call to the calendar?
+// TODO: if we have time, allow us to "claimToken" on any Genius contract -.-
+// Implement on the GeniusCore.lib level.  It's ridiculous how much value people
+// send to contracts!!!  Of course, this functionality must be overridden on the
+// Collateral Vault so that the Grantor may only take collateral tokens that do
+// not 'exist' as a CV managed token.
 //
-// Also, the above condition can be used here since the miner wasn't late or ending
-// early.
-
-                // 2) Summarize all full 10-day periods within the SERVED DAYS.
-                //    Therefore, if the miner served all days (including) 100-415
-                //    and we realize that the only 10-day summaries that exist are
-                //    for all days prior to 390, then we must create the 10-day
-                //    summary for 390-399 (index 39) and 400-409 (index 40).
-                //    Summary 410-419 (index 41) WILL NOT BE CREATED because the
-                //    miner did not serve the entire period of days 410-419; that
-                //    miner only served days 410-415.  We also won't summarize the
-                //    index 41 to save the end user gas :)  And because the end user
-                //    does not need index 41 to calculate their Total PPS.
-                    // Dai Proving the calculation of index and full period
-                    // Summaring example and index and period change
-                    // startDay = 0, servedDays = 10, lastServedDay = 9 =>
-                    //      10summary index 0, period 1
-                    //      100summary index 0, period 1
-                    //      1000summary index 0, period 1
-                    // startDay = 0, servedDays = 100, lastServedDay = 99 =>
-                    //      10summary index 9, period 10
-                    //      100summary index 9, period 0
-                    //      1000summary index 9, period 0
-                    // ... ...
-                    // start day = 100, servedDays = 316 lastServedDay = startDay + servedDays - 1 = 415 =>
-                    //      10summary index 41, period 42
-                    //      100summary index 4, period 5
-                    //      1000summary index 0, period 0
-                    // Generalizing....
-                    // maxXIndex = (miner.startDay +servedDays - 1) / X-days;
-                    // maxXPeriod = max10Index + 1 = (miner.startDay +servedDays - 1) / X-days + 1;
-                    // actualXPeriod = maxXPeriod - 1 = (miner.startDay +servedDays - 1) / X-days + 1 - 1 = (miner.startDay +servedDays - 1) / X-days
-                    calendar.local10daySummary(lastServedDay / 10, msg.sender, mintNft);
-
-                // 3) Just like with the 10-day periods, we must summarize all
-                //    100-day periods that the miner needs to calculate the Total
-                //    PPS / rewards, properly.
-                    calendar.local100daySummary(lastServedDay / 100, msg.sender, mintNft);
-
-                // 4) And then, finally, we must make sure that all 1,000-day
-                //    periods within the SERVED DAYS are summarized.
-                    calendar.local1000daySummary(lastServedDay / 1000, msg.sender, mintNft);
-            }
-
-            //calendar.minerTotalPps(miner.startDay, lastServedDay, miner.policy)
-            uint256 totalMinerPps = calendar.minerTotalPps(miner.startDay, (miner.startDay + servedDays - 1), miner.policy);
-            uint256 rewards = miner.rewardShares * totalMinerPps / SHARE_PRECISION;
-
-            // End Phase EM_02
-            (
-                uint256 netPrincipalPayout,
-                uint256 netRewardsPayout,
-                uint256 penaltyToMiners
-            )
-            = _endMinerDeep(msg.sender, minerIndex, rewards, benevolence, mintNft);
-            MinerCache memory miner2 = miner;
-            // TODO V2: we should not emit the entire miner2 information...it is
-            // just not all necessary.  ALSO: there's a problem!  The miner.end
-            // timestamp that gets emitted is 0 for basic miners :(  And it is
-            // possibly always 0...
-            //
-            // Re-work the End Miner struct!
-            emit EndMiner(msg.sender, minerIndex, benevolence,
-                netPrincipalPayout, rewards, netRewardsPayout, penaltyToMiners);
-        }
-    }
-
-    /**
-     * @dev calculates late end mining penalties
-     */
-    function _penaltiesLem(
-        uint256 geniusDay,
-        uint256 promiseEndDay,
-        uint256 principal,
-        uint256 penalties,
-        bool policy
-    ) internal pure returns (uint256) {
-        unchecked {
-            uint256 lateDays = geniusDay - promiseEndDay - 7;
-            uint256 min;
-
-            if (!policy) {
-                uint256 ceil = (principal * PHI * 100) / (7 * PHI_PRECISION);
-                ceil =
-                    ((ceil + GENIUS_PRECISION) - GENIUS_PRECISION) *
-                    GENIUS_PRECISION;
-                min = ceil > principal ? principal : ceil;
-            } else {
-                uint256 ceil = (principal * PHI_POW_2 * 100) / (7 * PHI_PRECISION);
-                ceil =
-                    ((ceil + GENIUS_PRECISION) - GENIUS_PRECISION) *
-                    GENIUS_PRECISION;
-                min = ceil > principal ? principal : ceil;
-            }
-            return (penalties / 1000) - (lateDays * min);
-        }
-    }
-
-// TODO V2: this functionality is not necessary after 30 days.
-//    /**
-//     * @dev mint amount stored in oaMintableBalance to the oaBeneficiary
-//     */
-//    function claimLostMintBonus() external nonReentrant {
-//// NOTE: converting this to a revert saves ... only 2 bytes :(
-////        require(
-////            msg.sender == oaGrantor &&
-////            _currentGeniusDay() > 31 &&
-////            oaMintableBalance > 0
-////        , "u");
-//        if (msg.sender != oaGrantor ||
-//            _currentGeniusDay() < 32 ||
-//            oaMintableBalance == 0)
-//        {
-//            revert UnauthorizedLostBonusClaiming();
-//        }
-//
-//// NOTE: combining these saves 0.039 KB
-////        require(msg.sender == oaGrantor, "u");
-////        require(_currentGeniusDay() > 31 && oaMintableBalance > 0, "o");
-//        _mint(oaBeneficiary, oaMintableBalance);
-//        oaMintableBalance = 0;
-//    }
-// ^-- TODO V2: code end
-
-// TODO V2: not necessary any more, since LGENI is phased out.
-//    /**
-//     * @dev only callable by miners, increase oaMintableBalance
-//     */
-//    function incOaMintableBalance(uint256 bonusLostForever) external {
-//        if (msg.sender != minersAddress) revert ErrorUnauthorized();
-//        oaMintableBalance += bonusLostForever;
-//    }
-// ^-- TODO V2: code end
-
-    /**
-     * @dev PUBLIC FACING, executes releaseShares core functionality (releases shares from pool)
-     * @param  owner    owner of the miner that has the shares to be released.
-     * @param  minerId  the INDEX of the owner's miner
-     * @param  mintNft  end user opt-in to spend gas and possibly get an NFT
-     */
-// TODO V2: require user burns a GENFT to get the LEM Reward? =X
-// if no GENFT, how about just set the LEM Day so the principal is burned or
-// the collateral remains in the CV?  If this happens, there will be no chance
-// to mint a GENFT.
-    function releaseShares(address owner, uint256 minerId, bool mintNft) external nonReentrant {
-        /*
-            Inspect the lucid chart spec carefully, and be sure to update the flow and implementation of the RED TEXT AREAS.
-            https://lucid.app/lucidchart/f1a1439e-e956-4a2c-be2f-e5dba66cc6a5/edit?view_items=0ccNMa7ilC91&invitationId=inv_5b23c2b2-e19b-434c-b6a4-9fcc5f90496c#
-
-            For accounting references, check out the "Release Shares Burning Principal" sub-sheet.
-            https://docs.google.com/spreadsheets/d/16JXDzM2PwEOQD-324uwTPVYQbhWbUWnavtKcusaWjzs/edit?usp=sharing
-         */
-        // Require: Miner Ended is False
-        MinerCache memory miner = minersContract.minerStore(owner, minerId);
-        unchecked {
-    // NOTE: combining the 3 requires below saves 0.078 KB.
-    //        require(miner.ended == 0, "f");
-
-            // Require: Miner LEM Claim Day == 0
-    //        require(miner.lemClaimDay == 0, "L");
-
-            uint256 promiseEndDay = miner.startDay + miner.promiseDays;
-            uint256 cgd = _currentGeniusDay();
-
-            // Require: CGD >= Promise End Day
-    //        require(cgd >= promiseEndDay, "E");
-            if (miner.auctioned && miner.nonTransferable) {
-                revert ErrorCannotReleaseAuctionedShares();
-            }
-            if (
-                miner.ended > 0 ||
-                miner.lemClaimDay > 0 ||
-                cgd < promiseEndDay ||
-                miner.promiseDays == 0
-            ) {
-                revert ErrorCannotReleaseShares();
-            }
-
-            // Set the Miner LEM Claim Day to CGD
-            minersContract.setMinerStoreLemClaimDay(owner, minerId, cgd);
-
-            // Calculate Daily Late Fee
-            uint256 ceil;
-            if (miner.policy) {
-                // Need to consider PHI precision
-                ceil = _ceiling(miner.principal * PHI_POW_2 / 7 / 100, PHI_PRECISION) / PHI_PRECISION;
-            } else {
-                // Need to consider PHI precision
-                ceil = _ceiling(miner.principal * PHI / 7 / 100, PHI_PRECISION) / PHI_PRECISION;
-            }
-
-            // Calculate the LEM Release Reward
-
-            // lemReleaseReward = MIN(principal, lateDayCount * dailyLateFee)
-            // NOTE: dailyLateFee = MIN(principal, CEILING(calculation here))
-            uint256 lemReleaseReward = _min(miner.principal, (cgd > promiseEndDay + 7 ? cgd - promiseEndDay - 7 : 0)
-                * _min(miner.principal, ceil));
-
-            // Check if the miner is under auction and the auction has zero bids.
-            if (miner.auctioned) {
-                if (auctionHouse.verifyAuctionNoBid(owner, minerId)) {
-                    auctionHouse.cancelAuction(owner, minerId);
-                }
-            }
-
-            // Enforce that at least the first day of the miner was summarized.
-            // This prevents a possible underflow when removing the shares from the
-            // calendar's share pool.
-            uint256 gDay = calendar.geniusDay();
-            if (gDay < miner.startDay + 1) {
-                calendar.localSummarizeGeniusDay(miner.startDay + 1 - gDay, msg.sender, mintNft);
-            }
-
-            if (miner.policy) {
-                advLockedSupply -= miner.principal;
-                calendar.decAdvShares(miner.rewardShares);
-            } else {
-                basicLockedSupply -= miner.principal;
-                calendar.decBasicShares(miner.rewardShares);
-            }
-
-            uint256 minerSettlementAmount;
-            if (miner.debtIssueRate > 0) {
-                if (lemReleaseReward > 0) {
-                    address colToken = stabilityPoolContract.getMinerColAddress(owner, minerId);
-                    minerSettlementAmount = 
-                        stabilityPoolContract.settleGeniusDebt(msg.sender, colToken, lemReleaseReward, cgd - miner.startDay, false);
-                    lemReleaseReward = _min(minerSettlementAmount, lemReleaseReward);
-                }
-            } else {
-                calendar.increaseBurnedSupply(miner.principal > lemReleaseReward ? miner.principal - lemReleaseReward : 0);
-                if (lemReleaseReward > 0) {
-                    _mint(msg.sender, lemReleaseReward);
-                }
-            }
-
-            if (mintNft && _probability(msg.sender, PHI_NPOW_3, PHI_PRECISION, 0, 0)) {
-                _gnftContract.mintNft(msg.sender, 1);
-            }
-
-            // By checking the event param, we can have people know that if there is no debt to settle, they actually get no reward.
-            emit LemRewardsClaim(msg.sender, owner, minerId, lemReleaseReward);
-        }
-    }
-
-    /**
-     * @dev round up or ceil a number with the precision specified.
-     * @param a number to be rounded up or ceiled
-     * @param m precision (10^x, where x >= 0) of ceiling the number
-     * @return ceiled value
-     */
-    function _ceiling(uint256 a, uint256 m) internal pure returns (uint256) {
-        //return ((a + m - 1) / m) * m;
-        unchecked {
-            return (a / m + (a % m == 0 ? 0 : 1)) * m;
-        }
-    }
-
-    /**
-     * @dev compare two numbers and return smaller one.
-     * @param a number a
-     * @param b number b
-     * @return smaller value
-     */
-    function _min(uint256 a, uint256 b) internal pure returns (uint256) {
-        return a < b ? a : b;
-    }
-
-    /**
-     * @dev compare two numbers and return greater one.
-     * @param a number a
-     * @param b number b
-     * @return greater value
-     */
-    function _max(uint256 a, uint256 b) internal pure returns (uint256) {
-        return a > b ? a : b;
-    }
-
-    /**
-     * @dev PUBLIC FACING, executes shutdownMiner core functionality
-     * @param owner owner of the miner
-     * @param minerId ID(index) of the miner
-     */
-// TODO V2: require that a GENFT is burned?  Will have to remove mintNft param.
-    function shutdownMiner(address owner, uint256 minerId, bool mintNft)
-        external nonReentrant
-    {
-        MinerCache memory miner = minersContract.minerStore(owner, minerId);
-        unchecked {
-            // First Late Day = Start Day + Promise Days + 7
-            uint256 forcedShutdownDay = miner.policy ?
-                miner.startDay + miner.promiseDays + 275 :
-                miner.startDay + miner.promiseDays + 440;
-
-            if (
-                _currentGeniusDay() < forcedShutdownDay ||
-                miner.ended > 0 ||
-                miner.auctioned ||
-                // TODO V2: Remember, this is how we tell whether or not the miner existed
-                // But then again, so what if we allow them to shutdown a non-existent miner?
-                // They won't receive any principal or anything...
-                miner.promiseDays == 0
-            ) {
-                revert CannotShutdown();
-            }
-
-            ShutdownDataCache memory shutdownData =
-                _shutdownMiner(miner, owner, minerId, forcedShutdownDay, mintNft);
-
-            if (mintNft && _probability(msg.sender, PHI_NPOW_3, PHI_PRECISION, 0, 0)) {
-                _gnftContract.mintNft(msg.sender, 1);
-            }
-
-            _mintTokenToOa(owner, minerId, shutdownData.principalToRedistribute,
-                shutdownData.rewardsToRedistribute, shutdownData.txPrincipalRewards,
-                shutdownData.txPerformanceRewards, miner);
-        }
-    }
-
-    function _shutdownMiner(
-        MinerCache memory miner,
-        address owner,
-        uint256 minerId,
-        uint256 forcedShutdownDay,
-        bool mintNft
-    ) private returns (ShutdownDataCache memory shutdownData) {
-        // Set Miner "ended" to the current time
-        minersContract.setMinerEnded(owner, minerId, block.timestamp);
-        miner.ended = block.timestamp;
-        penaltyContract.decMinerPopulation(miner.principal);
-        uint256 lemClaimed = penaltyContract.calcLemClaimed(miner);
-
-        // Before we calculate the rewards, we need to be sure that all
-        // SERVED DAYS are Summarized.
-        //
-        // Then we must make sure all 10-day periods within the SERVED DAYS
-        // are also summarized.
-        //
-        // Then we must make sure all 100-day periods within the SERVED DAYS
-        // are summarized.
-        //
-        // And then, finally, we must make sure that all 1,000-day periods
-        // within the SERVED DAYS are summarized.
-
-// TODO V2: BUG FIX!!
-// This 'summarizeServedDays' function does not summarize the single days! :O
-
-        calendar.summarizeServedDays(msg.sender, miner.startDay,
-            miner.promiseDays, mintNft);
-        unchecked {
-            uint256 netPrincipal = miner.principal > lemClaimed ? miner.principal - lemClaimed : 0;
-            uint256 rewards = miner.rewardShares *
-                calendar.minerTotalPps(miner.startDay, miner.startDay + miner.promiseDays - 1, miner.policy)
-                / SHARE_PRECISION;
-            uint256 netPayout = netPrincipal + rewards;
-
-            // Start Phase EM_04
-            _manageShutdownMinerShares(miner, forcedShutdownDay, rewards);
-            // End Phase EM_04
-
-            uint256 maxTxRewards = netPayout * PHI_NPOW_3 / PHI_PRECISION;
-            shutdownData.txPrincipalRewards = _min(netPrincipal, maxTxRewards);
-
-            if (miner.debtIssueRate > 0) {
-                /*
-                    Utilities.MinerCache calldata miner,
-                    address minerOwner,
-                    uint256 minerIndex,
-                    address beneficiary,
-                    uint256 currentGeniusDay,
-                    bool benevolent
-                */
-
-                MinerCache memory miner2  = miner;
-                bool mintNft2 = mintNft;
-                address owner2 = owner;
-                uint256 minerId2 = minerId;
-
-                uint256 txSettledRewards = stabilityPoolContract.settleGeniusDebt(
-                    msg.sender,
-                    stabilityPoolContract.getMinerColAddress(owner2, minerId2),
-                    shutdownData.txPrincipalRewards,
-                    _currentGeniusDay() - miner2.startDay,
-                    mintNft2
-                );
-
-                // TODO V2: inspect this.  Will any Genius Debt be cleared?  And
-                // if so, who receives that?  I see that it is done benevolently
-                // and keeps the collateral tokens within the contract...
-                //
-                // ah yes, benevolent=true
-                uint256 minerDebtCleared = stabilityPoolContract.clearGeniusDebt(
-                    miner2, owner2, minerId2, address(0),
-                    _currentGeniusDay(), true);
-
-                shutdownData.txPerformanceRewards = maxTxRewards > txSettledRewards ? maxTxRewards - txSettledRewards : 0;
-                shutdownData.txPrincipalRewards -= txSettledRewards;
-                // shutdownData.principalToRedistribute = netPrincipal - txSettledRewards - minerDebtCleared - 
-                // (shutdownData.txPrincipalRewards - txSettledRewards)
-                // = netPrincipal - minerDebtCleared - shutdownData.txPrincipalRewards
-                // it might be underflow
-                uint256 totalSub = txSettledRewards + minerDebtCleared + shutdownData.txPrincipalRewards;
-                if (netPrincipal > totalSub) {
-                    shutdownData.principalToRedistribute = netPrincipal - totalSub;
-                    calendar.increaseBurnedSupply(shutdownData.principalToRedistribute);
-                } else {
-                    shutdownData.principalToRedistribute = 0;
-                }
-                shutdownData.rewardsToRedistribute = rewards > shutdownData.txPerformanceRewards ? rewards - shutdownData.txPerformanceRewards : 0;
-
-                if (miner2.lemClaimDay == 0) {
-                    if (miner2.policy) {
-                        advLockedSupply -= miner2.principal;
-                    } else {
-                        basicLockedSupply -= miner2.principal;
-                    }
-                }
-            } else { // Debt Issue Rate == 0
-                shutdownData.txPerformanceRewards = maxTxRewards > netPrincipal ? maxTxRewards - netPrincipal : 0;
-                shutdownData.principalToRedistribute = netPrincipal > shutdownData.txPrincipalRewards ? netPrincipal - shutdownData.txPrincipalRewards : 0;
-                shutdownData.rewardsToRedistribute = rewards > shutdownData.txPerformanceRewards ? rewards - shutdownData.txPerformanceRewards : 0;
-
-                if (miner.lemClaimDay == 0)  {
-                    calendar.increaseBurnedSupply(miner.principal);
-                    if (miner.policy) {
-                        advLockedSupply -= miner.principal;
-                    } else {
-                        basicLockedSupply -= miner.principal;
-                    }
-                }
-            }
-        }
-
-    }
-
-    function _mintTokenToOa(
-        address owner,
-        uint256 minerId,
-        uint256 principalToRedistribute,
-        uint256 rewardsToRedistribute,
-        uint256 txPrincipalRewards,
-        uint256 txPerformanceRewards,
-        MinerCache memory miner
-    ) private {
-        unchecked {
-            uint256 totalPenalties = principalToRedistribute + rewardsToRedistribute;
-            uint256 redistributedPenalties = totalPenalties * PHI_PRECISION / PHI;
-            calendar.incDailyPenalties(redistributedPenalties);
-            uint256 toOa = totalPenalties - redistributedPenalties - (totalPenalties * PHI_NPOW_3 / PHI_PRECISION);
-            uint256 resurrection = toOa + txPrincipalRewards + txPerformanceRewards;
-
-            if (resurrection > 0) {
-                calendar.decreaseBurnedSupply(resurrection);
-            }
-
-            if (toOa > 0) {
-                _mint(oaBeneficiary, toOa);
-            }
-
-            // we will not check if txPerf + txPrinc is > 0 because if this is the
-            // case, then the miner was likely a stale, "dust" miner with not much
-            // principal and likely zero earnings.
-            _mint(msg.sender, txPerformanceRewards + txPrincipalRewards);
-
-            emit ShutdownMiner(owner, minerId, msg.sender,
-                txPrincipalRewards, txPerformanceRewards,
-                redistributedPenalties, toOa, (totalPenalties * PHI_NPOW_3 / PHI_PRECISION),
-                miner
-            );
-        }
-    }
-
-    /**
-     * @dev INTERNAL, helper function used in shutdownMiner()
-     */
-    function _manageShutdownMinerShares(
-        MinerCache memory miner, uint256 forcedShutdownDay, uint256 rewards
-    ) internal {
-        if (miner.lemClaimDay == 0) {
-            if (!miner.policy) {
-                calendar.decBasicShares(miner.rewardShares);
-            } else {
-                calendar.decAdvShares(miner.rewardShares);
-            }
-        }
-        unchecked {
-            calendar.setShareRate(_newShareRate(miner, miner.principal + rewards));
-        }
-    }
+// Likewise, GENI token on other contracts, which are expected to utilize a GENI
+// balance within the contract, should also not allow the Grantor to claim those
+// tokens.
 
     /**
      * @dev only callable by calendar, mint summary rewards calculated by
      * summarize functions in calendar.
      */
+// TODO: instead, have users call this function from here.
+// This way, the address(v2calendar) gate doesn't freak people out :)
+//
+// Users will need to call the "makeSummary" functions from Genius instead of
+// calling them directly on the Calendar contract.  Maybe that'll help people
+// chill out and not rushingly jump-to-conclusions to call Genius a scam?
     function mintSummaryReward(address _to, uint256 _amount) external {
-        if (msg.sender != calendarAddress) {
+        if (msg.sender != address(v2calendar)) {
             revert ErrorUnauthorized();
         }
         _mint(_to, _amount);
     }
 
     /**
-     * @dev only callable by Penalty contract, advLockedSupply accounting.
-     */
-    function decAdvLockedSupply(uint256 _amount) external {
-        if (msg.sender != penaltyAddress) revert ErrorUnauthorized();
-        unchecked { advLockedSupply -= _amount; }
-    }
-
-    /**
-     * @dev only callable by Penalty contract, basicLockedSupply accounting.
-     */
-    function decBasicLockedSupply(uint256 _amount) external {
-        if (msg.sender != penaltyAddress) revert ErrorUnauthorized();
-        unchecked { basicLockedSupply -= _amount; }
-    }
-
-    /**
      * @dev only callable by Miners contract, advLockedSupply accounting.
      */
     function incAdvLockedSupply(uint256 _amount) external {
-        if (msg.sender != minersAddress) revert ErrorUnauthorized();
+// TODO: I believe this function will be unnecessary since the Miners contract
+// will have the ability to lock supply on its own.
+        if (msg.sender != address(v2miners)) revert ErrorUnauthorized();
+// TODO: ? -> locked
         unchecked { advLockedSupply += _amount; }
     }
 
@@ -1479,7 +674,10 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
      * @dev only callable by Miners contract, basicLockedSupply accounting.
      */
     function incBasicLockedSupply(uint256 _amount) external {
-        if (msg.sender != minersAddress) revert ErrorUnauthorized();
+// TODO: I believe this function will be unnecessary since the Miners contract
+// will have the ability to lock supply on its own.
+        if (msg.sender != address(v2miners)) revert ErrorUnauthorized();
+// TODO: ? -> locked
         unchecked { basicLockedSupply += _amount; }
     }
 
@@ -1489,183 +687,44 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
      * @dev  only callable by Miners contract; moves basic locked supply to adv
      */
     function moveBasicToAdvancedSupply(uint256 _amount) external {
-        if (msg.sender != minersAddress) revert ErrorUnauthorized();
+        if (msg.sender != address(v2miners)) revert ErrorUnauthorized();
         unchecked {
+// TODO: locked supply does not change.  only the Miner's accounting changes.  so yay,
+// this can probably continue to live on the Miners contract ;D
             basicLockedSupply -= _amount;
             advLockedSupply += _amount;
         }
     }
 // ^-- TODO V2: end code
 
-    /**
-     * @dev only called by the End Miner functionality; this redistributes
-     * fees incurrred for ending the miner.
-     * @param rewards the performance earnings of the miner.
-     * @param principalPenalties penalties applied to the principal.
-     * @param rewardPenalties penalties applied to the rewards.
-     * @return redistributedPenalties the amount of penalties that will be
-     * redistributed to Advanced Miners that are currently active.
-     */
-    function _redistribution(
-        MinerCache memory miner,
-        uint256 rewards,
-        uint256 principalPenalties,
-        uint256 rewardPenalties
-    ) internal returns (uint256 redistributedPenalties) {
-        unchecked {
-            uint256 totalPenalties;
-            if (miner.debtIssueRate > 0) {
-                totalPenalties = _min(rewards, principalPenalties + rewardPenalties);
-                rewardPenalties = totalPenalties;
-                principalPenalties = 0;
-            } else {
-                if (miner.lemClaimDay == 0) {
-                    if (miner.policy) {
-                        advLockedSupply -= principalPenalties;
-                    } else {
-                        basicLockedSupply -= principalPenalties;
-                    }
-                    calendar.increaseBurnedSupply(principalPenalties);
-                }
-                totalPenalties = principalPenalties + rewardPenalties;
-            }
-
-            redistributedPenalties = totalPenalties * PHI_PRECISION / PHI;
-            calendar.incDailyPenalties(redistributedPenalties);
-            uint256 oaReceivingAmount = totalPenalties - redistributedPenalties
-                - totalPenalties * PHI_NPOW_3 / PHI_PRECISION;
-
-            _mint(oaBeneficiary, oaReceivingAmount);
-            calendar.decreaseBurnedSupply(oaReceivingAmount);
-        }
-    }
+    /***************************************************************************
+     *
+     *
+     * PUBLIC AND INTERNAL ACCESS FUNCTIONALITY for the user and this contract
+     *
+     *
+     **************************************************************************/
 
     /**
-     * @dev   Calculates a secure-ish random 256-bit number for GENFTs.
-     *        These are the motivations and purposes behind each parameter to
-     *        calculate the random number:
-     *
-     *        1. salt: each function that initially invokes the first
-     *           _probability / _random functions will originate with its own
-     *           unique 'salt'.  This is to ensure that when multiple functions
-     *           are called by the EOA within the same transaction, the EOA will
-     *           have equally-random chances to yield a completely different
-     *           GENFT.  The block timestamp is added to salt to make it more
-     *           difficult for an end user to predict which GENFT they'll mint.
-     *
-     *        2. blockhash: the only EOAs that can reasonably use this to their
-     *           advantage without adding significant costs for the transaction,
-     *           such as the capital required to create a miner with a weight of
-     *           1 or greater, are EOAs that run the function to "claim" their
-     *           sacrifie tokens and EOAs that run the function to summarize
-     *           a Genius Calendar period.  That is because these functions have
-     *           a 100% chance to mint a GENFT.
-     *
-     *           However, the "claim" function can only be run once per EOA that
-     *           participated in the Genius Sacrifice Event.  Therefore, this
-     *           will not be useful for the EOA, even if they have the ability
-     *           to influence the block hash.  See: https://sacrifice.to
-     *
-     *           In regards to the Calendar summarize functions, the EOA cannot
-     *           waste time figuring out their best chances because if they are
-     *           not the first EOA to run the function, then they lose the
-     *           ability to run the function for the day/period.
-     *
-     *           For every other function, the EOA is prevented from spamming
-     *           these functions not only from the blockchain's gas fee, but
-     *           spam is additional prevented because every other function
-     *           has one of the following qualities:
-     *              a. It is a "first-come, first-to-benefit" function, e.g. the
-     *                 functions to claimAuction, releaseShares, etc.
-     *              b. The function is necessary for "cleaning up" or updating
-     *                 Genius' environment, active shares, etc., and therefore,
-     *                 the EOA should be rewarded as they wish.
-     *              c. The EOA had to have input something of value to the
-     *                 network, i.e. they had to put up a significant, non-dust
-     *                 amount of GENI capital, which ultimately benefitted the
-     *                 Genius end users.
-     *
-     *           Therefore, if it is worth it for the EOA to exert the position-
-     *           ing and effort to influence random numbers for their purpose,
-     *           then this action is also not guaranteed, and its repeated
-     *           action is designed to benefit the Genius end user.  Since the
-     *           purpose of GENFTs is purely as collectibles and *not* for
-     *           significant financial value, it is perfectly acceptable for
-     *           EOAs to "game" the possibilities of yielding the GENFT that
-     *           they desire.
-     *
-     *        3. account: used so that different EOAs running the same GENFT
-     *           minting functions within the same block will not generate the
-     *           same GENFTs.  Likewise, if different accounts are unpacking
-     *           booster/ultimate packs within the same transaction, this will
-     *           ensure that the end users do not unpack the same GENFTs.
-     *
-     *        Finally, it should be noted that the GENFT controller prevents
-     *        EOAs from minting GENFTs with the same randomization salt or
-     *        unpacking to mint multiple GENFTs within the same block.  This is
-     *        done to prevent the end user from duplicating multiple copies of
-     *        the same GENFTs.
-     *
-     * @param account address used to generate a random number
-     * @param salt  when multiple random numbers are necessary, this is used
-     *                to add some randomness.  This is important because within
-     *                a single transaction, the random number will be exactly
-     *                the same without this _salt.
+     * @dev helper for validating if an address has GENI to claim
+     * @return true if claimant has not already claimed and the data is valid, false otherwise
      */
-    function _random(address account, uint256 salt) internal view returns (uint256) {
-        unchecked {
-            return uint256(
-                keccak256(
-                    abi.encodePacked(
-                        salt + block.timestamp,
-                        blockhash(block.number),
-                        account
-                    )
-                )
-            );
-        }
+    function canClaim(
+        address participant,
+        uint256 amount,
+        bytes32[] calldata proof
+    ) public view returns (bool) {
+        bytes32 node = keccak256(abi.encodePacked(participant, amount));
+        return
+            !claimed[participant] &&
+            MerkleProof.verify(proof, MERKLE_ROOT, node);
     }
 
-    /**
-     * @dev     You tell the function the "probability" that something will
-     *          happen, and this function tells you if it happened :)
-     * @param   account address used for the calculation
-     * @param   chances How many chances of successes will there be out of the entire...
-     * @param   totals ...range of precision totals?
-     * @param   weight will the weight be based on?  Use "0" for no weight.
-     * @param   nonce "nonce" so that if this function is called multiple times
-     *          within a transaction, the random number will be different each
-     *          time this function is invoked.
-     * @return  Whether the probability test was succcessful :)
-     */
-    function _probability(address account, uint256 chances, uint256 totals, uint256 weight, uint256 nonce)
-        internal view returns (bool)
-    {
-        unchecked {
-            // STEP 1: increase the weight of the chances if necessary.
-            if (weight > 0) {
-                chances = chances * penaltyContract.minerWeight(weight)
-                    / PENALTY_COUNTER_PRECISION;
-            }
-
-            if (chances >= totals) {
-                return true;
-            }
-
-            // NOTE: beyond this point, chances < totals, and therefore, it is not
-            // possible for chances to be equal to or greater than totals, resulting
-            // in an overflow.
-
-            // STEP 2: Find a random number between 0 and the totals.
-            uint256 random = _random(account, nonce) % totals;
-
-            // STEP 3: Is the random number within the probability range of chance?
-            // The minimum that (totals - chances) will be is 1, so therefore, if
-            // the random number is 0, then the return value will be false.  In the
-            // situation where this is a "1 in X" chance, "random" must be 0 in
-            // order for the logical expression (below) to be true.
-            return random >= totals - chances;
-        }
-    }
-
+    /***************************************************************************
+     *
+     *
+     * INTERNAL FUNCTIONALITY
+     *
+     *
+     **************************************************************************/
 }

@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: UNLICENSED
 // Genius is NOT LICENSED FOR COPYING.
 // Genius (C) 2022-2023. All Rights Reserved.
-pragma solidity 0.8.4;
-import "@openzeppelin/contracts/security/ReentrancyGuard.sol";
+pragma solidity ^0.8.4;
+import "./GeniusCore.sol";
 
 interface IMiner {
     struct MinerCache {
@@ -46,7 +46,8 @@ interface IGenius {
     function decAdvLockedSupply(uint256 _amount) external;
 }
 
-contract PenaltyCounter is ReentrancyGuard {
+
+contract PenaltyCounter is GeniusCore {
 
 // TODO V2:
 // Consider calculating a "share weight" -- this will be significantly more
@@ -67,13 +68,15 @@ contract PenaltyCounter is ReentrancyGuard {
     }
 
     // For further information, these are also defined in Utilities.sol
-    uint256 public constant PHI = 1618033988749894848204586834;
     uint256 internal constant PHI_NPOW_1 = 618033988749894848204586834;
     uint256 internal constant PHI_POW_2 = 2618033988749894848204586834;
     uint256 internal constant PHI_NPOW_3 = 236067977499789696409173668;
     uint256 internal constant PHI_NPOW_5 = 90169943749474241022934171;
     uint256 internal constant PHI_PRECISION = 1000000000000000000000000000;
-    uint256 internal constant MAX_PENALTY_COUNTER = 2**96 - 1;
+// TODO V2: changed this size -- will need to convert the actual value from v1 to v2
+// suggestion: rename public 'counter' to 'premium'?
+    //uint256 internal constant MAX_PENALTY_COUNTER = 2**96 - 1;
+    uint256 internal constant MAX_PENALTY_COUNTER = 2**32 - 1;
 
     // the actual Penalty Counter itself!
     uint256 public counter;
@@ -121,8 +124,12 @@ contract PenaltyCounter is ReentrancyGuard {
     uint256 internal constant MINER_PERCENTILE_PRECISION = 100;
 
     // Penalty Counter Precision: 10 ** 12
-    uint256 internal constant PENALTY_COUNTER_PRECISION = 1000000000000;
+// TODO V2: this was changed to 10 ** 4
+// suggestion: rename and put into library?
+    //uint256 internal constant PENALTY_COUNTER_PRECISION = 1000000000000;
+    uint256 internal constant PENALTY_COUNTER_PRECISION = 10_000;
 
+// TODO V2: resize these bad boys to save any pip of gas we can easily save
     event PenaltyCounterIncrease(uint256 counter);
     event PenaltyCounterDecrease(uint256 counter);
 
@@ -570,6 +577,7 @@ contract PenaltyCounter is ReentrancyGuard {
                 }
             }
         } else {
+// NOTE: no need to calculate penalties if late day count == 0.
             unchecked {
                 // Miner served all of their promise days
                 uint256 firstLateDay = miner.startDay + miner.promiseDays + 7;
@@ -622,7 +630,7 @@ contract PenaltyCounter is ReentrancyGuard {
     function _lemDailyFee(
         IMiner.MinerCache memory miner,
         uint256 rewards
-    ) internal view returns(uint256 lemDailyFee) {
+    ) internal pure returns(uint256 lemDailyFee) {
         unchecked {
             return _min(
                 miner.principal + rewards,
@@ -638,15 +646,18 @@ contract PenaltyCounter is ReentrancyGuard {
      * @dev INTERNAL VIEW, helper function for endMinerPenalties()
      */
     function calcLemClaimed(IMiner.MinerCache memory miner) external
-        view returns(uint256 lemClaimed) {
+        pure returns(uint256 lemClaimed) {
         return _lemClaimed(miner);
     }
 
     function _lemClaimed(IMiner.MinerCache memory miner) internal
-        view returns(uint256 lemClaimed) {
+        pure returns(uint256 lemClaimed) {
         unchecked {
             uint256 firstLateDay = miner.startDay + miner.promiseDays + 7;
             uint256 phiPolicy = miner.policy ? PHI_POW_2 : PHI;
+// TODO: why not do....
+// if (miner.lemClaimDay == 0) return 0;
+// return [calculation here]
             if (miner.lemClaimDay > 0) {
                 uint256 lemClaimDailyFee = _min(
                     miner.principal,
@@ -670,7 +681,7 @@ contract PenaltyCounter is ReentrancyGuard {
      * @dev INTERNAL VIEW, helper function for endMinerPenalties()
      */
     function _lemPenalty(IMiner.MinerCache memory miner, uint256 rewards, uint256 lateDayCount,
-        uint256 lemDailyFee, uint256 lemClaimed ) internal view returns(uint256 lemPenalty) {
+        uint256 lemDailyFee, uint256 lemClaimed ) internal pure returns(uint256 lemPenalty) {
         unchecked {
             return
                 _min(
@@ -687,7 +698,7 @@ contract PenaltyCounter is ReentrancyGuard {
      * @dev INTERNAL VIEW, helper function for endMinerPenalties()
      */
     function _lemRewardFee(IMiner.MinerCache memory miner, uint256 rewards, uint256 lemPenalty,
-        uint256 lemClaimed) internal view returns(uint256 lemRewardFee) {
+        uint256 lemClaimed) internal pure returns(uint256 lemRewardFee) {
         unchecked {
             return _min(
                     rewards,
