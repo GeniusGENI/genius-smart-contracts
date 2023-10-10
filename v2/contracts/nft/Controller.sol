@@ -5,12 +5,9 @@ pragma solidity ^0.8.4;
 
 import "../GeniusCore.sol";
 import "../GeniusLib.sol";
-/**
-    * @dev we probably don't need this reentrancy guard, but it's here and in the functions that use it (for now).
- */
+import "./EditionAbstract.sol";
 import "@openzeppelin/contracts/security/ReentrancyGuard.sol";
 import "@openzeppelin/contracts/token/ERC1155/IERC1155Receiver.sol";
-import "./EditionAbstract.sol";
 /*******************************************************************************
  *
  * GenftController
@@ -18,9 +15,17 @@ import "./EditionAbstract.sol";
  * TODO Description: TBD
  *
  ******************************************************************************/
-/**
-    * @dev these errors are assumed to be private and not shown to the public, from v1 contract.
- */
+
+/*******************************************************************************
+ *
+ * PRIVATE ERRORS SPECIFIC TO THIS CONTRACT
+ *
+ * Only put errors here if there is a reason to not show these errors to the
+ * public, such as Migration errors or errors that specifically refer to Genius
+ * "version 1" or "version 2".  Genius v1 errors will not be made public in the
+ * Genius Library.
+ *
+ ******************************************************************************/
 error ErrorNullAddress();
 error ErrorNotGrantor();
 error ErrorNotGenius();
@@ -32,64 +37,71 @@ error SaltIsZero();
 error ErrorEditionNotFound();
 error ErrorMaxExpelAge();
 
+/*******************************************************************************
+ *
+ * PRIVATE INTERFACES SPECIFIC TO THIS CONTRACT
+ *
+ * Only put interfaces here if there's a reason to not show the interface data,
+ * such as Migration-specific functions within other contracts or interfaces
+ * only for Genius v1.  Genius v1 information will not be made public in the
+ * Genius Library.
+ *
+ ******************************************************************************/
+
  interface IGenius {
     function oaBeneficiary() external view returns (address);
     function oaGrantor() external view returns (address);
 }
 
-// TODO: add GeniusCore, GeniusLib when implemented
+/*******************************************************************************
+ *
+ *
+ * CONTRACT IMPLEMENTATION
+ *
+ *
+ ******************************************************************************/
 contract GenftController is GeniusCore, IERC1155Receiver {
-    constructor(
-        address _geniAddress,
-        address _auctionAddress,
-        address _calendarAddress,
-        address _minersAddress,
-        address _stabilityAddress,
-        address _editionAddressV1,
-        EditionStorage memory _editionStorageV1
-    ) {
-        if (
-            _geniAddress == address(0) ||
-            _auctionAddress == address(0) ||
-            _calendarAddress == address(0) ||
-            _minersAddress == address(0) ||
-            _stabilityAddress == address(0) ||
-            _editionAddressV1 == address(0)
-        ) {
-            revert ErrorNullAddress();
-        }
+    constructor() {
+        // TODO: Set contracts from GeniusLib
+        // Set version 2 contracts
+        v2geniAddress = ;
+        v2minersAddress = ;
+        v2stabilityAddress = ;
+        v2auctionAddress = ;
+        v2calendarAddress = ;
 
-        geniAddressV2 = _geniAddress;
-        minersAddressV2 = _minersAddress;
-        stabilityAddressV2 = _auctionAddress;
-        auctionAddressV2 = _calendarAddress;
-        calendarAddressV2 = _stabilityAddress;
+        _geniContract = IGenius();
 
-        _geniContract = IGenius(_geniAddress);
-
-        historicalEditions.push(_editionAddressV1);
-        editionStorage[_editionAddressV1] = _editionStorageV1;
+        historicalEditions.push();
+        editionStorage[_editionAddressV1] = ;
     }
 
-    // Genius v2 -- should be internal.  If you believe that any of these should
-    // be public, discuss it with the team before changing the visibility.
-    // TODO: Only during development will these contracts remain as public.  After
-    // the QA phrase is complete, these contracts will become internal again.
-    address public immutable geniAddressV2;
-    address public immutable minersAddressV2;
-    address public immutable stabilityAddressV2;
-    address public immutable auctionAddressV2;
-    address public immutable calendarAddressV2;
-
-    /**
-    @dev v2 - id field removed from Edition struct
-     */
+    /***************************************************************************
+     *
+     *
+     * Storage Data Structs
+     *
+     *
+     **************************************************************************/
     struct EditionStorage {
         address editionAddress;
         uint40 startTime;
         uint56 reserved;
     }
 
+    /***************************************************************************
+     *
+     * PUBLIC ACCESS STATE DATA
+     *
+     * This is state data from Genius v1 that will be re-used for Genius v2.
+     * This section is meant to help the developer understand what legacy data
+     * we will re-use and is compatible with Genius v1.  Compatibility does not
+     * matter; however, being aware of how the state data changes (or does not
+     * change) is useful.
+     *
+     **************************************************************************/
+
+    // Genius v2
     address[] public historicalEditions;
     EditionAbstract public currentEditionContract;
 
@@ -101,8 +113,44 @@ contract GenftController is GeniusCore, IERC1155Receiver {
     // mapping is the salt used.
     mapping(address => mapping(uint256 => uint256)) public oneUserSaltPerBlock;
 
-    IGenius _geniContract;
+    /***************************************************************************
+     *
+     * INTERNAL ACCESS STATE DATA
+     *
+     * This is state data from Genius v1 that will be re-used for Genius v2.
+     * This section is meant to help the developer understand what legacy data
+     * we will re-use and is compatible with Genius v1.  Compatibility does not
+     * matter; however, being aware of how the state data changes (or does not
+     * change) is useful.
+     *
+     **************************************************************************/
+    // Genius v2
+    IGenius internal immutable _geniContract;
     uint256 internal maxAgeToExpel = 60 days;
+
+    /***************************************************************************
+     *
+     *
+     * Cache Data Structs
+     *
+     *
+     **************************************************************************/
+
+    /***************************************************************************
+     *
+     *
+     * FUNCTION MODIFIERS
+     *
+     *
+     **************************************************************************/
+
+    /***************************************************************************
+     *
+     *
+     * GRANTOR OR CONTRACT PRIVILEGE FUNCTIONALITY
+     *
+     *
+     **************************************************************************/
 
 
      /**
@@ -111,13 +159,21 @@ contract GenftController is GeniusCore, IERC1155Receiver {
       * @param _editionAddress edition to expel
       */
     function expelEdition(address _editionAddress) external {
-        if (msg.sender != _geniContract.oaGrantor()) revert ErrorNotGrantor();
-        if (_editionAddress == address(0)) revert ErrorNullAddress();
+        if (msg.sender != _geniContract.oaGrantor()) {
+            revert ErrorNotGrantor();
+        }
+        if (_editionAddress == address(0)) {
+            revert ErrorNullAddress();
+        }
 
         EditionStorage storage targetEdition = editionStorage[_editionAddress];
 
-        if (targetEdition.editionAddress == address(0)) revert ErrorEditionNotFound();
-        if (block.timestamp - targetEdition.startTime > maxAgeToExpel) revert ErrorMaxExpelAge();
+        if (targetEdition.editionAddress == address(0)) {
+            revert ErrorEditionNotFound();
+        }
+        if (block.timestamp - targetEdition.startTime > maxAgeToExpel) {
+            revert ErrorMaxExpelAge();
+        }
 
         address[] memory editions = historicalEditions;
         uint256 editionsListLength = editions.length;
@@ -151,10 +207,16 @@ contract GenftController is GeniusCore, IERC1155Receiver {
      * @param _newEditionAddress address of a new edition
     */
     function newEdition(address _newEditionAddress) external {
-        if (_newEditionAddress == address(0)) revert ErrorNullAddress();
+        if (_newEditionAddress == address(0)) {
+            revert ErrorNullAddress();
+        }
         address[] memory editions = historicalEditions;
-        if (_newEditionAddress == editions[editions.length - 1]) revert ErrorEditionAddress();
-        if (msg.sender != _geniContract.oaGrantor()) revert ErrorNotGrantor();
+        if (_newEditionAddress == editions[editions.length - 1]) {
+            revert ErrorEditionAddress();
+        }
+        if (msg.sender != _geniContract.oaGrantor()) {
+            revert ErrorNotGrantor();
+        }
 
         historicalEditions.push(_newEditionAddress);
         editionStorage[_newEditionAddress] = EditionStorage({
@@ -165,10 +227,38 @@ contract GenftController is GeniusCore, IERC1155Receiver {
         currentEditionContract = EditionAbstract(_newEditionAddress);
         emit GeniusLib.NewEdition(_newEditionAddress, block.timestamp);
     }
+
+    /**
+     * @dev set reserved amount for an edition (id in v1)
+     * @dev called by only owner
+     * @param _editionAddress address of an edition
+     * @param _reserved reserved id
+    */
+    function setReserved(address _editionAddress, uint256 _reserved)
+        external
+    {
+        if (msg.sender != _geniContract.oaGrantor()) {
+            revert ErrorNotGrantor();
+        }
+        if (_editionAddress == address(0)) {
+            revert ErrorNotGrantor();
+        }
+
+        editionStorage[_editionAddress].reserved = uint56(_reserved);
+    }
+
     /**
         TODO V2: let's have a function that handles "transfers" :)
         @dev transfer handling - what functionality would this override have?
     */
+
+    /***************************************************************************
+     *
+     *
+     * EXTERNAL FUNCTIONALITY for the user's interface
+     *
+     *
+     **************************************************************************/
 
     /**
     * @dev mint NFT with salt
@@ -190,9 +280,13 @@ contract GenftController is GeniusCore, IERC1155Receiver {
             msg.sender != minersAddressV2 &&
             msg.sender != stabilityAddressV2 &&
             msg.sender != geniAddressV2 
-        ) revert ErrorNotAllowed();
+        ) {
+            revert ErrorNotAllowed();
+        }
 
-        if (_salt == 0) revert SaltIsZero();
+        if (_salt == 0) {
+            revert SaltIsZero();
+        }
 
         if (oneUserSaltPerBlock[_recipient][block.number] == _salt) {
             return 0;
@@ -221,17 +315,8 @@ contract GenftController is GeniusCore, IERC1155Receiver {
             t = tokenId;
         }
     }
-    
-    function setReserved(address _editionAddress, uint256 _reserved)
-        external
-    {
-        if (msg.sender != _geniContract.oaGrantor()) revert ErrorNotGrantor();
-        if (_editionAddress == address(0)) revert ErrorNullAddress();
 
-        editionStorage[_editionAddress].reserved = uint56(_reserved);
-    }
-
-    /**
+        /**
      * @dev Handles the receipt of a single ERC1155 token type. This function is
      * called at the end of a `safeTransferFrom` after the balance has been updated.
      *
@@ -295,4 +380,21 @@ contract GenftController is GeniusCore, IERC1155Receiver {
         return
             interfaceId == type(IERC1155).interfaceId;
     }
+    /***************************************************************************
+     *
+     *
+     * INTERNAL FUNCTIONALITY
+     *
+     *
+     **************************************************************************/
+
+    /***************************************************************************
+     *
+     * PRIVATE FUNCTIONALITY -- Abstract Contracts ONLY!!!
+     *
+     * For abstract contracts, the private functionality will be within their
+     * very own section.  If this contract is not abstract, do not implement
+     * private functions, and remove this comment block!
+     *
+     **************************************************************************/
 }
