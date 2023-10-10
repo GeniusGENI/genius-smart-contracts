@@ -577,7 +577,6 @@ contract PenaltyCounter is GeniusCore {
                 }
             }
         } else {
-// NOTE: no need to calculate penalties if late day count == 0.
             unchecked {
                 // Miner served all of their promise days
                 uint256 firstLateDay = miner.startDay + miner.promiseDays + 7;
@@ -630,7 +629,7 @@ contract PenaltyCounter is GeniusCore {
     function _lemDailyFee(
         IMiner.MinerCache memory miner,
         uint256 rewards
-    ) internal pure returns(uint256 lemDailyFee) {
+    ) internal view returns(uint256 lemDailyFee) {
         unchecked {
             return _min(
                 miner.principal + rewards,
@@ -646,18 +645,15 @@ contract PenaltyCounter is GeniusCore {
      * @dev INTERNAL VIEW, helper function for endMinerPenalties()
      */
     function calcLemClaimed(IMiner.MinerCache memory miner) external
-        pure returns(uint256 lemClaimed) {
+        view returns(uint256 lemClaimed) {
         return _lemClaimed(miner);
     }
 
     function _lemClaimed(IMiner.MinerCache memory miner) internal
-        pure returns(uint256 lemClaimed) {
+        view returns(uint256 lemClaimed) {
         unchecked {
             uint256 firstLateDay = miner.startDay + miner.promiseDays + 7;
             uint256 phiPolicy = miner.policy ? PHI_POW_2 : PHI;
-// TODO: why not do....
-// if (miner.lemClaimDay == 0) return 0;
-// return [calculation here]
             if (miner.lemClaimDay > 0) {
                 uint256 lemClaimDailyFee = _min(
                     miner.principal,
@@ -681,7 +677,7 @@ contract PenaltyCounter is GeniusCore {
      * @dev INTERNAL VIEW, helper function for endMinerPenalties()
      */
     function _lemPenalty(IMiner.MinerCache memory miner, uint256 rewards, uint256 lateDayCount,
-        uint256 lemDailyFee, uint256 lemClaimed ) internal pure returns(uint256 lemPenalty) {
+        uint256 lemDailyFee, uint256 lemClaimed ) internal view returns(uint256 lemPenalty) {
         unchecked {
             return
                 _min(
@@ -698,7 +694,7 @@ contract PenaltyCounter is GeniusCore {
      * @dev INTERNAL VIEW, helper function for endMinerPenalties()
      */
     function _lemRewardFee(IMiner.MinerCache memory miner, uint256 rewards, uint256 lemPenalty,
-        uint256 lemClaimed) internal pure returns(uint256 lemRewardFee) {
+        uint256 lemClaimed) internal view returns(uint256 lemRewardFee) {
         unchecked {
             return _min(
                     rewards,

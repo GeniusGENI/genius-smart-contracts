@@ -82,8 +82,6 @@ contract Calendar is GeniusCore {
     address public minersAddress;
     address public auctionAddress;
     address public hexodusAddress;
-
-// NOT AN ADDRESS >.<
     uint256 public dailyPenalties;
 
     IGenius genius;
@@ -1208,7 +1206,7 @@ contract Calendar is GeniusCore {
         uint256 iDay,
         GeniusDaySummaryCache memory summary,
         bool policy
-    ) internal pure returns (uint256) {
+    ) internal view returns (uint256) {
         if (iDay == 0) return 0;
         if (!policy && summary.basicShares == 0) return 0;
         if (policy && summary.advShares == 0) return 0;

@@ -33,17 +33,17 @@ uint256 constant ENV_MAINNET = 2;
  * Source:
  * https://www.gleipnirsecurity.com/_files/ugd/a4dd88_02edf4a4aeef4e6d950db85175488ebb.pdf
  */
-address constant V1_GENIUS_CONTRACT_NFT_CONTROLLER = 0x4444444444329C1eC1E8e5aC8903d183F91f3A3f;
-address constant V1_GENIUS_CONTRACT_AUCTION = 0x4444445594EE5DeF125A9a30C9962dB911f24444;
-address constant V1_GENIUS_CONTRACT_CALENDAR = 0x44444489FA9588870d4e06003B516d54A2af4444;
+address constant V1_GENIUS_NFT_CONTROLLER_CONTRACT = 0x4444444444329C1eC1E8e5aC8903d183F91f3A3f;
+address constant V1_GENIUS_AUCTION_CONTRACT = 0x4444445594EE5DeF125A9a30C9962dB911f24444;
+address constant V1_GENIUS_CALENDAR_CONTRACT = 0x44444489FA9588870d4e06003B516d54A2af4444;
 // Previously named "StabilityPool.sol"
-address constant V1_GENIUS_CONTRACT_COLLATERAL_VAULT = 0xDCA692d433Fe291ef72c84652Af2fe04DA4B4444;
-address constant V1_GENIUS_CONTRACT_TOKEN = 0x444444444444C1a66F394025Ac839A535246FCc8;
+address constant V1_GENIUS_COLLATERAL_VAULT_CONTRACT = 0xDCA692d433Fe291ef72c84652Af2fe04DA4B4444;
+address constant V1_GENIUS_TOKEN_CONTRACT = 0x444444444444C1a66F394025Ac839A535246FCc8;
 // NOTE: the Hexodus contract may be upgraded!  it may just fizzle
-address constant V1_GENIUS_CONTRACT_HEXODUS = 0x3692DAb89BC1F77c9FD4D42F6a69E858f5da5555;
-address constant V1_GENIUS_CONTRACT_MINERS = 0x4444444ffA9bD8AF854Ea4E353756b06472F4444;
+address constant V1_GENIUS_HEXODUS_CONTRACT = 0x3692DAb89BC1F77c9FD4D42F6a69E858f5da5555;
+address constant V1_GENIUS_MINERS_CONTRACT = 0x4444444ffA9bD8AF854Ea4E353756b06472F4444;
 // Previously named "Penalty.sol"
-address constant V1_GENIUS_CONTRACT_PREMIUM = 0x44444444444FBb03DDee0cce1B8191d0A64BC5Ee;
+address constant V1_GENIUS_PREMIUM_CONTRACT = 0x44444444444FBb03DDee0cce1B8191d0A64BC5Ee;
 
 
 /**
@@ -52,7 +52,7 @@ address constant V1_GENIUS_CONTRACT_PREMIUM = 0x44444444444FBb03DDee0cce1B8191d0
  * These are the contract addresses that are not exposed to community developers via GeniusLib.sol.
  */
 // TODO: update with a vanity address -- this is null because it is currently unknown.
-address constant GENIUS_CONTRACT_MIGRATION = address(0);
+address constant GENIUS_MIGRATION_CONTRACT = address(0);
 
 
 /**
@@ -62,14 +62,6 @@ address constant GENIUS_CONTRACT_MIGRATION = address(0);
 // TODO: changing this value will (should) change the behavior of all tests, contract constructors, etc.
 uint256 constant GENIUS_ENVIRONMENT = ENV_HARDHAT;
 
-/**
- * @dev Genius Core interfaces -- includes "private" functionality that non-Genius applications will
- * not be able to access.
- */
-interface IGenftController {
-    function mintNft(address _recipient, uint256 _salt) external returns(uint256);
-    function currentEditionAddress() external view returns(address);
-}
 
 // TODO: Allan, you stated that this should be an 'abstract'.  Can you show me
 // what you mean by implementing that here?

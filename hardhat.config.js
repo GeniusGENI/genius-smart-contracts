@@ -71,7 +71,7 @@ module.exports = {
     ]
   },
   paths: {
-    sources: "./v2/contracts",
+    root: "./v2",
   },
   networks: {
     hardhat: {

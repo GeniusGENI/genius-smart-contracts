@@ -40,6 +40,8 @@ import "./GeniusLib.sol";
  *
  ******************************************************************************/
 
+error EDeadlineReached();
+error EWaitUntilDeadline();
 error EMustAbortFirst();
 error EMinerUnlockFailed();
 error ECannotUpgradeMiners();
@@ -114,9 +116,7 @@ interface IMinersMigrationAccess {
 //
 // Whatever this value is, it must provide ample time (at least 180 days) for
 // users to begin the migration.
-//
-// NOTE: this will now live within the GeniusLib.sol as EXODUS_DEADLINE_DAY
-//uint256 constant MIGRATION_DEADLINE_DAY = 554;
+uint256 constant MIGRATION_DEADLINE_DAY = 554;
 
 // To convert the v1 Penalty Counter to the v2 Premium, divide by this
 uint256 constant PREMIUM_NEW_CONVERSION = 10**8;
@@ -136,25 +136,25 @@ contract Migration is GeniusCore {
      */
     constructor() {
         // Set version 1 contracts
-        v1genius = IGeniusV1(V1_GENIUS_CONTRACT_TOKEN);
-        v1miners = IMinersV1(V1_GENIUS_CONTRACT_MINERS);
-        v1cv = ICollateralVaultV1(V1_GENIUS_CONTRACT_COLLATERAL_VAULT);
+        v1genius = IGeniusV1(V1_GENIUS_TOKEN_CONTRACT);
+        v1miners = IMinersV1(V1_GENIUS_MINERS_CONTRACT);
+        v1cv = ICollateralVaultV1(V1_GENIUS_COLLATERAL_VAULT_CONTRACT);
 
         // Set Version 2 and check whether Version 2 contracts are valid.
         // Here, we will add an additional check (other than the library)
         // because we need to know if these are indeed Genius v2 contracts.
         // These checks will revert if there's an issue.
-        checkForGenius(GENIUS_CONTRACT_TOKEN);
-        checkForGenius(GENIUS_CONTRACT_MINERS);
-        checkForGenius(GENIUS_CONTRACT_CALENDAR);
-        _v2check(GENIUS_CONTRACT_TOKEN);
-        _v2check(GENIUS_CONTRACT_MINERS);
-        _v2check(GENIUS_CONTRACT_CALENDAR);
+        GeniusLib.checkForGenius(GENIUS_TOKEN_CONTRACT);
+        GeniusLib.checkForGenius(GENIUS_MINERS_CONTRACT);
+        GeniusLib.checkForGenius(GENIUS_CALENDAR_CONTRACT);
+        _v2check(GENIUS_TOKEN_CONTRACT);
+        _v2check(GENIUS_MINERS_CONTRACT);
+        _v2check(GENIUS_CALENDAR_CONTRACT);
 
         // Set the Version 2 contracts
-        v2genius = IGeniusPublic(GENIUS_CONTRACT_TOKEN);
-        v2miners = IMinersMigrationAccess(GENIUS_CONTRACT_MINERS);
-        v2calendar = ICalendarPublic(GENIUS_CONTRACT_CALENDAR);
+        v2genius = IGeniusPublic(GENIUS_TOKEN_CONTRACT);
+        v2miners = IMinersMigrationAccess(GENIUS_MINERS_CONTRACT);
+        v2calendar = ICalendarPublic(GENIUS_CALENDAR_CONTRACT);
 
 // TODO: we need a way to verify that each of these contracts are provably the
 // expected contract.  I suggest we call a function known to be in the contract.
@@ -277,7 +277,7 @@ contract Migration is GeniusCore {
      **************************************************************************/
 
     modifier onlyBeforeDeadline {
-        if (currentGeniusDay() >= EXODUS_DEADLINE_DAY ||
+        if (GeniusLib.currentGeniusDay() >= MIGRATION_DEADLINE_DAY ||
             global.abort)
         {
             revert EDeadlineReached();
@@ -296,12 +296,12 @@ contract Migration is GeniusCore {
         // let's do the user a solid and revert with an error that let's them
         // know that the Days must be summarized before upgrading.  And you wish
         // to save them all the gas.
-        if (v2calendar.geniusDay() < currentGeniusDay()) {
+        if (v2calendar.geniusDay() < GeniusLib.currentGeniusDay()) {
             revert EMustSummarizeDays();
         }
 
         // STEP 2: fail if the deadline has not been reached
-        if (currentGeniusDay() < EXODUS_DEADLINE_DAY) {
+        if (GeniusLib.currentGeniusDay() < MIGRATION_DEADLINE_DAY) {
             revert EWaitUntilDeadline();
         }
 
@@ -337,9 +337,9 @@ contract Migration is GeniusCore {
     function orderAbort() external onlyGrantor onlyBeforeDeadline {
         global = GlobalStorage({
             abort: true,
-            abortDay: uint16(currentGeniusDay())
+            abortDay: uint16(GeniusLib.currentGeniusDay())
         });
-        emit MigrationAbort(uint16(currentGeniusDay()));
+        emit MigrationAbort(uint16(GeniusLib.currentGeniusDay()));
     }
 
     /***************************************************************************
@@ -412,8 +412,8 @@ contract Migration is GeniusCore {
         if (
             miner.auctioned == false &&
             miner.ended == 0 &&
-            miner.startDay < EXODUS_DEADLINE_DAY &&
-            miner.startDay + miner.promiseDays >= EXODUS_DEADLINE_DAY
+            miner.startDay < MIGRATION_DEADLINE_DAY &&
+            miner.startDay + miner.promiseDays >= MIGRATION_DEADLINE_DAY
         ) {
             upgraded[msg.sender][minerIndex] = true;
         }
@@ -448,8 +448,8 @@ contract Migration is GeniusCore {
             if (
                 m.auctioned == false &&
                 m.ended == 0 &&
-                m.startDay < EXODUS_DEADLINE_DAY &&
-                m.startDay + m.promiseDays >= EXODUS_DEADLINE_DAY
+                m.startDay < MIGRATION_DEADLINE_DAY &&
+                m.startDay + m.promiseDays >= MIGRATION_DEADLINE_DAY
             ) {
                 // i + offset
                 upgraded[msg.sender][i + uint256(uint16(data))]
@@ -489,8 +489,8 @@ contract Migration is GeniusCore {
             if (
                 m.auctioned == false &&
                 m.ended == 0 &&
-                m.startDay < EXODUS_DEADLINE_DAY &&
-                m.startDay + m.promiseDays >= EXODUS_DEADLINE_DAY
+                m.startDay < MIGRATION_DEADLINE_DAY &&
+                m.startDay + m.promiseDays >= MIGRATION_DEADLINE_DAY
             ) {
                 upgraded[msg.sender][i] = true;
                 eligible = true;
@@ -732,18 +732,18 @@ contract Migration is GeniusCore {
      */
     function _v2check(address _contractToCheck) internal view {
         if (_contractToCheck == address(0)) {
-            revert ENullGenius();
+            revert GeniusLib.ENullGenius();
         }
 
         try IGeniusMigrationAccess(_contractToCheck).VERSION()
             returns(uint8 version)
         {
             if (version != 2) {
-                revert EInvalidGenius();
+                revert GeniusLib.EInvalidGenius();
             }
         }
         catch {
-            revert EInvalidGenius();
+            revert GeniusLib.EInvalidGenius();
         }
     }
 
