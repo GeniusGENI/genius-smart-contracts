@@ -110,7 +110,7 @@ contract GenftController is GeniusCore, IERC1155Receiver {
       * @dev called by only grantor
       * @param _editionAddress edition to expel
       */
-    function expelEdition(address _editionAddress) external nonReentrant {
+    function expelEdition(address _editionAddress) external {
         if (msg.sender != _geniContract.oaGrantor()) revert ErrorNotGrantor();
         if (_editionAddress == address(0)) revert ErrorNullAddress();
 
@@ -150,7 +150,7 @@ contract GenftController is GeniusCore, IERC1155Receiver {
      * @dev called by only owner, edition id starts from 1
      * @param _newEditionAddress address of a new edition
     */
-    function newEdition(address _newEditionAddress) external nonReentrant {
+    function newEdition(address _newEditionAddress) external {
         if (_newEditionAddress == address(0)) revert ErrorNullAddress();
         address[] memory editions = historicalEditions;
         if (_newEditionAddress == editions[editions.length - 1]) revert ErrorEditionAddress();
