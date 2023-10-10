@@ -112,7 +112,6 @@ contract GenftController is IERC1155Receiver, ReentrancyGuard {
     }
 
     // Genius v1
-    // TODO V2: set the initial values for editionList / editionIds based on the
     // sanitized data from the Genius v1 GENFT Controller contract.
     address[] public historicalEditions;
     mapping(address => EditionStorage) public editionStorage;
@@ -138,8 +137,6 @@ contract GenftController is IERC1155Receiver, ReentrancyGuard {
      */
     IGenius _geniContract;
 
-    // Genius v2
-
     /***************************************************************************
      *
      *
@@ -147,25 +144,6 @@ contract GenftController is IERC1155Receiver, ReentrancyGuard {
      *
      *
      **************************************************************************/
-
-    // TODO V2: we need a function that will "expel" an edition.  This will be
-    // useful for editions that were launched and happen to have a SERIOUS issue
-    // with the contract, or vulnerability.  Here's the process:
-    //
-    // Step 1A: is it the latest edition? then pop it off!
-    // Step 1B: ...so that the latest edition is set to the prior edition.
-
-    // TODO V2: prune editions OUT OF THE CONTRACT.  This is important in case an
-    // edition has been deployed and shown to be destructive to the ecosystem of
-    // Genius or introduces any level of vulnerability to the Genius ecosystem.
-    //
-    // Rules:
-    //      1. It *can* be the latest edition, but then the latest edition structure
-    //          must be reverted to the prior edition.
-    //      2. The edition cannot be older than 60 days. -- perhaps this variable
-    //          can be changed in the future by the Grantor?
-
-
      /**
       * @dev expel editions
       * @dev called by only grantor
@@ -295,8 +273,6 @@ contract GenftController is IERC1155Receiver, ReentrancyGuard {
      *
      *
      **************************************************************************/
-    
-    // TODO: implement after discussion
     function setReserved(address _editionAddress, uint256 _reserved)
         external
     {
