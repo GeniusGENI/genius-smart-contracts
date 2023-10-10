@@ -64,16 +64,14 @@ contract GenftController is GeniusCore, IERC1155Receiver {
     constructor() {
         // TODO: Set contracts from GeniusLib
         // Set version 2 contracts
-        v2geniAddress = ;
-        v2minersAddress = ;
-        v2stabilityAddress = ;
-        v2auctionAddress = ;
-        v2calendarAddress = ;
+        GeniusLib.checkForGenius(GENIUS_TOKEN_CONTRACT);
 
-        _geniContract = IGenius();
-
-        historicalEditions.push();
-        editionStorage[_editionAddressV1] = ;
+        _geniContract = IGeniusPublic(GENIUS_TOKEN_CONTRACT);
+        /**
+        @dev need V1_GENIUS_EDITION_CONTRACT and V1_GENIUS_EDITION (where do I hardcode the struct?)
+         */
+        historicalEditions.push(V1_GENIUS_EDITION_CONTRACT);
+        // editionStorage[V1_GENIUS_EDITION_CONTRACT] = ;
     }
 
     /***************************************************************************
@@ -83,11 +81,6 @@ contract GenftController is GeniusCore, IERC1155Receiver {
      *
      *
      **************************************************************************/
-    struct EditionStorage {
-        address editionAddress;
-        uint40 startTime;
-        uint56 reserved;
-    }
 
     /***************************************************************************
      *
