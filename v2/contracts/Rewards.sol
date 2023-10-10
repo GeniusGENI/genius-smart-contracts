@@ -317,7 +317,19 @@ contract Rewards is GeniusCore {
      * @dev Collects the Miner's rewards early.
      */
     function earlyRewardsAccess(uint256 minerKey) external nonReentrant {
-        // STEP 0: load the miner
+        // STEP 0: load the miner.  This will be supplied by the Miners contract
+        // and will have this data at the minimum:
+        //      - Miner.promiseDays (zero if this miner does not exist)
+        //      - Miner.collectStart
+        //      - Miner.startDay
+        //      - Miner.state.2 (Exodus)
+        //      - Miner.share.88 (Policy)
+        //      - Miner.share.87 (Credit)
+        //      - Miner.share.amount
+        //      - Miner.state.7 (Auction)
+        //
+        // Contract state data necessary:
+        //      - Calendar# Last Calculated Genius Day
 
         // STEP 1: is the miner eligible to have its rewards collected early?
         // All of the following must be true:
@@ -327,6 +339,23 @@ contract Rewards is GeniusCore {
         //      - At least 1 day has been served since the Start Day or the last
         //          day that rewards were collected.
         //      - The User has a GENFT Subscription
+        //
+        // Other important (sneaky) items...
+        //      - Miner exists :) (promise days is not zero)
+        //      - MINER IS NOT EXODUS!!!
+        //      - The days being scraped (collectStart) is NOT beyond the Start Day + Promise Days.
+        //          - Well, collectStart should always be < Start Day + Promise Days.
+        //              *** CHECK THIS MATH!!! ***
+        //          - Furthermore, collectStart < lastCalculatedGeniusDay
+        //          - ...and collectStart < Start Day + Promise Days
+        //              *** the day that scraping cannot happen on nor surpass ***
+        //          - ...and untilCollectDay = min(Start Day + Promise Days, lastCalculatedGeniusDay)
+        //          - ...and collectStart < untilCollectDay
+        //      - Shares > 0.  If there are no shares, then there will definitely be
+        //          no rewards to scrape.
+        //      - NOT IN AUCTION.  When a miner is in auction, we disable the ability
+        //          to scrape so that the bidding users can know exactly what they are
+        //          bidding on :)
 
         // STEP 2: accept "payment" (GENFT burn)
         // NOTE: The GENFT may just be sent to the Miner's contract, as noted in
@@ -340,6 +369,12 @@ contract Rewards is GeniusCore {
         // STEP 5: figure out the distribution.
 
         // STEP 6: alter accounting and send payments :)
+
+        // STEP 7: update the miner's data
+        //      - IF THIS IS NOT AN ERA MINER YET: (Miner.collectStart = 0)
+        //          - Miner.state.1 = true
+        //          - Miner.state.8 = true
+        //      - Miner.collectStart = untilCollectDay
     }
 
     /**
@@ -350,10 +385,41 @@ contract Rewards is GeniusCore {
     {
         // STEP 1: determine if the miner is even eligible to end.  If it is,
         // then we will call the appropriate function for ending the miner.
-
+        // Examples of miners that may not end:
+        //
+        //      - Miner has not started, yet (currentGeniusDay() < Start Day)
+        //      - Exodus (state.2)
+        //      - Auction (state.7)
+        //
+        // Miners that may not end early:
+        //      - Credit (share.87)
+        //      - ERA (state.1)
+        //      - Guaranteed (state.8)
+        //      - Basic (share.88) and the Genius Day is within the Blackout Period
+        //      - Advanced (share.88) and the Genius Day is within the Blackout Period
+        //
+        // Miners that may not end late:
+        //      - ERA where currentGeniusDay() > Start Day + Promise Days + 15
+        //      - Basic (share.88) where currentGeniusDay() > Forced Shutdown Day
+        //      - Advanced (share.88) where currentGeniusDay() > Forced Shutdown Day
 
         // STEP 1: determine what type of "end" this is.  There are multiple
-        // modes to end a miner.
+        // modes to end a miner.  All end types:
+        //
+        //      - EEM
+        //      - EEM Benevolence
+        //      - NEM (and Released)
+        //      - Credit NEM (includes Released)
+        //      - NEM Benevolence (includes Released)
+        //      - Credit NEM Benevolence (includes Released)
+        //      - LEM
+        //      - LEM (Released)
+        //      - LEM Benevolence
+        //      - LEM Benevolence (Released)
+        //      - Credit LEM
+        //      - Credit LEM (Released)
+        //      - Credit LEM Benevolence
+        //      - Credit LEM Benevolence (Released)
     }
 
     /**
