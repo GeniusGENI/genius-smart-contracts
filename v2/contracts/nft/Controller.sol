@@ -2,15 +2,9 @@
 // Genius is NOT LICENSED FOR COPYING.
 // Genius (C) 2022-2023. All Rights Reserved.
 pragma solidity ^0.8.4;
-/**
-@dev
-    - assumed that GeniusCore & GeniusLib will be top level imports
-    - commented out as unimplemented
 
 import "../GeniusCore.sol";
 import "../GeniusLib.sol";
-*/
-
 /**
     * @dev we probably don't need this reentrancy guard, but it's here and in the functions that use it (for now).
  */
@@ -44,7 +38,7 @@ error ErrorMaxExpelAge();
 }
 
 // TODO: add GeniusCore, GeniusLib when implemented
-contract GenftController is IERC1155Receiver, ReentrancyGuard {
+contract GenftController is GeniusCore, IERC1155Receiver {
     constructor(
         address _geniAddress,
         address _auctionAddress,
@@ -246,11 +240,11 @@ contract GenftController is IERC1155Receiver, ReentrancyGuard {
         unchecked {
             // STEP 1: use the random function to get a random number
             // (copy it over from Auction.sol) -- start with _nextSalt++.
-            uint256 rx = _random(_recipient, ++_salt);
+            uint256 rx = rand(_recipient, ++_salt);
 
             // STEP 2: get a second number by using the random number function
             // by passing the first random number as the nonce.  Use _nextSalt++.
-            uint256 ry = _random(_recipient, ++_salt);
+            uint256 ry = rand(_recipient, ++_salt);
 
             // STEP 3: call the edition's "public mint" function, which will
             // use random number 1 and 2 to select the card from the 2-dimensional
@@ -360,26 +354,4 @@ contract GenftController is IERC1155Receiver, ReentrancyGuard {
      *
      *
      **************************************************************************/
-
-    /**
-     * @dev    Calculates a secure-ish random 256-bit number.
-     * @param account address used to generate a random number
-     * @param salt  when multiple random numbers are necessary, this is used
-     *                to add some randomness.  This is important because within
-     *                a single transaction, the random number will be exactly
-     *                the same without this _salt.
-     */
-    function _random(address account, uint256 salt) internal view returns (uint256) {
-        unchecked {
-            return uint256(
-                keccak256(
-                    abi.encodePacked(
-                        salt + block.timestamp,
-                        blockhash(block.number),
-                        account
-                    )
-                )
-            );
-        }
-    }
 }
