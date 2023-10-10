@@ -2,7 +2,7 @@ const {expect} = require('chai');
 const hre = require('hardhat');
 
 const APPROVAL_LIMIT = '240000000000000000000';
-const ZERO_ADDRESS = '0x0000000000000000000000000000000000000000'
+const ZERO_ADDRESS = '0x0000000000000000000000000000000000000000';
 
 describe('Edition001 Test Cases', async () => {
 
@@ -72,6 +72,7 @@ describe('Edition001 Test Cases', async () => {
       expect(storedEdition.editionAddress).to.equal(editionV1Address.address);
       expect(storedEdition.reserved).to.equal(1);
     });
+
     it('create a new edition', async () => {
         await Genft.connect(geniSigner).newEdition(Edition.address);
 
@@ -81,6 +82,7 @@ describe('Edition001 Test Cases', async () => {
         const secondEdition = await Genft.historicalEditions(1);
         expect(secondEdition).to.equal(Edition.address);
     });
+
     it('can expel latest edition', async () => {
       await Genft.connect(geniSigner).expelEdition(Edition.address);
     
@@ -92,6 +94,7 @@ describe('Edition001 Test Cases', async () => {
       const currentEdition = await Genft.historicalEditions(0);
       expect(currentEdition).to.equal(editionV1Address.address);
     });
+
     it('can expel older editions edition', async () => {
       const Edition002 = await (await hre.ethers.getContractFactory('Edition001')).deploy(
           Genius.address,
@@ -114,6 +117,7 @@ describe('Edition001 Test Cases', async () => {
       const firstEdition = await Genft.historicalEditions(0);
       expect(firstEdition).to.equal(Edition002.address);
     });
+    
     it('mint a new token', async () => {
       // recipient will be alice
       // salt will be a random number

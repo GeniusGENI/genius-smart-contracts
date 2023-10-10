@@ -17,12 +17,9 @@ import "../GeniusLib.sol";
 import "@openzeppelin/contracts/security/ReentrancyGuard.sol";
 import "@openzeppelin/contracts/token/ERC1155/IERC1155Receiver.sol";
 import "./EditionAbstract.sol";
-
-import "hardhat/console.sol";
-
 /*******************************************************************************
  *
- * Genft (NFT Controller)
+ * GenftController
  *
  * TODO Description: TBD
  *
@@ -47,7 +44,7 @@ error ErrorMaxExpelAge();
 }
 
 // TODO: add GeniusCore, GeniusLib when implemented
-contract Genft is IERC1155Receiver, ReentrancyGuard {
+contract GenftController is IERC1155Receiver, ReentrancyGuard {
     constructor(
         address _geniAddress,
         address _auctionAddress,
