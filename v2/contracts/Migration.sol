@@ -761,7 +761,7 @@ contract Migration is GeniusCore {
     ) internal returns(GeniusLib.Miner memory) {
         return GeniusLib.Miner({
             state: GeniusLib.MinerState({
-                collecting: false,
+                era: false,
                 exodus: false,
                 allowReserve: false,
                 lemClaimed: miner.lemClaimDay > 0,
