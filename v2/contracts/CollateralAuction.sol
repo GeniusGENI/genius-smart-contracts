@@ -36,10 +36,8 @@ import "./GeniusCore.sol";
  *
  ******************************************************************************/
 
+//TODO might not need private interface, remove if not needed
 interface ICollateralVaultCollateralAuctionAccess {
-    function existingCollaterals(address collateral) external returns (bool);
-    function activeCollaterals(address collateral) external returns (bool);
-    function price() external returns(uint256);
 }
 
 /*******************************************************************************
@@ -75,7 +73,7 @@ contract CollateralAuction is GeniusCore {
         v2genius = IGeniusPublic(GENIUS_TOKEN_CONTRACT);
         v2miners = IMinersPublic(GENIUS_MINERS_CONTRACT);
         v2calendar = ICalendarPublic(GENIUS_CALENDAR_CONTRACT);
-        v2collateralVault = ICollateralVaultCollateralAuctionAccess(GENIUS_COLLATERAL_VAULT_CONTRACT);
+        v2collateralVault = ICollateralVaultPublic(GENIUS_COLLATERAL_VAULT_CONTRACT);
     }
 
     /***************************************************************************
@@ -97,9 +95,9 @@ contract CollateralAuction is GeniusCore {
 // the QA phrase is complete, these contracts will become internal again.
 
     IGeniusPublic internal immutable v2genius;
-    IMiners internal immutable v2miners;
+    IMinersPublic internal immutable v2miners;
     ICalendarPublic internal immutable v2calendar;
-    ICollateralVault internal immutable v2collateralVault;
+    ICollateralVaultPublic internal immutable v2collateralVault;
 
     /***************************************************************************
      *
@@ -273,7 +271,7 @@ contract CollateralAuction is GeniusCore {
         //TODO check CV for 'active' collateral status
         if(!v2collateralVault.existingCollaterals(collateral)) revert GeniusLib.EInvalidCollateral();
 
-        GeniusLib.Miner memory miner = 
+        GeniusLib.Miner memory miner = minerv2.minerStorage(msg.sender, minerKey);
 
         uint256 auctionId = _collateralAuctionPool.length;
         _collateralAuctionPool[auctionId] = CollateralAuctionStorage({
