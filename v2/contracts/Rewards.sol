@@ -5,6 +5,15 @@ pragma solidity ^0.8.4;
 import "./GeniusCore.sol";
 import "./GeniusLib.sol";
 
+// TODO: version 1 errors -- consider using what's in GeniusLib instead
+error ErrorNullAddress();
+error ErrorUnauthorized();
+error ErrorCannotReleaseShares();
+error ErrorCannotReleaseAuctionedShares();
+error ErrorNotLaunchedYet();
+error NoClaimExists();
+error CannotShutdown();
+
 /*******************************************************************************
  *
  * Rewards Contract
@@ -29,6 +38,12 @@ import "./GeniusLib.sol";
  *
  ******************************************************************************/
 
+// TODO: do this for Migration contract, too :) and any other contracts...
+interface ICalendarRewardsAccess is ICalendarPublic {
+    function endMining(PackedCalendarEndMining calldata packed, GeniusLib.MinerEnd calldata miner)
+        external returns(GeniusLib.RewardSummary memory);
+}
+
 /*******************************************************************************
  *
  *
@@ -46,23 +61,23 @@ import "./GeniusLib.sol";
  ******************************************************************************/
 
 contract Rewards is GeniusCore {
-    /***************************************************************************
-     *
-     * Contract Construction: will always go at the top of the contract!
-     *
-     * Remove this comment block.  It is not necessary :)
-     *
-     **************************************************************************/
-     constructor() {
-         // TODO:
-         // Jayyyyzuz!  On Ethereum, it'll be 10 cents just to see if the user
-         // is subscribed -.-  Maybe cache this value?  It'll be just 50 cents
-         // to cache it... thus beginning our convention for "cached cross-
-         // contract calls".
-         v1royalty = IRoyaltyReceiverPublic(GENIUS_CONTRACT_NFT_ROYALTIES);
-         // TODO: test that this is a valid Royalty Receiver contract.  Check to
-         // see if there's the public subscription member?
-     }
+    constructor() {
+        // TODO:
+        // Jayyyyzuz!  On Ethereum, it'll be 10 cents just to see if the user
+        // is subscribed -.-  Maybe cache this value?  It'll be just 50 cents
+        // to cache it... thus beginning our convention for "cached cross-
+        // contract calls".
+        v1royalty = IRoyaltyReceiverPublic(GENIUS_CONTRACT_NFT_ROYALTIES);
+        // TODO: test that this is a valid Royalty Receiver contract.  Check to
+        // see if there's the public subscription member?
+
+        v2auction = IAuctionPublic(GENIUS_CONTRACT_AUCTION);
+        v2calendar = ICalendarRewardsAccess(GENIUS_CONTRACT_CALENDAR);
+        v2cv = ICollateralVaultPublic(GENIUS_CONTRACT_COLLATERAL_VAULT);
+        v2miners = IMinersPublic(GENIUS_CONTRACT_MINERS);
+        v2nftController = INftControllerAccess(GENIUS_CONTRACT_NFT_CONTROLLER);
+        v2premium = IPremiumPublic(GENIUS_CONTRACT_PREMIUM);
+    }
 
     /***************************************************************************
      *
@@ -76,6 +91,12 @@ contract Rewards is GeniusCore {
 // TODO: Only during development will these contracts remain as public.  After
 // the QA phrase is complete, these contracts will become internal again.
     IRoyaltyReceiverPublic public immutable v1royalty;
+    IAuctionPublic public immutable v2auction;
+    ICalendarRewardsAccess public immutable v2calendar;
+    ICollateralVaultPublic public immutable v2cv;
+    IMinersPublic public immutable v2miners;
+    INftControllerAccess public immutable v2nftController;
+    IPremiumPublic public immutable v2premium;
 
     /***************************************************************************
      *
@@ -87,6 +108,16 @@ contract Rewards is GeniusCore {
      * idea for people to use our events...?  Could it mess with our UIs
      *
      **************************************************************************/
+
+    event RewardSubscription(address subscriber, uint256 expiration);
+
+// Legacy Events
+
+    // TODO V2: wouldn't it be nice to know the number of days SERVED? :D
+    // ...without having to calculate it? :)
+    // Also, it's redundant to pass "miner cache" through here.  This is a gas-
+    // savings opportunity...
+// TODO: EndMiner and ShutdownMiner (here) are deprecated and moved to the Rewards contract.
 
     /**
      * @param  owner        the account that owned the miner at the time of end.
@@ -103,16 +134,6 @@ contract Rewards is GeniusCore {
      * @param  penaltyToMiners    From ending, this amount of penalties was
      *                            redistributed to other Advanced Miners.
      */
-
-    event RewardSubscription(address subscriber, uint256 expiration);
-
-// Legacy Events
-
-    // TODO V2: wouldn't it be nice to know the number of days SERVED? :D
-    // ...without having to calculate it? :)
-    // Also, it's redundant to pass "miner cache" through here.  This is a gas-
-    // savings opportunity...
-// TODO: EndMiner and ShutdownMiner (here) are deprecated and moved to the Rewards contract.
     event LegacyEndMiner(address indexed owner, uint256 minerIndex, bool benevolence,
         uint256 principalPayout, uint256 totalMinerRewards,
         uint256 rewardsPayout, uint256 penaltyToMiners);
@@ -122,6 +143,13 @@ contract Rewards is GeniusCore {
         address indexed executorRewardAddress, uint256 executorReward,
         uint256 performanceRewards, uint256 redistributedPenalties,
         uint256 toOa, uint256 burnedForever, GeniusLib.LegacyMiner miner);
+
+    event LemRewardsClaim(
+        address indexed executorRewardAddress,
+        address owner,
+        uint256 minerIndex,
+        uint256 executorReward
+    );
 // ^-- END deprecated events that will be later removed.
 
     event MiningShutdown(
@@ -210,11 +238,6 @@ contract Rewards is GeniusCore {
      *
      **************************************************************************/
 
-    // Does the Miner have a beneficiary account to where all rewards are sent?
-    // To avoid this check, inspect the Miner Storage Share Flags to see if the
-    // beneficiary flag is set.
-    mapping(address => mapping(uint256 => address)) public minerBeneficiary;
-
     // account => subscription expiration time-stamp
     mapping(address => uint256) public subscribers;
 
@@ -244,6 +267,16 @@ contract Rewards is GeniusCore {
      *
      **************************************************************************/
 
+// TODO: remove these until you see "END REMOVE".  These are only to help the code "compile" quicker while the v2 upgrade is
+// implemented.
+    struct ShutdownDataCache {
+        uint256 principalToRedistribute;
+        uint256 rewardsToRedistribute;
+        uint256 txPrincipalRewards;
+        uint256 txPerformanceRewards;
+    }
+// END REMOVE
+
     /***************************************************************************
      *
      *
@@ -263,6 +296,9 @@ contract Rewards is GeniusCore {
     /**
      * @dev Early Access Subscription: 1 GENFT for 10 days.
      */
+// Perhaps this contract (or Miners) should be "subscribable"
+// contract Rewards is GenftService
+// contract Rewards is GeniusService
     function subscribe(address edition, uint256[] calldata genftIds, uint256[] calldata amounts)
         external nonReentrant
     {
@@ -383,6 +419,121 @@ contract Rewards is GeniusCore {
     function endMining(uint256 minerKey, bool benevolence, bool mintNft)
         external nonReentrant
     {
+        // SECTION: EM_01
+
+        /**
+         * @dev SECTION: EM_01
+         * Determine Miner End Requirements
+         */
+        GeniusLib.MinerEnd memory miner = v2miners.endMinerData(msg.sender, minerKey);
+        uint256 cgd = currentGeniusDay();
+        checkMinerForEnd(miner, cgd);
+
+// TODO: procedures that were previously performed within {checkMinerForEnd} and
+// these may be performed elsewhere.  TODO: implement these *somewhere* within
+// {endMining}.
+//        v2premium.decMinerPopulation(miner.genius);
+
+        // PART 2: determine the Miner's ending status.  There are multiple
+        // modes to end a miner.  All end types:
+        //
+        //      - EEM
+        //      - EEM Benevolence
+        //      - NEM (and Released)
+        //      - Credit NEM (includes Released)
+        //      - NEM Benevolence (includes Released)
+        //      - Credit NEM Benevolence (includes Released)
+        //      - LEM
+        //      - LEM (Released)
+        //      - LEM Benevolence
+        //      - LEM Benevolence (Released)
+        //      - Credit LEM
+        //      - Credit LEM (Released)
+        //      - Credit LEM Benevolence
+        //      - Credit LEM Benevolence (Released)
+
+        //
+        // Get Calendar information
+        // Suggestion:
+        // v2calendar.endMining( pass info that is needed )
+        //      --> need to know if EEM (servedDays < promise days)
+        //      --> need to know if LEM (startDay + promiseDays + 6 < cgd)
+        //      --> lastServedDay
+        //      --> rewardShares (this function needs to decrement the shares...)
+        //              also needs to 'setShareRate', which needs the neemPayout
+        //              --> aka: genius + rewards - (cgd < startDay + promiseDays ? eemPenalty : 0);
+        //      --> incDailyPenalties(redistribution penalties);
+        // return:
+        //      --> Total Miner PPS
+        //      --> Can the 'calendar' also return the penalties (based on the Miner PPS?)
+        //              IT SHOULD ... because Calendar can simply call pure functions within GeniusLib
+        //              that calculate the penalties and shiz :D
+
+        /**
+         * SECTION: EM_02 and EM_03
+         *
+         * Calculate the performance for prior Genius periods to determine all
+         * Miners' rewards.  Also, calculate how much of a premium the Miner is
+         * giving up to end outside of its commitments, if applicable.
+         *
+         * The Genius Calendar is responsible for all of these calculations.
+         */
+        GeniusLib.RewardSummary memory rewardSummary = v2calendar.endMining(
+            PackedCalendarEndMining({
+                msgSender: msg.sender,
+                lastServedDay: uint24(miner.lastServedDay),// uint24(miner.startDay + miner.servedDays - 1),
+                cgd: uint24(cgd),
+                mintNft: mintNft,
+                reserved: 0
+            }),
+            miner
+        );
+
+        // At this point, it is known that we are definitely ending the miner,
+        // and that there is no turning back.
+//        event MiningEnd(
+//            address indexed powner,
+//            uint24 minerKey,
+//            uint64 genius,
+//// TODO: ask Johnathan if this is OK...value of grossrewards COULD be >72 bits =X
+//            uint72 grossRewards,
+//            uint8 shareFlags,
+//            uint88 rewardShares,
+//            uint16 promiseDays,
+//            uint8 state,
+//            address beneficiary,
+//            uint24 startDay,
+//            uint24 endDay,
+//            uint232 reserved
+//        );
+
+//        emit MiningEnd(
+//            msg.sender,
+//            uint24(minerKey),
+//            uint64(miner.genius),
+//            _logCapGrossRewards(rewardSummary.rewards),
+//            // share flags go here,
+//            _logPackShareFlags(miner),
+//            miner.shares,
+//            miner.promiseDays,
+//            // state flags go here,
+//// 1 (bit 0) - Rewards were collected early (ERA Mining)
+//// 3 (bit 2) - Approved contracts had automated access to the Miner's Reserved Data
+//// 4 (bit 3) - The Miner Ended Late
+//// 5 (bit 4) - The miner ended benevolently
+//// 8 (bit 7) - the miner was guaranteed to end no earlier than its start day.  And no xfrs :)
+//            _logPackStateFlags(miner),
+//            beneficiary,
+//            uint24(miner.startDay),
+//            uint24(cgd),
+//            0
+//        );
+
+        /**
+         * @dev SECTION: EM_04
+         * Premium Redistribution
+         */
+
         // STEP 1: determine if the miner is even eligible to end.  If it is,
         // then we will call the appropriate function for ending the miner.
         // Examples of miners that may not end:
@@ -403,24 +554,27 @@ contract Rewards is GeniusCore {
         //      - Basic (share.88) where currentGeniusDay() > Forced Shutdown Day
         //      - Advanced (share.88) where currentGeniusDay() > Forced Shutdown Day
 
-        // STEP 1: determine what type of "end" this is.  There are multiple
-        // modes to end a miner.  All end types:
-        //
-        //      - EEM
-        //      - EEM Benevolence
-        //      - NEM (and Released)
-        //      - Credit NEM (includes Released)
-        //      - NEM Benevolence (includes Released)
-        //      - Credit NEM Benevolence (includes Released)
-        //      - LEM
-        //      - LEM (Released)
-        //      - LEM Benevolence
-        //      - LEM Benevolence (Released)
-        //      - Credit LEM
-        //      - Credit LEM (Released)
-        //      - Credit LEM Benevolence
-        //      - Credit LEM Benevolence (Released)
+        // Re-work the End Miner struct!
+//        emit EndMiner(msg.sender, minerIndex, benevolence,
+//            netPrincipalPayout, rewards, netRewardsPayout, penaltyToMiners);
     }
+
+    /**
+     * @dev Returns the Miner's Gross Rewards, but capped at the maximum value of uint72
+     */
+    function _logCapGrossRewards(uint256 rewards) internal pure returns(uint72 capped) {
+        capped = rewards > type(uint72).max
+            ? uint72(type(uint72).max)
+            : uint72(rewards);
+    }
+
+//    /**
+//     * @dev Packs the Miner's Share Flags into 8-bits
+//     */
+//    function _logPackShareFlags(GeniusLib.MinerEnd calldata miner) internal pure returns(uint8 packed) {
+////        packed =
+//    }
+
 
     /**
      * @dev LEGACY IMPLEMENTATION - handle miner end functionalities
@@ -444,6 +598,7 @@ contract Rewards is GeniusCore {
         // Collateral Miners, then no extra transfer of 0 tokens shall happen.
         // Reference: https://snowtrace.io/tx/0x4e55d9992ebde659c66d35a23f95db35aaa11ee2e856f6a1e492fd91201bf260
         GeniusLib.LegacyMiner memory miner = v2miners.minerStore(msg.sender, minerIndex);
+
         unchecked {
             uint256 cgd = currentGeniusDay();
 
@@ -458,13 +613,14 @@ contract Rewards is GeniusCore {
             ) - miner.startDay;
 
             // Start EM_01
-            v2miners.checkMinerForEnd(
-                miner,
-                msg.sender,
-                minerIndex,
-                cgd,
-                servedDays
-            );
+// TODO: this was removed so that the code compiles :)
+//            v2miners.checkMinerForEnd(
+//                miner,
+//                msg.sender,
+//                minerIndex,
+//                cgd,
+//                servedDays
+//            );
 
             // Start Phase EM_02 Summarize Served Days
             //uint256 lastServedDay = miner.startDay + servedDays - 1;
@@ -559,7 +715,16 @@ contract Rewards is GeniusCore {
 
             //v2calendar.minerTotalPps(miner.startDay, lastServedDay, miner.policy)
             uint256 totalMinerPps = v2calendar.minerTotalPps(miner.startDay, (miner.startDay + servedDays - 1), miner.policy);
+
             uint256 rewards = miner.rewardShares * totalMinerPps / SHARE_PRECISION;
+
+/*******************************************************************************
+ *
+ *
+ * TODO: PROGRESS
+ *
+ *
+ ******************************************************************************/
 
             // End Phase EM_02
             (
@@ -568,6 +733,16 @@ contract Rewards is GeniusCore {
                 uint256 penaltyToMiners
             )
             = _endMinerDeep(msg.sender, minerIndex, rewards, benevolence, mintNft);
+
+/*******************************************************************************
+ *
+ *
+ * TODO: PROGRESS
+ * ...resume here after implementing.
+ *
+ *
+ ******************************************************************************/
+
 //            GeniusLib.LegacyMiner memory miner2 = miner;
             // TODO V2: we should not emit the entire miner2 information...it is
             // just not all necessary.  ALSO: there's a problem!  The miner.end
@@ -575,8 +750,9 @@ contract Rewards is GeniusCore {
             // possibly always 0...
             //
             // Re-work the End Miner struct!
-            emit EndMiner(msg.sender, minerIndex, benevolence,
-                netPrincipalPayout, rewards, netRewardsPayout, penaltyToMiners);
+// TODO: removed this...because this functionality is being re-implemented ;x
+//            emit EndMiner(msg.sender, minerIndex, benevolence,
+//                netPrincipalPayout, rewards, netRewardsPayout, penaltyToMiners);
         }
     }
 
@@ -631,10 +807,10 @@ contract Rewards is GeniusCore {
             uint256 ceil;
             if (miner.policy) {
                 // Need to consider PHI precision
-                ceil = _ceil(miner.genius * PHI_POW_2 / 7 / 100, PHI_PRECISION) / PHI_PRECISION;
+                ceil = _ceiling(miner.genius * PHI_POW_2 / 7 / 100, PHI_PRECISION) / PHI_PRECISION;
             } else {
                 // Need to consider PHI precision
-                ceil = _ceil(miner.genius * PHI / 7 / 100, PHI_PRECISION) / PHI_PRECISION;
+                ceil = _ceiling(miner.genius * PHI / 7 / 100, PHI_PRECISION) / PHI_PRECISION;
             }
 
             // Calculate the LEM Release Reward
@@ -661,11 +837,13 @@ contract Rewards is GeniusCore {
 
             if (miner.policy) {
 // TODO: locked -> ?
-                advLockedSupply -= miner.genius;
+// TODO: need to reimplement advLockedSupply
+//                advLockedSupply -= miner.genius;
                 v2calendar.decAdvShares(miner.rewardShares);
             } else {
 // TODO: locked -> ?
-                basicLockedSupply -= miner.genius;
+// TODO: need to reimplement basicLockedSupply
+//                basicLockedSupply -= miner.genius;
                 v2calendar.decBasicShares(miner.rewardShares);
             }
 
@@ -719,7 +897,8 @@ contract Rewards is GeniusCore {
 // None.  The inflation supply continues as normal :D
                 v2calendar.increaseBurnedSupply(miner.genius > lemReleaseReward ? miner.genius - lemReleaseReward : 0);
                 if (lemReleaseReward > 0) {
-                    _mint(msg.sender, lemReleaseReward);
+// TODO: need to re-implement _mint to ERC1618
+//                    _mint(msg.sender, lemReleaseReward);
                 }
             }
 
@@ -804,7 +983,7 @@ contract Rewards is GeniusCore {
                 (neemPayout *
                     _min(
                         4444 * PHI_PRECISION,
-                        _ceil(
+                        _ceiling(
                             miner.promiseDays *
                                 (PHI_PRECISION + PHI_NPOW_3),
                             PHI_PRECISION
@@ -902,7 +1081,10 @@ contract Rewards is GeniusCore {
 // If LEM Claim Day == 0, then what ended up happening is:
 //      Locked -= Miner.Genius
 //      Total += Net Principal Payout (+ Net Rewards)
-                    _mint(owner, netPrincipalPayout + netRewardsPayout);
+
+// TODO: need to re-implement _mint to ERC1618
+//                    _mint(owner, netPrincipalPayout + netRewardsPayout);
+
 // TODO: ^-- yea but what if netRewardsPayout > 0 and netPrincipalPayout == 0?
 // Does the netRewardsPayout never get paid?
                     //_admit(owner, netPrincipalPayout + netRewardsPayout);
@@ -957,7 +1139,8 @@ contract Rewards is GeniusCore {
                     // must be removed.  The Lucid Chart specs were wrong;
                     // remove the entire supply.
 // TODO: locked -> ?
-                    advLockedSupply -= miner.genius;
+// TODO: need to reimplement advLockedSupply
+//                    advLockedSupply -= miner.genius;
                 } else {
                     // NOTE: the entire principal should be removed from any of
                     // the Locked supplies because the principal is no-longer
@@ -965,7 +1148,8 @@ contract Rewards is GeniusCore {
                     // "minted" to the EOA or OA will need to be added to the
                     // Burned Supply.
 // TODO: locked -> ?
-                    basicLockedSupply -= miner.genius;
+// TODO: need to reimplement basicLockedSupply
+//                    basicLockedSupply -= miner.genius;
                 }
 
                 if (netRewardsPayout > 0 && !benevolence) {
@@ -1013,7 +1197,8 @@ contract Rewards is GeniusCore {
             // to, the Burned Supply in the scope, above.
 
             if (!benevolence && netPrincipalPayout + netRewardsPayout > 0) {
-                _mint(owner, netPrincipalPayout + netRewardsPayout);
+// TODO: need to re-implement _mint to ERC1618
+//                _mint(owner, netPrincipalPayout + netRewardsPayout);
 // TODO: ? -> total
             }
         }
@@ -1191,7 +1376,8 @@ contract Rewards is GeniusCore {
             // EM_06B
             if (_miner.lemClaimDay == 0) {
 // TODO: locked -> ?
-                advLockedSupply -= _miner.genius;
+// TODO: need to reimplement advLockedSupply
+//                advLockedSupply -= _miner.genius;
             }
 
             /*
@@ -1355,10 +1541,12 @@ contract Rewards is GeniusCore {
                 if (miner2.lemClaimDay == 0) {
                     if (miner2.policy) {
 // TODO: locked -> ?
-                        advLockedSupply -= miner2.genius;
+// TODO: need to reimplement advLockedSupply
+//                        advLockedSupply -= miner2.genius;
                     } else {
 // TODO: locked -> ?
-                        basicLockedSupply -= miner2.genius;
+// TODO: need to reimplement basicLockedSupply
+//                        basicLockedSupply -= miner2.genius;
                     }
                 }
             } else { // Debt Issue Rate == 0
@@ -1370,10 +1558,12 @@ contract Rewards is GeniusCore {
                     v2calendar.increaseBurnedSupply(miner.genius);
                     if (miner.policy) {
 // TODO: locked -> ?
-                        advLockedSupply -= miner.genius;
+// TODO: need to reimplement advLockedSupply
+//                        advLockedSupply -= miner.genius;
                     } else {
 // TODO: locked -> ?
-                        basicLockedSupply -= miner.genius;
+// TODO: need to reimplement basicLockedSupply
+//                        basicLockedSupply -= miner.genius;
                     }
                 }
             }
@@ -1402,15 +1592,17 @@ contract Rewards is GeniusCore {
             }
 
             if (toOa > 0) {
-                _mint(treasury, toOa);
+// TODO: need to re-implement _mint to ERC1618
+//                _mint(treasury, toOa);
             }
 
             // we will not check if txPerf + txPrinc is > 0 because if this is the
             // case, then the miner was likely a stale, "dust" miner with not much
             // principal and likely zero earnings.
-            _mint(msg.sender, txPerformanceRewards + txPrincipalRewards);
+// TODO: need to re-implement _mint to ERC1618
+//            _mint(msg.sender, txPerformanceRewards + txPrincipalRewards);
 
-            emit ShutdownMiner(owner, minerId, msg.sender,
+            emit LegacyShutdownMiner(owner, minerId, msg.sender,
                 txPrincipalRewards, txPerformanceRewards,
                 redistributedPenalties, toOa, (totalPenalties * PHI_NPOW_3 / PHI_PRECISION),
                 miner
@@ -1472,7 +1664,8 @@ contract Rewards is GeniusCore {
 
                     // locked -> unminted
 // TODO: does this need to emit a log?  Or log 'SupplyUnlocked' instead?
-                    _lockExile(principalPenalties);
+// TODO: need accounting access in Genius...how can we do this to satisfy cross-contract efficiencies?
+//                    _lockExile(principalPenalties);
                 }
 
                 totalPenalties = principalPenalties + rewardPenalties;
@@ -1486,8 +1679,165 @@ contract Rewards is GeniusCore {
 // TODO: unminted -> total
 //            _mint(treasury, oaReceivingAmount);
 //            v2calendar.decreaseBurnedSupply(oaReceivingAmount);
-            _admit(treasury, oaReceivingAmount);
+// TODO: need accounting access in Genius...how can we do this to satisfy cross-contract efficiencies?
+//            _admit(treasury, oaReceivingAmount);
         }
+    }
+
+    /** This function checks all miner config requirements, enforces calendar rules, and basic miner blackout days */
+    /**
+     * @dev Checks whether the miner can end right now.
+     */
+    function checkMinerForEnd(
+        GeniusLib.MinerEnd memory miner,
+        uint256 cgd
+    ) public view returns(bool) {
+// TODO: IMPLEMENT!!!
+// If an ERA Miner is attempting to end, well, allow them to end... because if they end before someone
+// does "proof of benevolence", then their ass is LUCKY!!!!!!  But yea, they should still pay a premium
+// on their principal.  But shouldn't that premium be super strict?  like, double the amount? =X
+
+        // Miner data necessary:
+        //      - auctioned
+        //      - exodus
+        //      - ended
+        //      - policy
+        //      - startDay
+        //      - promiseDays
+        //      - debtIssueRate
+        //      - penaltyDelta
+        //      - CALCULATED: servedDays
+
+        // The most reliable way to tell whether or not a miner exists within
+        // storage is to check if the Promise Days value is 0.  Checking whether
+        // Genius is 0 or Shares is 0 is not reliable because it may be possible
+        // to create a Miner with 0 Genius or 0 Shares, but not both set to 0.
+        // Therefore, checking the Promise Days is the most reliable way.
+        if (miner.promiseDays == 0) {
+            revert EMinerNotActive();
+        }
+
+        if (miner.servedDays == 0) {
+            // it's also possible that this was an invalid miner index with
+            // startDay = 0 and promiseDays = 0.
+            revert ENoDaysServed();
+        }
+        if (miner.auction) {
+            revert EAlreadyAuctioned();
+        }
+        if (miner.exodus) {
+            revert EAlreadyExodused();
+        }
+
+// V2: code no-longer necessary
+//        if (miner.ended > 0) {
+//            revert ErrorAlreadyEnded();
+//        }
+
+        unchecked {
+            uint256 forcedEndDay = miner.startDay + miner.promiseDays;
+            if (miner.era) {
+                forcedEndDay += 15;
+            }
+            else if (miner.policy) {
+                forcedEndDay += 274;
+            }
+            else {
+                forcedEndDay += 439;
+            }
+
+            if (cgd > forcedEndDay) {
+                revert EShutdownRequired();
+            }
+        }
+
+        // ERA Mining and Guaranteed Mining must serve all days!
+        if (miner.era || miner.guaranteed) {
+            if (miner.servedDays != miner.promiseDays) {
+                revert ENotAllDaysServed();
+            }
+        }
+
+        // NOTE: if this is a credit miner, then the miner's policy will be true
+        if (miner.creditIssueRate > 0) {
+            if (miner.servedDays != miner.promiseDays) {
+                revert ENotAllDaysServed();
+            }
+        }
+        else {
+
+/*******************************************************************************
+ *
+ *
+ * TODO: CONTINUE IMPLEMENTATION HERE!  THIS IS NOT FINISHED
+ *
+ *
+ ******************************************************************************/
+
+
+//            if (!miner.policy) {
+//                /** This is a basic miner */
+//                // TODO V2: we only need to check this if the basic miner is ending early, right??
+//                uint256 penaltyMultiplier = penaltyContract.multiplier(miner.premiumStart, false);
+//                uint256 phi_0_1 = PHI_PRECISION / 10;
+//
+//                // Strict calculation
+//                // uint256 min = _min(
+//                //     PHI_NPOW_2 / PHI_PRECISION,
+//                //     phi_0_1 * PHI_NPOW_35 * penaltyMultiplier / (PHI_PRECISION * PHI_PRECISION * PENALTY_COUNTER_PRECISION)
+//                // );
+//                // uint256 blackoutPeriod = _max(phi_0_1 / PHI_PRECISION, min);
+//                uint256 min = _min(
+//                    PHI_NPOW_2 * PHI_PRECISION * PENALTY_COUNTER_PRECISION,
+//                    phi_0_1 * PHI_NPOW_35 * penaltyMultiplier
+//                ) / (PHI_PRECISION * PENALTY_COUNTER_PRECISION);
+//                uint256 blackoutPeriod = _max(phi_0_1, min);
+//                uint256 blackoutDays = miner.promiseDays * blackoutPeriod / PHI_PRECISION;
+//                blackoutDays = blackoutDays > 0 ? blackoutDays - 1 : 0;
+//
+//                if (
+//                    miner.servedDays != miner.promiseDays &&
+//                    (blackoutDays > miner.servedDays || miner.servedDays + blackoutDays >= miner.promiseDays)
+//                ) {
+//                    revert EBlackoutDays();
+//                }
+//
+//// TODO: these numbers look beyond the "forced mining" time...so audit this functionality
+//// with the Lucid Charts and implement the correct numbers.
+//                if (
+//                    cgd > miner.startDay + miner.promiseDays + 6 + 443
+//                ) {
+    // TODO: shouldn't this never trigger...? because of the forced shutdown thing?
+//                    revert ErrorDaysLate();
+//                }
+//
+//            } else {
+//                /** This is an advanced miner */
+//                if (miner.servedDays < miner.promiseDays && miner.servedDays < 180) {
+//                    revert ErrorServedDaysNotMatched();
+//                }
+//                if (cgd > (miner.startDay + miner.promiseDays + 6 + 268)) {
+    // TODO: shouldn't this never trigger...? because of the forced shutdown thing?
+//                    revert ErrorDaysLate();
+//                }
+//            }
+
+/*******************************************************************************
+ *
+ *
+ * ...END CONTINUING IMPLEMENTATION.
+ *
+ *
+ ******************************************************************************/
+        }
+
+// TODO: maybe miner population could be stored in the Miners
+// contract =X  if we gone save some gas with the other functions...
+// probably not since Penalty Contract really needs a reliable version of this value :D
+//        v2premium.decMinerPopulation(miner.genius);
+//        }
+
+        return true;
     }
 
     /***************************************************************************

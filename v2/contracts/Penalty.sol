@@ -114,6 +114,14 @@ contract PenaltyCounter is GeniusCore {
 //      ->          100,000,000 GENI = 27                   ->
 //      ->        1,000,000,000 GENI = 23                   -> 20
     mapping(uint256 => uint256) public minerPopulation;
+// TODO: to prevent us from having to read ALL OF THE MAPPINGS to get the total miner population, let's save
+// that value in storage :)  IMPLEMENT THIS!!!  (it needs to be set, added to, subtracted from, etc.)
+//    uint256 totalPopulation;
+
+// ^-- TODO V2: we need the miner population by principal *AND* the miner population by shares.
+// ^-- TODO V2: also, consider packing those population variables... may as well read both at the same time.
+//      But, do we really need a separate total population counter?  The total population of miners will be
+// the same regardless of whether it's accounted for by shares or principal.
 
     address public geniusAddress;
     address public calendarAddress;
@@ -512,6 +520,7 @@ contract PenaltyCounter is GeniusCore {
     {
         if (counter > minerPenaltyDelta) {    // underflow check :)
             unchecked {
+// TODO: move the `counter` to the Calendar.  It makes sense for it to live there :)
                 return (counter - minerPenaltyDelta) * PHI_NPOW_5
                     / (policy ? PHI * 10 : PHI_PRECISION)
                     + PENALTY_COUNTER_PRECISION;
@@ -557,9 +566,11 @@ contract PenaltyCounter is GeniusCore {
 
         if (msg.sender != geniusAddress) revert ErrorUnauthorized();
         if (servedDays < miner.promiseDays) {
+// TODO: needs to be done in new END MINER implementation
             _increasePenaltyCounter(miner.principal);
             unchecked {
                 if (miner.policy) {
+// TODO: progress here...
                     eemPenalty = _eemPenalty(miner, rewards, servedDays);
                     eemPrincipalFee = _min(miner.principal, eemPenalty);
                     eemRewardFee = _min(
@@ -586,6 +597,14 @@ contract PenaltyCounter is GeniusCore {
                     uint256 lemDailyFee = _lemDailyFee(miner, rewards);
                     uint256 lemClaimed = _lemClaimed(miner);
 
+// TODO V2: BUG???
+// WAIT!  According to this function, LEM Penalty *DOES NOT* include the LEM Claim Prize for the end user
+// releasing the shares.  We must make sure that....
+//      A. Accounting: accounting should not deduct the LEM Claim Prize twice (it has done once in the past)
+//      B. Event Logging: the user needs to know that the Premium they paid on their Genius is the value of
+//          this lemPrincipalFee *plus* the LEM Claim Prize.
+//
+// ^-- need to research that this is implemented properly.  It probably is.  But triple-check.
                     lemPenalty = _lemPenalty(miner, rewards, lateDayCount, lemDailyFee, lemClaimed);
                     lemPrincipalFee = _min(miner.principal, lemPenalty);
                     lemRewardFee = _lemRewardFee(miner, rewards, lemPenalty, lemClaimed);
@@ -630,6 +649,7 @@ contract PenaltyCounter is GeniusCore {
     function _lemDailyFee(
         IMiner.MinerCache memory miner,
         uint256 rewards
+// TODO: the lemDailyFee here is not used -.-
     ) internal pure returns(uint256 lemDailyFee) {
         unchecked {
             return _min(
@@ -683,6 +703,13 @@ contract PenaltyCounter is GeniusCore {
     function _lemPenalty(IMiner.MinerCache memory miner, uint256 rewards, uint256 lateDayCount,
         uint256 lemDailyFee, uint256 lemClaimed ) internal pure returns(uint256 lemPenalty) {
         unchecked {
+// TODO: it is not possible for the lemClaimAmount to be greater than lateDayCount * lemDaily Fee...
+// however, it may be possible for lemClaimAmount to be greater than the Miner Genius + Rewards ONLY IF
+// the Rewards are 0 lol :)
+//
+// However, the lemClaimAmount calculation enforces LEM Claim Amount = _min(miner.genius, ::calculation::),
+// and therefore, it is impossible for the LEM Claim Amount to be greater than lateDayCount * lemDailyFee
+// and impossible for the LEM Claim Amount to be greater than Miner Genius + Rewards.
             return
                 _min(
                     miner.principal + rewards,

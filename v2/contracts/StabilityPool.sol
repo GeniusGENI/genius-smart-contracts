@@ -1528,6 +1528,19 @@ contract StabilityPool is GeniusCore {
         return minerCollateralToken[owner][minerIndex];
     }
 
+    /**
+     * @dev intended for the User Interface to gather the Miner Credit data
+     */
+    function minerCreditData(address owner, uint256 minerKey)
+        external view returns(GeniusLib.MinerCredit memory)
+    {
+        MinerCreditStorage memory mcs = v2minerCreditStorage[owner][minerKey];
+        return GeniusLib.MinerCredit({
+            collateral: mcs.collateral,
+            creditIssueRate: mcs.creditIssueRate
+        });
+    }
+
     /** Public functions */
 
     function unsettledDebtPerCollateralToken(address token) external view returns(uint256) {

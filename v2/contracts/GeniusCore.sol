@@ -52,7 +52,8 @@ address constant V1_GENIUS_CONTRACT_PREMIUM = 0x44444444444FBb03DDee0cce1B8191d0
  * These are the contract addresses that are not exposed to community developers via GeniusLib.sol.
  */
 // TODO: update with a vanity address -- this is null because it is currently unknown.
-address constant GENIUS_CONTRACT_MIGRATION = address(0);
+//address constant GENIUS_CONTRACT_MIGRATION = address(0);
+// TODO: ^-- this is not necessary any more... it's now in the GeniusLib.
 
 
 /**
@@ -66,10 +67,88 @@ uint256 constant GENIUS_ENVIRONMENT = ENV_HARDHAT;
  * @dev Genius Core interfaces -- includes "private" functionality that non-Genius applications will
  * not be able to access.
  */
-interface IGenftController {
+interface INftControllerAccess {
     function mintNft(address _recipient, uint256 _salt) external returns(uint256);
     function currentEditionAddress() external view returns(address);
 }
+
+/*******************************************************************************
+ *
+ *
+ * STORAGE DATA BITS (FLAGS)
+ *
+ *
+ ******************************************************************************/
+
+/**
+ * @dev Miner Storage - State Flags
+ */
+uint256 constant MINER_STATE_ERA = 2**0;
+uint256 constant MINER_STATE_EXODUS = 2**1;
+// Flag marking to allow access to reserved data
+uint256 constant MINER_STATE_RESERVE = 2**2;
+uint256 constant MINER_STATE_LEMCLAIM = 2**3;
+// Flag marking "do not transfer"
+uint256 constant MINER_STATE_NOTX = 2**4;
+// Flag marking to allow Registered User access
+uint256 constant MINER_STATE_RUACCESS = 2**5;
+uint256 constant MINER_STATE_AUCTION = 2**6;
+uint256 constant MINER_STATE_GUARANTEED = 2**7;
+
+/**
+ * @dev Miner Storage - Share Flags.  Bits 0-82 store the share amount value.
+ */
+uint256 constant MINER_SHARE_BENEFICIARY = 2**83;
+uint256 constant MINER_SHARE_COACCESS = 2**84;
+// NOTE: this is unused :(  so far...
+uint256 constant MINER_SHARE_RELEASED = 2**85;
+uint256 constant MINER_SHARE_CREDIT = 2**86;
+uint256 constant MINER_SHARE_POLICY = 2**87;
+
+/**
+ * @dev Miner Event Logs - Share Flags (8 bits)
+ */
+// The miner ended early
+uint256 constant MINER_SHARE_LOG_EEM = 2**2;
+// The rewards were sent to the miner's beneficiary, not the owner
+uint256 constant MINER_SHARE_LOG_BENEFICIARY = 2**3;
+uint256 constant MINER_SHARE_LOG_COACCESS = 2**4;
+uint256 constant MINER_SHARE_LOG_LEMCLAIM = 2**5;
+uint256 constant MINER_SHARE_LOG_CREDIT = 2**6;
+uint256 constant MINER_SHARE_LOG_POLICY = 2**7;
+
+/**
+ * @dev Miner Storage - Bit Masks to extract values from stored data.
+ */
+uint256 constant MINER_SHARE_MASK_AMOUNT = 0x3ffffffffffffffffffff;
+
+/*******************************************************************************
+ *
+ *
+ * FUNCTIONAL MEMORY STRUCTURES (For Parameters and Returns)
+ *
+ *
+ ******************************************************************************/
+
+struct PackedCalendarEndMining {
+    address msgSender;
+    uint24 lastServedDay;
+    // the current Genius day
+    uint24 cgd;
+    bool mintNft;
+    uint40 reserved;
+// TODO: probably need 'benevolence' into the Calendars thingy...
+//    bool benevolence;
+//    uint32 reserved;
+}
+
+/*******************************************************************************
+ *
+ *
+ * ABSTRACT CONTRACT
+ *
+ *
+ ******************************************************************************/
 
 // TODO: Allan, you stated that this should be an 'abstract'.  Can you show me
 // what you mean by implementing that here?

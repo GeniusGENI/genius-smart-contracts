@@ -114,7 +114,7 @@ contract Genius is GeniusCore, ERC1618 {
         v2calendar = ICalendarPublic(GENIUS_CONTRACT_CALENDAR);
         v2premium = IPremiumPublic(GENIUS_CONTRACT_PREMIUM);
         v2miners = IMinersPublic(GENIUS_CONTRACT_MINERS);
-        v2nftController = IGenftController(GENIUS_CONTRACT_NFT_CONTROLLER);
+        v2nftController = INftControllerAccess(GENIUS_CONTRACT_NFT_CONTROLLER);
     }
 
 /**
@@ -278,7 +278,7 @@ contract Genius is GeniusCore, ERC1618 {
     ICalendarPublic public immutable v2calendar;
     IPremiumPublic public immutable v2premium;
     IMinersPublic public immutable v2miners;
-    IGenftController public immutable v2nftController;
+    INftControllerAccess public immutable v2nftController;
 
     /***************************************************************************
      *
@@ -295,13 +295,6 @@ contract Genius is GeniusCore, ERC1618 {
         address claimant,
         // NOTE: this is the "helper"
         uint64 amount
-    );
-
-    event LemRewardsClaim(
-        address indexed executorRewardAddress,
-        address owner,
-        uint256 minerIndex,
-        uint256 executorReward
     );
 
 // TODO: Johnathan heads up!  these events were renamed.  Remove TODOs with your name on them
@@ -365,24 +358,6 @@ contract Genius is GeniusCore, ERC1618 {
     // Genius v1
 
     // Genius v2
-
-    /***************************************************************************
-     *
-     *
-     * Cache Data Structs
-     *
-     *
-     **************************************************************************/
-
-// TODO: remove these until you see "END REMOVE".  These are only to help the code "compile" quicker while the v2 upgrade is
-// implemented.
-    struct ShutdownDataCache {
-        uint256 principalToRedistribute;
-        uint256 rewardsToRedistribute;
-        uint256 txPrincipalRewards;
-        uint256 txPerformanceRewards;
-    }
-// END REMOVE
 
     /***************************************************************************
      *

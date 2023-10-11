@@ -4,6 +4,7 @@
 pragma solidity ^0.8.4;
 import "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import "./GeniusCore.sol";
+import "./GeniusLib.sol";
 
 interface IPenalty {
     function decreaseCounter() external;
@@ -54,8 +55,6 @@ contract Calendar is GeniusCore {
 
     // Constants
     uint256 internal constant INITIAL_SHARE_RATE = 2618033988749;
-    // SHARE PRECISION = 10 ^ 18
-    uint256 public constant SHARE_PRECISION = 1000000000000000000;
     // SUMMARY_REWARD = 10_000 GENI
     // NOTE: the 100-day summary reward will be 100_000 GENI, and
     // the 1,000-day summary reward will be 1_000_000 GENI!
@@ -67,8 +66,6 @@ contract Calendar is GeniusCore {
     uint256 public constant LAUNCH_TIMESTAMP = 1670964246;
 
     uint256 internal constant GENIUS_RATIO =  115251152511525115251152;
-    uint256 internal constant PHI_PRECISION = 1000000000000000000000000000;
-    uint256 internal constant PHI_NPOW_3 = 236067977499789696409173668;
 // TODO V2:
 // In 1,000 years -- the minimum share rate will be < 2^64 ... consider changing!
     uint256 internal constant SHARE_RATE_INT_SIZE = 80;
@@ -176,7 +173,7 @@ contract Calendar is GeniusCore {
         uint104 advPayoutPerShare;
     }
 
-    event NewShareRate(uint256 currentGeniusDay, uint256 shareRate);
+    event NewShareRate(uint256 cgd, uint256 shareRate);
 
     /**
      * @notice These can be referenced by a quick lookup.
@@ -266,23 +263,23 @@ contract Calendar is GeniusCore {
         _gnftContract = IGnft(_gnftAddress);
     }
 
-    /**
-     * @dev PUBLIC VIEW, helper for the current day number since launch time
-     * @return Current day number (zero-based)
-     */
-    function getCurrentGeniusDay() external view returns (uint256) {
-        return _currentGeniusDay();
-    }
-
-    /**
-     * @dev INTERNAL, helper to get current genius day
-     */
-    function _currentGeniusDay() internal view returns (uint256) {
-        if (block.timestamp < LAUNCH_TIMESTAMP) revert ErrorNotLaunchedYet();
-        unchecked {
-            return (block.timestamp - LAUNCH_TIMESTAMP) / 1 days;
-        }
-    }
+//    /**
+//     * @dev PUBLIC VIEW, helper for the current day number since launch time
+//     * @return Current day number (zero-based)
+//     */
+//    function getCurrentGeniusDay() external view returns (uint256) {
+//        return _currentGeniusDay();
+//    }
+//
+//    /**
+//     * @dev INTERNAL, helper to get current genius day
+//     */
+//    function _currentGeniusDay() internal view returns (uint256) {
+//        if (block.timestamp < LAUNCH_TIMESTAMP) revert ErrorNotLaunchedYet();
+//        unchecked {
+//            return (block.timestamp - LAUNCH_TIMESTAMP) / 1 days;
+//        }
+//    }
 
     /**
      * @dev loads values from a day summary store into a day summary store cache 
@@ -410,16 +407,16 @@ contract Calendar is GeniusCore {
         internal
         returns (uint256)
     {
-        uint256 currentGeniusDay = _currentGeniusDay();
+        uint256 cgd = currentGeniusDay();
         uint256 localGeniusDay = geniusDay; // we keep track of this to save gas
         unchecked {
-        if (currentGeniusDay > localGeniusDay) {
+        if (cgd > localGeniusDay) {
             uint256 iterCount;
             if (
                 _summarizeLimit == 0 ||
-                (_summarizeLimit + localGeniusDay) >= currentGeniusDay
+                (_summarizeLimit + localGeniusDay) >= cgd
             ) {
-                iterCount = currentGeniusDay - localGeniusDay;
+                iterCount = cgd - localGeniusDay;
             } else {
                 iterCount = _summarizeLimit;
             }
@@ -501,7 +498,7 @@ contract Calendar is GeniusCore {
     function makeGeniusDaySummary(uint256 _summarizeLimit, bool mintNft)
         external nonReentrant returns (uint256)
     {
-        if (_currentGeniusDay() <= geniusDay) revert ErrorNoSummariesToDo();
+        if (currentGeniusDay() <= geniusDay) revert ErrorNoSummariesToDo();
         return _summarizeGeniusDay(_summarizeLimit, msg.sender, mintNft);
     }
 
@@ -755,16 +752,6 @@ contract Calendar is GeniusCore {
         current10DayPeriod += iterCount;
         return iterCount;
         }
-    }
-
-     /**
-     * @dev INTERNAL, compare two numbers and return smaller one.
-     * @param a number a
-     * @param b number b
-     * @return smaller value
-     */
-    function _min(uint256 a, uint256 b) internal pure returns (uint256) {
-        return a < b ? a : b;
     }
 
     /**
@@ -1094,7 +1081,7 @@ contract Calendar is GeniusCore {
             } else {
                 shareRate = _shareRate;
             }
-            emit NewShareRate(_currentGeniusDay(), shareRate);
+            emit NewShareRate(currentGeniusDay(), shareRate);
         }
     }
 
@@ -1277,6 +1264,135 @@ contract Calendar is GeniusCore {
     }
 
     /**
+     * @dev Prepares "end mining" data for the Rewards contract.
+     */
+// TODO: pack these params?  like, pack lastServedDay and mintNft?  and more info if we need it...
+// TODO: this is an external call, and therefore, we should pack the EndMiner data...
+    function endMining(PackedCalendarEndMining calldata packed, GeniusLib.MinerEnd calldata miner)
+        external returns(GeniusLib.RewardSummary memory)
+    {
+        if (msg.sender != GENIUS_CONTRACT_REWARDS) {
+            revert EUnauthorized();
+        }
+
+        GeniusLib.RewardSummary memory rewardSummary;
+        rewardSummary.rewards = miner.shares
+            * _minerTotalPps(miner.startDay, packed.lastServedDay, miner.policy)
+            / SHARE_PRECISION;
+
+        // Only when miners are early will they trigger to increase the
+        // economy's Premium.
+        if (miner.servedDays < miner.promiseDays) {
+// TODO:
+//
+// ...HOWEVER, shouldn't the increase happen depending on the number of shares?
+// The person who is ending early WHO HAS THE MOST SHARES will affect the economy the most...
+// ...because they potentially admit the most REWARDS from the exiled supply...
+            //_increasePenaltyCounter(miner.principal);
+        }
+
+        // if the miner is ending early OR the miner is ending beyond the grace period...
+        if (
+            miner.servedDays < miner.promiseDays
+            || miner.startDay + miner.promiseDays + 6 < packed.cgd
+        ) {
+            _summarizeGeniusDay(0, packed.msgSender, packed.mintNft);
+            _summarize10Days(0, packed.msgSender, packed.mintNft);
+            _summarize100Days(0, packed.msgSender, packed.mintNft);
+            _summarize1000Days(0, packed.msgSender, packed.mintNft);
+
+            // Calculate the premiums for ending early or late.
+            rewardSummary = endMinerPremium(miner, PackedEndMinerPremium({
+                cgd: uint24(packed.cgd),
+                totalRewards: uint88(rewardSummary.rewards),
+// TODO: this is 1 read from storage =X
+//                premiumPoints: uint32(premiumPoints),
+                premiumPoints: 0,
+// ^-- TODO: !!! remove premiumPoints: 0 and replace with actual value loaded from storage.
+                reserved: 0
+            }));
+        }
+        else {
+            // NOTE: when the miner ends "on-time", we won't catch-up and
+            // summarize every single day, 10-day, 100-day, and 1,000-day
+            // period summary.  Instead, since the owner of the miner was a
+            // "good end user" and did the "good thing" by ending on-time, we
+            // will only summarize the days and periods that enclose the days
+            // served.
+            //
+            // Therefore, we must do this before we calculate the Total PPS and
+            // rewards:
+            //
+            // 1) summarize all single-day summaries: only summarize the served
+            //    days that have not yet been summarized.
+
+            // NOTE: lastSummarizedDay = geniusDay - 1
+            if (packed.lastServedDay > geniusDay - 1) {
+                //v2calendar.localSummarizeGeniusDay(lastServedDay - lastSummarizedDay, msg.sender);
+// TODO V2: we can specify 0 as the first parameter to calculate this, right?
+// or will that cost more gas to re-do the calculations (and fetch the data) on the local summarize function?
+                _summarizeGeniusDay(
+                    // NOTE:    lastServedDay - lastSummarizedDay
+                    //        = lastServedDay - (geniusDay - 1)
+                    //        = lastServedDay - geniusDay + 1
+// TODO: suggestion to rename it to 'lastDayServed' (you won't have 2 d's in a row, e.g. "dD")
+                    packed.lastServedDay - geniusDay + 1,
+                    packed.msgSender,
+                    packed.mintNft
+                );
+            }
+
+            // 2) Summarize all full 10-day periods within the SERVED DAYS.
+            //    Therefore, if the miner served all days (including) 100-415
+            //    and we realize that the only 10-day summaries that exist are
+            //    for all days prior to 390, then we must create the 10-day
+            //    summary for 390-399 (index 39) and 400-409 (index 40).
+            //    Summary 410-419 (index 41) WILL NOT BE CREATED because the
+            //    miner did not serve the entire period of days 410-419; that
+            //    miner only served days 410-415.  We also won't summarize the
+            //    index 41 to save the end user gas :)  And because the end user
+            //    does not need index 41 to calculate their Total PPS.
+
+                // Dai Proving the calculation of index and full period
+                // Summaring example and index and period change
+                // startDay = 0, servedDays = 10, lastServedDay = 9 =>
+                //      10summary index 0, period 1
+                //      100summary index 0, period 1
+                //      1000summary index 0, period 1
+                // startDay = 0, servedDays = 100, lastServedDay = 99 =>
+                //      10summary index 9, period 10
+                //      100summary index 9, period 0
+                //      1000summary index 9, period 0
+                // ... ...
+                // start day = 100, servedDays = 316 lastServedDay = startDay + servedDays - 1 = 415 =>
+                //      10summary index 41, period 42
+                //      100summary index 4, period 5
+                //      1000summary index 0, period 0
+
+                // Generalizing....
+                // maxXIndex = (miner.startDay +servedDays - 1) / X-days;
+                // maxXPeriod = max10Index + 1 = (miner.startDay +servedDays - 1) / X-days + 1;
+                // actualXPeriod = maxXPeriod - 1 = (miner.startDay +servedDays - 1) / X-days + 1 - 1 = (miner.startDay +servedDays - 1) / X-days
+
+//                v2calendar.local10daySummary(lastServedDay / 10, msg.sender, mintNft);
+                _summarize10Days(packed.lastServedDay / 10, packed.msgSender, packed.mintNft);
+
+            // 3) Just like with the 10-day periods, we must summarize all
+            //    100-day periods that the miner needs to calculate the Total
+            //    PPS / rewards, properly.
+//                v2calendar.local100daySummary(lastServedDay / 100, msg.sender, mintNft);
+                _summarize100Days(packed.lastServedDay / 100, packed.msgSender, packed.mintNft);
+
+            // 4) And then, finally, we must make sure that all 1,000-day
+            //    periods within the SERVED DAYS are summarized.
+//                v2calendar.local1000daySummary(lastServedDay / 1000, msg.sender, mintNft);
+                _summarize1000Days(packed.lastServedDay / 1000, packed.msgSender, packed.mintNft);
+        }
+
+        return rewardSummary;
+    }
+
+    /**
      * @notice all periods within the SERVED DAYS are summarized
      * @dev define it as private so it can cost gas less than inernal
      * @param beneficiary the EOA that will receive any summary rewards.
@@ -1290,12 +1406,20 @@ contract Calendar is GeniusCore {
         uint256 promiseDays,
         bool mintNft
     ) external {
+// TODO: revert.  cause we should pay attention to when we call this function.
+// This function does not summarize the DAYS, only the periods.  Soooo, is some
+// code meaning to also summarize the days when it does this?  Is the code that
+// invokes this function aware that it is not summarizing the single day periods
+// as well?
+        revert EUnauthorized();
+
+
         if (msg.sender != geniusAddress) revert ErrorUnauthorized();
-        uint256 currentGeniusDay = _currentGeniusDay();
+        uint256 cgd = currentGeniusDay();
         unchecked {
         uint256 servedDays = (
-            currentGeniusDay < (startDay + promiseDays)
-                ? currentGeniusDay
+            cgd < (startDay + promiseDays)
+                ? cgd
                 : (startDay + promiseDays)
         ) - startDay;
         uint256 lastServedDay = startDay + servedDays - 1;

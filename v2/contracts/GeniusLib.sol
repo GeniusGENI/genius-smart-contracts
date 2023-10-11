@@ -22,6 +22,20 @@ error EMustSummarizeDays();
 error EDeadlineReached();
 error EWaitUntilDeadline();
 
+// Miners and Rewards Contract
+// TODO: put these bad boys in ABC order or something?
+error EMinerNotActive();
+error ENoDaysServed();
+error ESubscriptionRequiresGenfts();
+
+error EAlreadyAuctioned();
+error EAlreadyExodused();
+error ENotAllDaysServed();
+error EBlackoutDays();
+error EShutdownRequired();
+// TODO: May not be used in Miners/Rewards any more...
+error ErrorDaysLate();
+
 // TODO: are these used?  check!
 error EConstructorParams();
 error ENullGenius();
@@ -39,6 +53,8 @@ error EInvalidGenius();
  * Genius Library.
  *
  ******************************************************************************/
+
+// TODO: upgrade all interfaces to have external/public functions in here for the public to use <3
 
 interface IGeniusPublic {
     // Genius Standard
@@ -103,6 +119,16 @@ interface ICollateralAuctionPublic {
 }
 
 interface ICollateralVaultPublic {
+    struct MinerCreditStorage {
+        address collateral;
+        uint96 creditIssueRate;
+    }
+    // TODO: this will be renamed for the official release
+    function v2minerCreditStorage(address owner, uint256 minerKey) external view
+        returns(ICollateralVaultPublic.MinerCreditStorage memory);
+
+    function minerCreditData(address owner, uint256 minerKey) external view
+        returns(GeniusLib.MinerCredit memory);
 
     // TODO: this is 'temporary' functionality to allow Genius v1 to migrate to v2
     // TODO: replace this functionality once it is upgraded to v2
@@ -128,9 +154,15 @@ interface ICollateralVaultPublic {
         uint256 cgd,
         bool benevolent
     ) external returns (uint256);
+
+    /**
+     * @dev USED BY MINERS.SOL
+     */
+    function newMinerCollateralToken(address owner, address token, uint256 minerKey) external;
 }
 
 interface IMinersPublic {
+    function endMinerData(address owner, uint256 minerKey) external view returns(GeniusLib.MinerEnd memory);
 
     // TODO: remove these because they only temporarily help migrate from v1 -> v2
 
@@ -139,13 +171,14 @@ interface IMinersPublic {
      */
     function minerStore(address owner, uint256 minerIndex) external view
         returns(GeniusLib.LegacyMiner memory);
-    function checkMinerForEnd(
-        GeniusLib.LegacyMiner memory miner,
-        address owner,
-        uint256 minerIndex,
-        uint256 currentDay,
-        uint256 servedDays
-    ) external;
+// V2: code no-longer necessary
+//    function checkMinerForEnd(
+//        GeniusLib.LegacyMiner memory miner,
+//        address owner,
+//        uint256 minerIndex,
+//        uint256 currentDay,
+//        uint256 servedDays
+//    ) external;
     function setMinerStoreLemClaimDay(address owner, uint256 minerIndex, uint256 lemClaimDay) external;
     function setMinerEnded(address owner, uint256 minerIndex, uint256 ended) external;
 }
@@ -186,12 +219,14 @@ interface IRoyaltyReceiverPublic {
     function subscription(address account) external returns(uint40);
 }
 
+interface INftControllerPublic {
+// TODO: is this the function we want to give people? ;x
+    function currentEditionAddress() external view returns(address);
+}
+
 interface IRewardsPublic {}
-interface IGenftControllerPublic {}
 interface IExodusReceiverPublic {}
 interface IBenevolenceReceiverPublic {}
-// TODO: Hexodus will be gone...remove this
-interface IHexodusPublic {}
 
 /**
  * @dev For Genius NFT Edition Interfaces, see:
@@ -243,11 +278,15 @@ uint256 constant PHI_NPOW_3 = 236067977499789696409173668;
 // phi ^ -3.5
 uint256 constant PHI_NPOW_35 = 185585165755868070296169165;
 uint256 constant PHI_NPOW_4 = 145898033750315455386239496;
+uint256 constant PHI_NPOW_5 = 90169943749474241022934171;
 uint256 constant PHI_NPOW_6 = 55728090000841214363305325;
+uint256 constant PHI_NPOW_7 = 34441853748633026659628846;
 
 /**
  * @dev important contract management constants
  */
+// TODO: consider putting this into GeniusCore.sol -- maybe the public has no
+// need for this?
 uint256 constant EXODUS_DEADLINE_DAY = 554;
 
 
@@ -388,10 +427,12 @@ library GeniusLib {
     // used because Genius naming always implies that the structure is to be used in
     // the EVM memory when "Storage" is not specified at the end of the name.
     struct MinerState {
-        bool collecting;
+        // ERA = Early Rewards Access
+        bool era;
         bool exodus;
         bool allowReserve;
         bool lemClaimed;
+// TODO:
         // This is currently unused in storage by the Genius contract ecosystem.
         // This may also be removed from this memory data structure in the future
         // before officially publishing this Genius Library.
@@ -400,9 +441,11 @@ library GeniusLib {
         // its own exclusive control.
         bool ruAccess;
         bool auction;
+// TODO:
         // The Miner's user guarantees that the Miner will fulfill serving all of
         // the Genius days that it promised to serve.  Therefore, this flag signals
-        // for the Genius contract to lock-in that promise.
+        // for the Genius contract to lock-in that promise.  Furthermore, any miner
+        // that is Guaranteed can also NOT be transferred!  It is non-Transferable.
         bool guaranteed;
     }
 
@@ -443,6 +486,86 @@ library GeniusLib {
         address registeredUser;
         uint256 nextMinerKey;
         uint256 reserved;
+    }
+
+//                // A complete representation of the Miner's fundamental data
+//                struct Miner {
+//                    // 8 bits of encoded data to describe the Miner's most current condition
+//                    // TODO: is it better to leave this out?  keep it as a struct?  or keep the
+//                    // data as 256 bits?
+//                    MinerState state;
+//                    // The original amount of Genius used to create the Miner
+//                    uint256 genius;
+//                    uint256 promiseDays;
+//                    // 8 bits of encoded data for the Miner's share of the Genius economy
+//                    // TODO: is it better to leave this out?  keep it as a struct?  or keep the
+//                    // data as 256 bits?  Or separate the "shares" and the data struct?
+//                    // or even just have a separate MinerShareFlags struct and 'rewardShares'
+//                    // data will be uint256?  This will be more compatible with Genius's code...
+//                    MinerShare share;
+//                    uint256 startDay;
+//                    // The first day that the Miner begins collecting revenue.  This value
+//                    // defaults to the startDay if it is set to zero.
+//                    uint256 collectStart;
+//                    // The market premium for Early End Mining at the time the Miner was created
+//                    uint256 premiumStart;
+//
+//                    // Extra information
+//                    //
+//                    // TODO: only populate this information if a function asks for it... because
+//                    // we don't always need to do all of these extra reads just to get this info
+//                    MinerReserved reserved;
+//                    MinerCredit credit;
+//                }
+
+    struct MinerEnd {
+//        // Miner Flags
+//        MinerState state;
+//        // Original Miner state loaded from storage
+//        uint8 stateFlags;
+//
+//        // Share Flags
+//        MinerShare share;
+//        // Original Share flags loaded from storage
+//        uint8 shareFlags
+
+        // Early Rewards Access
+        bool era;
+        bool exodus;
+        bool auction;
+// TODO: do we have a function to set a miner as a guaranteed miner?
+// (for example, the miner was converted to a 'guaranteed' miner
+        bool guaranteed;
+        bool policy;
+
+// where can we SQUEEZE in the beneficiary?
+
+        // data amounts
+        address beneficiary;
+        address collateral;
+        uint256 creditIssueRate;
+        uint256 startDay;
+        uint256 promiseDays;
+        uint256 genius;
+        uint256 premiumStart;
+// TODO: deprecate `shares` for the flag stuff above
+        uint256 shares;
+
+        // calculated data
+        uint256 servedDays;
+        uint256 lemClaimAmount;
+        // the day to start collecting rewards
+        uint256 collectStart;
+        // the last day to collect rewards
+        uint256 lastServedDay;
+    }
+
+    struct RewardSummary {
+        // this value is capped at uint88
+        uint256 rewards;
+        uint256 premium;
+        uint256 geniusPremium;
+        uint256 rewardsPremium;
     }
 
     // The entirety of Genius Credit accounting.  The `issued` and `settled`
@@ -508,6 +631,8 @@ library GeniusLib {
  * FUNCTIONS -- These are important functions when working with Genius
  * contracts.
  *
+ * VIEW FUNCTIONS (first)
+ *
  *
  ******************************************************************************/
 
@@ -545,6 +670,11 @@ function currentGeniusDay() view returns(uint256) {
  * motivations and purposes behind each parameter to calculate the random
  * number:
  *
+ *      *** THIS FUNCTIONALITY SHOULD NOT BE USED FOR HUGE FINANCIAL PRICES ***
+ *
+ *      Any functionality that uses {rand} must recognize that the "prize" they
+ *      win must have net benefit to the Genius ecosystem.
+ *
  * 1. salt: each function that initially invokes the first {probability} or
  *      {random} function will originate with its own unique `salt`.  This is to
  *      ensure that when multiple functions are called by the EOA within the
@@ -552,28 +682,17 @@ function currentGeniusDay() view returns(uint256) {
  *      completely different GENFT.  The block timestamp is added to salt to
  *      make it more difficult for an end user to predict which GENFT they'll
  *      mint.
+ * 2. timestamp: this is used as it is the only value that cannot be reasonably
+ *      determined by computing.
  *
- * 2. blockhash: the only EOAs that can reasonably use this to their advantage
- *      without adding significant costs for the transaction, such as the
- *      capital required to create a miner with a weight of 1 or greater, are
- *      EOAs that run the function to "claim" their sacrifice tokens and EOAs
- *      that run the function to summarize a Genius Calendar period.  That is
- *      because these functions have a 100% chance to mint a GENFT.
+ * 3. blockhash: the only EOAs that can reasonably use this to their advantage
+ *      are EOAs that run the function to summarize a Genius Calendar period.
+ *      That is because these functions have a 100% chance to mint a GENFT.
+ *      This allows them to merely "choose the GENFTs that they want".
  *
- *      However, the "claim" function can only be run once per EOA that
- *      participated in the Genius Sacrifice Event.  Therefore, this will not be
- *      useful for the EOA, even if they have the ability to influence the
- *      blockhash.  See: https://sacrifice.to
- *
- *      In regards to the Calendar summarize functions, the EOA cannot waste
- *      time figuring out their best chances because if they are not the first
- *      EOA to run the function, then they lose the ability to run the function
- *      for the day/period.
- *
- *      For every other function, the EOA is prevented from spamming these
- *      functions not only from the blockchain's gas fee, but spam is additional
- *      prevented because every other function has one of the following
- *      qualities:
+ *      In most cases, the EOA is prevented from "waiting for the right moment"
+ *      to determine their best chances of random success because most Genius
+ *      functionality has one of the following qualities:
  *
  *      a. It is a "first-come, first-to-benefit" function, e.g. the functions
  *          to claimAuction, releaseShares, etc.
@@ -583,16 +702,18 @@ function currentGeniusDay() view returns(uint256) {
  *      c. The EOA had to have input something of value to the network, i.e.
  *          they had to put up a significant, non-dust amount of GENI capital,
  *          which ultimately benefitted the Genius end users.
+ *      d. The reward is a Genius NFT.
  *
  *      Therefore, if it is worth it for the EOA to exert the positioning and
- *      effort to influence random numbers for their purpose, then this action
- *      is also not guaranteed, and its repeated action is designed to benefit
- *      the Genius end user.  Since the purpose of GENFTs is purely as
+ *      effort to influence the block timestamp (a number that can reasonably
+ *      be guessed or predicted), even though the success is not guaranteed,
+ *      then the repeated action to guess correctly is a design to benefit the
+ *      Genius end user and ecosystem.  Since the purpose of GENFTs is purely
  *      collectibles and *not* for significant financial value, it is perfectly
  *      acceptable for EOAs to "game" the possibilities of yielding the GENFT
  *      that they desire.
  *
- * 3. account: used so that different EOAs running the same GENFT minting
+ * 4. account: used so that different EOAs running the same GENFT minting
  *      functions within the same block will not generate the same GENFTs.
  *      Likewise, if different accounts are unpacking booster/ultimate packs
  *      within the same transaction, this will ensure that the end users do not
@@ -617,7 +738,7 @@ function rand(address account, uint256 salt) view returns(uint256) {
             keccak256(abi.encodePacked(
                 salt
                 + block.timestamp
-                + uint256(blockhash(block.number))
+                + uint256(blockhash(block.number - 1))
                 + uint256(uint160(account))
             ))
         );
@@ -681,6 +802,14 @@ function probability(
     }
 }
 
+/*******************************************************************************
+ *
+ *
+ * PURE FUNCTIONS
+ *
+ *
+ ******************************************************************************/
+
 /**
  * @dev compare two numbers and return smaller one.
  * @param a number a
@@ -707,8 +836,213 @@ function _max(uint256 a, uint256 b) pure returns (uint256) {
  * @param m precision (10^x, where x >= 0) of ceiling the number
  * @return ceiled value
  */
-function _ceil(uint256 a, uint256 m) pure returns (uint256) {
+function _ceiling(uint256 a, uint256 m) pure returns (uint256) {
     unchecked {
         return (a / m + (a % m == 0 ? 0 : 1)) * m;
+    }
+}
+
+/**
+ * @dev Calculates the End Miner Penalties
+ *
+ * Before we can know the penalties to apply to the miner that is ending, we
+ * first need to know the current Genius day and the miner's total rewards.
+ *
+ * @param `miner`  The Miner's data relevant to end mining.
+ * @param `cgd`  The current Genius Day.
+ * @param `totalRewards`  The miner's total rewards.
+ * @return rewardSummary  GeniusLib.RewardSummary
+ */
+
+struct PackedEndMinerPremium {
+    // Current Genius Day
+    uint24 cgd;
+    // It is not possible for any miner to earn more than 76 bits worth of
+    // rewards from the Genius economy, and with Extra Revenue from the GENI
+    // supply, it is not possible to earn more than the entirety of Genius
+    // minted within 1,000 years -- this amount is < 82 bits.
+    uint88 totalRewards;
+    // The entire Genius economy's premium points counter
+    uint32 premiumPoints;
+    uint112 reserved;
+}
+
+//function endMinerPenalties(GeniusLib.MinerEnd calldata miner, uint256 cgd, uint256 totalRewards)
+// TODO: is it better on gas / contract size to have memory rewardSummary?
+function endMinerPremium(
+// TODO: wait, this is massive... with lots of 256-bit values... if that's the case, then
+// this should be packed?  OR: should none of these be packed?  I feel that we may not want to pack these
+// values at all because these are NOT external functions.
+    GeniusLib.MinerEnd calldata miner,
+    PackedEndMinerPremium memory packed
+//    GeniusLib.RewardSummary memory rewardSummary
+// TODO: maybe it's not possible to have the parameter and return the same variable? =X
+) pure returns(GeniusLib.RewardSummary memory rewardSummary) {
+    rewardSummary.rewards = packed.totalRewards;
+
+    // If the miner is ending early...
+    if (miner.servedDays < miner.promiseDays) {
+        if (miner.policy) {
+            //  EEM Penalty =
+            //      MIN(
+            //          Principal + Rewards,
+            //          Penalty Multiplier * Promise Days / φ / Served Days * Rewards
+            //      )
+
+            unchecked {
+            rewardSummary.premium = _min(
+                miner.genius + packed.totalRewards,
+                multiplier(packed.premiumPoints, miner.premiumStart, true)
+                    * miner.promiseDays * PHI_NPOW_1 * packed.totalRewards
+                    / miner.servedDays
+                    / PHI_PRECISION
+                    / PREMIUM_PRECISION
+            );
+
+            rewardSummary.geniusPremium = _min(miner.genius, rewardSummary.premium);
+            rewardSummary.rewardsPremium = _min(
+                packed.totalRewards,
+                rewardSummary.premium > miner.genius
+                    ? rewardSummary.premium - miner.genius
+                    : 0
+            );
+            } // end unchecked
+        }
+        else {
+            unchecked {
+            // This is a basic miner: they cannot be penalized on their Genius.
+            rewardSummary.rewardsPremium = _min(
+                packed.totalRewards,
+                miner.promiseDays * PHI_NPOW_1 * packed.totalRewards
+                    / (miner.servedDays * PHI_PRECISION)
+            );
+
+            // Since this is a basic miner, the total premium (rewardSummary
+            // premium) will be equal to the rewards Premium.
+            rewardSummary.premium = rewardSummary.rewardsPremium;
+
+            // There will not be a premium applied to the miner's Genius.  And
+            // there is no need to set the value since it remains zero :)  The
+            // comment remains here for illustrative purposes.  Do not uncomment
+            // the code below!  And keep it here! :)
+            //rewardSummary.geniusPremium = 0;
+            } // end unchecked
+        }
+
+        // We are done...so let's exit the function.
+        // TODO: is this the proper way to exit the function when we have the
+        // return variable declared already in memory? =X
+        return rewardSummary;
+    }
+
+    // Else: the miner is possibly late.  Let's see!
+    unchecked {
+    uint256 firstLateDay = miner.startDay + miner.promiseDays + 7;
+    uint256 lateDayCount = packed.cgd > firstLateDay ? packed.cgd - firstLateDay : 0;
+
+    if (lateDayCount > 0) {
+        // Yup!  The miner is late!  Let's calculate the premiums.
+
+        // STEP 1: calculate the LEM daily premium
+        uint256 lemDailyFee = _min(
+            miner.genius + rewardSummary.rewards,
+            _ceiling(
+                (miner.genius + rewardSummary.rewards)
+                    * (miner.policy ? PHI_POW_2 : phi)
+                    / 7 / 100,
+                PHI_PRECISION
+            ) / PHI_PRECISION
+        );
+
+        // STEP 2: Get the total premium for ending late
+        // NOTE: Overflow is not possible.  See: {lemClaimAmount}.
+        rewardSummary.premium = _min(miner.genius + rewardSummary.rewards, lateDayCount * lemDailyFee)
+            - miner.lemClaimAmount;
+
+        // STEP 3: Get the premium on the Miner's Genius
+        rewardSummary.geniusPremium = _min(miner.genius, rewardSummary.premium);
+
+        // FINALLY: Get the premium on the Rewards.
+        rewardSummary.rewardsPremium = _min(
+            rewardSummary.rewards,
+            miner.lemClaimAmount + rewardSummary.premium > miner.genius
+                ? miner.lemClaimAmount + rewardSummary.premium - miner.genius
+                : 0
+        );
+    } // end if lateDayCount > 0
+    } // end unchecked
+}
+
+/**
+ * @dev Calculates the Premium Multiplier based on the Premium Delta.
+ *
+ * Basic Miner version of the formula:
+ * MAX(0, Penalty Counter - Penalty Delta) * φ^-5 + 1
+ *
+ * Advanced Miners have the multiplier grow by ~16.2%
+ *
+ * @param premiumNow  the current number of premium points
+ * @param premiumStart  the premium points that the miner started with
+ * @param policy  true if this is an advanced miner; false if basic.
+ *
+ * @return PREMIUM_PRECISION value
+ */
+function multiplier(uint256 premiumNow, uint256 premiumStart, bool policy) pure returns(uint256) {
+    // Underflow check :)
+    if (premiumNow > premiumStart) {
+        unchecked {
+            return (premiumNow - premiumStart) * PHI_NPOW_5
+                / (policy ? phi * 10 : PHI_PRECISION)
+                + PREMIUM_PRECISION;
+        }
+    }
+    return PREMIUM_PRECISION;
+}
+
+/**
+ * @dev Calculates the Late End Mining prize received by the end user who
+ * successfully performs Release Shares on a Miner.
+ */
+// TODO: this may be a better way to pack parameters
+// Yea, let's keep the struct here because it is only used for the function below...
+struct PackedLemClaimAmount {
+    uint64 genius;
+    uint24 startDay;
+    uint16 promiseDays;
+    bool policy;
+    uint24 lemClaimDay;
+    uint120 reserved;
+}
+
+// TODO: maybe it's inappropriate to pack these considering this is NOT an external function...
+// abi.encodePacked may also help, too :)
+function lemClaimAmount(PackedLemClaimAmount memory miner) pure returns(uint256) {
+// TODO: WAIT! are we still even using this functionality?
+//      YES!!!!  The Miners contract is using this.  Very valuable.  But probably no need to pack
+//               the parameters since this is not an external function...
+
+// TODO: this could be an external view (pure?) for the UI to figure out this shiz...
+    if (miner.lemClaimDay == 0) {
+        return 0;
+    }
+
+    unchecked {
+        uint256 firstLateDay = miner.startDay + miner.promiseDays + 7;
+        uint256 lemClaimDailyFee = _min(
+            miner.genius,
+            _ceiling(
+                miner.genius * (miner.policy ? PHI_POW_2 : phi) / 7 / 100,
+                PHI_PRECISION
+            ) / PHI_PRECISION
+        );
+
+        return _min(
+            miner.genius,
+            (
+                miner.lemClaimDay >= firstLateDay
+                ? miner.lemClaimDay - firstLateDay
+                : 0
+            ) * lemClaimDailyFee
+        );
     }
 }
