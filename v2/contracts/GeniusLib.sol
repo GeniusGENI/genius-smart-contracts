@@ -75,9 +75,13 @@ interface ICalendarPublic {
 }
 
 // TODO: remove if we don't use this.  i'm sure we will tho...
-interface IMinersPublic{}
+interface IMinersPublic{
+    function minerStorage(address owner, uint256 minerKey) external returns(GeniusLib.Miner memory);
+}
 
-interface ICollateralVaultPublic{}
+interface ICollateralVaultPublic{
+    function existingCollaterals(address collateral) external returns(bool);
+}
 
 library GeniusLib {
     // Constants
@@ -149,7 +153,7 @@ library GeniusLib {
         // TODO: only populate this information if a function asks for it... because
         // we don't always need to do all of these extra reads just to get this info
         MinerReserved reserved;
-        // MinerCredit credit;
+        MinerCredit credit;
     }
 
     // The MinerStorage State data converted to descriptive flags.  This only exists
@@ -201,7 +205,7 @@ library GeniusLib {
         uint256 reserved;
     }
 
-    struct CreditMinerStorage {
+    struct MinerCredit {
         // The collateral's token contract address
         address collateral;
         // Maximum value of 96 bits

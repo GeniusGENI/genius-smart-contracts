@@ -271,7 +271,7 @@ contract CollateralAuction is GeniusCore {
         //TODO check CV for 'active' collateral status
         if(!v2collateralVault.existingCollaterals(collateral)) revert GeniusLib.EInvalidCollateral();
 
-        GeniusLib.Miner memory miner = minerv2.minerStorage(msg.sender, minerKey);
+        GeniusLib.Miner memory miner = v2miners.minerStorage(msg.sender, minerKey);
 
         uint256 auctionId = _collateralAuctionPool.length;
         _collateralAuctionPool[auctionId] = CollateralAuctionStorage({
