@@ -76,6 +76,7 @@ contract GenftController is GeniusCore, IERC1155Receiver {
         @dev need V1_GENIUS_EDITION_CONTRACT and V1_GENIUS_EDITION (where do I hardcode the struct?)
          */
         historicalEditions.push(V1_GENIUS_EDITION_CONTRACT);
+        // TODO: set editionStorage to edition from v1
         // editionStorage[V1_GENIUS_EDITION_CONTRACT] = ;
     }
 
@@ -89,7 +90,10 @@ contract GenftController is GeniusCore, IERC1155Receiver {
      * idea for people to use our events...?  Could it mess with our UIs
      *
      **************************************************************************/
-    event NewEdition(address indexed editionAddress, uint256 indexed timestamp);
+    event NewEdition(
+        address indexed editionAddress, 
+        uint256 timestamp
+    );
 
     /***************************************************************************
      *
