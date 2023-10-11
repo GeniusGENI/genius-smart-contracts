@@ -6,19 +6,19 @@ import "@openzeppelin/contracts/security/ReentrancyGuard.sol";
 
 
 /**
- *  DEVELOPER :
+ * @dev DEVELOPER NOTE:
  *
- *  This file acts as a "Private Library" for all Genius functionality shared between contracts.  Most information is
- *  also acceptable for GeniusLib.sol; however, keep in mind that the purpose of GeniusLib.sol is to be public
- *  information for other community developers.  Therefore, functionality that will not be exposed to communities
- *  developers--such as Migrations, contract development state, deployment-specific items, etc.--will only exist in this
- *  document.
+ * This file acts as a "Private Library" for all Genius functionality shared between contracts.  Most information is
+ * also acceptable for GeniusLib.sol; however, keep in mind that the purpose of GeniusLib.sol is to be public
+ * information for other community developers.  Therefore, functionality that will not be exposed to communities
+ * developers--such as Migrations, contract development state, deployment-specific items, etc.--will only exist in this
+ * document.
  *
- *  Read all comments below to learn by example.
+ * Read all comments below to learn by example.
  *
- *  NAMING CONVENSIONS ARE IMPORTANT.  Follow all naming conventions by example and discuss with the team as necessary.
+ * NAMING CONVENSIONS ARE IMPORTANT.  Follow all naming conventions by example and discuss with the team as necessary.
  *
- *  Also, the only constants that should ever be modified have a "TODO" comment.
+ * Also, the only constants that should ever be modified have a "TODO" comment.
  */
 
 // Possible Genius Contract Environments
@@ -28,10 +28,10 @@ uint256 constant ENV_MAINNET = 2;
 
 
 /**
- *  Genius v1 Contracts
+ * @dev Genius v1 Contracts
  *
- *  Source:
- *  https://www.gleipnirsecurity.com/_files/ugd/a4dd88_02edf4a4aeef4e6d950db85175488ebb.pdf
+ * Source:
+ * https://www.gleipnirsecurity.com/_files/ugd/a4dd88_02edf4a4aeef4e6d950db85175488ebb.pdf
  */
 address constant V1_GENIUS_NFT_CONTROLLER_CONTRACT = 0x4444444444329C1eC1E8e5aC8903d183F91f3A3f;
 address constant V1_GENIUS_AUCTION_CONTRACT = 0x4444445594EE5DeF125A9a30C9962dB911f24444;
@@ -47,16 +47,16 @@ address constant V1_GENIUS_PREMIUM_CONTRACT = 0x44444444444FBb03DDee0cce1B8191d0
 
 
 /**
- *  Genius v2 Contracts
+ * @dev Genius v2 Contracts
  *
- *  These are the contract addresses that are not exposed to community developers via GeniusLib.sol.
+ * These are the contract addresses that are not exposed to community developers via GeniusLib.sol.
  */
 // TODO: update with a vanity address -- this is null because it is currently unknown.
 address constant GENIUS_MIGRATION_CONTRACT = address(0);
 
 
 /**
- *  Genius v2 State Constants
+ * @dev Genius v2 State Constants
  */
 
 // TODO: changing this value will (should) change the behavior of all tests, contract constructors, etc.

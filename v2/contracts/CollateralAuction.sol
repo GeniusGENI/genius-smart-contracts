@@ -79,48 +79,16 @@ contract CollateralAuction is GeniusCore {
     );
 
     constructor() {
-          // Set version 1 and version 2 contracts
-        if (GENIUS_ENVIRONMENT == ENV_MAINNET) {
-            //TODO implement logic properly!
-            // Set Version 2
-            // Check whether Version 2 contracts are valid.  Here, we will add an
-            // additional check (other than the library) because we need to know if
-            // these are indeed Genius v2 contracts.
-       
-            GeniusLib.checkForGenius(GENIUS_TOKEN_CONTRACT);
-            GeniusLib.checkForGenius(GENIUS_MINERS_CONTRACT);
-            GeniusLib.checkForGenius(GENIUS_CALENDAR_CONTRACT);
-            GeniusLib.checkForGenius(GENIUS_COLLATERAL_VAULT_CONTRACT);
+        GeniusLib.checkForGenius(GENIUS_TOKEN_CONTRACT);
+        GeniusLib.checkForGenius(GENIUS_MINERS_CONTRACT);
+        GeniusLib.checkForGenius(GENIUS_CALENDAR_CONTRACT);
+        GeniusLib.checkForGenius(GENIUS_COLLATERAL_VAULT_CONTRACT);
 
-            // Set version 2 contracts
-            v2genius = IGeniusPublic(GENIUS_TOKEN_CONTRACT);
-            v2miners = IMiners(GENIUS_MINERS_CONTRACT);
-            v2calendar = ICalendarPublic(GENIUS_CALENDAR_CONTRACT);
-            v2collateralVault = ICollateralVault(GENIUS_COLLATERAL_VAULT_CONTRACT);
-
-            // TODO: we need a way to verify that each of these contracts are
-            // provably the expected contract.  I suggest we call a function that we
-            // know is the contract.
-            //
-            // Example:
-            // v2genius.totalSupply()
-        }
-        else if (GENIUS_ENVIRONMENT == ENV_TESTNET) {
-            // Use the constructor parameters
-            // Instead of using constructor parameters wouldn't it be better to just have them as constants?
-
-            // Version 2
-        }
-        else {
-            // Environment is assumed to be ENV_HARDHAT.
-            // TODO: Johnathan, work your magic here :)  Set the contracts as
-            // they are determined with the hardhat addresses.
-
-            // Version 2
-            // TODO: set these contracts the same exact way in the prior
-            // conditional scope.  This way, we know that the code is working
-            // properly.
-        }
+        // Set version 2 contracts
+        v2genius = IGeniusPublic(GENIUS_TOKEN_CONTRACT);
+        v2miners = IMiners(GENIUS_MINERS_CONTRACT);
+        v2calendar = ICalendarPublic(GENIUS_CALENDAR_CONTRACT);
+        v2collateralVault = ICollateralVault(GENIUS_COLLATERAL_VAULT_CONTRACT);
     }
 
     //TODO calldata uint24 minerKey + address collateral (single word)?

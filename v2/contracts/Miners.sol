@@ -113,6 +113,13 @@ interface IStabilityPool {
     function newMinerCollateralToken(address owner, address token, uint256 minerIndex) external;
     function pobSettleGeniusDebt(address colToken, uint256 settleAmount) external returns (uint256);
     function existingCollaterals(address colToken) external view returns (bool);
+
+    function exodusAddMiner(
+        address owner,
+        uint256 minerKey,
+        uint256 genius,
+        GeniusLib.MinerCredit calldata credit
+    ) external;
 }
 
 interface IHexodus {
@@ -223,6 +230,27 @@ contract Miners is GeniusCore {
         uint32 premiumStart;
     }
 
+// TODO: GAS OPTIMIZATION!
+// Is there a way to save gas here?  Or are we doomed for the first Miner
+// created to cost more? :(
+
+    // When creating miners, you will have to grab the Next Miner Key from here.
+    // When ending a miner, you may avoid reading this from storage by looking
+    // at the Miner State Flag for `ruAccess`.
+    struct MinerAccountStorage {
+        address registeredUser;
+        uint24 nextMinerKey;
+// TODO: program access for GAN
+        uint72 reserved;
+    }
+
+    // Avoid reading this from storage by inspecting the Miner State Flag for
+    // `reserved` and `lemClaimed`.
+    struct MinerReservedStorage {
+        uint24 lemClaimDay;
+        uint232 reserved;
+    }
+
 // TODO V2: remember, when the RRC needs to get a miner from storage, we must
 // give it the Legacy struct.
 
@@ -293,29 +321,68 @@ contract Miners is GeniusCore {
     address public calendarAddress;
     address public auctionAddress;
     address public stabilityPoolAddress;
-    // TODO: discuss
-    // Do we need to expose the migration address?  Only if it saves us gas! :)
-    address public migrationAddress;
 
+// TODO V2: Johnathan, do these need to be public?  I understand if the UI is
+// working with the contracts, but ultimately we may need the space for the
+// contract byte code.
     IGenius public geniContract;
     IPenalty public penaltyContract;
     ICalendar public calendarContract;
-    IStabilityPool public stabilityPoolContract;
+// TODO: rename to "cv" (Collateral Vault)
+//    IStabilityPool public stabilityPoolContract;
+    IStabilityPool public v2cv;
     IHexodus public hexodusContract;
     // TODO V2: all instances of _gnftContract were renamed to the following.
     IGenftController internal _genftController;
 
     IERC20 public legacyGeni;
 
+    /***************************************************************************
+     *
+     * LEGACY
+     * GENIUS V1 STATE DATA
+     * --> These will all be deprecated
+     *
+     **************************************************************************/
+
+    // V1 DEPRECATED: this is the old miner storage.
+    mapping(address => Miner[]) _minerStore;
+
+    /***************************************************************************
+     * Both v1 and v2 state data
+     **************************************************************************/
+
     // HexodusReserve is 1.2 Billioni GENI (1.2 Billion * 10^9 units / Genitos)
     // this is AT MOST 0.5% of the Genius total supply.
     uint256 public hexodusReserve = 1200000000000000000;
 
-    mapping(address => Miner[]) _minerStore;
+    /***************************************************************************
+     *
+     *
+     * NEW STATE DATA
+     *
+     *
+     **************************************************************************/
+
+// TODO: consider making 'public' since there's no complex packing
+    mapping(address => MinerAccountStorage) public minerAccount;
+
+    // Does the Miner have a co-owner account that can receive Miner ownership?
+    // To avoid unnecessarily reading this mapping, inspect the Miner Storage
+    // Share Flags to see if the coOwner flag is set.
+    mapping(address => mapping(uint256 => address)) public minerCoAccess;
+
+    // Does the Miner have a beneficiary account to where all rewards are sent?
+    // To avoid this check, inspect the Miner Storage Share Flags to see if the
+    // beneficiary flag is set.
+    mapping(address => mapping(uint256 => address)) public minerBeneficiary;
 
 // TODO V2: new V2 Miner Storage -- should we use uint24 for miner key?
     // Maps the Owner (address) and Miner Key (uint256) to the MinerStorage struct
-    mapping(address => mapping(uint256 => MinerStorage)) internal _miners;
+    mapping(address => mapping(uint256 => MinerStorage)) internal _minerStorage;
+
+    mapping(address => mapping(uint256 => MinerReservedStorage))
+        internal _reservedStorage;
 
     constructor(
         address _geniAddress,
@@ -328,10 +395,10 @@ contract Miners is GeniusCore {
 // this can now become a constant.  Yay.  (This parameter is no-longer used!)
         address _legacyGeni,
 // TODO V2: Johnathan
-// The migration contract no-longer depends on the Miners contract.  Check the source code for an update on how the
-// Migration contract should be deployed.  Deploy scripts will still add the migration contract's address to this
+// The exodus contract no-longer depends on the Miners contract.  Check the source code for an update on how the
+// Migration contract should be deployed.  Deploy scripts will still add the exodus contract's address to this
 // constructor now.
-        address _migrationAddress
+        address _exodusAddress
     ) {
 // TODO V2: upgrade these functions to simply check for Genius.
         //if (
@@ -350,7 +417,7 @@ contract Miners is GeniusCore {
         GeniusLib.checkForGenius(_calendarAddress);
         GeniusLib.checkForGenius(_stabilityPoolAddress);
         GeniusLib.checkForGenius(_auctionAddress);
-        GeniusLib.checkForGenius(_migrationAddress);
+        GeniusLib.checkForGenius(_exodusAddress);
         // ^-- TODO V2: end code
 
         // TODO V2: since we already know the legacy GENI contract address, how
@@ -365,10 +432,10 @@ contract Miners is GeniusCore {
         calendarContract = ICalendar(_calendarAddress);
 
         stabilityPoolAddress = _stabilityPoolAddress;
-        stabilityPoolContract = IStabilityPool(_stabilityPoolAddress);
+//        stabilityPoolContract = IStabilityPool(_stabilityPoolAddress);
+        v2cv = IStabilityPool(_stabilityPoolAddress);
 
         auctionAddress = _auctionAddress;
-        migrationAddress = _migrationAddress;
 // TODO V2: use the constant from the library instead <3
         //legacyGeni = IERC20(_legacyGeni);
         legacyGeni = IERC20(GeniusLib.LEGACY_GENI);
@@ -1082,6 +1149,14 @@ contract Miners is GeniusCore {
 
         uint256 rewardShares = _calculateRewardShares(principal, promiseDays);
 
+// TODO V2: REMOVE THIS!!!  this is a new "feature", where Credit Miners may
+// mine with 0 shares.  This allows the Credit Miner to at least get non-credit
+// Genius.  HOWEVER, perhaps we should require a GENFT under the circumstances
+// that the Miner wishes to have zero shares... o.O  ALSO, if that's the case,
+// then shouldn't zero-share miners not have a late penalty?  Ah yes, they'll
+// have a late penalty anyways because they had the outstanding credit for a
+// much longer time than they promised ;D  So it's like an extra premium because
+// they didn't have to spend the gas to end the mining yet :D
         if (rewardShares == 0) revert ErrorRewardSharesInvalid();
 
         unchecked {
@@ -1122,7 +1197,7 @@ contract Miners is GeniusCore {
         // TODO V2: why not just set this information from within the Stability
         // Pool contract anyways?  Since the Stability Pool *is* calling this
         // function... saves on gas, right? :)
-        stabilityPoolContract.newMinerCollateralToken(owner, collateralToken, minerIndex);
+        v2cv.newMinerCollateralToken(owner, collateralToken, minerIndex);
         calendarContract.incAdvSharesNext(rewardShares);
         geniContract.incAdvLockedSupply(principal);
         penaltyContract.incMinerPopulation(principal);
@@ -1375,35 +1450,99 @@ contract Miners is GeniusCore {
             );
     }
 
-    /**
-     *
-     */
-    function migrationAddMiners(
-        address owner,
-        GeniusLib.Miner[] calldata miners
-    ) external nonReentrant {
-        // STEP 1: only allow the Migration contract access
-        if (msg.sender != migrationAddress) {
-            revert ErrorUnauthorized();
+    modifier onlyExodusContract {
+        if (msg.sender != GENIUS_EXODUS_CONTRACT) {
+            revert EUnauthorized();
         }
+        _;
+    }
 
-        for (uint i; i < miners.length; ) {
-            // STEP 2: Add the Miner to storage
-//            _miners[owner][i] = MinerStorage({
-//            });
+    /**
+     * @dev adds an account's single miner
+     */
+    function exodusAddMiner(
+        address owner,
+        address registeredUser,
+        GeniusLib.Miner calldata miner
+    ) external nonReentrant {
+    }
 
-            // STEP 3: add reserved data if necessary
+    /**
+     * @dev Migrates Genius v1 Miners to v2.
+     *
+     * @param  owner  of the miners.
+     * @param  registeredUser  the Miner Key to begin populating miners.
+     * @param  miners  array of GeniusLib.Miner (cache)
+     */
+// TODO: we could...
+//      1. implement external function exodusAddMiner(singular!)
+//      2. implement internal function _exodusAddMiner(singular!)
+//          which handled the stuff in-between the for loop.
+    function exodusBatchAddMiners(
+        address owner,
+        address registeredUser,
+        GeniusLib.Miner[] calldata miners
+    ) external nonReentrant onlyExodusContract {
+        // Indexes of all of the credit miners added.
+        bool[] memory creditMiners = new bool[](miners.length);
 
-            // STEP 2: Update Miner accounting (Shares)
+        // Start from the 'next index' and go to 'next index' + miners.length
+        uint256 newestKey = uint256(minerAccount[owner].nextMinerKey);
+        for (uint256 i; i < miners.length; ) {
+            // TODO: notice that this may not even populate the miner.reserved
+            // structure or the miner.share structure!  You'll have to inspect
+            // it to know for sure!
+            GeniusLib.Miner memory miner = miners[i];
+
+            // STEP 1: Add the Miner to storage
+//            _minerStorage[owner][i] =
+            _saveMiner(owner, i + newestKey, miner);
+
+            // STEP 2: add reserved data if necessary
+            if (miner.reserved.lemClaimDay > 0) {
+                _reservedStorage[owner][i + newestKey] = MinerReservedStorage({
+                    lemClaimDay: uint24(miner.reserved.lemClaimDay),
+                    reserved: 0
+                });
+            }
+
+            // STEP 3: update Collateral Vault accounting if necessary.
+            // NOTE: All debt on Genius v1 is considered to be FULLY SETTLED.
+            //
+            // TODO: only directly call the CV now if the amount of memory (per
+            // miner) is more than the extra gas to call the Migration contract.
+            if (miner.share.credit) {
+                v2cv.exodusAddMiner(
+                    owner, i + newestKey, miner.genius, miner.credit);
+            }
+
+            // TODO: Allan, what's the best way to account for credit miners?
+            // The idea is to save gas (if possible) by only calling the other
+            // contract once or as little as possible.
+//            if (miner.share.credit) {
+//                creditMiners[i] = true;
+//            }
+
+            if (miner.share.policy) {
+                // STEP 4: Update Miner accounting (Shares)
 // TODO: account for Shares within the Miner contract.
+//                shares?
 
-            // STEP 3: Update Genius accounting
+                // STEP 5: Update Genius accounting
+            }
+            else {
+                // See notes below...
+            }
+
+// STEP 6-ish ?
+// oh shaith... we will need to copy the SUMMARY DAY (and summary periods) over to Genius v2...
+// Maybe this should be done by the calendar contract for ONLY until the MIGRATION DEADLINE DAY? =X
 
 
 
                 // TODO: if any of this can avoid a cross-contract call, then avoid it! :D
                 // STEP 4: Upgrade the Genius Accounting
-                if (m[i].policy) {
+                if (miner.share.policy) {
                     // This is an advanced miner
                     // PART A: Advanced Supply
 
@@ -1433,14 +1572,134 @@ contract Miners is GeniusCore {
                     // Do nothing.  Basic miners cannot be created from credit.
                 }
 
-
-
-
-
-
-
-
             unchecked { ++i; }
+        }
+
+        // TODO: Allan, possibly implement here? ;D
+        // TODO: replacement for STEP 3 (above)
+
+        // FINALLY: update the user's miners account.
+        if (registeredUser != address(0)) {
+// TODO: go through the Spreadsheet to determine if caching or storage should be used here.
+            GeniusLib.MinerAccount memory ma = _cacheMinerAccount(owner);
+            // The registered user can only be set once.
+// TODO: consider refactoring this once "registered user" functions
+// are created to manage the MinerAccount data.
+            if (ma.registeredUser == address(0)) {
+                ma.registeredUser = registeredUser;
+            }
+            ma.nextMinerKey += miners.length;
+            _saveMinerAccount(owner, ma);
+// TODO: yea it'll be good to do a function because we MUST EMIT for the
+// Registered User.
+        }
+        else {
+            minerAccount[owner].nextMinerKey += uint24(miners.length);
+        }
+    }
+
+    /**
+     * @notice Miner Account cache information
+     */
+    function _cacheMinerAccount(address owner) internal view returns(GeniusLib.MinerAccount memory) {
+        MinerAccountStorage memory mas = minerAccount[owner];
+        return GeniusLib.MinerAccount({
+            registeredUser: mas.registeredUser,
+            nextMinerKey: mas.nextMinerKey,
+            reserved: mas.reserved
+        });
+    }
+
+// TODO: may not even need this function... it's easy enough to update this
+// information...
+    function _saveMinerAccount(address owner, GeniusLib.MinerAccount memory account) internal {
+        minerAccount[owner] = MinerAccountStorage({
+            registeredUser: account.registeredUser,
+            nextMinerKey: uint24(account.nextMinerKey),
+            reserved: uint72(account.reserved)
+        });
+    }
+
+// TODO: implement - here are some naming ideas that we can use...
+// getMiner(
+// miner?
+// loadMiner?
+    function minerStorage(address owner, uint256 minerKey) external view returns(GeniusLib.Miner memory) {
+        // unpack everything in the _minerStorage, and
+        // return GeniusLib.MinerCache with a bunch of other nested structs!
+    }
+
+    function _saveMiner(address owner, uint256 minerKey, GeniusLib.Miner memory miner) internal {
+        _minerStorage[owner][minerKey] = MinerStorage({
+            state: _packMinerState(miner.state),
+            genius: uint64(miner.genius),
+            promiseDays: uint16(miner.promiseDays),
+            share: _packMinerShare(miner.share),
+            startDay: uint24(miner.startDay),
+            collectStart: uint24(miner.collectStart),
+            premiumStart: uint32(miner.premiumStart)
+        });
+    }
+
+    function _packMinerState(GeniusLib.MinerState memory state) private returns(uint8 packed) {
+// TODO: there's gotta be a better way to encode / implement this... any ideas?
+        if (state.collecting) {
+            packed |= 1;
+        }
+        if (state.exodus) {
+            packed |= 2;
+        }
+        if (state.allowReserve) {
+            packed |= 4;
+        }
+        if (state.lemClaimed) {
+            packed |= 8;
+        }
+        if (state.nonTransferable) {
+            packed |= 16;
+        }
+        if (state.ruAccess) {
+            packed |= 32;
+        }
+        if (state.auction) {
+            packed |= 64;
+        }
+        if (state.guaranteed || state.collecting) {
+            packed |= 128;
+        }
+    }
+
+    function _packMinerShare(GeniusLib.MinerShare memory share) private returns(uint88 packed) {
+        // bits 0-81 is share.amount
+        // bit 82 is share.reserved
+        // bit 83 is share.beneficiary
+        // bit 84 is share.coAccess
+        // bit 85 is share.released
+        // bit 86 is share.credit
+        // bit 87 is share.policy
+
+        // Compress the Share amount to the first 82 bits
+        //                              0x1         2         3         4         5         6         1234
+        //                              0xffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff
+        //                                1234         6         5         4         3         2         1
+        packed |= uint88(share.amount & 0x00000000000000000000000000000000000000000003ffffffffffffffffffff);
+
+// TODO: does solidity calculate these large numbers in byte code?  or does solidity always do the calculations when
+// this function runs?  if the latter, then it's better to simply use a constant, right?
+        if (share.beneficiary) {
+            packed |= 2**83;
+        }
+        if (share.coAccess) {
+            packed |= 2**84;
+        }
+        if (share.released) {
+            packed |= 2**85;
+        }
+        if (share.credit) {
+            packed |= 2**86;
+        }
+        if (share.policy) {
+            packed |= 2**87;
         }
     }
 
@@ -1771,7 +2030,7 @@ contract Miners is GeniusCore {
         // pool that can be settled, then also do not attempt to settle.
 // TODO V2: removed settleCollateral ability for now
 //        if (settleCollateral == geniAddress ||
-//            !stabilityPoolContract.existingCollaterals(settleCollateral))
+//            !v2cv.existingCollaterals(settleCollateral))
 //        {
             // STEP 1: Increase Daily Penalties so that Advanced Miners will
             // receive the burned tokens.
@@ -1792,7 +2051,7 @@ contract Miners is GeniusCore {
 //            // For other ERC20s, another contract must receive the ERC20 and
 //            // then forward the ERC20 to the Stability Pool contract so that the
 //            // collateral released pumps the Public Settlement Rate.
-//            uint256 unsettled = toAdv - stabilityPoolContract.pobSettleGeniusDebt(
+//            uint256 unsettled = toAdv - v2cv.pobSettleGeniusDebt(
 //                settleCollateral, toAdv);
 //
 //            // NOTE: the Settle Genius Debt functionality will not burn the

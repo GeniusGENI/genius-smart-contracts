@@ -3,6 +3,29 @@
 // Genius (C) 2022-2023. All Rights Reserved.
 pragma solidity ^0.8.4;
 
+/*******************************************************************************
+ *
+ *
+ * ERROR CODES
+ *
+ *
+ ******************************************************************************/
+
+// General (all contracts)
+error EUnauthorized();
+error ERequiresGrantor();
+
+// Calendar Calculations
+error EMustSummarizeDays();
+
+/*******************************************************************************
+ *
+ *
+ * GENIUS CONTRACTS
+ *
+ *
+ ******************************************************************************/
+
 // TODO: only use this for the LEGACY_GENI contract address
 address constant GENIUS_LEGACY_CONTRACT = 0xAAC1abdb4fB7a91a0e2E036dFacC45F708ed6a39;
 //address constant GENIUS_NFT_CONTROLLER_CONTRACT = address(0);
@@ -17,10 +40,13 @@ address constant GENIUS_MINERS_CONTRACT = address(0);
 //address constant GENIUS_PREMIUM_CONTRACT = address(0);
 //address constant GENIUS_REWARD_COLLECTION_CONTRACT = address(0);
 
+// TODO: this will be set to the Migration contract -- remove this TODO before
+// publicizing this Genius Library source code.
+address constant GENIUS_EXODUS_CONTRACT = address(0);
+
 
 interface IGeniusPublic {
     // Genius Standard
-    function VERSION() external view returns(uint8);
     function PHI() external view returns(uint256);
 
     // ERC-20 Standard
@@ -100,7 +126,7 @@ library GeniusLib {
         // 8 bits of encoded data to describe the Miner's most current condition
         // TODO: is it better to leave this out?  keep it as a struct?  or keep the
         // data as 256 bits?
-        MinerStateFlags state;
+        MinerState state;
         // The original amount of Genius used to create the Miner
         uint256 genius;
         uint256 promiseDays;
@@ -129,7 +155,7 @@ library GeniusLib {
     // in memory, hence it does not follow the "Storage" convention.  "Cache" isn't
     // used because Genius naming always implies that the structure is to be used in
     // the EVM memory when "Storage" is not specified at the end of the name.
-    struct MinerStateFlags {
+    struct MinerState {
         bool collecting;
         bool exodus;
         bool allowReserve;
@@ -137,7 +163,7 @@ library GeniusLib {
         // This is currently unused in storage by the Genius contract ecosystem.
         // This may also be removed from this memory data structure in the future
         // before officially publishing this Genius Library.
-        bool reserved;
+        bool nonTransferable;
         // The Account's Registered User (RU) has access to transfer the Miner under
         // its own exclusive control.
         bool ruAccess;
@@ -180,8 +206,55 @@ library GeniusLib {
         // Maximum value of 96 bits
         uint256 creditIssueRate;
     }
+    
+    struct MinerAccount {
+        address registeredUser;
+        uint256 nextMinerKey;
+        uint256 reserved;
+    }
+
+    // The entirety of Genius Credit accounting.  The `issued` and `settled`
+    // values here are the sum of all Collateral Credits.
+    struct TotalCredit {
+        // Maximum size is 88 bits
+        uint256 issued;
+        uint256 settled;
+        // 40-bit time stamps for when Credit Issuance automatically paused,
+        // due to system credit limitations, or automatically resumed.
+        uint256 autoPause;
+        uint256 autoResume;
+    }
+
+    struct CollateralCredit {
+        // The amount of Genius credit issued by this collateral token.  Max
+        // value size is 88 bits.
+        uint256 issued;
+        // The amount of Genius credit settled for this collateral token.  The
+        // maximum value size is also 88 bits.
+        uint256 settled;
+
+        // This is a valid collateral record, indicating that a collateral
+        // mapping exists.
+        bool exists;
+
+        // The Collateral Vault is actively accepting collateral deposits to
+        // issue Genius credit.
+        bool active;
+
+        // The latest issue bid rate.  This is stored as the reciprocal.  Max
+        // value is 96 bits.
+        uint256 issueRate;
+        // A 40-bit time stamp of the last time Genius credit was issued from
+        // a deposit of this collateral.
+        uint256 lastIssuance;
+        // The refund amount in Native Tokens.  The maximum value is 128 bits.
+        uint256 refunds;
+        // Reserved for future contracts.  Max value of 56 bits.
+        uint256 reserved;
+    }
 
     struct CollateralAuction {
+        //current collateral auction owner
         address owner;
         uint256 minerKey;
         uint256 totalBids;
@@ -190,7 +263,6 @@ library GeniusLib {
         address collateral;
         uint256 highestBid;
         address highestBidder;
-        uint256 reserved;
     }
 
     // Functions
