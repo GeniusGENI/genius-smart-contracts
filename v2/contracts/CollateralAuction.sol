@@ -8,12 +8,12 @@ import "./GeniusCore.sol";
 
 //TODO update ICollateralVault with necessary functions
 interface ICollateralVault {
+    function existingCollaterals(address collateral) external returns (bool);
+    function activeCollaterals(address collateral) external returns (bool);
     function price() external returns(uint256);
 }
 
 contract CollateralAuction is GeniusCore {
-
-    address public immutable collateralVault;
 
     mapping(address => uint256[]) _collateralAuctionUserStore;
     CollateralAuctionStorage[] internal _collateralAuctionPool;
@@ -22,6 +22,7 @@ contract CollateralAuction is GeniusCore {
     IGeniusPublic public immutable v2genius;
     IMiners public immutable v2miners;
     ICalendarPublic public immutable v2calendar;
+    ICollateralVault public immutable v2collateralVault;
 
     struct CollateralAuctionStorage {
         address owner;
@@ -77,8 +78,7 @@ contract CollateralAuction is GeniusCore {
         uint104 extraRevenue
     );
 
-    constructor(address collateralVaultAddress) {
-        collateralVault = collateralVaultAddress;
+    constructor() {
           // Set version 1 and version 2 contracts
         if (GENIUS_ENVIRONMENT == ENV_MAINNET) {
             //TODO implement logic properly!
@@ -90,11 +90,13 @@ contract CollateralAuction is GeniusCore {
             GeniusLib.checkForGenius(GENIUS_TOKEN_CONTRACT);
             GeniusLib.checkForGenius(GENIUS_MINERS_CONTRACT);
             GeniusLib.checkForGenius(GENIUS_CALENDAR_CONTRACT);
+            GeniusLib.checkForGenius(GENIUS_COLLATERAL_VAULT_CONTRACT);
 
             // Set version 2 contracts
             v2genius = IGeniusPublic(GENIUS_TOKEN_CONTRACT);
             v2miners = IMiners(GENIUS_MINERS_CONTRACT);
             v2calendar = ICalendarPublic(GENIUS_CALENDAR_CONTRACT);
+            v2collateralVault = ICollateralVault(GENIUS_COLLATERAL_VAULT_CONTRACT);
 
             // TODO: we need a way to verify that each of these contracts are
             // provably the expected contract.  I suggest we call a function that we
@@ -124,8 +126,9 @@ contract CollateralAuction is GeniusCore {
     //TODO calldata uint24 minerKey + address collateral (single word)?
     function startCollateralAuction(uint256 minerKey, address collateral) external {
         //TODO check CV for 'active' collateral status
-        
-        uint256 auctionId = ++_auctionPoolSize;
+        if(!v2collateralVault.existingCollaterals(collateral)) revert GeniusLib.EInvalidCollateral();
+
+        uint256 auctionId = _collateralAuctionPool.length;
         _collateralAuctionPool[auctionId] = CollateralAuctionStorage({
             owner: msg.sender,
             minerKey: uint24(minerKey),
@@ -141,6 +144,8 @@ contract CollateralAuction is GeniusCore {
         emit MinerCollateralAuctionOffered(collateral, msg.sender, uint24(minerKey));
     }
 
-    function bidOnCollateralAuction(uint256 auctionId) public nonReentrant {}
+    function bidOnCollateralAuction(uint256 auctionId) public nonReentrant {
+
+    }
   
 }

@@ -9,7 +9,7 @@ address constant GENIUS_LEGACY_CONTRACT = 0xAAC1abdb4fB7a91a0e2E036dFacC45F708ed
 //address constant GENIUS_AUCTION_CONTRACT = address(0);
 address constant GENIUS_CALENDAR_CONTRACT = address(0);
 //address constant GENIUS_COLLATERAL_AUCTION_CONTRACT = address(0);
-//address constant GENIUS_COLLATERAL_VAULT_CONTRACT = address(0);
+address constant GENIUS_COLLATERAL_VAULT_CONTRACT = address(0);
 address constant GENIUS_TOKEN_CONTRACT = address(0);
 //// NOTE: the Hexodus contract may be upgraded!  it may just fizzle
 //address constant GENIUS_HEXODUS_CONTRACT = address(0);
@@ -179,6 +179,18 @@ library GeniusLib {
         address collateral;
         // Maximum value of 96 bits
         uint256 creditIssueRate;
+    }
+
+    struct CollateralAuction {
+        address owner;
+        uint256 minerKey;
+        uint256 totalBids;
+        uint256 end;
+        uint256 overage;
+        address collateral;
+        uint256 highestBid;
+        address highestBidder;
+        uint256 reserved;
     }
 
     // Functions
