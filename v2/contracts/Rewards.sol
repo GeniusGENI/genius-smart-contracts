@@ -1691,7 +1691,7 @@ contract Rewards is GeniusCore {
     function checkMinerForEnd(
         GeniusLib.MinerEnd memory miner,
         uint256 cgd
-    ) public view returns(bool) {
+    ) public pure returns(bool) {
 // TODO: IMPLEMENT!!!
 // If an ERA Miner is attempting to end, well, allow them to end... because if they end before someone
 // does "proof of benevolence", then their ass is LUCKY!!!!!!  But yea, they should still pay a premium
