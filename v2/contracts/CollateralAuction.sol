@@ -8,9 +8,9 @@ import "./GeniusCore.sol";
 
 /*******************************************************************************
  *
- * Genius Contract Name Here
+ * CollateralAuction
  *
- * Explanation of the purpose of this contract.
+ * Genius collateral auction contract
  *
  ******************************************************************************/
 
@@ -36,6 +36,12 @@ import "./GeniusCore.sol";
  *
  ******************************************************************************/
 
+interface ICollateralVaultCollateralAuctionAccess {
+    function existingCollaterals(address collateral) external returns (bool);
+    function activeCollaterals(address collateral) external returns (bool);
+    function price() external returns(uint256);
+}
+
 /*******************************************************************************
  *
  * PRIVATE CONSTANTS SPECIFIC TO THIS CONTRACT
@@ -54,13 +60,8 @@ import "./GeniusCore.sol";
  *
  *
  ******************************************************************************/
-//TODO update ICollateralVault with necessary functions
-interface ICollateralVault {
-    function existingCollaterals(address collateral) external returns (bool);
-    function activeCollaterals(address collateral) external returns (bool);
-    function price() external returns(uint256);
-}
 
+//TODO update ICollateralVault with necessary functions
 contract CollateralAuction is GeniusCore {
 
     constructor() {
@@ -72,9 +73,9 @@ contract CollateralAuction is GeniusCore {
 
         // Set version 2 contracts
         v2genius = IGeniusPublic(GENIUS_TOKEN_CONTRACT);
-        v2miners = IMiners(GENIUS_MINERS_CONTRACT);
+        v2miners = IMinersPublic(GENIUS_MINERS_CONTRACT);
         v2calendar = ICalendarPublic(GENIUS_CALENDAR_CONTRACT);
-        v2collateralVault = ICollateralVault(GENIUS_COLLATERAL_VAULT_CONTRACT);
+        v2collateralVault = ICollateralVaultCollateralAuctionAccess(GENIUS_COLLATERAL_VAULT_CONTRACT);
     }
 
     /***************************************************************************
@@ -271,6 +272,8 @@ contract CollateralAuction is GeniusCore {
     function startCollateralAuction(uint256 minerKey, address collateral) external {
         //TODO check CV for 'active' collateral status
         if(!v2collateralVault.existingCollaterals(collateral)) revert GeniusLib.EInvalidCollateral();
+
+        GeniusLib.Miner memory miner = 
 
         uint256 auctionId = _collateralAuctionPool.length;
         _collateralAuctionPool[auctionId] = CollateralAuctionStorage({

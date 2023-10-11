@@ -75,7 +75,9 @@ interface ICalendarPublic {
 }
 
 // TODO: remove if we don't use this.  i'm sure we will tho...
-interface IMiners { }
+interface IMinersPublic{}
+
+interface ICollateralVaultPublic{}
 
 library GeniusLib {
     // Constants
@@ -88,7 +90,6 @@ library GeniusLib {
     // TODO: may not need this anymore... check during final code merge.
     error EInvalidGenius();
     error EInvalidCollateral();
-    error EUnauthorized();
 
     // TODO: put all errors within here. -- it won't cost more gas versus removing "library GeniusLib", right? =X
     // TODO: All constants within here. -- as long as it doesn't cost more gas versus removing "library" declaration.

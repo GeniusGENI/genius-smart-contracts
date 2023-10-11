@@ -274,7 +274,7 @@ contract GeniusAuctionHouse is GeniusCore {
         if (_gnftAddress == address(0)) revert ErrorNullAddress();
         if (msg.sender != geniusAddress) revert ErrorUnauthorized();
         _gnftContract = IGnft(_gnftAddress);
-    }
+    } 
 
     /**
      *  @dev initializes an auction
