@@ -29,7 +29,7 @@ error EMustSummarizeDays();
 // TODO: only use this for the LEGACY_GENI contract address
 address constant GENIUS_LEGACY_CONTRACT = 0xAAC1abdb4fB7a91a0e2E036dFacC45F708ed6a39;
 //address constant GENIUS_NFT_CONTROLLER_CONTRACT = address(0);
-//address constant GENIUS_AUCTION_CONTRACT = address(0);
+address constant GENIUS_AUCTION_CONTRACT = address(0);
 address constant GENIUS_CALENDAR_CONTRACT = address(0);
 //address constant GENIUS_COLLATERAL_AUCTION_CONTRACT = address(0);
 //address constant GENIUS_COLLATERAL_VAULT_CONTRACT = address(0);
@@ -39,6 +39,7 @@ address constant GENIUS_TOKEN_CONTRACT = address(0);
 address constant GENIUS_MINERS_CONTRACT = address(0);
 //address constant GENIUS_PREMIUM_CONTRACT = address(0);
 //address constant GENIUS_REWARD_COLLECTION_CONTRACT = address(0);
+address constant GENIUS_STABILITY_CONTRACT = address(0);
 
 // TODO: this will be set to the Migration contract -- remove this TODO before
 // publicizing this Genius Library source code.
@@ -281,6 +282,31 @@ library GeniusLib {
         // TODO: can this be a pure function?
         unchecked {
             return (block.timestamp - GENIUS_LAUNCH_TIME) / 1 days;
+        }
+    }
+
+  /**
+     * @dev    Calculates a secure-ish random 256-bit number.
+     * @param account address used to generate a random number
+     * @param salt  when multiple random numbers are necessary, this is used
+     *                to add some randomness.  This is important because within
+     *                a single transaction, the random number will be exactly
+     *                the same without this _salt.
+     */
+    function random(address account, uint256 salt) internal view returns (uint256) {
+        unchecked {
+            return uint256(
+                keccak256(
+                // TODO V2: the _random function (where ever it ends up being located) should
+                // only pass a uint256 value to keccak256.  Strings become INSANELY EXPENSIVE
+                // on gas!
+                    abi.encodePacked(
+                        salt + block.timestamp,
+                        blockhash(block.number),
+                        account
+                    )
+                )
+            );
         }
     }
 }

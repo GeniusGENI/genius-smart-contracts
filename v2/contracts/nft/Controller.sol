@@ -66,7 +66,10 @@ contract GenftController is GeniusCore, IERC1155Receiver {
     constructor() {
         // TODO: Set contracts from GeniusLib
         // Set version 2 contracts
-        GeniusLib.checkForGenius(GENIUS_TOKEN_CONTRACT);
+        GeniusLib.checkForGenius(GENIUS_AUCTION_CONTRACT);
+        GeniusLib.checkForGenius(GENIUS_CALENDAR_CONTRACT);
+        GeniusLib.checkForGenius(GENIUS_MINERS_CONTRACT);
+        GeniusLib.checkForGenius(GENIUS_STABILITY_CONTRACT);
 
         _geniContract = IGeniusPublic(GENIUS_TOKEN_CONTRACT);
         /**
@@ -79,10 +82,27 @@ contract GenftController is GeniusCore, IERC1155Receiver {
     /***************************************************************************
      *
      *
+     * Event Logging
+     *
+     * TODO: is it possible to put events into the Genius Library?  This will
+     * allow us to publicize all events.  Then again, maybe that's not a good
+     * idea for people to use our events...?  Could it mess with our UIs
+     *
+     **************************************************************************/
+    event NewEdition(address indexed editionAddress, uint256 indexed timestamp);
+
+    /***************************************************************************
+     *
+     *
      * Storage Data Structs
      *
      *
      **************************************************************************/
+     struct EditionStorage {
+        address editionAddress;
+        uint40 startTime;
+        uint56 reserved;
+     }
 
     /***************************************************************************
      *
@@ -121,7 +141,7 @@ contract GenftController is GeniusCore, IERC1155Receiver {
      **************************************************************************/
 
     // Genius v2
-    IGenius internal immutable _geniContract;
+    IGeniusPublic internal immutable _geniContract;
     uint256 internal maxAgeToExpel = 60 days;
 
     /***************************************************************************
@@ -220,7 +240,7 @@ contract GenftController is GeniusCore, IERC1155Receiver {
             reserved: 0
         });
         currentEditionContract = EditionAbstract(_newEditionAddress);
-        emit GeniusLib.NewEdition(_newEditionAddress, block.timestamp);
+        emit NewEdition(_newEditionAddress, block.timestamp);
     }
 
     /**
@@ -265,11 +285,11 @@ contract GenftController is GeniusCore, IERC1155Receiver {
         @dev alternatively having a router contract that handles the logic of which contract to call this function.
          */
         if (
-            msg.sender != auctionAddressV2 &&
-            msg.sender != calendarAddressV2 &&
-            msg.sender != minersAddressV2 &&
-            msg.sender != stabilityAddressV2 &&
-            msg.sender != geniAddressV2 
+            msg.sender != GENIUS_AUCTION_CONTRACT &&
+            msg.sender != GENIUS_CALENDAR_CONTRACT &&
+            msg.sender != GENIUS_MINERS_CONTRACT &&
+            msg.sender != GENIUS_STABILITY_CONTRACT &&
+            msg.sender != GENIUS_TOKEN_CONTRACT 
         ) {
             revert ErrorNotAllowed();
         }
@@ -287,11 +307,11 @@ contract GenftController is GeniusCore, IERC1155Receiver {
         unchecked {
             // STEP 1: use the random function to get a random number
             // (copy it over from Auction.sol) -- start with _nextSalt++.
-            uint256 rx = rand(_recipient, ++_salt);
+            uint256 rx = GeniusLib.random(_recipient, ++_salt);
 
             // STEP 2: get a second number by using the random number function
             // by passing the first random number as the nonce.  Use _nextSalt++.
-            uint256 ry = rand(_recipient, ++_salt);
+            uint256 ry = GeniusLib.random(_recipient, ++_salt);
 
             // STEP 3: call the edition's "public mint" function, which will
             // use random number 1 and 2 to select the card from the 2-dimensional

@@ -45,7 +45,7 @@ address constant V1_GENIUS_MINERS_CONTRACT = 0x4444444ffA9bD8AF854Ea4E353756b064
 // Previously named "Penalty.sol"
 address constant V1_GENIUS_PREMIUM_CONTRACT = 0x44444444444FBb03DDee0cce1B8191d0A64BC5Ee;
 
-address constant V1_GENIUS_EDITION_CONTRACT = address(0);
+address constant V1_GENIUS_EDITION_CONTRACT = 0x0001196f33963B1e3A93836887a8080dF3888888;
 
 /**
  * @dev Genius v2 Contracts
@@ -54,7 +54,6 @@ address constant V1_GENIUS_EDITION_CONTRACT = address(0);
  */
 // TODO: update with a vanity address -- this is null because it is currently unknown.
 address constant GENIUS_MIGRATION_CONTRACT = address(0);
-
 
 /**
  * @dev Genius v2 State Constants
