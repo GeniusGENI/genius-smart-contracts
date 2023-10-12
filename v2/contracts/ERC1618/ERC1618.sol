@@ -37,6 +37,11 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
      *
      **************************************************************************/
 
+    // This is the maximum bit size for the supply variables before they must
+    // use the overflow bits.
+    uint256 internal constant MAX_SUPPLY_BITS = 2**80 - 1;
+
+    // If any values go over this, they will be considered to have "overflown"
     uint256 internal constant MAX_TOTAL_SUPPLY = 2**85 - 1;
     uint256 internal constant MAX_LOCKED_SUPPLY = 2**85 - 1;
     // Look carefully: this max bits is 86, not 85 like the prior 2 maxes
@@ -50,10 +55,6 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
      * @dev Sets the values for {name} and {symbol}.
      */
     constructor(string memory name_, string memory symbol_) {
-//        if (_lockAccount == address(0)) {
-//            revert ERC1618NullLockAccount();
-//        }
-
         _name = name_;
         _symbol = symbol_;
     }
@@ -173,6 +174,32 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
     SupplyAccountingStorage private _supplyStorage;
     mapping(address => uint256) private _balances;
     mapping(address => mapping(address => uint256)) private _allowances;
+
+    /***************************************************************************
+     *
+     *
+     * PRIVILEGED ACCESS FUNCTIONS
+     *
+     *
+     **************************************************************************/
+
+// TODO: does this need an entrancy guard?  I don't think so since Open Zeppelin doesn't...
+    function mintLock(uint256 value) external {
+        if (msg.sender != _lockAccount) {
+            revert ERC1618MustUseLockAccount();
+        }
+
+        if (maxLock() < value) {
+            revert ERC1618MaxLockTxOverflow();
+        }
+
+        SupplyAccounting memory s = supply();
+        unchecked {
+            s.locked += value;
+        }
+        _saveSupply(s);
+        emit Transfer(address(0), _lockAccount, value);
+    }
 
     /***************************************************************************
      *
@@ -1205,7 +1232,7 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
         uint16 overage;
 
         // STEP 1: is Total over the max?
-        if (s.total > MAX_TOTAL_SUPPLY) {
+        if (s.total > MAX_SUPPLY_BITS) {
             // PART A: get the bits for the amount over
             // PART B: zero all bits above 5 bits.
             // PART C: put the bits into position 1-5 of overage
@@ -1215,14 +1242,14 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
         }
 
         // STEP 2: is Locked over the max?
-        if (s.locked > MAX_LOCKED_SUPPLY) {
+        if (s.locked > MAX_SUPPLY_BITS) {
             // NOTE: shift 5 bits to the left so bits are in positions 6-10
 // TODO: check that 0x1f is the same as 0x001f
             overage |= uint16(((s.locked >> 80) & 0x1f) << 5);
         }
 
         // STEP 3: is Exiled over the max?
-        if (s.exiled > MAX_EXILED_SUPPLY) {
+        if (s.exiled > MAX_SUPPLY_BITS) {
             // NOTE: 2^6 - 1 = 63
             // Shift 10 bits to the left so bits are in positions 11-16
 // TODO: check that 0x3f is the same as 0x003f (63)
