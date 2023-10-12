@@ -53,11 +53,6 @@ interface IERC1618Errors {
     error ERC1618InvalidOwner(address owner);
 
     /**
-     * @dev Indicates that a null Lock Account was specified.
-     */
-    error ERC1618NullLockAccount();
-
-    /**
      * @dev Indicates that the supply.total overflowed (85 bits) or the unminted
      * supply overflowed (86 bits).  Note that the supply accounts values have
      * bit sizes 85, 85, and 86 for supply accounts total, locked, and unminted,
@@ -88,6 +83,8 @@ interface IERC1618Errors {
     error ERC1618DeveloperMustLockExile();
 
     error ERC1618DeveloperMustUnlock();
+
+    error ERC1618MustUseLockAccount();
 
     /**
      * @dev Batched accounting must be balanced.  If it will not be balanced,
