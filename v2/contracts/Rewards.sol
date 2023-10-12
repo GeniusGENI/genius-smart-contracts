@@ -419,20 +419,8 @@ contract Rewards is GeniusCore {
     function endMining(uint256 minerKey, bool benevolence, bool mintNft)
         external nonReentrant
     {
-        // SECTION: EM_01
-
-        /**
-         * @dev SECTION: EM_01
-         * Determine Miner End Requirements
-         */
         GeniusLib.MinerEnd memory miner = v2miners.endMinerData(msg.sender, minerKey);
         uint256 cgd = currentGeniusDay();
-        checkMinerForEnd(miner, cgd);
-
-// TODO: procedures that were previously performed within {checkMinerForEnd} and
-// these may be performed elsewhere.  TODO: implement these *somewhere* within
-// {endMining}.
-//        v2premium.decMinerPopulation(miner.genius);
 
         // PART 2: determine the Miner's ending status.  There are multiple
         // modes to end a miner.  All end types:
@@ -472,6 +460,10 @@ contract Rewards is GeniusCore {
         /**
          * SECTION: EM_02 and EM_03
          *
+         * NOTE: These sections are done first so that the Calendar can supply
+         * the current Premium Points without there having to be another cross-
+         * contract call.
+         *
          * Calculate the performance for prior Genius periods to determine all
          * Miners' rewards.  Also, calculate how much of a premium the Miner is
          * giving up to end outside of its commitments, if applicable.
@@ -488,6 +480,18 @@ contract Rewards is GeniusCore {
             }),
             miner
         );
+
+// TODO: procedures that were previously performed within {checkMinerForEnd} and
+// these may be performed elsewhere.  TODO: implement these *somewhere* within
+// {endMining}.
+//        v2premium.decMinerPopulation(miner.genius);
+
+        /**
+         * @dev SECTION: EM_01
+         * Determine Miner End Requirements.  This will revert if there's an
+         * issue.
+         */
+        checkMinerForEnd(miner, cgd, rewardSummary.premiumLevel);
 
         // At this point, it is known that we are definitely ending the miner,
         // and that there is no turning back.
@@ -1690,24 +1694,10 @@ contract Rewards is GeniusCore {
      */
     function checkMinerForEnd(
         GeniusLib.MinerEnd memory miner,
-        uint256 cgd
-    ) public pure returns(bool) {
-// TODO: IMPLEMENT!!!
-// If an ERA Miner is attempting to end, well, allow them to end... because if they end before someone
-// does "proof of benevolence", then their ass is LUCKY!!!!!!  But yea, they should still pay a premium
-// on their principal.  But shouldn't that premium be super strict?  like, double the amount? =X
-
-        // Miner data necessary:
-        //      - auctioned
-        //      - exodus
-        //      - ended
-        //      - policy
-        //      - startDay
-        //      - promiseDays
-        //      - debtIssueRate
-        //      - penaltyDelta
-        //      - CALCULATED: servedDays
-
+        uint256 cgd,
+        // The premium's level (Calendar) at this point in time
+        uint256 premiumNow
+    ) public view returns(bool) {
         // The most reliable way to tell whether or not a miner exists within
         // storage is to check if the Promise Days value is 0.  Checking whether
         // Genius is 0 or Shares is 0 is not reliable because it may be possible
@@ -1728,11 +1718,6 @@ contract Rewards is GeniusCore {
         if (miner.exodus) {
             revert EAlreadyExodused();
         }
-
-// V2: code no-longer necessary
-//        if (miner.ended > 0) {
-//            revert ErrorAlreadyEnded();
-//        }
 
         unchecked {
             uint256 forcedEndDay = miner.startDay + miner.promiseDays;
@@ -1758,77 +1743,87 @@ contract Rewards is GeniusCore {
             }
         }
 
-        // NOTE: if this is a credit miner, then the miner's policy will be true
-        if (miner.creditIssueRate > 0) {
+        if (miner.creditIssueRate == 0) {
+            if (miner.policy) {
+                /** This is an advanced miner */
+                if (miner.servedDays < miner.promiseDays && miner.servedDays < 180) {
+                    revert EBlackoutDays();
+                }
+
+                unchecked {
+// TODO: shouldn't this never trigger...? because of the forced shutdown thing?
+                    if (cgd > (miner.startDay + miner.promiseDays + 6 + 268)) {
+                        revert EShutdownRequired();
+                    }
+                }
+            }
+            else {
+                // This is a basic miner
+
+                // TODO V2: we only need to check that the basic miner is ending early, right??
+
+                // The chances of the premium being 0 are very, very small.  Therefore, let's
+                // assume the UI called this function without fetching that value, and we will
+                // fetch that value for the UI.
+                //
+                // TODO: REMOVE THIS if the contract size is too large!
+                //      149 bytes required for: v2calendar.premiumLevel() 
+                if (premiumNow == 0) {
+                    premiumNow = v2calendar.premiumLevel();
+                }
+
+                // Strict calculation
+                //     phi_0_1 is 1/10 of the PHI_PRECISION (PHI_PRECISION_DIV10)
+                //
+                // uint256 min = _min(
+                //     PHI_NPOW_2 / PHI_PRECISION,
+                //     phi_0_1 * PHI_NPOW_3_5 * penaltyMultiplier / (PHI_PRECISION * PHI_PRECISION * PREMIUM_PRECISION)
+                // );
+                // uint256 blackoutPeriod = _max(phi_0_1 / PHI_PRECISION, min);
+
+// TODO: research and find what values will overflow this.
+// Then we figure out if that's even possible...  (use google docs spreadsheet)
+                unchecked {
+                uint256 blackoutPeriod = _max(
+                    PHI_PRECISION_DIV10,
+                    _min(
+                        PHI_NPOW_2 * PHI_PRECISION * PREMIUM_PRECISION,
+                        PHI_PRECISION_DIV10
+                            * PHI_NPOW_3_5
+                            * multiplier(premiumNow, miner.premiumStart, false)
+                    ) / (PHI_PRECISION * PREMIUM_PRECISION)
+                );
+                uint256 blackoutDays = miner.promiseDays * blackoutPeriod / PHI_PRECISION;
+
+                if (blackoutDays > 0) {
+                    --blackoutDays;
+                }
+
+                if (
+                    miner.servedDays != miner.promiseDays &&
+                    (blackoutDays > miner.servedDays || miner.servedDays + blackoutDays >= miner.promiseDays)
+                ) {
+                    revert EBlackoutDays();
+                }
+
+// TODO: these numbers look beyond the "forced mining" time...so audit this functionality
+// with the Lucid Charts and implement the correct numbers.
+                if (
+                    cgd > miner.startDay + miner.promiseDays + 6 + 443
+                ) {
+// TODO: shouldn't this never trigger...? because of the forced shutdown thing?
+                    revert EShutdownRequired();
+                }
+                } // end unchecked
+            }
+
+        }
+        else {
+            // Else this is a Credit Miner
+            // NOTE: if this is a credit miner, then the miner's policy is true.
             if (miner.servedDays != miner.promiseDays) {
                 revert ENotAllDaysServed();
             }
-        }
-        else {
-
-/*******************************************************************************
- *
- *
- * TODO: CONTINUE IMPLEMENTATION HERE!  THIS IS NOT FINISHED
- *
- *
- ******************************************************************************/
-
-
-//            if (!miner.policy) {
-//                /** This is a basic miner */
-//                // TODO V2: we only need to check this if the basic miner is ending early, right??
-//                uint256 penaltyMultiplier = penaltyContract.multiplier(miner.premiumStart, false);
-//                uint256 phi_0_1 = PHI_PRECISION / 10;
-//
-//                // Strict calculation
-//                // uint256 min = _min(
-//                //     PHI_NPOW_2 / PHI_PRECISION,
-//                //     phi_0_1 * PHI_NPOW_35 * penaltyMultiplier / (PHI_PRECISION * PHI_PRECISION * PENALTY_COUNTER_PRECISION)
-//                // );
-//                // uint256 blackoutPeriod = _max(phi_0_1 / PHI_PRECISION, min);
-//                uint256 min = _min(
-//                    PHI_NPOW_2 * PHI_PRECISION * PENALTY_COUNTER_PRECISION,
-//                    phi_0_1 * PHI_NPOW_35 * penaltyMultiplier
-//                ) / (PHI_PRECISION * PENALTY_COUNTER_PRECISION);
-//                uint256 blackoutPeriod = _max(phi_0_1, min);
-//                uint256 blackoutDays = miner.promiseDays * blackoutPeriod / PHI_PRECISION;
-//                blackoutDays = blackoutDays > 0 ? blackoutDays - 1 : 0;
-//
-//                if (
-//                    miner.servedDays != miner.promiseDays &&
-//                    (blackoutDays > miner.servedDays || miner.servedDays + blackoutDays >= miner.promiseDays)
-//                ) {
-//                    revert EBlackoutDays();
-//                }
-//
-//// TODO: these numbers look beyond the "forced mining" time...so audit this functionality
-//// with the Lucid Charts and implement the correct numbers.
-//                if (
-//                    cgd > miner.startDay + miner.promiseDays + 6 + 443
-//                ) {
-    // TODO: shouldn't this never trigger...? because of the forced shutdown thing?
-//                    revert ErrorDaysLate();
-//                }
-//
-//            } else {
-//                /** This is an advanced miner */
-//                if (miner.servedDays < miner.promiseDays && miner.servedDays < 180) {
-//                    revert ErrorServedDaysNotMatched();
-//                }
-//                if (cgd > (miner.startDay + miner.promiseDays + 6 + 268)) {
-    // TODO: shouldn't this never trigger...? because of the forced shutdown thing?
-//                    revert ErrorDaysLate();
-//                }
-//            }
-
-/*******************************************************************************
- *
- *
- * ...END CONTINUING IMPLEMENTATION.
- *
- *
- ******************************************************************************/
         }
 
 // TODO: maybe miner population could be stored in the Miners

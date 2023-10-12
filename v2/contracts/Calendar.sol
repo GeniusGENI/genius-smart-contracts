@@ -44,6 +44,9 @@ contract Calendar is GeniusCore {
     uint256 public current100DayPeriod;
     uint256 public current1000DayPeriod;
 
+// TODO V2: implement this here! :D
+    uint256 public premiumLevel;
+
 // TODO V2: pack these, too!
     uint256 public shareRate = INITIAL_SHARE_RATE;
     uint256 public basicShares;
@@ -225,6 +228,10 @@ contract Calendar is GeniusCore {
         genius = IGenius(_genius);
         auctionAddress = _auction;
         geniusAddress = _genius;
+
+// TODO: migration
+        // Migrate Genius V1 contract state
+//        premiumLevel =
     }
 
     /**
@@ -1276,6 +1283,7 @@ contract Calendar is GeniusCore {
         }
 
         GeniusLib.RewardSummary memory rewardSummary;
+        rewardSummary.premiumLevel = premiumLevel;
         rewardSummary.rewards = miner.shares
             * _minerTotalPps(miner.startDay, packed.lastServedDay, miner.policy)
             / SHARE_PRECISION;
@@ -1305,10 +1313,9 @@ contract Calendar is GeniusCore {
             rewardSummary = endMinerPremium(miner, PackedEndMinerPremium({
                 cgd: uint24(packed.cgd),
                 totalRewards: uint88(rewardSummary.rewards),
-// TODO: this is 1 read from storage =X
-//                premiumPoints: uint32(premiumPoints),
-                premiumPoints: 0,
-// ^-- TODO: !!! remove premiumPoints: 0 and replace with actual value loaded from storage.
+// TODO: this is 1 read from storage =X  I do not believe we can get around it...
+// but if there's a way... let's discuss!
+                premiumLevel: uint32(premiumLevel),
                 reserved: 0
             }));
         }

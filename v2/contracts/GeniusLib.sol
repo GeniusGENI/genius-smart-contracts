@@ -84,6 +84,10 @@ interface IAuctionPublic {
 }
 
 interface ICalendarPublic {
+    function premiumLevel() external view returns(uint256);
+
+    // TODO: remove these because they only temporarily help migrate from v1 -> v2
+
     // TODO: suggest renaming to "last summarized Genius day" or something
     // or "latestGeniusDaySummary", or "latestGeniusSummary", where it's a struct or something.
     // Because remember: all of those globals for the "latest summarized periods" can be packed
@@ -251,6 +255,8 @@ bytes32 constant MERKLE_ROOT = 0xcad71776a60b1a4ca80bfa5452bfc50beeb645b7f64e97f
  */
 uint256 constant GENIUS_PRECISION = 10**9;
 uint256 constant PHI_PRECISION = 10**27;
+uint256 constant PHI_PRECISION_DIV10 = 10**26;
+
 uint256 constant SHARE_PRECISION = 10**18;
 uint256 constant PREMIUM_PRECISION = 10**4;
 
@@ -266,6 +272,7 @@ uint256 constant PREMIUM_PRECISION = 10**4;
 // without the added gas expense to call a Genius contract for the value, then
 // grab the lowercase "phi" constant.
 uint256 constant phi = 1618033988749894848204586834;
+
 // TODO: may be removed for another constant...
 // phi ^ 1.275
 uint256 constant PHI_POW_1_275 = 1846967448267348537935309369;
@@ -276,7 +283,7 @@ uint256 constant PHI_NPOW_1 = 618033988749894848204586834;
 uint256 constant PHI_NPOW_2 = 381966011250105151795413165;
 uint256 constant PHI_NPOW_3 = 236067977499789696409173668;
 // phi ^ -3.5
-uint256 constant PHI_NPOW_35 = 185585165755868070296169165;
+uint256 constant PHI_NPOW_3_5 = 185585165755868070296169165;
 uint256 constant PHI_NPOW_4 = 145898033750315455386239496;
 uint256 constant PHI_NPOW_5 = 90169943749474241022934171;
 uint256 constant PHI_NPOW_6 = 55728090000841214363305325;
@@ -566,6 +573,9 @@ library GeniusLib {
         uint256 premium;
         uint256 geniusPremium;
         uint256 rewardsPremium;
+        // The Genius economy's current premium level
+// TODO: consider naming this "level"
+        uint256 premiumLevel;
     }
 
     // The entirety of Genius Credit accounting.  The `issued` and `settled`
@@ -862,8 +872,8 @@ struct PackedEndMinerPremium {
     // supply, it is not possible to earn more than the entirety of Genius
     // minted within 1,000 years -- this amount is < 82 bits.
     uint88 totalRewards;
-    // The entire Genius economy's premium points counter
-    uint32 premiumPoints;
+    // The entire Genius economy's premium level
+    uint32 premiumLevel;
     uint112 reserved;
 }
 
@@ -892,7 +902,7 @@ function endMinerPremium(
             unchecked {
             rewardSummary.premium = _min(
                 miner.genius + packed.totalRewards,
-                multiplier(packed.premiumPoints, miner.premiumStart, true)
+                multiplier(packed.premiumLevel, miner.premiumStart, true)
                     * miner.promiseDays * PHI_NPOW_1 * packed.totalRewards
                     / miner.servedDays
                     / PHI_PRECISION
