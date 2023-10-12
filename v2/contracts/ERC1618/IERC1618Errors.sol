@@ -88,4 +88,11 @@ interface IERC1618Errors {
     error ERC1618DeveloperMustLockExile();
 
     error ERC1618DeveloperMustUnlock();
+
+    /**
+     * @dev Batched accounting must be balanced.  If it will not be balanced,
+     * then the developer will need to use other functions besides the batch
+     * accounting function, such as _mint or _burn.
+     */
+    error ERC1618AccountingNotBalanced();
 }

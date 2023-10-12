@@ -132,6 +132,26 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
     /***************************************************************************
      *
      *
+     * Memory Structs
+     *
+     *
+     **************************************************************************/
+
+    /**
+     * @dev Genius Accounting Batch
+     * Positive values will increase the supply; negative values will decrease.  All
+     * account values must sum to 0 (balanced).
+     */
+// TODO: will it really cost more gas to do uint88 instead of uint256?
+    struct ERC1618Accounting {
+        int256 total;
+        int256 locked;
+        int256 exiled;
+    }
+
+    /***************************************************************************
+     *
+     *
      * INTERNAL ACCESS STATE DATA
      *
      *
@@ -924,6 +944,41 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
         _saveSupply(s);
         emit Transfer(_lockAccount, address(0), valueA);
         emit Transfer(_lockAccount, to, valueB);
+    }
+
+    /**
+     * @dev batches accounting to do complex accounting in 1 function call.
+     * NOTE: This does not emit an event log!  You must implement this yourself
+     * based on the context of the transactions.
+     */
+    function _batch(ERC1618Accounting memory accounting) internal {
+        // STEP 1: enforce that the accounting is balanced
+        if (accounting.total + accounting.locked + accounting.exiled != 0) {
+            revert ERC1618AccountingNotBalanced();
+        }
+
+        // STEP 2: adjust batched accounting
+        SupplyAccounting memory s = supply();
+        unchecked {
+            s.total = uint256(int256(s.total) + accounting.total);
+            s.locked = uint256(int256(s.total) + accounting.locked);
+            s.exiled = uint256(int256(s.total) + accounting.exiled);
+        }
+
+        // STEP 3: detect if any values overflowed before saving
+        //
+        // If any of these numbers go negative as a result of these signed /
+        // unsigned operations being unchecked, then the value of these supply
+        // accounts will be astronomically larger than the maximum :)
+
+        if (
+            s.total > MAX_TOTAL_SUPPLY ||
+            s.locked > MAX_LOCKED_SUPPLY ||
+            s.exiled > MAX_EXILED_SUPPLY
+        ) {
+            revert ERC1618Overflow();
+        }
+        _saveSupply(s);
     }
 
     /**
