@@ -7,6 +7,24 @@ import "@openzeppelin/contracts/token/ERC20/extensions/draft-IERC20Permit.sol";
 import "./GeniusCore.sol";
 import "./GeniusLib.sol";
 
+/*******************************************************************************
+ *
+ * MINERS CONTRACT
+ *
+ * The policies and procedures for creating and managing Genius Miners.
+ *
+ ******************************************************************************/
+
+/*******************************************************************************
+ *
+ * PRIVATE ERRORS SPECIFIC TO THIS CONTRACT
+ *
+ * Only put errors here if there is a reason to not show these errors to the
+ * public, such as Migration errors or errors that specifically refer to Genius
+ * "version 1" or "version 2".  Genius v1 errors will not be made public in the
+ * Genius Library.
+ *
+ ******************************************************************************/
 
 error ErrorUnauthorized();  // TODO: replace with EUnauthorized
 error ErrorNullAddress();
@@ -24,6 +42,17 @@ error ErrorAuctionsNotAllowed();
 error ErrorMinerAlreadyStarted();
 error ExtendingBasicPolicyNotAllowed();
 error CannotCancelExodusNonTransferable();
+
+/*******************************************************************************
+ *
+ * PRIVATE INTERFACES SPECIFIC TO THIS CONTRACT
+ *
+ * Only put interfaces here if there's a reason to not show the interface data,
+ * such as Migration-specific functions within other contracts or interfaces
+ * only for Genius v1.  Genius v1 information will not be made public in the
+ * Genius Library.
+ *
+ ******************************************************************************/
 
 // V2 Interface Access
 interface ICollateralVaultMinerAccess is ICollateralVaultPublic {
@@ -183,8 +212,139 @@ interface IGenft {//IERC1155 {
     function burn(address account, uint256 id, uint256 amount) external;
 }
 
+/*******************************************************************************
+ *
+ * PRIVATE CONSTANTS SPECIFIC TO THIS CONTRACT
+ *
+ * Only put constants here if there's a reason to not show the constant data,
+ * such as Migration-specific functions within other contracts or interfaces
+ * only for Genius v1.  Genius v1 information will not be made public in the
+ * Genius Library.
+ *
+ ******************************************************************************/
+
+// TODO: many of these may be deprecated
+/* ~ CONSTANTS ~ */
+
+// TODO V2: move these constants to a "numbers" file.  These take up a lot of
+// contract space!!  But of course, keep "PHI" because it is a way to signal
+// that this contract is part of the Genius ecosystem :)
+
+uint256 constant LGENI_GENI_DIFF_PRECISION = 1000000000;
+// 10 ** 18
+//    uint256 internal constant SHARE_PRECISION = 1000000000000000000;
+
+// 4.444 Billion GENI
+// TODO: why not just -1 from this?  Then we can > instead of >= ...
+uint256 constant MAX_GENITO_PRINCIPAL = 4444000000000000001;
+
+// 4.444 Million LGENI (10^18 precision)
+// TODO: why not just -1 from this?  Then we can > instead of >= ...
+uint256 constant MAX_LGENI_PRINCIPAL = 4444000000000000000000001;
+// TODO: remove!  Genius is being deprecated...
+int256 constant HEXODUS_STATUS_GRANTED = 1;
+
+// TODO: consider giving Genius in the form of a miner for people "migrating".
+// (free miner! limited while supply lasts! miner is 365 days! -- yea, keep people watchin...)
+// how can YOU get it?  1) buy GENI V1, 2) create a miner, 3) migrate dat miner!
+// ...make sure people understand miner must end on or after day 555.
+
+/*******************************************************************************
+ *
+ *
+ * CONTRACT IMPLEMENTATION
+ *
+ *
+ ******************************************************************************/
 
 contract Miners is GeniusCore {
+    constructor(
+        address _geniAddress,
+        address _penaltyAddress,
+        address _calendarAddress,
+        address _stabilityPoolAddress,
+        address _auctionAddress,
+// TODO V2: Johnathan
+// deploy script can be updated to not include the _legacyGeni address because
+// this can now become a constant.  Yay.  (This parameter is no-longer used!)
+//        address _legacyGeni,
+// TODO V2: Johnathan
+// The exodus contract no-longer depends on the Miners contract.  Check the source code for an update on how the
+// Migration contract should be deployed.  Deploy scripts will still add the exodus contract's address to this
+// constructor now.
+        address _exodusAddress
+    ) {
+// TODO V2: upgrade these functions to simply check for Genius.
+        //if (
+        //    _geniAddress == address(0) ||
+        //    _penaltyAddress == address(0) ||
+        //    _calendarAddress == address(0) ||
+        //    _stabilityPoolAddress == address(0) ||
+        //    _legacyGeni == address(0)
+        //) {
+        //    revert ErrorNullAddress();
+        //}
+        //
+        // Will revert if any of these addresses are not Genius compatible.
+        checkForGenius(_geniAddress);
+        checkForGenius(_penaltyAddress);
+        checkForGenius(_calendarAddress);
+        checkForGenius(_stabilityPoolAddress);
+        checkForGenius(_auctionAddress);
+        checkForGenius(_exodusAddress);
+        // ^-- TODO V2: end code
+
+        // TODO V2: since we already know the legacy GENI contract address, how
+        // about we set it as a constant with GeniusLib ?
+
+        geniAddress = _geniAddress;
+        penaltyAddress = _penaltyAddress;
+        calendarAddress = _calendarAddress;
+
+        geniContract = IGenius(_geniAddress);
+        penaltyContract = IPenalty(_penaltyAddress);
+        calendarContract = ICalendar(_calendarAddress);
+
+        stabilityPoolAddress = _stabilityPoolAddress;
+//        stabilityPoolContract = IStabilityPool(_stabilityPoolAddress);
+        v2cv = ICollateralVaultMinerAccess(_stabilityPoolAddress);
+
+        auctionAddress = _auctionAddress;
+// TODO V2: use the constant from the library instead <3
+        //legacyGeni = IERC20(_legacyGeni);
+        legacyGeni = IERC20(GENIUS_CONTRACT_LEGACY);
+// ^-- TODO V2: end code
+    }
+
+    /***************************************************************************
+     *
+     *
+     * GENIUS CONTRACTS
+     * TODO: remove this comment line after reading: append name with v1/v2
+     *
+     *
+     **************************************************************************/
+
+    // Genius v1 -- it is mandatory for these members to be internal.
+// TODO: Only during development will these contracts remain as public.  After
+// the QA phrase is complete, these contracts will become internal again.
+
+    // Genius v2 -- should be internal.  If you believe that any of these should
+    // be public, discuss it with the team before changing the visibility.
+// TODO: Only during development will these contracts remain as public.  After
+// the QA phrase is complete, these contracts will become internal again.
+
+    /***************************************************************************
+     *
+     *
+     * Event Logging
+     *
+     * TODO: is it possible to put events into the Genius Library?  This will
+     * allow us to publicize all events.  Then again, maybe that's not a good
+     * idea for people to use our events...?  Could it mess with our UIs
+     *
+     **************************************************************************/
+
     // TODO V2: the events had the "miner" parameter stripped out.
     event NewGeniusMiner(address owner);//, Miner miner);
     event MintGeniusMiner(address owner);//, Miner miner);
@@ -197,25 +357,13 @@ contract Miners is GeniusCore {
     event ProofOfExodus(address callbackContract,
         address beneficiary, uint256 amountGenitos, uint256 totalMiners);
 
-    /* ~ CONSTANTS ~ */
-
-// TODO V2: move these constants to a "numbers" file.  These take up a lot of
-// contract space!!  But of course, keep "PHI" because it is a way to signal
-// that this contract is part of the Genius ecosystem :)
-
-    uint256 internal constant LGENI_GENI_DIFF_PRECISION = 1000000000;
-    // 10 ** 18
-//    uint256 internal constant SHARE_PRECISION = 1000000000000000000;
-
-    // 4.444 Billion GENI
-    uint256 internal constant MAX_GENITO_PRINCIPAL = 4444000000000000001;
-
-    // 4.444 Million LGENI (10^18 precision)
-    uint256 internal constant MAX_LGENI_PRINCIPAL = 4444000000000000000000001;
-    int256 internal constant HEXODUS_STATUS_GRANTED = 1;
-    // Penalty Counter Precision: 10 ** 12
-    uint256 internal constant PENALTY_COUNTER_PRECISION = 1000000000000;
-    uint256 deadline = 0x7fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff;
+    /***************************************************************************
+     *
+     *
+     * Storage Data Structs
+     *
+     *
+     **************************************************************************/
 
     struct MinerStorage {
         uint8 state;
@@ -383,64 +531,6 @@ contract Miners is GeniusCore {
     mapping(address => mapping(uint256 => MinerReservedStorage))
         internal _reservedStorage;
 
-    constructor(
-        address _geniAddress,
-        address _penaltyAddress,
-        address _calendarAddress,
-        address _stabilityPoolAddress,
-        address _auctionAddress,
-// TODO V2: Johnathan
-// deploy script can be updated to not include the _legacyGeni address because
-// this can now become a constant.  Yay.  (This parameter is no-longer used!)
-//        address _legacyGeni,
-// TODO V2: Johnathan
-// The exodus contract no-longer depends on the Miners contract.  Check the source code for an update on how the
-// Migration contract should be deployed.  Deploy scripts will still add the exodus contract's address to this
-// constructor now.
-        address _exodusAddress
-    ) {
-// TODO V2: upgrade these functions to simply check for Genius.
-        //if (
-        //    _geniAddress == address(0) ||
-        //    _penaltyAddress == address(0) ||
-        //    _calendarAddress == address(0) ||
-        //    _stabilityPoolAddress == address(0) ||
-        //    _legacyGeni == address(0)
-        //) {
-        //    revert ErrorNullAddress();
-        //}
-        //
-        // Will revert if any of these addresses are not Genius compatible.
-        checkForGenius(_geniAddress);
-        checkForGenius(_penaltyAddress);
-        checkForGenius(_calendarAddress);
-        checkForGenius(_stabilityPoolAddress);
-        checkForGenius(_auctionAddress);
-        checkForGenius(_exodusAddress);
-        // ^-- TODO V2: end code
-
-        // TODO V2: since we already know the legacy GENI contract address, how
-        // about we set it as a constant with GeniusLib ?
-
-        geniAddress = _geniAddress;
-        penaltyAddress = _penaltyAddress;
-        calendarAddress = _calendarAddress;
-
-        geniContract = IGenius(_geniAddress);
-        penaltyContract = IPenalty(_penaltyAddress);
-        calendarContract = ICalendar(_calendarAddress);
-
-        stabilityPoolAddress = _stabilityPoolAddress;
-//        stabilityPoolContract = IStabilityPool(_stabilityPoolAddress);
-        v2cv = ICollateralVaultMinerAccess(_stabilityPoolAddress);
-
-        auctionAddress = _auctionAddress;
-// TODO V2: use the constant from the library instead <3
-        //legacyGeni = IERC20(_legacyGeni);
-        legacyGeni = IERC20(GENIUS_CONTRACT_LEGACY);
-// ^-- TODO V2: end code
-    }
-
     function setHexodusContract(address _hexodus) external {
         if (msg.sender != geniAddress) revert ErrorUnauthorized();
         hexodusContract = IHexodus(_hexodus);
@@ -500,7 +590,7 @@ contract Miners is GeniusCore {
         bytes32 s
     ) external nonReentrant {
         geniContract.permit(msg.sender, address(this), _approvalAmount,
-            deadline, v, r, s);
+            DEADLINE, v, r, s);
         _newGeniusMiner(_geniPrincipal, _miningPolicy, _promiseDays,// false,
             _mintNft);
     }
@@ -1209,63 +1299,33 @@ contract Miners is GeniusCore {
 // else...like giving GENI v2 as a reward to people who Migrate Miners.  There
 // can also be more of a GENI reward for people who Migrate Credit Miners...
 // Migrate Summaries (damn those gone be huge!), etc.
+//
+// Note:
+// People's "Special Access NFT" can be a number to indicate their "share" in the network for LP...
+// ...and for exodusMinerBonus, they get this as a bonus <3  probably better that they
+// get the tokens from the Sacrifice address directly...?  (Sac address needs to already have
+// an "approve" done for it...)
 
     /**
-     * @dev unlike the other methods of creating a mienr, this one requires a
-     *      Hexodus request that has been granted (accepted) by the OA Grantor.
-     *
-     * @param requestIndex  identifier for the Hexodus request.
-     * @param _promiseDays promise days
+     * @dev A Bonus Miner that users receive for migrating :D  They only receive
+     * the bonus once.  People with the special GENFT receive it twice =X
+     * ...and the 2nd one is for 2 years (instead of 1 year).
      */
-    function mintHexodusMiner(
-        uint256 requestIndex,
-        uint256 _promiseDays,
-        bool _mintNft
-    ) external nonReentrant {
-        // STEP 1: calculate the new Genius principal
-        IHexodus.HexodusRequestCache memory req = hexodusContract.getRequest(
-            msg.sender, requestIndex);
-
-        if (req.status != HEXODUS_STATUS_GRANTED) revert ErrorUnauthorized();
-        if (_promiseDays > 4444 || _promiseDays < 90) revert ErrorPromiseDays();
-        if (hexodusReserve == 0) revert ErrorHexodusReserveDepleted();
-
-        unchecked {
-        // multiply by 10 to convert HEX precision to GENI precision.
-        uint256 _geniPrincipal = req.totalHexNuked * PHI * 10 / PHI_PRECISION;
-
-        // NOTE: OA Grantor will be trusted *NOT* to allow minting of 0 GENI
-        // miners from Hexodus requests -- to save the end user on gas.
-        if (_geniPrincipal >= MAX_GENITO_PRINCIPAL) {
-            _geniPrincipal = MAX_GENITO_PRINCIPAL - 1;
-        }
-
-        if (_geniPrincipal < hexodusReserve) {
-            hexodusReserve -= _geniPrincipal;
-        } else {
-            _geniPrincipal = hexodusReserve;
-            hexodusReserve = 0;
-        }
-
+// TODO: implement!  Instead of Hexodus, this will be an internal way to mint shiz...
+    function _exodusMinerBonus(address owner, uint256 bonus) internal {
+        // STEP 1: ensure all days are caught up
+// TODO: find a way to avoid another cross-contract-call
         calendarContract.localSummarizeGeniusDay(0, msg.sender, _mintNft);
-
-        uint256 rewardShares = _calculateRewardShares(
-            _geniPrincipal,
-            _promiseDays
-        );
-        // Hexodus miners will be pardoned for 0 rewardshare yielding miners.
-        // This allows Hexicans to still receive Genius tokens.
-
-        uint256 start = calendarContract.getCurrentGeniusDay() + 1;
 
         Miner memory miner = Miner({
             lemClaimDay: 0,
             policy: true,
-            principal: uint64(_geniPrincipal),
-            promiseDays: uint16(start == 1 ? _promiseDays + 1 : _promiseDays),
-            startDay: uint16(start == 1 ? 0 : start),
+            principal: uint64(bonus),
+            promiseDays: 365,
+            startDay: currentGeniusDay() + 1,
+// TODO: get this value without another CCC.
             penaltyDelta: uint96(penaltyContract.counter()),
-            rewardShares: uint88(rewardShares),
+            rewardShares: _calculateRewardShares(bonus, 365),
             debtIssueRate: 0,
             auctioned: false,
             exodus: false,
@@ -1274,21 +1334,106 @@ contract Miners is GeniusCore {
         });
         _minerStore[msg.sender].push(miner);
 
-        // Does the EOA want an NFT?
-        if (_mintNft &&
-            probability(msg.sender, PHI_PRECISION, PHI_PRECISION, _geniPrincipal, 0))
-        {
-            _genftController.mintNft(msg.sender, 1);
-        }
-
+// TODO: Shares will be stored in the Miners contract.  it should be that way :)
         calendarContract.incAdvSharesNext(rewardShares);
+
+// TODO: locking is now done with the erc <3
         geniContract.incAdvLockedSupply(_geniPrincipal);
+        v2genius.transferFrom(msg.sender, 
+
+// TODO: Miner Population MIGHT be better to store in the miners contract...
         penaltyContract.incMinerPopulation(_geniPrincipal);
 
-        hexodusContract.setRequestMinted(msg.sender, requestIndex, _geniPrincipal);
-        emit MintHexodusMiner(msg.sender);//, miner);
-        } // end unchecked
+// TODO: SINCE THIS IS NOT A BASIC MINER, we will not increase the basic mining supply.
+// With other "new miner" functionality, we'll need to increase the basic mining supply
+// so that any 'view' can determine how much supply is locked for basic and advanced miners
+// YAY! since accounting can be "packed" for just 1 read/write, we can store all of this
+// here without CCCs <3
+//        basicLocked += genius;
+
+// TODO: log that they got da bonus!  Let that mawfawkuh know they got the bonus
+//        emit MintHexodusMiner(msg.sender);//, miner);
     }
+
+    /**
+     * @dev unlike the other methods of creating a mienr, this one requires a
+     *      Hexodus request that has been granted (accepted) by the OA Grantor.
+     *
+     * @param requestIndex  identifier for the Hexodus request.
+     * @param _promiseDays promise days
+     */
+//    function mintHexodusMiner(
+//        uint256 requestIndex,
+//        uint256 _promiseDays,
+//        bool _mintNft
+//    ) external nonReentrant {
+//        // STEP 1: calculate the new Genius principal
+//        IHexodus.HexodusRequestCache memory req = hexodusContract.getRequest(
+//            msg.sender, requestIndex);
+//
+//        if (req.status != HEXODUS_STATUS_GRANTED) revert ErrorUnauthorized();
+//        if (_promiseDays > 4444 || _promiseDays < 90) revert ErrorPromiseDays();
+//        if (hexodusReserve == 0) revert ErrorHexodusReserveDepleted();
+//
+//        unchecked {
+//        // multiply by 10 to convert HEX precision to GENI precision.
+//        uint256 _geniPrincipal = req.totalHexNuked * PHI * 10 / PHI_PRECISION;
+//
+//        // NOTE: OA Grantor will be trusted *NOT* to allow minting of 0 GENI
+//        // miners from Hexodus requests -- to save the end user on gas.
+//        if (_geniPrincipal >= MAX_GENITO_PRINCIPAL) {
+//            _geniPrincipal = MAX_GENITO_PRINCIPAL - 1;
+//        }
+//
+//        if (_geniPrincipal < hexodusReserve) {
+//            hexodusReserve -= _geniPrincipal;
+//        } else {
+//            _geniPrincipal = hexodusReserve;
+//            hexodusReserve = 0;
+//        }
+//
+//        calendarContract.localSummarizeGeniusDay(0, msg.sender, _mintNft);
+//
+//        uint256 rewardShares = _calculateRewardShares(
+//            _geniPrincipal,
+//            _promiseDays
+//        );
+//        // Hexodus miners will be pardoned for 0 rewardshare yielding miners.
+//        // This allows Hexicans to still receive Genius tokens.
+//
+//        uint256 start = calendarContract.getCurrentGeniusDay() + 1;
+//
+//        Miner memory miner = Miner({
+//            lemClaimDay: 0,
+//            policy: true,
+//            principal: uint64(_geniPrincipal),
+//            promiseDays: uint16(start == 1 ? _promiseDays + 1 : _promiseDays),
+//            startDay: uint16(start == 1 ? 0 : start),
+//            penaltyDelta: uint96(penaltyContract.counter()),
+//            rewardShares: uint88(rewardShares),
+//            debtIssueRate: 0,
+//            auctioned: false,
+//            exodus: false,
+//            ended: 0,
+//            nonTransferable: false
+//        });
+//        _minerStore[msg.sender].push(miner);
+//
+//        // Does the EOA want an NFT?
+//        if (_mintNft &&
+//            probability(msg.sender, PHI_PRECISION, PHI_PRECISION, _geniPrincipal, 0))
+//        {
+//            _genftController.mintNft(msg.sender, 1);
+//        }
+//
+//        calendarContract.incAdvSharesNext(rewardShares);
+//        geniContract.incAdvLockedSupply(_geniPrincipal);
+//        penaltyContract.incMinerPopulation(_geniPrincipal);
+//
+//        hexodusContract.setRequestMinted(msg.sender, requestIndex, _geniPrincipal);
+//        emit MintHexodusMiner(msg.sender);//, miner);
+//        } // end unchecked
+//    }
 
     /**
      * @return rewardShares (geniusPrincipal + PromiseDaysBonus(_geniPrincipal, _promiseDays) + geniusSizeBonus(_geniPrincipal)) / shareRate
@@ -2061,7 +2206,7 @@ contract Miners is GeniusCore {
         bytes32 r,
         bytes32 s
     ) external nonReentrant {
-        IERC20Permit(geniAddress).permit(msg.sender, address(this), tokenAmount, deadline, v, r, s);
+        IERC20Permit(geniAddress).permit(msg.sender, address(this), tokenAmount, DEADLINE, v, r, s);
 // TODO V2: removed settleCollateral
         _proofOfBenevolence(tokenAmount, mintNft);//settleCollateral, mintNft);
         if (callbackContract == address(0)) {

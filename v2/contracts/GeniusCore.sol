@@ -125,6 +125,17 @@ uint256 constant MINER_SHARE_MASK_AMOUNT = 0x3ffffffffffffffffffff;
 /*******************************************************************************
  *
  *
+ * GENERIC VALUE CONSTANTS (multipurpose)
+ *
+ *
+ ******************************************************************************/
+
+// Default permit deadlines
+uint256 constant DEADLINE = 0x7fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff;
+
+/*******************************************************************************
+ *
+ *
  * FUNCTIONAL MEMORY STRUCTURES (For Parameters and Returns)
  *
  *
