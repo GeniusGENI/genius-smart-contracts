@@ -44,12 +44,15 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
     // If any values go over this, they will be considered to have "overflown"
     uint256 internal constant MAX_TOTAL_SUPPLY = 2**85 - 1;
     uint256 internal constant MAX_LOCKED_SUPPLY = 2**85 - 1;
-    // Look carefully: this max bits is 86, not 85 like the prior 2 maxes
+
+    // Look carefully: this max bits is 86, not 85 like the prior 2 maxes.  For
+    // most ERC1618 accounting, the Exiled Supply is also the maximum value of
+    // the total + locked supply, which also must be the max supply of all 3
+    // accounts combined.
     uint256 internal constant MAX_EXILED_SUPPLY = 2**86 - 1;
+
     // The account that will hold all "locked" supply.  THIS MUST BE SET AND CANNOT BE address(0) !!!
     address internal constant _lockAccount = GENIUS_CONTRACT_MINERS;
-
-//    address private constant ERC1618_LOCK_ACCOUNT = ;
 
     /**
      * @dev Sets the values for {name} and {symbol}.
@@ -184,21 +187,62 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
      **************************************************************************/
 
 // TODO: does this need an entrancy guard?  I don't think so since Open Zeppelin doesn't...
-    function mintLock(uint256 value) external {
-        if (msg.sender != _lockAccount) {
+    /**
+     * @dev mint to the locked supply
+     */
+    function mintLock(uint256 value) external override {
+        if (_msgSender() != _lockAccount) {
             revert ERC1618MustUseLockAccount();
         }
 
         if (maxLock() < value) {
-            revert ERC1618MaxLockTxOverflow();
+            revert ERC1618MaxLockTxLimit();
         }
 
         SupplyAccounting memory s = supply();
-        unchecked {
-            s.locked += value;
-        }
+        // Since we are minting, enforce the overflow check
+        s.locked += value;
+
+        _checkOverflow(s);
         _saveSupply(s);
         emit Transfer(address(0), _lockAccount, value);
+    }
+
+// TODO: Genius credit is burned when a Genius Miner clears its credit, right?
+// So then, the GENI portion due to the owner is regularly _unlock'd; however,
+// (double check this!) if the Collateral portion is due, that GENI is Credit,
+// and when it is unlocked, it must be burned.
+//
+// TODO: ...does this need entrancy guard?
+    /**
+     * @dev burn from the locked supply
+     */
+    function burnLock(uint256 value) external override {
+        // Collateral Vault
+        if (_msgSender() != _lockAccount) {
+            revert ERC1618MustUseLockAccount();
+        }
+
+        if (maxLock() < value) {
+            revert ERC1618MaxLockTxLimit();
+        }
+
+        SupplyAccounting memory s = supply();
+        if (s.locked < value) {
+            revert ERC1618LockedSupplyInsufficient();
+        }
+
+// TODO: we should consider some vulnerability research: is there a way to
+// overflow (with unchecked overflows) any of these accounting values?  The
+// only overflows that should be possible are ones that are CHECKED and
+// prevented natively by solidity <3 :)
+        unchecked {
+            s.locked -= value;
+        }
+
+        _checkOverflow(s);
+        _saveSupply(s);
+        emit Transfer(_lockAccount, address(0), value);
     }
 
     /***************************************************************************
@@ -601,6 +645,8 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
      *      uint96 `value`      --> uint96(packed)
      */
     function transferFrom(address from, uint256 packed) public override returns(bool) {
+// TODO: test case to ensure that things sent from the "lock account" act as expected
+
 // TODO: test case to determine if this saves any gas compared to transfer(to, value);
         if (_msgSender() == _lockAccount) {
             // This complex logic will be performed by the internal function.
@@ -729,7 +775,7 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
         }
 
         if (maxLock() < value) {
-            revert ERC1618MaxLockTxOverflow();
+            revert ERC1618MaxLockTxLimit();
         }
 
         // NOTE: there is no overflow for 85 bits < value.  Although this may
@@ -776,6 +822,10 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
         // and that we cannot unlock to the Lock Account.
         if (to == address(0) || to == _lockAccount) {
             revert ERC1618InvalidReceiver(address(0));
+        }
+
+        if (maxLock() < value) {
+            revert ERC1618MaxLockTxLimit();
         }
 
         // STEP 2: check that account balances are sufficient.
@@ -845,16 +895,7 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
             // exiled supply instead of the total supply.  Therefore, an
             // overflow check is required.
             s.exiled += value;
-
-            // The combined supplies cannot be greater than the maximum exiled
-            // supply.  Note that this check is compared differently when new
-            // tokens are minted into the total supply.
-            if (
-                MAX_EXILED_SUPPLY <
-                s.total + s.locked + s.exiled
-            ) {
-                revert ERC1618Overflow();
-            }
+            _checkOverflow(s);
         }
 
 // TODO: perhaps the "exiled supply" should be the Miner Collect account?
@@ -910,13 +951,6 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
         }
 
         // STEP 3: transact and adjust accounting
-        if (
-            MAX_TOTAL_SUPPLY <
-            s.total + s.locked + s.exiled
-        ) {
-            revert ERC1618Overflow();
-        }
-
         unchecked {
             _balances[to] += value;
             s.exiled -= value;
@@ -924,6 +958,7 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
         }
 
         // FINALLY: save and log data updates
+        _checkOverflow(s);
         _saveSupply(s);
         emit Transfer(address(0), to, value);
     }
@@ -992,19 +1027,7 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
             s.exiled = uint256(int256(s.total) + accounting.exiled);
         }
 
-        // STEP 3: detect if any values overflowed before saving
-        //
-        // If any of these numbers go negative as a result of these signed /
-        // unsigned operations being unchecked, then the value of these supply
-        // accounts will be astronomically larger than the maximum :)
-
-        if (
-            s.total > MAX_TOTAL_SUPPLY ||
-            s.locked > MAX_LOCKED_SUPPLY ||
-            s.exiled > MAX_EXILED_SUPPLY
-        ) {
-            revert ERC1618Overflow();
-        }
+        _checkOverflow(s);
         _saveSupply(s);
     }
 
@@ -1134,17 +1157,9 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
 
         if (from == address(0)) {
             SupplyAccounting memory s = supply();
-            // Overflow check required: The rest of the code assumes that totalSupply never overflows
+            // Overflow check required: The rest of the code assumes that the total supply never overflows
             s.total += value;
-            // Total Supply cannot overflow its maximum supported size :(  (85 bits)
-            if (
-                MAX_TOTAL_SUPPLY <
-                s.total + s.locked + s.exiled
-            ) {
-                revert ERC1618Overflow();
-            }
-
-            // _saveSupply handle proper storage of the supply accounts
+            _checkOverflow(s);
             _saveSupply(s);
         }
         else {
@@ -1175,6 +1190,20 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
         }
 
         emit Transfer(from, to, value);
+    }
+
+    /**
+     * @dev The combined supplies cannot be greater than the maximum exiled
+     * supply.  Ultimately, this prevents the Total supply from ever overflowing
+     * its 85-bit limit.
+     */
+    function _checkOverflow(SupplyAccounting memory s) internal pure {
+        if (
+            MAX_EXILED_SUPPLY <
+            s.total + s.locked + s.exiled
+        ) {
+            revert ERC1618Overflow();
+        }
     }
 
     /**
@@ -1228,7 +1257,16 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
     function _overageBits(SupplyAccounting memory s) private pure
         returns(uint16)
     {
-        // TODO: needs test cases
+// TODO: needs test cases
+        // Check if any additional account overflows its bit size
+        if (
+            s.total > MAX_TOTAL_SUPPLY ||
+            s.locked > MAX_LOCKED_SUPPLY ||
+            s.exiled > MAX_EXILED_SUPPLY
+        ) {
+            revert ERC1618Overflow();
+        }
+
         uint16 overage;
 
         // STEP 1: is Total over the max?

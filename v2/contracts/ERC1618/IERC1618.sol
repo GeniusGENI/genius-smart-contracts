@@ -88,6 +88,16 @@ interface IERC1618 {
     function transfer(uint256 packed) external returns(bool);
 
     /**
+     * @dev Complex special accounting features.  If the developer / implementer
+     * of ERC1618 overrides either of these functions, they must take caution to
+     * ensure that they are only allowing the Lock Account to have access to
+     * these functions.
+     */
+    function mintLock(uint256 value) external;
+
+    function burnLock(uint256 value) external;
+
+    /**
      * @dev Returns the remaining number of tokens that `spender` will be
      * allowed to spend on behalf of `owner` through {transferFrom}. This is
      * zero by default.

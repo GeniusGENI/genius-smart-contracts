@@ -64,7 +64,7 @@ interface IERC1618Errors {
      * @dev Indicates that value specified to lock tokens went over the per-
      * transaction limit size.
      */
-    error ERC1618MaxLockTxOverflow();
+    error ERC1618MaxLockTxLimit();
 
     /**
      * @dev Indicates that the Lock Account contract attempted to move tokens
