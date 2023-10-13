@@ -479,12 +479,39 @@ contract Genius is GeniusCore, ERC1618 {
             msg.sender != address(v2auction) &&
             msg.sender != address(v2miners)
         ) {
-            revert ErrorUnauthorized();
+            revert EUnauthorized();
         }
         // TODO V2: so eh, this "burn" will reduce the totalSupply(); make sure
         // that the burnedSupply is increased for every function that calls the
         // Genius#burn functionality :)
         _burn(owner, amount);
+    }
+
+    function exile(address owner, uint256 amount) external {
+        // TODO: do not use address(v2miners) for any function gates!  instead,
+        // use the constant address itself.
+        if (msg.sender != address(v2miners)) {
+            revert EUnauthorized();
+        }
+        _exile(owner, amount);
+    }
+
+    /**
+     * @dev transfers tokens FROM a user to the Genius Treasury
+     */
+// TODO: are there any security issues?  for example, can't anyone just call this
+// function and automatically send someone's tokens to the treasury?  That'd suck :D
+//
+// Yea, should gate this for audited Genius contracts.  Any other security issues?
+    function transferToTreasury(address from, uint256 amount) external {
+        if (msg.sender != GENIUS_CONTRACT_MINERS) {
+            revert EUnauthorized();
+        }
+
+// TODO: make test case that shows this to succeed.  I'm not clear on who "message sender"
+// is in this context... I believe it is the Miners contract, which means that
+// 'transferFrom' will likely work incorrectly :(
+        transferFrom(from, treasury, amount);
     }
 
     /***************************************************************************
@@ -661,6 +688,7 @@ contract Genius is GeniusCore, ERC1618 {
     /**
      * @dev  only callable by Miners contract; moves basic locked supply to adv
      */
+// TODO: non reentrant???
     function moveBasicToAdvancedSupply(uint256 _amount) external {
         if (msg.sender != address(v2miners)) revert ErrorUnauthorized();
         unchecked {
