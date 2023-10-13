@@ -26,22 +26,12 @@ import "./GeniusLib.sol";
  *
  ******************************************************************************/
 
-error ErrorUnauthorized();  // TODO: replace with EUnauthorized
-error ErrorNullAddress();
 // TODO: these may be still in use.  Check when cleaning up the code...
-error ErrorPromiseDays();
 error ErrorNewGeniusMiner();
-error ErrorMintGeniusMiner();
-error ErrorHexodusReserveDepleted();
-error ErrorRewardSharesInvalid();
-error ImproperExodusContract();
-error ImproperBenevolenceContract();
-
-// Extended GENFT functionality errors
-error ErrorAuctionsNotAllowed();
-error ErrorMinerAlreadyStarted();
-error ExtendingBasicPolicyNotAllowed();
-error CannotCancelExodusNonTransferable();
+error ENeedLegacyGenius();
+error ENeedRewardShares();
+error EInvalidExodusContract();
+error EInvalidBenevolenceContract();
 
 /*******************************************************************************
  *
@@ -53,6 +43,19 @@ error CannotCancelExodusNonTransferable();
  * Genius Library.
  *
  ******************************************************************************/
+
+interface ICalendarMinerAccess is ICalendarPublic {
+    function moveBasicToAdvancedShares(uint256 _amount) external;
+    function incAdvSharesNext(uint256 _amount) external;
+    function incBasicSharesNext(uint256 _amount) external;
+}
+
+interface IGeniusMinersAccess is IGeniusPublic {
+    function mintLock(uint256 _amount) external;
+    function exile(address owner, uint256 _amount) external;
+    function moveBasicToAdvancedSupply(uint256 _amount) external;
+    function transferToTreasury(address _from, uint256 _amount) external;
+}
 
 // V2 Interface Access
 interface ICollateralVaultMinerAccess is ICollateralVaultPublic {
@@ -68,6 +71,11 @@ interface ICollateralVaultMinerAccess is ICollateralVaultPublic {
         uint256 genius,
         GeniusLib.MinerCredit calldata credit
     ) external;
+}
+
+interface IPremiumMinerAccess is IPremiumPublic {
+    function incMinerPopulation(uint256 _genitos) external;
+    function minerWeight(uint256 weight) external view returns(uint256);
 }
 
 interface IPenalty {
@@ -235,8 +243,7 @@ uint256 constant LGENI_GENI_DIFF_PRECISION = 1000000000;
 //    uint256 internal constant SHARE_PRECISION = 1000000000000000000;
 
 // 4.444 Billion GENI
-// TODO: why not just -1 from this?  Then we can > instead of >= ...
-uint256 constant MAX_GENITO_PRINCIPAL = 4444000000000000001;
+uint256 constant MAX_GENITO_PRINCIPAL = 4444000000000000000;
 
 // 4.444 Million LGENI (10^18 precision)
 // TODO: why not just -1 from this?  Then we can > instead of >= ...
@@ -258,22 +265,7 @@ int256 constant HEXODUS_STATUS_GRANTED = 1;
  ******************************************************************************/
 
 contract Miners is GeniusCore {
-    constructor(
-        address _geniAddress,
-        address _penaltyAddress,
-        address _calendarAddress,
-        address _stabilityPoolAddress,
-        address _auctionAddress,
-// TODO V2: Johnathan
-// deploy script can be updated to not include the _legacyGeni address because
-// this can now become a constant.  Yay.  (This parameter is no-longer used!)
-//        address _legacyGeni,
-// TODO V2: Johnathan
-// The exodus contract no-longer depends on the Miners contract.  Check the source code for an update on how the
-// Migration contract should be deployed.  Deploy scripts will still add the exodus contract's address to this
-// constructor now.
-        address _exodusAddress
-    ) {
+    constructor() {
 // TODO V2: upgrade these functions to simply check for Genius.
         //if (
         //    _geniAddress == address(0) ||
@@ -286,34 +278,40 @@ contract Miners is GeniusCore {
         //}
         //
         // Will revert if any of these addresses are not Genius compatible.
-        checkForGenius(_geniAddress);
-        checkForGenius(_penaltyAddress);
-        checkForGenius(_calendarAddress);
-        checkForGenius(_stabilityPoolAddress);
-        checkForGenius(_auctionAddress);
-        checkForGenius(_exodusAddress);
-        // ^-- TODO V2: end code
+//        checkForGenius(_geniAddress);
+//        checkForGenius(_penaltyAddress);
+//        checkForGenius(_calendarAddress);
+//        checkForGenius(_stabilityPoolAddress);
+//        checkForGenius(_auctionAddress);
+//        checkForGenius(_exodusAddress);
+//        // ^-- TODO V2: end code
+//
+//        // TODO V2: since we already know the legacy GENI contract address, how
+//        // about we set it as a constant with GeniusLib ?
+//
+//        geniAddress = _geniAddress;
+//        penaltyAddress = _penaltyAddress;
+//        calendarAddress = _calendarAddress;
+//
+//        geniContract = IGenius(_geniAddress);
+//        v2premium = IPenalty(_penaltyAddress);
+//        v2calendar = ICalendar(_calendarAddress);
+//
+//        stabilityPoolAddress = _stabilityPoolAddress;
+////        stabilityPoolContract = IStabilityPool(_stabilityPoolAddress);
+//
+//        auctionAddress = _auctionAddress;
 
-        // TODO V2: since we already know the legacy GENI contract address, how
-        // about we set it as a constant with GeniusLib ?
+        // Pre-Genius (pre-token)
+        legacyGenius = IERC20(GENIUS_CONTRACT_LEGACY);
 
-        geniAddress = _geniAddress;
-        penaltyAddress = _penaltyAddress;
-        calendarAddress = _calendarAddress;
+        // Genius contracts
+        v2genius = IGeniusMinersAccess(GENIUS_CONTRACT_TOKEN);
+        v2premium = IPremiumMinerAccess(GENIUS_CONTRACT_PREMIUM);
+        v2calendar = ICalendarMinerAccess(GENIUS_CONTRACT_CALENDAR);
+        v2cv = ICollateralVaultMinerAccess(GENIUS_CONTRACT_COLLATERAL_VAULT);
+        v2nftController = INftControllerAccess(GENIUS_CONTRACT_NFT_CONTROLLER);
 
-        geniContract = IGenius(_geniAddress);
-        penaltyContract = IPenalty(_penaltyAddress);
-        calendarContract = ICalendar(_calendarAddress);
-
-        stabilityPoolAddress = _stabilityPoolAddress;
-//        stabilityPoolContract = IStabilityPool(_stabilityPoolAddress);
-        v2cv = ICollateralVaultMinerAccess(_stabilityPoolAddress);
-
-        auctionAddress = _auctionAddress;
-// TODO V2: use the constant from the library instead <3
-        //legacyGeni = IERC20(_legacyGeni);
-        legacyGeni = IERC20(GENIUS_CONTRACT_LEGACY);
-// ^-- TODO V2: end code
     }
 
     /***************************************************************************
@@ -328,11 +326,35 @@ contract Miners is GeniusCore {
     // Genius v1 -- it is mandatory for these members to be internal.
 // TODO: Only during development will these contracts remain as public.  After
 // the QA phrase is complete, these contracts will become internal again.
+    IERC20 public immutable legacyGenius;
 
     // Genius v2 -- should be internal.  If you believe that any of these should
     // be public, discuss it with the team before changing the visibility.
 // TODO: Only during development will these contracts remain as public.  After
 // the QA phrase is complete, these contracts will become internal again.
+
+    // TODO V2: ask Johnathan: isn't it redundant to have the "addresses" of
+    // these when we have the contract itself?  I just realized that we can
+    // always simply cast address(), and I don't believe it costs anything for
+    // gas to do this because of how interfaces work.  ...right?  Also ask
+    // Allan about this to find out and supply a reference...
+//    address public geniAddress;
+//    address public penaltyAddress;
+//    address public calendarAddress;
+//    address public auctionAddress;
+//    address public stabilityPoolAddress;
+
+// TODO V2: Johnathan, do these need to be public?  I understand if the UI is
+// working with the contracts, but ultimately we may need the space for the
+// contract byte code.
+    IGeniusMinersAccess public immutable v2genius;
+    IPremiumMinerAccess public immutable v2premium;
+    ICalendarMinerAccess public immutable v2calendar;
+    ICollateralVaultMinerAccess public immutable v2cv;
+// TODO: deprecated
+//    IHexodus public immutable hexodusContract;
+    // TODO V2: all instances of _gnftContract were renamed to the following.
+    INftControllerAccess public immutable v2nftController;
 
     /***************************************************************************
      *
@@ -360,7 +382,7 @@ contract Miners is GeniusCore {
     /***************************************************************************
      *
      *
-     * Storage Data Structs
+     * Storage Data Structures
      *
      *
      **************************************************************************/
@@ -440,6 +462,14 @@ contract Miners is GeniusCore {
         uint96 debtIssueRate;
     }
 
+    /***************************************************************************
+     *
+     *
+     * Memory Data Structures
+     *
+     *
+     **************************************************************************/
+
 // TODO V2: use GeniusLib's Legacy Miner instead
     struct MinerCache {
         bool policy;
@@ -455,32 +485,6 @@ contract Miners is GeniusCore {
         uint256 principal; // in genitos (10^9)
         uint256 debtIssueRate;
     }
-
-    // TODO V2: ask Johnathan: isn't it redundant to have the "addresses" of
-    // these when we have the contract itself?  I just realized that we can
-    // always simply cast address(), and I don't believe it costs anything for
-    // gas to do this because of how interfaces work.  ...right?  Also ask
-    // Allan about this to find out and supply a reference...
-    address public geniAddress;
-    address public penaltyAddress;
-    address public calendarAddress;
-    address public auctionAddress;
-    address public stabilityPoolAddress;
-
-// TODO V2: Johnathan, do these need to be public?  I understand if the UI is
-// working with the contracts, but ultimately we may need the space for the
-// contract byte code.
-    IGenius public geniContract;
-    IPenalty public penaltyContract;
-    ICalendar public calendarContract;
-// TODO: rename to "cv" (Collateral Vault)
-//    IStabilityPool public stabilityPoolContract;
-    ICollateralVaultMinerAccess public v2cv;
-    IHexodus public hexodusContract;
-    // TODO V2: all instances of _gnftContract were renamed to the following.
-    INftControllerAccess internal _genftController;
-
-    IERC20 public legacyGeni;
 
     /***************************************************************************
      *
@@ -499,7 +503,7 @@ contract Miners is GeniusCore {
 
     // HexodusReserve is 1.2 Billioni GENI (1.2 Billion * 10^9 units / Genitos)
     // this is AT MOST 0.5% of the Genius total supply.
-    uint256 public hexodusReserve = 1200000000000000000;
+//    uint256 public hexodusReserve = 1200000000000000000;
 
     /***************************************************************************
      *
@@ -522,6 +526,23 @@ contract Miners is GeniusCore {
     // beneficiary flag is set.
     mapping(address => mapping(uint256 => address)) public minerBeneficiary;
 
+    /***************************************************************************
+     *
+     * INTERNAL ACCESS STATE DATA
+     *
+     * This is state data from Genius v1 that will be re-used for Genius v2.
+     * This section is meant to help the developer understand what legacy data
+     * we will re-use and is compatible with Genius v1.  Compatibility does not
+     * matter; however, being aware of how the state data changes (or does not
+     * change) is useful.
+     *
+     **************************************************************************/
+
+    // Genius v1
+
+    // Genius v2
+    uint256 public basicLockedGenius;
+
 // TODO V2: new V2 Miner Storage -- should we use uint24 for miner key?
     // Maps the Owner (address) and Miner Key (uint256) to the MinerStorage struct
     mapping(address => mapping(uint256 => MinerStorage)) internal _minerStorage;
@@ -531,1008 +552,57 @@ contract Miners is GeniusCore {
     mapping(address => mapping(uint256 => MinerReservedStorage))
         internal _reservedStorage;
 
-    function setHexodusContract(address _hexodus) external {
-        if (msg.sender != geniAddress) revert ErrorUnauthorized();
-        hexodusContract = IHexodus(_hexodus);
-    }
-
-    /**
-     * @notice set up Genius NFT controller to Stability Pool
-     * @dev allowed only by Genius
-     * @param _gnftAddress address of genius NFT controller
-     */
-    function setGnftContract(address _gnftAddress) external {
-        // ^-- TODO V2: this function will not be renamed so that the deploy
-        // scripts and styles will still work as documented and expected.
-        if (msg.sender != geniAddress) revert ErrorUnauthorized();
-        _genftController = INftControllerAccess(_gnftAddress);
-    }
-
-    /**
-     * @dev Initiates a new genius miner
-     * @param  _geniPrincipal    amount of GENI allocated to this miner
-     * @param  _miningPolicy     0 = basic, 1 = advanced
-     * @param  _promiseDays      amount of time pledged to mine
-     * @param  _mintNft          spend extra gas to possibly mint an NFT.
-     */
-    function newGeniusMiner(
-        uint256 _geniPrincipal,
-        bool _miningPolicy,
-        uint256 _promiseDays,
-        bool _mintNft
-    ) external nonReentrant {
-// TODO V2: allow the user to say who the owner is.  Therefore, this function
-// will need to be updated.  Look at the "nonTransferable" property for the
-// Miner struct for more information on the nonTransferable rules.
-        _newGeniusMiner(_geniPrincipal, _miningPolicy, _promiseDays,// false,
-            _mintNft);
-    }
-
-    /**
-     * @dev Permits token approval and initiates a new genius miner
-     * @param  _geniPrincipal    amount of GENI allocated to this miner
-     * @param  _miningPolicy     0 = basic, 1 = advanced
-     * @param  _promiseDays      amount of time pledged to mine
-     * @param  _mintNft          spend extra gas to possibly mint an NFT.
-     * @param  _approvalAmount   amount of GENI to approve
-     * @param  v  signature value
-     * @param  r  signature value
-     * @param  s  signature value
-     */
-    function newGeniusMinerWithPermit(
-        uint256 _geniPrincipal,
-        bool _miningPolicy,
-        uint256 _promiseDays,
-        bool _mintNft,
-        uint256 _approvalAmount,
-        uint8 v,
-        bytes32 r,
-        bytes32 s
-    ) external nonReentrant {
-        geniContract.permit(msg.sender, address(this), _approvalAmount,
-            DEADLINE, v, r, s);
-        _newGeniusMiner(_geniPrincipal, _miningPolicy, _promiseDays,// false,
-            _mintNft);
-    }
-
-    // TODO V2: function to EXTEND a miner.
-    //
-    // Implementation thoughts: Consider implementing this into GENFT First
-    // Edition v2.  Here are the pros and cons to doing that:
-    //
-    // PROS:
-    //      1. No need to implement burning access
-    //      2. The Web3 DAPP has more "intuitive" access to the smart contract?
-    //         "Intuitive" meaning that it makes sense to call the function
-    //         directly from the GENFT ERC1155 instead of calling it from the
-    //         Miner UI...but wait, end users will want to call it from the
-    //         Miner UI anyways, right?
-    //
-    // CONS:
-    //      1. Need to implement GENFT access -- maybe implement access from the
-    //         GENFT Controller?  This could be easier since the Controller has
-    //         direct access to the array of all approved GENFT editions... and
-    //         it can be implemented to count backwards to save gas...?  Or use
-    //         a mapping to see if it were an edition?
-    //      2. Every future edition of GENFTs must have the same implementation
-    //
-    //
-    // There should be a cost to do this.  Considerations...
-    //      1. Burn a GENFT?
-    //          (use Controller.getEditionByAddress, catch ErrorEditionIndex
-    //      2. Burn an amount of GENI equal to phi/100 of the miner's
-    //          revenue?  Rule: length can only be extended by 1 year.
-    //
-    // Another rule:
-    //      * Can only extend UP TO 4,444 days!!
-    //      * For example, if miner is 500 days, extension can only be a maximum
-    //        of +3,944 days.
-    //      * When they extend, the "promise days" property changes.
-    //      * Be weary of miners with 4,445 promise days.  we don't want a weird
-    //        bug or security issue... :)
-    //      * The Miner's Shares MUST BE IN-TACT, i.e. if the shares were
-    //        previously released using the ReleaseShares function, then the
-    //        miner is ineligible :(
-    //      * Extending must have a minimum number of days.  Maybe 90?  Or 30?
-    //        Maybe any minimum is fine since this is ultimately good for every-
-    //        one in the ecosystem and there are no negative consequences.
-    //
-    // Extra Gotcha:
-    //      * If someone wants to extend an EXODUSed miner's promise, then go
-    //        ahead!  Not much benefit in that, but ok...
-
-    /**
-     * @dev  increases the promise days of the Miner
-     * @param  minerIndex  the user's miner
-     * @param  extraDays  the number of days to extend the promise, must be
-     *                    at least 360 days.
-     * @param  genftId  the GENFT necessary for "extra functionality"
-     */
-    function extendMinerPromise(
-        uint256 minerIndex,
-        uint256 extraDays,
-        uint256 genftId
-    ) external {
-        // How about having a callback and params? a GENFT project could call
-        // this and have some cool things happen...
-
-        if (extraDays < 30) {
-            // ^-- TODO V2: we won't need the || extraDays > 4444 if overflow
-            // not possible.
-            revert ErrorPromiseDays();
-            // TODO: instead of failing, how about just like, set the days to
-            // the minimum? (30)
-        }
-
-        // TODO: Is this the most gas efficient way?
-        // STEP 1: load the miner
-        Miner memory m = _minerStore[msg.sender][minerIndex];
-
-        // STEP 2:
-        //
-        // - Miner cannot be in the auction pool.  This way, people who are
-        //   bidding on the auction do not get any surprises, such as a longer
-        //   Promise Period than they have expected!
-        //
-        // - Policy must be Advanced!  Basic miners may try to "game" their
-        //   Promise Period so that they can get their miner outside of the
-        //   Blackout Period, which prevents them from ending early.
-        if (m.auctioned) revert ErrorAuctionsNotAllowed();
-        if (m.policy == false) revert ExtendingBasicPolicyNotAllowed();
-
-        // STEP 3: "burn" the user's latest edition GENFT.  Since that cannot
-        // even happen here, transfer the GENFT to the Miners contract?
-        // Alternatively, GENFTs can "gate" a public "burn" function for the
-        // Miners Contract and as well any other Genius contracts that will work
-        // with GENFT burning...
-        IGenft(_genftController.currentEditionAddress())
-            .burn(msg.sender, genftId, 1);
-
-        // STEP 4: ensure that the miner still has its shares!  And hopefully
-        // the miner has not already ended, else the end user is going to have
-        // extended this miner for nothin'!
-
-        // TODO !!!!
-        // Checklist of things to be sure this remains compatible...
-//        //  -> Exodus
-//        //  -> Non Transferable
-//        //  -> Policy?
-//        //  -> Auctioned?
-//        //  -> startDay?
-//        //  -> promiseDays?
-//        //  -> lemClaimDay?
-//        //  -> rewardShares?
-//        //  -> penaltyDelta?
-//        //  -> ended?
-//        //  -> principal?
-//        //  -> debtIssueRate?
-
-        // NOTE: If the miner ended, then it also does not have its Shares.
-        // Technically, people will be able to extend their Miners to prevent a
-        // "forced shutdown" as long as someone hasn't released its shares.
-        if (m.lemClaimDay != 0 || m.ended != 0) {
-            // Users can only extend a miner that still has its reward shares.
-            revert ErrorRewardSharesInvalid();
-        }
-
-        // TODO: test case for both of these should yield no problems.  Remember
-        // that promiseDays is uint16.
-        // STEP 5: change the number of days.  NOTE: end users will waste gas if
-        // they run this function on a miner that is already at the maximum of
-        // 4,444 days.
-        if (m.promiseDays + extraDays > 4444) {
-            // ^-- TODO V2: ensure that setting extraDays to 2^256-1 will fail:)
-            // Follow-up: well, if it fails, then the person needs to not input
-            // weird shit...
-
-            // NOTE: if the miner was created on the very first day for 4,444
-            // promise days, then this will switch their 4,445 days to 4,444.
-            // They may not want to use this function if they already have the
-            // max days!
-            _minerStore[msg.sender][minerIndex].promiseDays = 4444;
-        }
-        else {
-            unchecked {
-                _minerStore[msg.sender][minerIndex].promiseDays = m.promiseDays
-                    + uint16(extraDays);
-            }
-        }
-
-        // TODO: discussion.  Should the miner NOT be allowed to be transfered
-        // after this?  Auctions may be a little misleading...  For example,
-        // someone could try to make their Miner seem more valuable since it has
-        // been running for so long... maybe that's not a problem.  The idea is:
-        // do we disable the miner's ability to be transferable after someone
-        // extends the promise?
-//        if (!m.nonTransferable) {
-//            _minerStore[msg.sender][minerIndex].nonTransferable = true;
-//        }
-    }
-// ^-- TODO V2: code end
-
-
-// TODO V2: cancel Miner:)
-//
-// NEEDS TO BE IMPLEMENTED NEXT:
-// TODO V2: if this were a Credit Miner, than the credit must be canceled.  So eh.  Unfortunately,
-// when someone does this, there are serious issues...
-//
-// WELP!  Looks like it's settled: Collateral Miners cannot be canceled.
-    /**
-     * @dev  Cancel Miner (if user made a mistake) -- requires burning 2 GENFTs
-     * @param  minerIndex  Account's Miner ID
-     * @param  genftId1  The first GENFT to be burned.
-     * @param  genftId2  The second GENFT to be burned.
-     */
-    function cancelMiner(
-        uint256 minerIndex,
-        uint256 genftId1,
-        uint256 genftId2
-    ) external {
-        // STEP 1: load the miner
-        Miner memory m = _minerStore[msg.sender][minerIndex];
-
-        // STEP 2: require that the current Genius Day is before the start day
-        unchecked {
-// TODO V2: why not make these common things a library function?
-// It'd be nice to have a .sol Library function for everyone else to work with :)
-        uint256 cgd = (block.timestamp - geniContract.LAUNCH_TIMESTAMP())
-            / 1 days;
-        if (cgd >= m.startDay) {
-            revert ErrorMinerAlreadyStarted();
-        }
-        } // end unchecked
-
-        // TODO !!!!
-        // Checklist of things to be sure this remains compatible...
-//        //  -> Exodus
-//        //  -> Non Transferable
-//        //  -> Policy?
-//        //  -> Auctioned?
-//        //  -> startDay?
-//        //  -> promiseDays?
-//        //  -> lemClaimDay?
-//        //  -> rewardShares?
-//        //  -> penaltyDelta?
-//        //  -> ended?
-//        //  -> principal?
-//        //  -> debtIssueRate?
-
-        // Miner cannot be in the auction pool!
-        if (m.auctioned) revert ErrorAuctionsNotAllowed();
-
-        // Miner cannot be Non-Transferable and it also cannot have already been
-        // Exodused to another contract...
-        if (m.exodus || m.nonTransferable) {
-            revert CannotCancelExodusNonTransferable();
-        }
-
-        // STEP 3: burn both GENFTs
-        if (genftId1 == genftId2) {
-            // save some gas :)
-            IGenft(_genftController.currentEditionAddress())
-                .burn(msg.sender, genftId1, 2);
-        }
-        else {
-            IGenft(_genftController.currentEditionAddress())
-                .burn(msg.sender, genftId1, 1);
-            IGenft(_genftController.currentEditionAddress())
-                .burn(msg.sender, genftId2, 1);
-        }
-
-        // STEP 4: delete the miner
-        // TODO: is there a more efficient way to do this with gas?  The concern
-        // is that the '.length' will be too costly...
-        uint256 numMiners = _minerStore[msg.sender].length;
-        if (minerIndex < numMiners - 1) {
-            _minerStore[msg.sender][minerIndex] =
-                _minerStore[msg.sender][numMiners - 1];
-        }
-        // TODO: is this the proper way to delete the miner? :D
-        _minerStore[msg.sender].pop();
-    }
-// ^-- TODO V2: code end
-
-// TODO V2:
-    /**
-     * GENFT upgrade idea: co-owner?
+    /***************************************************************************
      *
-     * This function allows another account to be the "co-owner" of a miner.
-     * Therefore, that account is allowed to do things with the miner (extend,
-     * end, POB, etc.) as if they are the owner.  They receive the Genius token
-     * principal and interest.  They do not receive the interest if there is an
-     * Interest Beneficiary specified.
-     */
-
-// TODO V2: upgrade to an advanced miner.
-    /**
-     * @dev  Upgrades a Basic Miner to an Advanced Miner
-     * @param  minerIndex  the user's miner
-     * @param  genftId  the GENFT necessary for "extra functionality"
-     */
-    function upgradeToAdvanced(
-        uint256 minerIndex,
-        uint256 genftId
-    ) external {
-        // TODO V2: should this be non-reentrant? o.O
-        // my guess is YES because supply accounting is adjusted here...
-
-        // TODO: Is this the most gas efficient way?
-
-        // STEP 1: load the miner
-        Miner memory m = _minerStore[msg.sender][minerIndex];
-
-        // STEP 2: "burn" the user's latest edition GENFT.  Since that cannot
-        // even happen here, transfer the GENFT to the Miners contract?
-        IGenft(_genftController.currentEditionAddress())
-            .burn(msg.sender, genftId, 1);
-
-        // STEP 3: user can only upgrade before the miner starts!
-        unchecked {
-        uint256 cgd = (block.timestamp - geniContract.LAUNCH_TIMESTAMP())
-            / 1 days;
-        if (cgd >= m.startDay) {
-            revert ErrorMinerAlreadyStarted();
-        }
-        } // end unchecked
-
-        // Auctions are not allowed...
-        if (m.auctioned) {
-            revert ErrorAuctionsNotAllowed();
-        }
-
-        // TODO !!!!
-        // Checklist of things to be sure this remains compatible...
-//        //  -> Exodus
-//        //  -> Non Transferable
-//        //  -> Policy?
-//        //  -> Auctioned?
-//        //  -> startDay?
-//        //  -> promiseDays?
-//        //  -> lemClaimDay? -- -- -- not possible for lemClaimDay to be set!
-//        //  -> rewardShares?
-//        //  -> penaltyDelta?
-//        //  -> ended? -- -- -- not possible for 'ended' to be set!
-//        //  -> principal?
-//        //  -> debtIssueRate?
-
-        // STEP 4: the miner MUST BE A BASIC MINER, else the accounting will
-        // get messed up :(
-        if (m.policy) {
-            // These are "Advanced Shares", Basic Shares are  required :(
-            revert ErrorRewardSharesInvalid();
-        }
-
-        // STEP 6: update miner
-        _minerStore[msg.sender][minerIndex].policy = true;
-        // If promise Days is less than 90 days, then the promise days will be
-        // set to 90 days.
-        if (m.promiseDays < 90) {
-            _minerStore[msg.sender][minerIndex].promiseDays = 90;
-        }
-
-        // STEP 7: adjust accounting accordingly!
-        // TODO V2: this is pretty dangerous... needs to be researched!!!
-        geniContract.moveBasicToAdvancedSupply(m.principal);
-        calendarContract.moveBasicToAdvancedShares(m.rewardShares);
-    }
-// ^-- TODO V2: code end
-
-    // TODO V2:
-    // External function that will allow a user to set their miner as
-    // "non-transferable".  Note: there will be NO WAY for the user to set
-    // the miner back to being transferable!  This is a 1-way function that is
-    // used to make an "existing" miner nonTransferable for special future
-    // purposes...such as Project Autonomous Nations (PAN).
-    //
-    // Non Transferable Miner?  Sure, you're wasting gas tho...
-    // Exodus?  Sure, you're wasting gas tho...
-
-    /**
-     * @dev  Sets the Miner nonTransferable attribute to True.
-     * @param  minerIndex  the end user's miner ID.
-     */
-    function setNonTransferable(uint256 minerIndex, uint256 genftId) external {
-        // STEP 1: load the miner
-//        Miner memory m = _minerStore[msg.sender][minerIndex];
-
-// TODO V2: DO WE NEED TO MAKE SURE MINER INDEX IS NOT OUT OF BOUNDS for these
-// new GENFT extension functions???
-
-        // Auctioned Miners are not allowed...
-//        if (m.auctioned) {
-        if (_minerStore[msg.sender][minerIndex].auctioned) {
-            revert ErrorAuctionsNotAllowed();
-        }
-
-        // TODO V2:
-        // Check a flag to make sure the end user is even allowed to set the
-        // nonTransferable flags.
-
-        // STEP 2: "burn" the user's latest edition GENFT.  Since that cannot
-        // even happen here, transfer the GENFT to the Miners contract?
-        IGenft(_genftController.currentEditionAddress())
-            .burn(msg.sender, genftId, 1);
-
-        // TODO !!!!
-        // Checklist of things to be sure this remains compatible...
-//        //  -> Exodus
-//        //  -> Non Transferable
-//        //  -> Policy?
-//        //  -> Auctioned?
-//        //  -> startDay?
-//        //  -> promiseDays?
-//        //  -> lemClaimDay? -- -- -- not possible for lemClaimDay to be set!
-//        //  -> rewardShares?
-//        //  -> penaltyDelta?
-//        //  -> ended? -- -- -- not possible for 'ended' to be set!
-//        //  -> principal?
-//        //  -> debtIssueRate?
-
-
-        // TODO V2: BUT, shouldn't this function cost something...?
-        // Such as a Genius NFT?  Maybe the whole idea of "GENFTs" is that you
-        // can "use it as a pass to do things that you normally are not allowed
-        // to do in the Genius world."  That would be pretty cool :)
-        //
-        // Probably better for there to be a cost, but what's the cost?  Maybe
-        // the "nonTransferable" cost can be passed as a parameter...? o.O
-        // Another contract can read that nonTransferable cost from a mapping
-        // that they add to their own contract, and then they can know that
-        // the cost was paid.  But where does the cost go to?
-        //
-        // Pass on this for now...
-        //
-        // How about having a callback and params? a GENFT project could call
-        // this and have some cool things happen...
-
-        // What happens if the miner index is wrong?  Does the end user risk
-        // creating a miner (in the future) that will become nonTransferable?
-        // or will a revert error happen?
-        _minerStore[msg.sender][minerIndex].nonTransferable = true;
-        // TODO V2: ^-- this must change because setting nonTransferable is
-        // going to become a native Genius thing =X
-    }
-// ^-- TODO V2: end code
-
-// TODO V2: can we have a contract's "set non-transferable"?  This will not use
-// msg.sender, and it will directly affect an account *OR* contract's miner.
-//
-// In this case, there needs to be a flag where someone MAY NOT set the transfer
-// stuff.
-
-
-// TODO V2: removing the 'nonTransferable' functionality.  Why?  Because non-
-// transferable miners are bloating this contract and making it larger than
-// allowed by Solidity's limitations.
-//
-// To set it as nonTransferable, a user has to use a special contract to do this
-// or they have to purposely set it as nonTransferable.
-//
-// SHEIT!!! the "non-transferable" upgrade for RRC must change :(  because this
-// can be a major problem...
-//     * @param _nonTransferable  if it's transferable or not
-    /**
-     * @dev Initiates a new genius miner
-     * @param _geniPrincipal    amount of GENI allocated to this miner
-     * @param _miningPolicy     false = basic, true = advanced
-     * @param _promiseDays      amount of time pledged to mine
-     * @param _mintNft          spend extra gas to possibly mint an NFT.
-     */
-    function _newGeniusMiner(
-        uint256 _geniPrincipal,
-        bool _miningPolicy,
-        uint256 _promiseDays,
-//        bool _nonTransferable,
-        bool _mintNft
-    ) internal {
-        if (_promiseDays > 4444 || _promiseDays == 0) {
-            revert ErrorPromiseDays();
-        }
-
-        // TODO V2: what if it is eventually impossible to own 1 Share of
-        // Genius?  I guess it only makes sense that no one does Genius mining!
-        // So then what do people do?  We need to allow miners to be created
-        // even if they yield 0 Shares.  This allows people to still use the
-        // Collateral Vault to potentially get GENI for "under market rate".
-        //
-        // Let's figure out "how far into the future" it will take GENI to get
-        // to this point.  Then what do we want to do, then?  We may want to
-        // increase the precision of Genius Shares.
-        //
-        // Proposal: if someone wants to create a 0-share miner that has not
-        // deposited liquidity (i.e. this is a regular basic or advanced miner)
-        // then require a GENFT to be burned!
-
-        if (_miningPolicy && _promiseDays < 90) revert ErrorPromiseDays();
-
-// TODO V2: do not call contract unless absolutely necessary.  Is it better to
-// read the last summarized day to check if this must be called?  Or is it more
-// expensive to just call this function?
-        calendarContract.localSummarizeGeniusDay(0, msg.sender, _mintNft);
-
-        unchecked {
-        uint256 rewardShares = _calculateRewardShares(
-            _geniPrincipal,
-            _promiseDays
-        );
-
-        // TODO V2: we should find a way to resolve an issue where there are
-        // reward shares.  We should still allow users to lock up their tokens,
-        // right?  I mean, why not?
-        if (_geniPrincipal == 0 || _geniPrincipal >= MAX_GENITO_PRINCIPAL
-            || rewardShares == 0) {
-                revert ErrorNewGeniusMiner();
-            }
-
-        if (_mintNft) {
-            if (_miningPolicy) {
-                if (probability(msg.sender, _promiseDays == 4444 ? PHI_NPOW_1 : PHI / 10,
-                    PHI_PRECISION, _geniPrincipal, 0))
-                {
-                    _genftController.mintNft(msg.sender, 1);
-                }
-            }
-            else {
-                if (probability(msg.sender, PHI / (_promiseDays == 4444 ? 10 : 100),
-                    PHI_PRECISION, _geniPrincipal, 0))
-                {
-                    _genftController.mintNft(msg.sender, 1);
-                }
-            }
-        }
-
-        // TODO V2: GAS SAVINGS FOR STARTING / ENDING MINERS!
-        // What can be done to save gas?
-
-        // TODO V2: FOR ALL INSTANCES OF THIS CALL -- use copy/paste
-        // calculation instead, like from the upgradeToAdvanced function
-        // above.  This will likely save a HUGE chunk of gas!
-        uint256 start = calendarContract.getCurrentGeniusDay() + 1;
-        Miner memory miner = Miner({
-            lemClaimDay: 0,
-            policy: _miningPolicy,
-            principal: uint64(_geniPrincipal),
-            promiseDays: uint16(start == 1 ? _promiseDays + 1 : _promiseDays),
-            startDay: uint16(start == 1 ? 0 : start),
-            penaltyDelta: uint96(penaltyContract.counter()),
-            rewardShares: uint88(rewardShares),
-            debtIssueRate: 0,
-            auctioned: false,
-            exodus: false,
-            ended: 0,
-            nonTransferable: false//_nonTransferable
-        });
-        _minerStore[msg.sender].push(miner);
-
-        if (_miningPolicy) {
-// TODO V2: to save gas, accounting values could be stored in this Miners contract?
-            calendarContract.incAdvSharesNext(rewardShares);
-// TODO V2: accounting values will be stored in the GENI contract.
-            geniContract.incAdvLockedSupply(_geniPrincipal);
-        } else {
-            calendarContract.incBasicSharesNext(rewardShares);
-            geniContract.incBasicLockedSupply(_geniPrincipal);
-        }
-
-// TODO V2: shouldn't the miner population information remain in the Miners
-// contract?  This saves gas when creating miners and NEM-ing.  The premium
-// contract, however, will need this information passed to it (or it will have
-// to do a cross-contract call) to get information to properly calculate the
-// miner's weight and such.
-        penaltyContract.incMinerPopulation(_geniPrincipal);
-// TODO V2: for accounting, the GENI will be sent to the Miners contract.
-        geniContract.burn(msg.sender, _geniPrincipal);
-        emit NewGeniusMiner(msg.sender);//, miner);
-        } // end unchecked
-    }
-
-    /**
-     * @dev creates a new genius miner with legacy tokens
-     * @param  _legacyGeni       amount of the Legacy GENI tokens to burn.
-     * @param  _promiseDays      amount of time pledged to mine
-     * @param  _mintNft          spend extra gas to possibly mint an NFT.
-     */
-    function mintGeniusMiner(
-        uint256 _legacyGeni,
-        uint256 _promiseDays,
-        bool _mintNft
-    ) external nonReentrant {
-        if (_promiseDays > 4444 || _promiseDays < 90) {
-            revert ErrorPromiseDays();
-        }
-
-        calendarContract.localSummarizeGeniusDay(0, msg.sender, _mintNft);
-
-        unchecked {
-        uint256 geniusDay = calendarContract.getCurrentGeniusDay();
-// TODO V2: the genius Total will be 16.9x per LGENI.  1 LGENI = 16.9 GENI
-//        uint256 geniusTotal = (
-//            _updateMintSummary(geniusDay, _legacyGeni)
-//        ) / 10;
-        uint256 geniusTotal = _legacyGeni * 169 / LGENI_GENI_DIFF_PRECISION / 10;
-// ^-- TODO V2: end code changes
-
-        uint256 rewardShares = _calculateRewardShares(
-            geniusTotal,
-            _promiseDays
-        );
-
-        if (
-            _legacyGeni >= MAX_LGENI_PRINCIPAL ||
-            geniusTotal == 0 ||
-            rewardShares == 0
-        ) {
-            revert ErrorMintGeniusMiner();
-        }
-
-        uint256 start = geniusDay + 1;
-
-// TODO V2: all Miner data creation code does NOT need the "start == 1" check
-// anymore.  Consider cleaning all of this up.
-        Miner memory miner = Miner({
-            lemClaimDay: 0,
-            policy: true,
-            principal: uint64(geniusTotal),
-            promiseDays: uint16(start == 1 ? _promiseDays + 1 : _promiseDays),
-            startDay: uint16(start == 1 ? 0 : start),
-            penaltyDelta: uint96(penaltyContract.counter()),
-            rewardShares: uint88(rewardShares),
-            debtIssueRate: 0,
-            auctioned: false,
-            exodus: false,
-            ended: 0,
-            nonTransferable: false
-        });
-        _minerStore[msg.sender].push(miner);
-
-        if (_mintNft && probability(msg.sender, _promiseDays == 4444 ? PHI_NPOW_1 : PHI / 10,
-            PHI_PRECISION, geniusTotal, 0))
-        {
-            _genftController.mintNft(msg.sender, 1);
-        }
-
-        calendarContract.incAdvSharesNext(rewardShares);
-        geniContract.incAdvLockedSupply(geniusTotal);
-        penaltyContract.incMinerPopulation(geniusTotal);
-
-        legacyGeni.transferFrom(msg.sender, address(0), _legacyGeni);
-        emit MintGeniusMiner(msg.sender);//, miner);
-        } // end unchecked
-    }
-
-    /**
-     * @dev only allowed to be called by stability pool contract, mints a debt miner
-     * @param owner owner of the new miner
-     * @param promiseDays promise days
-     * @param issueRate the rate at which genitos get issued per collateral
-     * @param collateralToken address of the collateral token
-     */
-    function mintDebtMiner(
-        address owner,
-        uint256 principal,
-        uint256 promiseDays,
-        uint256 issueRate,
-        address collateralToken,
-// TODO V2: if we have 'nonTransferable', then we should consider: who will
-// benefit from the interest?  Should it be some pool that DAO Embassies receive
-// their share of GENI from?
-        bool _nonTransferable,
-        bool _mintNft
-    ) external nonReentrant {
-        if (msg.sender != stabilityPoolAddress) revert ErrorUnauthorized();
-
-        // NOTE: this requirement is performed in the Stability Pool
-        //require(principal > 0, "T");
-
-        // NOTE: this requirement is performed in the Stability Pool
-        //require(promiseDays <= 4444 && promiseDays >= 90, "d");
-
-// TODO V2: compare the current day with the last summarized day.  This way we save gas
-// and don't call these contract functions!
-//
-// TODO V2: Optimization for all contracts!  Do not call external contracts unless we
-// have to.  Check those things.  Also, for global variables, use a struct instead!!!
-// And pack the structs based on when they are accessed.
-        calendarContract.localSummarizeGeniusDay(0, owner, _mintNft);
-
-        uint256 rewardShares = _calculateRewardShares(principal, promiseDays);
-
-// TODO V2: REMOVE THIS!!!  this is a new "feature", where Credit Miners may
-// mine with 0 shares.  This allows the Credit Miner to at least get non-credit
-// Genius.  HOWEVER, perhaps we should require a GENFT under the circumstances
-// that the Miner wishes to have zero shares... o.O  ALSO, if that's the case,
-// then shouldn't zero-share miners not have a late penalty?  Ah yes, they'll
-// have a late penalty anyways because they had the outstanding credit for a
-// much longer time than they promised ;D  So it's like an extra premium because
-// they didn't have to spend the gas to end the mining yet :D
-        if (rewardShares == 0) revert ErrorRewardSharesInvalid();
-
-        unchecked {
-// TODO V2: bruh! calculate it instead!
-        uint256 start = calendarContract.getCurrentGeniusDay() + 1;
-
-        Miner memory miner = Miner({
-            lemClaimDay: 0,
-            policy: true,
-            principal: uint64(principal),
-            promiseDays: uint16(start == 1 ? promiseDays + 1 : promiseDays),
-            startDay: uint16(start == 1 ? 0 : start),
-            penaltyDelta: uint96(penaltyContract.counter()),
-            rewardShares: uint88(rewardShares),
-            debtIssueRate: uint96(issueRate),
-            auctioned: false,
-            exodus: false,
-            ended: 0,
-            nonTransferable: _nonTransferable
-        });
-        _minerStore[owner].push(miner);
-
-        // Does the EOA want an NFT?
-        if (_mintNft &&
-            probability(owner, promiseDays == 4444 ? PHI_PRECISION : PHI_NPOW_1,
-                PHI_PRECISION, principal, 0))
-        {
-            _genftController.mintNft(owner, 1);
-        }
-
-        // TODO V2: anywhere we use 'length', in regards to the account's number
-        // of miners, can get pretty crazy expensive...right?  May want to
-        // consider refactoring this OR having a recommended number of miners.
-        // For example, WITH THE ROYALTY RECEIVER CONTRACT, this will become
-        // more and more expensive for the royalty receiver.
-        uint256 minerIndex = _minerStore[owner].length - 1;
-
-        // TODO V2: why not just set this information from within the Stability
-        // Pool contract anyways?  Since the Stability Pool *is* calling this
-        // function... saves on gas, right? :)
-        v2cv.newMinerCollateralToken(owner, collateralToken, minerIndex);
-        calendarContract.incAdvSharesNext(rewardShares);
-        geniContract.incAdvLockedSupply(principal);
-        penaltyContract.incMinerPopulation(principal);
-
-        emit MintDebtMiner(owner);//, miner);
-        } // end unchecked
-    }
-
-// TODO V2: consider removing Hexodus.  That extra supply could go for something
-// else...like giving GENI v2 as a reward to people who Migrate Miners.  There
-// can also be more of a GENI reward for people who Migrate Credit Miners...
-// Migrate Summaries (damn those gone be huge!), etc.
-//
-// Note:
-// People's "Special Access NFT" can be a number to indicate their "share" in the network for LP...
-// ...and for exodusMinerBonus, they get this as a bonus <3  probably better that they
-// get the tokens from the Sacrifice address directly...?  (Sac address needs to already have
-// an "approve" done for it...)
-
-    /**
-     * @dev A Bonus Miner that users receive for migrating :D  They only receive
-     * the bonus once.  People with the special GENFT receive it twice =X
-     * ...and the 2nd one is for 2 years (instead of 1 year).
-     */
-// TODO: implement!  Instead of Hexodus, this will be an internal way to mint shiz...
-    function _exodusMinerBonus(address owner, uint256 bonus) internal {
-        // STEP 1: ensure all days are caught up
-// TODO: find a way to avoid another cross-contract-call
-        calendarContract.localSummarizeGeniusDay(0, msg.sender, _mintNft);
-
-        Miner memory miner = Miner({
-            lemClaimDay: 0,
-            policy: true,
-            principal: uint64(bonus),
-            promiseDays: 365,
-            startDay: currentGeniusDay() + 1,
-// TODO: get this value without another CCC.
-            penaltyDelta: uint96(penaltyContract.counter()),
-            rewardShares: _calculateRewardShares(bonus, 365),
-            debtIssueRate: 0,
-            auctioned: false,
-            exodus: false,
-            ended: 0,
-            nonTransferable: false
-        });
-        _minerStore[msg.sender].push(miner);
-
-// TODO: Shares will be stored in the Miners contract.  it should be that way :)
-        calendarContract.incAdvSharesNext(rewardShares);
-
-// TODO: locking is now done with the erc <3
-        geniContract.incAdvLockedSupply(_geniPrincipal);
-        v2genius.transferFrom(msg.sender, 
-
-// TODO: Miner Population MIGHT be better to store in the miners contract...
-        penaltyContract.incMinerPopulation(_geniPrincipal);
-
-// TODO: SINCE THIS IS NOT A BASIC MINER, we will not increase the basic mining supply.
-// With other "new miner" functionality, we'll need to increase the basic mining supply
-// so that any 'view' can determine how much supply is locked for basic and advanced miners
-// YAY! since accounting can be "packed" for just 1 read/write, we can store all of this
-// here without CCCs <3
-//        basicLocked += genius;
-
-// TODO: log that they got da bonus!  Let that mawfawkuh know they got the bonus
-//        emit MintHexodusMiner(msg.sender);//, miner);
-    }
-
-    /**
-     * @dev unlike the other methods of creating a mienr, this one requires a
-     *      Hexodus request that has been granted (accepted) by the OA Grantor.
      *
-     * @param requestIndex  identifier for the Hexodus request.
-     * @param _promiseDays promise days
-     */
-//    function mintHexodusMiner(
-//        uint256 requestIndex,
-//        uint256 _promiseDays,
-//        bool _mintNft
-//    ) external nonReentrant {
-//        // STEP 1: calculate the new Genius principal
-//        IHexodus.HexodusRequestCache memory req = hexodusContract.getRequest(
-//            msg.sender, requestIndex);
-//
-//        if (req.status != HEXODUS_STATUS_GRANTED) revert ErrorUnauthorized();
-//        if (_promiseDays > 4444 || _promiseDays < 90) revert ErrorPromiseDays();
-//        if (hexodusReserve == 0) revert ErrorHexodusReserveDepleted();
-//
-//        unchecked {
-//        // multiply by 10 to convert HEX precision to GENI precision.
-//        uint256 _geniPrincipal = req.totalHexNuked * PHI * 10 / PHI_PRECISION;
-//
-//        // NOTE: OA Grantor will be trusted *NOT* to allow minting of 0 GENI
-//        // miners from Hexodus requests -- to save the end user on gas.
-//        if (_geniPrincipal >= MAX_GENITO_PRINCIPAL) {
-//            _geniPrincipal = MAX_GENITO_PRINCIPAL - 1;
-//        }
-//
-//        if (_geniPrincipal < hexodusReserve) {
-//            hexodusReserve -= _geniPrincipal;
-//        } else {
-//            _geniPrincipal = hexodusReserve;
-//            hexodusReserve = 0;
-//        }
-//
-//        calendarContract.localSummarizeGeniusDay(0, msg.sender, _mintNft);
-//
-//        uint256 rewardShares = _calculateRewardShares(
-//            _geniPrincipal,
-//            _promiseDays
-//        );
-//        // Hexodus miners will be pardoned for 0 rewardshare yielding miners.
-//        // This allows Hexicans to still receive Genius tokens.
-//
-//        uint256 start = calendarContract.getCurrentGeniusDay() + 1;
-//
-//        Miner memory miner = Miner({
-//            lemClaimDay: 0,
-//            policy: true,
-//            principal: uint64(_geniPrincipal),
-//            promiseDays: uint16(start == 1 ? _promiseDays + 1 : _promiseDays),
-//            startDay: uint16(start == 1 ? 0 : start),
-//            penaltyDelta: uint96(penaltyContract.counter()),
-//            rewardShares: uint88(rewardShares),
-//            debtIssueRate: 0,
-//            auctioned: false,
-//            exodus: false,
-//            ended: 0,
-//            nonTransferable: false
-//        });
-//        _minerStore[msg.sender].push(miner);
-//
-//        // Does the EOA want an NFT?
-//        if (_mintNft &&
-//            probability(msg.sender, PHI_PRECISION, PHI_PRECISION, _geniPrincipal, 0))
-//        {
-//            _genftController.mintNft(msg.sender, 1);
-//        }
-//
-//        calendarContract.incAdvSharesNext(rewardShares);
-//        geniContract.incAdvLockedSupply(_geniPrincipal);
-//        penaltyContract.incMinerPopulation(_geniPrincipal);
-//
-//        hexodusContract.setRequestMinted(msg.sender, requestIndex, _geniPrincipal);
-//        emit MintHexodusMiner(msg.sender);//, miner);
-//        } // end unchecked
-//    }
+     * FUNCTION MODIFIERS
+     *
+     *
+     **************************************************************************/
 
-    /**
-     * @return rewardShares (geniusPrincipal + PromiseDaysBonus(_geniPrincipal, _promiseDays) + geniusSizeBonus(_geniPrincipal)) / shareRate
-     */
-    function _calculateRewardShares(
-        uint256 _genitoPrincipal,
-        uint256 _promiseDays
-    ) public view returns (uint256 rewardShares) {
-        unchecked {
-        // @notice genitoPrincipal, promiseDayBonus, genitoSizebonus, AND shareRate are all in genitos precision WHILE share precision is 12.
-        rewardShares =
-            ((_genitoPrincipal +
-                _promiseDayBonus(_genitoPrincipal, _promiseDays) +
-                _genitoSizeBonus(_genitoPrincipal)) * SHARE_PRECISION) /
-            (calendarContract.shareRate());
-        } // end unchecked
+    modifier onlyExodusContract {
+        if (msg.sender != GENIUS_CONTRACT_EXODUS) {
+            revert EUnauthorized();
+        }
+        _;
     }
 
-// TODO V2: shouldn't pure functions just be inside of an include?  Why not?
-// What would be wrong with doing that?  This could save significant contract
-// space :)
-//
-// Ask team: put all 'pure' functions (and some views?) inside of the library
-// or will this possibly make the library too big, causing all other contracts
-// too be too big? :(
+    /***************************************************************************
+     *
+     *
+     * GRANTOR OR CONTRACT PRIVILEGE FUNCTIONALITY
+     *
+     *
+     **************************************************************************/
 
-    /**
-     *  @notice MIN(Genitos * φ^φ, Genitos * (Promise Days - 1) / 1456)
-     */
-    function _promiseDayBonus(uint256 _genitoPrincipal, uint256 _promiseDays)
-        internal
-        pure
-        returns (uint256 cappedPromiseDayBonus)
-    {
-        unchecked {
-        uint256 genitosPhi = (_genitoPrincipal * PHI_POW_PHI) / (PHI_PRECISION);
-
-        uint256 genitosDays = (_genitoPrincipal * (_promiseDays - 1)) / (1456);
-
-        cappedPromiseDayBonus = genitosPhi <= genitosDays
-            ? genitosPhi
-            : genitosDays;
-        } // end unchecked
-    }
-
-    /** 
-     *  @notice Genitos * MIN(Genitos, φ/10 * 10^18) / 10^18
-     */
-    function _genitoSizeBonus(uint256 _genitoPrincipal)
-        internal
-        pure
-        returns (uint256 cappedSizeBonus)
-    {
-        // we are upscaling genito principal to compare accurately with the raw PHI number
-        // MIN(Genitos, φ/10 * 10^18)
-        // genitoSizeBonus = Genitos * MIN(Genitos, φ/10 * 10^18) / 10^18 / PHI_PRECISION (from previous upscaling)
-        unchecked {
-        cappedSizeBonus = _genitoPrincipal * _min(_genitoPrincipal * PHI_PRECISION, PHI * 10**17) / 10**18 / PHI_PRECISION;
-        } // end unchecked
-    }
-
-
-// TODO V2: do the min/max functions HAVE to be inside the class?  Isn't it
-// better that these are part of an include file containing "helper" functions?
-//
-// Consider this for min, max, and ceiling functions throughout the entire
-// project space...
-
-//    /**
-//     * @dev compare two numbers and return smaller one.
-//     * @param a number a
-//     * @param b number b
-//     * @return smaller value
-//     */
-//    function _min(uint256 a, uint256 b) internal pure returns (uint256) {
-//        return a < b ? a : b;
+//    function setHexodusContract(address _hexodus) external {
+//        if (msg.sender != address(v2genius)) revert EUnauthorized();
+//        hexodusContract = IHexodus(_hexodus);
 //    }
 //
 //    /**
-//     * @dev compare two numbers and return greater one.
-//     * @param a number a
-//     * @param b number b
-//     * @return greater value
+//     * @notice set up Genius NFT controller to Stability Pool
+//     * @dev allowed only by Genius
+//     * @param _gnftAddress address of genius NFT controller
 //     */
-//    function _max(uint256 a, uint256 b) internal pure returns (uint256) {
-//        return a > b ? a : b;
+//    function setGnftContract(address _gnftAddress) external {
+//        // ^-- TODO V2: this function will not be renamed so that the deploy
+//        // scripts and styles will still work as documented and expected.
+//        if (msg.sender != address(v2genius)) revert EUnauthorized();
+//        v2nftController = INftControllerAccess(_gnftAddress);
 //    }
 
     /**
      * @notice only callable by genius and auction contracts, set auctioned status of a miner
      */
     function setMinerStoreAuctioned(address owner, uint256 minerIndex, bool auctioned) external {
-        if (msg.sender != auctionAddress) revert ErrorUnauthorized();
+        if (msg.sender != GENIUS_CONTRACT_AUCTION) revert EUnauthorized();
         _minerStore[owner][minerIndex].auctioned = auctioned;
     }
 
     /**
      * @notice only callable by genius contract, set transferred status of a miner
-     * 
+     *
      * When a miner is auctioned and then transferred to a new owner, the prior
      * owner keeps a copy of their miner data.  To prevent them from auctioning
      * the miner again -- or from ending or shutting down a miner that they have
@@ -1540,7 +610,7 @@ contract Miners is GeniusCore {
      * Transferable".
      */
     function setMinerStoreTransferred(address owner, uint256 minerIndex, bool transferred) external {
-        if (msg.sender != auctionAddress) revert ErrorUnauthorized();
+        if (msg.sender != GENIUS_CONTRACT_AUCTION) revert EUnauthorized();
         _minerStore[owner][minerIndex].nonTransferable = transferred;
     }
 
@@ -1548,7 +618,7 @@ contract Miners is GeniusCore {
      * @notice only callable by genius contract, set ended status of a miner
      */
     function setMinerEnded(address owner, uint256 minerIndex, uint256 ended) external {
-        if (msg.sender != geniAddress) revert ErrorUnauthorized();
+        if (msg.sender != address(v2genius)) revert EUnauthorized();
         _minerStore[owner][minerIndex].ended = uint40(ended);
     }
 
@@ -1556,7 +626,7 @@ contract Miners is GeniusCore {
      * @notice only callable by genius contract, set lemClaimDay value of a miner
      */
     function setMinerStoreLemClaimDay(address owner, uint256 minerIndex, uint256 lemClaimDay) external {
-        if (msg.sender != geniAddress) revert ErrorUnauthorized();
+        if (msg.sender != address(v2genius)) revert EUnauthorized();
         _minerStore[owner][minerIndex].lemClaimDay = uint16(lemClaimDay);
     }
 
@@ -1574,7 +644,7 @@ contract Miners is GeniusCore {
 // ownership, and therefore, I believe it makes sense for that data to be created and accessed from
 // the Miners contract.  Sorry, Migration contract users! :(  You will all only be temporary...
     function addMiner(address newOwner, MinerCache calldata miner) external {
-        if (msg.sender != auctionAddress) revert ErrorUnauthorized();
+        if (msg.sender != GENIUS_CONTRACT_AUCTION) revert EUnauthorized();
 
         _minerStore[newOwner].push(
             Miner({
@@ -1592,13 +662,6 @@ contract Miners is GeniusCore {
                     nonTransferable: miner.nonTransferable
                 })
             );
-    }
-
-    modifier onlyExodusContract {
-        if (msg.sender != GENIUS_CONTRACT_EXODUS) {
-            revert EUnauthorized();
-        }
-        _;
     }
 
     /**
@@ -1743,27 +806,927 @@ contract Miners is GeniusCore {
         }
     }
 
+    /***************************************************************************
+     *
+     *
+     * EXTERNAL FUNCTIONALITY for the user's interface
+     *
+     *
+     **************************************************************************/
+
+//    /**
+//     * @dev Breaks down the supply of Miners that are dedicated to advanced,
+//     * basic, and credit :)
+//     */
+//    function lockedSupply() external view {
+//    }
+
     /**
-     * @notice Miner Account cache information
+     * @dev Initiates a new genius miner
+     * @param  _geniPrincipal    amount of GENI allocated to this miner
+     * @param  _miningPolicy     0 = basic, 1 = advanced
+     * @param  _promiseDays      amount of time pledged to mine
+     * @param  _mintNft          spend extra gas to possibly mint an NFT.
      */
-    function _cacheMinerAccount(address owner) internal view returns(GeniusLib.MinerAccount memory) {
-        MinerAccountStorage memory mas = minerAccount[owner];
-        return GeniusLib.MinerAccount({
-            registeredUser: mas.registeredUser,
-            nextMinerKey: mas.nextMinerKey,
-            reserved: mas.reserved
-        });
+    function newGeniusMiner(
+        uint256 _geniPrincipal,
+        bool _miningPolicy,
+        uint256 _promiseDays,
+        bool _mintNft
+    ) external nonReentrant {
+// TODO V2: allow the user to say who the owner is.  Therefore, this function
+// will need to be updated.  Look at the "nonTransferable" property for the
+// Miner struct for more information on the nonTransferable rules.
+        _newGeniusMiner(_geniPrincipal, _miningPolicy, _promiseDays,// false,
+            _mintNft);
     }
 
-// TODO: may not even need this function... it's easy enough to update this
-// information...
-    function _saveMinerAccount(address owner, GeniusLib.MinerAccount memory account) internal {
-        minerAccount[owner] = MinerAccountStorage({
-            registeredUser: account.registeredUser,
-            nextMinerKey: uint24(account.nextMinerKey),
-            reserved: uint72(account.reserved)
-        });
+    /**
+     * @dev Permits token approval and initiates a new genius miner
+     * @param  _geniPrincipal    amount of GENI allocated to this miner
+     * @param  _miningPolicy     0 = basic, 1 = advanced
+     * @param  _promiseDays      amount of time pledged to mine
+     * @param  _mintNft          spend extra gas to possibly mint an NFT.
+     * @param  _approvalAmount   amount of GENI to approve
+     * @param  v  signature value
+     * @param  r  signature value
+     * @param  s  signature value
+     */
+    function newGeniusMinerWithPermit(
+        uint256 _geniPrincipal,
+        bool _miningPolicy,
+        uint256 _promiseDays,
+        bool _mintNft,
+        uint256 _approvalAmount,
+        uint8 v,
+        bytes32 r,
+        bytes32 s
+    ) external nonReentrant {
+        v2genius.permit(msg.sender, address(this), _approvalAmount,
+            DEADLINE, v, r, s);
+        _newGeniusMiner(_geniPrincipal, _miningPolicy, _promiseDays,// false,
+            _mintNft);
     }
+
+    // TODO V2: function to EXTEND a miner.
+    //
+    // Implementation thoughts: Consider implementing this into GENFT First
+    // Edition v2.  Here are the pros and cons to doing that:
+    //
+    // PROS:
+    //      1. No need to implement burning access
+    //      2. The Web3 DAPP has more "intuitive" access to the smart contract?
+    //         "Intuitive" meaning that it makes sense to call the function
+    //         directly from the GENFT ERC1155 instead of calling it from the
+    //         Miner UI...but wait, end users will want to call it from the
+    //         Miner UI anyways, right?
+    //
+    // CONS:
+    //      1. Need to implement GENFT access -- maybe implement access from the
+    //         GENFT Controller?  This could be easier since the Controller has
+    //         direct access to the array of all approved GENFT editions... and
+    //         it can be implemented to count backwards to save gas...?  Or use
+    //         a mapping to see if it were an edition?
+    //      2. Every future edition of GENFTs must have the same implementation
+    //
+    //
+    // There should be a cost to do this.  Considerations...
+    //      1. Burn a GENFT?
+    //          (use Controller.getEditionByAddress, catch ErrorEditionIndex
+    //      2. Burn an amount of GENI equal to phi/100 of the miner's
+    //          revenue?  Rule: length can only be extended by 1 year.
+    //
+    // Another rule:
+    //      * Can only extend UP TO 4,444 days!!
+    //      * For example, if miner is 500 days, extension can only be a maximum
+    //        of +3,944 days.
+    //      * When they extend, the "promise days" property changes.
+    //      * Be weary of miners with 4,445 promise days.  we don't want a weird
+    //        bug or security issue... :)
+    //      * The Miner's Shares MUST BE IN-TACT, i.e. if the shares were
+    //        previously released using the ReleaseShares function, then the
+    //        miner is ineligible :(
+    //      * Extending must have a minimum number of days.  Maybe 90?  Or 30?
+    //        Maybe any minimum is fine since this is ultimately good for every-
+    //        one in the ecosystem and there are no negative consequences.
+    //
+    // Extra Gotcha:
+    //      * If someone wants to extend an EXODUSed miner's promise, then go
+    //        ahead!  Not much benefit in that, but ok...
+
+    /**
+     * @dev  increases the promise days of the Miner
+     * @param  minerIndex  the user's miner
+     * @param  extraDays  the number of days to extend the promise, must be
+     *                    at least 360 days.
+     * @param  genftId  the GENFT necessary for "extra functionality"
+     */
+    function extendMinerPromise(
+        uint256 minerIndex,
+        uint256 extraDays,
+        uint256 genftId
+    ) external {
+        // How about having a callback and params? a GENFT project could call
+        // this and have some cool things happen...
+
+        if (extraDays < 30) {
+            // ^-- TODO V2: we won't need the || extraDays > 4444 if overflow
+            // not possible.
+            revert EPromiseDays();
+            // TODO: instead of failing, how about just like, set the days to
+            // the minimum? (30)
+        }
+
+        // TODO: Is this the most gas efficient way?
+        // STEP 1: load the miner
+        Miner memory m = _minerStore[msg.sender][minerIndex];
+
+        // STEP 2:
+        //
+        // - Miner cannot be in the auction pool.  This way, people who are
+        //   bidding on the auction do not get any surprises, such as a longer
+        //   Promise Period than they have expected!
+        //
+        // - Policy must be Advanced!  Basic miners may try to "game" their
+        //   Promise Period so that they can get their miner outside of the
+        //   Blackout Period, which prevents them from ending early.
+        if (m.auctioned) revert EAuctionNotAllowed();
+        if (m.policy == false) revert EBasicNotEligible();
+
+        // STEP 3: "burn" the user's latest edition GENFT.  Since that cannot
+        // even happen here, transfer the GENFT to the Miners contract?
+        // Alternatively, GENFTs can "gate" a public "burn" function for the
+        // Miners Contract and as well any other Genius contracts that will work
+        // with GENFT burning...
+        IGenft(v2nftController.currentEditionAddress())
+            .burn(msg.sender, genftId, 1);
+
+        // STEP 4: ensure that the miner still has its shares!  And hopefully
+        // the miner has not already ended, else the end user is going to have
+        // extended this miner for nothin'!
+
+        // TODO !!!!
+        // Checklist of things to be sure this remains compatible...
+//        //  -> Exodus
+//        //  -> Non Transferable
+//        //  -> Policy?
+//        //  -> Auctioned?
+//        //  -> startDay?
+//        //  -> promiseDays?
+//        //  -> lemClaimDay?
+//        //  -> rewardShares?
+//        //  -> penaltyDelta?
+//        //  -> ended?
+//        //  -> principal?
+//        //  -> debtIssueRate?
+
+        // NOTE: If the miner ended, then it also does not have its Shares.
+        // Technically, people will be able to extend their Miners to prevent a
+        // "forced shutdown" as long as someone hasn't released its shares.
+        if (m.lemClaimDay != 0 || m.ended != 0) {
+            // Users can only extend a miner that still has its reward shares.
+            revert ENeedRewardShares();
+        }
+
+        // TODO: test case for both of these should yield no problems.  Remember
+        // that promiseDays is uint16.
+        // STEP 5: change the number of days.  NOTE: end users will waste gas if
+        // they run this function on a miner that is already at the maximum of
+        // 4,444 days.
+        if (m.promiseDays + extraDays > 4444) {
+            // ^-- TODO V2: ensure that setting extraDays to 2^256-1 will fail:)
+            // Follow-up: well, if it fails, then the person needs to not input
+            // weird shit...
+
+            // NOTE: if the miner was created on the very first day for 4,444
+            // promise days, then this will switch their 4,445 days to 4,444.
+            // They may not want to use this function if they already have the
+            // max days!
+            _minerStore[msg.sender][minerIndex].promiseDays = 4444;
+        }
+        else {
+            unchecked {
+                _minerStore[msg.sender][minerIndex].promiseDays = m.promiseDays
+                    + uint16(extraDays);
+            }
+        }
+
+        // TODO: discussion.  Should the miner NOT be allowed to be transfered
+        // after this?  Auctions may be a little misleading...  For example,
+        // someone could try to make their Miner seem more valuable since it has
+        // been running for so long... maybe that's not a problem.  The idea is:
+        // do we disable the miner's ability to be transferable after someone
+        // extends the promise?
+//        if (!m.nonTransferable) {
+//            _minerStore[msg.sender][minerIndex].nonTransferable = true;
+//        }
+    }
+// ^-- TODO V2: code end
+
+
+// TODO V2: cancel Miner:)
+//
+// NEEDS TO BE IMPLEMENTED NEXT:
+// TODO V2: if this were a Credit Miner, than the credit must be canceled.  So eh.  Unfortunately,
+// when someone does this, there are serious issues...
+//
+// WELP!  Looks like it's settled: Collateral Miners cannot be canceled.
+    /**
+     * @dev  Cancel Miner (if user made a mistake) -- requires burning 2 GENFTs
+     * @param  minerIndex  Account's Miner ID
+     * @param  genftId1  The first GENFT to be burned.
+     * @param  genftId2  The second GENFT to be burned.
+     */
+    function cancelMiner(
+        uint256 minerIndex,
+        uint256 genftId1,
+        uint256 genftId2
+    ) external {
+        // STEP 1: load the miner
+        Miner memory m = _minerStore[msg.sender][minerIndex];
+
+        // STEP 2: require that the current Genius Day is before the start day
+        unchecked {
+// TODO V2: why not make these common things a library function?
+// It'd be nice to have a .sol Library function for everyone else to work with :)
+        uint256 cgd = currentGeniusDay();
+        if (cgd >= m.startDay) {
+            revert ErrorMinerAlreadyStarted();
+        }
+        } // end unchecked
+
+        // TODO !!!!
+        // Checklist of things to be sure this remains compatible...
+//        //  -> Exodus
+//        //  -> Non Transferable
+//        //  -> Policy?
+//        //  -> Auctioned?
+//        //  -> startDay?
+//        //  -> promiseDays?
+//        //  -> lemClaimDay?
+//        //  -> rewardShares?
+//        //  -> penaltyDelta?
+//        //  -> ended?
+//        //  -> principal?
+//        //  -> debtIssueRate?
+
+        // Miner cannot be in the auction pool!
+        if (m.auctioned) revert EAuctionNotAllowed();
+
+        // Miner cannot be Non-Transferable and it also cannot have already been
+        // Exodused to another contract...
+        if (m.exodus || m.nonTransferable) {
+            revert ECancelNotEligible();
+        }
+
+        // STEP 3: burn both GENFTs
+        if (genftId1 == genftId2) {
+            // save some gas :)
+            IGenft(v2nftController.currentEditionAddress())
+                .burn(msg.sender, genftId1, 2);
+        }
+        else {
+            IGenft(v2nftController.currentEditionAddress())
+                .burn(msg.sender, genftId1, 1);
+            IGenft(v2nftController.currentEditionAddress())
+                .burn(msg.sender, genftId2, 1);
+        }
+
+        // STEP 4: delete the miner
+        // TODO: is there a more efficient way to do this with gas?  The concern
+        // is that the '.length' will be too costly...
+        uint256 numMiners = _minerStore[msg.sender].length;
+        if (minerIndex < numMiners - 1) {
+            _minerStore[msg.sender][minerIndex] =
+                _minerStore[msg.sender][numMiners - 1];
+        }
+        // TODO: is this the proper way to delete the miner? :D
+        _minerStore[msg.sender].pop();
+    }
+// ^-- TODO V2: code end
+
+// TODO V2:
+    /**
+     * GENFT upgrade idea: co-owner?
+     *
+     * This function allows another account to be the "co-owner" of a miner.
+     * Therefore, that account is allowed to do things with the miner (extend,
+     * end, POB, etc.) as if they are the owner.  They receive the Genius token
+     * principal and interest.  They do not receive the interest if there is an
+     * Interest Beneficiary specified.
+     */
+
+// TODO V2: upgrade to an advanced miner.
+    /**
+     * @dev  Upgrades a Basic Miner to an Advanced Miner
+     * @param  minerIndex  the user's miner
+     * @param  genftId  the GENFT necessary for "extra functionality"
+     */
+    function upgradeToAdvanced(
+        uint256 minerIndex,
+        uint256 genftId
+    ) external {
+        // TODO V2: should this be non-reentrant? o.O
+        // my guess is YES because supply accounting is adjusted here...
+
+        // TODO: Is this the most gas efficient way?
+
+        // STEP 1: load the miner
+        Miner memory m = _minerStore[msg.sender][minerIndex];
+
+        // STEP 2: "burn" the user's latest edition GENFT.  Since that cannot
+        // even happen here, transfer the GENFT to the Miners contract?
+        IGenft(v2nftController.currentEditionAddress())
+            .burn(msg.sender, genftId, 1);
+
+        // STEP 3: user can only upgrade before the miner starts!
+        unchecked {
+        uint256 cgd = currentGeniusDay();
+        if (cgd >= m.startDay) {
+            revert ErrorMinerAlreadyStarted();
+        }
+        } // end unchecked
+
+        // Auctions are not allowed...
+        if (m.auctioned) {
+            revert EAuctionNotAllowed();
+        }
+
+        // TODO !!!!
+        // Checklist of things to be sure this remains compatible...
+//        //  -> Exodus
+//        //  -> Non Transferable
+//        //  -> Policy?
+//        //  -> Auctioned?
+//        //  -> startDay?
+//        //  -> promiseDays?
+//        //  -> lemClaimDay? -- -- -- not possible for lemClaimDay to be set!
+//        //  -> rewardShares?
+//        //  -> penaltyDelta?
+//        //  -> ended? -- -- -- not possible for 'ended' to be set!
+//        //  -> principal?
+//        //  -> debtIssueRate?
+
+        // STEP 4: the miner MUST BE A BASIC MINER, else the accounting will
+        // get messed up :(
+        if (m.policy) {
+            // These are "Advanced Shares", Basic Shares are  required :(
+            revert ENeedRewardShares();
+        }
+
+        // STEP 6: update miner
+        _minerStore[msg.sender][minerIndex].policy = true;
+        // If promise Days is less than 90 days, then the promise days will be
+        // set to 90 days.
+        if (m.promiseDays < 90) {
+            _minerStore[msg.sender][minerIndex].promiseDays = 90;
+        }
+
+        // STEP 7: adjust accounting accordingly!
+        // TODO V2: this is pretty dangerous... needs to be researched!!!
+        v2genius.moveBasicToAdvancedSupply(m.principal);
+        v2calendar.moveBasicToAdvancedShares(m.rewardShares);
+    }
+// ^-- TODO V2: code end
+
+    // TODO V2:
+    // External function that will allow a user to set their miner as
+    // "non-transferable".  Note: there will be NO WAY for the user to set
+    // the miner back to being transferable!  This is a 1-way function that is
+    // used to make an "existing" miner nonTransferable for special future
+    // purposes...such as Project Autonomous Nations (PAN).
+    //
+    // Non Transferable Miner?  Sure, you're wasting gas tho...
+    // Exodus?  Sure, you're wasting gas tho...
+
+    /**
+     * @dev  Sets the Miner nonTransferable attribute to True.
+     * @param  minerIndex  the end user's miner ID.
+     */
+    function setNonTransferable(uint256 minerIndex, uint256 genftId) external {
+        // STEP 1: load the miner
+//        Miner memory m = _minerStore[msg.sender][minerIndex];
+
+// TODO V2: DO WE NEED TO MAKE SURE MINER INDEX IS NOT OUT OF BOUNDS for these
+// new GENFT extension functions???
+
+        // Auctioned Miners are not allowed...
+//        if (m.auctioned) {
+        if (_minerStore[msg.sender][minerIndex].auctioned) {
+            revert EAuctionNotAllowed();
+        }
+
+        // TODO V2:
+        // Check a flag to make sure the end user is even allowed to set the
+        // nonTransferable flags.
+
+        // STEP 2: "burn" the user's latest edition GENFT.  Since that cannot
+        // even happen here, transfer the GENFT to the Miners contract?
+        IGenft(v2nftController.currentEditionAddress())
+            .burn(msg.sender, genftId, 1);
+
+        // TODO !!!!
+        // Checklist of things to be sure this remains compatible...
+//        //  -> Exodus
+//        //  -> Non Transferable
+//        //  -> Policy?
+//        //  -> Auctioned?
+//        //  -> startDay?
+//        //  -> promiseDays?
+//        //  -> lemClaimDay? -- -- -- not possible for lemClaimDay to be set!
+//        //  -> rewardShares?
+//        //  -> penaltyDelta?
+//        //  -> ended? -- -- -- not possible for 'ended' to be set!
+//        //  -> principal?
+//        //  -> debtIssueRate?
+
+
+        // TODO V2: BUT, shouldn't this function cost something...?
+        // Such as a Genius NFT?  Maybe the whole idea of "GENFTs" is that you
+        // can "use it as a pass to do things that you normally are not allowed
+        // to do in the Genius world."  That would be pretty cool :)
+        //
+        // Probably better for there to be a cost, but what's the cost?  Maybe
+        // the "nonTransferable" cost can be passed as a parameter...? o.O
+        // Another contract can read that nonTransferable cost from a mapping
+        // that they add to their own contract, and then they can know that
+        // the cost was paid.  But where does the cost go to?
+        //
+        // Pass on this for now...
+        //
+        // How about having a callback and params? a GENFT project could call
+        // this and have some cool things happen...
+
+        // What happens if the miner index is wrong?  Does the end user risk
+        // creating a miner (in the future) that will become nonTransferable?
+        // or will a revert error happen?
+        _minerStore[msg.sender][minerIndex].nonTransferable = true;
+        // TODO V2: ^-- this must change because setting nonTransferable is
+        // going to become a native Genius thing =X
+    }
+// ^-- TODO V2: end code
+
+// TODO V2: can we have a contract's "set non-transferable"?  This will not use
+// msg.sender, and it will directly affect an account *OR* contract's miner.
+//
+// In this case, there needs to be a flag where someone MAY NOT set the transfer
+// stuff.
+
+
+// TODO V2: removing the 'nonTransferable' functionality.  Why?  Because non-
+// transferable miners are bloating this contract and making it larger than
+// allowed by Solidity's limitations.
+//
+// To set it as nonTransferable, a user has to use a special contract to do this
+// or they have to purposely set it as nonTransferable.
+//
+// SHEIT!!! the "non-transferable" upgrade for RRC must change :(  because this
+// can be a major problem...
+//     * @param _nonTransferable  if it's transferable or not
+
+    /**
+     * @dev Initiates a new genius miner
+     * @param _geniPrincipal    amount of GENI allocated to this miner
+     * @param _miningPolicy     false = basic, true = advanced
+     * @param _promiseDays      amount of time pledged to mine
+     * @param _mintNft          spend extra gas to possibly mint an NFT.
+     */
+    function _newGeniusMiner(
+        uint256 _geniPrincipal,
+        bool _miningPolicy,
+        uint256 _promiseDays,
+//        bool _nonTransferable,
+        bool _mintNft
+    ) internal {
+        if (_promiseDays > 4444 || _promiseDays == 0) {
+            revert EPromiseDays();
+        }
+
+        // TODO V2: what if it is eventually impossible to own 1 Share of
+        // Genius?  I guess it only makes sense that no one does Genius mining!
+        // So then what do people do?  We need to allow miners to be created
+        // even if they yield 0 Shares.  This allows people to still use the
+        // Collateral Vault to potentially get GENI for "under market rate".
+        //
+        // Let's figure out "how far into the future" it will take GENI to get
+        // to this point.  Then what do we want to do, then?  We may want to
+        // increase the precision of Genius Shares.
+        //
+        // Proposal: if someone wants to create a 0-share miner that has not
+        // deposited liquidity (i.e. this is a regular basic or advanced miner)
+        // then require a GENFT to be burned!
+
+        if (_miningPolicy && _promiseDays < 90) revert EPromiseDays();
+
+// TODO V2: do not call contract unless absolutely necessary.  Is it better to
+// read the last summarized day to check if this must be called?  Or is it more
+// expensive to just call this function?
+        v2calendar.localSummarizeGeniusDay(0, msg.sender, _mintNft);
+
+        unchecked {
+        uint256 rewardShares = _calculateRewardShares(
+            _geniPrincipal,
+            _promiseDays
+        );
+
+// TODO V2: we should find a way to resolve an issue where there are no
+// reward shares.  We should still allow users to lock up their tokens,
+// right?  I mean, why not?
+//
+// TODO: explore incentive options of Genius Miners being minted with no
+// Genius Principal -- but they have shares.  This is similar to XEN's 'gas'
+// thingy.
+
+        if (
+            _geniPrincipal == 0 ||
+            _geniPrincipal > MAX_GENITO_PRINCIPAL ||
+            rewardShares == 0
+        ) {
+            revert ErrorNewGeniusMiner();
+        }
+
+        if (_mintNft) {
+            if (_miningPolicy) {
+                if (probability(msg.sender, _promiseDays == 4444 ? PHI_NPOW_1 : phi / 10,
+                    PHI_PRECISION, _geniPrincipal, 0))
+                {
+                    v2nftController.mintNft(msg.sender, 1);
+                }
+            }
+            else {
+                if (probability(msg.sender, phi / (_promiseDays == 4444 ? 10 : 100),
+                    PHI_PRECISION, _geniPrincipal, 0))
+                {
+                    v2nftController.mintNft(msg.sender, 1);
+                }
+            }
+        }
+
+        // TODO V2: GAS SAVINGS FOR STARTING / ENDING MINERS!
+        // What can be done to save gas?
+
+        // TODO V2: FOR ALL INSTANCES OF THIS CALL -- use copy/paste
+        // calculation instead, like from the upgradeToAdvanced function
+        // above.  This will likely save a HUGE chunk of gas!
+        uint256 start = currentGeniusDay() + 1;
+        Miner memory miner = Miner({
+            lemClaimDay: 0,
+            policy: _miningPolicy,
+            principal: uint64(_geniPrincipal),
+            promiseDays: uint16(start == 1 ? _promiseDays + 1 : _promiseDays),
+            startDay: uint16(start == 1 ? 0 : start),
+            penaltyDelta: uint96(v2calendar.premiumLevel()),
+            rewardShares: uint88(rewardShares),
+            debtIssueRate: 0,
+            auctioned: false,
+            exodus: false,
+            ended: 0,
+            nonTransferable: false//_nonTransferable
+        });
+        _minerStore[msg.sender].push(miner);
+
+        v2genius.transferFrom(msg.sender, address(this), _geniPrincipal);
+        if (_miningPolicy) {
+// TODO V2: to save gas, accounting values could be stored in this Miners contract?
+            v2calendar.incAdvSharesNext(rewardShares);
+// TODO V2: accounting values will be stored in the GENI contract.
+// WILL NEED TO REMOVE THE BURN!!!!!
+//            v2genius.incAdvLockedSupply(_geniPrincipal);
+        } else {
+            v2calendar.incBasicSharesNext(rewardShares);
+// TODO: we need to account for the basic locked supply, so we can determine adv/basic locked
+//            v2genius.incBasicLockedSupply(_geniPrincipal);
+            basicLockedGenius += _geniPrincipal;
+        }
+
+// TODO V2: shouldn't the miner population information remain in the Miners
+// contract?  This saves gas when creating miners and NEM-ing.  The premium
+// contract, however, will need this information passed to it (or it will have
+// to do a cross-contract call) to get information to properly calculate the
+// miner's weight and such.
+        v2premium.incMinerPopulation(_geniPrincipal);
+// TODO V2: for accounting, the GENI will be sent to the Miners contract.
+//        v2genius.burn(msg.sender, _geniPrincipal);
+        emit NewGeniusMiner(msg.sender);//, miner);
+        } // end unchecked
+    }
+
+    /**
+     * @dev creates a new genius miner with legacy tokens
+     * @param  _legacyGeni       amount of the Legacy GENI tokens to burn.
+     * @param  _promiseDays      amount of time pledged to mine
+     * @param  _mintNft          spend extra gas to possibly mint an NFT.
+     */
+    function mintGeniusMiner(
+        uint256 _legacyGeni,
+        uint256 _promiseDays,
+        bool _mintNft
+    ) external nonReentrant {
+        if (_promiseDays > 4444 || _promiseDays < 90) {
+            revert EPromiseDays();
+        }
+
+        v2calendar.localSummarizeGeniusDay(0, msg.sender, _mintNft);
+
+        unchecked {
+        uint256 geniusDay = currentGeniusDay();
+// TODO V2: the genius Total will be 16.9x per LGENI.  1 LGENI = 16.9 GENI
+//        uint256 geniusTotal = (
+//            _updateMintSummary(geniusDay, _legacyGeni)
+//        ) / 10;
+        uint256 geniusTotal = _legacyGeni * 169 / LGENI_GENI_DIFF_PRECISION / 10;
+// ^-- TODO V2: end code changes
+
+        uint256 rewardShares = _calculateRewardShares(
+            geniusTotal,
+            _promiseDays
+        );
+
+        if (
+            _legacyGeni >= MAX_LGENI_PRINCIPAL ||
+            geniusTotal == 0 ||
+            rewardShares == 0
+        ) {
+            revert ENeedLegacyGenius();
+        }
+
+        uint256 start = geniusDay + 1;
+
+// TODO V2: all Miner data creation code does NOT need the "start == 1" check
+// anymore.  Consider cleaning all of this up.
+        Miner memory miner = Miner({
+            lemClaimDay: 0,
+            policy: true,
+            principal: uint64(geniusTotal),
+            promiseDays: uint16(start == 1 ? _promiseDays + 1 : _promiseDays),
+            startDay: uint16(start == 1 ? 0 : start),
+            penaltyDelta: uint96(0), // TODO: replace with calendar's equivalent of: v2premium.counter()),
+            rewardShares: uint88(rewardShares),
+            debtIssueRate: 0,
+            auctioned: false,
+            exodus: false,
+            ended: 0,
+            nonTransferable: false
+        });
+        _minerStore[msg.sender].push(miner);
+
+        if (_mintNft && probability(msg.sender, _promiseDays == 4444 ? PHI_NPOW_1 : phi / 10,
+            PHI_PRECISION, geniusTotal, 0))
+        {
+            v2nftController.mintNft(msg.sender, 1);
+        }
+
+        v2calendar.incAdvSharesNext(rewardShares);
+// TODO: update all of this to properly use the accounting xD
+//        v2genius.incAdvLockedSupply(geniusTotal);
+        v2genius.mintLock(geniusTotal);
+        v2premium.incMinerPopulation(geniusTotal);
+
+        legacyGenius.transferFrom(msg.sender, address(0), _legacyGeni);
+        emit MintGeniusMiner(msg.sender);//, miner);
+        } // end unchecked
+    }
+
+    /**
+     * @dev only allowed to be called by stability pool contract, mints a debt miner
+     * @param owner owner of the new miner
+     * @param promiseDays promise days
+     * @param issueRate the rate at which genitos get issued per collateral
+     * @param collateralToken address of the collateral token
+     */
+    function mintDebtMiner(
+        address owner,
+        uint256 principal,
+        uint256 promiseDays,
+        uint256 issueRate,
+        address collateralToken,
+// TODO V2: if we have 'nonTransferable', then we should consider: who will
+// benefit from the interest?  Should it be some pool that DAO Embassies receive
+// their share of GENI from?
+        bool _nonTransferable,
+        bool _mintNft
+    ) external nonReentrant {
+        if (msg.sender != address(v2cv)) revert EUnauthorized();
+
+        // NOTE: this requirement is performed in the Stability Pool
+        //require(principal > 0, "T");
+
+        // NOTE: this requirement is performed in the Stability Pool
+        //require(promiseDays <= 4444 && promiseDays >= 90, "d");
+
+// TODO V2: compare the current day with the last summarized day.  This way we save gas
+// and don't call these contract functions!
+//
+// TODO V2: Optimization for all contracts!  Do not call external contracts unless we
+// have to.  Check those things.  Also, for global variables, use a struct instead!!!
+// And pack the structs based on when they are accessed.
+        v2calendar.localSummarizeGeniusDay(0, owner, _mintNft);
+
+        uint256 rewardShares = _calculateRewardShares(principal, promiseDays);
+
+// TODO V2: REMOVE THIS!!!  this is a new "feature", where Credit Miners may
+// mine with 0 shares.  This allows the Credit Miner to at least get non-credit
+// Genius.  HOWEVER, perhaps we should require a GENFT under the circumstances
+// that the Miner wishes to have zero shares... o.O  ALSO, if that's the case,
+// then shouldn't zero-share miners not have a late penalty?  Ah yes, they'll
+// have a late penalty anyways because they had the outstanding credit for a
+// much longer time than they promised ;D  So it's like an extra premium because
+// they didn't have to spend the gas to end the mining yet :D
+        if (rewardShares == 0) revert ENeedRewardShares();
+
+        unchecked {
+// TODO V2: bruh! calculate it instead!
+        uint256 start = currentGeniusDay() + 1;
+
+        Miner memory miner = Miner({
+            lemClaimDay: 0,
+            policy: true,
+            principal: uint64(principal),
+            promiseDays: uint16(start == 1 ? promiseDays + 1 : promiseDays),
+            startDay: uint16(start == 1 ? 0 : start),
+            penaltyDelta: uint96(0), // TODO: replace with calendar's equivalent of: v2premium.counter()),
+            rewardShares: uint88(rewardShares),
+            debtIssueRate: uint96(issueRate),
+            auctioned: false,
+            exodus: false,
+            ended: 0,
+            nonTransferable: _nonTransferable
+        });
+        _minerStore[owner].push(miner);
+
+// TODO V2: give a 100% chance if they're doing < 361 days ;)
+// no chance of minting a GENFT for >360 days.
+        // Does the EOA want an NFT?
+        if (_mintNft &&
+            probability(owner, promiseDays == 4444 ? PHI_PRECISION : PHI_NPOW_1,
+                PHI_PRECISION, principal, 0))
+        {
+            v2nftController.mintNft(owner, 1);
+        }
+
+// TODO V2: convert this to the MINER KEY
+        // TODO V2: anywhere we use 'length', in regards to the account's number
+        // of miners, can get pretty crazy expensive...right?  May want to
+        // consider refactoring this OR having a recommended number of miners.
+        // For example, WITH THE ROYALTY RECEIVER CONTRACT, this will become
+        // more and more expensive for the royalty receiver.
+        uint256 minerIndex = _minerStore[owner].length - 1;
+
+        // TODO V2: why not just set this information from within the Stability
+        // Pool contract anyways?  Since the Stability Pool *is* calling this
+        // function... saves on gas, right? :)
+        v2cv.newMinerCollateralToken(owner, collateralToken, minerIndex);
+        v2calendar.incAdvSharesNext(rewardShares);
+// TODO: mint a locked supply -- because this is Genius "Credit".
+//        v2genius.incAdvLockedSupply(principal);
+        v2genius.mintLock(principal);
+// ^-- TODO: since it's credit, I believe we will also need to implement other functions like...
+//      - unlockBurn ?
+        v2premium.incMinerPopulation(principal);
+
+        emit MintDebtMiner(owner);//, miner);
+        } // end unchecked
+    }
+
+// TODO V2: consider removing Hexodus.  That extra supply could go for something
+// else...like giving GENI v2 as a reward to people who Migrate Miners.  There
+// can also be more of a GENI reward for people who Migrate Credit Miners...
+// Migrate Summaries (damn those gone be huge!), etc.
+//
+// Note:
+// People's "Special Access NFT" can be a number to indicate their "share" in the network for LP...
+// ...and for exodusMinerBonus, they get this as a bonus <3  probably better that they
+// get the tokens from the Sacrifice address directly...?  (Sac address needs to already have
+// an "approve" done for it...)
+
+    /**
+     * @dev A Bonus Miner that users receive for migrating :D  They only receive
+     * the bonus once.  People with the special GENFT receive it twice =X
+     * ...and the 2nd one is for 2 years (instead of 1 year).
+     */
+// TODO: implement!  Instead of Hexodus, this will be an internal way to mint shiz...
+    function _exodusMinerBonus(address owner, uint256 bonus) internal {
+        // STEP 1: ensure all days are caught up
+// TODO: find a way to avoid another cross-contract-call
+        v2calendar.localSummarizeGeniusDay(0, msg.sender, false);
+
+        Miner memory miner = Miner({
+            lemClaimDay: 0,
+            policy: true,
+            principal: uint64(bonus),
+            promiseDays: 365,
+            startDay: uint16(currentGeniusDay() + 1),
+// TODO: get this value without another CCC.
+            penaltyDelta: uint96(0), // TODO: replace with calendar's equivalent of: v2premium.counter()),
+            rewardShares: uint88(_calculateRewardShares(bonus, 365)),
+            debtIssueRate: 0,
+            auctioned: false,
+            exodus: false,
+            ended: 0,
+            nonTransferable: false
+        });
+        _minerStore[msg.sender].push(miner);
+
+// TODO: Shares will be stored in the Miners contract.  it should be that way :)
+        v2calendar.incAdvSharesNext(_calculateRewardShares(bonus, 365));
+
+// TODO: locking is now done with the erc <3
+//        v2genius.incAdvLockedSupply(bonus);
+        v2genius.mintLock(bonus);
+
+// TODO: Miner Population MIGHT be better to store in the miners contract...
+        v2premium.incMinerPopulation(bonus);
+
+// TODO: SINCE THIS IS NOT A BASIC MINER, we will not increase the basic mining supply.
+// With other "new miner" functionality, we'll need to increase the basic mining supply
+// so that any 'view' can determine how much supply is locked for basic and advanced miners
+// YAY! since accounting can be "packed" for just 1 read/write, we can store all of this
+// here without CCCs <3
+//        basicLocked += bonus;
+
+// TODO: log that they got da bonus!  Let that mawfawkuh know they got the bonus
+//        emit MintHexodusMiner(msg.sender);//, miner);
+    }
+
+//    /**
+//     * @dev unlike the other methods of creating a mienr, this one requires a
+//     *      Hexodus request that has been granted (accepted) by the OA Grantor.
+//     *
+//     * @param requestIndex  identifier for the Hexodus request.
+//     * @param _promiseDays promise days
+//     */
+//    function mintHexodusMiner(
+//        uint256 requestIndex,
+//        uint256 _promiseDays,
+//        bool _mintNft
+//    ) external nonReentrant {
+//        // STEP 1: calculate the new Genius principal
+//        IHexodus.HexodusRequestCache memory req = hexodusContract.getRequest(
+//            msg.sender, requestIndex);
+//
+//        if (req.status != HEXODUS_STATUS_GRANTED) revert EUnauthorized();
+//        if (_promiseDays > 4444 || _promiseDays < 90) revert EPromiseDays();
+//        if (hexodusReserve == 0) revert ErrorHexodusReserveDepleted();
+//
+//        unchecked {
+//        // multiply by 10 to convert HEX precision to GENI precision.
+//        uint256 _geniPrincipal = req.totalHexNuked * phi * 10 / PHI_PRECISION;
+//
+//        // NOTE: OA Grantor will be trusted *NOT* to allow minting of 0 GENI
+//        // miners from Hexodus requests -- to save the end user on gas.
+//        if (_geniPrincipal >= MAX_GENITO_PRINCIPAL) {
+//            _geniPrincipal = MAX_GENITO_PRINCIPAL - 1;
+//        }
+//
+//        if (_geniPrincipal < hexodusReserve) {
+//            hexodusReserve -= _geniPrincipal;
+//        } else {
+//            _geniPrincipal = hexodusReserve;
+//            hexodusReserve = 0;
+//        }
+//
+//        v2calendar.localSummarizeGeniusDay(0, msg.sender, _mintNft);
+//
+//        uint256 rewardShares = _calculateRewardShares(
+//            _geniPrincipal,
+//            _promiseDays
+//        );
+//        // Hexodus miners will be pardoned for 0 rewardshare yielding miners.
+//        // This allows Hexicans to still receive Genius tokens.
+//
+//        uint256 start = currentGeniusDay() + 1;
+//
+//        Miner memory miner = Miner({
+//            lemClaimDay: 0,
+//            policy: true,
+//            principal: uint64(_geniPrincipal),
+//            promiseDays: uint16(start == 1 ? _promiseDays + 1 : _promiseDays),
+//            startDay: uint16(start == 1 ? 0 : start),
+//            penaltyDelta: uint96(v2premium.counter()),
+//            rewardShares: uint88(rewardShares),
+//            debtIssueRate: 0,
+//            auctioned: false,
+//            exodus: false,
+//            ended: 0,
+//            nonTransferable: false
+//        });
+//        _minerStore[msg.sender].push(miner);
+//
+//        // Does the EOA want an NFT?
+//        if (_mintNft &&
+//            probability(msg.sender, PHI_PRECISION, PHI_PRECISION, _geniPrincipal, 0))
+//        {
+//            v2nftController.mintNft(msg.sender, 1);
+//        }
+//
+//        v2calendar.incAdvSharesNext(rewardShares);
+//        v2genius.incAdvLockedSupply(_geniPrincipal);
+//        v2premium.incMinerPopulation(_geniPrincipal);
+//
+//        hexodusContract.setRequestMinted(msg.sender, requestIndex, _geniPrincipal);
+//        emit MintHexodusMiner(msg.sender);//, miner);
+//        } // end unchecked
+//    }
 
 // TODO: implement - here are some naming ideas that we can use...
 // getMiner(
@@ -1825,7 +1788,6 @@ contract Miners is GeniusCore {
 
         // FINALLY: Clean up data we don't need and get that gas rebate!
 
-
         uint servedDays = (
             currentGeniusDay() < ms.startDay + ms.promiseDays
                 ? currentGeniusDay()
@@ -1859,6 +1821,426 @@ contract Miners is GeniusCore {
             lemClaimAmount: releaseSharesPrize,
             collectStart: ms.collectStart == 0 ? ms.startDay : ms.collectStart,
             lastServedDay: ms.startDay + servedDays - 1
+        });
+    }
+
+    /**
+     * @notice public facing view, return miner specified by param of owner and minerIndex
+     */
+    function minerStore(address owner, uint256 minerIndex) external view returns(MinerCache memory miner) {
+        Miner memory m = _minerStore[owner][minerIndex];
+        return MinerCache({
+            lemClaimDay: m.lemClaimDay,
+            principal: m.principal,
+            promiseDays: m.promiseDays,
+            startDay: m.startDay,
+            penaltyDelta: m.penaltyDelta,
+            rewardShares: m.rewardShares,
+            debtIssueRate: m.debtIssueRate,
+            policy: m.policy,
+            auctioned: m.auctioned,
+            exodus: m.exodus,
+            ended: m.ended,
+            nonTransferable: m.nonTransferable
+        });
+    }
+
+    /**
+     * @notice public facing view, length of miner store array
+     */
+    function minerStoreLength(address owner) external view returns (uint256 length) {
+        return _minerStore[owner].length;
+    }
+
+    /**
+     * @notice public facing view, get all miners of a specified owner
+     */
+    function getMiners(address owner) external view returns(Miner[] memory miners) {
+        return _minerStore[owner];
+    }
+
+// TODO V2:
+// Allow miners to be transferred to contracts that are managed and approved by
+// the Grantor.  Is this a good idea...?  What are the security issues?
+//
+// RULE: people can transfer--at any time--Miners to the following...
+//      1. Any prior or current GENFT.
+//       a. If the GENFT contract has a "transfer tax", then that amount or
+//          percentage must be accounted for during the transfer.  The GENFT
+//          itself will hold the balance.  Who can grab that balance?  Is it
+//          simply burnt or POB'd?  At this point, should we allow the POB
+//          contract to accept giving the "extra revenue accounting" to these
+//          contracts?  Probably not, because then Genius's security WILL ALWAYS
+//          DEPEND on the security of new contracts... that's not a good idea...
+//       b. The GENFT contract pay specify a GENFT tax -- where the end user
+//          must provide X number of their own GENFTs to be burnt from the
+//          contract's own edition.
+//      2. The Beneficiary -- if the bene is a contract with a hook function,
+//          then call that function.
+//      3. The Grantor -- if the grantor is a contract with a hook function,
+//          then call that function.
+//
+// We are trusting that miners are going to be managed properly...
+//
+// IDEA: allow users to transfer their miners to be managed by GENFTS *IF*...
+//      1. They pay a "tax" of phi/100 percent of the principal in GENI.
+//      2. They burn a GENFT.
+//      3. The "Bene" can pre-fund this contract (and withdraw at any time)
+//         to provide a service to allow people to withdraw funds early.
+//
+// IDEA: a contract can "send GENI" to allow miners to end early.  And in return
+// they get more GENI?  Eh, it may not be as great of an idea as just making a
+// miner, lawlz.
+
+
+    /**
+     * @dev    public facing, sets all miners owned by the sender as exodus
+     *         status and does the necessary accounting
+     * @param  callbackContract the contract with the 'exodus' function implemented that will be
+     *         invoked as a result of proofOfExodus' success.
+     * @param  mintNft  If true, the end user has a chance of minting an NFT.
+     */
+// TODO V2: REQUIRED FOR GAN -- allow the user to specify a range.  Because for
+// accounts with >100 miners, the call may not find a blockchain validator
+// willing to accept the transaction!
+//
+// TODO V2: specify a POE function that uses a different "Miner" storage format.
+// Fundamental and Short.
+    function proofOfExodus(address callbackContract, bool mintNft)
+        external nonReentrant
+    {
+        uint256 balance = v2genius.balanceOf(msg.sender);
+        if (balance > 0) {
+            v2genius.exile(msg.sender, balance);
+// TODO: exile replaces burn/increaseBurnedSupply
+//            v2genius.burn(msg.sender, balance);
+//            v2calendar.increaseBurnedSupply(balance);
+        }
+
+        // NOTE: Load state mapping array variable _minerStore into local memory
+        // array miners before exoduses are processed. Good for gas optimization
+        Miner[] memory miners = _minerStore[msg.sender];
+        uint256 length = miners.length;
+        uint256 day = currentGeniusDay();
+        Miner[] memory exodusMiners = new Miner[](length);
+        uint256 counter = 0;
+
+        unchecked {
+        for (uint256 i = 0; i < length; i++) {
+            Miner memory miner = miners[i];
+            // cannot exodus a miner that has already been exodused,
+            // is currently being (or was) auctioned, or has ended.
+            if (miner.exodus || miner.auctioned || miner.ended > 0) {
+                continue;
+            }
+
+            // TODO V2: why 100% chance for exodus tho?  If someone is doing an
+            // exodus, then the idea is that they're moving onto another eco-
+            // system.  It is likely that this ecosystem is a Genius upgrade,
+            // too.  So, shouldn't the incentive be carried out on the next
+            // contract?
+            //
+            // Idea: do not give a 100% chance of minting a GENFT.  Instead,
+            // remove this code entirely so that the gas fees are less.  There
+            // is a lot of room for gas optimization within Genius!
+            //
+            // WHY NOT MINT A GENFT?  Because ANYONE can create an Exodus
+            // Receiver contract!  And then anyone can get GENFTs for free.
+            // BUT, at the same time... the GENFT is gone...
+            //
+            // How about mint an ERC-721 that "marks" the account as being
+            // Exodus'd?  What's interesting is that ERC-721s could be "fines"
+            // that the account can only remove by paying the contract that is
+            // able to burn the fine NFT...
+
+            // Another idea...
+            // CREATE AN EXODUS RECEIVER CONTRACT!!!  This can be a way to allow
+            // us to upgrade tokens and miners within the same contract, eh? :D
+            // no? :D  ok nevermind...
+
+            // 100% chance of minting an NFT if miner is not late. This
+            // 100% chance is modified by the weight.
+            // NOTE: "<= ... + 7" is now "< ... + 8" for better gas cost.
+            // TODO V2: BTW!  if the miner isn't late, then the actual logic is
+            // day < miner.startDay + miner.promiseDays + 7
+            if (day < miner.startDay + miner.promiseDays + 8) {
+                // TODO V2: WAIT, if there is a 100% chance, then why do we call
+                // the probability function?  The only reason I can think of is
+                // so that the function gives a higher chance of giving a mythic
+                // or something like that.  End users can game this system, so
+                // therefore, we should also discuss removing the GENFT ability.
+                //
+                // Alternative idea: maybe give a special "exodus" token? xD
+                if (mintNft && probability(msg.sender, PHI_PRECISION, PHI_PRECISION,
+                    miner.principal, i))
+                {
+                    v2nftController.mintNft(msg.sender, 200000 + i);
+                }
+            }
+            else if (mintNft && probability(msg.sender, phi / 10, PHI_PRECISION,
+                miner.principal, i))
+            {
+                v2nftController.mintNft(msg.sender, 200000 + i);
+            }
+
+            miner.exodus = true;
+            _minerStore[msg.sender][i].exodus = true;
+            exodusMiners[counter] = miner;
+            counter++;
+        }
+        } // end unchecked
+
+        // TODO V2:
+        // There will be some "blank" miners due to exodus, auctioning, ending,
+        // etc.  Here are items that need to be discussed:
+        //      1: Should we just exodus these anyways...?  Probably not...
+        //         they are likely to not serve new utility in an ended state.
+        //      2: The Exodus receiver needs to be aware that some miner structs
+        //         COULD BE BLANK and should be disregarded.
+        //      3: Or, do we remove the blank entries?  They should be removed
+        //         if their removal will ultimately save the end user on gas.
+
+        // TODO V2:
+        // the spaces need to be removed, because this "callback" contract is
+        // unable to be executed.
+        (bool success,) = callbackContract.call(
+            abi.encodeWithSignature(
+// TODO V2: Also enforce that the ExodusReceiver contract has implemented the
+// the function "exodusReceiver".
+                // TODO V2: Spaces removed after the commas
+                "exodus(address,uint256,Miners.Miner[])",
+                msg.sender, balance, exodusMiners
+            )
+        );
+        if (!success) {
+            revert EInvalidExodusContract();
+        }
+        // TODO V2: instead of using '.length', just create a counter?
+        emit ProofOfExodus(callbackContract, msg.sender, balance, exodusMiners.length);
+    }
+
+// TODO V2: removed 'settleCollateral' parameter, and this will only be added
+// back if it is determined necessary for potential future features.  At the
+// worst case scenario, a settleCollateral address can be packed into the params
+// parameter for the callback contract.
+//   * @param  settleCollateral  the token in the stability pool to settle debt.
+
+    /**
+     * @dev    External facing, burns supply specified by sender.
+     * @param  tokenAmount  the amount of tokens from the user's wallet that
+     *         will be used benevolently.
+     * @param  callbackContract callback contract, pass address(0) if there is
+     *         no callback.
+     * @param  params  extra parameters that the caller wants to send to the
+     *         callback contract--the receiver.
+     * @param  mintNft  If true, the end user has a chance of minting an NFT.
+     */
+    function proofOfBenevolence(
+        uint256 tokenAmount,
+// TODO V2: removed
+//        address settleCollateral,
+        address callbackContract,
+        uint256 params,
+        bool mintNft
+    ) external nonReentrant {
+// TODO V2: removed settleCollateral
+        _proofOfBenevolence(tokenAmount, mintNft);//settleCollateral, mintNft);
+        if (callbackContract == address(0)) {
+            return;
+        }
+
+        // TODO V2:
+        // the spaces need to be removed, because this "callback" contract is
+        // unable to be executed.
+        (bool success,) = callbackContract.call(
+// TODO V2: all of these bytes and characters make this pretty expensive... how
+// about we just make and call the interface? -.-
+            abi.encodeWithSignature(
+                // TODO V2: Spaces removed after the commas
+                "benevolence(address,uint256,uint256,uint256)",
+                msg.sender, tokenAmount,
+                v2premium.minerWeight(tokenAmount), params
+                // TODO V2: here's a copy of the old parameters
+                //"benevolence(address, address, uint256, uint256)",
+                //msg.sender, settleCollateral, tokenAmount, v2premium.minerWeight(tokenAmount)
+                // TODO V2: do we still want to specify the 'settleCollateral'?
+                // Can the POB also be a way to send collateral to the receiver?
+            )
+        );
+        if (!success) {
+            revert EInvalidBenevolenceContract();
+        }
+    }
+
+// TODO V2: update this implementation (and the above implementation) to use an
+// internal function that handles calling the Benevolence Callback contract.
+
+    /**
+     * @dev  proof of benevolence with permit.
+     * @param  tokenAmount  the amount of tokens from the user's wallet that
+     *         will be used benevolently.
+     * @param  callbackContract  callback contract, pass address(0) if there is
+     *         no callback.
+     * @param  params  extra parameters that the caller wants to send to the
+     *         callback contract--the receiver.
+     * @param  mintNft  If true, the end user has a chance of minting an NFT.
+     */
+    function proofOfBenevolenceWithPermit(
+        uint256 tokenAmount,
+// TODO V2: removed settleCollateral
+        //address settleCollateral,
+        address callbackContract,
+        uint256 params,
+        bool mintNft,
+        uint8 v,
+        bytes32 r,
+        bytes32 s
+    ) external nonReentrant {
+        IERC20Permit(address(v2genius)).permit(msg.sender, address(this), tokenAmount, DEADLINE, v, r, s);
+// TODO V2: removed settleCollateral
+        _proofOfBenevolence(tokenAmount, mintNft);//settleCollateral, mintNft);
+        if (callbackContract == address(0)) {
+            return;
+        }
+
+        // TODO V2: the implementation will be changed to the above contract.
+        // See the TODO note above this function's declaration.
+        (bool success,) = callbackContract.call(
+            abi.encodeWithSignature(
+// TODO V2: removed settleCollateral (address) and inserted params
+                "benevolence(address,uint256,uint256,uint256)",
+// TODO V2: removed settleCollateral
+                msg.sender, tokenAmount,
+                v2premium.minerWeight(tokenAmount), params
+            )
+        );
+        if (!success) {
+            revert EInvalidBenevolenceContract();
+        }
+    }
+
+    /***************************************************************************
+     *
+     *
+     * PUBLIC AND INTERNAL ACCESS FUNCTIONALITY for the user and this contract
+     *
+     *
+     **************************************************************************/
+
+    /**
+     * @return rewardShares (geniusPrincipal + PromiseDaysBonus(_geniPrincipal, _promiseDays) + geniusSizeBonus(_geniPrincipal)) / shareRate
+     */
+    function _calculateRewardShares(
+        uint256 _genitoPrincipal,
+        uint256 _promiseDays
+    ) public view returns (uint256 rewardShares) {
+        unchecked {
+        // @notice genitoPrincipal, promiseDayBonus, genitoSizebonus, AND shareRate are all in genitos precision WHILE share precision is 12.
+        rewardShares =
+            ((_genitoPrincipal +
+                _promiseDayBonus(_genitoPrincipal, _promiseDays) +
+                _genitoSizeBonus(_genitoPrincipal)) * SHARE_PRECISION) /
+            (v2calendar.shareRate());
+        } // end unchecked
+    }
+
+// TODO V2: shouldn't pure functions just be inside of an include?  Why not?
+// What would be wrong with doing that?  This could save significant contract
+// space :)
+//
+// Ask team: put all 'pure' functions (and some views?) inside of the library
+// or will this possibly make the library too big, causing all other contracts
+// too be too big? :(
+
+    /**
+     *  @notice MIN(Genitos * φ^φ, Genitos * (Promise Days - 1) / 1456)
+     */
+    function _promiseDayBonus(uint256 _genitoPrincipal, uint256 _promiseDays)
+        public
+        pure
+        returns (uint256 cappedPromiseDayBonus)
+    {
+        unchecked {
+        uint256 genitosPhi = (_genitoPrincipal * PHI_POW_PHI) / (PHI_PRECISION);
+
+        uint256 genitosDays = (_genitoPrincipal * (_promiseDays - 1)) / (1456);
+
+        cappedPromiseDayBonus = genitosPhi <= genitosDays
+            ? genitosPhi
+            : genitosDays;
+        } // end unchecked
+    }
+
+    /**
+     *  @notice Genitos * MIN(Genitos, φ/10 * 10^18) / 10^18
+     */
+    function _genitoSizeBonus(uint256 _genitoPrincipal)
+        public
+        pure
+        returns (uint256 cappedSizeBonus)
+    {
+        // we are upscaling genito principal to compare accurately with the raw phi number
+        // MIN(Genitos, φ/10 * 10^18)
+        // genitoSizeBonus = Genitos * MIN(Genitos, φ/10 * 10^18) / 10^18 / PHI_PRECISION (from previous upscaling)
+        unchecked {
+        cappedSizeBonus = _genitoPrincipal * _min(_genitoPrincipal * PHI_PRECISION, phi * 10**17) / 10**18 / PHI_PRECISION;
+        } // end unchecked
+    }
+
+
+// TODO V2: do the min/max functions HAVE to be inside the class?  Isn't it
+// better that these are part of an include file containing "helper" functions?
+//
+// Consider this for min, max, and ceiling functions throughout the entire
+// project space...
+
+//    /**
+//     * @dev compare two numbers and return smaller one.
+//     * @param a number a
+//     * @param b number b
+//     * @return smaller value
+//     */
+//    function _min(uint256 a, uint256 b) internal pure returns (uint256) {
+//        return a < b ? a : b;
+//    }
+//
+//    /**
+//     * @dev compare two numbers and return greater one.
+//     * @param a number a
+//     * @param b number b
+//     * @return greater value
+//     */
+//    function _max(uint256 a, uint256 b) internal pure returns (uint256) {
+//        return a > b ? a : b;
+//    }
+
+    /***************************************************************************
+     *
+     *
+     * INTERNAL FUNCTIONALITY
+     *
+     *
+     **************************************************************************/
+
+    /**
+     * @notice Miner Account cache information
+     */
+    function _cacheMinerAccount(address owner) internal view returns(GeniusLib.MinerAccount memory) {
+        MinerAccountStorage memory mas = minerAccount[owner];
+        return GeniusLib.MinerAccount({
+            registeredUser: mas.registeredUser,
+            nextMinerKey: mas.nextMinerKey,
+            reserved: mas.reserved
+        });
+    }
+
+// TODO: may not even need this function... it's easy enough to update this
+// information...
+    function _saveMinerAccount(address owner, GeniusLib.MinerAccount memory account) internal {
+        minerAccount[owner] = MinerAccountStorage({
+            registeredUser: account.registeredUser,
+            nextMinerKey: uint24(account.nextMinerKey),
+            reserved: uint72(account.reserved)
         });
     }
 
@@ -1937,299 +2319,6 @@ contract Miners is GeniusCore {
     }
 
     /**
-     * @notice public facing view, return miner specified by param of owner and minerIndex
-     */
-    function minerStore(address owner, uint256 minerIndex) external view returns(MinerCache memory miner) {
-        Miner memory m = _minerStore[owner][minerIndex];
-        return MinerCache({
-            lemClaimDay: m.lemClaimDay,
-            principal: m.principal,
-            promiseDays: m.promiseDays,
-            startDay: m.startDay,
-            penaltyDelta: m.penaltyDelta,
-            rewardShares: m.rewardShares,
-            debtIssueRate: m.debtIssueRate,
-            policy: m.policy,
-            auctioned: m.auctioned,
-            exodus: m.exodus,
-            ended: m.ended,
-            nonTransferable: m.nonTransferable
-        });
-    }
-
-    /**
-     * @notice public facing view, length of miner store array
-     */
-    function minerStoreLength(address owner) external view returns (uint256 length) {
-        return _minerStore[owner].length;
-    }
-
-    /**
-     * @notice public facing view, get all miners of a specified owner
-     */
-    function getMiners(address owner) external view returns(Miner[] memory miners) {
-        return _minerStore[owner];
-    }
-
-// TODO V2:
-// Allow miners to be transferred to contracts that are managed and approved by
-// the Grantor.  Is this a good idea...?  What are the security issues?
-//
-// RULE: people can transfer--at any time--Miners to the following...
-//      1. Any prior or current GENFT.
-//       a. If the GENFT contract has a "transfer tax", then that amount or
-//          percentage must be accounted for during the transfer.  The GENFT
-//          itself will hold the balance.  Who can grab that balance?  Is it
-//          simply burnt or POB'd?  At this point, should we allow the POB
-//          contract to accept giving the "extra revenue accounting" to these
-//          contracts?  Probably not, because then Genius's security WILL ALWAYS
-//          DEPEND on the security of new contracts... that's not a good idea...
-//       b. The GENFT contract pay specify a GENFT tax -- where the end user
-//          must provide X number of their own GENFTs to be burnt from the
-//          contract's own edition.
-//      2. The Beneficiary -- if the bene is a contract with a hook function,
-//          then call that function.
-//      3. The Grantor -- if the grantor is a contract with a hook function,
-//          then call that function.
-//
-// We are trusting that miners are going to be managed properly...
-//
-// IDEA: allow users to transfer their miners to be managed by GENFTS *IF*...
-//      1. They pay a "tax" of PHI/100 percent of the principal in GENI.
-//      2. They burn a GENFT.
-//      3. The "Bene" can pre-fund this contract (and withdraw at any time)
-//         to provide a service to allow people to withdraw funds early.
-//
-// IDEA: a contract can "send GENI" to allow miners to end early.  And in return
-// they get more GENI?  Eh, it may not be as great of an idea as just making a
-// miner, lawlz.
-
-
-    /**
-     * @dev    public facing, sets all miners owned by the sender as exodus
-     *         status and does the necessary accounting
-     * @param  callbackContract the contract with the 'exodus' function implemented that will be
-     *         invoked as a result of proofOfExodus' success.
-     * @param  mintNft  If true, the end user has a chance of minting an NFT.
-     */
-// TODO V2: REQUIRED FOR GAN -- allow the user to specify a range.  Because for
-// accounts with >100 miners, the call may not find a blockchain validator
-// willing to accept the transaction!
-//
-// TODO V2: specify a POE function that uses a different "Miner" storage format.
-// Fundamental and Short.
-    function proofOfExodus(address callbackContract, bool mintNft)
-        external nonReentrant
-    {
-        uint256 balance = geniContract.balanceOf(msg.sender);
-        if (balance > 0) {
-            geniContract.burn(msg.sender, balance);
-            calendarContract.increaseBurnedSupply(balance);
-        }
-
-        // NOTE: Load state mapping array variable _minerStore into local memory
-        // array miners before exoduses are processed. Good for gas optimization
-        Miner[] memory miners = _minerStore[msg.sender];
-        uint256 length = miners.length;
-        uint256 day = calendarContract.getCurrentGeniusDay();
-        Miner[] memory exodusMiners = new Miner[](length);
-        uint256 counter = 0;
-
-        unchecked {
-        for (uint256 i = 0; i < length; i++) {
-            Miner memory miner = miners[i];
-            // cannot exodus a miner that has already been exodused,
-            // is currently being (or was) auctioned, or has ended.
-            if (miner.exodus || miner.auctioned || miner.ended > 0) {
-                continue;
-            }
-
-            // TODO V2: why 100% chance for exodus tho?  If someone is doing an
-            // exodus, then the idea is that they're moving onto another eco-
-            // system.  It is likely that this ecosystem is a Genius upgrade,
-            // too.  So, shouldn't the incentive be carried out on the next
-            // contract?
-            //
-            // Idea: do not give a 100% chance of minting a GENFT.  Instead,
-            // remove this code entirely so that the gas fees are less.  There
-            // is a lot of room for gas optimization within Genius!
-            //
-            // WHY NOT MINT A GENFT?  Because ANYONE can create an Exodus
-            // Receiver contract!  And then anyone can get GENFTs for free.
-            // BUT, at the same time... the GENFT is gone...
-            //
-            // How about mint an ERC-721 that "marks" the account as being
-            // Exodus'd?  What's interesting is that ERC-721s could be "fines"
-            // that the account can only remove by paying the contract that is
-            // able to burn the fine NFT...
-
-            // Another idea...
-            // CREATE AN EXODUS RECEIVER CONTRACT!!!  This can be a way to allow
-            // us to upgrade tokens and miners within the same contract, eh? :D
-            // no? :D  ok nevermind...
-
-            // 100% chance of minting an NFT if miner is not late. This
-            // 100% chance is modified by the weight.
-            // NOTE: "<= ... + 7" is now "< ... + 8" for better gas cost.
-            // TODO V2: BTW!  if the miner isn't late, then the actual logic is
-            // day < miner.startDay + miner.promiseDays + 7
-            if (day < miner.startDay + miner.promiseDays + 8) {
-                // TODO V2: WAIT, if there is a 100% chance, then why do we call
-                // the probability function?  The only reason I can think of is
-                // so that the function gives a higher chance of giving a mythic
-                // or something like that.  End users can game this system, so
-                // therefore, we should also discuss removing the GENFT ability.
-                //
-                // Alternative idea: maybe give a special "exodus" token? xD
-                if (mintNft && probability(msg.sender, PHI_PRECISION, PHI_PRECISION,
-                    miner.principal, i))
-                {
-                    _genftController.mintNft(msg.sender, 200000 + i);
-                }
-            }
-            else if (mintNft && probability(msg.sender, PHI / 10, PHI_PRECISION,
-                miner.principal, i))
-            {
-                _genftController.mintNft(msg.sender, 200000 + i);
-            }
-
-            miner.exodus = true;
-            _minerStore[msg.sender][i].exodus = true;
-            exodusMiners[counter] = miner;
-            counter++;
-        }
-        } // end unchecked
-
-        // TODO V2:
-        // There will be some "blank" miners due to exodus, auctioning, ending,
-        // etc.  Here are items that need to be discussed:
-        //      1: Should we just exodus these anyways...?  Probably not...
-        //         they are likely to not serve new utility in an ended state.
-        //      2: The Exodus receiver needs to be aware that some miner structs
-        //         COULD BE BLANK and should be disregarded.
-        //      3: Or, do we remove the blank entries?  They should be removed
-        //         if their removal will ultimately save the end user on gas.
-
-        // TODO V2:
-        // the spaces need to be removed, because this "callback" contract is
-        // unable to be executed.
-        (bool success,) = callbackContract.call(
-            abi.encodeWithSignature(
-// TODO V2: Also enforce that the ExodusReceiver contract has implemented the
-// the function "exodusReceiver".
-                // TODO V2: Spaces removed after the commas
-                "exodus(address,uint256,Miners.Miner[])",
-                msg.sender, balance, exodusMiners
-            )
-        );
-        if (!success) {
-            revert ImproperExodusContract();
-        }
-        // TODO V2: instead of using '.length', just create a counter?
-        emit ProofOfExodus(callbackContract, msg.sender, balance, exodusMiners.length);
-    }
-
-// TODO V2: removed 'settleCollateral' parameter, and this will only be added
-// back if it is determined necessary for potential future features.  At the
-// worst case scenario, a settleCollateral address can be packed into the params
-// parameter for the callback contract.
-//   * @param  settleCollateral  the token in the stability pool to settle debt.
-
-    /**
-     * @dev    External facing, burns supply specified by sender.
-     * @param  tokenAmount  the amount of tokens from the user's wallet that
-     *         will be used benevolently.
-     * @param  callbackContract callback contract, pass address(0) if there is
-     *         no callback.
-     * @param  params  extra parameters that the caller wants to send to the
-     *         callback contract--the receiver.
-     * @param  mintNft  If true, the end user has a chance of minting an NFT.
-     */
-    function proofOfBenevolence(
-        uint256 tokenAmount,
-// TODO V2: removed
-//        address settleCollateral,
-        address callbackContract,
-        uint256 params,
-        bool mintNft
-    ) external nonReentrant {
-// TODO V2: removed settleCollateral
-        _proofOfBenevolence(tokenAmount, mintNft);//settleCollateral, mintNft);
-        if (callbackContract == address(0)) {
-            return;
-        }
-
-        // TODO V2:
-        // the spaces need to be removed, because this "callback" contract is
-        // unable to be executed.
-        (bool success,) = callbackContract.call(
-// TODO V2: all of these bytes and characters make this pretty expensive... how
-// about we just make and call the interface? -.-
-            abi.encodeWithSignature(
-                // TODO V2: Spaces removed after the commas
-                "benevolence(address,uint256,uint256,uint256)",
-                msg.sender, tokenAmount,
-                penaltyContract.minerWeight(tokenAmount), params
-                // TODO V2: here's a copy of the old parameters
-                //"benevolence(address, address, uint256, uint256)",
-                //msg.sender, settleCollateral, tokenAmount, penaltyContract.minerWeight(tokenAmount)
-                // TODO V2: do we still want to specify the 'settleCollateral'?
-                // Can the POB also be a way to send collateral to the receiver?
-            )
-        );
-        if (!success) {
-            revert ImproperBenevolenceContract();
-        }
-    }
-
-// TODO V2: update this implementation (and the above implementation) to use an
-// internal function that handles calling the Benevolence Callback contract.
-
-    /**
-     * @dev  proof of benevolence with permit.
-     * @param  tokenAmount  the amount of tokens from the user's wallet that
-     *         will be used benevolently.
-     * @param  callbackContract  callback contract, pass address(0) if there is
-     *         no callback.
-     * @param  params  extra parameters that the caller wants to send to the
-     *         callback contract--the receiver.
-     * @param  mintNft  If true, the end user has a chance of minting an NFT.
-     */
-    function proofOfBenevolenceWithPermit(
-        uint256 tokenAmount,
-// TODO V2: removed settleCollateral
-        //address settleCollateral,
-        address callbackContract,
-        uint256 params,
-        bool mintNft,
-        uint8 v,
-        bytes32 r,
-        bytes32 s
-    ) external nonReentrant {
-        IERC20Permit(geniAddress).permit(msg.sender, address(this), tokenAmount, DEADLINE, v, r, s);
-// TODO V2: removed settleCollateral
-        _proofOfBenevolence(tokenAmount, mintNft);//settleCollateral, mintNft);
-        if (callbackContract == address(0)) {
-            return;
-        }
-
-        // TODO V2: the implementation will be changed to the above contract.
-        // See the TODO note above this function's declaration.
-        (bool success,) = callbackContract.call(
-            abi.encodeWithSignature(
-// TODO V2: removed settleCollateral (address) and inserted params
-                "benevolence(address,uint256,uint256,uint256)",
-// TODO V2: removed settleCollateral
-                msg.sender, tokenAmount,
-                penaltyContract.minerWeight(tokenAmount), params
-            )
-        );
-        if (!success) {
-            revert ImproperBenevolenceContract();
-        }
-    }
-
-    /**
      * @dev  Internal function for the proof of benevolence, burns supply
      * specified by sender.
      * @param  tokenAmount  the amount of tokens from the user's wallet that
@@ -2242,15 +2331,16 @@ contract Miners is GeniusCore {
         //address settleCollateral,
         bool mintNft
     ) internal {
-        if (mintNft && probability(msg.sender, PHI / 100, PHI_PRECISION, tokenAmount,
+        if (mintNft && probability(msg.sender, phi / 100, PHI_PRECISION, tokenAmount,
             123000))
         {
-            _genftController.mintNft(msg.sender, 123444);
+            v2nftController.mintNft(msg.sender, 123444);
         }
 
         unchecked {
         // distribute the tokens benevolently
-        uint256 toAdv = tokenAmount * PHI_PRECISION / PHI;
+// TODO: why not just * PHI_NPOW_1 / PHI_PRECISION ?  makes more sense the more ya work on these numbers :D
+        uint256 toAdv = tokenAmount * PHI_PRECISION / phi;
         uint256 burnedIndefinitely = tokenAmount * PHI_NPOW_3 / PHI_PRECISION;
         uint256 toOa = tokenAmount - toAdv - burnedIndefinitely;
 
@@ -2262,12 +2352,12 @@ contract Miners is GeniusCore {
         // OR: if the settle collateral is not a collateral in the stability
         // pool that can be settled, then also do not attempt to settle.
 // TODO V2: removed settleCollateral ability for now
-//        if (settleCollateral == geniAddress ||
+//        if (settleCollateral == address(v2genius) ||
 //            !v2cv.existingCollaterals(settleCollateral))
 //        {
             // STEP 1: Increase Daily Penalties so that Advanced Miners will
             // receive the burned tokens.
-            calendarContract.incDailyPenalties(toAdv);
+            v2calendar.incDailyPenalties(toAdv);
 //        }
 //        else {
 //            // STEP 0: settle as much debt with toAdv as possible.  Record the
@@ -2294,19 +2384,35 @@ contract Miners is GeniusCore {
 //
 //            // STEP 1: For the amount that did not get settled, distribute that
 //            // to advanced miners.
-//            calendarContract.incDailyPenalties(unsettled);
+//            v2calendar.incDailyPenalties(unsettled);
 //        }
 
+// TODO V2: this is still 2 external contract calls :|  implement a batch for these 2!
+
         // STEP 2: Burn toAdv and burnedIndefinitely amount.
-        geniContract.burn(msg.sender, toAdv + burnedIndefinitely);
-        calendarContract.increaseBurnedSupply(toAdv + burnedIndefinitely);
+        v2genius.exile(msg.sender, toAdv + burnedIndefinitely);
+// TODO: exile replaces burn / increaseBurnedSupply
+//        v2genius.burn(msg.sender, toAdv + burnedIndefinitely);
+//        v2calendar.increaseBurnedSupply(toAdv + burnedIndefinitely);
 
         // FINALLY: Send the OA Beneficiary their portion.
-        IERC20(geniAddress).transferFrom(msg.sender,
-            geniContract.oaBeneficiary(), toOa);
+        v2genius.transferToTreasury(msg.sender, toOa);
+//        IERC20(address(v2genius)).transferFrom(msg.sender,
+//            v2genius.treasury(), toOa);
+
 // TODO V2: removed settleCollateral
         //emit ProofOfBenevolence(msg.sender, settleCollateral, tokenAmount);
         emit ProofOfBenevolence(msg.sender, tokenAmount);
         } // end unchecked
     }
+
+    /***************************************************************************
+     *
+     * PRIVATE FUNCTIONALITY -- Abstract Contracts ONLY!!!
+     *
+     * For abstract contracts, the private functionality will be within their
+     * very own section.  If this contract is not abstract, do not implement
+     * private functions, and remove this comment block!
+     *
+     **************************************************************************/
 }

@@ -1455,6 +1455,10 @@ contract StabilityPool is GeniusCore {
                 // It appears that clearGeniusDebt is only called by Genius (when end mining happens),
                 // and a zero address is never specified.
                 IERC20(colToken).safeTransfer(beneficiary, colTransferAmount);
+// TODO V2: ERC1618
+// for any tokens that are released, the GENI amount (not Genius Credit) must be _unlock'd as normal.
+// However, the Genius Credit amount that is released as a non-GENI token, that amount must be
+// burnLock'd -- i.e. removed from the locked supply in a manner where the destination is NULL (burned).
             }
             address beneficiary2 = beneficiary;
 // TODO V2: if we are shutting down the miner, then beneficiary will be address(0).

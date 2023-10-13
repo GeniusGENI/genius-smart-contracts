@@ -33,8 +33,15 @@ error EAlreadyExodused();
 error ENotAllDaysServed();
 error EBlackoutDays();
 error EShutdownRequired();
+error EPromiseDays();                       // The # of promise days is invalid for this type of Mining
 // TODO: May not be used in Miners/Rewards any more...
 error ErrorDaysLate();
+
+// Miners + GENFT Abilities
+error EAuctionNotAllowed();
+error ErrorMinerAlreadyStarted();
+error EBasicNotEligible();
+error ECancelNotEligible();
 
 // TODO: are these used?  check!
 error EConstructorParams();
@@ -60,7 +67,8 @@ interface IGeniusPublic {
     // Genius Standard
     function PHI() external view returns(uint256);
 
-    // ERC-20 Standard
+    // ERC1618 Standard
+    function balanceOf(address account) external view returns(uint256);
     function transferFrom(address sender, address recipient, uint256 amount)
         external returns(bool);
     function transfer(address recipient, uint256 amount) external returns(bool);
@@ -85,6 +93,7 @@ interface IAuctionPublic {
 
 interface ICalendarPublic {
     function premiumLevel() external view returns(uint256);
+    function shareRate() external view returns(uint256);
 
     // TODO: remove these because they only temporarily help migrate from v1 -> v2
 
