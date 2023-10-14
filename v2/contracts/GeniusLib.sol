@@ -395,7 +395,7 @@ library GeniusLib {
         uint256 promiseDays;
         // The day that a Late End Mining reward was claimed from the Miner's Genius
         uint256 lemClaimDay;
-        uint256 rewardShares;
+        uint256 shares;
         uint256 premiumStart;
         // Although this is uint8 within storage, ultimately in memory it is treated
         // as the boolean data type because any flag set renders the Miner unable to
@@ -501,6 +501,7 @@ library GeniusLib {
     struct MinerAccount {
         address registeredUser;
         uint256 nextMinerKey;
+        uint256 oldestKey;
         uint256 reserved;
     }
 

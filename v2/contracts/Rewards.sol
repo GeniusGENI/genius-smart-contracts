@@ -195,15 +195,24 @@ contract Rewards is GeniusCore {
         address indexed powner,
         uint24 minerKey,
         uint64 genius,
-        uint72 grossRewards,
+        // Gross rewards was recently proven to be a maximum value of 76 bits.
+        // All values referring to "Gross Rewards" should consider that their
+        // maximum storage is 80 bits, because max genius + max rewards will be
+        // satisfied by a storage size of 80 bits, since their value is a max
+        // of < 2^77 bits. log2(bit size for max genius + bit size for max
+        // rewards) = 76.00035...
+        uint80 grossRewards,
         uint8 shareFlags,
-        uint88 rewardShares,
+        uint88 shares,
         uint16 promiseDays,
         uint8 state,
         address beneficiary,
         uint24 startDay,
-        uint24 endDay,
-        uint232 reserved
+        uint24 endDay
+// TODO: leave this here for a long while...we gotta discuss whether or not we
+// will log the reserved data.  It will cost 1 extra read (plus maybe 1 CCC) to
+// get this value...
+//        uint232 reserved
     );
 
     event MiningEe(
@@ -226,6 +235,14 @@ contract Rewards is GeniusCore {
      *
      *
      * Storage Data Structs
+     *
+     *
+     **************************************************************************/
+
+    /***************************************************************************
+     *
+     *
+     * Memory Data Structures
      *
      *
      **************************************************************************/

@@ -137,8 +137,11 @@ interface IGeneral {
      * @param calldata array of all of the owner's (beneficiary's) miners
      *                 that were exodused, and thus, have exodus=true set.
      */
+// TODO: figure out what format of Miners that "exodus" will receive.  Probably better to receive the full
+// Miner format... and ya it'll be better as packed call data, right???  For now, the Legacy struct will
+// be used.
     function exodus(address beneficiary, uint256 amountGenitos,
-        Miners.Miner[] calldata miners) external;
+        GeniusLib.LegacyMiner[] calldata miners) external;
 
     /*
      * @param account  communicates the msg.sender so the receiving contract
@@ -170,24 +173,25 @@ interface IGeneral {
 ////    ) external;
 //}
 
-interface IHexodus {
-    struct HexodusRequestCache {
-        int256 status;
-        uint256 requestDate;
-        uint256 requestId;
-        address requestor;
-        uint256 stakeId;
-        uint256 stakedHearts;
-        uint256 payout;
-        uint256 totalHexNuked;
-        bytes32 txId;
-    }
-
-    function getRequest(address requestor, uint256 requestIndex)
-        external view returns(IHexodus.HexodusRequestCache memory request);
-    function setRequestMinted(address requestor, uint256 requestIndex,
-        uint256 _geniPrincipal) external;
-}
+// DEPRECATED.
+//interface IHexodus {
+//    struct HexodusRequestCache {
+//        int256 status;
+//        uint256 requestDate;
+//        uint256 requestId;
+//        address requestor;
+//        uint256 stakeId;
+//        uint256 stakedHearts;
+//        uint256 payout;
+//        uint256 totalHexNuked;
+//        bytes32 txId;
+//    }
+//
+//    function getRequest(address requestor, uint256 requestIndex)
+//        external view returns(IHexodus.HexodusRequestCache memory request);
+//    function setRequestMinted(address requestor, uint256 requestIndex,
+//        uint256 _geniPrincipal) external;
+//}
 
 // TODO V2: renamed to IGenftController so that it is more clear what this
 // interface is all about.
@@ -358,7 +362,6 @@ contract Miners is GeniusCore {
 
     /***************************************************************************
      *
-     *
      * Event Logging
      *
      * TODO: is it possible to put events into the Genius Library?  This will
@@ -378,6 +381,44 @@ contract Miners is GeniusCore {
     event ProofOfBenevolence(address owner, uint256 tokenAmount);
     event ProofOfExodus(address callbackContract,
         address beneficiary, uint256 amountGenitos, uint256 totalMiners);
+
+    // V2 Genius
+
+    event AccountUserRegistration(address indexed account, address indexed registeredUser);
+    event AccountUserResign(address indexed account, address indexed resignedUser);
+
+    // A non-auction transfer -- Transfer to the Registered User or Co-Owner
+    event MiningTransfer (
+        address indexed powner,
+        uint24 minerKey,
+        address indexed newOwner,
+        uint24 newMinerKey
+    );
+
+    event MinerNew (
+        address indexed powner,
+        uint24 minerKey,
+        uint24 startDay,
+        uint16 promiseDays,
+        uint64 genius,
+        uint8 shareFlags,
+        uint88 shares
+    );
+
+// TODO: NOTE THAT CREDIT MINERS CANNOT BE CANCELED.  This should be known
+// somewhere :D  Is this implemented in the Miner Cancel function?
+    event MinerCancel (
+        address indexed powner,
+        uint24 minerKey,
+// TODO / DISCUSS: promise days could have changed, right?  or do we make a rule
+// that someone can only extend their promise days once mining started?  err wait,
+// when a miner upgrades from Basic -> Advanced, then the promise days will be
+// forced to change... therefore, maybe MinerCancel should just log the entire
+// state of the Miner (state flags? promise days? etc.)
+        uint64 genius,
+        uint8 shareFlags,
+        uint88 shares
+    );
 
     /***************************************************************************
      *
@@ -407,8 +448,10 @@ contract Miners is GeniusCore {
     struct MinerAccountStorage {
         address registeredUser;
         uint24 nextMinerKey;
+        uint24 oldestKey;
 // TODO: program access for GAN
-        uint72 reserved;
+// TODO: may need to update the specs on the new size of 'reserved' and the 'oldestKey' addition.
+        uint48 reserved;
     }
 
     // Avoid reading this from storage by inspecting the Miner State Flag for
@@ -421,46 +464,46 @@ contract Miners is GeniusCore {
 // TODO V2: remember, when the RRC needs to get a miner from storage, we must
 // give it the Legacy struct.
 
-// TODO V2: shouldn't these all be inside of include files...?  Because that
-// would really save a lot of programming space... :)
-    struct Miner {
-        // slot 1: 256
-        bool policy;
-        bool auctioned;
-        bool exodus;
-        uint16 startDay;
-        uint16 promiseDays;
-        uint16 lemClaimDay;
-        uint88 rewardShares;
-        uint96 penaltyDelta;
-
-        // slot 2: 208
-// TODO V2: nonTransferable miners will have a "mapping" that says where the
-// interest (if any) will be sent to.  If there is no record in the mapping,
-// then the end user receives all of their interest.
+//// TODO V2: shouldn't these all be inside of include files...?  Because that
+//// would really save a lot of programming space... :)
+//    struct Miner {
+//        // slot 1: 256
+//        bool policy;
+//        bool auctioned;
+//        bool exodus;
+//        uint16 startDay;
+//        uint16 promiseDays;
+//        uint16 lemClaimDay;
+//        uint88 rewardShares;
+//        uint96 penaltyDelta;
 //
-// mapping(address => Embassy) public interestTransfers
-// Where Embassy is a struct copy from the DAO.  Perhaps "Embassy" can just be
-// the Embassy's account address or Array Index.  Embassies should have 3
-// accounts that handle changes to the DAO:
-//      1 of 3 -> President (can be removed at any time)
-//          -> Vice President (cannot vote differently than the President)
-//      2 of 3 -> Congressional Representative (can be removed at any time)
-//      3 of 3 -> Treasurer
-//
-// NOTE: there is no "judicial" or "justification" representative.  Users of the
-// contract may not enforce judgement or anything beyond someone's will.
-//
-// This will allow GENFTs to specify an owner of the miner's interest.  For
-// example, let's say someone transfers their miner to a GENFT, or they create a
-// miner from the GENFT contract (e.g. the DAO).  If the GENFT holds onto the
-// miner, then chances are that miner.nonTransferable = true and interestMapping
-// will say that the USER account (or the GENFT) gets the interest.
-        bool nonTransferable;
-        uint40 ended;
-        uint64 principal; // in genitos (10^9)
-        uint96 debtIssueRate;
-    }
+//        // slot 2: 208
+//// TODO V2: nonTransferable miners will have a "mapping" that says where the
+//// interest (if any) will be sent to.  If there is no record in the mapping,
+//// then the end user receives all of their interest.
+////
+//// mapping(address => Embassy) public interestTransfers
+//// Where Embassy is a struct copy from the DAO.  Perhaps "Embassy" can just be
+//// the Embassy's account address or Array Index.  Embassies should have 3
+//// accounts that handle changes to the DAO:
+////      1 of 3 -> President (can be removed at any time)
+////          -> Vice President (cannot vote differently than the President)
+////      2 of 3 -> Congressional Representative (can be removed at any time)
+////      3 of 3 -> Treasurer
+////
+//// NOTE: there is no "judicial" or "justification" representative.  Users of the
+//// contract may not enforce judgement or anything beyond someone's will.
+////
+//// This will allow GENFTs to specify an owner of the miner's interest.  For
+//// example, let's say someone transfers their miner to a GENFT, or they create a
+//// miner from the GENFT contract (e.g. the DAO).  If the GENFT holds onto the
+//// miner, then chances are that miner.nonTransferable = true and interestMapping
+//// will say that the USER account (or the GENFT) gets the interest.
+//        bool nonTransferable;
+//        uint40 ended;
+//        uint64 principal; // in genitos (10^9)
+//        uint96 debtIssueRate;
+//    }
 
     /***************************************************************************
      *
@@ -471,20 +514,20 @@ contract Miners is GeniusCore {
      **************************************************************************/
 
 // TODO V2: use GeniusLib's Legacy Miner instead
-    struct MinerCache {
-        bool policy;
-        bool auctioned;
-        bool exodus;
-        uint256 startDay;
-        uint256 promiseDays;
-        uint256 lemClaimDay;
-        uint256 rewardShares;
-        uint256 penaltyDelta;
-        bool nonTransferable;
-        uint256 ended;
-        uint256 principal; // in genitos (10^9)
-        uint256 debtIssueRate;
-    }
+//    struct MinerCache {
+//        bool policy;
+//        bool auctioned;
+//        bool exodus;
+//        uint256 startDay;
+//        uint256 promiseDays;
+//        uint256 lemClaimDay;
+//        uint256 rewardShares;
+//        uint256 penaltyDelta;
+//        bool nonTransferable;
+//        uint256 ended;
+//        uint256 principal; // in genitos (10^9)
+//        uint256 debtIssueRate;
+//    }
 
     /***************************************************************************
      *
@@ -495,7 +538,7 @@ contract Miners is GeniusCore {
      **************************************************************************/
 
     // V1 DEPRECATED: this is the old miner storage.
-    mapping(address => Miner[]) _minerStore;
+//    mapping(address => Miner[]) _minerStore;
 
     /***************************************************************************
      * Both v1 and v2 state data
@@ -596,8 +639,11 @@ contract Miners is GeniusCore {
      * @notice only callable by genius and auction contracts, set auctioned status of a miner
      */
     function setMinerStoreAuctioned(address owner, uint256 minerIndex, bool auctioned) external {
+// TODO: implement a version of this that will set the miner as auctioned.  However, this
+// ends up becoming a CCC.  Is this the really best implementation?  Can multiple calls
+// from the contract be converted into 1 single CCC?
         if (msg.sender != GENIUS_CONTRACT_AUCTION) revert EUnauthorized();
-        _minerStore[owner][minerIndex].auctioned = auctioned;
+//        _minerStore[owner][minerIndex].auctioned = auctioned;
     }
 
     /**
@@ -610,24 +656,33 @@ contract Miners is GeniusCore {
      * Transferable".
      */
     function setMinerStoreTransferred(address owner, uint256 minerIndex, bool transferred) external {
+// TODO: implement a version of this that will set the miner as auctioned.  However, this
+// ends up becoming a CCC.  Is this the really best implementation?  Can multiple calls
+// from the contract be converted into 1 single CCC?
         if (msg.sender != GENIUS_CONTRACT_AUCTION) revert EUnauthorized();
-        _minerStore[owner][minerIndex].nonTransferable = transferred;
+//        _minerStore[owner][minerIndex].nonTransferable = transferred;
     }
 
     /**
      * @notice only callable by genius contract, set ended status of a miner
      */
     function setMinerEnded(address owner, uint256 minerIndex, uint256 ended) external {
+// TODO: implement a version of this that will set the miner as auctioned.  However, this
+// ends up becoming a CCC.  Is this the really best implementation?  Can multiple calls
+// from the contract be converted into 1 single CCC?
         if (msg.sender != address(v2genius)) revert EUnauthorized();
-        _minerStore[owner][minerIndex].ended = uint40(ended);
+//        _minerStore[owner][minerIndex].ended = uint40(ended);
     }
 
     /**
      * @notice only callable by genius contract, set lemClaimDay value of a miner
      */
+// TODO: implement a version of this that will set the miner as auctioned.  However, this
+// ends up becoming a CCC.  Is this the really best implementation?  Can multiple calls
+// from the contract be converted into 1 single CCC?
     function setMinerStoreLemClaimDay(address owner, uint256 minerIndex, uint256 lemClaimDay) external {
         if (msg.sender != address(v2genius)) revert EUnauthorized();
-        _minerStore[owner][minerIndex].lemClaimDay = uint16(lemClaimDay);
+        //_minerStore[owner][minerIndex].lemClaimDay = uint16(lemClaimDay);
     }
 
     /**
@@ -643,25 +698,28 @@ contract Miners is GeniusCore {
 // will just  have to deal with the extra expense.  Furthermore, transferring miners has to do with
 // ownership, and therefore, I believe it makes sense for that data to be created and accessed from
 // the Miners contract.  Sorry, Migration contract users! :(  You will all only be temporary...
-    function addMiner(address newOwner, MinerCache calldata miner) external {
+    function addMiner(address newOwner, GeniusLib.LegacyMiner calldata miner) external {
+// TODO: implement a version of this that will set the miner as auctioned.  However, this
+// ends up becoming a CCC.  Is this the really best implementation?  Can multiple calls
+// from the contract be converted into 1 single CCC?
         if (msg.sender != GENIUS_CONTRACT_AUCTION) revert EUnauthorized();
 
-        _minerStore[newOwner].push(
-            Miner({
-                    lemClaimDay: uint16(miner.lemClaimDay),
-                    principal: uint64(miner.principal),
-                    promiseDays: uint16(miner.promiseDays),
-                    startDay: uint16(miner.startDay),
-                    penaltyDelta: uint96(miner.penaltyDelta),
-                    rewardShares: uint88(miner.rewardShares),
-                    debtIssueRate: uint96(miner.debtIssueRate),
-                    policy: miner.policy,
-                    auctioned: miner.auctioned,
-                    exodus: miner.exodus,
-                    ended: uint40(miner.ended),
-                    nonTransferable: miner.nonTransferable
-                })
-            );
+//        _minerStore[newOwner].push(
+//            Miner({
+//                    lemClaimDay: uint16(miner.lemClaimDay),
+//                    principal: uint64(miner.principal),
+//                    promiseDays: uint16(miner.promiseDays),
+//                    startDay: uint16(miner.startDay),
+//                    penaltyDelta: uint96(miner.penaltyDelta),
+//                    rewardShares: uint88(miner.rewardShares),
+//                    debtIssueRate: uint96(miner.debtIssueRate),
+//                    policy: miner.policy,
+//                    auctioned: miner.auctioned,
+//                    exodus: miner.exodus,
+//                    ended: uint40(miner.ended),
+//                    nonTransferable: miner.nonTransferable
+//                })
+//            );
     }
 
     /**
@@ -921,6 +979,14 @@ contract Miners is GeniusCore {
      *                    at least 360 days.
      * @param  genftId  the GENFT necessary for "extra functionality"
      */
+// TODO: does it make sense to save 1 param?  As determined previously, this
+// will benefit the end user more when we are saying more than 1 memory slot...
+//struct ParamsExtendMinerPromise {
+//    uint24 minerIndex;
+//    uint16 extraDays;
+//    uint256 genftId;
+//}
+
     function extendMinerPromise(
         uint256 minerIndex,
         uint256 extraDays,
@@ -1732,10 +1798,18 @@ contract Miners is GeniusCore {
 // getMiner(
 // miner?
 // loadMiner?
-    function minerStorage(address owner, uint256 minerKey) external view returns(GeniusLib.Miner memory) {
-        // unpack everything in the _minerStorage, and
-        // return GeniusLib.MinerCache with a bunch of other nested structs!
-    }
+//    function minerStorage(address owner, uint256 minerKey) external view returns(GeniusLib.Miner memory) {
+//        // welllll, shouldn't we also give the normal 'storage' version?
+//        // TODO: we have 2 options right now:
+//        // 1. Return the packed version.
+//        // 2. Return the unpacked version.
+//        // 3. Implement 2 separate functions that unpack both ways, separately
+//        // 4. Implement 1 function with a boolean of whether it's packed or
+//        //      unpacked.
+//        //
+//        // For now, we'll do nothing until this function is required, we can
+//        // discuss, and then we can choose our implementation :D
+//    }
 
     // TODO: have another struct (in the rewards section) that holds the Miner
     // Accounting.  This will store the: Net Genius, Genius Premium, Net
@@ -1827,9 +1901,11 @@ contract Miners is GeniusCore {
     /**
      * @notice public facing view, return miner specified by param of owner and minerIndex
      */
-    function minerStore(address owner, uint256 minerIndex) external view returns(MinerCache memory miner) {
+    function minerStore(address owner, uint256 minerIndex) external view returns(GeniusLib.LegacyMiner memory miner) {
+
+// TODO: I believe it is RRC that will want this data to be in the Legacy Format?
         Miner memory m = _minerStore[owner][minerIndex];
-        return MinerCache({
+        return GeniusLib.LegacyMiner({
             lemClaimDay: m.lemClaimDay,
             principal: m.principal,
             promiseDays: m.promiseDays,
@@ -1855,9 +1931,44 @@ contract Miners is GeniusCore {
     /**
      * @notice public facing view, get all miners of a specified owner
      */
-    function getMiners(address owner) external view returns(Miner[] memory miners) {
-        return _minerStore[owner];
+    function getMiners(address owner) external view returns(MinerStorage[] memory miners) {
+        // TODO: idea... perhaps we should store the 'oldestKey' for miners?
+        // For example, if a miner ends and that is miner 0, we could increment
+        // the oldestKey.  But this does become a problem later :)
+        //
+        // So how do we know the "nextOldestKey" once the oldestKey is ended?
+        // Well, I propose that EVERY time a miner ends, oldestKey is incremented
+        // only if the miner being ended IS the oldest key.  And if a miner ends
+        // that does NOT have the same "oldestKey" value, then nextOldestKey is
+        // set to that ending miner's key ONLY IF the ending miner's key is less
+        // than nextOldestKey.
+        //
+        // So then what happens if the oldest miner's key is 5, the next miner's
+        // key is 6 ...?  and we end miner key 5?  oldest should become 7, right?
+        // and key 6 should be reset to the max value of type(uint24).max, right?
+        //
+        // I don't know if this method will work, but it's something to think about
+        // so that"getMiners" doesn't simply load every miner... like there should
+        // probably be a max of loading length miners at a time...
+
+        uint256 oldestKey = uint256(minerAccount[owner].oldestKey);
+        miners = _getMiners(owner, oldestKey, oldestKey + 10);
     }
+
+    function _getMiners(address owner, uint256 offset, uint256 length)
+        internal view returns(MinerStorage[] memory miners)
+    {
+        uint256 i;
+        do {
+            miners[i] = _minerStorage[owner][i];
+            unchecked { ++i; }
+        } while (i < length);
+    }
+
+// Deprecated v1 implementation
+//    function getMiners(address owner) external view returns(Miner[] memory miners) {
+//        return _minerStore[owner];
+//    }
 
 // TODO V2:
 // Allow miners to be transferred to contracts that are managed and approved by
@@ -2230,6 +2341,7 @@ contract Miners is GeniusCore {
         return GeniusLib.MinerAccount({
             registeredUser: mas.registeredUser,
             nextMinerKey: mas.nextMinerKey,
+            oldestKey: mas.oldestKey,
             reserved: mas.reserved
         });
     }
@@ -2240,7 +2352,8 @@ contract Miners is GeniusCore {
         minerAccount[owner] = MinerAccountStorage({
             registeredUser: account.registeredUser,
             nextMinerKey: uint24(account.nextMinerKey),
-            reserved: uint72(account.reserved)
+            oldestKey: uint24(account.oldestKey),
+            reserved: uint48(account.reserved)
         });
     }
 
