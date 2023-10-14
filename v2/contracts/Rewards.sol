@@ -787,6 +787,28 @@ contract Rewards is GeniusCore {
 // if no GENFT, how about just set the LEM Day so the principal is burned or
 // the collateral remains in the CV?  If this happens, there will be no chance
 // to mint a GENFT.
+
+// TODO: NOTE THAT THIS MINER MAY NOT EVEN HAVE SHARES!!!
+//
+// Now that shares are allowed to be 0.  "Release Shares" should recognize that
+// the number of shares is zero -- and thus, the user would be preventing all
+// Adv Miners from receiving "extra revenue".  In fact, Release Shares does this:
+// it takes revenue from Adv Miners :(  Soooo, maybe Release Shares fee formula
+// should be changed?  NO: too much research on the current formula, and most
+// designers are not available.  Instead, oh well I guess this is acceptable.
+//
+// So shares will NOT be released (since there are zero), sooooo Release Shares
+// truly shouldn't even be called -- the Miner is not affecting Advanced Miners'
+// revenue.
+//
+// any other error message... like, "EZeroShareMiningIneligible()"?  however,
+// shouldn't the end user still get a piece of that principal?!?!
+//
+// Likewise: Principal may also be allowed to be 0...research the consequences!
+//
+// ^-- TODO: consider the complications that Shutdown Miner will have with this
+//     v2 update of features and data.
+
     function legacyReleaseShares(address owner, uint256 minerId, bool mintNft) external nonReentrant {
         /*
             Inspect the lucid chart spec carefully, and be sure to update the flow and implementation of the RED TEXT AREAS.

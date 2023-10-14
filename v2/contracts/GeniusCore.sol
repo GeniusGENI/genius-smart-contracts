@@ -98,6 +98,8 @@ uint256 constant MINER_STATE_GUARANTEED = 2**7;
 /**
  * @dev Miner Storage - Share Flags.  Bits 0-82 store the share amount value.
  */
+// TODO: we might remove the reserved bit...if we cannot find a purpose for it!
+uint256 constant MINER_SHARE_RESERVED = 2**82;
 uint256 constant MINER_SHARE_BENEFICIARY = 2**83;
 uint256 constant MINER_SHARE_COACCESS = 2**84;
 // NOTE: this is unused :(  so far...

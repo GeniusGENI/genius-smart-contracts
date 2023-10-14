@@ -161,7 +161,7 @@ interface IGeneral {
 }
 
 //interface IStabilityPool {
-//    function newMinerCollateralToken(address owner, address token, uint256 minerIndex) external;
+//    function newMinerCollateralToken(address owner, address token, uint256 minerKey) external;
 ////    function pobSettleGeniusDebt(address colToken, uint256 settleAmount) external returns (uint256);
 ////    function existingCollaterals(address colToken) external view returns (bool);
 //
@@ -428,6 +428,59 @@ contract Miners is GeniusCore {
      *
      **************************************************************************/
 
+    /**
+     * @dev Miner Storage implementation guidelines are within this doc block.
+     *
+     * TODO: put these into GeniusCore.sol ...
+     *
+     * =================================
+     * STATE BITS BY NUMBER:
+     *
+     * TODO: we need to find a way to restrict ERA mining -- like, allow the
+     * Miner's Share beneficiary to also call the ERA mining function?
+     *
+     *  0 - ERA mining: Miner owner is allowed to collect rewards early
+     *  1 - Exodus
+     *  2 - Allow Reserve: Owner allows Genius contracts to read/write reserve
+     *      data.
+     *  3 - LEM Claimed: Another user claimed a reward for this miner being >7
+     *      days late.
+     *  4 - Non-Transferable: The miner may never be transferred to another
+     *      account.  THIS MAY NOT BE SET IF `ruAccess` or `coAccess` is already
+     *      enabled!
+     *  5 - Registered User Access: The miner's Registered User is allowed to
+     *      transfer the ownership of this Miner to their account.  This MAY NOT
+     *      be set if Non-Transferable or Guaranteed is already true.
+     *  6 - Auction: The Miner is currently being auctioned, and NO DATA about
+     *      the miner may be changed.  It would be better to call this something
+     *      else like "readonly" or "disableChanges"?  Do not allow *any* Miner
+     *      data or flags to be changed by the end user if this is set.
+     *  7 - Guaranteed: The Miner was set to be a "guaranteed" Miner.  This may
+     *      only be set if `ruAccess` and `coAccess` is false.
+     *
+     * Miners may only enter an auction if...
+     *
+     * Miners may only be transferred if...
+     *
+     * =================================
+     * SHARE BITS BY NUMBER:
+     *
+     * 82 - Reserved.
+     * 83 - Beneficiary: The owner does not receive their rewards, and instead,
+     *      another account receives them.
+     * 84 - CO-Access: Another user is registered to be able to transfer the
+     *      Miner to be under their control.
+     * 85 - Released: The Shares were released.  Note: this does not mean that
+     *      the Miner is considered late...yet.  TAKE CAREFUL NOTE OF THIS
+     *      DIFFERENCE DURING IMPLEMENTATION!!!  Some implementations require
+     *      that the Miner still has its shares, and this is the proper flag to
+     *      check.  If any implementation requires that the Miner's principal
+     *      had already incurred a fee for being late, the proper flag to check
+     *      is the STATE flag for "LEM Claimed", or MINER_STATE_LEMCLAIM.
+     * 86 - Credit: The Shares were purchased with Genius Credit.
+     * 87 - Policy: True if this is an Advanced Miner, else it is a Basic Miner.
+     *
+     */
     struct MinerStorage {
         uint8 state;
         uint64 genius;
@@ -594,6 +647,16 @@ contract Miners is GeniusCore {
 // likewise, make a view that sets the reserved data *ONLY IF* owner permits
     mapping(address => mapping(uint256 => MinerReservedStorage))
         internal _reservedStorage;
+    // EXAMPLES OF WHEN CONTRACTS MAY WANT TO USE RESERVED DATA:
+    //
+    //      1. An address (uint160) is recorded as the "original account" that
+    //          reserved the data.
+    //      2. A contract wants to "leave its mark" that it interracted with a
+    //          miner at some point.  Perhaps some contracts won't want to allow
+    //          a Miner to interact with the contract twice without checking the
+    //          contract's own state data?  For this to remain true, all future
+    //          GENFT contracts (and GAN contracts) must enforce this or abandon
+    //          it.
 
     /***************************************************************************
      *
@@ -638,12 +701,12 @@ contract Miners is GeniusCore {
     /**
      * @notice only callable by genius and auction contracts, set auctioned status of a miner
      */
-    function setMinerStoreAuctioned(address owner, uint256 minerIndex, bool auctioned) external {
+    function setMinerStoreAuctioned(address owner, uint256 minerKey, bool auctioned) external {
 // TODO: implement a version of this that will set the miner as auctioned.  However, this
 // ends up becoming a CCC.  Is this the really best implementation?  Can multiple calls
 // from the contract be converted into 1 single CCC?
         if (msg.sender != GENIUS_CONTRACT_AUCTION) revert EUnauthorized();
-//        _minerStore[owner][minerIndex].auctioned = auctioned;
+//        _minerStore[owner][minerKey].auctioned = auctioned;
     }
 
     /**
@@ -655,23 +718,23 @@ contract Miners is GeniusCore {
      * auctioned, we prevent this from happening by making the Miner "Non-
      * Transferable".
      */
-    function setMinerStoreTransferred(address owner, uint256 minerIndex, bool transferred) external {
+    function setMinerStoreTransferred(address owner, uint256 minerKey, bool transferred) external {
 // TODO: implement a version of this that will set the miner as auctioned.  However, this
 // ends up becoming a CCC.  Is this the really best implementation?  Can multiple calls
 // from the contract be converted into 1 single CCC?
         if (msg.sender != GENIUS_CONTRACT_AUCTION) revert EUnauthorized();
-//        _minerStore[owner][minerIndex].nonTransferable = transferred;
+//        _minerStore[owner][minerKey].nonTransferable = transferred;
     }
 
     /**
      * @notice only callable by genius contract, set ended status of a miner
      */
-    function setMinerEnded(address owner, uint256 minerIndex, uint256 ended) external {
+    function setMinerEnded(address owner, uint256 minerKey, uint256 ended) external {
 // TODO: implement a version of this that will set the miner as auctioned.  However, this
 // ends up becoming a CCC.  Is this the really best implementation?  Can multiple calls
 // from the contract be converted into 1 single CCC?
         if (msg.sender != address(v2genius)) revert EUnauthorized();
-//        _minerStore[owner][minerIndex].ended = uint40(ended);
+//        _minerStore[owner][minerKey].ended = uint40(ended);
     }
 
     /**
@@ -680,9 +743,9 @@ contract Miners is GeniusCore {
 // TODO: implement a version of this that will set the miner as auctioned.  However, this
 // ends up becoming a CCC.  Is this the really best implementation?  Can multiple calls
 // from the contract be converted into 1 single CCC?
-    function setMinerStoreLemClaimDay(address owner, uint256 minerIndex, uint256 lemClaimDay) external {
+    function setMinerStoreLemClaimDay(address owner, uint256 minerKey, uint256 lemClaimDay) external {
         if (msg.sender != address(v2genius)) revert EUnauthorized();
-        //_minerStore[owner][minerIndex].lemClaimDay = uint16(lemClaimDay);
+        //_minerStore[owner][minerKey].lemClaimDay = uint16(lemClaimDay);
     }
 
     /**
@@ -974,7 +1037,7 @@ contract Miners is GeniusCore {
 
     /**
      * @dev  increases the promise days of the Miner
-     * @param  minerIndex  the user's miner
+     * @param  minerKey  the user's miner
      * @param  extraDays  the number of days to extend the promise, must be
      *                    at least 360 days.
      * @param  genftId  the GENFT necessary for "extra functionality"
@@ -982,98 +1045,132 @@ contract Miners is GeniusCore {
 // TODO: does it make sense to save 1 param?  As determined previously, this
 // will benefit the end user more when we are saying more than 1 memory slot...
 //struct ParamsExtendMinerPromise {
-//    uint24 minerIndex;
+//    uint24 minerKey;
 //    uint16 extraDays;
 //    uint256 genftId;
 //}
 
+// private struct ONLY to be used for extendMinerPromise ;D
+// makes things more efficient.  Hehe.
+        struct _MinerGenftExtend {
+// TODO: Jose, most of these uint256's are actually 'bools' -- cheaper on gas
+// to work with them as uint256's?  Can you prove this real quick?  It seems to
+// me that the 96 gas per 256-bits of memory may not be worth it =X
+            uint256 exodus;
+            uint256 auction;
+            uint256 policy;
+            uint256 sharesReleased;
+            uint256 promiseDays;
+        }
+
+// TODO: upgrade this to use v2 miner data
+
+    /**
+     * @dev GENFT Ability to extend the length of a Miner's promise.
+     */
     function extendMinerPromise(
-        uint256 minerIndex,
+        uint256 minerKey,
         uint256 extraDays,
         uint256 genftId
     ) external {
-        // How about having a callback and params? a GENFT project could call
-        // this and have some cool things happen...
+// TODO: non reentrant?
 
-        if (extraDays < 30) {
-            // ^-- TODO V2: we won't need the || extraDays > 4444 if overflow
-            // not possible.
+// TODO: discuss
+//
+// How about having a callback and params? a GENFT project could call
+// this and have some cool things happen...  Soooo how about having any
+// GENFT Edition contract be able to implement the function (optionally)
+//  extendMinerPromiseResponse ?  We can have a try/catch to prevent
+// anything from crashing.
+//
+// ANOTHER DISCUSSION:
+//
+// How about for any contract that can be 'upgraded' (GAN / GENFTs) we
+// have all of their function calls (from Genius) wrap the function call
+// in a try/catch?  This would have allowed everyone to "exodus" their
+// Miners even though there was that issue >.<
+
+        // Checking for extraDays > 4444 prevents an overflow
+        if (extraDays < 30 || extraDays > 4444) {
+// TODO: instead of failing, how about just like, set the days to
+// the minimum? (30)  Or max 4444 when extraDays is beyond 4444?
+// Discuss...
             revert EPromiseDays();
-            // TODO: instead of failing, how about just like, set the days to
-            // the minimum? (30)
         }
 
-        // TODO: Is this the most gas efficient way?
         // STEP 1: load the miner
-        Miner memory m = _minerStore[msg.sender][minerIndex];
+        _MinerGenftExtend memory miner;
+
+        // Separate scope to handle miner loading
+        {
+            MinerStorage memory m = _minerStorage[msg.sender][minerKey];
+            miner.exodus = m.state & MINER_STATE_EXODUS;
+            miner.auction = m.state & MINER_STATE_AUCTION;
+            miner.policy = m.share & MINER_SHARE_POLICY;
+            miner.sharesReleased = m.state & MINER_SHARE_RELEASED;
+            miner.promiseDays = m.promiseDays;
+        }
 
         // STEP 2:
         //
+        // - The miner must exist, still have its shares, and have NOT been
+        //   Proof of Exodus.
+        if (miner.promiseDays == 0 || miner.sharesReleased > 0 || miner.exodus > 0) {
+            revert EMinerNotActive();
+        }
+
         // - Miner cannot be in the auction pool.  This way, people who are
         //   bidding on the auction do not get any surprises, such as a longer
         //   Promise Period than they have expected!
-        //
+        if (miner.auction > 0) {
+            revert EAuctionNotAllowed();
+        }
+
         // - Policy must be Advanced!  Basic miners may try to "game" their
         //   Promise Period so that they can get their miner outside of the
         //   Blackout Period, which prevents them from ending early.
-        if (m.auctioned) revert EAuctionNotAllowed();
-        if (m.policy == false) revert EBasicNotEligible();
+        if (miner.policy == 0) {
+            revert EBasicNotEligible();
+        }
 
-        // STEP 3: "burn" the user's latest edition GENFT.  Since that cannot
-        // even happen here, transfer the GENFT to the Miners contract?
-        // Alternatively, GENFTs can "gate" a public "burn" function for the
-        // Miners Contract and as well any other Genius contracts that will work
-        // with GENFT burning...
+        // STEP 3: "burn" the user's latest edition GENFT.  All GENFTs allow
+        // The Miners contract to have access.  GENFTs of the future may allow
+        // other contracts to have access...
         IGenft(v2nftController.currentEditionAddress())
             .burn(msg.sender, genftId, 1);
 
-        // STEP 4: ensure that the miner still has its shares!  And hopefully
-        // the miner has not already ended, else the end user is going to have
-        // extended this miner for nothin'!
-
-        // TODO !!!!
-        // Checklist of things to be sure this remains compatible...
-//        //  -> Exodus
-//        //  -> Non Transferable
-//        //  -> Policy?
-//        //  -> Auctioned?
-//        //  -> startDay?
-//        //  -> promiseDays?
-//        //  -> lemClaimDay?
-//        //  -> rewardShares?
-//        //  -> penaltyDelta?
-//        //  -> ended?
-//        //  -> principal?
-//        //  -> debtIssueRate?
-
-        // NOTE: If the miner ended, then it also does not have its Shares.
-        // Technically, people will be able to extend their Miners to prevent a
-        // "forced shutdown" as long as someone hasn't released its shares.
-        if (m.lemClaimDay != 0 || m.ended != 0) {
-            // Users can only extend a miner that still has its reward shares.
-            revert ENeedRewardShares();
-        }
-
         // TODO: test case for both of these should yield no problems.  Remember
         // that promiseDays is uint16.
-        // STEP 5: change the number of days.  NOTE: end users will waste gas if
+        //
+        // STEP 4: change the number of days.  NOTE: end users will waste gas if
         // they run this function on a miner that is already at the maximum of
         // 4,444 days.
-        if (m.promiseDays + extraDays > 4444) {
-            // ^-- TODO V2: ensure that setting extraDays to 2^256-1 will fail:)
-            // Follow-up: well, if it fails, then the person needs to not input
-            // weird shit...
+        unchecked {
+            // Overflow not possible since extraDay's value was checked at the
+            // beginning of this function's implementation.
+            if (miner.promiseDays + extraDays > 4444) {
+                // ^-- TODO V2: ensure that setting extraDays to 2^256-1 will fail:)
+                // Follow-up: well, if it fails, then the person needs to not input
+                // weird shit...
 
-            // NOTE: if the miner was created on the very first day for 4,444
-            // promise days, then this will switch their 4,445 days to 4,444.
-            // They may not want to use this function if they already have the
-            // max days!
-            _minerStore[msg.sender][minerIndex].promiseDays = 4444;
-        }
-        else {
-            unchecked {
-                _minerStore[msg.sender][minerIndex].promiseDays = m.promiseDays
-                    + uint16(extraDays);
+                // NOTE: if the miner was created on the very first day for 4,444
+                // promise days, then this will switch their 4,445 days to 4,444.
+                // They may not want to use this function if they already have the
+                // max days!
+                _minerStorage[msg.sender][minerKey].promiseDays = 4444;
+
+// TODO: emit an event for the Miner to let it be known that it was extended.
+//      - msg.sender
+//      - New Promise Days
+            }
+            else {
+                _minerStorage[msg.sender][minerKey].promiseDays
+                    = uint16(miner.promiseDays + extraDays);
+
+// TODO: emit an event for the Miner to let it be known that it was extended.
+//      - msg.sender
+//      - minerKey
+//      - New Promise Days
             }
         }
 
@@ -1083,12 +1180,24 @@ contract Miners is GeniusCore {
         // been running for so long... maybe that's not a problem.  The idea is:
         // do we disable the miner's ability to be transferable after someone
         // extends the promise?
-//        if (!m.nonTransferable) {
-//            _minerStore[msg.sender][minerIndex].nonTransferable = true;
-//        }
+        //
+        // ANSWER: No, do not make miner non-transferable.
+        // (keep this answer until end of upgrades.)
     }
-// ^-- TODO V2: code end
 
+// private struct ONLY to be used for the function below...
+// makes things more efficient.  Hehe.
+        struct _MinerGenftCancel {
+// TODO: Jose, most of these uint256's are actually 'bools' -- cheaper on gas
+// to work with them as uint256's?  Can you prove this real quick?  It seems to
+// me that the 96 gas per 256-bits of memory may not be worth it =X
+            uint256 exodus;
+            uint256 auction;
+            uint256 guaranteed;
+            uint256 credit;
+            uint256 startDay;
+            uint256 promiseDays;
+        }
 
 // TODO V2: cancel Miner:)
 //
@@ -1099,50 +1208,59 @@ contract Miners is GeniusCore {
 // WELP!  Looks like it's settled: Collateral Miners cannot be canceled.
     /**
      * @dev  Cancel Miner (if user made a mistake) -- requires burning 2 GENFTs
-     * @param  minerIndex  Account's Miner ID
+     * @param  minerKey  Account's Miner ID
      * @param  genftId1  The first GENFT to be burned.
      * @param  genftId2  The second GENFT to be burned.
      */
+// TODO: upgrade this to use v2 miner data
     function cancelMiner(
-        uint256 minerIndex,
+        uint256 minerKey,
         uint256 genftId1,
         uint256 genftId2
     ) external {
-        // STEP 1: load the miner
-        Miner memory m = _minerStore[msg.sender][minerIndex];
-
-        // STEP 2: require that the current Genius Day is before the start day
-        unchecked {
-// TODO V2: why not make these common things a library function?
-// It'd be nice to have a .sol Library function for everyone else to work with :)
-        uint256 cgd = currentGeniusDay();
-        if (cgd >= m.startDay) {
-            revert ErrorMinerAlreadyStarted();
+        // STEP 1: load the pertinent data from the Miner's storage.
+        _MinerGenftCancel memory miner;
+        // Separate scope to handle miner loading (less chance of overflow?)
+        {
+            MinerStorage memory m = _minerStorage[msg.sender][minerKey];
+            miner.exodus = m.state & MINER_STATE_EXODUS;
+            miner.auction = m.state & MINER_STATE_AUCTION;
+            miner.guaranteed = m.state & MINER_STATE_GUARANTEED;
+            miner.credit = m.state & MINER_SHARE_CREDIT;
+            miner.startDay = m.startDay;
+            miner.promiseDays = m.promiseDays;
         }
-        } // end unchecked
 
-        // TODO !!!!
-        // Checklist of things to be sure this remains compatible...
-//        //  -> Exodus
-//        //  -> Non Transferable
-//        //  -> Policy?
-//        //  -> Auctioned?
-//        //  -> startDay?
-//        //  -> promiseDays?
-//        //  -> lemClaimDay?
-//        //  -> rewardShares?
-//        //  -> penaltyDelta?
-//        //  -> ended?
-//        //  -> principal?
-//        //  -> debtIssueRate?
+        // STEP 2:
+        //
+        // - The miner must exist and have NOT been Proof of Exodus
+        if (miner.promiseDays == 0 || miner.exodus > 0) {
+            revert EMinerNotActive();
+        }
 
-        // Miner cannot be in the auction pool!
-        if (m.auctioned) revert EAuctionNotAllowed();
+        // - Miner cannot be in the auction pool.  This way, people who are
+        //   bidding on the auction do not get any surprises, such as having
+        //   placed a bid on a Miner that ends up getting canceled!
+        if (miner.auction > 0) {
+            revert EAuctionNotAllowed();
+        }
 
-        // Miner cannot be Non-Transferable and it also cannot have already been
-        // Exodused to another contract...
-        if (m.exodus || m.nonTransferable) {
+        // - The Miner's creation (or new state) should not have been Guaranteed
+        //   by the owner.  Remember: a guaranteed Miner is GUARANTEED to serve
+        //   its promise days, which means that it is guaranteed to not cancel
+        //   at any time.
+        //
+        // - The same is true for Credit Miners: Credit Miners cannot be canceled
+        //   because their creation involved putting up liquidity for the Genius
+        //   token.  It's too complicating to cancel it.  And we don't want to
+        //   do all of that programming work.
+        if (miner.guaranteed > 0 || miner.credit) {
             revert ECancelNotEligible();
+        }
+
+        // - The Miner has not started yet!
+        if (currentGeniusDay() >= miner.startDay) {
+            revert EMinerAlreadyStarted();
         }
 
         // STEP 3: burn both GENFTs
@@ -1158,18 +1276,51 @@ contract Miners is GeniusCore {
                 .burn(msg.sender, genftId2, 1);
         }
 
-        // STEP 4: delete the miner
-        // TODO: is there a more efficient way to do this with gas?  The concern
-        // is that the '.length' will be too costly...
-        uint256 numMiners = _minerStore[msg.sender].length;
-        if (minerIndex < numMiners - 1) {
-            _minerStore[msg.sender][minerIndex] =
-                _minerStore[msg.sender][numMiners - 1];
-        }
-        // TODO: is this the proper way to delete the miner? :D
-        _minerStore[msg.sender].pop();
+        // STEP 4: delete the miner -- call a function to delete the Miner.
+        // Because then we can guarantee that the "Oldest Miner Key".
+        // properly.
+        _deleteMiner(msg.sender, minerKey);
+// TODO: implement the event.
+//        emit MinerCancel(msg.sender, uint24(minerKey), );
+//        uint64 genius,
+//        uint8 shareFlags,
+//        uint88 shares
     }
 // ^-- TODO V2: code end
+
+    function _deleteMiner(address owner, uint256 minerKey) internal {
+// TODO: implement this.  delete from memory, and then update Oldest Miner
+// key.  See {getMiners} for a comment on the full explanation.
+
+// TODO: idea... perhaps we should store the 'oldestKey' for miners?  For
+// example, if a miner ends and that is miner 0, we could increment the
+// oldestKey.  But this does become a problem later :)
+//
+// So how do we know the "nextOldestKey" once the oldestKey is ended?  Well, I
+// propose that EVERY time a miner ends, oldestKey is incremented only if the
+// miner being ended IS the oldest key.  And if a miner ends that does NOT have
+// the same "oldestKey" value, then nextOldestKey is set to that ending miner's
+// key ONLY IF the ending miner's key is less than nextOldestKey.
+//
+// So then what happens if the oldest miner's key is 5, the next miner's key is
+// 6 ...?  and we end miner key 5?  oldest should become 6, right?  and next oldest key
+// should be reset to the max value of type(uint24).max, right?
+//
+// I don't know if this method will work, but it's something to think about so
+// that "getMiners" doesn't simply load every miner... like there should
+// probably be a max of loading length miners at a time...
+
+        delete _minerStorage[msg.sender][minerKey];
+
+        GeniusLib.MinerAccount memory ma = _cacheMinerAccount(owner);
+        if (minerKey == ma.oldestKey) {
+            ++ma.oldestKey;
+        }
+// TODO: finish implementing
+//        else if (nextMinerKey < ma.nextOldestKey) {
+//            ++ma.nextOldestKey
+//        }
+    }
 
 // TODO V2:
     /**
@@ -1185,11 +1336,12 @@ contract Miners is GeniusCore {
 // TODO V2: upgrade to an advanced miner.
     /**
      * @dev  Upgrades a Basic Miner to an Advanced Miner
-     * @param  minerIndex  the user's miner
+     * @param  minerKey  the user's miner
      * @param  genftId  the GENFT necessary for "extra functionality"
      */
+// TODO: upgrade this to use v2 miner data
     function upgradeToAdvanced(
-        uint256 minerIndex,
+        uint256 minerKey,
         uint256 genftId
     ) external {
         // TODO V2: should this be non-reentrant? o.O
@@ -1198,7 +1350,7 @@ contract Miners is GeniusCore {
         // TODO: Is this the most gas efficient way?
 
         // STEP 1: load the miner
-        Miner memory m = _minerStore[msg.sender][minerIndex];
+        Miner memory m = _minerStore[msg.sender][minerKey];
 
         // STEP 2: "burn" the user's latest edition GENFT.  Since that cannot
         // even happen here, transfer the GENFT to the Miners contract?
@@ -1209,7 +1361,7 @@ contract Miners is GeniusCore {
         unchecked {
         uint256 cgd = currentGeniusDay();
         if (cgd >= m.startDay) {
-            revert ErrorMinerAlreadyStarted();
+            revert EMinerAlreadyStarted();
         }
         } // end unchecked
 
@@ -1241,11 +1393,11 @@ contract Miners is GeniusCore {
         }
 
         // STEP 6: update miner
-        _minerStore[msg.sender][minerIndex].policy = true;
+        _minerStore[msg.sender][minerKey].policy = true;
         // If promise Days is less than 90 days, then the promise days will be
         // set to 90 days.
         if (m.promiseDays < 90) {
-            _minerStore[msg.sender][minerIndex].promiseDays = 90;
+            _minerStore[msg.sender][minerKey].promiseDays = 90;
         }
 
         // STEP 7: adjust accounting accordingly!
@@ -1267,18 +1419,19 @@ contract Miners is GeniusCore {
 
     /**
      * @dev  Sets the Miner nonTransferable attribute to True.
-     * @param  minerIndex  the end user's miner ID.
+     * @param  minerKey  the end user's miner ID.
      */
-    function setNonTransferable(uint256 minerIndex, uint256 genftId) external {
+// TODO: upgrade this to use v2 miner data
+    function setNonTransferable(uint256 minerKey, uint256 genftId) external {
         // STEP 1: load the miner
-//        Miner memory m = _minerStore[msg.sender][minerIndex];
+//        Miner memory m = _minerStore[msg.sender][minerKey];
 
 // TODO V2: DO WE NEED TO MAKE SURE MINER INDEX IS NOT OUT OF BOUNDS for these
 // new GENFT extension functions???
 
         // Auctioned Miners are not allowed...
 //        if (m.auctioned) {
-        if (_minerStore[msg.sender][minerIndex].auctioned) {
+        if (_minerStore[msg.sender][minerKey].auctioned) {
             revert EAuctionNotAllowed();
         }
 
@@ -1326,10 +1479,26 @@ contract Miners is GeniusCore {
         // What happens if the miner index is wrong?  Does the end user risk
         // creating a miner (in the future) that will become nonTransferable?
         // or will a revert error happen?
-        _minerStore[msg.sender][minerIndex].nonTransferable = true;
+        _minerStore[msg.sender][minerKey].nonTransferable = true;
         // TODO V2: ^-- this must change because setting nonTransferable is
         // going to become a native Genius thing =X
     }
+
+// TODO: upgrade this to use v2 miner data
+    /**
+     * @dev  Sets the Miner's Guaranteed state flag, which means that the miner
+     * becomes both non-transferable and unable to end until all promise days
+     * are served.
+     * @param  minerKey  the end user's miner ID.
+     * @param  genftId  the current edition's GENFT token ID.
+     */
+// TODO: upgrade this to use v2 miner data
+    function setGuaranteed(uint256 minerKey, uint256 genftId) external {
+        // TODO: not sure if this needs to be non-reentrant... it doesn't look
+        // like anyone will be able to f with this function to manipulate the
+        // contract state...
+    }
+
 // ^-- TODO V2: end code
 
 // TODO V2: can we have a contract's "set non-transferable"?  This will not use
@@ -1636,12 +1805,12 @@ contract Miners is GeniusCore {
         // consider refactoring this OR having a recommended number of miners.
         // For example, WITH THE ROYALTY RECEIVER CONTRACT, this will become
         // more and more expensive for the royalty receiver.
-        uint256 minerIndex = _minerStore[owner].length - 1;
+        uint256 minerKey = _minerStore[owner].length - 1;
 
         // TODO V2: why not just set this information from within the Stability
         // Pool contract anyways?  Since the Stability Pool *is* calling this
         // function... saves on gas, right? :)
-        v2cv.newMinerCollateralToken(owner, collateralToken, minerIndex);
+        v2cv.newMinerCollateralToken(owner, collateralToken, minerKey);
         v2calendar.incAdvSharesNext(rewardShares);
 // TODO: mint a locked supply -- because this is Genius "Credit".
 //        v2genius.incAdvLockedSupply(principal);
@@ -1899,12 +2068,12 @@ contract Miners is GeniusCore {
     }
 
     /**
-     * @notice public facing view, return miner specified by param of owner and minerIndex
+     * @notice public facing view, return miner specified by param of owner and minerKey
      */
-    function minerStore(address owner, uint256 minerIndex) external view returns(GeniusLib.LegacyMiner memory miner) {
+    function minerStore(address owner, uint256 minerKey) external view returns(GeniusLib.LegacyMiner memory miner) {
 
 // TODO: I believe it is RRC that will want this data to be in the Legacy Format?
-        Miner memory m = _minerStore[owner][minerIndex];
+        Miner memory m = _minerStore[owner][minerKey];
         return GeniusLib.LegacyMiner({
             lemClaimDay: m.lemClaimDay,
             principal: m.principal,
@@ -1932,25 +2101,7 @@ contract Miners is GeniusCore {
      * @notice public facing view, get all miners of a specified owner
      */
     function getMiners(address owner) external view returns(MinerStorage[] memory miners) {
-        // TODO: idea... perhaps we should store the 'oldestKey' for miners?
-        // For example, if a miner ends and that is miner 0, we could increment
-        // the oldestKey.  But this does become a problem later :)
-        //
-        // So how do we know the "nextOldestKey" once the oldestKey is ended?
-        // Well, I propose that EVERY time a miner ends, oldestKey is incremented
-        // only if the miner being ended IS the oldest key.  And if a miner ends
-        // that does NOT have the same "oldestKey" value, then nextOldestKey is
-        // set to that ending miner's key ONLY IF the ending miner's key is less
-        // than nextOldestKey.
-        //
-        // So then what happens if the oldest miner's key is 5, the next miner's
-        // key is 6 ...?  and we end miner key 5?  oldest should become 7, right?
-        // and key 6 should be reset to the max value of type(uint24).max, right?
-        //
-        // I don't know if this method will work, but it's something to think about
-        // so that"getMiners" doesn't simply load every miner... like there should
-        // probably be a max of loading length miners at a time...
-
+        // In regards to the oldestKey, see {_deleteMiner} comment for an explanation.
         uint256 oldestKey = uint256(minerAccount[owner].oldestKey);
         miners = _getMiners(owner, oldestKey, oldestKey + 10);
     }

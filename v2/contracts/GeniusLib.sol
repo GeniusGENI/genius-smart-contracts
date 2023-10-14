@@ -39,7 +39,7 @@ error ErrorDaysLate();
 
 // Miners + GENFT Abilities
 error EAuctionNotAllowed();
-error ErrorMinerAlreadyStarted();
+error EMinerAlreadyStarted();
 error EBasicNotEligible();
 error ECancelNotEligible();
 
@@ -468,7 +468,7 @@ library GeniusLib {
     struct MinerShare {
         // The maximum value is 82 bits
         uint256 amount;
-        // TODO: the first flag is not used in storage.  Should remove this.
+// TODO: the first flag is not used in storage.  Should remove this.
         bool reserved;
         // The rewards are paid to a beneficiary and not the Miner's primary owner.
         bool beneficiary;
