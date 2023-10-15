@@ -789,7 +789,7 @@ contract Migration is GeniusCore {
             }),
 
             startDay: miner.startDay,
-            collectStart: 0,
+            eraStart: 0,
             premiumStart: uint256(uint32(
                 miner.premiumStart / PREMIUM_NEW_CONVERSION)),
 

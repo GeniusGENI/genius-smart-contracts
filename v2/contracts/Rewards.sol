@@ -178,7 +178,7 @@ contract Rewards is GeniusCore {
         address indexed powner,
         uint24 minerKey,
         uint72 grossRewards,
-        uint24 collectStart,
+        uint24 eraStart,
         uint16 collectDays,
         // Will be address(0) if these rewards were from Proof of Benevolence.
         // Not even sure if that's able to happen... :D
@@ -373,7 +373,7 @@ contract Rewards is GeniusCore {
         // STEP 0: load the miner.  This will be supplied by the Miners contract
         // and will have this data at the minimum:
         //      - Miner.promiseDays (zero if this miner does not exist)
-        //      - Miner.collectStart
+        //      - Miner.eraStart
         //      - Miner.startDay
         //      - Miner.state.2 (Exodus)
         //      - Miner.share.88 (Policy)
@@ -396,14 +396,14 @@ contract Rewards is GeniusCore {
         // Other important (sneaky) items...
         //      - Miner exists :) (promise days is not zero)
         //      - MINER IS NOT EXODUS!!!
-        //      - The days being scraped (collectStart) is NOT beyond the Start Day + Promise Days.
-        //          - Well, collectStart should always be < Start Day + Promise Days.
+        //      - The days being scraped (eraStart) is NOT beyond the Start Day + Promise Days.
+        //          - Well, eraStart should always be < Start Day + Promise Days.
         //              *** CHECK THIS MATH!!! ***
-        //          - Furthermore, collectStart < lastCalculatedGeniusDay
-        //          - ...and collectStart < Start Day + Promise Days
+        //          - Furthermore, eraStart < lastCalculatedGeniusDay
+        //          - ...and eraStart < Start Day + Promise Days
         //              *** the day that scraping cannot happen on nor surpass ***
         //          - ...and untilCollectDay = min(Start Day + Promise Days, lastCalculatedGeniusDay)
-        //          - ...and collectStart < untilCollectDay
+        //          - ...and eraStart < untilCollectDay
         //      - Shares > 0.  If there are no shares, then there will definitely be
         //          no rewards to scrape.
         //      - NOT IN AUCTION.  When a miner is in auction, we disable the ability
@@ -424,10 +424,10 @@ contract Rewards is GeniusCore {
         // STEP 6: alter accounting and send payments :)
 
         // STEP 7: update the miner's data
-        //      - IF THIS IS NOT AN ERA MINER YET: (Miner.collectStart = 0)
+        //      - IF THIS IS NOT AN ERA MINER YET: (Miner.eraStart = 0)
         //          - Miner.state.1 = true
         //          - Miner.state.8 = true
-        //      - Miner.collectStart = untilCollectDay
+        //      - Miner.eraStart = untilCollectDay
     }
 
     /**

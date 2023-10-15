@@ -414,16 +414,17 @@ contract Miners is GeniusCore {
         uint16 newPromiseDays
     );
 
-// TODO: NOTE THAT CREDIT MINERS CANNOT BE CANCELED.  This should be known
-// somewhere :D  Is this implemented in the Miner Cancel function?
     event MinerCancel(
         address indexed powner,
         uint24 minerKey,
         uint64 genius,
         uint16 promiseDays,
-        uint88 shares
         uint8 shareFlags,
+        uint88 shares
     );
+
+    event MinerUpgraded(address indexed powner, uint24 minerKey, uint64 genius,
+        uint88 shares);
 
     /***************************************************************************
      *
@@ -432,6 +433,39 @@ contract Miners is GeniusCore {
      *
      *
      **************************************************************************/
+
+    // This Share structure will always be read, and it specifically holds only
+    // information on advanced shares and the actual share rate.
+    struct AdvShareStorage {
+// So what will the total amount of shares be? :(
+// For advanced shares, this will be ~2^86.556
+// I propose that we have a max Basic Locked supply!!!
+// As for Advanced Shares, we are already at ~2^86.4, which is almost 100% capacity!
+// Don't chance it by lowering the storage size for advanced shares...
+        uint96 amount;
+        uint96 next;
+        // The rate that shares can be acquired in GENI tokens, with Genius
+        // decimal precision.
+        uint64 rate;
+    }
+
+    // Since Basic Miners are limited, make them do the extra read!  Fuckers.
+    struct BasicShareStorage {
+// TODO: implement a system-wide max of uint88 basic shares
+        uint88 amount;
+// TODO: implement a max of uint80 basic shares per day being added to the
+// system.
+        uint80 next;
+// TODO: the max BASIC locked up in 1,000 years will be ~2^82.35
+// For advanced supply locked, since this number can include Genius Credit that
+// is locked up, that will be (in 1,000 years) ~2^83.05
+//
+// Therefore, this number should not be... uint88
+//
+// TODO: since there is a cap on Basic Miner shares, then the amount locked may
+// be lesser than uint88... research needed!
+        uint88 geniusLocked;
+    }
 
     /**
      * @dev Miner Storage implementation guidelines are within this doc block.
@@ -492,7 +526,7 @@ contract Miners is GeniusCore {
         uint16 promiseDays;
         uint88 share;
         uint24 startDay;
-        uint24 collectStart;
+        uint24 eraStart;
         uint32 premiumStart;
     }
 
@@ -577,6 +611,23 @@ contract Miners is GeniusCore {
      *
      **************************************************************************/
 
+    struct BasicShare {
+        uint256 amount;
+        uint256 next;
+        uint256 geniusLocked;
+    }
+
+// TODO: Rename to MinerCache once the other "MinerCache" (Legacy Miner) is gone
+    struct MinerStorageCache {
+        uint256 state;
+        uint256 genius;
+        uint256 promiseDays;
+        uint256 share;
+        uint256 startDay;
+        uint256 eraStart;
+        uint256 premiumStart;
+    }
+
 // TODO V2: use GeniusLib's Legacy Miner instead
 //    struct MinerCache {
 //        bool policy;
@@ -620,6 +671,9 @@ contract Miners is GeniusCore {
      *
      **************************************************************************/
 
+// TODO: store this data elsewhere and get rid of this variable!
+    uint256 public basicLockedGenius;
+
 // TODO: consider making 'public' since there's no complex packing
     mapping(address => MinerAccountStorage) public minerAccount;
 
@@ -648,7 +702,8 @@ contract Miners is GeniusCore {
     // Genius v1
 
     // Genius v2
-    uint256 public basicLockedGenius;
+    AdvShareStorage internal _share;
+    BasicShareStorage internal _basicShare;
 
 // TODO V2: new V2 Miner Storage -- should we use uint24 for miner key?
     // Maps the Owner (address) and Miner Key (uint256) to the MinerStorage struct
@@ -658,6 +713,7 @@ contract Miners is GeniusCore {
 // likewise, make a view that sets the reserved data *ONLY IF* owner permits
     mapping(address => mapping(uint256 => MinerReservedStorage))
         internal _reservedStorage;
+
     // EXAMPLES OF WHEN CONTRACTS MAY WANT TO USE RESERVED DATA:
     //
     //      1. An address (uint160) is recorded as the "original account" that
@@ -1301,10 +1357,8 @@ contract Miners is GeniusCore {
                 .burn(msg.sender, genftId1, 2);
         }
         else {
-            IGenft(v2nftController.currentEditionAddress())
-                .burn(msg.sender, genftId1, 1);
-            IGenft(v2nftController.currentEditionAddress())
-                .burn(msg.sender, genftId2, 1);
+            _burnGenft(genftId1);
+            _burnGenft(genftId2);
         }
 
         // STEP 4: delete the miner -- call a function to delete the Miner.
@@ -1384,23 +1438,18 @@ contract Miners is GeniusCore {
      * Interest Beneficiary specified.
      */
 
-// private struct ONLY to be used for the function below...
-// makes things more efficient.  Hehe.
-        struct _MinerGenftUpgrade {
-// TODO: Jose, most of these uint256's are actually 'bools' -- cheaper on gas
-// to work with them as uint256's?  Can you prove this real quick?  It seems to
-// me that the 96 gas per 256-bits of memory may not be worth it =X
-//            uint256 exodus;       // ok sheit, if they really wanna do this to an exodus
-                                    // miner... it's a waste... but ok!
-            uint256 auction;
-//            uint256 guaranteed;
-//            uint256 credit;
-            uint256 startDay;
-            uint256 promiseDays;
-//            uint256 genius;
-// we want the policy :)
-            uint256 share;
-        }
+//// private struct ONLY to be used for the function below...
+//// makes things more efficient.  Hehe.
+//        struct _MinerGenftUpgrade {
+//            uint256 auction;
+////            uint256 guaranteed;
+////            uint256 credit;
+//            uint256 startDay;
+//            uint256 promiseDays;
+////            uint256 genius;
+//// we want the policy :)
+//            uint256 share;
+//        }
 
 // TODO V2: upgrade to an advanced miner.
     /**
@@ -1417,45 +1466,45 @@ contract Miners is GeniusCore {
         // my guess is YES because supply accounting is adjusted here...
 
         // STEP 1: load the pertinent data from the Miner's storage.
-        _MinerGenftUpgrade memory miner;
+//        _MinerGenftUpgrade memory miner;
+        MinerStorageCache memory miner = _cacheMiner(msg.sender, minerKey);
         // Separate scope to handle miner loading (less chance of overflow?)
-        {
-            MinerStorage memory m = _minerStorage[msg.sender][minerKey];
-            miner.exodus = m.state & MINER_STATE_EXODUS;
-            miner.auction = m.state & MINER_STATE_AUCTION;
-            miner.guaranteed = m.state & MINER_STATE_GUARANTEED;
-            miner.credit = m.state & MINER_SHARE_CREDIT;
-            miner.startDay = m.startDay;
-            miner.promiseDays = m.promiseDays;
-            miner.genius = m.genius;
-            miner.share = m.share;
+//        {
+//            MinerStorage memory m = _minerStorage[msg.sender][minerKey];
+//        miner.auction = m.state & MINER_STATE_AUCTION;
+//        miner.startDay = m.startDay;
+//        miner.promiseDays = m.promiseDays;
+//        miner.share = m.share;
+//        }
+
+        // STEP 2: upgrade rules and restrictions.
+        //
+        // - The miner must exist
+        if (miner.promiseDays == 0) {
+            // If they are upgrading an Exodus'd miner, then that's cool!  This
+            // will net more benefit to the entire Genius economy.
+            revert EMinerNotActive();
         }
-
-
-
-
-        // TODO: Is this the most gas efficient way?
-
-        // STEP 1: load the miner
-        Miner memory m = _minerStore[msg.sender][minerKey];
-
-        // STEP 2: "burn" the user's latest edition GENFT.  Since that cannot
-        // even happen here, transfer the GENFT to the Miners contract?
-        IGenft(v2nftController.currentEditionAddress())
-            .burn(msg.sender, genftId, 1);
-
-        // STEP 3: user can only upgrade before the miner starts!
-        unchecked {
-        uint256 cgd = currentGeniusDay();
-        if (cgd >= m.startDay) {
-            revert EMinerAlreadyStarted();
-        }
-        } // end unchecked
-
-        // Auctions are not allowed...
-        if (m.auctioned) {
+        // - Miner cannot be in the auction pool.  This way, people who are
+        //   bidding on the auction do not get any surprises, such as having
+        //   placed a bid on a Miner that ends up getting canceled!
+        if (miner.state & MINER_STATE_AUCTION > 0) {
             revert EAuctionNotAllowed();
         }
+
+        // - Only Basic Miners are allowed!
+        if (miner.share & MINER_SHARE_POLICY > 0) {
+            // These are "Advanced Shares", Basic Shares are required :(
+            revert ENeedRewardShares();
+        }
+
+        // - Upgrade can only happen before the miner starts!
+        if (currentGeniusDay() >= miner.startDay) {
+            revert EMinerAlreadyStarted();
+        }
+
+        // STEP 3: "burn" the user's latest edition GENFT.
+        _burnGenft(genftId);
 
         // TODO !!!!
         // Checklist of things to be sure this remains compatible...
@@ -1472,26 +1521,51 @@ contract Miners is GeniusCore {
 //        //  -> principal?
 //        //  -> debtIssueRate?
 
-        // STEP 4: the miner MUST BE A BASIC MINER, else the accounting will
-        // get messed up :(
-        if (m.policy) {
-            // These are "Advanced Shares", Basic Shares are required :(
-            revert ENeedRewardShares();
+        // STEP 4: update miner's policy to Advanced and ensure that the minimum
+        // Promise Days are set.
+        miner.share |= MINER_SHARE_POLICY;
+        if (miner.promiseDays < 90) {
+            miner.promiseDays = 90;
         }
+        _saveMinerCache(msg.sender, minerKey, miner);
 
-        // STEP 6: update miner
-        _minerStore[msg.sender][minerKey].policy = true;
-        // If promise Days is less than 90 days, then the promise days will be
-        // set to 90 days.
-        if (m.promiseDays < 90) {
-            _minerStore[msg.sender][minerKey].promiseDays = 90;
-        }
-
-        // STEP 7: adjust accounting accordingly!
+        // STEP 5: adjust accounting accordingly!
         // TODO V2: this is pretty dangerous... needs to be researched!!!
-        v2genius.moveBasicToAdvancedSupply(m.principal);
-        v2calendar.moveBasicToAdvancedShares(m.rewardShares);
+// TODO: combine these and emit the event!
+        uint88 shareAmount = _unpackShareAmount(miner.share);
+        unchecked {
+            BasicShare memory share = _cacheBasicShare();
+            share.geniusLocked -= miner.genius;
+            share.next -= shareAmount;
+            _saveBasicShare(share);
+// TODO: maybe we don't need to cast this to uint96?  (since shareAmount uint88 < uint96)
+// let's see what the compiler says :)
+            // Increase the system's newest Advanced Shares by the share amount
+            _share.next += shareAmount;
+        }
+
+//        v2genius.moveBasicToAdvancedSupply(m.principal);
+//        v2calendar.moveBasicToAdvancedShares(m.rewardShares);
+        emit MinerUpgraded(msg.sender, minerKey, miner.genius, shareAmount);
     }
+
+    function _cacheBasicShare() internal view returns(BasicShare memory share) {
+        BasicShareStorage memory basic = _basicShare;
+        share = BasicShare({
+            amount: basic.amount,
+            next: basic.next,
+            geniusLocked: basic.geniusLocked
+        });
+    }
+
+    function _saveBasicShare(BasicShare memory share) internal {
+        _basicShare = BasicShareStorage({
+            amount: uint88(share.amount),
+            next: uint80(share.next),
+            geniusLocked: uint88(share.geniusLocked)
+        });
+    }
+
 // ^-- TODO V2: code end
 
     // TODO V2:
@@ -2149,7 +2223,7 @@ contract Miners is GeniusCore {
             // Data Calculated
             servedDays: servedDays,
             lemClaimAmount: releaseSharesPrize,
-            collectStart: ms.collectStart == 0 ? ms.startDay : ms.collectStart,
+            eraStart: ms.eraStart == 0 ? ms.startDay : ms.eraStart,
             lastServedDay: ms.startDay + servedDays - 1
         });
     }
@@ -2578,9 +2652,9 @@ contract Miners is GeniusCore {
     /**
      * @notice Miner Account cache information
      */
-    function _cacheMinerAccount(address owner) internal view returns(GeniusLib.MinerAccount memory) {
+    function _cacheMinerAccount(address owner) internal view returns(GeniusLib.MinerAccount memory account) {
         MinerAccountStorage memory mas = minerAccount[owner];
-        return GeniusLib.MinerAccount({
+        account = GeniusLib.MinerAccount({
             registeredUser: mas.registeredUser,
             nextMinerKey: mas.nextMinerKey,
             oldestKey: mas.oldestKey,
@@ -2598,14 +2672,43 @@ contract Miners is GeniusCore {
         });
     }
 
+    function _cacheMiner(address owner, uint256 minerKey)
+        internal view returns(MinerStorageCache memory cache)
+    {
+        MinerStorage memory miner = _minerStorage[owner][minerKey];
+        cache = MinerStorageCache({
+            state: miner.state,
+            genius: miner.genius,
+            promiseDays: miner.promiseDays,
+            share: miner.share,
+            startDay: miner.startDay,
+            eraStart: miner.eraStart,
+            premiumStart: miner.premiumStart
+        });
+    }
+
     function _saveMiner(address owner, uint256 minerKey, GeniusLib.Miner memory miner) internal {
+// TODO: note...this is pretty intensive on memory/gas.  May want to consider
+// NOT doing this, and just making a separate cache struct for miners =X
         _minerStorage[owner][minerKey] = MinerStorage({
             state: _packState(miner.state),
             genius: uint64(miner.genius),
             promiseDays: uint16(miner.promiseDays),
             share: _packShare(miner.share),
             startDay: uint24(miner.startDay),
-            collectStart: uint24(miner.collectStart),
+            eraStart: uint24(miner.eraStart),
+            premiumStart: uint32(miner.premiumStart)
+        });
+    }
+
+    function _saveMinerCache(address owner, uint256 minerKey, MinerStorageCache memory miner) internal {
+        _minerStorage[owner][minerKey] = MinerStorage({
+            state: uint8(miner.state),
+            genius: uint64(miner.genius),
+            promiseDays: uint16(miner.promiseDays),
+            share: uint88(miner.share),
+            startDay: uint24(miner.startDay),
+            eraStart: uint24(miner.eraStart),
             premiumStart: uint32(miner.premiumStart)
         });
     }
@@ -2686,7 +2789,7 @@ contract Miners is GeniusCore {
     /**
      * @dev Unpacks only the `amount` from the MinerStorage `share`.
      */
-    funciton _unpackShareAmount(uint256 share) internal view returns(uint88 amount) {
+    function _unpackShareAmount(uint256 share) internal view returns(uint88 amount) {
         amount = uint88(share & MINER_SHARE_MASK_FLAGS);
     }
 

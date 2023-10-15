@@ -410,6 +410,7 @@ library GeniusLib {
     }
 
     // A complete representation of the Miner's fundamental data
+// TODO: consider naming this "full"?
     struct Miner {
         // 8 bits of encoded data to describe the Miner's most current condition
         // TODO: is it better to leave this out?  keep it as a struct?  or keep the
@@ -427,7 +428,7 @@ library GeniusLib {
         uint256 startDay;
         // The first day that the Miner begins collecting revenue.  This value
         // defaults to the startDay if it is set to zero.
-        uint256 collectStart;
+        uint256 eraStart;
         // The market premium for Early End Mining at the time the Miner was created
         uint256 premiumStart;
 
@@ -467,6 +468,8 @@ library GeniusLib {
     }
 
     struct MinerShare {
+// TODO: THIS MUST BE UPDATED!!!  The maximum value is actually 83 bits!! (2^82.23)
+// Therefore, the 'reserved' flag will absolutely be removed.
         // The maximum value is 82 bits
         uint256 amount;
 // TODO: the first flag is not used in storage.  Should remove this.
@@ -525,7 +528,7 @@ library GeniusLib {
 //                    uint256 startDay;
 //                    // The first day that the Miner begins collecting revenue.  This value
 //                    // defaults to the startDay if it is set to zero.
-//                    uint256 collectStart;
+//                    uint256 eraStart;
 //                    // The market premium for Early End Mining at the time the Miner was created
 //                    uint256 premiumStart;
 //
@@ -574,7 +577,7 @@ library GeniusLib {
         uint256 servedDays;
         uint256 lemClaimAmount;
         // the day to start collecting rewards
-        uint256 collectStart;
+        uint256 eraStart;
         // the last day to collect rewards
         uint256 lastServedDay;
     }

@@ -48,6 +48,24 @@ contract Calendar is GeniusCore {
     uint256 public premiumLevel;
 
 // TODO V2: pack these, too!
+// NOTE: the minimum share rate in 1000 years is 2^58.016
+// ...but the Share rate will depend on how much interest miners will have made
+// in the future.  Including extra revenue!  Therefore, it is quite unpredictable
+// how high the share rate can get.  Below, the max share rate is set to 2^80-1,
+// but it is also possible that we can safely deal with a max share rate of
+// 2^64 or 2^72, right? :)
+//
+// Since the maximum GENI to convert to shares is 4.444 Billion GENI, or 2^61.9,
+// And if we set the max share rate to 2^64-1, then this is like saying that the
+// maximum-sized miner is only able to get...like 4 shares.  And mining that is
+// smaller than that will have fractions of a share.
+//
+// IS IT POSSIBLE TO HAVE A MINER that is larger than 4.444 Billion GENI?  What
+// if a user is minting from IQ Share Tokens?  Well, we are going to have to just
+// cap the principal at 4.444 Billion ... so if someone spends more than 4.444
+// Billion GENI to get IQ // Shares... then they gunna have to realize that they
+// are just gunna end up burning GENI ;(  or the tokenizing feature can prevent
+// they asses from doing this.
     uint256 public shareRate = INITIAL_SHARE_RATE;
     uint256 public basicShares;
     uint256 public basicSharesNext; // for local testing = 1111000000000000;
@@ -69,12 +87,11 @@ contract Calendar is GeniusCore {
     uint256 public constant LAUNCH_TIMESTAMP = 1670964246;
 
     uint256 internal constant GENIUS_RATIO =  115251152511525115251152;
-// TODO V2:
-// In 1,000 years -- the minimum share rate will be < 2^64 ... consider changing!
-    uint256 internal constant SHARE_RATE_INT_SIZE = 80;
-    uint256 internal constant MAX_SHARE_RATE = 2 ** SHARE_RATE_INT_SIZE - 1;
+    // NOTE: In 1,000 years, the minimum possible share rate will be ~2^58.
+    // TODO: can we please confirm that type(uint64).max is actually 2^64-1 ?
+    uint256 internal constant MAX_SHARE_RATE = type(uint64).max;//2 ** 64 - 1;
 // TODO V2: WAIT...isn't this supposed to be like 2^72 ???
-    uint256 internal constant MAX_DAILY_INFLATION = 2 ** 64 - 1;
+    uint256 internal constant MAX_DAILY_INFLATION = type(uint64).max;//2 ** 64 - 1;
 
     // Addresses
     address public geniusAddress;

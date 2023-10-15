@@ -688,16 +688,17 @@ contract Genius is GeniusCore, ERC1618 {
     /**
      * @dev  only callable by Miners contract; moves basic locked supply to adv
      */
+// TODO: DEPRECATED!!!  Things work differently, now!
 // TODO: non reentrant???
-    function moveBasicToAdvancedSupply(uint256 _amount) external {
-        if (msg.sender != address(v2miners)) revert ErrorUnauthorized();
-        unchecked {
-// TODO: locked supply does not change.  only the Miner's accounting changes.  so yay,
-// this can probably continue to live on the Miners contract ;D
-            basicLockedSupply -= _amount;
-            advLockedSupply += _amount;
-        }
-    }
+//    function moveBasicToAdvancedSupply(uint256 _amount) external {
+//        if (msg.sender != address(v2miners)) revert ErrorUnauthorized();
+//        unchecked {
+//// TODO: locked supply does not change.  only the Miner's accounting changes.  so yay,
+//// this can probably continue to live on the Miners contract ;D
+//            basicLockedSupply -= _amount;
+//            advLockedSupply += _amount;
+//        }
+//    }
 // ^-- TODO V2: end code
 
     /***************************************************************************
