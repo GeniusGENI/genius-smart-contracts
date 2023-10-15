@@ -408,6 +408,10 @@ contract Miners is GeniusCore {
         uint88 shares
     );
 
+// TODO: consider moving the "miner GENFT ability" stuff into a new contract? :(
+// this will include the share tokenization stuff... then there will be cross-
+// contract calls and extra costs ;(
+
     event MiningExtension(
         address indexed powner,
         uint24 minerKey,
@@ -425,6 +429,12 @@ contract Miners is GeniusCore {
 
     event MinerUpgraded(address indexed powner, uint24 minerKey, uint64 genius,
         uint88 shares);
+
+    event MinerNonTransferable(address indexed powner, uint24 minerKey);
+
+    // Previously, the Miner was not guaranteed.  And now the Miner will be
+    // guaranteed!
+    event MiningNowGuaranteed(address indexed powner, uint24 minerKey);
 
     /***************************************************************************
      *
@@ -1223,7 +1233,7 @@ contract Miners is GeniusCore {
             revert EBasicNotEligible();
         }
 
-        // STEP 3: "burn" the user's latest edition GENFT.  All GENFTs allow
+        // STEP 3: burn the user's latest edition GENFT.  All GENFTs allow
         // The Miners contract to have access.  GENFTs of the future may allow
         // other contracts to have access...
         IGenft(v2nftController.currentEditionAddress())
@@ -1305,6 +1315,9 @@ contract Miners is GeniusCore {
     ) external {
         // STEP 1: load the pertinent data from the Miner's storage.
         _MinerGenftCancel memory miner;
+// TODO: remove these extra scopes if there isn't an overflow
+// TODO: check if creating a nested scope results in extra gas... IT SHOULD!
+// ...or else maybe EVMs should do that...
         // Separate scope to handle miner loading (less chance of overflow?)
         {
             MinerStorage memory m = _minerStorage[msg.sender][minerKey];
@@ -1318,7 +1331,7 @@ contract Miners is GeniusCore {
             miner.share = m.share;
         }
 
-        // STEP 2:
+        // STEP 2: upgrade rules and restrictions
         //
         // - The miner must exist and have NOT been Proof of Exodus
         if (miner.promiseDays == 0 || miner.exodus > 0) {
@@ -1477,7 +1490,7 @@ contract Miners is GeniusCore {
 //        miner.share = m.share;
 //        }
 
-        // STEP 2: upgrade rules and restrictions.
+        // STEP 2: upgrade rules and restrictions
         //
         // - The miner must exist
         if (miner.promiseDays == 0) {
@@ -1503,7 +1516,7 @@ contract Miners is GeniusCore {
             revert EMinerAlreadyStarted();
         }
 
-        // STEP 3: "burn" the user's latest edition GENFT.
+        // STEP 3: burn the user's latest edition GENFT.
         _burnGenft(genftId);
 
         // TODO !!!!
@@ -1578,32 +1591,52 @@ contract Miners is GeniusCore {
     // Non Transferable Miner?  Sure, you're wasting gas tho...
     // Exodus?  Sure, you're wasting gas tho...
 
+// private struct ONLY to be used for the function below...
+// makes things more efficient.  Hehe.
+        struct _MinerGenftNonTransferable {
+            uint256 state;
+            uint256 coAccess;
+            uint256 promiseDays;
+        }
+
     /**
      * @dev  Sets the Miner nonTransferable attribute to True.
      * @param  minerKey  the end user's miner ID.
      */
 // TODO: upgrade this to use v2 miner data
     function setNonTransferable(uint256 minerKey, uint256 genftId) external {
-        // STEP 1: load the miner
-//        Miner memory m = _minerStore[msg.sender][minerKey];
+        // STEP 1: load pertinent miner information
+        _MinerGenftNonTransferable memory miner;
+        {
+            MinerStorage memory m = _minerStorage[msg.sender][minerKey];
+            miner.state = m.state;
+            miner.coAccess = m.share & MINER_SHARE_COACCESS;
+            miner.promiseDays = m.promiseDays;
+        }
 
-// TODO V2: DO WE NEED TO MAKE SURE MINER INDEX IS NOT OUT OF BOUNDS for these
-// new GENFT extension functions???
+        // STEP 2: upgrade rules and restrictions
+        //
+        // - The miner must exist
+        if (miner.promiseDays == 0) {
+            // If they are upgrading an Exodus'd miner, then that's cool!  This
+            // will net more benefit to the entire Genius economy.
+            revert EMinerNotActive();
+        }
 
-        // Auctioned Miners are not allowed...
-//        if (m.auctioned) {
-        if (_minerStore[msg.sender][minerKey].auctioned) {
+        // - Miner cannot be in the auction pool.  Auctioned Miners are never
+        //   allowed to have any of their properties changed.
+        if (miner.state & MINER_STATE_AUCTION > 0) {
             revert EAuctionNotAllowed();
         }
 
-        // TODO V2:
-        // Check a flag to make sure the end user is even allowed to set the
-        // nonTransferable flags.
+        // - Miners with a Registered User or a Co-Owner are disallowed to
+        //   prevent transfers.
+        if (miner.state & MINER_STATE_RUACCESS > 0 || miner.coAccess > 0) {
+            revert EOwnerExclusiveRequired();
+        }
 
-        // STEP 2: "burn" the user's latest edition GENFT.  Since that cannot
-        // even happen here, transfer the GENFT to the Miners contract?
-        IGenft(v2nftController.currentEditionAddress())
-            .burn(msg.sender, genftId, 1);
+        // STEP 3: burn the user's latest edition GENFT
+        _burnGenft(msg.sender, genftId);
 
         // TODO !!!!
         // Checklist of things to be sure this remains compatible...
@@ -1620,30 +1653,17 @@ contract Miners is GeniusCore {
 //        //  -> principal?
 //        //  -> debtIssueRate?
 
-
-        // TODO V2: BUT, shouldn't this function cost something...?
-        // Such as a Genius NFT?  Maybe the whole idea of "GENFTs" is that you
-        // can "use it as a pass to do things that you normally are not allowed
-        // to do in the Genius world."  That would be pretty cool :)
-        //
-        // Probably better for there to be a cost, but what's the cost?  Maybe
-        // the "nonTransferable" cost can be passed as a parameter...? o.O
-        // Another contract can read that nonTransferable cost from a mapping
-        // that they add to their own contract, and then they can know that
-        // the cost was paid.  But where does the cost go to?
-        //
-        // Pass on this for now...
-        //
-        // How about having a callback and params? a GENFT project could call
-        // this and have some cool things happen...
-
-        // What happens if the miner index is wrong?  Does the end user risk
-        // creating a miner (in the future) that will become nonTransferable?
-        // or will a revert error happen?
-        _minerStore[msg.sender][minerKey].nonTransferable = true;
-        // TODO V2: ^-- this must change because setting nonTransferable is
-        // going to become a native Genius thing =X
+        // FINALLY: Set the Miner to be non-transferable!  And we are done!
+        miner.state |= MINER_STATE_NOTX;
+        _minerStorage[msg.sender][minerKey].state = uint8(miner.state);
+        emit MinerNonTransferable(msg.sender, minerKey);
     }
+
+        struct _MinerGenftGuaranteed {
+            uint256 state;
+            uint256 coAccess;
+            uint256 promiseDays;
+        }
 
 // TODO: upgrade this to use v2 miner data
     /**
@@ -1654,10 +1674,58 @@ contract Miners is GeniusCore {
      * @param  genftId  the current edition's GENFT token ID.
      */
 // TODO: upgrade this to use v2 miner data
+// TODO: may be able to shave some contract byte space by combining this with
+// {setNonTransferable}...
+//
+// TODO: how about this feature does not burn a GENFT, BUT it will guarantee that
+// you get a GENFT if the miner weight is >1.  But eh, they probably should not
+// get this because they can do ERA mining and get a free GENFT >.<  Ok so maybe
+// not.
     function setGuaranteed(uint256 minerKey, uint256 genftId) external {
-        // TODO: not sure if this needs to be non-reentrant... it doesn't look
-        // like anyone will be able to f with this function to manipulate the
-        // contract state...
+// TODO: not sure if this needs to be non-reentrant... it doesn't look like
+// anyone will be able to f with this function to manipulate the contract state.
+
+        // STEP 1: load pertinent miner information
+        _MinerGenftGuaranteed memory miner;
+        {
+            MinerStorage memory m = _minerStorage[msg.sender][minerKey];
+            miner.state = m.state;
+            miner.coAccess = m.share & MINER_SHARE_COACCESS;
+            miner.promiseDays = m.promiseDays;
+        }
+
+        // STEP 2: upgrade rules and restrictions
+        //
+        // - The miner must exist.
+        if (miner.promiseDays == 0) {
+            // If they are upgrading an Exodus'd miner, then that's cool!  This
+            // will net more benefit to the entire Genius economy.
+            revert EMinerNotActive();
+        }
+
+        // - Cannot be in the auction pool
+        if (miner.state & MINER_STATE_AUCTION > 0) {
+            revert EAuctionNotAllowed();
+        }
+
+        // - Cannot be accessible by the Registered User or Co-Owner
+        // - Miners with a Registered User or a Co-Owner are disallowed to
+        //   prevent transfers, and a Guaranteed Miner is one that is guaranteed
+        //   to remain under the same account and not end early.
+// TODO: perhaps a Guaranteed Miner should not extend its days?  For example,
+// the GAN protocol may need a Miner to guarantee that they also will not mine
+// beyond the reasonable period...
+        if (miner.state & MINER_STATE_RUACCESS > 0 || miner.coAccess > 0) {
+            revert EOwnerExclusiveRequired();
+        }
+
+        // STEP 3: burn the user's latest edition GENFT
+        _burnGenft(msg.sender, genftId);
+
+        // FINALLY: Set the Miner as guaranteed!  And we are done!
+        miner.state |= MINER_STATE_GUARANTEED;
+        _minerStorage[msg.sender][minerKey].state = uint8(miner.state);
+        emit MinerNowGuaranteed(msg.sender, minerKey);
     }
 
 // ^-- TODO V2: end code

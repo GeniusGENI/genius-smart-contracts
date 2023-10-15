@@ -42,6 +42,7 @@ error EAuctionNotAllowed();
 error EMinerAlreadyStarted();
 error EBasicNotEligible();
 error ECancelNotEligible();
+error EOwnerExclusiveRequired();
 
 // TODO: are these used?  check!
 error EConstructorParams();
@@ -475,6 +476,8 @@ library GeniusLib {
 // TODO: the first flag is not used in storage.  Should remove this.
         bool reserved;
         // The rewards are paid to a beneficiary and not the Miner's primary owner.
+// TODO: inform the world that when miners are transferred, their beneficiary
+// loses all of their benes.
         bool beneficiary;
         // This Miner has a specified account with "co-ownership" that allows the
         // account to transfer the Miner under its own exclusive control.
