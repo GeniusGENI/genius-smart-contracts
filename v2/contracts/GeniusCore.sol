@@ -123,6 +123,7 @@ uint256 constant MINER_SHARE_LOG_POLICY = 2**7;
  * @dev Miner Storage - Bit Masks to extract values from stored data.
  */
 uint256 constant MINER_SHARE_MASK_AMOUNT = 0x3ffffffffffffffffffff;
+uint256 constant MINER_SHARE_MASK_FLAGS = 0xfc << 80;
 
 /*******************************************************************************
  *

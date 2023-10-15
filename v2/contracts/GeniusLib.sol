@@ -281,6 +281,7 @@ uint256 constant PREMIUM_PRECISION = 10**4;
 // without the added gas expense to call a Genius contract for the value, then
 // grab the lowercase "phi" constant.
 uint256 constant phi = 1618033988749894848204586834;
+uint256 constant PHI_DIV_100 = 16180339887498948482045868;
 
 // TODO: may be removed for another constant...
 // phi ^ 1.275
@@ -501,7 +502,8 @@ library GeniusLib {
     struct MinerAccount {
         address registeredUser;
         uint256 nextMinerKey;
-        uint256 oldestKey;
+        uint256 oldestMinerKey;
+        uint256 minerCount;
         uint256 reserved;
     }
 

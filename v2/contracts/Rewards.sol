@@ -1498,6 +1498,9 @@ contract Rewards is GeniusCore {
         bool mintNft
     ) private returns (ShutdownDataCache memory shutdownData) {
         // Set Miner "ended" to the current time
+// TODO: CCC will call {rewards_shutdownMiner}
+// ...or should it be the main external function's name?  for example,
+// {rewardsShutdownMiner}
         v2miners.setMinerEnded(owner, minerId, block.timestamp);
         miner.ended = block.timestamp;
         v2premium.decMinerPopulation(miner.genius);

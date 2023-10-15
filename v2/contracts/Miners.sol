@@ -316,6 +316,9 @@ contract Miners is GeniusCore {
         v2cv = ICollateralVaultMinerAccess(GENIUS_CONTRACT_COLLATERAL_VAULT);
         v2nftController = INftControllerAccess(GENIUS_CONTRACT_NFT_CONTROLLER);
 
+        // Genius IQ Share Tokens
+// TODO: specs
+//        _mint(msg.sender, amount);
     }
 
     /***************************************************************************
@@ -405,19 +408,21 @@ contract Miners is GeniusCore {
         uint88 shares
     );
 
-// TODO: NOTE THAT CREDIT MINERS CANNOT BE CANCELED.  This should be known
-// somewhere :D  Is this implemented in the Miner Cancel function?
-    event MinerCancel (
+    event MiningExtension(
         address indexed powner,
         uint24 minerKey,
-// TODO / DISCUSS: promise days could have changed, right?  or do we make a rule
-// that someone can only extend their promise days once mining started?  err wait,
-// when a miner upgrades from Basic -> Advanced, then the promise days will be
-// forced to change... therefore, maybe MinerCancel should just log the entire
-// state of the Miner (state flags? promise days? etc.)
+        uint16 newPromiseDays
+    );
+
+// TODO: NOTE THAT CREDIT MINERS CANNOT BE CANCELED.  This should be known
+// somewhere :D  Is this implemented in the Miner Cancel function?
+    event MinerCancel(
+        address indexed powner,
+        uint24 minerKey,
         uint64 genius,
-        uint8 shareFlags,
+        uint16 promiseDays,
         uint88 shares
+        uint8 shareFlags,
     );
 
     /***************************************************************************
@@ -500,11 +505,17 @@ contract Miners is GeniusCore {
     // at the Miner State Flag for `ruAccess`.
     struct MinerAccountStorage {
         address registeredUser;
+// TODO:
+// NOTE: these should be 20 bit numbers.........
+// max is ~1 million miners per account.
+// Fits great into uint64 bit, but 4 bits unused -- could be part of "reserved" bits???
+//  ... that gives 28 reserved bits.
         uint24 nextMinerKey;
-        uint24 oldestKey;
+        uint24 oldestMinerKey;
+        uint24 minerCount;
 // TODO: program access for GAN
 // TODO: may need to update the specs on the new size of 'reserved' and the 'oldestKey' addition.
-        uint48 reserved;
+        uint24 reserved;
     }
 
     // Avoid reading this from storage by inspecting the Miner State Flag for
@@ -705,7 +716,22 @@ contract Miners is GeniusCore {
 // TODO: implement a version of this that will set the miner as auctioned.  However, this
 // ends up becoming a CCC.  Is this the really best implementation?  Can multiple calls
 // from the contract be converted into 1 single CCC?
-        if (msg.sender != GENIUS_CONTRACT_AUCTION) revert EUnauthorized();
+        if (msg.sender != GENIUS_CONTRACT_AUCTION) {
+            revert EUnauthorized();
+        }
+
+        // TODO: is this really the most optimal way to do it?
+        // For the CCC policies, since the Auction contract is already asking
+        // this Miners contract for the Miner's information, how about the
+        // function is "auctionPrepareMiner"?
+        //
+        // Proposal for policy: have the function name begin with the name
+        // of the privileged contract accessing the function followed by the
+        // name of the function that is calling the function.  For example,
+        // Auction.sol accessing Miners.sol will be a function like...
+        //
+        // {auctionsStartAuction} returns the Miner struct *BEFORE* altering
+        // its auction flag to true.
 //        _minerStore[owner][minerKey].auctioned = auctioned;
     }
 
@@ -793,6 +819,11 @@ contract Miners is GeniusCore {
         address registeredUser,
         GeniusLib.Miner calldata miner
     ) external nonReentrant {
+// TODO: implement.  Also, follow new CCC standard: function name will be
+// {exodus(Exodus Contract's Function Name here)}
+// ...or maybe it's also acceptable to call the function name by what it
+// does? xD  Sooo the standard can be: if no reasonable name can be created,
+// then just give a generic name of (contract name)(contract's source function name)
     }
 
     /**
@@ -918,12 +949,14 @@ contract Miners is GeniusCore {
                 ma.registeredUser = registeredUser;
             }
             ma.nextMinerKey += miners.length;
+            ma.minerCount += miners.length;
             _saveMinerAccount(owner, ma);
 // TODO: yea it'll be good to do a function because we MUST EMIT for the
 // Registered User.
         }
         else {
-            minerAccount[owner].nextMinerKey += uint24(miners.length);
+// TODO: Does it actually cost more gas to do += uint24(miners.length); ??
+            minerAccount[owner].nextMinerKey = uint24(newestKey + miners.length);
         }
     }
 
@@ -940,6 +973,7 @@ contract Miners is GeniusCore {
 //     * basic, and credit :)
 //     */
 //    function lockedSupply() external view {
+// TODO: implement
 //    }
 
     /**
@@ -1158,19 +1192,13 @@ contract Miners is GeniusCore {
                 // They may not want to use this function if they already have the
                 // max days!
                 _minerStorage[msg.sender][minerKey].promiseDays = 4444;
-
-// TODO: emit an event for the Miner to let it be known that it was extended.
-//      - msg.sender
-//      - New Promise Days
+                emit MiningExtension(msg.sender, minerKey, 4444);
             }
             else {
                 _minerStorage[msg.sender][minerKey].promiseDays
                     = uint16(miner.promiseDays + extraDays);
-
-// TODO: emit an event for the Miner to let it be known that it was extended.
-//      - msg.sender
-//      - minerKey
-//      - New Promise Days
+                emit MiningExtension(msg.sender, minerKey,
+                    uint16(miner.promiseDays + extraDays));
             }
         }
 
@@ -1197,6 +1225,8 @@ contract Miners is GeniusCore {
             uint256 credit;
             uint256 startDay;
             uint256 promiseDays;
+            uint256 genius;
+            uint256 share;
         }
 
 // TODO V2: cancel Miner:)
@@ -1212,7 +1242,6 @@ contract Miners is GeniusCore {
      * @param  genftId1  The first GENFT to be burned.
      * @param  genftId2  The second GENFT to be burned.
      */
-// TODO: upgrade this to use v2 miner data
     function cancelMiner(
         uint256 minerKey,
         uint256 genftId1,
@@ -1229,6 +1258,8 @@ contract Miners is GeniusCore {
             miner.credit = m.state & MINER_SHARE_CREDIT;
             miner.startDay = m.startDay;
             miner.promiseDays = m.promiseDays;
+            miner.genius = m.genius;
+            miner.share = m.share;
         }
 
         // STEP 2:
@@ -1280,14 +1311,34 @@ contract Miners is GeniusCore {
         // Because then we can guarantee that the "Oldest Miner Key".
         // properly.
         _deleteMiner(msg.sender, minerKey);
-// TODO: implement the event.
-//        emit MinerCancel(msg.sender, uint24(minerKey), );
-//        uint64 genius,
-//        uint8 shareFlags,
-//        uint88 shares
+        emit MinerCancel(msg.sender, minerKey, miner.genius, miner.promiseDays,
+            _unpackShareFlags(miner.share), _unpackShareAmount(miner.share));
     }
-// ^-- TODO V2: code end
 
+// TODO: idea: put all of the GENFT abilities into another Contract...
+    function tokenizeShares(uint256 genius, uint256 genftId) external nonReentrant {
+        // STEP 1: burn the GENFT
+        _burnGenft(genftId);
+
+        // STEP 2: exile the user's Genius
+        v2genius.exile(genius);
+
+        // STEP 3: mint the Shares token :)
+        uint256 amount = genius * (PHI_PRECISION - PHI_DIV_100) / PHI_PRECISION;
+// TODO: Instead of minting, we will transfer from this contract to the end user
+// and then transfer back to this contract once the user creates a miner with
+// these IQ Share tokens.
+//        transfer(msg.sender, amount);
+        // NOTE: phi/100 of the genius will remain in exile forever.
+    }
+
+// TODO: yea, use this elsewhere... code be gettin' copied
+    function _burnGenft(uint256 genftId) internal {
+        IGenft(v2nftController.currentEditionAddress())
+            .burn(msg.sender, genftId, 1);
+    }
+
+// TODO: finish implementing.
     function _deleteMiner(address owner, uint256 minerKey) internal {
 // TODO: implement this.  delete from memory, and then update Oldest Miner
 // key.  See {getMiners} for a comment on the full explanation.
@@ -1313,13 +1364,13 @@ contract Miners is GeniusCore {
         delete _minerStorage[msg.sender][minerKey];
 
         GeniusLib.MinerAccount memory ma = _cacheMinerAccount(owner);
-        if (minerKey == ma.oldestKey) {
-            ++ma.oldestKey;
+        unchecked {
+            --ma.minerCount;
+            if (minerKey == ma.oldestMinerKey) {
+                ++ma.oldestKey;
+            }
         }
-// TODO: finish implementing
-//        else if (nextMinerKey < ma.nextOldestKey) {
-//            ++ma.nextOldestKey
-//        }
+        _saveMinerAccount(owner, ma);
     }
 
 // TODO V2:
@@ -1332,6 +1383,24 @@ contract Miners is GeniusCore {
      * principal and interest.  They do not receive the interest if there is an
      * Interest Beneficiary specified.
      */
+
+// private struct ONLY to be used for the function below...
+// makes things more efficient.  Hehe.
+        struct _MinerGenftUpgrade {
+// TODO: Jose, most of these uint256's are actually 'bools' -- cheaper on gas
+// to work with them as uint256's?  Can you prove this real quick?  It seems to
+// me that the 96 gas per 256-bits of memory may not be worth it =X
+//            uint256 exodus;       // ok sheit, if they really wanna do this to an exodus
+                                    // miner... it's a waste... but ok!
+            uint256 auction;
+//            uint256 guaranteed;
+//            uint256 credit;
+            uint256 startDay;
+            uint256 promiseDays;
+//            uint256 genius;
+// we want the policy :)
+            uint256 share;
+        }
 
 // TODO V2: upgrade to an advanced miner.
     /**
@@ -1346,6 +1415,24 @@ contract Miners is GeniusCore {
     ) external {
         // TODO V2: should this be non-reentrant? o.O
         // my guess is YES because supply accounting is adjusted here...
+
+        // STEP 1: load the pertinent data from the Miner's storage.
+        _MinerGenftUpgrade memory miner;
+        // Separate scope to handle miner loading (less chance of overflow?)
+        {
+            MinerStorage memory m = _minerStorage[msg.sender][minerKey];
+            miner.exodus = m.state & MINER_STATE_EXODUS;
+            miner.auction = m.state & MINER_STATE_AUCTION;
+            miner.guaranteed = m.state & MINER_STATE_GUARANTEED;
+            miner.credit = m.state & MINER_SHARE_CREDIT;
+            miner.startDay = m.startDay;
+            miner.promiseDays = m.promiseDays;
+            miner.genius = m.genius;
+            miner.share = m.share;
+        }
+
+
+
 
         // TODO: Is this the most gas efficient way?
 
@@ -1388,7 +1475,7 @@ contract Miners is GeniusCore {
         // STEP 4: the miner MUST BE A BASIC MINER, else the accounting will
         // get messed up :(
         if (m.policy) {
-            // These are "Advanced Shares", Basic Shares are  required :(
+            // These are "Advanced Shares", Basic Shares are required :(
             revert ENeedRewardShares();
         }
 
@@ -2093,8 +2180,12 @@ contract Miners is GeniusCore {
     /**
      * @notice public facing view, length of miner store array
      */
-    function minerStoreLength(address owner) external view returns (uint256 length) {
-        return _minerStore[owner].length;
+// TODO: if this is not being used, rename it
+    function minerStoreLength(address owner) external view returns(uint256 length) {
+// TODO V2: this old code was updated to support v2
+//        return _minerStore[owner].length;
+// V2 implementation:
+        length = minerAccount[owner].minerCount;
     }
 
     /**
@@ -2497,58 +2588,57 @@ contract Miners is GeniusCore {
         });
     }
 
-// TODO: may not even need this function... it's easy enough to update this
-// information...
     function _saveMinerAccount(address owner, GeniusLib.MinerAccount memory account) internal {
         minerAccount[owner] = MinerAccountStorage({
             registeredUser: account.registeredUser,
             nextMinerKey: uint24(account.nextMinerKey),
-            oldestKey: uint24(account.oldestKey),
+            oldestMinerKey: uint24(account.oldestKey),
+            minerCount: uint24(account.minerCount),
             reserved: uint48(account.reserved)
         });
     }
 
     function _saveMiner(address owner, uint256 minerKey, GeniusLib.Miner memory miner) internal {
         _minerStorage[owner][minerKey] = MinerStorage({
-            state: _packMinerState(miner.state),
+            state: _packState(miner.state),
             genius: uint64(miner.genius),
             promiseDays: uint16(miner.promiseDays),
-            share: _packMinerShare(miner.share),
+            share: _packShare(miner.share),
             startDay: uint24(miner.startDay),
             collectStart: uint24(miner.collectStart),
             premiumStart: uint32(miner.premiumStart)
         });
     }
 
-    function _packMinerState(GeniusLib.MinerState memory state) private pure returns(uint8 packed) {
+    function _packState(GeniusLib.MinerState memory state) private pure returns(uint8 packed) {
 // TODO: there's gotta be a better way to encode / implement this... any ideas?
         if (state.era) {
-            packed |= 1;
+            packed |= MINER_STATE_ERA;
         }
         if (state.exodus) {
-            packed |= 2;
+            packed |= MINER_STATE_EXODUS;
         }
         if (state.allowReserve) {
-            packed |= 4;
+            packed |= MINER_STATE_RESERVE;
         }
         if (state.lemClaimed) {
-            packed |= 8;
+            packed |= MINER_STATE_LEMCLAIM;
         }
         if (state.nonTransferable) {
-            packed |= 16;
+            packed |= MINER_STATE_NOTX;
         }
         if (state.ruAccess) {
-            packed |= 32;
+            packed |= MINER_STATE_RUACCESS;
         }
         if (state.auction) {
-            packed |= 64;
+            packed |= MINER_STATE_AUCTION;
         }
         if (state.guaranteed || state.era) {
-            packed |= 128;
+            packed |= MINER_STATE_GUARANTEED;
         }
     }
 
-    function _packMinerShare(GeniusLib.MinerShare memory share) private pure returns(uint88 packed) {
+    function _packShare(GeniusLib.MinerShare memory share) private pure returns(uint88 packed) {
         // bits 0-81 is share.amount
         // bit 82 is share.reserved
         // bit 83 is share.beneficiary
@@ -2561,25 +2651,43 @@ contract Miners is GeniusCore {
         //                              0x1         2         3         4         5         6         1234
         //                              0xffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff
         //                                1234         6         5         4         3         2         1
-        packed |= uint88(share.amount & 0x00000000000000000000000000000000000000000003ffffffffffffffffffff);
+//        packed |= uint88(share.amount & 0x00000000000000000000000000000000000000000003ffffffffffffffffffff);
+        packed |= uint88(share.amount & MINER_SHARE_MASK_AMOUNT);
 
 // TODO: does solidity calculate these large numbers in byte code?  or does solidity always do the calculations when
 // this function runs?  if the latter, then it's better to simply use a constant, right?
+        if (share.reserved) {
+            packed |= MINER_SHARE_RESERVED;
+        }
         if (share.beneficiary) {
-            packed |= 2**83;
+            packed |= MINER_SHARE_BENEFICIARY;
         }
         if (share.coAccess) {
-            packed |= 2**84;
+            packed |= MINER_SHARE_COACCESS;
         }
         if (share.released) {
-            packed |= 2**85;
+            packed |= MINER_SHARE_RELEASED;
         }
         if (share.credit) {
-            packed |= 2**86;
+            packed |= MINER_SHARE_CREDIT;
         }
         if (share.policy) {
-            packed |= 2**87;
+            packed |= MINER_SHARE_POLICY;
         }
+    }
+
+    /**
+     * @dev Unpacks only the "share flags" from the MinerStorage `share`.
+     */
+    function _unpackShareFlags(uint256 share) internal view returns(uint256 shareFlags) {
+        shareFlags = share >> 82;
+    }
+
+    /**
+     * @dev Unpacks only the `amount` from the MinerStorage `share`.
+     */
+    funciton _unpackShareAmount(uint256 share) internal view returns(uint88 amount) {
+        amount = uint88(share & MINER_SHARE_MASK_FLAGS);
     }
 
     /**
