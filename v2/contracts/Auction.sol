@@ -110,7 +110,7 @@ contract GeniusAuctionHouse is GeniusCore {
     event AuctionBid(
         address indexed owner,
         uint24 minerKey,
-        address priorBidder,
+        address indexed priorBidder,
         address indexed bidder,
         uint72 amount,
         uint40 newExpiration
