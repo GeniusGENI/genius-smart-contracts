@@ -306,6 +306,10 @@ uint256 constant PHI_NPOW_7 = 34441853748633026659628846;
 // Units are in GENItos (1 GENI = 1,000,000,000 GENItos)
 // 4.444 Billion
 uint256 constant MAX_GENITO_PRINCIPAL = 4444000000000000000;
+// The Maximum amount of Genius Credit.  When this maximum is reached, for there
+// to be more Genius Credit issued, the existing credit must be cleared (by a
+// Miner ending) or the next Genius Day must come.
+uint256 constant MAX_ISSUED_GENITOS = 2**83 - 1;
 
 /**
  * @dev important contract management constants

@@ -112,14 +112,254 @@ interface IGnft {
 contract CollateralVault is GeniusCore {
     using SafeERC20 for IERC20;
 
+    constructor() {
+       // Set version 1 contracts (if applicable)
+
+       // Set version 2 contracts
+       _v2genius = IGeniusPublic(GENIUS_CONTRACT_TOKEN);
+
+        // NOTE: the OA must call the public version of this, separately, once
+        // all Genius contracts have been deployed:
+        //
+        // TODO: we may not do this... will likely remove support for this.
+
+// MIGRATION TODO:
+// We need a way to migrate Genius Credit Miners -- the ones with their collateral set to GENI token.
+// For these Miners, make them regular NON-CREDIT miners that have "guaranteed" set.  Yea, they won't
+// be able to auction these bad boys... so maybe that's not a great idea... but if there is a way to
+// have them force their commitment, then plz do that <3
+
+        //_beginCollateral(genius, GENIUS_PRECISION);
+    }
+
+    /***************************************************************************
+     *
+     *
+     * GENIUS CONTRACTS
+     *
+     *
+     **************************************************************************/
+
+    // Genius v1 -- it is mandatory for these members to be internal.
+// TODO: Only during development will these contracts remain as public.  After
+// the QA phrase is complete, these contracts will become internal again.
+
+    // Genius v2 -- should be internal.  If you believe that any of these should
+    // be public, discuss it with the team before changing the visibility.
+// TODO: Only during development will these contracts remain as public.  After
+// the QA phrase is complete, these contracts will become internal again.
+    IGeniusPublic public immutable _v2genius;
+    IMinersPublic public immutable _v2miners;
+    IPremiumPublic public immutable _v2premium;
+    INftControllerPublic public immutable _v2nftController;
+
+    /***************************************************************************
+     *
+     *
+     * Event Logging
+     *
+     * TODO: is it possible to put events into the Genius Library?  This will
+     * allow us to publicize all events.  Then again, maybe that's not a good
+     * idea for people to use our events...?  Could it mess with our UIs
+     *
+     **************************************************************************/
+
+// TODO: Deprecate these V1 events
+    event DebtSettled(address indexed collateralToken, uint256 colAmount,
+        address indexed beneficiary, uint256 genitoAmount,
+        uint256 latestSettlementRate);
+    event DebtCleared(address indexed collateralToken, uint256 colAmount,
+        uint256 colRemainsInPool, address beneficiary,
+        uint256 settleRate, uint256 amountSettled, uint256 principalCleared,
+        uint256 latestSettlementRate);
+    event DebtIssued(address indexed collateralToken, uint256 colDepositAmount,
+        address depositor, uint256 issueRate, uint256 newRate,
+        uint256 latestSettlementRate);
+
+    // V1 Events that may still be used
+    event ExpireRefund(address account, uint256 expireAmount);
+
+    // V2 Events
+    // TODO: put this into the docs
+    event NewRefund(address indexed account, uint104 refund, uint40 expiration);
+
+    event MiningCreditIssue(
+        address indexed powner,
+        uint24 minerKey,
+        address indexed collateral,
+// TODO: since it's becoming "cool" to have 18-digit tokens in the trillioins, consider changing this
+// to uint104 -- which supports numbers of up to ~20.2 Quadrillion.  This also makes the size of the
+// log 640 bytes instead of 632 bytes :D <3
+        uint96 amount,
+        uint96 issueReciprocal,
+        uint96 newIssueReciprocal
+    );
+
+    event CreditSettlement(
+        address indexed collateral,
+        address indexed beneficiary,
+        uint64 credit,
+        uint104 collateralReturned,
+
+// TODO: maybe the user doesn't need to know the premium... like maybe all they need to know is how
+// much bang they got for their Genius ;x  for example, even if we show users the settlement fee,
+// perhaps we should have another function that bakes-in the minimum premium?  And we can have the
+// developer supply the "number of days for settlement" to that view function, and tell them the
+// rate that they receive with that stuff...
+        uint96 collateralPremium,
+
+// TODO: what about telling the user how much collateral was paid as a premium?
+// And/or the previous redeem rate?  (so we can calculate how much the redeem rate "pumped"...
+        uint96 redeemRate,
+
+// TODO: what is the maximum value of the new "redeem rate"?  Gotta figure that out with a spreadsheet of
+// Collateral Vault calculations...
+        // The amount of collateral tokens received per GENI.  For a native token of 18-decimal digits of
+        // precision, uint96 allows as much as ~79.2 Billion tokens to be received PER GENIUS CREDIT that
+        // is settled.
+        uint96 newRedeemRate
+    );
+
+    event MiningCreditClear(
+        address indexed powner,
+        uint24 minerKey,
+        address indexed collateral,
+        uint104 collateralReturned,
+        uint96 collateralPremium,
+// TODO: discuss: maybe remove this?  it can be here for accounting purposes; however, it's redundant...
+// maybe that's fine for the UI...
+        uint64 creditCleared,
+        // The amount of Genius Credit returned to the Collateral Vault contract
+        // and was buend...
+        uint64 creditReturned,
+        // The amount of Genius Credit that turned into GENI
+        uint64 creditReleased,
+        uint64 creditPremium,
+// TODO: discuss
+// Yeaaaa just don't even give them the applicable redeem rate.  or maybe we should cause people will get
+// pissed if we don't >.<
+        uint96 newRedeemRate,
+        uint8 benevolence
+    );
+
+    /***************************************************************************
+     *
+     *
+     * Storage Data Structs
+     *
+     *
+     **************************************************************************/
+
+    struct TotalCreditStorage {
+        uint88 issued;
+        uint88 settled;
+        uint40 autoPause;
+        uint40 autoResume;
+    }
+
+    struct MinerCreditStorage {
+        address collateral;
+        uint96 creditIssueRate;
+    }
+
+// 2 slots each :(  shiz was over by only 64 bits :(
+// Well, if we are only SETTLING Credit, then technically we do not have to read
+// the "issueRate" and "lastIssuance" data, totaling 136 bits.
+    struct CollateralCreditStorage {
+        uint88 issued;
+        uint88 settled;
+
+// TODO: what if we have overage bits?
+/**
+        With just 3 overage bits, we can support up to +970 years into the future (not +1000, unfortunately)
+        Lawlz.  Maybe Credit can just END at that time??
+
+        HELL, the following is supported:
+            < 186 years: 80 bits
+            < 298 years: 81 bits
+            < 522 years: 82 bits
+            < 970 years: 83 bits
+
+        uint80 issued;
+        uint80 settled;
+        // Total: 160 bits
+
+        uint8 overage;
+        // Issued Overage Bits      data[2-0]
+        // Settled Overage Bits     data[5-3]
+        // Exists? :)               data[6]
+        // Active? :)               data[7]
+        // To check if this record exists, just check that overage > 0.
+        // Total: 168 bits
+
+// TODO: do some research.  We should have a document that will tell us the theoretical maximums and
+// minimums for everything in the collateral vault.
+        uint96 issue rate;
+        // Total: 264 bits >.<
+ */
+// ^-- END TODO
+
+
+        // collateral exists and this isn't just a zero-record!  Once this flag
+        // is set, it remains set indefinitely.
+        bool exists;
+        // active: collateral is active versus being paused.  Note that once
+        //         this is set for the Native Token (zero address), it can never
+        //         be set back to false.
+        bool active;
+        // The latest issue bid rate.  If this value is 0, then the collateral
+        // must be activated by the Grantor calling {beginCollateral}.
+        uint96 issueRate;
+        // and the time that it was set
+        uint40 lastIssuance;
+        // The amount of refunds for the Native Tokens (NTs), or zero if this
+        // token collateral is not the NT.
+        uint128 refunds;
+        // Unused and reserved for the future.
+        uint56 reserved;
+    }
+
+// POSSIBLY SPLIT THE CREDIT DATA INTO THESE STRUCTS...
+// The first struct is designed for settlement.  SETTLEMENT MAY ALWAYS HAPPEN, regardless of whether or not
+// a collateral is active in the acceptance of new deposits.
+    struct _CollateralCreditStorage {
+        uint80 issued;
+        uint80 settled;
+        // exists = bit[0],
+        // active = bit[1],
+        // issued overage = bits[2-4],
+        // settled overage = bits[5-7].
+        uint8 flags;
+        // TOTAL: 168 bits
+        // +88 reserved bits
+// This could be reserved for the refunds... OR WE CAN SIMPLY FIGURE OUT HOW TO FORWARD THAT NATIVE TOKEN
+// VALUE BACK TO THE USER!!! ...developers should know if this is possible to do within 1 transaction.
+//
+// With 18-decimal precision, the native tokens can hold "refunds" for up to ~309 Million tokens.
+// ~309 Million = (2^88 - 1) / 10^18
+        uint88 refunds;
+    }
+
+// And the 2nd struct is designed only for issuing Credit; which will be more expensive since this extra
+// struct is necessary.  That's fine, and that's good because it is better for Credit Settlement to cost
+// less in transaction fees -- this makes the "arbitrage" gap even wide to assist the open-market Genius
+// price to rise from market/contract arbitrage.
+    struct _IssueRateStorage {
+        // can call them 'rate' and 'issuedOn' ?
+        uint96 rate;
+        uint40 issuedOn;
+//        uint96 issueRate;
+//        uint40 lastIssuance;
+//        uint120 refunds;
+        // TOTAL: 136 bits
+        // +120 reserved bits
+// TODO: implement accessors to read/write to this... maybe even 'inject' these? ;x
+        uint120 reserved;
+    }
+
     // Penalty Counter Precision: 10 ** 12
 // NOTE: this has been changed to 1000, soooo we gotta test that the calculations are still good... ;x
 //    uint256 internal constant PREMIUM_PRECISION = 1000000000000;
-
-    // Maximum possible debt per Debt Round Epoch; the collateral's
-    // issuedGenitos property counter cannot be larger than this number until
-    // all Genius debt is settled.
-    uint256 public constant MAX_ISSUED_GENITOS = 2**254 - 1;
 
     /***************************************************************************
      *
@@ -129,7 +369,6 @@ contract CollateralVault is GeniusCore {
      *
      **************************************************************************/
 
-    /** variables */
     mapping(address => Collateral) public collateral;
     mapping(address => bool) public existingCollaterals;
     mapping(address => bool) public activeCollaterals;
@@ -143,6 +382,13 @@ contract CollateralVault is GeniusCore {
 // Is there a "cached" way to read this?  For example, the end user can "save
 // gas" by providing (via parameter) the OAB and OAG?
     // NOTE: same oa grantor as the genius contract
+// TODO: the oaBeneficiary can be cached and supplied by the UI; however, that comes at the cost of:
+//      1 - The constructor must set the Beneficiary's initial, cached value.
+//      2 - People can dishonestly pay the old Treasury account if the Grantor does not "update the
+//          treasury account" (which should be done anyways with the functions that update the treasury...
+//          hmmm...)
+//      3 - Ok yes, allow the Grantor to have a function "ResetTreasuryCache" which will force the
+//          cache to be updated to save everyone the gas :) <3
     address public oaBeneficiary;
     address public oaGrantor;
 
@@ -151,6 +397,42 @@ contract CollateralVault is GeniusCore {
     uint256 public totalIssuedGenitos;
     uint256 public totalSettledGenitos;
     uint256 public totalClearedGenitos;
+
+    /***************************************************************************
+     *
+     * PUBLIC ACCESS STATE DATA
+     *
+     * This is state data from Genius v1 that will be re-used for Genius v2.
+     * This section is meant to help the developer understand what legacy data
+     * we will re-use and is compatible with Genius v1.  Compatibility does not
+     * matter; however, being aware of how the state data changes (or does not
+     * change) is useful.
+     *
+     **************************************************************************/
+
+    // Data that appears in both Genius v1 and v2
+
+    // Genius v1
+
+    // Genius v2
+
+    /***************************************************************************
+     *
+     * INTERNAL ACCESS STATE DATA
+     *
+     * This is state data from Genius v1 that will be re-used for Genius v2.
+     * This section is meant to help the developer understand what legacy data
+     * we will re-use and is compatible with Genius v1.  Compatibility does not
+     * matter; however, being aware of how the state data changes (or does not
+     * change) is useful.
+     *
+     **************************************************************************/
+
+    // Data that appears in both Genius v1 and v2
+
+    // Genius v1
+
+    // Genius v2
 
     /***************************************************************************
      * Both v1 and v2 state data
@@ -176,41 +458,6 @@ contract CollateralVault is GeniusCore {
      *
      **************************************************************************/
 
-    struct TotalCreditStorage {
-        uint88 issued;
-        uint88 settled;
-        uint40 autoPause;
-        uint40 autoResume;
-    }
-
-    struct MinerCreditStorage {
-        address collateral;
-        uint96 creditIssueRate;
-    }
-
-// 2 slots each :(  shiz was over by only 64 bits :(
-    struct CollateralCreditStorage {
-        uint88 issued;
-        uint88 settled;
-        // collateral exists and this isn't just a zero-record!  Once this flag
-        // is set, it remains set indefinitely.
-        bool exists;
-        // active: collateral is active versus being paused.  Note that once
-        //         this is set for the Native Token (zero address), it can never
-        //         be set back to false.
-        bool active;
-        // The latest issue bid rate.  If this value is 0, then the collateral
-        // must be activated by the Grantor calling {beginCollateral}.
-        uint96 issueRate;
-        // and the time that it was set
-        uint40 lastIssuance;
-        // The amount of refunds for the Native Tokens (NTs), or zero if this
-        // token collateral is not the NT.
-        uint128 refunds;
-        // Unused and reserved for the future.
-        uint56 reserved;
-    }
-
     // The sum of all collateral credit
     TotalCreditStorage public totalCredit;
 
@@ -229,16 +476,6 @@ contract CollateralVault is GeniusCore {
      * END END END
      *
      **************************************************************************/
-
-    // Contracts
-    address public immutable geniusContractAddress;
-    address public minersContractAddress;
-    address public auctionContractAddress;
-    // NOTE: genius contract interface
-    IGenius immutable geniContract;
-    IMiners minersContract;
-    IPenalty penaltyContract;
-    IGnft _gnftContract;
 
     // TODO V2:
     // Below, the phith day decay rate is PHI^-5 (~9%) per day.  There have been
@@ -319,36 +556,6 @@ contract CollateralVault is GeniusCore {
         uint256 expiration;
     }
 
-    event DebtSettled(address indexed collateralToken, uint256 colAmount,
-        address indexed beneficiary, uint256 genitoAmount,
-        uint256 latestSettlementRate);
-    event DebtCleared(address indexed collateralToken, uint256 colAmount,
-        uint256 colRemainsInPool, address beneficiary,
-        uint256 settleRate, uint256 amountSettled, uint256 principalCleared,
-        uint256 latestSettlementRate);
-    event DebtIssued(address indexed collateralToken, uint256 colDepositAmount,
-        address depositor, uint256 issueRate, uint256 newRate,
-        uint256 latestSettlementRate);
-    event ExpireRefund(address account, uint256 expireAmount);
-
-    constructor(address genius, address _oaBeneficiary, address _oaGrantor) {
-        if (
-            genius == address(0) ||
-            _oaBeneficiary == address(0) ||
-            _oaGrantor == address(0)
-        ) {
-            revert ErrorNullAddress();
-        }
-
-        geniusContractAddress = genius;
-        geniContract = IGenius(genius);
-        oaBeneficiary = _oaBeneficiary;
-        oaGrantor = _oaGrantor;
-        // NOTE: the OA must call the public version of this, separately, once
-        // all Genius contracts have been deployed.
-        //_beginCollateral(genius, GENIUS_PRECISION);
-    }
-
     /**
      * @dev loads values from a collateral store into a collateral cache
      * @param colStore "Collateral" object to be loaded
@@ -407,52 +614,37 @@ contract CollateralVault is GeniusCore {
     //     refundStore.expiration = uint40(refundCache.expiration);
     // }
 
-    function setMinersContract(address _mcAddress) external {
-        if (msg.sender != geniusContractAddress) revert ErrorUnauthorized();
-        minersContract = IMiners(_mcAddress);
-        minersContractAddress = _mcAddress;
-    }
+//    function setMinersContract(address _mcAddress) external {
+//        if (msg.sender != geniusContractAddress) revert ErrorUnauthorized();
+//        minersContract = IMiners(_mcAddress);
+//        minersContractAddress = _mcAddress;
+//    }
 
-    function setPenaltyContract(address _pcAddress) external {
-        if (msg.sender != geniusContractAddress) revert ErrorUnauthorized();
-        penaltyContract = IPenalty(_pcAddress);
-    }
+//    function setPenaltyContract(address _pcAddress) external {
+//        if (msg.sender != geniusContractAddress) revert ErrorUnauthorized();
+//        penaltyContract = IPenalty(_pcAddress);
+//    }
 
-    function setAuctionContract(address _acAddress) external {
-        if (msg.sender != geniusContractAddress) revert ErrorUnauthorized();
-        if (auctionContractAddress != address(0)) revert ErrorUnauthorized();
-        auctionContractAddress = _acAddress;
-    }
+//    function setAuctionContract(address _acAddress) external {
+//        if (msg.sender != geniusContractAddress) revert ErrorUnauthorized();
+//        if (auctionContractAddress != address(0)) revert ErrorUnauthorized();
+//        auctionContractAddress = _acAddress;
+//    }
 
-    /**
-     * @notice set up Genius NFT controller to Stability Pool
-     * @dev allowed only by Genius
-     * @param _gnftAddress address of genius NFT controller
-     */
-    function setGnftContract(address _gnftAddress) external {
-        if (msg.sender != geniusContractAddress) revert ErrorUnauthorized();
-        _gnftContract = IGnft(_gnftAddress);
-    }
-
-// TODO V2: do not use these OA functions.  Just grab this information directly
-// from the Genius contract.  And in fact, whatever contract calls "End Mining"
-// can simply pass the OA via the function parameters... or the UI can pass
-// the OA through the public function, and this is checked against cache.
-    /** @notice OA functions */
-    function setOaBeneficiary(address _oaBeneficiary) external {
-        if (msg.sender != geniusContractAddress) revert ErrorUnauthorized();
-        oaBeneficiary = _oaBeneficiary;
-    }
-
-    function setOaGrantor(address grantorAddress) external {
-        if (msg.sender != geniusContractAddress) revert ErrorUnauthorized();
-        oaGrantor = grantorAddress;
-    }
+//    /**
+//     * @notice set up Genius NFT controller to Stability Pool
+//     * @dev allowed only by Genius
+//     * @param _gnftAddress address of genius NFT controller
+//     */
+//    function setGnftContract(address _gnftAddress) external {
+//        if (msg.sender != geniusContractAddress) revert ErrorUnauthorized();
+//        _gnftContract = IGnft(_gnftAddress);
+//    }
 
     function endCollateral(address collateralToken) external {
         if (
             msg.sender != oaGrantor ||
-            collateralToken == geniusContractAddress ||
+            collateralToken == GENIUS_CONTRACT_TOKEN ||
             collateralToken == address(0)
         ) {
             revert ErrorUnauthorized();
@@ -463,7 +655,7 @@ contract CollateralVault is GeniusCore {
     }
 
     function resumeCollateral(address collateralToken) external {
-        if (msg.sender != oaGrantor || collateralToken == geniusContractAddress) {
+        if (msg.sender != oaGrantor || collateralToken == GENIUS_CONTRACT_TOKEN) {
             revert ErrorUnauthorized();
         }
         if (!existingCollaterals[collateralToken] || activeCollaterals[collateralToken]) {
@@ -553,7 +745,7 @@ contract CollateralVault is GeniusCore {
         // Collateral struct.
 
         // if the collateral is GENI itself, return "1 GENI"
-        if (collateralToken == geniusContractAddress) {
+        if (collateralToken == GENIUS_CONTRACT_TOKEN) {
             return GENIUS_PRECISION;
         }
 
@@ -615,7 +807,7 @@ contract CollateralVault is GeniusCore {
 // TODO V2: rename this to "redeem rate" so that it is less ambiguous.
     function _settlementRate(address collateralToken) internal view returns (uint256) {
         // if the collateral is GENI itself, return "1 GENI"
-        if (collateralToken == geniusContractAddress) {
+        if (collateralToken == GENIUS_CONTRACT_TOKEN) {
             return GENIUS_PRECISION;
         }
 
@@ -632,6 +824,18 @@ contract CollateralVault is GeniusCore {
             GENIUS_PRECISION / (col.issuedGenitos - col.settledGenitos);
         }
         } // end unchecked
+
+// TODO V2: NOTE THAT THIS IS A FLAW.  IF THERE *IS* OUTSTANDING CREDIT, and the end user settles at least
+// something, then the minimum amount of tokens they should receive is 1 (the smallest unit).  This would
+// only happen if Genius's price was insanely low.  As in the whole market cap of Genius was maybe a few
+// hundred dollars, heh.  This can indeed cause some awesome arbitrage if the amount being settled for the
+// user is just 1 of the smallest units of another token.  The Grantor / DAO will have to be very careful
+// with approving a new collateral to issue Genius Credit.  If this situation does happen, then the aim is
+// for these actions to pull the market value of GENI upwards.
+//
+// The solution is to return 0 here, but in the function that is calculating the amount of tokens to receive
+// for settlement should make sure that the minimum value is 1 if there is outstanding credit due to be
+// settled.
         return 0;
     }
 
@@ -882,7 +1086,7 @@ contract CollateralVault is GeniusCore {
         bool _nonTransferable,
         bool mintNft
     ) internal {
-        uint256 rSupply = geniContract.reserveSupply();
+        uint256 rSupply = _v2genius.reserveSupply();
         uint256 localMaxSystemDebt = _maxSystemDebt(rSupply);
 
         if (!activeCollaterals[collateralToken]) revert ErrorNoActiveCollateral();
@@ -1027,7 +1231,7 @@ contract CollateralVault is GeniusCore {
         // allows the DAO / Grantor to access a function to "reset" the Native
         // Token's value.
         col.latestIssueBidRate = lRate *
-            (PHI_NPOW_6 * penaltyContract.getCounterDelta(newIssuedGenitos) +
+            (PHI_NPOW_6 * _v2premium.getCounterDelta(newIssuedGenitos) +
                 (PREMIUM_PRECISION * PHI_PRECISION)) /
             (PREMIUM_PRECISION * PHI_PRECISION);
 
@@ -1047,7 +1251,7 @@ contract CollateralVault is GeniusCore {
         // regulation function can handle issuance limitations, end user payment
         // transfers, and event emission.
 //        minerCollateralToken[owner][minerIndex] = token;
-        minersContract.mintDebtMiner(msg.sender, newIssuedGenitos, lPromiseDays,
+        _v2miners.mintDebtMiner(msg.sender, newIssuedGenitos, lPromiseDays,
             lRate, lCollateralToken, lNonTransferable, lMintNft);
 
         if (lCollateralToken == address(0)) {
@@ -1105,7 +1309,7 @@ contract CollateralVault is GeniusCore {
 // TODO V2: we may be able to save gas from within the Miners contract by adding this functionality to
 // issueGeniusDebt ... and as for transfers of ownership, we'll just have to do an external contract
 // call :(
-        if (msg.sender != minersContractAddress && msg.sender != auctionContractAddress) {
+        if (msg.sender != GENIUS_CONTRACT_MINERS && msg.sender != GENIUS_CONTRACT_AUCTION) {
             revert ErrorUnauthorized();
         }
 
@@ -1151,7 +1355,7 @@ contract CollateralVault is GeniusCore {
         bytes32 r,
         bytes32 s
     ) external nonReentrant returns (uint256) {
-        geniContract.permit(msg.sender, address(this), approvalAmount, DEADLINE, v, r, s);
+        _v2genius.permit(msg.sender, address(this), approvalAmount, DEADLINE, v, r, s);
         return _settleGeniusDebt(beneficiary, colToken, settleAmount,
             settleFeeDays, mintNft);
     }
@@ -1188,7 +1392,7 @@ contract CollateralVault is GeniusCore {
         address colToken,
         uint256 settleAmount
     ) external nonReentrant returns (uint256) {
-        if (msg.sender != minersContractAddress) revert ErrorUnauthorized();
+        if (msg.sender != GENIUS_CONTRACT_MINERS) revert ErrorUnauthorized();
         return _settleGeniusDebt(address(0), colToken, settleAmount, 0, false);
     }
 
@@ -1208,6 +1412,9 @@ contract CollateralVault is GeniusCore {
         uint256 settleFeeDays,
         bool mintNft
     ) internal returns (uint256 minerSettlementAmount) {
+// TODO: implement a maximum amount of credit that can be settled at once.  Perhaps this should be
+// 1/phi'th of the limit to how much credit can be issued within 1 transaction.  By doing this, we
+// enforce that the Redeem Rate does climb up more and more for each subsequent settler :)
         if (settleFeeDays > 4445) {
             settleFeeDays = 4445;
         }
@@ -1251,10 +1458,10 @@ contract CollateralVault is GeniusCore {
         // Therefore, the only time we "burn" the supply is when someone is
         // repaying debt from their freely available GENI that is within the
         // ERC20 "Total Supply" and *not* locked up in a miner.
-        if (msg.sender != geniusContractAddress &&
-            msg.sender != minersContractAddress)
+        if (msg.sender != GENIUS_CONTRACT_TOKEN &&
+            msg.sender != GENIUS_CONTRACT_MINERS)
         {
-            geniContract.burn(msg.sender, minerSettlementAmount);
+            _v2genius.burn(msg.sender, minerSettlementAmount);
         }
 
         if (colToken == address(0)) {
@@ -1280,7 +1487,7 @@ contract CollateralVault is GeniusCore {
             // to keep the collateral in the pool, do not do a transfer.
             IERC20(colToken).safeTransfer(beneficiary, colTransferAmount);
 
-            if (colToken == geniusContractAddress) {
+            if (colToken == GENIUS_CONTRACT_TOKEN) {
                 // Prevent GENI's Stability Pool value from "pumping" so that it
                 // remains 1-to-1 with GENI collateral and GENI debt.
                 uint256 bal = IERC20(colToken).balanceOf(address(this));
@@ -1290,18 +1497,18 @@ contract CollateralVault is GeniusCore {
         }
 
         if (mintNft) {
-            uint256 weight = penaltyContract.minerWeight(minerSettlementAmount);
+            uint256 weight = _v2premium.minerWeight(minerSettlementAmount);
 
             if (weight > PREMIUM_PRECISION / 2) {
                 // if the miner weight is >0.5
                 if (_probability(beneficiary, PHI_NPOW_3, PHI_PRECISION, weight, 50000)) {
-                    _gnftContract.mintNft(beneficiary, 50001);
+                    _v2nftController.mintNft(beneficiary, 50001);
                 }
             }
             else {
                 // else if the weight is <= 0.5
                 if (_probability(beneficiary, PHI_NPOW_4, PHI_PRECISION, weight, 50000)) {
-                    _gnftContract.mintNft(beneficiary, 50001);
+                    _v2nftController.mintNft(beneficiary, 50001);
                 }
             }
         }
@@ -1369,7 +1576,7 @@ contract CollateralVault is GeniusCore {
         uint256 cgd,
         bool benevolent
     ) external nonReentrant returns (uint256 minerSettlementAmount) {
-        if (msg.sender != geniusContractAddress) revert ErrorUnauthorized();
+        if (msg.sender != GENIUS_CONTRACT_TOKEN) revert ErrorUnauthorized();
         address colToken = minerCollateralToken[minerOwner][minerIndex];
         // TODO V2:
         // Test that ending a Credit Miner (where collateral is GENI) results
@@ -1619,7 +1826,7 @@ contract CollateralVault is GeniusCore {
         unchecked {
         // STEP 1: increase the weight of the chances if necessary.
         if (weight > 0) {
-            chances = chances * penaltyContract.minerWeight(weight)
+            chances = chances * _v2premium.minerWeight(weight)
                 / PREMIUM_PRECISION;
         }
 
