@@ -330,23 +330,23 @@ contract Miners is GeniusCore {
      **************************************************************************/
 
     // TODO V2: the events had the "miner" parameter stripped out.
-    event NewGeniusMiner(address owner);//, Miner miner);
     event MintGeniusMiner(address owner);//, Miner miner);
     // TODO V2: removed
 //    event MintSummaryRecord(MintSummary mintSummary, uint256 bonusLostForever);
     event MintDebtMiner(address owner);//, Miner miner);
-    event MintHexodusMiner(address owner);//, Miner miner);
 // TODO V2: removed 'address settledCollateral' from 2nd parameter
     event ProofOfBenevolence(address owner, uint256 tokenAmount);
     event ProofOfExodus(address callbackContract,
         address beneficiary, uint256 amountGenitos, uint256 totalMiners);
 
     // V2 Genius
-
+// TODO: implement main interface for primary account registering Users
     event AccountUserRegistration(address indexed account, address indexed registeredUser);
+// TODO: Needs to be implemented
     event AccountUserResign(address indexed account, address indexed resignedUser);
 
     // A non-auction transfer -- Transfer to the Registered User or Co-Owner
+// TODO: implement
     event MiningTransfer(
         address indexed powner,
         uint24 minerKey,
@@ -354,6 +354,7 @@ contract Miners is GeniusCore {
         uint24 newMinerKey
     );
 
+// TODO: implement moar...
     event MinerNew(
         address indexed powner,
         uint24 minerKey,
@@ -486,6 +487,7 @@ contract Miners is GeniusCore {
      * 87 - Policy: True if this is an Advanced Miner, else it is a Basic Miner.
      *
      */
+
     struct MinerStorage {
         uint8 state;
         uint64 genius;
@@ -600,21 +602,53 @@ contract Miners is GeniusCore {
         uint256 premiumStart;
     }
 
-// TODO V2: use GeniusLib's Legacy Miner instead
-//    struct MinerCache {
-//        bool policy;
-//        bool auctioned;
-//        bool exodus;
-//        uint256 startDay;
-//        uint256 promiseDays;
-//        uint256 lemClaimDay;
-//        uint256 rewardShares;
-//        uint256 penaltyDelta;
-//        bool nonTransferable;
-//        uint256 ended;
-//        uint256 principal; // in genitos (10^9)
-//        uint256 debtIssueRate;
-//    }
+    /**
+     * @dev Memory structures for the purpose of loading Mining Data in a lean
+     * and gas-efficient manner.
+     */
+
+// private struct ONLY to be used for extendMinerPromise ;D
+// makes things more efficient.  Hehe.
+    struct _MinerGenftExtend {
+// TODO: Jose, most of these uint256's are actually 'bools' -- cheaper on gas
+// to work with them as uint256's?  Can you prove this real quick?  It seems to
+// me that the 96 gas per 256-bits of memory may not be worth it =X
+        uint256 exodus;
+        uint256 auction;
+        uint256 policy;
+        uint256 sharesReleased;
+        uint256 promiseDays;
+    }
+
+// private struct ONLY to be used for the function below...
+// makes things more efficient.  Hehe.
+    struct _MinerGenftNonTransferable {
+        uint256 state;
+        uint256 coAccess;
+        uint256 promiseDays;
+    }
+
+    struct _MinerGenftGuaranteed {
+        uint256 state;
+        uint256 coAccess;
+        uint256 promiseDays;
+    }
+
+// private struct ONLY to be used for the function below...
+// makes things more efficient.  Hehe.
+    struct _MinerGenftCancel {
+// TODO: Jose, most of these uint256's are actually 'bools' -- cheaper on gas
+// to work with them as uint256's?  Can you prove this real quick?  It seems to
+// me that the 96 gas per 256-bits of memory may not be worth it =X
+        uint256 exodus;
+        uint256 auction;
+        uint256 guaranteed;
+        uint256 credit;
+        uint256 startDay;
+        uint256 promiseDays;
+        uint256 genius;
+        uint256 share;
+    }
 
     /***************************************************************************
      *
@@ -628,23 +662,12 @@ contract Miners is GeniusCore {
 //    mapping(address => Miner[]) _minerStore;
 
     /***************************************************************************
-     * Both v1 and v2 state data
-     **************************************************************************/
-
-    // HexodusReserve is 1.2 Billioni GENI (1.2 Billion * 10^9 units / Genitos)
-    // this is AT MOST 0.5% of the Genius total supply.
-//    uint256 public hexodusReserve = 1200000000000000000;
-
-    /***************************************************************************
      *
      *
      * PUBLIC ACCESS STATE DATA
      *
      *
      **************************************************************************/
-
-// TODO: store this data elsewhere and get rid of this variable!
-    uint256 public basicLockedGenius;
 
 // TODO: consider making 'public' since there's no complex packing
     mapping(address => MinerAccountStorage) public minerAccount;
@@ -671,9 +694,6 @@ contract Miners is GeniusCore {
      *
      **************************************************************************/
 
-    // Genius v1
-
-    // Genius v2
     AdvShareStorage internal _share;
     BasicShareStorage internal _basicShare;
 
@@ -720,23 +740,6 @@ contract Miners is GeniusCore {
      *
      **************************************************************************/
 
-//    function setHexodusContract(address _hexodus) external {
-//        if (msg.sender != address(_v2genius)) revert EUnauthorized();
-//        hexodusContract = IHexodus(_hexodus);
-//    }
-//
-//    /**
-//     * @notice set up Genius NFT controller to Stability Pool
-//     * @dev allowed only by Genius
-//     * @param _gnftAddress address of genius NFT controller
-//     */
-//    function setGnftContract(address _gnftAddress) external {
-//        // ^-- TODO V2: this function will not be renamed so that the deploy
-//        // scripts and styles will still work as documented and expected.
-//        if (msg.sender != address(_v2genius)) revert EUnauthorized();
-//        _v2nftController = INftControllerAccess(_gnftAddress);
-//    }
-
     /**
      * @notice only callable by genius and auction contracts, set auctioned status of a miner
      */
@@ -776,7 +779,9 @@ contract Miners is GeniusCore {
 // TODO: implement a version of this that will set the miner as auctioned.  However, this
 // ends up becoming a CCC.  Is this the really best implementation?  Can multiple calls
 // from the contract be converted into 1 single CCC?
-        if (msg.sender != GENIUS_CONTRACT_AUCTION) revert EUnauthorized();
+        if (msg.sender != GENIUS_CONTRACT_AUCTION) {
+            revert EUnauthorized();
+        }
 //        _minerStore[owner][minerKey].nonTransferable = transferred;
     }
 
@@ -787,7 +792,9 @@ contract Miners is GeniusCore {
 // TODO: implement a version of this that will set the miner as auctioned.  However, this
 // ends up becoming a CCC.  Is this the really best implementation?  Can multiple calls
 // from the contract be converted into 1 single CCC?
-        if (msg.sender != address(_v2genius)) revert EUnauthorized();
+        if (msg.sender != GENIUS_CONTRACT_TOKEN) {
+            revert EUnauthorized();
+        }
 //        _minerStore[owner][minerKey].ended = uint40(ended);
     }
 
@@ -798,7 +805,9 @@ contract Miners is GeniusCore {
 // ends up becoming a CCC.  Is this the really best implementation?  Can multiple calls
 // from the contract be converted into 1 single CCC?
     function setMinerStoreLemClaimDay(address owner, uint256 minerKey, uint256 lemClaimDay) external {
-        if (msg.sender != address(_v2genius)) revert EUnauthorized();
+        if (msg.sender != GENIUS_CONTRACT_TOKEN) {
+            revert EUnauthorized();
+        }
         //_minerStore[owner][minerKey].lemClaimDay = uint16(lemClaimDay);
     }
 
@@ -819,7 +828,9 @@ contract Miners is GeniusCore {
 // TODO: implement a version of this that will set the miner as auctioned.  However, this
 // ends up becoming a CCC.  Is this the really best implementation?  Can multiple calls
 // from the contract be converted into 1 single CCC?
-        if (msg.sender != GENIUS_CONTRACT_AUCTION) revert EUnauthorized();
+        if (msg.sender != GENIUS_CONTRACT_AUCTION) {
+            revert EUnauthorized();
+        }
 
 //        _minerStore[newOwner].push(
 //            Miner({
@@ -852,6 +863,9 @@ contract Miners is GeniusCore {
 // ...or maybe it's also acceptable to call the function name by what it
 // does? xD  Sooo the standard can be: if no reasonable name can be created,
 // then just give a generic name of (contract name)(contract's source function name)
+
+// TODO: need to gate function
+
     }
 
     /**
@@ -870,6 +884,9 @@ contract Miners is GeniusCore {
         address registeredUser,
         GeniusLib.Miner[] calldata miners
     ) external nonReentrant onlyExodusContract {
+
+// TODO: need to gate function
+
         // Indexes of all of the credit miners added.
 // TODO: unused for now... we need to use it!  gotta handle credit miners separately?
 //        bool[] memory creditMiners = new bool[](miners.length);
@@ -975,6 +992,7 @@ contract Miners is GeniusCore {
 // are created to manage the MinerAccount data.
             if (ma.registeredUser == address(0)) {
                 ma.registeredUser = registeredUser;
+                emit AccountUserRegistration(msg.sender, registeredUser);
             }
 
             unchecked {
@@ -1050,10 +1068,9 @@ contract Miners is GeniusCore {
         bytes32 r,
         bytes32 s
     ) external nonReentrant {
-        _v2genius.permit(msg.sender, address(this), _approvalAmount,
-            DEADLINE, v, r, s);
-        _newGeniusMiner(_geniPrincipal, _miningPolicy, _promiseDays,// false,
-            _mintNft);
+        _v2genius.permit(msg.sender, address(this), _approvalAmount, DEADLINE,
+            v, r, s);
+        _newGeniusMiner(_geniPrincipal, _miningPolicy, _promiseDays, _mintNft);
     }
 
     // TODO V2: function to EXTEND a miner.
@@ -1116,19 +1133,6 @@ contract Miners is GeniusCore {
 //    uint16 extraDays;
 //    uint256 genftId;
 //}
-
-// private struct ONLY to be used for extendMinerPromise ;D
-// makes things more efficient.  Hehe.
-        struct _MinerGenftExtend {
-// TODO: Jose, most of these uint256's are actually 'bools' -- cheaper on gas
-// to work with them as uint256's?  Can you prove this real quick?  It seems to
-// me that the 96 gas per 256-bits of memory may not be worth it =X
-            uint256 exodus;
-            uint256 auction;
-            uint256 policy;
-            uint256 sharesReleased;
-            uint256 promiseDays;
-        }
 
 // TODO: upgrade this to use v2 miner data
 
@@ -1245,22 +1249,6 @@ contract Miners is GeniusCore {
         // ANSWER: No, do not make miner non-transferable.
         // (keep this answer until end of upgrades.)
     }
-
-// private struct ONLY to be used for the function below...
-// makes things more efficient.  Hehe.
-        struct _MinerGenftCancel {
-// TODO: Jose, most of these uint256's are actually 'bools' -- cheaper on gas
-// to work with them as uint256's?  Can you prove this real quick?  It seems to
-// me that the 96 gas per 256-bits of memory may not be worth it =X
-            uint256 exodus;
-            uint256 auction;
-            uint256 guaranteed;
-            uint256 credit;
-            uint256 startDay;
-            uint256 promiseDays;
-            uint256 genius;
-            uint256 share;
-        }
 
 // TODO V2: cancel Miner:)
 //
@@ -1515,9 +1503,13 @@ contract Miners is GeniusCore {
         uint88 shareAmount = _unpackShareAmount(miner.share);
         unchecked {
             BasicShare memory share = _cacheBasicShare();
+            // No need to incredment the amount of Advanced Miner Genius that is
+            // locked up because we derive it by subtracting the value of the
+            // Basic Miner Genius that's locked.
             share.geniusLocked -= miner.genius;
             share.next -= shareAmount;
             _saveBasicShare(share);
+
 // TODO: maybe we don't need to cast this to uint96?  (since shareAmount uint88 < uint96)
 // let's see what the compiler says :)
             // Increase the system's newest Advanced Shares by the share amount
@@ -1574,14 +1566,6 @@ contract Miners is GeniusCore {
     //
     // Non Transferable Miner?  Sure, you're wasting gas tho...
     // Exodus?  Sure, you're wasting gas tho...
-
-// private struct ONLY to be used for the function below...
-// makes things more efficient.  Hehe.
-        struct _MinerGenftNonTransferable {
-            uint256 state;
-            uint256 coAccess;
-            uint256 promiseDays;
-        }
 
     /**
      * @dev  Sets the Miner nonTransferable attribute to True.
@@ -1642,12 +1626,6 @@ contract Miners is GeniusCore {
         _minerStorage[msg.sender][minerKey].state = uint8(miner.state);
         emit MinerNonTransferable(msg.sender, minerKey);
     }
-
-        struct _MinerGenftGuaranteed {
-            uint256 state;
-            uint256 coAccess;
-            uint256 promiseDays;
-        }
 
 // TODO: upgrade this to use v2 miner data
     /**
@@ -1912,7 +1890,6 @@ contract Miners is GeniusCore {
 //            _v2calendar.incBasicSharesNext(rewardShares);
 //// TODO: we need to account for the basic locked supply, so we can determine adv/basic locked
 ////            _v2genius.incBasicLockedSupply(_geniPrincipal);
-//            basicLockedGenius += _geniPrincipal;
         }
 
 // TODO V2: shouldn't the miner population information remain in the Miners
@@ -1923,7 +1900,6 @@ contract Miners is GeniusCore {
         _v2premium.incMinerPopulation(_geniPrincipal);
 // TODO V2: for accounting, the GENI will be sent to the Miners contract.
 //        _v2genius.burn(msg.sender, _geniPrincipal);
-//        emit NewGeniusMiner(msg.sender);//, miner);
 
         emit MinerNew(
             msg.sender,
