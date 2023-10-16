@@ -62,11 +62,11 @@ contract DevTemplate is GeniusCore {
      * Remove this comment block.  It is not necessary :)
      *
      **************************************************************************/
-     constructor() {
-        // Set version 1 contracts (if applicable)
+    constructor() {
+       // Set version 1 contracts (if applicable)
 
-        // Set version 2 contracts
-     }
+       // Set version 2 contracts
+    }
 
     /***************************************************************************
      *
@@ -100,7 +100,15 @@ contract DevTemplate is GeniusCore {
     /***************************************************************************
      *
      *
-     * Storage Data Structs
+     * Storage Data Structures
+     *
+     *
+     **************************************************************************/
+
+    /***************************************************************************
+     *
+     *
+     * Memory Data Structures
      *
      *
      **************************************************************************/
@@ -135,6 +143,8 @@ contract DevTemplate is GeniusCore {
      *
      **************************************************************************/
 
+    // Data that appears in both Genius v1 and v2
+
     // Genius v1
 
     // Genius v2
@@ -151,6 +161,8 @@ contract DevTemplate is GeniusCore {
      *
      **************************************************************************/
 
+    // Data that appears in both Genius v1 and v2
+
     // Genius v1
 
     // Genius v2
@@ -162,6 +174,14 @@ contract DevTemplate is GeniusCore {
      * For abstract contracts, the private members will be within their very own
      * section.  If this contract is not abstract, do not implement private
      * members, and remove this comment block!
+     *
+     **************************************************************************/
+
+    /***************************************************************************
+     *
+     *
+     * Cache Data Structs
+     *
      *
      **************************************************************************/
 
