@@ -89,12 +89,12 @@ contract GeniusAuctionHouse is GeniusCore {
      *
      **************************************************************************/
 
-    event AuctionOffered(
+    event MinerAuctionOffered(
         address powner,
         uint24 minerIndex
     );
 
-    event AuctionCancel(
+    event MinerAuctionCancel(
         address owner,
         uint24 minerIndex
     );
@@ -244,7 +244,7 @@ contract GeniusAuctionHouse is GeniusCore {
 
         // set miner auction bool to true
         _v2miners.setMinerStoreAuctioned(msg.sender, minerIndex, true);
-        emit AuctionOffered(msg.sender, minerIndex);
+        emit MinerAuctionOffered(msg.sender, minerIndex);
     }
 
     /**
@@ -461,7 +461,7 @@ contract GeniusAuctionHouse is GeniusCore {
             unchecked {i++;}
         }
 
-        emit AuctionCancel(msg.sender, minerIndex);
+        emit MinerAuctionCancel(msg.sender, minerIndex);
     }
 
     /**
