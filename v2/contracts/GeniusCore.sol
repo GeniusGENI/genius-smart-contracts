@@ -76,6 +76,6 @@ abstract contract GeniusCore is ReentrancyGuard {
     uint256 public constant PHI_NPOW_5 = 90169943749474241022934171;
     uint256 public constant PENALTY_COUNTER_PRECISION = 1000000000000;
     uint256 public constant MAX_AUCTION_MINER_INDEX = 2**16 - 1;
-    uint256 public constant deadline = 0x7fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff;
+    uint256 public constant DEADLINE = 0x7fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff;
 
 }
