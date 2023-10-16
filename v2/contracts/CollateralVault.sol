@@ -109,7 +109,7 @@ interface IGnft {
 // unable to be pumped by GENFTs or any other special-purpose items.
 //
 // MAKE THIS CONTRACT PAYABLE!!! :)
-contract StabilityPool is GeniusCore {
+contract CollateralVault is GeniusCore {
     using SafeERC20 for IERC20;
 
     // Penalty Counter Precision: 10 ** 12
