@@ -10,11 +10,20 @@ import "./GeniusLib.sol";
 
 /*******************************************************************************
  *
+ * Genius Collateral Vault
+ *
+ * Explanation of the purpose of this contract.
+ *
+ ******************************************************************************/
+
+/*******************************************************************************
+ *
  * PRIVATE ERRORS SPECIFIC TO THIS CONTRACT
  *
  * Only put errors here if there is a reason to not show these errors to the
  * public, such as Migration errors or errors that specifically refer to Genius
- * "version 1" or "version 2".
+ * "version 1" or "version 2".  Genius v1 errors will not be made public in the
+ * Genius Library.
  *
  ******************************************************************************/
 
@@ -87,6 +96,13 @@ interface IGnft {
     function mintNft(address recipient, uint256 nextSalt) external;
 }
 
+/*******************************************************************************
+ *
+ *
+ * CONTRACT IMPLEMENTATION
+ *
+ *
+ ******************************************************************************/
 
 // TODO V2: since this contract is not payable, end users are unable to send
 // the native token to the stability pool.  And because of this, the PSR is
@@ -96,36 +112,14 @@ interface IGnft {
 contract StabilityPool is GeniusCore {
     using SafeERC20 for IERC20;
 
-    /** CONSTANTS */
-    // 4.444 Billion GENI.  We do not add 1 Genito here because we will use
-    // the simple > operator instead of >=.
-    uint256 public constant MAX_GENITO_PRINCIPAL = 4444000000000000000;
-
-//    // PHI^1.275
-//    uint256 public constant PHI_POW_1_275 = 1846967448267348537935309369;
-//    uint256 public constant PHI_NPOW_2 = 381966011250105151795413165;
-//    uint256 public constant PHI_NPOW_3 = 236067977499789696409173668;
-//    uint256 public constant PHI_NPOW_4 = 145898033750315455386239496;
-//    uint256 public constant PHI_NPOW_6 = 55728090000841214363305325;
-//    // PHI = 1.618033988749894848205
-
-    // Phi precision: 10 ** 27
-//    uint256 public constant PHI_PRECISION = 1000000000000000000000000000;
-
-    // deadline for permit
-// TODO: wow, pretty sure this should be a constant...
-    uint256 deadline = 0x7fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff;
-
     // Penalty Counter Precision: 10 ** 12
-    uint256 internal constant PENALTY_COUNTER_PRECISION = 1000000000000;
+// NOTE: this has been changed to 1000, soooo we gotta test that the calculations are still good... ;x
+//    uint256 internal constant PREMIUM_PRECISION = 1000000000000;
 
     // Maximum possible debt per Debt Round Epoch; the collateral's
     // issuedGenitos property counter cannot be larger than this number until
     // all Genius debt is settled.
     uint256 public constant MAX_ISSUED_GENITOS = 2**254 - 1;
-
-    // GENIUS PRECISION
-//    uint256 public constant GENIUS_PRECISION = 10**9;
 
     /***************************************************************************
      *
@@ -692,7 +686,7 @@ contract StabilityPool is GeniusCore {
         bytes32 s
     ) external nonReentrant payable {
         if (collateralToken != address(0)) {
-            IERC20Permit(collateralToken).permit(msg.sender, address(this), collateralAmount, deadline, v, r, s);
+            IERC20Permit(collateralToken).permit(msg.sender, address(this), collateralAmount, DEADLINE, v, r, s);
         }
         _issueGeniusDebt(collateralToken, collateralAmount, promiseDays, true, _mintNft);
     }
@@ -720,7 +714,7 @@ contract StabilityPool is GeniusCore {
         bytes32 s
     ) external nonReentrant payable {
         if (collateralToken != address(0)) {
-            IERC20Permit(collateralToken).permit(msg.sender, address(this), collateralAmount, deadline, v, r, s);
+            IERC20Permit(collateralToken).permit(msg.sender, address(this), collateralAmount, DEADLINE, v, r, s);
         }
         _issueGeniusDebt(collateralToken, collateralAmount, promiseDays, false, _mintNft);
     }
@@ -1034,8 +1028,8 @@ contract StabilityPool is GeniusCore {
         // Token's value.
         col.latestIssueBidRate = lRate *
             (PHI_NPOW_6 * penaltyContract.getCounterDelta(newIssuedGenitos) +
-                (PENALTY_COUNTER_PRECISION * PHI_PRECISION)) /
-            (PENALTY_COUNTER_PRECISION * PHI_PRECISION);
+                (PREMIUM_PRECISION * PHI_PRECISION)) /
+            (PREMIUM_PRECISION * PHI_PRECISION);
 
         totalIssuedGenitos += newIssuedGenitos;
         col.issuedGenitos += newIssuedGenitos;
@@ -1157,7 +1151,7 @@ contract StabilityPool is GeniusCore {
         bytes32 r,
         bytes32 s
     ) external nonReentrant returns (uint256) {
-        geniContract.permit(msg.sender, address(this), approvalAmount, deadline, v, r, s);
+        geniContract.permit(msg.sender, address(this), approvalAmount, DEADLINE, v, r, s);
         return _settleGeniusDebt(beneficiary, colToken, settleAmount,
             settleFeeDays, mintNft);
     }
@@ -1298,7 +1292,7 @@ contract StabilityPool is GeniusCore {
         if (mintNft) {
             uint256 weight = penaltyContract.minerWeight(minerSettlementAmount);
 
-            if (weight > PENALTY_COUNTER_PRECISION / 2) {
+            if (weight > PREMIUM_PRECISION / 2) {
                 // if the miner weight is >0.5
                 if (_probability(beneficiary, PHI_NPOW_3, PHI_PRECISION, weight, 50000)) {
                     _gnftContract.mintNft(beneficiary, 50001);
@@ -1626,7 +1620,7 @@ contract StabilityPool is GeniusCore {
         // STEP 1: increase the weight of the chances if necessary.
         if (weight > 0) {
             chances = chances * penaltyContract.minerWeight(weight)
-                / PENALTY_COUNTER_PRECISION;
+                / PREMIUM_PRECISION;
         }
 
         if (chances >= totals) {
