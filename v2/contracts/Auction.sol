@@ -112,7 +112,7 @@ contract GeniusAuctionHouse is GeniusCore {
         uint24 minerKey,
         address indexed priorBidder,
         address indexed bidder,
-        uint72 amount,
+        uint80 amount,
         uint40 newExpiration
     );
 
