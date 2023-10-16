@@ -391,14 +391,14 @@ contract Miners is GeniusCore {
     event AccountUserResign(address indexed account, address indexed resignedUser);
 
     // A non-auction transfer -- Transfer to the Registered User or Co-Owner
-    event MiningTransfer (
+    event MiningTransfer(
         address indexed powner,
         uint24 minerKey,
         address indexed newOwner,
         uint24 newMinerKey
     );
 
-    event MinerNew (
+    event MinerNew(
         address indexed powner,
         uint24 minerKey,
         uint24 startDay,
@@ -620,6 +620,12 @@ contract Miners is GeniusCore {
      *
      *
      **************************************************************************/
+
+    struct AdvShare {
+        uint256 amount;
+        uint256 next;
+        uint256 rate;
+    }
 
     struct BasicShare {
         uint256 amount;
@@ -1014,15 +1020,20 @@ contract Miners is GeniusCore {
             if (ma.registeredUser == address(0)) {
                 ma.registeredUser = registeredUser;
             }
-            ma.nextMinerKey += miners.length;
-            ma.minerCount += miners.length;
+
+            unchecked {
+                ma.nextMinerKey += miners.length;
+                ma.minerCount += miners.length;
+            }
             _saveMinerAccount(owner, ma);
 // TODO: yea it'll be good to do a function because we MUST EMIT for the
 // Registered User.
         }
         else {
 // TODO: Does it actually cost more gas to do += uint24(miners.length); ??
-            minerAccount[owner].nextMinerKey = uint24(newestKey + miners.length);
+            unchecked {
+                minerAccount[owner].nextMinerKey = uint24(newestKey + miners.length);
+            }
         }
     }
 
@@ -1579,6 +1590,23 @@ contract Miners is GeniusCore {
         });
     }
 
+    function _cacheAdvShare() internal view returns(AdvShare memory share) {
+        AdvShareStorage memory adv = _share;
+        share = AdvShare({
+            amount: adv.amount,
+            next: adv.next,
+            rate: adv.rate
+        });
+    }
+
+    function _saveAdvShare(BasicShare memory share) internal {
+        _share = AdvShareStorage({
+            amount: uint96(share.amount),
+            next: uint96(share.next),
+            rate: uint64(share.rate)
+        });
+    }
+
 // ^-- TODO V2: code end
 
     // TODO V2:
@@ -1725,7 +1753,7 @@ contract Miners is GeniusCore {
         // FINALLY: Set the Miner as guaranteed!  And we are done!
         miner.state |= MINER_STATE_GUARANTEED;
         _minerStorage[msg.sender][minerKey].state = uint8(miner.state);
-        emit MinerNowGuaranteed(msg.sender, minerKey);
+        emit MiningNowGuaranteed(msg.sender, minerKey);
     }
 
 // ^-- TODO V2: end code
@@ -1761,6 +1789,11 @@ contract Miners is GeniusCore {
         uint256 _promiseDays,
 //        bool _nonTransferable,
         bool _mintNft
+// TODO: gunna need to add these parameters...
+//        uint8 state (flags)
+//        uint8 share (flags)
+//        address txAccess (the person who has extra access, depending on the flags...)
+//        address beneficiary (maybe this should be done OUTSIDE of _newGeniusMiner...)
     ) internal {
         if (_promiseDays > 4444 || _promiseDays == 0) {
             revert EPromiseDays();
@@ -1780,30 +1813,38 @@ contract Miners is GeniusCore {
         // deposited liquidity (i.e. this is a regular basic or advanced miner)
         // then require a GENFT to be burned!
 
-        if (_miningPolicy && _promiseDays < 90) revert EPromiseDays();
+        if (_miningPolicy && _promiseDays < 90) {
+            revert EPromiseDays();
+        }
 
 // TODO V2: do not call contract unless absolutely necessary.  Is it better to
 // read the last summarized day to check if this must be called?  Or is it more
 // expensive to just call this function?
         v2calendar.localSummarizeGeniusDay(0, msg.sender, _mintNft);
 
+// TODO: consider renaming _calculateRewardShares to _calculateEffectiveGenius
+// ...which returns the "effective" Genius :D
+        AdvShare memory globalShares = _cacheAdvShare();
+        uint256 rewardShares;
         unchecked {
-        uint256 rewardShares = _calculateRewardShares(
-            _geniPrincipal,
-            _promiseDays
-        );
+        rewardShares = _calculateEffectiveGenius(_geniPrincipal, _promiseDays)
+            / globalShares.rate;
+//        uint256 rewardShares = _calculateRewardShares(
+//            _geniPrincipal,
+//            _promiseDays
+//        );
+        } // end unchecked
 
 // TODO V2: we should find a way to resolve an issue where there are no
 // reward shares.  We should still allow users to lock up their tokens,
 // right?  I mean, why not?
-//
-// TODO: explore incentive options of Genius Miners being minted with no
-// Genius Principal -- but they have shares.  This is similar to XEN's 'gas'
-// thingy.
 
         if (
             _geniPrincipal == 0 ||
+// TODO: when the user is burning their IQ Share tokens, I guess the burn function will
+// have to throttle the principal, first, eh?
             _geniPrincipal > MAX_GENITO_PRINCIPAL ||
+// TODO: rewardShares == 0 is only allowed for Credit Miners
             rewardShares == 0
         ) {
             revert ErrorNewGeniusMiner();
@@ -1826,41 +1867,96 @@ contract Miners is GeniusCore {
             }
         }
 
+// EXTRA ITEMS TO SET WITH MINERS V2:
+//  --> State: Allow Reserve?
+//  --> State: Non-Transferable?
+//  --> State: RU Access?
+//  --> State: Guaranteed?
+//  --> Share: Beneficiary?
+//  --> Share: CO Access?
+//  --> Share: Credit?
+//  --> Share: Policy?
+
+// THESE ITEMS HAVE BEEN DEPRECATED (OR ARE NOT SET) WHEN CREATING A MINER:
+//  --> LEM Claim Day
+//  --> Debt Issue Rate
+//  --> Ended
+//  --> Non-Transferable
+
+// For now, grab cache.  Optimize later.
+// TODO: this stuff should be supplied by the external function that does it ;x
+//        GeniusLib.MinerAccount memory ma = _cacheMinerAccount(owner);
+
+        // SHEIT!  Must get the account...
+        uint256 _nextMinerKey = 50;
+        uint8 _stateFlags; // passed as new param from external function
+// TODO: pack 'rewardShares' into the 'share' variable.
+        uint8 _shareFlags;
+
+        unchecked {
+        _minerStorage[msg.sender][_nextMinerKey] = MinerStorage({
+            state: uint8(_stateFlags),
+            genius: uint64(_geniPrincipal),
+            promiseDays: uint16(_promiseDays),
+            share: uint8(_shareFlags),
+            startDay: uint24(currentGeniusDay() + 1),
+            eraStart: 0,
+            premiumStart: uint32(v2calendar.premiumLevel())
+        });
+        } // end unchecked
+
+// TODO: external call will do the responsible thing and increment the Miner's account
+// details ;)
+//      unchecked {
+//        ++ma.nextMinerKey;
+//        ++ma.minerCount;
+//      }
+
         // TODO V2: GAS SAVINGS FOR STARTING / ENDING MINERS!
         // What can be done to save gas?
 
         // TODO V2: FOR ALL INSTANCES OF THIS CALL -- use copy/paste
         // calculation instead, like from the upgradeToAdvanced function
         // above.  This will likely save a HUGE chunk of gas!
-        uint256 start = currentGeniusDay() + 1;
-        Miner memory miner = Miner({
-            lemClaimDay: 0,
-            policy: _miningPolicy,
-            principal: uint64(_geniPrincipal),
-            promiseDays: uint16(start == 1 ? _promiseDays + 1 : _promiseDays),
-            startDay: uint16(start == 1 ? 0 : start),
-            penaltyDelta: uint96(v2calendar.premiumLevel()),
-            rewardShares: uint88(rewardShares),
-            debtIssueRate: 0,
-            auctioned: false,
-            exodus: false,
-            ended: 0,
-            nonTransferable: false//_nonTransferable
-        });
-        _minerStore[msg.sender].push(miner);
+//        uint256 start = currentGeniusDay() + 1;
+//        Miner memory miner = Miner({
+//            lemClaimDay: 0,
+//            policy: _miningPolicy,
+//            principal: uint64(_geniPrincipal),
+//            promiseDays: uint16(start == 1 ? _promiseDays + 1 : _promiseDays),
+//            startDay: uint16(start == 1 ? 0 : start),
+//            penaltyDelta: uint96(v2calendar.premiumLevel()),
+//            rewardShares: uint88(rewardShares),
+//            debtIssueRate: 0,
+//            auctioned: false,
+//            exodus: false,
+//            ended: 0,
+//            nonTransferable: false//_nonTransferable
+//        });
+//        _minerStore[msg.sender].push(miner);
 
         v2genius.transferFrom(msg.sender, address(this), _geniPrincipal);
         if (_miningPolicy) {
-// TODO V2: to save gas, accounting values could be stored in this Miners contract?
-            v2calendar.incAdvSharesNext(rewardShares);
+            unchecked {
+                globalShares.next += rewardShares;
+            }
+//            v2calendar.incAdvSharesNext(rewardShares);
+
 // TODO V2: accounting values will be stored in the GENI contract.
 // WILL NEED TO REMOVE THE BURN!!!!!
 //            v2genius.incAdvLockedSupply(_geniPrincipal);
         } else {
-            v2calendar.incBasicSharesNext(rewardShares);
-// TODO: we need to account for the basic locked supply, so we can determine adv/basic locked
-//            v2genius.incBasicLockedSupply(_geniPrincipal);
-            basicLockedGenius += _geniPrincipal;
+// TODO: check if we are even saving gas (use the gas policy sheet for Miner Struct)
+            BasicShare memory bs = _cacheBasicShare();
+            unchecked {
+                bs.next += rewardShares;
+                bs.geniusLocked += _geniPrincipal;
+            }
+            _saveBasicShare(bs);
+//            v2calendar.incBasicSharesNext(rewardShares);
+//// TODO: we need to account for the basic locked supply, so we can determine adv/basic locked
+////            v2genius.incBasicLockedSupply(_geniPrincipal);
+//            basicLockedGenius += _geniPrincipal;
         }
 
 // TODO V2: shouldn't the miner population information remain in the Miners
@@ -1871,8 +1967,17 @@ contract Miners is GeniusCore {
         v2premium.incMinerPopulation(_geniPrincipal);
 // TODO V2: for accounting, the GENI will be sent to the Miners contract.
 //        v2genius.burn(msg.sender, _geniPrincipal);
-        emit NewGeniusMiner(msg.sender);//, miner);
-        } // end unchecked
+//        emit NewGeniusMiner(msg.sender);//, miner);
+
+        emit MinerNew(
+            msg.sender,
+            uint24(_nextMinerKey),
+            uint24(currentGeniusDay() + 1),
+            uint16(_promiseDays),
+            uint64(_geniPrincipal),
+            _share,
+            uint88(rewardShares)
+        );
     }
 
     /**
@@ -1901,10 +2006,12 @@ contract Miners is GeniusCore {
         uint256 geniusTotal = _legacyGeni * 169 / LGENI_GENI_DIFF_PRECISION / 10;
 // ^-- TODO V2: end code changes
 
-        uint256 rewardShares = _calculateRewardShares(
-            geniusTotal,
-            _promiseDays
-        );
+// TODO!!! THIS MUST BE UPDATED!!!
+        uint256 rewardShares;
+//        uint256 rewardShares = _calculateRewardShares(
+//            geniusTotal,
+//            _promiseDays
+//        );
 
         if (
             _legacyGeni >= MAX_LGENI_PRINCIPAL ||
@@ -1918,21 +2025,23 @@ contract Miners is GeniusCore {
 
 // TODO V2: all Miner data creation code does NOT need the "start == 1" check
 // anymore.  Consider cleaning all of this up.
-        Miner memory miner = Miner({
-            lemClaimDay: 0,
-            policy: true,
-            principal: uint64(geniusTotal),
-            promiseDays: uint16(start == 1 ? _promiseDays + 1 : _promiseDays),
-            startDay: uint16(start == 1 ? 0 : start),
-            penaltyDelta: uint96(0), // TODO: replace with calendar's equivalent of: v2premium.counter()),
-            rewardShares: uint88(rewardShares),
-            debtIssueRate: 0,
-            auctioned: false,
-            exodus: false,
-            ended: 0,
-            nonTransferable: false
-        });
-        _minerStore[msg.sender].push(miner);
+
+// TODO: need to implement!!!
+//        Miner memory miner = Miner({
+//            lemClaimDay: 0,
+//            policy: true,
+//            principal: uint64(geniusTotal),
+//            promiseDays: uint16(start == 1 ? _promiseDays + 1 : _promiseDays),
+//            startDay: uint16(start == 1 ? 0 : start),
+//            penaltyDelta: uint96(0), // TODO: replace with calendar's equivalent of: v2premium.counter()),
+//            rewardShares: uint88(rewardShares),
+//            debtIssueRate: 0,
+//            auctioned: false,
+//            exodus: false,
+//            ended: 0,
+//            nonTransferable: false
+//        });
+//        _minerStore[msg.sender].push(miner);
 
         if (_mintNft && probability(msg.sender, _promiseDays == 4444 ? PHI_NPOW_1 : phi / 10,
             PHI_PRECISION, geniusTotal, 0))
@@ -1986,7 +2095,8 @@ contract Miners is GeniusCore {
 // And pack the structs based on when they are accessed.
         v2calendar.localSummarizeGeniusDay(0, owner, _mintNft);
 
-        uint256 rewardShares = _calculateRewardShares(principal, promiseDays);
+// TODO: implement
+        uint256 rewardShares;// = _calculateRewardShares(principal, promiseDays);
 
 // TODO V2: REMOVE THIS!!!  this is a new "feature", where Credit Miners may
 // mine with 0 shares.  This allows the Credit Miner to at least get non-credit
@@ -2002,21 +2112,22 @@ contract Miners is GeniusCore {
 // TODO V2: bruh! calculate it instead!
         uint256 start = currentGeniusDay() + 1;
 
-        Miner memory miner = Miner({
-            lemClaimDay: 0,
-            policy: true,
-            principal: uint64(principal),
-            promiseDays: uint16(start == 1 ? promiseDays + 1 : promiseDays),
-            startDay: uint16(start == 1 ? 0 : start),
-            penaltyDelta: uint96(0), // TODO: replace with calendar's equivalent of: v2premium.counter()),
-            rewardShares: uint88(rewardShares),
-            debtIssueRate: uint96(issueRate),
-            auctioned: false,
-            exodus: false,
-            ended: 0,
-            nonTransferable: _nonTransferable
-        });
-        _minerStore[owner].push(miner);
+// TODO: implement!!!
+//        Miner memory miner = Miner({
+//            lemClaimDay: 0,
+//            policy: true,
+//            principal: uint64(principal),
+//            promiseDays: uint16(start == 1 ? promiseDays + 1 : promiseDays),
+//            startDay: uint16(start == 1 ? 0 : start),
+//            penaltyDelta: uint96(0), // TODO: replace with calendar's equivalent of: v2premium.counter()),
+//            rewardShares: uint88(rewardShares),
+//            debtIssueRate: uint96(issueRate),
+//            auctioned: false,
+//            exodus: false,
+//            ended: 0,
+//            nonTransferable: _nonTransferable
+//        });
+//        _minerStore[owner].push(miner);
 
 // TODO V2: give a 100% chance if they're doing < 361 days ;)
 // no chance of minting a GENFT for >360 days.
@@ -2034,7 +2145,8 @@ contract Miners is GeniusCore {
         // consider refactoring this OR having a recommended number of miners.
         // For example, WITH THE ROYALTY RECEIVER CONTRACT, this will become
         // more and more expensive for the royalty receiver.
-        uint256 minerKey = _minerStore[owner].length - 1;
+// TODO: implement!
+        uint256 minerKey;// = _minerStore[owner].length - 1;
 
         // TODO V2: why not just set this information from within the Stability
         // Pool contract anyways?  Since the Stability Pool *is* calling this
@@ -2074,25 +2186,27 @@ contract Miners is GeniusCore {
 // TODO: find a way to avoid another cross-contract-call
         v2calendar.localSummarizeGeniusDay(0, msg.sender, false);
 
-        Miner memory miner = Miner({
-            lemClaimDay: 0,
-            policy: true,
-            principal: uint64(bonus),
-            promiseDays: 365,
-            startDay: uint16(currentGeniusDay() + 1),
-// TODO: get this value without another CCC.
-            penaltyDelta: uint96(0), // TODO: replace with calendar's equivalent of: v2premium.counter()),
-            rewardShares: uint88(_calculateRewardShares(bonus, 365)),
-            debtIssueRate: 0,
-            auctioned: false,
-            exodus: false,
-            ended: 0,
-            nonTransferable: false
-        });
-        _minerStore[msg.sender].push(miner);
+// TODO: IMPLEMENT!
+//        Miner memory miner = Miner({
+//            lemClaimDay: 0,
+//            policy: true,
+//            principal: uint64(bonus),
+//            promiseDays: 365,
+//            startDay: uint16(currentGeniusDay() + 1),
+//// TODO: get this value without another CCC.
+//            penaltyDelta: uint96(0), // TODO: replace with calendar's equivalent of: v2premium.counter()),
+//            rewardShares: uint88(_calculateRewardShares(bonus, 365)),
+//            debtIssueRate: 0,
+//            auctioned: false,
+//            exodus: false,
+//            ended: 0,
+//            nonTransferable: false
+//        });
+//        _minerStore[msg.sender].push(miner);
 
 // TODO: Shares will be stored in the Miners contract.  it should be that way :)
-        v2calendar.incAdvSharesNext(_calculateRewardShares(bonus, 365));
+// TODO: implement new storage!
+//        v2calendar.incAdvSharesNext(_calculateRewardShares(bonus, 365));
 
 // TODO: locking is now done with the erc <3
 //        v2genius.incAdvLockedSupply(bonus);
@@ -2302,21 +2416,22 @@ contract Miners is GeniusCore {
     function minerStore(address owner, uint256 minerKey) external view returns(GeniusLib.LegacyMiner memory miner) {
 
 // TODO: I believe it is RRC that will want this data to be in the Legacy Format?
-        Miner memory m = _minerStore[owner][minerKey];
-        return GeniusLib.LegacyMiner({
-            lemClaimDay: m.lemClaimDay,
-            principal: m.principal,
-            promiseDays: m.promiseDays,
-            startDay: m.startDay,
-            penaltyDelta: m.penaltyDelta,
-            rewardShares: m.rewardShares,
-            debtIssueRate: m.debtIssueRate,
-            policy: m.policy,
-            auctioned: m.auctioned,
-            exodus: m.exodus,
-            ended: m.ended,
-            nonTransferable: m.nonTransferable
-        });
+// TODO: IMPLEMENT
+//        Miner memory m = _minerStore[owner][minerKey];
+//        return GeniusLib.LegacyMiner({
+//            lemClaimDay: m.lemClaimDay,
+//            principal: m.principal,
+//            promiseDays: m.promiseDays,
+//            startDay: m.startDay,
+//            penaltyDelta: m.penaltyDelta,
+//            rewardShares: m.rewardShares,
+//            debtIssueRate: m.debtIssueRate,
+//            policy: m.policy,
+//            auctioned: m.auctioned,
+//            exodus: m.exodus,
+//            ended: m.ended,
+//            nonTransferable: m.nonTransferable
+//        });
     }
 
     /**
@@ -2623,20 +2738,30 @@ contract Miners is GeniusCore {
      **************************************************************************/
 
     /**
-     * @return rewardShares (geniusPrincipal + PromiseDaysBonus(_geniPrincipal, _promiseDays) + geniusSizeBonus(_geniPrincipal)) / shareRate
+     * @return genius (geniusPrincipal + PromiseDaysBonus(_geniPrincipal, _promiseDays) + geniusSizeBonus(_geniPrincipal)) / shareRate
      */
-    function _calculateRewardShares(
-        uint256 _genitoPrincipal,
+//    function _calculateRewardShares(
+    function _calculateEffectiveGenius(
+        uint256 _genius,
         uint256 _promiseDays
-    ) public view returns (uint256 rewardShares) {
+//    ) public view returns (uint256 genius) {
+// TODO: this function can not be pure :)
+    ) public pure returns (uint256 genius) {
         unchecked {
-        // @notice genitoPrincipal, promiseDayBonus, genitoSizebonus, AND shareRate are all in genitos precision WHILE share precision is 12.
-        rewardShares =
-            ((_genitoPrincipal +
-                _promiseDayBonus(_genitoPrincipal, _promiseDays) +
-                _genitoSizeBonus(_genitoPrincipal)) * SHARE_PRECISION) /
-            (v2calendar.shareRate());
+        // @notice genitoPrincipal, promiseDayBonus, genitoSizebonus, AND shareRate
+        // are all in genitos precision WHILE share precision is 12.
+// TODO: Share Precision is 18.  Does that effect this calculation?  Check! :(
+            genius = (_genius
+                + _promiseDayBonus(_genius, _promiseDays)
+                + _genitoSizeBonus(_genius)
+            ) * SHARE_PRECISION;
         } // end unchecked
+
+//            ((_genius +
+//                _promiseDayBonus(_genius, _promiseDays) +
+//                _genitoSizeBonus(_genius)) * SHARE_PRECISION)// /
+////            (v2calendar.shareRate());
+//        } // end unchecked
     }
 
 // TODO V2: shouldn't pure functions just be inside of an include?  Why not?
