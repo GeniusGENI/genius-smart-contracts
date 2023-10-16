@@ -246,14 +246,9 @@ uint256 constant LGENI_GENI_DIFF_PRECISION = 1000000000;
 // 10 ** 18
 //    uint256 internal constant SHARE_PRECISION = 1000000000000000000;
 
-// 4.444 Billion GENI
-uint256 constant MAX_GENITO_PRINCIPAL = 4444000000000000000;
-
 // 4.444 Million LGENI (10^18 precision)
 // TODO: why not just -1 from this?  Then we can > instead of >= ...
-uint256 constant MAX_LGENI_PRINCIPAL = 4444000000000000000000001;
-// TODO: remove!  Genius is being deprecated...
-int256 constant HEXODUS_STATUS_GRANTED = 1;
+uint256 constant MAX_LGENI_PRINCIPAL = 4444000000000000000000000;
 
 // TODO: consider giving Genius in the form of a miner for people "migrating".
 // (free miner! limited while supply lasts! miner is 365 days! -- yea, keep people watchin...)
@@ -270,51 +265,12 @@ int256 constant HEXODUS_STATUS_GRANTED = 1;
 
 contract Miners is GeniusCore {
     constructor() {
-// TODO V2: upgrade these functions to simply check for Genius.
-        //if (
-        //    _geniAddress == address(0) ||
-        //    _penaltyAddress == address(0) ||
-        //    _calendarAddress == address(0) ||
-        //    _stabilityPoolAddress == address(0) ||
-        //    _legacyGeni == address(0)
-        //) {
-        //    revert ErrorNullAddress();
-        //}
-        //
-        // Will revert if any of these addresses are not Genius compatible.
-//        checkForGenius(_geniAddress);
-//        checkForGenius(_penaltyAddress);
-//        checkForGenius(_calendarAddress);
-//        checkForGenius(_stabilityPoolAddress);
-//        checkForGenius(_auctionAddress);
-//        checkForGenius(_exodusAddress);
-//        // ^-- TODO V2: end code
-//
-//        // TODO V2: since we already know the legacy GENI contract address, how
-//        // about we set it as a constant with GeniusLib ?
-//
-//        geniAddress = _geniAddress;
-//        penaltyAddress = _penaltyAddress;
-//        calendarAddress = _calendarAddress;
-//
-//        geniContract = IGenius(_geniAddress);
-//        v2premium = IPenalty(_penaltyAddress);
-//        v2calendar = ICalendar(_calendarAddress);
-//
-//        stabilityPoolAddress = _stabilityPoolAddress;
-////        stabilityPoolContract = IStabilityPool(_stabilityPoolAddress);
-//
-//        auctionAddress = _auctionAddress;
-
-        // Pre-Genius (pre-token)
-        legacyGenius = IERC20(GENIUS_CONTRACT_LEGACY);
-
         // Genius contracts
-        v2genius = IGeniusMinersAccess(GENIUS_CONTRACT_TOKEN);
-        v2premium = IPremiumMinerAccess(GENIUS_CONTRACT_PREMIUM);
-        v2calendar = ICalendarMinerAccess(GENIUS_CONTRACT_CALENDAR);
-        v2cv = ICollateralVaultMinerAccess(GENIUS_CONTRACT_COLLATERAL_VAULT);
-        v2nftController = INftControllerAccess(GENIUS_CONTRACT_NFT_CONTROLLER);
+        _v2genius = IGeniusMinersAccess(GENIUS_CONTRACT_TOKEN);
+        _v2premium = IPremiumMinerAccess(GENIUS_CONTRACT_PREMIUM);
+        _v2calendar = ICalendarMinerAccess(GENIUS_CONTRACT_CALENDAR);
+        _v2cv = ICollateralVaultMinerAccess(GENIUS_CONTRACT_COLLATERAL_VAULT);
+        _v2nftController = INftControllerAccess(GENIUS_CONTRACT_NFT_CONTROLLER);
 
         // Genius IQ Share Tokens
 // TODO: specs
@@ -333,7 +289,7 @@ contract Miners is GeniusCore {
     // Genius v1 -- it is mandatory for these members to be internal.
 // TODO: Only during development will these contracts remain as public.  After
 // the QA phrase is complete, these contracts will become internal again.
-    IERC20 public immutable legacyGenius;
+    IERC20 public immutable _legacyGenius;
 
     // Genius v2 -- should be internal.  If you believe that any of these should
     // be public, discuss it with the team before changing the visibility.
@@ -354,14 +310,14 @@ contract Miners is GeniusCore {
 // TODO V2: Johnathan, do these need to be public?  I understand if the UI is
 // working with the contracts, but ultimately we may need the space for the
 // contract byte code.
-    IGeniusMinersAccess public immutable v2genius;
-    IPremiumMinerAccess public immutable v2premium;
-    ICalendarMinerAccess public immutable v2calendar;
-    ICollateralVaultMinerAccess public immutable v2cv;
+    IGeniusMinersAccess public immutable _v2genius;
+    IPremiumMinerAccess public immutable _v2premium;
+    ICalendarMinerAccess public immutable _v2calendar;
+    ICollateralVaultMinerAccess public immutable _v2cv;
 // TODO: deprecated
 //    IHexodus public immutable hexodusContract;
     // TODO V2: all instances of _gnftContract were renamed to the following.
-    INftControllerAccess public immutable v2nftController;
+    INftControllerAccess public immutable _v2nftController;
 
     /***************************************************************************
      *
@@ -765,7 +721,7 @@ contract Miners is GeniusCore {
      **************************************************************************/
 
 //    function setHexodusContract(address _hexodus) external {
-//        if (msg.sender != address(v2genius)) revert EUnauthorized();
+//        if (msg.sender != address(_v2genius)) revert EUnauthorized();
 //        hexodusContract = IHexodus(_hexodus);
 //    }
 //
@@ -777,8 +733,8 @@ contract Miners is GeniusCore {
 //    function setGnftContract(address _gnftAddress) external {
 //        // ^-- TODO V2: this function will not be renamed so that the deploy
 //        // scripts and styles will still work as documented and expected.
-//        if (msg.sender != address(v2genius)) revert EUnauthorized();
-//        v2nftController = INftControllerAccess(_gnftAddress);
+//        if (msg.sender != address(_v2genius)) revert EUnauthorized();
+//        _v2nftController = INftControllerAccess(_gnftAddress);
 //    }
 
     /**
@@ -831,7 +787,7 @@ contract Miners is GeniusCore {
 // TODO: implement a version of this that will set the miner as auctioned.  However, this
 // ends up becoming a CCC.  Is this the really best implementation?  Can multiple calls
 // from the contract be converted into 1 single CCC?
-        if (msg.sender != address(v2genius)) revert EUnauthorized();
+        if (msg.sender != address(_v2genius)) revert EUnauthorized();
 //        _minerStore[owner][minerKey].ended = uint40(ended);
     }
 
@@ -842,7 +798,7 @@ contract Miners is GeniusCore {
 // ends up becoming a CCC.  Is this the really best implementation?  Can multiple calls
 // from the contract be converted into 1 single CCC?
     function setMinerStoreLemClaimDay(address owner, uint256 minerKey, uint256 lemClaimDay) external {
-        if (msg.sender != address(v2genius)) revert EUnauthorized();
+        if (msg.sender != address(_v2genius)) revert EUnauthorized();
         //_minerStore[owner][minerKey].lemClaimDay = uint16(lemClaimDay);
     }
 
@@ -944,7 +900,7 @@ contract Miners is GeniusCore {
             // TODO: only directly call the CV now if the amount of memory (per
             // miner) is more than the extra gas to call the Migration contract.
             if (miner.share.credit) {
-                v2cv.exodusAddMiner(
+                _v2cv.exodusAddMiner(
                     owner, i + newestKey, miner.genius, miner.credit);
             }
 
@@ -1094,7 +1050,7 @@ contract Miners is GeniusCore {
         bytes32 r,
         bytes32 s
     ) external nonReentrant {
-        v2genius.permit(msg.sender, address(this), _approvalAmount,
+        _v2genius.permit(msg.sender, address(this), _approvalAmount,
             DEADLINE, v, r, s);
         _newGeniusMiner(_geniPrincipal, _miningPolicy, _promiseDays,// false,
             _mintNft);
@@ -1247,7 +1203,7 @@ contract Miners is GeniusCore {
         // STEP 3: burn the user's latest edition GENFT.  All GENFTs allow
         // The Miners contract to have access.  GENFTs of the future may allow
         // other contracts to have access...
-        IGenft(v2nftController.currentEditionAddress())
+        IGenft(_v2nftController.currentEditionAddress())
             .burn(msg.sender, genftId, 1);
 
         // TODO: test case for both of these should yield no problems.  Remember
@@ -1377,7 +1333,7 @@ contract Miners is GeniusCore {
         // STEP 3: burn both GENFTs
         if (genftId1 == genftId2) {
             // save some gas :)
-            IGenft(v2nftController.currentEditionAddress())
+            IGenft(_v2nftController.currentEditionAddress())
                 .burn(msg.sender, genftId1, 2);
         }
         else {
@@ -1399,7 +1355,7 @@ contract Miners is GeniusCore {
         _burnGenft(genftId);
 
         // STEP 2: exile the user's Genius
-        v2genius.exile(genius);
+        _v2genius.exile(genius);
 
         // STEP 3: mint the Shares token :)
         uint256 amount = genius * (PHI_PRECISION - PHI_DIV_100) / PHI_PRECISION;
@@ -1412,7 +1368,7 @@ contract Miners is GeniusCore {
 
 // TODO: yea, use this elsewhere... code be gettin' copied
     function _burnGenft(uint256 genftId) internal {
-        IGenft(v2nftController.currentEditionAddress())
+        IGenft(_v2nftController.currentEditionAddress())
             .burn(msg.sender, genftId, 1);
     }
 
@@ -1568,8 +1524,8 @@ contract Miners is GeniusCore {
             _share.next += shareAmount;
         }
 
-//        v2genius.moveBasicToAdvancedSupply(m.principal);
-//        v2calendar.moveBasicToAdvancedShares(m.rewardShares);
+//        _v2genius.moveBasicToAdvancedSupply(m.principal);
+//        _v2calendar.moveBasicToAdvancedShares(m.rewardShares);
         emit MinerUpgraded(msg.sender, minerKey, miner.genius, shareAmount);
     }
 
@@ -1820,7 +1776,7 @@ contract Miners is GeniusCore {
 // TODO V2: do not call contract unless absolutely necessary.  Is it better to
 // read the last summarized day to check if this must be called?  Or is it more
 // expensive to just call this function?
-        v2calendar.localSummarizeGeniusDay(0, msg.sender, _mintNft);
+        _v2calendar.localSummarizeGeniusDay(0, msg.sender, _mintNft);
 
 // TODO: consider renaming _calculateRewardShares to _calculateEffectiveGenius
 // ...which returns the "effective" Genius :D
@@ -1855,14 +1811,14 @@ contract Miners is GeniusCore {
                 if (probability(msg.sender, _promiseDays == 4444 ? PHI_NPOW_1 : phi / 10,
                     PHI_PRECISION, _geniPrincipal, 0))
                 {
-                    v2nftController.mintNft(msg.sender, 1);
+                    _v2nftController.mintNft(msg.sender, 1);
                 }
             }
             else {
                 if (probability(msg.sender, phi / (_promiseDays == 4444 ? 10 : 100),
                     PHI_PRECISION, _geniPrincipal, 0))
                 {
-                    v2nftController.mintNft(msg.sender, 1);
+                    _v2nftController.mintNft(msg.sender, 1);
                 }
             }
         }
@@ -1901,7 +1857,7 @@ contract Miners is GeniusCore {
             share: uint8(_shareFlags),
             startDay: uint24(currentGeniusDay() + 1),
             eraStart: 0,
-            premiumStart: uint32(v2calendar.premiumLevel())
+            premiumStart: uint32(_v2calendar.premiumLevel())
         });
         } // end unchecked
 
@@ -1925,7 +1881,7 @@ contract Miners is GeniusCore {
 //            principal: uint64(_geniPrincipal),
 //            promiseDays: uint16(start == 1 ? _promiseDays + 1 : _promiseDays),
 //            startDay: uint16(start == 1 ? 0 : start),
-//            penaltyDelta: uint96(v2calendar.premiumLevel()),
+//            penaltyDelta: uint96(_v2calendar.premiumLevel()),
 //            rewardShares: uint88(rewardShares),
 //            debtIssueRate: 0,
 //            auctioned: false,
@@ -1935,16 +1891,16 @@ contract Miners is GeniusCore {
 //        });
 //        _minerStore[msg.sender].push(miner);
 
-        v2genius.transferFrom(msg.sender, address(this), _geniPrincipal);
+        _v2genius.transferFrom(msg.sender, address(this), _geniPrincipal);
         if (_miningPolicy) {
             unchecked {
                 globalShares.next += rewardShares;
             }
-//            v2calendar.incAdvSharesNext(rewardShares);
+//            _v2calendar.incAdvSharesNext(rewardShares);
 
 // TODO V2: accounting values will be stored in the GENI contract.
 // WILL NEED TO REMOVE THE BURN!!!!!
-//            v2genius.incAdvLockedSupply(_geniPrincipal);
+//            _v2genius.incAdvLockedSupply(_geniPrincipal);
         } else {
 // TODO: check if we are even saving gas (use the gas policy sheet for Miner Struct)
             BasicShare memory bs = _cacheBasicShare();
@@ -1953,9 +1909,9 @@ contract Miners is GeniusCore {
                 bs.geniusLocked += _geniPrincipal;
             }
             _saveBasicShare(bs);
-//            v2calendar.incBasicSharesNext(rewardShares);
+//            _v2calendar.incBasicSharesNext(rewardShares);
 //// TODO: we need to account for the basic locked supply, so we can determine adv/basic locked
-////            v2genius.incBasicLockedSupply(_geniPrincipal);
+////            _v2genius.incBasicLockedSupply(_geniPrincipal);
 //            basicLockedGenius += _geniPrincipal;
         }
 
@@ -1964,9 +1920,9 @@ contract Miners is GeniusCore {
 // contract, however, will need this information passed to it (or it will have
 // to do a cross-contract call) to get information to properly calculate the
 // miner's weight and such.
-        v2premium.incMinerPopulation(_geniPrincipal);
+        _v2premium.incMinerPopulation(_geniPrincipal);
 // TODO V2: for accounting, the GENI will be sent to the Miners contract.
-//        v2genius.burn(msg.sender, _geniPrincipal);
+//        _v2genius.burn(msg.sender, _geniPrincipal);
 //        emit NewGeniusMiner(msg.sender);//, miner);
 
         emit MinerNew(
@@ -1995,7 +1951,7 @@ contract Miners is GeniusCore {
             revert EPromiseDays();
         }
 
-        v2calendar.localSummarizeGeniusDay(0, msg.sender, _mintNft);
+        _v2calendar.localSummarizeGeniusDay(0, msg.sender, _mintNft);
 
         unchecked {
         uint256 geniusDay = currentGeniusDay();
@@ -2014,7 +1970,7 @@ contract Miners is GeniusCore {
 //        );
 
         if (
-            _legacyGeni >= MAX_LGENI_PRINCIPAL ||
+            _legacyGeni > MAX_LGENI_PRINCIPAL ||
             geniusTotal == 0 ||
             rewardShares == 0
         ) {
@@ -2033,7 +1989,7 @@ contract Miners is GeniusCore {
 //            principal: uint64(geniusTotal),
 //            promiseDays: uint16(start == 1 ? _promiseDays + 1 : _promiseDays),
 //            startDay: uint16(start == 1 ? 0 : start),
-//            penaltyDelta: uint96(0), // TODO: replace with calendar's equivalent of: v2premium.counter()),
+//            penaltyDelta: uint96(0), // TODO: replace with calendar's equivalent of: _v2premium.counter()),
 //            rewardShares: uint88(rewardShares),
 //            debtIssueRate: 0,
 //            auctioned: false,
@@ -2046,16 +2002,16 @@ contract Miners is GeniusCore {
         if (_mintNft && probability(msg.sender, _promiseDays == 4444 ? PHI_NPOW_1 : phi / 10,
             PHI_PRECISION, geniusTotal, 0))
         {
-            v2nftController.mintNft(msg.sender, 1);
+            _v2nftController.mintNft(msg.sender, 1);
         }
 
-        v2calendar.incAdvSharesNext(rewardShares);
+        _v2calendar.incAdvSharesNext(rewardShares);
 // TODO: update all of this to properly use the accounting xD
-//        v2genius.incAdvLockedSupply(geniusTotal);
-        v2genius.mintLock(geniusTotal);
-        v2premium.incMinerPopulation(geniusTotal);
+//        _v2genius.incAdvLockedSupply(geniusTotal);
+        _v2genius.mintLock(geniusTotal);
+        _v2premium.incMinerPopulation(geniusTotal);
 
-        legacyGenius.transferFrom(msg.sender, address(0), _legacyGeni);
+        _legacyGenius.transferFrom(msg.sender, address(0), _legacyGeni);
         emit MintGeniusMiner(msg.sender);//, miner);
         } // end unchecked
     }
@@ -2079,7 +2035,7 @@ contract Miners is GeniusCore {
         bool _nonTransferable,
         bool _mintNft
     ) external nonReentrant {
-        if (msg.sender != address(v2cv)) revert EUnauthorized();
+        if (msg.sender != address(_v2cv)) revert EUnauthorized();
 
         // NOTE: this requirement is performed in the Stability Pool
         //require(principal > 0, "T");
@@ -2093,7 +2049,7 @@ contract Miners is GeniusCore {
 // TODO V2: Optimization for all contracts!  Do not call external contracts unless we
 // have to.  Check those things.  Also, for global variables, use a struct instead!!!
 // And pack the structs based on when they are accessed.
-        v2calendar.localSummarizeGeniusDay(0, owner, _mintNft);
+        _v2calendar.localSummarizeGeniusDay(0, owner, _mintNft);
 
 // TODO: implement
         uint256 rewardShares;// = _calculateRewardShares(principal, promiseDays);
@@ -2119,7 +2075,7 @@ contract Miners is GeniusCore {
 //            principal: uint64(principal),
 //            promiseDays: uint16(start == 1 ? promiseDays + 1 : promiseDays),
 //            startDay: uint16(start == 1 ? 0 : start),
-//            penaltyDelta: uint96(0), // TODO: replace with calendar's equivalent of: v2premium.counter()),
+//            penaltyDelta: uint96(0), // TODO: replace with calendar's equivalent of: _v2premium.counter()),
 //            rewardShares: uint88(rewardShares),
 //            debtIssueRate: uint96(issueRate),
 //            auctioned: false,
@@ -2136,7 +2092,7 @@ contract Miners is GeniusCore {
             probability(owner, promiseDays == 4444 ? PHI_PRECISION : PHI_NPOW_1,
                 PHI_PRECISION, principal, 0))
         {
-            v2nftController.mintNft(owner, 1);
+            _v2nftController.mintNft(owner, 1);
         }
 
 // TODO V2: convert this to the MINER KEY
@@ -2151,14 +2107,14 @@ contract Miners is GeniusCore {
         // TODO V2: why not just set this information from within the Stability
         // Pool contract anyways?  Since the Stability Pool *is* calling this
         // function... saves on gas, right? :)
-        v2cv.newMinerCollateralToken(owner, collateralToken, minerKey);
-        v2calendar.incAdvSharesNext(rewardShares);
+        _v2cv.newMinerCollateralToken(owner, collateralToken, minerKey);
+        _v2calendar.incAdvSharesNext(rewardShares);
 // TODO: mint a locked supply -- because this is Genius "Credit".
-//        v2genius.incAdvLockedSupply(principal);
-        v2genius.mintLock(principal);
+//        _v2genius.incAdvLockedSupply(principal);
+        _v2genius.mintLock(principal);
 // ^-- TODO: since it's credit, I believe we will also need to implement other functions like...
 //      - unlockBurn ?
-        v2premium.incMinerPopulation(principal);
+        _v2premium.incMinerPopulation(principal);
 
         emit MintDebtMiner(owner);//, miner);
         } // end unchecked
@@ -2184,7 +2140,7 @@ contract Miners is GeniusCore {
     function _exodusMinerBonus(address owner, uint256 bonus) internal {
         // STEP 1: ensure all days are caught up
 // TODO: find a way to avoid another cross-contract-call
-        v2calendar.localSummarizeGeniusDay(0, msg.sender, false);
+        _v2calendar.localSummarizeGeniusDay(0, msg.sender, false);
 
 // TODO: IMPLEMENT!
 //        Miner memory miner = Miner({
@@ -2194,7 +2150,7 @@ contract Miners is GeniusCore {
 //            promiseDays: 365,
 //            startDay: uint16(currentGeniusDay() + 1),
 //// TODO: get this value without another CCC.
-//            penaltyDelta: uint96(0), // TODO: replace with calendar's equivalent of: v2premium.counter()),
+//            penaltyDelta: uint96(0), // TODO: replace with calendar's equivalent of: _v2premium.counter()),
 //            rewardShares: uint88(_calculateRewardShares(bonus, 365)),
 //            debtIssueRate: 0,
 //            auctioned: false,
@@ -2206,14 +2162,14 @@ contract Miners is GeniusCore {
 
 // TODO: Shares will be stored in the Miners contract.  it should be that way :)
 // TODO: implement new storage!
-//        v2calendar.incAdvSharesNext(_calculateRewardShares(bonus, 365));
+//        _v2calendar.incAdvSharesNext(_calculateRewardShares(bonus, 365));
 
 // TODO: locking is now done with the erc <3
-//        v2genius.incAdvLockedSupply(bonus);
-        v2genius.mintLock(bonus);
+//        _v2genius.incAdvLockedSupply(bonus);
+        _v2genius.mintLock(bonus);
 
 // TODO: Miner Population MIGHT be better to store in the miners contract...
-        v2premium.incMinerPopulation(bonus);
+        _v2premium.incMinerPopulation(bonus);
 
 // TODO: SINCE THIS IS NOT A BASIC MINER, we will not increase the basic mining supply.
 // With other "new miner" functionality, we'll need to increase the basic mining supply
@@ -2263,7 +2219,7 @@ contract Miners is GeniusCore {
 //            hexodusReserve = 0;
 //        }
 //
-//        v2calendar.localSummarizeGeniusDay(0, msg.sender, _mintNft);
+//        _v2calendar.localSummarizeGeniusDay(0, msg.sender, _mintNft);
 //
 //        uint256 rewardShares = _calculateRewardShares(
 //            _geniPrincipal,
@@ -2280,7 +2236,7 @@ contract Miners is GeniusCore {
 //            principal: uint64(_geniPrincipal),
 //            promiseDays: uint16(start == 1 ? _promiseDays + 1 : _promiseDays),
 //            startDay: uint16(start == 1 ? 0 : start),
-//            penaltyDelta: uint96(v2premium.counter()),
+//            penaltyDelta: uint96(_v2premium.counter()),
 //            rewardShares: uint88(rewardShares),
 //            debtIssueRate: 0,
 //            auctioned: false,
@@ -2294,12 +2250,12 @@ contract Miners is GeniusCore {
 //        if (_mintNft &&
 //            probability(msg.sender, PHI_PRECISION, PHI_PRECISION, _geniPrincipal, 0))
 //        {
-//            v2nftController.mintNft(msg.sender, 1);
+//            _v2nftController.mintNft(msg.sender, 1);
 //        }
 //
-//        v2calendar.incAdvSharesNext(rewardShares);
-//        v2genius.incAdvLockedSupply(_geniPrincipal);
-//        v2premium.incMinerPopulation(_geniPrincipal);
+//        _v2calendar.incAdvSharesNext(rewardShares);
+//        _v2genius.incAdvLockedSupply(_geniPrincipal);
+//        _v2premium.incMinerPopulation(_geniPrincipal);
 //
 //        hexodusContract.setRequestMinted(msg.sender, requestIndex, _geniPrincipal);
 //        emit MintHexodusMiner(msg.sender);//, miner);
@@ -2349,7 +2305,7 @@ contract Miners is GeniusCore {
         address collateral;
         uint256 creditIssueRate;
         if (ms.share & MINER_SHARE_CREDIT > 0) {
-            ICollateralVaultPublic.MinerCreditStorage memory mcs = v2cv.v2minerCreditStorage(owner, minerKey);
+            ICollateralVaultPublic.MinerCreditStorage memory mcs = _v2cv.v2minerCreditStorage(owner, minerKey);
             collateral = mcs.collateral;
             creditIssueRate = mcs.creditIssueRate;
         }
@@ -2519,12 +2475,12 @@ contract Miners is GeniusCore {
     function proofOfExodus(address callbackContract, bool mintNft)
         external nonReentrant
     {
-        uint256 balance = v2genius.balanceOf(msg.sender);
+        uint256 balance = _v2genius.balanceOf(msg.sender);
         if (balance > 0) {
-            v2genius.exile(msg.sender, balance);
+            _v2genius.exile(msg.sender, balance);
 // TODO: exile replaces burn/increaseBurnedSupply
-//            v2genius.burn(msg.sender, balance);
-//            v2calendar.increaseBurnedSupply(balance);
+//            _v2genius.burn(msg.sender, balance);
+//            _v2calendar.increaseBurnedSupply(balance);
         }
 
         // NOTE: Load state mapping array variable _minerStore into local memory
@@ -2584,13 +2540,13 @@ contract Miners is GeniusCore {
                 if (mintNft && probability(msg.sender, PHI_PRECISION, PHI_PRECISION,
                     miner.principal, i))
                 {
-                    v2nftController.mintNft(msg.sender, 200000 + i);
+                    _v2nftController.mintNft(msg.sender, 200000 + i);
                 }
             }
             else if (mintNft && probability(msg.sender, phi / 10, PHI_PRECISION,
                 miner.principal, i))
             {
-                v2nftController.mintNft(msg.sender, 200000 + i);
+                _v2nftController.mintNft(msg.sender, 200000 + i);
             }
 
             miner.exodus = true;
@@ -2669,10 +2625,10 @@ contract Miners is GeniusCore {
                 // TODO V2: Spaces removed after the commas
                 "benevolence(address,uint256,uint256,uint256)",
                 msg.sender, tokenAmount,
-                v2premium.minerWeight(tokenAmount), params
+                _v2premium.minerWeight(tokenAmount), params
                 // TODO V2: here's a copy of the old parameters
                 //"benevolence(address, address, uint256, uint256)",
-                //msg.sender, settleCollateral, tokenAmount, v2premium.minerWeight(tokenAmount)
+                //msg.sender, settleCollateral, tokenAmount, _v2premium.minerWeight(tokenAmount)
                 // TODO V2: do we still want to specify the 'settleCollateral'?
                 // Can the POB also be a way to send collateral to the receiver?
             )
@@ -2706,7 +2662,7 @@ contract Miners is GeniusCore {
         bytes32 r,
         bytes32 s
     ) external nonReentrant {
-        IERC20Permit(address(v2genius)).permit(msg.sender, address(this), tokenAmount, DEADLINE, v, r, s);
+        IERC20Permit(address(_v2genius)).permit(msg.sender, address(this), tokenAmount, DEADLINE, v, r, s);
 // TODO V2: removed settleCollateral
         _proofOfBenevolence(tokenAmount, mintNft);//settleCollateral, mintNft);
         if (callbackContract == address(0)) {
@@ -2721,7 +2677,7 @@ contract Miners is GeniusCore {
                 "benevolence(address,uint256,uint256,uint256)",
 // TODO V2: removed settleCollateral
                 msg.sender, tokenAmount,
-                v2premium.minerWeight(tokenAmount), params
+                _v2premium.minerWeight(tokenAmount), params
             )
         );
         if (!success) {
@@ -2760,7 +2716,7 @@ contract Miners is GeniusCore {
 //            ((_genius +
 //                _promiseDayBonus(_genius, _promiseDays) +
 //                _genitoSizeBonus(_genius)) * SHARE_PRECISION)// /
-////            (v2calendar.shareRate());
+////            (_v2calendar.shareRate());
 //        } // end unchecked
     }
 
@@ -3002,7 +2958,7 @@ contract Miners is GeniusCore {
         if (mintNft && probability(msg.sender, phi / 100, PHI_PRECISION, tokenAmount,
             123000))
         {
-            v2nftController.mintNft(msg.sender, 123444);
+            _v2nftController.mintNft(msg.sender, 123444);
         }
 
         unchecked {
@@ -3020,12 +2976,12 @@ contract Miners is GeniusCore {
         // OR: if the settle collateral is not a collateral in the stability
         // pool that can be settled, then also do not attempt to settle.
 // TODO V2: removed settleCollateral ability for now
-//        if (settleCollateral == address(v2genius) ||
-//            !v2cv.existingCollaterals(settleCollateral))
+//        if (settleCollateral == address(_v2genius) ||
+//            !_v2cv.existingCollaterals(settleCollateral))
 //        {
             // STEP 1: Increase Daily Penalties so that Advanced Miners will
             // receive the burned tokens.
-            v2calendar.incDailyPenalties(toAdv);
+            _v2calendar.incDailyPenalties(toAdv);
 //        }
 //        else {
 //            // STEP 0: settle as much debt with toAdv as possible.  Record the
@@ -3042,7 +2998,7 @@ contract Miners is GeniusCore {
 //            // For other ERC20s, another contract must receive the ERC20 and
 //            // then forward the ERC20 to the Stability Pool contract so that the
 //            // collateral released pumps the Public Settlement Rate.
-//            uint256 unsettled = toAdv - v2cv.pobSettleGeniusDebt(
+//            uint256 unsettled = toAdv - _v2cv.pobSettleGeniusDebt(
 //                settleCollateral, toAdv);
 //
 //            // NOTE: the Settle Genius Debt functionality will not burn the
@@ -3052,21 +3008,21 @@ contract Miners is GeniusCore {
 //
 //            // STEP 1: For the amount that did not get settled, distribute that
 //            // to advanced miners.
-//            v2calendar.incDailyPenalties(unsettled);
+//            _v2calendar.incDailyPenalties(unsettled);
 //        }
 
 // TODO V2: this is still 2 external contract calls :|  implement a batch for these 2!
 
         // STEP 2: Burn toAdv and burnedIndefinitely amount.
-        v2genius.exile(msg.sender, toAdv + burnedIndefinitely);
+        _v2genius.exile(msg.sender, toAdv + burnedIndefinitely);
 // TODO: exile replaces burn / increaseBurnedSupply
-//        v2genius.burn(msg.sender, toAdv + burnedIndefinitely);
-//        v2calendar.increaseBurnedSupply(toAdv + burnedIndefinitely);
+//        _v2genius.burn(msg.sender, toAdv + burnedIndefinitely);
+//        _v2calendar.increaseBurnedSupply(toAdv + burnedIndefinitely);
 
         // FINALLY: Send the OA Beneficiary their portion.
-        v2genius.transferToTreasury(msg.sender, toOa);
-//        IERC20(address(v2genius)).transferFrom(msg.sender,
-//            v2genius.treasury(), toOa);
+        _v2genius.transferToTreasury(msg.sender, toOa);
+//        IERC20(address(_v2genius)).transferFrom(msg.sender,
+//            _v2genius.treasury(), toOa);
 
 // TODO V2: removed settleCollateral
         //emit ProofOfBenevolence(msg.sender, settleCollateral, tokenAmount);

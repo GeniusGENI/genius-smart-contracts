@@ -301,6 +301,13 @@ uint256 constant PHI_NPOW_6 = 55728090000841214363305325;
 uint256 constant PHI_NPOW_7 = 34441853748633026659628846;
 
 /**
+ * @dev Constants regarding Miners
+ */
+// Units are in GENItos (1 GENI = 1,000,000,000 GENItos)
+// 4.444 Billion
+uint256 constant MAX_GENITO_PRINCIPAL = 4444000000000000000;
+
+/**
  * @dev important contract management constants
  */
 // TODO: consider putting this into GeniusCore.sol -- maybe the public has no
