@@ -134,7 +134,7 @@ contract GeniusAuctionHouse is GeniusCore {
      *
      **************************************************************************/
 
-    struct MinerAuction {
+    struct MinerAuctionStorage {
         uint32 totalBids;
         uint64 firstBid;
         address highestBidder;
@@ -145,7 +145,7 @@ contract GeniusAuctionHouse is GeniusCore {
         uint40 end;
     }
 
-    struct MinerAuctionCache {
+    struct MinerAuction {
         uint256 totalBids;
         uint256 firstBid;
         address highestBidder;
@@ -183,7 +183,7 @@ contract GeniusAuctionHouse is GeniusCore {
     mapping(address => uint256[]) internal _auctionUserStorage;
     // mapping from owner and miner index -> auction id;
     mapping(address => mapping(uint256 => uint256)) internal _auctionFromUserMinerStorage;
-    MinerAuction[] public auctionStorage;
+    MinerAuctionStorage[] public auctionStorage;
 
     /***************************************************************************
      *
@@ -228,7 +228,7 @@ contract GeniusAuctionHouse is GeniusCore {
         // NOTE: auction Id can't be zero in this version.
 
             uint256 auctionId = auctionStorage.length;
-            auctionStorage.push(MinerAuction({
+            auctionStorage.push(MinerAuctionStorage({
                 active: true,
                 owner: msg.sender,
                 firstBid: uint64(firstBid),
@@ -287,7 +287,7 @@ contract GeniusAuctionHouse is GeniusCore {
         uint256 auctionIndex,
         uint256 bid
     ) internal {
-        MinerAuctionCache memory auction;
+        MinerAuction memory auction;
         _loadAuction(auctionStorage[auctionIndex + 1], auction);
         if (
             !auction.active || bid <= auction.highestBid || bid < auction.firstBid
@@ -349,7 +349,7 @@ contract GeniusAuctionHouse is GeniusCore {
     function claimAuction(uint256 auctionIndex, bool mintNft)
     external nonReentrant
     {
-        MinerAuctionCache memory auction;
+        MinerAuction memory auction;
         _loadAuction(auctionStorage[auctionIndex + 1], auction);
 
         // NOTE: if the auction index is invalid, auction.end will yield a 0
@@ -439,7 +439,7 @@ contract GeniusAuctionHouse is GeniusCore {
             revert ErrorAuctionIdInvalid();
         }
 
-        MinerAuctionCache memory auction;
+        MinerAuction memory auction;
         _loadAuction(auctionStorage[auctionId], auction);
         // require auction has no bids
         if (auction.totalBids > 0) {
@@ -602,28 +602,28 @@ contract GeniusAuctionHouse is GeniusCore {
         }
     }
 
-    function _loadAuction(MinerAuction storage MinerAuction, MinerAuctionCache memory auction)
+    function _loadAuction(MinerAuctionStorage storage minerAuctionStorage, MinerAuction memory minerAuction)
     internal view {
-        auction.active = MinerAuction.active;
-        auction.end = MinerAuction.end;
-        auction.firstBid = MinerAuction.firstBid;
-        auction.highestBid = MinerAuction.highestBid;
-        auction.highestBidder = MinerAuction.highestBidder;
-        auction.minerKey = MinerAuction.minerKey;
-        auction.totalBids = MinerAuction.totalBids;
-        auction.owner = MinerAuction.owner;
+        minerAuction.active = minerAuctionStorage.active;
+        minerAuction.end = minerAuctionStorage.end;
+        minerAuction.firstBid = minerAuctionStorage.firstBid;
+        minerAuction.highestBid = minerAuctionStorage.highestBid;
+        minerAuction.highestBidder = minerAuctionStorage.highestBidder;
+        minerAuction.minerKey = minerAuctionStorage.minerKey;
+        minerAuction.totalBids = minerAuctionStorage.totalBids;
+        minerAuction.owner = minerAuctionStorage.owner;
     }
 
-    function _saveAuction(MinerAuction storage MinerAuction, MinerAuctionCache memory auction)
+    function _saveAuction(MinerAuctionStorage storage minerAuctionStorage, MinerAuction memory minerAuction)
     internal {
-        MinerAuction.active = auction.active;
-        MinerAuction.end = uint40(auction.end);
-        MinerAuction.firstBid = uint64(auction.firstBid);
-        MinerAuction.highestBid = uint80(auction.highestBid);
-        MinerAuction.highestBidder = auction.highestBidder;
-        MinerAuction.minerKey = uint16(auction.minerKey);
-        MinerAuction.totalBids = uint32(auction.totalBids);
-        MinerAuction.owner = auction.owner;
+        minerAuctionStorage.active = minerAuction.active;
+        minerAuctionStorage.end = uint40(minerAuction.end);
+        minerAuctionStorage.firstBid = uint64(minerAuction.firstBid);
+        minerAuctionStorage.highestBid = uint80(minerAuction.highestBid);
+        minerAuctionStorage.highestBidder = minerAuction.highestBidder;
+        minerAuctionStorage.minerKey = uint16(minerAuction.minerKey);
+        minerAuctionStorage.totalBids = uint32(minerAuction.totalBids);
+        minerAuctionStorage.owner = minerAuction.owner;
     }
 
     function _removeAuctionFromStorage(uint256 auctionIndex) internal {
