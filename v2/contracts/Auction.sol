@@ -5,7 +5,6 @@ pragma solidity ^0.8.4;
 
 import "./GeniusCore.sol";
 import "./GeniusLib.sol";
-import "@openzeppelin/contracts/utils/Counters.sol";
 
 /*******************************************************************************
  *
@@ -198,13 +197,11 @@ contract GeniusAuctionHouse is GeniusCore {
      * change) is useful.
      *
      **************************************************************************/
-    using Counters for Counters.Counter;
 
     mapping(address => uint256[]) internal _auctionUserStorage;
     // mapping from owner and miner index -> auction id;
     mapping(address => mapping(uint256 => uint256)) internal _auctionFromUserMinerStorage;
     MinerAuction[] public auctionStorage;
-    Counters.Counter public auctionStorageSize;
 
     /***************************************************************************
      *
@@ -247,8 +244,8 @@ contract GeniusAuctionHouse is GeniusCore {
             uint256 firstBid = miner.principal * PHI_NPOW_5 / PHI_PRECISION;
 
         // NOTE: auction Id can't be zero in this version.
-            auctionStorageSize.increment();
-            uint256 auctionId = auctionStorageSize.current();
+
+            uint256 auctionId = auctionStorage.length;
             auctionStorage.push(MinerAuction({
                 active: true,
                 owner: msg.sender,
@@ -506,7 +503,7 @@ contract GeniusAuctionHouse is GeniusCore {
      * @dev PUBLIC VIEW, return number of indexes in auction pool
      */
     function auctionPoolCount() external view returns (uint256) {
-        return auctionStorageSize.current();
+        return auctionStorage.length;
     }
 
     /**
@@ -517,7 +514,7 @@ contract GeniusAuctionHouse is GeniusCore {
     view
     returns (MinerAuction[] memory)
     {
-        if (numRecords == 0 || offset + numRecords > auctionStorageSize.current()) {
+        if (numRecords == 0 || offset + numRecords > auctionStorage.length) {
             revert ErrorOutOfRange();
         }
 
