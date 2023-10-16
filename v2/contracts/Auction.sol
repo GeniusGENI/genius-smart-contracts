@@ -6,6 +6,7 @@ pragma solidity ^0.8.4;
 import "./GeniusCore.sol";
 import "./GeniusLib.sol";
 import "@openzeppelin/contracts/utils/Counters.sol";
+
 /*******************************************************************************
  *
  * GeniusAuctionHouse V2
