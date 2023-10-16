@@ -18,6 +18,25 @@ error ERequiresGrantor();
 // Calendar Calculations
 error EMustSummarizeDays();
 
+// Auction
+error ErrorNullAddress();
+error ErrorUnauthorized();
+error ErrorCannotAuctionMinerIndex();
+error ErrorAlreadyAuctioned();
+error ErrorAlreadyEnded();
+error ErrorAlreadyExodused();
+error ErrorCannotTransfer();
+error ErrorMinerNotActive();
+error ErrorBidInvalid();
+error ErrorAuctionEnded();
+error ErrorOwnerInvalid();
+error ErrorOwnerCannotBidFirst();
+error ErrorAuctionInProgress();
+error ErrorNoAuction();
+error ErrorAuctionHasBid();
+error ErrorAuctionIdInvalid();
+error ErrorOutOfRange();
+
 /*******************************************************************************
  *
  *
