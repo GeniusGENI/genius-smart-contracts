@@ -143,6 +143,7 @@ contract GeniusAuctionHouse is GeniusCore {
         address owner;
         bool active;
         uint40 end;
+        uint24 reserved;
     }
 
     struct MinerAuction {
@@ -154,6 +155,7 @@ contract GeniusAuctionHouse is GeniusCore {
         address owner;
         bool active;
         uint256 end;
+        uint256 reserved;
     }
 
     /***************************************************************************
