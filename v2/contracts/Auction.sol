@@ -91,17 +91,17 @@ contract GeniusAuctionHouse is GeniusCore {
 
     event MinerAuctionOffered(
         address powner,
-        uint24 minerIndex
+        uint24 minerKey
     );
 
     event MinerAuctionCancel(
         address owner,
-        uint24 minerIndex
+        uint24 minerKey
     );
 
     event AuctionFirstBid(
         address indexed owner,
-        uint24 minerIndex,
+        uint24 minerKey,
         address indexed bidder,
         uint72 amount,
         uint40 expiration
@@ -109,7 +109,7 @@ contract GeniusAuctionHouse is GeniusCore {
 
     event AuctionBid(
         address indexed owner,
-        uint24 minerIndex,
+        uint24 minerKey,
         address priorBidder,
         address indexed bidder,
         uint72 amount,
@@ -118,7 +118,7 @@ contract GeniusAuctionHouse is GeniusCore {
 
     event MiningAuctionTransfer(
         address indexed powner,
-        uint24 minerIndex,
+        uint24 minerKey,
         address indexed newOwner,
         uint24 newMinerIndex,
         uint72 winningBid,
@@ -138,7 +138,7 @@ contract GeniusAuctionHouse is GeniusCore {
         uint32 totalBids;
         uint64 firstBid;
         address highestBidder;
-        uint16 minerIndex;
+        uint16 minerKey;
         uint80 highestBid;
         address owner;
         bool active;
@@ -149,7 +149,7 @@ contract GeniusAuctionHouse is GeniusCore {
         uint256 totalBids;
         uint256 firstBid;
         address highestBidder;
-        uint256 minerIndex;
+        uint256 minerKey;
         uint256 highestBid;
         address owner;
         bool active;
@@ -192,15 +192,15 @@ contract GeniusAuctionHouse is GeniusCore {
      *
      *
      **************************************************************************/
-    function startGeniusAuction(uint256 minerIndex) external nonReentrant {
+    function startGeniusAuction(uint256 minerKey) external nonReentrant {
         // load miner info from genius
         GeniusLib.Miner memory miner = _v2miners.minerStore(
             msg.sender,
-            minerIndex
+            minerKey
         );
 
         // Is this a valid (or compatible w/ Auction Pool) miner index?
-        if (miner.promiseDays == 0 || minerIndex > MAX_AUCTION_MINER_INDEX) {
+        if (miner.promiseDays == 0 || minerKey > MAX_AUCTION_MINER_INDEX) {
             revert ErrorCannotAuctionMinerIndex();
         }
 
@@ -235,16 +235,16 @@ contract GeniusAuctionHouse is GeniusCore {
                 highestBid: 0,
                 highestBidder: address(0),
                 end: 0,
-                minerIndex: uint16(minerIndex),
+                minerKey: uint16(minerKey),
                 totalBids: 0
             }));
-            _auctionFromUserMinerStorage[msg.sender][minerIndex] = auctionId;
+            _auctionFromUserMinerStorage[msg.sender][minerKey] = auctionId;
             _auctionUserStorage[msg.sender].push(auctionId);
         }
 
         // set miner auction bool to true
-        _v2miners.setMinerStoreAuctioned(msg.sender, minerIndex, true);
-        emit MinerAuctionOffered(msg.sender, minerIndex);
+        _v2miners.setMinerStoreAuctioned(msg.sender, minerKey, true);
+        emit MinerAuctionOffered(msg.sender, minerKey);
     }
 
     /**
@@ -325,7 +325,7 @@ contract GeniusAuctionHouse is GeniusCore {
                 _v2genius.burn(msg.sender, auction.firstBid);
                 _v2calendar.increaseBurnedSupply(auction.firstBid);
                 _saveAuction(auctionStorage[auctionIndex + 1], auction);
-                emit AuctionFirstBid(auction.owner, auction.minerIndex, msg.sender, bid, auction.end);
+                emit AuctionFirstBid(auction.owner, auction.minerKey, msg.sender, bid, auction.end);
                 return;
             }
 
@@ -334,7 +334,7 @@ contract GeniusAuctionHouse is GeniusCore {
             auction.highestBidder = msg.sender;
             auction.totalBids++;
             _saveAuction(auctionStorage[auctionIndex + 1], auction);
-            emit AuctionBid(auction.owner, auction.minerIndex, priorBidder, msg.sender, bid, auction.end);
+            emit AuctionBid(auction.owner, auction.minerKey, priorBidder, msg.sender, bid, auction.end);
         }
     }
 
@@ -372,7 +372,7 @@ contract GeniusAuctionHouse is GeniusCore {
 
             _handleMinerOwnershipTransfer(
                 auction.owner,
-                auction.minerIndex,
+                auction.minerKey,
                 auction.highestBidder,
                 sellerLiquidity,
                 toOa,
@@ -385,7 +385,7 @@ contract GeniusAuctionHouse is GeniusCore {
                 _v2genft.mintNft(msg.sender, 1);
             }
             _removeAuctionFromStorage(auctionIndex);
-            delete _auctionFromUserMinerStorage[auction.owner][auction.minerIndex];
+            delete _auctionFromUserMinerStorage[auction.owner][auction.minerKey];
 
             uint256[] memory auctionIds = _auctionUserStorage[auction.owner];
 
@@ -397,7 +397,7 @@ contract GeniusAuctionHouse is GeniusCore {
                 }
             }
 
-            emit MiningAuctionTransfer(auction.owner, auction.minerIndex, auction.highestBidder, auction.minerIndex,
+            emit MiningAuctionTransfer(auction.owner, auction.minerKey, auction.highestBidder, auction.minerKey,
                 auction.highestBid, sellerLiquidity, excess);
         }
 
@@ -425,16 +425,16 @@ contract GeniusAuctionHouse is GeniusCore {
     /**
      * @dev PUBLIC FACING, only callable by owner of auction or genius, cancels auction
      * @param owner owner of auction
-     * @param minerIndex index of the miner
+     * @param minerKey index of the miner
      */
-    function cancelAuction(address owner, uint256 minerIndex)
+    function cancelAuction(address owner, uint256 minerKey)
     external nonReentrant
     {
         if (msg.sender != owner && msg.sender != address(_v2genius)) {
             revert ErrorUnauthorized();
         }
 
-        uint256 auctionId = _auctionFromUserMinerStorage[owner][minerIndex];
+        uint256 auctionId = _auctionFromUserMinerStorage[owner][minerKey];
         if (auctionId == 0) {
             revert ErrorAuctionIdInvalid();
         }
@@ -446,10 +446,10 @@ contract GeniusAuctionHouse is GeniusCore {
             revert ErrorAuctionHasBid();
         }
 
-        _v2miners.setMinerStoreAuctioned(owner, minerIndex, false);
+        _v2miners.setMinerStoreAuctioned(owner, minerKey, false);
 
         _removeAuctionFromStorage(auctionId);
-        delete _auctionFromUserMinerStorage[owner][minerIndex];
+        delete _auctionFromUserMinerStorage[owner][minerKey];
 
         uint256[] memory auctionIds = _auctionUserStorage[owner];
         for (uint i; i < auctionIds.length;) {
@@ -461,20 +461,20 @@ contract GeniusAuctionHouse is GeniusCore {
             unchecked {i++;}
         }
 
-        emit MinerAuctionCancel(msg.sender, minerIndex);
+        emit MinerAuctionCancel(msg.sender, minerKey);
     }
 
     /**
      * @dev PUBLIC VIEW, get specified auction by miner index
      * @param owner owner of auction
-     * @param minerIndex miner index
+     * @param minerKey miner index
      */
-    function getGeniusAuctionState(address owner, uint256 minerIndex)
+    function getGeniusAuctionState(address owner, uint256 minerKey)
     external
     view
     returns (MinerAuction memory)
     {
-        uint256 auctionId = _auctionFromUserMinerStorage[owner][minerIndex];
+        uint256 auctionId = _auctionFromUserMinerStorage[owner][minerKey];
         if (auctionId == 0) {
             revert ErrorAuctionIdInvalid();
         }
@@ -511,12 +511,12 @@ contract GeniusAuctionHouse is GeniusCore {
     /**
      * @dev PUBLIC VIEW, called by genius.  See: Genius#releaseShares.
      */
-    function verifyAuctionNoBid(address owner, uint256 minerIndex)
+    function verifyAuctionNoBid(address owner, uint256 minerKey)
     external
     view
     returns (bool)
     {
-        uint256 auctionId = _auctionFromUserMinerStorage[owner][minerIndex];
+        uint256 auctionId = _auctionFromUserMinerStorage[owner][minerKey];
         if (auctionId == 0) {
             revert ErrorAuctionIdInvalid();
         }
@@ -548,14 +548,14 @@ contract GeniusAuctionHouse is GeniusCore {
     /**
      * @dev only callable by auction, handles miner transfer logic after auction is a success
      * @param prevOwner previous owner address
-     * @param minerIndex index of the miner to transfer
+     * @param minerKey index of the miner to transfer
      * @param newOwner new owner address
      * @param sellerAmount auction sale portion of the original owner
      * @param oaAmount amount to mint to OA
      */
     function _handleMinerOwnershipTransfer(
         address prevOwner,
-        uint256 minerIndex,
+        uint256 minerKey,
         address newOwner,
         uint256 sellerAmount,
         uint256 oaAmount,
@@ -564,10 +564,10 @@ contract GeniusAuctionHouse is GeniusCore {
         // For the Previous Owner: once transferred, this prior owner cannot
         // transfer their Miner again--because it was already transferred and
         // not within their control!!
-        _v2miners.setMinerStoreTransferred(prevOwner, minerIndex, true);
+        _v2miners.setMinerStoreTransferred(prevOwner, minerKey, true);
 
         // For the New Owner: auctioned and transferred are both FALSE
-        GeniusLib.Miner memory miner = _v2miners.minerStore(prevOwner, minerIndex);
+        GeniusLib.Miner memory miner = _v2miners.minerStore(prevOwner, minerKey);
         miner.state.auction = false;
         miner.state.nonTransferable = false;
 
@@ -578,7 +578,7 @@ contract GeniusAuctionHouse is GeniusCore {
             if (miner.debtIssueRate > 0) {
                 _v2collateralVault.newMinerCollateralToken(
                     newOwner,
-                    _v2collateralVault.getMinerColAddress(prevOwner, minerIndex),
+                    _v2collateralVault.getMinerColAddress(prevOwner, minerKey),
                     _v2miners.minerStoreLength(newOwner) - 1
                 );
             }
@@ -609,7 +609,7 @@ contract GeniusAuctionHouse is GeniusCore {
         auction.firstBid = MinerAuction.firstBid;
         auction.highestBid = MinerAuction.highestBid;
         auction.highestBidder = MinerAuction.highestBidder;
-        auction.minerIndex = MinerAuction.minerIndex;
+        auction.minerKey = MinerAuction.minerKey;
         auction.totalBids = MinerAuction.totalBids;
         auction.owner = MinerAuction.owner;
     }
@@ -621,7 +621,7 @@ contract GeniusAuctionHouse is GeniusCore {
         MinerAuction.firstBid = uint64(auction.firstBid);
         MinerAuction.highestBid = uint80(auction.highestBid);
         MinerAuction.highestBidder = auction.highestBidder;
-        MinerAuction.minerIndex = uint16(auction.minerIndex);
+        MinerAuction.minerKey = uint16(auction.minerKey);
         MinerAuction.totalBids = uint32(auction.totalBids);
         MinerAuction.owner = auction.owner;
     }
