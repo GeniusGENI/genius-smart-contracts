@@ -89,12 +89,12 @@ contract GeniusAuctionHouse is GeniusCore {
     // Genius v2 -- should be internal.  If you believe that any of these should
     // be public, discuss it with the team before changing the visibility.
 
-    IGeniusPublic internal immutable _v2genius;
-    IMinersPublic internal immutable _v2miners;
-    ICalendarPublic internal immutable _v2calendar;
-    ICollateralVaultPublic internal immutable _v2collateralVault;
-    IPenaltyPublic internal immutable _v2penalty;
-    IGnftPublic internal immutable _v2genft;
+    IGeniusPublic public immutable _v2genius;
+    IMinersPublic public immutable _v2miners;
+    ICalendarPublic public immutable _v2calendar;
+    ICollateralVaultPublic public immutable _v2collateralVault;
+    IPenaltyPublic public immutable _v2penalty;
+    IGnftPublic public immutable _v2genft;
 
     /***************************************************************************
      *
