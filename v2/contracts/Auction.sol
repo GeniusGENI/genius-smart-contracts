@@ -503,10 +503,6 @@ contract GeniusAuctionHouse is GeniusCore {
         }
 
         MinerAuction[] memory auctions = new MinerAuction[](numRecords);
-        uint256 counter;
-        for (uint256 i = offset + 1; i < offset + 1 + numRecords; i++) {
-            auctions[counter++] = auctionStorage[i];
-        }
         return auctions;
     }
 
