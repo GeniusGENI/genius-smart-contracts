@@ -14,6 +14,7 @@ pragma solidity ^0.8.4;
 // General (all contracts)
 error EUnauthorized();
 error ERequiresGrantor();
+error ENullAddress();
 
 // Calendar Calculations
 error EMustSummarizeDays();
