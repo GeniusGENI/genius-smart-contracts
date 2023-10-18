@@ -2661,6 +2661,35 @@ contract Miners is GeniusCore {
         }
     }
 
+    /**
+     * @dev account regisgnation function
+     * @param accountOwner owner of the miner
+     * @param accountUser registered user for the miner
+     */
+     function accountUserResign(address accountOwner, address accountUser) external {
+        // TODO add a revert if zero address for accountUser and accountOwner - can't find an error for this
+        // shouldn't this be a check on all externl functionality?
+        GeniusLib.MinerAccount storage ma = minerAccount[accountOwner];
+
+        // TODO verify assumption: only the registered user can resign.
+        if (msg.sender != ma.registeredUser) {
+            // TODO: revert with a new error ?
+            revert EUnauthorized();
+        }
+
+        if (accountUser == accountOwner) {
+            // TODO: revert with a new error ?
+            revert EUnauthorized();
+        }
+
+        // all checks pass, set new registered user and emit the event
+        ma.registeredUser = accountUser;
+        _saveMinerAccount(accountOwner, ma);
+
+        emit AccountUserResign(accountOwner, accountUser);
+
+     }
+
     /***************************************************************************
      *
      *
