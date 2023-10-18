@@ -2772,12 +2772,10 @@ contract Miners is GeniusCore {
      */
     function accountUserRegistration(address accountUser) public {
         // TODO: require a zero check address on accountUser, what should be returned?
-        GeniusLib.MinerAccount memory ma = _cacheMinerAccount(msg.sender);
+        GeniusLib.MinerAccount storage ma = minerAccount[msg.sender];
 
         if (ma.registeredUser == address(0)) {
             ma.registeredUser = accountUser;
-            // TODO: should we include saving to storage here, or return ma?
-            _saveMinerAccount(msg.sender, ma);
             emit MinerAccountUserRegistration(msg.sender, accountUser);
         }
     }
