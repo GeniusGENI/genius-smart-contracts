@@ -2661,6 +2661,36 @@ contract Miners is GeniusCore {
         }
     }
 
+    /**
+    * @dev Set the miners reserve data
+    * @param owner miner owner
+    * @param minerKey miner identifier
+    * @param reserveData data to set in reserve slot
+    */
+    function setReserveData(address owner, uint256 minerKey, uint256 reserveData) external {
+        MinerStorage storage miner = _mi_minerStoragener[msg.sender][minerKey];
+        
+        if (!_unpackStateReserve(miner.state) && _v2nftController != msg.sender) {
+            revert Eunauthorized();
+        }
+
+        _reservedStorage[owner][minerKey].reserved = uint232(reserveData);
+    }
+
+    /**
+     * @dev fetch a miners reserve data
+     * @param owner miner owner
+     * @param minerKey miner identifier
+     */
+    function getReserveredData(address owner, uint256 minerKey) external view returns(uint232 reserveData) {
+        // TODO why do we need to gate this?
+        if (msg.sender != _v2nftController) {
+            revert Eunauthorized();
+        }
+        reservedData = _reservedStorage[owner][minerKey].reserved;
+    }
+
+
     /***************************************************************************
      *
      *
@@ -2917,6 +2947,13 @@ contract Miners is GeniusCore {
     function _unpackShareAmount(uint256 share) internal view returns(uint88 amount) {
         amount = uint88(share & MINER_SHARE_MASK_FLAGS);
     }
+
+    /**
+     * @dev Unpacks only the `reserve` from the MinerStorage `state`.
+     */
+     function _unpackStateReserve(uint256 state) internal pure returns(bool reserve) {
+         reserve = state & MINER_STATE_RESERVE > 0;
+     }
 
     /**
      * @dev  Internal function for the proof of benevolence, burns supply
