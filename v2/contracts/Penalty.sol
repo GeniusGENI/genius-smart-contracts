@@ -76,9 +76,10 @@ contract PenaltyCounter is GeniusCore {
 // TODO V2: changed this size -- will need to convert the actual value from v1 to v2
 // suggestion: rename public 'counter' to 'premium'?
     //uint256 internal constant MAX_PENALTY_COUNTER = 2**96 - 1;
-    uint256 internal constant MAX_PENALTY_COUNTER = 2**32 - 1;
+    uint256 internal constant MAX_PENALTY_COUNTER = type(uint32).max;//2**32 - 1;
 
     // the actual Penalty Counter itself!
+// TODO: this is being moved to the Calendar.
     uint256 public counter;
 
 // TODO V2: since we know the maximum OOM for principal is 18, should we have
@@ -89,6 +90,8 @@ contract PenaltyCounter is GeniusCore {
 //
 // For example:
 // uint256[18] public minerPopulation;  // wait, will this store indexes 0-18 ?
+// This will be useful if you're able to splice the array elements and only load a maximum of 3 slots at a time,
+// versus potentially loading >3 slots.
 //
 // Since Miners must be created with at least 1 genito, then in 1,000 years, if everyone
 // had a miner of 1 genito, then the "1 genito" population would be held within 83 bits.
@@ -113,7 +116,9 @@ contract PenaltyCounter is GeniusCore {
 //      ->           10,000,000 GENI = 30                   -> 27
 //      ->          100,000,000 GENI = 27                   ->
 //      ->        1,000,000,000 GENI = 23                   -> 20
+//                              sum: 1009
     mapping(uint256 => uint256) public minerPopulation;
+
 // TODO: to prevent us from having to read ALL OF THE MAPPINGS to get the total miner population, let's save
 // that value in storage :)  IMPLEMENT THIS!!!  (it needs to be set, added to, subtracted from, etc.)
 //    uint256 totalPopulation;

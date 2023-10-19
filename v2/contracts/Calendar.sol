@@ -431,10 +431,25 @@ contract Calendar is GeniusCore {
         internal
         returns (uint256)
     {
-        uint256 cgd = currentGeniusDay();
-        uint256 localGeniusDay = geniusDay; // we keep track of this to save gas
+        // GAS INTENTION:
+        //
+        // We will put more gas expenses onto the callers who are summarizing a
+        // day versus the callers who are FORCED to summarize a day because they
+        // are starting / ending mining.  Do this because the ones who merely
+        // call the Calendar contract functions are doing it for the incentive.
+        // The intention is for Miners to pay less in gas.
+
+// NOTE: do we save gas for New Miner functionality?  Save gas by not allocating
+// unnecessary extra memory if the logic will not even run...
+//        uint256 cgd = currentGeniusDay();
+// Idea: move "unchecked" to be internal.  don't need it here.
         unchecked {
-        if (cgd > localGeniusDay) {
+// TODO: better to not jump scope and just 'return' ?  maybe not because we get
+// to use > here :(
+        if (currentGeniusDay() > geniusDay) {
+            // Gas: this becomes a "warm" read and is +100 gas instead of +2100
+            uint256 localGeniusDay = geniusDay; // we keep track of this to save gas
+            uint256 cgd = currentGeniusDay();
             uint256 iterCount;
             if (
                 _summarizeLimit == 0 ||

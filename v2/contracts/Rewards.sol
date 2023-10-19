@@ -737,7 +737,7 @@ contract Rewards is GeniusCore {
             //v2calendar.minerTotalPps(miner.startDay, lastServedDay, miner.policy)
             uint256 totalMinerPps = v2calendar.minerTotalPps(miner.startDay, (miner.startDay + servedDays - 1), miner.policy);
 
-            uint256 rewards = miner.rewardShares * totalMinerPps / SHARE_PRECISION;
+            uint256 rewards = miner.shares * totalMinerPps / SHARE_PRECISION;
 
 /*******************************************************************************
  *
@@ -882,12 +882,12 @@ contract Rewards is GeniusCore {
 // TODO: locked -> ?
 // TODO: need to reimplement advLockedSupply
 //                advLockedSupply -= miner.genius;
-                v2calendar.decAdvShares(miner.rewardShares);
+                v2calendar.decAdvShares(miner.shares);
             } else {
 // TODO: locked -> ?
 // TODO: need to reimplement basicLockedSupply
 //                basicLockedSupply -= miner.genius;
-                v2calendar.decBasicShares(miner.rewardShares);
+                v2calendar.decBasicShares(miner.shares);
             }
 
             uint256 minerSettlementAmount;
@@ -1035,7 +1035,7 @@ contract Rewards is GeniusCore {
                     1456
             ) +
             neemPayout * _min(neemPayout * PHI_PRECISION, PHI * 10**17) / 10**18) /
-            miner.rewardShares /
+            miner.shares /
             PHI_PRECISION;
         return newShareRate;
         }
@@ -1055,9 +1055,9 @@ contract Rewards is GeniusCore {
     ) internal {
         if (miner.lemClaimDay == 0) {
             if (!miner.policy) {
-                v2calendar.decBasicShares(miner.rewardShares);
+                v2calendar.decBasicShares(miner.shares);
             } else {
-                v2calendar.decAdvShares(miner.rewardShares);
+                v2calendar.decAdvShares(miner.shares);
             }
         }
         unchecked {
@@ -1525,7 +1525,7 @@ contract Rewards is GeniusCore {
             miner.promiseDays, mintNft);
         unchecked {
             uint256 netPrincipal = miner.genius > lemClaimed ? miner.genius - lemClaimed : 0;
-            uint256 rewards = miner.rewardShares *
+            uint256 rewards = miner.shares *
                 v2calendar.minerTotalPps(miner.startDay, miner.startDay + miner.promiseDays - 1, miner.policy)
                 / SHARE_PRECISION;
             uint256 netPayout = netPrincipal + rewards;
@@ -1666,9 +1666,9 @@ contract Rewards is GeniusCore {
     ) internal {
         if (miner.lemClaimDay == 0) {
             if (!miner.policy) {
-                v2calendar.decBasicShares(miner.rewardShares);
+                v2calendar.decBasicShares(miner.shares);
             } else {
-                v2calendar.decAdvShares(miner.rewardShares);
+                v2calendar.decAdvShares(miner.shares);
             }
         }
         unchecked {

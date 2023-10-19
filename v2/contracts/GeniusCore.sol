@@ -3,7 +3,7 @@
 // Genius (C) 2022-2023. All Rights Reserved.
 pragma solidity ^0.8.4;
 import "@openzeppelin/contracts/security/ReentrancyGuard.sol";
-
+import "./GeniusLib.sol";
 
 /**
  * @dev DEVELOPER NOTE:
@@ -67,9 +67,8 @@ uint256 constant GENIUS_ENVIRONMENT = ENV_HARDHAT;
  * @dev Genius Core interfaces -- includes "private" functionality that non-Genius applications will
  * not be able to access.
  */
-interface INftControllerAccess {
+interface INftControllerAccess is INftControllerPublic {
     function mintNft(address _recipient, uint256 _salt) external returns(uint256);
-    function currentEditionAddress() external view returns(address);
 }
 
 /*******************************************************************************
@@ -107,6 +106,14 @@ uint256 constant MINER_SHARE_RELEASED = 2**85;
 uint256 constant MINER_SHARE_CREDIT = 2**86;
 uint256 constant MINER_SHARE_POLICY = 2**87;
 
+// When packing State + Share flags into 16 bits, the Share flags will be in the
+// following bit positions: [87-79] --> [15-8]
+uint256 constant MINER_SHARE_PACK16_BENEFICIARY = 2**11;
+uint256 constant MINER_SHARE_PACK16_COACCESS = 2**12;
+uint256 constant MINER_SHARE_PACK16_RELEASED = 2**13;
+uint256 constant MINER_SHARE_PACK16_CREDIT = 2**14;
+uint256 constant MINER_SHARE_PACK16_POLICY = 2**15;
+
 /**
  * @dev Miner Event Logs - Share Flags (8 bits)
  */
@@ -124,6 +131,15 @@ uint256 constant MINER_SHARE_LOG_POLICY = 2**7;
  */
 uint256 constant MINER_SHARE_MASK_AMOUNT = 0x3ffffffffffffffffffff;
 uint256 constant MINER_SHARE_MASK_FLAGS = 0xfc << 80;
+
+/**
+ * @dev Collateral Vault Storage - Flags.
+ */
+uint256 constant CV_COLLATERAL_EXISTS = 0x1;
+uint256 constant CV_COLLATERAL_ACTIVE = 0x3;
+uint256 constant CV_COLLATERAL_MASK_FLAGS = 0x3;
+uint256 constant CV_COLLATERAL_MASK_OVERISSUED = 0x1c;
+uint256 constant CV_COLLATERAL_MASK_OVERSETTLED = 0xe0;
 
 /*******************************************************************************
  *
@@ -170,3 +186,5 @@ abstract contract GeniusCore is ReentrancyGuard {
     uint8 public constant VERSION = 2;
     uint256 public constant PHI = 1618033988749894848204586834;
 }
+
+//abstract contract

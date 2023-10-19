@@ -14,6 +14,11 @@ pragma solidity ^0.8.4;
 // General (all contracts)
 error EUnauthorized();
 error ERequiresGrantor();
+// TODO: remove this note before deploy.
+// ENullGenius is replaced with this.  Basically, it means that a null address
+// was supplied when setting up the Genius contracts.
+error ENullAddress();
+error EInvalidGenius();
 
 // Calendar Calculations
 error EMustSummarizeDays();
@@ -24,6 +29,9 @@ error EWaitUntilDeadline();
 
 // Miners and Rewards Contract
 // TODO: put these bad boys in ABC order or something?
+error EInvalidMinerFlags();
+error EInvalidGeniusMiner();
+error EInvalidGeniusShares();
 error EMinerNotActive();
 error ENoDaysServed();
 error ESubscriptionRequiresGenfts();
@@ -46,8 +54,6 @@ error EOwnerExclusiveRequired();
 
 // TODO: are these used?  check!
 error EConstructorParams();
-error ENullGenius();
-error EInvalidGenius();
 
 
 /*******************************************************************************
@@ -69,16 +75,24 @@ interface IGeniusPublic {
     function PHI() external view returns(uint256);
 
     // ERC1618 Standard
+    function reserveSupply() external view returns(uint256);
     function balanceOf(address account) external view returns(uint256);
     function transferFrom(address sender, address recipient, uint256 amount)
         external returns(bool);
     function transfer(address recipient, uint256 amount) external returns(bool);
+// TODO: is this still valid and compatible with Johnathan's ERC1618 permit?
+// Consider updating this if necessary...
     function permit(address owner, address spender, uint256 value,
         uint256 deadline, uint8 v, bytes32 r, bytes32 s) external;
 
     // Genius Implementation
     function grantor() external returns(address);
     function treasury() external returns(address);
+
+    // TODO: remove these because they only temporarily help migrate from v1 -> v2
+// TODO: UNLESS RRC AND UPGRADES/GENFTS ARE UPGRADED, WE NEED the oaGrantor function, and it is possible that we also
+// need the oaBeneficiary function; however, that will need to be researched, first.
+    function burn(address owner, uint256 amount) external;
 }
 
 interface IAuctionPublic {
@@ -147,6 +161,8 @@ interface ICollateralVaultPublic {
     // TODO: this is 'temporary' functionality to allow Genius v1 to migrate to v2
     // TODO: replace this functionality once it is upgraded to v2
 
+    // TODO: remove these because they only temporarily help migrate from v1 -> v2
+
     /**
      * @dev USED BY GENIUS.SOL
      */
@@ -198,6 +214,8 @@ interface IMinersPublic {
 }
 
 interface IPremiumPublic {
+    // TODO: consider renaming to "geniusWeight"
+    function minerWeight(uint256 _genius) external view returns(uint256);
 
     // TODO: remove these because they only temporarily help migrate from v1 -> v2
 
@@ -234,6 +252,9 @@ interface IRoyaltyReceiverPublic {
 }
 
 interface INftControllerPublic {
+
+    // TODO: remove these because they only temporarily help migrate from v1 -> v2
+
 // TODO: is this the function we want to give people? ;x
     function currentEditionAddress() external view returns(address);
 }
@@ -263,12 +284,12 @@ bytes32 constant MERKLE_ROOT = 0xcad71776a60b1a4ca80bfa5452bfc50beeb645b7f64e97f
 /**
  * @dev System math number precisions
  */
-uint256 constant GENIUS_PRECISION = 10**9;
-uint256 constant PHI_PRECISION = 10**27;
-uint256 constant PHI_PRECISION_DIV10 = 10**26;
+uint256 constant GENIUS_PRECISION = 10 ** 9;
+uint256 constant PHI_PRECISION = 10 ** 27;
+uint256 constant PHI_PRECISION_DIV10 = 10 ** 26;
 
-uint256 constant SHARE_PRECISION = 10**18;
-uint256 constant PREMIUM_PRECISION = 10**4;
+uint256 constant SHARE_PRECISION = 10 ** 18;
+uint256 constant PREMIUM_PRECISION = 10 ** 4;
 
 /**
  * @dev PHI ratio numbers
@@ -309,7 +330,10 @@ uint256 constant MAX_GENITO_PRINCIPAL = 4444000000000000000;
 // The Maximum amount of Genius Credit.  When this maximum is reached, for there
 // to be more Genius Credit issued, the existing credit must be cleared (by a
 // Miner ending) or the next Genius Day must come.
-uint256 constant MAX_ISSUED_GENITOS = 2**83 - 1;
+uint256 constant MAX_ISSUED_GENITOS = 2 ** 83 - 1;
+// It's not possible--and not allowed--for a Miner to have more than this number
+// of Genius Shares = 567 Million Genius
+uint256 constant MAX_GENIUS_SHARES = 567890000000000000000000000;
 
 /**
  * @dev important contract management constants
@@ -384,6 +408,29 @@ library GeniusLib {
 
     /***************************************************************************
      *
+     * Public Function Parameter Call-data -- Memory Data Structures
+     *
+     * NOTE: any packed function parameter structures for functions within this
+     * Library are declared above the function, itself.  Public structures that
+     * Are used within the Genius smart contracts are defined here, below.
+     *
+     **************************************************************************/
+
+    // Used with the Mining contract # New Genius Miner
+    struct PackedNewGeniusMiner {
+        uint64 genius;
+        uint16 promiseDays;
+        // Combination of State and Share flags.
+        //  - State Flags: bits[7, 0]
+        //  - Share Flags: bits[15, 8]
+        uint16 flags;
+        bool mintNft;
+// TODO: should we remove this if it is not used when deploy time comes?
+        uint152 reserved;
+    }
+
+    /***************************************************************************
+     *
      *
      * Data Structures
      *
@@ -392,6 +439,11 @@ library GeniusLib {
 
     // TODO: put all errors within here. -- it won't cost more gas versus removing "library GeniusLib", right? =X
     // TODO: All constants within here. -- as long as it doesn't cost more gas versus removing "library" declaration.
+
+// TODO: turn these boolean flags into uint256 (better for cache structs?)
+// ^-- in regards to this TODO, we cannot turn boolean into uint256 for the sake
+// of backwards compatibility with RRC.  If RRC is turned into a v2, then yes,
+// we can even remove LegacyMiner :)
 
     // Fundamental data for Miners created by the existing Dapp UI.  This data will
     // not help developers become aware of more complicated states for the Genius
@@ -452,6 +504,7 @@ library GeniusLib {
         MinerCredit credit;
     }
 
+// TODO: turn these boolean flags into uint256 (better for cache structs?)
     // The MinerStorage State data converted to descriptive flags.  This only exists
     // in memory, hence it does not follow the "Storage" convention.  "Cache" isn't
     // used because Genius naming always implies that the structure is to be used in
@@ -479,6 +532,7 @@ library GeniusLib {
         bool guaranteed;
     }
 
+// TODO: turn these boolean flags into uint256 (better for cache structs?)
     struct MinerShare {
 // TODO: THIS MUST BE UPDATED!!!  The maximum value is actually 83 bits!! (2^82.23)
 // Therefore, the 'reserved' flag will absolutely be removed.
@@ -518,9 +572,11 @@ library GeniusLib {
 
     struct MinerAccount {
         address registeredUser;
+        // The miner keys, and miner count, are at a maximum of a 24-bit value.
         uint256 nextMinerKey;
         uint256 oldestMinerKey;
         uint256 minerCount;
+        // 24 bits of reserved data
         uint256 reserved;
     }
 
@@ -554,6 +610,7 @@ library GeniusLib {
 //                    MinerCredit credit;
 //                }
 
+// TODO: turn these boolean flags into uint256 (better for cache structs?)
     struct MinerEnd {
 //        // Miner Flags
 //        MinerState state;
@@ -621,29 +678,33 @@ library GeniusLib {
 
     struct CollateralCredit {
         // The amount of Genius credit issued by this collateral token.  Max
-        // value size is 88 bits.
+        // value size is 83 bits.
         uint256 issued;
         // The amount of Genius credit settled for this collateral token.  The
-        // maximum value size is also 88 bits.
+        // maximum value size is also 83 bits.
         uint256 settled;
-
-        // This is a valid collateral record, indicating that a collateral
-        // mapping exists.
-        bool exists;
-
-        // The Collateral Vault is actively accepting collateral deposits to
-        // issue Genius credit.
-        bool active;
-
-        // The latest issue bid rate.  This is stored as the reciprocal.  Max
-        // value is 96 bits.
-        uint256 issueRate;
-        // A 40-bit time stamp of the last time Genius credit was issued from
-        // a deposit of this collateral.
-        uint256 lastIssuance;
+        // The flags describe whether the collateral Exists, is Active, etc.
+        // The following values for `flags` has the meaning:
+        //      1 = Collateral record exists
+        //      3 = Collateral is ACTIVE, meaning that the Collateral Vault is
+        //          actively accepting deposits of this collateral for Genius
+        //          Credit :)
+        //
+        // NOTE: if the Collateral is active, then Exists will always be true.
+        // This is why the value is 3 (1+2) instead of merely 2.
+        uint256 flags;
         // The refund amount in Native Tokens.  The maximum value is 128 bits.
         uint256 refunds;
-        // Reserved for future contracts.  Max value of 56 bits.
+    }
+
+    struct IssueCredit {
+        // The latest issue bid rate.  This is stored as the reciprocal.  Max
+        // value is 96 bits.
+        uint256 rate;
+        // A 40-bit time stamp of the last time Genius credit was issued from
+        // a deposit of this collateral.
+        uint256 when;
+        // Reserved for future contracts.  Max value of 120 bits.
         uint256 reserved;
     }
 
@@ -682,7 +743,7 @@ library GeniusLib {
 // "revertWhenNotGenius" ? :D
 function checkForGenius(address _contractToCheck) view {
     if (_contractToCheck == address(0)) {
-        revert ENullGenius();
+        revert ENullAddress();
     }
 
     try IGeniusPublic(_contractToCheck).PHI() returns(uint256 p) {
