@@ -3066,14 +3066,14 @@ contract Miners is GeniusCore {
     /**
      * @dev Unpacks only the "share flags" from the MinerStorage `share`.
      */
-    function _unpackShareFlags(uint256 share) internal view returns(uint8 shareFlags) {
+    function _unpackShareFlags(uint256 share) internal pure returns(uint8 shareFlags) {
         shareFlags = uint8(share >> 82);
     }
 
     /**
      * @dev Unpacks only the `amount` from the MinerStorage `share`.
      */
-    function _unpackShareAmount(uint256 share) internal view returns(uint88 amount) {
+    function _unpackShareAmount(uint256 share) internal pure returns(uint88 amount) {
         amount = uint88(share & MINER_SHARE_MASK_FLAGS);
     }
 
