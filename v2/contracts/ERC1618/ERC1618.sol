@@ -274,7 +274,7 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
                 s.total |= (cache.overage & 0x1f) << 80;
             }
 
-
+// TODO: convert these 'masks' to constants declared in some file :)
             // STEP 2: Increase Locked Supply if necessary
             // Bits 6-10 are bits 32, 64, 128, 256, 512 = 992 (0x3e0)
             //if (s.overage & 4 || s.overage & 8) {
@@ -1226,10 +1226,17 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
      * @dev calculates the `overage` bits from the supply accounts
      */
     function _overageBits(SupplyAccounting memory s) private pure
-        returns(uint16)
+        returns(uint16 overage)
     {
-        // TODO: needs test cases
-        uint16 overage;
+// TODO: needs test cases
+        // Check if any account overflows its overage bit size
+        if (
+            s.total > MAX_TOTAL_SUPPLY ||
+            s.locked > MAX_LOCKED_SUPPLY ||
+            s.exiled > MAX_EXILED_SUPPLY
+        ) {
+            revert ERC1618Overflow();
+        }
 
         // STEP 1: is Total over the max?
         if (s.total > MAX_SUPPLY_BITS) {
@@ -1238,12 +1245,16 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
             // PART C: put the bits into position 1-5 of overage
             // NOTE: 2^5 - 1 = 31 (0x1f)
 // TODO: check that 0x1f is the same as 0x001f
+// TODO: also check that these order of operations is the same as (s.total >> 80) & 0x1f
+// If it's the same as s.total >> 80 & 0x1f, then don't use the extra parenthesis...
+// instead: LEARN THIS!!!!! :)
             overage |= uint16((s.total >> 80) & 0x1f);
         }
 
         // STEP 2: is Locked over the max?
         if (s.locked > MAX_SUPPLY_BITS) {
             // NOTE: shift 5 bits to the left so bits are in positions 6-10
+// TODO: do these operations (and the like) benefit by being unchecked{} ?
 // TODO: check that 0x1f is the same as 0x001f
             overage |= uint16(((s.locked >> 80) & 0x1f) << 5);
         }
@@ -1255,7 +1266,5 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
 // TODO: check that 0x3f is the same as 0x003f (63)
             overage |= uint16(((s.exiled >> 80) & 0x3f) << 10);
         }
-
-        return overage;
     }
 }
