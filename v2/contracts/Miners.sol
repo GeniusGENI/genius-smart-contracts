@@ -2461,15 +2461,15 @@ contract Miners is GeniusCore {
 
         // NOTE: Load state mapping array variable _minerStore into local memory
         // array miners before exoduses are processed. Good for gas optimization
-        Miner[] memory miners = _minerStore[msg.sender];
+        MinerStorage[] memory miners = _minerStorage[msg.sender];
         uint256 length = miners.length;
         uint256 day = currentGeniusDay();
-        Miner[] memory exodusMiners = new Miner[](length);
+        MinerStorage[] memory exodusMiners = new MinerStorage[](length);
         uint256 counter = 0;
 
         unchecked {
         for (uint256 i = 0; i < length; i++) {
-            Miner memory miner = miners[i];
+            MinerStorage memory miner = miners[i];
             // cannot exodus a miner that has already been exodused,
             // is currently being (or was) auctioned, or has ended.
             if (miner.exodus || miner.auctioned || miner.ended > 0) {
@@ -2526,7 +2526,7 @@ contract Miners is GeniusCore {
             }
 
             miner.exodus = true;
-            _minerStore[msg.sender][i].exodus = true;
+            _minerStorage[msg.sender][i].exodus = true;
             exodusMiners[counter] = miner;
             counter++;
         }
@@ -2667,14 +2667,18 @@ contract Miners is GeniusCore {
     * @param minerKey miner identifier
     * @param reserveData data to set in reserve slot
     */
-    function setReserveData(address owner, uint256 minerKey, uint256 reserveData) external {
-        MinerStorage storage miner = _mi_minerStoragener[msg.sender][minerKey];
+    function setMinerReserved(address owner, uint256 minerKey, uint256 minerReserved) external {
+        MinerStorage storage miner = _minerStorage[msg.sender][minerKey];
+
+        if (miner.promiseDays == 0) {
+            revert EMinerNotActive();
+        }
         
-        if (!_unpackStateReserve(miner.state) && _v2nftController != msg.sender) {
-            revert Eunauthorized();
+        if (miner.state & MINER_STATE_RESERVED == 0 && msg.sender != GENIUS_CONTRACT_NFT_CONTROLLER) {
+            revert EUnauthorized();
         }
 
-        _reservedStorage[owner][minerKey].reserved = uint232(reserveData);
+        _reservedStorage[owner][minerKey].reserved = uint232(minerReserved);
     }
 
     /**
@@ -2682,12 +2686,22 @@ contract Miners is GeniusCore {
      * @param owner miner owner
      * @param minerKey miner identifier
      */
-    function getReserveredData(address owner, uint256 minerKey) external view returns(uint232 reserveData) {
-        // TODO why do we need to gate this?
-        if (msg.sender != _v2nftController) {
-            revert Eunauthorized();
+    function getMinerReserved(address owner, uint256 minerKey) external view returns(uint232 minerReserved) {
+        if (msg.sender != GENIUS_CONTRACT_NFT_CONTROLLER) {
+            revert EUnauthorized();
         }
-        reservedData = _reservedStorage[owner][minerKey].reserved;
+
+        MinerStorage storage miner = _minerStorage[owner][minerKey];
+
+        if (miner.promiseDays == 0) {
+            revert EMinerNotActive();
+        }
+
+        if (miner.state & MINER_STATE_RESERVED == 0) {
+            revert EUnauthorized();
+        }
+
+        minerReserved = miner.reserved;
     }
 
 
@@ -2877,7 +2891,7 @@ contract Miners is GeniusCore {
             packed |= MINER_STATE_EXODUS;
         }
         if (state.allowReserve) {
-            packed |= MINER_STATE_RESERVE;
+            packed |= MINER_STATE_RESERVED;
         }
         if (state.lemClaimed) {
             packed |= MINER_STATE_LEMCLAIM;
@@ -2947,13 +2961,6 @@ contract Miners is GeniusCore {
     function _unpackShareAmount(uint256 share) internal view returns(uint88 amount) {
         amount = uint88(share & MINER_SHARE_MASK_FLAGS);
     }
-
-    /**
-     * @dev Unpacks only the `reserve` from the MinerStorage `state`.
-     */
-     function _unpackStateReserve(uint256 state) internal pure returns(bool reserve) {
-         reserve = state & MINER_STATE_RESERVE > 0;
-     }
 
     /**
      * @dev  Internal function for the proof of benevolence, burns supply

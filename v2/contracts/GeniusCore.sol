@@ -86,7 +86,7 @@ interface INftControllerAccess {
 uint256 constant MINER_STATE_ERA = 2**0;
 uint256 constant MINER_STATE_EXODUS = 2**1;
 // Flag marking to allow access to reserved data
-uint256 constant MINER_STATE_RESERVE = 2**2;
+uint256 constant MINER_STATE_RESERVED = 2**2;
 uint256 constant MINER_STATE_LEMCLAIM = 2**3;
 // Flag marking "do not transfer"
 uint256 constant MINER_STATE_NOTX = 2**4;
