@@ -2667,7 +2667,10 @@ contract Miners is GeniusCore {
      * @param accountUser registered user for the miner
      */
      function accountUserResign(address accountOwner, address accountUser) external {
-        if (accountOwner == address(0) || accountUser == address(0)) {
+        /**
+         * @dev if accountOwner == address(0) will revert with EUnauthorized()
+         */
+        if (accountUser == address(0)) {
             revert ENullAddress();
         }
         // shouldn't this be a check on all externl functionality?
@@ -2678,7 +2681,6 @@ contract Miners is GeniusCore {
         }
 
         if (accountUser == accountOwner) {
-            // TODO: revert with a new error ?
             revert EUnauthorized();
         }
 
