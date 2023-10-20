@@ -2661,11 +2661,23 @@ contract Miners is GeniusCore {
         }
     }
 
+    function setMinerReservedAccess(uint256 minerKey) external {
+        MinerStorage storage miner = _minerStorage[msg.sender][minerKey];
+
+        if (miner.promiseDays == 0) {
+            revert EMinerNotActive();
+        }
+
+        // TODO what are the other (if any) access controls for this function?
+        // eg: genft controller, etc.
+        miner.state |= MINER_STATE_RESERVED;
+    }
+
     /**
     * @dev Set the miners reserve data
     * @param owner miner owner
     * @param minerKey miner identifier
-    * @param reserveData data to set in reserve slot
+    * @param minerReserved data to set in reserve slot
     */
     function setMinerReserved(address owner, uint256 minerKey, uint256 minerReserved) external {
         MinerStorage storage miner = _minerStorage[msg.sender][minerKey];
