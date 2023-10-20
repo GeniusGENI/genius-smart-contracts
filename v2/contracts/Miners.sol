@@ -2771,6 +2771,9 @@ contract Miners is GeniusCore {
      * @param accountUser registered user for this miner
      */
     function accountUserRegistration(address accountUser) public {
+        if (accountUser == address(0)) {
+            revert ENullAddress();
+        }
         // TODO: require a zero check address on accountUser, what should be returned?
         GeniusLib.MinerAccount storage ma = minerAccount[msg.sender];
 
