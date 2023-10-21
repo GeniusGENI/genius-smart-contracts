@@ -51,6 +51,10 @@ error EMinerAlreadyStarted();
 error EBasicNotEligible();
 error ECancelNotEligible();
 error EOwnerExclusiveRequired();
+error ESaltIsZero();
+error EEditionAddress();
+error EEditionNotFound();
+error EMaxExpelAge();
 
 // TODO: are these used?  check!
 error EConstructorParams();
