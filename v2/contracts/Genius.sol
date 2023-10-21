@@ -490,7 +490,10 @@ contract Genius is GeniusCore, ERC1618 {
     function exile(address owner, uint256 amount) external {
         // TODO: do not use address(v2miners) for any function gates!  instead,
         // use the constant address itself.
-        if (msg.sender != address(v2miners)) {
+        if (
+            msg.sender != GENIUS_CONTRACT_MINERS &&
+            msg.sender != GENIUS_CONTRACT_INACTIVE_SHARES
+        ) {
             revert EUnauthorized();
         }
         _exile(owner, amount);

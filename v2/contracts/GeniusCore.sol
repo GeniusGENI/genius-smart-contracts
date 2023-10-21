@@ -108,6 +108,10 @@ interface IGeniusAccess is IGeniusPublic {
 
 interface IMinersAccess is IGeniusPublic {
 
+    // Required for Nft Controller contract
+// TODO: discuss: we may not need this at all... if v2 can successfully work with RRC / Editions / Etc :(
+    function delegateBurnGenft(address _account, uint256 _genftId) external;
+
     // Required for Collateral Vault contract
     function mintDebtMiner(
         address owner,

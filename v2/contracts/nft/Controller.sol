@@ -2,10 +2,9 @@
 // Genius is NOT LICENSED FOR COPYING.
 // Genius (C) 2022-2023. All Rights Reserved.
 pragma solidity 0.8.4;
-
-import "@openzeppelin/contracts/security/ReentrancyGuard.sol";
 import "@openzeppelin/contracts/token/ERC1155/IERC1155Receiver.sol";
 import "./EditionAbstract.sol";
+import "../GeniusCore.sol";
 
 error ErrorNullAddress();
 error ErrorNotGrantor();
@@ -34,7 +33,11 @@ interface IPenalty {
     function minerWeight(uint256 weight) external view returns (uint256);
 }
 
-contract Genft is IERC1155Receiver, ReentrancyGuard {
+interface IEdition {
+    function burn(address _account, uint256 _id, uint256 _amount) external;
+}
+
+contract NftController is GeniusCore, IERC1155Receiver {
     // Events
     event NewEdition(
         address indexed newEditionAddress,
@@ -45,10 +48,6 @@ contract Genft is IERC1155Receiver, ReentrancyGuard {
     // Penalty Counter Precision: 10 ** 12
 // TODO: btw I do not believe this is used... should probably remove it ;D
     uint256 internal constant PENALTY_COUNTER_PRECISION = 1000000000000;
-// TODO V2: I believe PHI_PRECISION is not used anywhere,
-//    uint256 public constant PHI_PRECISION = 10**27;
-// TODO V2: therefore, add PHI to signal "this is Genius"
-    uint256 public constant PHI = 1618033988749894848204586834;
 
 // TODO V2:
 // ...where are we using this...?
@@ -206,6 +205,30 @@ contract Genft is IERC1155Receiver, ReentrancyGuard {
 // TODO V2: let's have a function that handles "transfers" :)
 
     /**
+     * @dev A gate to burn the latest edition of GENFTs.  This gate allows
+     * anyone to burn the latest edition of GENFTs through the known audited
+     * Genius contracts.
+     */
+    function burnGenft(address owner, uint256 genftId) external nonReentrant {
+        // TODO: does this even need to be nonReentrant? o.O
+        try IEdition(currentEditionAddress).burn(msg.sender, genftId, 1) {
+            // Woohoo!  It worked!
+        }
+        catch {
+            // TODO: how can we only catch "EUnauthorized"?  Any other error should be unhandled and
+            // revert as expected.  If the error is EUnauthorized, then we do the following:
+            _v2miners.delegateBurnGenft(msg.sender, genftId);
+        }
+    }
+
+    /**
+     * @dev Claims the NFT that was minted.
+     */
+    function claimNft() external nonReentrant {
+        // heh.
+    }
+
+    /**
      * @notice mint NFT with salt
      * @dev called by only owner
      * @param _recipient address of a new edition
@@ -215,6 +238,9 @@ contract Genft is IERC1155Receiver, ReentrancyGuard {
         address _recipient,
         uint256 _salt
     ) external onlyGenius nonReentrant returns(uint256) {
+        // 2 versions of minting:
+        // mint RIGHT NOW (less random)
+
         // TODO V2:
         // perhaps we should just NOT allow a salt of 0 to be used?
         // we can throw a revert message... and hopefully this will help
