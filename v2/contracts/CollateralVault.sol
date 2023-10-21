@@ -57,33 +57,6 @@ error ECollateralOverflow();
  *
  ******************************************************************************/
 
-interface IGenius {
-    function reserveSupply() external returns (uint256);
-    function burn(address owner, uint256 amount) external;
-    function permit(address owner, address spender, uint256 value, uint256 deadline, uint8 v, bytes32 r, bytes32 s) external;
-}
-
-interface IPenalty {
-    function minerWeight(uint256 principal) external view returns (uint256);
-    function getCounterDelta(uint256 principal) external returns (uint256);
-}
-
-interface IMinersCvAccess is IMinersPublic {
-    function mintDebtMiner(
-        address owner,
-        uint256 principal,
-        uint256 promiseDays,
-        uint256 issueRate,
-        address collateralToken,
-        bool _nonTransferable,
-        bool _mintNft
-    ) external;
-}
-
-interface IGnft {
-    function mintNft(address recipient, uint256 nextSalt) external;
-}
-
 /*******************************************************************************
  *
  *
@@ -104,10 +77,7 @@ contract CollateralVault is GeniusCore {
         // Set version 1 contracts (if applicable)
 
         // Set version 2 contracts
-        _v2genius = IGeniusPublic(GENIUS_CONTRACT_TOKEN);
-        _v2miners = IMinersCvAccess(GENIUS_CONTRACT_MINERS);
         _v2premium = IPremiumPublic(GENIUS_CONTRACT_PREMIUM);
-        _v2nftController = INftControllerAccess(GENIUS_CONTRACT_NFT_CONTROLLER);
 
         // NOTE: the OA must call the public version of this, separately, once
         // all Genius contracts have been deployed:
@@ -139,10 +109,7 @@ contract CollateralVault is GeniusCore {
     // be public, discuss it with the team before changing the visibility.
 // TODO: Only during development will these contracts remain as public.  After
 // the QA phrase is complete, these contracts will become internal again.
-    IGeniusPublic public immutable _v2genius;
-    IMinersCvAccess public immutable _v2miners;
     IPremiumPublic public immutable _v2premium;
-    INftControllerAccess public immutable _v2nftController;
 
     /***************************************************************************
      *
