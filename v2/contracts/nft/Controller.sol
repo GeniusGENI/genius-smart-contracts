@@ -283,7 +283,7 @@ contract GenftController is GeniusCore, IERC1155Receiver {
     function mintNft(
         address _recipient,
         uint256 _salt
-    ) external returns (uint256 t) {
+    ) external returns (uint256) {
         /**
         @dev we should order these by the most likely contract to call this function first for short circuting.
         @dev alternatively having a router contract that handles the logic of which contract to call this function.
@@ -326,7 +326,7 @@ contract GenftController is GeniusCore, IERC1155Receiver {
             (uint256 tokenId, uint8 r, uint8 v) = currentEditionContract.mint(
                 _recipient, 1, rx, ry);
             
-            t = tokenId;
+            return tokenId;
         }
     }
 
