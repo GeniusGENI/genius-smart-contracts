@@ -208,10 +208,9 @@ contract GenftController is GeniusCore, IERC1155Receiver {
             currentEditionContract = IGenftEdition(editions[lastEdition - 1]);
             historicalEditions.pop();
         } else {
-            uint256 targetEditionIndex;
-            for (uint256 i; i < editionsListLength;) {
+            uint256 i;
+            for (i; i < editionsListLength;) {
                 if (editions[i] == _editionAddress) {
-                    targetEditionIndex = i;
                     break;
                 }
                 unchecked {
@@ -219,7 +218,7 @@ contract GenftController is GeniusCore, IERC1155Receiver {
                 }
             }
             
-            historicalEditions[targetEditionIndex] = editions[lastEdition];
+            historicalEditions[i] = editions[lastEdition];
             historicalEditions.pop();
         }
         delete editionStorage[_editionAddress];
