@@ -5,7 +5,6 @@ pragma solidity ^0.8.4;
 
 import "../GeniusCore.sol";
 import "../GeniusLib.sol";
-import "./EditionAbstract.sol";
 import "@openzeppelin/contracts/security/ReentrancyGuard.sol";
 import "@openzeppelin/contracts/token/ERC1155/IERC1155Receiver.sol";
 /*******************************************************************************
@@ -66,7 +65,7 @@ contract GenftController is GeniusCore, IERC1155Receiver {
         GeniusLib.checkForGenius(GENIUS_MINERS_CONTRACT);
         GeniusLib.checkForGenius(GENIUS_STABILITY_CONTRACT);
 
-        _geniContract = IGeniusPublic(GENIUS_TOKEN_CONTRACT);
+        _v2genius = IGeniusPublic(GENIUS_TOKEN_CONTRACT);
         /**
         @dev need V1_GENIUS_EDITION_CONTRACT and V1_GENIUS_EDITION (where do I hardcode the struct?)
          */
@@ -74,6 +73,20 @@ contract GenftController is GeniusCore, IERC1155Receiver {
         // TODO: set editionStorage to edition from v1
         // editionStorage[V1_GENIUS_EDITION_CONTRACT] = ;
     }
+
+    /***************************************************************************
+     *
+     *
+     * GENIUS CONTRACTS
+     * TODO: remove this comment line after reading: append name with v1/v2
+     *
+     *
+     **************************************************************************/
+
+    // Genius v2
+    IGeniusPublic public immutable _v2genius;
+    IGenftEdition public currentEditionContract;
+
 
     /***************************************************************************
      *
@@ -87,7 +100,7 @@ contract GenftController is GeniusCore, IERC1155Receiver {
      **************************************************************************/
     event NewEdition(
         address indexed editionAddress, 
-        uint256 timestamp
+        uint40 timestamp
     );
 
     /***************************************************************************
@@ -117,7 +130,6 @@ contract GenftController is GeniusCore, IERC1155Receiver {
 
     // Genius v2
     address[] public historicalEditions;
-    EditionAbstract public currentEditionContract;
 
     mapping(address => EditionStorage) public editionStorage;
 
@@ -139,8 +151,6 @@ contract GenftController is GeniusCore, IERC1155Receiver {
      *
      **************************************************************************/
 
-    // Genius v2
-    IGeniusPublic internal immutable _geniContract;
     uint256 internal maxAgeToExpel = 60 days;
 
     /***************************************************************************
@@ -173,7 +183,7 @@ contract GenftController is GeniusCore, IERC1155Receiver {
       * @param _editionAddress edition to expel
       */
     function expelEdition(address _editionAddress) external {
-        if (msg.sender != _geniContract.oaGrantor()) {
+        if (msg.sender != _v2genius.oaGrantor()) {
             revert ErrorNotGrantor();
         }
         if (_editionAddress == address(0)) {
@@ -195,7 +205,7 @@ contract GenftController is GeniusCore, IERC1155Receiver {
         address latestEditionAddress = editions[lastEdition];
 
         if (latestEditionAddress == _editionAddress) {
-            currentEditionContract = EditionAbstract(editions[lastEdition - 1]);
+            currentEditionContract = IGenftEdition(editions[lastEdition - 1]);
             historicalEditions.pop();
         } else {
             uint256 targetEditionIndex;
@@ -228,7 +238,7 @@ contract GenftController is GeniusCore, IERC1155Receiver {
         if (_newEditionAddress == editions[editions.length - 1]) {
             revert EEditionAddress();
         }
-        if (msg.sender != _geniContract.oaGrantor()) {
+        if (msg.sender != _v2genius.oaGrantor()) {
             revert ErrorNotGrantor();
         }
 
@@ -238,7 +248,7 @@ contract GenftController is GeniusCore, IERC1155Receiver {
             startTime: uint40(block.timestamp),
             reserved: 0
         });
-        currentEditionContract = EditionAbstract(_newEditionAddress);
+        currentEditionContract = IGenftEdition(_newEditionAddress);
         emit NewEdition(_newEditionAddress, block.timestamp);
     }
 
@@ -251,7 +261,7 @@ contract GenftController is GeniusCore, IERC1155Receiver {
     function setReserved(address _editionAddress, uint256 _reserved)
         external
     {
-        if (msg.sender != _geniContract.oaGrantor()) {
+        if (msg.sender != _v2genius.oaGrantor()) {
             revert ErrorNotGrantor();
         }
         if (_editionAddress == address(0)) {

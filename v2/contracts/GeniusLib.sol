@@ -81,6 +81,9 @@ interface ICalendarPublic {
     function geniusDay() external returns(uint256);
 }
 
+// TODO implement from Genft repository
+interface IGenftEdition {}
+
 // TODO: remove if we don't use this.  i'm sure we will tho...
 //interface IMiners { }
 
