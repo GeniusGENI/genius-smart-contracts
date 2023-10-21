@@ -6,7 +6,6 @@
   "scripts": {
     "compile": "npx hardhat compile",
     "test": "npx hardhat test test/dai/* --parallel",
-    "test-controller": "npx hardhat test v2/test/j/nftController.spec.js",
     "format": "prettier --write 'contracts/**/*.sol' && prettier --write 'test/*/*' && prettier --write 'utils/*'",
     "size": "npx hardhat size-contracts",
     "deploy-localhost": "npx hardhat run scripts/deploy-localhost.js --network localhost",
