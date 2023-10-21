@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: UNLICENSED
 // Genius is NOT LICENSED FOR COPYING.
 // Genius (C) 2022. All Rights Reserved.
-pragma solidity 0.8.4;
+pragma solidity ^0.8.4;
 import "@openzeppelin/contracts/token/ERC20/IERC20.sol";
-import "@openzeppelin/contracts/security/ReentrancyGuard.sol";
 import "@openzeppelin/contracts/utils/Counters.sol";
+import "./GeniusCore.sol";
 
 interface IGenius {
     function mint(address owner, uint256 amount) external;
@@ -60,7 +60,8 @@ interface IGnft {
     function mintNft(address recipient, uint256 nextSalt) external;
 }
 
-contract GeniusAuctionHouse is ReentrancyGuard {
+
+contract GeniusAuctionHouse is GeniusCore {
 
     using Counters for Counters.Counter;
 
@@ -83,7 +84,6 @@ contract GeniusAuctionHouse is ReentrancyGuard {
     error ErrorOutOfRange();
 
     // PHI = 1.618033988749894848205
-    uint256 public constant PHI = 1618033988749894848204586834;
     uint256 internal constant PHI_NPOW_1 = 618033988749894848204586834;
     uint256 internal constant PHI_NPOW_2 = 381966011250105151795413165;
     uint256 internal constant PHI_NPOW_3 = 236067977499789696409173668;
