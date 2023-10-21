@@ -691,32 +691,6 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
     }
 
     /**
-     * @dev Destroys a `value` amount of tokens from `account`, lowering the total supply without accounting
-     * for the amount "exiled".
-     */
-// TODO: This is "burned" when total -> NULL.  Why not consider "exiled" to be...
-// total -> exiled ?  Anything "exiled" can be brought back, but it can only be
-// brought back by a miner.
-//
-// If this happens...
-//
-// The "exiled" supply will become "exiled".  This makes more sense :)
-//      -> "remint" becomes "admit" (the exiled supply becomes admitted, just like the 'locked' supply becomes unlocked)
-//      -> other functions get another name xD
-//
-// The "burn" function will actually do this.  BE CAREFUL WITH ACCOUNTING!!!  Must update all "burn" calls (if any)
-// to be changed to "exile" if their amount intends to go to the "exiled" amount".
-//
-//
-//    function _exile(address account, uint256 value) internal {
-//        if (account == address(0) || account == _lockAccount) {
-//            revert ERC1618InvalidSender(address(0));
-//        }
-//
-//        _update(account, address(0), value);
-//    }
-
-    /**
      * @dev moves value from the total supply to the locked supply.  The Lock
      * Account has access to call this function by calling ERC1618.transfer() or
      * ERC1618.transferFrom().
@@ -869,6 +843,17 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
         _saveSupply(s);
         // NOTE: when reserving a supply that can (possibly) be minted in the
         // future, the from 'account' will also be address(0).  See above notes.
+// TODO:
+// maybe the exile address is something like...
+// 0x17e00000... or 0x11e 00000 ?  Use this account so that people know it was
+// exiled and not burned...
+//
+// But market cap things will show this as the "biggest holder" and people will
+// get confused -.-   ...and if they don't use this function's totalSupply, and
+// they determine the total supply by ............ ok cool.
+//
+// LOOK INTO "MAX SUPPLY"!  That's the fully diluted, right?  Don't we want the
+// market cap to be as close to the fully diluted market value as possible...?
         emit Transfer(account, address(0), value);
     }
 
