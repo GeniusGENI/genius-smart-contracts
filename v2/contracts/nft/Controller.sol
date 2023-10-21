@@ -314,7 +314,7 @@ contract GenftController is GeniusCore, IERC1155Receiver {
         unchecked {
             // STEP 1: use the random function to get a random number
             // (copy it over from Auction.sol) -- start with _nextSalt++.
-            uint256 rx = GeniusLib.random(_recipient, ++_salt);
+            uint256 rx = GeniusLib.random(_recipient, _salt);
 
             // STEP 2: get a second number by using the random number function
             // by passing the first random number as the nonce.  Use _nextSalt++.
