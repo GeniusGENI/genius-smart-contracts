@@ -318,7 +318,7 @@ contract GenftController is GeniusCore, IERC1155Receiver {
 
             // STEP 2: get a second number by using the random number function
             // by passing the first random number as the nonce.  Use _nextSalt++.
-            uint256 ry = GeniusLib.random(_recipient, ++_salt);
+            uint256 ry = GeniusLib.random(_recipient, _salt + 1);
 
             // STEP 3: call the edition's "public mint" function, which will
             // use random number 1 and 2 to select the card from the 2-dimensional
