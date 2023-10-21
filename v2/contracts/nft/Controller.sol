@@ -84,8 +84,7 @@ contract GenftController is GeniusCore, IERC1155Receiver {
      **************************************************************************/
 
     // Genius v2
-    IGeniusPublic public immutable _v2genius;
-    IGenftEdition public currentEditionContract;
+    INftControllerAccess public currentEditionContract;
 
 
     /***************************************************************************
@@ -204,7 +203,7 @@ contract GenftController is GeniusCore, IERC1155Receiver {
         address latestEditionAddress = editions[lastEdition];
 
         if (latestEditionAddress == _editionAddress) {
-            currentEditionContract = IGenftEdition(editions[lastEdition - 1]);
+            currentEditionContract = IGenftAccess(editions[lastEdition - 1]);
             historicalEditions.pop();
         } else {
             uint256 i;
@@ -246,7 +245,7 @@ contract GenftController is GeniusCore, IERC1155Receiver {
             startTime: uint40(block.timestamp),
             reserved: 0
         });
-        currentEditionContract = IGenftEdition(_newEditionAddress);
+        currentEditionContract = IGenftAccess(_newEditionAddress);
         emit NewEdition(_newEditionAddress);
     }
 
