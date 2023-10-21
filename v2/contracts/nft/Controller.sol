@@ -99,8 +99,7 @@ contract GenftController is GeniusCore, IERC1155Receiver {
      *
      **************************************************************************/
     event NewEdition(
-        address indexed editionAddress, 
-        uint40 timestamp
+        address indexed editionAddress
     );
 
     /***************************************************************************
@@ -248,7 +247,7 @@ contract GenftController is GeniusCore, IERC1155Receiver {
             reserved: 0
         });
         currentEditionContract = IGenftEdition(_newEditionAddress);
-        emit NewEdition(_newEditionAddress, block.timestamp);
+        emit NewEdition(_newEditionAddress);
     }
 
     /**
