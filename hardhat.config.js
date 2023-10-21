@@ -45,9 +45,6 @@ const {
  * @type import('hardhat/config').HardhatUserConfig
  */
 module.exports = {
-  paths: {
-    root: "./v2"
-  },
   solidity: {
     compilers: [
       {
