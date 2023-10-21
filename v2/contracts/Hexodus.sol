@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: UNLICENSED
 // Genius is NOT LICENSED FOR COPYING.
 // Genius (C) 2022. All Rights Reserved.
-pragma solidity ^0.8.4;
-import "./GeniusCore.sol";
+pragma solidity 0.8.4;
+import "@openzeppelin/contracts/security/ReentrancyGuard.sol";
 
 interface ICalendar {
     function increaseBurnedSupply(uint256 _amount) external;
@@ -18,8 +18,7 @@ interface IMiners {
     function hexodusReserve() external view returns(uint256);
 }
 
-
-contract Hexodus is GeniusCore {
+contract Hexodus is ReentrancyGuard {
 
     error ErrorNullAddress();
     error ErrorInvalid();

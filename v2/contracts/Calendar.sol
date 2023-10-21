@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: UNLICENSED
 // Genius is NOT LICENSED FOR COPYING.
 // Genius (C) 2022-2023. All Rights Reserved.
-pragma solidity ^0.8.4;
+pragma solidity 0.8.4;
+import "@openzeppelin/contracts/security/ReentrancyGuard.sol";
 import "@openzeppelin/contracts/token/ERC20/IERC20.sol";
-import "./GeniusCore.sol";
 
 interface IPenalty {
     function decreaseCounter() external;
@@ -23,7 +23,7 @@ interface IGnft {
     function mintNft(address recipient, uint256 nextSalt) external;
 }
 
-contract Calendar is GeniusCore {
+contract Calendar is ReentrancyGuard {
 
     // Errors
     error ErrorNullAddress();
@@ -43,13 +43,11 @@ contract Calendar is GeniusCore {
     uint256 public current100DayPeriod;
     uint256 public current1000DayPeriod;
 
-// TODO V2: pack these, too!
     uint256 public shareRate = INITIAL_SHARE_RATE;
     uint256 public basicShares;
     uint256 public basicSharesNext; // for local testing = 1111000000000000;
     uint256 public advShares;
     uint256 public advSharesNext; // for local testing = 981790700000000000;
-// TODO V2: move this to the GENI v2 ERC20
     uint256 public burnedSupply;
 
     // Constants
@@ -66,6 +64,7 @@ contract Calendar is GeniusCore {
     // Tue Dec 13 2022 14:44:06 PM CST GMT-0600 (Central Standard)
     uint256 public constant LAUNCH_TIMESTAMP = 1670964246;
 
+    uint256 public constant PHI = 1618033988749894848204586834;
     uint256 internal constant GENIUS_RATIO =  115251152511525115251152;
     uint256 internal constant PHI_PRECISION = 1000000000000000000000000000;
     uint256 internal constant PHI_NPOW_3 = 236067977499789696409173668;
@@ -1048,7 +1047,6 @@ contract Calendar is GeniusCore {
         unchecked { basicShares -= _amount; }
     }
 
-// TODO V2: move this to Miners so we can do that accounting here.
     /**
      * @dev only callable by miners, increase adv shares next store
      */
