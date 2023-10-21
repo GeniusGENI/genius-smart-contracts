@@ -46,7 +46,7 @@ const {
  */
 module.exports = {
   paths: {
-    root: "./v2",
+    root: "./v2"
   },
   solidity: {
     compilers: [
