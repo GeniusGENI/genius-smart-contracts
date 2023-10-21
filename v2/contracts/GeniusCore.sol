@@ -64,11 +64,65 @@ address constant V1_GENIUS_CONTRACT_PREMIUM = 0x44444444444FBb03DDee0cce1B8191d0
 uint256 constant GENIUS_ENVIRONMENT = ENV_HARDHAT;
 
 /**
- * @dev Genius Core interfaces -- includes "private" functionality that non-Genius applications will
- * not be able to access.
+ * @dev Genius Core interfaces -- includes functionality that only Genius Core
+ * contracts have access.
  */
+
+interface ICalendarAccess is ICalendarPublic {
+
+    // Required for Miners contract
+    function moveBasicToAdvancedShares(uint256 _amount) external;
+    function incAdvSharesNext(uint256 _amount) external;
+    function incBasicSharesNext(uint256 _amount) external;
+}
+
+interface ICollateralVaultAccess is ICollateralVaultPublic {
+
+    // Required for Miners contract
+//        // credit information
+//    struct MinerCreditStorage {
+//        address collateral;
+//        uint96 creditIssueRate;
+//    }
+
+    function exodusAddMiner(
+        address owner,
+        uint256 minerKey,
+        uint256 genius,
+        GeniusLib.MinerCredit calldata credit
+    ) external;
+}
+
+interface IGenftAccess is IGenftPublic {
+    function burn(address account, uint256 id, uint256 amount) external;
+}
+
+interface IGeniusAccess is IGeniusPublic {
+
+    // Required for Miners contract
+    function mintLock(uint256 _amount) external;
+    function exile(address owner, uint256 _amount) external;
+    function moveBasicToAdvancedSupply(uint256 _amount) external;
+    function transferToTreasury(address _from, uint256 _amount) external;
+}
+
+interface IMinersAccess is IGeniusPublic {}
+
 interface INftControllerAccess is INftControllerPublic {
+
+    // Required by Inactive Shares contract
+    // Required by Miners contract
+// TODO: NOTE that if a new edition is being launched, we can finally rename mintNft to mintGenft
+// *AND* change the useless "1 quantity" that happens every time ;(
     function mintNft(address _recipient, uint256 _salt) external returns(uint256);
+    function burnGenft(address _owner, uint256 _genftId) external;
+}
+
+interface IPremiumAccess is IPremiumPublic {
+
+    // Required for Miners contract
+    function incMinerPopulation(uint256 _genitos) external;
+//    function minerWeight(uint256 weight) external view returns(uint256);
 }
 
 /*******************************************************************************
@@ -141,6 +195,11 @@ uint256 constant CV_COLLATERAL_MASK_FLAGS = 0x3;
 uint256 constant CV_COLLATERAL_MASK_OVERISSUED = 0x1c;
 uint256 constant CV_COLLATERAL_MASK_OVERSETTLED = 0xe0;
 
+/**
+ * @dev Calendar Items (No-need to be Public)
+ */
+uint256 constant INITIAL_SHARE_RATE = 2618033988749;
+
 /*******************************************************************************
  *
  *
@@ -185,6 +244,15 @@ struct PackedCalendarEndMining {
 abstract contract GeniusCore is ReentrancyGuard {
     uint8 public constant VERSION = 2;
     uint256 public constant PHI = 1618033988749894848204586834;
-}
 
-//abstract contract
+    // How about set all Genius Contract addresses through here...?  That sounds nice :)
+    constructor() {
+        _v2genius = IGeniusAccess(GENIUS_CONTRACT_TOKEN);
+        _v2miners = IMinersAccess(GENIUS_CONTRACT_MINERS);
+        _v2nftController = INftControllerAccess(GENIUS_CONTRACT_NFT_CONTROLLER);
+    }
+
+    IGeniusAccess public immutable _v2genius;
+    IMinersAccess public immutable _v2miners;
+    INftControllerAccess public immutable _v2nftController;
+}

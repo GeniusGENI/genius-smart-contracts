@@ -43,84 +43,7 @@ error EInvalidBenevolenceContract();
  *
  ******************************************************************************/
 
-interface ICalendarMinerAccess is ICalendarPublic {
-    function moveBasicToAdvancedShares(uint256 _amount) external;
-    function incAdvSharesNext(uint256 _amount) external;
-    function incBasicSharesNext(uint256 _amount) external;
-}
-
-interface IGeniusMinersAccess is IGeniusPublic {
-    function mintLock(uint256 _amount) external;
-    function exile(address owner, uint256 _amount) external;
-    function moveBasicToAdvancedSupply(uint256 _amount) external;
-    function transferToTreasury(address _from, uint256 _amount) external;
-}
-
-// V2 Interface Access
-interface ICollateralVaultMinerAccess is ICollateralVaultPublic {
-//        // credit information
-//    struct MinerCreditStorage {
-//        address collateral;
-//        uint96 creditIssueRate;
-//    }
-
-    function exodusAddMiner(
-        address owner,
-        uint256 minerKey,
-        uint256 genius,
-        GeniusLib.MinerCredit calldata credit
-    ) external;
-}
-
-interface IPremiumMinerAccess is IPremiumPublic {
-    function incMinerPopulation(uint256 _genitos) external;
-//    function minerWeight(uint256 weight) external view returns(uint256);
-}
-
-interface IPenalty {
-    function incMinerPopulation(uint256 genitos) external;
-    function counter() external view returns (uint256);
-    function minerWeight(uint256 weight) external view returns (uint256);
-    function decMinerPopulation(uint256 principal) external;
-// TODO: removed this because apparently it's being used elsewhere now xD
-//    function multiplier(uint256 penaltyDelta, bool policy) external view returns (uint256);
-}
-
-interface ICalendar {
-    function getCurrentGeniusDay() external view returns (uint256);
-    function shareRate() external view returns (uint256);
-
-    function localSummarizeGeniusDay(
-        uint256 _summarizeLimit,
-        address _summarizer,
-        bool _mintNft
-    ) external;
-
-    function incAdvSharesNext(uint256 _amount) external;
-
-    function incBasicSharesNext(uint256 _amount) external;
-    function increaseBurnedSupply(uint256 _amount) external;
-    function incDailyPenalties(uint256 _amount) external;
-// TODO V2: needed for 'upgrade to basic' functionality
-    function moveBasicToAdvancedShares(uint256 _amount) external;
-}
-
-interface IGenius {
-    function oaBeneficiary() external view returns(address);
-    function burn(address owner, uint256 amount) external;
-    function incBasicLockedSupply(uint256 amount) external;
-    function incAdvLockedSupply(uint256 amount) external;
-// TODO V2: not necessary since LGENI phased out.
-//    function incOaMintableBalance(uint256 bonusLostForever) external;
-    function balanceOf(address owner) external view returns (uint256);
-    function permit(
-        address owner, address spender, uint256 value, uint256 deadline, uint8 v, bytes32 r, bytes32 s)
-        external;
-// TODO V2: needed for 'upgrade to basic' functionality
-    function LAUNCH_TIMESTAMP() external view returns(uint256);
-    function moveBasicToAdvancedSupply(uint256 _amount) external;
-// ^-- TODO V2: end code
-}
+// Version 1 interfaces to remove
 
 // TODO V2: use this damn interface!!! :)  Will need to update the exodus and
 // benevolence definitions to support callback parameters.
@@ -157,70 +80,6 @@ interface IGeneral {
         uint256 tokenAmount,
         uint256 principalWeight
     ) external;
-}
-
-//interface IStabilityPool {
-//    function newMinerCollateralToken(address owner, address token, uint256 minerKey) external;
-////    function pobSettleGeniusDebt(address colToken, uint256 settleAmount) external returns (uint256);
-////    function existingCollaterals(address colToken) external view returns (bool);
-//
-////    function exodusAddMiner(
-////        address owner,
-////        uint256 minerKey,
-////        uint256 genius,
-////        GeniusLib.MinerCredit calldata credit
-////    ) external;
-//}
-
-// DEPRECATED.
-//interface IHexodus {
-//    struct HexodusRequestCache {
-//        int256 status;
-//        uint256 requestDate;
-//        uint256 requestId;
-//        address requestor;
-//        uint256 stakeId;
-//        uint256 stakedHearts;
-//        uint256 payout;
-//        uint256 totalHexNuked;
-//        bytes32 txId;
-//    }
-//
-//    function getRequest(address requestor, uint256 requestIndex)
-//        external view returns(IHexodus.HexodusRequestCache memory request);
-//    function setRequestMinted(address requestor, uint256 requestIndex,
-//        uint256 _geniPrincipal) external;
-//}
-
-// TODO V2: renamed to IGenftController so that it is more clear what this
-// interface is all about.
-//interface IGenftController {
-//    function mintNft(address recipient, uint256 nextSalt) external;
-//
-//    // TODO V2: added public member declaration so we can retrieve its value:)
-////    struct EditionCache {
-////        address editionAddress;
-////        uint256 id;
-////        uint256 startTime;
-////    }
-////
-////    function currentEdition() external view returns
-////        (IGenftController.EditionCache memory);
-//
-//    function currentEditionAddress() external view returns (address);
-//// ^-- TODO V2: end code
-//}
-
-interface IGenft {//IERC1155 {
-//    function safeTransferFrom(
-//        address from,
-//        address to,
-//        uint256 id,
-//        uint256 amount,
-//        bytes calldata data
-//    ) external;
-
-    function burn(address account, uint256 id, uint256 amount) external;
 }
 
 /*******************************************************************************
@@ -268,15 +127,9 @@ contract Miners is GeniusCore {
         _legacyGenius = IERC20(GENIUS_CONTRACT_LEGACY);
 
         // Genius contracts
-        _v2genius = IGeniusMinersAccess(GENIUS_CONTRACT_TOKEN);
-        _v2premium = IPremiumMinerAccess(GENIUS_CONTRACT_PREMIUM);
-        _v2calendar = ICalendarMinerAccess(GENIUS_CONTRACT_CALENDAR);
-        _v2cv = ICollateralVaultMinerAccess(GENIUS_CONTRACT_COLLATERAL_VAULT);
-        _v2nftController = INftControllerAccess(GENIUS_CONTRACT_NFT_CONTROLLER);
-
-        // Genius IQ Share Tokens
-// TODO: specs
-//        _mint(msg.sender, amount);
+        _v2premium = IPremiumAccess(GENIUS_CONTRACT_PREMIUM);
+        _v2calendar = ICalendarAccess(GENIUS_CONTRACT_CALENDAR);
+        _v2cv = ICollateralVaultAccess(GENIUS_CONTRACT_COLLATERAL_VAULT);
     }
 
     /***************************************************************************
@@ -312,14 +165,9 @@ contract Miners is GeniusCore {
 // TODO V2: Johnathan, do these need to be public?  I understand if the UI is
 // working with the contracts, but ultimately we may need the space for the
 // contract byte code.
-    IGeniusMinersAccess public immutable _v2genius;
     IPremiumMinerAccess public immutable _v2premium;
     ICalendarMinerAccess public immutable _v2calendar;
     ICollateralVaultMinerAccess public immutable _v2cv;
-// TODO: deprecated
-//    IHexodus public immutable hexodusContract;
-    // TODO V2: all instances of _gnftContract were renamed to the following.
-    INftControllerAccess public immutable _v2nftController;
 
     /***************************************************************************
      *
@@ -416,6 +264,10 @@ contract Miners is GeniusCore {
         // The rate that shares can be acquired in GENI tokens, with Genius
         // decimal precision.  This is the same regardless of the Miner Policy.
         uint64 rate;
+    }
+
+    function shareRate() external view returns(uint64 rate) {
+        return _share.rate;
     }
 
     // Since Basic Miners are limited, make them do the extra read!  Fuckers.
@@ -1241,7 +1093,7 @@ contract Miners is GeniusCore {
         // STEP 3: burn the user's latest edition GENFT.  All GENFTs allow
         // The Miners contract to have access.  GENFTs of the future may allow
         // other contracts to have access...
-        IGenft(_v2nftController.currentEditionAddress())
+        IGenftAccess(_v2nftController.currentEditionAddress())
             .burn(msg.sender, genftId, 1);
 
         // TODO: test case for both of these should yield no problems.  Remember
@@ -1355,7 +1207,7 @@ contract Miners is GeniusCore {
         // STEP 3: burn both GENFTs
         if (genftId1 == genftId2) {
             // save some gas :)
-            IGenft(_v2nftController.currentEditionAddress())
+            IGenftAccess(_v2nftController.currentEditionAddress())
                 .burn(msg.sender, genftId1, 2);
         }
         else {
@@ -1395,9 +1247,28 @@ contract Miners is GeniusCore {
 //        // NOTE: phi/100 of the genius will remain in exile forever.
 //    }
 
+// TODO: should this be a nonReentrant???
+
+// Maybe we can have the Abstract have a "delegate burn" where contracts are given yes/no permission to
+// be able to burn tokens on behalf of the person?
+    function delegateBurnGenft(address owner, uint256 genftId) external {
+// TODO: only allow contracts that need this gate.  NOTE: if RRC and Editions will be re-implemented,
+// then let's please just give these contracts access to the GENFT Editions :)  BUT WAIT, the Editions
+// contract CANNOT be upgraded :(  Sheitttt... :(  Maybe have it hard coded...
+        if (msg.sender != GENIUS_CONTRACT_INACTIVE_SHARES) {
+            revert EUnauthorized();
+        }
+
+        IGenftAccess(_v2nftController.currentEditionAddress())
+            .burn(owner, genftId, 1);
+    }
+
 // TODO: yea, use this elsewhere... code be gettin' copied
     function _burnGenft(uint256 genftId) internal {
-        IGenft(_v2nftController.currentEditionAddress())
+// TODO: WOW!!! this is a lot of extra contract address reading :(
+// maybe we should just call the NFT Controller instead? :(
+// The NFT Controller can do this shiz on its own...
+        IGenftAccess(_v2nftController.currentEditionAddress())
             .burn(msg.sender, genftId, 1);
     }
 
@@ -1848,7 +1719,19 @@ contract Miners is GeniusCore {
 // ...which returns the "effective" Genius :D
         AdvShare memory globalShares = _cacheAdvShare();
         unchecked {
+// TODO: !!!  Here's a precision issue.  Need to multiply the effective Genius
+// Reward Shares UP before dividing by the Initial Share Rate.  This is an
+// important lesson to learn for all Genius calculations.
+//
+// After "multiplying up", we must guarantee that the numbers will not overflow!
+// Before all "unchecked" scopes, we should explain why it's not possible and
+// show the math.
+//
+// TODO: whenever dividing to scale down a number, we should consider to
+// "multiply" that value upwards before dividing by the precision number.  This
+// will guarantee us a more accurate result instead of many extra zeros.
             rewardShares = _calculateEffectiveGenius(_genius, _promiseDays)
+                * SHARE_PRECISION
                 / globalShares.rate;
 //        uint256 rewardShares = _calculateRewardShares(
 //            _genius,
