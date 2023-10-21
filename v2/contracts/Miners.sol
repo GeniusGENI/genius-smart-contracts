@@ -165,9 +165,9 @@ contract Miners is GeniusCore {
 // TODO V2: Johnathan, do these need to be public?  I understand if the UI is
 // working with the contracts, but ultimately we may need the space for the
 // contract byte code.
-    IPremiumMinerAccess public immutable _v2premium;
-    ICalendarMinerAccess public immutable _v2calendar;
-    ICollateralVaultMinerAccess public immutable _v2cv;
+    IPremiumAccess public immutable _v2premium;
+    ICalendarAccess public immutable _v2calendar;
+    ICollateralVaultAccess public immutable _v2cv;
 
     /***************************************************************************
      *

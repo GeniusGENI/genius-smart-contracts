@@ -106,7 +106,19 @@ interface IGeniusAccess is IGeniusPublic {
     function transferToTreasury(address _from, uint256 _amount) external;
 }
 
-interface IMinersAccess is IGeniusPublic {}
+interface IMinersAccess is IGeniusPublic {
+
+    // Required for Collateral Vault contract
+    function mintDebtMiner(
+        address owner,
+        uint256 principal,
+        uint256 promiseDays,
+        uint256 issueRate,
+        address collateralToken,
+        bool _nonTransferable,
+        bool _mintNft
+    ) external;
+}
 
 interface INftControllerAccess is INftControllerPublic {
 
