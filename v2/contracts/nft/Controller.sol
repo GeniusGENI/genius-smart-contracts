@@ -32,11 +32,6 @@ error ErrorNotGrantor();
 error ErrorNotGenius();
 error ErrorNotAllowed();
 error ErrorEditionIndex();
-// new errors for v2
-error ErrorEditionAddress();
-error SaltIsZero();
-error ErrorEditionNotFound();
-error ErrorMaxExpelAge();
 
 /*******************************************************************************
  *
@@ -188,10 +183,10 @@ contract GenftController is GeniusCore, IERC1155Receiver {
         EditionStorage storage targetEdition = editionStorage[_editionAddress];
 
         if (targetEdition.editionAddress == address(0)) {
-            revert ErrorEditionNotFound();
+            revert EEditionNotFound();
         }
         if (block.timestamp - targetEdition.startTime > maxAgeToExpel) {
-            revert ErrorMaxExpelAge();
+            revert EMaxExpelAge();
         }
 
         address[] memory editions = historicalEditions;
@@ -231,7 +226,7 @@ contract GenftController is GeniusCore, IERC1155Receiver {
         }
         address[] memory editions = historicalEditions;
         if (_newEditionAddress == editions[editions.length - 1]) {
-            revert ErrorEditionAddress();
+            revert EEditionAddress();
         }
         if (msg.sender != _geniContract.oaGrantor()) {
             revert ErrorNotGrantor();
@@ -299,7 +294,7 @@ contract GenftController is GeniusCore, IERC1155Receiver {
         }
 
         if (_salt == 0) {
-            revert SaltIsZero();
+            revert ESaltIsZero();
         }
 
         if (oneUserSaltPerBlock[_recipient][block.number] == _salt) {

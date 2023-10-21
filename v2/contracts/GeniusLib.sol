@@ -18,6 +18,12 @@ error ERequiresGrantor();
 // Calendar Calculations
 error EMustSummarizeDays();
 
+// Genft Controller
+error EEditionAddress();
+error ESaltIsZero();
+error EEditionNotFound();
+error EMaxExpelAge();
+
 /*******************************************************************************
  *
  *
