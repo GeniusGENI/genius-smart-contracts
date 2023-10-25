@@ -583,6 +583,7 @@ contract Rewards is GeniusCore {
     /**
      * @dev Returns the Miner's Gross Rewards, but capped at the maximum value of uint72
      */
+// TODO: How about just increase the log storage size? o.O
     function _logCapGrossRewards(uint256 rewards) internal pure returns(uint72 capped) {
         capped = rewards > type(uint72).max
             ? uint72(type(uint72).max)

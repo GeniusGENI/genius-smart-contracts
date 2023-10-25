@@ -39,7 +39,8 @@ address constant V1_GENIUS_CONTRACT_CALENDAR = 0x44444489FA9588870d4e06003B516d5
 address constant V1_GENIUS_CONTRACT_COLLATERAL_VAULT = 0xDCA692d433Fe291ef72c84652Af2fe04DA4B4444;
 address constant V1_GENIUS_CONTRACT_MINERS = 0x4444444ffA9bD8AF854Ea4E353756b06472F4444;
 address constant V1_GENIUS_CONTRACT_NFT_CONTROLLER = 0x4444444444329C1eC1E8e5aC8903d183F91f3A3f;
-address constant V1_GENIUS_CONTRACT_NFT_EDITION_001 = 0x0001196f33963b1e3a93836887a8080df3888888;
+address constant V1_GENIUS_CONTRACT_NFT_001_EDITION = 0x0001196f33963B1e3A93836887a8080dF3888888;
+address constant V1_GENIUS_CONTRACT_NFT_001_PACKS = address(0);
 // Previously named "Penalty.sol"
 address constant V1_GENIUS_CONTRACT_PREMIUM = 0x44444444444FBb03DDee0cce1B8191d0A64BC5Ee;
 address constant V1_GENIUS_CONTRACT_TOKEN = 0x444444444444C1a66F394025Ac839A535246FCc8;
@@ -93,7 +94,14 @@ interface ICollateralVaultAccess is ICollateralVaultPublic {
 }
 
 interface IGenftAccess is IGenftPublic {
-    function burn(address account, uint256 id, uint256 amount) external;
+    // Genius Version 1 NFT Edition support
+    function mint(address _to, uint256 _amount, uint256 _rand1, uint256 _rand1)
+        external returns(uint256, uint8, uint8);
+
+    // Genius Version 2
+    function mint(address _to, uint256 _rand1, uint256 _rand2)
+        external returns(uint256);
+    function burn(address _account, uint256 _id, uint256 _amount) external;
 }
 
 interface IGeniusAccess is IGeniusPublic {
@@ -270,4 +278,11 @@ abstract contract GeniusCore is ReentrancyGuard {
     IGeniusAccess public immutable _v2genius;
     IMinersAccess public immutable _v2miners;
     INftControllerAccess public immutable _v2nftController;
+
+    modifier onlyGrantor {
+        if (msg.sender != _v2genius.grantor()) {
+            revert EUnauthorized();
+        }
+        _;
+    }
 }

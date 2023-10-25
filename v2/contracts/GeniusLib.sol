@@ -51,14 +51,12 @@ error EMinerAlreadyStarted();
 error EBasicNotEligible();
 error ECancelNotEligible();
 error EOwnerExclusiveRequired();
-error ESaltIsZero();
-error EEditionAddress();
+
+// NFT Controller and Genius NFT Editions
+error EInvalidSalt();
 error EEditionNotFound();
-error EMaxExpelAge();
-
-// TODO: are these used?  check!
-error EConstructorParams();
-
+error EOnlyClaimOncePerBlock();
+error EClaimNotReady();
 
 /*******************************************************************************
  *
@@ -76,8 +74,52 @@ error EConstructorParams();
 // TODO: abc-order these babies!
 
 interface IGenftPublic {
+    function tokenToRarity(uint256 genftId) external view returns(uint8);
+    function tokenToVariety(uint256 genftId) external view returns(uint8);
+    // The number of varieties per rarity class
+    function VARIETIES(uint256 index) external view returns(uint256);
+    // The contract that handles distributing GENFT Packs for this Edition
+    function packAddress() external view returns(address);
 
-    // TODO: remove these because they only temporarily help migrate from v1 -> v2
+    function claimFreeNft(address recipient, uint256 sacGrantAmount, bytes32[] calldata merkleProof)
+        external returns(uint256);
+
+    // Standard ERC1155 -- Abstract
+    function contractURI() external view returns(string memory);
+    function baseURI() external view returns(string memory);
+    function supportsInterface(bytes4 interfaceId) public view returns(bool);
+    function onERC1155Received(address, address, uint256, uint256, bytes memory)
+        external returns(bytes4);
+    function onERC1155BatchReceived(address, address, uint256[] memory, uint256[] memory,
+        bytes memory) external returns(bytes4);
+}
+
+// constants:
+//    function ULTIMATE_YIELD
+interface IGenftPacksPublic {
+    // The number of varieties per rarity class
+    function VARIETIES(uint256 index) external view returns(uint256);
+
+    // These are constants...are we able to grab their value? :(
+    function ULTIMATE_YIELD() external view returns(uint256);
+    function BOOSTER_YIELD() external view returns(uint256);
+    function LAUNCH_TIMESTAMP() external view returns(uint256);
+// TODO: can this go here? o.O
+//    function mintSettings(address collateral) external view returns(StandardMintSetting);
+
+    // Use these functions to purchase packs
+    function userMintUltimate(address paymentToken, uint256 amount) external payable;
+// TODO: if this is using a permit...........does it make any sense to have it payable? o.O
+    function userMintUltimatePermit(address paymentToken, uint256 amount,
+        uint8 v, bytes32 r, bytes32 s) external payable;
+
+// TODO: maybe add the following...
+// userMintUltimateDaiPermit
+// unpackUltimate(uint256 amount) external;
+// userMintBooster(address, uint256) external payable;
+// ^-- Permit
+// ^-- DaiPermit
+// unpackBooster(uint256 amount) external;
 }
 
 interface IGeniusPublic {
@@ -98,6 +140,11 @@ interface IGeniusPublic {
     // Genius Implementation
     function grantor() external returns(address);
     function treasury() external returns(address);
+
+// TODO: V1 support.  We may need oaGrantor and oaBeneficiary since RRC and NFTs use
+// them :|  Remove them if we find a way to NOT use them any more :D
+    function oaGrantor() external returns(address);
+    function oaBeneficiary() external returns(address);
 
     // TODO: remove these because they only temporarily help migrate from v1 -> v2
 // TODO: UNLESS RRC AND UPGRADES/GENFTS ARE UPGRADED, WE NEED the oaGrantor function, and it is possible that we also
@@ -297,7 +344,8 @@ bytes32 constant MERKLE_ROOT = 0xcad71776a60b1a4ca80bfa5452bfc50beeb645b7f64e97f
  */
 uint256 constant GENIUS_PRECISION = 10 ** 9;
 uint256 constant PHI_PRECISION = 10 ** 27;
-uint256 constant PHI_PRECISION_DIV10 = 10 ** 26;
+// TODO: change to DIV_10 (follow conventions above)
+uint256 constant PHI_PRECISION_DIV10 = PHI_PRECISION / 10;
 
 uint256 constant SHARE_PRECISION = 10 ** 18;
 uint256 constant PREMIUM_PRECISION = 10 ** 4;
@@ -315,6 +363,7 @@ uint256 constant PREMIUM_PRECISION = 10 ** 4;
 // grab the lowercase "phi" constant.
 uint256 constant phi = 1618033988749894848204586834;
 uint256 constant PHI_DIV_100 = 16180339887498948482045868;
+uint256 constant PHI_POW_2_DIV_100 = PHI_POW_2 / 100;
 
 // TODO: may be removed for another constant...
 // phi ^ 1.275
@@ -345,6 +394,13 @@ uint256 constant MAX_ISSUED_GENITOS = 2 ** 83 - 1;
 // It's not possible--and not allowed--for a Miner to have more than this number
 // of Genius Shares = 567 Million Genius
 uint256 constant MAX_GENIUS_SHARES = 567890000000000000000000000;
+
+/**
+ * @dev  Constants regarding Genius NFTs
+ */
+// the number of blocks into the future that the user can check to see if they
+// won a GENFT.
+uint256 constant GENFT_READY_BLOCKS = 2;
 
 /**
  * @dev important contract management constants
@@ -842,16 +898,40 @@ function currentGeniusDay() view returns(uint256) {
  * some randomness.  This is important because within a single transaction, the
  * random number will be exactly the same without this `salt`.
  */
-function rand(address account, uint256 salt) view returns(uint256) {
+function rand(address account, uint256 blockNumber, uint256 salt)
+    view returns(uint256 number)
+{
+    // NOTE: `blockNumber` should be a block with an unknown hash, such as a
+    // block in the future.  This way, the random number generator is truly
+    // random, since no human being or computer can predict the entire block
+    // hash of a future block.  Note that if you are using a hash for a block
+    // number that already exists, any app has a high chance of guessing the
+    // random number correctly.  If the prior block number is used, then this
+    // number will be considered pseudo random because there is no guarantee
+    // that any transaction will make it into the next set of blocks, which
+    // gives apps a better likelihood of guessing the block hash correctly.
+    //
+    // If a blockNumber of 0 is specified, then the last block number will be
+    // selected, as this block has the highest chance of being a pseudo random
+    // number.
+    if (blockNumber == 0) {
+        blockNumber = block.number - 1;
+    }
+
     // This is unchecked because these operations will definitely overflow,
     // and they are intended to overflow :)
     unchecked {
-        return uint256(
+        number = uint256(
+// TODO: research!  Is there a more gas efficient way to do this?  for example,
+// will it cost less gas if we typecast these to uint256 and ADD all of them
+// together?
             keccak256(abi.encodePacked(
-                salt
-                + block.timestamp
-                + uint256(blockhash(block.number - 1))
-                + uint256(uint160(account))
+                salt,
+// TODO: remove the timestamp -- it can be used to change the PREDETERMINED
+// outcome of the randomness of the block hash.
+//                block.timestamp,
+                blockhash(blockNumber),
+                account
             ))
         );
     }
@@ -886,7 +966,9 @@ function rand(address account, uint256 salt) view returns(uint256) {
  */
 function probability(
     address account,
+    uint256 blockNumber,
     uint256 chances,
+// TODO: remove total and replace with PHI_PRECISION
     uint256 total,
     uint256 weight,
     uint256 nonce
@@ -896,6 +978,8 @@ function probability(
         chances = chances * weight / PREMIUM_PRECISION;
     }
 
+// TODO: how can we "carry over" the total to increase the chances
+// of minting something that is more rare?
     if (chances >= total) {
         return true;
     }
@@ -905,7 +989,7 @@ function probability(
     // an overflow.
 
     // STEP 2: Find a random number between 0 and the total.
-    uint256 r = rand(account, nonce) % total;
+    uint256 r = rand(account, blockNumber, nonce) % total;
 
     // STEP 3: Is the random number within the probability range of chance?  The
     // minimum that (total - chances) will be is 1, so therefore, if the random

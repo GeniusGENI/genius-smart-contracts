@@ -550,6 +550,8 @@ contract Miners is GeniusCore {
     AdvShareStorage internal _share;
     BasicShareStorage internal _basicShare;
 
+// TODO: shouldn't miner storage be PUBLIC???
+
 // TODO V2: new V2 Miner Storage -- should we use uint24 for miner key?
     // Maps the Owner (address) and Miner Key (uint256) to the MinerStorage struct
     mapping(address => mapping(uint256 => MinerStorage)) internal _minerStorage;
@@ -596,7 +598,9 @@ contract Miners is GeniusCore {
     /**
      * @notice only callable by genius and auction contracts, set auctioned status of a miner
      */
-    function setMinerStoreAuctioned(address owner, uint256 minerKey, bool auctioned) external {
+    function setMinerStoreAuctioned(address owner, uint256 minerKey, bool auctioned)
+        external
+    {
 // TODO: implement a version of this that will set the miner as auctioned.  However, this
 // ends up becoming a CCC.  Is this the really best implementation?  Can multiple calls
 // from the contract be converted into 1 single CCC?
@@ -926,6 +930,10 @@ contract Miners is GeniusCore {
 
 // TODO: Since only GENFTs will be allowed to do this, make a function for the
 // NFT Controller to have privileged access to this external function.
+
+
+// TODO: maybe allow ANYONE to do this...???  people can give miners to other
+// people xD
     }
 
 // TODO: allow a "delegated" call to come from Genius NFTs?  This way, GENFTs can be used to make miners.  Yay!
@@ -1756,6 +1764,8 @@ contract Miners is GeniusCore {
             revert EInvalidGeniusMiner();
         }
 
+// TODO: ALL FUNCTIONS WILL CALL {mintNft} DIRECTLY AND PASS ALL OF THE PROBABILITY
+// INFORMATION DIRECTLY INTO THE MINT INFORMATION!
         if (_mintNft) {
 //            if (_miningPolicy) {
             unchecked {
@@ -2046,7 +2056,9 @@ contract Miners is GeniusCore {
         bool _nonTransferable,
         bool _mintNft
     ) external nonReentrant {
-        if (msg.sender != address(_v2cv)) revert EUnauthorized();
+        if (msg.sender != GENIUS_CONTRACT_COLLATERAL_VAULT) {
+            revert EUnauthorized();
+        }
 
         // NOTE: this requirement is performed in the Stability Pool
         //require(principal > 0, "T");
