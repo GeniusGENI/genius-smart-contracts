@@ -15,6 +15,8 @@ pragma solidity ^0.8.4;
 error EUnauthorized();
 error ERequiresGrantor();
 
+// Error codes specific to ERC1618
+
 // Calendar Calculations
 error EMustSummarizeDays();
 
@@ -261,6 +263,7 @@ address constant GENIUS_CONTRACT_AUCTION = address(0);
 address constant GENIUS_CONTRACT_CALENDAR = address(0);
 //address constant GENIUS_CONTRACT_COLLATERAL_AUCTION = address(0);
 address constant GENIUS_CONTRACT_COLLATERAL_VAULT = address(0);
+address constant GENIUS_CONTRACT_INACTIVE_SHARES = address(0);
 address constant GENIUS_CONTRACT_TOKEN = address(0);
 //// NOTE: the Hexodus contract may be upgraded!  it may just fizzle
 address constant GENIUS_CONTRACT_MINERS = address(0);

@@ -28,8 +28,8 @@ interface IERC1618 {
      * overage is not meant to be handled by child contracts.
      */
     struct SupplyAccounting {
-        uint256 total;
-        uint256 locked;
+        uint256 genius;
+        uint256 mining;
         uint256 exiled;
     }
 
@@ -52,7 +52,7 @@ interface IERC1618 {
     /**
      * @dev Returns the maximum tokens that can be locked per transaction.
      */
-    function maxLock() external pure returns(uint256);
+    function maxMining() external pure returns(uint256);
 
     /**
      * @dev Returns the accounting of tokens in existence.
@@ -63,7 +63,7 @@ interface IERC1618 {
 
     function circulatingSupply() external view returns(uint256);
 
-    function lockedSupply() external view returns(uint256);
+    function miningSupply() external view returns(uint256);
 
     function exiledSupply() external view returns(uint256);
 
