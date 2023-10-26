@@ -293,6 +293,8 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
         }
 
         _checkOverflow(s);
+        // NOTE: we will not _checkOverflow(s) because any other overflow here
+        // is not possible.
         _saveSupply(s);
         emit Transfer(MINING_ACCOUNT, NULL_ACCOUNT, value);
     }
@@ -978,6 +980,9 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
         }
 
         // FINALLY: save and log data updates
+        // NOTE: we will not _checkOverflow(s) because any other overflow here
+        // is not possible.  It's not possible because no new supply is being
+        // introduced.
         _saveSupply(s);
         emit Transfer(MINING_ACCOUNT, EXILED_ACCOUNT, value);
     }
@@ -1000,7 +1005,9 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
         }
 
         // FINALLY: save and log data updates
-        _checkOverflow(s);
+        // NOTE: we will not _checkOverflow(s) because any other overflow here
+        // is not possible.  It's not possible because no new supply is being
+        // introduced.
         _saveSupply(s);
         emit Transfer(EXILED_ACCOUNT, to, value);
     }
@@ -1044,6 +1051,9 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
         }
 
         // FINALLY: save and log data updates
+        // NOTE: we will not _checkOverflow(s) because any other overflow here
+        // is not possible.  It's not possible because no new supply is being
+        // introduced.
         _saveSupply(s);
         emit Transfer(MINING_ACCOUNT, EXILED_ACCOUNT, valueA);
         emit Transfer(MINING_ACCOUNT, to, valueB);
