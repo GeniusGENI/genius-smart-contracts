@@ -5,7 +5,6 @@ pragma solidity ^0.8.4;
 import "@openzeppelin/contracts/token/ERC1155/IERC1155Receiver.sol";
 import "@openzeppelin/contracts/token/ERC1155/IERC1155.sol";
 import "../GeniusCore.sol";
-import "../GeniusLib.sol";
 
 /*******************************************************************************
  *
@@ -37,8 +36,6 @@ import "../GeniusLib.sol";
  *
  ******************************************************************************/
 
-interface IGenft
-
 /*******************************************************************************
  *
  *
@@ -56,10 +53,11 @@ contract GenftController is GeniusCore, IERC1155Receiver {
 //        GeniusLib.checkForGenius(GENIUS_CONTRACT_MINERS);
 //        GeniusLib.checkForGenius(GENIUS_CONTRACT_COLLATERAL_VAULT);
 
-        _v2genius = IGeniusPublic(GENIUS_CONTRACT_TOKEN);
+//        _v2genius = IGeniusPublic(GENIUS_CONTRACT_TOKEN);
         /**
         @dev need V1_GENIUS_EDITION_CONTRACT and V1_GENIUS_EDITION (where do I hardcode the struct?)
          */
+
         historicalEditions.push(V1_GENIUS_CONTRACT_NFT_EDITION_001);
         // TODO: set editionStorage to edition from v1
         // editionStorage[V1_GENIUS_EDITION_CONTRACT] = ;
@@ -172,7 +170,7 @@ contract GenftController is GeniusCore, IERC1155Receiver {
       * @param _editionAddress edition to expel
       */
     function expelEdition(address _editionAddress) external {
-        if (msg.sender != _v2genius.oaGrantor()) {
+        if (msg.sender != _v2genius.grantor()) {
             revert EUnauthorized();
         }
         if (_editionAddress == address(0)) {
@@ -194,7 +192,8 @@ contract GenftController is GeniusCore, IERC1155Receiver {
         address latestEditionAddress = editions[lastEdition];
 
         if (latestEditionAddress == _editionAddress) {
-            currentEditionContract = IGenftAccess(editions[lastEdition - 1]);
+// removed this so it'd compile
+//            currentEditionContract = IGenftAccess(editions[lastEdition - 1]);
             historicalEditions.pop();
         } else {
             uint256 i;
@@ -226,7 +225,7 @@ contract GenftController is GeniusCore, IERC1155Receiver {
         if (_newEditionAddress == editions[editions.length - 1]) {
             revert EEditionAddress();
         }
-        if (msg.sender != _v2genius.oaGrantor()) {
+        if (msg.sender != _v2genius.grantor()) {
             revert EUnauthorized();
         }
 
@@ -236,7 +235,8 @@ contract GenftController is GeniusCore, IERC1155Receiver {
             startTime: uint40(block.timestamp),
             reserved: 0
         });
-        currentEditionContract = IGenftAccess(_newEditionAddress);
+// TODO: removed so this code will compile
+//        currentEditionContract = IGenftAccess(_newEditionAddress);
         emit NewEdition(_newEditionAddress);
     }
 
@@ -249,7 +249,7 @@ contract GenftController is GeniusCore, IERC1155Receiver {
     function setReserved(address _editionAddress, uint256 _reserved)
         external
     {
-        if (msg.sender != _v2genius.oaGrantor()) {
+        if (msg.sender != _v2genius.grantor()) {
             revert EUnauthorized();
         }
         if (_editionAddress == address(0)) {
@@ -304,11 +304,11 @@ contract GenftController is GeniusCore, IERC1155Receiver {
         unchecked {
             // STEP 1: use the random function to get a random number
             // (copy it over from Auction.sol) -- start with _nextSalt++.
-            uint256 rx = GeniusLib.random(_recipient, _salt);
+            uint256 rx = rand(_recipient, _salt);
 
             // STEP 2: get a second number by using the random number function
             // by passing the first random number as the nonce.  Use _nextSalt++.
-            uint256 ry = GeniusLib.random(_recipient, _salt + 1);
+            uint256 ry = rand(_recipient, _salt + 1);
 
             // STEP 3: call the edition's "public mint" function, which will
             // use random number 1 and 2 to select the card from the 2-dimensional
@@ -316,10 +316,11 @@ contract GenftController is GeniusCore, IERC1155Receiver {
             // NOTE: r1 and r2 should be restricted with MAX values
             // because they occur overflow when generating tokenId within edition's mint function
             // determine how to generate token id from r1 and r2 within edition's mint function
-            (uint256 tokenId, uint8 r, uint8 v) = currentEditionContract.mint(
-                _recipient, 1, rx, ry);
-            
-            return tokenId;
+// TODO: remove so this will compile
+//            (uint256 tokenId, uint8 r, uint8 v) = currentEditionContract.mint(
+//                _recipient, 1, rx, ry);
+//            return tokenId;
+            return 0;
         }
     }
 
