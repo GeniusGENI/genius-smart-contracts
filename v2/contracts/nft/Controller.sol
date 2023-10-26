@@ -488,8 +488,6 @@ contract NftController is GeniusCore, IERC1155Receiver {
         // ...OR if the blockchain hasn't reached the block to where the NFT
         // will be ready to be possibly minted...
         if (block.number < cs.readyBlock) {
-// TODO: only allow the user to claim once per block.  If the current block
-// number is the same as the most recent block, then STOP the user! :)
             revert EClaimNotReady();
         }
 
