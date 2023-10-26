@@ -74,7 +74,9 @@ interface IERC1618Errors {
      */
     error ERC1618TransferNotAllowed();
 
-    error ERC1618LockAccountApprovalUnnecessary();
+    error ERC1618MiningAccountApprovalUnnecessary();
+
+    error ERC1618ExiledAccountApprovalUnnecessary();
 
     error ERC1618MiningSupplyInsufficient();
 
@@ -82,7 +84,7 @@ interface IERC1618Errors {
 
     error ERC1618DeveloperMustUnlock();
 
-    error ERC1618MustUseLockedAccount();
+    error ERC1618MustUseMiningAccount();
 
     /**
      * @dev Batched accounting must be balanced.  If it will not be balanced,

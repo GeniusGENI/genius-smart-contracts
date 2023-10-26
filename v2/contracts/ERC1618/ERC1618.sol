@@ -237,7 +237,7 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
 // TODO: does this need an entrancy guard?  I don't think so since Open Zeppelin doesn't...
     function mintMining(uint256 value) external {
         if (_msgSender() != MINING_ACCOUNT) {
-            revert ERC1618MustUseLockedAccount();
+            revert ERC1618MustUseMiningAccount();
         }
 
         if (maxMining() < value) {
@@ -427,15 +427,10 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
      * @dev See {IERC1618-balanceOf}.
      */
     function balanceOf(address account) public view override returns(uint256) {
-        // NOTE: the read cost remains the same, plus some extra gas for memory
-        // and logic.  However, there is never the initial write cost for the
-        // first person that locks up tokens xD
-        if (account == MINING_ACCOUNT) {
-//            SupplyAccounting memory s = supply();
-//            return s.mining;
-// TODO: test if we can actually do this :D
-            return supply().mining;
-        }
+        // Note: if a system account is specified for `account`, then their
+        // balances are never saved, and therefore will return 0.  Developers
+        // should know to use the functions {miningSupply} and {exiledSupply}
+        // when they want the accounting balance.
         return _balances[account];
     }
 
@@ -455,7 +450,7 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
         // https://docs.google.com/spreadsheets/d/1dG0mKwubzsVSVx-wW4ZJ_jbwBcmtqDhqVU3JBaJSlD4/edit?usp=sharing
         if (_msgSender() == MINING_ACCOUNT) {
             // This complex logic will be performed by the internal function.
-            return _transferSenderIsLockAccount(MINING_ACCOUNT, to, value);
+            return _transferSenderIsMiningAccount(MINING_ACCOUNT, to, value);
         }
         else if (to == MINING_ACCOUNT) {
             // Sender is NOT the Mining Account, so we do not use complex logic.
@@ -469,71 +464,71 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
         return true;
     }
 
-    /**
-     * @dev There is also a packed version of {transfer}, and this version only
-     * accepts 1 uint256 as the parameter.  This is the parameters packed into
-     * a single array.  Very little gas savings, but who is to say that won't be
-     * a tremendous amount of gas savings in the future?
-     *
-     * NOTE: the only way for this to work is to implement the function so that
-     * it puts no variables into memory.  The private function that is called
-     * should be prepended with "_implemented" so that it is known that the core
-     * implementation resides in that function.
-     *
-     * Having 1 less parameter, even with bit-shifting, saves ~223 gas when we
-     * both public functions call the private _implemented function, and we save
-     * ~175 gas when the packed function calls the original public function.  We
-     * spend more gas when the original public function packs the parameters to
-     * call the packed function.
-     *
-     * This gas saved is the amount saved FOR EACH PARAMETER LESS by calling the
-     * packed parameters function instead of the standard public function.
-     *
-     * To put this into perspective, with the following Ethereum gas rates and
-     * USD rates of ETH, this is how much ~223 gas will save you:
-     *
-     * $1,600 @ 10 gwei: $0.0036
-     * $1,600 @ 40 gwei: $0.0143
-     * $3,000 @ 15 gwei: $0.01
-     *
-     * And the price during a typical "market rush" where everyone's trying to
-     * liquidate...
-     *
-     * $2,000 @ 120 gwei: $0.0535
-     * $2,500 @ 180 gwei: $0.1004
-     *
-     * Worth it?  Probably much more worth it when many more than 2 parameters
-     * turn into just 1 parameter :)  Other than that, probably not worth it!
-     *
-     * Packed:
-     *      address `to`        --> address(uint160(packed >> 96))
-     *      uint96 `value`      --> uint96(packed)
-     */
-// TODO: Johnathan, do you have an easy way to pack?  like is there a front end version
-// of abi.encodePacked ? (the one that doesn't 0-pad the beginning of all variables.)
-    function transfer(uint256 packed) public override returns(bool) {
-// TODO: test case to determine if this saves any gas compared to transfer(to, value);
-        // All of the security rules are listed for `transfer` when the Locked
-        // Account is involved.  Check out the rules on the "Mining Supply
-        // Security" sheet for this Google Document:
-        //
-        // https://docs.google.com/spreadsheets/d/1dG0mKwubzsVSVx-wW4ZJ_jbwBcmtqDhqVU3JBaJSlD4/edit?usp=sharing
-        if (_msgSender() == MINING_ACCOUNT) {
-            // This complex logic will be performed by the internal function.
-            return _transferSenderIsLockAccount(
-                MINING_ACCOUNT, address(uint160(packed >> 96)), uint96(packed));
-        }
-        else if (address(uint160(packed >> 96)) == MINING_ACCOUNT) {
-            // Sender is NOT the Mining Account, so we do not use complex logic.
-            // Therefore, the from account is also not the Mining Account.  When
-            // executing {_lock}, the `to` will always be the Mining Account.
-            _lock(_msgSender(), uint96(packed));
-            return true;
-        }
-
-        _transfer(_msgSender(), address(uint160(packed >> 96)), uint96(packed));
-        return true;
-    }
+//    /**
+//     * @dev There is also a packed version of {transfer}, and this version only
+//     * accepts 1 uint256 as the parameter.  This is the parameters packed into
+//     * a single array.  Very little gas savings, but who is to say that won't be
+//     * a tremendous amount of gas savings in the future?
+//     *
+//     * NOTE: the only way for this to work is to implement the function so that
+//     * it puts no variables into memory.  The private function that is called
+//     * should be prepended with "_implemented" so that it is known that the core
+//     * implementation resides in that function.
+//     *
+//     * Having 1 less parameter, even with bit-shifting, saves ~223 gas when we
+//     * both public functions call the private _implemented function, and we save
+//     * ~175 gas when the packed function calls the original public function.  We
+//     * spend more gas when the original public function packs the parameters to
+//     * call the packed function.
+//     *
+//     * This gas saved is the amount saved FOR EACH PARAMETER LESS by calling the
+//     * packed parameters function instead of the standard public function.
+//     *
+//     * To put this into perspective, with the following Ethereum gas rates and
+//     * USD rates of ETH, this is how much ~223 gas will save you:
+//     *
+//     * $1,600 @ 10 gwei: $0.0036
+//     * $1,600 @ 40 gwei: $0.0143
+//     * $3,000 @ 15 gwei: $0.01
+//     *
+//     * And the price during a typical "market rush" where everyone's trying to
+//     * liquidate...
+//     *
+//     * $2,000 @ 120 gwei: $0.0535
+//     * $2,500 @ 180 gwei: $0.1004
+//     *
+//     * Worth it?  Probably much more worth it when many more than 2 parameters
+//     * turn into just 1 parameter :)  Other than that, probably not worth it!
+//     *
+//     * Packed:
+//     *      address `to`        --> address(uint160(packed >> 96))
+//     *      uint96 `value`      --> uint96(packed)
+//     */
+//// TODO: Johnathan, do you have an easy way to pack?  like is there a front end version
+//// of abi.encodePacked ? (the one that doesn't 0-pad the beginning of all variables.)
+//    function transfer(uint256 packed) public override returns(bool) {
+//// TODO: test case to determine if this saves any gas compared to transfer(to, value);
+//        // All of the security rules are listed for `transfer` when the Locked
+//        // Account is involved.  Check out the rules on the "Mining Supply
+//        // Security" sheet for this Google Document:
+//        //
+//        // https://docs.google.com/spreadsheets/d/1dG0mKwubzsVSVx-wW4ZJ_jbwBcmtqDhqVU3JBaJSlD4/edit?usp=sharing
+//        if (_msgSender() == MINING_ACCOUNT) {
+//            // This complex logic will be performed by the internal function.
+//            return _transferSenderIsMiningAccount(
+//                MINING_ACCOUNT, address(uint160(packed >> 96)), uint96(packed));
+//        }
+//        else if (address(uint160(packed >> 96)) == MINING_ACCOUNT) {
+//            // Sender is NOT the Mining Account, so we do not use complex logic.
+//            // Therefore, the from account is also not the Mining Account.  When
+//            // executing {_lock}, the `to` will always be the Mining Account.
+//            _lock(_msgSender(), uint96(packed));
+//            return true;
+//        }
+//
+//        _transfer(_msgSender(), address(uint160(packed >> 96)), uint96(packed));
+//        return true;
+//    }
 
     /**
      * @dev See {IERC1618-allowance}.  This cannot be packed because 2 addresses
@@ -546,6 +541,8 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
             // allowed to do.  Therefore, we will not return MAX_MINING_SUPPLY.
             return maxMining();
         }
+
+        // NOTE: the Null and Exiled Account will always be 0.
         return _allowances[owner][spender];
     }
 
@@ -560,7 +557,7 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
      * - `spender` cannot be the zero address or the Mining Account.
      */
     function approve(address spender, uint256 value) public override returns(bool) {
-        // NOTE: the Mining Account gate is handled within the internal function.
+        // NOTE: the System Account gates are handled within the internal
         _approve(_msgSender(), spender, value);
         return true;
     }
@@ -584,7 +581,7 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
     function transferFrom(address from, address to, uint256 value) public override returns(bool) {
         if (_msgSender() == MINING_ACCOUNT) {
             // This complex logic will be performed by the internal function.
-            return _transferSenderIsLockAccount(MINING_ACCOUNT, to, value);
+            return _transferSenderIsMiningAccount(MINING_ACCOUNT, to, value);
         }
         else if (from == MINING_ACCOUNT) {
             // Only the Mining Account is permitted to spend ("unlock") its tokens
@@ -617,6 +614,15 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
 // purposes.  All other Genius Core contracts are permitted to spend because
 // they will all be verified by teams to not maliciously spend from a user's
 // account.
+
+// TODO: create a function "is permitable contract"(from, to) public returns(bool)
+// --> public because the UI can check whether or not doing an approval is
+// necessary?
+//
+// Also function that tells us the list of permittable spenders?
+//
+// Implements TODOs listed here, and it can be overridden by the contract that
+// inherits this abstract :)
         if (
             // TODO: start with the most common contracts first
             // Populate this during development...  and remove the 'false' once
@@ -647,58 +653,58 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
         return true;
     }
 
-    /**
-     * @dev the packed version of of {IERC1618-approve}.  There is no need to
-     * call a separate _unpacked{function} because there is already an internal
-     * function for this.
-     *
-     * Non-packed:
-     *      address `from`
-     *
-     * Packed:
-     *      address `to`        --> address(uint160(packed >> 96))
-     *      uint96 `value`      --> uint96(packed)
-     */
+//    /**
+//     * @dev the packed version of of {IERC1618-approve}.  There is no need to
+//     * call a separate _unpacked{function} because there is already an internal
+//     * function for this.
+//     *
+//     * Non-packed:
+//     *      address `from`
+//     *
+//     * Packed:
+//     *      address `to`        --> address(uint160(packed >> 96))
+//     *      uint96 `value`      --> uint96(packed)
+//     */
 // TODO: Johnathan, do you have an easy way to pack?  like is there a front end version
 // of abi.encodePacked ? (the one that doesn't 0-pad the beginning of all variables.)
-    function transferFrom(address from, uint256 packed) public override returns(bool) {
-// TODO: test case to determine if this saves any gas compared to transfer(to, value);
-        if (_msgSender() == MINING_ACCOUNT) {
-            // This complex logic will be performed by the internal function.
-            return _transferSenderIsLockAccount(
-                MINING_ACCOUNT, address(uint160(packed >> 96)), uint96(packed));
-        }
-        else if (from == MINING_ACCOUNT) {
-            // Only the Mining Account is permitted to spend ("unlock") its tokens
-            revert ERC1618DeveloperMustUnlock();
-        }
-        else if (from != NULL_ACCOUNT && address(uint160(packed >> 96)) == MINING_ACCOUNT) {
-            // In this scenario, tokens are coming from an account other than
-            // a reserved account (null address / Mining Account) to the Lock
-            // Account.
-            //
-            // Although this may never be economical for the end user, it is
-            // also permitted.  The only intention on not gating (and thus
-            // permitting) this logic is in case this new fungible mining token
-            // standard has an unexpected issue that could cause the Mining
-            // Supply to underflow as a result of unlocking supply.
-            _lock(from, uint96(packed));
-            return true;
-        }
-
-        // Else: both the from and to address are NOT the Mining Account.  This
-        // functionality is permitted by all users, and the transfer procedure
-        // can proceed :)
-
-// TODO: copy 'TODO: SECURITY!!!' and 'TODO: NOTE:' functionality from the non-
-// packed {transferFrom} and paste it here.
-
-        _spendAllowance(from, _msgSender(), uint96(packed));
-        // NOTE: _transfer prevents specifying the null address as the sender
-        // and/or receiver.
-        _transfer(from, address(uint160(packed >> 96)), uint96(packed));
-        return true;
-    }
+//    function transferFrom(address from, uint256 packed) public override returns(bool) {
+//// TODO: test case to determine if this saves any gas compared to transfer(to, value);
+//        if (_msgSender() == MINING_ACCOUNT) {
+//            // This complex logic will be performed by the internal function.
+//            return _transferSenderIsMiningAccount(
+//                MINING_ACCOUNT, address(uint160(packed >> 96)), uint96(packed));
+//        }
+//        else if (from == MINING_ACCOUNT) {
+//            // Only the Mining Account is permitted to spend ("unlock") its tokens
+//            revert ERC1618DeveloperMustUnlock();
+//        }
+//        else if (from != NULL_ACCOUNT && address(uint160(packed >> 96)) == MINING_ACCOUNT) {
+//            // In this scenario, tokens are coming from an account other than
+//            // a reserved account (null address / Mining Account) to the Lock
+//            // Account.
+//            //
+//            // Although this may never be economical for the end user, it is
+//            // also permitted.  The only intention on not gating (and thus
+//            // permitting) this logic is in case this new fungible mining token
+//            // standard has an unexpected issue that could cause the Mining
+//            // Supply to underflow as a result of unlocking supply.
+//            _lock(from, uint96(packed));
+//            return true;
+//        }
+//
+//        // Else: both the from and to address are NOT the Mining Account.  This
+//        // functionality is permitted by all users, and the transfer procedure
+//        // can proceed :)
+//
+//// TODO: copy 'TODO: SECURITY!!!' and 'TODO: NOTE:' functionality from the non-
+//// packed {transferFrom} and paste it here.
+//
+//        _spendAllowance(from, _msgSender(), uint96(packed));
+//        // NOTE: _transfer prevents specifying the null address as the sender
+//        // and/or receiver.
+//        _transfer(from, address(uint160(packed >> 96)), uint96(packed));
+//        return true;
+//    }
 
     /***************************************************************************
      *
@@ -708,7 +714,7 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
      *
      **************************************************************************/
 
-    function _transferSenderIsLockAccount(address from, address to, uint256 value) internal returns(bool) {
+    function _transferSenderIsMiningAccount(address from, address to, uint256 value) internal returns(bool) {
         // See full security, transaction, and accounting rules here:
         // https://docs.google.com/spreadsheets/d/1dG0mKwubzsVSVx-wW4ZJ_jbwBcmtqDhqVU3JBaJSlD4/edit?usp=sharing
 
@@ -845,7 +851,7 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
      *
      * @param account is any account but the Mining Account and Exiled Account.
      */
-    function _exile(address account, uint256 value) internal notFromSystem(account) {
+    function _exile(address account, uint256 value) internal {
         // STEP 1: account transaction restrictions
         if (account == EXILED_ACCOUNT || account == MINING_ACCOUNT) {
             revert ERC1618InvalidSender(account);
@@ -1066,7 +1072,7 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
      * Overrides to this logic should be done to the variant with an additional `bool emitEvent` argument.
      */
     function _approve(address owner, address spender, uint256 value) internal {
-        // NOTE: the Mining Account gate is handled within the internal function.
+        // NOTE: the System Account gates are handled within the internal
         _approve(owner, spender, value, true);
     }
 
@@ -1103,12 +1109,18 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
         //
         // Inform the developer that this step is not necessary for ERC1618
         if (owner == MINING_ACCOUNT || spender == MINING_ACCOUNT) {
-            revert ERC1618LockAccountApprovalUnnecessary();
+            revert ERC1618MiningAccountApprovalUnnecessary();
+        }
+
+        if (owner == EXILED_ACCOUNT || spender == EXILED_ACCOUNT) {
+            revert ERC1618ExiledAccountApprovalUnnecessary();
         }
 
         // Since the "unlimited" allowance for packed functions is the maximum
         // of uint96, if the allowance is set to the max of uint96, it will be
         // considered to be the max of uint256.
+// TODO: since we likely will NOT use packed functions anymore, this condition
+// and its code can be removed if we decide not to use the packed functions.
         if (value == type(uint96).max) {
             value = type(uint256).max;
         }
@@ -1136,11 +1148,19 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
         // 'private' (non-virtual) or check here to ensure the owner and spender
         // are both not special accounts such as the Null Address or the Lock
         // Account.
-        if (owner == NULL_ACCOUNT || owner == MINING_ACCOUNT) {
+        if (
+            owner == NULL_ACCOUNT ||
+            owner == MINING_ACCOUNT ||
+            owner == EXILED_ACCOUNT
+        ) {
             revert ERC1618InvalidOwner(owner);
         }
 
-        if (spender == NULL_ACCOUNT || spender == MINING_ACCOUNT) {
+        if (
+            spender == NULL_ACCOUNT ||
+            spender == MINING_ACCOUNT ||
+            spender == EXILED_ACCOUNT
+        ) {
             revert ERC1618InvalidSpender(spender);
         }
 
@@ -1244,7 +1264,7 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
     function _transfer(address from, address to, uint256 value) private {
         // NOTE: from OpenZeppelin's ERC20 standard, this function was changed
         // to private (from internal) so that any transfers must go through the
-        // public functions, where they are prevented from using the Lock
+        // non-private functions, where they are prevented from using the Mining
         // Account.  If you wish to change this function back to internal, then
         // you should add the Mining Account checks, commented below.
         //
@@ -1254,13 +1274,13 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
         // Instead of using this function directly, the developer should have
         // the ERC1618 contract use the {_lock} and {_unlock} functions.
 
-        // if (from == NULL_ACCOUNT || from == MINING_ACCOUNT) {
-        if (from == NULL_ACCOUNT) {
+        // if (from == NULL_ACCOUNT || from == MINING_ACCOUNT || from == EXILED_ACCOUNT) {
+        if (from == NULL_ACCOUNT || from == EXILED_ACCOUNT) {
             revert ERC1618InvalidSender(from);
         }
 
-        // if (to == NULL_ACCOUNT || to == MINING_ACCOUNT) {
-        if (to == NULL_ACCOUNT) {
+        // if (to == NULL_ACCOUNT || to == MINING_ACCOUNT || to == EXILED_ACCOUNT) {
+        if (to == NULL_ACCOUNT || to == EXILED_ACCOUNT) {
             revert ERC1618InvalidReceiver(to);
         }
         _update(from, to, value);
