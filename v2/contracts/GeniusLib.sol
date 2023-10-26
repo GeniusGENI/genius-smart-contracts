@@ -497,6 +497,26 @@ library GeniusLib {
         uint152 reserved;
     }
 
+    struct PackedMintNft {
+        uint96 chances;
+// TODO: read comments carefully about mode 0!  It may be removed in the future...
+        // Mode = 0 when the weight was pre-calculated by the function caller.
+        //      , This value will only be supplied if the Miner's contract is
+        //      , able to calculate the weight without doing a CCC.
+        // Mode = 1 means the caller is requesting the contract to calculate the
+        //      , ultimate resulting weight by using the `weight` value as the
+        //      , Miner's Genius amount.
+        // Mode = 2 means the caller requests this contract to calculate the
+        //      , ultimate resulting weight by using the `weight` value as the
+        //      , Miner's amount of Shares.
+        uint8 mode;
+        // the weight is the number of principal or shares
+        uint88 weight;
+// TODO: now that we are grabbing a block hash for a future block, do we need to even supply a salt?
+// or can those be pre-determined?
+        uint40 salt;
+    }
+
     /***************************************************************************
      *
      *
