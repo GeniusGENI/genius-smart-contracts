@@ -148,7 +148,7 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
     /***************************************************************************
      *
      *
-     * Memory Structs
+     * Memory Data Structs
      *
      *
      **************************************************************************/
@@ -168,21 +168,13 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
     /***************************************************************************
      *
      *
-     * INTERNAL ACCESS STATE DATA
+     * PRIVATE STATE DATA
      *
      *
      **************************************************************************/
 
-    string internal _name;
-    string internal _symbol;
-
-    /***************************************************************************
-     *
-     *
-     * PRIVATE STATE DATA -- Abstract Contracts ONLY!!!
-     *
-     *
-     **************************************************************************/
+    string private _name;
+    string private _symbol;
 
     // This replaces ERC20's uint256 private _totalSupply.  This state variable
     // is private because it's important that the data is unpacked properly.
@@ -193,14 +185,58 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
     /***************************************************************************
      *
      *
-     * PRIVILEGED ACCESS FUNCTIONS
+     * FUNCTION MODIFIERS
+     *
+     *
+     **************************************************************************/
+
+    /**
+     * @dev Use this when the function does not permit a System Receiver to
+     * receive a credit into their account with this modified function.  The
+     * System Receivers are the null, Exiled, and Mining accounts.
+     * @param to is the receiver.
+     */
+    modifier notToSystem(address to) {
+        if (
+            to == NULL_ACCOUNT ||
+            to == EXILED_ACCOUNT ||
+            to == MINING_ACCOUNT
+        ) {
+            revert ERC1618InvalidReceiver(to);
+        }
+        _;
+    }
+
+    /**
+     * @dev Use this when the function does not permit a System Sender to credit
+     * an account with the modified function.  The System Senders are the null,
+     * Exiled, and Mining accounts.
+     * @param from is the sender.
+     */
+    modifier notFromSystem(address from) {
+        if (
+            from == NULL_ACCOUNT ||
+            from == EXILED_ACCOUNT ||
+            from == MINING_ACCOUNT
+        ) {
+            revert ERC1618InvalidSender(from);
+        }
+        _;
+    }
+
+// TODO: maybe implement the modifier versions for approvals?  only if DRY.
+
+    /***************************************************************************
+     *
+     *
+     * GRANTOR OR CONTRACT-PRIVILEGED EXTERNAL FUNCTIONALITY
      *
      *
      **************************************************************************/
 
 // TODO: does this need an entrancy guard?  I don't think so since Open Zeppelin doesn't...
     function mintMining(uint256 value) external {
-        if (msg.sender != MINING_ACCOUNT) {
+        if (_msgSender() != MINING_ACCOUNT) {
             revert ERC1618MustUseLockedAccount();
         }
 
@@ -664,6 +700,14 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
         return true;
     }
 
+    /***************************************************************************
+     *
+     *
+     * INTERNAL FUNCTIONALITY
+     *
+     *
+     **************************************************************************/
+
     function _transferSenderIsLockAccount(address from, address to, uint256 value) internal returns(bool) {
         // See full security, transaction, and accounting rules here:
         // https://docs.google.com/spreadsheets/d/1dG0mKwubzsVSVx-wW4ZJ_jbwBcmtqDhqVU3JBaJSlD4/edit?usp=sharing
@@ -685,44 +729,6 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
 
         return true;
     }
-
-    /**
-     * @dev Use this when the function does not permit a System Receiver to
-     * receive a credit into their account with this modified function.  The
-     * System Receivers are the null, Exiled, and Mining accounts.
-     * @param to is the receiver.
-     */
-    modifier notToSystem(address to) {
-        if (
-            to == NULL_ACCOUNT ||
-            to == EXILED_ACCOUNT ||
-            to == MINING_ACCOUNT
-        ) {
-            revert ERC1618InvalidReceiver(to);
-        }
-        _;
-    }
-
-// TODO: implement these modifiers, and put them into the proper Comment Block!
-
-    /**
-     * @dev Use this when the function does not permit a System Sender to credit
-     * an account with the modified function.  The System Senders are the null,
-     * Exiled, and Mining accounts.
-     * @param from is the sender.
-     */
-    modifier notFromSystem(address from) {
-        if (
-            from == NULL_ACCOUNT ||
-            from == EXILED_ACCOUNT ||
-            from == MINING_ACCOUNT
-        ) {
-            revert ERC1618InvalidSender(from);
-        }
-        _;
-    }
-
-// TODO: maybe implement the modifier versions for approvals?  only if DRY.
 
     /**
      * @dev Creates a `value` amount of tokens and assigns them to `account`, by transferring it from NULL_ACCOUNT.
@@ -1215,6 +1221,14 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
 
         emit Transfer(from, to, value);
     }
+
+    /***************************************************************************
+     *
+     *
+     * PRIVATE FUNCTIONALITY
+     *
+     *
+     **************************************************************************/
 
     /**
      * @dev Moves a `value` amount of tokens from `from` to `to`.
