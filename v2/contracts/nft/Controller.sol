@@ -81,7 +81,6 @@ contract NftController is GeniusCore, IERC1155Receiver {
      **************************************************************************/
 
     // Genius v2
-    IGenftAccess public currentEdition;
 
     /***************************************************************************
      *
@@ -240,7 +239,7 @@ contract NftController is GeniusCore, IERC1155Receiver {
     /**
      * @dev add a new edition
      * @dev called by only owner, edition id starts from 1
-     * @param _newEditionAddress address of a new edition
+     * @param _newEdition address of a new edition
     */
     function newEdition(address _newEdition) external onlyGrantor {
         if (_newEdition == address(0)) {
@@ -409,8 +408,7 @@ contract NftController is GeniusCore, IERC1155Receiver {
 
     /**
      * @dev Mint's a Genius NFT that can later be claimed
-     * @param _recipient address of a new edition
-     * @param _salt salt for randomization
+     * @param _packed packed data
      * @return claim data about when their GENFT will be ready
      */
     function mintNft(address _recipient, PackedMintNft calldata _packed)

@@ -95,7 +95,7 @@ interface ICollateralVaultAccess is ICollateralVaultPublic {
 
 interface IGenftAccess is IGenftPublic {
     // Genius Version 1 NFT Edition support
-    function mint(address _to, uint256 _amount, uint256 _rand1, uint256 _rand1)
+    function mint(address _to, uint256 _amount, uint256 _rand1, uint256 _rand2)
         external returns(uint256, uint8, uint8);
 
     // Genius Version 2

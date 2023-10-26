@@ -87,7 +87,7 @@ interface IGenftPublic {
     // Standard ERC1155 -- Abstract
     function contractURI() external view returns(string memory);
     function baseURI() external view returns(string memory);
-    function supportsInterface(bytes4 interfaceId) public view returns(bool);
+    function supportsInterface(bytes4 interfaceId) external view returns(bool);
     function onERC1155Received(address, address, uint256, uint256, bytes memory)
         external returns(bytes4);
     function onERC1155BatchReceived(address, address, uint256[] memory, uint256[] memory,
