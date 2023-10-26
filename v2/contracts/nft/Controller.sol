@@ -186,8 +186,6 @@ contract NftController is GeniusCore, IERC1155Receiver {
     // block with the same "salt" for the hash.  The value stored in this
     // mapping is the salt used.
     // TODO: discuss the storage strategy
-// TODO: removing...
-//    mapping(address => mapping(uint256 => uint256)) public oneUserSaltPerBlock;
 
     /***************************************************************************
      *
