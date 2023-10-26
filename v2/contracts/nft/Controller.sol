@@ -389,7 +389,7 @@ contract NftController is GeniusCore, IERC1155Receiver {
      * @return claim data about when their GENFT will be ready
      */
     function mintNft(address _recipient, GeniusLib.PackedMintNft calldata _packed)
-        external nonReentrant() returns(ClaimStorage memory claim)
+        external nonReentrant returns(ClaimStorage memory claim)
     {
 // TODO: should we allow this function to be called if latestEdition = address(0) ?
 
