@@ -187,7 +187,7 @@ contract DevTemplate is GeniusCore {
     /***************************************************************************
      *
      *
-     * GRANTOR OR CONTRACT PRIVILEGE FUNCTIONALITY
+     * GRANTOR OR CONTRACT-PRIVILEGED EXTERNAL FUNCTIONALITY
      *
      *
      **************************************************************************/
