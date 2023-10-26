@@ -3,7 +3,6 @@
 // Genius (C) 2022-2023. All Rights Reserved.
 pragma solidity ^0.8.4;
 import "./GeniusCore.sol";
-import "./GeniusLib.sol";
 
 /*******************************************************************************
  *
@@ -62,11 +61,11 @@ contract DevTemplate is GeniusCore {
      * Remove this comment block.  It is not necessary :)
      *
      **************************************************************************/
-     constructor() {
-        // Set version 1 contracts (if applicable)
+    constructor() {
+       // Set version 1 contracts (if applicable)
 
-        // Set version 2 contracts
-     }
+       // Set version 2 contracts
+    }
 
     /***************************************************************************
      *
@@ -100,7 +99,15 @@ contract DevTemplate is GeniusCore {
     /***************************************************************************
      *
      *
-     * Storage Data Structs
+     * Storage Data Structures
+     *
+     *
+     **************************************************************************/
+
+    /***************************************************************************
+     *
+     *
+     * Memory Data Structures
      *
      *
      **************************************************************************/
@@ -135,6 +142,8 @@ contract DevTemplate is GeniusCore {
      *
      **************************************************************************/
 
+    // Data that appears in both Genius v1 and v2
+
     // Genius v1
 
     // Genius v2
@@ -150,6 +159,8 @@ contract DevTemplate is GeniusCore {
      * change) is useful.
      *
      **************************************************************************/
+
+    // Data that appears in both Genius v1 and v2
 
     // Genius v1
 
