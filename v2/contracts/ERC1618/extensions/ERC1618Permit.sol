@@ -1,4 +1,6 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: UNLICENSED
+// Genius is NOT LICENSED FOR COPYING.
+// Genius (C) 2022-2023. All Rights Reserved.
 pragma solidity ^0.8.4;
 
 import "@openzeppelin/contracts/token/ERC20/extensions/draft-IERC20Permit.sol";
@@ -7,10 +9,43 @@ import "@openzeppelin/contracts/utils/cryptography/ECDSA.sol";
 import "@openzeppelin/contracts/utils/cryptography/draft-EIP712.sol";
 import "../ERC1618.sol";
 
+/*******************************************************************************
+ *
+ * ERC1618Permit
+ *
+ * Adds the {permit} method, which can be used to change an account's ERC20 allowance (see {IERC20-allowance}) by
+ * presenting a message signed by the account. By not relying on `{IERC20-approve}`, the token holder account doesn't
+ * need to send a transaction, and thus is not required to hold Ether at all.
+ *
+ ******************************************************************************/
+
+/*******************************************************************************
+ *
+ *
+ * CONTRACT IMPLEMENTATION
+ *
+ *
+ ******************************************************************************/
+
 abstract contract ERC1618Permit is ERC1618, IERC20Permit, EIP712 {
+    /**
+     * @dev Initializes the {EIP712} domain separator using the `name` parameter, and setting `version` to `"1"`.
+     *
+     * It's a good idea to use the same `name` that is defined as the ERC20 token name.
+     */
+    constructor(string memory name_) EIP712(name_, "1") {}
+
+    /***************************************************************************
+     *
+     * PRIVATE STATE DATA -- Abstract Contracts ONLY!!!
+     *
+     * For abstract contracts, the private members will be within their very own
+     * section.  If this contract is not abstract, do not implement private
+     * members, and remove this comment block!
+     *
+     **************************************************************************/
 
     using Counters for Counters.Counter;
-
     mapping(address => Counters.Counter) private _nonces;
 
     // solhint-disable-next-line var-name-mixedcase
@@ -25,12 +60,30 @@ abstract contract ERC1618Permit is ERC1618, IERC20Permit, EIP712 {
     // solhint-disable-next-line var-name-mixedcase
     bytes32 private _PERMIT_TYPEHASH_DEPRECATED_SLOT;
 
-    /**
-     * @dev Initializes the {EIP712} domain separator using the `name` parameter, and setting `version` to `"1"`.
+
+    /***************************************************************************
      *
-     * It's a good idea to use the same `name` that is defined as the ERC20 token name.
+     *
+     * EXTERNAL FUNCTIONALITY for the user's interface
+     *
+     *
+     **************************************************************************/
+
+    /**
+     * @dev See {IERC20Permit-DOMAIN_SEPARATOR}.
      */
-    constructor(string memory name_) EIP712(name_, "1") {}
+    // solhint-disable-next-line func-name-mixedcase
+    function DOMAIN_SEPARATOR() external view override returns (bytes32) {
+        return _domainSeparatorV4();
+    }
+
+    /***************************************************************************
+     *
+     *
+     * PUBLIC AND INTERNAL ACCESS FUNCTIONALITY for the user and this contract
+     *
+     *
+     **************************************************************************/
 
     function permit(
         address owner,
@@ -60,14 +113,13 @@ abstract contract ERC1618Permit is ERC1618, IERC20Permit, EIP712 {
         return _nonces[owner].current();
     }
 
-    /**
-     * @dev See {IERC20Permit-DOMAIN_SEPARATOR}.
-     */
-    // solhint-disable-next-line func-name-mixedcase
-    function DOMAIN_SEPARATOR() external view override returns (bytes32) {
-        return _domainSeparatorV4();
-    }
-
+    /***************************************************************************
+     *
+     *
+     * INTERNAL FUNCTIONALITY
+     *
+     *
+     **************************************************************************/
     /**
      * @dev "Consume a nonce": return the current value and increment.
      *
@@ -78,5 +130,5 @@ abstract contract ERC1618Permit is ERC1618, IERC20Permit, EIP712 {
         current = nonce.current();
         nonce.increment();
     }
-
 }
+
