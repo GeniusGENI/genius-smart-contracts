@@ -80,8 +80,6 @@ interface IERC1618Errors {
 
     error ERC1618ExiledSupplyInsufficient();
 
-    error ERC1618DeveloperMustLockExile();
-
     error ERC1618DeveloperMustUnlock();
 
     error ERC1618MustUseLockedAccount();
