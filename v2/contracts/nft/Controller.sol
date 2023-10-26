@@ -70,6 +70,8 @@ contract NftController is GeniusCore, IERC1155Receiver {
 
         // TODO: set editionStorage to edition from v1
         // editionStorage[V1_GENIUS_EDITION_CONTRACT] = ;
+
+        // TODO: implement _v2premium
     }
 
     /***************************************************************************
