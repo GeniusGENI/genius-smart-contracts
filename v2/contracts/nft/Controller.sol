@@ -414,6 +414,7 @@ contract NftController is GeniusCore, IERC1155Receiver {
     function mintNft(address _recipient, PackedMintNft calldata _packed)
         external returns(ClaimStorage memory claim)
     {
+// TODO: should we allow this function to be called if latestEdition = address(0) ?
 // TODO: non re-entrant?
 
         /**
