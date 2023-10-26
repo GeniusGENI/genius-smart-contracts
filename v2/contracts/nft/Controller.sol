@@ -479,22 +479,22 @@ contract NftController is GeniusCore, IERC1155Receiver {
             // STEP 4: they did!  Mint it! :)  In regards to "unchecked",
             // the addition (below) intentionally overloads the salt value.
             unchecked {
-            try IGenftAccess(latestEdition).mint(
-                msg.sender,
-                rand(msg.sender, cs.readyBlock, cs.salt + PHI_NPOW_2),
-                rand(msg.sender, cs.readyBlock, cs.salt + PHI_NPOW_3)
-            ) returns(uint256 id) {
-                genftId = id;
-            }
-            catch {
-                // Upon failing to mint the expected Version 2 parameters,
-                // use the legacy GENFT Version 1 minting parameters.
-                (genftId,,) = IGenftAccess(latestEdition).mint(
-                        msg.sender, 1,
-                        rand(msg.sender, cs.readyBlock, cs.salt + PHI_NPOW_2),
-                        rand(msg.sender, cs.readyBlock, cs.salt + PHI_NPOW_3)
-                    );
-            }
+                try IGenftAccess(latestEdition).mint(
+                    msg.sender,
+                    rand(msg.sender, cs.readyBlock, cs.salt + PHI_NPOW_2),
+                    rand(msg.sender, cs.readyBlock, cs.salt + PHI_NPOW_3)
+                ) returns(uint256 id) {
+                    genftId = id;
+                }
+                catch {
+                    // Upon failing to mint the expected Version 2 parameters,
+                    // use the legacy GENFT Version 1 minting parameters.
+                    (genftId,,) = IGenftAccess(latestEdition).mint(
+                            msg.sender, 1,
+                            rand(msg.sender, cs.readyBlock, cs.salt + PHI_NPOW_2),
+                            rand(msg.sender, cs.readyBlock, cs.salt + PHI_NPOW_3)
+                        );
+                }
             } // end unchecked
         }
 
