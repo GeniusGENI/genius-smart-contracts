@@ -512,11 +512,7 @@ contract NftController is GeniusCore, IERC1155Receiver {
             catch {
                 // Upon failing to mint the expected Version 2 parameters,
                 // use the legacy GENFT Version 1 minting parameters.
-// TODO: with solidity, is there a way to ignore other values in the return tuple?
-// Asking because we do not need to be concerned with the last 2 parameters any more...
-                uint8 r;
-                uint8 v;
-                (genftId, r, v) = IGenftAccess(latestEdition).mint(
+                (genftId,,) = IGenftAccess(latestEdition).mint(
                         msg.sender, 1,
                         rand(msg.sender, cs.readyBlock, cs.salt + PHI_NPOW_2),
                         rand(msg.sender, cs.readyBlock, cs.salt + PHI_NPOW_3)
