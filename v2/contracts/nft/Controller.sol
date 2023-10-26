@@ -127,8 +127,6 @@ contract NftController is GeniusCore, IERC1155Receiver {
 
 // TODO: perhaps this should be in an Genius Edition NFT Abstract? o.O
     struct ClaimStorage {
-// TODO: is this sufficient?  If block time is 1 second, this will last a really
-// long time :D
         uint40 readyBlock;
         // Total number of chances out of PHI_PRECISION
         // NOTE: 2^96/10^27 = 79.22.  So technically, the "chances" can be
