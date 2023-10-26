@@ -85,10 +85,9 @@ contract Calendar is GeniusCore {
 
     uint256 internal constant GENIUS_RATIO =  115251152511525115251152;
     // NOTE: In 1,000 years, the minimum possible share rate will be ~2^58.
-    // TODO: can we please confirm that type(uint64).max is actually 2^64-1 ?
-    uint256 internal constant MAX_SHARE_RATE = type(uint64).max;//2 ** 64 - 1;
-// TODO V2: WAIT...isn't this supposed to be like 2^72 ???
-    uint256 internal constant MAX_DAILY_INFLATION = type(uint64).max;//2 ** 64 - 1;
+// TODO: can we please confirm that type(uint64).max is actually 2^64-1 ?
+    uint256 internal constant MAX_SHARE_RATE = type(uint64).max;
+    uint256 internal constant MAX_DAILY_INFLATION = type(uint64).max;
 
     // Addresses
     address public geniusAddress;

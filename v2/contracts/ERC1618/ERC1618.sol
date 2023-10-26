@@ -248,7 +248,6 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
             s.mining += value;
         }
 
-// TODO: perhaps check overflows should always be in 'save supply'?
         _checkOverflow(s);
         _saveSupply(s);
         emit Transfer(NULL_ACCOUNT, MINING_ACCOUNT, value);
@@ -292,7 +291,6 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
             s.mining -= value;
         }
 
-        _checkOverflow(s);
         // NOTE: we will not _checkOverflow(s) because any other overflow here
         // is not possible.
         _saveSupply(s);
@@ -1213,7 +1211,7 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
 
         if (from == NULL_ACCOUNT) {
             SupplyAccounting memory s = supply();
-            // Overflow check required: The rest of the code assumes that the total supply never overflows
+            // Overflow check required: The rest of the code assumes that the Genius supply never overflows
             s.genius += value;
             _checkOverflow(s);
             _saveSupply(s);
