@@ -12,8 +12,8 @@ import "../ERC1618.sol";
  *
  * ERC1618Permit
  *
- * Adds the {permit} method, which can be used to change an account's ERC20 allowance (see {IERC20-allowance}) by
- * presenting a message signed by the account. By not relying on `{IERC20-approve}`, the token holder account doesn't
+ * Adds the {permit} method, which can be used to change an account's ERC1618 allowance (see {IERC1618-allowance}) by
+ * presenting a message signed by the account. By not relying on `{IERC1618-approve}`, the token holder account doesn't
  * need to send a transaction, and thus is not required to hold Ether at all.
  *
  ******************************************************************************/
@@ -30,7 +30,7 @@ abstract contract ERC1618Permit is ERC1618, IERC20Permit, EIP712 {
     /**
      * @dev Initializes the {EIP712} domain separator using the `name` parameter, and setting `version` to `"1"`.
      *
-     * It's a good idea to use the same `name` that is defined as the ERC20 token name.
+     * It's a good idea to use the same `name` that is defined as the ERC1618 token name.
      */
     constructor(string memory name_) EIP712(name_, "1") {}
 
@@ -82,7 +82,7 @@ abstract contract ERC1618Permit is ERC1618, IERC20Permit, EIP712 {
      **************************************************************************/
 
     /**
-     * @dev See {IERC20Permit-DOMAIN_SEPARATOR}.
+     * @dev See {IERC1618-DOMAIN_SEPARATOR}.
      */
     // solhint-disable-next-line func-name-mixedcase
     function DOMAIN_SEPARATOR() external view override returns (bytes32) {
