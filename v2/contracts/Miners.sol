@@ -2730,7 +2730,7 @@ contract Miners is GeniusCore {
         // STEP 3: the message sender must be the current registered user.  Note
         // that if accountOwner == address(0), then message sender will not be
         // the default address of an empty record :)  (address 0)
-        GeniusLib.MinerAccount storage ma = minerAccount[accountOwner];
+        MinerAccountStorage storage ma = minerAccount[accountOwner];
         if (msg.sender != ma.registeredUser) {
             revert EUnauthorized();
         }
@@ -2829,7 +2829,7 @@ contract Miners is GeniusCore {
             revert ENullAddress();
         }
 
-        GeniusLib.MinerAccount storage ma = minerAccount[msg.sender];
+        MinerAccountStorage storage ma = minerAccount[msg.sender];
         if (ma.registeredUser == address(0)) {
             ma.registeredUser = accountUser;
             emit AccountUserRegistration(msg.sender, accountUser);
