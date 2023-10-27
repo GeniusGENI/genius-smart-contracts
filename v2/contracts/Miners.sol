@@ -2739,41 +2739,15 @@ contract Miners is GeniusCore {
         } // end unchecked
     }
 
-
-// TODO V2: do the min/max functions HAVE to be inside the class?  Isn't it
-// better that these are part of an include file containing "helper" functions?
-//
-// Consider this for min, max, and ceiling functions throughout the entire
-// project space...
-
-//    /**
-//     * @dev compare two numbers and return smaller one.
-//     * @param a number a
-//     * @param b number b
-//     * @return smaller value
-//     */
-//    function _min(uint256 a, uint256 b) internal pure returns (uint256) {
-//        return a < b ? a : b;
-//    }
-//
-//    /**
-//     * @dev compare two numbers and return greater one.
-//     * @param a number a
-//     * @param b number b
-//     * @return greater value
-//     */
-//    function _max(uint256 a, uint256 b) internal pure returns (uint256) {
-//        return a > b ? a : b;
-//    }
-
     /**
      * @dev public function to assign a registeredUser to a miner
      * @param accountUser registered user for this miner
      */
-    function accountUserRegistration(address accountUser) public {
+    function accountUserRegistration(address accountUser) external {
         if (accountUser == address(0)) {
             revert ENullAddress();
         }
+
         // TODO: require a zero check address on accountUser, what should be returned?
         GeniusLib.MinerAccount storage ma = minerAccount[msg.sender];
 
@@ -2782,7 +2756,6 @@ contract Miners is GeniusCore {
             emit MinerAccountUserRegistration(msg.sender, accountUser);
         }
     }
-
 
     /***************************************************************************
      *
