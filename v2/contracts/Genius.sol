@@ -397,6 +397,15 @@ contract Genius is GeniusCore, ERC1618 {
      * @dev Receives a Genius Exodus, thereby minting the upgraded token.
      */
     function exodus(address account, uint256 amount) external nonReentrant {
+// TODO: consider NOT ALLOWING certain addresses to do this.  Such as the grantor
+// and the treasury ;)
+//
+// NOOOOO this costs a lot :(  damn.  Oh well.  BETTER IDEA:  do not allow the
+// grantor or the treasury to have the functionality to call 'exodus'.
+//        if (msg.sender == grantor || msg.sender == treasury) {
+//        }
+// ^-- WAIT!  it's ok for treasury/grantor to do this ;)  This is the migration thing.
+
         if (msg.sender != GENIUS_CONTRACT_EXODUS) {
             revert EUnauthorized();
         }
@@ -506,6 +515,8 @@ contract Genius is GeniusCore, ERC1618 {
 // function and automatically send someone's tokens to the treasury?  That'd suck :D
 //
 // Yea, should gate this for audited Genius contracts.  Any other security issues?
+// ...why will anyone use this function???
+// I guess it makes sense cause a CCC would be IERC(GeniusAddress).transfer -.-
     function transferToTreasury(address from, uint256 amount) external {
         if (msg.sender != GENIUS_CONTRACT_MINERS) {
             revert EUnauthorized();

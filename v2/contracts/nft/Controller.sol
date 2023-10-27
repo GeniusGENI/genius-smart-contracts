@@ -335,8 +335,8 @@ contract NftController is GeniusCore, IERC1155Receiver {
     function setReserved(address _edition, uint256 _reserved)
         external onlyGrantor
     {
-        if (_edition == address(0)) {
-            revert ENullAddress();
+        if (msg.sender != _v2genius.grantor()) {
+            revert EUnauthorized();
         }
 
         if (editionStorage[_edition].startTime == 0) {

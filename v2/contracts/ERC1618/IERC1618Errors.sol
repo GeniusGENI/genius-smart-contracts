@@ -53,9 +53,9 @@ interface IERC1618Errors {
     error ERC1618InvalidOwner(address owner);
 
     /**
-     * @dev Indicates that the supply.total overflowed (85 bits) or the unminted
+     * @dev Indicates that the supply.genius overflowed (85 bits) or the unminted
      * supply overflowed (86 bits).  Note that the supply accounts values have
-     * bit sizes 85, 85, and 86 for supply accounts total, locked, and unminted,
+     * bit sizes 85, 85, and 86 for supply accounts genius, mining, and exiled,
      * respectively.
      */
     error ERC1618Overflow();
@@ -64,7 +64,7 @@ interface IERC1618Errors {
      * @dev Indicates that value specified to lock tokens went over the per-
      * transaction limit size.
      */
-    error ERC1618MaxLockTxLimit();
+    error ERC1618MaxMiningOverflow();
 
     /**
      * @dev Indicates that the Lock Account contract attempted to move tokens
@@ -76,15 +76,13 @@ interface IERC1618Errors {
 
     error ERC1618LockAccountApprovalUnnecessary();
 
-    error ERC1618LockedSupplyInsufficient();
+    error ERC1618MiningSupplyInsufficient();
 
     error ERC1618ExiledSupplyInsufficient();
 
-    error ERC1618DeveloperMustLockExile();
-
     error ERC1618DeveloperMustUnlock();
 
-    error ERC1618MustUseLockAccount();
+    error ERC1618MustUseLockedAccount();
 
     /**
      * @dev Batched accounting must be balanced.  If it will not be balanced,
