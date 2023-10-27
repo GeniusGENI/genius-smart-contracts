@@ -1,6 +1,4 @@
-// SPDX-License-Identifier: UNLICENSED
-// Genius is NOT LICENSED FOR COPYING.
-// Genius (C) 2022-2023. All Rights Reserved.
+// SPDX-License-Identifier: MIT
 pragma solidity ^0.8.4;
 import "@openzeppelin/contracts/utils/cryptography/ECDSA.sol";
 import "@openzeppelin/contracts/utils/cryptography/draft-EIP712.sol";
