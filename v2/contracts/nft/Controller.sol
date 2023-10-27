@@ -391,8 +391,6 @@ contract NftController is GeniusCore, IERC1155Receiver {
     function mintNft(address _recipient, GeniusLib.PackedMintNft calldata _packed)
         external nonReentrant returns(ClaimStorage memory claim)
     {
-// TODO: should we allow this function to be called if latestEdition = address(0) ?
-
         /**
         @dev we should order these by the most likely contract to call this function first for short circuiting.
         @dev alternatively having a router contract that handles the logic of which contract to call this function.
@@ -479,22 +477,22 @@ contract NftController is GeniusCore, IERC1155Receiver {
             // STEP 4: they did!  Mint it! :)  In regards to "unchecked",
             // the addition (below) intentionally overloads the salt value.
             unchecked {
-                try IGenftAccess(latestEdition).mint(
-                    msg.sender,
-                    rand(msg.sender, cs.readyBlock, cs.salt + PHI_NPOW_2),
-                    rand(msg.sender, cs.readyBlock, cs.salt + PHI_NPOW_3)
-                ) returns(uint256 id) {
-                    genftId = id;
-                }
-                catch {
-                    // Upon failing to mint the expected Version 2 parameters,
-                    // use the legacy GENFT Version 1 minting parameters.
-                    (genftId,,) = IGenftAccess(latestEdition).mint(
-                            msg.sender, 1,
-                            rand(msg.sender, cs.readyBlock, cs.salt + PHI_NPOW_2),
-                            rand(msg.sender, cs.readyBlock, cs.salt + PHI_NPOW_3)
-                        );
-                }
+            try IGenftAccess(latestEdition).mint(
+                msg.sender,
+                rand(msg.sender, cs.readyBlock, cs.salt + PHI_NPOW_2),
+                rand(msg.sender, cs.readyBlock, cs.salt + PHI_NPOW_3)
+            ) returns(uint256 id) {
+                genftId = id;
+            }
+            catch {
+                // Upon failing to mint the expected Version 2 parameters,
+                // use the legacy GENFT Version 1 minting parameters.
+                (genftId,,) = IGenftAccess(latestEdition).mint(
+                        msg.sender, 1,
+                        rand(msg.sender, cs.readyBlock, cs.salt + PHI_NPOW_2),
+                        rand(msg.sender, cs.readyBlock, cs.salt + PHI_NPOW_3)
+                    );
+            }
             } // end unchecked
         }
 
