@@ -6,7 +6,6 @@ import "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
 import "@openzeppelin/contracts/token/ERC20/extensions/draft-IERC20Permit.sol";
 import "./GeniusCore.sol";
-import "./GeniusLib.sol";
 
 /*******************************************************************************
  *
@@ -43,6 +42,9 @@ error ErrorCollateralAmountInvalid();
 error ErrorPromiseDaysInvalid();
 error ErrorExistingCollateral();
 
+// private errors for development / testing
+error ECollateralOverflow();
+
 /*******************************************************************************
  *
  * PRIVATE INTERFACES SPECIFIC TO THIS CONTRACT
@@ -53,48 +55,6 @@ error ErrorExistingCollateral();
  * Genius Library.
  *
  ******************************************************************************/
-
-interface IGenius {
-    function reserveSupply() external returns (uint256);
-    function burn(address owner, uint256 amount) external;
-    function permit(address owner, address spender, uint256 value, uint256 deadline, uint8 v, bytes32 r, bytes32 s) external;
-}
-
-interface IPenalty {
-    function minerWeight(uint256 principal) external view returns (uint256);
-    function getCounterDelta(uint256 principal) external returns (uint256);
-}
-
-interface IMiners {
-    struct MinerCache {
-        bool policy;
-        bool auctioned;
-        bool exodus;
-        uint256 startDay;
-        uint256 promiseDays;
-        uint256 lemClaimDay;
-        uint256 rewardShares;
-        uint256 penaltyDelta;
-        bool nonTransferable;
-        uint256 ended;
-        uint256 principal; // in genitos (10^9)
-        uint256 debtIssueRate;
-    }
-
-    function mintDebtMiner(
-        address owner,
-        uint256 principal,
-        uint256 promiseDays,
-        uint256 issueRate,
-        address collateralToken,
-        bool _nonTransferable,
-        bool _mintNft
-    ) external;
-}
-
-interface IGnft {
-    function mintNft(address recipient, uint256 nextSalt) external;
-}
 
 /*******************************************************************************
  *
@@ -113,10 +73,10 @@ contract CollateralVault is GeniusCore {
     using SafeERC20 for IERC20;
 
     constructor() {
-       // Set version 1 contracts (if applicable)
+        // Set version 1 contracts (if applicable)
 
-       // Set version 2 contracts
-       _v2genius = IGeniusPublic(GENIUS_CONTRACT_TOKEN);
+        // Set version 2 contracts
+        _v2premium = IPremiumPublic(GENIUS_CONTRACT_PREMIUM);
 
         // NOTE: the OA must call the public version of this, separately, once
         // all Genius contracts have been deployed:
@@ -148,10 +108,7 @@ contract CollateralVault is GeniusCore {
     // be public, discuss it with the team before changing the visibility.
 // TODO: Only during development will these contracts remain as public.  After
 // the QA phrase is complete, these contracts will become internal again.
-    IGeniusPublic public immutable _v2genius;
-    IMinersPublic public immutable _v2miners;
     IPremiumPublic public immutable _v2premium;
-    INftControllerPublic public immutable _v2nftController;
 
     /***************************************************************************
      *
@@ -265,70 +222,70 @@ contract CollateralVault is GeniusCore {
 // 2 slots each :(  shiz was over by only 64 bits :(
 // Well, if we are only SETTLING Credit, then technically we do not have to read
 // the "issueRate" and "lastIssuance" data, totaling 136 bits.
-    struct CollateralCreditStorage {
-        uint88 issued;
-        uint88 settled;
-
-// TODO: what if we have overage bits?
-/**
-        With just 3 overage bits, we can support up to +970 years into the future (not +1000, unfortunately)
-        Lawlz.  Maybe Credit can just END at that time??
-
-        HELL, the following is supported:
-            < 186 years: 80 bits
-            < 298 years: 81 bits
-            < 522 years: 82 bits
-            < 970 years: 83 bits
-
-        uint80 issued;
-        uint80 settled;
-        // Total: 160 bits
-
-        uint8 overage;
-        // Issued Overage Bits      data[2-0]
-        // Settled Overage Bits     data[5-3]
-        // Exists? :)               data[6]
-        // Active? :)               data[7]
-        // To check if this record exists, just check that overage > 0.
-        // Total: 168 bits
-
-// TODO: do some research.  We should have a document that will tell us the theoretical maximums and
-// minimums for everything in the collateral vault.
-        uint96 issue rate;
-        // Total: 264 bits >.<
- */
-// ^-- END TODO
-
-
-        // collateral exists and this isn't just a zero-record!  Once this flag
-        // is set, it remains set indefinitely.
-        bool exists;
-        // active: collateral is active versus being paused.  Note that once
-        //         this is set for the Native Token (zero address), it can never
-        //         be set back to false.
-        bool active;
-        // The latest issue bid rate.  If this value is 0, then the collateral
-        // must be activated by the Grantor calling {beginCollateral}.
-        uint96 issueRate;
-        // and the time that it was set
-        uint40 lastIssuance;
-        // The amount of refunds for the Native Tokens (NTs), or zero if this
-        // token collateral is not the NT.
-        uint128 refunds;
-        // Unused and reserved for the future.
-        uint56 reserved;
-    }
+//    struct CollateralCreditStorage {
+//        uint88 issued;
+//        uint88 settled;
+//
+//// TODO: what if we have overage bits?
+///**
+//        With just 3 overage bits, we can support up to +970 years into the future (not +1000, unfortunately)
+//        Lawlz.  Maybe Credit can just END at that time??
+//
+//        HELL, the following is supported:
+//            < 186 years: 80 bits
+//            < 298 years: 81 bits
+//            < 522 years: 82 bits
+//            < 970 years: 83 bits
+//
+//        uint80 issued;
+//        uint80 settled;
+//        // Total: 160 bits
+//
+//        uint8 overage;
+//        // Issued Overage Bits      data[2-0]
+//        // Settled Overage Bits     data[5-3]
+//        // Exists? :)               data[6]
+//        // Active? :)               data[7]
+//        // To check if this record exists, just check that overage > 0.
+//        // Total: 168 bits
+//
+//// TODO: do some research.  We should have a document that will tell us the theoretical maximums and
+//// minimums for everything in the collateral vault.
+//        uint96 issue rate;
+//        // Total: 264 bits >.<
+// */
+//// ^-- END TODO
+//
+//
+//        // collateral exists and this isn't just a zero-record!  Once this flag
+//        // is set, it remains set indefinitely.
+//        bool exists;
+//        // active: collateral is active versus being paused.  Note that once
+//        //         this is set for the Native Token (zero address), it can never
+//        //         be set back to false.
+//        bool active;
+//        // The latest issue bid rate.  If this value is 0, then the collateral
+//        // must be activated by the Grantor calling {beginCollateral}.
+//        uint96 issueRate;
+//        // and the time that it was set
+//        uint40 lastIssuance;
+//        // The amount of refunds for the Native Tokens (NTs), or zero if this
+//        // token collateral is not the NT.
+//        uint128 refunds;
+//        // Unused and reserved for the future.
+//        uint56 reserved;
+//    }
 
 // POSSIBLY SPLIT THE CREDIT DATA INTO THESE STRUCTS...
 // The first struct is designed for settlement.  SETTLEMENT MAY ALWAYS HAPPEN, regardless of whether or not
 // a collateral is active in the acceptance of new deposits.
-    struct _CollateralCreditStorage {
+    struct CollateralCreditStorage {
         uint80 issued;
         uint80 settled;
         // exists = bit[0],
         // active = bit[1],
-        // issued overage = bits[2-4],
-        // settled overage = bits[5-7].
+        // issued overage = bits[4, 2],
+        // settled overage = bits[7, 5].
         uint8 flags;
         // TOTAL: 168 bits
         // +88 reserved bits
@@ -337,6 +294,10 @@ contract CollateralVault is GeniusCore {
 //
 // With 18-decimal precision, the native tokens can hold "refunds" for up to ~309 Million tokens.
 // ~309 Million = (2^88 - 1) / 10^18
+
+// TODO: need to implement an "out of refunds" thingy. But even better: we can get rid of "overage" flags
+// and other things if we can figure out how to have the Collateral Vault *AUTOMATICALLY GIVE A REFUND*
+// for the native token to the user.  MUST BE BACKWARDS COMPATIBLE WITH THE ROYALTY CONTRACT!!!
         uint88 refunds;
     }
 
@@ -344,7 +305,7 @@ contract CollateralVault is GeniusCore {
 // struct is necessary.  That's fine, and that's good because it is better for Credit Settlement to cost
 // less in transaction fees -- this makes the "arbitrage" gap even wide to assist the open-market Genius
 // price to rise from market/contract arbitrage.
-    struct _IssueCreditStorage {
+    struct IssueCreditStorage {
         // can call them 'rate' and 'when' (--it was issued) ?
         uint96 rate;
         uint40 when;
@@ -434,8 +395,8 @@ contract CollateralVault is GeniusCore {
     // Genius v2
     TotalCreditStorage public totalCredit;
     mapping(address => mapping(uint256 => MinerCreditStorage)) public minerCredit;
-    mapping(address => _CollateralCreditStorage) public collateralCredit;
-    mapping(address => _IssueCreditStorage) public issueCredit;
+    mapping(address => CollateralCreditStorage) public collateralCredit;
+    mapping(address => IssueCreditStorage) public issueCredit;
 
     /***************************************************************************
      *
@@ -487,9 +448,17 @@ contract CollateralVault is GeniusCore {
 //    // represents the blockchain network's Native Token.
 //    mapping(address => CollateralCreditStorage) internal collateralCredit;
 
-    // These are the maximum values for the system credit
-//    uint256 internal constant MAX_ISSUED_CREDIT = type(uint88).max;
-//    uint256 internal constant MAX_SETTLED_CREDIT = type(uint88).max;
+    // These are the maximum values for the system credit until we revert to the
+    // error ECollateralOverflow.
+    uint256 internal constant MAX_TOTAL_ISSUED = type(uint88).max;
+    uint256 internal constant MAX_TOTAL_SETTLED = type(uint88).max;
+    uint256 constant internal MAX_COLLATERAL_ISSUED = 2 ** 83 - 1;
+    uint256 constant internal MAX_COLLATERAL_SETTLED = 2 ** 83 - 1;
+
+    // NOTE: Look carefully!  This bit size is 8 less than the above max totals.
+    // These are the max storage sizes, and any size greater is stored as bits
+    // inside of "overage" data.
+    uint256 constant internal MAX_COLLATERAL_STORAGE_VALUE = type(uint80).max;
 
     /***************************************************************************
      *
@@ -754,9 +723,13 @@ contract CollateralVault is GeniusCore {
 
         // STEP 2: update collateral credit accounting
         GeniusLib.CollateralCredit memory cc = _cacheCollateralCredit(credit.collateral);
+// TODO: don't forget "unchecked" for these migration functions...
         cc.issued += genius;
 
-        if (!cc.exists) {
+        // If the collateral does not exist yet, then the Grantor needs to create it!!! :(
+        if (cc.flags == 0) {
+// TODO: we do need to ensure that, once this is created, "active" flag is not true :)
+// to make this collateral active, the Grantor will need to set the initial "issue" rate.
             _saveCollateralCredit(credit.collateral, cc);
         }
 
@@ -895,7 +868,7 @@ contract CollateralVault is GeniusCore {
      * @param cgd Current Genius Day used to calculate the settle amount
      */
     function clearGeniusDebt(
-        IMiners.MinerCache calldata miner,
+        GeniusLib.LegacyMiner calldata miner,
         address minerOwner,
         uint256 minerIndex,
         address beneficiary,
@@ -910,8 +883,8 @@ contract CollateralVault is GeniusCore {
         // Test that ending a Credit Miner (where collateral is GENI) results
         // in the expected return amount of GENI :)
 
-        minerSettlementAmount = _genitosRequiredToClear(colToken, miner.principal);
-        uint256 settleRate = miner.debtIssueRate < _settlementRate(colToken) ? miner.debtIssueRate : _settlementRate(colToken);
+        minerSettlementAmount = _genitosRequiredToClear(colToken, miner.genius);
+        uint256 settleRate = miner.creditIssueRate < _settlementRate(colToken) ? miner.creditIssueRate : _settlementRate(colToken);
 
         unchecked {
         // NOTE if settlementRate is 0, following variables such as colUnlocked and remainsInPool will be 0
@@ -942,13 +915,13 @@ contract CollateralVault is GeniusCore {
         // Will need to check the Grantor if there's a function that will find
         // and return the embassy address for us...
 
-        uint256 minerPrincipal = miner.principal;
+        uint256 minerPrincipal = miner.genius;
         CollateralCache memory col;
         _loadCollateral(collateral[colToken], col);
         col.settledGenitos += minerSettlementAmount;
-        col.clearedGenitos += miner.principal;
+        col.clearedGenitos += miner.genius;
         totalSettledGenitos += minerSettlementAmount;
-        totalClearedGenitos += miner.principal;
+        totalClearedGenitos += miner.genius;
         uint256 colTransferAmount = (colUnlocked - remainsInPool) / GENIUS_PRECISION;
 
         uint256 minerSettlementAmount2 = minerSettlementAmount;
@@ -1200,28 +1173,28 @@ contract CollateralVault is GeniusCore {
         // TODO V2: if the max debt amount has been reached, DO NOT DECAY the
         // issue rate.  return the latestIssueBidRate.
 
-        uint256[20] memory PHI_DECAY_DAY = [
-            1000000000000000000000000000,
-            909830056250525758977065828,
-            827790731256834866701855766,
-            753148887583069918376400851,
-            685237494754725405172797636,
-            623449668397661165105959909,
-            567233246867615689476704825,
-            516085856904731147031603730,
-            469550424217732327167095415,
-            427211088878477635824599365,
-            388689489025153666881742183,
-            353641379663743675392055356,
-            321753556351977444397555624,
-            292741056274526347855614188,
-            266344611697090633749872589,
-            242328333042388412336587584,
-            220477600883052389127040108,
-            200597148013408522949057992,
-            182509314460734517940312701,
-            166052459842054980784427200
-        ];
+// Can this be a constant?
+        uint256[20] memory PHI_DECAY_DAY;
+        PHI_DECAY_DAY[0] = 1000000000000000000000000000;
+        PHI_DECAY_DAY[1] = 909830056250525758977065828;
+        PHI_DECAY_DAY[2] = 827790731256834866701855766;
+        PHI_DECAY_DAY[3] = 753148887583069918376400851;
+        PHI_DECAY_DAY[4] = 685237494754725405172797636;
+        PHI_DECAY_DAY[5] = 623449668397661165105959909;
+        PHI_DECAY_DAY[6] = 567233246867615689476704825;
+        PHI_DECAY_DAY[7] = 516085856904731147031603730;
+        PHI_DECAY_DAY[8] = 469550424217732327167095415;
+        PHI_DECAY_DAY[9] = 427211088878477635824599365;
+        PHI_DECAY_DAY[10] = 388689489025153666881742183;
+        PHI_DECAY_DAY[11] = 353641379663743675392055356;
+        PHI_DECAY_DAY[12] = 321753556351977444397555624;
+        PHI_DECAY_DAY[13] = 292741056274526347855614188;
+        PHI_DECAY_DAY[14] = 266344611697090633749872589;
+        PHI_DECAY_DAY[15] = 242328333042388412336587584;
+        PHI_DECAY_DAY[16] = 220477600883052389127040108;
+        PHI_DECAY_DAY[17] = 200597148013408522949057992;
+        PHI_DECAY_DAY[18] = 182509314460734517940312701;
+        PHI_DECAY_DAY[19] = 166052459842054980784427200;
 
         // @dev this is the correct calculation verified
         if (daysSinceLastIssue < 94) {
@@ -1423,38 +1396,130 @@ contract CollateralVault is GeniusCore {
      * @dev caches the Collateral Credit.
      */
     function _cacheCollateralCredit(address addr)
-        internal view returns(GeniusLib.CollateralCredit memory)
+        internal view returns(GeniusLib.CollateralCredit memory collateral)
     {
 // TODO: if the collateral storage will be public, then this this function will be internal with the
 // "_cache" prepended.
         CollateralCreditStorage memory cc = collateralCredit[addr];
 
-        return GeniusLib.CollateralCredit({
+        // TODO: implement any overage for issued/settled
+        GeniusLib.CollateralCredit memory collateral = GeniusLib.CollateralCredit({
             issued: cc.issued,
             settled: cc.settled,
-            exists: cc.exists,
-            active: cc.active,
-            issueRate: cc.issueRate,
-            lastIssuance: cc.lastIssuance,
-            refunds: cc.refunds,
-            reserved: cc.reserved
+            flags: cc.flags,
+            refunds: cc.refunds
+        });
+
+// TODO: is this the correct way to "build" the values?  Testing needed.
+// The test can do the following: save the values to storage.  Load the values (as cache).  Are the values the same?
+// Will need to test multiple "overage" (maybe do a for loop count?)
+// And will need to do it for multiple non-overage amounts.  (Overage = value > 80 bits, non-overage = value < 80 bits)
+
+        if (collateral.flags > 0) {
+            // STEP 1: handle the issued overage
+            if (collateral.flags & CV_COLLATERAL_MASK_OVERISSUED > 0) {
+                unchecked {
+                collateral.issued
+                    |= collateral.flags & CV_COLLATERAL_MASK_OVERISSUED << 80;
+                } // end unchecked
+            }
+
+            // STEP 2: handle the settled overage
+            if (collateral.flags & CV_COLLATERAL_MASK_OVERSETTLED > 0) {
+                unchecked {
+                collateral.settled
+                    |= collateral.flags & CV_COLLATERAL_MASK_OVERSETTLED << 80;
+                } // end unchecked
+            }
+
+            // STEP 3: overwrite cached "flags" to encode whether the Collateral
+            // Exists or is Active within the CV.
+            if (collateral.flags & CV_COLLATERAL_ACTIVE > 0) {
+                collateral.flags = CV_COLLATERAL_ACTIVE;
+            }
+            else {
+                // Since we already know that collateral.flags is > 0, then we
+                // will always AT LEAST set the "exists" flag.
+                collateral.flags = CV_COLLATERAL_EXISTS;
+            }
+        }
+    }
+
+// TODO: test in remix (with a report) and find out, "Does this return named variable save gas versus the alternative?"
+// And, "Is it worth it to cache this?"
+    function _cacheIssueCredit(address addr)
+        internal view returns(GeniusLib.IssueCredit memory issue)
+    {
+        IssueCreditStorage memory ic = issueCredit[addr];
+
+        GeniusLib.IssueCredit memory issue = GeniusLib.IssueCredit({
+            rate: ic.rate,
+            when: ic.when,
+            reserved: ic.reserved
         });
     }
 
-    function _saveCollateralCredit(address addr, GeniusLib.CollateralCredit memory credit) internal {
-        if (!credit.exists) {
+    function _saveCollateralCredit(address addr, GeniusLib.CollateralCredit memory collateral) internal {
+        // If the record did not already exist, then we will change that :)
+        if (collateral.flags == 0) {
             collateralPool.push(addr);
+            collateral.flags |= CV_COLLATERAL_EXISTS;
         }
 
         collateralCredit[addr] = CollateralCreditStorage({
-            issued: uint88(credit.issued),
-            settled: uint88(credit.settled),
-            exists: true,
-            active: credit.active,
-            issueRate: uint96(credit.issueRate),
-            lastIssuance: uint40(credit.lastIssuance),
-            refunds: uint128(credit.refunds),
-            reserved: uint56(credit.reserved)
+            issued: uint80(collateral.issued),
+            settled: uint80(collateral.settled),
+            flags: _packCollateralFlags(collateral),
+            refunds: uint88(collateral.refunds)
+        });
+    }
+
+    function _packCollateralFlags(GeniusLib.CollateralCredit memory collateral)
+        internal returns(uint8 flags)
+    {
+// TODO: needs test cases
+        // Check if issued / settled overflows its overage bit size
+        if (
+// TODO: should this be 'unchecked'?  not sure if overflow check happens during > operations; however,
+// we can test by simply doing: if (value > 2**300) ... hehehe...
+            collateral.issued > MAX_COLLATERAL_ISSUED ||
+            collateral.settled > MAX_COLLATERAL_SETTLED
+        ) {
+            revert ECollateralOverflow();
+        }
+
+        unchecked {
+            // If the record is already active...
+            if (collateral.flags == CV_COLLATERAL_ACTIVE) {
+                flags |= uint8(CV_COLLATERAL_ACTIVE);
+            }
+            else {
+                // The record is always considered to "exist" when we are
+                // preparing the bits :)
+                flags |= uint8(CV_COLLATERAL_EXISTS);
+            }
+        } // end unchecked
+
+        if (collateral.issued > MAX_COLLATERAL_STORAGE_VALUE) {
+            unchecked {
+                flags |= uint8(
+                    collateral.issued >> 80 & CV_COLLATERAL_MASK_OVERISSUED);
+            }
+        }
+
+        if (collateral.settled > MAX_COLLATERAL_STORAGE_VALUE) {
+            unchecked {
+                flags |= uint8(
+                    collateral.settled >> 80 & CV_COLLATERAL_MASK_OVERSETTLED);
+            }
+        }
+    }
+
+    function _saveIssueCredit(address addr, GeniusLib.IssueCredit memory issue) internal {
+        issueCredit[addr] = IssueCreditStorage({
+            rate: uint96(issue.rate),
+            when: uint40(issue.when),
+            reserved: uint120(issue.reserved)
         });
     }
 
@@ -1507,6 +1572,13 @@ contract CollateralVault is GeniusCore {
     }
 
     function _saveTotalCredit(GeniusLib.TotalCredit memory total) internal {
+        if (
+            total.issued > MAX_TOTAL_ISSUED ||
+            total.settled > MAX_TOTAL_SETTLED
+        ) {
+            revert ECollateralOverflow();
+        }
+
 // TODO:
 // also test setting each one individually calling totalCredit.issued,
 // totalCredit.settled, etc.
@@ -1559,6 +1631,8 @@ contract CollateralVault is GeniusCore {
         if (totalIssuedGenitos + newIssuedGenitos > localMaxSystemDebt) {
             newIssuedGenitos = localMaxSystemDebt - totalIssuedGenitos;
         }
+
+// TODO: implement overflow check for max issued genitos.  It's a new value: 2 ** 83 - 1
 
 // TODO V2:
 // REMOVE THIS CODE...new code appears to work nice <3
@@ -1679,7 +1753,7 @@ contract CollateralVault is GeniusCore {
         // allows the DAO / Grantor to access a function to "reset" the Native
         // Token's value.
         col.latestIssueBidRate = lRate *
-            (PHI_NPOW_6 * _v2premium.getCounterDelta(newIssuedGenitos) +
+            (PHI_NPOW_6 * _v2premium.minerWeight(newIssuedGenitos) +
                 (PREMIUM_PRECISION * PHI_PRECISION)) /
             (PREMIUM_PRECISION * PHI_PRECISION);
 

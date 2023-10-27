@@ -1,317 +1,330 @@
 // SPDX-License-Identifier: UNLICENSED
 // Genius is NOT LICENSED FOR COPYING.
 // Genius (C) 2022-2023. All Rights Reserved.
-pragma solidity 0.8.4;
-
-import "@openzeppelin/contracts/security/ReentrancyGuard.sol";
+pragma solidity ^0.8.4;
 import "@openzeppelin/contracts/token/ERC1155/IERC1155Receiver.sol";
-import "./EditionAbstract.sol";
+import "@openzeppelin/contracts/token/ERC1155/IERC1155.sol";
+import "../GeniusCore.sol";
 
-error ErrorNullAddress();
-error ErrorNotGrantor();
-error ErrorNotGenius();
-error ErrorNotAllowed();
-// TODO V2: removed because it's not used.
-//error ErrorTokenTransfer();
-error ErrorEditionIndex();
+/*******************************************************************************
+ *
+ * GenftController
+ *
+ * TODO Description: TBD
+ *
+ ******************************************************************************/
 
-interface IGenius {
-    function oaBeneficiary() external view returns (address);
-    function oaGrantor() external view returns (address);
-}
+/*******************************************************************************
+ *
+ * PRIVATE ERRORS SPECIFIC TO THIS CONTRACT
+ *
+ * Only put errors here if there is a reason to not show these errors to the
+ * public, such as Migration errors or errors that specifically refer to Genius
+ * "version 1" or "version 2".  Genius v1 errors will not be made public in the
+ * Genius Library.
+ *
+ ******************************************************************************/
 
-// TODO V2: removed because these are not in use
-//interface IMiners {}
-//
-//interface IAuction {}
-//
-//interface ICalendar {}
-//
-//interface IStability {}
+/*******************************************************************************
+ *
+ * PRIVATE INTERFACES SPECIFIC TO THIS CONTRACT
+ *
+ * Only put interfaces here if there's a reason to not show the interface data,
+ * such as Migration-specific functions within other contracts or interfaces
+ * only for Genius v1.  Genius v1 information will not be made public in the
+ * Genius Library.
+ *
+ ******************************************************************************/
 
-// TODO V2: when _probability is removed, we do not need this any more.
-interface IPenalty {
-    function minerWeight(uint256 weight) external view returns (uint256);
-}
+/*******************************************************************************
+ *
+ *
+ * CONTRACT IMPLEMENTATION
+ *
+ *
+ ******************************************************************************/
 
-contract Genft is IERC1155Receiver, ReentrancyGuard {
-    // Events
-    event NewEdition(
-        address indexed newEditionAddress,
-        uint256 indexed editionId,
-        uint256 launchTime
-    );
+contract GenftController is GeniusCore, IERC1155Receiver {
+    constructor() {
+        // TODO: Set contracts from GeniusLib
+        // Set version 2 contracts
+//        GeniusLib.checkForGenius(GENIUS_CONTRACT_AUCTION);
+//        GeniusLib.checkForGenius(GENIUS_CONTRACT_CALENDAR);
+//        GeniusLib.checkForGenius(GENIUS_CONTRACT_MINERS);
+//        GeniusLib.checkForGenius(GENIUS_CONTRACT_COLLATERAL_VAULT);
 
-    // Penalty Counter Precision: 10 ** 12
-// TODO: btw I do not believe this is used... should probably remove it ;D
-    uint256 internal constant PENALTY_COUNTER_PRECISION = 1000000000000;
-// TODO V2: I believe PHI_PRECISION is not used anywhere,
-//    uint256 public constant PHI_PRECISION = 10**27;
-// TODO V2: therefore, add PHI to signal "this is Genius"
-    uint256 public constant PHI = 1618033988749894848204586834;
+//        _v2genius = IGeniusPublic(GENIUS_CONTRACT_TOKEN);
+        /**
+        @dev need V1_GENIUS_EDITION_CONTRACT and V1_GENIUS_EDITION (where do I hardcode the struct?)
+         */
 
-// TODO V2:
-// ...where are we using this...?
-//    uint256 constant MAX_UINT =
-//        0xffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff;
-
-// TODO V2: these aren't used...remove them
-//    uint256 constant MAX_MINT_X = 10**9;
-//    uint256 constant MAX_MINT_Y = 10**9;
-
-    struct Edition {
-        address editionAddress;
-        uint56 id;
-        uint40 startTime;
+        historicalEditions.push(V1_GENIUS_CONTRACT_NFT_EDITION_001);
+        // TODO: set editionStorage to edition from v1
+        // editionStorage[V1_GENIUS_EDITION_CONTRACT] = ;
     }
 
-// TODO V2: set the initial values for editionList / editionIds based on the
-// sanitized data from the Genius v1 GENFT Controller contract.
-    mapping(uint256 => Edition) public editionList;
-// TODO V2: do we really need this? refactor plz?
-    mapping(address => uint256) public editionIds;
-// TODO V2: do we really need this? refactor plz?
-    uint256 _editionCounter;
+    /***************************************************************************
+     *
+     *
+     * GENIUS CONTRACTS
+     * TODO: remove this comment line after reading: append name with v1/v2
+     *
+     *
+     **************************************************************************/
 
-    address public geniAddress;
-    address public minersAddress;
-    address public stabilityAddress;
-    address public auctionAddress;
-    address public calendarAddress;
-// TODO V2: when _probability is removed, we do not need this any more.
-    address public penaltyAddress;
+    // Genius v2
+    INftControllerAccess public currentEditionContract;
 
-    IGenius _geniContract;
-// TODO V2: when _probability is removed, we do not need this any more.
-    IPenalty _penaltyContract;
 
-    // TODO V2: remove these? I don't get it... the contract items below are not
-    // in use by the GENFT Controller contract.
-//    IMiners _minersContract;
-//    IStability _stabilityContract;
-//    IAuction _auctionContract;
-//    ICalendar _calendarContract;
+    /***************************************************************************
+     *
+     *
+     * Event Logging
+     *
+     * TODO: is it possible to put events into the Genius Library?  This will
+     * allow us to publicize all events.  Then again, maybe that's not a good
+     * idea for people to use our events...?  Could it mess with our UIs
+     *
+     **************************************************************************/
+    event NewEdition(
+        address indexed editionAddress
+    );
 
-    Edition public currentEdition;
-    // TODO V2: these variables will only be available for V2.  This helps save
-    // a lot of gas :)
-    address public currentEditionAddress;
+    /***************************************************************************
+     *
+     *
+     * Storage Data Structs
+     *
+     *
+     **************************************************************************/
+     struct EditionStorage {
+        address editionAddress;
+        uint40 startTime;
+        uint56 reserved;
+     }
 
-    EditionAbstract public currentEditionContract;
+    /***************************************************************************
+     *
+     * PUBLIC ACCESS STATE DATA
+     *
+     * This is state data from Genius v1 that will be re-used for Genius v2.
+     * This section is meant to help the developer understand what legacy data
+     * we will re-use and is compatible with Genius v1.  Compatibility does not
+     * matter; however, being aware of how the state data changes (or does not
+     * change) is useful.
+     *
+     **************************************************************************/
 
+    // Genius v2
+    address[] public historicalEditions;
+
+    mapping(address => EditionStorage) public editionStorage;
+
+    
     // mapping variable to check if the _recipient received a NFT in current
     // block with the same "salt" for the hash.  The value stored in this
     // mapping is the salt used.
     mapping(address => mapping(uint256 => uint256)) public oneUserSaltPerBlock;
-// TODO: WAIT...this is expensive AF.  Is there a better way to do this?
-// like JUST STORE THE BLOCK NUMBER??? :D
 
-    constructor(
-        address _geniAddress,
-        address _auctionAddress,
-        address _calendarAddress,
-        address _minersAddress,
-        address _stabilityAddress,
-        address _penaltyAddress
-    ) {
+    /***************************************************************************
+     *
+     * INTERNAL ACCESS STATE DATA
+     *
+     * This is state data from Genius v1 that will be re-used for Genius v2.
+     * This section is meant to help the developer understand what legacy data
+     * we will re-use and is compatible with Genius v1.  Compatibility does not
+     * matter; however, being aware of how the state data changes (or does not
+     * change) is useful.
+     *
+     **************************************************************************/
 
-        if (
-            _geniAddress == address(0) ||
-            _auctionAddress == address(0) ||
-            _calendarAddress == address(0) ||
-            _minersAddress == address(0) ||
-            _stabilityAddress == address(0) ||
-            _penaltyAddress == address(0)
-        ) {
-            revert ErrorNullAddress();
+    uint256 internal maxAgeToExpel = 60 days;
+
+    /***************************************************************************
+     *
+     *
+     * Cache Data Structs
+     *
+     *
+     **************************************************************************/
+
+    /***************************************************************************
+     *
+     *
+     * FUNCTION MODIFIERS
+     *
+     *
+     **************************************************************************/
+
+    /***************************************************************************
+     *
+     *
+     * GRANTOR OR CONTRACT PRIVILEGE FUNCTIONALITY
+     *
+     *
+     **************************************************************************/
+
+     /**
+      * @dev expel editions
+      * @dev called by only grantor
+      * @param _editionAddress edition to expel
+      */
+    function expelEdition(address _editionAddress) external {
+        if (msg.sender != _v2genius.grantor()) {
+            revert EUnauthorized();
+        }
+        if (_editionAddress == address(0)) {
+            revert ENullAddress();
         }
 
-        geniAddress = _geniAddress;
-        minersAddress = _minersAddress;
-        auctionAddress = _auctionAddress;
-        calendarAddress = _calendarAddress;
-        stabilityAddress = _stabilityAddress;
-        penaltyAddress = _penaltyAddress;
+        EditionStorage storage targetEdition = editionStorage[_editionAddress];
 
-        _geniContract = IGenius(_geniAddress);
-        _penaltyContract = IPenalty(_penaltyAddress);
-//        _auctionContract = IAuction(_auctionAddress);
-//        _minersContract = IMiners(_minersAddress);
-//        _calendarContract = ICalendar(_calendarAddress);
-//        _stabilityContract = IStability(_stabilityAddress);
+        if (targetEdition.editionAddress == address(0)) {
+            revert EEditionNotFound();
+        }
+        if (block.timestamp - targetEdition.startTime > maxAgeToExpel) {
+            revert EMaxExpelAge();
+        }
+
+        address[] memory editions = historicalEditions;
+        uint256 editionsListLength = editions.length;
+        uint256 lastEdition = editionsListLength - 1;
+        address latestEditionAddress = editions[lastEdition];
+
+        if (latestEditionAddress == _editionAddress) {
+// removed this so it'd compile
+//            currentEditionContract = IGenftAccess(editions[lastEdition - 1]);
+            historicalEditions.pop();
+        } else {
+            uint256 i;
+            for (i; i < editionsListLength;) {
+                if (editions[i] == _editionAddress) {
+                    break;
+                }
+                unchecked {
+                    ++i;
+                }
+            }
+            
+            historicalEditions[i] = editions[lastEdition];
+            historicalEditions.pop();
+        }
+        delete editionStorage[_editionAddress];
     }
 
     /**
-     * @dev allows only Genius contracts
-     */
-// TODO V2: this is only used once.  do we really need it?
-    modifier onlyGenius() {
-        if (
-            msg.sender != auctionAddress &&
-            msg.sender != calendarAddress &&
-            msg.sender != geniAddress &&
-            msg.sender != minersAddress &&
-            msg.sender != stabilityAddress
-        ) {
-            revert ErrorNotGenius();
-        }
-        _;
-    }
-
-    /**
-     * @notice add a new edition
+     * @dev add a new edition
      * @dev called by only owner, edition id starts from 1
      * @param _newEditionAddress address of a new edition
-     */
-    function newEdition(address _newEditionAddress) external nonReentrant {
-        if (_newEditionAddress == address(0)) revert ErrorNullAddress();
-        // TODO V2:
-        // Revert if the new edition is the same as the old edition.
-        if (msg.sender != _geniContract.oaGrantor()) {
-            revert ErrorNotGrantor();
+    */
+    function newEdition(address _newEditionAddress) external {
+        if (_newEditionAddress == address(0)) {
+            revert ENullAddress();
+        }
+        address[] memory editions = historicalEditions;
+        if (_newEditionAddress == editions[editions.length - 1]) {
+            revert EEditionAddress();
+        }
+        if (msg.sender != _v2genius.grantor()) {
+            revert EUnauthorized();
         }
 
-// TODO V2: this can be majorly refactored.  When adding a new edition,
-// All we need to do is 1) add it to the mapping, and 2) add it to a historical
-// and sequential record of all GENFT editions ever created.
-        _editionCounter++;
-        Edition memory _newEdition = Edition({
+        historicalEditions.push(_newEditionAddress);
+        editionStorage[_newEditionAddress] = EditionStorage({
             editionAddress: _newEditionAddress,
-            id: uint56(_editionCounter),
-            startTime: uint40(block.timestamp)
+            startTime: uint40(block.timestamp),
+            reserved: 0
         });
-
-        if (address(currentEditionContract) != address(0)) {
-            currentEditionContract.setExpired(block.timestamp);
-        }
-
-        currentEdition = _newEdition;
-        // TODO V2: save the current edition address for easier and tx cost-
-        // efficient access.
-        currentEditionAddress = _newEditionAddress;
-        currentEditionContract = EditionAbstract(_newEditionAddress);
-        editionIds[_newEditionAddress] = _editionCounter;
-        editionList[_editionCounter] = _newEdition;
-
-        emit NewEdition(_newEditionAddress, _editionCounter, block.timestamp);
+// TODO: removed so this code will compile
+//        currentEditionContract = IGenftAccess(_newEditionAddress);
+        emit NewEdition(_newEditionAddress);
     }
 
-// TODO V2: we need a function that will "expel" an edition.  This will be
-// useful for editions that were launched and happen to have a SERIOUS issue
-// with the contract, or vulnerability.  Here's the process:
-//
-// Step 1A: is it the latest edition? then pop it off!
-// Step 1B: ...so that the latest edition is set to the prior edition.
+    /**
+     * @dev set reserved amount for an edition (id in v1)
+     * @dev called by only owner
+     * @param _editionAddress address of an edition
+     * @param _reserved reserved id
+    */
+    function setReserved(address _editionAddress, uint256 _reserved)
+        external
+    {
+        if (msg.sender != _v2genius.grantor()) {
+            revert EUnauthorized();
+        }
+        if (_editionAddress == address(0)) {
+            revert EUnauthorized();
+        }
 
-// TODO V2: let's have a function that handles "transfers" :)
+        editionStorage[_editionAddress].reserved = uint56(_reserved);
+    }
+
+    /***************************************************************************
+     *
+     *
+     * EXTERNAL FUNCTIONALITY for the user's interface
+     *
+     *
+     **************************************************************************/
 
     /**
-     * @notice mint NFT with salt
-     * @dev called by only owner
-     * @param _recipient address of a new edition
-     * @param _salt salt for randomization
-     */
+    * @dev mint NFT with salt
+    * @dev called by only owner
+    * @param _recipient address of a new edition
+    * @param _salt salt for randomization
+    */
     function mintNft(
         address _recipient,
         uint256 _salt
-    ) external onlyGenius nonReentrant returns(uint256) {
-        // TODO V2:
-        // perhaps we should just NOT allow a salt of 0 to be used?
-        // we can throw a revert message... and hopefully this will help
-        // developers while they are developing!
+    ) external returns (uint256) {
+        /**
+        @dev we should order these by the most likely contract to call this function first for short circuting.
+        @dev alternatively having a router contract that handles the logic of which contract to call this function.
+         */
+        if (
+            msg.sender != GENIUS_CONTRACT_AUCTION &&
+            msg.sender != GENIUS_CONTRACT_CALENDAR &&
+            msg.sender != GENIUS_CONTRACT_MINERS &&
+            msg.sender != GENIUS_CONTRACT_COLLATERAL_VAULT &&
+            msg.sender != GENIUS_CONTRACT_TOKEN
+        ) {
+            revert EUnauthorized();
+        }
+
+        if (_salt == 0) {
+            revert ESaltIsZero();
+        }
+
         if (oneUserSaltPerBlock[_recipient][block.number] == _salt) {
             return 0;
         }
+
         oneUserSaltPerBlock[_recipient][block.number] = _salt;
 
         unchecked {
-        // STEP 1: use the random function to get a random number
-        // (copy it over from Auction.sol) -- start with _nextSalt++.
-        uint256 rx = _random(_recipient, _salt++);
+            // STEP 1: use the random function to get a random number
+            // (copy it over from Auction.sol) -- start with _nextSalt++.
+            uint256 rx = rand(_recipient, _salt);
 
-        // STEP 2: get a second number by using the random number function
-        // by passing the first random number as the nonce.  Use _nextSalt++.
-        uint256 ry = _random(_recipient, _salt++);
+            // STEP 2: get a second number by using the random number function
+            // by passing the first random number as the nonce.  Use _nextSalt++.
+            uint256 ry = rand(_recipient, _salt + 1);
 
-        // STEP 3: call the edition's "public mint" function, which will
-        // use random number 1 and 2 to select the card from the 2-dimensional
-        // mapping that is found within the Edition.
-        // NOTE: r1 and r2 should be restricted with MAX values
-        // because they occur overflow when generating tokenId within edition's mint function
-        // determine how to generate token id from r1 and r2 within edition's mint function
-        (uint256 tokenId, uint8 r, uint8 v) = currentEditionContract.mint(
-            _recipient, 1, rx, ry);
-
-        return tokenId;
-        } // end unchecked
-    }
-
-    /**
-     * @dev    Calculates a secure-ish random 256-bit number.
-     * @param account address used to generate a random number
-     * @param salt  when multiple random numbers are necessary, this is used
-     *                to add some randomness.  This is important because within
-     *                a single transaction, the random number will be exactly
-     *                the same without this _salt.
-     */
-    function _random(address account, uint256 salt) internal view returns (uint256) {
-        unchecked {
-        return uint256(
-            keccak256(
-                abi.encodePacked(
-                    salt + block.timestamp,
-                    blockhash(block.number),
-                    account
-                )
-            )
-        );
-        } // end unchecked
-    }
-
-    /**
-     * @dev     You tell the function the "probability" that something will
-     *          happen, and this function tells you if it happened :)
-     * @param   account address used for the calculation
-     * @param   chances How many chances of successes will there be out of the entire...
-     * @param   totals ...range of precision totals?
-     * @param   weight will the weight be based on?  Use "0" for no weight.
-     * @param   nonce "nonce" so that if this function is called multiple times
-     *          within a transaction, the random number will be different each
-     *          time this function is invoked.
-     * @return  Whether the probability test was succcessful :)
-     */
-// TODO V2: this isn't used -.- remove it
-    function _probability(address account, uint256 chances, uint256 totals, uint256 weight, uint256 nonce)
-        internal view returns (bool)
-    {
-        unchecked {
-        // STEP 1: increase the weight of the chances if necessary.
-        if (weight > 0) {
-            chances = chances * _penaltyContract.minerWeight(weight)
-                / PENALTY_COUNTER_PRECISION;
+            // STEP 3: call the edition's "public mint" function, which will
+            // use random number 1 and 2 to select the card from the 2-dimensional
+            // mapping that is found within the Edition.
+            // NOTE: r1 and r2 should be restricted with MAX values
+            // because they occur overflow when generating tokenId within edition's mint function
+            // determine how to generate token id from r1 and r2 within edition's mint function
+// TODO: remove so this will compile
+//            (uint256 tokenId, uint8 r, uint8 v) = currentEditionContract.mint(
+//                _recipient, 1, rx, ry);
+//            return tokenId;
+            return 0;
         }
-
-        if (chances >= totals) {
-            return true;
-        }
-
-        // NOTE: beyond this point, chances < totals, and therefore, it is not
-        // possible for chances to be equal to or greater than totals, resulting
-        // in an overflow.
-
-        // STEP 2: Find a random number between 0 and the totals.
-        uint256 random = _random(account, nonce) % totals;
-
-        // STEP 3: Is the random number within the probability range of chance?
-        // The minimum that (totals - chances) will be is 1, so therefore, if
-        // the random number is 0, then the return value will be false.  In the
-        // situation where this is a "1 in X" chance, "random" must be 0 in
-        // order for the logical expression (below) to be true.
-        return random >= totals - chances;
-        } // end unchecked
     }
 
-    /**
+        /**
      * @dev Handles the receipt of a single ERC1155 token type. This function is
      * called at the end of a `safeTransferFrom` after the balance has been updated.
      *
@@ -375,84 +388,21 @@ contract Genft is IERC1155Receiver, ReentrancyGuard {
         return
             interfaceId == type(IERC1155).interfaceId;
     }
+    /***************************************************************************
+     *
+     *
+     * INTERNAL FUNCTIONALITY
+     *
+     *
+     **************************************************************************/
 
-// TODO V2: remove this.  And btw, this contract is not "payable", so the
-// native token functionality here is a waste...
-//    /**
-//     * @notice Claims ETH or ERC20 token balace existing in this contract to oaBeneficiary
-//     * @dev oaBeneficiary or oaGrantor is allowed to call it
-//     * @param tokenAddress ERC20 token address: ETH if it's address(0)
-//     */
-//    function claimToken(address tokenAddress) external {
-//        // TODO V2: we may not even need this function any more since tokens
-//        // are expected to be sent to the Royalty Receiver contract.  Consider
-//        // having a 'claimToken' function for the Genius ERC20 contract since it
-//        // is common for people to accidentally send tokens to there :D
-//        // ...however, it will be a security issue if the GENI token itself can
-//        // be 'claimed' because this is where the Sacrifice tokens are stored.
-//        if (
-//            msg.sender != _geniContract.oaBeneficiary() &&
-//            msg.sender != _geniContract.oaGrantor()
-//        ) {
-//            revert ErrorNotAllowed();
-//        }
-//
-//        if (tokenAddress == address(0)) {
-//            uint256 amount = address(this).balance;
-//            (bool success, ) = payable(_geniContract.oaBeneficiary()).call{value: amount}("");
-//            if (!success) revert ErrorTokenTransfer();
-//        } else {
-//            IERC20 tokenContract = IERC20(tokenAddress);
-//            uint256 amount = tokenContract.balanceOf(address(this));
-//            tokenContract.transfer(_geniContract.oaBeneficiary(), amount);
-//        }
-//    }
-
-    /**
-     * @dev getter to edition by index given
-     * @param index must be > 0
-     * @return Edition struct
-     */
-    function getEditionByIndex(uint256 index) external view returns (Edition memory) {
-        if (index == 0) {
-            revert ErrorEditionIndex();
-        }
-        return editionList[index];
-    }
-
-    /**
-     * @dev getter to eidtion by address given
-     * @param editionAddress edition NFT contract address
-     * @return Edition struct
-     */
-    function getEditionByAddress(address editionAddress) external view returns (Edition memory) {
-        uint256 index = editionIds[editionAddress];
-        if (index == 0) {
-            revert ErrorEditionIndex();
-        }
-        return editionList[index];
-    }
-
-// TODO V2: prune editions OUT OF THE CONTRACT.  This is important in case an
-// edition has been deployed and shown to be destructive to the ecosystem of
-// Genius or introduces any level of vulnerability to the Genius ecosystem.
-//
-// Rules:
-//      1. It *can* be the latest edition, but then the latest edition structure
-//          must be reverted to the prior edition.
-//      2. The edition cannot be older than 60 days. -- perhaps this variable
-//          can be changed in the future by the Grantor?
-
-    /**
-     * @dev getter to next edition index
-     * @return next edition index
-     */
-    function nextIndex() external view returns (uint256) {
-        return _editionCounter + 1;
-    }
-
-// TODO V2:
-// Need a function to determine if a contract address was a prior GENFT address.
-// This will allow GENFTs to have "long lasting" permissions, such as allowing a
-// Miner to be transferred within or without a GENFT.
+    /***************************************************************************
+     *
+     * PRIVATE FUNCTIONALITY -- Abstract Contracts ONLY!!!
+     *
+     * For abstract contracts, the private functionality will be within their
+     * very own section.  If this contract is not abstract, do not implement
+     * private functions, and remove this comment block!
+     *
+     **************************************************************************/
 }
