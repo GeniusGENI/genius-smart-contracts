@@ -5,7 +5,7 @@ pragma solidity ^0.8.4;
 import "@openzeppelin/contracts/utils/cryptography/ECDSA.sol";
 import "@openzeppelin/contracts/utils/cryptography/draft-EIP712.sol";
 import "../ERC1618.sol";
-import "../IERC1618Permit.sol";
+import "./IERC1618Permit.sol";
 
 /*******************************************************************************
  *
