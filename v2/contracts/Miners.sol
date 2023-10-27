@@ -342,8 +342,7 @@ contract Miners is GeniusCore {
     // V2 Genius
 // TODO: implement main interface for primary account registering Users
     event AccountUserRegistration(address indexed account, address indexed registeredUser);
-// TODO: Needs to be implemented
-    event AccountUserResign(address indexed account, address indexed resignedUser);
+    event AccountUserReplaced(address indexed account, address indexed newRegisteredUser);
 
     // A non-auction transfer -- Transfer to the Registered User or Co-Owner
 // TODO: implement
@@ -2662,32 +2661,34 @@ contract Miners is GeniusCore {
     }
 
     /**
-     * @dev account regisgnation function
-     * @param accountOwner owner of the miner
-     * @param accountUser registered user for the miner
+     * @dev Replaces the account's registered user
+     * @param accountOwner owner of the mining account
+     * @param accountUser registered user for the mining account
      */
-     function accountUserResign(address accountOwner, address accountUser) external {
-        /**
-         * @dev if accountOwner == address(0) will revert with EUnauthorized()
-         */
+    function accountUserReplace(address accountOwner, address accountUser) external {
+        // STEP 1: the account user cannot be changed to the NULL account
         if (accountUser == address(0)) {
             revert ENullAddress();
         }
-        // shouldn't this be a check on all externl functionality?
-        GeniusLib.MinerAccount storage ma = minerAccount[accountOwner];
 
-        if (msg.sender != ma.registeredUser) {
+        // STEP 2: the account's registered user cannot be the same "user" as
+        // the account owner themselves.
+        if (accountUser == accountOwner) {
             revert EUnauthorized();
         }
 
-        if (accountUser == accountOwner) {
+        // STEP 3: the message sender must be the current registered user.  Note
+        // that if accountOwner == address(0), then message sender will not be
+        // the default address of an empty record :)  (address 0)
+        GeniusLib.MinerAccount storage ma = minerAccount[accountOwner];
+        if (msg.sender != ma.registeredUser) {
             revert EUnauthorized();
         }
 
         // all checks pass, set new registered user and emit the event
         ma.registeredUser = accountUser;
-        emit AccountUserResign(accountOwner, accountUser);
-     }
+        emit AccountUserReplaced(accountOwner, accountUser);
+    }
 
     /***************************************************************************
      *
