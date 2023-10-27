@@ -20,6 +20,8 @@ error ERequiresGrantor();
 error ENullAddress();
 error EInvalidGenius();
 
+// Error codes specific to ERC1618
+
 // Calendar Calculations
 error EMustSummarizeDays();
 
