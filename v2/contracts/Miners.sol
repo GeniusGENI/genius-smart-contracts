@@ -150,21 +150,6 @@ contract Miners is GeniusCore {
     // be public, discuss it with the team before changing the visibility.
 // TODO: Only during development will these contracts remain as public.  After
 // the QA phrase is complete, these contracts will become internal again.
-
-    // TODO V2: ask Johnathan: isn't it redundant to have the "addresses" of
-    // these when we have the contract itself?  I just realized that we can
-    // always simply cast address(), and I don't believe it costs anything for
-    // gas to do this because of how interfaces work.  ...right?  Also ask
-    // Allan about this to find out and supply a reference...
-//    address public geniAddress;
-//    address public penaltyAddress;
-//    address public calendarAddress;
-//    address public auctionAddress;
-//    address public stabilityPoolAddress;
-
-// TODO V2: Johnathan, do these need to be public?  I understand if the UI is
-// working with the contracts, but ultimately we may need the space for the
-// contract byte code.
     IPremiumAccess public immutable _v2premium;
     ICalendarAccess public immutable _v2calendar;
     ICollateralVaultAccess public immutable _v2cv;
@@ -263,10 +248,6 @@ contract Miners is GeniusCore {
         // The rate that shares can be acquired in GENI tokens, with Genius
         // decimal precision.  This is the same regardless of the Miner Policy.
         uint64 rate;
-    }
-
-    function shareRate() external view returns(uint64 rate) {
-        return _share.rate;
     }
 
     // Since Basic Miners are limited, make them do the extra read!  Fuckers.
@@ -877,6 +858,10 @@ contract Miners is GeniusCore {
      *
      **************************************************************************/
 
+    function shareRate() external view returns(uint64 rate) {
+        return _share.rate;
+    }
+
 //    /**
 //     * @dev Breaks down the supply of Miners that are dedicated to advanced,
 //     * basic, and credit :)
@@ -896,26 +881,44 @@ contract Miners is GeniusCore {
     {
         GeniusLib.MinerAccount memory ma = _cacheMinerAccount(msg.sender);
 
+        unchecked {
         emit MinerNew(
             msg.sender,
-            uint24(ma.nextMinerKey),
+// TODO: does this pass the next miner key value to the function and THEN
+// increment the value after the 'emit' line?  If so, we can just increment
+// it here and probably shave a lil pip of gas...
+            uint24(ma.nextMinerKey++),
             uint24(currentGeniusDay() + 1),
             params.promiseDays,
             params.genius,
             uint8(params.flags >> 8),
             // The number of reward shares
+// TODO: does having 'unchecked' wrap the function also NOT check for overflows
+// within the _newGeniusMiner function?
             uint88(_newGeniusMiner(
                 msg.sender, ma.nextMinerKey,
                 params.genius, params.promiseDays, params.flags, params.mintNft
             ))
         );
+        } // end unchecked
 
         unchecked {
-          ++ma.nextMinerKey;
+//          ++ma.nextMinerKey;
           ++ma.minerCount;
         }
         _saveMinerAccount(msg.sender, ma);
     }
+
+// TODO: implement function to create a new Genius miner from inactive shares
+// (the GIFT token).
+//
+//    function newGeniusMinerGift(GeniusLib.PackedNewGeniusMiner calldata params)
+//        external nonReentrant
+//    {
+//        // NOTE: is this the proper way to do it?  Or should it be implemented
+//        // within the newGeniusMiner function, but specify that the token is
+//        // the GIFT token?
+//    }
 
 // TODO V2: allow the user to say who the owner is.  Therefore, this function
 // will need to be updated.  Look at the "nonTransferable" property for the
@@ -1668,6 +1671,8 @@ contract Miners is GeniusCore {
 // TODO: how about we move these verification checks to the main New Genius
 // Miner external call?
         if (_owner == address(0)) {
+// TODO: do we have to do this check?  internal functions are only passing msg.sender
+// as the _owner ...
             revert ENullAddress();
         }
         if (_promiseDays > 4444 || _promiseDays == 0) {

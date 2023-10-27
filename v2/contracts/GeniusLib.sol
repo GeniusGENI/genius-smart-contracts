@@ -434,6 +434,8 @@ library GeniusLib {
     struct PackedNewGeniusMiner {
         uint64 genius;
         uint16 promiseDays;
+// TODO: research: is there any gas benefit doing uint16 versus doing 2 members
+// as uint8 and uint8?
         // Combination of State and Share flags.
         //  - State Flags: bits[7, 0]
         //  - Share Flags: bits[15, 8]
