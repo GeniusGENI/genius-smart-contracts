@@ -202,24 +202,15 @@ contract Migration is GeniusCore {
      *
      **************************************************************************/
 
-// TODO: Johnathan
-// Will these even be useful?
-// Please mark the event variables that you want to be indexed.
-//
-// modify as you see useful for the interface
-    event MigrationAbort(uint16 abortDay);
-
     // NOTE: only the Genius Treasury has a balance >18 Billion (uint64).
     // 72 bits (max 4.7 Trillion GENI) will be the balance storage.
-// TODO: Johnathan - what do you think about the account being indexed for these?
-    event TokensUpgraded(address indexed account, uint72 userBalance);
-    event PreExodusTokensRedeemed(address indexed account, uint72 amount);
+    event TokensUpgraded(address account, uint72 userBalance);
+    event PreExodusTokensRedeemed(address account, uint72 amount);
 
-// TODO: Johnathan
-// Is the 'owner' all we want?  I think so... I cannot imagine how having the miner index and/or total
-// number of miners will matter for the UI :)
-    event MinersUpgraded(address owner);//, uint16 offset, uint16 total);
-    event MinersUnlocked(address owner);
+// TODO: implement the upgrade/unlock event logs to show the offset and length
+// of Miners that were upgraded/unlocked.
+    event MinersUpgraded(address owner, uint16 offset, uint16 length);
+    event MinersUnlocked(address owner, uint16 offset, uint16 length);
 
     /***************************************************************************
      *
@@ -350,7 +341,6 @@ contract Migration is GeniusCore {
             abort: true,
             abortDay: uint16(GeniusLib.currentGeniusDay())
         });
-        emit MigrationAbort(uint16(GeniusLib.currentGeniusDay()));
     }
 
     /***************************************************************************
@@ -369,9 +359,6 @@ contract Migration is GeniusCore {
     function upgradedBatch(address owner, uint256 offset, uint256 length)
         external view returns(uint256[] memory keys)
     {
-// TODO: Johnathan, heads up!  remove this TODO if you agree to this view being created, and if you will
-// also implement it in the UI and find it useful... ask me in a meeting if you have any questions about
-// this! :)
         uint256 i;
         do {
             keys[i] = upgraded[owner][i + uint256(offset)];
@@ -390,6 +377,11 @@ contract Migration is GeniusCore {
     function upgradeTokens(uint256 userBalance, uint8 v, bytes32 r, bytes32 s)
         external nonReentrant onlyBeforeDeadline
     {
+// TODO:  Notice that there are 3 CCCs here!!!  Instead, we should just call 1 function:
+// _v2genius.exodusTokens();
+// then emit the log TokensUpgraded :)
+// ...and no need for a Permit!:)
+
         IGeniusPublic(address(v1genius)).permit(
             msg.sender, address(this), userBalance, 30 minutes, v, r, s);
         //v1genius.permit(msg.sender, address(this), userBalance, deadline, v, r, s);
@@ -796,6 +788,8 @@ struct PackedUnlockMinersBatch {
 // documented knowledge) let things be known that these shares were minted from
 // a Miner that was unlocked from v1... do any of you see this flag to possibly
 // be useful at all??
+//
+// JW RESPONSE: "I am not sure sure how useful that would be."
                 reserved: false,
                 beneficiary: false,
                 coAccess: false,
