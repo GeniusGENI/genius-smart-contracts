@@ -4,7 +4,6 @@
 pragma solidity ^0.8.4;
 
 import "@openzeppelin/contracts/token/ERC20/extensions/draft-IERC20Permit.sol";
-import "@openzeppelin/contracts/utils/Counters.sol";
 import "@openzeppelin/contracts/utils/cryptography/ECDSA.sol";
 import "@openzeppelin/contracts/utils/cryptography/draft-EIP712.sol";
 import "../ERC1618.sol";
@@ -37,6 +36,29 @@ abstract contract ERC1618Permit is ERC1618, IERC20Permit, EIP712 {
 
     /***************************************************************************
      *
+     *
+     * Event Logging
+     *
+     *
+     **************************************************************************/
+
+    /**
+     * @dev Permit deadline has expired.
+     */
+    error ERC1618ExpiredSignature(uint256 deadline);
+
+    /**
+     * @dev Mismatched signature.
+     */
+    error ERC1618InvalidSigner(address signer, address owner);
+
+    /**
+     * @dev The nonce used for an `account` is not the expected current nonce.
+     */
+    error InvalidAccountNonce(address account, uint256 currentNonce);
+
+    /***************************************************************************
+     *
      * PRIVATE STATE DATA -- Abstract Contracts ONLY!!!
      *
      * For abstract contracts, the private members will be within their very own
@@ -45,21 +67,11 @@ abstract contract ERC1618Permit is ERC1618, IERC20Permit, EIP712 {
      *
      **************************************************************************/
 
-    using Counters for Counters.Counter;
-    mapping(address => Counters.Counter) private _nonces;
+    mapping(address => uint256) private _nonces;
 
     // solhint-disable-next-line var-name-mixedcase
     bytes32 private constant _PERMIT_TYPEHASH =
     keccak256("Permit(address owner,address spender,uint256 value,uint256 nonce,uint256 deadline)");
-    /**
-     * @dev In previous versions `_PERMIT_TYPEHASH` was declared as `immutable`.
-     * However, to ensure consistency with the upgradeable transpiler, we will continue
-     * to reserve a slot.
-     * @custom:oz-renamed-from _PERMIT_TYPEHASH
-     */
-    // solhint-disable-next-line var-name-mixedcase
-    bytes32 private _PERMIT_TYPEHASH_DEPRECATED_SLOT;
-
 
     /***************************************************************************
      *
@@ -95,7 +107,7 @@ abstract contract ERC1618Permit is ERC1618, IERC20Permit, EIP712 {
         bytes32 s
     ) public virtual override {
         if (block.timestamp > deadline) {
-            revert("ERC20Permit: expired deadline");
+            revert ERC1618ExpiredSignature(deadline);
         }
 
         bytes32 structHash = keccak256(abi.encode(_PERMIT_TYPEHASH, owner, spender, value, _useNonce(owner), deadline));
@@ -105,17 +117,17 @@ abstract contract ERC1618Permit is ERC1618, IERC20Permit, EIP712 {
         address signer = ECDSA.recover(hash, v, r, s);
 
         if (signer != owner) {
-            revert("ERC20Permit: invalid signature");
+            revert ERC1618InvalidSigner(signer, owner);
         }
 
         _approve(owner, spender, value);
     }
 
     /**
-     * @dev See {IERC20Permit-nonces}.
+     * @dev Returns the next unused nonce for an address.
      */
     function nonces(address owner) public view virtual override returns (uint256) {
-        return _nonces[owner].current();
+        return _nonces[owner];
     }
 
     /***************************************************************************
@@ -125,15 +137,18 @@ abstract contract ERC1618Permit is ERC1618, IERC20Permit, EIP712 {
      *
      *
      **************************************************************************/
+
     /**
-     * @dev "Consume a nonce": return the current value and increment.
+     * @dev Consumes a nonce.
      *
-     * _Available since v4.1._
+     * Returns the current value and increments nonce.
      */
-    function _useNonce(address owner) internal virtual returns (uint256 current) {
-        Counters.Counter storage nonce = _nonces[owner];
-        current = nonce.current();
-        nonce.increment();
+    function _useNonce(address owner) internal virtual returns (uint256) {
+        // For each account, the nonce has an initial value of 0, can only be incremented by one, and cannot be
+        // decremented or reset. This guarantees that the nonce never overflows.
+        unchecked {
+        // It is important to do x++ and not ++x here.
+            return _nonces[owner]++;
+        }
     }
 }
-
