@@ -736,6 +736,15 @@ contract Miners is GeniusCore {
         address registeredUser,
         GeniusLib.Miner[] calldata miners
     ) external nonReentrant onlyExodusContract {
+        GeniusLib.MinerAccount memory ma = _cacheMinerAccount(owner);
+
+        // If account owner specified to register a user to manage the mining
+        // account's transfers, but a registered user already exists, then we
+        // must revert because the mining account owner is not allowed to
+        // set a registered user twice.
+        if (registeredUser != address(0) && ma.registeredUser != address(0)) {
+            revert EUnauthorized();
+        }
 
 // TODO: need to gate function
 
@@ -745,7 +754,12 @@ contract Miners is GeniusCore {
 
         // Start from the 'next index' and go to 'next index' + miners.length
         uint256 newestKey = uint256(minerAccount[owner].nextMinerKey);
-        for (uint256 i; i < miners.length; ) {
+
+        // NOTE: we are trusting the exodus contract to *NOT* send a batch of 0
+        // miners to this contract... Yes, it's better to check, but we'll trust
+        // the contract and its security audit :)
+        uint256 i;
+        do {
             // TODO: notice that this may not even populate the miner.reserved
             // structure or the miner.share structure!  You'll have to inspect
             // it to know for sure!
@@ -795,8 +809,6 @@ contract Miners is GeniusCore {
 // oh shaith... we will need to copy the SUMMARY DAY (and summary periods) over to Genius v2...
 // Maybe this should be done by the calendar contract for ONLY until the MIGRATION DEADLINE DAY? =X
 
-
-
                 // TODO: if any of this can avoid a cross-contract call, then avoid it! :D
                 // STEP 4: Upgrade the Genius Accounting
                 if (miner.share.policy) {
@@ -830,7 +842,7 @@ contract Miners is GeniusCore {
                 }
 
             unchecked { ++i; }
-        }
+        } while(i < miners.length);
 
         // TODO: Allan, possibly implement here? ;D
         // TODO: replacement for STEP 3 (above)
@@ -838,25 +850,19 @@ contract Miners is GeniusCore {
         // FINALLY: update the user's miners account.
         if (registeredUser != address(0)) {
 // TODO: go through the Spreadsheet to determine if caching or storage should be used here.
-            GeniusLib.MinerAccount memory ma = _cacheMinerAccount(owner);
-            // The registered user can only be set once.
-// TODO: consider refactoring this once "registered user" functions
-// are created to manage the MinerAccount data.
-            if (ma.registeredUser == address(0)) {
-                ma.registeredUser = registeredUser;
-                emit AccountUserRegistration(msg.sender, registeredUser);
-            }
-
+            ma.registeredUser = registeredUser;
             unchecked {
                 ma.nextMinerKey += miners.length;
                 ma.minerCount += miners.length;
             }
             _saveMinerAccount(owner, ma);
+            emit AccountUserRegistration(owner, registeredUser);
 // TODO: yea it'll be good to do a function because we MUST EMIT for the
 // Registered User.
         }
         else {
 // TODO: Does it actually cost more gas to do += uint24(miners.length); ??
+// I believe so...
             unchecked {
                 minerAccount[owner].nextMinerKey = uint24(newestKey + miners.length);
             }
@@ -2502,14 +2508,16 @@ contract Miners is GeniusCore {
         uint256 length = miners.length;
         uint256 day = currentGeniusDay();
         GeniusLib.LegacyMiner[] memory exodusMiners = new GeniusLib.LegacyMiner[](length);
-        uint256 counter = 0;
+        uint256 counter;
 
         unchecked {
-        for (uint256 i = 0; i < length; i++) {
+        uint256 i;
+        do {
             GeniusLib.LegacyMiner memory miner = miners[i];
             // cannot exodus a miner that has already been exodused,
             // is currently being (or was) auctioned, or has ended.
-            if (miner.exodus || miner.auctioned || miner.ended > 0) {
+            if (miner.exodus || miner.auctioned) {// || miner.ended > 0) {
+                ++i;
                 continue;
             }
 
@@ -2567,8 +2575,10 @@ contract Miners is GeniusCore {
 // The previous line is the commented one that follows.
 //            _minerStore[msg.sender][i].exodus = true;
             exodusMiners[counter] = miner;
-            counter++;
-        }
+            ++counter;
+            ++i;
+        } while(i < length);
+//        for (uint256 i = 0; i < length; i++) {
         } // end unchecked
 
         // TODO V2:
@@ -2809,7 +2819,9 @@ contract Miners is GeniusCore {
     }
 
     /**
-     * @dev public function to assign a registeredUser to a miner
+     * @dev Assigns a user who is registered to transfer ownership of an owner's
+     * Miner at any time.
+     *
      * @param accountUser registered user for this miner
      */
     function accountUserRegistration(address accountUser) external {
@@ -2817,12 +2829,17 @@ contract Miners is GeniusCore {
             revert ENullAddress();
         }
 
-        // TODO: require a zero check address on accountUser, what should be returned?
         GeniusLib.MinerAccount storage ma = minerAccount[msg.sender];
-
         if (ma.registeredUser == address(0)) {
             ma.registeredUser = accountUser;
-            emit MinerAccountUserRegistration(msg.sender, accountUser);
+            emit AccountUserRegistration(msg.sender, accountUser);
+        }
+        else {
+            // The account owner is not authorized to replace the current
+            // registered user.  Only the registered user can replace them-
+            // selves as the Miner account's registered user.
+            // See: {accountUserReplace}
+            revert EUnauthorized();
         }
     }
 
