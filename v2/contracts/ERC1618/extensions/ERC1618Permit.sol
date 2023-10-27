@@ -2,11 +2,10 @@
 // Genius is NOT LICENSED FOR COPYING.
 // Genius (C) 2022-2023. All Rights Reserved.
 pragma solidity ^0.8.4;
-
-import "@openzeppelin/contracts/token/ERC20/extensions/draft-IERC20Permit.sol";
 import "@openzeppelin/contracts/utils/cryptography/ECDSA.sol";
 import "@openzeppelin/contracts/utils/cryptography/draft-EIP712.sol";
 import "../ERC1618.sol";
+import "../IERC1618Permit.sol";
 
 /*******************************************************************************
  *
@@ -26,7 +25,7 @@ import "../ERC1618.sol";
  *
  ******************************************************************************/
 
-abstract contract ERC1618Permit is ERC1618, IERC20Permit, EIP712 {
+abstract contract ERC1618Permit is ERC1618, IERC1618Permit, EIP712 {
     /**
      * @dev Initializes the {EIP712} domain separator using the `name` parameter, and setting `version` to `"1"`.
      *
