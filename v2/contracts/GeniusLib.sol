@@ -29,6 +29,9 @@ error EMustSummarizeDays();
 error EDeadlineReached();
 error EWaitUntilDeadline();
 
+// Inactive Shares -- contract for minting temporarily-inactive Genius Shares
+error EMaxGenius();
+
 // Miners and Rewards Contract
 // TODO: put these bad boys in ABC order or something?
 error EInvalidMinerFlags();
@@ -428,7 +431,7 @@ uint256 constant EXODUS_DEADLINE_DAY = 554;
 address constant GENIUS_CONTRACT_AUCTION = address(0);
 address constant GENIUS_CONTRACT_CALENDAR = address(0);
 address constant GENIUS_CONTRACT_COLLATERAL_VAULT = address(0);
-address constant GENIUS_CONTRACT_INACTIVE_SHARES = address(0);
+address constant GENIUS_CONTRACT_GIFT_TOKEN = address(0);
 //address constant GENIUS_CONTRACT_COLLATERAL_AUCTION = address(0);
 address constant GENIUS_CONTRACT_LEGACY = 0xAAC1abdb4fB7a91a0e2E036dFacC45F708ed6a39;
 address constant GENIUS_CONTRACT_MINERS = address(0);
@@ -494,6 +497,8 @@ library GeniusLib {
     struct PackedNewGeniusMiner {
         uint64 genius;
         uint16 promiseDays;
+// TODO: research: is there any gas benefit doing uint16 versus doing 2 members
+// as uint8 and uint8?
         // Combination of State and Share flags.
         //  - State Flags: bits[7, 0]
         //  - Share Flags: bits[15, 8]
