@@ -266,12 +266,14 @@ struct PackedCalendarEndMining {
 struct PackedMintNft {
     uint96 chances;
 
+    // MODE_PRECALC
     // Mode = 0 when the weight was pre-calculated by the function caller.
     //      , This value will only be supplied if the Miner's contract is
     //      , able to calculate the weight without doing a CCC.
     //
     //      About Mode 0: this costs the user more for the transaction to {mintNft}.
     //
+    // MODE_GENIUS
     // Mode = 1 means the caller is requesting the contract to calculate the
     //      , ultimate resulting weight by using the `weight` value as the
     //      , Miner's Genius amount.
@@ -284,6 +286,7 @@ struct PackedMintNft {
     //          they want to claim the NFT (to see if they won) in the future.  In
     //          other words, the end user can wait until gas costs are cheap :)
     //
+    // MODE_SHARES
     // Mode = 2 means the caller requests this contract to calculate the
     //      , ultimate resulting weight by using the `weight` value as the
     //      , Miner's amount of Shares.

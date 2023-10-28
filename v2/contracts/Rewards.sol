@@ -1326,15 +1326,15 @@ contract Rewards is GeniusCore {
 
                     // if the EOA opted-in to mint an NFT...
                     if (mintNft) {
+                        // NOTE: MODE_GENIUS is used to save the end user on gas
+                        // since they have been a good actor, ending on time :)
+
                         // if this miner had 90 or more promise days...
                         if (miner.promiseDays > 89) {
                             v2nftController.mintNft(owner, PackedMintNft({
                                 chances: PHI_PRECISION,
-                                // NOTE: Mode 1 is used to save the end user on
-                                // gas...since they have been a good actor and
-                                // are ending on time :)
-                                mode: 1,
-                                weight: v2premium.minerWeight(miner.genius),
+                                mode: MODE_GENIUS,
+                                weight: miner.genius,
                                 salt: 1,
                                 unused: 0
                             }));
@@ -1346,16 +1346,6 @@ contract Rewards is GeniusCore {
                                 miner.genius, 0))
                             {
                                 v2nftController.mintNft(owner, 1);
-                            }
-
-                            // ALSO NOTE: if this end is a result of benevolence,
-                            // then there will be another round of chance.
-                            if (benevolence) {
-                                if (probability(owner, PHI_PRECISION, PHI_PRECISION,
-                                    miner.genius, 3))
-                                {
-                                    v2nftController.mintNft(owner, 4);
-                                }
                             }
                         }
                         else if (probability(owner, PHI / 100, PHI_PRECISION,
