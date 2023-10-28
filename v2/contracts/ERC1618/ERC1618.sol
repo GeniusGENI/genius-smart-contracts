@@ -271,7 +271,7 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
 // TODO: It may be only the Collateral Vault or Rewards contract that can feasibly
 // do this.  Determine the best past with our CCC policy!
         if (_msgSender() != MINING_ACCOUNT) {
-            revert ERC1618MustUseLockedAccount();
+            revert ERC1618MustUseMiningAccount();
         }
 
         if (maxMining() < value) {

@@ -63,7 +63,7 @@ interface IGeniusV1 {
 }
 
 interface IMinersV1 {
-    function minerStore(address owner, uint256 minerIndex) external view
+    function minerStore(address owner, uint256 minerKey) external view
         returns(GeniusLib.LegacyMiner memory);
 
     function minerStoreLength(address owner) external view returns(uint256);
@@ -73,7 +73,7 @@ interface IMinersV1 {
 }
 
 interface ICollateralVaultV1 {
-    function minerCollateralToken(address owner, uint256 minerIndex) external
+    function minerCollateralToken(address owner, uint256 minerKey) external
         returns(address);
 }
 
@@ -405,7 +405,7 @@ contract Migration is GeniusCore {
     /**
      * @dev upgrades a single miner
      */
-    function upgradeMiner(uint256 minerIndex) external onlyBeforeDeadline {
+    function upgradeMiner(uint256 minerKey) external onlyBeforeDeadline {
         // Only upgrade a Miner when it is eligible by the following specifics:
         //      auctioned == false
         //      ended == 0
@@ -415,7 +415,7 @@ contract Migration is GeniusCore {
         // NOTE: if exodus were possible from v1, then the Miner can still be
         // upgraded for migration regardless of the status of `exodus`.
         GeniusLib.LegacyMiner memory miner = v1miners.minerStore(
-            msg.sender, minerIndex);
+            msg.sender, minerKey);
 
         if (
             miner.auctioned == false &&
@@ -423,13 +423,13 @@ contract Migration is GeniusCore {
             miner.startDay < EXODUS_DEADLINE_DAY &&
             miner.startDay + miner.promiseDays >= EXODUS_DEADLINE_DAY
         ) {
-            upgraded[msg.sender][minerIndex] = 1;
+            upgraded[msg.sender][minerKey] = 1;
         }
         else {
             revert ECannotUpgradeMiners();
         }
 
-        emit MinersUpgraded(msg.sender);
+        emit MinersUpgraded(msg.sender, uint16(minerKey), 1);
     }
 
     /**
@@ -467,7 +467,7 @@ contract Migration is GeniusCore {
             revert ECannotUpgradeMiners();
         }
 
-        emit MinersUpgraded(msg.sender);
+        emit MinersUpgraded(msg.sender, uint16(offset), uint16(length));
 // TODO: uncomment if we'll have the offset and length emitted
 //            msg.sender,
 //            // offset parameter
@@ -509,9 +509,7 @@ contract Migration is GeniusCore {
             revert ECannotUpgradeMiners();
         }
 
-// TODO: uncomment and remove the first 'emit' if we'll have the offset and length logged
-        emit MinersUpgraded(msg.sender);//, 0, uint16(miners.length));
-//        emit MinersUpgraded(msg.sender, 0, uint16(miners.length));
+        emit MinersUpgraded(msg.sender, 0, uint16(miners.length));
     }
 
     /**
@@ -563,8 +561,7 @@ contract Migration is GeniusCore {
             revert EMinerUnlockFailed();
         }
 
-// TODO: do we emit the offset?
-        emit MinersUnlocked(msg.sender);
+        emit MinersUnlocked(msg.sender, uint16(data), 1);
     }
 
     /**
@@ -632,8 +629,7 @@ struct PackedUnlockMinersBatch {
             newMiners
         );
 
-// TODO: update this if we're going to log the offset and number of miners
-        emit MinersUnlocked(msg.sender);
+        emit MinersUnlocked(msg.sender, packed.offset, packed.length);
     }
 
     /**
@@ -680,8 +676,7 @@ struct PackedUnlockMinersBatch {
         IMinersMigrationAccess(v2miners).exodusBatchAddMiners(
             msg.sender, registeredUser, newMiners);
 
-// TODO: update this if we're going to log the offset and number of miners
-        emit MinersUnlocked(msg.sender);
+        emit MinersUnlocked(msg.sender, 0, uint16(miners.length));
     }
 
 // TODO: discuss!  Should we always allow the Grantor to order for an "abort"?  This would be like the Grantor
@@ -770,7 +765,7 @@ struct PackedUnlockMinersBatch {
 
     function _unlockV2(
         address registeredUser,
-        uint256 minerIndex,
+        uint256 minerKey,
         GeniusLib.LegacyMiner memory miner
     ) internal returns(GeniusLib.Miner memory) {
         return GeniusLib.Miner({
@@ -816,7 +811,7 @@ struct PackedUnlockMinersBatch {
 
             credit: GeniusLib.MinerCredit({
                 collateral: miner.creditIssueRate > 0
-                    ? v1cv.minerCollateralToken(msg.sender, minerIndex)
+                    ? v1cv.minerCollateralToken(msg.sender, minerKey)
                     : address(0),
                 creditIssueRate: miner.creditIssueRate
             })

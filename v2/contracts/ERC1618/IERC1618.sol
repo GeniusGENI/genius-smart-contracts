@@ -85,7 +85,7 @@ interface IERC1618 {
      */
     function transfer(address to, uint256 value) external returns(bool);
 
-    function transfer(uint256 packed) external returns(bool);
+//    function transfer(uint256 packed) external returns(bool);
 
     /**
      * @dev Complex special accounting features.  If the developer / implementer
@@ -133,6 +133,5 @@ interface IERC1618 {
      * Emits a {Transfer} event.
      */
     function transferFrom(address from, address to, uint256 value) external returns(bool);
-
-    function transferFrom(address from, uint256 packed) external returns(bool);
+//    function transferFrom(address from, uint256 packed) external returns(bool);
 }
