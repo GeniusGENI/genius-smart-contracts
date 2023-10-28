@@ -3,8 +3,10 @@
 // Genius (C) 2022-2023. All Rights Reserved.
 pragma solidity ^0.8.4;
 // TODO: replace the ERC20 contracts with the assembly equivalent
-import "@openzeppelin/contracts/token/ERC20/ERC20.sol";
 import "@openzeppelin/contracts/token/ERC20/extensions/draft-ERC20Permit.sol";
+// TODO: Remix tests and gas reports to see how much less gas this shiz is :)
+//import "@openzeppelin/contracts/token/ERC20/ERC20.sol";
+import "./AssemblyERC20/AssemblyERC20.sol";
 import "./GeniusCore.sol";
 
 /*******************************************************************************
@@ -52,12 +54,12 @@ import "./GeniusCore.sol";
 // all of these GENFT hooks and GENFT implementations for abilities...
 //
 // TODO: Discuss: is it more appropriate for this to be an ERC1155?  ERC721?
-contract InactiveShares is GeniusCore, ERC20, ERC20Permit {
+contract InactiveShares is GeniusCore, AssemblyERC20, ERC20Permit {
     // ERC20 _name: "Genius IQ Feature Token"
     // ERC20 _symbol: "GIFT"
     // This will have the default 18 decimals :D
     constructor()
-        ERC20("Genius IQ Feature Token", "GIFT")
+        AssemblyERC20("Genius IQ Feature Token", "GIFT")
 // TODO: the permit  doesn't take in an abbreviation or anything?  Just the name?
 // ...why does it even waste gas to grab the name?  Is it actually important?
         ERC20Permit("Genius IQ Feature Token")
