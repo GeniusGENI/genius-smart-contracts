@@ -25,6 +25,26 @@ error EInvalidGenius();
 // Calendar Calculations
 error EMustSummarizeDays();
 
+// TODO: give these E(etc,etc) Error names.  (follow convention)
+// Auction
+error ErrorNullAddress();
+error ErrorUnauthorized();
+error ErrorCannotAuctionMinerIndex();
+error ErrorAlreadyAuctioned();
+error ErrorAlreadyEnded();
+error ErrorAlreadyExodused();
+error ErrorCannotTransfer();
+error ErrorMinerNotActive();
+error ErrorBidInvalid();
+error ErrorAuctionEnded();
+error ErrorOwnerInvalid();
+error ErrorOwnerCannotBidFirst();
+error ErrorAuctionInProgress();
+error ErrorNoAuction();
+error ErrorAuctionHasBid();
+error ErrorAuctionIdInvalid();
+error ErrorOutOfRange();
+
 // Exodus Contract -- for when users exodus from legacy Genius to Genius
 error EDeadlineReached();
 error EWaitUntilDeadline();
@@ -64,7 +84,6 @@ error EMaxExpelAge();
 // TODO: are these used?  check!
 error EConstructorParams();
 
-
 /*******************************************************************************
  *
  *
@@ -99,6 +118,8 @@ interface IGeniusPublic {
 // Consider updating this if necessary...
     function permit(address owner, address spender, uint256 value,
         uint256 deadline, uint8 v, bytes32 r, bytes32 s) external;
+    function burn(address account, uint256 value) external;
+    function mint(address account, uint256 value) external;
 
     // Genius Implementation
     function grantor() external returns(address);
@@ -132,6 +153,37 @@ interface ICalendarPublic {
     // Because remember: all of those globals for the "latest summarized periods" can be packed
     // into a single slot.
     function geniusDay() external returns(uint256);
+
+// TODO: this is old Auction v2 stuff.  Update to new policies.  Maybe these should be in GeniusCore?
+    function getCurrentGeniusDay() external returns(uint256);
+    function increaseBurnedSupply(uint256 amount) external;
+    function decreaseBurnedSupply(uint256 amount) external;
+    function incDailyPenalties(uint256 amount) external;
+}
+
+// TODO: remove?  (from auctions v2)
+interface IPenaltyPublic {
+    function minerWeight(uint256 principal) external view returns (uint256);
+}
+
+// TODO: remove?  (from auctions v2)
+interface IGnftPublic {
+    function mintNft(address recipient, uint256 nextSalt) external;
+}
+
+
+// TODO: remove if we don't use this.  i'm sure we will tho...
+//interface IMiners { }
+
+// TODO: remove?  (from auctions v2)
+//library GeniusLib {
+    // Constants
+//    uint256 constant GENIUS_LAUNCH_TIME = 1670964246;
+//    address constant LEGACY_GENI = 0xAAC1abdb4fB7a91a0e2E036dFacC45F708ed6a39;
+//    uint256 public constant PENALTY_COUNTER_PRECISION = 1000000000000;
+
+// NOTE: this may be the original public icalendar.  handle it :)
+interface ICalendarPublicOriginal {
 
     // TODO: remove these because they only temporarily help migrate from v1 -> v2
 
@@ -178,13 +230,14 @@ interface ICollateralVaultPublic {
 
     // TODO: remove these because they only temporarily help migrate from v1 -> v2
 
-    /**
-     * @dev USED BY GENIUS.SOL
-     */
+    // Used by Genius
     function totalClearedGenitos() external view returns(uint256);
     function totalIssuedGenitos() external view returns(uint256);
     function totalSettledGenitos() external view returns(uint256);
+    // and used by Auctions
     function getMinerColAddress(address owner, uint256 minerIndex) external view returns(address);
+    // ^-- end "and used by Auctions"
+
     function settleGeniusDebt(
         address beneficiary, address colToken, uint256 settleAmount, uint256 settleFeeDays, bool mintNft)
         external returns(uint256);
@@ -200,9 +253,8 @@ interface ICollateralVaultPublic {
         bool benevolent
     ) external returns (uint256);
 
-    /**
-     * @dev USED BY MINERS.SOL
-     */
+    // USED BY MINERS.SOL
+    // And Auctions
     function newMinerCollateralToken(address owner, address token, uint256 minerKey) external;
 }
 
@@ -227,6 +279,14 @@ interface IMinersPublic {
 //    ) external;
     function setMinerStoreLemClaimDay(address owner, uint256 minerIndex, uint256 lemClaimDay) external;
     function setMinerEnded(address owner, uint256 minerIndex, uint256 ended) external;
+
+    // Used by Auctions
+    function minerStore(address owner, uint256 minerIndex) external view returns(GeniusLib.Miner memory miner);
+    function setMinerStoreAuctioned(address owner, uint256 minerIndex, bool auctioned) external;
+    function setMinerStoreTransferred(address prevOwner, uint256 minerIndex, bool transferred) external;
+    function addMiner(address newOwner, GeniusLib.Miner memory miner) external;
+    function minerStoreLength(address owner) external view returns (uint256 length);
+
 }
 
 interface IPremiumPublic {
@@ -1137,6 +1197,7 @@ function multiplier(uint256 premiumNow, uint256 premiumStart, bool policy) pure 
                 + PREMIUM_PRECISION;
         }
     }
+
     return PREMIUM_PRECISION;
 }
 

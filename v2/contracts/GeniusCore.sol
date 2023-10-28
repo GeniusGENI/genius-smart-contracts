@@ -276,6 +276,9 @@ abstract contract GeniusCore is ReentrancyGuard {
     uint8 public constant VERSION = 2;
     uint256 public constant PHI = 1618033988749894848204586834;
 
+// TODO: move this elsewhere where constants belong now -- the max is now uint24, btw
+    uint256 public constant MAX_AUCTION_MINER_INDEX = 2**16 - 1;
+
     // How about set all Genius Contract addresses through here...?  That sounds nice :)
     constructor() {
         _v2genius = IGeniusAccess(GENIUS_CONTRACT_TOKEN);
