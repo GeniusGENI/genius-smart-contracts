@@ -187,6 +187,17 @@ contract GeniusAuctionHouse is GeniusCore {
     mapping(address => mapping(uint256 => uint256)) internal _auctionFromUserMinerStorage;
     MinerAuctionStorage[] public auctionStorage;
 
+    /**
+     * @notice  set up Genius NFT controller
+     * @dev     only allowed to be called by the Genius contract.
+     * @param   _gnftAddress  address of genius NFT controller
+     */
+    function setGnftContract(address _gnftAddress) external {
+        if (_gnftAddress == address(0)) revert ErrorNullAddress();
+        if (msg.sender != geniusAddress) revert ErrorUnauthorized();
+        _gnftContract = IGnft(_gnftAddress);
+    }
+
     /***************************************************************************
      *
      *
@@ -630,4 +641,15 @@ contract GeniusAuctionHouse is GeniusCore {
         auctionStorage.pop();
     }
 
+//    function _saveAuction(AuctionStore storage auctionStore, AuctionCache memory auction)
+//        internal {
+//            auctionStore.active = auction.active;
+//            auctionStore.end = uint40(auction.end);
+//            auctionStore.firstBid = uint64(auction.firstBid);
+//            auctionStore.highestBid = uint80(auction.highestBid);
+//            auctionStore.highestBidder = auction.highestBidder;
+//            auctionStore.minerIndex = uint16(auction.minerIndex);
+//            auctionStore.totalBids = uint32(auction.totalBids);
+//            auctionStore.owner = auction.owner;
+//    }
 }

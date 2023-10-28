@@ -3,7 +3,6 @@
 // Genius (C) 2022-2023. All Rights Reserved.
 pragma solidity ^0.8.4;
 import "./GeniusCore.sol";
-import "./GeniusLib.sol";
 
 /*******************************************************************************
  *
@@ -46,6 +45,14 @@ import "./GeniusLib.sol";
  *
  ******************************************************************************/
 
+/*******************************************************************************
+ *
+ *
+ * CONTRACT IMPLEMENTATION
+ *
+ *
+ ******************************************************************************/
+
 contract DevTemplate is GeniusCore {
     /***************************************************************************
      *
@@ -55,18 +62,29 @@ contract DevTemplate is GeniusCore {
      *
      **************************************************************************/
 
+    constructor() {
+       // Set version 1 contracts (if applicable)
+
+       // Set version 2 contracts
+    }
+
     /***************************************************************************
      *
      *
      * GENIUS CONTRACTS
+     * TODO: remove this comment line after reading: append name with v1/v2
      *
      *
      **************************************************************************/
 
     // Genius v1 -- it is mandatory for these members to be internal.
+// TODO: Only during development will these contracts remain as public.  After
+// the QA phrase is complete, these contracts will become internal again.
 
     // Genius v2 -- should be internal.  If you believe that any of these should
     // be public, discuss it with the team before changing the visibility.
+// TODO: Only during development will these contracts remain as public.  After
+// the QA phrase is complete, these contracts will become internal again.
 
     /***************************************************************************
      *
@@ -75,14 +93,22 @@ contract DevTemplate is GeniusCore {
      *
      * TODO: is it possible to put events into the Genius Library?  This will
      * allow us to publicize all events.  Then again, maybe that's not a good
-     * idea for people to use our events...?  Could it mess with our UIs?
+     * idea for people to use our events...?  Could it mess with our UIs
      *
      **************************************************************************/
 
     /***************************************************************************
      *
      *
-     * Storage Data Structs
+     * Storage Data Structures
+     *
+     *
+     **************************************************************************/
+
+    /***************************************************************************
+     *
+     *
+     * Memory Data Structures
      *
      *
      **************************************************************************/
@@ -92,6 +118,10 @@ contract DevTemplate is GeniusCore {
      * LEGACY
      * GENIUS V1 STATE DATA
      * --> These will all be deprecated
+     *
+     * TODO: delete this line after reading this: if there is no Genius v1 state
+     * data, such as with brand new contracts or Genius v2-only contracts, then
+     * this comment block is useless and should be removed entirely.
      *
      * The purpose of this coding section is to help with converting the Genius v1
      * contract to a Genius v2 contract.  We should organize the code so that we are
@@ -113,6 +143,8 @@ contract DevTemplate is GeniusCore {
      *
      **************************************************************************/
 
+    // Data that appears in both Genius v1 and v2
+
     // Genius v1
 
     // Genius v2
@@ -129,6 +161,8 @@ contract DevTemplate is GeniusCore {
      *
      **************************************************************************/
 
+    // Data that appears in both Genius v1 and v2
+
     // Genius v1
 
     // Genius v2
@@ -140,6 +174,22 @@ contract DevTemplate is GeniusCore {
      * For abstract contracts, the private members will be within their very own
      * section.  If this contract is not abstract, do not implement private
      * members, and remove this comment block!
+     *
+     **************************************************************************/
+
+    /***************************************************************************
+     *
+     *
+     * Cache Data Structs
+     *
+     *
+     **************************************************************************/
+
+    /***************************************************************************
+     *
+     *
+     * FUNCTION MODIFIERS
+     *
      *
      **************************************************************************/
 
