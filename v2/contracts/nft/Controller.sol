@@ -324,6 +324,13 @@ contract NftController is GeniusCore, IERC1155Receiver {
                 unchecked {
                     if (i == numEditions - 1) {
                         editions.pop();
+                        // We set the latest edition to NULL to accomplish the
+                        // following: so that the mint/claim GENFT functionality
+                        // will not mint any prior edition GENFTs.  All prior
+                        // editions are not allowed to mint new GENFTs once they
+                        // have been replaced by a newer edition.  Furthermore,
+                        // user's can still mint a "claim"; they just have to
+                        // wait until the edition is launched to get freebies :)
                         _latestEdition = address(0);
                         break;
                     }
