@@ -223,6 +223,14 @@ uint256 constant CV_COLLATERAL_MASK_OVERSETTLED = 0xe0;
  */
 uint256 constant INITIAL_SHARE_RATE = 2618033988749;
 
+/**
+ * @dev NFT Controller {mintNft} modes to communicate which Miner weight to use
+ * to skew the probability of minting a Genius NFT.
+ */
+uint256 constant MODE_PRECALC = 0;
+uint256 constant MODE_GENIUS = 1;
+uint256 constant MODE_SHARES = 2;
+
 /*******************************************************************************
  *
  *

@@ -440,15 +440,18 @@ contract NftController is GeniusCore, IERC1155Receiver {
 // TODO: may be better to specify weight as uint32 from the start.  Research
 // this and put code with the more economic gas.
         uint256 weight;
-        if (_packed.mode == 1) {
+        if (_packed.mode == MODE_GENIUS) {
             // Calculate the weight based on the Miner's Genius
+// TODO: this function will surely be renamed to geniusWeight in the future
             weight = _v2premium.minerWeight(_packed.weight);
         }
-        else if (_packed.mode == 2) {
+        else if (_packed.mode == MODE_SHARES) {
 // TODO: implement
 //            weight = v2premium.minerWeightByShares(_packed.weight);
         }
         else {
+            // For any other mode, we will just assume that the weight was
+            // pre-calculated :)
             weight = _packed.weight;
         }
 
