@@ -1234,27 +1234,6 @@ contract Miners is GeniusCore {
             _unpackShareFlags(miner.share), _unpackShareAmount(miner.share));
     }
 
-/**
- * @dev TODO: put this into an InactiveShares.sol :)  it will be a new contract!
- */
-
-// TODO: idea: put all of the GENFT abilities into another Contract...
-//    function tokenizeShares(uint256 genius, uint256 genftId) external nonReentrant {
-//        // STEP 1: burn the GENFT
-//        _burnGenft(genftId);
-//
-//        // STEP 2: exile the user's Genius
-//        _v2genius.exile(genius);
-//
-//        // STEP 3: mint the Shares token :)
-//        uint256 amount = genius * (PHI_PRECISION - PHI_DIV_100) / PHI_PRECISION;
-//// TODO: Instead of minting, we will transfer from this contract to the end user
-//// and then transfer back to this contract once the user creates a miner with
-//// these IQ Share tokens.
-////        transfer(msg.sender, amount);
-//        // NOTE: phi/100 of the genius will remain in exile forever.
-//    }
-
 // TODO: should this be a nonReentrant???
 
 // Maybe we can have the Abstract have a "delegate burn" where contracts are given yes/no permission to
@@ -1263,7 +1242,7 @@ contract Miners is GeniusCore {
 // TODO: only allow contracts that need this gate.  NOTE: if RRC and Editions will be re-implemented,
 // then let's please just give these contracts access to the GENFT Editions :)  BUT WAIT, the Editions
 // contract CANNOT be upgraded :(  Sheitttt... :(  Maybe have it hard coded...
-        if (msg.sender != GENIUS_CONTRACT_INACTIVE_SHARES) {
+        if (msg.sender != GENIUS_CONTRACT_GIFT_TOKEN) {
             revert EUnauthorized();
         }
 

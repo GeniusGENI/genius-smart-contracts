@@ -501,7 +501,7 @@ contract Genius is GeniusCore, ERC1618 {
         // use the constant address itself.
         if (
             msg.sender != GENIUS_CONTRACT_MINERS &&
-            msg.sender != GENIUS_CONTRACT_INACTIVE_SHARES
+            msg.sender != GENIUS_CONTRACT_GIFT_TOKEN
         ) {
             revert EUnauthorized();
         }

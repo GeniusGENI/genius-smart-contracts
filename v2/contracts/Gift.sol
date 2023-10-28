@@ -53,7 +53,7 @@ import "./GeniusCore.sol";
 // doesn't it then require us to expose the Mining functionality?  That may not
 // be permitted by Genius leadership... and if that is the case, then this should
 // remain as a separate contract :|
-contract InactiveShares is GeniusCore, AssemblyERC20 {
+contract Gift is GeniusCore, AssemblyERC20 {
     /***************************************************************************
      *
      *
