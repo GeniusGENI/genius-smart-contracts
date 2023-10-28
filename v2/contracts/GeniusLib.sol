@@ -499,26 +499,6 @@ library GeniusLib {
         uint152 reserved;
     }
 
-    struct PackedMintNft {
-        uint96 chances;
-// TODO: read comments carefully about mode 0!  It may be removed in the future...
-        // Mode = 0 when the weight was pre-calculated by the function caller.
-        //      , This value will only be supplied if the Miner's contract is
-        //      , able to calculate the weight without doing a CCC.
-        // Mode = 1 means the caller is requesting the contract to calculate the
-        //      , ultimate resulting weight by using the `weight` value as the
-        //      , Miner's Genius amount.
-        // Mode = 2 means the caller requests this contract to calculate the
-        //      , ultimate resulting weight by using the `weight` value as the
-        //      , Miner's amount of Shares.
-        uint8 mode;
-        // the weight is the number of principal or shares
-        uint88 weight;
-// TODO: now that we are grabbing a block hash for a future block, do we need to even supply a salt?
-// or can those be pre-determined?
-        uint40 salt;
-    }
-
     /***************************************************************************
      *
      *
@@ -979,7 +959,7 @@ function rand(address account, uint256 blockNumber, uint256 salt)
  * of the chances.  It is suggested to set the Premium "weight" of a Miner's
  * Genius (or Shares) to this value.
  *
- * @param   nonce  The developer must anticipate that this function will be
+ * @param   salt  The developer must anticipate that this function will be
  * called multiple times within a transaction, and therefore, this nonce value
  * will make the "random" number different each time this function is invoked
  * within the same transaction.
@@ -993,7 +973,7 @@ function probability(
 // TODO: remove total and replace with PHI_PRECISION
     uint256 total,
     uint256 weight,
-    uint256 nonce
+    uint256 salt
 ) view returns(bool) {
     // STEP 1: increase the weight of the chances if necessary.
     if (weight > 0) {
