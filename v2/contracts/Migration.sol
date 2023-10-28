@@ -140,6 +140,12 @@ contract Migration is GeniusCore {
         v1miners = IMinersV1(V1_GENIUS_MINERS_CONTRACT);
         v1cv = ICollateralVaultV1(V1_GENIUS_COLLATERAL_VAULT_CONTRACT);
 
+// TODO: now that the contract addresses are hard-coded, do we really need to
+// check these "for Genius"?  And if we want, we can check the contract IDs
+// (to ensure they are the contract we want) by simply having the contract set
+// (or override) a contract member '_id' (for example) that is equal to a
+// constant GENIUS_ID_TOKEN / MINERS / REWARDS / etc. (for example).
+
         // Set Version 2 and check whether Version 2 contracts are valid.
         // Here, we will add an additional check (other than the library)
         // because we need to know if these are indeed Genius v2 contracts.
