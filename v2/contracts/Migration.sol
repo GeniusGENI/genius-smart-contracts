@@ -40,8 +40,6 @@ import "./GeniusLib.sol";
  *
  ******************************************************************************/
 
-error EDeadlineReached();
-error EWaitUntilDeadline();
 error EMustAbortFirst();
 error EMinerUnlockFailed();
 error ECannotUpgradeMiners();
@@ -116,7 +114,9 @@ interface IMinersMigrationAccess {
 //
 // Whatever this value is, it must provide ample time (at least 180 days) for
 // users to begin the migration.
-uint256 constant MIGRATION_DEADLINE_DAY = 554;
+//
+// NOTE: this will now live within the GeniusLib.sol as EXODUS_DEADLINE_DAY
+//uint256 constant MIGRATION_DEADLINE_DAY = 554;
 
 // To convert the v1 Penalty Counter to the v2 Premium, divide by this
 uint256 constant PREMIUM_NEW_CONVERSION = 10**8;
@@ -136,9 +136,9 @@ contract Migration is GeniusCore {
      */
     constructor() {
         // Set version 1 contracts
-        v1genius = IGeniusV1(V1_GENIUS_TOKEN_CONTRACT);
-        v1miners = IMinersV1(V1_GENIUS_MINERS_CONTRACT);
-        v1cv = ICollateralVaultV1(V1_GENIUS_COLLATERAL_VAULT_CONTRACT);
+        v1genius = IGeniusV1(V1_GENIUS_CONTRACT_TOKEN);
+        v1miners = IMinersV1(V1_GENIUS_CONTRACT_MINERS);
+        v1cv = ICollateralVaultV1(V1_GENIUS_CONTRACT_COLLATERAL_VAULT);
 
 // TODO: now that the contract addresses are hard-coded, do we really need to
 // check these "for Genius"?  And if we want, we can check the contract IDs
@@ -150,17 +150,17 @@ contract Migration is GeniusCore {
         // Here, we will add an additional check (other than the library)
         // because we need to know if these are indeed Genius v2 contracts.
         // These checks will revert if there's an issue.
-        GeniusLib.checkForGenius(GENIUS_TOKEN_CONTRACT);
-        GeniusLib.checkForGenius(GENIUS_MINERS_CONTRACT);
-        GeniusLib.checkForGenius(GENIUS_CALENDAR_CONTRACT);
-        _v2check(GENIUS_TOKEN_CONTRACT);
-        _v2check(GENIUS_MINERS_CONTRACT);
-        _v2check(GENIUS_CALENDAR_CONTRACT);
+        checkForGenius(GENIUS_CONTRACT_TOKEN);
+        checkForGenius(GENIUS_CONTRACT_MINERS);
+        checkForGenius(GENIUS_CONTRACT_CALENDAR);
+        _v2check(GENIUS_CONTRACT_TOKEN);
+        _v2check(GENIUS_CONTRACT_MINERS);
+        _v2check(GENIUS_CONTRACT_CALENDAR);
 
         // Set the Version 2 contracts
-        v2genius = IGeniusPublic(GENIUS_TOKEN_CONTRACT);
-        v2miners = IMinersMigrationAccess(GENIUS_MINERS_CONTRACT);
-        v2calendar = ICalendarPublic(GENIUS_CALENDAR_CONTRACT);
+        v2genius = IGeniusPublic(GENIUS_CONTRACT_TOKEN);
+        v2miners = IMinersMigrationAccess(GENIUS_CONTRACT_MINERS);
+        v2calendar = ICalendarPublic(GENIUS_CONTRACT_CALENDAR);
 
 // TODO: we need a way to verify that each of these contracts are provably the
 // expected contract.  I suggest we call a function known to be in the contract.
@@ -274,7 +274,7 @@ contract Migration is GeniusCore {
      **************************************************************************/
 
     modifier onlyBeforeDeadline {
-        if (GeniusLib.currentGeniusDay() >= MIGRATION_DEADLINE_DAY ||
+        if (currentGeniusDay() >= EXODUS_DEADLINE_DAY ||
             global.abort)
         {
             revert EDeadlineReached();
@@ -293,12 +293,12 @@ contract Migration is GeniusCore {
         // let's do the user a solid and revert with an error that let's them
         // know that the Days must be summarized before upgrading.  And you wish
         // to save them all the gas.
-        if (v2calendar.geniusDay() < GeniusLib.currentGeniusDay()) {
+        if (v2calendar.geniusDay() < currentGeniusDay()) {
             revert EMustSummarizeDays();
         }
 
         // STEP 2: fail if the deadline has not been reached
-        if (GeniusLib.currentGeniusDay() < MIGRATION_DEADLINE_DAY) {
+        if (currentGeniusDay() < EXODUS_DEADLINE_DAY) {
             revert EWaitUntilDeadline();
         }
 
@@ -345,7 +345,7 @@ contract Migration is GeniusCore {
         }
         global = GlobalStorage({
             abort: true,
-            abortDay: uint16(GeniusLib.currentGeniusDay())
+            abortDay: uint16(currentGeniusDay())
         });
     }
 
@@ -420,8 +420,8 @@ contract Migration is GeniusCore {
         if (
             miner.auctioned == false &&
             miner.ended == 0 &&
-            miner.startDay < MIGRATION_DEADLINE_DAY &&
-            miner.startDay + miner.promiseDays >= MIGRATION_DEADLINE_DAY
+            miner.startDay < EXODUS_DEADLINE_DAY &&
+            miner.startDay + miner.promiseDays >= EXODUS_DEADLINE_DAY
         ) {
             upgraded[msg.sender][minerIndex] = 1;
         }
@@ -452,8 +452,8 @@ contract Migration is GeniusCore {
             if (
                 m.auctioned == false &&
                 m.ended == 0 &&
-                m.startDay < MIGRATION_DEADLINE_DAY &&
-                m.startDay + m.promiseDays >= MIGRATION_DEADLINE_DAY
+                m.startDay < EXODUS_DEADLINE_DAY &&
+                m.startDay + m.promiseDays >= EXODUS_DEADLINE_DAY
             ) {
                 // i + offset
                 upgraded[msg.sender][i + offset] = 1;
@@ -495,8 +495,8 @@ contract Migration is GeniusCore {
             if (
                 m.auctioned == false &&
                 m.ended == 0 &&
-                m.startDay < MIGRATION_DEADLINE_DAY &&
-                m.startDay + m.promiseDays >= MIGRATION_DEADLINE_DAY
+                m.startDay < EXODUS_DEADLINE_DAY &&
+                m.startDay + m.promiseDays >= EXODUS_DEADLINE_DAY
             ) {
                 upgraded[msg.sender][i] = 1;
                 eligible = 1;
@@ -753,18 +753,18 @@ struct PackedUnlockMinersBatch {
      */
     function _v2check(address _contractToCheck) internal view {
         if (_contractToCheck == address(0)) {
-            revert GeniusLib.ENullGenius();
+            revert ENullAddress();
         }
 
         try IGeniusMigrationAccess(_contractToCheck).VERSION()
             returns(uint8 version)
         {
             if (version != 2) {
-                revert GeniusLib.EInvalidGenius();
+                revert EInvalidGenius();
             }
         }
         catch {
-            revert GeniusLib.EInvalidGenius();
+            revert EInvalidGenius();
         }
     }
 
@@ -775,7 +775,7 @@ struct PackedUnlockMinersBatch {
     ) internal returns(GeniusLib.Miner memory) {
         return GeniusLib.Miner({
             state: GeniusLib.MinerState({
-                collecting: false,
+                era: false,
                 exodus: false,
                 allowReserve: false,
                 lemClaimed: miner.lemClaimDay > 0,
@@ -789,7 +789,7 @@ struct PackedUnlockMinersBatch {
             promiseDays: miner.promiseDays,
 
             share: GeniusLib.MinerShare({
-                amount: miner.rewardShares,
+                amount: miner.shares,
 // TODO: we can use this 'reserved' flag to silently (without publicly-
 // documented knowledge) let things be known that these shares were minted from
 // a Miner that was unlocked from v1... do any of you see this flag to possibly
@@ -805,7 +805,7 @@ struct PackedUnlockMinersBatch {
             }),
 
             startDay: miner.startDay,
-            collectStart: 0,
+            eraStart: 0,
             premiumStart: uint256(uint32(
                 miner.premiumStart / PREMIUM_NEW_CONVERSION)),
 
