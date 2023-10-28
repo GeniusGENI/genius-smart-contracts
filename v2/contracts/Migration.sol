@@ -415,6 +415,7 @@ contract Migration is GeniusCore {
             miner.startDay < EXODUS_DEADLINE_DAY &&
             miner.startDay + miner.promiseDays >= EXODUS_DEADLINE_DAY
         ) {
+// TODO: if this is a Credit Miner, all Credit was settled sooooo, so yea das coo <3
             upgraded[msg.sender][minerIndex] = true;
         }
         else {
@@ -732,7 +733,7 @@ contract Migration is GeniusCore {
      */
     function _v2check(address _contractToCheck) internal view {
         if (_contractToCheck == address(0)) {
-            revert ENullGenius();
+            revert ENullAddress();
         }
 
         try IGeniusMigrationAccess(_contractToCheck).VERSION()
@@ -761,7 +762,7 @@ contract Migration is GeniusCore {
     ) internal returns(GeniusLib.Miner memory) {
         return GeniusLib.Miner({
             state: GeniusLib.MinerState({
-                collecting: false,
+                era: false,
                 exodus: false,
                 allowReserve: false,
                 lemClaimed: miner.lemClaimDay > 0,
@@ -775,7 +776,7 @@ contract Migration is GeniusCore {
             promiseDays: miner.promiseDays,
 
             share: GeniusLib.MinerShare({
-                amount: miner.rewardShares,
+                amount: miner.shares,
 // TODO: we can use this 'reserved' flag to silently (without publicly-
 // documented knowledge) let things be known that these shares were minted from
 // a Miner that was unlocked from v1... do any of you see this flag to possibly
@@ -789,7 +790,7 @@ contract Migration is GeniusCore {
             }),
 
             startDay: miner.startDay,
-            collectStart: 0,
+            eraStart: 0,
             premiumStart: uint256(uint32(
                 miner.premiumStart / PREMIUM_NEW_CONVERSION)),
 

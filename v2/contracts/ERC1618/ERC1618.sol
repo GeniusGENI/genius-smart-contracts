@@ -26,6 +26,11 @@ import "../GeniusLib.sol";
 // GENFTs that use ERC20 functionality are doing so properly.
 
 abstract contract ERC1618 is IERC1618, IERC1618Errors {
+    constructor(string memory name_, string memory symbol_) {
+        _name = name_;
+        _symbol = symbol_;
+    }
+
     /***************************************************************************
      *
      * PRIVATE CONSTANTS SPECIFIC TO THIS CONTRACT
@@ -64,15 +69,6 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
     // The account that will hold all "mining" supply.  THIS MUST BE SET AND CANNOT BE NULL_ACCOUNT !!!
     address public constant MINING_ACCOUNT = GENIUS_CONTRACT_MINERS;
     address public constant NULL_ACCOUNT = address(0);
-
-
-    /**
-     * @dev Sets the values for {name} and {symbol}.
-     */
-    constructor(string memory name_, string memory symbol_) {
-        _name = name_;
-        _symbol = symbol_;
-    }
 
     /***************************************************************************
      *
@@ -234,8 +230,11 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
      *
      **************************************************************************/
 
+    /**
+     * @dev mint to the locked supply
+     */
 // TODO: does this need an entrancy guard?  I don't think so since Open Zeppelin doesn't...
-    function mintMining(uint256 value) external {
+    function mintMining(uint256 value) external override {
         if (_msgSender() != MINING_ACCOUNT) {
             revert ERC1618MustUseMiningAccount();
         }
@@ -248,8 +247,54 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
         unchecked {
             s.mining += value;
         }
+
+        _checkOverflow(s);
         _saveSupply(s);
         emit Transfer(NULL_ACCOUNT, MINING_ACCOUNT, value);
+    }
+
+/**
+ * NOTE!!!!!! the function below may not be necessary at all, due to accounting changes with Genius.  Look back into
+ * this in the future.
+ */
+
+// TODO: Genius credit is burned when a Genius Miner clears its credit, right?
+// So then, the GENI portion due to the owner is regularly _unlock'd; however,
+// (double check this!) if the Collateral portion is due, that GENI is Credit,
+// and when it is unlocked, it must be burned.
+//
+// TODO: ...does this need entrancy guard?
+    /**
+     * @dev burn from the locked supply
+     */
+    function burnMining(uint256 value) external override {
+// TODO: It may be only the Collateral Vault or Rewards contract that can feasibly
+// do this.  Determine the best past with our CCC policy!
+        if (_msgSender() != MINING_ACCOUNT) {
+            revert ERC1618MustUseLockedAccount();
+        }
+
+        if (maxMining() < value) {
+            revert ERC1618MaxMiningOverflow();
+        }
+
+        SupplyAccounting memory s = supply();
+        if (s.mining < value) {
+            revert ERC1618MiningSupplyInsufficient();
+        }
+
+// TODO: we should consider some vulnerability research: is there a way to
+// overflow (with unchecked overflows) any of these accounting values?  The
+// only overflows that should be possible are ones that are CHECKED and
+// prevented natively by solidity <3 :)
+        unchecked {
+            s.mining -= value;
+        }
+
+        // NOTE: we will not _checkOverflow(s) because any other overflow here
+        // is not possible.
+        _saveSupply(s);
+        emit Transfer(MINING_ACCOUNT, NULL_ACCOUNT, value);
     }
 
     /***************************************************************************
@@ -812,10 +857,14 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
      * ERC1618.transferFrom().
      */
     function _unlock(address to, uint256 value) internal notToSystem(to) {
+        // Cannot unlock more than the permissible amount that can be locked.
+        if (maxMining() < value) {
+            revert ERC1618MaxMiningOverflow();
+        }
+
         // STEP 1: check that account balances are sufficient.
         SupplyAccounting memory s = supply();
-        // Since the locked account is directly within Supply Accounting, we
-        // will save gas by not directly modifying _balances[MINING_ACCOUNT];
+
         if (s.mining < value) {
             revert ERC1618MiningSupplyInsufficient();
         }
@@ -827,6 +876,8 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
             _balances[to] += value;
             s.mining -= value;
             s.genius += value;
+            // Since the locked account is directly within Supply Accounting, we
+            // will save gas by not directly modifying _balances[MINING_ACCOUNT]
         }
 
         // FINALLY: save and log data updates
@@ -885,16 +936,7 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
             // exiled supply instead of the genius supply.  Therefore, an
             // overflow check is required.
             s.exiled += value;
-
-            // The combined supplies cannot be greater than the maximum exiled
-            // supply.  Note that this check is compared differently when new
-            // tokens are minted into the genius supply.
-            if (
-                MAX_EXILED_SUPPLY <
-                s.genius + s.mining + s.exiled
-            ) {
-                revert ERC1618Overflow();
-            }
+            _checkOverflow(s);
         }
 
 // TODO: perhaps the "exiled supply" should be the Miner Collect account?
@@ -940,6 +982,9 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
         }
 
         // FINALLY: save and log data updates
+        // NOTE: we will not _checkOverflow(s) because any other overflow here
+        // is not possible.  It's not possible because no new supply is being
+        // introduced.
         _saveSupply(s);
         emit Transfer(MINING_ACCOUNT, EXILED_ACCOUNT, value);
     }
@@ -955,17 +1000,6 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
         }
 
         // STEP 2: transact and adjust accounting
-        if (
-// TODO: isn't the sum of all accounts supposed to be a different maximum?
-// Perhaps it is better to do this check immediately *before* the _save Supply?
-// In fact, isn't Save Supply doing this already????  (Check all code to make
-// sure we aren't redundantly doing overflow checks before _saveSupply...)
-            MAX_GENIUS_SUPPLY <
-            s.genius + s.mining + s.exiled
-        ) {
-            revert ERC1618Overflow();
-        }
-
         unchecked {
             _balances[to] += value;
             s.exiled -= value;
@@ -973,8 +1007,11 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
         }
 
         // FINALLY: save and log data updates
+        // NOTE: we will not _checkOverflow(s) because any other overflow here
+        // is not possible.  It's not possible because no new supply is being
+        // introduced.
         _saveSupply(s);
-        emit Transfer(NULL_ACCOUNT, to, value);
+        emit Transfer(EXILED_ACCOUNT, to, value);
     }
 
 // TODO: only implement if this is useful for Genius / Miners / Calendar, etc
@@ -1016,8 +1053,11 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
         }
 
         // FINALLY: save and log data updates
+        // NOTE: we will not _checkOverflow(s) because any other overflow here
+        // is not possible.  It's not possible because no new supply is being
+        // introduced.
         _saveSupply(s);
-        emit Transfer(MINING_ACCOUNT, NULL_ACCOUNT, valueA);
+        emit Transfer(MINING_ACCOUNT, EXILED_ACCOUNT, valueA);
         emit Transfer(MINING_ACCOUNT, to, valueB);
     }
 
@@ -1035,24 +1075,15 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
         // STEP 2: adjust batched accounting
         SupplyAccounting memory s = supply();
         unchecked {
+            // Need to cast s.genius to int256 so that addition can happen with
+            // signed variables.
+            // TODO: try removing int256 -- must we use it?
             s.genius = uint256(int256(s.genius) + accounting.genius);
             s.mining = uint256(int256(s.genius) + accounting.mining);
             s.exiled = uint256(int256(s.genius) + accounting.exiled);
         }
 
-        // STEP 3: detect if any values overflowed before saving
-        //
-        // If any of these numbers go negative as a result of these signed /
-        // unsigned operations being unchecked, then the value of these supply
-        // accounts will be astronomically larger than the maximum :)
-
-        if (
-            s.genius > MAX_GENIUS_SUPPLY ||
-            s.mining > MAX_MINING_SUPPLY ||
-            s.exiled > MAX_EXILED_SUPPLY
-        ) {
-            revert ERC1618Overflow();
-        }
+        _checkOverflow(s);
         _saveSupply(s);
     }
 
@@ -1198,18 +1229,9 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
 
         if (from == NULL_ACCOUNT) {
             SupplyAccounting memory s = supply();
-            // Overflow check required: The rest of the code assumes that geniusSupply never overflows
+            // Overflow check required: The rest of the code assumes that the Genius supply never overflows
             s.genius += value;
-            // Genius Supply cannot overflow its maximum supported size :(  (85 bits)
-            if (
-// TODO: look into checks during _saveSupply; this may be redundant!
-                MAX_GENIUS_SUPPLY <
-                s.genius + s.mining + s.exiled
-            ) {
-                revert ERC1618Overflow();
-            }
-
-            // _saveSupply handle proper storage of the supply accounts
+            _checkOverflow(s);
             _saveSupply(s);
         }
         else {
@@ -1249,6 +1271,20 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
      *
      *
      **************************************************************************/
+
+    /**
+     * @dev The combined supplies cannot be greater than the maximum exiled
+     * supply.  Ultimately, this prevents the Total supply from ever overflowing
+     * its 85-bit limit.
+     */
+    function _checkOverflow(SupplyAccounting memory s) internal pure {
+        if (
+            MAX_EXILED_SUPPLY <
+            s.genius + s.mining + s.exiled
+        ) {
+            revert ERC1618Overflow();
+        }
+    }
 
     /**
      * @dev Moves a `value` amount of tokens from `from` to `to`.
