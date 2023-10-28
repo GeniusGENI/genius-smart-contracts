@@ -8,6 +8,7 @@ import "@openzeppelin/contracts/utils/cryptography/MerkleProof.sol";
 import "./ERC1618/ERC1618.sol";
 import "./GeniusCore.sol";
 import "./GeniusLib.sol";
+import "./ERC1618/extensions/ERC1618Permit.sol";
 // TODO V2: remove irrelevant console comments
 //import "@openzeppelin/contracts/utils/Strings.sol";
 //import "hardhat/console.sol";
@@ -87,11 +88,11 @@ interface IGeniusV1 {
  *
  ******************************************************************************/
 
-contract Genius is GeniusCore, ERC1618 {
+contract Genius is GeniusCore, ERC1618, ERC1618Permit {
     constructor(
         address _grantor,
         address _treasury
-    ) ERC1618("Genius", "GENI") { // TODO: ERC20Permit("Genius") {
+    ) ERC1618("Genius", "GENI") ERC1618Permit("Genius") {
         if (_grantor == address(0) || _treasury == address(0)) {
             revert ErrorNullAddress();
         }
