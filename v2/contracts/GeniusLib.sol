@@ -29,6 +29,9 @@ error EMustSummarizeDays();
 error EDeadlineReached();
 error EWaitUntilDeadline();
 
+// Inactive Shares -- contract for minting temporarily-inactive Genius Shares
+error EMaxGenius();
+
 // Miners and Rewards Contract
 // TODO: put these bad boys in ABC order or something?
 error EInvalidMinerFlags();
