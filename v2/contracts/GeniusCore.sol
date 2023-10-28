@@ -26,7 +26,6 @@ uint256 constant ENV_HARDHAT = 0;
 uint256 constant ENV_TESTNET = 1;
 uint256 constant ENV_MAINNET = 2;
 
-
 /**
  * @dev Genius v1 Contracts
  *
@@ -44,7 +43,6 @@ address constant V1_GENIUS_CONTRACT_NFT_EDITION_001 = 0x0001196f33963B1e3A938368
 address constant V1_GENIUS_CONTRACT_PREMIUM = 0x44444444444FBb03DDee0cce1B8191d0A64BC5Ee;
 address constant V1_GENIUS_CONTRACT_TOKEN = 0x444444444444C1a66F394025Ac839A535246FCc8;
 
-
 /**
  * @dev Genius v2 Contracts
  *
@@ -53,7 +51,6 @@ address constant V1_GENIUS_CONTRACT_TOKEN = 0x444444444444C1a66F394025Ac839A5352
 // TODO: update with a vanity address -- this is null because it is currently unknown.
 //address constant GENIUS_CONTRACT_MIGRATION = address(0);
 // TODO: ^-- this is not necessary any more... it's now in the GeniusLib.
-
 
 /**
  * @dev Genius v2 State Constants
@@ -244,6 +241,19 @@ struct PackedCalendarEndMining {
 // TODO: probably need 'benevolence' into the Calendars thingy...
 //    bool benevolence;
 //    uint32 reserved;
+}
+
+// NOTE: Due to the MAX_GENITO_PRINCIPAL constraint, the maximum bit size of
+// the base shares will be determined by it.  Based on a maximum of 4.444
+// Billion Genius, the max bit size is 80.49 bits.  Therefore, we can pack
+// the entire range of this value into a uint88.
+struct PackedGiftExtractGenius {
+    address owner;
+    uint88 amount;
+// TODO: remove this if we will not use it -- AND THE SAME FOR ALL PACKED STRUCTS!
+// Remove any unused bits...it only ends up requiring extra gas from packing operations
+// and memory allocation.
+    uint8 unused;
 }
 
 /*******************************************************************************
