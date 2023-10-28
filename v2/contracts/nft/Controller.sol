@@ -252,7 +252,9 @@ contract NftController is GeniusCore, IERC1155Receiver {
      * @dev called by only owner, edition id starts from 1
      * @param _newEdition address of a new edition
     */
-    function newEdition(address _newEdition) external onlyGrantor {
+    function newEdition(address _newEdition, uint256 reserved)
+        external onlyGrantor
+    {
         if (_newEdition == address(0)) {
             revert ENullAddress();
         }
@@ -274,7 +276,7 @@ contract NftController is GeniusCore, IERC1155Receiver {
         // STEP 3: save to storage
         editionStorage[_newEdition] = EditionStorage({
             startTime: uint40(block.timestamp),
-            reserved: 0
+            reserved: uint216(reserved)
         });
 
         // FINALLY: Set the current edition in storage
