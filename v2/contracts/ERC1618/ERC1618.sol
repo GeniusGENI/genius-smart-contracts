@@ -1,0 +1,1384 @@
+// SPDX-License-Identifier: MIT
+pragma solidity ^0.8.4;
+import {IERC1618} from "./IERC1618.sol";
+import {IERC1618Errors} from "./IERC1618Errors.sol";
+import "../GeniusLib.sol";
+
+/*******************************************************************************
+ *
+ * @dev A gas-lean, ERC20-compatible standard for fungible mining tokens.
+ * Mining tokens--a version of Staking tokens that also "mine" for a supply that
+ * is waiting to be minted--have more complex accounting than ERC20's and the
+ * general Staking tokens.  This ERC1618 addresses this complex accounting in a
+ * gas-efficient manner.  Note: this will add about 281 bytes to your contract!
+ *
+ * ERC1618
+ *
+ * Inspired by OpenZeppelin's documentation...
+ * https://github.com/OpenZeppelin/openzeppelin-contracts/blob/master/contracts/token/ERC20/README.adoc
+ * https://github.com/OpenZeppelin/openzeppelin-contracts/blob/master/contracts/token/ERC20/ERC20.sol
+ *
+ ******************************************************************************/
+
+// TODO: biggest question!  Will this be compatible with existing RRC and GENFTs?  They should be since these
+// contracts are ultimately using the Genius contract, directly, along with the ERC20 wrapper -- which the
+// ERC1618 wrapper will support with compatibility for ERC20 calls.  Definitely double check that all RRC and
+// GENFTs that use ERC20 functionality are doing so properly.
+
+abstract contract ERC1618 is IERC1618, IERC1618Errors {
+    constructor(string memory name_, string memory symbol_) {
+        _name = name_;
+        _symbol = symbol_;
+    }
+
+    /***************************************************************************
+     *
+     * PRIVATE CONSTANTS SPECIFIC TO THIS CONTRACT
+     *
+     * Only put constants here if there's a reason to not show the constant
+     * data, such as Migration-specific functions within other contracts or
+     * interfaces only for Genius v1.  Genius v1 information will not be made
+     * public in the Genius Library.
+     *
+     **************************************************************************/
+
+    uint256 constant OVERAGE_MASK_GENIUS = 0x1f;
+    uint256 constant OVERAGE_MASK_MINING = 0x3e0;
+    uint256 constant OVERAGE_MASK_EXILED = 0xfc00;
+    uint256 constant OVERAGE_BITS = 80;
+    uint256 constant OVERAGE_BITS_GENIUS = 85;
+    uint256 constant OVERAGE_BITS_MINING = 85;
+    uint256 constant OVERAGE_BITS_EXILED = 86;
+    // The position for the Genius overage bits is 0.
+    uint256 constant OVERAGE_BITS_POSITION_MINING = 5;
+    uint256 constant OVERAGE_BITS_POSITION_EXILED = 10;
+
+    // This is the maximum bit size for the supply variables before they must
+    // use the overflow bits.
+    uint256 internal constant MAX_SUPPLY_BITS = 2**OVERAGE_BITS - 1;
+
+    // If any values go over this, they will be considered to have "overflown"
+    uint256 internal constant MAX_GENIUS_SUPPLY = 2**OVERAGE_BITS_GENIUS - 1;
+    uint256 internal constant MAX_MINING_SUPPLY = 2**OVERAGE_BITS_MINING - 1;
+    // Look carefully: this max bits is 86, not 85 like the prior 2 maxes
+    uint256 internal constant MAX_EXILED_SUPPLY = 2**OVERAGE_BITS_EXILED - 1;
+// TODO: can this exiled account be public?  like, if we make it public, does that give
+// external contracts the ability to read this constant? :D  We want external contracts
+// to be able to read this value.
+    address public constant EXILED_ACCOUNT = 0x11ED000000000000000000000000000000000000;
+    // The account that will hold all "mining" supply.  THIS MUST BE SET AND CANNOT BE NULL_ACCOUNT !!!
+    address public constant MINING_ACCOUNT = GENIUS_CONTRACT_MINERS;
+    address public constant NULL_ACCOUNT = address(0);
+
+    /***************************************************************************
+     *
+     *
+     * Storage Data Structs
+     *
+     *
+     **************************************************************************/
+
+    struct SupplyAccountingStorage {
+        // The Genius Supply's max storage size (with `overage`) is 85 bits.
+        // If the digit precision is 18, then the maximum value is a little over
+        // ~38.6 Million fungible tokens.  It is recommended to use a precision
+        // of 8 or 9 digits, maximum.  Using 9 digits gives a maximum Genius
+        // Supply of ~38.6 Quintillion fungible tokens.
+        uint80 genius;
+
+        // TODO: the Miners contract will keep track of the Basic Supply that
+        // locked up.  This way, with just 1 read from Supply Storage, we can
+        // determine both the Advanced and Basic Supply.
+        //
+        // Therefore,
+        //
+        //      Adv Supply = SupplyStorage.mining - MinerContract#basicSupply
+
+        // The Mining Supply's max storage size (with `overage`) is 85 bits.
+        // {_lock} moves the genius supply to the mining supply, and
+        // {_unlock} moves the mining supply to the genius supply.
+        uint80 mining;
+
+        // This should be considered the burned (or exiled) supply.  The
+        // Exiled Supply's max storage size (with `overage`) is 86 bits.
+        // {_exile} moves the genius supply to the exiled supply,
+        // {_lockExile} "exiles the mining supply" moves the mining supply to
+        //      the exiled supply, and
+        // {_admit} moves the exiled supply back to the genius supply.
+
+// When a Genius user performs Release Shares on a Miner, the mining supply is
+// moved to both the genius supply (the Release Shares reward) and the burned
+// supply (the principal that is waiting to possibly be minted again...)
+//
+// If we keep this behavior (instead of what is proposed below), can we have an
+// implemented function:
+//      {_lockExiledAndGenius}(A, B)
+//      Moves the A tokens from the mining supply to the exiled supply and the
+//          B tokens from the mining supply to the genius supply.
+//
+// PROPOSAL:
+// But will it work to simply "unlock" the Release Shares reward...?
+//
+// See Lucid Chart:
+//      GENI v2 -> Published Documents -> End Miner -> EM_06A Manage Payouts
+//
+// Linked Here:
+// https://lucid.app/lucidchart/4daebc97-9dfe-4fa4-9ff8-809f0e89eba6/edit?viewport_loc=-1640%2C-194%2C3154%2C1746%2C0_0&invitationId=inv_539d3c90-a214-4d57-bdd2-be6ee5d0e367
+
+        // which will remove a supply from the
+        // minted Genius Supply and put it into the exiled supply.  Note that
+        // there is also {_burn}, which simply removes from the genius supply and
+        // affects the values of no other account.
+        //
+        uint80 exiled;
+
+        // This is the amount of bits that are allowed to go over the uint80
+        // storage amount.
+        //
+        // Bits 1-5: the Genius Supply's bits 81 through 85 (+5 bits extra)
+        // Bits 6-10: the Mining Supply's bits 81 through 85 (+5 bits extra)
+        // Bits 11-16: the Exiled Supply's bits 81 through 86 (+6 bits extra)
+        uint16 overage;
+    }
+
+    /***************************************************************************
+     *
+     *
+     * Memory Data Structs
+     *
+     *
+     **************************************************************************/
+
+    /**
+     * @dev Genius Accounting Batch
+     * Positive values will increase the supply; negative values will decrease.  All
+     * account values must sum to 0 (balanced).
+     */
+// TODO: will it really cost more gas to do uint88 instead of uint256?
+    struct ERC1618Accounting {
+        int256 genius;
+        int256 mining;
+        int256 exiled;
+    }
+
+    /***************************************************************************
+     *
+     *
+     * PRIVATE STATE DATA
+     *
+     *
+     **************************************************************************/
+
+    string private _name;
+    string private _symbol;
+
+    // This replaces ERC20's uint256 private _totalSupply.  This state variable
+    // is private because it's important that the data is unpacked properly.
+    SupplyAccountingStorage private _supplyStorage;
+    mapping(address => uint256) private _balances;
+    mapping(address => mapping(address => uint256)) private _allowances;
+
+    /***************************************************************************
+     *
+     *
+     * FUNCTION MODIFIERS
+     *
+     *
+     **************************************************************************/
+
+    /**
+     * @dev Use this when the function does not permit a System Receiver to
+     * receive a credit into their account with this modified function.  The
+     * System Receivers are the null, Exiled, and Mining accounts.
+     * @param to is the receiver.
+     */
+    modifier notToSystem(address to) {
+        if (
+            to == NULL_ACCOUNT ||
+            to == EXILED_ACCOUNT ||
+            to == MINING_ACCOUNT
+        ) {
+            revert ERC1618InvalidReceiver(to);
+        }
+        _;
+    }
+
+    /**
+     * @dev Use this when the function does not permit a System Sender to credit
+     * an account with the modified function.  The System Senders are the null,
+     * Exiled, and Mining accounts.
+     * @param from is the sender.
+     */
+    modifier notFromSystem(address from) {
+        if (
+            from == NULL_ACCOUNT ||
+            from == EXILED_ACCOUNT ||
+            from == MINING_ACCOUNT
+        ) {
+            revert ERC1618InvalidSender(from);
+        }
+        _;
+    }
+
+// TODO: maybe implement the modifier versions for approvals?  only if DRY.
+
+    /***************************************************************************
+     *
+     *
+     * GRANTOR OR CONTRACT-PRIVILEGED EXTERNAL FUNCTIONALITY
+     *
+     *
+     **************************************************************************/
+
+    /**
+     * @dev mint to the locked supply
+     */
+// TODO: does this need an entrancy guard?  I don't think so since Open Zeppelin doesn't...
+    function mintMining(uint256 value) external override {
+        if (_msgSender() != MINING_ACCOUNT) {
+            revert ERC1618MustUseMiningAccount();
+        }
+
+        if (maxMining() < value) {
+            revert ERC1618MaxMiningOverflow();
+        }
+
+        SupplyAccounting memory s = supply();
+        unchecked {
+            s.mining += value;
+        }
+
+        _checkOverflow(s);
+        _saveSupply(s);
+        emit Transfer(NULL_ACCOUNT, MINING_ACCOUNT, value);
+    }
+
+/**
+ * NOTE!!!!!! the function below may not be necessary at all, due to accounting changes with Genius.  Look back into
+ * this in the future.
+ */
+
+// TODO: Genius credit is burned when a Genius Miner clears its credit, right?
+// So then, the GENI portion due to the owner is regularly _unlock'd; however,
+// (double check this!) if the Collateral portion is due, that GENI is Credit,
+// and when it is unlocked, it must be burned.
+//
+// TODO: ...does this need entrancy guard?
+    /**
+     * @dev burn from the locked supply
+     */
+    function burnMining(uint256 value) external override {
+// TODO: It may be only the Collateral Vault or Rewards contract that can feasibly
+// do this.  Determine the best past with our CCC policy!
+        if (_msgSender() != MINING_ACCOUNT) {
+            revert ERC1618MustUseMiningAccount();
+        }
+
+        if (maxMining() < value) {
+            revert ERC1618MaxMiningOverflow();
+        }
+
+        SupplyAccounting memory s = supply();
+        if (s.mining < value) {
+            revert ERC1618MiningSupplyInsufficient();
+        }
+
+// TODO: we should consider some vulnerability research: is there a way to
+// overflow (with unchecked overflows) any of these accounting values?  The
+// only overflows that should be possible are ones that are CHECKED and
+// prevented natively by solidity <3 :)
+        unchecked {
+            s.mining -= value;
+        }
+
+        // NOTE: we will not _checkOverflow(s) because any other overflow here
+        // is not possible.
+        _saveSupply(s);
+        emit Transfer(MINING_ACCOUNT, NULL_ACCOUNT, value);
+    }
+
+    /***************************************************************************
+     *
+     *
+     * PUBLIC AND INTERNAL ACCESS FUNCTIONALITY for the user and this contract
+     *
+     *
+     **************************************************************************/
+
+    /**
+     * @dev Returns the name of the token.
+     */
+    function name() public view override returns(string memory) {
+        return _name;
+    }
+
+    /**
+     * @dev Returns the symbol of the token, usually a shorter version of the
+     * name.
+     */
+    function symbol() public view override returns(string memory) {
+        return _symbol;
+    }
+
+    /**
+     * @dev Returns the number of decimals used to get its user representation.
+     * For example, if `decimals` equals `2`, a balance of `505` tokens should
+     * be displayed to a user as `5.05` (`505 / 10 ** 2`).
+     *
+     * Tokens usually opt for a value of 18, imitating the relationship between
+     * Ether and Wei. This is the default value returned by this function, unless
+     * it's overridden.
+     *
+     * NOTE: This information is only used for _display_ purposes: it in
+     * no way affects any of the arithmetic of the contract, including
+     * {IERC1618-balanceOf} and {IERC1618-transfer}.
+     */
+    function decimals() public pure override returns(uint8) {
+        return 9;
+    }
+
+    function maxMining() public pure override returns(uint256) {
+        // The maximum number of tokens that can be mining
+        // 4.444 Billion * 10^9 decimal precision
+        return 4444000000000000000;
+    }
+
+    function supply() public view override returns(SupplyAccounting memory) {
+        SupplyAccountingStorage memory cache = _supplyStorage;
+
+        SupplyAccounting memory s = SupplyAccounting({
+            genius: cache.genius,
+            mining: cache.mining,
+            exiled: cache.exiled
+        });
+
+        if (cache.overage > 0) {
+// TODO: make some test cases.
+// TODO: a test case can simply count a uint256 from 2^80 - 10
+// and all of the way to 2^80 + 10 to make sure it's stored in
+// proper.
+//
+// Then do from 2^81 - 10 to 2^81 + 10, and finally 2^82 -/+ 10
+// and 2^83 -/+ 10.
+
+            // STEP 1: Increase Genius Supply if necessary
+            // Are any bits for the Genius Supply set?  Then increase it!
+            // Bits 1-5 are bits 1, 2, 4, 8, 16 = 31 (OVERAGE_MASK_GENIUS)
+            //if (cache.overage & 1 || cache.overage & 2) {
+            if (cache.overage & OVERAGE_MASK_GENIUS > 0) {
+// TODO: does OVERAGE_MASK_GENIUS mask the same as 0x001f ?
+                s.genius |=
+// TODO: do we need order of operations for (x & y) << z ?
+// or is it the same as x & y << z ?
+                    (cache.overage & OVERAGE_MASK_GENIUS) << OVERAGE_BITS;
+            }
+
+// TODO: convert these 'masks' to constants declared in some file :)
+            // STEP 2: Increase Mining Supply if necessary
+            // Bits 6-10 are bits 32, 64, 128, 256, 512 = 992 (OVERAGE_MASK_MINING)
+            //if (s.overage & 4 || s.overage & 8) {
+            if (cache.overage & OVERAGE_MASK_MINING > 0) {
+// TODO: does OVERAGE_MASK_MINING mask the same as 0x03e0 ?
+                s.mining |=
+// TODO: do we need the parenthesis for the order of operations?
+                    (cache.overage & OVERAGE_MASK_MINING) << OVERAGE_BITS;
+            }
+
+            // STEP 3: increase Exiled Supply if necessary
+            // Bits 11-16 are bits 1024, 2048, 4096, 8192, 16384, 32768
+            // = 64512 (OVERAGE_MASK_EXILED)
+            if (cache.overage & OVERAGE_MASK_EXILED > 0) {
+                s.exiled |=
+// TODO: order of ops?
+                    (cache.overage & OVERAGE_MASK_EXILED) << OVERAGE_BITS;
+            }
+        }
+
+        return s;
+    }
+
+    /**
+     * @dev Token Credit Supply.  Functions here should all be overridden by
+     * the child contract so that it can provide the proper data and method of
+     * calculation.
+     */
+    function creditUnsettled() public view virtual returns(uint256);
+
+    /**
+     * @dev Token Supply
+     */
+
+    /**
+     * @dev See {IERC1618-totalSupply}.
+     *
+     * Since most Price / Listing aggregate data websites consider the "genius
+     * supply" to be the liquid amount that is readily available for transacting
+     * to/from other accounts, this ERC20-compatible function will return just
+     * that.
+     *
+     * However, with fungible mining tokens, the way to calculate the liquid
+     * supply is very different than an ERC20's stored `_totalSupply`.  With
+     * the ERC1618 standard, the liquid supply is calculated as:
+     *
+     *      Genius Supply + Mining Supply - Genius Unsettled Credit.
+     *
+     * To get the amount of tokens currently in circulation, with the under-
+     * standing that this supply can change within 1 single transaction, see
+     * {circulatingSupply}.
+     */
+    function totalSupply() public view override returns(uint256) {
+        SupplyAccounting memory s = supply();
+        return s.genius + s.mining - creditUnsettled();
+    }
+
+    /**
+     * @dev For those who wish to know the true "circulating supply" at any
+     * given moment, call this view.  The developer should be aware that this
+     * "circulating supply" can change in a moment's instant--with simply 1
+     * transaction--and it should not be used to calculate the token's Market
+     * Cap.
+     */
+    function circulatingSupply() public view override returns(uint256) {
+        SupplyAccounting memory s = supply();
+        return s.genius;
+    }
+
+    function miningSupply() public view override returns(uint256) {
+        SupplyAccounting memory s = supply();
+        return s.mining;
+    }
+
+    function exiledSupply() public view override returns(uint256) {
+        SupplyAccounting memory s = supply();
+        return s.exiled;
+    }
+
+    function reserveSupply() public view override returns(uint256) {
+        SupplyAccounting memory s = supply();
+        return s.genius + s.mining + s.exiled;
+    }
+
+    /**
+     * @dev For Aggregate websites that want to know the token's "Maximum
+     * Supply", use this.  This can be used to calculate the token's Fully-
+     * Diluted Market Cap.
+     */
+    function maxSupply() public view override returns(uint256) {
+        SupplyAccounting memory s = supply();
+        return s.genius + s.mining - creditUnsettled() + s.exiled;
+    }
+
+    /**
+     * @dev See {IERC1618-balanceOf}.
+     */
+    function balanceOf(address account) public view override returns(uint256) {
+        // Note: if a system account is specified for `account`, then their
+        // balances are never saved, and therefore will return 0.  Developers
+        // should know to use the functions {miningSupply} and {exiledSupply}
+        // when they want the accounting balance.
+        return _balances[account];
+    }
+
+    /**
+     * @dev See {IERC1618-transfer}.
+     *
+     * Requirements:
+     *
+     * - `to` cannot be the zero address.
+     * - the caller must have a balance of at least `value`.
+     */
+    function transfer(address to, uint256 value) public override returns(bool) {
+        // All of the security rules are listed for `transfer` when the Locked
+        // Account is involved.  Check out the rules on the "Mining Supply
+        // Security" sheet for this Google Document:
+        //
+        // https://docs.google.com/spreadsheets/d/1dG0mKwubzsVSVx-wW4ZJ_jbwBcmtqDhqVU3JBaJSlD4/edit?usp=sharing
+        if (_msgSender() == MINING_ACCOUNT) {
+            // This complex logic will be performed by the internal function.
+            return _transferSenderIsMiningAccount(MINING_ACCOUNT, to, value);
+        }
+        else if (to == MINING_ACCOUNT) {
+            // Sender is NOT the Mining Account, so we do not use complex logic.
+            // Therefore, the from account is also not the Mining Account.  When
+            // executing {_lock}, the `to` will always be the Mining Account.
+            _lock(_msgSender(), value);
+            return true;
+        }
+
+        _transfer(_msgSender(), to, value);
+        return true;
+    }
+
+//    /**
+//     * @dev There is also a packed version of {transfer}, and this version only
+//     * accepts 1 uint256 as the parameter.  This is the parameters packed into
+//     * a single array.  Very little gas savings, but who is to say that won't be
+//     * a tremendous amount of gas savings in the future?
+//     *
+//     * NOTE: the only way for this to work is to implement the function so that
+//     * it puts no variables into memory.  The private function that is called
+//     * should be prepended with "_implemented" so that it is known that the core
+//     * implementation resides in that function.
+//     *
+//     * Having 1 less parameter, even with bit-shifting, saves ~223 gas when we
+//     * both public functions call the private _implemented function, and we save
+//     * ~175 gas when the packed function calls the original public function.  We
+//     * spend more gas when the original public function packs the parameters to
+//     * call the packed function.
+//     *
+//     * This gas saved is the amount saved FOR EACH PARAMETER LESS by calling the
+//     * packed parameters function instead of the standard public function.
+//     *
+//     * To put this into perspective, with the following Ethereum gas rates and
+//     * USD rates of ETH, this is how much ~223 gas will save you:
+//     *
+//     * $1,600 @ 10 gwei: $0.0036
+//     * $1,600 @ 40 gwei: $0.0143
+//     * $3,000 @ 15 gwei: $0.01
+//     *
+//     * And the price during a typical "market rush" where everyone's trying to
+//     * liquidate...
+//     *
+//     * $2,000 @ 120 gwei: $0.0535
+//     * $2,500 @ 180 gwei: $0.1004
+//     *
+//     * Worth it?  Probably much more worth it when many more than 2 parameters
+//     * turn into just 1 parameter :)  Other than that, probably not worth it!
+//     *
+//     * Packed:
+//     *      address `to`        --> address(uint160(packed >> 96))
+//     *      uint96 `value`      --> uint96(packed)
+//     */
+//// TODO: Johnathan, do you have an easy way to pack?  like is there a front end version
+//// of abi.encodePacked ? (the one that doesn't 0-pad the beginning of all variables.)
+//    function transfer(uint256 packed) public override returns(bool) {
+//// TODO: test case to determine if this saves any gas compared to transfer(to, value);
+//        // All of the security rules are listed for `transfer` when the Locked
+//        // Account is involved.  Check out the rules on the "Mining Supply
+//        // Security" sheet for this Google Document:
+//        //
+//        // https://docs.google.com/spreadsheets/d/1dG0mKwubzsVSVx-wW4ZJ_jbwBcmtqDhqVU3JBaJSlD4/edit?usp=sharing
+//        if (_msgSender() == MINING_ACCOUNT) {
+//            // This complex logic will be performed by the internal function.
+//            return _transferSenderIsMiningAccount(
+//                MINING_ACCOUNT, address(uint160(packed >> 96)), uint96(packed));
+//        }
+//        else if (address(uint160(packed >> 96)) == MINING_ACCOUNT) {
+//            // Sender is NOT the Mining Account, so we do not use complex logic.
+//            // Therefore, the from account is also not the Mining Account.  When
+//            // executing {_lock}, the `to` will always be the Mining Account.
+//            _lock(_msgSender(), uint96(packed));
+//            return true;
+//        }
+//
+//        _transfer(_msgSender(), address(uint160(packed >> 96)), uint96(packed));
+//        return true;
+//    }
+
+    /**
+     * @dev See {IERC1618-allowance}.  This cannot be packed because 2 addresses
+     * cannot be packed into 1 parameter.
+     */
+    function allowance(address owner, address spender) public view override returns(uint256) {
+        if (spender == MINING_ACCOUNT) {
+            // It makes more sense to return the maximum allowance per
+            // transaction because that's the maximum that the Mining Account is
+            // allowed to do.  Therefore, we will not return MAX_MINING_SUPPLY.
+            return maxMining();
+        }
+
+        // NOTE: the Null and Exiled Account will always be 0.
+        return _allowances[owner][spender];
+    }
+
+    /**
+     * @dev See {IERC1618-approve}.
+     *
+     * NOTE: If `value` is the maximum `uint256`, the allowance is not updated on
+     * `transferFrom`. This is semantically equivalent to an infinite approval.
+     *
+     * Requirements:
+     *
+     * - `spender` cannot be the zero address or the Mining Account.
+     */
+    function approve(address spender, uint256 value) public override returns(bool) {
+        // NOTE: the System Account gates are handled within the internal
+        _approve(_msgSender(), spender, value);
+        return true;
+    }
+
+    /**
+     * @dev See {IERC1618-transferFrom}.
+     *
+     * Emits an {Approval} event indicating the updated allowance. This is not
+     * required by the EIP. See the note at the beginning of {ERC20}.
+     *
+     * NOTE: Does not update the allowance if the current allowance
+     * is the maximum `uint256`.
+     *
+     * Requirements:
+     *
+     * - `from` and `to` cannot be the zero address.
+     * - `from` must have a balance of at least `value`.
+     * - the caller must have allowance for ``from``'s tokens of at least
+     * `value`.
+     */
+    function transferFrom(address from, address to, uint256 value) public override returns(bool) {
+        if (_msgSender() == MINING_ACCOUNT) {
+            // This complex logic will be performed by the internal function.
+            return _transferSenderIsMiningAccount(MINING_ACCOUNT, to, value);
+        }
+        else if (from == MINING_ACCOUNT) {
+            // Only the Mining Account is permitted to spend ("unlock") its tokens
+            revert ERC1618DeveloperMustUnlock();
+        }
+        else if (from != NULL_ACCOUNT && to == MINING_ACCOUNT) {
+            // In this scenario, tokens are coming from an account other than
+            // a reserved account (null address / Mining Account) to the Lock
+            // Account.
+            //
+            // Although this may never be economical for the end user, it is
+            // also permitted.  The only intention on not gating (and thus
+            // permitting) this logic is in case this new fungible mining token
+            // standard has an unexpected issue that could cause the Mining
+            // Supply to underflow as a result of unlocking supply.
+            _lock(from, value);
+            return true;
+        }
+
+        // Else: both the from and to address are NOT the Mining Account.  This
+        // functionality is permitted by all users, and the transfer procedure
+        // can proceed :)
+
+// TODO: SECURITY!!!
+//
+// This TODO is reserved for when the code matures more -- it is to be answered
+// in the future.  The intent here is to allow any of the 'spenders' to simply
+// spend *IF* they are a known Genius Core contract.  Note: the DAO contracts
+// and all Genius Edition NFT contracts may not have this ability for security
+// purposes.  All other Genius Core contracts are permitted to spend because
+// they will all be verified by teams to not maliciously spend from a user's
+// account.
+
+// TODO: create a function "is permitable contract"(from, to) public returns(bool)
+// --> public because the UI can check whether or not doing an approval is
+// necessary?
+//
+// Also function that tells us the list of permittable spenders?
+//
+// Implements TODOs listed here, and it can be overridden by the contract that
+// inherits this abstract :)
+        if (
+            // TODO: start with the most common contracts first
+            // Populate this during development...  and remove the 'false' once
+            // those contracts start getting put into here :)
+            false
+//            (sender == to == GENIUS_CONTRACT_NFT_CONTROLLER) || ...
+//            (sender == to == _AUCTION) || ...
+//            ... == _CALENDAR || ...
+//            ... == _COLLATERAL_VAULT || ...
+//            ... == _TOKEN || ...
+//            ... == _MINERS || ...
+//            ... == _CALENDAR || ...
+//            ... == _MIGRATION??? || ...
+        ) {
+            // _transfer here
+            // return true;
+            // ^-- thereby we skip _spendAllowance (next scope) without checking
+            // the logic for EVERY SINGLE CONDITION.
+        }
+
+// TODO: NOTE:
+// We can save gas by not passing _msgSender context... =X
+
+        _spendAllowance(from, _msgSender(), value);
+        // NOTE: _transfer prevents specifying the null address as the sender
+        // and/or receiver.
+        _transfer(from, to, value);
+        return true;
+    }
+
+//    /**
+//     * @dev the packed version of of {IERC1618-approve}.  There is no need to
+//     * call a separate _unpacked{function} because there is already an internal
+//     * function for this.
+//     *
+//     * Non-packed:
+//     *      address `from`
+//     *
+//     * Packed:
+//     *      address `to`        --> address(uint160(packed >> 96))
+//     *      uint96 `value`      --> uint96(packed)
+//     */
+// TODO: Johnathan, do you have an easy way to pack?  like is there a front end version
+// of abi.encodePacked ? (the one that doesn't 0-pad the beginning of all variables.)
+//    function transferFrom(address from, uint256 packed) public override returns(bool) {
+//// TODO: test case to determine if this saves any gas compared to transfer(to, value);
+//        if (_msgSender() == MINING_ACCOUNT) {
+//            // This complex logic will be performed by the internal function.
+//            return _transferSenderIsMiningAccount(
+//                MINING_ACCOUNT, address(uint160(packed >> 96)), uint96(packed));
+//        }
+//        else if (from == MINING_ACCOUNT) {
+//            // Only the Mining Account is permitted to spend ("unlock") its tokens
+//            revert ERC1618DeveloperMustUnlock();
+//        }
+//        else if (from != NULL_ACCOUNT && address(uint160(packed >> 96)) == MINING_ACCOUNT) {
+//            // In this scenario, tokens are coming from an account other than
+//            // a reserved account (null address / Mining Account) to the Lock
+//            // Account.
+//            //
+//            // Although this may never be economical for the end user, it is
+//            // also permitted.  The only intention on not gating (and thus
+//            // permitting) this logic is in case this new fungible mining token
+//            // standard has an unexpected issue that could cause the Mining
+//            // Supply to underflow as a result of unlocking supply.
+//            _lock(from, uint96(packed));
+//            return true;
+//        }
+//
+//        // Else: both the from and to address are NOT the Mining Account.  This
+//        // functionality is permitted by all users, and the transfer procedure
+//        // can proceed :)
+//
+//// TODO: copy 'TODO: SECURITY!!!' and 'TODO: NOTE:' functionality from the non-
+//// packed {transferFrom} and paste it here.
+//
+//        _spendAllowance(from, _msgSender(), uint96(packed));
+//        // NOTE: _transfer prevents specifying the null address as the sender
+//        // and/or receiver.
+//        _transfer(from, address(uint160(packed >> 96)), uint96(packed));
+//        return true;
+//    }
+
+    /***************************************************************************
+     *
+     *
+     * INTERNAL FUNCTIONALITY
+     *
+     *
+     **************************************************************************/
+
+    function _transferSenderIsMiningAccount(address from, address to, uint256 value) internal returns(bool) {
+        // See full security, transaction, and accounting rules here:
+        // https://docs.google.com/spreadsheets/d/1dG0mKwubzsVSVx-wW4ZJ_jbwBcmtqDhqVU3JBaJSlD4/edit?usp=sharing
+
+        // Not allowed to lock/unlock with the null address.  Both {_lock} and
+        // {_unlock} already manage this restriction.
+
+        if (from != MINING_ACCOUNT && to == MINING_ACCOUNT) {
+            _lock(from, value);
+        }
+        else if (from == MINING_ACCOUNT && to != MINING_ACCOUNT) {
+            _unlock(to, value);
+        }
+        else {
+            // `from` and `to` are both from a non-reserved account.  The Lock
+            // Account is not permitted to do these types of transfers.  Ever.
+            revert ERC1618TransferNotAllowed();
+        }
+
+        return true;
+    }
+
+    /**
+     * @dev Creates a `value` amount of tokens and assigns them to `account`, by transferring it from NULL_ACCOUNT.
+     * Relies on the `_update` mechanism
+     *
+     * Emits a {Transfer} event with `from` set to the zero address.
+     *
+     * NOTE: This function is not virtual, {_update} should be overridden instead.
+     */
+    function _mint(address account, uint256 value) internal notToSystem(account) {
+        _update(NULL_ACCOUNT, account, value);
+    }
+
+    /**
+     * @dev Destroys a `value` amount of tokens from `account`, lowering the genius supply without
+     * accounting for how much was destroyed.
+     *
+     * Emits a {Transfer} event with `to` set to the zero address.
+     */
+    function _burn(address account, uint256 value) internal notToSystem(account) {
+        _update(account, NULL_ACCOUNT, value);
+    }
+
+    /**
+     * @dev moves value from the genius supply to the mining supply.  The Lock
+     * Account has access to call this function by calling ERC1618.transfer() or
+     * ERC1618.transferFrom().
+     */
+    function _lock(address from, uint256 value) internal notFromSystem(from) {
+        // There is an important limit to how much can be locked (sent to the
+        // mining rigs) per functional transaction.  If the development goal is
+        // REALLY to lock up more within the same transaction, call this
+        // function twice in your implementation.
+        if (maxMining() < value) {
+            revert ERC1618MaxMiningOverflow();
+        }
+
+        // NOTE: there is no overflow for 85 bits < value.  Although this may
+        // never be possible with Genius, developers who extend ERC1618 should
+        // consider handling this overflow.
+
+        // STEP 2: check that account balances are sufficient.
+        SupplyAccounting memory s = supply();
+
+        uint256 fromBalance = _balances[from];
+        if (fromBalance < value) {
+            revert ERC1618InsufficientBalance(from, fromBalance, value);
+        }
+
+        // STEP 3: transact and adjust accounting
+        unchecked {
+            // Overflow not possible: value <= fromBalance <= geniusSupply.
+            _balances[from] = fromBalance - value;
+            s.genius -= value;
+
+            // Overflow not possible: balance + value is at most the sum of all
+            // supply variables, which we know fits into a uint80 + 6 bits of
+            // allowed overage.  Furthermore, `to` is the lockAccount -- its
+            // balance is stored in the supply.
+            s.mining += value;
+
+            // Since the locked account is directly within SupplyAccounting, we
+            // do not modify _balances[MINING_ACCOUNT];
+            // _balances[MINING_ACCOUNT] += value;
+        }
+
+        // FINALLY: save and log data updates
+        _saveSupply(s);
+        emit Transfer(from, MINING_ACCOUNT, value);
+    }
+
+    /**
+     * @dev moves value from the mining supply to the genius supply.  The Lock
+     * Account has access to call this function by calling ERC1618.transfer() or
+     * ERC1618.transferFrom().
+     */
+    function _unlock(address to, uint256 value) internal notToSystem(to) {
+        // Cannot unlock more than the permissible amount that can be locked.
+        if (maxMining() < value) {
+            revert ERC1618MaxMiningOverflow();
+        }
+
+        // STEP 1: check that account balances are sufficient.
+        SupplyAccounting memory s = supply();
+
+        if (s.mining < value) {
+            revert ERC1618MiningSupplyInsufficient();
+        }
+
+        // STEP 2: transact and adjust accounting
+        unchecked {
+            // Overflow not possible: balance + value is at most the geniusSupply, which we know fits into a uint256 and
+            // uint80 + 5 bits allowed overage.
+            _balances[to] += value;
+            s.mining -= value;
+            s.genius += value;
+            // Since the locked account is directly within Supply Accounting, we
+            // will save gas by not directly modifying _balances[MINING_ACCOUNT]
+        }
+
+        // FINALLY: save and log data updates
+        _saveSupply(s);
+        emit Transfer(MINING_ACCOUNT, to, value);
+    }
+
+    /**
+     * @dev increases the exiled supply, and optionally removes value from the
+     * genius supply.  This is like a {_burn} except the amount is still stored
+     * in the supply accounting.  This is also like a {_mint} except the supply
+     * remains accounted for in its exiled state.
+     *
+     * NOTE: exile restrictions require that the `account` is not the
+     * Mining Account nor the Exiled Account.  If the desire is to "exile" from
+     * the lock account to the exiled supply, then the developer wants to use
+     * the function {_lockExile}.
+     *
+     * Also, it is acceptable to exile from the null `account`.  In these
+     * situations, the Exiled Supply is only increasing to reserve the tokens to
+     * be (possibly) minted in the future.
+     *
+     * @param account is any account but the Mining Account and Exiled Account.
+     */
+    function _exile(address account, uint256 value) internal {
+        // STEP 1: account transaction restrictions
+        if (account == EXILED_ACCOUNT || account == MINING_ACCOUNT) {
+            revert ERC1618InvalidSender(account);
+        }
+
+        // STEP 2: check that account balances are sufficient.
+        uint256 accountBalance;
+        // NOTE: if the account is the NULL_ACCOUNT, then we are minting a new
+        // supply into the Exiled Account, such as with Genius inflation.
+        if (account != NULL_ACCOUNT) {
+            accountBalance = _balances[account];
+            if (accountBalance < value) {
+                revert ERC1618InsufficientBalance(
+                    account, accountBalance, value);
+            }
+        }
+
+        // STEP 3: transact and adjust accounting
+        SupplyAccounting memory s = supply();
+
+        if (account != NULL_ACCOUNT) {
+            // Overflow not possible: value <= accountBalance <= geniusSupply.
+            unchecked {
+                _balances[account] = accountBalance - value;
+                s.genius -= value;
+                s.exiled += value;
+            }
+        }
+        else {
+            // This is the same as minting, except tokens are minted into the
+            // exiled supply instead of the genius supply.  Therefore, an
+            // overflow check is required.
+            s.exiled += value;
+            _checkOverflow(s);
+        }
+
+// TODO: perhaps the "exiled supply" should be the Miner Collect account?
+// Or the Calendar contract?  Since the Calendar contract is the one creating
+// the base "exiled" supply of revenue... ;x
+//
+// The only problem is that will make deployment and this ERC1618 contract more
+// complex.  Still do-able.  Oh ya, the "transfer" function will get way more
+// complicating too... that security logic was cray :(
+
+        // FINALLY: save and log data updates
+        _saveSupply(s);
+        // NOTE: when reserving a supply that can (possibly) be minted in the
+        // future, the from 'account' will also be NULL_ACCOUNT.  See above notes.
+// TODO:
+// maybe the exile address is something like...
+// 0x17e00000... or 0x11e 00000 ?  Use this account so that people know it was
+// exiled and not burned...
+//
+// But market cap things will show this as the "biggest holder" and people will
+// get confused -.-   ...and if they don't use this function's geniusSupply, and
+// they determine the genius supply by ............ ok cool.
+//
+// LOOK INTO "MAX SUPPLY"!  That's the fully diluted, right?  Don't we want the
+// market cap to be as close to the fully diluted market value as possible...?
+        emit Transfer(account, EXILED_ACCOUNT, value);
+    }
+
+    /**
+     * @dev moves supply from the mining supply to the exiled supply.
+     */
+    function _lockExiled(uint256 value) internal {
+        // STEP 1: check that account balances are sufficient.
+        SupplyAccounting memory s = supply();
+        if (s.mining < value) {
+            revert ERC1618InsufficientBalance(MINING_ACCOUNT, s.mining, value);
+        }
+
+        // STEP 2: transact and adjust accounting
+        unchecked {
+            s.mining -= value;
+            s.exiled += value;
+        }
+
+        // FINALLY: save and log data updates
+        // NOTE: we will not _checkOverflow(s) because any other overflow here
+        // is not possible.  It's not possible because no new supply is being
+        // introduced.
+        _saveSupply(s);
+        emit Transfer(MINING_ACCOUNT, EXILED_ACCOUNT, value);
+    }
+
+    /**
+     * @dev moves supply from the exiled supply to the genius supply.
+     */
+    function _admit(address to, uint256 value) internal notToSystem(to) {
+        // STEP 1: check that account balances are sufficient.
+        SupplyAccounting memory s = supply();
+        if (s.exiled < value) {
+            revert ERC1618ExiledSupplyInsufficient();
+        }
+
+        // STEP 2: transact and adjust accounting
+        unchecked {
+            _balances[to] += value;
+            s.exiled -= value;
+            s.genius += value;
+        }
+
+        // FINALLY: save and log data updates
+        // NOTE: we will not _checkOverflow(s) because any other overflow here
+        // is not possible.  It's not possible because no new supply is being
+        // introduced.
+        _saveSupply(s);
+        emit Transfer(EXILED_ACCOUNT, to, value);
+    }
+
+// TODO: only implement if this is useful for Genius / Miners / Calendar, etc
+//    function _batchAccountsReceivable(
+//        int256[] genius,
+//        int256[] mining,
+//        int256[] exiled,
+//        address[] calldata receiver
+//    ) internal {
+//        // NOTE: the length of all arrays must match
+//
+//        revert ERC1618BatchAccountingMismatch();
+//
+//        revert ERC1618BatchAccountingUnbalanced();
+//    }
+
+    /**
+     * @dev moves value from the mining supply in the amounts of `valueA` to the
+     * exiled supply and `valueB` to the genius supply.
+     * @param to may not be a system account
+     * @param valueA is the amount that will go to Exile
+     * @param valueB is the amount that will go to the user's account
+     */
+    function _lockExiledAndGenius(address to, uint256 valueA, uint256 valueB)
+        internal notToSystem(to)
+    {
+        // STEP 1: check that account balances are sufficient.
+        SupplyAccounting memory s = supply();
+        if (s.mining < valueA + valueB) {
+            revert ERC1618MiningSupplyInsufficient();
+        }
+
+        // STEP 2: transact and adjust accounting
+        unchecked {
+            s.mining -= valueA + valueB;
+            s.exiled += valueA;
+            s.genius += valueB;
+            _balances[to] += valueB;
+        }
+
+        // FINALLY: save and log data updates
+        // NOTE: we will not _checkOverflow(s) because any other overflow here
+        // is not possible.  It's not possible because no new supply is being
+        // introduced.
+        _saveSupply(s);
+        emit Transfer(MINING_ACCOUNT, EXILED_ACCOUNT, valueA);
+        emit Transfer(MINING_ACCOUNT, to, valueB);
+    }
+
+    /**
+     * @dev batches accounting to do complex accounting in 1 function call.
+     * NOTE: This does not emit an event log!  You must implement this yourself
+     * based on the context of the transactions.
+     */
+    function _batch(ERC1618Accounting memory accounting) internal {
+        // STEP 1: enforce that the accounting is balanced
+        if (accounting.genius + accounting.mining + accounting.exiled != 0) {
+            revert ERC1618AccountingNotBalanced();
+        }
+
+        // STEP 2: adjust batched accounting
+        SupplyAccounting memory s = supply();
+        unchecked {
+            // Need to cast s.genius to int256 so that addition can happen with
+            // signed variables.
+            // TODO: try removing int256 -- must we use it?
+            s.genius = uint256(int256(s.genius) + accounting.genius);
+            s.mining = uint256(int256(s.genius) + accounting.mining);
+            s.exiled = uint256(int256(s.genius) + accounting.exiled);
+        }
+
+        _checkOverflow(s);
+        _saveSupply(s);
+    }
+
+    /**
+     * @dev Sets `value` as the allowance of `spender` over the `owner` s tokens.
+     *
+     * This internal function is equivalent to `approve`, and can be used to
+     * e.g. set automatic allowances for certain subsystems, etc.
+     *
+     * Emits an {Approval} event.
+     *
+     * Requirements:
+     *
+     * - `owner` cannot be the zero address.
+     * - `spender` cannot be the zero address.
+     *
+     * Overrides to this logic should be done to the variant with an additional `bool emitEvent` argument.
+     */
+    function _approve(address owner, address spender, uint256 value) internal {
+        // NOTE: the System Account gates are handled within the internal
+        _approve(owner, spender, value, true);
+    }
+
+    /**
+     * @dev Variant of {_approve} with an optional flag to enable or disable the {Approval} event.
+     *
+     * By default (when calling {_approve}) the flag is set to true. On the other hand, approval changes made by
+     * `_spendAllowance` during the `transferFrom` operation set the flag to false. This saves gas by not emitting any
+     * `Approval` event during `transferFrom` operations.
+     *
+     * Anyone who wishes to continue emitting `Approval` events on the`transferFrom` operation can force the flag to
+     * true using the following override:
+     * ```
+     * function _approve(address owner, address spender, uint256 value, bool) internal virtual override {
+     *     super._approve(owner, spender, value, true);
+     * }
+     * ```
+     *
+     * Requirements are the same as {_approve}.
+     */
+// TODO: integrate the Exiled Supply
+    function _approve(address owner, address spender, uint256 value, bool emitEvent) internal virtual {
+        if (owner == NULL_ACCOUNT) {
+            revert ERC1618InvalidApprover(owner);
+        }
+
+        if (spender == NULL_ACCOUNT) {
+            revert ERC1618InvalidSpender(owner);
+        }
+
+        // NOTE: specifying the owner account as the Mining Account is invalid
+        // because it is unnecessary.  Besides, why would a developer ever
+        // need to do this?  They can skip the step.
+        //
+        // Inform the developer that this step is not necessary for ERC1618
+        if (owner == MINING_ACCOUNT || spender == MINING_ACCOUNT) {
+            revert ERC1618MiningAccountApprovalUnnecessary();
+        }
+
+        if (owner == EXILED_ACCOUNT || spender == EXILED_ACCOUNT) {
+            revert ERC1618ExiledAccountApprovalUnnecessary();
+        }
+
+        // Since the "unlimited" allowance for packed functions is the maximum
+        // of uint96, if the allowance is set to the max of uint96, it will be
+        // considered to be the max of uint256.
+// TODO: since we likely will NOT use packed functions anymore, this condition
+// and its code can be removed if we decide not to use the packed functions.
+        if (value == type(uint96).max) {
+            value = type(uint256).max;
+        }
+
+        _allowances[owner][spender] = value;
+        if (emitEvent) {
+            emit Approval(owner, spender, value);
+        }
+    }
+
+    /**
+     * @dev Updates `owner` s allowance for `spender` based on spent `value`.
+     *
+     * Does not update the allowance value in case of infinite allowance.
+     * Revert if not enough allowance is available, or revert if the owner or
+     * spender account is the null address or Mining Account.
+     *
+     * Does not emit an {Approval} event.
+     */
+// TODO: integrate the Exiled Supply
+    function _spendAllowance(address owner, address spender, uint256 value) internal virtual {
+        // Since contract developers can use this contract, the 'internal'
+        // function visibility can be a problem and introduce bugs for the
+        // developer.  Recommendation to OpenZeppelin: change the visibility to
+        // 'private' (non-virtual) or check here to ensure the owner and spender
+        // are both not special accounts such as the Null Address or the Lock
+        // Account.
+        if (
+            owner == NULL_ACCOUNT ||
+            owner == MINING_ACCOUNT ||
+            owner == EXILED_ACCOUNT
+        ) {
+            revert ERC1618InvalidOwner(owner);
+        }
+
+        if (
+            spender == NULL_ACCOUNT ||
+            spender == MINING_ACCOUNT ||
+            spender == EXILED_ACCOUNT
+        ) {
+            revert ERC1618InvalidSpender(spender);
+        }
+
+        uint256 currentAllowance = allowance(owner, spender);
+        if (currentAllowance != type(uint256).max) {
+            if (currentAllowance < value) {
+                revert ERC1618InsufficientAllowance(spender, currentAllowance, value);
+            }
+            unchecked {
+                _approve(owner, spender, currentAllowance - value, false);
+            }
+        }
+    }
+
+    function _msgSender() internal view virtual returns(address) {
+        return msg.sender;
+    }
+
+    function _msgData() internal view virtual returns(bytes memory) {
+        return msg.data;
+    }
+
+    /**
+     * @dev Transfers a `value` amount of tokens from `from` to `to`, or alternatively mints (or burns) if `from`
+     * (or `to`) is the zero address. All customizations to transfers, mints, and burns should be done by overriding
+     * this function.
+     *
+     * Emits a {Transfer} event.
+     */
+// TODO: integrate the Exiled Supply
+    function _update(address from, address to, uint256 value) internal virtual {
+        if (from == MINING_ACCOUNT || to == MINING_ACCOUNT) {
+            revert ERC1618DeveloperMustUnlock();
+        }
+
+        if (from == NULL_ACCOUNT) {
+            SupplyAccounting memory s = supply();
+            // Overflow check required: The rest of the code assumes that the Genius supply never overflows
+            s.genius += value;
+            _checkOverflow(s);
+            _saveSupply(s);
+        }
+        else {
+            uint256 fromBalance = _balances[from];
+            if (fromBalance < value) {
+                revert ERC1618InsufficientBalance(from, fromBalance, value);
+            }
+            unchecked {
+                // Overflow not possible: value <= fromBalance <= geniusSupply.
+                _balances[from] = fromBalance - value;
+            }
+        }
+
+        if (to == NULL_ACCOUNT) {
+            SupplyAccounting memory s = supply();
+            unchecked {
+                // Overflow not possible: value <= geniusSupply or value <= fromBalance <= geniusSupply.
+                s.genius -= value;
+            }
+            // _saveSupply handle proper storage of the supply accounts
+            _saveSupply(s);
+        }
+        else {
+            unchecked {
+                // Overflow not possible: balance + value is at most geniusSupply, which we know fits into a uint256.
+                _balances[to] += value;
+            }
+        }
+
+        emit Transfer(from, to, value);
+    }
+
+    /***************************************************************************
+     *
+     *
+     * PRIVATE FUNCTIONALITY
+     *
+     *
+     **************************************************************************/
+
+    /**
+     * @dev The combined supplies cannot be greater than the maximum exiled
+     * supply.  Ultimately, this prevents the Total supply from ever overflowing
+     * its 85-bit limit.
+     */
+    function _checkOverflow(SupplyAccounting memory s) internal pure {
+        if (
+            MAX_EXILED_SUPPLY <
+            s.genius + s.mining + s.exiled
+        ) {
+            revert ERC1618Overflow();
+        }
+    }
+
+    /**
+     * @dev Moves a `value` amount of tokens from `from` to `to`.
+     *
+     * This internal function is equivalent to {transfer}, and can be used to
+     * e.g. implement automatic token fees, slashing mechanisms, etc.
+     *
+     * Emits a {Transfer} event.
+     *
+     * NOTE: This function is not virtual, {_update} should be overridden instead.
+     */
+// TODO: integrate the Exiled Supply ?  Depends on dev discussion
+    function _transfer(address from, address to, uint256 value) private {
+        // NOTE: from OpenZeppelin's ERC20 standard, this function was changed
+        // to private (from internal) so that any transfers must go through the
+        // non-private functions, where they are prevented from using the Mining
+        // Account.  If you wish to change this function back to internal, then
+        // you should add the Mining Account checks, commented below.
+        //
+        // Otherwise, the ERC1618 contract will have to be mistaken to call this
+        // internal function to do a transfer to/from the Mining Account.
+        //
+        // Instead of using this function directly, the developer should have
+        // the ERC1618 contract use the {_lock} and {_unlock} functions.
+
+        // if (from == NULL_ACCOUNT || from == MINING_ACCOUNT || from == EXILED_ACCOUNT) {
+        if (from == NULL_ACCOUNT || from == EXILED_ACCOUNT) {
+            revert ERC1618InvalidSender(from);
+        }
+
+        // if (to == NULL_ACCOUNT || to == MINING_ACCOUNT || to == EXILED_ACCOUNT) {
+        if (to == NULL_ACCOUNT || to == EXILED_ACCOUNT) {
+            revert ERC1618InvalidReceiver(to);
+        }
+        _update(from, to, value);
+    }
+
+    function _saveSupply(SupplyAccounting memory s) private {
+// TODO: needs test cases
+        _supplyStorage = SupplyAccountingStorage({
+            genius: uint80(s.genius),
+            mining: uint80(s.mining),
+            exiled: uint80(s.exiled),
+            overage: _overageBits(s)
+        });
+    }
+
+    /**
+     * @dev calculates the `overage` bits from the supply accounts
+     */
+    function _overageBits(SupplyAccounting memory s) private pure
+        returns(uint16 overage)
+    {
+// TODO: needs test cases
+        // Check if any account overflows its overage bit size
+        if (
+            s.genius > MAX_GENIUS_SUPPLY ||
+            s.mining > MAX_MINING_SUPPLY ||
+            s.exiled > MAX_EXILED_SUPPLY
+        ) {
+            revert ERC1618Overflow();
+        }
+
+        // STEP 1: is Genius supply over the max?
+        if (s.genius > MAX_SUPPLY_BITS) {
+            // PART A: get the bits for the amount over
+            // PART B: zero all bits above 5 bits.
+            // PART C: put the bits into position 1-5 of overage
+            // NOTE: 2^5 - 1 = 31 (OVERAGE_MASK_GENIUS)
+// TODO: check that OVERAGE_MASK_GENIUS is the same as 0x001f
+// TODO: also check that these order of operations is the same as (s.genius >> 80) & OVERAGE_MASK_GENIUS
+// If it's the same as s.genius >> 80 & OVERAGE_MASK_GENIUS, then don't use the extra parenthesis...
+// instead: LEARN THIS!!!!! :)
+            overage |=
+                uint16((s.genius >> OVERAGE_BITS) & OVERAGE_MASK_GENIUS);
+        }
+
+        // STEP 2: is Mining supply over the max?
+        if (s.mining > MAX_SUPPLY_BITS) {
+            // NOTE: shift 5 bits to the left so bits are in positions 6-10
+// TODO: do these operations (and the like) benefit by being unchecked{} ?
+// TODO: check that OVERAGE_MASK_GENIUS is the same as 0x001f
+            overage |=
+                uint16(((s.mining >> OVERAGE_BITS) & OVERAGE_MASK_GENIUS) << OVERAGE_BITS_POSITION_MINING);
+        }
+
+        // STEP 3: is Exiled over the max?
+        if (s.exiled > MAX_SUPPLY_BITS) {
+            // NOTE: 2^6 - 1 = 63
+            // Shift 10 bits to the left so bits are in positions 11-16
+// TODO: check that 0x3f is the same as 0x003f (63)
+// TODO: order of ops
+            overage |=
+                uint16(((s.exiled >> OVERAGE_BITS) & OVERAGE_MASK_MINING) << OVERAGE_BITS_POSITION_EXILED);
+        }
+    }
+}
