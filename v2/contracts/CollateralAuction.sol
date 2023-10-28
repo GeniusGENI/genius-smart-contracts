@@ -3,7 +3,6 @@
 // Genius (C) 2023. All Rights Reserved.
 pragma solidity 0.8.4;
 import "@openzeppelin/contracts/token/ERC20/IERC20.sol";
-import "./GeniusLib.sol";
 import "./GeniusCore.sol";
 
 /*******************************************************************************
@@ -63,17 +62,8 @@ interface ICollateralVaultCollateralAuctionAccess {
 contract CollateralAuction is GeniusCore {
 
     constructor() {
-        //TODO check interfaces for updated
-        GeniusLib.checkForGenius(GENIUS_TOKEN_CONTRACT);
-        GeniusLib.checkForGenius(GENIUS_MINERS_CONTRACT);
-        GeniusLib.checkForGenius(GENIUS_CALENDAR_CONTRACT);
-        GeniusLib.checkForGenius(GENIUS_COLLATERAL_VAULT_CONTRACT);
-
-        // Set version 2 contracts
-        v2genius = IGeniusPublic(GENIUS_TOKEN_CONTRACT);
-        v2miners = IMinersPublic(GENIUS_MINERS_CONTRACT);
-        v2calendar = ICalendarPublic(GENIUS_CALENDAR_CONTRACT);
-        v2collateralVault = ICollateralVaultPublic(GENIUS_COLLATERAL_VAULT_CONTRACT);
+        _v2calendar = ICalendarAccess(GENIUS_CONTRACT_CALENDAR);
+        _v2cv = ICollateralVaultAccess(GENIUS_CONTRACT_COLLATERAL_VAULT);
     }
 
     /***************************************************************************
@@ -93,11 +83,8 @@ contract CollateralAuction is GeniusCore {
     // be public, discuss it with the team before changing the visibility.
 // TODO: Only during development will these contracts remain as public.  After
 // the QA phrase is complete, these contracts will become internal again.
-
-    IGeniusPublic internal immutable v2genius;
-    IMinersPublic internal immutable v2miners;
-    ICalendarPublic internal immutable v2calendar;
-    ICollateralVaultPublic internal immutable v2collateralVault;
+    ICalendarAccess internal immutable _v2calendar;
+    ICollateralVaultAccess internal immutable _v2cv;
 
     /***************************************************************************
      *
@@ -269,9 +256,13 @@ contract CollateralAuction is GeniusCore {
     //TODO calldata uint24 minerKey + address collateral (single word)?
     function startCollateralAuction(uint256 minerKey, address collateral) external {
         //TODO check CV for 'active' collateral status
-        if(!v2collateralVault.existingCollaterals(collateral)) revert GeniusLib.EInvalidCollateral();
+        if (!_v2cv.existingCollaterals(collateral)) {
+            revert GeniusLib.EInvalidCollateral();
+        }
 
-        GeniusLib.Miner memory miner = v2miners.minerStorage(msg.sender, minerKey);
+// TODO: determine the actual data we need for the Miner, and then grab a custom
+// struct :)  Like AuctionMiner ?
+//        GeniusLib.Miner memory miner = _v2miners.minerStorage(msg.sender, minerKey);
 
         uint256 auctionId = _collateralAuctionPool.length;
         _collateralAuctionPool[auctionId] = CollateralAuctionStorage({

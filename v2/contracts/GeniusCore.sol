@@ -74,6 +74,10 @@ interface ICalendarAccess is ICalendarPublic {
 
 interface ICollateralVaultAccess is ICollateralVaultPublic {
 
+    // Required for Collateral Auction
+// TODO: this will be deprecated
+    function existingCollaterals(address token) external view returns(bool);
+
     // Required for Miners contract
 //        // credit information
 //    struct MinerCreditStorage {
@@ -102,7 +106,9 @@ interface IGeniusAccess is IGeniusPublic {
     function transferToTreasury(address _from, uint256 _amount) external;
 }
 
-interface IMinersAccess is IGeniusPublic {
+interface IMinersAccess is IMinersPublic {
+
+    // Required for Collateral Auction
 
     // Required for Nft Controller contract
 // TODO: discuss: we may not need this at all... if v2 can successfully work with RRC / Editions / Etc :(
