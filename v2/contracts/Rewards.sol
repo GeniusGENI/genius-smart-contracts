@@ -1328,6 +1328,17 @@ contract Rewards is GeniusCore {
                     if (mintNft) {
                         // if this miner had 90 or more promise days...
                         if (miner.promiseDays > 89) {
+                            v2nftController.mintNft(owner, PackedMintNft({
+                                chances: PHI_PRECISION,
+                                // NOTE: Mode 1 is used to save the end user on
+                                // gas...since they have been a good actor and
+                                // are ending on time :)
+                                mode: 1,
+                                weight: v2premium.minerWeight(miner.genius),
+                                salt: 1,
+                                unused: 0
+                            }));
+
                             // NOTE: if someone created a BASIC miner w/ 89 Promise
                             // Days on Day 0, then they get a free day and free NFT
                             // ...lucky!! :D

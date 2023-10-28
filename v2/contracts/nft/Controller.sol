@@ -51,6 +51,7 @@ interface IGenft {}
  * Genius Library.
  *
  ******************************************************************************/
+uint40 constant NFT_001_EDITION_LAUNCH = 1691900147;
 
 /*******************************************************************************
  *
@@ -62,16 +63,14 @@ interface IGenft {}
 
 contract NftController is GeniusCore, IERC1155Receiver {
     constructor() {
-        /**
-         * @dev need V1_GENIUS_EDITION_CONTRACT and V1_GENIUS_EDITION (where do I hardcode the struct?)
-         */
-
         editions.push(V1_GENIUS_CONTRACT_NFT_001_EDITION);
 
-        // TODO: set editionStorage to edition from v1
-        // editionStorage[V1_GENIUS_EDITION_CONTRACT] = ;
+        editionStorage[V1_GENIUS_CONTRACT_NFT_001_EDITION] = EditionStorage({
+            startTime: NFT_001_EDITION_LAUNCH,
+            reserved: 0
+        });
 
-        // TODO: implement _v2premium
+// TODO: implement _v2premium
     }
 
     /***************************************************************************
@@ -120,6 +119,9 @@ contract NftController is GeniusCore, IERC1155Receiver {
      struct EditionStorage {
 // Hmm, actually, we do not need to store the address
 //        address addr;
+// WAIT!!!
+// Maybe we should have the "packs" address?  and we can consider every NFT
+// thingy to have it's own "packs" contract that has an abstract for "pack" functionality?
         uint40 startTime;
         uint216 reserved;
 // TODO: what about saving the packs address? =X
@@ -144,8 +146,9 @@ contract NftController is GeniusCore, IERC1155Receiver {
         uint96 chances;
         uint32 weight;
         uint40 salt;
-// TODO: remove this if it remains unused...?
-        uint48 unused;
+        uint40 claimedOn;
+// TODO: remove this if it remains
+        uint8 unused;
     }
 
     /***************************************************************************
@@ -226,6 +229,16 @@ contract NftController is GeniusCore, IERC1155Receiver {
      *
      **************************************************************************/
 
+    modifier oneClaimProcessPerBlock() {
+        // Revert if the end user already claimed a single NFT or claimed all
+        // NFTs during this block.
+        if (block.number <= lastClaimBlock[msg.sender]) {
+            revert EOnlyClaimOncePerBlock();
+        }
+
+        _;
+    }
+
     /***************************************************************************
      *
      *
@@ -287,6 +300,8 @@ contract NftController is GeniusCore, IERC1155Receiver {
         }
 
         uint256 numEditions = editions.length;
+        // We check if the length is 0 because the Grantor could decide to expel
+        // ALL editions for security reasons.
         if (numEditions == 0) {
             return;
         }
@@ -335,6 +350,7 @@ contract NftController is GeniusCore, IERC1155Receiver {
     function setReserved(address _edition, uint256 _reserved)
         external onlyGrantor
     {
+// TODO: have the 'new edition' function set reserved data -- for da future :D
         if (msg.sender != _v2genius.grantor()) {
             revert EUnauthorized();
         }
@@ -369,26 +385,22 @@ contract NftController is GeniusCore, IERC1155Receiver {
     }
 
 // TODO: if we deploy a new RRC and editions contract, then we do not need this
+    /**
+     * @dev Necessary to support the Genius v1 style Royalty Receiver Contract
+     */
     function currentEditionAddress() external view returns(address edition) {
         edition = _latestEdition;
     }
 
-    /***************************************************************************
-     *
-     * Public Function Parameter Call-data -- Memory Data Structures
-     *
-     * NOTE: any packed function parameter structures for functions within this
-     * Library are declared above the function, itself.  Public structures that
-     * Are used within the Genius smart contracts are defined here, below.
-     *
-     **************************************************************************/
-
     /**
-     * @dev Mint's a Genius NFT that can later be claimed
+     * @dev Mint's a Genius NFT that can later be claimed.  If the latest
+     * edition is the NULL address, then this function is still permitted to add
+     * Claims to the user's storage for a future time when there is a new and
+     * active edition :)
      * @param _packed packed data
      * @return claim data about when their GENFT will be ready
      */
-    function mintNft(address _recipient, GeniusLib.PackedMintNft calldata _packed)
+    function mintNft(address _recipient, PackedMintNft calldata _packed)
         external nonReentrant returns(ClaimStorage memory claim)
     {
         /**
@@ -414,99 +426,147 @@ contract NftController is GeniusCore, IERC1155Receiver {
         }
 
         // STEP 1: calculate the weight if necessary
+// TODO: may be better to specify weight as uint32 from the start.  Research
+// this and put code with the more economic gas.
+        uint256 weight;
         if (_packed.mode == 1) {
             // Calculate the weight based on the Miner's Genius
 // TODO: implement
-//            _packed.weight = _v2premium.minerWeight(_packed.weight);
+//            weight = _v2premium.minerWeight(_packed.weight);
         }
         else if (_packed.mode == 2) {
 // TODO: implement
-//            _packed.weight = v2premium.minerWeightByShares(_packed.weight);
+//            weight = v2premium.minerWeightByShares(_packed.weight);
+        }
+        else {
+            weight = _packed.weight;
         }
 
         // STEP 2: create the claim
         unchecked {
             claim = ClaimStorage({
-                // This claim will be ready in 30 seconds (2 blocks from now)
+                // This claim will be ready in ~30 seconds (2 blocks from now)
+                // for Ethereum.  For different chains that have shorter/longer
+                // block target times, this time will of course be different :)
                 readyBlock: uint40(block.number + GENFT_READY_BLOCKS),
                 chances: _packed.chances,
-                weight: uint32(_packed.weight),
+                weight: uint32(weight),
                 salt: _packed.salt,
+                claimedOn: 0,
                 unused: 0
             });
         }
         claimStorage[_recipient].push(claim);
     }
 
-    function claimNft() external returns(uint256 genftId) {
-// TODO: is there a possible way to save gas by using different storage?
-
-        address latestEdition = _latestEdition;
-        if (latestEdition == address(0)) {
+    /**
+     * @dev Checks a claim for a specific Claim index.  Also marks that index
+     * as having been read previously.  This way, the end user can save gas when
+     * they decide to use claimAllNfts() :D
+     */
+    function claimNft(uint256 index)
+        external oneClaimProcessPerBlock nonReentrant returns(uint256 genftId)
+    {
+        address latest = _latestEdition;
+        if (latest == address(0)) {
             revert ENoEditionsAvailable();
         }
 
-        // STEP 1: revert if the end user already claimed during this block OR
-        // the upcoming claim isn't ready yet (must wait more blocks).  If we
-        // are all good, then read the latest block number for when the random
-        // number is ready :)
+        // STEP 1: load and validate the claim
+// TODO: do we cache the claim?  will that save gas?
+        ClaimStorage memory claim = claimStorage[msg.sender][index];
+        _validateClaim(claim, true);
 
-        // but if the end user already claimed during this block...
-        if (block.number <= lastClaimBlock[msg.sender]) {
-            revert EOnlyClaimOncePerBlock();
-        }
-
-        // Load now to save the poor chap some gas for trying to claim multiple
-        // times <3
-        ClaimStorage memory cs = claimStorage[msg.sender][0];
-
-        // ...OR if the blockchain hasn't reached the block to where the NFT
-        // will be ready to be possibly minted...
-        if (block.number < cs.readyBlock) {
-            revert EClaimNotReady();
-        }
-
-        // STEP 2: update the last block that an NFT was claimed by the user
+// TODO: if we do this state variable, then do we even need to modify this
+// function with nonReentrant?
+        // STEP 2: update the last block that any NFT was claimed by the user
         lastClaimBlock[msg.sender] = block.number;
 
         // STEP 3: see if the user received a random GENFT! :)
-        if (
-            probability(msg.sender, cs.readyBlock, cs.chances, PHI_PRECISION,
-                cs.weight, cs.salt)
-        ) {
-            // STEP 4: they did!  Mint it! :)  In regards to "unchecked",
-            // the addition (below) intentionally overloads the salt value.
-            unchecked {
-            try IGenftAccess(latestEdition).mint(
-                msg.sender,
-                rand(msg.sender, cs.readyBlock, cs.salt + PHI_NPOW_2),
-                rand(msg.sender, cs.readyBlock, cs.salt + PHI_NPOW_3)
-            ) returns(uint256 id) {
-                genftId = id;
-            }
-            catch {
-                // Upon failing to mint the expected Version 2 parameters,
-                // use the legacy GENFT Version 1 minting parameters.
-                (genftId,,) = IGenftAccess(latestEdition).mint(
-                        msg.sender, 1,
-                        rand(msg.sender, cs.readyBlock, cs.salt + PHI_NPOW_2),
-                        rand(msg.sender, cs.readyBlock, cs.salt + PHI_NPOW_3)
-                    );
-            }
-            } // end unchecked
+        genftId = _processClaimToMint(claim, latest, 0);
+
+        // FINALLY: update the claim so it is not used again
+        claimStorage[msg.sender][index].claimedOn = uint40(block.timestamp);
+
+// TODO: how much gas is even saved when using this 'pop' method?  Because if
+// the end user is going to save some gas by doing this, then we should give
+// them some refund...
+//        uint256 length = claimStorage[msg.sender].length;
+//        if (length > 1) {
+//            unchecked {
+//            claimStorage[msg.sender][0] = claimStorage[msg.sender][length - 1];
+//            } // end unchecked
+//        }
+//        claimStorage[msg.sender].pop();
+    }
+
+    /**
+     * @dev Checks *all* available claim data and mints NFTs when lucky :)
+     */
+    function claimAllNfts()
+        external oneClaimProcessPerBlock nonReentrant
+        returns(uint256[] memory genftId)
+    {
+        address latest = _latestEdition;
+        if (latest == address(0)) {
+            revert ENoEditionsAvailable();
         }
 
-        // FINALLY: Delete the user's Claim; we will never need this again!
-        uint256 length = claimStorage[msg.sender].length;
-        if (length > 1) {
-            unchecked {
-            claimStorage[msg.sender][0] = claimStorage[msg.sender][length - 1];
-            } // end unchecked
+// TODO: if we do this state variable, then do we even need to modify this
+// function with nonReentrant?
+        // STEP 1: update the last block that any NFT was claimed by the user
+        lastClaimBlock[msg.sender] = block.number;
+
+// TODO: is there a possible way to save gas by using different storage?
+
+
+// TODO: when we claim all, we must increment the salt so thattttt,
+// so that people can claim a shitload per transaction.
+
+        // STEP 2: if there are no claims, then revert with the generic Claim(s)
+        // Do(es) Not Exist error.
+        uint256 numClaims = claimStorage[msg.sender].length;
+        if (numClaims == 0) {
+            revert EClaimDoesNotExist();
         }
-        claimStorage[msg.sender].pop();
-// TODO: ---^
-// TODO: does this method of deleting save any gas at all???  Or do we need a different
-// strategy to delete/save gas?
+
+        uint256 i;
+        do {
+            // STEP 3: load and validate the claim
+// TODO: do we cache the claim?  will that save gas?
+            ClaimStorage memory claim = claimStorage[msg.sender][i];
+            if (!_validateClaim(claim, false)) {
+                genftId[i] = 0;
+                unchecked { ++i; }
+                continue;
+            }
+
+            // STEP 4: see if the user received a random GENFT! :)
+            genftId[i] = _processClaimToMint(claim, latest, i);
+            unchecked { ++i; }
+        } while(i < numClaims);
+
+        // NOTE: even if no claims were processed, the code below is all valid
+        // and must execute for cleanup.
+
+        // FINALLY: clean up storage for that sweet, sweet gas refund
+// TODO: determine how much gas is saved/refunded for each array element :)
+
+// PROBLEM!!!!  the next time the user goes to mint a GENFT, it will cost them
+// double the gas to create this claim storage :|
+        delete claimStorage[msg.sender];
+
+// TODO: --^
+// considering this problem, what's a better solution?  Is it a solution to pop
+// all of the array items except the first one, and invalidate the first one
+// with claimedOn = now? ;x  such as with the code below...
+//
+//        i = numClaims - 1;
+//        do {
+//            claimStorage[msg.sender].pop();
+//            unchecked { --i; }
+//        } while(i > 0);
+//        claimStorage[msg.sender][0].claimedOn = uint40(block.timestamp);
     }
 
     /**
@@ -580,6 +640,104 @@ contract NftController is GeniusCore, IERC1155Receiver {
      *
      *
      **************************************************************************/
+
+    /**
+     * @dev will revert one of the many errors if there is an issue with the
+     * user's claim.
+     * @param ClaimStorage the claim in question
+     * @return bool whether or not the claim is valid.
+     */
+    function _validateClaim(ClaimStorage memory claim, bool die)
+        internal returns(bool)
+    {
+        // STEP 1: if this claim does not exist, then `readyBlock` will be 0
+        if (claim.readyBlock == 0) {
+            if (die) {
+                revert EClaimDoesNotExist();
+            }
+            else {
+                return false;
+            }
+        }
+
+        // STEP 2: has this claim already been claimed?
+        if (claim.claimedOn > 0) {
+            if (die) {
+                revert EAlreadyClaimed();
+            }
+            else {
+                return false;
+            }
+        }
+
+        // STEP 3: have we reached the block where this claim is ready?
+        if (block.number < claim.readyBlock) {
+            if (die) {
+                revert EClaimNotReady();
+            }
+            else {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /**
+     * @dev Checks if the claim will mint a GENFT, returning the ID or 0 :)
+     * Notice that this function assumes that the external functions did the
+     * necessary data checks...
+     * @param claim is the ClaimStorage data in memory
+     * @param latestEdition cached from storage
+     * @param salt is an extra number to add to the salt to support processing
+     *        multiple claims.
+     */
+    function _processClaimToMint(
+        ClaimStorage memory claim,
+        address latestEdition,
+        uint256 salt
+    ) internal returns(uint256 genftId) {
+// TODO: do you know of a better way to do this with gas?  if so, implement it!
+        unchecked {
+            // NOTE: overflow is acceptable due to how the salting is intended
+            // to work--to simply be a different value.
+            salt = salt == 0 ? claim.salt : claim.salt + salt;
+        }
+
+// TODO: Johnathan, if the genftId (for version 1's code while calling mintNft)
+// is 0, then the UI knows that there was no GENFT minted, right?
+        if (
+            probability(msg.sender, claim.readyBlock, claim.chances,
+                PHI_PRECISION, claim.weight, salt)
+        ) {
+            // STEP 4: they did!  Mint it! :)  In regards to "unchecked",
+            // the addition (below) intentionally overloads the salt value.
+            unchecked {
+            try IGenftAccess(latestEdition).mint(
+                msg.sender,
+                rand(msg.sender, claim.readyBlock, salt + PHI_NPOW_2),
+                rand(msg.sender, claim.readyBlock, salt + PHI_NPOW_3)
+            ) returns(uint256 id) {
+                genftId = id;
+            }
+            catch {
+                // Upon failing to mint the expected Version 2 parameters,
+                // use the legacy GENFT Version 1 minting parameters.  The extra
+                // parameter specifies a quantity of 1 GENFTs to mint.
+// TODO: test that minting the first edition works, and test that minting future
+// editions will work using the new format within 'try' (above).
+                (genftId,,) = IGenftAccess(latestEdition).mint(
+                    msg.sender, 1,
+                    rand(msg.sender, claim.readyBlock, salt + PHI_NPOW_2),
+                    rand(msg.sender, claim.readyBlock, salt + PHI_NPOW_3)
+                );
+            }
+            } // end unchecked
+        }
+        else {
+            genftId = 0;
+        }
+    }
 
     /***************************************************************************
      *

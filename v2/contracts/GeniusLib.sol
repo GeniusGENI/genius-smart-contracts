@@ -58,6 +58,8 @@ error EOwnerExclusiveRequired();
 error EInvalidSalt();
 error EEditionNotFound();
 error EOnlyClaimOncePerBlock();
+error EClaimDoesNotExist();
+error EAlreadyClaimed();
 error EClaimNotReady();
 
 /*******************************************************************************

@@ -261,12 +261,32 @@ struct PackedMintNft {
     // Mode = 0 when the weight was pre-calculated by the function caller.
     //      , This value will only be supplied if the Miner's contract is
     //      , able to calculate the weight without doing a CCC.
+    //
+    //      About Mode 0: this costs the user more for the transaction to {mintNft}.
+    //
     // Mode = 1 means the caller is requesting the contract to calculate the
     //      , ultimate resulting weight by using the `weight` value as the
     //      , Miner's Genius amount.
+    //
+    //      About Mode 1: this is a good mode to use when the principal amount is the
+    //          important factor.  Use Mode 2 when "the amount of time the miner has
+    //          been in the ecosystem" is important, like a loyalty program.
+    //
+    //      Furthermore, this mode is better on gas because the user can decide when
+    //          they want to claim the NFT (to see if they won) in the future.  In
+    //          other words, the end user can wait until gas costs are cheap :)
+    //
     // Mode = 2 means the caller requests this contract to calculate the
     //      , ultimate resulting weight by using the `weight` value as the
     //      , Miner's amount of Shares.
+    //
+    //      About Mode 2: this is a good mode to use when the principal amount is the
+    //          important factor.  Use Mode 2 when "the amount of time the miner has
+    //          been in the ecosystem" is important, like a loyalty program.
+    //
+    //      Furthermore, this mode is better on gas because of the same reasoning
+    //          mentioned in Mode 1.
+    //
     uint8 mode;
     // the weight is the number of principal or shares
     uint88 weight;
