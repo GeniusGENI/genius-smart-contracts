@@ -167,21 +167,6 @@ interface IPenaltyPublic {
 }
 
 // TODO: remove?  (from auctions v2)
-interface IMinersPublic {
-    function minerStore(address owner, uint256 minerIndex) external view returns(GeniusLib.Miner memory miner);
-    function setMinerStoreAuctioned(address owner, uint256 minerIndex, bool auctioned) external;
-    function setMinerStoreTransferred(address prevOwner, uint256 minerIndex, bool transferred) external;
-    function addMiner(address newOwner, GeniusLib.Miner memory miner) external;
-    function minerStoreLength(address owner) external view returns (uint256 length);
-}
-
-// TODO: remove?  (from auctions v2)
-interface ICollateralVaultPublic {
-    function getMinerColAddress(address owner, uint256 minerIndex) external view returns (address);
-    function newMinerCollateralToken(address owner, address token, uint256 minerIndex) external;
-}
-
-// TODO: remove?  (from auctions v2)
 interface IGnftPublic {
     function mintNft(address recipient, uint256 nextSalt) external;
 }
@@ -245,13 +230,14 @@ interface ICollateralVaultPublic {
 
     // TODO: remove these because they only temporarily help migrate from v1 -> v2
 
-    /**
-     * @dev USED BY GENIUS.SOL
-     */
+    // Used by Genius
     function totalClearedGenitos() external view returns(uint256);
     function totalIssuedGenitos() external view returns(uint256);
     function totalSettledGenitos() external view returns(uint256);
+    // and used by Auctions
     function getMinerColAddress(address owner, uint256 minerIndex) external view returns(address);
+    // ^-- end "and used by Auctions"
+
     function settleGeniusDebt(
         address beneficiary, address colToken, uint256 settleAmount, uint256 settleFeeDays, bool mintNft)
         external returns(uint256);
@@ -267,9 +253,8 @@ interface ICollateralVaultPublic {
         bool benevolent
     ) external returns (uint256);
 
-    /**
-     * @dev USED BY MINERS.SOL
-     */
+    // USED BY MINERS.SOL
+    // And Auctions
     function newMinerCollateralToken(address owner, address token, uint256 minerKey) external;
 }
 
@@ -294,6 +279,14 @@ interface IMinersPublic {
 //    ) external;
     function setMinerStoreLemClaimDay(address owner, uint256 minerIndex, uint256 lemClaimDay) external;
     function setMinerEnded(address owner, uint256 minerIndex, uint256 ended) external;
+
+    // Used by Auctions
+    function minerStore(address owner, uint256 minerIndex) external view returns(GeniusLib.Miner memory miner);
+    function setMinerStoreAuctioned(address owner, uint256 minerIndex, bool auctioned) external;
+    function setMinerStoreTransferred(address prevOwner, uint256 minerIndex, bool transferred) external;
+    function addMiner(address newOwner, GeniusLib.Miner memory miner) external;
+    function minerStoreLength(address owner) external view returns (uint256 length);
+
 }
 
 interface IPremiumPublic {
