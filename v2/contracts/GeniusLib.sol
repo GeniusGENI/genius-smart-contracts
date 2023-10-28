@@ -448,6 +448,13 @@ library GeniusLib {
         uint152 reserved;
     }
 
+    // Errors
+    error EConstructorParams();
+    error ENullGenius();
+    // TODO: may not need this anymore... check during final code merge.
+    error EInvalidGenius();
+    error EInvalidCollateral();
+
     /***************************************************************************
      *
      *
@@ -588,7 +595,7 @@ library GeniusLib {
         // Maximum value of 96 bits
         uint256 creditIssueRate;
     }
-
+    
     struct MinerAccount {
         address registeredUser;
         // The miner keys, and miner count, are at a maximum of a 24-bit value.
@@ -725,6 +732,18 @@ library GeniusLib {
         uint256 when;
         // Reserved for future contracts.  Max value of 120 bits.
         uint256 reserved;
+    }
+
+    struct CollateralAuction {
+        //current collateral auction owner
+        address owner;
+        uint256 minerKey;
+        uint256 totalBids;
+        uint256 end;
+        uint256 overage;
+        address collateral;
+        uint256 highestBid;
+        address highestBidder;
     }
 
     /***************************************************************************
