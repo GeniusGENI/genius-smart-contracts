@@ -43,84 +43,7 @@ error EInvalidBenevolenceContract();
  *
  ******************************************************************************/
 
-interface ICalendarMinerAccess is ICalendarPublic {
-    function moveBasicToAdvancedShares(uint256 _amount) external;
-    function incAdvSharesNext(uint256 _amount) external;
-    function incBasicSharesNext(uint256 _amount) external;
-}
-
-interface IGeniusMinersAccess is IGeniusPublic {
-    function mintLock(uint256 _amount) external;
-    function exile(address owner, uint256 _amount) external;
-    function moveBasicToAdvancedSupply(uint256 _amount) external;
-    function transferToTreasury(address _from, uint256 _amount) external;
-}
-
-// V2 Interface Access
-interface ICollateralVaultMinerAccess is ICollateralVaultPublic {
-//        // credit information
-//    struct MinerCreditStorage {
-//        address collateral;
-//        uint96 creditIssueRate;
-//    }
-
-    function exodusAddMiner(
-        address owner,
-        uint256 minerKey,
-        uint256 genius,
-        GeniusLib.MinerCredit calldata credit
-    ) external;
-}
-
-interface IPremiumMinerAccess is IPremiumPublic {
-    function incMinerPopulation(uint256 _genitos) external;
-//    function minerWeight(uint256 weight) external view returns(uint256);
-}
-
-interface IPenalty {
-    function incMinerPopulation(uint256 genitos) external;
-    function counter() external view returns (uint256);
-    function minerWeight(uint256 weight) external view returns (uint256);
-    function decMinerPopulation(uint256 principal) external;
-// TODO: removed this because apparently it's being used elsewhere now xD
-//    function multiplier(uint256 penaltyDelta, bool policy) external view returns (uint256);
-}
-
-interface ICalendar {
-    function getCurrentGeniusDay() external view returns (uint256);
-    function shareRate() external view returns (uint256);
-
-    function localSummarizeGeniusDay(
-        uint256 _summarizeLimit,
-        address _summarizer,
-        bool _mintNft
-    ) external;
-
-    function incAdvSharesNext(uint256 _amount) external;
-
-    function incBasicSharesNext(uint256 _amount) external;
-    function increaseBurnedSupply(uint256 _amount) external;
-    function incDailyPenalties(uint256 _amount) external;
-// TODO V2: needed for 'upgrade to basic' functionality
-    function moveBasicToAdvancedShares(uint256 _amount) external;
-}
-
-interface IGenius {
-    function oaBeneficiary() external view returns(address);
-    function burn(address owner, uint256 amount) external;
-    function incBasicLockedSupply(uint256 amount) external;
-    function incAdvLockedSupply(uint256 amount) external;
-// TODO V2: not necessary since LGENI phased out.
-//    function incOaMintableBalance(uint256 bonusLostForever) external;
-    function balanceOf(address owner) external view returns (uint256);
-    function permit(
-        address owner, address spender, uint256 value, uint256 deadline, uint8 v, bytes32 r, bytes32 s)
-        external;
-// TODO V2: needed for 'upgrade to basic' functionality
-    function LAUNCH_TIMESTAMP() external view returns(uint256);
-    function moveBasicToAdvancedSupply(uint256 _amount) external;
-// ^-- TODO V2: end code
-}
+// Version 1 interfaces to remove
 
 // TODO V2: use this damn interface!!! :)  Will need to update the exodus and
 // benevolence definitions to support callback parameters.
@@ -157,70 +80,6 @@ interface IGeneral {
         uint256 tokenAmount,
         uint256 principalWeight
     ) external;
-}
-
-//interface IStabilityPool {
-//    function newMinerCollateralToken(address owner, address token, uint256 minerKey) external;
-////    function pobSettleGeniusDebt(address colToken, uint256 settleAmount) external returns (uint256);
-////    function existingCollaterals(address colToken) external view returns (bool);
-//
-////    function exodusAddMiner(
-////        address owner,
-////        uint256 minerKey,
-////        uint256 genius,
-////        GeniusLib.MinerCredit calldata credit
-////    ) external;
-//}
-
-// DEPRECATED.
-//interface IHexodus {
-//    struct HexodusRequestCache {
-//        int256 status;
-//        uint256 requestDate;
-//        uint256 requestId;
-//        address requestor;
-//        uint256 stakeId;
-//        uint256 stakedHearts;
-//        uint256 payout;
-//        uint256 totalHexNuked;
-//        bytes32 txId;
-//    }
-//
-//    function getRequest(address requestor, uint256 requestIndex)
-//        external view returns(IHexodus.HexodusRequestCache memory request);
-//    function setRequestMinted(address requestor, uint256 requestIndex,
-//        uint256 _geniPrincipal) external;
-//}
-
-// TODO V2: renamed to IGenftController so that it is more clear what this
-// interface is all about.
-//interface IGenftController {
-//    function mintNft(address recipient, uint256 nextSalt) external;
-//
-//    // TODO V2: added public member declaration so we can retrieve its value:)
-////    struct EditionCache {
-////        address editionAddress;
-////        uint256 id;
-////        uint256 startTime;
-////    }
-////
-////    function currentEdition() external view returns
-////        (IGenftController.EditionCache memory);
-//
-//    function currentEditionAddress() external view returns (address);
-//// ^-- TODO V2: end code
-//}
-
-interface IGenft {//IERC1155 {
-//    function safeTransferFrom(
-//        address from,
-//        address to,
-//        uint256 id,
-//        uint256 amount,
-//        bytes calldata data
-//    ) external;
-
-    function burn(address account, uint256 id, uint256 amount) external;
 }
 
 /*******************************************************************************
@@ -268,15 +127,9 @@ contract Miners is GeniusCore {
         _legacyGenius = IERC20(GENIUS_CONTRACT_LEGACY);
 
         // Genius contracts
-        _v2genius = IGeniusMinersAccess(GENIUS_CONTRACT_TOKEN);
-        _v2premium = IPremiumMinerAccess(GENIUS_CONTRACT_PREMIUM);
-        _v2calendar = ICalendarMinerAccess(GENIUS_CONTRACT_CALENDAR);
-        _v2cv = ICollateralVaultMinerAccess(GENIUS_CONTRACT_COLLATERAL_VAULT);
-        _v2nftController = INftControllerAccess(GENIUS_CONTRACT_NFT_CONTROLLER);
-
-        // Genius IQ Share Tokens
-// TODO: specs
-//        _mint(msg.sender, amount);
+        _v2premium = IPremiumAccess(GENIUS_CONTRACT_PREMIUM);
+        _v2calendar = ICalendarAccess(GENIUS_CONTRACT_CALENDAR);
+        _v2cv = ICollateralVaultAccess(GENIUS_CONTRACT_COLLATERAL_VAULT);
     }
 
     /***************************************************************************
@@ -297,29 +150,9 @@ contract Miners is GeniusCore {
     // be public, discuss it with the team before changing the visibility.
 // TODO: Only during development will these contracts remain as public.  After
 // the QA phrase is complete, these contracts will become internal again.
-
-    // TODO V2: ask Johnathan: isn't it redundant to have the "addresses" of
-    // these when we have the contract itself?  I just realized that we can
-    // always simply cast address(), and I don't believe it costs anything for
-    // gas to do this because of how interfaces work.  ...right?  Also ask
-    // Allan about this to find out and supply a reference...
-//    address public geniAddress;
-//    address public penaltyAddress;
-//    address public calendarAddress;
-//    address public auctionAddress;
-//    address public stabilityPoolAddress;
-
-// TODO V2: Johnathan, do these need to be public?  I understand if the UI is
-// working with the contracts, but ultimately we may need the space for the
-// contract byte code.
-    IGeniusMinersAccess public immutable _v2genius;
-    IPremiumMinerAccess public immutable _v2premium;
-    ICalendarMinerAccess public immutable _v2calendar;
-    ICollateralVaultMinerAccess public immutable _v2cv;
-// TODO: deprecated
-//    IHexodus public immutable hexodusContract;
-    // TODO V2: all instances of _gnftContract were renamed to the following.
-    INftControllerAccess public immutable _v2nftController;
+    IPremiumAccess public immutable _v2premium;
+    ICalendarAccess public immutable _v2calendar;
+    ICollateralVaultAccess public immutable _v2cv;
 
     /***************************************************************************
      *
@@ -344,8 +177,7 @@ contract Miners is GeniusCore {
     // V2 Genius
 // TODO: implement main interface for primary account registering Users
     event AccountUserRegistration(address indexed account, address indexed registeredUser);
-// TODO: Needs to be implemented
-    event AccountUserResign(address indexed account, address indexed resignedUser);
+    event AccountUserReplaced(address indexed account, address indexed newRegisteredUser);
 
     // A non-auction transfer -- Transfer to the Registered User or Co-Owner
 // TODO: implement
@@ -885,6 +717,15 @@ contract Miners is GeniusCore {
         address registeredUser,
         GeniusLib.Miner[] calldata miners
     ) external nonReentrant onlyExodusContract {
+        GeniusLib.MinerAccount memory ma = _cacheMinerAccount(owner);
+
+        // If account owner specified to register a user to manage the mining
+        // account's transfers, but a registered user already exists, then we
+        // must revert because the mining account owner is not allowed to
+        // set a registered user twice.
+        if (registeredUser != address(0) && ma.registeredUser != address(0)) {
+            revert EUnauthorized();
+        }
 
 // TODO: need to gate function
 
@@ -894,7 +735,12 @@ contract Miners is GeniusCore {
 
         // Start from the 'next index' and go to 'next index' + miners.length
         uint256 newestKey = uint256(minerAccount[owner].nextMinerKey);
-        for (uint256 i; i < miners.length; ) {
+
+        // NOTE: we are trusting the exodus contract to *NOT* send a batch of 0
+        // miners to this contract... Yes, it's better to check, but we'll trust
+        // the contract and its security audit :)
+        uint256 i;
+        do {
             // TODO: notice that this may not even populate the miner.reserved
             // structure or the miner.share structure!  You'll have to inspect
             // it to know for sure!
@@ -944,8 +790,6 @@ contract Miners is GeniusCore {
 // oh shaith... we will need to copy the SUMMARY DAY (and summary periods) over to Genius v2...
 // Maybe this should be done by the calendar contract for ONLY until the MIGRATION DEADLINE DAY? =X
 
-
-
                 // TODO: if any of this can avoid a cross-contract call, then avoid it! :D
                 // STEP 4: Upgrade the Genius Accounting
                 if (miner.share.policy) {
@@ -979,7 +823,7 @@ contract Miners is GeniusCore {
                 }
 
             unchecked { ++i; }
-        }
+        } while(i < miners.length);
 
         // TODO: Allan, possibly implement here? ;D
         // TODO: replacement for STEP 3 (above)
@@ -987,25 +831,19 @@ contract Miners is GeniusCore {
         // FINALLY: update the user's miners account.
         if (registeredUser != address(0)) {
 // TODO: go through the Spreadsheet to determine if caching or storage should be used here.
-            GeniusLib.MinerAccount memory ma = _cacheMinerAccount(owner);
-            // The registered user can only be set once.
-// TODO: consider refactoring this once "registered user" functions
-// are created to manage the MinerAccount data.
-            if (ma.registeredUser == address(0)) {
-                ma.registeredUser = registeredUser;
-                emit AccountUserRegistration(msg.sender, registeredUser);
-            }
-
+            ma.registeredUser = registeredUser;
             unchecked {
                 ma.nextMinerKey += miners.length;
                 ma.minerCount += miners.length;
             }
             _saveMinerAccount(owner, ma);
+            emit AccountUserRegistration(owner, registeredUser);
 // TODO: yea it'll be good to do a function because we MUST EMIT for the
 // Registered User.
         }
         else {
 // TODO: Does it actually cost more gas to do += uint24(miners.length); ??
+// I believe so...
             unchecked {
                 minerAccount[owner].nextMinerKey = uint24(newestKey + miners.length);
             }
@@ -1019,6 +857,10 @@ contract Miners is GeniusCore {
      *
      *
      **************************************************************************/
+
+    function shareRate() external view returns(uint64 rate) {
+        return _share.rate;
+    }
 
 //    /**
 //     * @dev Breaks down the supply of Miners that are dedicated to advanced,
@@ -1039,26 +881,44 @@ contract Miners is GeniusCore {
     {
         GeniusLib.MinerAccount memory ma = _cacheMinerAccount(msg.sender);
 
+        unchecked {
         emit MinerNew(
             msg.sender,
-            uint24(ma.nextMinerKey),
+// TODO: does this pass the next miner key value to the function and THEN
+// increment the value after the 'emit' line?  If so, we can just increment
+// it here and probably shave a lil pip of gas...
+            uint24(ma.nextMinerKey++),
             uint24(currentGeniusDay() + 1),
             params.promiseDays,
             params.genius,
             uint8(params.flags >> 8),
             // The number of reward shares
+// TODO: does having 'unchecked' wrap the function also NOT check for overflows
+// within the _newGeniusMiner function?
             uint88(_newGeniusMiner(
                 msg.sender, ma.nextMinerKey,
                 params.genius, params.promiseDays, params.flags, params.mintNft
             ))
         );
+        } // end unchecked
 
         unchecked {
-          ++ma.nextMinerKey;
+//          ++ma.nextMinerKey;
           ++ma.minerCount;
         }
         _saveMinerAccount(msg.sender, ma);
     }
+
+// TODO: implement function to create a new Genius miner from inactive shares
+// (the GIFT token).
+//
+//    function newGeniusMinerGift(GeniusLib.PackedNewGeniusMiner calldata params)
+//        external nonReentrant
+//    {
+//        // NOTE: is this the proper way to do it?  Or should it be implemented
+//        // within the newGeniusMiner function, but specify that the token is
+//        // the GIFT token?
+//    }
 
 // TODO V2: allow the user to say who the owner is.  Therefore, this function
 // will need to be updated.  Look at the "nonTransferable" property for the
@@ -1241,7 +1101,7 @@ contract Miners is GeniusCore {
         // STEP 3: burn the user's latest edition GENFT.  All GENFTs allow
         // The Miners contract to have access.  GENFTs of the future may allow
         // other contracts to have access...
-        IGenft(_v2nftController.currentEditionAddress())
+        IGenftAccess(_v2nftController.currentEditionAddress())
             .burn(msg.sender, genftId, 1);
 
         // TODO: test case for both of these should yield no problems.  Remember
@@ -1355,7 +1215,7 @@ contract Miners is GeniusCore {
         // STEP 3: burn both GENFTs
         if (genftId1 == genftId2) {
             // save some gas :)
-            IGenft(_v2nftController.currentEditionAddress())
+            IGenftAccess(_v2nftController.currentEditionAddress())
                 .burn(msg.sender, genftId1, 2);
         }
         else {
@@ -1395,9 +1255,28 @@ contract Miners is GeniusCore {
 //        // NOTE: phi/100 of the genius will remain in exile forever.
 //    }
 
+// TODO: should this be a nonReentrant???
+
+// Maybe we can have the Abstract have a "delegate burn" where contracts are given yes/no permission to
+// be able to burn tokens on behalf of the person?
+    function delegateBurnGenft(address owner, uint256 genftId) external {
+// TODO: only allow contracts that need this gate.  NOTE: if RRC and Editions will be re-implemented,
+// then let's please just give these contracts access to the GENFT Editions :)  BUT WAIT, the Editions
+// contract CANNOT be upgraded :(  Sheitttt... :(  Maybe have it hard coded...
+        if (msg.sender != GENIUS_CONTRACT_INACTIVE_SHARES) {
+            revert EUnauthorized();
+        }
+
+        IGenftAccess(_v2nftController.currentEditionAddress())
+            .burn(owner, genftId, 1);
+    }
+
 // TODO: yea, use this elsewhere... code be gettin' copied
     function _burnGenft(uint256 genftId) internal {
-        IGenft(_v2nftController.currentEditionAddress())
+// TODO: WOW!!! this is a lot of extra contract address reading :(
+// maybe we should just call the NFT Controller instead? :(
+// The NFT Controller can do this shiz on its own...
+        IGenftAccess(_v2nftController.currentEditionAddress())
             .burn(msg.sender, genftId, 1);
     }
 
@@ -1792,6 +1671,8 @@ contract Miners is GeniusCore {
 // TODO: how about we move these verification checks to the main New Genius
 // Miner external call?
         if (_owner == address(0)) {
+// TODO: do we have to do this check?  internal functions are only passing msg.sender
+// as the _owner ...
             revert ENullAddress();
         }
         if (_promiseDays > 4444 || _promiseDays == 0) {
@@ -1848,7 +1729,19 @@ contract Miners is GeniusCore {
 // ...which returns the "effective" Genius :D
         AdvShare memory globalShares = _cacheAdvShare();
         unchecked {
+// TODO: !!!  Here's a precision issue.  Need to multiply the effective Genius
+// Reward Shares UP before dividing by the Initial Share Rate.  This is an
+// important lesson to learn for all Genius calculations.
+//
+// After "multiplying up", we must guarantee that the numbers will not overflow!
+// Before all "unchecked" scopes, we should explain why it's not possible and
+// show the math.
+//
+// TODO: whenever dividing to scale down a number, we should consider to
+// "multiply" that value upwards before dividing by the precision number.  This
+// will guarantee us a more accurate result instead of many extra zeros.
             rewardShares = _calculateEffectiveGenius(_genius, _promiseDays)
+                * SHARE_PRECISION
                 / globalShares.rate;
 //        uint256 rewardShares = _calculateRewardShares(
 //            _genius,
@@ -2620,14 +2513,16 @@ contract Miners is GeniusCore {
         uint256 length = miners.length;
         uint256 day = currentGeniusDay();
         GeniusLib.LegacyMiner[] memory exodusMiners = new GeniusLib.LegacyMiner[](length);
-        uint256 counter = 0;
+        uint256 counter;
 
         unchecked {
-        for (uint256 i = 0; i < length; i++) {
+        uint256 i;
+        do {
             GeniusLib.LegacyMiner memory miner = miners[i];
             // cannot exodus a miner that has already been exodused,
             // is currently being (or was) auctioned, or has ended.
-            if (miner.exodus || miner.auctioned || miner.ended > 0) {
+            if (miner.exodus || miner.auctioned) {// || miner.ended > 0) {
+                ++i;
                 continue;
             }
 
@@ -2685,8 +2580,10 @@ contract Miners is GeniusCore {
 // The previous line is the commented one that follows.
 //            _minerStore[msg.sender][i].exodus = true;
             exodusMiners[counter] = miner;
-            counter++;
-        }
+            ++counter;
+            ++i;
+        } while(i < length);
+//        for (uint256 i = 0; i < length; i++) {
         } // end unchecked
 
         // TODO V2:
@@ -2818,6 +2715,36 @@ contract Miners is GeniusCore {
         }
     }
 
+    /**
+     * @dev Replaces the account's registered user
+     * @param accountOwner owner of the mining account
+     * @param accountUser registered user for the mining account
+     */
+    function accountUserReplace(address accountOwner, address accountUser) external {
+        // STEP 1: the account user cannot be changed to the NULL account
+        if (accountUser == address(0)) {
+            revert ENullAddress();
+        }
+
+        // STEP 2: the account's registered user cannot be the same "user" as
+        // the account owner themselves.
+        if (accountUser == accountOwner) {
+            revert EUnauthorized();
+        }
+
+        // STEP 3: the message sender must be the current registered user.  Note
+        // that if accountOwner == address(0), then message sender will not be
+        // the default address of an empty record :)  (address 0)
+        MinerAccountStorage storage ma = minerAccount[accountOwner];
+        if (msg.sender != ma.registeredUser) {
+            revert EUnauthorized();
+        }
+
+        // all checks pass, set new registered user and emit the event
+        ma.registeredUser = accountUser;
+        emit AccountUserReplaced(accountOwner, accountUser);
+    }
+
     /***************************************************************************
      *
      *
@@ -2896,32 +2823,30 @@ contract Miners is GeniusCore {
         } // end unchecked
     }
 
+    /**
+     * @dev Assigns a user who is registered to transfer ownership of an owner's
+     * Miner at any time.
+     *
+     * @param accountUser registered user for this miner
+     */
+    function accountUserRegistration(address accountUser) external {
+        if (accountUser == address(0)) {
+            revert ENullAddress();
+        }
 
-// TODO V2: do the min/max functions HAVE to be inside the class?  Isn't it
-// better that these are part of an include file containing "helper" functions?
-//
-// Consider this for min, max, and ceiling functions throughout the entire
-// project space...
-
-//    /**
-//     * @dev compare two numbers and return smaller one.
-//     * @param a number a
-//     * @param b number b
-//     * @return smaller value
-//     */
-//    function _min(uint256 a, uint256 b) internal pure returns (uint256) {
-//        return a < b ? a : b;
-//    }
-//
-//    /**
-//     * @dev compare two numbers and return greater one.
-//     * @param a number a
-//     * @param b number b
-//     * @return greater value
-//     */
-//    function _max(uint256 a, uint256 b) internal pure returns (uint256) {
-//        return a > b ? a : b;
-//    }
+        MinerAccountStorage storage ma = minerAccount[msg.sender];
+        if (ma.registeredUser == address(0)) {
+            ma.registeredUser = accountUser;
+            emit AccountUserRegistration(msg.sender, accountUser);
+        }
+        else {
+            // The account owner is not authorized to replace the current
+            // registered user.  Only the registered user can replace them-
+            // selves as the Miner account's registered user.
+            // See: {accountUserReplace}
+            revert EUnauthorized();
+        }
+    }
 
     /***************************************************************************
      *

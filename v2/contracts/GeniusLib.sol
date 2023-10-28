@@ -20,6 +20,8 @@ error ERequiresGrantor();
 error ENullAddress();
 error EInvalidGenius();
 
+// Error codes specific to ERC1618
+
 // Calendar Calculations
 error EMustSummarizeDays();
 
@@ -51,6 +53,10 @@ error EMinerAlreadyStarted();
 error EBasicNotEligible();
 error ECancelNotEligible();
 error EOwnerExclusiveRequired();
+error ESaltIsZero();
+error EEditionAddress();
+error EEditionNotFound();
+error EMaxExpelAge();
 
 // TODO: are these used?  check!
 error EConstructorParams();
@@ -69,6 +75,12 @@ error EConstructorParams();
  ******************************************************************************/
 
 // TODO: upgrade all interfaces to have external/public functions in here for the public to use <3
+// TODO: abc-order these babies!
+
+interface IGenftPublic {
+
+    // TODO: remove these because they only temporarily help migrate from v1 -> v2
+}
 
 interface IGeniusPublic {
     // Genius Standard
@@ -193,6 +205,7 @@ interface ICollateralVaultPublic {
 
 interface IMinersPublic {
     function endMinerData(address owner, uint256 minerKey) external view returns(GeniusLib.MinerEnd memory);
+    function shareRate() external returns(uint64 rate);
 
     // TODO: remove these because they only temporarily help migrate from v1 -> v2
 
@@ -352,19 +365,20 @@ uint256 constant EXODUS_DEADLINE_DAY = 554;
  *
  ******************************************************************************/
 
-// TODO: only use this for the LEGACY_GENI contract address
-address constant GENIUS_CONTRACT_LEGACY = 0xAAC1abdb4fB7a91a0e2E036dFacC45F708ed6a39;
-address constant GENIUS_CONTRACT_NFT_CONTROLLER = address(0);
-address constant GENIUS_CONTRACT_NFT_ROYALTIES = address(0);
 address constant GENIUS_CONTRACT_AUCTION = address(0);
 address constant GENIUS_CONTRACT_CALENDAR = address(0);
-//address constant GENIUS_CONTRACT_COLLATERAL_AUCTION = address(0);
 address constant GENIUS_CONTRACT_COLLATERAL_VAULT = address(0);
-address constant GENIUS_CONTRACT_TOKEN = address(0);
-//// NOTE: the Hexodus contract may be upgraded!  it may just fizzle
+address constant GENIUS_CONTRACT_INACTIVE_SHARES = address(0);
+//address constant GENIUS_CONTRACT_COLLATERAL_AUCTION = address(0);
+address constant GENIUS_CONTRACT_LEGACY = 0xAAC1abdb4fB7a91a0e2E036dFacC45F708ed6a39;
 address constant GENIUS_CONTRACT_MINERS = address(0);
+address constant GENIUS_CONTRACT_NFT_CONTROLLER = address(0);
+// This *only* refers to the Genius NFT First Edition (v2)
+address constant GENIUS_CONTRACT_NFT_EDITION = address(0);
+address constant GENIUS_CONTRACT_NFT_ROYALTIES = address(0);
 address constant GENIUS_CONTRACT_PREMIUM = address(0);
 address constant GENIUS_CONTRACT_REWARDS = address(0);
+address constant GENIUS_CONTRACT_TOKEN = address(0);
 
 // TODO: this will be set to the Migration contract -- remove this TODO before
 // publicizing this Genius Library source code.
@@ -420,6 +434,8 @@ library GeniusLib {
     struct PackedNewGeniusMiner {
         uint64 genius;
         uint16 promiseDays;
+// TODO: research: is there any gas benefit doing uint16 versus doing 2 members
+// as uint8 and uint8?
         // Combination of State and Share flags.
         //  - State Flags: bits[7, 0]
         //  - Share Flags: bits[15, 8]
@@ -844,6 +860,9 @@ function rand(address account, uint256 salt) view returns(uint256) {
         );
     }
 }
+
+// TODO: implement a random function where the random number is not revealed until
+// a future block.
 
 /**
  * @dev You tell the function the "probability" that something will happen, and

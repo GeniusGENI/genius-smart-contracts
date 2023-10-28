@@ -4,7 +4,6 @@
 pragma solidity ^0.8.4;
 import "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import "./GeniusCore.sol";
-import "./GeniusLib.sol";
 
 interface IPenalty {
     function decreaseCounter() external;
@@ -74,8 +73,6 @@ contract Calendar is GeniusCore {
 // TODO V2: move this to the GENI v2 ERC20
     uint256 public burnedSupply;
 
-    // Constants
-    uint256 internal constant INITIAL_SHARE_RATE = 2618033988749;
     // SUMMARY_REWARD = 10_000 GENI
     // NOTE: the 100-day summary reward will be 100_000 GENI, and
     // the 1,000-day summary reward will be 1_000_000 GENI!
@@ -88,10 +85,9 @@ contract Calendar is GeniusCore {
 
     uint256 internal constant GENIUS_RATIO =  115251152511525115251152;
     // NOTE: In 1,000 years, the minimum possible share rate will be ~2^58.
-    // TODO: can we please confirm that type(uint64).max is actually 2^64-1 ?
-    uint256 internal constant MAX_SHARE_RATE = type(uint64).max;//2 ** 64 - 1;
-// TODO V2: WAIT...isn't this supposed to be like 2^72 ???
-    uint256 internal constant MAX_DAILY_INFLATION = type(uint64).max;//2 ** 64 - 1;
+// TODO: can we please confirm that type(uint64).max is actually 2^64-1 ?
+    uint256 internal constant MAX_SHARE_RATE = type(uint64).max;
+    uint256 internal constant MAX_DAILY_INFLATION = type(uint64).max;
 
     // Addresses
     address public geniusAddress;
@@ -1445,14 +1441,6 @@ contract Calendar is GeniusCore {
         uint256 promiseDays,
         bool mintNft
     ) external {
-// TODO: revert.  cause we should pay attention to when we call this function.
-// This function does not summarize the DAYS, only the periods.  Soooo, is some
-// code meaning to also summarize the days when it does this?  Is the code that
-// invokes this function aware that it is not summarizing the single day periods
-// as well?
-        revert EUnauthorized();
-
-
         if (msg.sender != geniusAddress) revert ErrorUnauthorized();
         uint256 cgd = currentGeniusDay();
         unchecked {
@@ -1477,6 +1465,13 @@ contract Calendar is GeniusCore {
         _summarize100Days(lastServedDay / 100, beneficiary, mintNft);
         _summarize1000Days(lastServedDay / 1000, beneficiary, mintNft);
         }
+
+// TODO: revert.  cause we should pay attention to when we call this function.
+// This function does not summarize the DAYS, only the periods.  Soooo, is some
+// code meaning to also summarize the days when it does this?  Is the code that
+// invokes this function aware that it is not summarizing the single day periods
+// as well?
+        revert EUnauthorized();
     }
 
 }
