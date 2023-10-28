@@ -960,7 +960,7 @@ function rand(address account, uint256 blockNumber, uint256 salt)
  * Genius (or Shares) to this value.
  *
  * @param   salt  The developer must anticipate that this function will be
- * called multiple times within a transaction, and therefore, this nonce value
+ * called multiple times within a transaction, and therefore, this salt value
  * will make the "random" number different each time this function is invoked
  * within the same transaction.
  *
@@ -991,7 +991,7 @@ function probability(
     // an overflow.
 
     // STEP 2: Find a random number between 0 and the total.
-    uint256 r = rand(account, blockNumber, nonce) % total;
+    uint256 r = rand(account, blockNumber, salt) % total;
 
     // STEP 3: Is the random number within the probability range of chance?  The
     // minimum that (total - chances) will be is 1, so therefore, if the random
