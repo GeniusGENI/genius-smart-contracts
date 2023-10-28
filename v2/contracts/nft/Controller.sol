@@ -63,14 +63,14 @@ uint40 constant NFT_001_EDITION_LAUNCH = 1691900147;
 
 contract NftController is GeniusCore, IERC1155Receiver {
     constructor() {
-        editions.push(V1_GENIUS_CONTRACT_NFT_001_EDITION);
+        _v2premium = IPremiumAccess(GENIUS_CONTRACT_PREMIUM);
 
+        // Migrate prior Genius NFT editions to this new contract
+        editions.push(V1_GENIUS_CONTRACT_NFT_001_EDITION);
         editionStorage[V1_GENIUS_CONTRACT_NFT_001_EDITION] = EditionStorage({
             startTime: NFT_001_EDITION_LAUNCH,
             reserved: 0
         });
-
-// TODO: implement _v2premium
     }
 
     /***************************************************************************
@@ -82,6 +82,7 @@ contract NftController is GeniusCore, IERC1155Receiver {
      **************************************************************************/
 
     // Genius v2
+    IPremiumAccess internal immutable _v2premium;
 
     /***************************************************************************
      *
@@ -433,8 +434,7 @@ contract NftController is GeniusCore, IERC1155Receiver {
         uint256 weight;
         if (_packed.mode == 1) {
             // Calculate the weight based on the Miner's Genius
-// TODO: implement
-//            weight = _v2premium.minerWeight(_packed.weight);
+            weight = _v2premium.minerWeight(_packed.weight);
         }
         else if (_packed.mode == 2) {
 // TODO: implement
