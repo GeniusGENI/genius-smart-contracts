@@ -20,28 +20,6 @@ import "./GeniusCore.sol";
 
 /*******************************************************************************
  *
- * PRIVATE ERRORS SPECIFIC TO THIS CONTRACT
- *
- * Only put errors here if there is a reason to not show these errors to the
- * public, such as Migration errors or errors that specifically refer to Genius
- * "version 1" or "version 2".  Genius v1 errors will not be made public in the
- * Genius Library.
- *
- ******************************************************************************/
-
-/*******************************************************************************
- *
- * PRIVATE CONSTANTS SPECIFIC TO THIS CONTRACT
- *
- * Only put constants here if there's a reason to not show the constant data,
- * such as Migration-specific functions within other contracts or interfaces
- * only for Genius v1.  Genius v1 information will not be made public in the
- * Genius Library.
- *
- ******************************************************************************/
-
-/*******************************************************************************
- *
  *
  * CONTRACT IMPLEMENTATION
  *
@@ -49,26 +27,19 @@ import "./GeniusCore.sol";
  ******************************************************************************/
 
 // TODO: if this contract is SMALL ENOUGH, we could embed it into the Mining
-// contract.  YES: RENAME "MINERS" TO MINING!!!  But wait, if we do that...
+// contract.  But wait, if we do that...
+//
 // doesn't it then require us to expose the Mining functionality?  That may not
 // be permitted by Genius leadership... and if that is the case, then this should
 // remain as a separate contract :|
 contract Gift is GeniusCore, AssemblyERC20 {
     /***************************************************************************
      *
-     *
      * Event Logging
-     *
-     * TODO: is it possible to put events into the Genius Library?  This will
-     * allow us to publicize all events.  Then again, maybe that's not a good
-     * idea for people to use our events...?  Could it mess with our UIs
      *
      **************************************************************************/
 
-    // The amount of GENI tokens that have been exiled.  `banished` is the least
-    // amount of tokens will be exiled for eternity--to never again be admitted
-    // into the Genius economy.  Banished.
-    event Exiled(address account, uint64 amount);
+    event Exiled(address account, uint64 genius);
     event Extracted(address account, uint64 genius);
 
     /***************************************************************************
