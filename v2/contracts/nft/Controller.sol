@@ -27,6 +27,7 @@ import "../GeniusCore.sol";
 
 error EEditionAlreadyExists();
 error ENoEditionsAvailable();
+error EBlockhashUnknown();
 
 /*******************************************************************************
  *
@@ -715,17 +716,23 @@ contract NftController is GeniusCore, IERC1155Receiver {
 
 // TODO: Johnathan, if the genftId (for version 1's code while calling mintNft)
 // is 0, then the UI knows that there was no GENFT minted, right?
+
+        // NOTE: the {_probability} and {_rand} functions will always receive
+        // the block number that comes BEFORE the claim's `readyBlock`.  This
+        // prevents the end user from calling the {claimNft} functions on the
+        // exact block when the claim is ready and resulting in {blockhash} not
+        // returning a blank hash due to the hash being unknown.
+        unchecked {
         if (
-            probability(msg.sender, claim.readyBlock, claim.chances,
-                PHI_PRECISION, claim.weight, salt)
+            _probability(msg.sender, claim.readyBlock - 1, claim.chances,
+                claim.weight, salt)
         ) {
             // STEP 4: they did!  Mint it! :)  In regards to "unchecked",
             // the addition (below) intentionally overloads the salt value.
-            unchecked {
             try IGenftAccess(latestEdition).mint(
                 msg.sender,
-                rand(msg.sender, claim.readyBlock, salt + PHI_NPOW_2),
-                rand(msg.sender, claim.readyBlock, salt + PHI_NPOW_3)
+                _rand(msg.sender, claim.readyBlock - 1, salt + PHI_NPOW_2),
+                _rand(msg.sender, claim.readyBlock - 1, salt + PHI_NPOW_3)
             ) returns(uint256 id) {
                 genftId = id;
             }
@@ -737,24 +744,190 @@ contract NftController is GeniusCore, IERC1155Receiver {
 // editions will work using the new format within 'try' (above).
                 (genftId,,) = IGenftAccess(latestEdition).mint(
                     msg.sender, 1,
-                    rand(msg.sender, claim.readyBlock, salt + PHI_NPOW_2),
-                    rand(msg.sender, claim.readyBlock, salt + PHI_NPOW_3)
+                    _rand(msg.sender, claim.readyBlock - 1, salt + PHI_NPOW_2),
+                    _rand(msg.sender, claim.readyBlock - 1, salt + PHI_NPOW_3)
                 );
             }
-            } // end unchecked
         }
         else {
             genftId = 0;
         }
+        } // end unchecked
     }
 
-    /***************************************************************************
-     *
-     * PRIVATE FUNCTIONALITY -- Abstract Contracts ONLY!!!
-     *
-     * For abstract contracts, the private functionality will be within their
-     * very own section.  If this contract is not abstract, do not implement
-     * private functions, and remove this comment block!
-     *
-     **************************************************************************/
+/**
+ * @dev Calculates a secure-ish random 256-bit number for GENFTs.  These are the
+ * motivations and purposes behind each parameter to calculate the random
+ * number:
+ *
+ *      *** THIS FUNCTIONALITY SHOULD NOT BE USED FOR HUGE FINANCIAL PRICES ***
+ *
+ *      Any functionality that uses {rand} must recognize that the "prize" they
+ *      win must have net benefit to the Genius ecosystem.
+ *
+ * 1. salt: each function that initially invokes the first {_probability} or
+ *      {_rand} function will originate with its own unique `salt`.  This is to
+ *      ensure that when multiple functions are called by the EOA within the
+ *      same transaction, the EOA will have equally-random chances to yield a
+ *      completely different GENFT.  The block timestamp is added to salt to
+ *      make it more difficult for an end user to predict which GENFT they'll
+ *      mint.
+ * 2. timestamp: this is used as it is the only value that cannot be reasonably
+ *      determined by computing.
+ *
+ * 3. blockhash: the only EOAs that can reasonably use this to their advantage
+ *      are EOAs that run the function to summarize a Genius Calendar period.
+ *      That is because these functions have a 100% chance to mint a GENFT.
+ *      This allows them to merely "choose the GENFTs that they want".
+ *
+ *      In most cases, the EOA is prevented from "waiting for the right moment"
+ *      to determine their best chances of random success because most Genius
+ *      functionality has one of the following qualities:
+ *
+ *      a. It is a "first-come, first-to-benefit" function, e.g. the functions
+ *          to claimAuction, releaseShares, etc.
+ *      b. The function is necessary for "cleaning up" or updating Genius'
+ *          environment, active shares, etc., and therefore, the EOA should be
+ *          rewarded as they wish.
+ *      c. The EOA had to have input something of value to the network, i.e.
+ *          they had to put up a significant, non-dust amount of GENI capital,
+ *          which ultimately benefitted the Genius end users.
+ *      d. The reward is a Genius NFT.
+ *
+ *      Therefore, if it is worth it for the EOA to exert the positioning and
+ *      effort to influence the block timestamp (a number that can reasonably
+ *      be guessed or predicted), even though the success is not guaranteed,
+ *      then the repeated action to guess correctly is a design to benefit the
+ *      Genius end user and ecosystem.  Since the purpose of GENFTs is purely
+ *      collectibles and *not* for significant financial value, it is perfectly
+ *      acceptable for EOAs to "game" the possibilities of yielding the GENFT
+ *      that they desire.
+ *
+ * 4. account: used so that different EOAs running the same GENFT minting
+ *      functions within the same block will not generate the same GENFTs.
+ *      Likewise, if different accounts are unpacking booster/ultimate packs
+ *      within the same transaction, this will ensure that the end users do not
+ *      unpack the same GENFTs.
+ *
+ * Finally, it should be noted that the GENFT controller prevents EOAs from
+ * minting GENFTs with the same randomization salt or unpacking to mint multiple
+ * GENFTs within the same block.  This is done to prevent the end user from
+ * duplicating multiple copies of the same GENFTs.
+ *
+ * NOTE: `blockNumber` should be a block with an unknown hash, such as a block
+ * in the future.  This way, the random number generator is truly random, since
+ * no human being or computer can predict the entire block hash of a future
+ * block.  Note that if you are using a hash for a block number that already
+ * exists, any app has a high chance of guessing the random number correctly.
+ * If the prior block number is used, then this number will be considered pseudo
+ * random because there is no guarantee that any transaction will make it into
+ * the next set of blocks, which gives apps a better likelihood of guessing the
+ * block hash correctly.
+ *
+ * If a blockNumber of 0 is specified, then the last block number will be
+ * selected, as this block has the highest chance of being a pseudo random
+ * number.
+ *
+ * @param account address used to generate a random number
+ *
+ * @param salt  when multiple random numbers are necessary, this is used to add
+ * some randomness.  This is important because within a single transaction, the
+ * random number will be exactly the same without this `salt`.
+ */
+    function rand(address account, uint256 blockNumber, uint256 salt)
+        view returns(uint256 number)
+    {
+        // If the block number is 0, then just set the `blockNumber` to be the
+        // last available block number that will yield an actual block hash.
+        if (blockNumber == 0) {
+            blockNumber = block.number - 1;
+        }
+
+        // If the block number will not yield a value when passed to {blockhash}
+        // then revert so the developer can fix their code!
+        if (blockNumber == block.number || blockNumber < block.number - 255) {
+            revert EBlockhashUnknown();
+        }
+
+        // This is unchecked because these operations will definitely overflow,
+        // and they are intended to overflow :)
+        unchecked {
+            number = uint256(
+// TODO: research!  Is there a more gas efficient way to do this?  for example,
+// will it cost less gas if we typecast these to uint256 and ADD all of them
+// together?
+                keccak256(abi.encodePacked(
+                    salt,
+// TODO: remove the timestamp -- it can be used to change the PREDETERMINED
+// outcome of the randomness of the block hash.
+//                    block.timestamp,
+                    blockhash(blockNumber),
+                    account
+                ))
+            );
+        }
+    }
+
+/**
+ * @dev You tell the function the "probability" that something will happen, and
+ * this function tells you if it happened :)
+ *
+ * @param   account  address used for the calculation.
+ *
+ * @param   chances  The number of chances of successes if this function were
+ * called the "total" number of times.
+ *
+ * @param   total  The denominator for chances of success; in other words, this
+ * builds the probability for `chances` of success out of `total`.
+ *
+ * @param   weight  A number between 0 and 20,000.  This number will be divided
+ * by 10**4 (the Premium Precision) and a value of 2 will double the probability
+ * of the chances.  It is suggested to set the Premium "weight" of a Miner's
+ * Genius (or Shares) to this value.
+ *
+ * @param   salt  The developer must anticipate that this function will be
+ * called multiple times within a transaction, and therefore, this salt value
+ * will make the "random" number different each time this function is invoked
+ * within the same transaction.
+ *
+ * @return  Whether the probability test was succcessful :)
+ */
+    function _probability(
+        address account,
+        uint256 blockNumber,
+        uint256 chances,
+        uint256 weight,
+        uint256 salt
+    ) view returns(bool) {
+        // STEP 1: increase the weight of the chances if necessary.
+        if (weight > 0) {
+            chances = chances * weight / PREMIUM_PRECISION;
+        }
+
+// TODO: how can we "carry over" the total to increase the chances of minting
+// something that is more rare?  Possibly: we could return the value of the
+// random number, and the underlying code can know that if the number is less
+// than PHI_PRECISION, then it failed.  And if the number is > PHI_PRECISION,
+// then there's a "multiple" to increase the end user's changes of minting a
+// more rare GENFT...
+        if (chances >= PHI_PRECISION) {
+            return true;
+        }
+
+        // NOTE: beyond this point, chances < total, and therefore, it is not
+        // possible for chances to be equal to or greater than total, resulting
+        // in an overflow.
+
+        // STEP 2: Find a random number between 0 and the total.
+        uint256 r = rand(account, blockNumber, salt) % PHI_PRECISION;
+
+        // STEP 3: Is the random number within the probability range of chance?
+        // The minimum that (total - chances) will be is 1, so therefore, if the
+        // random number is 0, then the return value will be false.  In the
+        // situation where this is a "1 in X" chance, "random" must be 0 in
+        // order for the logical expression (below) to be true.
+        unchecked {
+            return r >= PHI_PRECISION - chances;
+        }
+    }
 }
