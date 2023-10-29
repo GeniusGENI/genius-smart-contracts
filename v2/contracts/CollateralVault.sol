@@ -1916,9 +1916,9 @@ contract CollateralVault is GeniusCore {
             if (weight > PREMIUM_PRECISION / 2) {
                 // if the miner weight is >0.5
                 _v2nftController.mintNft(beneficiary, PackedMintNft({
-                    chances: PHI_NPOW_3,
-                    mode: MODE_PRECALC,
-                    weight: weight,
+                    chances: uint96(PHI_NPOW_3),
+                    mode: uint8(MODE_PRECALC),
+                    weight: uint88(weight),
                     salt: 50000,
                     unused: 0
                 }));
@@ -1926,9 +1926,9 @@ contract CollateralVault is GeniusCore {
             else {
                 // else if the weight is <= 0.5
                 _v2nftController.mintNft(beneficiary, PackedMintNft({
-                    chances: PHI_NPOW_4,
-                    mode: MODE_PRECALC,
-                    weight: weight,
+                    chances: uint96(PHI_NPOW_4),
+                    mode: uint8(MODE_PRECALC),
+                    weight: uint88(weight),
                     salt: 50000,
                     unused: 0
                 }));

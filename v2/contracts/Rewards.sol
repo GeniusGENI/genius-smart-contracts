@@ -950,8 +950,8 @@ contract Rewards is GeniusCore {
 // pass that as a parameter to _probability.
             if (mintNft) {
                 v2nftController.mintNft(msg.sender, PackedMintNft({
-                    chances: PHI_NPOW_3,
-                    mode: MODE_PRECALC,
+                    chances: uint96(PHI_NPOW_3),
+                    mode: uint8(MODE_PRECALC),
                     weight: 0,
                     salt: 1,
                     unused: 0
@@ -996,8 +996,8 @@ contract Rewards is GeniusCore {
 
             if (mintNft) {
                 v2nftController.mintNft(msg.sender, PackedMintNft({
-                    chances: PHI_NPOW_3,
-                    mode: MODE_PRECALC,
+                    chances: uint96(PHI_NPOW_3),
+                    mode: uint8(MODE_PRECALC),
                     weight: 0,
                     salt: 1,
                     unused: 0
@@ -1302,17 +1302,17 @@ contract Rewards is GeniusCore {
                 if (mintNft) {
                     if (benevolence) {
                         v2nftController.mintNft(owner, PackedMintNft({
-                            chances: PHI_PRECISION,
-                            mode: MODE_PRECALC,
-                            weight: miner.genius,
+                            chances: uint96(PHI_PRECISION),
+                            mode: uint8(MODE_PRECALC),
+                            weight: uint88(miner.genius),
                             salt: 1,
                             unused: 0
                         }));
                     } else {
                         v2nftController.mintNft(owner, PackedMintNft({
-                            chances: PHI / (miner.policy ? 10 : 100),
-                            mode: MODE_PRECALC,
-                            weight: miner.genius,
+                            chances: uint96(miner.policy ? PHI / 10 : PHI_DIV_100),
+                            mode: uint8(MODE_PRECALC),
+                            weight: uint88(miner.genius),
                             salt: 1,
                             unused: 0
                         }));
@@ -1327,9 +1327,9 @@ contract Rewards is GeniusCore {
                         bool minted = false;
                         if (benevolence) {
                             v2nftController.mintNft(owner, PackedMintNft({
-                                chances: PHI / 10,
-                                mode: MODE_PRECALC,
-                                weight: miner.genius,
+                                chances: uint96(PHI / 10),
+                                mode: uint8(MODE_PRECALC),
+                                weight: uint88(miner.genius),
                                 salt: 11,
                                 unused: 0
                             }));
@@ -1338,9 +1338,9 @@ contract Rewards is GeniusCore {
 
                         if (!minted) {
                             v2nftController.mintNft(owner, PackedMintNft({
-                                chances: PHI / (miner.policy ? 10 : 100),
-                                mode: MODE_PRECALC,
-                                weight: miner.genius,
+                                chances: uint96(miner.policy ? PHI / 10 : PHI_DIV_100),
+                                mode: uint8(MODE_PRECALC),
+                                weight: uint88(miner.genius),
                                 salt: 11,
                                 unused: 0
                             }));
@@ -1357,9 +1357,9 @@ contract Rewards is GeniusCore {
                         // if this miner had 90 or more promise days...
                         if (miner.promiseDays > 89) {
                             v2nftController.mintNft(owner, PackedMintNft({
-                                chances: PHI_PRECISION,
-                                mode: MODE_GENIUS,
-                                weight: miner.genius,
+                                chances: uint96(PHI_PRECISION),
+                                mode: uint8(MODE_GENIUS),
+                                weight: uint88(miner.genius),
                                 salt: 1,
                                 unused: 0
                             }));
@@ -1368,9 +1368,9 @@ contract Rewards is GeniusCore {
                             // Days on Day 0, then they get a free day and free NFT
                             // ...lucky!! :D
                             v2nftController.mintNft(owner, PackedMintNft({
-                                chances: PHI_PRECISION,
-                                mode: MODE_PRECALC,
-                                weight: miner.genius,
+                                chances: uint96(PHI_PRECISION),
+                                mode: uint8(MODE_PRECALC),
+                                weight: uint88(miner.genius),
                                 salt: 1,
                                 unused: 0
                             }));
@@ -1380,9 +1380,9 @@ contract Rewards is GeniusCore {
                             // if this condition is met, then this is a basic miner
                             // that was Proof Of Benevolence'd.
                             v2nftController.mintNft(owner, PackedMintNft({
-                                chances: PHI_PRECISION,
-                                mode: MODE_PRECALC,
-                                weight: miner.genius,
+                                chances: uint96(PHI_PRECISION),
+                                mode: uint8(MODE_PRECALC),
+                                weight: uint88(miner.genius),
                                 salt: 1,
                                 unused: 0
                             }));
@@ -1390,9 +1390,9 @@ contract Rewards is GeniusCore {
                             // Promise days will be < 90, and therefore this must be a
                             // Basic Miner.
                             v2nftController.mintNft(owner, PackedMintNft({
-                                chances: PHI / 100,
-                                mode: MODE_PRECALC,
-                                weight: miner.genius,
+                                chances: uint96(PHI_DIV_100),
+                                mode: uint8(MODE_PRECALC),
+                                weight: uint88(miner.genius),
                                 salt: 1,
                                 unused: 0
                             }));

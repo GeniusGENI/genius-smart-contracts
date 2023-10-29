@@ -478,12 +478,11 @@ contract GeniusAuctionHouse is GeniusCore {
                 toAdvancedMiners
             );
 
-            if (mintNft)
-            {
+            if (mintNft) {
                 _v2nftController.mintNft(msg.sender, PackedMintNft({
-                    chances: PHI / 100,
-                    mode: MODE_PRECALC,
-                    weight: auction.highestBid,
+                    chances: uint96(PHI_DIV_100),
+                    mode: uint8(MODE_GENIUS),
+                    weight: uint88(auction.highestBid),
                     salt: 1,
                     unused: 0
                 }));
