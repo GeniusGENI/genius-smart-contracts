@@ -478,10 +478,15 @@ contract GeniusAuctionHouse is GeniusCore {
                 toAdvancedMiners
             );
 
-            if (mintNft &&
-                _probability(msg.sender, PHI / 100, PHI_PRECISION, auction.highestBid, 0))
+            if (mintNft)
             {
-                _gnftContract.mintNft(msg.sender, 1);
+                _v2nftController.mintNft(msg.sender, PackedMintNft({
+                    chances: PHI / 100,
+                    mode: MODE_PRECALC,
+                    weight: auction.highestBid,
+                    salt: 1,
+                    unused: 0
+                }));
             }
             delete _auctionPool[auctionIndex + 1];
             delete _auctionFromUserMiner[auction.owner][auction.minerIndex];

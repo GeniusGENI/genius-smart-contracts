@@ -948,8 +948,14 @@ contract Rewards is GeniusCore {
 
 // TODO: need to update all _probability and _random functions (if any) to fetch the miner weight and
 // pass that as a parameter to _probability.
-            if (mintNft && probability(msg.sender, PHI_NPOW_3, PHI_PRECISION, 0, 0)) {
-                v2nftController.mintNft(msg.sender, 1);
+            if (mintNft) {
+                v2nftController.mintNft(msg.sender, PackedMintNft({
+                    chances: PHI_NPOW_3,
+                    mode: MODE_PRECALC,
+                    weight: 0,
+                    salt: 1,
+                    unused: 0
+                }));
             }
 
             // By checking the event param, we can have people know that if there is no debt to settle, they actually get no reward.
@@ -988,8 +994,14 @@ contract Rewards is GeniusCore {
             ShutdownDataCache memory shutdownData =
                 _shutdownMiner(miner, owner, minerId, mintNft);
 
-            if (mintNft && probability(msg.sender, PHI_NPOW_3, PHI_PRECISION, 0, 0)) {
-                v2nftController.mintNft(msg.sender, 1);
+            if (mintNft) {
+                v2nftController.mintNft(msg.sender, PackedMintNft({
+                    chances: PHI_NPOW_3,
+                    mode: MODE_PRECALC,
+                    weight: 0,
+                    salt: 1,
+                    unused: 0
+                }));
             }
 
             _mintTokenToOa(owner, minerId, shutdownData.principalToRedistribute,
@@ -1288,15 +1300,22 @@ contract Rewards is GeniusCore {
                 penaltyToMiners = _redistribution(miner, rewards, ptData.eemPrincipalFee, ptData.eemRewardFee);
 
                 if (mintNft) {
-                    if (probability(owner, PHI / (miner.policy ? 10 : 100),
-                        PHI_PRECISION, miner.genius, 0))
-                    {
-                        v2nftController.mintNft(owner, 1);
-                    }
-                    else if (benevolence &&
-                        probability(owner, PHI_PRECISION, PHI_PRECISION, miner.genius, 2))
-                    {
-                        v2nftController.mintNft(owner, 1);
+                    if (benevolence) {
+                        v2nftController.mintNft(owner, PackedMintNft({
+                            chances: PHI_PRECISION,
+                            mode: MODE_PRECALC,
+                            weight: miner.genius,
+                            salt: 1,
+                            unused: 0
+                        }));
+                    } else {
+                        v2nftController.mintNft(owner, PackedMintNft({
+                            chances: PHI / (miner.policy ? 10 : 100),
+                            mode: MODE_PRECALC,
+                            weight: miner.genius,
+                            salt: 1,
+                            unused: 0
+                        }));
                     }
                 }
             } else {
@@ -1307,18 +1326,24 @@ contract Rewards is GeniusCore {
                     if (mintNft) {
                         bool minted = false;
                         if (benevolence) {
-                            if (probability(owner, PHI / 10, PHI_PRECISION, miner.genius, 10)) {
-                                v2nftController.mintNft(owner, 11);
-                                minted = true;
-                            }
+                            v2nftController.mintNft(owner, PackedMintNft({
+                                chances: PHI / 10,
+                                mode: MODE_PRECALC,
+                                weight: miner.genius,
+                                salt: 11,
+                                unused: 0
+                            }));
+                            minted = true;
                         }
 
                         if (!minted) {
-                            if (probability(owner, PHI / (miner.policy ? 10 : 100),
-                                PHI_PRECISION, miner.genius, 0))
-                            {
-                                v2nftController.mintNft(owner, 1);
-                            }
+                            v2nftController.mintNft(owner, PackedMintNft({
+                                chances: PHI / (miner.policy ? 10 : 100),
+                                mode: MODE_PRECALC,
+                                weight: miner.genius,
+                                salt: 11,
+                                unused: 0
+                            }));
                         }
                     }
                 } else {
@@ -1342,25 +1367,35 @@ contract Rewards is GeniusCore {
                             // NOTE: if someone created a BASIC miner w/ 89 Promise
                             // Days on Day 0, then they get a free day and free NFT
                             // ...lucky!! :D
-                            if (probability(owner, PHI_PRECISION, PHI_PRECISION,
-                                miner.genius, 0))
-                            {
-                                v2nftController.mintNft(owner, 1);
-                            }
+                            v2nftController.mintNft(owner, PackedMintNft({
+                                chances: PHI_PRECISION,
+                                mode: MODE_PRECALC,
+                                weight: miner.genius,
+                                salt: 1,
+                                unused: 0
+                            }));
+
                         }
-                        else if (probability(owner, PHI / 100, PHI_PRECISION,
-                            miner.genius, 0))
-                        {
-                            // Promise days will be < 90, and therefore this must be a
-                            // Basic Miner.
-                            v2nftController.mintNft(owner, 1);
-                        }
-                        else if (benevolence && probability(
-                            owner, PHI_PRECISION, PHI_PRECISION, miner.genius, 20))
-                        {
+                        else if(benevolence) {
                             // if this condition is met, then this is a basic miner
                             // that was Proof Of Benevolence'd.
-                            v2nftController.mintNft(owner, 1);
+                            v2nftController.mintNft(owner, PackedMintNft({
+                                chances: PHI_PRECISION,
+                                mode: MODE_PRECALC,
+                                weight: miner.genius,
+                                salt: 1,
+                                unused: 0
+                            }));
+                        } else {
+                            // Promise days will be < 90, and therefore this must be a
+                            // Basic Miner.
+                            v2nftController.mintNft(owner, PackedMintNft({
+                                chances: PHI / 100,
+                                mode: MODE_PRECALC,
+                                weight: miner.genius,
+                                salt: 1,
+                                unused: 0
+                            }));
                         }
                     }
                 }
