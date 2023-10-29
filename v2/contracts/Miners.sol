@@ -1769,7 +1769,7 @@ contract Miners is GeniusCore {
             }
             else {
                 _v2nftController.mintNft(_owner, PackedMintNft({
-                    chances: uint96(phi / (_promiseDays == 4444 ? 10 : 100)),
+                    chances: uint96(_promiseDays == 4444 ? phi / 10 : PHI_DIV_100),
                     mode: uint8(MODE_PRECALC),
                     weight: uint88(_genius),
                     salt: 1,
@@ -3029,7 +3029,7 @@ contract Miners is GeniusCore {
         if (mintNft)
         {
             _v2nftController.mintNft(msg.sender, PackedMintNft({
-                chances: uint96(phi / 100),
+                chances: uint96(PHI_DIV_100),
                 mode: uint8(MODE_PRECALC),
                 weight: uint88(tokenAmount),
                 salt: 123444,
