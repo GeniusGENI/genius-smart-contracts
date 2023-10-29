@@ -134,7 +134,7 @@ interface INftControllerAccess is INftControllerPublic {
     // Required by Miners contract
 // TODO: NOTE that if a new edition is being launched, we can finally rename mintNft to mintGenft
 // *AND* change the useless "1 quantity" that happens every time ;(
-    function mintNft(address _recipient, uint256 _salt) external returns(uint256);
+    function mintNft(address _recipient, PackedMintNft calldata _packed) external returns(uint256);
     function burnGenft(address _owner, uint256 _genftId) external;
 }
 
