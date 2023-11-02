@@ -70,7 +70,7 @@ contract CollateralAuction is GeniusCore {
      *
      *
      * GENIUS CONTRACTS
-     * 
+     *
      *
      *
      **************************************************************************/
@@ -309,5 +309,5 @@ contract CollateralAuction is GeniusCore {
      * private functions, and remove this comment block!
      *
      **************************************************************************/
-  
+
 }

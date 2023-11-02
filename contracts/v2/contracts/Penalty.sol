@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: UNLICENSED
 // Genius is NOT LICENSED FOR COPYING.
-// Genius (C) 2022. All Rights Reserved.
-pragma solidity 0.8.4;
-import "@openzeppelin/contracts/security/ReentrancyGuard.sol";
+// Genius (C) 2022-2023. All Rights Reserved.
+pragma solidity ^0.8.4;
+import "./GeniusCore.sol";
 
 interface IMiner {
     struct MinerCache {
@@ -21,6 +21,21 @@ interface IMiner {
     }
 }
 
+// TODO V2: IMPORTANT!!!!!!
+// Since the global PENALTY COUNTER decays, it's best to make miners on day 89, 179, etc.
+// So people can take advantage of this.  HOWEVER, if we implement an "adjusted Miner
+// Penalty Delta" that also decays on the days that the global counter decays, then we
+// can get a better representation of how many miners have ended early since a single
+// miner's start.
+//
+// Therefore, this may be a useful thing to do... but also, it may be a way to entice
+// more of the population to create miners at the END of a quarter and at the beginning
+// of a quarter.  Right? o.O
+//
+// Other suggestion, if a Miner's Premium Points goes over the maximum, revert.  The
+// miner (and all miners) will not be allowed to end early.  Instead, they should consider
+// auctioning the miner -- or especially doing a Collateral Auction ;D
+
 interface ICalendar {
     function decreaseBurnedSupply(uint256 _amount) external;
     function increaseBurnedSupply(uint256 _amount) external;
@@ -31,7 +46,13 @@ interface IGenius {
     function decAdvLockedSupply(uint256 _amount) external;
 }
 
-contract PenaltyCounter is ReentrancyGuard {
+
+contract PenaltyCounter is GeniusCore {
+
+// TODO V2:
+// Consider calculating a "share weight" -- this will be significantly more
+// valuable for the DAO to calculate someone's weight based on "how long" they
+// have committed to be in the Genius ecosystem.
 
     // Errors
     error ErrorNullAddress();
@@ -47,17 +68,65 @@ contract PenaltyCounter is ReentrancyGuard {
     }
 
     // For further information, these are also defined in Utilities.sol
-    uint256 internal constant PHI = 1618033988749894848204586834;
     uint256 internal constant PHI_NPOW_1 = 618033988749894848204586834;
     uint256 internal constant PHI_POW_2 = 2618033988749894848204586834;
     uint256 internal constant PHI_NPOW_3 = 236067977499789696409173668;
     uint256 internal constant PHI_NPOW_5 = 90169943749474241022934171;
     uint256 internal constant PHI_PRECISION = 1000000000000000000000000000;
-    uint256 internal constant MAX_PENALTY_COUNTER = 2**96 - 1;
+// TODO V2: changed this size -- will need to convert the actual value from v1 to v2
+// suggestion: rename public 'counter' to 'premium'?
+    //uint256 internal constant MAX_PENALTY_COUNTER = 2**96 - 1;
+    uint256 internal constant MAX_PENALTY_COUNTER = type(uint32).max;//2**32 - 1;
 
     // the actual Penalty Counter itself!
+// TODO: this is being moved to the Calendar.
     uint256 public counter;
+
+// TODO V2: since we know the maximum OOM for principal is 18, should we have
+// an array of 19 values instead?  (Because then this would be a fixed length
+// array).
+//
+// https://medium.com/coinmonks/gas-optimization-in-solidity-part-i-variables-9d5775e43dde
+//
+// For example:
+// uint256[18] public minerPopulation;  // wait, will this store indexes 0-18 ?
+// This will be useful if you're able to splice the array elements and only load a maximum of 3 slots at a time,
+// versus potentially loading >3 slots.
+//
+// Since Miners must be created with at least 1 genito, then in 1,000 years, if everyone
+// had a miner of 1 genito, then the "1 genito" population would be held within 83 bits.
+// If the miner was 10 genitos, then the population would be within 79 bits,
+//
+//      ->                 1 genito  = within 83 bits       -> 80 bits if population evenly distributed between 6 OOMs
+//      ->                10 genitos = within 79 bits       -> 77
+//      ->               100 genitos = within 76 bits       -> 74
+//      ->             1,000 genitos = within 73            ->
+//      ->            10,000 genitos = 70                   -> 67
+//      ->           100,000 genitos = 66                   ->
+//      ->         1,000,000 genitos = 63                   -> 60
+//      ->        10,000,000 genitos = 60                   ->
+//      ->       100,000,000 genitos = 56                   -> 54
+//      ->     1,000,000,000 genitos = 53                   ->
+//      ->                   10 GENI = 50                   -> 46
+//      ->                  100 GENI = 47                   ->
+//      ->                1,000 GENI = 43                   -> 41
+//      ->               10,000 GENI = 40                   ->
+//      ->              100,000 GENI = 37                   -> 33
+//      ->            1,000,000 GENI = 33                   ->
+//      ->           10,000,000 GENI = 30                   -> 27
+//      ->          100,000,000 GENI = 27                   ->
+//      ->        1,000,000,000 GENI = 23                   -> 20
+//                              sum: 1009
     mapping(uint256 => uint256) public minerPopulation;
+
+// TODO: to prevent us from having to read ALL OF THE MAPPINGS to get the total miner population, let's save
+// that value in storage :)  IMPLEMENT THIS!!!  (it needs to be set, added to, subtracted from, etc.)
+//    uint256 totalPopulation;
+
+// ^-- TODO V2: we need the miner population by principal *AND* the miner population by shares.
+// ^-- TODO V2: also, consider packing those population variables... may as well read both at the same time.
+//      But, do we really need a separate total population counter?  The total population of miners will be
+// the same regardless of whether it's accounted for by shares or principal.
 
     address public geniusAddress;
     address public calendarAddress;
@@ -68,8 +137,12 @@ contract PenaltyCounter is ReentrancyGuard {
     uint256 internal constant MINER_PERCENTILE_PRECISION = 100;
 
     // Penalty Counter Precision: 10 ** 12
-    uint256 internal constant PENALTY_COUNTER_PRECISION = 1000000000000;
+// TODO V2: this was changed to 10 ** 4
+// suggestion: rename and put into library?
+    //uint256 internal constant PENALTY_COUNTER_PRECISION = 1000000000000;
+    uint256 internal constant PENALTY_COUNTER_PRECISION = 10_000;
 
+// TODO V2: resize these bad boys to save any pip of gas we can easily save
     event PenaltyCounterIncrease(uint256 counter);
     event PenaltyCounterDecrease(uint256 counter);
 
@@ -158,6 +231,9 @@ contract PenaltyCounter is ReentrancyGuard {
      * @dev PUBLIC VIEW, see _getCounterDelta()
      */
     function getCounterDelta(uint256 _genitoPrincipal) external view returns(uint256) {
+        // TODO V2: the 'get counter delta' function has GOT to be cleaned up!
+        // it just simply calls other internal functions... does it need to call
+        // so many?  Something seems too redundant and also a waste of gas...
         return _getCounterDelta(_genitoPrincipal);
     }
 
@@ -177,6 +253,8 @@ contract PenaltyCounter is ReentrancyGuard {
             return;
         }
         unchecked {
+            // TODO V2: why not just use the internal function that this internal function
+            // calls? o.O
             counter += _getCounterDelta(_genitoPrincipal);
         }
         if (counter > MAX_PENALTY_COUNTER) {
@@ -207,6 +285,8 @@ contract PenaltyCounter is ReentrancyGuard {
         view
         returns (uint256)
     {
+        // TODO: find the smallest percentile value :D
+
         unchecked {
             uint256 maxOrder = getMaxOrder();
             uint256 order = _getMinerOrder(_genitoPrincipal);
@@ -228,6 +308,10 @@ contract PenaltyCounter is ReentrancyGuard {
             underOrders2 = (minerOrder2 == minerOrder)
                 ? underOrders
                 : underOrders + minerPopulation[minerOrder2];
+
+// TODO V2:
+// wouldn't it be better on gas to just store the entire miner population?
+// This is better than reading sooooo many arrays every time... right?
             for (uint256 j = 0; j <= maxOrder; j++) {
                 totalOrders += minerPopulation[j];
             }
@@ -246,7 +330,7 @@ contract PenaltyCounter is ReentrancyGuard {
                 : (MINER_PERCENTILE_PRECISION * y1) / totalOrders;
 
             return percentile;
-        }
+        } // end unchecked
     }
 
     /**
@@ -361,6 +445,9 @@ contract PenaltyCounter is ReentrancyGuard {
                 y1 = 1997660979470;
                 y2 = 1998894442726;
             }
+
+            // TODO V2:
+            // We can just save gas and do return (calculation) ... right?
             uint256 ret = y1 + (y2 - y1) * (per - x1) / (x2 - x1);
             return ret;
         }
@@ -378,6 +465,7 @@ contract PenaltyCounter is ReentrancyGuard {
         bool flag;
         uint256 maxOrder = getMaxOrder();
 
+        // TODO V2: the maximum OOM for a miner is 18 .. so this can be i < 19.
         for (uint256 i = 0; i <= maxOrder && !flag;) {
             if (_genitoPrincipal / (10**i) < 10) {
                 flag = true;
@@ -390,9 +478,17 @@ contract PenaltyCounter is ReentrancyGuard {
     /**
      * @dev PUBLIC VIEW, get the maximum possible order of magnitude based on reserved supply
      */
+// TODO V2: WAIT!  why is this based on the reserved supply??? shouldn't it be based on:
+// -> The Miner's Genius ?
+// -> The Miner's Shares ?
     function getMaxOrder() public view returns (uint256 maxOrder) {
         bool flag;
         uint256 _reserveSupply = IGenius(geniusAddress).reserveSupply();
+        // TODO V2:
+        // Will it cost less in gas to simply grab the LOG of reserve supply?
+        //
+        // OH!  We know the maximum miner Genius is 4.444 Billion, so therefore
+        // The max OOM will be for the number 4.444 * 10^18
         for (uint256 i = 0; !flag;) {
             if (_reserveSupply / (10**i) < 10) {
                 flag = true;
@@ -429,6 +525,7 @@ contract PenaltyCounter is ReentrancyGuard {
     {
         if (counter > minerPenaltyDelta) {    // underflow check :)
             unchecked {
+// TODO: move the `counter` to the Calendar.  It makes sense for it to live there :)
                 return (counter - minerPenaltyDelta) * PHI_NPOW_5
                     / (policy ? PHI * 10 : PHI_PRECISION)
                     + PENALTY_COUNTER_PRECISION;
@@ -474,9 +571,11 @@ contract PenaltyCounter is ReentrancyGuard {
 
         if (msg.sender != geniusAddress) revert ErrorUnauthorized();
         if (servedDays < miner.promiseDays) {
+// TODO: needs to be done in new END MINER implementation
             _increasePenaltyCounter(miner.principal);
             unchecked {
                 if (miner.policy) {
+// TODO: progress here...
                     eemPenalty = _eemPenalty(miner, rewards, servedDays);
                     eemPrincipalFee = _min(miner.principal, eemPenalty);
                     eemRewardFee = _min(
@@ -494,6 +593,7 @@ contract PenaltyCounter is ReentrancyGuard {
                 }
             }
         } else {
+// NOTE: no need to calculate penalties if late day count == 0.
             unchecked {
                 // Miner served all of their promise days
                 uint256 firstLateDay = miner.startDay + miner.promiseDays + 7;
@@ -502,6 +602,14 @@ contract PenaltyCounter is ReentrancyGuard {
                     uint256 lemDailyFee = _lemDailyFee(miner, rewards);
                     uint256 lemClaimed = _lemClaimed(miner);
 
+// TODO V2: BUG???
+// WAIT!  According to this function, LEM Penalty *DOES NOT* include the LEM Claim Prize for the end user
+// releasing the shares.  We must make sure that....
+//      A. Accounting: accounting should not deduct the LEM Claim Prize twice (it has done once in the past)
+//      B. Event Logging: the user needs to know that the Premium they paid on their Genius is the value of
+//          this lemPrincipalFee *plus* the LEM Claim Prize.
+//
+// ^-- need to research that this is implemented properly.  It probably is.  But triple-check.
                     lemPenalty = _lemPenalty(miner, rewards, lateDayCount, lemDailyFee, lemClaimed);
                     lemPrincipalFee = _min(miner.principal, lemPenalty);
                     lemRewardFee = _lemRewardFee(miner, rewards, lemPenalty, lemClaimed);
@@ -546,7 +654,8 @@ contract PenaltyCounter is ReentrancyGuard {
     function _lemDailyFee(
         IMiner.MinerCache memory miner,
         uint256 rewards
-    ) internal view returns(uint256 lemDailyFee) {
+// TODO: the lemDailyFee here is not used -.-
+    ) internal pure returns(uint256 lemDailyFee) {
         unchecked {
             return _min(
                 miner.principal + rewards,
@@ -562,15 +671,18 @@ contract PenaltyCounter is ReentrancyGuard {
      * @dev INTERNAL VIEW, helper function for endMinerPenalties()
      */
     function calcLemClaimed(IMiner.MinerCache memory miner) external
-        view returns(uint256 lemClaimed) {
+        pure returns(uint256 lemClaimed) {
         return _lemClaimed(miner);
     }
 
     function _lemClaimed(IMiner.MinerCache memory miner) internal
-        view returns(uint256 lemClaimed) {
+        pure returns(uint256 lemClaimed) {
         unchecked {
             uint256 firstLateDay = miner.startDay + miner.promiseDays + 7;
             uint256 phiPolicy = miner.policy ? PHI_POW_2 : PHI;
+// TODO: why not do....
+// if (miner.lemClaimDay == 0) return 0;
+// return [calculation here]
             if (miner.lemClaimDay > 0) {
                 uint256 lemClaimDailyFee = _min(
                     miner.principal,
@@ -594,8 +706,15 @@ contract PenaltyCounter is ReentrancyGuard {
      * @dev INTERNAL VIEW, helper function for endMinerPenalties()
      */
     function _lemPenalty(IMiner.MinerCache memory miner, uint256 rewards, uint256 lateDayCount,
-        uint256 lemDailyFee, uint256 lemClaimed ) internal view returns(uint256 lemPenalty) {
+        uint256 lemDailyFee, uint256 lemClaimed ) internal pure returns(uint256 lemPenalty) {
         unchecked {
+// TODO: it is not possible for the lemClaimAmount to be greater than lateDayCount * lemDaily Fee...
+// however, it may be possible for lemClaimAmount to be greater than the Miner Genius + Rewards ONLY IF
+// the Rewards are 0 lol :)
+//
+// However, the lemClaimAmount calculation enforces LEM Claim Amount = _min(miner.genius, ::calculation::),
+// and therefore, it is impossible for the LEM Claim Amount to be greater than lateDayCount * lemDailyFee
+// and impossible for the LEM Claim Amount to be greater than Miner Genius + Rewards.
             return
                 _min(
                     miner.principal + rewards,
@@ -611,7 +730,7 @@ contract PenaltyCounter is ReentrancyGuard {
      * @dev INTERNAL VIEW, helper function for endMinerPenalties()
      */
     function _lemRewardFee(IMiner.MinerCache memory miner, uint256 rewards, uint256 lemPenalty,
-        uint256 lemClaimed) internal view returns(uint256 lemRewardFee) {
+        uint256 lemClaimed) internal pure returns(uint256 lemRewardFee) {
         unchecked {
             return _min(
                     rewards,
