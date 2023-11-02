@@ -61,6 +61,7 @@ contract DevTemplate is GeniusCore {
      * Remove this comment block.  It is not necessary :)
      *
      **************************************************************************/
+
     constructor() {
        // Set version 1 contracts (if applicable)
 
@@ -179,6 +180,14 @@ contract DevTemplate is GeniusCore {
     /***************************************************************************
      *
      *
+     * Cache Data Structs
+     *
+     *
+     **************************************************************************/
+
+    /***************************************************************************
+     *
+     *
      * FUNCTION MODIFIERS
      *
      *
@@ -187,7 +196,7 @@ contract DevTemplate is GeniusCore {
     /***************************************************************************
      *
      *
-     * GRANTOR OR CONTRACT PRIVILEGE FUNCTIONALITY
+     * GRANTOR OR CONTRACT-PRIVILEGED EXTERNAL FUNCTIONALITY
      *
      *
      **************************************************************************/

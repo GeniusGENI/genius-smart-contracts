@@ -8,6 +8,7 @@ import "@openzeppelin/contracts/utils/cryptography/MerkleProof.sol";
 import "./ERC1618/ERC1618.sol";
 import "./GeniusCore.sol";
 import "./GeniusLib.sol";
+import "./ERC1618/extensions/ERC1618Permit.sol";
 // TODO V2: remove irrelevant console comments
 //import "@openzeppelin/contracts/utils/Strings.sol";
 //import "hardhat/console.sol";
@@ -36,8 +37,6 @@ import "./GeniusLib.sol";
  ******************************************************************************/
 
 // TODO: version 1 errors -- consider using what's in GeniusLib instead
-error ErrorNullAddress();
-error ErrorUnauthorized();
 error ErrorCannotReleaseShares();
 error ErrorCannotReleaseAuctionedShares();
 error ErrorNotLaunchedYet();
@@ -87,13 +86,13 @@ interface IGeniusV1 {
  *
  ******************************************************************************/
 
-contract Genius is GeniusCore, ERC1618 {
+contract Genius is GeniusCore, ERC1618, ERC1618Permit {
     constructor(
         address _grantor,
         address _treasury
-    ) ERC1618("Genius", "GENI") { // TODO: ERC20Permit("Genius") {
+    ) ERC1618("Genius", "GENI") ERC1618Permit("Genius") {
         if (_grantor == address(0) || _treasury == address(0)) {
-            revert ErrorNullAddress();
+            revert ENullAddress();
         }
         grantor = _grantor;
         treasury = _treasury;
@@ -101,20 +100,21 @@ contract Genius is GeniusCore, ERC1618 {
         // TODO: this is still being determined and specified
         // STEP 1: Migrate Pertinent Genius accounting
 
-        v1genius = IGeniusV1(V1_GENIUS_CONTRACT_TOKEN);
+        _v1genius = IGeniusV1(V1_GENIUS_CONTRACT_TOKEN);
 // TODO: alternatively, set the grantor/treasury that is within the Genius v1 contract.
-//        grantor = v1genius.oaGrantor();
-//        treasury = v1genius.oaBeneficiary();
+//        grantor = _v1genius.oaGrantor();
+//        treasury = _v1genius.oaBeneficiary();
 
-        v2cv = ICollateralVaultPublic(GENIUS_CONTRACT_COLLATERAL_VAULT);
-        v2auction = IAuctionPublic(GENIUS_CONTRACT_AUCTION);
+        _v2cv = ICollateralVaultPublic(GENIUS_CONTRACT_COLLATERAL_VAULT);
+        _v2auction = IAuctionPublic(GENIUS_CONTRACT_AUCTIONS);
 // TODO: we will likely need the following contracts, too:
 //      - v2colAuction (collateral auction)
 //      - v2rewards
-        v2calendar = ICalendarPublic(GENIUS_CONTRACT_CALENDAR);
-        v2premium = IPremiumPublic(GENIUS_CONTRACT_PREMIUM);
-        v2miners = IMinersPublic(GENIUS_CONTRACT_MINERS);
-        v2nftController = INftControllerAccess(GENIUS_CONTRACT_NFT_CONTROLLER);
+        _v2calendar = ICalendarPublic(GENIUS_CONTRACT_CALENDAR);
+        _v2premium = IPremiumPublic(GENIUS_CONTRACT_PREMIUM);
+// TODO: ^-- check that any of these are even still being used ;)
+
+// TODO: update treasury / grantor cache in each connected contract
     }
 
 /**
@@ -135,8 +135,8 @@ contract Genius is GeniusCore, ERC1618 {
 //// functions.  The actual gate that will prevent the Auction Contract being
 //// set again is the requirement that address(v2auction) is not yet set.
 ////        require(msg.sender == oaGrantor && address(v2auction) == address(0), "u");
-//        if (_auction == address(0)) revert ErrorNullAddress();
-//        if (address(v2auction) != address(0)) revert ErrorUnauthorized();
+//        if (_auction == address(0)) revert ENullAddress();
+//        if (address(v2auction) != address(0)) revert EUnauthorized();
 //        address(v2auction) = _auction;
 //        v2auction = IGeniusAuction(_auction);
 //        v2cv.setAuctionContract(_auction);
@@ -150,8 +150,8 @@ contract Genius is GeniusCore, ERC1618 {
 //// NOTE: this prevents Stability Pool from being set again AFTER deployment
 //// by ensuring that the contract address has not already been set.
 ////        require(msg.sender == oaGrantor && address(v2cv) == address(0), "u");
-//        if (_stabilityPool == address(0)) revert ErrorNullAddress();
-//        if (address(v2cv) != address(0)) revert ErrorUnauthorized();
+//        if (_stabilityPool == address(0)) revert ENullAddress();
+//        if (address(v2cv) != address(0)) revert EUnauthorized();
 //        address(v2cv) = _stabilityPool;
 //        v2cv = IStabilityPool(_stabilityPool);
 //        // NOTE: to prevent a circular dependency, the OA Grantor will need to
@@ -166,8 +166,8 @@ contract Genius is GeniusCore, ERC1618 {
 //    function setCalendarContract(address _calendar) external {
 //// NOTE: this prevents Calendar from being set again AFTER deployment by
 //// ensuring that the contract address has not already been set.
-//        if (_calendar == address(0)) revert ErrorNullAddress();
-//        if (address(v2calendar) != address(0)) revert ErrorUnauthorized();
+//        if (_calendar == address(0)) revert ENullAddress();
+//        if (address(v2calendar) != address(0)) revert EUnauthorized();
 //        address(v2calendar) = _calendar;
 //        v2calendar = IGeniusCalendar(_calendar);
 //        v2auction.setCalendarContract(_calendar);
@@ -181,8 +181,8 @@ contract Genius is GeniusCore, ERC1618 {
 //// NOTE: this prevents Penalty from being set again AFTER deployment by
 //// ensuring that the contract address has not already been set.  The deploy
 //// scripts manage and ensure that this is set at launch.
-//        if (_pcAddress == address(0)) revert ErrorNullAddress();
-//        if (address(v2premium) != address(0)) revert ErrorUnauthorized();
+//        if (_pcAddress == address(0)) revert ENullAddress();
+//        if (address(v2premium) != address(0)) revert EUnauthorized();
 ////        require(
 ////            msg.sender == oaGrantor &&
 ////            address(v2premium) == address(0) &&
@@ -212,8 +212,8 @@ contract Genius is GeniusCore, ERC1618 {
 //// ensuring that the contract address has not already been set.  The deploy
 //// scripts manage and ensure that this is set at launch.
 ////        require(msg.sender == oaGrantor && address(v2miners) == address(0), "u");
-//        if (_minersAddress == address(0)) revert ErrorNullAddress();
-//        if (address(v2miners) != address(0)) revert ErrorUnauthorized();
+//        if (_minersAddress == address(0)) revert ENullAddress();
+//        if (address(v2miners) != address(0)) revert EUnauthorized();
 //        address(v2miners) = _minersAddress;
 //        v2miners = IMiners(_minersAddress);
 //        v2auction.setMinersContract(_minersAddress);
@@ -224,9 +224,9 @@ contract Genius is GeniusCore, ERC1618 {
 
 // TODO: remove setHexodusContract.  New constants will likely resolve the need for this.
 //    function setHexodusContract(address _hexodus) external {
-//        if (_hexodus == address(0)) revert ErrorNullAddress();
+//        if (_hexodus == address(0)) revert ENullAddress();
 //        if (msg.sender != oaGrantor || hexodusAddress != address(0)) {
-//            revert ErrorUnauthorized();
+//            revert EUnauthorized();
 //        }
 //        hexodusAddress = _hexodus;
 //        v2miners.setHexodusContract(_hexodus);
@@ -243,9 +243,9 @@ contract Genius is GeniusCore, ERC1618 {
 //// NOTE: GNFT will be launched after the core Genius contracts, and therefore,
 //// it is necessary to also gate the setting of GNFT's address by limiting this
 //// action to the OA Grantor.
-//        if (_gnftAddress == address(0)) revert ErrorNullAddress();
+//        if (_gnftAddress == address(0)) revert ENullAddress();
 //        if (msg.sender != oaGrantor || address(v2nftController) != address(0)) {
-//            revert ErrorUnauthorized();
+//            revert EUnauthorized();
 //        }
 //        address(v2nftController) = _gnftAddress;
 //        v2nftController = IGnft(_gnftAddress);
@@ -267,18 +267,16 @@ contract Genius is GeniusCore, ERC1618 {
     // Genius v1 -- it is mandatory for these members to be internal.
 // TODO: Only during development will these contracts remain as public.  After
 // the QA phrase is complete, these contracts will become internal again.
-    IGeniusV1 public immutable v1genius;
+    IGeniusV1 internal immutable _v1genius;
 
     // Genius v2 -- should be internal.  If you believe that any of these should
     // be public, discuss it with the team before changing the visibility.
 // TODO: Only during development will these contracts remain as public.  After
 // the QA phrase is complete, these contracts will become internal again.
-    ICollateralVaultPublic public immutable v2cv;
-    IAuctionPublic public immutable v2auction;
-    ICalendarPublic public immutable v2calendar;
-    IPremiumPublic public immutable v2premium;
-    IMinersPublic public immutable v2miners;
-    INftControllerAccess public immutable v2nftController;
+    ICollateralVaultPublic internal immutable _v2cv;
+    IAuctionPublic internal immutable _v2auction;
+    ICalendarPublic internal immutable _v2calendar;
+    IPremiumPublic internal immutable _v2premium;
 
     /***************************************************************************
      *
@@ -453,10 +451,12 @@ contract Genius is GeniusCore, ERC1618 {
 // real account.  I think in order for this to happen, there has to be proof
 // that 1) it is an EOA, or 2) it is a contract with the proper functionality
 // to spend native tokens, ERC20s, and ERC-1155's (GENFTs).
-        if (_treasury == address(0)) revert ErrorNullAddress();
-        if (msg.sender != grantor) revert ErrorUnauthorized();
+        if (_treasury == address(0)) revert ENullAddress();
+        if (msg.sender != grantor) revert EUnauthorized();
         treasury = _treasury;
         emit NewTreasury(_treasury);
+
+// TODO: update treasury / grantor cache in each connected contract
     }
 
     /**
@@ -464,17 +464,20 @@ contract Genius is GeniusCore, ERC1618 {
      */
 // TODO: Johnathan abi change
     function changeGrantor(address _newGrantor) external {
-        if (_newGrantor == address(0)) revert ErrorNullAddress();
-        if (msg.sender != grantor) revert ErrorUnauthorized();
+        if (_newGrantor == address(0)) revert ENullAddress();
+        if (msg.sender != grantor) revert EUnauthorized();
         grantor = _newGrantor;
         emit NewGrantor(_newGrantor);
+
+// TODO: update treasury / grantor cache in each connected contract
     }
 
     /**
      * @dev only callable by auction contract.  Mints Genius token.
      */
     function mint(address owner, uint256 amount) external {
-        if (msg.sender != address(v2auction)) revert ErrorUnauthorized();
+// TODO: is this 'mint' function even called anymore?
+        if (msg.sender != GENIUS_CONTRACT_AUCTIONS) revert EUnauthorized();
         _mint(owner, amount);
     }
 
@@ -483,10 +486,14 @@ contract Genius is GeniusCore, ERC1618 {
      *      Burns Genius token.
      */
     function burn(address owner, uint256 amount) external {
+// TODO: REMOVE THIS!!!  Considering that ERC1618 keeps an account of the burned
+// supply as the Exiled Supply, there are likely no functions that actually want
+// to burn the supply.  Except maybe the Collateral Vault... (check Genius v2
+// accounting policies!)
         if (
-            msg.sender != address(v2cv) &&
-            msg.sender != address(v2auction) &&
-            msg.sender != address(v2miners)
+            msg.sender != GENIUS_CONTRACT_COLLATERAL_VAULT &&
+            msg.sender != GENIUS_CONTRACT_AUCTIONS &&
+            msg.sender != GENIUS_CONTRACT_MINERS
         ) {
             revert EUnauthorized();
         }
@@ -497,15 +504,39 @@ contract Genius is GeniusCore, ERC1618 {
     }
 
     function exile(address owner, uint256 amount) external {
-        // TODO: do not use address(v2miners) for any function gates!  instead,
-        // use the constant address itself.
+// TODO: do not use address(v2miners) for any function gates!  instead,
+// use the constant address itself.
         if (
+            msg.sender != GENIUS_CONTRACT_AUCTIONS &&
             msg.sender != GENIUS_CONTRACT_MINERS &&
             msg.sender != GENIUS_CONTRACT_GIFT_TOKEN
         ) {
             revert EUnauthorized();
         }
         _exile(owner, amount);
+    }
+
+    /**
+     * @dev Genius contract access to batch accounting entries.  Note: all
+     * contracts that use this must emit their own ERC1618.Transfer logs.
+     */
+    function batch(
+        AccountingEntry[] calldata journal,
+        TransferEvent[] calldata txs
+    ) external {
+// TODO: yeaaaa should probably non reentrant this one... eh?  Imagine someone using the
+// Auction contract to get back their tokens...lots of them =X
+        if (msg.sender != GENIUS_CONTRACT_AUCTIONS) {
+            revert EUnauthorized();
+        }
+        _batch(journal, txs);
+    }
+
+    function admit(address owner, uint256 amount) external {
+        if (msg.sender != GENIUS_CONTRACT_AUCTIONS) {
+            revert EUnauthorized();
+        }
+        _admit(owner, amount);
     }
 
     /**
@@ -542,7 +573,7 @@ contract Genius is GeniusCore, ERC1618 {
 // for issued credit???
 
 // TODO: call the cv only once instead of twice.
-        return v2cv.totalIssuedGenitos() + v2cv.totalClearedGenitos();
+        return _v2cv.totalIssuedGenitos() + _v2cv.totalClearedGenitos();
     }
 
 //// TODO V2: have a function to grab the Stability Pool's total issued - total settled.
@@ -588,8 +619,8 @@ contract Genius is GeniusCore, ERC1618 {
 // NOTE: there may be something now (ERC1618) for determining the 'circulating supply'.
         return totalSupply() <
             // TODO: call the cv only once instead of twice.
-            v2cv.totalIssuedGenitos() -
-            v2cv.totalSettledGenitos();
+            _v2cv.totalIssuedGenitos() -
+            _v2cv.totalSettledGenitos();
     }
 // ^-- TODO V2: end code
 
@@ -617,7 +648,7 @@ contract Genius is GeniusCore, ERC1618 {
         // contract.
         if (
             !canClaim(participant, amount, proof) &&
-            !v1genius.canClaim(participant, amount, proof)
+            !_v1genius.canClaim(participant, amount, proof)
         ) {
             revert NoClaimExists();
         }
@@ -625,7 +656,7 @@ contract Genius is GeniusCore, ERC1618 {
         // STEP 3: they will now claim their Genius!
         claimed[participant] = true;
         if (mintNft) {
-            v2nftController.mintNft(participant, 1);
+            _v2nftController.mintNft(participant, 1);
         }
 
 // TODO: need test cases for this new implementation of {claimGenius}
@@ -669,8 +700,9 @@ contract Genius is GeniusCore, ERC1618 {
 // calling them directly on the Calendar contract.  Maybe that'll help people
 // chill out and not rushingly jump-to-conclusions to call Genius a scam?
     function mintSummaryReward(address _to, uint256 _amount) external {
-        if (msg.sender != address(v2calendar)) {
-            revert ErrorUnauthorized();
+// TODO: is this function even necessary any more?
+        if (msg.sender != GENIUS_CONTRACT_CALENDAR) {
+            revert EUnauthorized();
         }
         _mint(_to, _amount);
     }
@@ -681,7 +713,7 @@ contract Genius is GeniusCore, ERC1618 {
     function incAdvLockedSupply(uint256 _amount) external {
 // TODO: I believe this function will be unnecessary since the Miners contract
 // will have the ability to lock supply on its own.
-        if (msg.sender != address(v2miners)) revert ErrorUnauthorized();
+        if (msg.sender != GENIUS_CONTRACT_MINERS) revert EUnauthorized();
 // TODO: ? -> locked
         unchecked { advLockedSupply += _amount; }
     }
@@ -692,7 +724,7 @@ contract Genius is GeniusCore, ERC1618 {
     function incBasicLockedSupply(uint256 _amount) external {
 // TODO: I believe this function will be unnecessary since the Miners contract
 // will have the ability to lock supply on its own.
-        if (msg.sender != address(v2miners)) revert ErrorUnauthorized();
+        if (msg.sender != GENIUS_CONTRACT_MINERS) revert EUnauthorized();
 // TODO: ? -> locked
         unchecked { basicLockedSupply += _amount; }
     }
@@ -705,7 +737,7 @@ contract Genius is GeniusCore, ERC1618 {
 // TODO: DEPRECATED!!!  Things work differently, now!
 // TODO: non reentrant???
 //    function moveBasicToAdvancedSupply(uint256 _amount) external {
-//        if (msg.sender != address(v2miners)) revert ErrorUnauthorized();
+//        if (msg.sender != address(v2miners)) revert EUnauthorized();
 //        unchecked {
 //// TODO: locked supply does not change.  only the Miner's accounting changes.  so yay,
 //// this can probably continue to live on the Miners contract ;D

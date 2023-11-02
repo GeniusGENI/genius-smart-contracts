@@ -1131,8 +1131,8 @@ contract Calendar is GeniusCore {
     /**
      * @dev PUBLIC VIEW, see _minertotalPps()
      */
-    function minerTotalPps(uint256 startDay, uint256 lastServedDay, bool minerPolicy) external view returns(uint256) {
-        return _minerTotalPps(startDay, lastServedDay, minerPolicy);
+    function minerTotalPps(uint256 startDay, uint256 lastServedDay, bool minerPolicy) external view returns(uint256 pps) {
+        pps = _minerTotalPps(startDay, lastServedDay, minerPolicy);
     }
 
     /**
@@ -1287,6 +1287,7 @@ contract Calendar is GeniusCore {
     /**
      * @dev increase dailyPenalties
      */
+// TODO: rename this to incExtraRevenue :)
     function incDailyPenalties(uint256 _amount) external {
         if (
             msg.sender != geniusAddress &&

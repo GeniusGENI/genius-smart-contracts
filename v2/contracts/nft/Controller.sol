@@ -423,7 +423,7 @@ contract NftController is GeniusCore, IERC1155Receiver {
 
         if (
 // TODO: verify that ONLY the addresses that call mintNft are within this condition
-            msg.sender != GENIUS_CONTRACT_AUCTION &&
+            msg.sender != GENIUS_CONTRACT_AUCTIONS &&
             msg.sender != GENIUS_CONTRACT_CALENDAR &&
             msg.sender != GENIUS_CONTRACT_MINERS &&
             msg.sender != GENIUS_CONTRACT_COLLATERAL_VAULT &&
@@ -837,8 +837,8 @@ contract NftController is GeniusCore, IERC1155Receiver {
  * some randomness.  This is important because within a single transaction, the
  * random number will be exactly the same without this `salt`.
  */
-    function rand(address account, uint256 blockNumber, uint256 salt)
-        view returns(uint256 number)
+    function _rand(address account, uint256 blockNumber, uint256 salt)
+        internal view returns(uint256 number)
     {
         // If the block number is 0, then just set the `blockNumber` to be the
         // last available block number that will yield an actual block hash.
@@ -901,7 +901,7 @@ contract NftController is GeniusCore, IERC1155Receiver {
         uint256 chances,
         uint256 weight,
         uint256 salt
-    ) view returns(bool) {
+    ) internal view returns(bool) {
         // STEP 1: increase the weight of the chances if necessary.
         if (weight > 0) {
             chances = chances * weight / PREMIUM_PRECISION;
@@ -922,7 +922,7 @@ contract NftController is GeniusCore, IERC1155Receiver {
         // in an overflow.
 
         // STEP 2: Find a random number between 0 and the total.
-        uint256 r = rand(account, blockNumber, salt) % PHI_PRECISION;
+        uint256 r = _rand(account, blockNumber, salt) % PHI_PRECISION;
 
         // STEP 3: Is the random number within the probability range of chance?
         // The minimum that (total - chances) will be is 1, so therefore, if the

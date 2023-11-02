@@ -131,13 +131,13 @@ contract Gift is GeniusCore, AssemblyERC20 {
      *
      **************************************************************************/
 
-    function name() public view override returns(string memory) {
+    function name() public pure override returns(string memory) {
         // NOTE: If you change this value, you must change the value returned by
         // {_constantNameHash}.  See: {AssemblyERC20-_constantNameHash}.
         return "Genius IQ Feature Token";
     }
 
-    function symbol() public view override returns(string memory) {
+    function symbol() public pure override returns(string memory) {
         return "GIFT";
     }
 
@@ -161,7 +161,7 @@ contract Gift is GeniusCore, AssemblyERC20 {
      * @dev For more performance, override to return the constant value of
      * `keccak256(bytes(name()))` if `name()` will never change.
      */
-    function _constantNameHash() internal view override returns(bytes32 r) {
+    function _constantNameHash() internal pure override returns(bytes32 r) {
         // Based on name() returning "Genius IQ Feature Token"
         r = 0x5b163e5336f9a10f72db5c81dab486de0f9d3dc25fdde4ee0f222f990b9ec039;
     }

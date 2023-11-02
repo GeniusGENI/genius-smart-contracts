@@ -22,8 +22,38 @@ error EInvalidGenius();
 
 // Error codes specific to ERC1618
 
+// (Collateral) Auctions
+error EMustBid();
+error EMustTxFirstBid();
+error EAuctionEnded();
+error EMustBidHigher();
+error AuctionInvalidBid();
+
 // Calendar Calculations
 error EMustSummarizeDays();
+// DEPRECATED: we will allow the owner to be the first bid.  We just won't allow
+// people to bid twice in a row... (increases the chances of totalBids overflowing,
+// which we are coo wit...)
+//error EOwnerCannotBidFirst();
+
+// TODO: give these E(etc,etc) Error names.  (follow convention)
+// Auction
+// Replaces underlying, commented errors
+error EInvalidMinerForAuction();
+//error ErrorNullAddress();
+//error ErrorUnauthorized();
+//error ErrorCannotAuctionMinerIndex();
+//error ErrorAlreadyAuctioned();
+//error ErrorAlreadyEnded();
+//error ErrorAlreadyExodused();
+error ErrorCannotTransfer();
+error ErrorMinerNotActive();
+error ErrorBidInvalid();
+error ErrorOwnerInvalid();
+error ErrorAuctionInProgress();
+error ErrorNoAuction();
+error ErrorAuctionIdInvalid();
+error ErrorOutOfRange();
 
 // Exodus Contract -- for when users exodus from legacy Genius to Genius
 error EDeadlineReached();
@@ -64,6 +94,17 @@ error EOnlyClaimOncePerBlock();
 error EClaimDoesNotExist();
 error EAlreadyClaimed();
 error EClaimNotReady();
+
+//error ESaltIsZero();
+//error EEditionAddress();
+//error EEditionNotFound();
+//error EMaxExpelAge();
+//// TODO: from now on, Error names will be appended with the Contract name or
+//// simply "E" for a Generic error.
+error MinerUnacceptedAuctionToken();
+//
+//// TODO: are these used?  check!
+//error EConstructorParams();
 
 /*******************************************************************************
  *
@@ -143,6 +184,8 @@ interface IGeniusPublic {
 // Consider updating this if necessary...
     function permit(address owner, address spender, uint256 value,
         uint256 deadline, uint8 v, bytes32 r, bytes32 s) external;
+    function burn(address account, uint256 value) external;
+    function mint(address account, uint256 value) external;
 
     // Genius Implementation
     function grantor() external returns(address);
@@ -156,7 +199,6 @@ interface IGeniusPublic {
     // TODO: remove these because they only temporarily help migrate from v1 -> v2
 // TODO: UNLESS RRC AND UPGRADES/GENFTS ARE UPGRADED, WE NEED the oaGrantor function, and it is possible that we also
 // need the oaBeneficiary function; however, that will need to be researched, first.
-    function burn(address owner, uint256 amount) external;
 }
 
 interface IAuctionPublic {
@@ -172,6 +214,7 @@ interface IAuctionPublic {
 
 interface ICalendarPublic {
     function premiumLevel() external view returns(uint256);
+// TODO: wasn't this moved to Miners?
     function shareRate() external view returns(uint256);
 
     // TODO: remove these because they only temporarily help migrate from v1 -> v2
@@ -181,29 +224,49 @@ interface ICalendarPublic {
     // Because remember: all of those globals for the "latest summarized periods" can be packed
     // into a single slot.
     function geniusDay() external returns(uint256);
-
-    // TODO: remove these because they only temporarily help migrate from v1 -> v2
-
-    /**
-     * @dev USED BY GENIUS.SOL
-     */
-    function localSummarizeGeniusDay(uint256 _summarizeLimit, address _summarizer, bool mintNft) external
-        returns(uint256);
-    function local10daySummary(uint256 _summarizeLimit, address _summarizer, bool mintNft) external
-        returns(uint256);
-    function local100daySummary(uint256 _summarizeLimit, address _summarizer, bool mintNft) external
-        returns(uint256);
-    function local1000daySummary(uint256 _summarizeLimit, address _summarizer, bool mintNft) external
-        returns(uint256);
-    function minerTotalPps(uint256 startDay, uint256 lastServedDay, bool minerPolicy) external view returns(uint256);
-    function decAdvShares(uint256 _amount) external;
-    function decBasicShares(uint256 _amount) external;
-    function increaseBurnedSupply(uint256 _amount) external;
-    function setShareRate(uint256 _shareRate) external;
-    function decreaseBurnedSupply(uint256 _amount) external;
-    function summarizeServedDays(address beneficiary, uint256 startDay, uint256 promiseDays, bool mintNft) external;
-    function incDailyPenalties(uint256 _amount) external;
 }
+
+// TODO: remove?  (from auctions v2)
+interface IPenaltyPublic {
+    function minerWeight(uint256 principal) external view returns (uint256);
+}
+
+
+// TODO: remove if we don't use this.  i'm sure we will tho...
+//interface IMiners { }
+
+// TODO: remove?  (from auctions v2)
+//library GeniusLib {
+    // Constants
+//    uint256 constant GENIUS_LAUNCH_TIME = 1670964246;
+//    address constant LEGACY_GENI = 0xAAC1abdb4fB7a91a0e2E036dFacC45F708ed6a39;
+//    uint256 public constant PENALTY_COUNTER_PRECISION = 1000000000000;
+
+// NOTE: this may be the original public icalendar.  handle it :)
+//interface ICalendarPublicOriginal {
+//
+//    // TODO: remove these because they only temporarily help migrate from v1 -> v2
+//
+//    /**
+//     * @dev USED BY GENIUS.SOL
+//     */
+//    function localSummarizeGeniusDay(uint256 _summarizeLimit, address _summarizer, bool mintNft) external
+//        returns(uint256);
+//    function local10daySummary(uint256 _summarizeLimit, address _summarizer, bool mintNft) external
+//        returns(uint256);
+//    function local100daySummary(uint256 _summarizeLimit, address _summarizer, bool mintNft) external
+//        returns(uint256);
+//    function local1000daySummary(uint256 _summarizeLimit, address _summarizer, bool mintNft) external
+//        returns(uint256);
+//    function minerTotalPps(uint256 startDay, uint256 lastServedDay, bool minerPolicy) external view returns(uint256);
+//    function decAdvShares(uint256 _amount) external;
+//    function decBasicShares(uint256 _amount) external;
+//    function increaseBurnedSupply(uint256 _amount) external;
+//    function setShareRate(uint256 _shareRate) external;
+//    function decreaseBurnedSupply(uint256 _amount) external;
+//    function summarizeServedDays(address beneficiary, uint256 startDay, uint256 promiseDays, bool mintNft) external;
+//    function incDailyPenalties(uint256 _amount) external;
+//}
 
 interface ICollateralAuctionPublic {
 
@@ -227,13 +290,14 @@ interface ICollateralVaultPublic {
 
     // TODO: remove these because they only temporarily help migrate from v1 -> v2
 
-    /**
-     * @dev USED BY GENIUS.SOL
-     */
+    // Used by Genius
     function totalClearedGenitos() external view returns(uint256);
     function totalIssuedGenitos() external view returns(uint256);
     function totalSettledGenitos() external view returns(uint256);
+    // and used by Auctions
     function getMinerColAddress(address owner, uint256 minerIndex) external view returns(address);
+    // ^-- end "and used by Auctions"
+
     function settleGeniusDebt(
         address beneficiary, address colToken, uint256 settleAmount, uint256 settleFeeDays, bool mintNft)
         external returns(uint256);
@@ -249,9 +313,8 @@ interface ICollateralVaultPublic {
         bool benevolent
     ) external returns (uint256);
 
-    /**
-     * @dev USED BY MINERS.SOL
-     */
+    // USED BY MINERS.SOL
+    // And Auctions
     function newMinerCollateralToken(address owner, address token, uint256 minerKey) external;
 }
 
@@ -261,11 +324,7 @@ interface IMinersPublic {
 
     // TODO: remove these because they only temporarily help migrate from v1 -> v2
 
-    /**
-     * @dev USED BY GENIUS.SOL
-     */
-    function minerStore(address owner, uint256 minerIndex) external view
-        returns(GeniusLib.LegacyMiner memory);
+    // Used by Genius
 // V2: code no-longer necessary
 //    function checkMinerForEnd(
 //        GeniusLib.LegacyMiner memory miner,
@@ -276,6 +335,17 @@ interface IMinersPublic {
 //    ) external;
     function setMinerStoreLemClaimDay(address owner, uint256 minerIndex, uint256 lemClaimDay) external;
     function setMinerEnded(address owner, uint256 minerIndex, uint256 ended) external;
+
+    // Used by Genius, Auctions
+    function minerStore(address owner, uint256 minerIndex) external view
+        returns(GeniusLib.LegacyMiner memory);
+
+    // Used by Auctions
+    function setMinerStoreAuctioned(address owner, uint256 minerIndex, bool auctioned) external;
+    function setMinerStoreTransferred(address prevOwner, uint256 minerIndex, bool transferred) external;
+    function addMiner(address newOwner, GeniusLib.Miner memory miner) external;
+    function minerStoreLength(address owner) external view returns (uint256 length);
+
 }
 
 interface IPremiumPublic {
@@ -369,6 +439,7 @@ uint256 constant PREMIUM_PRECISION = 10 ** 4;
 // without the added gas expense to call a Genius contract for the value, then
 // grab the lowercase "phi" constant.
 uint256 constant phi = 1618033988749894848204586834;
+uint256 constant PHI_DIV_10 = 161803398874989484820458683;
 uint256 constant PHI_DIV_100 = 16180339887498948482045868;
 uint256 constant PHI_POW_2_DIV_100 = PHI_POW_2 / 100;
 
@@ -428,8 +499,9 @@ uint256 constant EXODUS_DEADLINE_DAY = 554;
  *
  ******************************************************************************/
 
-address constant GENIUS_CONTRACT_AUCTION = address(0);
+address constant GENIUS_CONTRACT_AUCTIONS = address(0);
 address constant GENIUS_CONTRACT_CALENDAR = address(0);
+address constant GENIUS_CONTRACT_COLLATERAL_AUCTIONS = address(0);
 address constant GENIUS_CONTRACT_COLLATERAL_VAULT = address(0);
 address constant GENIUS_CONTRACT_GIFT_TOKEN = address(0);
 //address constant GENIUS_CONTRACT_COLLATERAL_AUCTION = address(0);
@@ -446,6 +518,12 @@ address constant GENIUS_CONTRACT_TOKEN = address(0);
 // TODO: this will be set to the Migration contract -- remove this TODO before
 // publicizing this Genius Library source code.
 address constant GENIUS_CONTRACT_EXODUS = address(0);
+
+// This is *not* a contract, but a pseudo-EOA for accounting
+address constant EXILED_ACCOUNT = 0x11ED000000000000000000000000000000000000;
+// TODO: ^-- make sure that not even the Exiled Account can transfer tokens using the
+// public transfer function ;)  The EVM will not protect this if someone figures out
+// the address's private key.
 
 /*******************************************************************************
  *
@@ -507,6 +585,13 @@ library GeniusLib {
 // TODO: should we remove this if it is not used when deploy time comes?
         uint152 reserved;
     }
+
+    // Errors
+    error EConstructorParams();
+    error ENullGenius();
+    // TODO: may not need this anymore... check during final code merge.
+    error EInvalidGenius();
+    error EInvalidCollateral();
 
     /***************************************************************************
      *
@@ -615,10 +700,8 @@ library GeniusLib {
     struct MinerShare {
 // TODO: THIS MUST BE UPDATED!!!  The maximum value is actually 83 bits!! (2^82.23)
 // Therefore, the 'reserved' flag will absolutely be removed.
-        // The maximum value is 82 bits
+        // The maximum value is 83 bits
         uint256 amount;
-// TODO: the first flag is not used in storage.  Should remove this.
-        bool reserved;
         // The rewards are paid to a beneficiary and not the Miner's primary owner.
 // TODO: inform the world that when miners are transferred, their beneficiary
 // loses all of their benes.
@@ -648,7 +731,7 @@ library GeniusLib {
         // Maximum value of 96 bits
         uint256 creditIssueRate;
     }
-
+    
     struct MinerAccount {
         address registeredUser;
         // The miner keys, and miner count, are at a maximum of a 24-bit value.
@@ -785,6 +868,18 @@ library GeniusLib {
         uint256 when;
         // Reserved for future contracts.  Max value of 120 bits.
         uint256 reserved;
+    }
+
+    struct CollateralAuction {
+        //current collateral auction owner
+        address owner;
+        uint256 minerKey;
+        uint256 totalBids;
+        uint256 end;
+        uint256 overage;
+        address collateral;
+        uint256 highestBid;
+        address highestBidder;
     }
 
     /***************************************************************************
@@ -1038,6 +1133,7 @@ function multiplier(uint256 premiumNow, uint256 premiumStart, bool policy) pure 
                 + PREMIUM_PRECISION;
         }
     }
+
     return PREMIUM_PRECISION;
 }
 

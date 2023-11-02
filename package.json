@@ -14,14 +14,12 @@
     "future-dash": "npx hardhat run scripts/future-dash.js --network localhost",
     "92-day-dash": "npx hardhat run scripts/92-day-dash.js --network localhost",
     "300-day-dash": "npx hardhat run scripts/300-day-dash.js --network localhost",
-
     "deploy-testnet-ropsten": "npx hardhat run scripts/deploy-ropsten.js --network ropsten",
     "deploy-testnet-bsc": "npx hardhat run scripts/deploy-bsc.js --network tbsc",
     "deploy-testnet-pulsechain": "npx hardhat run scripts/deploy-tpls.js --network tpls",
     "deploy-testnet-goerli": "npx hardhat run scripts/deploy-goerli.js --network goerli",
     "deploy-testnet-mumbai": "npx hardhat run scripts/deploy-mumbai.js --network mumbai",
     "deploy-testnet-fuji": "npx hardhat run scripts/deploy-fuji.js --network fuji",
-
     "deploy-genft-localhost": "npx hardhat run ./scripts/nft/deploy-genft.js --network localhost",
     "deploy-genft-tbsc": "npx hardhat run ./scripts/nft/deploy-genft.js --network tbsc",
     "deploy-genft-goerli": "npx hardhat run ./scripts/nft/deploy-genft.js --network goerli",
@@ -32,7 +30,6 @@
     "deploy-genft-bsc": "npx hardhat run ./scripts/nft/deploy-genft.js --network bsc",
     "deploy-genft-polygon": "npx hardhat run ./scripts/nft/deploy-genft.js --network polygon",
     "deploy-genft-avax": "npx hardhat run ./scripts/nft/deploy-genft.js --network avax",
-
     "deploy-edition-localhost": "npx hardhat run scripts/nft/deploy-edition-spec.js --network localhost",
     "deploy-edition-tbsc": "npx hardhat run scripts/nft/deploy-edition-spec.js --network tbsc",
     "deploy-edition-goerli": "npx hardhat run scripts/nft/deploy-edition-spec.js --network goerli",
@@ -43,11 +40,13 @@
     "deploy-edition-bsc": "npx hardhat run scripts/nft/deploy-edition-spec.js --network bsc",
     "deploy-edition-polygon": "npx hardhat run scripts/nft/deploy-edition-spec.js --network polygon",
     "deploy-edition-avax": "npx hardhat run scripts/nft/deploy-edition-spec.js --network avax",
-
     "deploy-mainnet-eth": "npx hardhat run scripts/deploy-mainnet-eth.js --network eth",
     "deploy-mainnet-bsc": "npx hardhat run scripts/deploy-mainnet-bsc.js --network bsc",
     "deploy-mainnet-polygon": "npx hardhat run scripts/deploy-mainnet-polygon.js --network polygon",
-    "deploy-mainnet-avax": "npx hardhat run scripts/deploy-mainnet-avax.js --network avax"
+    "deploy-mainnet-avax": "npx hardhat run scripts/deploy-mainnet-avax.js --network avax",
+
+    "predeploy-localhost-v2": "node v2/scripts/helpers/apply-deploy-config.js hardhat",
+    "deploy-localhost-v2": "yarn hardhat run v2/scripts/deploy-localhost.js --network localhost"
   },
   "keywords": [],
   "author": "",
