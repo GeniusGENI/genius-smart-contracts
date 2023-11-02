@@ -1,84 +1,89 @@
 const hre = require("hardhat");
-const fs = require("fs");
-
-// replace account claims with hh accounts
-const claimsJson = fs.readFileSync("./data/genius-account-claims.json", "utf-8");
-claimsJson.replace("0xb72070f64aa23bce06231a47973a24bfa96b39ec", "0xdf3e18d64bc6a983f673ab319ccae4f1a57c7097");
-claimsJson.replace("0xc6f6d39abba940bb1d86cb3d448aa470670c0975", "0xf39fd6e51aad88f6f4ce6ab8827279cfffb92266");
-fs.writeFileSync("./data/genius-account-claims.json",claimsJson);
-// generate new merkle root and write to contract and UI
-const utils = require("../utils/index");
-const claimList = require("../data/genius-account-claims.json");
-const {beginCollateral} = require('../utils');
 const {ethers} = require('hardhat');
-const [root] = utils.genMTree(claimList);
-const configJSON = fs.readFileSync("./config.json", "utf-8");
-const config = JSON.parse(configJSON);
-const rootToReplace = config.dataMerkleRoot;
-fs.writeFileSync("./config.json", configJSON.replace(rootToReplace, root));
-const utilitiesSol = fs.readFileSync("./contracts/Utilities.sol", "utf-8");
-fs.writeFileSync("./contracts/Utilities.sol", utilitiesSol.replace(rootToReplace, root));
-console.log('merkle root set');
+const {beginCollateral} = require('../utils');
+const {overrideLocal} = require('../utils/override-local');
+const main = async () => {
+  const {GENIUS_OA} = process.env;
 
-async function main() {
-  const key = process.env.publicKeyLocal;
-  let Genius = await hre.ethers.getContractFactory("Genius");
-  Genius = await Genius.deploy(key, key);
-  await Genius.deployed();
+  await overrideLocal();
 
   let LGenius = await hre.ethers.getContractFactory("LegacyGenius");
   LGenius = await LGenius.deploy();
   await LGenius.deployed();
 
-  let StabilityPool = await hre.ethers.getContractFactory("StabilityPool");
-  StabilityPool = await StabilityPool.deploy(Genius.address, key, key)
+  let GeniusV1 = await hre.ethers.getContractFactory("contracts/v1/Genius.sol:Genius");
+  GeniusV1 = await GeniusV1.deploy(GENIUS_OA, GENIUS_OA);
+  await GeniusV1.deployed();
 
-  let AuctionHouse = await hre.ethers.getContractFactory("GeniusAuctionHouse");
-  AuctionHouse = await AuctionHouse.deploy(Genius.address);
+  let StabilityPoolV1 = await hre.ethers.getContractFactory("contracts/v1/StabilityPool.sol:StabilityPool");
+  StabilityPoolV1 = await StabilityPoolV1.deploy(GeniusV1.address, GENIUS_OA, GENIUS_OA);
+  await StabilityPoolV1.deployed();
 
-  let Calendar = await hre.ethers.getContractFactory("Calendar");
-  Calendar = await Calendar.deploy(Genius.address, AuctionHouse.address);
+  let AuctionHouseV1 = await hre.ethers.getContractFactory("contracts/v1/Auction.sol:GeniusAuctionHouse");
+  AuctionHouseV1 = await AuctionHouseV1.deploy(GeniusV1.address);
+  await AuctionHouseV1.deployed();
 
-  let Penalty = await hre.ethers.getContractFactory("PenaltyCounter");
-  Penalty = await Penalty.deploy(Genius.address, Calendar.address, AuctionHouse.address);
+  let CalendarV1 = await hre.ethers.getContractFactory("contracts/v1/Calendar.sol:Calendar");
+  CalendarV1 = await CalendarV1.deploy(GeniusV1.address, AuctionHouseV1.address);
+  await CalendarV1.deployed();
 
-  let Miners = await hre.ethers.getContractFactory("Miners");
-  Miners = await Miners.deploy(Genius.address, Penalty.address,
-    Calendar.address, StabilityPool.address, AuctionHouse.address, LGenius.address);
+  let PenaltyV1 = await hre.ethers.getContractFactory("contracts/v1/Penalty.sol:PenaltyCounter");
+  PenaltyV1 = await PenaltyV1.deploy(GeniusV1.address, CalendarV1.address, AuctionHouseV1.address);
+  await PenaltyV1.deployed();
 
-  let Hexodus = await hre.ethers.getContractFactory("Hexodus");
-  Hexodus = await Hexodus.deploy(Genius.address, Miners.address, Calendar.address);
+  let MinersV1 = await hre.ethers.getContractFactory("contracts/v1/Miners.sol:Miners");
+  MinersV1 = await MinersV1.deploy(GeniusV1.address, PenaltyV1.address,
+    CalendarV1.address, StabilityPoolV1.address, AuctionHouseV1.address, LGenius.address);
+  await MinersV1.deployed();
 
-  let Genft = await hre.ethers.getContractFactory("Genft");
-  Genft = await Genft.deploy(Genius.address,
-    AuctionHouse.address,
-    Calendar.address,
-    Miners.address,
-    StabilityPool.address,
-    Penalty.address
+  let HexodusV1 = await hre.ethers.getContractFactory("contracts/v1/Hexodus.sol:Hexodus");
+  HexodusV1 = await HexodusV1.deploy(GeniusV1.address, MinersV1.address, CalendarV1.address);
+  await HexodusV1.deployed();
+
+  let GenftV1 = await hre.ethers.getContractFactory("contracts/v1/nft/Controller.sol:Genft");
+  GenftV1 = await GenftV1.deploy(GeniusV1.address,
+    AuctionHouseV1.address,
+    CalendarV1.address,
+    MinersV1.address,
+    StabilityPoolV1.address,
+    PenaltyV1.address
   );
+  await GenftV1.deployed();
 
-  await Genius.setStabilityPoolAddress(StabilityPool.address);
-  await Genius.setAuctionContract(AuctionHouse.address);
-  await Genius.setCalendarContract(Calendar.address);
-  await Genius.setPenaltyContract(Penalty.address);
-  await Genius.setMinersContract(Miners.address);
-  await Genius.setHexodusContract(Hexodus.address);
-  await Genius.setGnftContract(Genft.address);
-  await AuctionHouse.setStabilityContract(StabilityPool.address);
+  await GeniusV1.setStabilityPoolAddress(StabilityPoolV1.address);
+  await GeniusV1.setAuctionContract(AuctionHouseV1.address);
+  await GeniusV1.setCalendarContract(CalendarV1.address);
+  await GeniusV1.setPenaltyContract(PenaltyV1.address);
+  await GeniusV1.setMinersContract(MinersV1.address);
+  await GeniusV1.setHexodusContract(HexodusV1.address);
+  await GeniusV1.setGnftContract(GenftV1.address);
+  await AuctionHouseV1.setStabilityContract(StabilityPoolV1.address);
 
-  const chainId = (await hre.ethers.provider.getNetwork()).chainId;
   let Dai = await hre.ethers.getContractFactory("Dai");
-  Dai = await Dai.deploy(chainId);
-  await Dai.deployed();
+  Dai = await Dai.deploy(1337);
 
-  await beginCollateral(StabilityPool, [
+  console.log("Legacy Genius deployed to:", LGenius.address);
+  console.log("Dai deployed to: ", Dai.address);
+
+  console.log('--------------------------------------------');
+  console.log('V1 Contracts');
+  console.log('--------------------------------------------');
+  console.log("[V1] Genius deployed to:", GeniusV1.address);
+  console.log("[V1] Calendar deployed to:", CalendarV1.address);
+  console.log("[V1] Auction House deployed to:", AuctionHouseV1.address);
+  console.log("[V1] Stability Pool deployed to: ", StabilityPoolV1.address);
+  console.log("[V1] Penalty Counter deployed to: ", PenaltyV1.address);
+  console.log("[V1] Miners deployed to: ", MinersV1.address);
+  console.log("[V1] Hexodus deployed to: ", HexodusV1.address);
+  console.log("[V1] GNFT deployed to: ", GenftV1.address);
+
+  await beginCollateral(StabilityPoolV1, [
     {
       address: Dai.address,
       rate: 1400000000000000
     },
     {
-      address: Genius.address,
+      address: GeniusV1.address,
       rate: 1098039216000
     },
     {
@@ -87,32 +92,108 @@ async function main() {
     },
   ]);
 
-  let Edition001Old = await hre.ethers.getContractFactory("Edition001");
-  Edition001Old = await Edition001Old.deploy(Genius.address, Genft.address, StabilityPool.address, 'ipfs://QmYVVwTmpfCRvbM6HskFZ87CBt9ZWst361Nuonp2SrcWX6');
+  let GeniusLib = await hre.ethers.getContractFactory("GeniusLib");
+  GeniusLib = await GeniusLib.deploy();
+  await GeniusLib.deployed();
 
-  await Edition001Old.defineUserMints(Dai.address, 1400000000000000, 1400000000000000);
-  await Edition001Old.defineUserMints(Genius.address, 22220000000000, 22220000000000);
+  let Migration = await hre.ethers.getContractFactory("Migration", {
+    libraries: {
+      GeniusLib: GeniusLib.address
+    }
+  });
+  Migration = await Migration.deploy(GeniusV1.address, MinersV1.address, StabilityPoolV1.address);
+  await Migration.deployed();
 
-  console.log("Legacy Genius deployed to:", LGenius.address);
-  console.log("Genius deployed to:", Genius.address);
-  console.log("Calendar deployed to:", Calendar.address);
-  console.log("Auction House deployed to:", AuctionHouse.address);
-  console.log("Stability Pool deployed to: ", StabilityPool.address);
-  console.log("Penalty Counter deployed to: ", Penalty.address);
-  console.log("Miners deployed to: ", Miners.address);
-  console.log("Hexodus deployed to: ", Hexodus.address);
-  console.log("GNFT deployed to: ", Genft.address);
-  console.log("EDITION001 OLD deployed to: ", Edition001Old.address);
-  console.log("Dai deployed to: ", Dai.address);
+  let GeniusV2 = await hre.ethers.getContractFactory("contracts/Genius.sol:Genius");
+  GeniusV2 = await GeniusV2.deploy(GENIUS_OA, GENIUS_OA);
+  await GeniusV2.deployed();
+
+  let StabilityPoolV2 = await hre.ethers.getContractFactory("contracts/StabilityPool.sol:StabilityPool");
+  StabilityPoolV2 = await StabilityPoolV2.deploy(GeniusV2.address, GENIUS_OA, GENIUS_OA);
+  await StabilityPoolV2.deployed();
+
+  let AuctionHouseV2 = await hre.ethers.getContractFactory("contracts/Auction.sol:GeniusAuctionHouse");
+  AuctionHouseV2 = await AuctionHouseV2.deploy(GeniusV2.address);
+  await AuctionHouseV2.deployed();
+
+  let CalendarV2 = await hre.ethers.getContractFactory("contracts/Calendar.sol:Calendar");
+  CalendarV2 = await CalendarV2.deploy(GeniusV2.address, AuctionHouseV2.address);
+  await CalendarV2.deployed();
+
+  let PenaltyV2 = await hre.ethers.getContractFactory("contracts/Penalty.sol:PenaltyCounter");
+  PenaltyV2 = await PenaltyV2.deploy(GeniusV2.address, CalendarV2.address, AuctionHouseV2.address);
+  await PenaltyV2.deployed();
+
+  let MinersV2 = await hre.ethers.getContractFactory("contracts/Miners.sol:Miners", {
+    libraries: {
+      GeniusLib: GeniusLib.address
+    }
+  });
+  MinersV2 = await MinersV2.deploy(GeniusV2.address, PenaltyV2.address,
+    CalendarV2.address, StabilityPoolV2.address, AuctionHouseV2.address, LGenius.address, Migration.address);
+
+  await MinersV2.deployed();
+
+  await Migration.ownerSetUpgradeContracts(GeniusV2.address, MinersV2.address, CalendarV2.address);
+
+  let HexodusV2 = await hre.ethers.getContractFactory("contracts/Hexodus.sol:Hexodus");
+  HexodusV2 = await HexodusV2.deploy(GeniusV2.address, MinersV2.address, CalendarV2.address);
+
+  let GenftV2 = await hre.ethers.getContractFactory("contracts/nft/Controller.sol:Genft");
+  GenftV2 = await GenftV2.deploy(GeniusV2.address,
+    AuctionHouseV2.address,
+    CalendarV2.address,
+    MinersV2.address,
+    StabilityPoolV2.address,
+    PenaltyV2.address
+  );
+
+  await GeniusV2.setStabilityPoolAddress(StabilityPoolV2.address);
+  await GeniusV2.setAuctionContract(AuctionHouseV2.address);
+  await GeniusV2.setCalendarContract(CalendarV2.address);
+  await GeniusV2.setPenaltyContract(PenaltyV2.address);
+  await GeniusV2.setMinersContract(MinersV2.address);
+  await GeniusV2.setHexodusContract(HexodusV2.address);
+  await GeniusV2.setGnftContract(GenftV2.address);
+  await AuctionHouseV2.setStabilityContract(StabilityPoolV2.address);
+  console.log('--------------------------------------------');
+  console.log("GeniusLib deployed to:", GeniusLib.address);
+  console.log("Migration deployed to:", Migration.address);
+  console.log('--------------------------------------------');
+  console.log('V2 Contracts');
+  console.log('--------------------------------------------');
+  console.log("[V2] Genius deployed to:", GeniusV2.address);
+  console.log("[V2] Calendar deployed to:", CalendarV2.address);
+  console.log("[V2] Auction House deployed to:", AuctionHouseV2.address);
+  console.log("[V2] Stability Pool deployed to: ", StabilityPoolV2.address);
+  console.log("[V2] Penalty Counter deployed to: ", PenaltyV2.address);
+  console.log("[V2] Miners deployed to: ", MinersV2.address);
+  console.log("[V2] Hexodus deployed to: ", HexodusV2.address);
+  console.log("[V2] GNFT deployed to: ", GenftV2.address);
+
+  await beginCollateral(StabilityPoolV2, [
+    {
+      address: Dai.address,
+      rate: 1400000000000000
+    },
+    {
+      address: GeniusV2.address,
+      rate: 1098039216000
+    },
+    {
+      address: ethers.constants.AddressZero,
+      rate: 1098039216000
+    },
+  ]);
+
+  console.log('--------------------------------------------');
+  console.log('Deploy Complete');
+
 }
 
-// We recommend this pattern to be able to use async/await everywhere
-// and properly handle errors.
 main()
   .then(() => process.exit(0))
   .catch((error) => {
     console.error(error);
     process.exit(1);
   });
-
-

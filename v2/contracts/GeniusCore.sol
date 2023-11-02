@@ -1,0 +1,531 @@
+// SPDX-License-Identifier: UNLICENSED
+// Genius is NOT LICENSED FOR COPYING.
+// Genius (C) 2022-2023. All Rights Reserved.
+pragma solidity ^0.8.4;
+import "@openzeppelin/contracts/security/ReentrancyGuard.sol";
+import "./GeniusLib.sol";
+
+/*******************************************************************************
+ *
+ * Genius Core -- inherited by all Genius contracts
+ *
+ * A "Private Library" for all Genius functionality shared between almost
+ * all contracts.  None of this information is to reside in GeniusLib.sol, which
+ * is meant to be public information for community developers.  Therefore,
+ * functionality that will not be exposed to the community--such as Exodus,
+ * cross-contract-call structures and functions (for privileged access only),
+ * deployment-specific items, etc.--will only exist in this document.
+ *
+ ******************************************************************************/
+
+/*******************************************************************************
+ *
+ * PRIVATE ERRORS SPECIFIC TO THIS CONTRACT
+ *
+ * Only put errors here if there is a reason to not show these errors to the
+ * public, such as Migration errors or errors that specifically refer to Genius
+ * "version 1" or "version 2".  Genius v1 errors will not be made public in the
+ * Genius Library.
+ *
+ ******************************************************************************/
+
+error EFirstIndexProhibited();
+
+/*******************************************************************************
+ *
+ * PRIVATE INTERFACES SPECIFIC TO THIS CONTRACT
+ *
+ * Only put interfaces here if there's a reason to not show the interface data,
+ * such as Exodus-specific functions, Genius v1 functionality, and cross-contract
+ * (or internal-use-only) calls.
+ *
+ ******************************************************************************/
+
+interface IAuctionAccess is IAuctionPublic { }
+
+interface ICalendarAccess is ICalendarPublic {
+    // Required for Auctions
+    function incDailyPenalties(uint256 _amount) external;
+
+    // Required for Miners
+    function moveBasicToAdvancedShares(uint256 _amount) external;
+    function incAdvSharesNext(uint256 _amount) external;
+    function incBasicSharesNext(uint256 _amount) external;
+
+    // Required for Rewards
+    function endMining(
+        PackedCalendarEndMining calldata packed,
+        GeniusLib.MinerEnd calldata miner
+    ) external returns(GeniusLib.RewardSummary memory);
+
+// TODO: these will be moved to Miners since Shares will be accounted there, and
+// some other of these functions are deprecated and will be removed.
+    function decAdvShares(uint256 _amount) external;
+    function decBasicShares(uint256 _amount) external;
+    function increaseBurnedSupply(uint256 _amount) external;
+    function decreaseBurnedSupply(uint256 _amount) external;
+    function setShareRate(uint256 _shareRate) external;
+// TODO: rename this to DaysServed (let's put the verb last?)
+    function summarizeServedDays(address beneficiary, uint256 startDay,
+        uint256 promiseDays, bool mintNft) external;
+// TODO: --^
+
+    // PPS = Performance Per (Genius) Share
+    function minerTotalPps(uint256 startDay, uint256 lastDayServed, bool minerPolicy)
+        external returns(uint256 pps);
+
+    function local10daySummary(uint256 limit, address beneficiary, bool mintNft)
+        external;
+    function local100daySummary(uint256 limit, address beneficiary, bool mintNft)
+        external;
+    function local1000daySummary(uint256 limit, address beneficiary, bool mintNft)
+        external;
+
+    // Required for Miners and Rewards
+    function localSummarizeGeniusDay(uint256 limit, address beneficiary, bool mintNft)
+        external;
+}
+
+interface ICollateralVaultAccess is ICollateralVaultPublic {
+
+    // Required for Collateral Auction
+// TODO: this will be deprecated
+    function existingCollaterals(address token) external view returns(bool);
+
+    // Required for Miners contract
+//        // credit information
+//    struct MinerCreditStorage {
+//        address collateral;
+//        uint96 creditIssueRate;
+//    }
+
+    function exodusAddMiner(
+        address owner,
+        uint256 minerKey,
+        uint256 genius,
+        GeniusLib.MinerCredit calldata credit
+    ) external;
+
+    function minerTransferCredit(
+        address receiver,
+        uint256 nextKey,
+        address owner,
+        uint256 key
+    ) external;
+}
+
+interface IGenftAccess is IGenftPublic {
+    function burn(address account, uint256 id, uint256 amount) external;
+}
+
+interface IGeniusAccess is IGeniusPublic {
+    // Required for Auctions
+    struct AccountingEntry {
+        // The account balance that will have its Genius debited/credited.  This
+        // is the only EOA that has its balance mapping updated.  When we have a
+        // non-null `account` value, the `genius` account's balance will be
+        // adjusted.
+        address account;
+        int88 genius;
+        int88 mining;
+        int88 exiled;
+        int88 none;
+    }
+
+    struct TransferEvent {
+        address from;
+        address to;
+        uint256 value;
+    }
+
+    function batch(
+        IGeniusAccess.AccountingEntry[] calldata journal,
+        IGeniusAccess.TransferEvent[] calldata txs
+    ) external;
+
+    // Required for Miners contract
+    function mintLock(uint256 _amount) external;
+    function exile(address owner, uint256 _amount) external;
+    function moveBasicToAdvancedSupply(uint256 _amount) external;
+    function transferToTreasury(address _from, uint256 _amount) external;
+}
+
+interface IMinersAccess is IMinersPublic {
+
+    // Required for (Collateral) Auction
+    function auctionOfferMiner(address owner, uint256 key, address collateral)
+        external returns(uint256 firstBid);
+    function auctionCancel(address owner, uint256 key) external;
+    function auctionMiningTransfer(address owner, uint256 key, address receiver)
+        external returns(uint24 nextMinerKey);
+
+    // Required for Nft Controller contract
+// TODO: discuss: we may not need this at all... if v2 can successfully work with RRC / Editions / Etc :(
+    function delegateBurnGenft(address _account, uint256 _genftId) external;
+
+    // Required for Collateral Vault contract
+    function mintDebtMiner(
+        address owner,
+        uint256 principal,
+        uint256 promiseDays,
+        uint256 issueRate,
+        address collateralToken,
+        bool _nonTransferable,
+        bool _mintNft
+    ) external;
+}
+
+interface INftControllerAccess is INftControllerPublic {
+
+    // Required by Inactive Shares contract
+    // Required by Miners contract
+// TODO: NOTE that if a new edition is being launched, we can finally rename mintNft to mintGenft
+// *AND* change the useless "1 quantity" that happens every time ;(
+    function mintNft(address _recipient, uint256 _salt) external returns(uint256);
+    function burnGenft(address _owner, uint256 _genftId) external;
+}
+
+interface IPremiumAccess is IPremiumPublic {
+
+    // Required for Miners contract
+    function incMinerPopulation(uint256 _genitos) external;
+//    function minerWeight(uint256 weight) external view returns(uint256);
+}
+
+/*******************************************************************************
+ *
+ * PRIVATE CONSTANTS SPECIFIC TO THIS CONTRACT
+ *
+ * Only put constants here if there's a reason to not show the constant data,
+ * such as Migration-specific functions within other contracts or interfaces
+ * only for Genius v1.  Genius v1 information will not be made public in the
+ * Genius Library.
+ *
+ ******************************************************************************/
+
+/**
+ * @dev Genius v1 Contracts
+ *
+ * Source:
+ * https://www.gleipnirsecurity.com/_files/ugd/a4dd88_02edf4a4aeef4e6d950db85175488ebb.pdf
+ */
+address constant V1_GENIUS_CONTRACT_AUCTIONS = 0x4444445594EE5DeF125A9a30C9962dB911f24444;
+address constant V1_GENIUS_CONTRACT_CALENDAR = 0x44444489FA9588870d4e06003B516d54A2af4444;
+// Previously named "StabilityPool.sol"
+address constant V1_GENIUS_CONTRACT_COLLATERAL_VAULT = 0xDCA692d433Fe291ef72c84652Af2fe04DA4B4444;
+address constant V1_GENIUS_CONTRACT_MINERS = 0x4444444ffA9bD8AF854Ea4E353756b06472F4444;
+address constant V1_GENIUS_CONTRACT_NFT_CONTROLLER = 0x4444444444329C1eC1E8e5aC8903d183F91f3A3f;
+address constant V1_GENIUS_CONTRACT_NFT_EDITION_001 = 0x0001196f33963B1e3A93836887a8080dF3888888;
+// Previously named "Penalty.sol"
+address constant V1_GENIUS_CONTRACT_PREMIUM = 0x44444444444FBb03DDee0cce1B8191d0A64BC5Ee;
+address constant V1_GENIUS_CONTRACT_TOKEN = 0x444444444444C1a66F394025Ac839A535246FCc8;
+
+/**
+ * @dev Genius v2 Contracts
+ *
+ * These are the contract addresses that are not exposed to community developers via GeniusLib.sol.
+ */
+// TODO: update with a vanity address -- this is null because it is currently unknown.
+//address constant GENIUS_CONTRACT_MIGRATION = address(0);
+// TODO: ^-- this is not necessary any more... it's now in the GeniusLib.
+
+/*******************************************************************************
+ *
+ *
+ * STORAGE DATA BITS (FLAGS)
+ *
+ *
+ ******************************************************************************/
+
+/**
+ * @dev Miner Storage - State Flags
+ */
+uint256 constant MINER_STATE_ERA = 2**0;
+uint256 constant MINER_STATE_EXODUS = 2**1;
+// Flag marking to allow access to reserved data
+uint256 constant MINER_STATE_RESERVE = 2**2;
+uint256 constant MINER_STATE_LEMCLAIM = 2**3;
+// Flag marking "do not transfer"
+uint256 constant MINER_STATE_NOTX = 2**4;
+// Flag marking to allow Registered User access
+uint256 constant MINER_STATE_RUACCESS = 2**5;
+uint256 constant MINER_STATE_AUCTION = 2**6;
+uint256 constant MINER_STATE_GUARANTEED = 2**7;
+
+/**
+ * @dev Miner Storage - Share Flags.  Bits 0-82 store the share amount value.
+ */
+uint256 constant MINER_SHARE_BENEFICIARY = 2**83;
+uint256 constant MINER_SHARE_COACCESS = 2**84;
+// NOTE: this is unused :(  so far...
+uint256 constant MINER_SHARE_RELEASED = 2**85;
+uint256 constant MINER_SHARE_CREDIT = 2**86;
+uint256 constant MINER_SHARE_POLICY = 2**87;
+
+// When packing State + Share flags into 16 bits, the Share flags will be in the
+// following bit positions: [87-79] --> [15-8]
+uint256 constant MINER_SHARE_PACK16_BENEFICIARY = 2**11;
+uint256 constant MINER_SHARE_PACK16_COACCESS = 2**12;
+uint256 constant MINER_SHARE_PACK16_RELEASED = 2**13;
+uint256 constant MINER_SHARE_PACK16_CREDIT = 2**14;
+uint256 constant MINER_SHARE_PACK16_POLICY = 2**15;
+
+/**
+ * @dev Miner Event Logs - Share Flags (8 bits)
+ */
+// The miner ended early
+uint256 constant MINER_SHARE_LOG_EEM = 2**2;
+// The rewards were sent to the miner's beneficiary, not the owner
+uint256 constant MINER_SHARE_LOG_BENEFICIARY = 2**3;
+uint256 constant MINER_SHARE_LOG_COACCESS = 2**4;
+uint256 constant MINER_SHARE_LOG_LEMCLAIM = 2**5;
+uint256 constant MINER_SHARE_LOG_CREDIT = 2**6;
+uint256 constant MINER_SHARE_LOG_POLICY = 2**7;
+
+/**
+ * @dev Miner Storage - Bit Masks to extract values from stored data.
+ */
+uint256 constant MINER_SHARE_MASK_AMOUNT = 0x7ffffffffffffffffffff;
+uint256 constant MINER_SHARE_MASK_FLAGS = 0xf8 << 80;
+
+/**
+ * @dev Collateral Vault Storage - Flags.
+ */
+uint256 constant CV_COLLATERAL_EXISTS = 0x1;
+uint256 constant CV_COLLATERAL_ACTIVE = 0x3;
+uint256 constant CV_COLLATERAL_MASK_FLAGS = 0x3;
+uint256 constant CV_COLLATERAL_MASK_OVERISSUED = 0x1c;
+uint256 constant CV_COLLATERAL_MASK_OVERSETTLED = 0xe0;
+
+/**
+ * @dev Calendar Items (No-need to be Public)
+ */
+uint256 constant INITIAL_SHARE_RATE = 2618033988749;
+
+/*******************************************************************************
+ *
+ *
+ * GENERIC VALUE CONSTANTS (multipurpose)
+ *
+ *
+ ******************************************************************************/
+
+// Default permit deadlines
+uint256 constant DEADLINE = 0x7fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff;
+
+// For (Collateral) Auctions
+uint256 constant AUCTION_MAX_MINER_KEY = type(uint24).max;
+
+/*******************************************************************************
+ *
+ *
+ * PACKED MEMORY STRUCTURES (For Function Parameters and Returns)
+ *
+ *
+ ******************************************************************************/
+
+/**
+ * @dev Extra Revenue Distribution Models.  All of these models must be applied
+ * to the Miner's rewards and the Miner's Genius (or Credit).  Genius Credit, or
+ * any Collateral that could result from its settlement or clearance, will still
+ * follows the CV rules:
+ *
+ *      - Advanced Miners cannot earn Genius Credit
+ *      - Genius Credit may never enter the Genius or Mining Supply
+ *      - Genius Credit will remain in the CV instead of being burned or exiled
+ *      - The Treasury may never earn Genius Credit.
+ *
+ * Note: when a supply is being distributed from a Genius Miner's holdings, it
+ * is important to be aware of where the Miner's supply is located.  It will be
+ * either in the Mining Supply or the Exiled Supply, and tokens distributed for
+ * exile may mean that the tokens *remain* in exile.  Check the Supply Account
+ * documentation for more info.
+ *
+ * For the Genius token, the Extra Revenue is accounted for in the Calendar;
+ * however, to abide by the Cross-Contract-Call (CCC) Policies, this location
+ * may be changed in the future without this comment block being updated.
+ *
+ *      61.8% (PHI_NPOW_1) -- Extra Revenue for the Genius economy (Exiled)
+ *      23.6% (PHI_NPOW_3) -- Exiled or remains in Exile
+ *      14.5% (PHI_NPOW_4) -- Treasury (Genius Supply)
+ *
+ * For Genius Credit, no structure is necessary because the entire amount will
+ * remain in the Collateral Vault.
+ *
+ * Furthermore, for all calculation remainders, which are likely only a few of
+ * the smallest units of GENI, the priority will be to give these amounts to the
+ * following accounts, respectively:
+ *
+ *      1. Extra Revenue to Advanced Miners
+ *      2. Genius Credit (as Collateral) to the Vault
+ */
+struct ExtraRevenueDist {
+    uint256 revenue;
+    uint256 exile;
+    uint256 treasury;
+}
+
+function _extraRevenueDist(uint256 amount)
+    pure returns(ExtraRevenueDist memory dist)
+{
+    dist = ExtraRevenueDist({
+        revenue: amount - (PHI_NPOW_3 + PHI_NPOW_4) / PHI_PRECISION,
+        exile: amount * PHI_NPOW_3 / PHI_PRECISION,
+        treasury: amount * PHI_NPOW_4 / PHI_PRECISION
+    });
+}
+
+/**
+ * @dev Owner-Capped Distribution Models
+ *
+ * For the Genius token, the distribution is:
+ *      38.1% (PHI_NPOW_1) -- to the Owner (Genius Supply)
+ *      38.1% (PHI_NPOW_1) -- Exiled or remains in Exile
+ *      14.5% (PHI_NPOW_4) -- Treasury (Genius Supply)
+ *       9.0% (PHI_NPOW_5) -- Extra Revenue for the Genius economy (Exiled)
+ */
+struct OwnerCappedDistGenius {
+    uint256 owner;
+    uint256 exile;
+    uint256 treasury;
+    uint256 revenue;
+}
+
+// NOTE: implemented within Auctions
+
+/**
+ * @dev Owner-Capped Distribution Model for Genius Credit
+ *
+ *      76.4% (PHI_NPOW_2 * 2) -- to the Owner (Transfer from the CV)
+ *      23.6% (PHI_NPOW_3) -- transfer to (or remains in) the Vault
+ */
+struct OwnerCappedDistCredit {
+    uint256 owner;
+    uint256 vault;
+}
+
+function _ownerCappedDistCredit(uint256 amount)
+    pure returns(OwnerCappedDistCredit memory dist)
+{
+    dist = OwnerCappedDistCredit({
+        owner: amount * PHI_NPOW_2 * 2 / PHI_PRECISION,
+        vault: amount - amount * PHI_NPOW_2 * 2 / PHI_PRECISION
+        // ^-- subtraction is done so not a single Genito is left undistributed
+        // amount * (PHI_PRECISION - PHI_NPOW_2 * 2) / PHI_PRECISION
+    });
+}
+
+/**
+ * @dev Owner Rewards Distribution Model.  Since Rewards are always in the form
+ * of Genius token, we are not concerned with the handling of Genius Credit for
+ * this distribution model.
+ *
+ *      61.8% (PHI_NPOW_1) -- to the Miner's Beneficiary (Genius Supply)
+ *      23.6% (PHI_NPOW_3) -- Exiled or remains in Exile
+ *      14.5% (PHI_NPOW_4) -- Extra Revenue (Exiled), incentivizing Advanced
+ *                            Miners who aren't opting for Early Rewards Access.
+ */
+struct OwnerRewardsDist {
+    uint256 beneficiary;
+    uint256 exile;
+    uint256 revenue;
+}
+
+/**
+ * @dev Function Parameters
+ */
+struct PackedCalendarEndMining {
+    address msgSender;
+    uint24 lastServedDay;
+    // the current Genius day
+    uint24 cgd;
+    bool mintNft;
+    uint40 reserved;
+// TODO: probably need 'benevolence' into the Calendars thingy...
+//    bool benevolence;
+//    uint32 reserved;
+}
+
+// NOTE: Due to the MAX_GENITO_PRINCIPAL constraint, the maximum bit size of
+// the base shares will be determined by it.  Based on a maximum of 4.444
+// Billion Genius, the max bit size is 80.49 bits.  Therefore, we can pack
+// the entire range of this value into a uint88.
+struct PackedGiftExtractGenius {
+    address owner;
+    uint88 amount;
+// TODO: remove this if we will not use it -- AND THE SAME FOR ALL PACKED STRUCTS!
+// Remove any unused bits...it only ends up requiring extra gas from packing operations
+// and memory allocation.
+    uint8 unused;
+}
+
+/*******************************************************************************
+ *
+ *
+ * Cross-Contract Call Memory Structures
+ *
+ *
+ ******************************************************************************/
+
+//struct AuctionsMiner {
+//    promiseDays;
+//    //
+//    state;
+//}
+
+//struct CollateralAuctionsMiner {
+//}
+
+/*******************************************************************************
+ *
+ *
+ * ABSTRACT CONTRACT
+ *
+ *
+ ******************************************************************************/
+
+abstract contract GeniusCore is ReentrancyGuard {
+    // constants that identify "Genius"
+    uint8 public constant VERSION = 2;
+    uint256 public constant PHI = 1618033988749894848204586834;
+
+    // How about set all Genius Contract addresses through here...?  That sounds nice :)
+    constructor() {
+        _v2genius = IGeniusAccess(GENIUS_CONTRACT_TOKEN);
+        _v2miners = IMinersAccess(GENIUS_CONTRACT_MINERS);
+        _v2nftController = INftControllerAccess(GENIUS_CONTRACT_NFT_CONTROLLER);
+    }
+
+    /***************************************************************************
+     *
+     *
+     * GENIUS CONTRACTS
+     *
+     *
+     **************************************************************************/
+
+    IGeniusAccess internal immutable _v2genius;
+    IMinersAccess internal immutable _v2miners;
+    INftControllerAccess internal immutable _v2nftController;
+
+    /***************************************************************************
+     *
+     *
+     * FUNCTION MODIFIERS
+     *
+     *
+     **************************************************************************/
+
+// TODO: put onlyGrantor here ;)
+
+    /**
+     * @dev Checks that the index does not equal zero.  Use this for functions
+     * where accessing the 0th ("first") element of an array is prohibited.
+     */
+    modifier prohibitFirstIndex(uint256 index) {
+        if (index == 0) {
+            revert EFirstIndexProhibited();
+        }
+        _;
+    }
+}
