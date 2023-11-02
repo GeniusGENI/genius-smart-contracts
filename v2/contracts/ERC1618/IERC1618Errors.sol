@@ -90,5 +90,9 @@ interface IERC1618Errors {
      * then the developer will need to use other functions besides the batch
      * accounting function, such as _mint or _burn.
      */
-    error ERC1618AccountingNotBalanced();
+    error ERC1618EntryNotBalanced();
+
+    // With Batched accounting, when the Genius Supply will be modified, an
+    // account must be specified the debit or credit its balance.
+    error ERC1618EntryGeniusRequiresAccount();
 }

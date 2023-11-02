@@ -68,6 +68,8 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
     address public constant EXILED_ACCOUNT = 0x11ED000000000000000000000000000000000000;
     // The account that will hold all "mining" supply.  THIS MUST BE SET AND CANNOT BE NULL_ACCOUNT !!!
     address public constant MINING_ACCOUNT = GENIUS_CONTRACT_MINERS;
+// TODO: will we really want the NULL_ACCOUNT to be public? o.O  maybe another implementation of ERC1618 desires to have
+// this functionality be public.....
     address public constant NULL_ACCOUNT = address(0);
 
     /***************************************************************************
@@ -149,17 +151,17 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
      *
      **************************************************************************/
 
-    /**
-     * @dev Genius Accounting Batch
-     * Positive values will increase the supply; negative values will decrease.  All
-     * account values must sum to 0 (balanced).
-     */
-// TODO: will it really cost more gas to do uint88 instead of uint256?
-    struct ERC1618Accounting {
-        int256 genius;
-        int256 mining;
-        int256 exiled;
-    }
+//    /**
+//     * @dev Genius Accounting Batch
+//     * Positive values will increase the supply; negative values will decrease.  All
+//     * account values must sum to 0 (balanced).
+//     */
+//// TODO: will it really cost more gas to do uint88 instead of uint256?
+//    struct ERC1618Accounting {
+//        int256 genius;
+//        int256 mining;
+//        int256 exiled;
+//    }
 
     /***************************************************************************
      *
@@ -487,6 +489,10 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
      * - `to` cannot be the zero address.
      * - the caller must have a balance of at least `value`.
      */
+// TODO: wait a sec!  Cannot the Mining contract simply call a "privileged"
+// function for Genius to just do all of the lock/unlock shiz that it wants? o.O
+// as in, there really is no need to do these _transferSenderIsMiningAccount kinda
+// things..........
     function transfer(address to, uint256 value) public override returns(bool) {
         // All of the security rules are listed for `transfer` when the Locked
         // Account is involved.  Check out the rules on the "Mining Supply
@@ -506,6 +512,21 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
         }
 
         _transfer(_msgSender(), to, value);
+        return true;
+    }
+
+    /**
+     * @dev allows a single Genius account to send multiple transfers to other
+     * accounts.  The intent is to save gas on the transaction overhead, such as
+     * the overhead from a contract spending the extra gas to simply call the
+     * ERC1618 contract multiple times.
+     */
+    function batchTx(BatchTx[] calldata txs) public override returns(bool) {
+        uint256 i;
+        do {
+            transfer(txs[i].to, txs[i].amount);
+        } while(i < txs.length);
+
         return true;
     }
 
@@ -1014,18 +1035,134 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
         emit Transfer(EXILED_ACCOUNT, to, value);
     }
 
+    /**
+     * @dev adjusts all supply accounts with values specified in the Accounting
+     * Entry data structure.  If multiple accounts are used, then multiple array
+     * elements should be used--one account per array element.
+     */
+    function _batch(AccountingEntry[] memory journal, TransferEvent[] memory t)
+        internal
+    {
+// TODO: need unit tests :(
+        SupplyAccounting memory s = supply();
+
+        if (journal.length == 0) {
+            return;
+        }
+
+        uint256 i;
+        do {
+            AccountingEntry memory j = journal[i];
+
+            // STEP 1: ensure that the journal entry is balanced!
+            // Overflow check required -- 2^88 * 3 > 256 bits!
+            if (j.genius + j.mining + j.exiled != 0) {
+// TODO: ^-- will this condition throw an overflow if each value == 2^87 ?
+// I'm expecting that it will... if not, we gotta catch this!  Also, if it does
+// not catch an overflow, then the implementation (below) will be required to check
+// for overflow when supply accounting math is done (look at the `s` variable)
+                revert ERC1618EntryNotBalanced();
+            }
+
+            // An account balance must be updated...
+            // WARNING: The developer must not specify the locked account,
+            // null account, nor the exiled account!
+            if (j.genius != 0) {
+                if (j.account == address(0) || j.account == MINING_ACCOUNT ||
+                    j.account == EXILED_ACCOUNT)
+                {
+                    revert ERC1618EntryGeniusRequiresAccount();
+                }
+
+                uint256 amount = _positive(j.genius);
+                // Overflow check on Genius Supply will be done with the ERC1618
+                // internal function.
+                if (j.genius < 0) {
+                    // Overflow check required on balances
+                    _balances[j.account] -= amount;
+                    unchecked {
+                        s.genius -= amount;
+                    }
+                }
+                else {
+                    // Overflow check required on balances
+                    _balances[j.account] += amount;
+                    unchecked {
+                        s.genius += amount;
+                    }
+                }
+            }
+
+            // Overflow check on the Mining and Exiled Supply will be done with
+            // the ERC1618 internal function.
+            unchecked {
+                if (j.mining != 0) {
+                    s.mining += _positive(j.mining);
+                }
+
+                if (j.exiled != 0) {
+                    s.exiled += _positive(j.exiled);
+                }
+            }
+
+            // NOTE: journal[i].null only used to check that the accounting is
+            // balanced.  Its value does not adjust any supply account.  If part
+            // of the batched accounting involves sending tokens from one
+            // account to another, we can avoid multiple CCCs by temporarily
+            // transferring coins in and out of the NULL account :)
+
+            // TODO: ^-- test that this is better than simply calling Transfer
+            // multiple times.  I think it'll be good because we avoid more than
+            // 1 CCC (~2600 gas, each) at the expense of emitting another
+            // Transfer log.
+            unchecked { ++i; }
+        } while(i < journal.length);
+
+        if (t.length > 0) {
+            i = 0;
+            do {
+                emit Transfer(t[i].from, t[i].to, t[i].value);
+                unchecked { ++i; }
+            } while(i < t.length);
+        }
+
+        _checkOverflow(s);
+        _saveSupply(s);
+    }
+
+    function _positive(int88 number) internal pure returns(uint256 converted) {
+        unchecked {
+            if (number < 0) {
+                converted = uint256(int(number * -1));
+            }
+            else {
+                converted = uint256(int(number));
+            }
+        }
+    }
+
+    /**
+     * @dev Batches a bunch of Genius transfers for use between smart contracts
+     * that intimately work with this contract and have safe, privileged access.
+     * This saves the calling contract from doing multiple Cross-Contract Calls
+     * to conduct business.
+     */
+    function _batchTxFrom(BatchTxFrom[] calldata txs)
+        internal virtual returns(bool)
+    {
+// TODO: can this be more "lean and mean" since we are trusting the sources?
+// for example, do we allow the privileged contract to specify ANY destination
+// that they want?
+        uint256 i;
+        do {
+            _update(txs[i].from, txs[i].to, txs[i].amount);
+        } while(i < txs.length);
+
+        return true;
+    }
+
 // TODO: only implement if this is useful for Genius / Miners / Calendar, etc
-//    function _batchAccountsReceivable(
-//        int256[] genius,
-//        int256[] mining,
-//        int256[] exiled,
-//        address[] calldata receiver
-//    ) internal {
-//        // NOTE: the length of all arrays must match
-//
-//        revert ERC1618BatchAccountingMismatch();
-//
-//        revert ERC1618BatchAccountingUnbalanced();
+//    function _entry(AccountingEntry memory entry) internal {
 //    }
 
     /**
@@ -1061,31 +1198,34 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
         emit Transfer(MINING_ACCOUNT, to, valueB);
     }
 
-    /**
-     * @dev batches accounting to do complex accounting in 1 function call.
-     * NOTE: This does not emit an event log!  You must implement this yourself
-     * based on the context of the transactions.
-     */
-    function _batch(ERC1618Accounting memory accounting) internal {
-        // STEP 1: enforce that the accounting is balanced
-        if (accounting.genius + accounting.mining + accounting.exiled != 0) {
-            revert ERC1618AccountingNotBalanced();
-        }
-
-        // STEP 2: adjust batched accounting
-        SupplyAccounting memory s = supply();
-        unchecked {
-            // Need to cast s.genius to int256 so that addition can happen with
-            // signed variables.
-            // TODO: try removing int256 -- must we use it?
-            s.genius = uint256(int256(s.genius) + accounting.genius);
-            s.mining = uint256(int256(s.genius) + accounting.mining);
-            s.exiled = uint256(int256(s.genius) + accounting.exiled);
-        }
-
-        _checkOverflow(s);
-        _saveSupply(s);
-    }
+// TODO: remove? develop?  does not appear to be used...
+// TODO: will also need to remove ERC1618Accounting :(
+//
+//    /**
+//     * @dev batches accounting to do complex accounting in 1 function call.
+//     * NOTE: This does not emit an event log!  You must implement this yourself
+//     * based on the context of the transactions.
+//     */
+//    function _batch(ERC1618Accounting memory journal) internal {
+//        // STEP 1: enforce that the journal is balanced
+//        if (journal.genius + journal.mining + journal.exiled != 0) {
+//            revert ERC1618AccountingNotBalanced();
+//        }
+//
+//        // STEP 2: adjust batched journal
+//        SupplyAccounting memory s = supply();
+//        unchecked {
+//            // Need to cast s.genius to int256 so that addition can happen with
+//            // signed variables.
+//            // TODO: try removing int256 -- must we use it?
+//            s.genius = uint256(int256(s.genius) + journal.genius);
+//            s.mining = uint256(int256(s.genius) + journal.mining);
+//            s.exiled = uint256(int256(s.genius) + journal.exiled);
+//        }
+//
+//        _checkOverflow(s);
+//        _saveSupply(s);
+//    }
 
     /**
      * @dev Sets `value` as the allowance of `spender` over the `owner` s tokens.
@@ -1223,7 +1363,9 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
      */
 // TODO: integrate the Exiled Supply
     function _update(address from, address to, uint256 value) internal virtual {
+// TODO: shouldn't 'update' handle the mining account?
         if (from == MINING_ACCOUNT || to == MINING_ACCOUNT) {
+// TODO: ...another solution is to just unlock that shiz here :D
             revert ERC1618DeveloperMustUnlock();
         }
 

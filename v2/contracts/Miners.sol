@@ -143,15 +143,15 @@ contract Miners is GeniusCore {
     // Genius v1 -- it is mandatory for these members to be internal.
 // TODO: Only during development will these contracts remain as public.  After
 // the QA phrase is complete, these contracts will become internal again.
-    IERC20 public immutable _legacyGenius;
+    IERC20 internal immutable _legacyGenius;
 
     // Genius v2 -- should be internal.  If you believe that any of these should
     // be public, discuss it with the team before changing the visibility.
 // TODO: Only during development will these contracts remain as public.  After
 // the QA phrase is complete, these contracts will become internal again.
-    IPremiumAccess public immutable _v2premium;
-    ICalendarAccess public immutable _v2calendar;
-    ICollateralVaultAccess public immutable _v2cv;
+    IPremiumAccess internal immutable _v2premium;
+    ICalendarAccess internal immutable _v2calendar;
+    ICollateralVaultAccess internal immutable _v2cv;
 
     /***************************************************************************
      *
@@ -557,6 +557,7 @@ contract Miners is GeniusCore {
      *
      **************************************************************************/
 
+// TODO: remove this if there's only 1 use of this modifier
     modifier onlyExodusContract {
         if (msg.sender != GENIUS_CONTRACT_EXODUS) {
             revert EUnauthorized();
@@ -573,13 +574,213 @@ contract Miners is GeniusCore {
      **************************************************************************/
 
     /**
+     * @dev Offers a Miner to be Auctioned
+     */
+    function auctionOfferMiner(
+        address _owner,
+        uint256 _key,
+        address _collateral
+// NOTE: keep the 'firstBid' as uint256 -- because Collateral auctions will need
+// to cast to a larger size.
+    ) external returns(uint256 firstBid) {
+// TODO: non reentrant?  may not be necessary considering Auctions is calling this, and
+// auctions may be nonReentrant...
+
+// TODO: if contract space runs out, consider moving some of this functionality
+// into the Auction contract.
+
+// TODO: if many functions check for the same contract's privilege, consider
+// creating a modifier :)
+
+// TODO: does it cost less to cache msg.sender? o.O  asking for a friend
+        if (
+            msg.sender != GENIUS_CONTRACT_AUCTIONS &&
+            msg.sender != GENIUS_CONTRACT_COLLATERAL_AUCTIONS
+        ) {
+            revert EUnauthorized();
+        }
+
+        // STEP 0: handle the collateral
+// TODO: also check for a collateral that is accepted in the CV in place of 'true'
+        if (_collateral != GENIUS_CONTRACT_TOKEN) {
+            // && true) {
+            if (true) {
+                revert MinerUnacceptedAuctionToken();
+            }
+        }
+
+        // STEP 1: verify that this Miner may be offered for auction
+// TODO: perhaps this can be a 'view' in GeniusLib.  CollateralAuction.sol could
+// really use this!
+        MinerStorage memory miner = _minerStorage[_owner][_key];
+
+        unchecked {
+        if (
+            // == Miner State ==
+            //
+            // state.era: N/A -- ERA Scraping disabled when state.auction=True
+            // state.exodus: NOT PERMITTED
+            // state.allowReserve: N/A
+            // state.lemClaimed: N/A
+            // state.nonTransferable: NOT PERMITTED
+            // state.ruAccess: N/A
+            // state.auction: NOT PERMITTED, the Miner is already in the pool!
+            // state.guaranteed: NOT PERMITTED
+            miner.state & MINER_STATE_EXODUS > 0 ||
+            miner.state & MINER_STATE_NOTX > 0 ||
+            miner.state & MINER_STATE_AUCTION > 0 ||
+            miner.state & MINER_STATE_GUARANTEED > 0 ||
+
+            // == Miner Days ==
+            // NOT PERMITTED: promiseDays == 0, Miner already ended or deleted
+            // NOT PERMITTED: Current Genius Day >= startDay + promiseDays
+            miner.promiseDays == 0 ||
+            miner.startDay + miner.promiseDays <= currentGeniusDay()
+
+            // == Miner Shares ==
+            // share.beneficiary: N/A
+            // share.coAccess: N/A
+            // share.released: N/A
+            // share.credit: N/A
+            // share.policy: N/A
+        ) {
+            revert EInvalidMinerForAuction();
+        }
+
+        // STEP 2: update the Miner's data to signal an auction is offered
+        _minerStorage[_owner][_key].state |= uint8(MINER_STATE_AUCTION);
+
+        // STEP 3: all the contract needs to know is the amount of Genius to use
+        // as the first bid.  A Collateral Auction should convert the Genius to
+        // the approximate collateral amount on the first bid, and if the amount
+        // cannot be determined, than allow the suggestion from the bidder.
+        //
+        // NOTE: Overflow is not possible since the maximum Miner Genius is
+        // 4.444 Billion GENI.
+        firstBid = miner.genius * PHI_NPOW_5 / PHI_PRECISION;
+        if (_collateral != GENIUS_CONTRACT_TOKEN) {
+            // Calculate the minimum first Bid for the Miner by converting this
+            // GENI amount to the collateral amount.
+// TODO
+        }
+        // NOTE: it is still possible for the First Bid to be zero.  In this
+        // instance, the end user is free to specify any first bid amount.
+        } // end unchecked
+    }
+
+    /**
+     * @dev Sets a Miner's `state` to be rid of the Auction flag
+     */
+    function auctionCancel(address _owner, uint256 _key) external {
+        if (
+            msg.sender != GENIUS_CONTRACT_AUCTIONS &&
+            msg.sender != GENIUS_CONTRACT_COLLATERAL_AUCTIONS
+        ) {
+            revert EUnauthorized();
+        }
+
+// TODO: test case to ensure that XOR this flag *ONLY* turns off the Miner State
+// Auction flag.  (All other flags in the `state` are preserved.)
+        // NOTE: This does not set the flag to zero; rather, it negatives that
+        // flag.  This assumes that the Auctions contract knows what it's doing.
+        _minerStorage[_owner][_key].state ^= uint8(MINER_STATE_AUCTION);
+    }
+
+// TODO: we may have a pretty useful packed struct pair: _owner/_key
+// TODO: AHHHH yes, we can definitely 'internalize' a DRY _miningTransfer() :)
+    function auctionMiningTransfer(address owner, uint256 key, address receiver)
+        external returns(uint24 nextMinerKey)
+    {
+// TODO: non reentrant?
+        if (
+            msg.sender != GENIUS_CONTRACT_AUCTIONS &&
+            msg.sender != GENIUS_CONTRACT_COLLATERAL_AUCTIONS
+        ) {
+            revert EUnauthorized();
+        }
+
+// TODO: REMEMBER!!!  There are special state/flag items for Miners that must be
+// reset when transferring ownership by auction, co-owner, registered user, etc.
+
+        MinerStorage memory miner = _minerStorage[owner][key];
+//        uint256 nextMinerKey = minerAccount[receiver].nextMinerKey;
+
+        // STEP X: update Miner Account
+// TODO: is this the best way to handle the gas costs?
+// TODO: PERHAPS...give the auction winner 24 hours to do the transfer themselves.
+// this allows them to specify a Registered User, Beneficiary, Co-Access, etc.  After
+// 24 hours, someone else is allowed to transfer the miner.  They should get a reward
+// tho... mebe not since all of the burning ;x  (But then again, it all remains in the
+// Exiled Supply...so if no one does anything, that it really is everyone's benefit,
+// right?  Or maybe people with Miners can do the auction transfer?
+
+//        uint256 nextMinerKey;
+        unchecked {
+// TODO: be sure this increments AFTER the value is assigned ;)
+            nextMinerKey = minerAccount[receiver].nextMinerKey++;
+            ++minerAccount[receiver].minerCount;
+            --minerAccount[owner].minerCount;
+// TODO: how do we increment/change the prior owner's oldest Miner Key?
+        }
+
+        // STEP 1: First, copy the Miner's "extra" information to the control of
+        // the new owner.  Also, clear up data to grab those gas rebates.
+        //
+        // - Reserved Data
+        // - Collateral Vault Credit
+        // - Shares Beneficiary
+        // - Shares Co-Access
+
+        if (miner.state & MINER_STATE_RESERVE > 0) {
+            _reservedStorage[receiver][nextMinerKey]
+                = _reservedStorage[owner][key];
+            delete _reservedStorage[owner][key];
+        }
+
+        if (miner.share & MINER_SHARE_CREDIT > 0) {
+            _v2cv.minerTransferCredit(receiver, nextMinerKey, owner, key);
+        }
+
+        if (miner.share & MINER_SHARE_BENEFICIARY > 0) {
+            // The Beneficiary flag is not allowed to be copied to new owner
+// TODO: but what if the new owner wanted to specify a bene? :(
+            miner.share ^= uint8(MINER_SHARE_BENEFICIARY);
+            delete minerBeneficiary[owner][key];
+        }
+
+        if (miner.share & MINER_SHARE_COACCESS > 0) {
+            // The Co-Access flag is not allowed to be copied to new owner
+// TODO: but what if the new owner wanted to specify a co owner? :(
+            miner.share ^= uint8(MINER_SHARE_COACCESS);
+            delete minerCoAccess[owner][key];
+        }
+
+        // Furthermore, the RU Access flag may not be copied to the new owner
+        // unless the new owner opts to allow their RU to transfer this Miner at
+        // another point in the future.
+        miner.state ^= uint8(MINER_STATE_RUACCESS);
+        miner.state ^= uint8(MINER_STATE_AUCTION);
+
+// TODO: make functionality so a user can *LATER* specify a co-owner, beneficiary,
+// or set the Miner to work with their Registered User :D
+
+        // FINALLY: delete the owner's miner using local (internal) function:)
+        _minerStorage[receiver][nextMinerKey] = miner;
+        delete _minerStorage[owner][key];
+
+        // Return to the Auction contract, which will emit the log :)
+// TODO: finish implementing handle miner ownership transfer...
+// TODO: finish implementing the whole Auctions# transfer() function :)
+    }
+
+    /**
      * @notice only callable by genius and auction contracts, set auctioned status of a miner
      */
     function setMinerStoreAuctioned(address owner, uint256 minerKey, bool auctioned) external {
 // TODO: implement a version of this that will set the miner as auctioned.  However, this
 // ends up becoming a CCC.  Is this the really best implementation?  Can multiple calls
 // from the contract be converted into 1 single CCC?
-        if (msg.sender != GENIUS_CONTRACT_AUCTION) {
+        if (msg.sender != GENIUS_CONTRACT_AUCTIONS) {
             revert EUnauthorized();
         }
 
@@ -611,7 +812,7 @@ contract Miners is GeniusCore {
 // TODO: implement a version of this that will set the miner as auctioned.  However, this
 // ends up becoming a CCC.  Is this the really best implementation?  Can multiple calls
 // from the contract be converted into 1 single CCC?
-        if (msg.sender != GENIUS_CONTRACT_AUCTION) {
+        if (msg.sender != GENIUS_CONTRACT_AUCTIONS) {
             revert EUnauthorized();
         }
 //        _minerStore[owner][minerKey].nonTransferable = transferred;
@@ -660,7 +861,7 @@ contract Miners is GeniusCore {
 // TODO: implement a version of this that will set the miner as auctioned.  However, this
 // ends up becoming a CCC.  Is this the really best implementation?  Can multiple calls
 // from the contract be converted into 1 single CCC?
-        if (msg.sender != GENIUS_CONTRACT_AUCTION) {
+        if (msg.sender != GENIUS_CONTRACT_AUCTIONS) {
             revert EUnauthorized();
         }
 
@@ -2929,8 +3130,7 @@ contract Miners is GeniusCore {
     }
 
     function _packShare(GeniusLib.MinerShare memory share) private pure returns(uint88 packed) {
-        // bits 0-81 is share.amount
-        // bit 82 is share.reserved
+        // bits 0-82 is share.amount
         // bit 83 is share.beneficiary
         // bit 84 is share.coAccess
         // bit 85 is share.released
@@ -2946,9 +3146,6 @@ contract Miners is GeniusCore {
 
 // TODO: does solidity calculate these large numbers in byte code?  or does solidity always do the calculations when
 // this function runs?  if the latter, then it's better to simply use a constant, right?
-        if (share.reserved) {
-            packed |= uint88(MINER_SHARE_RESERVED);
-        }
         if (share.beneficiary) {
             packed |= uint88(MINER_SHARE_BENEFICIARY);
         }

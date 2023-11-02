@@ -282,7 +282,7 @@ contract GenftController is GeniusCore, IERC1155Receiver {
         @dev alternatively having a router contract that handles the logic of which contract to call this function.
          */
         if (
-            msg.sender != GENIUS_CONTRACT_AUCTION &&
+            msg.sender != GENIUS_CONTRACT_AUCTIONS &&
             msg.sender != GENIUS_CONTRACT_CALENDAR &&
             msg.sender != GENIUS_CONTRACT_MINERS &&
             msg.sender != GENIUS_CONTRACT_COLLATERAL_VAULT &&

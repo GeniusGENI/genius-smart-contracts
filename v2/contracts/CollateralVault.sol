@@ -26,13 +26,11 @@ import "./GeniusCore.sol";
  *
  ******************************************************************************/
 
-error ErrorNullAddress();
 error ErrorNativeTokenTransfer(address to, uint256 amount);
 error ErrorInsufficientDeposit();
 // TODO V2: remove this unused thing
 error ErrorInvalidRefund();
 error RefundNotExpiredYet();
-error ErrorUnauthorized();
 error ErrorNoActiveCollateral();
 error ErrorCollateralInvalid();
 error ErrorMaxIssuedGenitos();
@@ -394,6 +392,7 @@ contract CollateralVault is GeniusCore {
 
     // Genius v2
     TotalCreditStorage public totalCredit;
+    // Mapping of Miner Owner => Miner Key to discover their Credit :)
     mapping(address => mapping(uint256 => MinerCreditStorage)) public minerCredit;
     mapping(address => CollateralCreditStorage) public collateralCredit;
     mapping(address => IssueCreditStorage) public issueCredit;
@@ -567,7 +566,7 @@ contract CollateralVault is GeniusCore {
             collateralToken == GENIUS_CONTRACT_TOKEN ||
             collateralToken == address(0)
         ) {
-            revert ErrorUnauthorized();
+            revert EUnauthorized();
         }
         if (!activeCollaterals[collateralToken]) revert ErrorNoActiveCollateral();
 
@@ -576,7 +575,7 @@ contract CollateralVault is GeniusCore {
 
     function resumeCollateral(address collateralToken) external {
         if (msg.sender != oaGrantor || collateralToken == GENIUS_CONTRACT_TOKEN) {
-            revert ErrorUnauthorized();
+            revert EUnauthorized();
         }
         if (!existingCollaterals[collateralToken] || activeCollaterals[collateralToken]) {
             revert ErrorCollateralInvalid();
@@ -776,8 +775,11 @@ contract CollateralVault is GeniusCore {
 // TODO V2: we may be able to save gas from within the Miners contract by adding this functionality to
 // issueGeniusDebt ... and as for transfers of ownership, we'll just have to do an external contract
 // call :(
-        if (msg.sender != GENIUS_CONTRACT_MINERS && msg.sender != GENIUS_CONTRACT_AUCTION) {
-            revert ErrorUnauthorized();
+        if (
+            msg.sender != GENIUS_CONTRACT_MINERS &&
+            msg.sender != GENIUS_CONTRACT_AUCTIONS
+        ) {
+            revert EUnauthorized();
         }
 
 // TODO V2:
@@ -851,7 +853,7 @@ contract CollateralVault is GeniusCore {
         address colToken,
         uint256 settleAmount
     ) external nonReentrant returns (uint256) {
-        if (msg.sender != GENIUS_CONTRACT_MINERS) revert ErrorUnauthorized();
+        if (msg.sender != GENIUS_CONTRACT_MINERS) revert EUnauthorized();
         return _settleGeniusDebt(address(0), colToken, settleAmount, 0, false);
     }
 
@@ -877,7 +879,7 @@ contract CollateralVault is GeniusCore {
         uint256 cgd,
         bool benevolent
     ) external nonReentrant returns (uint256 minerSettlementAmount) {
-        if (msg.sender != GENIUS_CONTRACT_TOKEN) revert ErrorUnauthorized();
+        if (msg.sender != GENIUS_CONTRACT_TOKEN) revert EUnauthorized();
         address colToken = minerCollateralToken[minerOwner][minerIndex];
         // TODO V2:
         // Test that ending a Credit Miner (where collateral is GENI) results
@@ -1376,7 +1378,7 @@ contract CollateralVault is GeniusCore {
         address collateralToken,
         uint256 initRate
     ) internal {
-        if (msg.sender != oaGrantor) revert ErrorUnauthorized();
+        if (msg.sender != oaGrantor) revert EUnauthorized();
         if (existingCollaterals[collateralToken]) revert ErrorExistingCollateral();
 
         collateral[collateralToken] = Collateral({
@@ -1955,19 +1957,19 @@ contract CollateralVault is GeniusCore {
     // }
 
 //    function setMinersContract(address _mcAddress) external {
-//        if (msg.sender != geniusContractAddress) revert ErrorUnauthorized();
+//        if (msg.sender != geniusContractAddress) revert EUnauthorized();
 //        minersContract = IMiners(_mcAddress);
 //        minersContractAddress = _mcAddress;
 //    }
 
 //    function setPenaltyContract(address _pcAddress) external {
-//        if (msg.sender != geniusContractAddress) revert ErrorUnauthorized();
+//        if (msg.sender != geniusContractAddress) revert EUnauthorized();
 //        penaltyContract = IPenalty(_pcAddress);
 //    }
 
 //    function setAuctionContract(address _acAddress) external {
-//        if (msg.sender != geniusContractAddress) revert ErrorUnauthorized();
-//        if (auctionContractAddress != address(0)) revert ErrorUnauthorized();
+//        if (msg.sender != geniusContractAddress) revert EUnauthorized();
+//        if (auctionContractAddress != address(0)) revert EUnauthorized();
 //        auctionContractAddress = _acAddress;
 //    }
 
@@ -1977,7 +1979,23 @@ contract CollateralVault is GeniusCore {
 //     * @param _gnftAddress address of genius NFT controller
 //     */
 //    function setGnftContract(address _gnftAddress) external {
-//        if (msg.sender != geniusContractAddress) revert ErrorUnauthorized();
+//        if (msg.sender != geniusContractAddress) revert EUnauthorized();
 //        _gnftContract = IGnft(_gnftAddress);
 //    }
+
+    function minerTransferCredit(
+// TODO: do we save gas by packing this? prob not since it's a CCC :(
+        address receiver,
+        uint256 nextKey,
+        address owner,
+        uint256 key
+    ) external {
+// TODO: non reentrant?
+        if (msg.sender != GENIUS_CONTRACT_MINERS) {
+            revert EUnauthorized();
+        }
+
+        minerCredit[receiver][nextKey] = minerCredit[owner][key];
+        delete minerCredit[owner][key];
+    }
 }

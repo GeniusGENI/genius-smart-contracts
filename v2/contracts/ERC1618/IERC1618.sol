@@ -33,6 +33,50 @@ interface IERC1618 {
         uint256 exiled;
     }
 
+// TODO: discuss using AccountingEntry items as int88 or int256 :(
+//
+// TODO: does 2 slots versus 5 slots even help on gas?  The idea is that the
+// number of accounting entries could become quite expensive if (for example) 4
+// journal entries are all 256 bits instead of a smaller size.
+    // 2 slots versus 5 slots
+    struct AccountingEntry {
+        // The account balance that will have its Genius debited/credited.  This
+        // is the only EOA that has its balance mapping updated.  When we have a
+        // non-null `account` value, the `genius` account's balance will be
+        // adjusted.
+        address account;
+        int88 genius;
+// TODO: the `mining` account has not been adjusted in any code, yet.  This is
+// expected to happen in the functions that work with accounting while a miner
+// is still in storage.
+        int88 mining;
+        int88 exiled;
+        // When a supply from an account is burned, or a supply to an account is
+        // minted, this is the debit/credit for the NULL_ACCOUNT.  Since 'null'
+        // is a keyword, the property name "none" will be used :)
+        int88 none;
+    }
+
+    // Parameters to pass to {_batch} for emitting any Transfer event logs
+    struct TransferEvent {
+        address from;
+        address to;
+        uint256 value;
+    }
+
+// TODO: discuss whether this should be uint256 or uint96
+    struct BatchTx {
+        address to;
+        uint256 amount;
+    }
+
+    struct BatchTxFrom {
+        address from;
+        address to;
+// TODO: discuss whether this should be uint256 or uint192
+        uint256 amount;
+    }
+
     /**
      * @dev Returns the name of the token.
      */
@@ -84,6 +128,8 @@ interface IERC1618 {
      * Emits a {Transfer} event.
      */
     function transfer(address to, uint256 value) external returns(bool);
+
+    function batchTx(BatchTx[] calldata txs) external returns(bool);
 
 //    function transfer(uint256 packed) external returns(bool);
 

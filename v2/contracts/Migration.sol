@@ -785,13 +785,6 @@ struct PackedUnlockMinersBatch {
 
             share: GeniusLib.MinerShare({
                 amount: miner.shares,
-// TODO: we can use this 'reserved' flag to silently (without publicly-
-// documented knowledge) let things be known that these shares were minted from
-// a Miner that was unlocked from v1... do any of you see this flag to possibly
-// be useful at all??
-//
-// JW RESPONSE: "I am not sure sure how useful that would be."
-                reserved: false,
                 beneficiary: false,
                 coAccess: false,
                 released: false,
