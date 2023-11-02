@@ -120,7 +120,7 @@ contract GenftController is GeniusCore, IERC1155Receiver {
 
     mapping(address => EditionStorage) public editionStorage;
 
-    
+
     // mapping variable to check if the _recipient received a NFT in current
     // block with the same "salt" for the hash.  The value stored in this
     // mapping is the salt used.
@@ -205,7 +205,7 @@ contract GenftController is GeniusCore, IERC1155Receiver {
                     ++i;
                 }
             }
-            
+
             historicalEditions[i] = editions[lastEdition];
             historicalEditions.pop();
         }

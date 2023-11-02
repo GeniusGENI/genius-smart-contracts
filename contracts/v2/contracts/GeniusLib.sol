@@ -661,7 +661,7 @@ library GeniusLib {
         // Maximum value of 96 bits
         uint256 creditIssueRate;
     }
-    
+
     struct MinerAccount {
         address registeredUser;
         // The miner keys, and miner count, are at a maximum of a 24-bit value.

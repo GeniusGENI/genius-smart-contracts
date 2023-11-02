@@ -1550,7 +1550,7 @@ contract Rewards is GeniusCore {
 
                 shutdownData.txPerformanceRewards = maxTxRewards > txSettledRewards ? maxTxRewards - txSettledRewards : 0;
                 shutdownData.txPrincipalRewards -= txSettledRewards;
-                // shutdownData.principalToRedistribute = netPrincipal - txSettledRewards - minerDebtCleared - 
+                // shutdownData.principalToRedistribute = netPrincipal - txSettledRewards - minerDebtCleared -
                 // (shutdownData.txPrincipalRewards - txSettledRewards)
                 // = netPrincipal - minerDebtCleared - shutdownData.txPrincipalRewards
                 // it might be underflow
@@ -1788,7 +1788,7 @@ contract Rewards is GeniusCore {
                 // fetch that value for the UI.
                 //
                 // TODO: REMOVE THIS if the contract size is too large!
-                //      149 bytes required for: v2calendar.premiumLevel() 
+                //      149 bytes required for: v2calendar.premiumLevel()
                 if (premiumNow == 0) {
                     premiumNow = _v2calendar.premiumLevel();
                 }

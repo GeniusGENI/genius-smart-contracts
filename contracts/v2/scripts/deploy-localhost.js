@@ -4,43 +4,43 @@ const {beginCollateral} = require('../utils');
 const {overrideLocal} = require('../utils/override-local');
 const main = async () => {
   const {GENIUS_OA} = process.env;
-
-  await overrideLocal();
+  //
+  // await overrideLocal();
 
   let LGenius = await hre.ethers.getContractFactory("LegacyGenius");
   LGenius = await LGenius.deploy();
   await LGenius.deployed();
 
-  let GeniusV1 = await hre.ethers.getContractFactory("contracts/v1/Genius.sol:Genius");
+  let GeniusV1 = await hre.ethers.getContractFactory("contracts/v1/contracts/Genius.sol:Genius");
   GeniusV1 = await GeniusV1.deploy(GENIUS_OA, GENIUS_OA);
   await GeniusV1.deployed();
 
-  let StabilityPoolV1 = await hre.ethers.getContractFactory("contracts/v1/StabilityPool.sol:StabilityPool");
+  let StabilityPoolV1 = await hre.ethers.getContractFactory("contracts/v1/contracts/StabilityPool.sol:StabilityPool");
   StabilityPoolV1 = await StabilityPoolV1.deploy(GeniusV1.address, GENIUS_OA, GENIUS_OA);
   await StabilityPoolV1.deployed();
 
-  let AuctionHouseV1 = await hre.ethers.getContractFactory("contracts/v1/Auction.sol:GeniusAuctionHouse");
+  let AuctionHouseV1 = await hre.ethers.getContractFactory("contracts/v1/contracts/Auction.sol:GeniusAuctionHouse");
   AuctionHouseV1 = await AuctionHouseV1.deploy(GeniusV1.address);
   await AuctionHouseV1.deployed();
 
-  let CalendarV1 = await hre.ethers.getContractFactory("contracts/v1/Calendar.sol:Calendar");
+  let CalendarV1 = await hre.ethers.getContractFactory("contracts/v1/contracts/Calendar.sol:Calendar");
   CalendarV1 = await CalendarV1.deploy(GeniusV1.address, AuctionHouseV1.address);
   await CalendarV1.deployed();
 
-  let PenaltyV1 = await hre.ethers.getContractFactory("contracts/v1/Penalty.sol:PenaltyCounter");
+  let PenaltyV1 = await hre.ethers.getContractFactory("contracts/v1/contracts/Penalty.sol:PenaltyCounter");
   PenaltyV1 = await PenaltyV1.deploy(GeniusV1.address, CalendarV1.address, AuctionHouseV1.address);
   await PenaltyV1.deployed();
 
-  let MinersV1 = await hre.ethers.getContractFactory("contracts/v1/Miners.sol:Miners");
+  let MinersV1 = await hre.ethers.getContractFactory("contracts/v1/contracts/Miners.sol:Miners");
   MinersV1 = await MinersV1.deploy(GeniusV1.address, PenaltyV1.address,
     CalendarV1.address, StabilityPoolV1.address, AuctionHouseV1.address, LGenius.address);
   await MinersV1.deployed();
 
-  let HexodusV1 = await hre.ethers.getContractFactory("contracts/v1/Hexodus.sol:Hexodus");
+  let HexodusV1 = await hre.ethers.getContractFactory("contracts/v1/contracts/Hexodus.sol:Hexodus");
   HexodusV1 = await HexodusV1.deploy(GeniusV1.address, MinersV1.address, CalendarV1.address);
   await HexodusV1.deployed();
 
-  let GenftV1 = await hre.ethers.getContractFactory("contracts/v1/nft/Controller.sol:Genft");
+  let GenftV1 = await hre.ethers.getContractFactory("contracts/v1/contracts/nft/Controller.sol:Genft");
   GenftV1 = await GenftV1.deploy(GeniusV1.address,
     AuctionHouseV1.address,
     CalendarV1.address,
@@ -60,7 +60,7 @@ const main = async () => {
   await AuctionHouseV1.setStabilityContract(StabilityPoolV1.address);
 
   let Dai = await hre.ethers.getContractFactory("Dai");
-  Dai = await Dai.deploy(1337);
+  Dai = await Dai.deploy();
 
   console.log("Legacy Genius deployed to:", LGenius.address);
   console.log("Dai deployed to: ", Dai.address);

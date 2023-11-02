@@ -5,10 +5,6 @@ require("hardhat-gas-reporter");
 require('dotenv').config();
 
 module.exports = {
-  paths: {
-    root: "./v2"
-
-  },
   solidity: {
     compilers: [
       {

@@ -302,7 +302,7 @@ contract Calendar is GeniusCore {
 //    }
 
     /**
-     * @dev loads values from a day summary store into a day summary store cache 
+     * @dev loads values from a day summary store into a day summary store cache
      * @param summaryStore "GeniusDaySummaryStore" object to be loaded
      * @param summary "GeniusDaySummaryCache" object to be populated with storage data
      */
@@ -317,7 +317,7 @@ contract Calendar is GeniusCore {
     }
 
     /**
-     * @dev saves values from a day summary store cache into a day summary store 
+     * @dev saves values from a day summary store cache into a day summary store
      * @param summaryStore "GeniusDaySummaryStore" object to be saved
      * @param summary "GeniusDaySummaryCache" object with saved values
      */
@@ -332,7 +332,7 @@ contract Calendar is GeniusCore {
     }
 
     /**
-     * @dev loads values from a 10 day summary store into a 10 day summary store cache 
+     * @dev loads values from a 10 day summary store into a 10 day summary store cache
      * @param summaryStore "Genius10DaySummaryStore" object to be loaded
      * @param summary "Genius10DaySummaryCache" object to be populated with storage data
      */
@@ -347,7 +347,7 @@ contract Calendar is GeniusCore {
     }
 
     /**
-     * @dev saves values from a 10 day summary store cache into a 10 day summary store 
+     * @dev saves values from a 10 day summary store cache into a 10 day summary store
      * @param summaryStore "Genius10DaySummaryStore" object to be saved
      * @param summary "Genius10DaySummaryCache" object with saved values
      */
@@ -362,7 +362,7 @@ contract Calendar is GeniusCore {
     }
 
     /**
-     * @dev loads values from a 100 day summary store into a 100 day summary store cache 
+     * @dev loads values from a 100 day summary store into a 100 day summary store cache
      * @param summaryStore "Genius100DaySummaryStore" object to be loaded
      * @param summary "Genius100DaySummaryCache" object to be populated with storage data
      */
@@ -377,7 +377,7 @@ contract Calendar is GeniusCore {
     }
 
     /**
-     * @dev saves values from a 100 day summary store cache into a 100 day summary store 
+     * @dev saves values from a 100 day summary store cache into a 100 day summary store
      * @param summaryStore "Genius100DaySummaryStore" object to be saved
      * @param summary "Genius100DaySummaryCache" object with saved values
      */
@@ -392,7 +392,7 @@ contract Calendar is GeniusCore {
     }
 
     /**
-     * @dev loads values from a 1000 day summary store into a 1000 day summary store cache 
+     * @dev loads values from a 1000 day summary store into a 1000 day summary store cache
      * @param summaryStore "Genius1000DaySummaryStore" object to be loaded
      * @param summary "Genius1000DaySummaryCache" object to be populated with storage data
      */
@@ -405,7 +405,7 @@ contract Calendar is GeniusCore {
     }
 
     /**
-     * @dev saves values from a 1000 day summary store cache into a 1000 day summary store 
+     * @dev saves values from a 1000 day summary store cache into a 1000 day summary store
      * @param summaryStore "Genius1000DaySummaryStore" object to be saved
      * @param summary "Genius1000DaySummaryCache" object with saved values
      */
@@ -488,7 +488,7 @@ contract Calendar is GeniusCore {
 
                 // If msg.sender comes from a contract, it will be either miner or genius contract
                 // contract calls forward msg.sender to _summarizer
-                // If it comes from EOA, then msg.sender is a _summarizer as beneficiary 
+                // If it comes from EOA, then msg.sender is a _summarizer as beneficiary
                 emit NewDaySummary(_summarizer, localGeniusDay,
                     newInflation, geniusDaySummary.redistribution,
                     basicPps, advPps,
@@ -748,7 +748,7 @@ contract Calendar is GeniusCore {
                 } else {
                   dayAdvPayout =
                       daySummary.newInflation +
-                      daySummary.redistribution - 
+                      daySummary.redistribution -
                       dailyIncentive -
                       dayBasicPayout;
                 }
@@ -822,7 +822,7 @@ contract Calendar is GeniusCore {
         ) {
             uint256 startPeriod = i * 10;
             Genius100DaySummaryCache memory summary;
-                    
+
             for (uint256 j = startPeriod; j < (startPeriod + 10); j++) {
                 summary.basicPayoutPerShare += genius10DaySummaryStore[j]
                     .basicPayoutPerShare;
@@ -866,7 +866,7 @@ contract Calendar is GeniusCore {
         uint256 iterCount;
         uint256 newInflation;
         uint256 redistribution;
-        
+
         if (periodsMax == 0 || periodsMax >= leftPeriods) {
             iterCount = leftPeriods;
         } else {
@@ -1263,7 +1263,7 @@ contract Calendar is GeniusCore {
                     MIN(φ^-3, φ^-3 * Day Summary Simple Shares / Day Summary Advanced Shares)
                   Return = (Total Simple Payout / Day Summary Simple Shares)
                  */
-                dayBasicPayout = (summary.newInflation - dailyIncentive)  * 
+                dayBasicPayout = (summary.newInflation - dailyIncentive)  *
                     _min(PHI_NPOW_3, PHI_NPOW_3 * summary.basicShares / summary.advShares) / PHI_PRECISION;
                 return
                     dayBasicPayout * SHARE_PRECISION / summary.basicShares;
@@ -1276,7 +1276,7 @@ contract Calendar is GeniusCore {
             uint256 dayAdvPayout;
             dayAdvPayout =
                 summary.newInflation +
-                summary.redistribution - 
+                summary.redistribution -
                 dailyIncentive -
                 dayBasicPayout;
             return (dayAdvPayout * SHARE_PRECISION) / summary.advShares;
