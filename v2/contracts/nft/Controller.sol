@@ -657,8 +657,9 @@ contract NftController is GeniusCore, IERC1155Receiver {
     /**
      * @dev will revert one of the many errors if there is an issue with the
      * user's claim.
-     * @param ClaimStorage the claim in question
-     * @return bool whether or not the claim is valid.
+     * @param claim to be examined and validated
+     * @param die is set to 'true' if you want to revert when invalid
+     * @return bool whether or not the claim is valid
      */
     function _validateClaim(ClaimStorage memory claim, bool die)
         internal returns(bool)
@@ -875,24 +876,18 @@ contract NftController is GeniusCore, IERC1155Receiver {
  * @dev You tell the function the "probability" that something will happen, and
  * this function tells you if it happened :)
  *
- * @param   account  address used for the calculation.
- *
- * @param   chances  The number of chances of successes if this function were
+ * @param account address used for the calculation.
+ * @param blockNumber the block to fetch the hash.
+ * @param chances The number of chances of successes if this function were
  * called the "total" number of times.
- *
- * @param   total  The denominator for chances of success; in other words, this
- * builds the probability for `chances` of success out of `total`.
- *
- * @param   weight  A number between 0 and 20,000.  This number will be divided
+ * @param weight A number between 0 and 20,000.  This number will be divided
  * by 10**4 (the Premium Precision) and a value of 2 will double the probability
  * of the chances.  It is suggested to set the Premium "weight" of a Miner's
  * Genius (or Shares) to this value.
- *
- * @param   salt  The developer must anticipate that this function will be
+ * @param  salt The developer must anticipate that this function will be
  * called multiple times within a transaction, and therefore, this salt value
  * will make the "random" number different each time this function is invoked
  * within the same transaction.
- *
  * @return  Whether the probability test was succcessful :)
  */
     function _probability(
