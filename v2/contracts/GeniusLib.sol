@@ -122,6 +122,7 @@ error MinerUnacceptedAuctionToken();
 // TODO: abc-order these babies!
 
 interface IGenftPublic {
+// TODO: Only include all standard functions that will be available for GENFTs...
     function tokenToRarity(uint256 genftId) external view returns(uint8);
     function tokenToVariety(uint256 genftId) external view returns(uint8);
     // The number of varieties per rarity class
@@ -129,8 +130,9 @@ interface IGenftPublic {
     // The contract that handles distributing GENFT Packs for this Edition
     function packAddress() external view returns(address);
 
-    function claimFreeNft(address recipient, uint256 sacGrantAmount, bytes32[] calldata merkleProof)
-        external returns(uint256);
+// TODO: why will we have this here?  it's broken :(
+//    function claimFreeNft(address recipient, uint256 sacGrantAmount, bytes32[] calldata merkleProof)
+//        external returns(uint256);
 
     // Standard ERC1155 -- Abstract
     function contractURI() external view returns(string memory);
@@ -441,6 +443,7 @@ uint256 constant PREMIUM_PRECISION = 10 ** 4;
 uint256 constant phi = 1618033988749894848204586834;
 uint256 constant PHI_DIV_10 = 161803398874989484820458683;
 uint256 constant PHI_DIV_100 = 16180339887498948482045868;
+// TODO: so far unused...gunna be used in the new CV calculations?? :D
 uint256 constant PHI_POW_2_DIV_100 = PHI_POW_2 / 100;
 
 // TODO: may be removed for another constant...

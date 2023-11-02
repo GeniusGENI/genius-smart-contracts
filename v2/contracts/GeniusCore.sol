@@ -223,6 +223,7 @@ address constant V1_GENIUS_CONTRACT_COLLATERAL_VAULT = 0xDCA692d433Fe291ef72c846
 address constant V1_GENIUS_CONTRACT_MINERS = 0x4444444ffA9bD8AF854Ea4E353756b06472F4444;
 address constant V1_GENIUS_CONTRACT_NFT_CONTROLLER = 0x4444444444329C1eC1E8e5aC8903d183F91f3A3f;
 address constant V1_GENIUS_CONTRACT_NFT_001_EDITION = 0x0001196f33963B1e3A93836887a8080dF3888888;
+address constant V1_GENIUS_CONTRACT_NFT_001_PACKS = address(0);
 // Previously named "Penalty.sol"
 address constant V1_GENIUS_CONTRACT_PREMIUM = 0x44444444444FBb03DDee0cce1B8191d0A64BC5Ee;
 address constant V1_GENIUS_CONTRACT_TOKEN = 0x444444444444C1a66F394025Ac839A535246FCc8;
@@ -313,6 +314,7 @@ uint256 constant INITIAL_SHARE_RATE = 2618033988749;
  * @dev NFT Controller {mintNft} modes to communicate which Miner weight to use
  * to skew the probability of minting a Genius NFT.
  */
+// TODO: consider changing these to uint8 so that lots of bit packing doesn't have to be done.....
 uint256 constant MODE_PRECALC = 0;
 uint256 constant MODE_GENIUS = 1;
 uint256 constant MODE_SHARES = 2;
@@ -576,6 +578,9 @@ abstract contract GeniusCore is ReentrancyGuard {
      *
      **************************************************************************/
 
+// TODO: is there a way to save gas with this?  perhaps each contract can have
+// 'treasury' with cache, and Grantor can just not be grantor: it just costs more
+// for the CCC.
     modifier onlyGrantor {
         if (msg.sender != _v2genius.grantor()) {
             revert EUnauthorized();

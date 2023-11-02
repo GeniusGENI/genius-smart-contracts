@@ -52,6 +52,7 @@ interface IGenft {}
  * Genius Library.
  *
  ******************************************************************************/
+
 uint40 constant NFT_001_EDITION_LAUNCH = 1691900147;
 
 /*******************************************************************************
@@ -192,7 +193,7 @@ contract NftController is GeniusCore, IERC1155Receiver {
     // mapping variable to check if the _recipient received a NFT in current
     // block with the same "salt" for the hash.  The value stored in this
     // mapping is the salt used.
-    // TODO: discuss the storage strategy
+// TODO: discuss the storage strategy
 
     /***************************************************************************
      *
@@ -362,9 +363,12 @@ contract NftController is GeniusCore, IERC1155Receiver {
         external onlyGrantor
     {
 // TODO: have the 'new edition' function set reserved data -- for da future :D
-        if (msg.sender != _v2genius.grantor()) {
-            revert EUnauthorized();
-        }
+// This way, when the Grantor sets a new edition's data, they also are able to
+// set the Reserved data at the time that the 'new edition' is create.
+//
+//        if (msg.sender != _v2genius.grantor()) {
+//            revert EUnauthorized();
+//        }
 
         if (editionStorage[_edition].startTime == 0) {
             revert EEditionNotFound();
@@ -414,6 +418,7 @@ contract NftController is GeniusCore, IERC1155Receiver {
     function mintNft(address _recipient, PackedMintNft calldata _packed)
         external nonReentrant returns(ClaimStorage memory claim)
     {
+// TODO: does this need to be nonReentrant?
         /**
         @dev we should order these by the most likely contract to call this function first for short circuiting.
         @dev alternatively having a router contract that handles the logic of which contract to call this function.
@@ -735,6 +740,9 @@ contract NftController is GeniusCore, IERC1155Receiver {
             // the addition (below) intentionally overloads the salt value.
             try IGenftAccess(latestEdition).mint(
                 msg.sender,
+// TODO: what if the end user waits too long to claim their GENFTs???  it appears
+// that only 1 hour of blocks is saved for Ethereum, and that's going to be much
+// less for Binance and others...
                 _rand(msg.sender, claim.readyBlock - 1, salt + PHI_NPOW_2),
                 _rand(msg.sender, claim.readyBlock - 1, salt + PHI_NPOW_3)
             ) returns(uint256 id) {

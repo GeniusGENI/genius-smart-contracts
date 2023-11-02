@@ -1332,6 +1332,8 @@ contract Rewards is GeniusCore {
                     if (mintNft) {
                         // NOTE: MODE_GENIUS is used to save the end user on gas
                         // since they have been a good actor, ending on time :)
+                        // They'll only have to pay for the gas later... Instead
+                        // of right now ;)
 
                         // if this miner had 90 or more promise days...
                         if (benevolence) {
