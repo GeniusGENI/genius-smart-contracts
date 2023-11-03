@@ -47,7 +47,7 @@ interface IGenius {
 }
 
 
-contract PenaltyCounter is GeniusCore {
+contract Premium is GeniusCore {
 
 // TODO V2:
 // Consider calculating a "share weight" -- this will be significantly more
@@ -68,15 +68,10 @@ contract PenaltyCounter is GeniusCore {
     }
 
     // For further information, these are also defined in Utilities.sol
-    uint256 internal constant PHI_NPOW_1 = 618033988749894848204586834;
-    uint256 internal constant PHI_POW_2 = 2618033988749894848204586834;
-    uint256 internal constant PHI_NPOW_3 = 236067977499789696409173668;
-    uint256 internal constant PHI_NPOW_5 = 90169943749474241022934171;
-    uint256 internal constant PHI_PRECISION = 1000000000000000000000000000;
 // TODO V2: changed this size -- will need to convert the actual value from v1 to v2
 // suggestion: rename public 'counter' to 'premium'?
-    //uint256 internal constant MAX_PENALTY_COUNTER = 2**96 - 1;
-    uint256 internal constant MAX_PENALTY_COUNTER = type(uint32).max;//2**32 - 1;
+    //uint256 internal constant MAX_PREMIUM_LEVEL = 2**96 - 1;
+    uint256 internal constant MAX_PREMIUM_LEVEL = type(uint32).max;//2**32 - 1;
 
     // the actual Penalty Counter itself!
 // TODO: this is being moved to the Calendar.
@@ -249,7 +244,7 @@ contract PenaltyCounter is GeniusCore {
      * @dev INTERNAL, increase penalty counter store by value returned by _getCounterDelta()
      */
     function _increasePenaltyCounter(uint256 _genitoPrincipal) internal {
-        if (counter == MAX_PENALTY_COUNTER) {
+        if (counter == MAX_PREMIUM_LEVEL) {
             return;
         }
         unchecked {
@@ -257,8 +252,8 @@ contract PenaltyCounter is GeniusCore {
             // calls? o.O
             counter += _getCounterDelta(_genitoPrincipal);
         }
-        if (counter > MAX_PENALTY_COUNTER) {
-            counter = MAX_PENALTY_COUNTER;
+        if (counter > MAX_PREMIUM_LEVEL) {
+            counter = MAX_PREMIUM_LEVEL;
         }
         emit PenaltyCounterIncrease(counter);
     }
