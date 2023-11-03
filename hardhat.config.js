@@ -32,5 +32,8 @@ module.exports = {
       blockGasLimit: 352450000,
       allowUnlimitedContractSize: true
     }
+  },
+  contractSizer: {
+    only: ['^contracts\\/v2\\/.+\\.sol:[^\\/]+$']
   }
 };
