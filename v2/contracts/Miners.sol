@@ -1960,7 +1960,7 @@ contract Miners is GeniusCore {
             unchecked {
             if (_flags & MINER_SHARE_PACK16_POLICY > 0) {
                 _v2nftController.mintNft(_owner, PackedMintNft({
-                    chances: uint96(_promiseDays == 4444 ? PHI_NPOW_1 : phi / 10),
+                    chances: uint96(_promiseDays == 4444 ? PHI_NPOW_1 : PHI_DIV_10),
                     mode: uint8(MODE_PRECALC),
                     weight: uint88(_genius),
                     salt: 1,
@@ -1969,7 +1969,7 @@ contract Miners is GeniusCore {
             }
             else {
                 _v2nftController.mintNft(_owner, PackedMintNft({
-                    chances: uint96(_promiseDays == 4444 ? phi / 10 : PHI_DIV_100),
+                    chances: uint96(_promiseDays == 4444 ? PHI_DIV_10 : PHI_DIV_100),
                     mode: uint8(MODE_PRECALC),
                     weight: uint88(_genius),
                     salt: 1,
@@ -2214,7 +2214,7 @@ contract Miners is GeniusCore {
 //        _minerStore[msg.sender].push(miner);
         if (_mintNft) {
             _v2nftController.mintNft(msg.sender, PackedMintNft({
-                chances: uint96(_promiseDays == 4444 ? phi / 10 : PHI_DIV_100),
+                chances: uint96(_promiseDays == 4444 ? PHI_DIV_10 : PHI_DIV_100),
                 mode: uint8(MODE_PRECALC),
                 weight: uint88(geniusTotal),
                 salt: 1,
@@ -2778,7 +2778,7 @@ contract Miners is GeniusCore {
             else if (mintNft)
             {
                 _v2nftController.mintNft(msg.sender, PackedMintNft({
-                    chances: uint96(phi / 10),
+                    chances: uint96(PHI_DIV_10),
                     mode: uint8(MODE_PRECALC),
                     weight: uint88(miner.genius),
                     salt: uint40(200000 + i),
