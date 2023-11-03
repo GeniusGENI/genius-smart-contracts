@@ -315,9 +315,9 @@ uint256 constant INITIAL_SHARE_RATE = 2618033988749;
  * to skew the probability of minting a Genius NFT.
  */
 // TODO: consider changing these to uint8 so that lots of bit packing doesn't have to be done.....
-uint256 constant MODE_PRECALC = 0;
-uint256 constant MODE_GENIUS = 1;
-uint256 constant MODE_SHARES = 2;
+uint8 constant MODE_PRECALC = 0;
+uint8 constant MODE_GENIUS = 1;
+uint8 constant MODE_SHARES = 2;
 
 /*******************************************************************************
  *
