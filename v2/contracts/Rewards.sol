@@ -1282,7 +1282,7 @@ contract Rewards is GeniusCore {
                     if (benevolence) {
                         _v2nftController.mintNft(owner, PackedMintNft({
                             chances: uint96(PHI_PRECISION),
-                            mode: uint8(MODE_GENIUS),
+                            mode: MODE_GENIUS,
                             weight: uint88(miner.genius),
                             salt: 1,
                             unused: 0
@@ -1291,7 +1291,7 @@ contract Rewards is GeniusCore {
                     else {
                         _v2nftController.mintNft(owner, PackedMintNft({
                             chances: uint96(miner.policy ? PHI_DIV_10 : PHI_DIV_100),
-                            mode: uint8(MODE_GENIUS),
+                            mode: MODE_GENIUS,
                             weight: uint88(miner.genius),
                             salt: 1,
                             unused: 0
@@ -1308,7 +1308,7 @@ contract Rewards is GeniusCore {
                         if (benevolence) {
                             _v2nftController.mintNft(owner, PackedMintNft({
                                 chances: uint96(PHI_DIV_10),
-                                mode: uint8(MODE_GENIUS),
+                                mode: MODE_GENIUS,
                                 weight: uint88(miner.genius),
                                 salt: 11,
                                 unused: 0
@@ -1317,7 +1317,7 @@ contract Rewards is GeniusCore {
                         else {
                             _v2nftController.mintNft(owner, PackedMintNft({
                                 chances: uint96(miner.policy ? PHI_DIV_10 : PHI_DIV_100),
-                                mode: uint8(MODE_GENIUS),
+                                mode: MODE_GENIUS,
                                 weight: uint88(miner.genius),
                                 salt: 11,
                                 unused: 0
@@ -1341,7 +1341,7 @@ contract Rewards is GeniusCore {
                             // that was Proof Of Benevolence'd.
                             _v2nftController.mintNft(owner, PackedMintNft({
                                 chances: uint96(PHI_PRECISION),
-                                mode: uint8(MODE_GENIUS),
+                                mode: MODE_GENIUS,
                                 weight: uint88(miner.genius),
                                 salt: 4,
                                 unused: 0
@@ -1350,7 +1350,7 @@ contract Rewards is GeniusCore {
                         else if (miner.promiseDays > 89) {
                             _v2nftController.mintNft(owner, PackedMintNft({
                                 chances: uint96(PHI_PRECISION),
-                                mode: uint8(MODE_GENIUS),
+                                mode: MODE_GENIUS,
                                 weight: uint88(miner.genius),
                                 salt: 1,
                                 unused: 0
@@ -1365,7 +1365,7 @@ contract Rewards is GeniusCore {
                             // Basic Miner.
                             _v2nftController.mintNft(owner, PackedMintNft({
                                 chances: uint96(PHI_DIV_100),
-                                mode: uint8(MODE_GENIUS),
+                                mode: MODE_GENIUS,
                                 weight: uint88(miner.genius),
                                 salt: 1,
                                 unused: 0
@@ -1582,7 +1582,7 @@ contract Rewards is GeniusCore {
 
                 shutdownData.txPerformanceRewards = maxTxRewards > txSettledRewards ? maxTxRewards - txSettledRewards : 0;
                 shutdownData.txPrincipalRewards -= txSettledRewards;
-                // shutdownData.principalToRedistribute = netPrincipal - txSettledRewards - minerDebtCleared - 
+                // shutdownData.principalToRedistribute = netPrincipal - txSettledRewards - minerDebtCleared -
                 // (shutdownData.txPrincipalRewards - txSettledRewards)
                 // = netPrincipal - minerDebtCleared - shutdownData.txPrincipalRewards
                 // it might be underflow
@@ -1820,7 +1820,7 @@ contract Rewards is GeniusCore {
                 // fetch that value for the UI.
                 //
                 // TODO: REMOVE THIS if the contract size is too large!
-                //      149 bytes required for: v2calendar.premiumLevel() 
+                //      149 bytes required for: v2calendar.premiumLevel()
                 if (premiumNow == 0) {
                     premiumNow = _v2calendar.premiumLevel();
                 }

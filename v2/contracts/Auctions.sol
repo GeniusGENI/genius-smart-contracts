@@ -572,7 +572,7 @@ contract Auctions is GeniusCore {
         if (mintNft) {
             _v2nftController.mintNft(msg.sender, PackedMintNft({
                 chances: uint96(PHI_DIV_100),
-                mode: uint8(MODE_GENIUS),
+                mode: MODE_GENIUS,
                 weight: auction.highestBid,
                 salt: 1,
                 unused: 0
