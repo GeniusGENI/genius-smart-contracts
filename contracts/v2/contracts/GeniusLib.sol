@@ -299,8 +299,10 @@ interface IPremiumPublic {
     /**
      * @dev USED BY GENIUS.SOL
      */
+// Used by Rewards
     function calcLemClaimed(GeniusLib.LegacyMiner memory miner) external pure returns(uint256);
 
+// These are used by Rewards
     struct PenaltyDataCache {
         uint256 eemRewardFee;
         uint256 eemPrincipalFee;
@@ -367,6 +369,7 @@ uint256 constant PHI_PRECISION_DIV10 = 10 ** 26;
 
 uint256 constant SHARE_PRECISION = 10 ** 18;
 uint256 constant PREMIUM_PRECISION = 10 ** 4;
+uint256 constant PERCENTILE_PRECISION = 100;
 
 /**
  * @dev PHI ratio numbers
@@ -401,16 +404,21 @@ uint256 constant PHI_NPOW_7 = 34441853748633026659628846;
 /**
  * @dev Constants regarding Miners
  */
-// Units are in GENItos (1 GENI = 1,000,000,000 GENItos)
-// 4.444 Billion
-uint256 constant MAX_GENITO_PRINCIPAL = 4444000000000000000;
+
 // The Maximum amount of Genius Credit.  When this maximum is reached, for there
 // to be more Genius Credit issued, the existing credit must be cleared (by a
 // Miner ending) or the next Genius Day must come.
 uint256 constant MAX_ISSUED_GENITOS = 2 ** 83 - 1;
-// It's not possible--and not allowed--for a Miner to have more than this number
-// of Genius Shares = 567 Million Genius
-uint256 constant MAX_GENIUS_SHARES = 567890000000000000000000000;
+
+// 4.444 Billion Genius (in Genito units)
+uint256 constant MINER_MAX_GENIUS = 4444000000000000000;
+// 5.67 million Genius Shares
+uint256 constant MINER_MAX_SHARES = 5670000 * SHARE_PRECISION;
+
+// TODO: remove this if it is not used
+// It's not possible for the Genius economy to have more than 567.8 Million
+// Genius Shares.
+uint256 constant ECONOMY_MAX_GENIUS_SHARES = 567800000000000000000000000;
 
 /**
  * @dev important contract management constants

@@ -1639,8 +1639,8 @@ contract CollateralVault is GeniusCore {
 // TODO V2:
 // REMOVE THIS CODE...new code appears to work nice <3
         // be sure the new issued is not greater than the max.
-//        if (totalIssuedGenitos + newIssuedGenitos > MAX_GENITO_PRINCIPAL) {
-//            newIssuedGenitos = MAX_GENITO_PRINCIPAL - totalIssuedGenitos;
+//        if (totalIssuedGenitos + newIssuedGenitos > MINER_MAX_GENIUS) {
+//            newIssuedGenitos = MINER_MAX_GENIUS - totalIssuedGenitos;
 //        }
 
         // TODO V2:
@@ -1648,8 +1648,8 @@ contract CollateralVault is GeniusCore {
         // prevent the total issued debt from going beyond the MAX_ GENITO_
         // PRINCIPAL until all Collateral Miners have ended.  Here is the new
         // code that shall replace the above code...
-        if (newIssuedGenitos > MAX_GENITO_PRINCIPAL) {
-            newIssuedGenitos -= MAX_GENITO_PRINCIPAL;
+        if (newIssuedGenitos > MINER_MAX_GENIUS) {
+            newIssuedGenitos -= MINER_MAX_GENIUS;
         }
 // ^-- TODO V2: testing new code :)
 

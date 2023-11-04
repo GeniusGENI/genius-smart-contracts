@@ -173,7 +173,7 @@ contract Gift is GeniusCore, AssemblyERC20 {
      * @param _genius is the amount of GENI tokens
      */
     function _externalMint(address _receiver, uint256 _genius) internal {
-        if (_genius > MAX_GENITO_PRINCIPAL) {
+        if (_genius > MINER_MAX_GENIUS) {
             revert EMaxGenius();
         }
 // TEST: verify that someone cannot get a miner with more than the max Genius

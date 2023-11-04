@@ -313,8 +313,15 @@ uint256 constant INITIAL_SHARE_RATE = 2618033988749;
 // Default permit deadlines
 uint256 constant DEADLINE = 0x7fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff;
 
+// TODO: at the end of dev, if any of these items are NOT shared between contracts,
+// then move them to be located only in the contract that needs them.
+
 // For (Collateral) Auctions
 uint256 constant AUCTION_MAX_MINER_KEY = type(uint24).max;
+
+// For Miners
+uint256 constant MINER_MAX_GENIUS_OOM = 18;
+uint256 constant MINER_MAX_SHARES_OOM = 24;
 
 /*******************************************************************************
  *
