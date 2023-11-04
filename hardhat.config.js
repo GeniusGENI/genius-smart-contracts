@@ -5,10 +5,6 @@ require("hardhat-gas-reporter");
 require('dotenv').config();
 
 module.exports = {
-  paths: {
-    root: "./v2"
-
-  },
   solidity: {
     compilers: [
       {
@@ -36,5 +32,8 @@ module.exports = {
       blockGasLimit: 352450000,
       allowUnlimitedContractSize: true
     }
+  },
+  contractSizer: {
+    only: ['^contracts\\/v2\\/.+\\.sol:[^\\/]+$']
   }
 };

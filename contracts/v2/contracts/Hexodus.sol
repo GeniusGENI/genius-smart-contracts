@@ -68,7 +68,7 @@ contract Hexodus is GeniusCore {
 
     // @dev hexodus requests
     HexodusRequestStore[] internal _hexodusRequests;
-    // @dev variable to check if requestor has the hexodus request or not 
+    // @dev variable to check if requestor has the hexodus request or not
     mapping(address => mapping(uint256 => bool)) public hasHexodus;
     // @dev varaible to store requestor's hexodus request Ids in array
     mapping(address => uint256[]) public hexodusRequestIdStore;

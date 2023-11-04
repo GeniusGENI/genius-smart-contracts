@@ -332,7 +332,7 @@ contract PenaltyCounter is GeniusCore {
             return percentile;
         } // end unchecked
     }
-     
+
     /**
      * @dev INTERNAL PURE, calculate penalty counter value based on percentage passed in
      * @param   per  percentile to calculate penalty counter for.
@@ -627,7 +627,7 @@ contract PenaltyCounter is GeniusCore {
         );
         return ptData;
     }
-    
+
     /**
      * @dev INTERNAL VIEW, helper function for endMinerPenalties().  This only
      *      determines the EEM penalties for advanced miners :)
