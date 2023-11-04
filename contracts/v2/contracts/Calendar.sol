@@ -2,115 +2,213 @@
 // Genius is NOT LICENSED FOR COPYING.
 // Genius (C) 2022-2023. All Rights Reserved.
 pragma solidity ^0.8.4;
-import "@openzeppelin/contracts/token/ERC20/IERC20.sol";
+//import "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import "./GeniusCore.sol";
+
+/*******************************************************************************
+ *
+ * Genius Calendar
+ *
+ * Responsible for all historical and periodic calculations, summaries, and
+ * economic tracking.
+ *
+ ******************************************************************************/
+
+/*******************************************************************************
+ *
+ * PRIVATE ERRORS SPECIFIC TO THIS CONTRACT
+ *
+ * Only put errors here if there is a reason to not show these errors to the
+ * public, such as Migration errors or errors that specifically refer to Genius
+ * "version 1" or "version 2".  Genius v1 errors will not be made public in the
+ * Genius Library.
+ *
+ ******************************************************************************/
+
+error ErrorNullAddress();
+error ErrorNo10DaysSummary();
+error ErrorNo100DaysSummary();
+error ErrorNo1000DaysSummary();
+error ErrorUnauthorized();
+error ErrorNoSummariesToDo();
+error ErrorNeed10daySummaries();
+error ErrorNeed100daySummaries();
+error ErrorNotLaunchedYet();
+
+/*******************************************************************************
+ *
+ * PRIVATE INTERFACES SPECIFIC TO THIS CONTRACT
+ *
+ * Only put interfaces here if there's a reason to not show the interface data,
+ * such as Migration-specific functions within other contracts or interfaces
+ * only for Genius v1.  Genius v1 information will not be made public in the
+ * Genius Library.
+ *
+ ******************************************************************************/
 
 interface IPenalty {
     function decreaseCounter() external;
 }
 
-interface IGenius is IERC20 {
-    function mintSummaryReward(address _to, uint256 _amount) external;
-
-    function reserveSupply() external view returns (uint256);
-
-    function basicLockedSupply() external view returns (uint256);
-
-    function advLockedSupply() external view returns (uint256);
-}
+//interface IGenius is IERC20 {
+//    function mintSummaryReward(address _to, uint256 _amount) external;
+//
+//    function reserveSupply() external view returns (uint256);
+//
+//    function basicLockedSupply() external view returns (uint256);
+//
+//    function advLockedSupply() external view returns (uint256);
+//}
 
 interface IGnft {
     function mintNft(address recipient, uint256 nextSalt) external;
 }
 
-contract Calendar is GeniusCore {
+/*******************************************************************************
+ *
+ * PRIVATE CONSTANTS SPECIFIC TO THIS CONTRACT
+ *
+ * Only put constants here if there's a reason to not show the constant data,
+ * such as Migration-specific functions within other contracts or interfaces
+ * only for Genius v1.  Genius v1 information will not be made public in the
+ * Genius Library.
+ *
+ ******************************************************************************/
 
-    // Errors
-    error ErrorNullAddress();
-    error ErrorNo10DaysSummary();
-    error ErrorNo100DaysSummary();
-    error ErrorNo1000DaysSummary();
-    error ErrorUnauthorized();
-    error ErrorNoSummariesToDo();
-    error ErrorNeed10daySummaries();
-    error ErrorNeed100daySummaries();
-    error ErrorNotLaunchedYet();
+// SUMMARY_REWARD = 10_000 GENI
+// NOTE: the 100-day summary reward will be 100_000 GENI, and
+// the 1,000-day summary reward will be 1_000_000 GENI!
+uint256 internal constant SUMMARY_REWARD = 10000000000000;
 
-    // Variables
-// TODO V2: pack these!
-    uint256 public geniusDay;
-    uint256 public current10DayPeriod;
-    uint256 public current100DayPeriod;
-    uint256 public current1000DayPeriod;
+// Tue Dec 13 2022 20:44:06 GMT+0000
+// Tue Dec 13 2022 13:44:06 GMT-0700 (Mountain Standard Time)
+// Tue Dec 13 2022 14:44:06 PM CST GMT-0600 (Central Standard)
+uint256 public constant LAUNCH_TIMESTAMP = 1670964246;
 
-// TODO V2: implement this here! :D
-    uint256 public premiumLevel;
-
-// TODO V2: pack these, too!
-// NOTE: the minimum share rate in 1000 years is 2^58.016
-// ...but the Share rate will depend on how much interest miners will have made
-// in the future.  Including extra revenue!  Therefore, it is quite unpredictable
-// how high the share rate can get.  Below, the max share rate is set to 2^80-1,
-// but it is also possible that we can safely deal with a max share rate of
-// 2^64 or 2^72, right? :)
-//
-// Since the maximum GENI to convert to shares is 4.444 Billion GENI, or 2^61.9,
-// And if we set the max share rate to 2^64-1, then this is like saying that the
-// maximum-sized miner is only able to get...like 4 shares.  And mining that is
-// smaller than that will have fractions of a share.
-//
-// IS IT POSSIBLE TO HAVE A MINER that is larger than 4.444 Billion GENI?  What
-// if a user is minting from IQ Share Tokens?  Well, we are going to have to just
-// cap the principal at 4.444 Billion ... so if someone spends more than 4.444
-// Billion GENI to get IQ // Shares... then they gunna have to realize that they
-// are just gunna end up burning GENI ;(  or the tokenizing feature can prevent
-// they asses from doing this.
-    uint256 public shareRate = INITIAL_SHARE_RATE;
-    uint256 public basicShares;
-    uint256 public basicSharesNext; // for local testing = 1111000000000000;
-    uint256 public advShares;
-    uint256 public advSharesNext; // for local testing = 981790700000000000;
-// TODO V2: move this to the GENI v2 ERC20
-    uint256 public burnedSupply;
-
-    // SUMMARY_REWARD = 10_000 GENI
-    // NOTE: the 100-day summary reward will be 100_000 GENI, and
-    // the 1,000-day summary reward will be 1_000_000 GENI!
-    uint256 internal constant SUMMARY_REWARD = 10000000000000;
-
-    // Tue Dec 13 2022 20:44:06 GMT+0000
-    // Tue Dec 13 2022 13:44:06 GMT-0700 (Mountain Standard Time)
-    // Tue Dec 13 2022 14:44:06 PM CST GMT-0600 (Central Standard)
-    uint256 public constant LAUNCH_TIMESTAMP = 1670964246;
-
-    uint256 internal constant GENIUS_RATIO =  115251152511525115251152;
-    // NOTE: In 1,000 years, the minimum possible share rate will be ~2^58.
+uint256 internal constant GENIUS_RATIO =  115251152511525115251152;
+// NOTE: In 1,000 years, the minimum possible share rate will be ~2^58.
 // TODO: can we please confirm that type(uint64).max is actually 2^64-1 ?
-    uint256 internal constant MAX_SHARE_RATE = type(uint64).max;
-    uint256 internal constant MAX_DAILY_INFLATION = type(uint64).max;
+uint256 internal constant MAX_SHARE_RATE = type(uint64).max;
+uint256 internal constant MAX_DAILY_INFLATION = type(uint64).max;
 
-    // Addresses
+/*******************************************************************************
+ *
+ *
+ * CONTRACT IMPLEMENTATION
+ *
+ *
+ ******************************************************************************/
+
+contract Calendar is GeniusCore {
+    constructor(address _genius, address _auction) {
+        if (_genius == address(0) || _auction == address(0)) {
+            revert ErrorNullAddress();
+        }
+        genius = IGenius(_genius);
+        auctionAddress = _auction;
+        geniusAddress = _genius;
+
+// TODO: migration
+        // Migrate Genius V1 contract state
+//        premiumLevel =
+    }
+
+    /***************************************************************************
+     *
+     *
+     * GENIUS CONTRACTS
+     * TODO: remove this comment line after reading: append name with v1/v2
+     *
+     *
+     **************************************************************************/
+
+    // Genius v1 -- it is mandatory for these members to be internal.
+// TODO: Only during development will these contracts remain as public.  After
+// the QA phrase is complete, these contracts will become internal again.
+
     address public geniusAddress;
     address public penaltyAddress;
     address public minersAddress;
     address public auctionAddress;
     address public hexodusAddress;
 
-// NOT AN ADDRESS >.<
-    uint256 public dailyPenalties;
-
     IGenius genius;
     IGnft _gnftContract;
     IPenalty penaltyContract;
 
-// TODO V2: is it more optimal to have this be uint24 => Struct?  Since the
-// maximum number of days Genius will run is capped at ~16.7 million...
-    mapping(uint256 => GeniusDaySummaryStore) public geniusDaySummaryStore;
-    mapping(uint256 => Genius10DaySummaryStore) public genius10DaySummaryStore;
-    mapping(uint256 => Genius100DaySummaryStore)
-        public genius100DaySummaryStore;
-    mapping(uint256 => Genius1000DaySummaryStore)
-        public genius1000DaySummaryStore;
+    // Genius v2 -- should be internal.  If you believe that any of these should
+    // be public, discuss it with the team before changing the visibility.
+// TODO: Only during development will these contracts remain as public.  After
+// the QA phrase is complete, these contracts will become internal again.
+
+    /***************************************************************************
+     *
+     *
+     * Event Logging
+     *
+     * TODO: is it possible to put events into the Genius Library?  This will
+     * allow us to publicize all events.  Then again, maybe that's not a good
+     * idea for people to use our events...?  Could it mess with our UIs
+     *
+     **************************************************************************/
+
+    event NewShareRate(uint256 cgd, uint256 shareRate);
+
+    /**
+     * @notice These can be referenced by a quick lookup.
+     * @param  beneficiary  The account that paid the gas fees to run the
+     *                      calculations and will receive the GENI reward.
+     *
+     * @notice These parameters are available for every summary resolution.
+     * @param  index           The index of the summary, starting from 0.
+     * @param  newInflation    The (sum) new inflation for this period.
+     * @param  redistribution  The (sum) redistribution to Advanced Miners for
+     *                         this entire period.
+     * @param  basicPps        The (sum) token Performance Per Share for Basic.
+     * @param  advPps          The (sum) token Performance Per Share for the
+     *                         Advanced Miners.
+     */
+    event New10daySummary(address beneficiary, uint256 index,
+        uint256 newInflation, uint256 redistribution,
+        uint256 basicPps, uint256 advPps);
+    event New100daySummary(address beneficiary, uint256 index,
+        uint256 newInflation, uint256 redistribution,
+        uint256 basicPps, uint256 advPps);
+    event New1000daySummary(address beneficiary, uint256 index,
+        uint256 newInflation, uint256 redistribution,
+        uint256 basicPps, uint256 advPps);
+
+    /*
+     * @notice These are only available on the daily summaries, not on the
+     *         summary periods.
+     * @param  basicShares        The amount of Basic Shares in the pool on
+     *                            this summarized day.
+     * @param  advShares          Amount of Advanced Shares on this summarized
+     *                            day.
+     * @param  basicLockedSupply  The total Basic Locked Supply on this day.
+     * @param  advLockedSupply    Total Advanced Locked Supply on this day.
+     */
+    event NewDaySummary(address beneficiary, uint256 index,
+        uint256 newInflation, uint256 redistribution,
+        uint256 basicPps, uint256 advPps,
+        uint256 basicShares, uint256 advShares,
+        uint256 basicLockedSupply, uint256 advLockedSupply);
+
+    /***************************************************************************
+     *
+     *
+     * Storage Data Structures
+     *
+     *
+     **************************************************************************/
+
+/*******************************************************************************
+ *
+ *
+ *  LEGACY V1
+ *
+ *
+ ******************************************************************************/
 
     struct GeniusDaySummaryCache {
         uint256 newInflation;
@@ -189,233 +287,737 @@ contract Calendar is GeniusCore {
         uint104 advPayoutPerShare;
     }
 
-    event NewShareRate(uint256 cgd, uint256 shareRate);
+/*******************************************************************************
+ *
+ *
+ *  GENIUS V2 - NEW STRUCTS
+ *
+ *
+ ******************************************************************************/
 
-    /**
-     * @notice These can be referenced by a quick lookup.
-     * @param  beneficiary  The account that paid the gas fees to run the
-     *                      calculations and will receive the GENI reward.
+    /***************************************************************************
      *
-     * @notice These parameters are available for every summary resolution.
-     * @param  index           The index of the summary, starting from 0.
-     * @param  newInflation    The (sum) new inflation for this period.
-     * @param  redistribution  The (sum) redistribution to Advanced Miners for
-     *                         this entire period.
-     * @param  basicPps        The (sum) token Performance Per Share for Basic.
-     * @param  advPps          The (sum) token Performance Per Share for the
-     *                         Advanced Miners.
-     */
-    event New10daySummary(address beneficiary, uint256 index,
-        uint256 newInflation, uint256 redistribution,
-        uint256 basicPps, uint256 advPps);
-    event New100daySummary(address beneficiary, uint256 index,
-        uint256 newInflation, uint256 redistribution,
-        uint256 basicPps, uint256 advPps);
-    event New1000daySummary(address beneficiary, uint256 index,
-        uint256 newInflation, uint256 redistribution,
-        uint256 basicPps, uint256 advPps);
+     *
+     * Memory Data Structures
+     *
+     *
+     **************************************************************************/
 
-    /*
-     * @notice These are only available on the daily summaries, not on the
-     *         summary periods.
-     * @param  basicShares        The amount of Basic Shares in the pool on
-     *                            this summarized day.
-     * @param  advShares          Amount of Advanced Shares on this summarized
-     *                            day.
-     * @param  basicLockedSupply  The total Basic Locked Supply on this day.
-     * @param  advLockedSupply    Total Advanced Locked Supply on this day.
-     */
-    event NewDaySummary(address beneficiary, uint256 index,
-        uint256 newInflation, uint256 redistribution,
-        uint256 basicPps, uint256 advPps,
-        uint256 basicShares, uint256 advShares,
-        uint256 basicLockedSupply, uint256 advLockedSupply);
+    /***************************************************************************
+     *
+     * LEGACY
+     * GENIUS V1 STATE DATA
+     * --> These will all be deprecated
+     *
+     * TODO: delete this line after reading this: if there is no Genius v1 state
+     * data, such as with brand new contracts or Genius v2-only contracts, then
+     * this comment block is useless and should be removed entirely.
+     *
+     * The purpose of this coding section is to help with converting the Genius v1
+     * contract to a Genius v2 contract.  We should organize the code so that we are
+     * completely aware of which state data will *only* remain as Genius v1.  Once
+     * we are done with the contract, all state variables under this section can be
+     * removed to lessen the contract byte size.
+     *
+     **************************************************************************/
 
-    /** @param _genius address of genius contract
-     * @param _auction address of auction contract
-     */
-    constructor(address _genius, address _auction) {
-        if (_genius == address(0) || _auction == address(0)) {
-            revert ErrorNullAddress();
-        }
-        genius = IGenius(_genius);
-        auctionAddress = _auction;
-        geniusAddress = _genius;
+// TODO V2: pack these!
+    uint256 public geniusDay;
+    uint256 public current10DayPeriod;
+    uint256 public current100DayPeriod;
+    uint256 public current1000DayPeriod;
 
-// TODO: migration
-        // Migrate Genius V1 contract state
-//        premiumLevel =
-    }
-
-    /**
-     * @dev only callable by genius, set penalty contract (only callable once)
-     */
-    function setPenaltyContract(address _penaltyAddress) external {
-        if (_penaltyAddress == address(0)) revert ErrorNullAddress();
-        if (msg.sender != geniusAddress) revert ErrorUnauthorized();
-        penaltyContract = IPenalty(_penaltyAddress);
-        penaltyAddress = _penaltyAddress;
-    }
-
-    /**
-     * @dev only callable by genius, set miners contract (only callable once)
-     */
-    function setMinersContract(address _minersAddress) external {
-        if (_minersAddress == address(0)) revert ErrorNullAddress();
-        if (msg.sender != geniusAddress) revert ErrorUnauthorized();
-        minersAddress = _minersAddress;
-    }
-
-    function setHexodusContract(address _hexodus) external {
-        if (_hexodus == address(0)) revert ErrorNullAddress();
-        if (msg.sender != geniusAddress) revert ErrorUnauthorized();
-        hexodusAddress = _hexodus;
-    }
-
-    /**
-     * @notice  set up Genius NFT controller
-     * @dev     only allowed to be called by the Genius contract.
-     * @param   _gnftAddress  address of genius NFT controller
-     */
-    function setGnftContract(address _gnftAddress) external {
-        if (_gnftAddress == address(0)) revert ErrorNullAddress();
-        if (msg.sender != geniusAddress) revert ErrorUnauthorized();
-        _gnftContract = IGnft(_gnftAddress);
-    }
-
-//    /**
-//     * @dev PUBLIC VIEW, helper for the current day number since launch time
-//     * @return Current day number (zero-based)
-//     */
-//    function getCurrentGeniusDay() external view returns (uint256) {
-//        return _currentGeniusDay();
-//    }
+// TODO V2: pack these, too!
+// NOTE: the minimum share rate in 1000 years is 2^58.016
+// ...but the Share rate will depend on how much interest miners will have made
+// in the future.  Including extra revenue!  Therefore, it is quite unpredictable
+// how high the share rate can get.  Below, the max share rate is set to 2^80-1,
+// but it is also possible that we can safely deal with a max share rate of
+// 2^64 or 2^72, right? :)
 //
-//    /**
-//     * @dev INTERNAL, helper to get current genius day
-//     */
-//    function _currentGeniusDay() internal view returns (uint256) {
-//        if (block.timestamp < LAUNCH_TIMESTAMP) revert ErrorNotLaunchedYet();
-//        unchecked {
-//            return (block.timestamp - LAUNCH_TIMESTAMP) / 1 days;
-//        }
-//    }
+// Since the maximum GENI to convert to shares is 4.444 Billion GENI, or 2^61.9,
+// And if we set the max share rate to 2^64-1, then this is like saying that the
+// maximum-sized miner is only able to get...like 4 shares.  And mining that is
+// smaller than that will have fractions of a share.
+//
+// IS IT POSSIBLE TO HAVE A MINER that is larger than 4.444 Billion GENI?  What
+// if a user is minting from IQ Share Tokens?  Well, we are going to have to just
+// cap the principal at 4.444 Billion ... so if someone spends more than 4.444
+// Billion GENI to get IQ // Shares... then they gunna have to realize that they
+// are just gunna end up burning GENI ;(  or the tokenizing feature can prevent
+// they asses from doing this.
+    uint256 public shareRate = INITIAL_SHARE_RATE;
+    uint256 public basicShares;
+    uint256 public basicSharesNext; // for local testing = 1111000000000000;
+    uint256 public advShares;
+    uint256 public advSharesNext; // for local testing = 981790700000000000;
+// TODO V2: move this to the GENI v2 ERC20
+    uint256 public burnedSupply;
+
+// NOT AN ADDRESS >.<
+    uint256 public dailyPenalties;
+
+// TODO V2: is it more optimal to have this be uint24 => Struct?  Since the
+// maximum number of days Genius will run is capped at ~16.7 million...
+    mapping(uint256 => GeniusDaySummaryStore) public geniusDaySummaryStore;
+    mapping(uint256 => Genius10DaySummaryStore) public genius10DaySummaryStore;
+    mapping(uint256 => Genius100DaySummaryStore)
+        public genius100DaySummaryStore;
+    mapping(uint256 => Genius1000DaySummaryStore)
+        public genius1000DaySummaryStore;
+
+    /***************************************************************************
+     *
+     * PUBLIC ACCESS STATE DATA
+     *
+     * This is state data from Genius v1 that will be re-used for Genius v2.
+     * This section is meant to help the developer understand what legacy data
+     * we will re-use and is compatible with Genius v1.  Compatibility does not
+     * matter; however, being aware of how the state data changes (or does not
+     * change) is useful.
+     *
+     **************************************************************************/
+
+    // Data that appears in both Genius v1 and v2
+
+    // Genius v1
+
+    // Genius v2
+
+// TODO V2: implement this here! :D
+    uint256 public premiumLevel;
+
+    /***************************************************************************
+     *
+     * INTERNAL ACCESS STATE DATA
+     *
+     * This is state data from Genius v1 that will be re-used for Genius v2.
+     * This section is meant to help the developer understand what legacy data
+     * we will re-use and is compatible with Genius v1.  Compatibility does not
+     * matter; however, being aware of how the state data changes (or does not
+     * change) is useful.
+     *
+     **************************************************************************/
+
+    // Data that appears in both Genius v1 and v2
+
+    // Genius v1
+
+    // Genius v2
+
+    /***************************************************************************
+     *
+     * PRIVATE STATE DATA -- Abstract Contracts ONLY!!!
+     *
+     * For abstract contracts, the private members will be within their very own
+     * section.  If this contract is not abstract, do not implement private
+     * members, and remove this comment block!
+     *
+     **************************************************************************/
+
+    /***************************************************************************
+     *
+     *
+     * FUNCTION MODIFIERS
+     *
+     *
+     **************************************************************************/
+
+    /***************************************************************************
+     *
+     *
+     * GRANTOR OR CONTRACT-PRIVILEGED EXTERNAL FUNCTIONALITY
+     *
+     *
+     **************************************************************************/
 
     /**
-     * @dev loads values from a day summary store into a day summary store cache
-     * @param summaryStore "GeniusDaySummaryStore" object to be loaded
-     * @param summary "GeniusDaySummaryCache" object to be populated with storage data
+     * @dev only callable by genius or miners, executes genius day summaries
+     * @param _summarizeLimit number of days to summarize
+     * @param _summarizer address of summarizer to mint rewards to
+     * @param mintNft  if true, the end user has a chance of minting an NFT.
      */
-    function _loadDaySummary(
-        GeniusDaySummaryStore storage summaryStore,
-        GeniusDaySummaryCache memory summary
-    ) internal view {
-        summary.newInflation = summaryStore.newInflation;
-        summary.redistribution = summaryStore.redistribution;
-        summary.advShares = summaryStore.advShares;
-        summary.basicShares = summaryStore.basicShares;
+    function localSummarizeGeniusDay(
+        uint256 _summarizeLimit,
+        address _summarizer,
+        bool mintNft
+    ) external nonReentrant returns (uint256) {
+        if (msg.sender != geniusAddress && msg.sender != minersAddress) revert ErrorUnauthorized();
+        return _summarizeGeniusDay(_summarizeLimit, _summarizer, mintNft);
     }
 
     /**
-     * @dev saves values from a day summary store cache into a day summary store
-     * @param summaryStore "GeniusDaySummaryStore" object to be saved
-     * @param summary "GeniusDaySummaryCache" object with saved values
+     * @dev only callable by genius, executes 10 day summary
+     * @param _summarizeLimit number of days to summarize
+     * @param _summarizer address of summarizer to mint rewards to
+     * @param mintNft  if true, the end user has a chance of minting an NFT.
      */
-    function _saveDaySummary(
-        GeniusDaySummaryStore storage summaryStore,
-        GeniusDaySummaryCache memory summary
-    ) internal {
-        summaryStore.newInflation = uint64(summary.newInflation);
-        summaryStore.redistribution = uint80(summary.redistribution);
-        summaryStore.advShares = uint96(summary.advShares);
-        summaryStore.basicShares = uint96(summary.basicShares);
+    function local10daySummary(
+        uint256 _summarizeLimit,
+        address _summarizer,
+        bool mintNft
+    ) external nonReentrant returns (uint256) {
+        if (msg.sender != geniusAddress) revert ErrorUnauthorized();
+        return _summarize10Days(_summarizeLimit, _summarizer, mintNft);
     }
 
     /**
-     * @dev loads values from a 10 day summary store into a 10 day summary store cache
-     * @param summaryStore "Genius10DaySummaryStore" object to be loaded
-     * @param summary "Genius10DaySummaryCache" object to be populated with storage data
+     * @dev only callable by genius, executes 100 day summary
+     * @param _summarizeLimit number of days to summarize
+     * @param _summarizer address of summarizer to mint rewards to
+     * @param mintNft  if true, the end user has a chance of minting an NFT.
      */
-    function _load10daySummary(
-        Genius10DaySummaryStore storage summaryStore,
-        Genius10DaySummaryCache memory summary
-    ) internal view {
-        summary.newInflation = summaryStore.newInflation;
-        summary.redistribution = summaryStore.redistribution;
-        summary.advPayoutPerShare = summaryStore.advPayoutPerShare;
-        summary.basicPayoutPerShare = summaryStore.basicPayoutPerShare;
+    function local100daySummary(
+        uint256 _summarizeLimit,
+        address _summarizer,
+        bool mintNft
+    ) external nonReentrant returns (uint256) {
+        if (msg.sender != geniusAddress) revert ErrorUnauthorized();
+        return _summarize100Days(_summarizeLimit, _summarizer, mintNft);
     }
 
     /**
-     * @dev saves values from a 10 day summary store cache into a 10 day summary store
-     * @param summaryStore "Genius10DaySummaryStore" object to be saved
-     * @param summary "Genius10DaySummaryCache" object with saved values
+     * @dev only callable by genius, executes 1000 day summary
+     * @param _summarizeLimit number of days to summarize
+     * @param _summarizer address of summarizer to mint rewards to
+     * @param mintNft  if true, the end user has a chance of minting an NFT.
      */
-    function _save10daySummary(
-        Genius10DaySummaryStore storage summaryStore,
-        Genius10DaySummaryCache memory summary
-    ) internal {
-        summaryStore.newInflation = uint72(summary.newInflation);
-        summaryStore.redistribution = uint80(summary.redistribution);
-        summaryStore.advPayoutPerShare = uint104(summary.advPayoutPerShare);
-        summaryStore.basicPayoutPerShare = uint104(summary.basicPayoutPerShare);
+    function local1000daySummary(
+        uint256 _summarizeLimit,
+        address _summarizer,
+        bool mintNft
+    ) external nonReentrant returns (uint256) {
+        if (msg.sender != geniusAddress) revert ErrorUnauthorized();
+        return _summarize1000Days(_summarizeLimit, _summarizer, mintNft);
     }
 
     /**
-     * @dev loads values from a 100 day summary store into a 100 day summary store cache
-     * @param summaryStore "Genius100DaySummaryStore" object to be loaded
-     * @param summary "Genius100DaySummaryCache" object to be populated with storage data
+     * @dev only callable by genius or penalty, decrease burned supply store
      */
-    function _load100daySummary(
-        Genius100DaySummaryStore storage summaryStore,
-        Genius100DaySummaryCache memory summary
-    ) internal view {
-        summary.newInflation = summaryStore.newInflation;
-        summary.redistribution = summaryStore.redistribution;
-        summary.advPayoutPerShare = summaryStore.advPayoutPerShare;
-        summary.basicPayoutPerShare = summaryStore.basicPayoutPerShare;
+    function decreaseBurnedSupply(uint256 _amount) external {
+        if (
+            msg.sender != geniusAddress &&
+            msg.sender != penaltyAddress &&
+            msg.sender != auctionAddress
+        ) {
+            revert ErrorUnauthorized();
+        }
+
+// TODO V2: wait, so this is technically "checking" if the burned supply would
+// go under 0?  This is already proven to never happen.  Consider removing this.
+        if (_amount <= burnedSupply) {
+            unchecked { burnedSupply -= _amount; }
+        } else {
+            burnedSupply = 0;
+        }
     }
 
     /**
-     * @dev saves values from a 100 day summary store cache into a 100 day summary store
-     * @param summaryStore "Genius100DaySummaryStore" object to be saved
-     * @param summary "Genius100DaySummaryCache" object with saved values
+     * @dev only callable by genius, penalty, auction, or miners, increase burned supply store
      */
-    function _save100daySummary(
-        Genius100DaySummaryStore storage summaryStore,
-        Genius100DaySummaryCache memory summary
-    ) internal {
-        summaryStore.newInflation = uint72(summary.newInflation);
-        summaryStore.redistribution = uint88(summary.redistribution);
-        summaryStore.advPayoutPerShare = uint104(summary.advPayoutPerShare);
-        summaryStore.basicPayoutPerShare = uint104(summary.basicPayoutPerShare);
+    function increaseBurnedSupply(uint256 _amount) external {
+        if (msg.sender != geniusAddress && msg.sender != auctionAddress &&
+            msg.sender != penaltyAddress && msg.sender != minersAddress &&
+            msg.sender != hexodusAddress) {
+                revert ErrorUnauthorized();
+        }
+        unchecked { burnedSupply += _amount; }
     }
 
     /**
-     * @dev loads values from a 1000 day summary store into a 1000 day summary store cache
-     * @param summaryStore "Genius1000DaySummaryStore" object to be loaded
-     * @param summary "Genius1000DaySummaryCache" object to be populated with storage data
+     * @dev only callable by genius, decrease adv shares store
      */
-    function _load1000daySummary(
-        Genius1000DaySummaryStore storage summaryStore,
-        Genius1000DaySummaryCache memory summary
-    ) internal view {
-        summary.advPayoutPerShare = summaryStore.advPayoutPerShare;
-        summary.basicPayoutPerShare = summaryStore.basicPayoutPerShare;
+    function decAdvShares(uint256 _amount) external {
+        if (msg.sender != geniusAddress) revert ErrorUnauthorized();
+        unchecked { advShares -= _amount; }
     }
 
     /**
-     * @dev saves values from a 1000 day summary store cache into a 1000 day summary store
-     * @param summaryStore "Genius1000DaySummaryStore" object to be saved
-     * @param summary "Genius1000DaySummaryCache" object with saved values
+     * @dev only callable by genius, decrease basic shares store
      */
-    function _save1000daySummary(
-        Genius1000DaySummaryStore storage summaryStore,
-        Genius1000DaySummaryCache memory summary
-    ) internal {
-        summaryStore.advPayoutPerShare = uint104(summary.advPayoutPerShare);
-        summaryStore.basicPayoutPerShare = uint104(summary.basicPayoutPerShare);
+    function decBasicShares(uint256 _amount) external {
+        if (msg.sender != geniusAddress) revert ErrorUnauthorized();
+        unchecked { basicShares -= _amount; }
     }
+
+// TODO V2: move this to Miners so we can do that accounting here.
+    /**
+     * @dev only callable by miners, increase adv shares next store
+     */
+    function incAdvSharesNext(uint256 _amount) external {
+        if (msg.sender != minersAddress) {
+            revert ErrorUnauthorized();
+        }
+        unchecked { advSharesNext += _amount; }
+    }
+
+    /**
+     * @dev only callable by miners, increase basic shares next store
+     */
+    function incBasicSharesNext(uint256 _amount) external {
+        if (msg.sender != minersAddress) revert ErrorUnauthorized();
+        unchecked { basicSharesNext += _amount; }
+    }
+
+// TODO V2:
+// Functionality that supports a Basic Miner converting to an Advanced Miner
+
+    /**
+     * @dev  only callable by miners; moves basic shares to adv shares.
+     */
+    function moveBasicToAdvancedShares(uint256 _amount) external {
+        if (msg.sender != minersAddress) revert ErrorUnauthorized();
+        unchecked {
+            basicSharesNext -= _amount;
+            advSharesNext += _amount;
+        }
+    }
+// ^-- TODO V2: code end
+
+    /**
+     * @dev increase dailyPenalties
+     */
+// TODO: rename this to incExtraRevenue :)
+    function incDailyPenalties(uint256 _amount) external {
+        if (
+            msg.sender != geniusAddress &&
+            msg.sender != auctionAddress &&
+            msg.sender != minersAddress
+        ) {
+            revert ErrorUnauthorized();
+        }
+        unchecked { dailyPenalties += _amount; }
+    }
+
+    /**
+     * @dev Prepares "end mining" data for the Rewards contract.
+     */
+// TODO: pack these params?  like, pack lastServedDay and mintNft?  and more info if we need it...
+// TODO: this is an external call, and therefore, we should pack the EndMiner data...
+    function endMining(PackedCalendarEndMining calldata packed, GeniusLib.MinerEnd calldata miner)
+        external returns(GeniusLib.RewardSummary memory)
+    {
+        if (msg.sender != GENIUS_CONTRACT_REWARDS) {
+            revert EUnauthorized();
+        }
+
+        GeniusLib.RewardSummary memory rewardSummary;
+        rewardSummary.premiumLevel = premiumLevel;
+        rewardSummary.rewards = miner.shares
+            * _minerTotalPps(miner.startDay, packed.lastServedDay, miner.policy)
+            / SHARE_PRECISION;
+
+        // Only when miners are early will they trigger to increase the
+        // economy's Premium.
+        if (miner.servedDays < miner.promiseDays) {
+// TODO:
+//
+// ...HOWEVER, shouldn't the increase happen depending on the number of shares?
+// The person who is ending early WHO HAS THE MOST SHARES will affect the economy the most...
+// ...because they potentially admit the most REWARDS from the exiled supply...
+            //_increasePenaltyCounter(miner.principal);
+        }
+
+        // if the miner is ending early OR the miner is ending beyond the grace period...
+        if (
+            miner.servedDays < miner.promiseDays
+            || miner.startDay + miner.promiseDays + 6 < packed.cgd
+        ) {
+            _summarizeGeniusDay(0, packed.msgSender, packed.mintNft);
+            _summarize10Days(0, packed.msgSender, packed.mintNft);
+            _summarize100Days(0, packed.msgSender, packed.mintNft);
+            _summarize1000Days(0, packed.msgSender, packed.mintNft);
+
+            // Calculate the premiums for ending early or late.
+            rewardSummary = endMinerPremium(miner, PackedEndMinerPremium({
+                cgd: uint24(packed.cgd),
+                totalRewards: uint88(rewardSummary.rewards),
+// TODO: this is 1 read from storage =X  I do not believe we can get around it...
+// but if there's a way... let's discuss!
+                premiumLevel: uint32(premiumLevel),
+                reserved: 0
+            }));
+        }
+        else {
+            // NOTE: when the miner ends "on-time", we won't catch-up and
+            // summarize every single day, 10-day, 100-day, and 1,000-day
+            // period summary.  Instead, since the owner of the miner was a
+            // "good end user" and did the "good thing" by ending on-time, we
+            // will only summarize the days and periods that enclose the days
+            // served.
+            //
+            // Therefore, we must do this before we calculate the Total PPS and
+            // rewards:
+            //
+            // 1) summarize all single-day summaries: only summarize the served
+            //    days that have not yet been summarized.
+
+            // NOTE: lastSummarizedDay = geniusDay - 1
+            if (packed.lastServedDay > geniusDay - 1) {
+                //v2calendar.localSummarizeGeniusDay(lastServedDay - lastSummarizedDay, msg.sender);
+// TODO V2: we can specify 0 as the first parameter to calculate this, right?
+// or will that cost more gas to re-do the calculations (and fetch the data) on the local summarize function?
+                _summarizeGeniusDay(
+                    // NOTE:    lastServedDay - lastSummarizedDay
+                    //        = lastServedDay - (geniusDay - 1)
+                    //        = lastServedDay - geniusDay + 1
+// TODO: suggestion to rename it to 'lastDayServed' (you won't have 2 d's in a row, e.g. "dD")
+                    packed.lastServedDay - geniusDay + 1,
+                    packed.msgSender,
+                    packed.mintNft
+                );
+            }
+
+            // 2) Summarize all full 10-day periods within the SERVED DAYS.
+            //    Therefore, if the miner served all days (including) 100-415
+            //    and we realize that the only 10-day summaries that exist are
+            //    for all days prior to 390, then we must create the 10-day
+            //    summary for 390-399 (index 39) and 400-409 (index 40).
+            //    Summary 410-419 (index 41) WILL NOT BE CREATED because the
+            //    miner did not serve the entire period of days 410-419; that
+            //    miner only served days 410-415.  We also won't summarize the
+            //    index 41 to save the end user gas :)  And because the end user
+            //    does not need index 41 to calculate their Total PPS.
+
+                // Dai Proving the calculation of index and full period
+                // Summaring example and index and period change
+                // startDay = 0, servedDays = 10, lastServedDay = 9 =>
+                //      10summary index 0, period 1
+                //      100summary index 0, period 1
+                //      1000summary index 0, period 1
+                // startDay = 0, servedDays = 100, lastServedDay = 99 =>
+                //      10summary index 9, period 10
+                //      100summary index 9, period 0
+                //      1000summary index 9, period 0
+                // ... ...
+                // start day = 100, servedDays = 316 lastServedDay = startDay + servedDays - 1 = 415 =>
+                //      10summary index 41, period 42
+                //      100summary index 4, period 5
+                //      1000summary index 0, period 0
+
+                // Generalizing....
+                // maxXIndex = (miner.startDay +servedDays - 1) / X-days;
+                // maxXPeriod = max10Index + 1 = (miner.startDay +servedDays - 1) / X-days + 1;
+                // actualXPeriod = maxXPeriod - 1 = (miner.startDay +servedDays - 1) / X-days + 1 - 1 = (miner.startDay +servedDays - 1) / X-days
+
+//                v2calendar.local10daySummary(lastServedDay / 10, msg.sender, mintNft);
+                _summarize10Days(packed.lastServedDay / 10, packed.msgSender, packed.mintNft);
+
+            // 3) Just like with the 10-day periods, we must summarize all
+            //    100-day periods that the miner needs to calculate the Total
+            //    PPS / rewards, properly.
+//                v2calendar.local100daySummary(lastServedDay / 100, msg.sender, mintNft);
+                _summarize100Days(packed.lastServedDay / 100, packed.msgSender, packed.mintNft);
+
+            // 4) And then, finally, we must make sure that all 1,000-day
+            //    periods within the SERVED DAYS are summarized.
+//                v2calendar.local1000daySummary(lastServedDay / 1000, msg.sender, mintNft);
+                _summarize1000Days(packed.lastServedDay / 1000, packed.msgSender, packed.mintNft);
+        }
+
+        return rewardSummary;
+    }
+
+    /**
+     * @notice all periods within the SERVED DAYS are summarized
+     * @dev define it as private so it can cost gas less than inernal
+     * @param beneficiary the EOA that will receive any summary rewards.
+     * @param startDay the Genius day that the miner started.
+     * @param promiseDays the number of days the miner promised to serve.
+     * @param mintNft if true, the end user has a chance of minting an NFT.
+     */
+    function summarizeServedDays(
+        address beneficiary,
+        uint256 startDay,
+        uint256 promiseDays,
+        bool mintNft
+    ) external {
+        if (msg.sender != geniusAddress) revert ErrorUnauthorized();
+        uint256 cgd = currentGeniusDay();
+        unchecked {
+        uint256 servedDays = (
+            cgd < (startDay + promiseDays)
+                ? cgd
+                : (startDay + promiseDays)
+        ) - startDay;
+        uint256 lastServedDay = startDay + servedDays - 1;
+
+// TODO V2: this function could be called from the "end miner" contract to
+// simplify things greatly!
+//
+// Also, the gas savings can be done here... (for example, do not call function
+// if there are no served days to be summarized!)
+//
+// THIS FUNCTION DOES NOT SUMMARIZE THE SINGLE DAY PERIODS!
+//
+// This function intended to summarize the single day periods, and therefore,
+// this is considered a bug that needs to be fixed!
+        _summarize10Days(lastServedDay / 10, beneficiary, mintNft);
+        _summarize100Days(lastServedDay / 100, beneficiary, mintNft);
+        _summarize1000Days(lastServedDay / 1000, beneficiary, mintNft);
+        }
+
+// TODO: revert.  cause we should pay attention to when we call this function.
+// This function does not summarize the DAYS, only the periods.  Soooo, is some
+// code meaning to also summarize the days when it does this?  Is the code that
+// invokes this function aware that it is not summarizing the single day periods
+// as well?
+        revert EUnauthorized();
+    }
+
+    /***************************************************************************
+     *
+     *
+     * EXTERNAL FUNCTIONALITY for the user's interface
+     *
+     *
+     **************************************************************************/
+
+    /**
+     * @dev PUBLIC FACING, execute a genius day summary
+     * @param _summarizeLimit   maximum number of days to summarize
+     * @param mintNft  if true, the end user has a chance of minting an NFT.
+     */
+    function makeGeniusDaySummary(uint256 _summarizeLimit, bool mintNft)
+        external nonReentrant returns (uint256)
+    {
+        if (currentGeniusDay() <= geniusDay) revert ErrorNoSummariesToDo();
+        return _summarizeGeniusDay(_summarizeLimit, msg.sender, mintNft);
+    }
+
+    /**
+     * @dev PUBLIC FACING, execute a 10 day summary
+     * @param periodsMax maximum number of 10 day periods to summarize
+     * @param mintNft  if true, the end user has a chance of minting an NFT.
+     */
+    function makeGenius10DaySummary(uint256 periodsMax, bool mintNft)
+        external nonReentrant returns (uint256)
+    {
+        uint256 geniusPeriod = geniusDay / 10;
+        if (geniusPeriod <= current10DayPeriod) {
+            revert ErrorNo10DaysSummary();
+        }
+        return _summarize10Days(periodsMax, msg.sender, mintNft);
+
+    }
+
+    /**
+     * @dev PUBLIC FACING, execute a 100 day summary
+     * @param periodsMax maximum number of 100 day periods to summarize
+     * @param mintNft  if true, the end user has a chance of minting an NFT.
+     */
+// TODO: require the public 100 day function to burn 1 GENFT.
+// ...and no chance to mint an NFT.
+    function makeGenius100DaySummary(uint256 periodsMax, bool mintNft)
+        external nonReentrant returns (uint256)
+    {
+        uint256 geniusPeriod = geniusDay / 100;
+        if (geniusPeriod <= current100DayPeriod) {
+            revert ErrorNo100DaysSummary();
+        }
+        return _summarize100Days(periodsMax, msg.sender, mintNft);
+    }
+
+    /**
+     * @dev PUBLIC FACING, execute a 100 day summary
+     * @param periodsMax maximum number of 1000 day periods to summarize
+     * @param mintNft  if true, the end user has a chance of minting an NFT.
+     */
+// TODO: require the public 1,000 day function to burn... 10 GENFTs?
+// ...and no chance to mint an NFT.
+    function makeGenius1000DaySummary(uint256 periodsMax, bool mintNft)
+        external nonReentrant returns (uint256)
+    {
+        uint256 geniusPeriod = geniusDay / 1000;
+        if (geniusPeriod <= current1000DayPeriod) {
+            revert ErrorNo1000DaysSummary();
+        }
+        return _summarize1000Days(periodsMax, msg.sender, mintNft);
+    }
+
+    /**
+     * @dev EXTERNAL VIEW, return genius day summary array specified by start and end index offsets
+     * @param startIndex start index of snapshot
+     * @param endIndex end index of snapshot
+     */
+    function geniusSummarySnapshot(uint256 startIndex, uint256 endIndex)
+        external
+        view
+        returns (GeniusDaySummaryStore[] memory)
+    {
+        uint256 j = 0;
+        GeniusDaySummaryStore[] memory summaries = new GeniusDaySummaryStore[](endIndex - startIndex + 1);
+
+        for (uint256 i = startIndex; i <= endIndex; i++) {
+            summaries[j] = geniusDaySummaryStore[i];
+            j += 1;
+        }
+
+        return summaries;
+    }
+
+    /**
+     * @dev EXTERNAL VIEW, return genius 10 day summary array specified by start and end index offsets
+     * @param startIndex start index of snapshot
+     * @param endIndex end index of snapshot
+     */
+    function genius10DaySummarySnapshot(uint256 startIndex, uint256 endIndex)
+        external
+        view
+        returns (Genius10DaySummaryStore[] memory)
+    {
+        uint256 j = 0;
+        Genius10DaySummaryStore[] memory summaries = new Genius10DaySummaryStore[](endIndex - startIndex + 1);
+
+        for (uint256 i = startIndex; i <= endIndex; i++) {
+            summaries[j] = genius10DaySummaryStore[i];
+            j += 1;
+        }
+
+        return summaries;
+    }
+
+    /**
+     * @dev EXTERNAL VIEW, return genius 100 day summary array specified by start and end index offsets
+     * @param startIndex start index of snapshot
+     * @param endIndex end index of snapshot
+     */
+    function genius100DaySummarySnapshot(uint256 startIndex, uint256 endIndex)
+        external
+        view
+        returns (Genius100DaySummaryStore[] memory)
+    {
+        uint256 j = 0;
+        Genius100DaySummaryStore[] memory summaries = new Genius100DaySummaryStore[](endIndex - startIndex + 1);
+
+        for (uint256 i = startIndex; i <= endIndex; i++) {
+            summaries[j] = genius100DaySummaryStore[i];
+            j += 1;
+        }
+
+        return summaries;
+    }
+
+    /**
+     * @dev EXTERNAL VIEW, return genius 1000 day summary array specified by start and end index offsets
+     * @param startIndex start index of snapshot
+     * @param endIndex end index of snapshot
+     */
+    function genius1000DaySummarySnapshot(uint256 startIndex, uint256 endIndex)
+        external
+        view
+        returns (Genius1000DaySummaryStore[] memory)
+    {
+        uint256 j = 0;
+        Genius1000DaySummaryStore[] memory summaries = new Genius1000DaySummaryStore[](endIndex - startIndex + 1);
+
+        for (uint256 i = startIndex; i <= endIndex; i++) {
+            summaries[j] = genius1000DaySummaryStore[i];
+            j += 1;
+        }
+
+        return summaries;
+    }
+
+    /**
+     * @dev EXTERNAL VIEW, return share data snapshot
+     */
+    function sharesSnapshot()
+        external
+        view
+        returns (
+            uint256,
+            uint256,
+            uint256,
+            uint256,
+            uint256,
+            uint256,
+            uint256
+        )
+    {
+        return (
+            shareRate,
+            basicShares,
+            basicSharesNext,
+            advShares,
+            advSharesNext,
+            basicShares + advShares,
+            basicSharesNext + advSharesNext
+        );
+    }
+
+    /***************************************************************************
+     *
+     *
+     * PUBLIC AND INTERNAL ACCESS FUNCTIONALITY for the user and this contract
+     *
+     *
+     **************************************************************************/
+
+    /**
+     * @dev PUBLIC VIEW, see _minertotalPps()
+     */
+    function minerTotalPps(uint256 startDay, uint256 lastServedDay, bool minerPolicy) external view returns(uint256 pps) {
+        pps = _minerTotalPps(startDay, lastServedDay, minerPolicy);
+    }
+
+// TODO: MAKE PUBLIC ??? why not? :D
+
+    /**
+     * @dev INTERNAL VIEW, calculates the pps for a basic or adv miner for specified days served
+     */
+    function _minerTotalPps(uint256 _startDay, uint256 _lastServedDay, bool _minerPolicy) internal view returns(uint256) {
+
+        uint256[7] memory geniusPeriods = [uint(1), uint(10), uint(100), uint(1000), uint(100), uint(10), uint(1)];
+        uint256[] memory numOfReads = new uint256[](7);
+        uint256[] memory startOffset = new uint256[](7);
+        uint256 totalPps = 0;
+        // calculate startOffset
+        startOffset[0] = _startDay;
+
+        unchecked {
+        for(uint256 i = 0; i < 7; i++) {
+            uint256 period = geniusPeriods[i];
+            if(i == 0) {
+                startOffset[i] = _startDay;
+            } else {
+                startOffset[i] =  startOffset[i - 1] + geniusPeriods[i - 1] * numOfReads[i - 1];
+            }
+
+            // Calculate  FLOOR((MIN(StartOffset(i, x[i])+(x[i]*10-MOD(StartOffset(i, x[i]),x[i]*10)), last_served_day+1) - StartOffset(i, x[i]))/x[i])
+            // Check canRead and calculate numer of reads
+            uint256 servedDays = _lastServedDay + 1;
+            if(i != 3) {
+                uint256 nextOffset = startOffset[i] + (period * 10 - (startOffset[i] % (period * 10)));
+                uint256 minValue = nextOffset < servedDays ? nextOffset : servedDays;
+                uint256 checkPoint = (minValue - startOffset[i]) / period;
+                if(checkPoint > 0 && checkPoint < 10)  {
+                    numOfReads[i] = checkPoint;
+                } else {
+                    numOfReads[i] = 0;
+                }
+            } else { // i == 3: if period is 1000-Day
+                uint256 checkPoint = (servedDays - startOffset[i]) / period;
+                if(checkPoint > 0) {
+                    numOfReads[i] = checkPoint;
+                } else {
+                    numOfReads[i] = 0;
+                }
+            }
+
+            totalPps += _calcPps(period, startOffset[i]/period, numOfReads[i],  _minerPolicy);
+        }
+        }
+        return totalPps;
+    }
+
+    /***************************************************************************
+     *
+     *
+     * INTERNAL FUNCTIONALITY
+     *
+     *
+     **************************************************************************/
 
     /**
      * @dev internal function to store and summarize genius day accounting
@@ -523,128 +1125,6 @@ contract Calendar is GeniusCore {
             return 0;
         }
         }
-    }
-
-    /**
-     * @dev PUBLIC FACING, execute a genius day summary
-     * @param _summarizeLimit   maximum number of days to summarize
-     * @param mintNft  if true, the end user has a chance of minting an NFT.
-     */
-    function makeGeniusDaySummary(uint256 _summarizeLimit, bool mintNft)
-        external nonReentrant returns (uint256)
-    {
-        if (currentGeniusDay() <= geniusDay) revert ErrorNoSummariesToDo();
-        return _summarizeGeniusDay(_summarizeLimit, msg.sender, mintNft);
-    }
-
-    /**
-     * @dev PUBLIC FACING, execute a 10 day summary
-     * @param periodsMax maximum number of 10 day periods to summarize
-     * @param mintNft  if true, the end user has a chance of minting an NFT.
-     */
-    function makeGenius10DaySummary(uint256 periodsMax, bool mintNft)
-        external nonReentrant returns (uint256)
-    {
-        uint256 geniusPeriod = geniusDay / 10;
-        if (geniusPeriod <= current10DayPeriod) {
-            revert ErrorNo10DaysSummary();
-        }
-        return _summarize10Days(periodsMax, msg.sender, mintNft);
-
-    }
-
-    /**
-     * @dev PUBLIC FACING, execute a 100 day summary
-     * @param periodsMax maximum number of 100 day periods to summarize
-     * @param mintNft  if true, the end user has a chance of minting an NFT.
-     */
-// TODO: require the public 100 day function to burn 1 GENFT.
-// ...and no chance to mint an NFT.
-    function makeGenius100DaySummary(uint256 periodsMax, bool mintNft)
-        external nonReentrant returns (uint256)
-    {
-        uint256 geniusPeriod = geniusDay / 100;
-        if (geniusPeriod <= current100DayPeriod) {
-            revert ErrorNo100DaysSummary();
-        }
-        return _summarize100Days(periodsMax, msg.sender, mintNft);
-    }
-
-    /**
-     * @dev PUBLIC FACING, execute a 100 day summary
-     * @param periodsMax maximum number of 1000 day periods to summarize
-     * @param mintNft  if true, the end user has a chance of minting an NFT.
-     */
-// TODO: require the public 1,000 day function to burn... 10 GENFTs?
-// ...and no chance to mint an NFT.
-    function makeGenius1000DaySummary(uint256 periodsMax, bool mintNft)
-        external nonReentrant returns (uint256)
-    {
-        uint256 geniusPeriod = geniusDay / 1000;
-        if (geniusPeriod <= current1000DayPeriod) {
-            revert ErrorNo1000DaysSummary();
-        }
-        return _summarize1000Days(periodsMax, msg.sender, mintNft);
-    }
-
-    /**
-     * @dev only callable by genius or miners, executes genius day summaries
-     * @param _summarizeLimit number of days to summarize
-     * @param _summarizer address of summarizer to mint rewards to
-     * @param mintNft  if true, the end user has a chance of minting an NFT.
-     */
-    function localSummarizeGeniusDay(
-        uint256 _summarizeLimit,
-        address _summarizer,
-        bool mintNft
-    ) external nonReentrant returns (uint256) {
-        if (msg.sender != geniusAddress && msg.sender != minersAddress) revert ErrorUnauthorized();
-        return _summarizeGeniusDay(_summarizeLimit, _summarizer, mintNft);
-    }
-
-    /**
-     * @dev only callable by genius, executes 10 day summary
-     * @param _summarizeLimit number of days to summarize
-     * @param _summarizer address of summarizer to mint rewards to
-     * @param mintNft  if true, the end user has a chance of minting an NFT.
-     */
-    function local10daySummary(
-        uint256 _summarizeLimit,
-        address _summarizer,
-        bool mintNft
-    ) external nonReentrant returns (uint256) {
-        if (msg.sender != geniusAddress) revert ErrorUnauthorized();
-        return _summarize10Days(_summarizeLimit, _summarizer, mintNft);
-    }
-
-    /**
-     * @dev only callable by genius, executes 100 day summary
-     * @param _summarizeLimit number of days to summarize
-     * @param _summarizer address of summarizer to mint rewards to
-     * @param mintNft  if true, the end user has a chance of minting an NFT.
-     */
-    function local100daySummary(
-        uint256 _summarizeLimit,
-        address _summarizer,
-        bool mintNft
-    ) external nonReentrant returns (uint256) {
-        if (msg.sender != geniusAddress) revert ErrorUnauthorized();
-        return _summarize100Days(_summarizeLimit, _summarizer, mintNft);
-    }
-
-    /**
-     * @dev only callable by genius, executes 1000 day summary
-     * @param _summarizeLimit number of days to summarize
-     * @param _summarizer address of summarizer to mint rewards to
-     * @param mintNft  if true, the end user has a chance of minting an NFT.
-     */
-    function local1000daySummary(
-        uint256 _summarizeLimit,
-        address _summarizer,
-        bool mintNft
-    ) external nonReentrant returns (uint256) {
-        if (msg.sender != geniusAddress) revert ErrorUnauthorized();
-        return _summarize1000Days(_summarizeLimit, _summarizer, mintNft);
     }
 
     /**
@@ -913,277 +1393,6 @@ contract Calendar is GeniusCore {
     }
 
     /**
-     * @dev EXTERNAL VIEW, return genius day summary array specified by start and end index offsets
-     * @param startIndex start index of snapshot
-     * @param endIndex end index of snapshot
-     */
-    function geniusSummarySnapshot(uint256 startIndex, uint256 endIndex)
-        external
-        view
-        returns (GeniusDaySummaryStore[] memory)
-    {
-        uint256 j = 0;
-        GeniusDaySummaryStore[] memory summaries = new GeniusDaySummaryStore[](endIndex - startIndex + 1);
-
-        for (uint256 i = startIndex; i <= endIndex; i++) {
-            summaries[j] = geniusDaySummaryStore[i];
-            j += 1;
-        }
-
-        return summaries;
-    }
-
-    /**
-     * @dev EXTERNAL VIEW, return genius 10 day summary array specified by start and end index offsets
-     * @param startIndex start index of snapshot
-     * @param endIndex end index of snapshot
-     */
-    function genius10DaySummarySnapshot(uint256 startIndex, uint256 endIndex)
-        external
-        view
-        returns (Genius10DaySummaryStore[] memory)
-    {
-        uint256 j = 0;
-        Genius10DaySummaryStore[] memory summaries = new Genius10DaySummaryStore[](endIndex - startIndex + 1);
-
-        for (uint256 i = startIndex; i <= endIndex; i++) {
-            summaries[j] = genius10DaySummaryStore[i];
-            j += 1;
-        }
-
-        return summaries;
-    }
-
-    /**
-     * @dev EXTERNAL VIEW, return genius 100 day summary array specified by start and end index offsets
-     * @param startIndex start index of snapshot
-     * @param endIndex end index of snapshot
-     */
-    function genius100DaySummarySnapshot(uint256 startIndex, uint256 endIndex)
-        external
-        view
-        returns (Genius100DaySummaryStore[] memory)
-    {
-        uint256 j = 0;
-        Genius100DaySummaryStore[] memory summaries = new Genius100DaySummaryStore[](endIndex - startIndex + 1);
-
-        for (uint256 i = startIndex; i <= endIndex; i++) {
-            summaries[j] = genius100DaySummaryStore[i];
-            j += 1;
-        }
-
-        return summaries;
-    }
-
-    /**
-     * @dev EXTERNAL VIEW, return genius 1000 day summary array specified by start and end index offsets
-     * @param startIndex start index of snapshot
-     * @param endIndex end index of snapshot
-     */
-    function genius1000DaySummarySnapshot(uint256 startIndex, uint256 endIndex)
-        external
-        view
-        returns (Genius1000DaySummaryStore[] memory)
-    {
-        uint256 j = 0;
-        Genius1000DaySummaryStore[] memory summaries = new Genius1000DaySummaryStore[](endIndex - startIndex + 1);
-
-        for (uint256 i = startIndex; i <= endIndex; i++) {
-            summaries[j] = genius1000DaySummaryStore[i];
-            j += 1;
-        }
-
-        return summaries;
-    }
-
-    /**
-     * @dev EXTERNAL VIEW, return share data snapshot
-     */
-    function sharesSnapshot()
-        external
-        view
-        returns (
-            uint256,
-            uint256,
-            uint256,
-            uint256,
-            uint256,
-            uint256,
-            uint256
-        )
-    {
-        return (
-            shareRate,
-            basicShares,
-            basicSharesNext,
-            advShares,
-            advSharesNext,
-            basicShares + advShares,
-            basicSharesNext + advSharesNext
-        );
-    }
-
-    /**
-     * @dev only callable by genius or penalty, decrease burned supply store
-     */
-    function decreaseBurnedSupply(uint256 _amount) external {
-        if (
-            msg.sender != geniusAddress &&
-            msg.sender != penaltyAddress &&
-            msg.sender != auctionAddress
-        ) {
-            revert ErrorUnauthorized();
-        }
-
-// TODO V2: wait, so this is technically "checking" if the burned supply would
-// go under 0?  This is already proven to never happen.  Consider removing this.
-        if (_amount <= burnedSupply) {
-            unchecked { burnedSupply -= _amount; }
-        } else {
-            burnedSupply = 0;
-        }
-    }
-
-    /**
-     * @dev only callable by genius, penalty, auction, or miners, increase burned supply store
-     */
-    function increaseBurnedSupply(uint256 _amount) external {
-        if (msg.sender != geniusAddress && msg.sender != auctionAddress &&
-            msg.sender != penaltyAddress && msg.sender != minersAddress &&
-            msg.sender != hexodusAddress) {
-                revert ErrorUnauthorized();
-        }
-        unchecked { burnedSupply += _amount; }
-    }
-
-    /**
-     * @dev only callable by genius, decrease adv shares store
-     */
-    function decAdvShares(uint256 _amount) external {
-        if (msg.sender != geniusAddress) revert ErrorUnauthorized();
-        unchecked { advShares -= _amount; }
-    }
-
-    /**
-     * @dev only callable by genius, decrease basic shares store
-     */
-    function decBasicShares(uint256 _amount) external {
-        if (msg.sender != geniusAddress) revert ErrorUnauthorized();
-        unchecked { basicShares -= _amount; }
-    }
-
-// TODO V2: move this to Miners so we can do that accounting here.
-    /**
-     * @dev only callable by miners, increase adv shares next store
-     */
-    function incAdvSharesNext(uint256 _amount) external {
-        if (msg.sender != minersAddress) {
-            revert ErrorUnauthorized();
-        }
-        unchecked { advSharesNext += _amount; }
-    }
-
-    /**
-     * @dev only callable by miners, increase basic shares next store
-     */
-    function incBasicSharesNext(uint256 _amount) external {
-        if (msg.sender != minersAddress) revert ErrorUnauthorized();
-        unchecked { basicSharesNext += _amount; }
-    }
-
-// TODO V2:
-// Functionality that supports a Basic Miner converting to an Advanced Miner
-
-    /**
-     * @dev  only callable by miners; moves basic shares to adv shares.
-     */
-    function moveBasicToAdvancedShares(uint256 _amount) external {
-        if (msg.sender != minersAddress) revert ErrorUnauthorized();
-        unchecked {
-            basicSharesNext -= _amount;
-            advSharesNext += _amount;
-        }
-    }
-// ^-- TODO V2: code end
-
-    /**
-     * @dev INTERNAL, does necessary for max share rate and sets the share rate
-     */
-    function _setShareRate(uint256 _shareRate) internal {
-        if(_shareRate > shareRate) {
-            if(_shareRate >= MAX_SHARE_RATE) {
-                shareRate = MAX_SHARE_RATE;
-            } else {
-                shareRate = _shareRate;
-            }
-            emit NewShareRate(currentGeniusDay(), shareRate);
-        }
-    }
-
-    /**
-     * @dev only callable by genius, see _setShareRate()
-     */
-    function setShareRate(uint256 _shareRate) external {
-        if (msg.sender != geniusAddress) revert ErrorUnauthorized();
-        return _setShareRate(_shareRate);
-    }
-
-    /**
-     * @dev PUBLIC VIEW, see _minertotalPps()
-     */
-    function minerTotalPps(uint256 startDay, uint256 lastServedDay, bool minerPolicy) external view returns(uint256 pps) {
-        pps = _minerTotalPps(startDay, lastServedDay, minerPolicy);
-    }
-
-    /**
-     * @dev INTERNAL VIEW, calculates the pps for a basic or adv miner for specified days served
-     */
-    function _minerTotalPps(uint256 _startDay, uint256 _lastServedDay, bool _minerPolicy) internal view returns(uint256) {
-
-        uint256[7] memory geniusPeriods = [uint(1), uint(10), uint(100), uint(1000), uint(100), uint(10), uint(1)];
-        uint256[] memory numOfReads = new uint256[](7);
-        uint256[] memory startOffset = new uint256[](7);
-        uint256 totalPps = 0;
-        // calculate startOffset
-        startOffset[0] = _startDay;
-
-        unchecked {
-        for(uint256 i = 0; i < 7; i++) {
-            uint256 period = geniusPeriods[i];
-            if(i == 0) {
-                startOffset[i] = _startDay;
-            } else {
-                startOffset[i] =  startOffset[i - 1] + geniusPeriods[i - 1] * numOfReads[i - 1];
-            }
-
-            // Calculate  FLOOR((MIN(StartOffset(i, x[i])+(x[i]*10-MOD(StartOffset(i, x[i]),x[i]*10)), last_served_day+1) - StartOffset(i, x[i]))/x[i])
-            // Check canRead and calculate numer of reads
-            uint256 servedDays = _lastServedDay + 1;
-            if(i != 3) {
-                uint256 nextOffset = startOffset[i] + (period * 10 - (startOffset[i] % (period * 10)));
-                uint256 minValue = nextOffset < servedDays ? nextOffset : servedDays;
-                uint256 checkPoint = (minValue - startOffset[i]) / period;
-                if(checkPoint > 0 && checkPoint < 10)  {
-                    numOfReads[i] = checkPoint;
-                } else {
-                    numOfReads[i] = 0;
-                }
-            } else { // i == 3: if period is 1000-Day
-                uint256 checkPoint = (servedDays - startOffset[i]) / period;
-                if(checkPoint > 0) {
-                    numOfReads[i] = checkPoint;
-                } else {
-                    numOfReads[i] = 0;
-                }
-            }
-
-            totalPps += _calcPps(period, startOffset[i]/period, numOfReads[i],  _minerPolicy);
-        }
-        }
-        return totalPps;
-    }
-
-    /**
      * @dev INTERNAL VIEW, helper function extending _minerTotalPps() functionality
      */
     function _calcPps(uint256 summaryKey, uint256 periodStart, uint256 periodCount, bool policy) internal view returns (uint256) {
@@ -1284,195 +1493,152 @@ contract Calendar is GeniusCore {
         }
     }
 
+    /***************************************************************************
+     *
+     * PRIVATE FUNCTIONALITY -- Abstract Contracts ONLY!!!
+     *
+     * For abstract contracts, the private functionality will be within their
+     * very own section.  If this contract is not abstract, do not implement
+     * private functions, and remove this comment block!
+     *
+     **************************************************************************/
+
     /**
-     * @dev increase dailyPenalties
+     * @dev loads values from a day summary store into a day summary store cache
+     * @param summaryStore "GeniusDaySummaryStore" object to be loaded
+     * @param summary "GeniusDaySummaryCache" object to be populated with storage data
      */
-// TODO: rename this to incExtraRevenue :)
-    function incDailyPenalties(uint256 _amount) external {
-        if (
-            msg.sender != geniusAddress &&
-            msg.sender != auctionAddress &&
-            msg.sender != minersAddress
-        ) {
-            revert ErrorUnauthorized();
-        }
-        unchecked { dailyPenalties += _amount; }
+    function _loadDaySummary(
+        GeniusDaySummaryStore storage summaryStore,
+        GeniusDaySummaryCache memory summary
+    ) internal view {
+        summary.newInflation = summaryStore.newInflation;
+        summary.redistribution = summaryStore.redistribution;
+        summary.advShares = summaryStore.advShares;
+        summary.basicShares = summaryStore.basicShares;
     }
 
     /**
-     * @dev Prepares "end mining" data for the Rewards contract.
+     * @dev saves values from a day summary store cache into a day summary store
+     * @param summaryStore "GeniusDaySummaryStore" object to be saved
+     * @param summary "GeniusDaySummaryCache" object with saved values
      */
-// TODO: pack these params?  like, pack lastServedDay and mintNft?  and more info if we need it...
-// TODO: this is an external call, and therefore, we should pack the EndMiner data...
-    function endMining(PackedCalendarEndMining calldata packed, GeniusLib.MinerEnd calldata miner)
-        external returns(GeniusLib.RewardSummary memory)
-    {
-        if (msg.sender != GENIUS_CONTRACT_REWARDS) {
-            revert EUnauthorized();
-        }
-
-        GeniusLib.RewardSummary memory rewardSummary;
-        rewardSummary.premiumLevel = premiumLevel;
-        rewardSummary.rewards = miner.shares
-            * _minerTotalPps(miner.startDay, packed.lastServedDay, miner.policy)
-            / SHARE_PRECISION;
-
-        // Only when miners are early will they trigger to increase the
-        // economy's Premium.
-        if (miner.servedDays < miner.promiseDays) {
-// TODO:
-//
-// ...HOWEVER, shouldn't the increase happen depending on the number of shares?
-// The person who is ending early WHO HAS THE MOST SHARES will affect the economy the most...
-// ...because they potentially admit the most REWARDS from the exiled supply...
-            //_increasePenaltyCounter(miner.principal);
-        }
-
-        // if the miner is ending early OR the miner is ending beyond the grace period...
-        if (
-            miner.servedDays < miner.promiseDays
-            || miner.startDay + miner.promiseDays + 6 < packed.cgd
-        ) {
-            _summarizeGeniusDay(0, packed.msgSender, packed.mintNft);
-            _summarize10Days(0, packed.msgSender, packed.mintNft);
-            _summarize100Days(0, packed.msgSender, packed.mintNft);
-            _summarize1000Days(0, packed.msgSender, packed.mintNft);
-
-            // Calculate the premiums for ending early or late.
-            rewardSummary = endMinerPremium(miner, PackedEndMinerPremium({
-                cgd: uint24(packed.cgd),
-                totalRewards: uint88(rewardSummary.rewards),
-// TODO: this is 1 read from storage =X  I do not believe we can get around it...
-// but if there's a way... let's discuss!
-                premiumLevel: uint32(premiumLevel),
-                reserved: 0
-            }));
-        }
-        else {
-            // NOTE: when the miner ends "on-time", we won't catch-up and
-            // summarize every single day, 10-day, 100-day, and 1,000-day
-            // period summary.  Instead, since the owner of the miner was a
-            // "good end user" and did the "good thing" by ending on-time, we
-            // will only summarize the days and periods that enclose the days
-            // served.
-            //
-            // Therefore, we must do this before we calculate the Total PPS and
-            // rewards:
-            //
-            // 1) summarize all single-day summaries: only summarize the served
-            //    days that have not yet been summarized.
-
-            // NOTE: lastSummarizedDay = geniusDay - 1
-            if (packed.lastServedDay > geniusDay - 1) {
-                //v2calendar.localSummarizeGeniusDay(lastServedDay - lastSummarizedDay, msg.sender);
-// TODO V2: we can specify 0 as the first parameter to calculate this, right?
-// or will that cost more gas to re-do the calculations (and fetch the data) on the local summarize function?
-                _summarizeGeniusDay(
-                    // NOTE:    lastServedDay - lastSummarizedDay
-                    //        = lastServedDay - (geniusDay - 1)
-                    //        = lastServedDay - geniusDay + 1
-// TODO: suggestion to rename it to 'lastDayServed' (you won't have 2 d's in a row, e.g. "dD")
-                    packed.lastServedDay - geniusDay + 1,
-                    packed.msgSender,
-                    packed.mintNft
-                );
-            }
-
-            // 2) Summarize all full 10-day periods within the SERVED DAYS.
-            //    Therefore, if the miner served all days (including) 100-415
-            //    and we realize that the only 10-day summaries that exist are
-            //    for all days prior to 390, then we must create the 10-day
-            //    summary for 390-399 (index 39) and 400-409 (index 40).
-            //    Summary 410-419 (index 41) WILL NOT BE CREATED because the
-            //    miner did not serve the entire period of days 410-419; that
-            //    miner only served days 410-415.  We also won't summarize the
-            //    index 41 to save the end user gas :)  And because the end user
-            //    does not need index 41 to calculate their Total PPS.
-
-                // Dai Proving the calculation of index and full period
-                // Summaring example and index and period change
-                // startDay = 0, servedDays = 10, lastServedDay = 9 =>
-                //      10summary index 0, period 1
-                //      100summary index 0, period 1
-                //      1000summary index 0, period 1
-                // startDay = 0, servedDays = 100, lastServedDay = 99 =>
-                //      10summary index 9, period 10
-                //      100summary index 9, period 0
-                //      1000summary index 9, period 0
-                // ... ...
-                // start day = 100, servedDays = 316 lastServedDay = startDay + servedDays - 1 = 415 =>
-                //      10summary index 41, period 42
-                //      100summary index 4, period 5
-                //      1000summary index 0, period 0
-
-                // Generalizing....
-                // maxXIndex = (miner.startDay +servedDays - 1) / X-days;
-                // maxXPeriod = max10Index + 1 = (miner.startDay +servedDays - 1) / X-days + 1;
-                // actualXPeriod = maxXPeriod - 1 = (miner.startDay +servedDays - 1) / X-days + 1 - 1 = (miner.startDay +servedDays - 1) / X-days
-
-//                v2calendar.local10daySummary(lastServedDay / 10, msg.sender, mintNft);
-                _summarize10Days(packed.lastServedDay / 10, packed.msgSender, packed.mintNft);
-
-            // 3) Just like with the 10-day periods, we must summarize all
-            //    100-day periods that the miner needs to calculate the Total
-            //    PPS / rewards, properly.
-//                v2calendar.local100daySummary(lastServedDay / 100, msg.sender, mintNft);
-                _summarize100Days(packed.lastServedDay / 100, packed.msgSender, packed.mintNft);
-
-            // 4) And then, finally, we must make sure that all 1,000-day
-            //    periods within the SERVED DAYS are summarized.
-//                v2calendar.local1000daySummary(lastServedDay / 1000, msg.sender, mintNft);
-                _summarize1000Days(packed.lastServedDay / 1000, packed.msgSender, packed.mintNft);
-        }
-
-        return rewardSummary;
+    function _saveDaySummary(
+        GeniusDaySummaryStore storage summaryStore,
+        GeniusDaySummaryCache memory summary
+    ) internal {
+        summaryStore.newInflation = uint64(summary.newInflation);
+        summaryStore.redistribution = uint80(summary.redistribution);
+        summaryStore.advShares = uint96(summary.advShares);
+        summaryStore.basicShares = uint96(summary.basicShares);
     }
 
     /**
-     * @notice all periods within the SERVED DAYS are summarized
-     * @dev define it as private so it can cost gas less than inernal
-     * @param beneficiary the EOA that will receive any summary rewards.
-     * @param startDay the Genius day that the miner started.
-     * @param promiseDays the number of days the miner promised to serve.
-     * @param mintNft if true, the end user has a chance of minting an NFT.
+     * @dev loads values from a 10 day summary store into a 10 day summary store cache
+     * @param summaryStore "Genius10DaySummaryStore" object to be loaded
+     * @param summary "Genius10DaySummaryCache" object to be populated with storage data
      */
-    function summarizeServedDays(
-        address beneficiary,
-        uint256 startDay,
-        uint256 promiseDays,
-        bool mintNft
-    ) external {
-        if (msg.sender != geniusAddress) revert ErrorUnauthorized();
-        uint256 cgd = currentGeniusDay();
-        unchecked {
-        uint256 servedDays = (
-            cgd < (startDay + promiseDays)
-                ? cgd
-                : (startDay + promiseDays)
-        ) - startDay;
-        uint256 lastServedDay = startDay + servedDays - 1;
-
-// TODO V2: this function could be called from the "end miner" contract to
-// simplify things greatly!
-//
-// Also, the gas savings can be done here... (for example, do not call function
-// if there are no served days to be summarized!)
-//
-// THIS FUNCTION DOES NOT SUMMARIZE THE SINGLE DAY PERIODS!
-//
-// This function intended to summarize the single day periods, and therefore,
-// this is considered a bug that needs to be fixed!
-        _summarize10Days(lastServedDay / 10, beneficiary, mintNft);
-        _summarize100Days(lastServedDay / 100, beneficiary, mintNft);
-        _summarize1000Days(lastServedDay / 1000, beneficiary, mintNft);
-        }
-
-// TODO: revert.  cause we should pay attention to when we call this function.
-// This function does not summarize the DAYS, only the periods.  Soooo, is some
-// code meaning to also summarize the days when it does this?  Is the code that
-// invokes this function aware that it is not summarizing the single day periods
-// as well?
-        revert EUnauthorized();
+    function _load10daySummary(
+        Genius10DaySummaryStore storage summaryStore,
+        Genius10DaySummaryCache memory summary
+    ) internal view {
+        summary.newInflation = summaryStore.newInflation;
+        summary.redistribution = summaryStore.redistribution;
+        summary.advPayoutPerShare = summaryStore.advPayoutPerShare;
+        summary.basicPayoutPerShare = summaryStore.basicPayoutPerShare;
     }
+
+    /**
+     * @dev saves values from a 10 day summary store cache into a 10 day summary store
+     * @param summaryStore "Genius10DaySummaryStore" object to be saved
+     * @param summary "Genius10DaySummaryCache" object with saved values
+     */
+    function _save10daySummary(
+        Genius10DaySummaryStore storage summaryStore,
+        Genius10DaySummaryCache memory summary
+    ) internal {
+        summaryStore.newInflation = uint72(summary.newInflation);
+        summaryStore.redistribution = uint80(summary.redistribution);
+        summaryStore.advPayoutPerShare = uint104(summary.advPayoutPerShare);
+        summaryStore.basicPayoutPerShare = uint104(summary.basicPayoutPerShare);
+    }
+
+    /**
+     * @dev loads values from a 100 day summary store into a 100 day summary store cache
+     * @param summaryStore "Genius100DaySummaryStore" object to be loaded
+     * @param summary "Genius100DaySummaryCache" object to be populated with storage data
+     */
+    function _load100daySummary(
+        Genius100DaySummaryStore storage summaryStore,
+        Genius100DaySummaryCache memory summary
+    ) internal view {
+        summary.newInflation = summaryStore.newInflation;
+        summary.redistribution = summaryStore.redistribution;
+        summary.advPayoutPerShare = summaryStore.advPayoutPerShare;
+        summary.basicPayoutPerShare = summaryStore.basicPayoutPerShare;
+    }
+
+    /**
+     * @dev saves values from a 100 day summary store cache into a 100 day summary store
+     * @param summaryStore "Genius100DaySummaryStore" object to be saved
+     * @param summary "Genius100DaySummaryCache" object with saved values
+     */
+    function _save100daySummary(
+        Genius100DaySummaryStore storage summaryStore,
+        Genius100DaySummaryCache memory summary
+    ) internal {
+        summaryStore.newInflation = uint72(summary.newInflation);
+        summaryStore.redistribution = uint88(summary.redistribution);
+        summaryStore.advPayoutPerShare = uint104(summary.advPayoutPerShare);
+        summaryStore.basicPayoutPerShare = uint104(summary.basicPayoutPerShare);
+    }
+
+    /**
+     * @dev loads values from a 1000 day summary store into a 1000 day summary store cache
+     * @param summaryStore "Genius1000DaySummaryStore" object to be loaded
+     * @param summary "Genius1000DaySummaryCache" object to be populated with storage data
+     */
+    function _load1000daySummary(
+        Genius1000DaySummaryStore storage summaryStore,
+        Genius1000DaySummaryCache memory summary
+    ) internal view {
+        summary.advPayoutPerShare = summaryStore.advPayoutPerShare;
+        summary.basicPayoutPerShare = summaryStore.basicPayoutPerShare;
+    }
+
+    /**
+     * @dev saves values from a 1000 day summary store cache into a 1000 day summary store
+     * @param summaryStore "Genius1000DaySummaryStore" object to be saved
+     * @param summary "Genius1000DaySummaryCache" object with saved values
+     */
+    function _save1000daySummary(
+        Genius1000DaySummaryStore storage summaryStore,
+        Genius1000DaySummaryCache memory summary
+    ) internal {
+        summaryStore.advPayoutPerShare = uint104(summary.advPayoutPerShare);
+        summaryStore.basicPayoutPerShare = uint104(summary.basicPayoutPerShare);
+    }
+
+//    /**
+//     * @dev INTERNAL, does necessary for max share rate and sets the share rate
+//     */
+//    function _setShareRate(uint256 _shareRate) internal {
+//        if(_shareRate > shareRate) {
+//            if(_shareRate >= MAX_SHARE_RATE) {
+//                shareRate = MAX_SHARE_RATE;
+//            } else {
+//                shareRate = _shareRate;
+//            }
+//            emit NewShareRate(currentGeniusDay(), shareRate);
+//        }
+//    }
+//
+//    /**
+//     * @dev only callable by genius, see _setShareRate()
+//     */
+//    function setShareRate(uint256 _shareRate) external {
+//        if (msg.sender != geniusAddress) revert ErrorUnauthorized();
+//        return _setShareRate(_shareRate);
+//    }
 
 }
