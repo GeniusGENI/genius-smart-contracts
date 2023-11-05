@@ -46,10 +46,6 @@ error ErrorNotLaunchedYet();
  *
  ******************************************************************************/
 
-interface IPenalty {
-    function decreaseCounter() external;
-}
-
 //interface IGenius is IERC20 {
 //    function mintSummaryReward(address _to, uint256 _amount) external;
 //
@@ -62,6 +58,55 @@ interface IPenalty {
 
 interface IGnft {
     function mintNft(address recipient, uint256 nextSalt) external;
+}
+
+interface ICalendarV1 {
+    function geniusDay() external view returns(uint256);
+    function current10DayPeriod() external view returns(uint256);
+    function current100DayPeriod() external view returns(uint256);
+    function current1000DayPeriod() external view returns(uint256);
+
+// TODO: Needs v1_Genius***
+//    function geniusDaySummaryStore(uint256 lookup)
+//        external view returns(v1_GeniusDaySummaryStore memory);
+//    function genius10DaySummaryStore(uint256 lookup)
+//        external view returns(v1_Genius10DaySummaryStore memory);
+//    function genius100DaySummaryStore(uint256 lookup)
+//        external view returns(v1_Genius100DaySummaryStore memory);
+//    function genius1000DaySummaryStore(uint256 lookup)
+//        external view returns(v1_Genius1000DaySummaryStore memory);
+
+    // Migration: other Genius contracts will want to work with this information
+    function shareRate() external view returns(uint256);
+    function basicShares() external view returns(uint256);
+    function advShares() external view returns(uint256);
+    function burnedSupply() external view returns(uint256);
+    // ^-- the *SharesNext data is not necessary for v2.
+    // Also, 'dailyPenalties' is not necessary for v2.  All that is needed for
+    // v2 is historical or summarized data--not "current" data tracking.  v2
+    // will only track its own current data.
+
+// TODO: until the exodus "deadline day", the basic summarizing GENI will also
+// force the read of Genius v1 data.  If the v1 data does not exist, then there
+// will be an error that the v1 data must be summarized before the user can
+// continue with their action, such as starting or ending a miner.
+//
+// Hmm, the Total PPS function may have to do the "exodus days" differently.
+// For example, the PPS should be re-calculated and formatted for Genius v2.
+// Here's an example calculation that should be researched and studied:
+//
+// Genius v2 Genius Day Summary Store:
+//      - minted: this is the v2 new inflation amount, only.  This depends on
+//          Genius v2's supply accounting to be UP-TO-DATE BEFORE V2 STARTS!
+//      - revenue: before and ON the deadline day, this will be the v1
+//          redistribution and the v2 revenue.  Only after the deadline will
+//          this be only the v2 revenue.
+//      - basicShares: v1 basicShares + v2 basicShares until AFTER the deadline,
+//          where it will be only the v2 basicShares.  Note that ON the day of
+//          the deadline, this value will be calculated using v1 and v2.
+//      - advShares: v1 advShares + v2 advShares until AFTER the deadline, where
+//          it will be only the v2 basicShares.  Note that ON the day of the
+//          deadline, it will still be v1 + v2.
 }
 
 /*******************************************************************************
@@ -78,18 +123,15 @@ interface IGnft {
 // SUMMARY_REWARD = 10_000 GENI
 // NOTE: the 100-day summary reward will be 100_000 GENI, and
 // the 1,000-day summary reward will be 1_000_000 GENI!
-uint256 internal constant SUMMARY_REWARD = 10000000000000;
+uint256 constant SUMMARY_REWARD = 10000000000000;
 
-// Tue Dec 13 2022 20:44:06 GMT+0000
-// Tue Dec 13 2022 13:44:06 GMT-0700 (Mountain Standard Time)
-// Tue Dec 13 2022 14:44:06 PM CST GMT-0600 (Central Standard)
-uint256 public constant LAUNCH_TIMESTAMP = 1670964246;
+//uint256 constant LAUNCH_TIMESTAMP = 1670964246;
 
-uint256 internal constant GENIUS_RATIO =  115251152511525115251152;
+uint256 constant GENIUS_RATIO =  115251152511525115251152;
 // NOTE: In 1,000 years, the minimum possible share rate will be ~2^58.
 // TODO: can we please confirm that type(uint64).max is actually 2^64-1 ?
-uint256 internal constant MAX_SHARE_RATE = type(uint64).max;
-uint256 internal constant MAX_DAILY_INFLATION = type(uint64).max;
+uint256 constant MAX_SHARE_RATE = type(uint64).max;
+uint256 constant MAX_DAILY_INFLATION = type(uint64).max;
 
 /*******************************************************************************
  *
@@ -100,16 +142,12 @@ uint256 internal constant MAX_DAILY_INFLATION = type(uint64).max;
  ******************************************************************************/
 
 contract Calendar is GeniusCore {
-    constructor(address _genius, address _auction) {
-        if (_genius == address(0) || _auction == address(0)) {
-            revert ErrorNullAddress();
-        }
-        genius = IGenius(_genius);
-        auctionAddress = _auction;
-        geniusAddress = _genius;
+    constructor() {
+        _v1calendar = ICalendarV1(V1_GENIUS_CONTRACT_CALENDAR);
 
 // TODO: migration
-        // Migrate Genius V1 contract state
+        // Migrate Genius V1 contract state -- and all state data.
+        // Damn, this gone be expensive :(
 //        premiumLevel =
     }
 
@@ -126,20 +164,12 @@ contract Calendar is GeniusCore {
 // TODO: Only during development will these contracts remain as public.  After
 // the QA phrase is complete, these contracts will become internal again.
 
-    address public geniusAddress;
-    address public penaltyAddress;
-    address public minersAddress;
-    address public auctionAddress;
-    address public hexodusAddress;
-
-    IGenius genius;
-    IGnft _gnftContract;
-    IPenalty penaltyContract;
-
     // Genius v2 -- should be internal.  If you believe that any of these should
     // be public, discuss it with the team before changing the visibility.
 // TODO: Only during development will these contracts remain as public.  After
 // the QA phrase is complete, these contracts will become internal again.
+
+    ICalendarV1 internal _v1calendar;
 
     /***************************************************************************
      *
@@ -151,8 +181,6 @@ contract Calendar is GeniusCore {
      * idea for people to use our events...?  Could it mess with our UIs
      *
      **************************************************************************/
-
-    event NewShareRate(uint256 cgd, uint256 shareRate);
 
     /**
      * @notice These can be referenced by a quick lookup.
@@ -205,11 +233,98 @@ contract Calendar is GeniusCore {
 /*******************************************************************************
  *
  *
- *  LEGACY V1
+ *  GENIUS V1 - For Exodus purposes
  *
  *
  ******************************************************************************/
 
+    struct v1_GeniusDaySummaryCache {
+        uint256 newInflation;
+        uint256 redistribution;
+        uint256 basicShares;
+        uint256 advShares;
+    }
+
+// TODO V2:
+// is there any way to get this to 1 slot of 256? :(
+// it is currently: 336 bits (80 bits over!)
+//
+// Since this is >256 bits, how about store a separate one for basic and advanced?
+// That way, it'll cost less to read based on policy <3
+    struct v1_GeniusDaySummaryStore {
+        uint64 newInflation;            // this is the absolute minimum number.
+        uint80 redistribution;          // it's hard to calculate this...
+        uint96 basicShares;
+        uint96 advShares;
+    }
+
+// TODO V2: coding idea
+    struct v1_GeniusSummaryBasic {
+        // 1-160 bits
+        uint72 newInflation;
+        uint88 basicShares;     // for the first 1000 days, this will be compressed (divided by 2)
+    }
+
+    struct v1_GeniusSummaryAdvanced {
+        uint72 newInflation;
+        uint88 advShares;
+// Technically, the entire supply in 1000 years could be redistributed?  I doubt it :D
+        uint80 redistribution;
+    }
+
+// ^-- TODO V2: end coding ideas :)
+
+    struct v1_Genius10DaySummaryCache {
+        uint256 newInflation;
+        uint256 redistribution;
+        uint256 basicPayoutPerShare;
+        uint256 advPayoutPerShare;
+    }
+
+// TODO V2: the total is 368.
+    struct v1_Genius10DaySummaryStore {
+        uint72 newInflation;
+        uint80 redistribution;
+        uint104 basicPayoutPerShare;
+        uint104 advPayoutPerShare;
+    }
+
+    struct v1_Genius100DaySummaryCache {
+        uint256 newInflation;
+        uint256 redistribution;
+        uint256 basicPayoutPerShare;
+        uint256 advPayoutPerShare;
+    }
+
+// TODO V2: the total is 368.
+    struct v1_Genius100DaySummaryStore {
+        uint72 newInflation;
+        uint88 redistribution;
+        uint104 basicPayoutPerShare;
+        uint104 advPayoutPerShare;
+    }
+
+    struct v1_Genius1000DaySummaryCache {
+        uint256 basicPayoutPerShare;
+        uint256 advPayoutPerShare;
+    }
+
+// TODO V2: this may as well be 128 + 128
+    struct v1_Genius1000DaySummaryStore {
+        uint104 basicPayoutPerShare;
+        uint104 advPayoutPerShare;
+    }
+
+/*******************************************************************************
+ *
+ *
+ *  GENIUS V2 - NEW STRUCTS
+ *
+ *
+ ******************************************************************************/
+
+// TODO: use new naming convention of no "Cache" and putting the code into the
+// public Genius Library.
     struct GeniusDaySummaryCache {
         uint256 newInflation;
         uint256 redistribution;
@@ -287,14 +402,6 @@ contract Calendar is GeniusCore {
         uint104 advPayoutPerShare;
     }
 
-/*******************************************************************************
- *
- *
- *  GENIUS V2 - NEW STRUCTS
- *
- *
- ******************************************************************************/
-
     /***************************************************************************
      *
      *
@@ -326,6 +433,30 @@ contract Calendar is GeniusCore {
     uint256 public current10DayPeriod;
     uint256 public current100DayPeriod;
     uint256 public current1000DayPeriod;
+
+// TODO: idea for data storage
+    struct Period {
+        // Next day summary... This data is constantly being updated.
+// NOTE: this was uint256 public dailyPenalties;
+// must be at least uint88
+        uint128 extraRevenue;
+// NOTE: this *was* the 'penalty counter'
+        uint32 premiumLevel;
+
+        // Daily Summary information
+        uint32 day;
+
+        // Summary Periods
+        uint16 _10day;
+        uint16 _100day;
+        uint16 _1kday;
+// TODO: set to 'unused' if it will remain unused.  I believe it is better that
+// the name "reserved" is kept after development to indicate that that data can
+// be used in the future.  (And will have access functions!)
+        uint16 reserved;
+    }
+
+    // Information about the current day period
 
 // TODO V2: pack these, too!
 // NOTE: the minimum share rate in 1000 years is 2^58.016
@@ -359,6 +490,11 @@ contract Calendar is GeniusCore {
 
 // TODO V2: is it more optimal to have this be uint24 => Struct?  Since the
 // maximum number of days Genius will run is capped at ~16.7 million...
+//
+// TODO: which is the best way to store this?
+//      - fixed array (2^24-1 elements!)
+//      - dynamic array
+//      - mapping (as it currently is)
     mapping(uint256 => GeniusDaySummaryStore) public geniusDaySummaryStore;
     mapping(uint256 => Genius10DaySummaryStore) public genius10DaySummaryStore;
     mapping(uint256 => Genius100DaySummaryStore)
@@ -442,7 +578,7 @@ contract Calendar is GeniusCore {
         address _summarizer,
         bool mintNft
     ) external nonReentrant returns (uint256) {
-        if (msg.sender != geniusAddress && msg.sender != minersAddress) revert ErrorUnauthorized();
+        if (msg.sender != GENIUS_CONTRACT_TOKEN && msg.sender != GENIUS_CONTRACT_MINERS) revert ErrorUnauthorized();
         return _summarizeGeniusDay(_summarizeLimit, _summarizer, mintNft);
     }
 
@@ -457,7 +593,7 @@ contract Calendar is GeniusCore {
         address _summarizer,
         bool mintNft
     ) external nonReentrant returns (uint256) {
-        if (msg.sender != geniusAddress) revert ErrorUnauthorized();
+        if (msg.sender != GENIUS_CONTRACT_TOKEN) revert ErrorUnauthorized();
         return _summarize10Days(_summarizeLimit, _summarizer, mintNft);
     }
 
@@ -472,7 +608,7 @@ contract Calendar is GeniusCore {
         address _summarizer,
         bool mintNft
     ) external nonReentrant returns (uint256) {
-        if (msg.sender != geniusAddress) revert ErrorUnauthorized();
+        if (msg.sender != GENIUS_CONTRACT_TOKEN) revert ErrorUnauthorized();
         return _summarize100Days(_summarizeLimit, _summarizer, mintNft);
     }
 
@@ -487,7 +623,7 @@ contract Calendar is GeniusCore {
         address _summarizer,
         bool mintNft
     ) external nonReentrant returns (uint256) {
-        if (msg.sender != geniusAddress) revert ErrorUnauthorized();
+        if (msg.sender != GENIUS_CONTRACT_TOKEN) revert ErrorUnauthorized();
         return _summarize1000Days(_summarizeLimit, _summarizer, mintNft);
     }
 
@@ -496,11 +632,11 @@ contract Calendar is GeniusCore {
      */
     function decreaseBurnedSupply(uint256 _amount) external {
         if (
-            msg.sender != geniusAddress &&
-            msg.sender != penaltyAddress &&
-            msg.sender != auctionAddress
+            msg.sender != GENIUS_CONTRACT_TOKEN &&
+            msg.sender != GENIUS_CONTRACT_PREMIUM &&
+            msg.sender != GENIUS_CONTRACT_AUCTIONS
         ) {
-            revert ErrorUnauthorized();
+            revert EUnauthorized();
         }
 
 // TODO V2: wait, so this is technically "checking" if the burned supply would
@@ -516,10 +652,13 @@ contract Calendar is GeniusCore {
      * @dev only callable by genius, penalty, auction, or miners, increase burned supply store
      */
     function increaseBurnedSupply(uint256 _amount) external {
-        if (msg.sender != geniusAddress && msg.sender != auctionAddress &&
-            msg.sender != penaltyAddress && msg.sender != minersAddress &&
-            msg.sender != hexodusAddress) {
-                revert ErrorUnauthorized();
+        if (
+            msg.sender != GENIUS_CONTRACT_TOKEN &&
+            msg.sender != GENIUS_CONTRACT_AUCTIONS &&
+            msg.sender != GENIUS_CONTRACT_PREMIUM &&
+            msg.sender != GENIUS_CONTRACT_MINERS
+        ) {
+            revert ErrorUnauthorized();
         }
         unchecked { burnedSupply += _amount; }
     }
@@ -528,7 +667,7 @@ contract Calendar is GeniusCore {
      * @dev only callable by genius, decrease adv shares store
      */
     function decAdvShares(uint256 _amount) external {
-        if (msg.sender != geniusAddress) revert ErrorUnauthorized();
+        if (msg.sender != GENIUS_CONTRACT_TOKEN) revert ErrorUnauthorized();
         unchecked { advShares -= _amount; }
     }
 
@@ -536,7 +675,7 @@ contract Calendar is GeniusCore {
      * @dev only callable by genius, decrease basic shares store
      */
     function decBasicShares(uint256 _amount) external {
-        if (msg.sender != geniusAddress) revert ErrorUnauthorized();
+        if (msg.sender != GENIUS_CONTRACT_TOKEN) revert ErrorUnauthorized();
         unchecked { basicShares -= _amount; }
     }
 
@@ -545,7 +684,7 @@ contract Calendar is GeniusCore {
      * @dev only callable by miners, increase adv shares next store
      */
     function incAdvSharesNext(uint256 _amount) external {
-        if (msg.sender != minersAddress) {
+        if (msg.sender != GENIUS_CONTRACT_MINERS) {
             revert ErrorUnauthorized();
         }
         unchecked { advSharesNext += _amount; }
@@ -555,7 +694,7 @@ contract Calendar is GeniusCore {
      * @dev only callable by miners, increase basic shares next store
      */
     function incBasicSharesNext(uint256 _amount) external {
-        if (msg.sender != minersAddress) revert ErrorUnauthorized();
+        if (msg.sender != GENIUS_CONTRACT_MINERS) revert ErrorUnauthorized();
         unchecked { basicSharesNext += _amount; }
     }
 
@@ -566,7 +705,7 @@ contract Calendar is GeniusCore {
      * @dev  only callable by miners; moves basic shares to adv shares.
      */
     function moveBasicToAdvancedShares(uint256 _amount) external {
-        if (msg.sender != minersAddress) revert ErrorUnauthorized();
+        if (msg.sender != GENIUS_CONTRACT_MINERS) revert ErrorUnauthorized();
         unchecked {
             basicSharesNext -= _amount;
             advSharesNext += _amount;
@@ -580,9 +719,9 @@ contract Calendar is GeniusCore {
 // TODO: rename this to incExtraRevenue :)
     function incDailyPenalties(uint256 _amount) external {
         if (
-            msg.sender != geniusAddress &&
-            msg.sender != auctionAddress &&
-            msg.sender != minersAddress
+            msg.sender != GENIUS_CONTRACT_TOKEN &&
+            msg.sender != GENIUS_CONTRACT_AUCTIONS &&
+            msg.sender != GENIUS_CONTRACT_MINERS
         ) {
             revert ErrorUnauthorized();
         }
@@ -732,7 +871,7 @@ contract Calendar is GeniusCore {
         uint256 promiseDays,
         bool mintNft
     ) external {
-        if (msg.sender != geniusAddress) revert ErrorUnauthorized();
+        if (msg.sender != GENIUS_CONTRACT_TOKEN) revert ErrorUnauthorized();
         uint256 cgd = currentGeniusDay();
         unchecked {
         uint256 servedDays = (
@@ -784,6 +923,13 @@ contract Calendar is GeniusCore {
         if (currentGeniusDay() <= geniusDay) revert ErrorNoSummariesToDo();
         return _summarizeGeniusDay(_summarizeLimit, msg.sender, mintNft);
     }
+
+// TODO: ^-- Summarize flow will be...
+//  - 1: Make call will be external -- calls Local only if Local is able to tell
+//      that Make called it.  Maybe there's an external and internal version of Local?
+//  - 2: Local call is external -- privileged to 'this' contract (how do we know that
+//      'this' contract is being called via Make call?)
+//  - 3: Call the internal _summarize
 
     /**
      * @dev PUBLIC FACING, execute a 10 day summary
@@ -1024,11 +1170,21 @@ contract Calendar is GeniusCore {
      * @param _summarizeLimit max number of days to summarize
      * @param _summarizer the summarizer responsible for the summary and to mint rewards to
      * @param mintNft  if true, the end user has a chance of minting an NFT.
+     * @return shareRateInc  the amount that the share rate increases
      */
-    function _summarizeGeniusDay(uint256 _summarizeLimit, address _summarizer, bool mintNft)
-        internal
-        returns (uint256)
-    {
+    function _summarizeGeniusDay(
+        uint256 _summarizeLimit,
+        address _summarizer,
+        bool mintNft
+    ) internal returns(uint256 shareRateInc) {
+
+/*******************************************************************************
+*
+* CCC Policy: pass the share Rate to here (to prevent calling the contract to
+* get the share rate
+*
+*******************************************************************************/
+
         // GAS INTENTION:
         //
         // We will put more gas expenses onto the callers who are summarizing a
@@ -1039,9 +1195,7 @@ contract Calendar is GeniusCore {
 
 // NOTE: do we save gas for New Miner functionality?  Save gas by not allocating
 // unnecessary extra memory if the logic will not even run...
-//        uint256 cgd = currentGeniusDay();
-// Idea: move "unchecked" to be internal.  don't need it here.
-        unchecked {
+
 // TODO: better to not jump scope and just 'return' ?  maybe not because we get
 // to use > here :(
         if (currentGeniusDay() > geniusDay) {
@@ -1059,9 +1213,8 @@ contract Calendar is GeniusCore {
             }
 
             uint256 localBurnedSupply = burnedSupply;
-            uint256 shareRateInc;
             uint256 newInflation;
-            uint256 reserveSupply = genius.reserveSupply();
+            uint256 reserveSupply = _v2genius.reserveSupply();
             for (uint256 i = 0; i < iterCount; i++) {
                 newInflation = reserveSupply * GENIUS_RATIO / PHI_PRECISION;
                 if (newInflation > MAX_DAILY_INFLATION) newInflation = MAX_DAILY_INFLATION;
@@ -1085,21 +1238,25 @@ contract Calendar is GeniusCore {
                 uint256 advPps = _extractPps(localGeniusDay, geniusDaySummary, true);
 
                 if (mintNft) {
-                    _gnftContract.mintNft(_summarizer, 10000 + i);
+                    _v2nftController.mintNft(_summarizer, 10000 + i);
                 }
 
                 // If msg.sender comes from a contract, it will be either miner or genius contract
                 // contract calls forward msg.sender to _summarizer
                 // If it comes from EOA, then msg.sender is a _summarizer as beneficiary
-                emit NewDaySummary(_summarizer, localGeniusDay,
-                    newInflation, geniusDaySummary.redistribution,
-                    basicPps, advPps,
-                    basicShares, advShares,
-                    genius.basicLockedSupply(), genius.advLockedSupply());
+// TODO: re-strategize the logs -- talk w/ Johnathan
+//                emit NewDaySummary(_summarizer, localGeniusDay,
+//                    newInflation, geniusDaySummary.redistribution,
+//                    basicPps, advPps,
+//                    basicShares, advShares,
+//                    _v2genius.basicLockedSupply(), _v2genius.advLockedSupply());
 
                 if (localGeniusDay % 90 == 0) {
-                    penaltyContract.decreaseCounter();
+                    _decreasePremium();
                 }
+
+// TODO: grab the "next" values from the Miners contract
+// (or the packed variable?
                 if (advSharesNext != 0) {
                     advShares += advSharesNext;
                     advSharesNext = 0;
@@ -1116,15 +1273,11 @@ contract Calendar is GeniusCore {
                 localGeniusDay++; // we increment this instead of global to save gas
             }
 
-            genius.mintSummaryReward(_summarizer, SUMMARY_REWARD * iterCount);
-            _setShareRate(shareRate + shareRateInc); // now we store everything
+            _v2genius.mintSummaryReward(_summarizer, SUMMARY_REWARD * iterCount);
             burnedSupply = localBurnedSupply;
             geniusDay += iterCount;
-            return iterCount;
-        } else {
-            return 0;
         }
-        }
+// TODO: ^-- for solidity's sake, do we still need to set shareRateInc = 0 ?
     }
 
     /**
@@ -1254,7 +1407,7 @@ contract Calendar is GeniusCore {
             _save10daySummary(genius10DaySummaryStore[i], summary);
 
             if (mintNft) {
-                _gnftContract.mintNft(summarizer, 20000 + i);
+                _v2nftController.mintNft(summarizer, 20000 + i);
             }
 
             // if policy == true,  advPps will be increased with summary.advPayoutPerShare else basicPps will do with summary.basicPayoutPerShare
@@ -1263,7 +1416,7 @@ contract Calendar is GeniusCore {
                 summary.basicPayoutPerShare, summary.advPayoutPerShare);
         }
 
-        genius.mintSummaryReward(summarizer, SUMMARY_REWARD * iterCount);
+        _v2genius.mintSummaryReward(summarizer, SUMMARY_REWARD * iterCount);
         current10DayPeriod += iterCount;
         return iterCount;
         }
@@ -1314,14 +1467,14 @@ contract Calendar is GeniusCore {
             _save100daySummary(genius100DaySummaryStore[i], summary);
 
             if (mintNft) {
-                _gnftContract.mintNft(summarizer, 30000 + i);
+                _v2nftController.mintNft(summarizer, 30000 + i);
             }
 
             emit New100daySummary(summarizer, i,
                 summary.newInflation, summary.redistribution,
                 summary.basicPayoutPerShare, summary.advPayoutPerShare);
         }
-        genius.mintSummaryReward(summarizer, 10 * SUMMARY_REWARD * iterCount);
+        _v2genius.mintSummaryReward(summarizer, 10 * SUMMARY_REWARD * iterCount);
         current100DayPeriod += iterCount;
         return iterCount;
         }
@@ -1376,7 +1529,7 @@ contract Calendar is GeniusCore {
             _save1000daySummary(genius1000DaySummaryStore[i], summary);
 
             if (mintNft) {
-                _gnftContract.mintNft(summarizer, 40000 + i);
+                _v2nftController.mintNft(summarizer, 40000 + i);
             }
 
             emit New1000daySummary(msg.sender, i,
@@ -1386,7 +1539,7 @@ contract Calendar is GeniusCore {
             newInflation = 0;
             redistribution = 0;
         }
-        genius.mintSummaryReward(summarizer, 100 * SUMMARY_REWARD * iterCount);
+        _v2genius.mintSummaryReward(summarizer, 100 * SUMMARY_REWARD * iterCount);
         current1000DayPeriod += iterCount;
         return iterCount;
         }
@@ -1619,26 +1772,12 @@ contract Calendar is GeniusCore {
         summaryStore.basicPayoutPerShare = uint104(summary.basicPayoutPerShare);
     }
 
-//    /**
-//     * @dev INTERNAL, does necessary for max share rate and sets the share rate
-//     */
-//    function _setShareRate(uint256 _shareRate) internal {
-//        if(_shareRate > shareRate) {
-//            if(_shareRate >= MAX_SHARE_RATE) {
-//                shareRate = MAX_SHARE_RATE;
-//            } else {
-//                shareRate = _shareRate;
-//            }
-//            emit NewShareRate(currentGeniusDay(), shareRate);
-//        }
-//    }
-//
-//    /**
-//     * @dev only callable by genius, see _setShareRate()
-//     */
-//    function setShareRate(uint256 _shareRate) external {
-//        if (msg.sender != geniusAddress) revert ErrorUnauthorized();
-//        return _setShareRate(_shareRate);
-//    }
+    /**
+     * @dev Decreases the Premium Level by 1 phi'th.
+     */
+    function _decreasePremium() internal {
+// TODO: implement this!  this is where the 'decrease penalty counter' function
+// will reside.
+    }
 
 }

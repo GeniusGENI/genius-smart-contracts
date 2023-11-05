@@ -226,6 +226,13 @@ contract Miners is GeniusCore {
     // guaranteed!
     event MiningNowGuaranteed(address indexed powner, uint24 minerKey);
 
+    /**
+     * @dev Non-Miner related events.  These have to do with the overall Genius
+     * economy and are mostly here to reduce the number of CCCs.
+     */
+
+    event NewShareRate(uint24 cgd, uint64 shareRate);
+
     /***************************************************************************
      *
      *
@@ -3573,6 +3580,29 @@ contract Miners is GeniusCore {
         } // end unchecked
     }
 
+    /**
+     * @dev Sets only the Share Rate to storage
+     */
+    function _setShareRate(uint256 _shareRate) internal {
+// TODO: need a privileged version of this for Calendar
+        _share.rate = uint64(_shareRate);
+    }
+
+//struct PackedUpdateShares {
+//    uint64 shareRate
+//}
+
+// NOTE: for the SUPPLY variables, Calendar will update Genius directly
+
+    /**
+     * @dev Gate to allow the Calendar inside -- to update Economic calculations
+     */
+    function calendarUpdateShares() external {
+        if (msg.sender != GENIUS_CONTRACT_CALENDAR) {
+            revert EUnauthorized();
+        }
+    }
+
     /***************************************************************************
      *
      * PRIVATE FUNCTIONALITY -- Abstract Contracts ONLY!!!
@@ -3582,4 +3612,21 @@ contract Miners is GeniusCore {
      * private functions, and remove this comment block!
      *
      **************************************************************************/
+
+// quick reference...
+// TODO: why not have this shiz be public????  The public would love this info.
+//    AdvShareStorage internal _share;
+//    struct AdvShareStorage {
+//        uint96 amount;
+//        uint96 next;
+//        uint64 rate;
+//    }
+//
+//    // Since Basic Miners are limited, make them do the extra read!  Fuckers.
+//    BasicShareStorage internal _basicShare;
+//    struct BasicShareStorage {
+//        uint88 amount;
+//        uint80 next;
+//        uint88 geniusLocked;
+//    }
 }

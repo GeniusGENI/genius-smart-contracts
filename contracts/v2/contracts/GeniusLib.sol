@@ -355,6 +355,14 @@ interface IBenevolenceReceiverPublic {}
  *
  ******************************************************************************/
 
+/**
+ * @dev Genius Launch Time
+ *
+ * Tue Dec 13 2022 20:44:06 GMT+0000
+ * Tue Dec 13 2022 13:44:06 GMT-0700 (Mountain Standard Time)
+ * Tue Dec 13 2022 14:44:06 PM CST GMT-0600 (Central Standard)
+ */
+
 uint256 constant GENIUS_LAUNCH_TIME = 1670964246;
 uint256 constant GENIUS_DECIMALS = 9;
 // Merkle Root for all sacrifice participants and their claimable amount of GENI

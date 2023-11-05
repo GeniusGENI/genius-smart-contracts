@@ -148,6 +148,9 @@ interface IGeniusAccess is IGeniusPublic {
     function exile(address owner, uint256 _amount) external;
     function moveBasicToAdvancedSupply(uint256 _amount) external;
     function transferToTreasury(address _from, uint256 _amount) external;
+
+    // Privileged Access for Calendar
+    function mintSummaryReward(address _to, uint256 _amount) external;
 }
 
 interface IMinersAccess is IMinersPublic {
