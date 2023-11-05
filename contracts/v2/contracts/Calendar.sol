@@ -131,11 +131,25 @@ uint256 constant SUMMARY_REWARD = 10000000000000;
 // should be PHI_PRECISION (currently 10^27) and it is the equivalent to the
 // number: 11,525 / 99,999 / 1,000
 uint256 constant GENIUS_RATIO = 115251152511525115251152;
+// = 4.236% APY (phi^3 / 100) -- based on 360 days per year.
+// = 4.3% APY (based on 365.24 days per year)
+// = 4.299 033 081 (more precisely)
+
+// TODO: remove this :)
+// Fun fact....
+// 1/4444 =
+// 2250 / 9,999 / 1,000 =
+// 0.0002250(repeating)
+// = 8.4369 79903 % APY (when APY is based on 360-day cycles)
+uint256 constant BRILLIANT_RATIO = 225022502250225022502250;
 
 // NOTE: In 1,000 years, the minimum possible share rate will be ~2^58.
 // TODO: can we please confirm that type(uint64).max is actually 2^64-1 ?
 uint256 constant MAX_SHARE_RATE = type(uint64).max;
 uint256 constant MAX_DAILY_INFLATION = type(uint64).max;
+// ^-- TODO: instead of calling this "INFLATION", let's call it "mintable".
+//           new objective is to get rid of the word "inflation" and call it
+//           mintable supply.
 
 /*******************************************************************************
  *
@@ -199,16 +213,16 @@ contract Calendar is GeniusCore {
 // then the last 2 names were 'basicLockedSupply' and 'advLockedSupply'.
         uint64 minted,
         uint88 revenue,
-        uint88 basicPps,
-        uint88 advPps,
-        uint88 basicShares,
+        uint112 advPps,
+        uint112 basicPps,
         // Theoretical maximum in 1,000 years for Advanced Shares is ~88.7 bits
         uint96 advShares,
+        uint88 basicShares,
         // Although the theoretical maximum is ~88.7 bits, Basic Mining will be
         // capped at type(uint88).max.
 // TODO: --^
-        uint88 basicMining,
-        uint88 advMining
+        uint88 advMining,
+        uint88 basicMining
     );
 
     /**
@@ -220,8 +234,8 @@ contract Calendar is GeniusCore {
         uint24 index,
         uint72 minted,
         uint88 revenue,
-        uint88 basicPps,
-        uint88 advPps
+        uint112 advPps,
+        uint112 basicPps
     );
 
     event New100daySummary(
@@ -229,8 +243,8 @@ contract Calendar is GeniusCore {
         uint24 index,
         uint72 minted,
         uint88 revenue,
-        uint88 basicPps,
-        uint88 advPps
+        uint112 advPps,
+        uint112 basicPps
     );
 
     event New1000daySummary(
@@ -238,8 +252,8 @@ contract Calendar is GeniusCore {
         uint24 index,
         uint80 minted,
         uint88 revenue,
-        uint88 basicPps,
-        uint88 advPps
+        uint112 advPps,
+        uint112 basicPps
     );
 
     event PremiumIncrease(uint32 newLevel);
@@ -379,13 +393,52 @@ contract Calendar is GeniusCore {
 // or the supply amounts???
         uint88 advMining;
         uint88 basicMining;
+// ^-- NOTE: if we store the mining supply, then we can figure out the APY by day.
+// but do we really need that?  We can always have off-chain solutions that use
+// the New1daySummary event log data to determine the daily APY.
     }
 
-    struct Base10daySummaryStorage {
-        uint72 minted;
-        uint88 revenue;
-// 160 remaining for the payout per share ;x
+/**
+ * @dev IDEA!  Have the data storage slots split by Earnings and PPS.  Here is what
+ * that would look like...
+ *
+ * TODO: Johnathan, does the UI require the Daily Summary Period's "number of Shares"
+ * data?  Or can this be ignored?
+ */
+
+// TODO: discuss!
+// Do we even need to write the minted/revenue amounts to disk?
+// We really do not require this once we have the PPS............ at best, it is
+// merely convenient to have this data on-chain :)
+//
+// Consider: NOT storing the minted and extra revenue amounts per day =X  Instead,
+// we just store it onto the Event Log.
+    struct Genius1daySummaryStorage {
+        // Necessary minted size is 64, 72, 72, and 80 bits (by period size, respectively)
+        uint128 minted;
+        // Max revenue possible will never surpass 88 bits.
+        uint128 revenue;
+        // NOTE: storing the amount of shares is unnecessary.
     }
+
+// TODO: we only need 1 struct! :)
+    struct PerformanceStorage {
+        // The maximum amount of Genius Performance Per Share, when the Genius
+        // amount is scaled up an additional 9 digits of precision, which will
+        // now be considered PPS_PRECISION (18 digits), is 112 bits.
+        uint128 advanced;
+        uint128 basic;
+    }
+
+//    struct Base10daySummaryStorage {
+//        uint72 minted;
+//        uint88 revenue;
+//// 160 remaining for the payout per share ;x
+//        uint112 advPps;
+//    }
+
+//    struct Extra10daySummaryStorage {
+//    }
 
     struct Genius10DaySummaryCache {
         uint256 newInflation;
@@ -521,11 +574,11 @@ contract Calendar is GeniusCore {
 //      - fixed array (2^24-1 elements!)
 //      - dynamic array
 //      - mapping (as it currently is)
-    mapping(uint256 => GeniusDaySummaryStore) public geniusDaySummaryStore;
-    mapping(uint256 => Genius10DaySummaryStore) public genius10DaySummaryStore;
-    mapping(uint256 => Genius100DaySummaryStore)
+    mapping(uint256 => v1_GeniusDaySummaryStore) public geniusDaySummaryStore;
+    mapping(uint256 => v1_Genius10DaySummaryStore) public genius10DaySummaryStore;
+    mapping(uint256 => v1_Genius100DaySummaryStore)
         public genius100DaySummaryStore;
-    mapping(uint256 => Genius1000DaySummaryStore)
+    mapping(uint256 => v1_Genius1000DaySummaryStore)
         public genius1000DaySummaryStore;
 
     /***************************************************************************
@@ -1015,10 +1068,10 @@ contract Calendar is GeniusCore {
     function geniusSummarySnapshot(uint256 startIndex, uint256 endIndex)
         external
         view
-        returns (GeniusDaySummaryStore[] memory)
+        returns (v1_GeniusDaySummaryStore[] memory)
     {
         uint256 j = 0;
-        GeniusDaySummaryStore[] memory summaries = new GeniusDaySummaryStore[](endIndex - startIndex + 1);
+        v1_GeniusDaySummaryStore[] memory summaries = new v1_GeniusDaySummaryStore[](endIndex - startIndex + 1);
 
         for (uint256 i = startIndex; i <= endIndex; i++) {
             summaries[j] = geniusDaySummaryStore[i];
@@ -1036,10 +1089,10 @@ contract Calendar is GeniusCore {
     function genius10DaySummarySnapshot(uint256 startIndex, uint256 endIndex)
         external
         view
-        returns (Genius10DaySummaryStore[] memory)
+        returns (v1_Genius10DaySummaryStore[] memory)
     {
         uint256 j = 0;
-        Genius10DaySummaryStore[] memory summaries = new Genius10DaySummaryStore[](endIndex - startIndex + 1);
+        v1_Genius10DaySummaryStore[] memory summaries = new v1_Genius10DaySummaryStore[](endIndex - startIndex + 1);
 
         for (uint256 i = startIndex; i <= endIndex; i++) {
             summaries[j] = genius10DaySummaryStore[i];
@@ -1057,10 +1110,10 @@ contract Calendar is GeniusCore {
     function genius100DaySummarySnapshot(uint256 startIndex, uint256 endIndex)
         external
         view
-        returns (Genius100DaySummaryStore[] memory)
+        returns (v1_Genius100DaySummaryStore[] memory)
     {
         uint256 j = 0;
-        Genius100DaySummaryStore[] memory summaries = new Genius100DaySummaryStore[](endIndex - startIndex + 1);
+        v1_Genius100DaySummaryStore[] memory summaries = new v1_Genius100DaySummaryStore[](endIndex - startIndex + 1);
 
         for (uint256 i = startIndex; i <= endIndex; i++) {
             summaries[j] = genius100DaySummaryStore[i];
@@ -1078,10 +1131,10 @@ contract Calendar is GeniusCore {
     function genius1000DaySummarySnapshot(uint256 startIndex, uint256 endIndex)
         external
         view
-        returns (Genius1000DaySummaryStore[] memory)
+        returns (v1_Genius1000DaySummaryStore[] memory)
     {
         uint256 j = 0;
-        Genius1000DaySummaryStore[] memory summaries = new Genius1000DaySummaryStore[](endIndex - startIndex + 1);
+        v1_Genius1000DaySummaryStore[] memory summaries = new v1_Genius1000DaySummaryStore[](endIndex - startIndex + 1);
 
         for (uint256 i = startIndex; i <= endIndex; i++) {
             summaries[j] = genius1000DaySummaryStore[i];
@@ -1248,8 +1301,8 @@ contract Calendar is GeniusCore {
                 reserveSupply += newInflation;
                 localBurnedSupply += newInflation;
 
-                GeniusDaySummaryCache
-                    memory geniusDaySummary = GeniusDaySummaryCache({
+                v1_GeniusDaySummaryCache
+                    memory geniusDaySummary = v1_GeniusDaySummaryCache({
                         newInflation: newInflation,
                         redistribution: dailyPenalties,
                         basicShares: basicShares,
@@ -1262,6 +1315,10 @@ contract Calendar is GeniusCore {
 
                 uint256 basicPps = _extractPps(localGeniusDay, geniusDaySummary, false);
                 uint256 advPps = _extractPps(localGeniusDay, geniusDaySummary, true);
+// TODO: since we are already calculating the basic/adv PPS, will it make sense to save
+// those values to storage?  Alternatively, we can re-calculate them again; however, if
+// the gas costs for the math operations will cost more than 2100 gas, then it will be
+// worth storing the values and reading them from disk later.
 
                 if (mintNft) {
                     _v2nftController.mintNft(_summarizer, 10000 + i);
@@ -1276,6 +1333,22 @@ contract Calendar is GeniusCore {
 //                    basicPps, advPps,
 //                    basicShares, advShares,
 //                    _v2genius.basicLockedSupply(), _v2genius.advLockedSupply());
+
+                emit New1daySummary(
+                    _summarizer,
+                    uint24(localGeniusDay),
+                    uint64(newInflation),
+                    uint88(geniusDaySummary.redistribution),
+                    uint112(advPps),
+                    uint112(basicPps),
+                    uint96(advShares),
+                    uint88(basicShares),
+// TODO: implement these values plz <3
+                    0,
+                    0
+//                    uint88(_v2genius.advLockedSupply()),
+//                    uint88(_v2genius.basicLockedSupply())
+                );
 
                 if (localGeniusDay % 90 == 0) {
                     _decreasePremium();
@@ -1340,11 +1413,11 @@ contract Calendar is GeniusCore {
             uint256 dayAdvPayout;
             uint256 dayBasicPayPerShare;
             uint256 dayAdvPayPerShare;
-            Genius10DaySummaryCache memory summary;
+            v1_Genius10DaySummaryCache memory summary;
             startDay = i * 10;
 
             for (uint256 j = startDay; j < (startDay + 10); j++) {
-                GeniusDaySummaryCache memory daySummary;
+                v1_GeniusDaySummaryCache memory daySummary;
                 _loadDaySummary(geniusDaySummaryStore[j], daySummary);
                 uint dailyIncentive;
 
@@ -1437,9 +1510,14 @@ contract Calendar is GeniusCore {
             }
 
             // if policy == true,  advPps will be increased with summary.advPayoutPerShare else basicPps will do with summary.basicPayoutPerShare
-            emit New10daySummary(summarizer, i,
-                summary.newInflation, summary.redistribution,
-                summary.basicPayoutPerShare, summary.advPayoutPerShare);
+            emit New10daySummary(
+                summarizer,
+                uint24(i),
+                uint72(summary.newInflation),
+                uint88(summary.redistribution),
+                uint112(summary.advPayoutPerShare),
+                uint112(summary.basicPayoutPerShare)
+            );
         }
 
         _v2genius.mintSummaryReward(summarizer, SUMMARY_REWARD * iterCount);
@@ -1480,7 +1558,7 @@ contract Calendar is GeniusCore {
             i++
         ) {
             uint256 startPeriod = i * 10;
-            Genius100DaySummaryCache memory summary;
+            v1_Genius100DaySummaryCache memory summary;
 
             for (uint256 j = startPeriod; j < (startPeriod + 10); j++) {
                 summary.basicPayoutPerShare += genius10DaySummaryStore[j]
@@ -1496,9 +1574,14 @@ contract Calendar is GeniusCore {
                 _v2nftController.mintNft(summarizer, 30000 + i);
             }
 
-            emit New100daySummary(summarizer, i,
-                summary.newInflation, summary.redistribution,
-                summary.basicPayoutPerShare, summary.advPayoutPerShare);
+            emit New100daySummary(
+                summarizer,
+                uint24(i),
+                uint72(summary.newInflation),
+                uint88(summary.redistribution),
+                uint112(summary.advPayoutPerShare),
+                uint112(summary.basicPayoutPerShare)
+            );
         }
         _v2genius.mintSummaryReward(summarizer, 10 * SUMMARY_REWARD * iterCount);
         current100DayPeriod += iterCount;
@@ -1542,7 +1625,7 @@ contract Calendar is GeniusCore {
             i++
         ) {
             uint256 startPeriod = i * 10;
-            Genius1000DaySummaryCache memory summary;
+            v1_Genius1000DaySummaryCache memory summary;
             for (uint256 j = startPeriod; j < (startPeriod + 10); j++) {
                 summary.basicPayoutPerShare += genius100DaySummaryStore[j]
                     .basicPayoutPerShare;
@@ -1558,9 +1641,14 @@ contract Calendar is GeniusCore {
                 _v2nftController.mintNft(summarizer, 40000 + i);
             }
 
-            emit New1000daySummary(msg.sender, i,
-                newInflation, redistribution,
-                summary.basicPayoutPerShare, summary.advPayoutPerShare);
+            emit New1000daySummary(
+                msg.sender,
+                uint24(i),
+                uint80(newInflation),
+                uint88(redistribution),
+                uint112(summary.advPayoutPerShare),
+                uint112(summary.basicPayoutPerShare)
+            );
 
             newInflation = 0;
             redistribution = 0;
@@ -1584,25 +1672,25 @@ contract Calendar is GeniusCore {
         uint256 endIndex = periodStart + periodCount - 1;
         if(summaryKey == 1) {
             for(uint256 i = startIndex; i <= endIndex; i++) {
-                GeniusDaySummaryCache memory summary;
+                v1_GeniusDaySummaryCache memory summary;
                 _loadDaySummary(geniusDaySummaryStore[i], summary);
                 totalPps += _extractPps(i, summary, policy);
             }
         } else if(summaryKey == 10) {
             for (uint i = startIndex; i <= endIndex; i ++) {
-                Genius10DaySummaryCache memory summary;
+                v1_Genius10DaySummaryCache memory summary;
                 _load10daySummary(genius10DaySummaryStore[i], summary);
                 totalPps += policy ? summary.advPayoutPerShare : summary.basicPayoutPerShare;
             }
         } else if(summaryKey == 100) {
             for (uint i = startIndex; i <= endIndex; i ++) {
-                Genius100DaySummaryCache memory summary;
+                v1_Genius100DaySummaryCache memory summary;
                 _load100daySummary(genius100DaySummaryStore[i], summary);
                 totalPps += policy ? summary.advPayoutPerShare : summary.basicPayoutPerShare;
             }
         } else if(summaryKey == 1000) {
             for (uint i = startIndex; i <= endIndex; i ++) {
-                Genius1000DaySummaryCache memory summary;
+                v1_Genius1000DaySummaryCache memory summary;
                 _load1000daySummary(genius1000DaySummaryStore[i], summary);
                 totalPps += policy ? summary.advPayoutPerShare : summary.basicPayoutPerShare;
             }
@@ -1616,7 +1704,7 @@ contract Calendar is GeniusCore {
      */
     function _extractPps(
         uint256 iDay,
-        GeniusDaySummaryCache memory summary,
+        v1_GeniusDaySummaryCache memory summary,
         bool policy
     ) internal pure returns (uint256) {
         // STEP 1: handle special circumstances that save our need for
@@ -1726,8 +1814,8 @@ contract Calendar is GeniusCore {
      * @param summary "GeniusDaySummaryCache" object to be populated with storage data
      */
     function _loadDaySummary(
-        GeniusDaySummaryStore storage summaryStore,
-        GeniusDaySummaryCache memory summary
+        v1_GeniusDaySummaryStore storage summaryStore,
+        v1_GeniusDaySummaryCache memory summary
     ) internal view {
         summary.newInflation = summaryStore.newInflation;
         summary.redistribution = summaryStore.redistribution;
@@ -1741,8 +1829,8 @@ contract Calendar is GeniusCore {
      * @param summary "GeniusDaySummaryCache" object with saved values
      */
     function _saveDaySummary(
-        GeniusDaySummaryStore storage summaryStore,
-        GeniusDaySummaryCache memory summary
+        v1_GeniusDaySummaryStore storage summaryStore,
+        v1_GeniusDaySummaryCache memory summary
     ) internal {
         summaryStore.newInflation = uint64(summary.newInflation);
         summaryStore.redistribution = uint80(summary.redistribution);
@@ -1756,8 +1844,8 @@ contract Calendar is GeniusCore {
      * @param summary "Genius10DaySummaryCache" object to be populated with storage data
      */
     function _load10daySummary(
-        Genius10DaySummaryStore storage summaryStore,
-        Genius10DaySummaryCache memory summary
+        v1_Genius10DaySummaryStore storage summaryStore,
+        v1_Genius10DaySummaryCache memory summary
     ) internal view {
         summary.newInflation = summaryStore.newInflation;
         summary.redistribution = summaryStore.redistribution;
@@ -1771,8 +1859,8 @@ contract Calendar is GeniusCore {
      * @param summary "Genius10DaySummaryCache" object with saved values
      */
     function _save10daySummary(
-        Genius10DaySummaryStore storage summaryStore,
-        Genius10DaySummaryCache memory summary
+        v1_Genius10DaySummaryStore storage summaryStore,
+        v1_Genius10DaySummaryCache memory summary
     ) internal {
         summaryStore.newInflation = uint72(summary.newInflation);
         summaryStore.redistribution = uint80(summary.redistribution);
@@ -1786,8 +1874,8 @@ contract Calendar is GeniusCore {
      * @param summary "Genius100DaySummaryCache" object to be populated with storage data
      */
     function _load100daySummary(
-        Genius100DaySummaryStore storage summaryStore,
-        Genius100DaySummaryCache memory summary
+        v1_Genius100DaySummaryStore storage summaryStore,
+        v1_Genius100DaySummaryCache memory summary
     ) internal view {
         summary.newInflation = summaryStore.newInflation;
         summary.redistribution = summaryStore.redistribution;
@@ -1801,8 +1889,8 @@ contract Calendar is GeniusCore {
      * @param summary "Genius100DaySummaryCache" object with saved values
      */
     function _save100daySummary(
-        Genius100DaySummaryStore storage summaryStore,
-        Genius100DaySummaryCache memory summary
+        v1_Genius100DaySummaryStore storage summaryStore,
+        v1_Genius100DaySummaryCache memory summary
     ) internal {
         summaryStore.newInflation = uint72(summary.newInflation);
         summaryStore.redistribution = uint88(summary.redistribution);
@@ -1816,8 +1904,8 @@ contract Calendar is GeniusCore {
      * @param summary "Genius1000DaySummaryCache" object to be populated with storage data
      */
     function _load1000daySummary(
-        Genius1000DaySummaryStore storage summaryStore,
-        Genius1000DaySummaryCache memory summary
+        v1_Genius1000DaySummaryStore storage summaryStore,
+        v1_Genius1000DaySummaryCache memory summary
     ) internal view {
         summary.advPayoutPerShare = summaryStore.advPayoutPerShare;
         summary.basicPayoutPerShare = summaryStore.basicPayoutPerShare;
@@ -1829,8 +1917,8 @@ contract Calendar is GeniusCore {
      * @param summary "Genius1000DaySummaryCache" object with saved values
      */
     function _save1000daySummary(
-        Genius1000DaySummaryStore storage summaryStore,
-        Genius1000DaySummaryCache memory summary
+        v1_Genius1000DaySummaryStore storage summaryStore,
+        v1_Genius1000DaySummaryCache memory summary
     ) internal {
         summaryStore.advPayoutPerShare = uint104(summary.advPayoutPerShare);
         summaryStore.basicPayoutPerShare = uint104(summary.basicPayoutPerShare);

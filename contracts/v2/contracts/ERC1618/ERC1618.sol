@@ -455,6 +455,8 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
         return s.exiled;
     }
 
+// TODO: why not call this something like "Entire Supply"?
+// It's the max supply plus the issued.
     function reserveSupply() public view override returns(uint256) {
         SupplyAccounting memory s = supply();
         return s.genius + s.mining + s.exiled;

@@ -374,10 +374,15 @@ bytes32 constant MERKLE_ROOT = 0xcad71776a60b1a4ca80bfa5452bfc50beeb645b7f64e97f
 uint256 constant GENIUS_PRECISION = 10 ** 9;
 uint256 constant PHI_PRECISION = 10 ** 27;
 uint256 constant PHI_PRECISION_DIV10 = 10 ** 26;
-
 uint256 constant SHARE_PRECISION = 10 ** 18;
 uint256 constant PREMIUM_PRECISION = 10 ** 4;
 uint256 constant PERCENTILE_PRECISION = 100;
+// Although Performance Per Share (PPS) is measured in Genius, the PPS values
+// have more precision so that rewards calculations are accurate to the nearest
+// Genito.
+uint256 constant PPS_PRECISION = 10 ** 18;
+// TODO: ^-- consider changing this to 10^13 -- we only need 4 digits of extra
+// precision for accurate Genius calculations.
 
 /**
  * @dev PHI ratio numbers

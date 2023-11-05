@@ -566,6 +566,7 @@ contract Rewards is GeniusCore {
         capped = rewards > type(uint72).max
             ? uint72(type(uint72).max)
             : uint72(rewards);
+// TODO: don't cap this logged value.  Instead, just increase the variable's size!
     }
 
 //    /**
@@ -716,6 +717,26 @@ contract Rewards is GeniusCore {
             //v2calendar.minerTotalPps(miner.startDay, lastServedDay, miner.policy)
             uint256 totalMinerPps = _v2calendar.minerTotalPps(miner.startDay, (miner.startDay + servedDays - 1), miner.policy);
 
+// NOTE: overflow is not possible: (2^96-1) * (2^88-1) < 2^256-1
+// Even if the Total Miner PPS has an extra 9 digits of precision, which would make
+// the PPS value a precision of 10^18 *instead* of it currently sharing the same
+// precision as GENIUS_PRECISION (10^9), this would still not overflow.  Here's why:
+//
+// Max Genitos in existence (including Genius Credit) in 1,000 years:
+//      9,951,229,067,047,590,000,000,000 (83.041 bits)
+
+// Realistically, if only 2 Genius Shares existed, then this means the maximum PPS
+// will be...
+//      Max Genitos / 2 = ~4,975,... (82.041 bits)
+//
+// Now scale that number up 10^9 for more precision:
+//      4.9756145335e33 -- (111.938 bits)
+//
+// Round this bit size to 112 bits (a valid solidity uint type)
+//
+// And then do the math to ensure it is less than 2^256 - 1 !
+//
+//      rewards = (2^96 - 1) * (2^112 - 1) ... = ~2^208
             uint256 rewards = miner.shares * totalMinerPps / SHARE_PRECISION;
 
 /*******************************************************************************
