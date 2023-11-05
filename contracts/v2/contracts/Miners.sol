@@ -271,7 +271,7 @@ contract Miners is GeniusCore {
 //
 // TODO: since there is a cap on Basic Miner shares, then the amount locked may
 // be lesser than uint88... research needed!
-        uint88 geniusLocked;
+        uint88 mining;
     }
 
     /**
@@ -428,7 +428,7 @@ contract Miners is GeniusCore {
     struct BasicShare {
         uint256 amount;
         uint256 next;
-        uint256 geniusLocked;
+        uint256 mining;
     }
 
 // TODO: Rename to MinerCache once the other "MinerCache" (Legacy Miner) is gone
@@ -1662,7 +1662,7 @@ contract Miners is GeniusCore {
 //            // No need to incredment the amount of Advanced Miner Genius that is
 //            // locked up because we derive it by subtracting the value of the
 //            // Basic Miner Genius that's locked.
-//            share.geniusLocked -= miner.genius;
+//            share.mining -= miner.genius;
 //            share.next -= shareAmount;
 //            _saveBasicShare(share);
 //
@@ -2814,7 +2814,7 @@ contract Miners is GeniusCore {
         share = BasicShare({
             amount: basic.amount,
             next: basic.next,
-            geniusLocked: basic.geniusLocked
+            mining: basic.mining
         });
     }
 
@@ -2822,7 +2822,7 @@ contract Miners is GeniusCore {
         _basicShare = BasicShareStorage({
             amount: uint88(share.amount),
             next: uint80(share.next),
-            geniusLocked: uint88(share.geniusLocked)
+            mining: uint88(share.mining)
         });
     }
 
@@ -3062,7 +3062,7 @@ contract Miners is GeniusCore {
             BasicShare memory bs = _cacheBasicShare();
             unchecked {
                 bs.next += rewardShares;
-                bs.geniusLocked += _genius;
+                bs.mining += _genius;
             }
             _saveBasicShare(bs);
 //            _v2calendar.incBasicSharesNext(rewardShares);
@@ -3627,6 +3627,6 @@ contract Miners is GeniusCore {
 //    struct BasicShareStorage {
 //        uint88 amount;
 //        uint80 next;
-//        uint88 geniusLocked;
+//        uint88 mining;
 //    }
 }

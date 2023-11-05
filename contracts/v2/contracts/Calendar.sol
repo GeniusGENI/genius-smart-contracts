@@ -127,7 +127,11 @@ uint256 constant SUMMARY_REWARD = 10000000000000;
 
 //uint256 constant LAUNCH_TIMESTAMP = 1670964246;
 
-uint256 constant GENIUS_RATIO =  115251152511525115251152;
+// The GENIUS_RATIO is the rate of daily inflation.  This number is written here
+// should be PHI_PRECISION (currently 10^27) and it is the equivalent to the
+// number: 11,525 / 99,999 / 1,000
+uint256 constant GENIUS_RATIO = 115251152511525115251152;
+
 // NOTE: In 1,000 years, the minimum possible share rate will be ~2^58.
 // TODO: can we please confirm that type(uint64).max is actually 2^64-1 ?
 uint256 constant MAX_SHARE_RATE = type(uint64).max;
@@ -183,44 +187,63 @@ contract Calendar is GeniusCore {
      **************************************************************************/
 
     /**
-     * @notice These can be referenced by a quick lookup.
-     * @param  beneficiary  The account that paid the gas fees to run the
-     *                      calculations and will receive the GENI reward.
-     *
-     * @notice These parameters are available for every summary resolution.
-     * @param  index           The index of the summary, starting from 0.
-     * @param  newInflation    The (sum) new inflation for this period.
-     * @param  redistribution  The (sum) redistribution to Advanced Miners for
-     *                         this entire period.
-     * @param  basicPps        The (sum) token Performance Per Share for Basic.
-     * @param  advPps          The (sum) token Performance Per Share for the
-     *                         Advanced Miners.
+     * @dev This logged data will only be available on the daily summaries, not
+     * on the periods for multiple days.
      */
-    event New10daySummary(address beneficiary, uint256 index,
-        uint256 newInflation, uint256 redistribution,
-        uint256 basicPps, uint256 advPps);
-    event New100daySummary(address beneficiary, uint256 index,
-        uint256 newInflation, uint256 redistribution,
-        uint256 basicPps, uint256 advPps);
-    event New1000daySummary(address beneficiary, uint256 index,
-        uint256 newInflation, uint256 redistribution,
-        uint256 basicPps, uint256 advPps);
+    event New1daySummary(
+        address beneficiary,
+// TODO: remove this comment once these logs have been converted.  All uints here
+// *were* 256-bits.
+        uint24 index,
+// TODO: remove this comment.  Name was 'newInflation' and 'redistribution', and
+// then the last 2 names were 'basicLockedSupply' and 'advLockedSupply'.
+        uint64 minted,
+        uint88 revenue,
+        uint88 basicPps,
+        uint88 advPps,
+        uint88 basicShares,
+        // Theoretical maximum in 1,000 years for Advanced Shares is ~88.7 bits
+        uint96 advShares,
+        // Although the theoretical maximum is ~88.7 bits, Basic Mining will be
+        // capped at type(uint88).max.
+// TODO: --^
+        uint88 basicMining,
+        uint88 advMining
+    );
 
-    /*
-     * @notice These are only available on the daily summaries, not on the
-     *         summary periods.
-     * @param  basicShares        The amount of Basic Shares in the pool on
-     *                            this summarized day.
-     * @param  advShares          Amount of Advanced Shares on this summarized
-     *                            day.
-     * @param  basicLockedSupply  The total Basic Locked Supply on this day.
-     * @param  advLockedSupply    Total Advanced Locked Supply on this day.
+    /**
+     * @dev 10-, 100-, and 1,000-day period summaries.  Note that there is less
+     * data, and some of the available data must be larger in storage size.
      */
-    event NewDaySummary(address beneficiary, uint256 index,
-        uint256 newInflation, uint256 redistribution,
-        uint256 basicPps, uint256 advPps,
-        uint256 basicShares, uint256 advShares,
-        uint256 basicLockedSupply, uint256 advLockedSupply);
+    event New10daySummary(
+        address beneficiary,
+        uint24 index,
+        uint72 minted,
+        uint88 revenue,
+        uint88 basicPps,
+        uint88 advPps
+    );
+
+    event New100daySummary(
+        address beneficiary,
+        uint24 index,
+        uint72 minted,
+        uint88 revenue,
+        uint88 basicPps,
+        uint88 advPps
+    );
+
+    event New1000daySummary(
+        address beneficiary,
+        uint24 index,
+        uint80 minted,
+        uint88 revenue,
+        uint88 basicPps,
+        uint88 advPps
+    );
+
+    event PremiumIncrease(uint32 newLevel);
+    event PremiumDecrease(uint32 newLevel);
 
     /***************************************************************************
      *
@@ -325,9 +348,9 @@ contract Calendar is GeniusCore {
 
 // TODO: use new naming convention of no "Cache" and putting the code into the
 // public Genius Library.
-    struct GeniusDaySummaryCache {
-        uint256 newInflation;
-        uint256 redistribution;
+    struct Adv1daySummary {
+        uint256 minted;
+        uint256 revenue;
         uint256 basicShares;
         uint256 advShares;
     }
@@ -338,28 +361,31 @@ contract Calendar is GeniusCore {
 //
 // Since this is >256 bits, how about store a separate one for basic and advanced?
 // That way, it'll cost less to read based on policy <3
-    struct GeniusDaySummaryStore {
-        uint64 newInflation;            // this is the absolute minimum number.
-        uint80 redistribution;          // it's hard to calculate this...
-        uint96 basicShares;
+    struct Base1daySummaryStorage {
+        uint64 minted;            // this is the absolute minimum number.
+        uint88 revenue;          // it's hard to calculate this...
         uint96 advShares;
+// TODO: figure out a way to use this ;(
+        uint8 unused;
     }
 
-// TODO V2: coding idea
-    struct GeniusSummaryBasic {
-        // 1-160 bits
-        uint72 newInflation;
-        uint88 basicShares;     // for the first 1000 days, this will be compressed (divided by 2)
+    struct Extra1daySummaryStorage {
+// We do not need this.  It is redundant.
+//        uint64 minted;
+// we only need the Basic Shares amount.
+        uint96 basicShares;
+// ...if that's the only item, it may as well be more data :|
+// ...what other information can we save as the daily data?  The premium level?
+// or the supply amounts???
+        uint88 advMining;
+        uint88 basicMining;
     }
 
-    struct GeniusSummaryAdvanced {
-        uint72 newInflation;
-        uint88 advShares;
-// Technically, the entire supply in 1000 years could be redistributed?  I doubt it :D
-        uint80 redistribution;
+    struct Base10daySummaryStorage {
+        uint72 minted;
+        uint88 revenue;
+// 160 remaining for the payout per share ;x
     }
-
-// ^-- TODO V2: end coding ideas :)
 
     struct Genius10DaySummaryCache {
         uint256 newInflation;
@@ -449,7 +475,7 @@ contract Calendar is GeniusCore {
         // Summary Periods
         uint16 _10day;
         uint16 _100day;
-        uint16 _1kday;
+        uint16 _1000day;
 // TODO: set to 'unused' if it will remain unused.  I believe it is better that
 // the name "reserved" is kept after development to indicate that that data can
 // be used in the future.  (And will have access functions!)
@@ -1593,12 +1619,17 @@ contract Calendar is GeniusCore {
         GeniusDaySummaryCache memory summary,
         bool policy
     ) internal pure returns (uint256) {
+        // STEP 1: handle special circumstances that save our need for
+        // calculating the Performance Per Share.
         if (iDay == 0) return 0;
         if (!policy && summary.basicShares == 0) return 0;
         if (policy && summary.advShares == 0) return 0;
 
+        // STEP 2: calculate the tokens that were minted to the Genius Supply
+        // for this day.  These are the tokens that were sent to the owner of
+        // the Miner's wallet, directly.
         uint dailyIncentive;
-        uint dayBasicPayout;
+
         unchecked {
         if (iDay % 1000 == 0) {
             dailyIncentive = SUMMARY_REWARD * 112;
@@ -1610,7 +1641,12 @@ contract Calendar is GeniusCore {
             dailyIncentive = SUMMARY_REWARD;
         }
 
-        // If Miner Policy is Simple
+        // STEP 3: calculate the total tokens that will be paid out to all Basic
+        // Miners for this day.
+        uint dayBasicPayout;
+
+        // If Miner Policy is Simple, calculate and return the value.  This is
+        // the extracted PPS value that we want :)
         if (!policy) {
             //  If Day Summary Advanced Shares is 0, set to: (Day Summary Inflation - Daily Incentive)
             if (summary.advShares == 0) {
@@ -1625,17 +1661,45 @@ contract Calendar is GeniusCore {
                     MIN(φ^-3, φ^-3 * Day Summary Simple Shares / Day Summary Advanced Shares)
                   Return = (Total Simple Payout / Day Summary Simple Shares)
                  */
-                dayBasicPayout = (summary.newInflation - dailyIncentive)  *
+                dayBasicPayout = (summary.newInflation - dailyIncentive) *
                     _min(PHI_NPOW_3, PHI_NPOW_3 * summary.basicShares / summary.advShares) / PHI_PRECISION;
                 return
                     dayBasicPayout * SHARE_PRECISION / summary.basicShares;
             }
         }
 
+// NOTE: dayBasicPayout is always zero here :|
+// TODO: is this a bug???
+
+// TODO: is this redundant?  As in, is it even possible to reach this condition
+// of advShares == 0 ?  If not, remove this condition and only run the "else"
+// scope.
         if (summary.advShares == 0) {
             return 0;
         } else {
+
+// TODO: because of this bug, we are going to have to...
+//  - 1: do not use the PPS from v1 summaries, but instead, re-extract the PPS
+//       and save the new value.
+//  - 2: WE CAN POSSIBLY OVERFLOW.  However, due to all of the Beneficiary POB-
+//       ing that happened, this may have protected any Genius miners from
+//       overflowing the exiled supply account.  GENI v1 may overflow one day...
+
+            // At this point, the `policy` that we want to extract the PPS for
+            // is the Advanced policy.
+            if (summary.basicShares != 0) {
+                // To calculate the Advanced PPS, it is required that we
+                // calculate the daily PPS for Basic Miners, even if that value
+                // ends up being 0.
+// TODO: perhaps do a DRY implementation (since this code is repeated?)
+                dayBasicPayout = (summary.newInflation - dailyIncentive) *
+                    _min(PHI_NPOW_3, PHI_NPOW_3 * summary.basicShares / summary.advShares) / PHI_PRECISION;
+            }
+            // else dayBasicPayout will remain 0
+
             uint256 dayAdvPayout;
+            // NOTE: all of the numbers for the Adv Payout calculation are
+            // Genius precision.
             dayAdvPayout =
                 summary.newInflation +
                 summary.redistribution -
@@ -1643,7 +1707,7 @@ contract Calendar is GeniusCore {
                 dayBasicPayout;
             return (dayAdvPayout * SHARE_PRECISION) / summary.advShares;
         }
-        }
+        } // end unchecked
     }
 
     /***************************************************************************
