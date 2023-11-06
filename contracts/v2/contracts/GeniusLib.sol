@@ -377,12 +377,12 @@ uint256 constant PHI_PRECISION_DIV10 = 10 ** 26;
 uint256 constant SHARE_PRECISION = 10 ** 18;
 uint256 constant PREMIUM_PRECISION = 10 ** 4;
 uint256 constant PERCENTILE_PRECISION = 100;
-// Although Performance Per Share (PPS) is measured in Genius, the PPS values
-// have more precision so that rewards calculations are accurate to the nearest
-// Genito.
-uint256 constant PPS_PRECISION = 10 ** 18;
-// TODO: ^-- consider changing this to 10^13 -- we only need 4 digits of extra
-// precision for accurate Genius calculations.
+
+// Although Performance Per Share (PPS) is measured in Genius tokens, the PPS
+// values must have more precision so that rewards calculations are accurate to
+// the nearest Genito.
+uint256 constant PPS_EXTRA_PRECISION = 10 ** 4;
+uint256 constant PPS_PRECISION = GENIUS_PRECISION * PPS_EXTRA_PRECISION;
 
 /**
  * @dev PHI ratio numbers

@@ -204,6 +204,7 @@ uint256 constant MAX_DAILY_INFLATION = type(uint64).max;
 
 uint256 constant CALENDAR_MAX_DAYS = 2**24 - 1;
 uint256 constant CALENDAR_MAX_PERIODS = 2**16 - 1;
+uint256 constant CALENDAR_MAX_PPS = type(uint112).max;
 
 /*******************************************************************************
  *
@@ -221,6 +222,10 @@ contract Calendar is GeniusCore {
         // Migrate Genius V1 contract state -- and all state data.
         // Damn, this gone be expensive :(
 //        premiumLevel =
+
+        // When migrating the summary days, we will likely have to recreate them
+        // entirely due to the new summary day format :|  incentivize the crowd
+        // to create these instead of the deployer?
     }
 
     /***************************************************************************
@@ -1210,8 +1215,10 @@ contract Calendar is GeniusCore {
 // TODO: better to not jump scope and just 'return' ?  maybe not because we get
 // to use > here :(
         if (currentGeniusDay() > today.daySummaries) {
+// TODO: cache the "TodayStorage" if it will save us on gas costs.
+
             // Gas: this becomes a "warm" read and is +100 gas instead of +2100
-            uint256 localGeniusDay = today.daySummaries; // we keep track of this to save gas
+            uint256 localGeniusDay = today.daySummaries;
             uint256 cgd = currentGeniusDay();
 
             if (_maxDays == 0 || _maxDays > cgd - localGeniusDay) {
@@ -1236,12 +1243,14 @@ contract Calendar is GeniusCore {
                         advShares: advShares
                     });
 
-                if (dailyPenalties != 0) dailyPenalties = 0;
+// TODO: remove this _load and _save if we aren't going to use it anymore ;(
+//                _saveDaySummary(geniusDaySummaryStore[localGeniusDay], geniusDaySummary);
 
-                _saveDaySummary(geniusDaySummaryStore[localGeniusDay], geniusDaySummary);
+                Performance memory perf = Performance({
+                    advanced: _extractPps(localGeniusDay, geniusDaySummary, true),
+                    basic: _extractPps(localGeniusDay, geniusDaySummary, false)
+                });
 
-                uint256 basicPps = _extractPps(localGeniusDay, geniusDaySummary, false);
-                uint256 advPps = _extractPps(localGeniusDay, geniusDaySummary, true);
 // TODO: since we are already calculating the basic/adv PPS, will it make sense to save
 // those values to storage?  Alternatively, we can re-calculate them again; however, if
 // the gas costs for the math operations will cost more than 2100 gas, then it will be
@@ -1261,13 +1270,16 @@ contract Calendar is GeniusCore {
 //                    basicShares, advShares,
 //                    _v2genius.basicLockedSupply(), _v2genius.advLockedSupply());
 
+// TODO: JOHNATHAN: should we even log the advPps and basicPps?  We can save more gas
+// for the end user by not logging that data (and the UI can grab the data from the
+// contract state...)
                 emit New1daySummary(
                     _summarizer,
                     uint24(localGeniusDay),
                     uint64(newInflation),
                     uint88(geniusDaySummary.redistribution),
-                    uint112(advPps),
-                    uint112(basicPps),
+                    uint112(perf.advanced),
+                    uint112(perf.basic),
                     uint96(advShares),
                     uint88(basicShares),
 // TODO: implement these values plz <3
@@ -1283,6 +1295,9 @@ contract Calendar is GeniusCore {
 
 // TODO: grab the "next" values from the Miners contract
 // (or the packed variable?
+
+                // STEP ___________: reset daily count variables
+
                 if (advSharesNext != 0) {
                     advShares += advSharesNext;
                     advSharesNext = 0;
@@ -1291,6 +1306,8 @@ contract Calendar is GeniusCore {
                     basicShares += basicSharesNext;
                     basicSharesNext = 0;
                 }
+
+                if (dailyPenalties != 0) dailyPenalties = 0;
 
                 // We divide by 10**18 at the end because PHI is at 27 precision, 27 - 18 = 9 decimals for the share rate.
                 shareRateInc +=
@@ -1670,6 +1687,220 @@ contract Calendar is GeniusCore {
         }
         return totalPps;
     }
+
+// TODO: this will replace {_extractPps} and {_calcPps}.  {_calcPps} will be
+// embedded tiredly into {minerTotalPps}, which should also become public.
+
+// TODO: (also) research whether it is better to pack the parameters, and if so,
+// then pack them!
+
+    /**
+     * @dev Calculates the Performance Per Share, depending on many variables!
+     * @param _policy true if the Mining policy is Advanced
+     * @param _dayIndex is the Genius Day (starting with 0)
+     * @param _minted is the *gross* amount of Genius minted for this `dayIndex`
+     * @param _revenue is the revenue earned by the Genius Economy for `dayIndex`
+     * @param _advShares Advanced Genius Shares that were mining
+     * @param _basicShares Basic Genius Shares that were mining
+     * @return pps (Performance Per Share) is a PPS_PRECISION number
+     */
+    function calculatePps(
+        bool _policy,
+        uint256 _dayIndex,
+        uint256 _minted,
+        uint256 _revenue,
+        uint256 _advShares,
+        uint256 _basicShares
+    ) public pure returns(uint256 pps) {
+        // STEP 1: calculate the tokens that were minted to the Genius Supply
+        // for this day.  These are the tokens that were sent to the owner of
+        // the Miner's wallet, directly.
+        if (_dayIndex == 0) {
+            // Neither policy performed on Day 0
+            return 0;
+        }
+
+        uint256 summaryRewards;
+        unchecked {
+            // Overflow from Modulus is not possible since we are using uint256
+            if (_dayIndex % 1000 == 0) {
+                summaryRewards = SUMMARY_REWARD_TOTAL_MOD_1000;
+            }
+            else if (_dayIndex % 100 == 0) {
+                summaryRewards = SUMMARY_REWARD_TOTAL_MOD_100;
+            }
+            else if (_dayIndex % 10 == 0) {
+                summaryRewards = SUMMARY_REWARD_TOTAL_MOD_10;
+            }
+            else {
+                summaryRewards = SUMMARY_REWARD_1_DAY;
+            }
+        }
+
+        // STEP 2: calculate the Performance Per Share for Advanced Miners
+        if (_policy) {
+            // The Advanced Mining Policy
+            if (_advShares == 0) {
+// TODO: do we even need to set this?  Or can we just return 0?  Which is better
+// on gas?
+                pps = 0;
+            }
+            else {
+                // Calculate the total tokens paid out to Basic Miners.  We must
+                // make this calculation whether the PPS we're calculating is
+                // for Basic Mining (obviously) or Advanced Mining.
+                uint256 basicPerformance;
+                if (_basicShares != 0) {
+                    /**
+                     *  (Day Summary Inflation - Daily Incentive)
+                     *      * MIN(
+                     *          φ^-3,
+                     *          φ^-3 * Total Basic Shares Actively Mining
+                     *              / Total Advanced Shares Actively Mining)
+                     */
+
+                    // Overflow not possible.  Check the notes within the last
+                    // 'else' scope of this entire function.
+                    unchecked {
+                        basicPerformance = (_minted - summaryRewards)
+                            * _min(
+                                PHI_NPOW_3,
+                                PHI_NPOW_3 * _basicShares / _advShares)
+                            / PHI_PRECISION;
+                    }
+
+                    // NOTE: the maximum value of the total Basic Mining
+                    // Performance is...
+                    // max value = (2^64 - 1 - 10000) * PHI_NPOW_3 / 10^27
+                    //
+                    // For theoretical sake, we'll break the rules and assume
+                    // that Basic Miners receive the entire New Inflation
+                    // minus the summary rewards.
+
+                    // Therefore, the maximum performance for Basic Miners is
+                    // = 2^64 - 1 - 10000
+                    // Or: 18.44 * 10^18 (64 bits)
+
+                    // When we calculate the Advanced Miners' performance,
+                    // here is the best possible chance of overflowing:
+                    // adv performance = (2^64 - 1) + revenue - summaryRewards
+                    //      - (2^64 - 1 - summaryRewards)
+                    // OR:
+                    //      - (2^64 - 1) + summaryRewards
+                    // The maximum Basic Performance --^
+                    //
+                    // This evaluates to the same value as `revenue`, a positive
+                    // or 0 number.
+
+                    // THEREFORE, OVERFLOW DUE TO THE VALUE OF THE BASIC MINER
+                    // PERFORMANCE IS NOT POSSIBLE.
+                }
+
+                // Advanced PPS is the Advanced Performance divided by the
+                // number of Advanced Shares.  The actual performance amount
+                // is required to have extra precision.
+
+                // Overflow not possible.
+                // max value = (max minted + max revenue - rewards - basic)
+                // Evaluates to: 2^64 - 1 + 2^88 - 1 - 10k - 0
+                // Or: 3.1 * 10^26 (barely over 88 bits)
+                //      * PPS_EXTRA_PRECISION (101.28 bits)
+                //      * SHARE_PRECISION (161.08 bits)
+                //      / _advShares (minimum value of 1 -- still 161.08 bits!)
+                //
+                // Also, if Basic Performance is the largest it can become,
+                // theoretically (150 bits), then we do risk this number going
+                // below zero.
+                unchecked {
+                    pps = (
+                        _minted + _revenue - summaryRewards - basicPerformance
+                    ) * PPS_EXTRA_PRECISION * SHARE_PRECISION / _advShares;
+                }
+            } // end if _advShares == 0 / else
+        }
+
+        // STEP 3: calculate the Performance Per Share for Basic Miners
+        else {
+            // The Basic Mining policy
+            if (_basicShares == 0) {
+                pps = 0;
+            }
+            else if (_advShares == 0) {
+                // This Basic Miners will earn everything left over from the
+                // rewards summary.  ANY AMOUNT OF REVENUE EARNED FOR THE DAY
+                // CANNOT BE CAPTURED BY ADVANCED MINERS, and therefore, it will
+                // remain in the Exiled Supply, indefinitely! :D
+
+                // Overflow not possible.
+                // max value = (2^64 - 1) * 10^4 * 10^18 (137.08 bits)
+                //      / (minimum basic shares = 1) (137.08 bits)
+                unchecked {
+                    pps = (_minted - summaryRewards)
+                        * PPS_EXTRA_PRECISION
+                        * SHARE_PRECISION
+                        / _basicShares;
+                }
+            }
+            else {
+                // The Basic Miners can only earn a maximum of PHI_NPOW_3 of the
+                // remaining performance after the rewards summary has been
+                // taken by the Miner who summarized the day.
+
+                // Overflow not possible.  Although, the value gets extremely
+                // close to the possibility of overflowing!  Here's the math:
+                // 88
+                // max value = (max minted - 10k) * (PHI_NPOW_3 * maxBasicShares
+                //      / minAdvancedShares)
+                //      / PHI_PRECISION
+                //      * PPS_EXTRA_PRECISION
+                //      * SHARE_PRECISION
+                //      / _basicShares
+                //
+                // max value = (2^64 - 1) * (10^26.4 * (2^88 - 1) / 1)
+                // Evaluates to: ~1.4 * 10^72, or 239.69 bits!
+                //      / PHI_PRECISION (150 bits)
+                //      * PPS_EXTRA_PRECISION (163.29 bits)
+                //      * SHARE_PRECISION (223.08 bits!)
+                //      / _basicShares (135.08 bits)
+                //
+                // ^-- NOTE!  Please exercise best practices when changing the
+                // value of any constant :)  Such as searching the entire code-
+                // base for where that constant is used and checking for over-
+                // flows!
+
+                // NOTE: this formula intentionally loses precision by dividing
+                // by PHI_PRECISION.  After this operation, the performance is
+                // calculated to the nearest Genito, and then the following
+                // operations scale up to then divide those Genitos among a
+                // population of Basic Miners (by their Share amounts).
+                unchecked {
+                    pps = (_minted - summaryRewards)
+                        * _min(
+                            PHI_NPOW_3,
+                            PHI_NPOW_3 * _basicShares / _advShares)
+                        / PHI_PRECISION
+                        * PPS_EXTRA_PRECISION
+                        * SHARE_PRECISION
+                        / _basicShares;
+
+                }
+            } // end if _basicShares == 0 / else if _advShares == 0 / else
+        } // end if policy / else
+
+        // This is only done because it is theoretically possible.
+        if (pps > CALENDAR_MAX_PPS) {
+            pps = CALENDAR_MAX_PPS;
+        }
+    }
+
+//    /**
+//     * @notice only use this function if Advanced Genius Shares > 0 !
+//     *
+//     * @dev Returns the Basic Miners' portion of the daily performance.  By the
+//     * "Basic Miners' portion", this is meant to suggest that there are Advanced
+//     * Miners in the system.
+//     */
+//    function _basicPerformance(uint256 minted, uint256 summaryRewards
 
     /**
      * @dev INTERNAL VIEW, helper function extending _calcPps() functionality
