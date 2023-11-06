@@ -123,7 +123,58 @@ interface ICalendarV1 {
 // SUMMARY_REWARD = 10_000 GENI
 // NOTE: the 100-day summary reward will be 100_000 GENI, and
 // the 1,000-day summary reward will be 1_000_000 GENI!
-uint256 constant SUMMARY_REWARD = 10000000000000;
+uint256 constant SUMMARY_REWARD_1_DAY = 10000000000000;
+uint256 constant SUMMARY_REWARD_10_DAYS = SUMMARY_REWARD_1_DAY;
+uint256 constant SUMMARY_REWARD_100_DAYS = 10 * SUMMARY_REWARD_1_DAY;
+uint256 constant SUMMARY_REWARD_1000_DAYS = 100 * SUMMARY_REWARD_1_DAY;
+
+// Each day, there's a daily incentive paid to the Genius Miner who first called
+// the summary function.  When calculating the total performance for the day to
+// be distributed to all Miners, we need to only distribute the *remainder* of
+// the new supply, minus ALL summary rewards paid out.
+
+// TODO: WHEN INCREASING THE EXILED SUPPLY WHILE SUMMARIZING, DO NOT ADD THE
+// SUMMARY REWARDS (FOR THAT DAY) TO THE EXILED SUPPLY!!!  For example, when day
+// 10 is summarized, we are only able to increase the Genius Supply by the 1_DAY
+// reward, which was paid out to the caller of the summarize function.  Thus,
+// the Genius Supply is incremented by SUMMARY_REWARD_1_DAY, and the Exiled
+// Supply is incremented by New Inflation Minted - SUMMARY_REWARD_1_DAY.
+//
+// In the above example, "day 10 is summarized" means the 10th index of the
+// Performance storage data is created.  In the future, Mining rewards will be
+// extracted from the New Inflation Minted for index 10 by the function that
+// will summarize a period of 10 days.  When the 10-day, 100-day, and 1,000-day
+// summaries are created, their reward must be extracted from the Exiled Supply
+// directly, meaning that instead of increasing both the Genius Supply and the
+// Exiled Supply within the transaction, these period summarization functions
+// must increase the Genius Supply by the SUMMARY_REWARD_* constant and
+// decrease the Exiled Supply by the SUMMARY_REWARD_* constant.
+//
+// As for the 10th index created, the amount distributed to all other Genius
+// Miners will not be the usual New Inflation Minted - SUMMARY_REWARD_1_DAY, but
+// it will be the New Inflation Minted minus ALL SUMMARY REWARDS THAT WILL OCCUR
+// ON THAT SUMMARIZED DAY.  For example, for the 100th index, summary rewards
+// will be paid for the 1-day, 10-day, and 100-day summarization.  Similarly,
+// for all index days equally divisible by 1000 will have rewards distributed to
+// all Genius Miners in the amount of the New Inflation Minted minus all of the
+// summary rewards, combined.
+//
+// This is where the constants, below, come in handy.
+
+uint256 constant SUMMARY_REWARD_TOTAL_MOD_10
+    = SUMMARY_REWARD_1_DAY
+    + SUMMARY_REWARD_10_DAYS;
+
+uint256 constant SUMMARY_REWARD_TOTAL_MOD_100
+    = SUMMARY_REWARD_1_DAY
+    + SUMMARY_REWARD_10_DAYS
+    + SUMMARY_REWARD_100_DAYS;
+
+uint256 constant SUMMARY_REWARD_TOTAL_MOD_1000
+    = SUMMARY_REWARD_1_DAY
+    + SUMMARY_REWARD_10_DAYS
+    + SUMMARY_REWARD_100_DAYS
+    + SUMMARY_REWARD_1000_DAYS;
 
 //uint256 constant LAUNCH_TIMESTAMP = 1670964246;
 
@@ -331,13 +382,11 @@ contract Calendar is GeniusCore {
         uint104 advPayoutPerShare;
     }
 
-/*******************************************************************************
- *
- *
- *  GENIUS V2 - NEW STRUCTS
- *
- *
- ******************************************************************************/
+    /***************************************************************************
+     *
+     *  GENIUS V2 DATA STORAGE STRUCTURES
+     *
+     **************************************************************************/
 
     struct TodayStorage {
 // NOTE: this was uint256 public dailyPenalties;
@@ -347,7 +396,7 @@ contract Calendar is GeniusCore {
         uint32 premium;
 
         // The number of days that have been summarized
-        uint32 summaryDays;
+        uint32 daySummaries;
 
         // The number of periods (by day) that have been summarized
         uint16 _10daySummaries;
@@ -367,6 +416,13 @@ contract Calendar is GeniusCore {
     struct PerformanceStorage {
         uint128 advanced;
         uint128 basic;
+    }
+
+// TODO: it looks like this will be useful for gas optimization.  Since that is
+// the case, move this to GeniusLib if it is also useful for the public.
+    struct Performance {
+        uint256 advanced;
+        uint256 basic;
     }
 
     /***************************************************************************
@@ -394,12 +450,6 @@ contract Calendar is GeniusCore {
      * removed to lessen the contract byte size.
      *
      **************************************************************************/
-
-// TODO V2: pack these!
-    uint256 public geniusDay;
-    uint256 public current10DayPeriod;
-    uint256 public current100DayPeriod;
-    uint256 public current1000DayPeriod;
 
     // Information about the current day period
 
@@ -741,17 +791,25 @@ contract Calendar is GeniusCore {
             // 1) summarize all single-day summaries: only summarize the served
             //    days that have not yet been summarized.
 
-            // NOTE: lastSummarizedDay = geniusDay - 1
-            if (packed.lastServedDay > geniusDay - 1) {
+            // NOTE: lastSummarizedDay = today.daySummaries - 1
+
+// TODO: gas optimization: will be save any more than 4 bytes if we cache today's
+// daySummaries?  Also, allocating that memory does not guarantee that we will save
+// gas unless we are able to know whether or not the condition (below) is true.
+//
+// Seems like the UI can help us save gas by informing us whether or not to cache
+// this value.  However, is the 4 pips of gas ever going to be cumulative and worth
+// the efforts?
+            if (packed.lastServedDay > today.daySummaries - 1) {
                 //v2calendar.localSummarizeGeniusDay(lastServedDay - lastSummarizedDay, msg.sender);
 // TODO V2: we can specify 0 as the first parameter to calculate this, right?
 // or will that cost more gas to re-do the calculations (and fetch the data) on the local summarize function?
                 _summarizeGeniusDay(
                     // NOTE:    lastServedDay - lastSummarizedDay
-                    //        = lastServedDay - (geniusDay - 1)
-                    //        = lastServedDay - geniusDay + 1
+                    //        = lastServedDay - (today.daySummaries - 1)
+                    //        = lastServedDay - today.daySummaries + 1
 // TODO: suggestion to rename it to 'lastDayServed' (you won't have 2 d's in a row, e.g. "dD")
-                    packed.lastServedDay - geniusDay + 1,
+                    packed.lastServedDay - today.daySummaries + 1,
                     packed.msgSender,
                     packed.mintNft
                 );
@@ -870,7 +928,8 @@ contract Calendar is GeniusCore {
     function makeGeniusDaySummary(uint256 _summarizeLimit, bool mintNft)
         external nonReentrant returns (uint256)
     {
-        if (currentGeniusDay() <= geniusDay) revert ErrorNoSummariesToDo();
+// TODO: gas optimization: by caching today.daySummaries ?
+        if (currentGeniusDay() <= today.daySummaries) revert ErrorNoSummariesToDo();
         return _summarizeGeniusDay(_summarizeLimit, msg.sender, mintNft);
     }
 
@@ -889,8 +948,7 @@ contract Calendar is GeniusCore {
     function makeGenius10DaySummary(uint256 periodsMax, bool mintNft)
         external nonReentrant returns (uint256)
     {
-        uint256 geniusPeriod = geniusDay / 10;
-        if (geniusPeriod <= current10DayPeriod) {
+        if (today.daySummaries / 10 <= today._10daySummaries) {
             revert ErrorNo10DaysSummary();
         }
         return _summarize10Days(periodsMax, msg.sender, mintNft);
@@ -907,8 +965,7 @@ contract Calendar is GeniusCore {
     function makeGenius100DaySummary(uint256 periodsMax, bool mintNft)
         external nonReentrant returns (uint256)
     {
-        uint256 geniusPeriod = geniusDay / 100;
-        if (geniusPeriod <= current100DayPeriod) {
+        if (today.daySummaries / 100 <= today._100daySummaries) {
             revert ErrorNo100DaysSummary();
         }
         return _summarize100Days(periodsMax, msg.sender, mintNft);
@@ -924,8 +981,7 @@ contract Calendar is GeniusCore {
     function makeGenius1000DaySummary(uint256 periodsMax, bool mintNft)
         external nonReentrant returns (uint256)
     {
-        uint256 geniusPeriod = geniusDay / 1000;
-        if (geniusPeriod <= current1000DayPeriod) {
+        if (today.daySummaries / 1000 <= today._1000daySummaries) {
             revert ErrorNo1000DaysSummary();
         }
         return _summarize1000Days(periodsMax, msg.sender, mintNft);
@@ -1122,13 +1178,13 @@ contract Calendar is GeniusCore {
 
     /**
      * @dev internal function to store and summarize genius day accounting
-     * @param _summarizeLimit max number of days to summarize
+     * @param _maxDays max number of days to summarize
      * @param _summarizer the summarizer responsible for the summary and to mint rewards to
      * @param mintNft  if true, the end user has a chance of minting an NFT.
      * @return shareRateInc  the amount that the share rate increases
      */
     function _summarizeGeniusDay(
-        uint256 _summarizeLimit,
+        uint256 _maxDays,
         address _summarizer,
         bool mintNft
     ) internal returns(uint256 shareRateInc) {
@@ -1153,24 +1209,19 @@ contract Calendar is GeniusCore {
 
 // TODO: better to not jump scope and just 'return' ?  maybe not because we get
 // to use > here :(
-        if (currentGeniusDay() > geniusDay) {
+        if (currentGeniusDay() > today.daySummaries) {
             // Gas: this becomes a "warm" read and is +100 gas instead of +2100
-            uint256 localGeniusDay = geniusDay; // we keep track of this to save gas
+            uint256 localGeniusDay = today.daySummaries; // we keep track of this to save gas
             uint256 cgd = currentGeniusDay();
-            uint256 iterCount;
-            if (
-                _summarizeLimit == 0 ||
-                (_summarizeLimit + localGeniusDay) >= cgd
-            ) {
-                iterCount = cgd - localGeniusDay;
-            } else {
-                iterCount = _summarizeLimit;
+
+            if (_maxDays == 0 || _maxDays > cgd - localGeniusDay) {
+                _maxDays = cgd - localGeniusDay;
             }
 
             uint256 localBurnedSupply = burnedSupply;
             uint256 newInflation;
             uint256 reserveSupply = _v2genius.reserveSupply();
-            for (uint256 i = 0; i < iterCount; i++) {
+            for (uint256 i = 0; i < _maxDays; i++) {
                 newInflation = reserveSupply * GENIUS_RATIO / PHI_PRECISION;
                 if (newInflation > MAX_DAILY_INFLATION) newInflation = MAX_DAILY_INFLATION;
 
@@ -1246,11 +1297,18 @@ contract Calendar is GeniusCore {
                     (PHI * (localGeniusDay / 360 + 1)) /
                     1000000000000000000;
                 localGeniusDay++; // we increment this instead of global to save gas
-            }
+            } // end for
 
-            _v2genius.mintSummaryReward(_summarizer, SUMMARY_REWARD * iterCount);
+            _v2genius.mintSummaryReward(
+                _summarizer, SUMMARY_REWARD_1_DAY * _maxDays);
             burnedSupply = localBurnedSupply;
-            geniusDay += iterCount;
+
+            if (_maxDays > 1) {
+                today.daySummaries += uint32(_maxDays);
+            }
+            else {
+                ++today.daySummaries;
+            }
         }
 // TODO: ^-- for solidity's sake, do we still need to set shareRateInc = 0 ?
     }
@@ -1262,29 +1320,36 @@ contract Calendar is GeniusCore {
      * @param mintNft  if true, the end user has a chance of minting an NFT.
      */
     function _summarize10Days(uint256 periodsMax, address summarizer, bool mintNft) internal returns(uint256) {
-        uint256 geniusPeriod = geniusDay / 10;
+// TODO: Johnathan: do we even need to return anything?  Does the UI benefit?  For
+// example, does the UI use this value?  Can it derive the value from somewhere else,
+// such as the live emit logs?
+        uint256 maxSummaries = today.daySummaries / 10;
+        uint256 num10daySummaries = today._10daySummaries;
 
-        if (geniusPeriod <= current10DayPeriod) {
+// TODO: if it's impossible for the value to be <, then let's just do ==
+        if (maxSummaries <= num10daySummaries) {
             return 0;
         }
 
-        uint256 leftPeriods = geniusPeriod - current10DayPeriod;
-
-        uint256 iterCount;
-
-        if (periodsMax == 0 || periodsMax >= leftPeriods) {
-            iterCount = leftPeriods;
-        } else {
-            iterCount = periodsMax;
+        // the number of "periods remaining" that are available to be summarized
+        // is maxSummaries - num10daySummaries.
+        unchecked {
+        if (periodsMax == 0 || periodsMax > maxSummaries - num10daySummaries) {
+            periodsMax = maxSummaries - num10daySummaries;
         }
 
         uint256 startDay;
-        unchecked {
         for (
-            uint256 i = current10DayPeriod;
-            i < current10DayPeriod + iterCount;
+            uint256 i = num10daySummaries;
+            i < num10daySummaries + periodsMax;
             i++
         ) {
+// TODO: gas optimization: can all of these uint256s be declared within the
+// following 'for j' loop?  Their value does not need to persist through the
+// 'for i' loop.  See TODO note within the 'for j' loop.
+//
+// It looks like the answer is "yes".  And some 'if' conditions (below) can
+// be refactored to avoid useless gas loss.
             uint256 dayBasicPayout;
             uint256 dayAdvPayout;
             uint256 dayBasicPayPerShare;
@@ -1313,33 +1378,33 @@ contract Calendar is GeniusCore {
                 // And 1,000-day summaries only ever give a 1M GENI reward.
                 if (j > 999) {
                     if (j % 1000 == 0) {
-                        dailyIncentive = SUMMARY_REWARD * 112;
+                        dailyIncentive = SUMMARY_REWARD_TOTAL_MOD_1000;
                     } else if (j % 100 == 0) {
-                        dailyIncentive = SUMMARY_REWARD * 12;
+                        dailyIncentive = SUMMARY_REWARD_TOTAL_MOD_100;
                     } else if (j % 10 == 0) {
-                        dailyIncentive = SUMMARY_REWARD * 2;
+                        dailyIncentive = SUMMARY_REWARD_TOTAL_MOD_10;
                     } else {
-                        dailyIncentive = SUMMARY_REWARD;
+                        dailyIncentive = SUMMARY_REWARD_1_DAY;
                     }
                 }
                 else if (j > 99) {
                     if (j % 100 == 0) {
-                        dailyIncentive = SUMMARY_REWARD * 12;
+                        dailyIncentive = SUMMARY_REWARD_TOTAL_MOD_100;
                     } else if (j % 10 == 0) {
-                        dailyIncentive = SUMMARY_REWARD * 2;
+                        dailyIncentive = SUMMARY_REWARD_TOTAL_MOD_10;
                     } else {
-                        dailyIncentive = SUMMARY_REWARD;
+                        dailyIncentive = SUMMARY_REWARD_1_DAY;
                     }
                 }
                 else if (j > 9) {
                     if (j % 10 == 0) {
-                        dailyIncentive = SUMMARY_REWARD * 2;
+                        dailyIncentive = SUMMARY_REWARD_TOTAL_MOD_10;
                     } else {
-                        dailyIncentive = SUMMARY_REWARD;
+                        dailyIncentive = SUMMARY_REWARD_1_DAY;
                     }
                 }
                 else {
-                    dailyIncentive = SUMMARY_REWARD;
+                    dailyIncentive = SUMMARY_REWARD_1_DAY;
                 }
 
                 if (daySummary.basicShares == 0) {
@@ -1367,6 +1432,7 @@ contract Calendar is GeniusCore {
                     dayBasicPayPerShare =
                         dayBasicPayout * SHARE_PRECISION / daySummary.basicShares;
                 }
+
                 if (daySummary.advShares == 0) {
                     dayAdvPayPerShare = 0;
                 } else {
@@ -1394,12 +1460,20 @@ contract Calendar is GeniusCore {
                 uint112(summary.advPayoutPerShare),
                 uint112(summary.basicPayoutPerShare)
             );
+        } // end for
+
+        _v2genius.mintSummaryReward(
+            summarizer, SUMMARY_REWARD_10_DAYS * periodsMax);
+
+        if (periodsMax > 1) {
+            today._10daySummaries += uint16(periodsMax);
+        }
+        else {
+            ++today._10daySummaries;
         }
 
-        _v2genius.mintSummaryReward(summarizer, SUMMARY_REWARD * iterCount);
-        current10DayPeriod += iterCount;
-        return iterCount;
-        }
+        return periodsMax;
+        } // end unchecked
     }
 
     /**
@@ -1409,28 +1483,32 @@ contract Calendar is GeniusCore {
      * @param mintNft  if true, the end user has a chance of minting an NFT.
      */
     function _summarize100Days(uint256 periodsMax, address summarizer, bool mintNft) internal returns(uint256) {
-        uint256 period = geniusDay / 100;
+// TODO: can the _summarize10, 100, and 1000 Days functions become one function that
+// refer to a private function that does the summarizing and passes arguments to it? =X
+// Arguments such as:
+//      - storage point (e.g. today._100daySummaries)
+//      - period length (e.g. 100)
+        uint256 maxSummaries = today.daySummaries / 100;
+        uint256 num100daySummaries = today._100daySummaries;
 
-        if (period <= current100DayPeriod) {
+        if (maxSummaries <= num100daySummaries) {
             return 0;
         }
-        unchecked {
-        uint256 leftPeriods = period - current100DayPeriod;
-        uint256 iterCount;
 
-        if (periodsMax == 0 || periodsMax >= leftPeriods) {
-            iterCount = leftPeriods;
-        } else {
-            iterCount = periodsMax;
+        // the number of "periods remaining" that are available to be summarized
+        // is maxSummaries - num100daySummaries.
+        unchecked {
+        if (periodsMax == 0 || periodsMax > maxSummaries - num100daySummaries) {
+            periodsMax = maxSummaries - num100daySummaries;
         }
 
-        if (current10DayPeriod < (current100DayPeriod + iterCount) * 10) {
+        if (today._10daySummaries < (num100daySummaries + periodsMax) * 10) {
             revert ErrorNeed10daySummaries();
         }
 
         for (
-            uint256 i = current100DayPeriod;
-            i < (current100DayPeriod + iterCount);
+            uint256 i = num100daySummaries;
+            i < (num100daySummaries + periodsMax);
             i++
         ) {
             uint256 startPeriod = i * 10;
@@ -1458,11 +1536,20 @@ contract Calendar is GeniusCore {
                 uint112(summary.advPayoutPerShare),
                 uint112(summary.basicPayoutPerShare)
             );
+        } // end for
+
+        _v2genius.mintSummaryReward(
+            summarizer, SUMMARY_REWARD_100_DAYS * periodsMax);
+
+        if (periodsMax > 1) {
+            today._100daySummaries += uint16(periodsMax);
         }
-        _v2genius.mintSummaryReward(summarizer, 10 * SUMMARY_REWARD * iterCount);
-        current100DayPeriod += iterCount;
-        return iterCount;
+        else {
+            ++today._100daySummaries;
         }
+
+        return periodsMax;
+        } // end unchecked
     }
 
     /**
@@ -1472,32 +1559,31 @@ contract Calendar is GeniusCore {
      * @param mintNft  if true, the end user has a chance of minting an NFT.
      */
     function _summarize1000Days(uint256 periodsMax, address summarizer, bool mintNft) internal returns(uint256) {
-        uint256 period = geniusDay / 1000;
+        uint256 maxSummaries = today.daySummaries / 1000;
+        uint256 num1000daySummaries = today._1000daySummaries;
 
-        if (period <= current1000DayPeriod) {
+        if (maxSummaries <= num1000daySummaries) {
             return 0;
         }
+
+        // the number of "periods remaining" that are available to be summarized
+        // is maxSummaries - num1000daySummaries.
         unchecked {
-        uint256 leftPeriods = period - current1000DayPeriod;
 
-
-        uint256 iterCount;
         uint256 newInflation;
         uint256 redistribution;
 
-        if (periodsMax == 0 || periodsMax >= leftPeriods) {
-            iterCount = leftPeriods;
-        } else {
-            iterCount = periodsMax;
+        if (periodsMax == 0 || periodsMax > maxSummaries - num1000daySummaries) {
+            periodsMax = maxSummaries - num1000daySummaries;
         }
 
-        if (current100DayPeriod < (current1000DayPeriod + iterCount) * 10) {
+        if (today._100daySummaries < (num1000daySummaries + periodsMax) * 10) {
             revert ErrorNeed100daySummaries();
         }
 
         for (
-            uint256 i = current1000DayPeriod;
-            i < (current1000DayPeriod + iterCount);
+            uint256 i = num1000daySummaries;
+            i < (num1000daySummaries + periodsMax);
             i++
         ) {
             uint256 startPeriod = i * 10;
@@ -1528,17 +1614,27 @@ contract Calendar is GeniusCore {
 
             newInflation = 0;
             redistribution = 0;
+        } // end for
+
+        _v2genius.mintSummaryReward(
+            summarizer, SUMMARY_REWARD_1000_DAYS * periodsMax);
+
+        if (periodsMax > 1) {
+            today._1000daySummaries += uint16(periodsMax);
         }
-        _v2genius.mintSummaryReward(summarizer, 100 * SUMMARY_REWARD * iterCount);
-        current1000DayPeriod += iterCount;
-        return iterCount;
+        else {
+            ++today._1000daySummaries;
         }
+
+        return periodsMax;
+        } // end unchecked
     }
 
     /**
      * @dev INTERNAL VIEW, helper function extending _minerTotalPps() functionality
      */
     function _calcPps(uint256 summaryKey, uint256 periodStart, uint256 periodCount, bool policy) internal view returns (uint256) {
+// TODO: we can also pass a storage pointer as a parameter?
         if(periodCount == 0) {
             return 0;
         }
@@ -1596,13 +1692,13 @@ contract Calendar is GeniusCore {
 
         unchecked {
         if (iDay % 1000 == 0) {
-            dailyIncentive = SUMMARY_REWARD * 112;
+            dailyIncentive = SUMMARY_REWARD_TOTAL_MOD_1000;
         } else if (iDay % 100 == 0) {
-            dailyIncentive = SUMMARY_REWARD * 12;
+            dailyIncentive = SUMMARY_REWARD_TOTAL_MOD_100;
         } else if (iDay % 10 == 0) {
-            dailyIncentive = SUMMARY_REWARD * 2;
+            dailyIncentive = SUMMARY_REWARD_TOTAL_MOD_10;
         } else {
-            dailyIncentive = SUMMARY_REWARD;
+            dailyIncentive = SUMMARY_REWARD_1_DAY;
         }
 
         // STEP 3: calculate the total tokens that will be paid out to all Basic
