@@ -151,6 +151,9 @@ uint256 constant MAX_DAILY_INFLATION = type(uint64).max;
 //           new objective is to get rid of the word "inflation" and call it
 //           mintable supply.
 
+uint256 constant CALENDAR_MAX_DAYS = 2**24 - 1;
+uint256 constant CALENDAR_MAX_PERIODS = 2**16 - 1;
+
 /*******************************************************************************
  *
  *
@@ -267,14 +270,9 @@ contract Calendar is GeniusCore {
      *
      **************************************************************************/
 
-/*******************************************************************************
- *
- *
- *  GENIUS V1 - For Exodus purposes
- *
- *
- ******************************************************************************/
-
+    // GENIUS V1 - For Exodus purposes
+// TODO remove all Cache structs for v1 (if they remain unused with the exodus),
+// If they remain, move them to the Memory Data Structures section.
     struct v1_GeniusDaySummaryCache {
         uint256 newInflation;
         uint256 redistribution;
@@ -282,35 +280,15 @@ contract Calendar is GeniusCore {
         uint256 advShares;
     }
 
-// TODO V2:
-// is there any way to get this to 1 slot of 256? :(
-// it is currently: 336 bits (80 bits over!)
-//
-// Since this is >256 bits, how about store a separate one for basic and advanced?
-// That way, it'll cost less to read based on policy <3
     struct v1_GeniusDaySummaryStore {
-        uint64 newInflation;            // this is the absolute minimum number.
-        uint80 redistribution;          // it's hard to calculate this...
+        uint64 newInflation;
+        uint80 redistribution;
         uint96 basicShares;
         uint96 advShares;
     }
 
-// TODO V2: coding idea
-    struct v1_GeniusSummaryBasic {
-        // 1-160 bits
-        uint72 newInflation;
-        uint88 basicShares;     // for the first 1000 days, this will be compressed (divided by 2)
-    }
-
-    struct v1_GeniusSummaryAdvanced {
-        uint72 newInflation;
-        uint88 advShares;
-// Technically, the entire supply in 1000 years could be redistributed?  I doubt it :D
-        uint80 redistribution;
-    }
-
-// ^-- TODO V2: end coding ideas :)
-
+// TODO remove all Cache structs for v1 (if they remain unused with the exodus),
+// If they remain, move them to the Memory Data Structures section.
     struct v1_Genius10DaySummaryCache {
         uint256 newInflation;
         uint256 redistribution;
@@ -318,7 +296,6 @@ contract Calendar is GeniusCore {
         uint256 advPayoutPerShare;
     }
 
-// TODO V2: the total is 368.
     struct v1_Genius10DaySummaryStore {
         uint72 newInflation;
         uint80 redistribution;
@@ -326,6 +303,8 @@ contract Calendar is GeniusCore {
         uint104 advPayoutPerShare;
     }
 
+// TODO remove all Cache structs for v1 (if they remain unused with the exodus),
+// If they remain, move them to the Memory Data Structures section.
     struct v1_Genius100DaySummaryCache {
         uint256 newInflation;
         uint256 redistribution;
@@ -333,7 +312,6 @@ contract Calendar is GeniusCore {
         uint256 advPayoutPerShare;
     }
 
-// TODO V2: the total is 368.
     struct v1_Genius100DaySummaryStore {
         uint72 newInflation;
         uint88 redistribution;
@@ -341,12 +319,13 @@ contract Calendar is GeniusCore {
         uint104 advPayoutPerShare;
     }
 
+// TODO remove all Cache structs for v1 (if they remain unused with the exodus),
+// If they remain, move them to the Memory Data Structures section.
     struct v1_Genius1000DaySummaryCache {
         uint256 basicPayoutPerShare;
         uint256 advPayoutPerShare;
     }
 
-// TODO V2: this may as well be 128 + 128
     struct v1_Genius1000DaySummaryStore {
         uint104 basicPayoutPerShare;
         uint104 advPayoutPerShare;
@@ -360,125 +339,34 @@ contract Calendar is GeniusCore {
  *
  ******************************************************************************/
 
-// TODO: use new naming convention of no "Cache" and putting the code into the
-// public Genius Library.
-    struct Adv1daySummary {
-        uint256 minted;
-        uint256 revenue;
-        uint256 basicShares;
-        uint256 advShares;
-    }
-
-// TODO V2:
-// is there any way to get this to 1 slot of 256? :(
-// it is currently: 336 bits (80 bits over!)
-//
-// Since this is >256 bits, how about store a separate one for basic and advanced?
-// That way, it'll cost less to read based on policy <3
-    struct Base1daySummaryStorage {
-        uint64 minted;            // this is the absolute minimum number.
-        uint88 revenue;          // it's hard to calculate this...
-        uint96 advShares;
-// TODO: figure out a way to use this ;(
-        uint8 unused;
-    }
-
-    struct Extra1daySummaryStorage {
-// We do not need this.  It is redundant.
-//        uint64 minted;
-// we only need the Basic Shares amount.
-        uint96 basicShares;
-// ...if that's the only item, it may as well be more data :|
-// ...what other information can we save as the daily data?  The premium level?
-// or the supply amounts???
-        uint88 advMining;
-        uint88 basicMining;
-// ^-- NOTE: if we store the mining supply, then we can figure out the APY by day.
-// but do we really need that?  We can always have off-chain solutions that use
-// the New1daySummary event log data to determine the daily APY.
-    }
-
-/**
- * @dev IDEA!  Have the data storage slots split by Earnings and PPS.  Here is what
- * that would look like...
- *
- * TODO: Johnathan, does the UI require the Daily Summary Period's "number of Shares"
- * data?  Or can this be ignored?
- */
-
-// TODO: discuss!
-// Do we even need to write the minted/revenue amounts to disk?
-// We really do not require this once we have the PPS............ at best, it is
-// merely convenient to have this data on-chain :)
-//
-// Consider: NOT storing the minted and extra revenue amounts per day =X  Instead,
-// we just store it onto the Event Log.
-    struct Genius1daySummaryStorage {
-        // Necessary minted size is 64, 72, 72, and 80 bits (by period size, respectively)
-        uint128 minted;
-        // Max revenue possible will never surpass 88 bits.
+    struct TodayStorage {
+// NOTE: this was uint256 public dailyPenalties;
+// must be at least uint88
         uint128 revenue;
-        // NOTE: storing the amount of shares is unnecessary.
+// NOTE: this *was* the 'penalty counter'
+        uint32 premium;
+
+        // The number of days that have been summarized
+        uint32 summaryDays;
+
+        // The number of periods (by day) that have been summarized
+        uint16 _10daySummaries;
+        uint16 _100daySummaries;
+        uint16 _1000daySummaries;
+// TODO: set to 'unused' if it will remain unused.  I believe it is better that
+// the name "reserved" is kept after development to indicate that that data can
+// be used in the future.  (And will have access functions!)
+        uint16 reserved;
     }
 
-// TODO: we only need 1 struct! :)
+    /**
+     * @dev The maximum amount of Genius Performance Per Share, when the Genius
+     * amount is scaled up an additional 9 digits of precision, which will now
+     * be considered PPS_PRECISION (18 digits), is 112 bits.
+     */
     struct PerformanceStorage {
-        // The maximum amount of Genius Performance Per Share, when the Genius
-        // amount is scaled up an additional 9 digits of precision, which will
-        // now be considered PPS_PRECISION (18 digits), is 112 bits.
         uint128 advanced;
         uint128 basic;
-    }
-
-//    struct Base10daySummaryStorage {
-//        uint72 minted;
-//        uint88 revenue;
-//// 160 remaining for the payout per share ;x
-//        uint112 advPps;
-//    }
-
-//    struct Extra10daySummaryStorage {
-//    }
-
-    struct Genius10DaySummaryCache {
-        uint256 newInflation;
-        uint256 redistribution;
-        uint256 basicPayoutPerShare;
-        uint256 advPayoutPerShare;
-    }
-
-// TODO V2: the total is 368.
-    struct Genius10DaySummaryStore {
-        uint72 newInflation;
-        uint80 redistribution;
-        uint104 basicPayoutPerShare;
-        uint104 advPayoutPerShare;
-    }
-
-    struct Genius100DaySummaryCache {
-        uint256 newInflation;
-        uint256 redistribution;
-        uint256 basicPayoutPerShare;
-        uint256 advPayoutPerShare;
-    }
-
-// TODO V2: the total is 368.
-    struct Genius100DaySummaryStore {
-        uint72 newInflation;
-        uint88 redistribution;
-        uint104 basicPayoutPerShare;
-        uint104 advPayoutPerShare;
-    }
-
-    struct Genius1000DaySummaryCache {
-        uint256 basicPayoutPerShare;
-        uint256 advPayoutPerShare;
-    }
-
-// TODO V2: this may as well be 128 + 128
-    struct Genius1000DaySummaryStore {
-        uint104 basicPayoutPerShare;
-        uint104 advPayoutPerShare;
     }
 
     /***************************************************************************
@@ -512,28 +400,6 @@ contract Calendar is GeniusCore {
     uint256 public current10DayPeriod;
     uint256 public current100DayPeriod;
     uint256 public current1000DayPeriod;
-
-// TODO: idea for data storage
-    struct Period {
-        // Next day summary... This data is constantly being updated.
-// NOTE: this was uint256 public dailyPenalties;
-// must be at least uint88
-        uint128 extraRevenue;
-// NOTE: this *was* the 'penalty counter'
-        uint32 premiumLevel;
-
-        // Daily Summary information
-        uint32 day;
-
-        // Summary Periods
-        uint16 _10day;
-        uint16 _100day;
-        uint16 _1000day;
-// TODO: set to 'unused' if it will remain unused.  I believe it is better that
-// the name "reserved" is kept after development to indicate that that data can
-// be used in the future.  (And will have access functions!)
-        uint16 reserved;
-    }
 
     // Information about the current day period
 
@@ -598,6 +464,11 @@ contract Calendar is GeniusCore {
     // Genius v1
 
     // Genius v2
+    TodayStorage public today;
+    PerformanceStorage[CALENDAR_MAX_DAYS] public forDay;
+    PerformanceStorage[CALENDAR_MAX_PERIODS] public for10day;
+    PerformanceStorage[CALENDAR_MAX_PERIODS] public for100day;
+    PerformanceStorage[CALENDAR_MAX_PERIODS] public for1000day;
 
 // TODO V2: implement this here! :D
     uint256 public premiumLevel;
@@ -1065,6 +936,7 @@ contract Calendar is GeniusCore {
      * @param startIndex start index of snapshot
      * @param endIndex end index of snapshot
      */
+// NOTE: used by the UI
     function geniusSummarySnapshot(uint256 startIndex, uint256 endIndex)
         external
         view
@@ -1086,6 +958,7 @@ contract Calendar is GeniusCore {
      * @param startIndex start index of snapshot
      * @param endIndex end index of snapshot
      */
+// NOTE: used by the UI
     function genius10DaySummarySnapshot(uint256 startIndex, uint256 endIndex)
         external
         view
@@ -1107,6 +980,7 @@ contract Calendar is GeniusCore {
      * @param startIndex start index of snapshot
      * @param endIndex end index of snapshot
      */
+// NOTE: used by the UI
     function genius100DaySummarySnapshot(uint256 startIndex, uint256 endIndex)
         external
         view
@@ -1128,6 +1002,7 @@ contract Calendar is GeniusCore {
      * @param startIndex start index of snapshot
      * @param endIndex end index of snapshot
      */
+// NOTE: used by the UI
     function genius1000DaySummarySnapshot(uint256 startIndex, uint256 endIndex)
         external
         view
@@ -1147,6 +1022,7 @@ contract Calendar is GeniusCore {
     /**
      * @dev EXTERNAL VIEW, return share data snapshot
      */
+// NOTE: used by the UI
     function sharesSnapshot()
         external
         view

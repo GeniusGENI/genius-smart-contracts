@@ -737,6 +737,7 @@ contract Rewards is GeniusCore {
 // And then do the math to ensure it is less than 2^256 - 1 !
 //
 //      rewards = (2^96 - 1) * (2^112 - 1) ... = ~2^208
+// TODO:
             uint256 rewards = miner.shares * totalMinerPps / SHARE_PRECISION;
 
 /*******************************************************************************
