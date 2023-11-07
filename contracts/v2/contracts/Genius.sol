@@ -105,13 +105,13 @@ contract Genius is GeniusCore, ERC1618, ERC1618Permit {
 //        grantor = _v1genius.oaGrantor();
 //        treasury = _v1genius.oaBeneficiary();
 
-        _v2cv = ICollateralVaultPublic(GENIUS_CONTRACT_COLLATERAL_VAULT);
-        _v2auction = IAuctionPublic(GENIUS_CONTRACT_AUCTIONS);
+        _v2cv = ICollateralVaultAccess(GENIUS_CONTRACT_COLLATERAL_VAULT);
+        _v2auction = IAuctionAccess(GENIUS_CONTRACT_AUCTIONS);
 // TODO: we will likely need the following contracts, too:
 //      - v2colAuction (collateral auction)
 //      - v2rewards
-        _v2calendar = ICalendarPublic(GENIUS_CONTRACT_CALENDAR);
-        _v2premium = IPremiumPublic(GENIUS_CONTRACT_PREMIUM);
+        _v2calendar = ICalendarAccess(GENIUS_CONTRACT_CALENDAR);
+        _v2premium = IPremiumAccess(GENIUS_CONTRACT_PREMIUM);
 // TODO: ^-- check that any of these are even still being used ;)
 
 // TODO: update treasury / grantor cache in each connected contract
@@ -273,10 +273,10 @@ contract Genius is GeniusCore, ERC1618, ERC1618Permit {
     // be public, discuss it with the team before changing the visibility.
 // TODO: Only during development will these contracts remain as public.  After
 // the QA phrase is complete, these contracts will become internal again.
-    ICollateralVaultPublic internal immutable _v2cv;
-    IAuctionPublic internal immutable _v2auction;
-    ICalendarPublic internal immutable _v2calendar;
-    IPremiumPublic internal immutable _v2premium;
+    ICollateralVaultAccess internal immutable _v2cv;
+    IAuctionAccess internal immutable _v2auction;
+    ICalendarAccess internal immutable _v2calendar;
+    IPremiumAccess internal immutable _v2premium;
 
     /***************************************************************************
      *
@@ -688,6 +688,116 @@ contract Genius is GeniusCore, ERC1618, ERC1618Permit {
 // Likewise, GENI token on other contracts, which are expected to utilize a GENI
 // balance within the contract, should also not allow the Grantor to claim those
 // tokens.
+
+    /**
+     * @dev Mining Calculations
+     */
+// TODO: consider packing these parameters... because gas research shows it saves gas when the UI packs these.
+// period will be 1, 10, 100, or 1000. (16 bit)
+// max days is 24 bits
+// if it's better on gas for mintNft to be uint8 versus bool, then reimplement to do uint8
+    function miningCalculations(uint256 period, uint256 maxWork, bool mintNft) external nonReentrant {
+        // STEP 1: user must own a Miner
+// TODO: require the user to have a miner?  if so, required the minerKey as a parameter
+
+        // STEP 2: Gather information required by the Calendar
+        SupplyAccounting memory s = supply();
+        PackedCalendarSummarize memory packed = PackedCalendarSummarize({
+            mintNft: mintNft ? 1 : 0,
+// do we actually need to know or set the summarizer? ;x
+//      Yes.  GENFT Minter needs it.
+            summarizer: msg.sender,
+            exiledSupply: uint88(s.exiled),
+            maxWork: uint16(maxWork),
+            period: uint16(period),
+            reserveSupply: uint88(_reserveSupply(s))
+// IDEA: also pass other values from other contracts.  if these values do not exist,
+// then let's take it as a hint that the Calendar contract needs to grab these values
+// themselves :D
+        });
+
+        // STEP 3: execute the calculations to create the summary(ies).  We will
+        // calculate the mining rewards for the end user during this Step.
+        if (period == 1) {
+            _updateSupplyBySummary(msg.sender, period,
+                _v2calendar.miningCalculations(packed));
+        }
+        else {
+            _admitBySummary(msg.sender, period,
+                _v2calendar.makeGeniusSummary(packed));
+        }
+    }
+
+    function exiledAndReserveSupply()
+        external view returns(uint88 exiledSupply, uint88 reserveSupply)
+    {
+        SupplyAccounting memory s = supply();
+        exiledSupply = uint88(s.exiled);
+        reserveSupply = uint88(_reserveSupply(s));
+    }
+
+    function updateSupplyBySummary(
+        address beneficiary,
+        uint256 period,
+        CalendarResults memory results
+    ) external {
+        if (msg.sender != GENIUS_CONTRACT_CALENDAR) {
+            revert EUnauthorized();
+        }
+
+        _updateSupplyBySummary(beneficiary, period, results);
+    }
+
+    function admitBySummary(
+        address beneficiary,
+        uint256 period,
+        uint256 numPeriods
+    ) external {
+        if (msg.sender != GENIUS_CONTRACT_CALENDAR) {
+            revert EUnauthorized();
+        }
+
+        _admitBySummary(beneficiary, period, numPeriods);
+    }
+
+// TODO: gas optimization: make a separate function that does not update the
+// exiled supply.  Only the SINGLE DAY SUMMARY functions need to do this, and
+// the other functions can simply {_admin}.
+    function _updateSupplyBySummary(
+        address beneficiary,
+        uint256 period,
+        CalendarResults memory results
+    ) internal {
+        if (period != 1) {
+            revert DeveloperInvalidPeriod(period);
+        }
+
+        _exile(NULL_ACCOUNT, results.minted);
+        _admit(beneficiary, results.numPeriods * SUMMARY_REWARD_1_DAY);
+    }
+
+    function _admitBySummary(
+        address beneficiary,
+        uint256 period,
+        uint256 numPeriods
+    ) internal {
+        uint256 miningRewards;
+
+        if (period == 10) {
+            miningRewards = numPeriods * SUMMARY_REWARD_10_DAYS;
+        }
+        else if (period == 100) {
+            miningRewards = numPeriods * SUMMARY_REWARD_100_DAYS;
+        }
+        else if (period == 1000) {
+            miningRewards = numPeriods * SUMMARY_REWARD_1000_DAYS;
+        }
+        else {
+            revert DeveloperInvalidPeriod(period);
+        }
+
+        _admit(beneficiary, miningRewards);
+    }
 
     /**
      * @dev only callable by calendar, mint summary rewards calculated by

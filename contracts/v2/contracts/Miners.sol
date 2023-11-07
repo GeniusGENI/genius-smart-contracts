@@ -250,7 +250,7 @@ contract Miners is GeniusCore {
 // As for Advanced Shares, we are already at ~2^86.4, which is almost 100% capacity!
 // Don't chance it by lowering the storage size for advanced shares...
         uint96 amount;
-        uint96 next;
+        uint96 pending;
         // The rate that shares can be acquired in GENI tokens, with Genius
         // decimal precision.  This is the same regardless of the Miner Policy.
         uint64 rate;
@@ -260,9 +260,14 @@ contract Miners is GeniusCore {
     struct BasicShareStorage {
 // TODO: implement a system-wide max of uint88 basic shares
         uint88 amount;
+
 // TODO: implement a max of uint80 basic shares per day being added to the
-// system.
-        uint80 next;
+// system.  Therefore, the Mining contract will check this variable when adding
+// Basic shares to the system.  If the amount of shares goes over, then the
+// function needs to revert with a message stating so *AND* supply the amount of
+// basic mining shares REMAINING that may be allotted.
+        uint80 pending;
+
 // TODO: the max BASIC locked up in 1,000 years will be ~2^82.35
 // For advanced supply locked, since this number can include Genius Credit that
 // is locked up, that will be (in 1,000 years) ~2^83.05
@@ -421,13 +426,13 @@ contract Miners is GeniusCore {
 
     struct AdvShare {
         uint256 amount;
-        uint256 next;
+        uint256 pending;
         uint256 rate;
     }
 
     struct BasicShare {
         uint256 amount;
-        uint256 next;
+        uint256 pending;
         uint256 mining;
     }
 
@@ -664,6 +669,34 @@ contract Miners is GeniusCore {
      *
      *
      **************************************************************************/
+
+    function activatePendingShares() external {
+        if (msg.sender != GENIUS_CONTRACT_CALENDAR) {
+            revert EUnauthorized();
+        }
+
+        // Shares 'pending' will be added onto the accounted shares
+        _activatePendingShares();
+    }
+
+    function _activatePendingShares() internal {
+        // Overflow not possible -- theoretical limits have been pre-calculated
+        // in the technology specifications sheets.  Refer to them in the file:
+        // "Collateral Vault Research & Inflation Schedule"
+        if (_share.pending != 0) {
+            unchecked {
+                _share.amount += _share.pending;
+            }
+            _share.pending = 0;
+        }
+
+        if (_basicShare.pending != 0) {
+            unchecked {
+                _basicShare.amount += _basicShare.pending;
+            }
+            _basicShare.amount = 0;
+        }
+    }
 
     /**
      * @dev Offers a Miner to be Auctioned
@@ -1160,6 +1193,28 @@ contract Miners is GeniusCore {
         } // end unchecked
     }
 
+    /**
+     * @dev Privileged function to allow contracts to specify how much the
+     * share rate will increase.  This "increase" amount is calculated (or
+     * received) by the originating contract.
+     * @param increase the amount of Genitos to raise the global share rate
+     */
+    function increaseShareRate(uint64 increase) external {
+        if (msg.sender != GENIUS_CONTRACT_CALENDAR) {
+            revert EUnauthorized();
+        }
+
+        uint256 shareRate = _share.rate;
+        if (shareRate < MAX_SHARE_RATE) {
+            // Overflow not possible: increase is 64 bits.
+            unchecked {
+                shareRate += increase;
+            }
+
+            _setShareRate(shareRate);
+        }
+    }
+
     /***************************************************************************
      *
      *
@@ -1167,6 +1222,18 @@ contract Miners is GeniusCore {
      *
      *
      **************************************************************************/
+
+    function shareSummary()
+        external view returns(GeniusLib.ShareSummary memory shares)
+    {
+        shares = GeniusLib.ShareSummary({
+            advanced: _share.amount,
+            advancedPending: _share.pending,
+            basic: _basicShare.amount,
+            basicPending: _basicShare.pending,
+            basicMining: _basicShare.mining
+        });
+    }
 
     function shareRate() external view returns(uint64 rate) {
         return _share.rate;
@@ -1663,13 +1730,13 @@ contract Miners is GeniusCore {
 //            // locked up because we derive it by subtracting the value of the
 //            // Basic Miner Genius that's locked.
 //            share.mining -= miner.genius;
-//            share.next -= shareAmount;
+//            share.pending -= shareAmount;
 //            _saveBasicShare(share);
 //
 //// TODO: maybe we don't need to cast this to uint96?  (since shareAmount uint88 < uint96)
 //// let's see what the compiler says :)
 //            // Increase the system's newest Advanced Shares by the share amount
-//            _share.next += uint96(shareAmount);
+//            _share.pending += uint96(shareAmount);
 //        }
 //
 ////        _v2genius.moveBasicToAdvancedSupply(m.principal);
@@ -2813,7 +2880,7 @@ contract Miners is GeniusCore {
         BasicShareStorage memory basic = _basicShare;
         share = BasicShare({
             amount: basic.amount,
-            next: basic.next,
+            pending: basic.pending,
             mining: basic.mining
         });
     }
@@ -2821,7 +2888,7 @@ contract Miners is GeniusCore {
     function _saveBasicShare(BasicShare memory share) internal {
         _basicShare = BasicShareStorage({
             amount: uint88(share.amount),
-            next: uint80(share.next),
+            pending: uint80(share.pending),
             mining: uint88(share.mining)
         });
     }
@@ -2830,7 +2897,7 @@ contract Miners is GeniusCore {
         AdvShareStorage memory adv = _share;
         share = AdvShare({
             amount: adv.amount,
-            next: adv.next,
+            pending: adv.pending,
             rate: adv.rate
         });
     }
@@ -2839,7 +2906,7 @@ contract Miners is GeniusCore {
     function _saveAdvShare(AdvShare memory share) internal {
         _share = AdvShareStorage({
             amount: uint96(share.amount),
-            next: uint96(share.next),
+            pending: uint96(share.pending),
             rate: uint64(share.rate)
         });
     }
@@ -3049,7 +3116,7 @@ contract Miners is GeniusCore {
 //        if (_miningPolicy) {
         if (_flags & MINER_SHARE_PACK16_POLICY > 0) {
             unchecked {
-                globalShares.next += rewardShares;
+                globalShares.pending += rewardShares;
             }
 //            _v2calendar.incAdvSharesNext(rewardShares);
 
@@ -3061,7 +3128,7 @@ contract Miners is GeniusCore {
 // TODO: check if we are even saving gas (use the gas policy sheet for Miner Struct)
             BasicShare memory bs = _cacheBasicShare();
             unchecked {
-                bs.next += rewardShares;
+                bs.pending += rewardShares;
                 bs.mining += _genius;
             }
             _saveBasicShare(bs);
@@ -3583,9 +3650,13 @@ contract Miners is GeniusCore {
     /**
      * @dev Sets only the Share Rate to storage
      */
-    function _setShareRate(uint256 _shareRate) internal {
-// TODO: need a privileged version of this for Calendar
-        _share.rate = uint64(_shareRate);
+    function _setShareRate(uint256 shareRate) internal {
+        if (shareRate < MAX_SHARE_RATE) {
+            _share.rate = uint64(shareRate);
+        }
+        else {
+            _share.rate = MAX_SHARE_RATE;
+        }
     }
 
 //struct PackedUpdateShares {

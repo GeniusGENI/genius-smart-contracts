@@ -457,9 +457,22 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
 
 // TODO: why not call this something like "Entire Supply"?
 // It's the max supply plus the issued.
+//
+// YEA, I vote to rename this to "Entire Supply".  Genius contract may need a
+// wrapper, though, so that RRC v1 can access this functionality... if RRC does
+// not get upgraded...
     function reserveSupply() public view override returns(uint256) {
         SupplyAccounting memory s = supply();
-        return s.genius + s.mining + s.exiled;
+        return _reserveSupply(s);
+    }
+
+    /**
+     * @dev only used when the Supply Accounting does not need to be loaded.
+     */
+    function _reserveSupply(SupplyAccounting memory s)
+        internal pure returns(uint256 reserve)
+    {
+        reserve = s.genius + s.mining + s.exiled;
     }
 
     /**
@@ -469,6 +482,11 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
      */
     function maxSupply() public view override returns(uint256) {
         SupplyAccounting memory s = supply();
+        // Although the actual "Max Supply" should be:
+        // (2^85-1) * 2 + (2^86-1) = 2^87-1
+        //
+        // It is hard-capped at the MAX_EXILED_SUPPLY due to packing.
+        // Which is currently 86 bits :)
         return s.genius + s.mining - creditUnsettled() + s.exiled;
     }
 

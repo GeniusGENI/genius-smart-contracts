@@ -75,7 +75,6 @@ contract GenftController is GeniusCore, IERC1155Receiver {
     // Genius v2
     INftControllerAccess public currentEditionContract;
 
-
     /***************************************************************************
      *
      *
@@ -97,11 +96,12 @@ contract GenftController is GeniusCore, IERC1155Receiver {
      *
      *
      **************************************************************************/
-     struct EditionStorage {
-        address editionAddress;
-        uint40 startTime;
-        uint56 reserved;
-     }
+
+    struct EditionStorage {
+       address editionAddress;
+       uint40 startTime;
+       uint56 reserved;
+    }
 
     /***************************************************************************
      *

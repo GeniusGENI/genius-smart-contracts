@@ -29,6 +29,7 @@ import "./GeniusLib.sol";
  *
  ******************************************************************************/
 
+error DeveloperInvalidPeriod(uint256 period);
 error EFirstIndexProhibited();
 
 /*******************************************************************************
@@ -46,6 +47,12 @@ interface IAuctionAccess is IAuctionPublic { }
 interface ICalendarAccess is ICalendarPublic {
     // Required for Auctions
     function incDailyPenalties(uint256 _amount) external;
+
+    // Required for Genius
+    function miningCalculations(PackedCalendarSummarize calldata packed)
+        external returns(CalendarResults memory);
+    function makeGeniusSummary(PackedCalendarSummarize calldata packed)
+        external returns(uint256 newPeriods);
 
     // Required for Miners
     function moveBasicToAdvancedShares(uint256 _amount) external;
@@ -143,14 +150,21 @@ interface IGeniusAccess is IGeniusPublic {
         IGeniusAccess.TransferEvent[] calldata txs
     ) external;
 
+    // Privileged Access for Calendar
+    function mintSummaryReward(address _to, uint256 _amount) external;
+    function exiledAndReserveSupply()
+        external view returns(uint88 exiledSupply, uint88 reserveSupply);
+    function updateSupplyBySummary(
+        address beneficiary,
+        uint256 period,
+        CalendarResults memory results
+    ) external;
+
     // Required for Miners contract
     function mintLock(uint256 _amount) external;
     function exile(address owner, uint256 _amount) external;
     function moveBasicToAdvancedSupply(uint256 _amount) external;
     function transferToTreasury(address _from, uint256 _amount) external;
-
-    // Privileged Access for Calendar
-    function mintSummaryReward(address _to, uint256 _amount) external;
 }
 
 interface IMinersAccess is IMinersPublic {
@@ -165,6 +179,10 @@ interface IMinersAccess is IMinersPublic {
     // Required for Nft Controller contract
 // TODO: discuss: we may not need this at all... if v2 can successfully work with RRC / Editions / Etc :(
     function delegateBurnGenft(address _account, uint256 _genftId) external;
+
+    // Required for the Calendar contract
+    function activatePendingShares() external;
+    function increaseShareRate(uint64 increase) external;
 
     // Required for Collateral Vault contract
     function mintDebtMiner(
@@ -309,9 +327,12 @@ uint256 constant CV_COLLATERAL_MASK_OVERISSUED = 0x1c;
 uint256 constant CV_COLLATERAL_MASK_OVERSETTLED = 0xe0;
 
 /**
- * @dev Calendar Items (No-need to be Public)
+ * @dev Genius Shares (No-need to be Public)
  */
 uint256 constant INITIAL_SHARE_RATE = 2618033988749;
+// NOTE: In 1,000 years, the minimum possible share rate will be ~2^58.
+// TODO: can we please confirm that type(uint64).max is actually 2^64-1 ?
+uint64 constant MAX_SHARE_RATE = type(uint64).max;
 
 /*******************************************************************************
  *
@@ -333,6 +354,14 @@ uint256 constant AUCTION_MAX_MINER_KEY = type(uint24).max;
 // For Miners
 uint256 constant MINER_MAX_GENIUS_OOM = 18;
 uint256 constant MINER_MAX_SHARES_OOM = 24;
+
+// SUMMARY_REWARD = 10_000 GENI
+// NOTE: the 100-day summary reward will be 100_000 GENI, and
+// the 1,000-day summary reward will be 1_000_000 GENI!
+uint256 constant SUMMARY_REWARD_1_DAY = 10000000000000;
+uint256 constant SUMMARY_REWARD_10_DAYS = SUMMARY_REWARD_1_DAY;
+uint256 constant SUMMARY_REWARD_100_DAYS = 10 * SUMMARY_REWARD_1_DAY;
+uint256 constant SUMMARY_REWARD_1000_DAYS = 100 * SUMMARY_REWARD_1_DAY;
 
 /*******************************************************************************
  *
@@ -452,6 +481,37 @@ struct OwnerRewardsDist {
 /**
  * @dev Function Parameters
  */
+struct PackedCalendarSummarize {
+    // slot 1
+    uint8 mintNft;
+    address summarizer;
+    uint88 exiledSupply;
+
+    // slot 2
+    uint16 maxWork;
+    // whether this is a 1-, 10-, 100-, or 1,000-day summary
+    uint16 period;
+    uint88 reserveSupply;
+    // 136 bits remaining
+}
+
+struct CalendarResults {
+    // The actual maximum amount minted is specified in ERC1618 as an amount
+    // smaller than 128 bits.  For the calendar summarizations, the maximum
+    // per day is 64 bits, and for multiple days, this can be >64 bits.
+    uint128 minted;
+
+    // The amount that the share rate increased as a result of summarizing the
+    // period(s).  It'll really be smaller than uint64, since this is the max
+    // value of `shareRate` itself; however, the actual size of the increase is
+    // a value no greater than 64 bits.
+    uint64 shareRateInc;
+
+    // For the 1-, 10-, 100-, or 1,000-day summary, how many of those periods
+    // were summarized?
+    uint64 numPeriods;
+}
+
 struct PackedCalendarEndMining {
     address msgSender;
     uint24 lastServedDay;

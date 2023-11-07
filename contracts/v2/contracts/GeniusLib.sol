@@ -31,6 +31,14 @@ error AuctionInvalidBid();
 
 // Calendar Calculations
 error EMustSummarizeDays();
+error ENo1daySummaryWork();
+error ENo10daySummaryWork();
+error ENo100daySummaryWork();
+error ENo1000daySummaryWork();
+
+// Collateral Vault
+error EInvalidCollateral();
+
 // DEPRECATED: we will allow the owner to be the first bid.  We just won't allow
 // people to bid twice in a row... (increases the chances of totalBids overflowing,
 // which we are coo wit...)
@@ -155,9 +163,18 @@ interface IAuctionPublic {
 }
 
 interface ICalendarPublic {
+    function calculatePps(
+        bool policy,
+        uint256 dayIndex,
+        uint256 minted,
+        uint256 revenue,
+        uint256 advShares,
+        uint256 basicShares
+    ) external pure returns(uint128 pps);
+
     function premiumLevel() external view returns(uint256);
 // TODO: wasn't this moved to Miners?
-    function shareRate() external view returns(uint256);
+//    function shareRate() external view returns(uint256);
 
     // TODO: remove these because they only temporarily help migrate from v1 -> v2
 
@@ -165,7 +182,7 @@ interface ICalendarPublic {
     // or "latestGeniusDaySummary", or "latestGeniusSummary", where it's a struct or something.
     // Because remember: all of those globals for the "latest summarized periods" can be packed
     // into a single slot.
-    function geniusDay() external returns(uint256);
+    function geniusDay() external view returns(uint256);
 }
 
 // TODO: remove?  (from auctions v2)
@@ -263,6 +280,7 @@ interface ICollateralVaultPublic {
 interface IMinersPublic {
     function endMinerData(address owner, uint256 minerKey) external view returns(GeniusLib.MinerEnd memory);
     function shareRate() external returns(uint64 rate);
+    function shareSummary() external returns(GeniusLib.ShareSummary memory);
 
     // TODO: remove these because they only temporarily help migrate from v1 -> v2
 
@@ -537,13 +555,6 @@ library GeniusLib {
         uint152 reserved;
     }
 
-    // Errors
-    error EConstructorParams();
-    error ENullGenius();
-    // TODO: may not need this anymore... check during final code merge.
-    error EInvalidGenius();
-    error EInvalidCollateral();
-
     /***************************************************************************
      *
      *
@@ -775,6 +786,19 @@ library GeniusLib {
         // The Genius economy's current premium level
 // TODO: consider naming this "level"
         uint256 premiumLevel;
+    }
+
+    /**
+     * @dev Information on all Genius share information.  The shares that are
+     * not yet earning rewards, but will begin earning rewards on the next
+     * Genius Day, are referred to as "Pending".
+     */
+    struct ShareSummary {
+        uint256 advanced;
+        uint256 advancedPending;
+        uint256 basic;
+        uint256 basicPending;
+        uint256 basicMining;
     }
 
     // The entirety of Genius Credit accounting.  The `issued` and `settled`
