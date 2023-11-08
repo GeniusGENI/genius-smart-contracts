@@ -560,6 +560,65 @@ contract Genius is GeniusCore, ERC1618, ERC1618Permit {
     }
 
     /**
+     * @dev This summarizes the available calculations for days that a Miner has
+     * already served.  This *only* summarizes the days; it does not perform
+     * calculations for the multi-day periods.
+     */
+    function summarizeServedDays(
+// TODO: implement Packed parameter structure if it saves us gas <3
+        address beneficiary,
+        uint256 startDay,
+        uint256 promiseDays,
+        bool mintNft
+    ) external {
+        if (msg.sender != GENIUS_CONTRACT_REWARDS) {
+            revert EUnauthorized();
+        }
+
+        // STEP 1: Grab all data from the Genius and Miners contract necessary
+        // for running the daily summary calculations...
+        SupplyAccounting memory s = supply();
+        PackedCalendarSummarize memory packed = PackedCalendarSummarize({
+            mintNft: minftNft ? 1 : 0,
+            summarizer: beneficiary,
+            exiledSupply: uint88(s.exiled),
+            maxWork: 0,
+            period: 1,
+// TODO: it may be better for us to simply just..........
+// 1. Implement this function in the Genius contract
+// 2. implement a Genius function that returns bth the supply and reserved supply total?
+// 3. or shiz, how about the calculated function is put into Genius Core?
+            reserveSupply: _reserveSupply(s)
+        });
+
+        GeniusLib.ShareSummary memory shares = _v2miners.shareSummary();
+        TodayStorage memory t = today;
+        uint256 cgd = currentGeniusDay();
+        uint256 lastServedDay;
+
+        // STEP 2: calculate the Miner's number of days served and the last
+        // Genius day served by the Miner.
+        unchecked {
+            uint256 servedDays = (
+                cgd < (startDay + promiseDays)
+                    ? cgd
+                    : (startDay + promiseDays)
+            ) - startDay;
+            lastServedDay = startDay + servedDays - 1;
+        } // end unchecked
+
+        // STEP 3: calculate the number of days that require summarization, i.e.
+        // the number of "Periods that Require Summarization" (PRS).  Note: the
+        // "last day summarized" is the index minus 1.
+        uint256 prs;
+        if (t.daySummaries <= lastServedDay) {
+            // Set the maximum amount of work (days to summarize) as the PRS.
+            packed.maxWork = lastServedDay - t.daySummaries + 1;
+            t.daySummaries += _summarizeGeniusDay(t, packed, shares).numPeriods;
+        }
+    }
+
+    /**
      * @notice all periods within the SERVED DAYS are summarized
      * @dev define it as private so it can cost gas less than inernal
      * @param beneficiary the EOA that will receive any summary rewards.
@@ -582,9 +641,10 @@ contract Genius is GeniusCore, ERC1618, ERC1618Permit {
         uint256 startDay,
         uint256 promiseDays,
         bool mintNft
+// TODO: implement Packed parameter structure if it saves us gas <3
     ) external {
         if (msg.sender != GENIUS_CONTRACT_REWARDS) {
-            revert ErrorUnauthorized();
+            revert EUnauthorized();
         }
 
         SupplyAccounting memory s = supply();
@@ -602,6 +662,18 @@ contract Genius is GeniusCore, ERC1618, ERC1618Permit {
         });
 
         GeniusLib.ShareSummary memory shares = _v2miners.shareSummary();
+        TodayStorage memory t = today;
+        uint256 cgd = currentGeniusDay();
+        uint256 lastServedDay;
+
+        unchecked {
+            uint256 servedDays = (
+                cgd < (startDay + promiseDays)
+                    ? cgd
+                    : (startDay + promiseDays)
+            ) - startDay;
+            lastServedDay = startDay + servedDays - 1;
+        } // end unchecked
 
 // TODO:
 // WHAT IF CGD = the day they started the miner???
@@ -623,20 +695,6 @@ contract Genius is GeniusCore, ERC1618, ERC1618Permit {
 
 // TODO:
 // WHAT IF ZERO DAYS ARE SERVED????
-
-        uint256 cgd = currentGeniusDay();
-        uint256 lastServedDay;
-
-        unchecked {
-            uint256 servedDays = (
-                cgd < (startDay + promiseDays)
-                    ? cgd
-                    : (startDay + promiseDays)
-            ) - startDay;
-            lastServedDay = startDay + servedDays - 1;
-        } // end unchecked
-
-        TodayStorage memory t = today;
 
         // The total periods requiring summarization (PRS) is...
         // PRS = Last Served Day - (Total Periods - 1)
