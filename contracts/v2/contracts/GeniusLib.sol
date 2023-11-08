@@ -798,6 +798,7 @@ library GeniusLib {
         uint256 advancedPending;
         uint256 basic;
         uint256 basicPending;
+        // To be more clear, this is the Mining Supply dedicated to Basic Mining
         uint256 basicMining;
     }
 

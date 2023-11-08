@@ -1257,7 +1257,10 @@ contract Calendar is GeniusCore {
 
             uint256 newInflation;
             uint256 shareRateInc;
+            // although it's tempting to remove `i`, we'll need it with this do/
+            // while loop.
             uint256 i;
+
             do {
                 // Overflow not possible:
                 // max value = (2^88 - 1) * 10^27 --> 177.69 bits
@@ -1336,15 +1339,13 @@ contract Calendar is GeniusCore {
     // and have Miners pass the 'basic' supply :)
     // then advanced supply = mining - basic,
     // and basic supply = basic
-                    0,
-                    0
-//                    uint88(_v2genius.advLockedSupply()),
-//                    uint88(_v2genius.basicLockedSupply())
+                    uint88(uint256(packed.miningSupply) - shares.basicMining),
+                    uint88(shares.basicMining)
                 );
 
                 if (localGeniusDay % 90 == 0) {
 // TODO: implement this function :)
-                    _decreasePremium();
+                    _decreasePremium(t);
                 }
 
 // TODO: grab the "next" values from the Miners contract
@@ -2251,9 +2252,16 @@ contract Calendar is GeniusCore {
     /**
      * @dev Decreases the Premium Level by 1 phi'th.
      */
-    function _decreasePremium() internal {
-// TODO: implement this!  this is where the 'decrease penalty counter' function
-// will reside.
+    function _decreasePremium(TodayStorage memory t) internal {
+        if (t.premium > 0) {
+            unchecked {
+// TODO: can we be cool and rewrite this to premium *= PHI_NPOW_1 / PHI_PRECISION; ??? :D
+
+// TDOO: TEST!  when we remove unchecked, does this overflow considering t.premium is uint32?
+                t.premium = t.premium * PHI_NPOW_1 / PHI_PRECISION;
+            }
+            emit PremiumDecrease(t.premium);
+        }
     }
 
 }

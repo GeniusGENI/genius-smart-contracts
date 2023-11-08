@@ -113,10 +113,6 @@ contract Premium is GeniusCore {
      *
      **************************************************************************/
 
-// TODO V2: resize these bad boys to save any pip of gas we can easily save
-    event PenaltyCounterIncrease(uint256 level);
-    event PenaltyCounterDecrease(uint256 level);
-
     /***************************************************************************
      *
      *
@@ -267,19 +263,6 @@ contract Premium is GeniusCore {
      *
      *
      **************************************************************************/
-
-    /**
-     * @dev only callable by calendar, see Calendar::_summarizeGeniusDay()
-     */
-    function decreaseCounter() external {
-        if (msg.sender != GENIUS_CONTRACT_CALENDAR) revert EUnauthorized();
-        if (level > 0) {
-            unchecked {
-                level = (level * PHI_NPOW_1) / PHI_PRECISION;
-            }
-            emit PenaltyCounterDecrease(level);
-        }
-    }
 
 // TODO V2: for the UI, consider renaming 'minerWeight' to just 'weight' and
 // 'minerPercentile' to just 'percentile'.

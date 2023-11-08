@@ -485,13 +485,14 @@ struct PackedCalendarSummarize {
     // slot 1
     uint8 mintNft;
     address summarizer;
-    uint88 exiledSupply;
+    uint88 miningSupply;
 
     // slot 2
     // A value of 0 means to summarize all work available!
     uint16 maxWork;
     // whether this is a 1-, 10-, 100-, or 1,000-day summary
     uint16 period;
+    uint88 exiledSupply;
     uint88 reserveSupply;
     // 136 bits remaining
 }

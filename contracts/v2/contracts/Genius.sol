@@ -581,13 +581,14 @@ contract Genius is GeniusCore, ERC1618, ERC1618Permit {
         PackedCalendarSummarize memory packed = PackedCalendarSummarize({
             mintNft: minftNft ? 1 : 0,
             summarizer: beneficiary,
-            exiledSupply: uint88(s.exiled),
+            miningSupply: uint88(s.mining),
             maxWork: 0,
             period: 1,
 // TODO: it may be better for us to simply just..........
 // 1. Implement this function in the Genius contract
 // 2. implement a Genius function that returns bth the supply and reserved supply total?
 // 3. or shiz, how about the calculated function is put into Genius Core?
+            exiledSupply: uint88(s.exiled),
             reserveSupply: _reserveSupply(s)
         });
 
@@ -651,13 +652,14 @@ contract Genius is GeniusCore, ERC1618, ERC1618Permit {
         PackedCalendarSummarize memory packed = PackedCalendarSummarize({
             mintNft: minftNft ? 1 : 0,
             summarizer: beneficiary,
-            exiledSupply: uint88(s.exiled),
+            miningSupply: uint88(s.mining),
             maxWork: 0,
             period: 1,
 // TODO: it may be better for us to simply just..........
 // 1. Implement this function in the Genius contract
 // 2. implement a Genius function that returns bth the supply and reserved supply total?
 // 3. or shiz, how about the calculated function is put into Genius Core?
+            exiledSupply: uint88(s.exiled),
             reserveSupply: _reserveSupply(s)
         });
 
@@ -926,9 +928,10 @@ contract Genius is GeniusCore, ERC1618, ERC1618Permit {
 // do we actually need to know or set the summarizer? ;x
 //      Yes.  GENFT Minter needs it.
             summarizer: msg.sender,
-            exiledSupply: uint88(s.exiled),
+            miningSupply: uint88(s.mining),
             maxWork: uint16(maxWork),
             period: uint16(period),
+            exiledSupply: uint88(s.exiled),
             reserveSupply: uint88(_reserveSupply(s))
 // IDEA: also pass other values from other contracts.  if these values do not exist,
 // then let's take it as a hint that the Calendar contract needs to grab these values
