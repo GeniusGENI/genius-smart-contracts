@@ -394,7 +394,21 @@ contract Calendar is GeniusCore {
 // NOTE: this *was* the 'penalty counter'
         uint32 premium;
 
-        // The number of days that have been summarized
+        // The number of days that have been summarized.  The index of the last
+        // Summarized day / period is this stored value minus 1.
+
+// TODO: create test cases on the expectations outlined in the below comment(s)
+        // NOTE: when all available periods have been summarized, the "Current
+        // Genius Day" is at least the summary count.  For the most recent
+        // Genius Day, regardless of the number of summaries built, use
+        // {currentGeniusDay}.
+        //
+        // Therefore, if all of the days possible to be summarized were just
+        // summarized and written to storage, and if {currentGeniusDay} returns
+        // the value 10, then the value of `daySummaries` will be 10, meaning
+        // that the last day to be summarized was Genius Day 9.  All Genius Days
+        // start on day 0.  Only the UI will add 1 to this number simply because
+        // people get weird-ed out when they see a 0th day :)
         uint32 daySummaries;
 
         // The number of periods (by day) that have been summarized
@@ -864,53 +878,6 @@ contract Calendar is GeniusCore {
         return rewardSummary;
     }
 
-    /**
-     * @notice all periods within the SERVED DAYS are summarized
-     * @dev define it as private so it can cost gas less than inernal
-     * @param beneficiary the EOA that will receive any summary rewards.
-     * @param startDay the Genius day that the miner started.
-     * @param promiseDays the number of days the miner promised to serve.
-     * @param mintNft if true, the end user has a chance of minting an NFT.
-     */
-    function summarizeServedDays(
-        address beneficiary,
-        uint256 startDay,
-        uint256 promiseDays,
-        bool mintNft
-    ) external {
-        if (msg.sender != GENIUS_CONTRACT_TOKEN) revert ErrorUnauthorized();
-        uint256 cgd = currentGeniusDay();
-        unchecked {
-        uint256 servedDays = (
-            cgd < (startDay + promiseDays)
-                ? cgd
-                : (startDay + promiseDays)
-        ) - startDay;
-        uint256 lastServedDay = startDay + servedDays - 1;
-
-// TODO V2: this function could be called from the "end miner" contract to
-// simplify things greatly!
-//
-// Also, the gas savings can be done here... (for example, do not call function
-// if there are no served days to be summarized!)
-//
-// THIS FUNCTION DOES NOT SUMMARIZE THE SINGLE DAY PERIODS!
-//
-// This function intended to summarize the single day periods, and therefore,
-// this is considered a bug that needs to be fixed!
-        _summarize10days(lastServedDay / 10, beneficiary, mintNft);
-        _summarize100days(lastServedDay / 100, beneficiary, mintNft);
-        _summarize1000days(lastServedDay / 1000, beneficiary, mintNft);
-        }
-
-// TODO: revert.  cause we should pay attention to when we call this function.
-// This function does not summarize the DAYS, only the periods.  Soooo, is some
-// code meaning to also summarize the days when it does this?  Is the code that
-// invokes this function aware that it is not summarizing the single day periods
-// as well?
-        revert EUnauthorized();
-    }
-
     /***************************************************************************
      *
      *
@@ -1290,7 +1257,6 @@ contract Calendar is GeniusCore {
 
             uint256 newInflation;
             uint256 shareRateInc;
-
             uint256 i;
             do {
                 // Overflow not possible:
@@ -1477,7 +1443,7 @@ contract Calendar is GeniusCore {
         TodayStorage memory t,
         PackedCalendarSummarize memory packed,
         GeniusLib.ShareSummary memory shares
-    ) internal returns(CalendarResults memory results) {
+    ) internal returns(uint256) {
 // TODO: Johnathan: do we even need to return anything?  Does the UI benefit?  For
 // example, does the UI use this value?  Can it derive the value from somewhere else,
 // such as the live emit logs?
@@ -1634,7 +1600,7 @@ contract Calendar is GeniusCore {
             ++today._10daySummaries;
         }
 
-        results.numPeriods = uint64(packed.maxWork);
+        return packed.maxWork;
         } // end unchecked
     }
 
@@ -1649,7 +1615,7 @@ contract Calendar is GeniusCore {
         TodayStorage memory t,
         PackedCalendarSummarize memory packed,
         GeniusLib.ShareSummary memory shares
-    ) internal returns(CalendarResults memory results) {
+    ) internal returns(uint256) {
 // TODO: can the _summarize10, 100, and 1000 Days functions become one function that
 // refer to a private function that does the summarizing and passes arguments to it? =X
 // Arguments such as:
@@ -1715,7 +1681,7 @@ contract Calendar is GeniusCore {
             ++today._100daySummaries;
         }
 
-        results.numPeriods = uint64(packed.maxWork);
+        return packed.maxWork;
         } // end unchecked
     }
 
@@ -1730,7 +1696,7 @@ contract Calendar is GeniusCore {
         TodayStorage memory t,
         PackedCalendarSummarize memory packed,
         GeniusLib.ShareSummary memory shares
-    ) internal returns(CalendarResults memory results) {
+    ) internal returns(uint256) {
         uint256 maxSummaries = today.daySummaries / 1000;
         uint256 num1000daySummaries = today._1000daySummaries;
 
@@ -1798,7 +1764,7 @@ contract Calendar is GeniusCore {
             ++today._1000daySummaries;
         }
 
-        results.numPeriods = uint64(packed.maxWork);
+        return packed.maxWork;
         } // end unchecked
     }
 

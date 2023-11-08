@@ -559,6 +559,167 @@ contract Genius is GeniusCore, ERC1618, ERC1618Permit {
         transferFrom(from, treasury, amount);
     }
 
+    /**
+     * @notice all periods within the SERVED DAYS are summarized
+     * @dev define it as private so it can cost gas less than inernal
+     * @param beneficiary the EOA that will receive any summary rewards.
+     * @param startDay the Genius day that the miner started.
+     * @param promiseDays the number of days the miner promised to serve.
+     * @param mintNft if true, the end user has a chance of minting an NFT.
+     */
+// TODO: move this to the Rewards contract...may as well (if there's byte
+// space available for more contract items.
+
+// IDEA: put this function into the Genius contract?
+
+// Renamed to "--Periods".  It's less ambiguous :)
+// We *may* want a "Summarize Served Days" function that specifically catches
+// up dates for something like Release Shares -- a function that only requires
+// that the days are caught up before the shares are released back into the
+// system.
+    function summarizeServedPeriods(
+        address beneficiary,
+        uint256 startDay,
+        uint256 promiseDays,
+        bool mintNft
+    ) external {
+        if (msg.sender != GENIUS_CONTRACT_REWARDS) {
+            revert ErrorUnauthorized();
+        }
+
+        SupplyAccounting memory s = supply();
+        PackedCalendarSummarize memory packed = PackedCalendarSummarize({
+            mintNft: minftNft ? 1 : 0,
+            summarizer: beneficiary,
+            exiledSupply: uint88(s.exiled),
+            maxWork: 0,
+            period: 1,
+// TODO: it may be better for us to simply just..........
+// 1. Implement this function in the Genius contract
+// 2. implement a Genius function that returns bth the supply and reserved supply total?
+// 3. or shiz, how about the calculated function is put into Genius Core?
+            reserveSupply: _reserveSupply(s)
+        });
+
+        GeniusLib.ShareSummary memory shares = _v2miners.shareSummary();
+
+// TODO:
+// WHAT IF CGD = the day they started the miner???
+            // CGD = 10, start day = 11 -- NOTE: miner cannot "end" on day 10 because
+            //                              they have not started Mnining yet.
+
+// TODO: IMPORTANT IMPLEMENTATION and testing!!!
+//  - what happens if the miner attempts to End Mining on the day they create the miner?
+//      * expected: they are not allowed to end, and instead, they're expected to pay 1
+//          GENFT to cancel their mining.
+//  - what happens if the miner attempts to End Mining on the first day they begin
+//      mining?
+//      * expected: they are only allowed to end if it is a basic miner that does not
+//          have any blackout days.  (For example, a Basic Miner with 1-5 promise day(s))
+//      * expected: the basic miner pays back all Genius and 0 rewards.
+//      * expected: the function to "end miner" doesn't blow up and end up summarizing
+//          days that don't exist, or overflowing, or coming up with a bogus amount of
+//          PPS for the end user.
+
+// TODO:
+// WHAT IF ZERO DAYS ARE SERVED????
+
+        uint256 cgd = currentGeniusDay();
+        uint256 lastServedDay;
+
+        unchecked {
+            uint256 servedDays = (
+                cgd < (startDay + promiseDays)
+                    ? cgd
+                    : (startDay + promiseDays)
+            ) - startDay;
+            lastServedDay = startDay + servedDays - 1;
+        } // end unchecked
+
+        TodayStorage memory t = today;
+
+        // The total periods requiring summarization (PRS) is...
+        // PRS = Last Served Day - (Total Periods - 1)
+        // PRS = LSD - TP - 1
+        //
+        // Since Total Periods - 1 could overflow, we'll change the math:
+        // PRS = LSD - TP + 1
+        //
+        // But now we have a problem where we could still overflow with LSD - TP
+        // PRS = (LSD > TP) ? LSD - TP + 1 : ...
+
+//        uint256 prs = (t.daySummaries > lastServedDay)
+//            ? 0
+//            : lastServedDay - t.daySummaries + 1;
+
+        // STEP 1: calculate the number of days that require summarization, i.e.
+        // the number of "Periods that Require Summarization" (PRS).  Note: the
+        // "last day summarized" is the index minus 1.
+        uint256 prs;
+        if (t.daySummaries <= lastServedDay) {
+            // Set the maximum amount of work (days to summarize) as the PRS.
+            packed.maxWork = lastServedDay - t.daySummaries + 1;
+            t.daySummaries += _summarizeGeniusDay(t, packed, shares).numPeriods;
+        }
+
+        // Last Served Day = Start Day + Served Days - 1;
+        // number of periods to summarize = Last Served Day - Last Summarized Day Period
+
+        // STEP 2: calculate the number of 10-day periods needing summarization
+// TODO: prove this calculation method works
+        if (t.daySummaries / 10 > t._10daySummaries) {
+            packed.period = 10;
+            packed.maxWork = t.daySummaries / 10 - t._10daySummaries;
+// wait... do we even NEED `shares` for the multi-day summaries? o.O
+// do the values need to update?
+            t._10daySummaries += _summarize10days(t, packed, shares);
+        }
+
+        // STEP 3: calculate the  number of 100-day periods to summarize
+        if (t._10daySummaries / 10 > t._100daySummaries) {
+            packed.period = 100;
+            packed.maxWork = t._10daySummaries / 10 - t._100daySummaries;
+            t._100daySummaries += _summarize100days(t, packed, shares);
+        }
+
+// TODO: finish implementation of summarize 10, 100, and 1,000 days.  This must
+// work with the new data format :)
+
+        // STEP 4: calculate the  number of 1,000-day periods to summarize
+        if (t._100daySummaries / 10 > t._1000daySummaries) {
+            packed.period = 1000;
+            packed.maxWork = t._100daySummaries / 10 - t._1000daySummaries;
+            //t._1000daySummaries += _summarize1000days(t, packed, shares);
+            // We do not need to store the new cached 1000-day summaries total
+            _summarize1000days(t, packed, shares);
+        }
+
+// TODO V2: this function could be called from the "end miner" contract to
+// simplify things greatly!
+//
+// Also, the gas savings can be done here... (for example, do not call function
+// if there are no served days to be summarized!)
+//
+// THIS FUNCTION DOES NOT SUMMARIZE THE SINGLE DAY PERIODS!
+//
+// This function intended to summarize the single day periods, and therefore,
+// this is considered a bug that needs to be fixed!
+
+// This code was replaced with the code, above.
+//        _summarize10days(lastServedDay / 10, beneficiary, mintNft);
+//        _summarize100days(lastServedDay / 100, beneficiary, mintNft);
+//        _summarize1000days(lastServedDay / 1000, beneficiary, mintNft);
+
+// TODO: revert.  cause we should pay attention to when we call this function.
+// This function does not summarize the DAYS, only the periods.  Soooo, is some
+// code meaning to also summarize the days when it does this?  Is the code that
+// invokes this function aware that it is not summarizing the single day periods
+// as well?
+
+// No need to revert!  Let's test the code and see how it works :)
+//        revert EUnauthorized();
+    }
+
     /***************************************************************************
      *
      *
