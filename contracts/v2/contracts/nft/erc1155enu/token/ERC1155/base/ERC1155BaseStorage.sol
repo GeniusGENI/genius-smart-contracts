@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 
-pragma solidity 0.8.4;
+pragma solidity 0.8.8;
 
 library ERC1155BaseStorage {
     struct Layout {
