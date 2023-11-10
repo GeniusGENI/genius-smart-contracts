@@ -560,17 +560,27 @@ contract Genius is GeniusCore, ERC1618, ERC1618Permit {
     }
 
     /**
+     * @notice Use this when all days must be caught up to assist Genius Supply
+     * calculations, such as when Starting a Miner, Release Shares, etc.  Do not
+     * use this when Ending Miners or doing a Forced Shutdown.
+     *
      * @dev This summarizes the available calculations for days that a Miner has
      * already served.  This *only* summarizes the days; it does not perform
      * calculations for the multi-day periods.
      */
     function summarizeServedDays(
+// TODO: For whatever function that calls {summarizeServedDays}, THAT FUNCTION
+// NEEDS TO BE PREPARED TO TELL GENIUS TO MINT THESE REWARDS FOR THE MESSAGE
+// SENDER.
+//
 // TODO: implement Packed parameter structure if it saves us gas <3
         address beneficiary,
         uint256 startDay,
         uint256 promiseDays,
         bool mintNft
     ) external {
+// TODO: is there a simpler way to do this?  Such as just summarizing all single
+// days until the most current day?
         if (msg.sender != GENIUS_CONTRACT_REWARDS) {
             revert EUnauthorized();
         }
@@ -611,11 +621,14 @@ contract Genius is GeniusCore, ERC1618, ERC1618Permit {
         // STEP 3: calculate the number of days that require summarization, i.e.
         // the number of "Periods that Require Summarization" (PRS).  Note: the
         // "last day summarized" is the index minus 1.
-        uint256 prs;
         if (t.daySummaries <= lastServedDay) {
             // Set the maximum amount of work (days to summarize) as the PRS.
-            packed.maxWork = lastServedDay - t.daySummaries + 1;
-            t.daySummaries += _summarizeGeniusDay(t, packed, shares).numPeriods;
+            // Overflow is not possible because it is prevented by the above
+            // logic.
+            unchecked {
+                packed.maxWork = lastServedDay - t.daySummaries + 1;
+            }
+            _summarizeGeniusDay(t, packed, shares);
         }
     }
 
@@ -632,18 +645,26 @@ contract Genius is GeniusCore, ERC1618, ERC1618Permit {
 
 // IDEA: put this function into the Genius contract?
 
-// Renamed to "--Periods".  It's less ambiguous :)
-// We *may* want a "Summarize Served Days" function that specifically catches
-// up dates for something like Release Shares -- a function that only requires
-// that the days are caught up before the shares are released back into the
-// system.
+    /**
+     * @notice use this for Miners that are Ending Normally!
+     * @dev Runs the summary calculations for all periods served by the Miner.
+     */
     function summarizeServedPeriods(
+// TODO: check all calls for this function (and the other summarized functions)
+// and determine: is it better that the calling function passes the TodayStorage
+// struct and/or ShareSummary struct?
+//
+// WAIT, if the Calendar contract is calling this... then we need to just simply
+// implement this into the calendar contract! xD
         address beneficiary,
         uint256 startDay,
         uint256 promiseDays,
         bool mintNft
 // TODO: implement Packed parameter structure if it saves us gas <3
     ) external {
+// TODO: For whatever function that calls {summarizeServedDays}, THAT FUNCTION
+// NEEDS TO BE PREPARED TO TELL GENIUS TO MINT THESE REWARDS FOR THE MESSAGE
+// SENDER.
         if (msg.sender != GENIUS_CONTRACT_REWARDS) {
             revert EUnauthorized();
         }
@@ -664,7 +685,7 @@ contract Genius is GeniusCore, ERC1618, ERC1618Permit {
         });
 
         GeniusLib.ShareSummary memory shares = _v2miners.shareSummary();
-        TodayStorage memory t = today;
+//        TodayStorage memory t = today;
         uint256 cgd = currentGeniusDay();
         uint256 lastServedDay;
 
@@ -715,11 +736,13 @@ contract Genius is GeniusCore, ERC1618, ERC1618Permit {
         // STEP 1: calculate the number of days that require summarization, i.e.
         // the number of "Periods that Require Summarization" (PRS).  Note: the
         // "last day summarized" is the index minus 1.
-        uint256 prs;
         if (t.daySummaries <= lastServedDay) {
             // Set the maximum amount of work (days to summarize) as the PRS.
-            packed.maxWork = lastServedDay - t.daySummaries + 1;
-            t.daySummaries += _summarizeGeniusDay(t, packed, shares).numPeriods;
+            unchecked {
+                packed.maxWork = lastServedDay - t.daySummaries + 1;
+                t.daySummaries +=
+                    _summarizeGeniusDay(t, packed, shares).numPeriods;
+            }
         }
 
         // Last Served Day = Start Day + Served Days - 1;
@@ -729,17 +752,21 @@ contract Genius is GeniusCore, ERC1618, ERC1618Permit {
 // TODO: prove this calculation method works
         if (t.daySummaries / 10 > t._10daySummaries) {
             packed.period = 10;
-            packed.maxWork = t.daySummaries / 10 - t._10daySummaries;
-// wait... do we even NEED `shares` for the multi-day summaries? o.O
+            unchecked {
+                packed.maxWork = t.daySummaries / 10 - t._10daySummaries;
+// TODO: wait... do we even NEED `shares` for the multi-day summaries? o.O
 // do the values need to update?
-            t._10daySummaries += _summarize10days(t, packed, shares);
+                t._10daySummaries += _summarize10days(t, packed, shares);
+            }
         }
 
         // STEP 3: calculate the  number of 100-day periods to summarize
         if (t._10daySummaries / 10 > t._100daySummaries) {
             packed.period = 100;
-            packed.maxWork = t._10daySummaries / 10 - t._100daySummaries;
-            t._100daySummaries += _summarize100days(t, packed, shares);
+            unchecked {
+                packed.maxWork = t._10daySummaries / 10 - t._100daySummaries;
+                t._100daySummaries += _summarize100days(t, packed, shares);
+            }
         }
 
 // TODO: finish implementation of summarize 10, 100, and 1,000 days.  This must
@@ -748,7 +775,9 @@ contract Genius is GeniusCore, ERC1618, ERC1618Permit {
         // STEP 4: calculate the  number of 1,000-day periods to summarize
         if (t._100daySummaries / 10 > t._1000daySummaries) {
             packed.period = 1000;
-            packed.maxWork = t._100daySummaries / 10 - t._1000daySummaries;
+            unchecked {
+                packed.maxWork = t._100daySummaries / 10 - t._1000daySummaries;
+            }
             //t._1000daySummaries += _summarize1000days(t, packed, shares);
             // We do not need to store the new cached 1000-day summaries total
             _summarize1000days(t, packed, shares);
@@ -778,6 +807,83 @@ contract Genius is GeniusCore, ERC1618, ERC1618Permit {
 
 // No need to revert!  Let's test the code and see how it works :)
 //        revert EUnauthorized();
+    }
+
+    /**
+     * @notice use this for Miners that are Ending Early or Late.  The extra gas
+     * they will pay may be compensated with summaries, and as well, the initial
+     * costs to End Mining during times that go against the Miner's original
+     * commitment (promise days) must do extra work for the Genius economy.
+     *
+     * @dev Runs the summary calculations for all periods served by the Miner.
+     */
+    function summarizeAllPeriods(
+        address beneficiary,
+        bool mintNft
+// TODO: implement Packed parameter structure if it saves us gas <3
+    ) internal {
+// TODO: maybe this will be available for the ERA Scraping functions?  In other
+// words, for any miners that are scraping rewards early, we may want to require
+// that *all* summary calculations are up-to-date.
+        if (msg.sender != GENIUS_CONTRACT_CALENDAR) {
+            revert EUnauthorized();
+        }
+
+        SupplyAccounting memory s = supply();
+        PackedCalendarSummarize memory packed = PackedCalendarSummarize({
+            mintNft: minftNft ? 1 : 0,
+            summarizer: beneficiary,
+            miningSupply: uint88(s.mining),
+            maxWork: 0,
+            period: 1,
+// TODO: it may be better for us to simply just..........
+// 1. Implement this function in the Genius contract
+// 2. implement a Genius function that returns bth the supply and reserved supply total?
+// 3. or shiz, how about the calculated function is put into Genius Core?
+            exiledSupply: uint88(s.exiled),
+            reserveSupply: _reserveSupply(s)
+        });
+
+        GeniusLib.ShareSummary memory shares = _v2miners.shareSummary();
+        TodayStorage memory t = today;
+
+        if (t.daySummaries < currentGeniusDay()) {
+            unchecked {
+                t.daySummaries +=
+                    _summarizeGeniusDay(t, packed, shares).numPeriods;
+            }
+        }
+
+        // Last Served Day = Start Day + Served Days - 1;
+        // number of periods to summarize = Last Served Day - Last Summarized Day Period
+
+        // STEP 2: calculate the number of 10-day periods needing summarization
+// TODO: prove this calculation method works
+        if (t.daySummaries / 10 > t._10daySummaries) {
+            packed.period = 10;
+// TODO: wait... do we even NEED `shares` for the multi-day summaries? o.O
+// do the values need to update?
+            unchecked {
+                t._10daySummaries += _summarize10days(t, packed, shares);
+            }
+        }
+
+        // STEP 3: calculate the  number of 100-day periods to summarize
+        if (t._10daySummaries / 10 > t._100daySummaries) {
+            packed.period = 100;
+            unchecked {
+                t._100daySummaries += _summarize100days(t, packed, shares);
+            }
+        }
+
+// TODO: finish implementation of summarize 10, 100, and 1,000 days.  This must
+// work with the new data format :)
+
+        // STEP 4: calculate the  number of 1,000-day periods to summarize
+        if (t._100daySummaries / 10 > t._1000daySummaries) {
+            packed.period = 1000;
+            _summarize1000days(t, packed, shares);
+        }
     }
 
     /***************************************************************************
@@ -921,18 +1027,19 @@ contract Genius is GeniusCore, ERC1618, ERC1618Permit {
         // STEP 1: user must own a Miner
 // TODO: require the user to have a miner?  if so, required the minerKey as a parameter
 
-        // STEP 2: Gather information required by the Calendar
-        SupplyAccounting memory s = supply();
+        // STEP 2: Prepare summarizer parameters
         PackedCalendarSummarize memory packed = PackedCalendarSummarize({
             mintNft: mintNft ? 1 : 0,
 // do we actually need to know or set the summarizer? ;x
 //      Yes.  GENFT Minter needs it.
             summarizer: msg.sender,
-            miningSupply: uint88(s.mining),
+            // The Genius Supply accounts will be provided only if the miner
+            // will perform calculations for single day summaries.
+            miningSupply: 0,
             maxWork: uint16(maxWork),
             period: uint16(period),
-            exiledSupply: uint88(s.exiled),
-            reserveSupply: uint88(_reserveSupply(s))
+            exiledSupply: 0,
+            reserveSupply: 0,
 // IDEA: also pass other values from other contracts.  if these values do not exist,
 // then let's take it as a hint that the Calendar contract needs to grab these values
 // themselves :D
@@ -941,6 +1048,15 @@ contract Genius is GeniusCore, ERC1618, ERC1618Permit {
         // STEP 3: execute the calculations to create the summary(ies).  We will
         // calculate the mining rewards for the end user during this Step.
         if (period == 1) {
+            // STEP 3A: the single-day summary calculations need to know the
+            // Genius Supply information as well as Mining Shares.
+            SupplyAccounting memory s = supply();
+// TODO: it appears that we do not need the mining nor exiled supply for these
+// summarizations, and therefore, we will see how the compilation results when we
+// remove them :)
+//            packed.miningSupply = uint88(s.mining);
+//            packed.exiledSupply = uint88(s.exiled);
+            packed.reserveSupply = _reserveSupply(s);
             _updateSupplyBySummary(msg.sender, period,
                 _v2calendar.miningCalculations(packed));
         }
@@ -950,12 +1066,14 @@ contract Genius is GeniusCore, ERC1618, ERC1618Permit {
         }
     }
 
+// TODO: we may not need this function because it appears that summarization
+// calculations only need to know the reserve supply.  Aka, the "ENTIRE" supply.
     function exiledAndReserveSupply()
         external view returns(uint88 exiledSupply, uint88 reserveSupply)
     {
         SupplyAccounting memory s = supply();
         exiledSupply = uint88(s.exiled);
-        reserveSupply = uint88(_reserveSupply(s));
+        reserveSupply = _reserveSupply(s);
     }
 
     function updateSupplyBySummary(
@@ -990,12 +1108,64 @@ contract Genius is GeniusCore, ERC1618, ERC1618Permit {
         uint256 period,
         CalendarResults memory results
     ) internal {
+// TODO: should we give this function a less ambiguous name to indicate that the
+// Genius supply is updating for a single day summary?
         if (period != 1) {
             revert DeveloperInvalidPeriod(period);
         }
 
         _exile(NULL_ACCOUNT, results.minted);
         _admit(beneficiary, results.numPeriods * SUMMARY_REWARD_1_DAY);
+
+// TODO: gas optimization: if it's possible to implement the pseudo code, below,
+// then we can reduce 1 update storage operation.  The {_exile} and {_admin}
+// calls can do this, instead:
+
+//        // Update accounting -- may need to grab this from the ERC1618 interface
+//        int88 totalReward = results.numPeriods * SUMMARY_REWARD_1_DAY;
+//        int88 totalExiled = int88(results.minted - totalReward);
+//
+//        AccountingEntry[] memory journal = new AccountingEntry[](2);
+//        journal[0] = AccountingEntry({
+//            account: NULL_ACCOUNT,
+//            genius: 0,
+//            mining: 0,
+//            exiled: totalExiled,
+//            none: -totalExiled
+//        });
+//        txs[0] = TransferEvent({
+//            from: NULL_ACCOUNT,
+//            to: EXILED_ACCOUNT,
+//            value: totalExiled
+//        });
+//
+//        journal[1] = AccountingEntry({
+//            account: EXILED_ACCOUNT,
+//            genius: totalReward,
+//            mining: 0,
+//            exiled: -totalReward,
+//            none: 0
+//        });
+//        txs[1] = TransferEvent({
+//            from: NULL_ACCOUNT,
+//            to: EXILED_ACCOUNT,
+//            value: totalExiled
+//        });
+//// TODO: test cases to ensure this 'accounting entry' method does our math right :D
+//// ...and does the transfer events correctly <3
+//
+//// TODO: gas optimization: does this '_batch' method really save gas versus simply
+//// calling the {_exile} and {_admit} functions?
+//        _batch(journal, txs);
+
+        // Does {_exile} emit the Transfer log when minting to exile?  If so:
+//        emit Transfer(NULL_ACCOUNT, EXILED_ACCOUNT, results.minted);
+//        emit Transfer(EXILED_ACCOUNT, beneficiary, results.numPeriods * SUMMARY_REWARD_1_DAY);
+        // ^-- but wait!  I do not believe we are able to access the Transfer log declaraction
+        // from within Genius... are we?
+
+// ^-- HOWEVER, {_exile} and {_admit} do very important overflow checks.  We will
+// want to include those in the implementation, too.
     }
 
     function _admitBySummary(
@@ -1021,23 +1191,26 @@ contract Genius is GeniusCore, ERC1618, ERC1618Permit {
         _admit(beneficiary, miningRewards);
     }
 
-    /**
-     * @dev only callable by calendar, mint summary rewards calculated by
-     * summarize functions in calendar.
-     */
-// TODO: instead, have users call this function from here.
-// This way, the address(v2calendar) gate doesn't freak people out :)
+// REMOVED THIS!  it was freaking people out (and scripts) that auto check DeFi
+// contracts.  And Genius was getting "false-flagged" as a security issue >.<
 //
-// Users will need to call the "makeSummary" functions from Genius instead of
-// calling them directly on the Calendar contract.  Maybe that'll help people
-// chill out and not rushingly jump-to-conclusions to call Genius a scam?
-    function mintSummaryReward(address _to, uint256 _amount) external {
-// TODO: is this function even necessary any more?
-        if (msg.sender != GENIUS_CONTRACT_CALENDAR) {
-            revert EUnauthorized();
-        }
-        _mint(_to, _amount);
-    }
+//    /**
+//     * @dev only callable by calendar, mint summary rewards calculated by
+//     * summarize functions in calendar.
+//     */
+//// TODO: instead, have users call this function from here.
+//// This way, the address(v2calendar) gate doesn't freak people out :)
+////
+//// Users will need to call the "makeSummary" functions from Genius instead of
+//// calling them directly on the Calendar contract.  Maybe that'll help people
+//// chill out and not rushingly jump-to-conclusions to call Genius a scam?
+//    function mintSummaryReward(address _to, uint256 _amount) external {
+//// TODO: is this function even necessary any more?
+//        if (msg.sender != GENIUS_CONTRACT_CALENDAR) {
+//            revert EUnauthorized();
+//        }
+//        _mint(_to, _amount);
+//    }
 
     /**
      * @dev only callable by Miners contract, advLockedSupply accounting.

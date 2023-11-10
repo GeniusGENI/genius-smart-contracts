@@ -485,6 +485,8 @@ struct PackedCalendarSummarize {
     // slot 1
     uint8 mintNft;
     address summarizer;
+// TODO: remove mining Supply and exiled Supply.  I believe we do not need
+// these supply variables when performing summary calculations.
     uint88 miningSupply;
 
     // slot 2
@@ -520,7 +522,7 @@ struct PackedCalendarEndMining {
     // the current Genius day
     uint24 cgd;
     bool mintNft;
-    uint40 reserved;
+    uint40 unused;
 // TODO: probably need 'benevolence' into the Calendars thingy...
 //    bool benevolence;
 //    uint32 reserved;

@@ -1117,7 +1117,7 @@ struct PackedEndMinerPremium {
     uint88 totalRewards;
     // The entire Genius economy's premium level
     uint32 premiumLevel;
-    uint112 reserved;
+    uint112 unused;
 }
 
 //function endMinerPenalties(GeniusLib.MinerEnd calldata miner, uint256 cgd, uint256 totalRewards)

@@ -319,6 +319,7 @@ contract Premium is GeniusCore {
      * @dev only callable by auction, see _increasePenaltyCounter()
      */
     function increasePenaltyCounter(uint256 _genitoPrincipal) external {
+// TODO: was auctions ever even using this?
         if (msg.sender != GENIUS_CONTRACT_AUCTIONS) revert EUnauthorized();
         _increasePenaltyCounter(_genitoPrincipal);
     }

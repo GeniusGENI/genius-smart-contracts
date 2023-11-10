@@ -461,7 +461,7 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
 // YEA, I vote to rename this to "Entire Supply".  Genius contract may need a
 // wrapper, though, so that RRC v1 can access this functionality... if RRC does
 // not get upgraded...
-    function reserveSupply() public view override returns(uint256) {
+    function reserveSupply() public view override returns(uint88) {
         SupplyAccounting memory s = supply();
         return _reserveSupply(s);
     }
@@ -470,7 +470,7 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
      * @dev only used when the Supply Accounting does not need to be loaded.
      */
     function _reserveSupply(SupplyAccounting memory s)
-        internal pure returns(uint256 reserve)
+        internal pure returns(uint88 reserve)
     {
         reserve = s.genius + s.mining + s.exiled;
     }
@@ -1055,11 +1055,15 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
         emit Transfer(EXILED_ACCOUNT, to, value);
     }
 
+    function _batchSingle(AccountingEntry memory entry, TransferEvent
+
     /**
      * @dev adjusts all supply accounts with values specified in the Accounting
      * Entry data structure.  If multiple accounts are used, then multiple array
      * elements should be used--one account per array element.
      */
+// TODO: inspect code -- are we still even using TransferEvent from the function
+// that calls this?  Or is the calling function implementing its own Transfer?
     function _batch(AccountingEntry[] memory journal, TransferEvent[] memory t)
         internal
     {

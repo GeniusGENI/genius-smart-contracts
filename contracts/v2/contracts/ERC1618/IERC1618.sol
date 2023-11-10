@@ -51,9 +51,15 @@ interface IERC1618 {
 // is still in storage.
         int88 mining;
         int88 exiled;
+
         // When a supply from an account is burned, or a supply to an account is
         // minted, this is the debit/credit for the NULL_ACCOUNT.  Since 'null'
-        // is a keyword, the property name "none" will be used :)
+        // is a keyword, the property name "none" will be used :)  This property
+        // (account) value will not have an affect on the accounting; it is only
+        // used to ensure that the entry accounting is balanced.  Extra gas is
+        // spent to ensure that the developer is doing a job well done :)  And
+        // therefore, we may want to *NOT* do those extra operations when the
+        // ERC1618 is no-longer in 'development' mode...
         int88 none;
     }
 
