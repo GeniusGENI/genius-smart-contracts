@@ -25,17 +25,6 @@ import "./GeniusCore.sol";
  *
  ******************************************************************************/
 
-// TODO: replace all of these with something that's in GeniusLib
-error ErrorNullAddress();
-error ErrorNo10DaysSummary();
-error ErrorNo100DaysSummary();
-error ErrorNo1000DaysSummary();
-error ErrorUnauthorized();
-error ErrorNoSummariesToDo();
-error ErrorNeed10daySummaries();
-error ErrorNeed100daySummaries();
-error ErrorNotLaunchedYet();
-
 /*******************************************************************************
  *
  * PRIVATE INTERFACES SPECIFIC TO THIS CONTRACT
@@ -600,7 +589,7 @@ contract Calendar is GeniusCore {
         address _summarizer,
         bool mintNft
     ) external nonReentrant returns (uint256) {
-        if (msg.sender != GENIUS_CONTRACT_TOKEN && msg.sender != GENIUS_CONTRACT_MINERS) revert ErrorUnauthorized();
+        if (msg.sender != GENIUS_CONTRACT_TOKEN && msg.sender != GENIUS_CONTRACT_MINERS) revert EUnauthorized();
         return _summarizeGeniusDay(_summarizeLimit, _summarizer, mintNft);
     }
 
@@ -615,7 +604,7 @@ contract Calendar is GeniusCore {
         address _summarizer,
         bool mintNft
     ) external nonReentrant returns (uint256) {
-        if (msg.sender != GENIUS_CONTRACT_TOKEN) revert ErrorUnauthorized();
+        if (msg.sender != GENIUS_CONTRACT_TOKEN) revert EUnauthorized();
         return _summarize10days(_summarizeLimit, _summarizer, mintNft);
     }
 
@@ -630,7 +619,7 @@ contract Calendar is GeniusCore {
         address _summarizer,
         bool mintNft
     ) external nonReentrant returns (uint256) {
-        if (msg.sender != GENIUS_CONTRACT_TOKEN) revert ErrorUnauthorized();
+        if (msg.sender != GENIUS_CONTRACT_TOKEN) revert EUnauthorized();
         return _summarize100days(_summarizeLimit, _summarizer, mintNft);
     }
 
@@ -645,7 +634,7 @@ contract Calendar is GeniusCore {
         address _summarizer,
         bool mintNft
     ) external nonReentrant returns (uint256) {
-        if (msg.sender != GENIUS_CONTRACT_TOKEN) revert ErrorUnauthorized();
+        if (msg.sender != GENIUS_CONTRACT_TOKEN) revert EUnauthorized();
         return _summarize1000days(_summarizeLimit, _summarizer, mintNft);
     }
 
@@ -680,7 +669,7 @@ contract Calendar is GeniusCore {
             msg.sender != GENIUS_CONTRACT_PREMIUM &&
             msg.sender != GENIUS_CONTRACT_MINERS
         ) {
-            revert ErrorUnauthorized();
+            revert EUnauthorized();
         }
         unchecked { burnedSupply += _amount; }
     }
@@ -689,7 +678,7 @@ contract Calendar is GeniusCore {
      * @dev only callable by genius, decrease adv shares store
      */
     function decAdvShares(uint256 _amount) external {
-        if (msg.sender != GENIUS_CONTRACT_TOKEN) revert ErrorUnauthorized();
+        if (msg.sender != GENIUS_CONTRACT_TOKEN) revert EUnauthorized();
         unchecked { advShares -= _amount; }
     }
 
@@ -697,7 +686,7 @@ contract Calendar is GeniusCore {
      * @dev only callable by genius, decrease basic shares store
      */
     function decBasicShares(uint256 _amount) external {
-        if (msg.sender != GENIUS_CONTRACT_TOKEN) revert ErrorUnauthorized();
+        if (msg.sender != GENIUS_CONTRACT_TOKEN) revert EUnauthorized();
         unchecked { basicShares -= _amount; }
     }
 
@@ -707,7 +696,7 @@ contract Calendar is GeniusCore {
      */
     function incAdvSharesNext(uint256 _amount) external {
         if (msg.sender != GENIUS_CONTRACT_MINERS) {
-            revert ErrorUnauthorized();
+            revert EUnauthorized();
         }
         unchecked { advSharesNext += _amount; }
     }
@@ -716,7 +705,7 @@ contract Calendar is GeniusCore {
      * @dev only callable by miners, increase basic shares next store
      */
     function incBasicSharesNext(uint256 _amount) external {
-        if (msg.sender != GENIUS_CONTRACT_MINERS) revert ErrorUnauthorized();
+        if (msg.sender != GENIUS_CONTRACT_MINERS) revert EUnauthorized();
         unchecked { basicSharesNext += _amount; }
     }
 
@@ -727,7 +716,7 @@ contract Calendar is GeniusCore {
      * @dev  only callable by miners; moves basic shares to adv shares.
      */
     function moveBasicToAdvancedShares(uint256 _amount) external {
-        if (msg.sender != GENIUS_CONTRACT_MINERS) revert ErrorUnauthorized();
+        if (msg.sender != GENIUS_CONTRACT_MINERS) revert EUnauthorized();
         unchecked {
             basicSharesNext -= _amount;
             advSharesNext += _amount;
@@ -746,7 +735,7 @@ contract Calendar is GeniusCore {
             msg.sender != GENIUS_CONTRACT_AUCTIONS &&
             msg.sender != GENIUS_CONTRACT_MINERS
         ) {
-            revert ErrorUnauthorized();
+            revert EUnauthorized();
         }
         unchecked { dailyPenalties += _amount; }
     }
