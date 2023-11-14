@@ -69,7 +69,6 @@ error EMaxGenius();
 // TODO: put these bad boys in ABC order or something?
 error EInvalidMinerFlags();
 error EInvalidGeniusMiner();
-error EInvalidGeniusShares();
 error EMinerNotActive();
 error ENoDaysServed();
 error ESubscriptionRequiresGenfts();

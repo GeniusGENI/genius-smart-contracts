@@ -341,10 +341,6 @@ uint256 constant DEADLINE = 0x7fffffffffffffffffffffffffffffffffffffffffffffffff
 // For (Collateral) Auctions
 uint256 constant AUCTION_MAX_MINER_KEY = type(uint24).max;
 
-// For Miners
-uint256 constant MINER_MAX_GENIUS_OOM = 18;
-uint256 constant MINER_MAX_SHARES_OOM = 24;
-
 // SUMMARY_REWARD = 10_000 GENI
 // NOTE: the 100-day summary reward will be 100_000 GENI, and
 // the 1,000-day summary reward will be 1_000_000 GENI!
