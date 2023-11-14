@@ -2,9 +2,9 @@
 // Genius is NOT LICENSED FOR COPYING.
 // Genius (C) 2022-2023. All Rights Reserved.
 pragma solidity ^0.8.4;
-//import "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import {IERC1618} from "./ERC1618/IERC1618.sol";
 import "./GeniusCore.sol";
+import "./WeightedByShares.sol";
 
 /*******************************************************************************
  *
@@ -39,16 +39,6 @@ error ENotEnoughSummaries();
  * Genius Library.
  *
  ******************************************************************************/
-
-//interface IGenius is IERC20 {
-//    function mintSummaryReward(address _to, uint256 _amount) external;
-//
-//    function reserveSupply() external view returns (uint256);
-//
-//    function basicLockedSupply() external view returns (uint256);
-//
-//    function advLockedSupply() external view returns (uint256);
-//}
 
 interface IGnft {
     function mintNft(address recipient, uint256 nextSalt) external;
@@ -193,6 +183,13 @@ uint256 constant CALENDAR_MAX_PPS = type(uint112).max;
 // Precision values
 uint256 constant SHARE_RATE__TO__GENIUS_PRECISION = 10 ** 18;
 
+/**
+ * @dev Genius/Share Premium values and Miner weight calculations to obtain new
+ * premium values.
+ */
+uint32 constant MAX_PREMIUM_LEVEL = type(uint32).max;
+// TODO: perhaps move MINER OOM constants from GeniusCore to here?
+
 /*******************************************************************************
  *
  *
@@ -201,7 +198,7 @@ uint256 constant SHARE_RATE__TO__GENIUS_PRECISION = 10 ** 18;
  *
  ******************************************************************************/
 
-contract Calendar is GeniusCore {
+contract Calendar is GeniusCore, WeightedByShares {
     constructor() {
         _v1calendar = ICalendarV1(V1_GENIUS_CONTRACT_CALENDAR);
 
@@ -254,7 +251,11 @@ contract Calendar is GeniusCore {
         uint24 index,
         uint64 minted,
         uint88 revenue,
+        // Theoretical maximum in 1,000 years for Advanced Shares is ~88.7 bits
         uint96 advShares,
+        // Although the theoretical maximum is ~88.7 bits, Basic Mining will be
+        // capped at type(uint88).max.
+// TODO: --^
         uint88 basicShares,
         uint88 advMining,
         uint88 basicMining
@@ -266,21 +267,9 @@ contract Calendar is GeniusCore {
      */
     event New1daySummary(
         address beneficiary,
-// TODO: remove this comment once these logs have been converted.  All uints here
-// *were* 256-bits.
         uint24 index,
-//        uint64 minted,
-//        uint88 revenue,
         uint112 advPps,
         uint112 basicPps
-//        // Theoretical maximum in 1,000 years for Advanced Shares is ~88.7 bits
-//        uint96 advShares,
-//        uint88 basicShares,
-//        // Although the theoretical maximum is ~88.7 bits, Basic Mining will be
-//        // capped at type(uint88).max.
-//// TODO: --^
-//        uint88 advMining,
-//        uint88 basicMining
     );
 
     /**
@@ -432,7 +421,7 @@ contract Calendar is GeniusCore {
 // TODO: set to 'unused' if it will remain unused.  I believe it is better that
 // the name "reserved" is kept after development to indicate that that data can
 // be used in the future.  (And will have access functions!)
-        uint16 reserved;
+        uint16 unused;
     }
 
     /**
@@ -729,71 +718,20 @@ contract Calendar is GeniusCore {
     /**
      * @dev Prepares "end mining" data for the Rewards contract.
      */
-// TODO: pack these params?  like, pack lastDayServed and mintNft?  and more info if we need it...
-// TODO: this is an external call, and therefore, we should pack the EndMiner data...
     function endMining(
         PackedCalendarEndMining calldata packed,
         GeniusLib.MinerEnd calldata miner
     ) external returns(GeniusLib.RewardSummary memory) {
-// TODO: the following information is missing and still necessary...
-//
-// 1. Genius Supply (ERC1618.AccountingSupply)
-// 2. Mining Shares (GeniusLib.ShareSummary)
-
-// NOTE: all of this information is available to us...
-
-//struct PackedCalendarEndMining {
-//    address msgSender;
-//    uint24 lastDayServed;
-//    // the current Genius day
-//    uint24 cgd;
-//    bool mintNft;
-//    uint40 unused;
-//// TODO: probably need 'benevolence' into the Calendars thingy...
-////    bool benevolence;
-////    uint32 reserved;
-//}
-
-//    struct MinerEnd
-//        // Early Rewards Access
-//        bool era;
-//        bool exodus;
-//        bool auction;
-//// TODO: do we have a function to set a miner as a guaranteed miner?
-//// (for example, the miner was converted to a 'guaranteed' miner
-//        bool guaranteed;
-//        bool policy;
-//
-//// where can we SQUEEZE in the beneficiary?
-//
-//        // data amounts
-//        address beneficiary;
-//        address collateral;
-//        uint256 creditIssueRate;
-//        uint256 startDay;
-//        uint256 promiseDays;
-//        uint256 genius;
-//        uint256 premiumStart;
-//// TODO: deprecate `shares` for the flag stuff above
-//        uint256 shares;
-//
-//        // calculated data
-//        uint256 servedDays;
-//        uint256 lemClaimAmount;
-//        // the day to start collecting rewards
-//        uint256 eraStart;
-//        // the last day to collect rewards
-//        uint256 lastDayServed;
-//    }
-
         if (msg.sender != GENIUS_CONTRACT_REWARDS) {
             revert EUnauthorized();
         }
 
         TodayStorage memory t = today;
-
         GeniusLib.RewardSummary memory rewardSummary;
+
         rewardSummary.premiumLevel = t.premium;
+// TODO: update... Isn't the PPS now a different base?  Like an extra precision?
+// UPDATE IT!
         rewardSummary.rewards = miner.shares
 // TODO: if overflow is not possible, then unchecked {}
 // TODO: rename this to _minerTotalPerformance (it's less ambiguous)
@@ -808,13 +746,13 @@ contract Calendar is GeniusCore {
 // ...HOWEVER, shouldn't the increase happen depending on the number of shares?
 // The person who is ending early WHO HAS THE MOST SHARES will affect the economy the most...
 // ...because they potentially admit the most REWARDS from the exiled supply...
-            //_increasePenaltyCounter(miner.principal);
+//            _increasePenaltyCounter(miner.principal);
 
 // TODO: if stack overflow becomes an issue, then just calculate the weight from
 // within the internal function.
 
 // TODO: implement this!!!!!
-//            _increasePremium(t, );
+            _increasePremium(t, miner.shares);
         }
 
         // if the miner is ending early OR the miner is ending beyond the grace period...
@@ -1049,29 +987,32 @@ contract Calendar is GeniusCore {
      * @dev EXTERNAL VIEW, return share data snapshot
      */
 // NOTE: used by the UI
-    function sharesSnapshot()
-        external
-        view
-        returns (
-            uint256,
-            uint256,
-            uint256,
-            uint256,
-            uint256,
-            uint256,
-            uint256
-        )
-    {
-        return (
-            shareRate,
-            basicShares,
-            basicSharesNext,
-            advShares,
-            advSharesNext,
-            basicShares + advShares,
-            basicSharesNext + advSharesNext
-        );
-    }
+// TODO: does the UI need this?  if so, the UI can grab this information from
+// the Miners contract.  Likewise, the Miners contract may have enough byte
+// space remaining to have this implemented.
+//    function sharesSnapshot()
+//        external
+//        view
+//        returns (
+//            uint256,
+//            uint256,
+//            uint256,
+//            uint256,
+//            uint256,
+//            uint256,
+//            uint256
+//        )
+//    {
+//        return (
+//            shareRate,
+//            basicShares,
+//            basicSharesNext,
+//            advShares,
+//            advSharesNext,
+//            basicShares + advShares,
+//            basicSharesNext + advSharesNext
+//        );
+//    }
 
     /***************************************************************************
      *
@@ -1166,8 +1107,6 @@ contract Calendar is GeniusCore {
         PackedCalendarSummarize memory packed,
         GeniusLib.ShareSummary memory shares
     ) internal returns(CalendarResults memory results) {
-//    ) internal returns(uint256 shareRateInc) {
-
         // GAS INTENTION:
         //
         // We will put more gas expenses onto the callers who are summarizing a
@@ -1176,16 +1115,8 @@ contract Calendar is GeniusCore {
         // call the Calendar contract functions are doing it for the incentive.
         // The intention is for Miners to pay less in gas.
 
-// NOTE: do we save gas for New Miner functionality?  Save gas by not allocating
-// unnecessary extra memory if the logic will not even run...
-
-// TODO: better to not jump scope and just 'return' ?  maybe not because we get
-// to use > here :(
         if (currentGeniusDay() > t.daySummaries) {
-// TODO: cache the "TodayStorage" if it will save us on gas costs.
-
             // Gas: this becomes a "warm" read and is +100 gas instead of +2100
-// TODO: gas optimization: pass '_today' as memory
             uint256 localGeniusDay = t.daySummaries;
             uint256 cgd = currentGeniusDay();
 
@@ -1195,10 +1126,9 @@ contract Calendar is GeniusCore {
                 }
             }
 
-            // If we do not have the Exiled and Reserved Supply amounts, under
-            // the circumstance where the Genius contract was not the caller of
-            // this function, then grab them from the Genius contract.
-// TODO: should the 'localSummarize' function grab this instead?
+            // If we do not have the Reserved Supply amounts, under the
+            // circumstance where the Genius contract was not the caller of this
+            // function, then grab them from the Genius contract directly, here.
             if (packed.reserveSupply == 0) {
                 IERC1618.SupplyAccounting memory s = _v2genius.supply();
                 packed.miningSupply = uint88(s.mining);
@@ -1231,14 +1161,6 @@ contract Calendar is GeniusCore {
                 if (newInflation > MAX_DAILY_INFLATION) {
                     newInflation = MAX_DAILY_INFLATION;
                 }
-
-//                v1_GeniusDaySummaryCache
-//                    memory geniusDaySummary = v1_GeniusDaySummaryCache({
-//                        newInflation: newInflation,
-//                        redistribution: dailyPenalties,
-//                        basicShares: basicShares,
-//                        advShares: advShares
-//                    });
 
 // TODO: remove this _load and _save if we aren't going to use it anymore ;(
 //                _saveDaySummary(geniusDaySummaryStore[localGeniusDay], geniusDaySummary);
@@ -1908,25 +1830,29 @@ contract Calendar is GeniusCore {
         if(summaryKey == 1) {
             for(uint256 i = startIndex; i <= endIndex; i++) {
                 v1_GeniusDaySummaryCache memory summary;
-                _loadDaySummary(geniusDaySummaryStore[i], summary);
+// TODO: load the summary calculations
+//                _loadDaySummary(geniusDaySummaryStore[i], summary);
                 totalPps += _extractPps(i, summary, policy);
             }
         } else if(summaryKey == 10) {
             for (uint i = startIndex; i <= endIndex; i ++) {
                 v1_Genius10DaySummaryCache memory summary;
-                _load10daySummary(genius10DaySummaryStore[i], summary);
+// TODO: load the summary calculations
+//                _load10daySummary(genius10DaySummaryStore[i], summary);
                 totalPps += policy ? summary.advPayoutPerShare : summary.basicPayoutPerShare;
             }
         } else if(summaryKey == 100) {
             for (uint i = startIndex; i <= endIndex; i ++) {
                 v1_Genius100DaySummaryCache memory summary;
-                _load100daySummary(genius100DaySummaryStore[i], summary);
+// TODO: load the summary calculations
+//                _load100daySummary(genius100DaySummaryStore[i], summary);
                 totalPps += policy ? summary.advPayoutPerShare : summary.basicPayoutPerShare;
             }
         } else if(summaryKey == 1000) {
             for (uint i = startIndex; i <= endIndex; i ++) {
                 v1_Genius1000DaySummaryCache memory summary;
-                _load1000daySummary(genius1000DaySummaryStore[i], summary);
+// TODO: load the summary calculations
+//                _load1000daySummary(genius1000DaySummaryStore[i], summary);
                 totalPps += policy ? summary.advPayoutPerShare : summary.basicPayoutPerShare;
             }
         }
@@ -2257,121 +2183,124 @@ contract Calendar is GeniusCore {
      *
      **************************************************************************/
 
-    /**
-     * @dev loads values from a day summary store into a day summary store cache
-     * @param summaryStore "GeniusDaySummaryStore" object to be loaded
-     * @param summary "GeniusDaySummaryCache" object to be populated with storage data
-     */
-    function _loadDaySummary(
-        v1_GeniusDaySummaryStore storage summaryStore,
-        v1_GeniusDaySummaryCache memory summary
-    ) internal view {
-        summary.newInflation = summaryStore.newInflation;
-        summary.redistribution = summaryStore.redistribution;
-        summary.advShares = summaryStore.advShares;
-        summary.basicShares = summaryStore.basicShares;
-    }
+// TODO: this functionality will likely be useful to reference when grabbing
+// Genius v1 performance data.
 
-    /**
-     * @dev saves values from a day summary store cache into a day summary store
-     * @param summaryStore "GeniusDaySummaryStore" object to be saved
-     * @param summary "GeniusDaySummaryCache" object with saved values
-     */
-    function _saveDaySummary(
-        v1_GeniusDaySummaryStore storage summaryStore,
-        v1_GeniusDaySummaryCache memory summary
-    ) internal {
-        summaryStore.newInflation = uint64(summary.newInflation);
-        summaryStore.redistribution = uint80(summary.redistribution);
-        summaryStore.advShares = uint96(summary.advShares);
-        summaryStore.basicShares = uint96(summary.basicShares);
-    }
-
-    /**
-     * @dev loads values from a 10 day summary store into a 10 day summary store cache
-     * @param summaryStore "Genius10DaySummaryStore" object to be loaded
-     * @param summary "Genius10DaySummaryCache" object to be populated with storage data
-     */
-    function _load10daySummary(
-        v1_Genius10DaySummaryStore storage summaryStore,
-        v1_Genius10DaySummaryCache memory summary
-    ) internal view {
-        summary.newInflation = summaryStore.newInflation;
-        summary.redistribution = summaryStore.redistribution;
-        summary.advPayoutPerShare = summaryStore.advPayoutPerShare;
-        summary.basicPayoutPerShare = summaryStore.basicPayoutPerShare;
-    }
-
-    /**
-     * @dev saves values from a 10 day summary store cache into a 10 day summary store
-     * @param summaryStore "Genius10DaySummaryStore" object to be saved
-     * @param summary "Genius10DaySummaryCache" object with saved values
-     */
-    function _save10daySummary(
-        v1_Genius10DaySummaryStore storage summaryStore,
-        v1_Genius10DaySummaryCache memory summary
-    ) internal {
-        summaryStore.newInflation = uint72(summary.newInflation);
-        summaryStore.redistribution = uint80(summary.redistribution);
-        summaryStore.advPayoutPerShare = uint104(summary.advPayoutPerShare);
-        summaryStore.basicPayoutPerShare = uint104(summary.basicPayoutPerShare);
-    }
-
-    /**
-     * @dev loads values from a 100 day summary store into a 100 day summary store cache
-     * @param summaryStore "Genius100DaySummaryStore" object to be loaded
-     * @param summary "Genius100DaySummaryCache" object to be populated with storage data
-     */
-    function _load100daySummary(
-        v1_Genius100DaySummaryStore storage summaryStore,
-        v1_Genius100DaySummaryCache memory summary
-    ) internal view {
-        summary.newInflation = summaryStore.newInflation;
-        summary.redistribution = summaryStore.redistribution;
-        summary.advPayoutPerShare = summaryStore.advPayoutPerShare;
-        summary.basicPayoutPerShare = summaryStore.basicPayoutPerShare;
-    }
-
-    /**
-     * @dev saves values from a 100 day summary store cache into a 100 day summary store
-     * @param summaryStore "Genius100DaySummaryStore" object to be saved
-     * @param summary "Genius100DaySummaryCache" object with saved values
-     */
-    function _save100daySummary(
-        v1_Genius100DaySummaryStore storage summaryStore,
-        v1_Genius100DaySummaryCache memory summary
-    ) internal {
-        summaryStore.newInflation = uint72(summary.newInflation);
-        summaryStore.redistribution = uint88(summary.redistribution);
-        summaryStore.advPayoutPerShare = uint104(summary.advPayoutPerShare);
-        summaryStore.basicPayoutPerShare = uint104(summary.basicPayoutPerShare);
-    }
-
-    /**
-     * @dev loads values from a 1000 day summary store into a 1000 day summary store cache
-     * @param summaryStore "Genius1000DaySummaryStore" object to be loaded
-     * @param summary "Genius1000DaySummaryCache" object to be populated with storage data
-     */
-    function _load1000daySummary(
-        v1_Genius1000DaySummaryStore storage summaryStore,
-        v1_Genius1000DaySummaryCache memory summary
-    ) internal view {
-        summary.advPayoutPerShare = summaryStore.advPayoutPerShare;
-        summary.basicPayoutPerShare = summaryStore.basicPayoutPerShare;
-    }
-
-    /**
-     * @dev saves values from a 1000 day summary store cache into a 1000 day summary store
-     * @param summaryStore "Genius1000DaySummaryStore" object to be saved
-     * @param summary "Genius1000DaySummaryCache" object with saved values
-     */
-    function _save1000daySummary(
-        v1_Genius1000DaySummaryStore storage summaryStore,
-        v1_Genius1000DaySummaryCache memory summary
-    ) internal {
-        summaryStore.advPayoutPerShare = uint104(summary.advPayoutPerShare);
-        summaryStore.basicPayoutPerShare = uint104(summary.basicPayoutPerShare);
-    }
+//    /**
+//     * @dev loads values from a day summary store into a day summary store cache
+//     * @param summaryStore "GeniusDaySummaryStore" object to be loaded
+//     * @param summary "GeniusDaySummaryCache" object to be populated with storage data
+//     */
+//    function _loadDaySummary(
+//        v1_GeniusDaySummaryStore storage summaryStore,
+//        v1_GeniusDaySummaryCache memory summary
+//    ) internal view {
+//        summary.newInflation = summaryStore.newInflation;
+//        summary.redistribution = summaryStore.redistribution;
+//        summary.advShares = summaryStore.advShares;
+//        summary.basicShares = summaryStore.basicShares;
+//    }
+//
+//    /**
+//     * @dev saves values from a day summary store cache into a day summary store
+//     * @param summaryStore "GeniusDaySummaryStore" object to be saved
+//     * @param summary "GeniusDaySummaryCache" object with saved values
+//     */
+//    function _saveDaySummary(
+//        v1_GeniusDaySummaryStore storage summaryStore,
+//        v1_GeniusDaySummaryCache memory summary
+//    ) internal {
+//        summaryStore.newInflation = uint64(summary.newInflation);
+//        summaryStore.redistribution = uint80(summary.redistribution);
+//        summaryStore.advShares = uint96(summary.advShares);
+//        summaryStore.basicShares = uint96(summary.basicShares);
+//    }
+//
+//    /**
+//     * @dev loads values from a 10 day summary store into a 10 day summary store cache
+//     * @param summaryStore "Genius10DaySummaryStore" object to be loaded
+//     * @param summary "Genius10DaySummaryCache" object to be populated with storage data
+//     */
+//    function _load10daySummary(
+//        v1_Genius10DaySummaryStore storage summaryStore,
+//        v1_Genius10DaySummaryCache memory summary
+//    ) internal view {
+//        summary.newInflation = summaryStore.newInflation;
+//        summary.redistribution = summaryStore.redistribution;
+//        summary.advPayoutPerShare = summaryStore.advPayoutPerShare;
+//        summary.basicPayoutPerShare = summaryStore.basicPayoutPerShare;
+//    }
+//
+//    /**
+//     * @dev saves values from a 10 day summary store cache into a 10 day summary store
+//     * @param summaryStore "Genius10DaySummaryStore" object to be saved
+//     * @param summary "Genius10DaySummaryCache" object with saved values
+//     */
+//    function _save10daySummary(
+//        v1_Genius10DaySummaryStore storage summaryStore,
+//        v1_Genius10DaySummaryCache memory summary
+//    ) internal {
+//        summaryStore.newInflation = uint72(summary.newInflation);
+//        summaryStore.redistribution = uint80(summary.redistribution);
+//        summaryStore.advPayoutPerShare = uint104(summary.advPayoutPerShare);
+//        summaryStore.basicPayoutPerShare = uint104(summary.basicPayoutPerShare);
+//    }
+//
+//    /**
+//     * @dev loads values from a 100 day summary store into a 100 day summary store cache
+//     * @param summaryStore "Genius100DaySummaryStore" object to be loaded
+//     * @param summary "Genius100DaySummaryCache" object to be populated with storage data
+//     */
+//    function _load100daySummary(
+//        v1_Genius100DaySummaryStore storage summaryStore,
+//        v1_Genius100DaySummaryCache memory summary
+//    ) internal view {
+//        summary.newInflation = summaryStore.newInflation;
+//        summary.redistribution = summaryStore.redistribution;
+//        summary.advPayoutPerShare = summaryStore.advPayoutPerShare;
+//        summary.basicPayoutPerShare = summaryStore.basicPayoutPerShare;
+//    }
+//
+//    /**
+//     * @dev saves values from a 100 day summary store cache into a 100 day summary store
+//     * @param summaryStore "Genius100DaySummaryStore" object to be saved
+//     * @param summary "Genius100DaySummaryCache" object with saved values
+//     */
+//    function _save100daySummary(
+//        v1_Genius100DaySummaryStore storage summaryStore,
+//        v1_Genius100DaySummaryCache memory summary
+//    ) internal {
+//        summaryStore.newInflation = uint72(summary.newInflation);
+//        summaryStore.redistribution = uint88(summary.redistribution);
+//        summaryStore.advPayoutPerShare = uint104(summary.advPayoutPerShare);
+//        summaryStore.basicPayoutPerShare = uint104(summary.basicPayoutPerShare);
+//    }
+//
+//    /**
+//     * @dev loads values from a 1000 day summary store into a 1000 day summary store cache
+//     * @param summaryStore "Genius1000DaySummaryStore" object to be loaded
+//     * @param summary "Genius1000DaySummaryCache" object to be populated with storage data
+//     */
+//    function _load1000daySummary(
+//        v1_Genius1000DaySummaryStore storage summaryStore,
+//        v1_Genius1000DaySummaryCache memory summary
+//    ) internal view {
+//        summary.advPayoutPerShare = summaryStore.advPayoutPerShare;
+//        summary.basicPayoutPerShare = summaryStore.basicPayoutPerShare;
+//    }
+//
+//    /**
+//     * @dev saves values from a 1000 day summary store cache into a 1000 day summary store
+//     * @param summaryStore "Genius1000DaySummaryStore" object to be saved
+//     * @param summary "Genius1000DaySummaryCache" object with saved values
+//     */
+//    function _save1000daySummary(
+//        v1_Genius1000DaySummaryStore storage summaryStore,
+//        v1_Genius1000DaySummaryCache memory summary
+//    ) internal {
+//        summaryStore.advPayoutPerShare = uint104(summary.advPayoutPerShare);
+//        summaryStore.basicPayoutPerShare = uint104(summary.basicPayoutPerShare);
+//    }
 
 //    /**
 //     * @dev Privileged function for Genius Contracts that need access to
@@ -2389,22 +2318,41 @@ contract Calendar is GeniusCore {
 //    }
 
     /**
-     * @dev Increases the Premium Level by the Miner's Weight
+     * @dev Increases the Premium Level depending on the Miner's Weight.
+     * Premiums increase when a Miner wants to do something that affects the
+     * entire Genius economy.  The premium will rise based on `mode` that the
+     * premium should be affected by (Miner Genius amount or Share amount) and
+     * the Miner's weight for that given mode.  Currently, this function will
+     * only support MODE_SHARES :)  The new Premium is written to storage and
+     * the parameter's memory pointer.
      */
-    function _increasePremium(TodayStorage memory t) internal {
-// TODO: implement this
-        // STEP 1: prevent premium overflow
-        if (t.premium > 0) {
+    function _increasePremium(TodayStorage memory t, uint256 shares)
+    //uint8 mode, uint256 value)
+        internal
+    {
+        if (t.premium == MAX_PREMIUM_LEVEL) {
             return;
         }
 
+        // STEP 1: get the weight of the Miner's Genius Shares.  Convert the
+        // current `shares` value to the weight in shares.
         unchecked {
-            ++t.premium;
+            shares = t.premium + shareWeight(shares);
         }
+
+        // STEP 2: prevent overflow
+        if (shares > MAX_PREMIUM_LEVEL) {
+            shares = MAX_PREMIUM_LEVEL;
+        }
+
+        // STEP 3: write the new premium to storage/memory :)
+        t.premium = uint32(shares);
+        today.premium = t.premium;
     }
 
     /**
-     * @dev Decreases the Premium Level by 1 phi'th.
+     * @dev Decreases the Premium Level by 1 phi'th.  The new value is written
+     * to storage and modified in the `t` memory variable.
      */
     function _decreasePremium(TodayStorage memory t) internal {
         if (t.premium > 0) {
@@ -2414,6 +2362,9 @@ contract Calendar is GeniusCore {
 // TDOO: TEST!  when we remove unchecked, does this overflow considering t.premium is uint32?
                 t.premium = uint32(t.premium * PHI_NPOW_1 / PHI_PRECISION);
             }
+
+            // The value is saved to memory and storage
+            today.premium = t.premium;
             emit PremiumDecrease(t.premium);
         }
     }

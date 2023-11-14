@@ -725,16 +725,7 @@ library GeniusLib {
 
 // TODO: turn these boolean flags into uint256 (better for cache structs?)
     struct MinerEnd {
-//        // Miner Flags
-//        MinerState state;
-//        // Original Miner state loaded from storage
-//        uint8 stateFlags;
-//
-//        // Share Flags
-//        MinerShare share;
-//        // Original Share flags loaded from storage
-//        uint8 shareFlags
-
+// TODO: set these to uint8 (faster?)
         // Early Rewards Access
         bool era;
         bool exodus;
@@ -744,9 +735,7 @@ library GeniusLib {
         bool guaranteed;
         bool policy;
 
-// where can we SQUEEZE in the beneficiary?
-
-        // data amounts
+        // The rewards beneficiary
         address beneficiary;
         address collateral;
         uint256 creditIssueRate;
@@ -754,7 +743,7 @@ library GeniusLib {
         uint256 promiseDays;
         uint256 genius;
         uint256 premiumStart;
-// TODO: deprecate `shares` for the flag stuff above
+        // The amount of Genius (IQ) Shares
         uint256 shares;
 
         // calculated data
@@ -1081,6 +1070,67 @@ function _max(uint256 a, uint256 b) pure returns (uint256) {
 function _ceiling(uint256 a, uint256 m) pure returns (uint256) {
     unchecked {
         return (a / m + (a % m == 0 ? 0 : 1)) * m;
+    }
+}
+
+/**
+ * @notice MIN(Genitos * φ^φ, Genitos * (Promise Days - 1) / 1456)
+ */
+function commitmentBonus(uint256 genius, uint256 promiseDays)
+    pure returns(uint256 cappedCommitmentBonus)
+{
+    unchecked {
+        cappedCommitmentBonus = _min(
+            genius * PHI_POW_PHI / PHI_PRECISION,
+            genius * (promiseDays - 1) / 1456
+        );
+    }
+}
+
+/**
+ *  @notice Genitos * MIN(Genitos, φ/10 * 10^18) / 10^18
+ */
+function genitoSizeBonus(uint256 genius)
+    pure returns(uint256 cappedSizeBonus)
+{
+    // we are up-scaling the Genius amount to compare accurately with the raw
+    // phi number's precision:
+    //      MIN(Genitos, φ/10 * 10^18)
+    //      genitoSizeBonus = Genitos
+    //          * MIN(Genitos, φ/10 * 10^18)
+    //          / 10^18 / PHI_PRECISION (from previous up-scaling)
+
+    // Overflow is not possible.  Max Genius * PHI_PRECISION is...
+    //      log2( (2^88-1) * 10^27 ) = ~177.69
+    //
+    // And PHI * 10**17 is...
+    //      log2( phi * 10^27 * 10^17 ) = ~146.86
+
+    unchecked {
+        cappedSizeBonus = genius
+            * _min(genius * PHI_PRECISION, phi * 10**17) / 10**18
+            / PHI_PRECISION;
+    } // end unchecked
+}
+
+/**
+ * @dev Calculates the Effective Genius amount for a Genius Miner's Shares
+ * @return effective (genius + commitmentBonus(genius, promiseDays) +
+ * geniusSizeBonus(genius)) / The Current Share Rate
+ */
+function calculateEffectiveGenius(uint256 genius, uint256 promiseDays)
+    pure returns (uint256 effective)
+{
+    // NOTE: this is an old comment:
+    // @notice genitoPrincipal, promiseDayBonus, genitoSizebonus, AND shareRate
+    // are all in genitos precision WHILE share precision is 12.
+
+// TODO: Share Precision is 18.  Does that effect this calculation?  Check! :(
+    unchecked {
+        effective = (genius
+            + commitmentBonus(genius, promiseDays)
+            + genitoSizeBonus(genius)
+        ) * SHARE_PRECISION;
     }
 }
 

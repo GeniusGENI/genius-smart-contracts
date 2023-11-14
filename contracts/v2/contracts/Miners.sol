@@ -2484,33 +2484,6 @@ contract Miners is GeniusCore {
         weight = _weight(_sharesPercentile(s));
     }
 
-    /**
-     * @return genius (geniusPrincipal + PromiseDaysBonus(_geniPrincipal, _promiseDays) + geniusSizeBonus(_geniPrincipal)) / shareRate
-     */
-//    function _calculateRewardShares(
-    function _calculateEffectiveGenius(
-        uint256 _genius,
-        uint256 _promiseDays
-//    ) public view returns (uint256 genius) {
-// TODO: this function can not be pure :)
-    ) public pure returns (uint256 genius) {
-        unchecked {
-        // @notice genitoPrincipal, promiseDayBonus, genitoSizebonus, AND shareRate
-        // are all in genitos precision WHILE share precision is 12.
-// TODO: Share Precision is 18.  Does that effect this calculation?  Check! :(
-            genius = (_genius
-                + _promiseDayBonus(_genius, _promiseDays)
-                + _genitoSizeBonus(_genius)
-            ) * SHARE_PRECISION;
-        } // end unchecked
-
-//            ((_genius +
-//                _promiseDayBonus(_genius, _promiseDays) +
-//                _genitoSizeBonus(_genius)) * SHARE_PRECISION)// /
-////            (_v2calendar.shareRate());
-//        } // end unchecked
-    }
-
 // TODO V2: shouldn't pure functions just be inside of an include?  Why not?
 // What would be wrong with doing that?  This could save significant contract
 // space :)
@@ -2518,41 +2491,6 @@ contract Miners is GeniusCore {
 // Ask team: put all 'pure' functions (and some views?) inside of the library
 // or will this possibly make the library too big, causing all other contracts
 // too be too big? :(
-
-    /**
-     *  @notice MIN(Genitos * φ^φ, Genitos * (Promise Days - 1) / 1456)
-     */
-    function _promiseDayBonus(uint256 _genitoPrincipal, uint256 _promiseDays)
-        public
-        pure
-        returns (uint256 cappedPromiseDayBonus)
-    {
-        unchecked {
-        uint256 genitosPhi = (_genitoPrincipal * PHI_POW_PHI) / (PHI_PRECISION);
-
-        uint256 genitosDays = (_genitoPrincipal * (_promiseDays - 1)) / (1456);
-
-        cappedPromiseDayBonus = genitosPhi <= genitosDays
-            ? genitosPhi
-            : genitosDays;
-        } // end unchecked
-    }
-
-    /**
-     *  @notice Genitos * MIN(Genitos, φ/10 * 10^18) / 10^18
-     */
-    function _genitoSizeBonus(uint256 _genitoPrincipal)
-        public
-        pure
-        returns (uint256 cappedSizeBonus)
-    {
-        // we are upscaling genito principal to compare accurately with the raw phi number
-        // MIN(Genitos, φ/10 * 10^18)
-        // genitoSizeBonus = Genitos * MIN(Genitos, φ/10 * 10^18) / 10^18 / PHI_PRECISION (from previous upscaling)
-        unchecked {
-        cappedSizeBonus = _genitoPrincipal * _min(_genitoPrincipal * PHI_PRECISION, phi * 10**17) / 10**18 / PHI_PRECISION;
-        } // end unchecked
-    }
 
     /**
      * @dev Assigns a user who is registered to transfer ownership of an owner's
@@ -3025,7 +2963,7 @@ contract Miners is GeniusCore {
 // TODO: whenever dividing to scale down a number, we should consider to
 // "multiply" that value upwards before dividing by the precision number.  This
 // will guarantee us a more accurate result instead of many extra zeros.
-            rewardShares = _calculateEffectiveGenius(_genius, _promiseDays)
+            rewardShares = calculateEffectiveGenius(_genius, _promiseDays)
                 * SHARE_PRECISION
                 / globalShares.rate;
 //        uint256 rewardShares = _calculateRewardShares(
