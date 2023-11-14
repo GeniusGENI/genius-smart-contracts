@@ -853,6 +853,7 @@ contract CollateralVault is GeniusCore {
         address colToken,
         uint256 settleAmount
     ) external nonReentrant returns (uint256) {
+// TODO: this may need to be updated...
         if (msg.sender != GENIUS_CONTRACT_MINERS) revert EUnauthorized();
         return _settleGeniusDebt(address(0), colToken, settleAmount, 0, false);
     }
@@ -1862,6 +1863,7 @@ contract CollateralVault is GeniusCore {
         totalSettledGenitos += minerSettlementAmount;
         col.settledGenitos += minerSettlementAmount;
         _saveCollateral(collateral[colToken], col);
+
         // Do not burn the GENI if this settlement is a result of the EOA
         // calling Release Shares.  When Release Shares is called on a miner
         // that was created by a collateral deposit, the miner's principal--
@@ -1871,7 +1873,8 @@ contract CollateralVault is GeniusCore {
         // Therefore, the only time we "burn" the supply is when someone is
         // repaying debt from their freely available GENI that is within the
         // ERC20 "Total Supply" and *not* locked up in a miner.
-        if (msg.sender != GENIUS_CONTRACT_TOKEN &&
+// TODO: update this to the only contracts that call this function!
+        if (msg.sender != GENIUS_CONTRACT_REWARDS &&
             msg.sender != GENIUS_CONTRACT_MINERS)
         {
             _v2genius.burn(msg.sender, minerSettlementAmount);

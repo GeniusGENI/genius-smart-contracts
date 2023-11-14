@@ -29,7 +29,12 @@ import "./GeniusLib.sol";
  *
  ******************************************************************************/
 
+// Calendar Summary Calculations may only have `period` 1, 10, 100, and 1,000
 error DeveloperInvalidPeriod(uint256 period);
+
+// Certain storage arrays disallow the developer from allowing the end user to
+// access or modify the 0th element, as a way to prevent higher gas costs for
+// unlucky users.
 error EFirstIndexProhibited();
 
 /*******************************************************************************
@@ -127,24 +132,6 @@ interface IGenftAccess is IGenftPublic {
 
 interface IGeniusAccess is IGeniusPublic {
     // Required for Auctions
-    struct AccountingEntry {
-        // The account balance that will have its Genius debited/credited.  This
-        // is the only EOA that has its balance mapping updated.  When we have a
-        // non-null `account` value, the `genius` account's balance will be
-        // adjusted.
-        address account;
-        int88 genius;
-        int88 mining;
-        int88 exiled;
-        int88 none;
-    }
-
-    struct TransferEvent {
-        address from;
-        address to;
-        uint256 value;
-    }
-
     function batch(
         IGeniusAccess.AccountingEntry[] calldata journal,
         IGeniusAccess.TransferEvent[] calldata txs
@@ -159,6 +146,9 @@ interface IGeniusAccess is IGeniusPublic {
         uint256 period,
         CalendarResults memory results
     ) external;
+
+    // Privileged Access for Collateral Vault
+    function burn(address account, uint256 value) external;
 
     // Required for Miners contract
     function mintLock(uint256 _amount) external;
@@ -485,8 +475,10 @@ struct PackedCalendarSummarize {
     // slot 1
     uint8 mintNft;
     address summarizer;
-// TODO: remove mining Supply and exiled Supply.  I believe we do not need
-// these supply variables when performing summary calculations.
+// TODO: since only the single-day summary needs the `miningSupply` and the
+// `reserveSupply`, let's create a 1-slot PackedCalendarMultiSummarize struct as
+// well if it saves on gas!  This new struct will not have the mining nor
+// reserve supply.
     uint88 miningSupply;
 
     // slot 2
@@ -494,7 +486,6 @@ struct PackedCalendarSummarize {
     uint16 maxWork;
     // whether this is a 1-, 10-, 100-, or 1,000-day summary
     uint16 period;
-    uint88 exiledSupply;
     uint88 reserveSupply;
     // 136 bits remaining
 }
@@ -518,9 +509,10 @@ struct CalendarResults {
 
 struct PackedCalendarEndMining {
     address msgSender;
-    uint24 lastServedDay;
+    uint24 lastDayServed;
     // the current Genius day
     uint24 cgd;
+// TODO: consider changing to uint8 (better on gas? when checking != 0 / == 0 ?)
     bool mintNft;
     uint40 unused;
 // TODO: probably need 'benevolence' into the Calendars thingy...

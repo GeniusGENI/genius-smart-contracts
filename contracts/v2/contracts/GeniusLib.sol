@@ -2,6 +2,7 @@
 // Genius is NOT LICENSED FOR COPYING.
 // Genius (C) 2022-2023. All Rights Reserved.
 pragma solidity ^0.8.4;
+import {IERC1618} from "./ERC1618/IERC1618.sol";
 
 /*******************************************************************************
  *
@@ -48,12 +49,6 @@ error EInvalidCollateral();
 // Auction
 // Replaces underlying, commented errors
 error EInvalidMinerForAuction();
-//error ErrorNullAddress();
-//error ErrorUnauthorized();
-//error ErrorCannotAuctionMinerIndex();
-//error ErrorAlreadyAuctioned();
-//error ErrorAlreadyEnded();
-//error ErrorAlreadyExodused();
 error ErrorCannotTransfer();
 error ErrorMinerNotActive();
 error ErrorBidInvalid();
@@ -125,22 +120,16 @@ interface IGenftPublic {
     // TODO: remove these because they only temporarily help migrate from v1 -> v2
 }
 
-interface IGeniusPublic {
+interface IGeniusPublic is IERC1618 {
     // Genius Standard
     function PHI() external view returns(uint256);
 
-    // ERC1618 Standard
-    function reserveSupply() external view returns(uint256);
-    function balanceOf(address account) external view returns(uint256);
-    function transferFrom(address sender, address recipient, uint256 amount)
-        external returns(bool);
-    function transfer(address recipient, uint256 amount) external returns(bool);
 // TODO: is this still valid and compatible with Johnathan's ERC1618 permit?
 // Consider updating this if necessary...
+//
+// TODO: this needs to be moved to IERC1618
     function permit(address owner, address spender, uint256 value,
         uint256 deadline, uint8 v, bytes32 r, bytes32 s) external;
-    function burn(address account, uint256 value) external;
-    function mint(address account, uint256 value) external;
 
     // Genius Implementation
     function grantor() external returns(address);
@@ -217,7 +206,7 @@ interface IPenaltyPublic {
 //        returns(uint256);
 //    function local1000daySummary(uint256 _summarizeLimit, address _summarizer, bool mintNft) external
 //        returns(uint256);
-//    function minerTotalPps(uint256 startDay, uint256 lastServedDay, bool minerPolicy) external view returns(uint256);
+//    function minerTotalPps(uint256 startDay, uint256 lastDayServed, bool minerPolicy) external view returns(uint256);
 //    function decAdvShares(uint256 _amount) external;
 //    function decBasicShares(uint256 _amount) external;
 //    function increaseBurnedSupply(uint256 _amount) external;
@@ -774,7 +763,7 @@ library GeniusLib {
         // the day to start collecting rewards
         uint256 eraStart;
         // the last day to collect rewards
-        uint256 lastServedDay;
+        uint256 lastDayServed;
     }
 
     struct RewardSummary {
@@ -1299,4 +1288,13 @@ function lemClaimAmount(PackedLemClaimAmount memory miner) pure returns(uint256)
             ) * lemClaimDailyFee
         );
     }
+}
+
+function calculateReserveSupply(IGeniusPublic.SupplyAccounting memory s)
+    pure returns(uint88 reserve)
+{
+    unchecked {
+        reserve = uint88(s.genius + s.mining + s.exiled);
+    }
+// TODO: is this faster to use named return variable?  or not?
 }

@@ -2047,12 +2047,12 @@ contract Miners is GeniusCore {
         if (ms.state & MINER_STATE_LEMCLAIM > 0) {
             MinerReservedStorage memory mrs = _reservedStorage[owner][minerKey];
 
-            if (mrs.lemClaimDay > 0) {
+            if (mrs.lemClaimDay != 0) {
                 releaseSharesPrize = lemClaimAmount(PackedLemClaimAmount({
                     genius: ms.genius,
                     startDay: ms.startDay,
                     promiseDays: ms.promiseDays,
-                    policy: ms.share & MINER_SHARE_POLICY > 0,
+                    policy: ms.share & MINER_SHARE_POLICY != 0,
                     lemClaimDay: mrs.lemClaimDay,
                     reserved: 0
                 }));
@@ -2060,8 +2060,8 @@ contract Miners is GeniusCore {
         }
 
         // FINALLY: Clean up data we don't need and get that gas rebate!
-
-        uint servedDays = (
+        unchecked {
+        uint256 servedDays = (
             currentGeniusDay() < ms.startDay + ms.promiseDays
                 ? currentGeniusDay()
                 : ms.startDay + ms.promiseDays
@@ -2069,14 +2069,14 @@ contract Miners is GeniusCore {
 
         return GeniusLib.MinerEnd({
             // Data Flags
-            era: ms.state & MINER_STATE_ERA > 0,
-            exodus: ms.state & MINER_STATE_EXODUS > 0,
-            auction: ms.state & MINER_STATE_AUCTION > 0,
-            guaranteed: ms.state & MINER_STATE_GUARANTEED > 0,
-            policy: ms.share & MINER_SHARE_POLICY > 0,
+            era: ms.state & MINER_STATE_ERA != 0,
+            exodus: ms.state & MINER_STATE_EXODUS != 0,
+            auction: ms.state & MINER_STATE_AUCTION != 0,
+            guaranteed: ms.state & MINER_STATE_GUARANTEED != 0,
+            policy: ms.share & MINER_SHARE_POLICY != 0,
 
             // Data Values
-            beneficiary: ms.share & MINER_SHARE_BENEFICIARY > 0
+            beneficiary: ms.share & MINER_SHARE_BENEFICIARY != 0
                 ? minerBeneficiary[owner][minerKey]
                 : address(0),
             collateral: collateral,
@@ -2093,8 +2093,9 @@ contract Miners is GeniusCore {
             servedDays: servedDays,
             lemClaimAmount: releaseSharesPrize,
             eraStart: ms.eraStart == 0 ? ms.startDay : ms.eraStart,
-            lastServedDay: ms.startDay + servedDays - 1
+            lastDayServed: ms.startDay + servedDays - 1
         });
+        } // end unchecked
     }
 
 //    /**
@@ -2996,6 +2997,17 @@ contract Miners is GeniusCore {
 // TODO V2: do not call contract unless absolutely necessary.  Is it better to
 // read the last summarized day to check if this must be called?  Or is it more
 // expensive to just call this function?
+
+/*******************************************************************************
+*
+* CCC Strategy: since we have to call the Calendar anyways, use this as an
+* opportunity to pass all necessary information to the Calendar and retrieve,
+* in return, the premium level to use for the Miner.
+*
+*******************************************************************************/
+
+// TODO: Robert
+//        _v2calendar.newMiner(_owner, _mintNft);
         _v2calendar.localSummarizeGeniusDay(0, _owner, _mintNft);
 
 // TODO: consider renaming _calculateRewardShares to _calculateEffectiveGenius

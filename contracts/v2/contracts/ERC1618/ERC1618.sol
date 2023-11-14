@@ -461,19 +461,23 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
 // YEA, I vote to rename this to "Entire Supply".  Genius contract may need a
 // wrapper, though, so that RRC v1 can access this functionality... if RRC does
 // not get upgraded...
-    function reserveSupply() public view override returns(uint88) {
+    function reserveSupply() public view override returns(uint88 reserve) {
         SupplyAccounting memory s = supply();
-        return _reserveSupply(s);
+        unchecked {
+            reserve = uint88(s.genius + s.mining + s.exiled);
+        }
+// TODO: is this faster to use named return variable?  or not?
     }
 
-    /**
-     * @dev only used when the Supply Accounting does not need to be loaded.
-     */
-    function _reserveSupply(SupplyAccounting memory s)
-        internal pure returns(uint88 reserve)
-    {
-        reserve = s.genius + s.mining + s.exiled;
-    }
+//
+//    /**
+//     * @dev only used when the Supply Accounting does not need to be loaded.
+//     */
+//    function _reserveSupply(SupplyAccounting memory s)
+//        internal pure returns(uint88 reserve)
+//    {
+//        reserve = s.genius + s.mining + s.exiled;
+//    }
 
     /**
      * @dev For Aggregate websites that want to know the token's "Maximum
@@ -1055,7 +1059,8 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
         emit Transfer(EXILED_ACCOUNT, to, value);
     }
 
-    function _batchSingle(AccountingEntry memory entry, TransferEvent
+// TODO: do we need a _batchSingle ?
+//    function _batchSingle(AccountingEntry memory entry, TransferEvent
 
     /**
      * @dev adjusts all supply accounts with values specified in the Accounting

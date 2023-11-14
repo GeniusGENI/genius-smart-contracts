@@ -395,33 +395,33 @@ contract Auctions is GeniusCore {
                 receiving = auction.highestBid * 9999 / 10000 + 1;
             }
 
-            IGeniusAccess.AccountingEntry[] memory journal
+            IERC1618.AccountingEntry[] memory journal
                 = new IGeniusAccess.AccountingEntry[](2);
-            IGeniusAccess.TransferEvent[] memory txs
+            IERC1618.TransferEvent[] memory txs
                 = new IGeniusAccess.TransferEvent[](2);
 // TODO: yea we could do ERC1618.batchTx :D <3
 
-            journal[0] = IGeniusAccess.AccountingEntry({
+            journal[0] = IERC1618.AccountingEntry({
                 account: priorBidder,
                 genius: int88(int(receiving)),
                 mining: 0,
                 exiled: -int88(int(receiving)),
                 none: 0
             });
-            txs[0] = IGeniusAccess.TransferEvent({
+            txs[0] = IERC1618.TransferEvent({
                 from: EXILED_ACCOUNT,
                 to: priorBidder,
                 value: receiving
             });
 
-            journal[1] = IGeniusAccess.AccountingEntry({
+            journal[1] = IERC1618.AccountingEntry({
                 account: msg.sender,
                 genius: -int88(int(_bid)),
                 mining: 0,
                 exiled: int88(int(_bid)),
                 none: 0
             });
-            txs[1] = IGeniusAccess.TransferEvent({
+            txs[1] = IERC1618.TransferEvent({
                 from: msg.sender,
                 to: EXILED_ACCOUNT,
                 value: _bid
@@ -522,12 +522,12 @@ contract Auctions is GeniusCore {
 //        dist.exile = dist.owner + dist.treasury - dist.exile;
 
         // STEP 3A: Release tokens to the prior owner
-        IGeniusAccess.AccountingEntry[] memory journal
+        IERC1618.AccountingEntry[] memory journal
             = new IGeniusAccess.AccountingEntry[](3);
-        IGeniusAccess.TransferEvent[] memory txs
+        IERC1618.TransferEvent[] memory txs
             = new IGeniusAccess.TransferEvent[](3);
 
-        journal[0] = IGeniusAccess.AccountingEntry({
+        journal[0] = IERC1618.AccountingEntry({
             account: auction.owner,
             genius: int88(int(dist.owner)),
             mining: 0,
@@ -535,7 +535,7 @@ contract Auctions is GeniusCore {
             none: 0
         });
 
-        txs[0] = IGeniusAccess.TransferEvent({
+        txs[0] = IERC1618.TransferEvent({
             from: EXILED_ACCOUNT,
             to: auction.owner,
             value: dist.owner
@@ -543,7 +543,7 @@ contract Auctions is GeniusCore {
 
         // STEP 3B: Release tokens to the treasury
         address cachet = _treasuryCache(treasury);
-        journal[1] = IGeniusAccess.AccountingEntry({
+        journal[1] = IERC1618.AccountingEntry({
             account: cachet,
             genius: int88(int(dist.treasury)),
             mining: 0,
@@ -551,7 +551,7 @@ contract Auctions is GeniusCore {
             none: 0
         });
 
-        txs[1] = IGeniusAccess.TransferEvent({
+        txs[1] = IERC1618.TransferEvent({
             from: EXILED_ACCOUNT,
             to: cachet,
             value: dist.treasury

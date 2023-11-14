@@ -442,7 +442,7 @@ contract Rewards is GeniusCore {
         // v2calendar.endMining( pass info that is needed )
         //      --> need to know if EEM (servedDays < promise days)
         //      --> need to know if LEM (startDay + promiseDays + 6 < cgd)
-        //      --> lastServedDay
+        //      --> lastDayServed
         //      --> rewardShares (this function needs to decrement the shares...)
         //              also needs to 'setShareRate', which needs the neemPayout
         //              --> aka: genius + rewards - (cgd < startDay + promiseDays ? eemPenalty : 0);
@@ -469,10 +469,10 @@ contract Rewards is GeniusCore {
         GeniusLib.RewardSummary memory rewardSummary = _v2calendar.endMining(
             PackedCalendarEndMining({
                 msgSender: msg.sender,
-                lastServedDay: uint24(miner.lastServedDay),// uint24(miner.startDay + miner.servedDays - 1),
+                lastDayServed: uint24(miner.lastDayServed),// uint24(miner.startDay + miner.servedDays - 1),
                 cgd: uint24(cgd),
                 mintNft: mintNft,
-                reserved: 0
+                unused: 0
             }),
             miner
         );
@@ -576,7 +576,6 @@ contract Rewards is GeniusCore {
 ////        packed =
 //    }
 
-
     /**
      * @dev LEGACY IMPLEMENTATION - handle miner end functionalities
      * @param  minerIndex   index of the miner
@@ -624,20 +623,22 @@ contract Rewards is GeniusCore {
 //            );
 
             // Start Phase EM_02 Summarize Served Days
-            //uint256 lastServedDay = miner.startDay + servedDays - 1;
+            //uint256 lastDayServed = miner.startDay + servedDays - 1;
             uint256 lastSummarizedDay = _v2calendar.geniusDay() - 1;
 
             // if the miner is ending early OR the miner is ending beyond the grace period...
             if (servedDays < miner.promiseDays || miner.startDay + miner.promiseDays + 7 <= cgd) {
-                //v2calendar.localSummarizeGeniusDay(currentGeniusDay() - lastServedDay, msg.sender);
+                //v2calendar.localSummarizeGeniusDay(currentGeniusDay() - lastDayServed, msg.sender);
                 //v2calendar.localSummarizeGeniusDay(currentGeniusDay() - (miner.startDay + servedDays - 1), msg.sender);
 
 // TODO V2: we seriously need to calculate if this is even necessary... hopefully we can!
 // Idea: all of these "days" could be loaded from the contract once, then the logic done here =X
-                _v2calendar.localSummarizeGeniusDay(0, msg.sender, mintNft);
-                _v2calendar.local10daySummary(0, msg.sender, mintNft);
-                _v2calendar.local100daySummary(0, msg.sender, mintNft);
-                _v2calendar.local1000daySummary(0, msg.sender, mintNft);
+
+// NOTE: deprecated.  this only exists here for reference purposes.
+//                _v2calendar.localSummarizeGeniusDay(0, msg.sender, mintNft);
+//                _v2calendar.local10daySummary(0, msg.sender, mintNft);
+//                _v2calendar.local100daySummary(0, msg.sender, mintNft);
+//                _v2calendar.local1000daySummary(0, msg.sender, mintNft);
             }
             else {
                 // NOTE: when the miner ends "on-time", we won't catch-up and
@@ -652,14 +653,14 @@ contract Rewards is GeniusCore {
                 //
                 // 1) summarize all single-day summaries: only summarize the served
                 //    days that have not yet been summarized.
-                //if (lastServedDay > lastSummarizedDay) {
-                uint256 lastServedDay = miner.startDay + servedDays - 1;
-                if (lastServedDay > lastSummarizedDay) {
-                    //v2calendar.localSummarizeGeniusDay(lastServedDay - lastSummarizedDay, msg.sender);
+                //if (lastDayServed > lastSummarizedDay) {
+                uint256 lastDayServed = miner.startDay + servedDays - 1;
+                if (lastDayServed > lastSummarizedDay) {
+                    //v2calendar.localSummarizeGeniusDay(lastDayServed - lastSummarizedDay, msg.sender);
 // TODO V2: we can specify 0 as the first parameter to calculate this, right?
 // or will that cost more gas to re-do the calculations (and fetch the data) on the local summarize function?
                     _v2calendar.localSummarizeGeniusDay(
-                        lastServedDay - lastSummarizedDay,
+                        lastDayServed - lastSummarizedDay,
                         msg.sender,
                         mintNft
                     );
@@ -685,16 +686,16 @@ contract Rewards is GeniusCore {
                 //    does not need index 41 to calculate their Total PPS.
                     // Dai Proving the calculation of index and full period
                     // Summaring example and index and period change
-                    // startDay = 0, servedDays = 10, lastServedDay = 9 =>
+                    // startDay = 0, servedDays = 10, lastDayServed = 9 =>
                     //      10summary index 0, period 1
                     //      100summary index 0, period 1
                     //      1000summary index 0, period 1
-                    // startDay = 0, servedDays = 100, lastServedDay = 99 =>
+                    // startDay = 0, servedDays = 100, lastDayServed = 99 =>
                     //      10summary index 9, period 10
                     //      100summary index 9, period 0
                     //      1000summary index 9, period 0
                     // ... ...
-                    // start day = 100, servedDays = 316 lastServedDay = startDay + servedDays - 1 = 415 =>
+                    // start day = 100, servedDays = 316 lastDayServed = startDay + servedDays - 1 = 415 =>
                     //      10summary index 41, period 42
                     //      100summary index 4, period 5
                     //      1000summary index 0, period 0
@@ -702,19 +703,19 @@ contract Rewards is GeniusCore {
                     // maxXIndex = (miner.startDay +servedDays - 1) / X-days;
                     // maxXPeriod = max10Index + 1 = (miner.startDay +servedDays - 1) / X-days + 1;
                     // actualXPeriod = maxXPeriod - 1 = (miner.startDay +servedDays - 1) / X-days + 1 - 1 = (miner.startDay +servedDays - 1) / X-days
-                    _v2calendar.local10daySummary(lastServedDay / 10, msg.sender, mintNft);
+                    _v2calendar.local10daySummary(lastDayServed / 10, msg.sender, mintNft);
 
                 // 3) Just like with the 10-day periods, we must summarize all
                 //    100-day periods that the miner needs to calculate the Total
                 //    PPS / rewards, properly.
-                    _v2calendar.local100daySummary(lastServedDay / 100, msg.sender, mintNft);
+                    _v2calendar.local100daySummary(lastDayServed / 100, msg.sender, mintNft);
 
                 // 4) And then, finally, we must make sure that all 1,000-day
                 //    periods within the SERVED DAYS are summarized.
-                    _v2calendar.local1000daySummary(lastServedDay / 1000, msg.sender, mintNft);
+                    _v2calendar.local1000daySummary(lastDayServed / 1000, msg.sender, mintNft);
             }
 
-            //v2calendar.minerTotalPps(miner.startDay, lastServedDay, miner.policy)
+            //v2calendar.minerTotalPps(miner.startDay, lastDayServed, miner.policy)
             uint256 totalMinerPps = _v2calendar.minerTotalPps(miner.startDay, (miner.startDay + servedDays - 1), miner.policy);
 
 // NOTE: overflow is not possible: (2^96-1) * (2^88-1) < 2^256-1
@@ -1522,8 +1523,10 @@ contract Rewards is GeniusCore {
 // TODO V2: BUG FIX!!
 // This 'summarizeServedDays' function does not summarize the single days! :O
 
-        _v2calendar.summarizeServedDays(msg.sender, miner.startDay,
-            miner.promiseDays, mintNft);
+// TODO: must use the summarizeServedPeriods function, instead
+//        _v2calendar.summarizeServedDays(msg.sender, miner.startDay,
+//            miner.promiseDays, mintNft);
+
         unchecked {
             uint256 netPrincipal = miner.genius > lemClaimed ? miner.genius - lemClaimed : 0;
             uint256 rewards = miner.shares *

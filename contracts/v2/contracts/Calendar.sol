@@ -3,6 +3,7 @@
 // Genius (C) 2022-2023. All Rights Reserved.
 pragma solidity ^0.8.4;
 //import "@openzeppelin/contracts/token/ERC20/IERC20.sol";
+import {IERC1618} from "./ERC1618/IERC1618.sol";
 import "./GeniusCore.sol";
 
 /*******************************************************************************
@@ -24,6 +25,9 @@ import "./GeniusCore.sol";
  * Genius Library.
  *
  ******************************************************************************/
+
+// There are not enough summaries to create a multi-day summary
+error ENotEnoughSummaries();
 
 /*******************************************************************************
  *
@@ -243,6 +247,20 @@ contract Calendar is GeniusCore {
      **************************************************************************/
 
     /**
+     * @dev The performance for the Day -- these performance metrics are *NOT*
+     * summarized, and therefore, they will be emitted separately.
+     */
+    event PerformanceDay(
+        uint24 index,
+        uint64 minted,
+        uint88 revenue,
+        uint96 advShares,
+        uint88 basicShares,
+        uint88 advMining,
+        uint88 basicMining
+    );
+
+    /**
      * @dev This logged data will only be available on the daily summaries, not
      * on the periods for multiple days.
      */
@@ -251,20 +269,18 @@ contract Calendar is GeniusCore {
 // TODO: remove this comment once these logs have been converted.  All uints here
 // *were* 256-bits.
         uint24 index,
-// TODO: remove this comment.  Name was 'newInflation' and 'redistribution', and
-// then the last 2 names were 'basicLockedSupply' and 'advLockedSupply'.
-        uint64 minted,
-        uint88 revenue,
+//        uint64 minted,
+//        uint88 revenue,
         uint112 advPps,
-        uint112 basicPps,
-        // Theoretical maximum in 1,000 years for Advanced Shares is ~88.7 bits
-        uint96 advShares,
-        uint88 basicShares,
-        // Although the theoretical maximum is ~88.7 bits, Basic Mining will be
-        // capped at type(uint88).max.
-// TODO: --^
-        uint88 advMining,
-        uint88 basicMining
+        uint112 basicPps
+//        // Theoretical maximum in 1,000 years for Advanced Shares is ~88.7 bits
+//        uint96 advShares,
+//        uint88 basicShares,
+//        // Although the theoretical maximum is ~88.7 bits, Basic Mining will be
+//        // capped at type(uint88).max.
+//// TODO: --^
+//        uint88 advMining,
+//        uint88 basicMining
     );
 
     /**
@@ -578,64 +594,34 @@ contract Calendar is GeniusCore {
      *
      **************************************************************************/
 
+//struct PackedCalendarNewMiner {
+//    address owner;
+//    uint8 mintNft;
+//    uint64 genius;
+//    uint88 shares;
+//}
+//
     /**
-     * @dev only callable by genius or miners, executes genius day summaries
-     * @param _summarizeLimit number of days to summarize
-     * @param _summarizer address of summarizer to mint rewards to
-     * @param mintNft  if true, the end user has a chance of minting an NFT.
+     * @dev Registers a new Miner with the Calendar and all of its Calendar data
+     * @return level is the current premium level at the time of registering a
+     * new Genius Miner.
      */
-    function localSummarizeGeniusDay(
-        uint256 _summarizeLimit,
-        address _summarizer,
-        bool mintNft
-    ) external nonReentrant returns (uint256) {
-        if (msg.sender != GENIUS_CONTRACT_TOKEN && msg.sender != GENIUS_CONTRACT_MINERS) revert EUnauthorized();
-        return _summarizeGeniusDay(_summarizeLimit, _summarizer, mintNft);
-    }
+    function newMiner(address owner, bool mintNft)
+        external returns(uint32 level) {
+// TODO: ensure no reentrancy attack
 
-    /**
-     * @dev only callable by genius, executes 10 day summary
-     * @param _summarizeLimit number of days to summarize
-     * @param _summarizer address of summarizer to mint rewards to
-     * @param mintNft  if true, the end user has a chance of minting an NFT.
-     */
-    function local10daySummary(
-        uint256 _summarizeLimit,
-        address _summarizer,
-        bool mintNft
-    ) external nonReentrant returns (uint256) {
-        if (msg.sender != GENIUS_CONTRACT_TOKEN) revert EUnauthorized();
-        return _summarize10days(_summarizeLimit, _summarizer, mintNft);
-    }
+// TODO: implement this so that the New Genius Miner functionality will only
+// call this Calendar contract once to change the data necessary to be changed
+// and to retrieve updated accounting.  Note that if days are summarized, then
+// the Miners contract will be called multiple times... and this is redundant!!
 
-    /**
-     * @dev only callable by genius, executes 100 day summary
-     * @param _summarizeLimit number of days to summarize
-     * @param _summarizer address of summarizer to mint rewards to
-     * @param mintNft  if true, the end user has a chance of minting an NFT.
-     */
-    function local100daySummary(
-        uint256 _summarizeLimit,
-        address _summarizer,
-        bool mintNft
-    ) external nonReentrant returns (uint256) {
-        if (msg.sender != GENIUS_CONTRACT_TOKEN) revert EUnauthorized();
-        return _summarize100days(_summarizeLimit, _summarizer, mintNft);
-    }
+        // STEP 1: run calculations to summarize all prior single days
 
-    /**
-     * @dev only callable by genius, executes 1000 day summary
-     * @param _summarizeLimit number of days to summarize
-     * @param _summarizer address of summarizer to mint rewards to
-     * @param mintNft  if true, the end user has a chance of minting an NFT.
-     */
-    function local1000daySummary(
-        uint256 _summarizeLimit,
-        address _summarizer,
-        bool mintNft
-    ) external nonReentrant returns (uint256) {
-        if (msg.sender != GENIUS_CONTRACT_TOKEN) revert EUnauthorized();
-        return _summarize1000days(_summarizeLimit, _summarizer, mintNft);
+        // STEP 2: MAYBE: add to the miner population?  that is only if we will
+        // account for the miner population here within the Calendar.  This may
+        // make sense since every time the Miner's premium increases, or when
+        // we need to calculate the miner weight, we will need access to the
+        // miner population data.  UGH, it can be as much as 5-6 reads ! :(
     }
 
     /**
@@ -743,17 +729,22 @@ contract Calendar is GeniusCore {
     /**
      * @dev Prepares "end mining" data for the Rewards contract.
      */
-// TODO: pack these params?  like, pack lastServedDay and mintNft?  and more info if we need it...
+// TODO: pack these params?  like, pack lastDayServed and mintNft?  and more info if we need it...
 // TODO: this is an external call, and therefore, we should pack the EndMiner data...
-    function endMining(PackedCalendarEndMining calldata packed, GeniusLib.MinerEnd calldata miner)
-        external returns(GeniusLib.RewardSummary memory)
-    {
+    function endMining(
+        PackedCalendarEndMining calldata packed,
+        GeniusLib.MinerEnd calldata miner
+    ) external returns(GeniusLib.RewardSummary memory) {
+// TODO: the following information is missing and still necessary...
+//
+// 1. Genius Supply (ERC1618.AccountingSupply)
+// 2. Mining Shares (GeniusLib.ShareSummary)
 
 // NOTE: all of this information is available to us...
 
 //struct PackedCalendarEndMining {
 //    address msgSender;
-//    uint24 lastServedDay;
+//    uint24 lastDayServed;
 //    // the current Genius day
 //    uint24 cgd;
 //    bool mintNft;
@@ -792,7 +783,7 @@ contract Calendar is GeniusCore {
 //        // the day to start collecting rewards
 //        uint256 eraStart;
 //        // the last day to collect rewards
-//        uint256 lastServedDay;
+//        uint256 lastDayServed;
 //    }
 
         if (msg.sender != GENIUS_CONTRACT_REWARDS) {
@@ -806,7 +797,7 @@ contract Calendar is GeniusCore {
         rewardSummary.rewards = miner.shares
 // TODO: if overflow is not possible, then unchecked {}
 // TODO: rename this to _minerTotalPerformance (it's less ambiguous)
-            * _minerTotalPps(miner.startDay, packed.lastServedDay, miner.policy)
+            * _minerTotalPps(miner.startDay, packed.lastDayServed, miner.policy)
             / SHARE_PRECISION;
 
         // Only when miners are early will they trigger to increase the
@@ -818,7 +809,12 @@ contract Calendar is GeniusCore {
 // The person who is ending early WHO HAS THE MOST SHARES will affect the economy the most...
 // ...because they potentially admit the most REWARDS from the exiled supply...
             //_increasePenaltyCounter(miner.principal);
-            _increasePremium(t);
+
+// TODO: if stack overflow becomes an issue, then just calculate the weight from
+// within the internal function.
+
+// TODO: implement this!!!!!
+//            _increasePremium(t, );
         }
 
         // if the miner is ending early OR the miner is ending beyond the grace period...
@@ -829,7 +825,7 @@ contract Calendar is GeniusCore {
         ) {
 // TODO: it looks like this functionality actually belongs in the Calendar...:)
 // implement it here instead.
-            _v2genius.summarizeAllPeriods(packed.msgSender, packed.mintNft);
+            _summarizeAllPeriods(t, packed);
 
             // Calculate the premiums for ending early or late.
             rewardSummary = endMinerPremium(miner, PackedEndMinerPremium({
@@ -867,12 +863,14 @@ contract Calendar is GeniusCore {
 // this value.  However, is the 4 pips of gas ever going to be cumulative and worth
 // the efforts?
 
-// TODO: gas optimization: it's possible we only need to pass the packed.lastServedDay
+// TODO: gas optimization: it's possible we only need to pass the packed.lastDayServed
 // (LAST DAY SERVED) here :)
 // TODO: it looks like this functionality actually belongs in the Calendar...:)
 // implement it here instead.
-            _summarizeServedPeriods(packed.msgSender, miner.startDay,
-                miner.promiseDays, packed.mintNft);
+
+            _summarizeServedPeriods(t, packed, miner);
+//            _summarizeServedPeriods(packed.msgSender, miner.startDay,
+//                miner.promiseDays, packed.mintNft);
         }
         } // end unchecked
 
@@ -889,8 +887,6 @@ contract Calendar is GeniusCore {
 
     /**
      * @dev PUBLIC FACING, execute a genius day summary
-     * @param _summarizeLimit   maximum number of days to summarize
-     * @param mintNft  if true, the end user has a chance of minting an NFT.
      */
 //    function makeGeniusDaySummary(uint256 _summarizeLimit, bool mintNft)
 //        external nonReentrant returns (uint256)
@@ -960,53 +956,6 @@ contract Calendar is GeniusCore {
 //  - 2: Local call is external -- privileged to 'this' contract (how do we know that
 //      'this' contract is being called via Make call?)
 //  - 3: Call the internal _summarize
-
-//    /**
-//     * @dev PUBLIC FACING, execute a 10 day summary
-//     * @param periodsMax maximum number of 10 day periods to summarize
-//     * @param mintNft  if true, the end user has a chance of minting an NFT.
-//     */
-//    function makeGenius10DaySummary(uint256 periodsMax, bool mintNft)
-//        external nonReentrant returns (uint256)
-//    {
-//        if (today.daySummaries / 10 <= today._10daySummaries) {
-//            revert ErrorNo10DaysSummary();
-//        }
-//        return _summarize10days(periodsMax, msg.sender, mintNft);
-//
-//    }
-//
-//    /**
-//     * @dev PUBLIC FACING, execute a 100 day summary
-//     * @param periodsMax maximum number of 100 day periods to summarize
-//     * @param mintNft  if true, the end user has a chance of minting an NFT.
-//     */
-//// TODO: require the public 100 day function to burn 1 GENFT.
-//// ...and no chance to mint an NFT.
-//    function makeGenius100DaySummary(uint256 periodsMax, bool mintNft)
-//        external nonReentrant returns (uint256)
-//    {
-//        if (today.daySummaries / 100 <= today._100daySummaries) {
-//            revert ErrorNo100DaysSummary();
-//        }
-//        return _summarize100days(periodsMax, msg.sender, mintNft);
-//    }
-//
-//    /**
-//     * @dev PUBLIC FACING, execute a 100 day summary
-//     * @param periodsMax maximum number of 1000 day periods to summarize
-//     * @param mintNft  if true, the end user has a chance of minting an NFT.
-//     */
-//// TODO: require the public 1,000 day function to burn... 10 GENFTs?
-//// ...and no chance to mint an NFT.
-//    function makeGenius1000DaySummary(uint256 periodsMax, bool mintNft)
-//        external nonReentrant returns (uint256)
-//    {
-//        if (today.daySummaries / 1000 <= today._1000daySummaries) {
-//            revert ErrorNo1000DaysSummary();
-//        }
-//        return _summarize1000days(periodsMax, msg.sender, mintNft);
-//    }
 
     /**
      * @dev EXTERNAL VIEW, return genius day summary array specified by start and end index offsets
@@ -1137,10 +1086,10 @@ contract Calendar is GeniusCore {
      */
     function minerTotalPps(
         uint256 startDay,
-        uint256 lastServedDay,
+        uint256 lastDayServed,
         bool minerPolicy
     ) external view returns(uint128 pps) {
-        pps = _minerTotalPps(startDay, lastServedDay, minerPolicy);
+        pps = _minerTotalPps(startDay, lastDayServed, minerPolicy);
     }
 
 // TODO: MAKE PUBLIC ??? why not? :D
@@ -1150,7 +1099,7 @@ contract Calendar is GeniusCore {
      */
     function _minerTotalPps(
         uint256 _startDay,
-        uint256 _lastServedDay,
+        uint256 _lastDayServed,
         bool _minerPolicy
     ) internal view returns(uint128) {
 
@@ -1172,7 +1121,7 @@ contract Calendar is GeniusCore {
 
             // Calculate  FLOOR((MIN(StartOffset(i, x[i])+(x[i]*10-MOD(StartOffset(i, x[i]),x[i]*10)), last_served_day+1) - StartOffset(i, x[i]))/x[i])
             // Check canRead and calculate numer of reads
-            uint256 servedDays = _lastServedDay + 1;
+            uint256 servedDays = _lastDayServed + 1;
             if(i != 3) {
                 uint256 nextOffset = startOffset[i] + (period * 10 - (startOffset[i] % (period * 10)));
                 uint256 minValue = nextOffset < servedDays ? nextOffset : servedDays;
@@ -1208,10 +1157,9 @@ contract Calendar is GeniusCore {
     /**
      * @dev internal function to store and summarize genius day accounting
      * @param t cached "today" data that must be written to storage
-     * @param _summarizer the summarizer responsible for the summary and to mint rewards to
+     * @param packed Data necessary for this function (see struct declaraction)
      * @param shares information on Genius Advanced/Basic Shares
-     * @param mintNft  if true, the end user has a chance of minting an NFT.
-     * @return shareRateInc  the amount that the share rate increases
+     * @return results  structure of Calendar Results
      */
     function _summarizeGeniusDay(
         TodayStorage memory t,
@@ -1252,10 +1200,18 @@ contract Calendar is GeniusCore {
             // this function, then grab them from the Genius contract.
 // TODO: should the 'localSummarize' function grab this instead?
             if (packed.reserveSupply == 0) {
-// TODO: we need the `miningSupply`, too, don't we? :)
-                (packed.exiledSupply, packed.reserveSupply)
-                    = _v2genius.reserveSupply();
-//                    = _v2genius.exiledAndReserveSupply();
+                IERC1618.SupplyAccounting memory s = _v2genius.supply();
+                packed.miningSupply = uint88(s.mining);
+                packed.reserveSupply = calculateReserveSupply(s);
+            }
+
+            // Assume when 'advanced' is 0, this means that we need to load the
+            // system share information and that it has not been loaded from the
+            // function that message sender.  Of course, this only becomes
+            // redundant at the very beginning of GENI--when the total Advanced
+            // Shares within the system actually *is* zero!
+            if (shares.advanced == 0) {
+                shares = _v2miners.shareSummary();
             }
 
             uint256 newInflation;
@@ -1331,17 +1287,17 @@ contract Calendar is GeniusCore {
                 emit New1daySummary(
                     packed.summarizer,
                     uint24(localGeniusDay),
+                    uint112(perf.advanced),
+                    uint112(perf.basic)
+                );
+
+                // NOTE: these logs were broken up because of Stack Too Deep :(
+                emit PerformanceDay(
+                    uint24(localGeniusDay),
                     uint64(newInflation),
                     uint88(t.revenue),
-                    uint112(perf.advanced),
-                    uint112(perf.basic),
                     uint96(shares.advanced),
                     uint88(shares.basic),
-// TODO: implement these values plz <3
-    // TODO: have Genius pass the 'mining' supply,
-    // and have Miners pass the 'basic' supply :)
-    // then advanced supply = mining - basic,
-    // and basic supply = basic
                     uint88(uint256(packed.miningSupply) - shares.basicMining),
                     uint88(shares.basicMining)
                 );
@@ -1421,7 +1377,8 @@ contract Calendar is GeniusCore {
                 // The Genius contract executed this function, and therefore,
                 // execute all necessary Mining contract daily updates in one
                 // single CCC.
-// TODO: combine into 1 CCC
+// TODO: is it possible to combine this into 1 CCC ?  We are already (possibly)
+// calling the function above.  Maybe it is unavoidable... :(
                 _v2miners.activatePendingShares();
                 _v2miners.increaseShareRate(results.shareRateInc);
             }
@@ -1440,9 +1397,6 @@ contract Calendar is GeniusCore {
 
     /**
      * @dev INTERNAL, do necessary calculations for a 10 day summary and store
-     * @param periodsMax maximum number of 10 day periods to summarize
-     * @param summarizer address responsible for rewards
-     * @param mintNft  if true, the end user has a chance of minting an NFT.
      */
 //    function _summarize10Days(uint256 periodsMax, address summarizer, bool mintNft) internal returns(uint256) {
     function _summarize10days(
@@ -1503,8 +1457,8 @@ contract Calendar is GeniusCore {
 
 //            for (uint256 j = startDay; j < (startDay + 10); j++) {
             uint256 j = startDay;
-            uint256 advancedPps;
-            uint256 basicPps;
+            uint256 advSumPps;
+            uint256 basicSumPps;
             do {
 // TODO: I do not believe that we need to load these...
 //                v1_GeniusDaySummaryCache memory daySummary;
@@ -1517,78 +1471,6 @@ contract Calendar is GeniusCore {
 // better on gas for summarization?
                 advSumPps += forDay[j].advanced;
                 basicSumPps += forDay[j].basic;
-
-// TODO: I believe this is redundant and does not need so many logical checks.
-// Research and verify whether this is necessary...
-//                if (j > 999) {
-//                    if (j % 1000 == 0) {
-//                        dailyIncentive = SUMMARY_REWARD_TOTAL_MOD_1000;
-//                    } else if (j % 100 == 0) {
-//                        dailyIncentive = SUMMARY_REWARD_TOTAL_MOD_100;
-//                    } else if (j % 10 == 0) {
-//                        dailyIncentive = SUMMARY_REWARD_TOTAL_MOD_10;
-//                    } else {
-//                        dailyIncentive = SUMMARY_REWARD_1_DAY;
-//                    }
-//                }
-//                else if (j > 99) {
-//                    if (j % 100 == 0) {
-//                        dailyIncentive = SUMMARY_REWARD_TOTAL_MOD_100;
-//                    } else if (j % 10 == 0) {
-//                        dailyIncentive = SUMMARY_REWARD_TOTAL_MOD_10;
-//                    } else {
-//                        dailyIncentive = SUMMARY_REWARD_1_DAY;
-//                    }
-//                }
-//                else if (j > 9) {
-//                    if (j % 10 == 0) {
-//                        dailyIncentive = SUMMARY_REWARD_TOTAL_MOD_10;
-//                    } else {
-//                        dailyIncentive = SUMMARY_REWARD_1_DAY;
-//                    }
-//                }
-//                else {
-//                    dailyIncentive = SUMMARY_REWARD_1_DAY;
-//                }
-
-//                if (daySummary.basicShares == 0) {
-//                    dayBasicPayout = 0;
-//                } else if (daySummary.advShares == 0) {
-//                    dayBasicPayout = daySummary.newInflation - dailyIncentive;
-//                } else {
-//                    dayBasicPayout = ((daySummary.newInflation - dailyIncentive) *
-//                        _min(PHI_NPOW_3, PHI_NPOW_3 * daySummary.basicShares / daySummary.advShares)) / PHI_PRECISION;
-//                }
-//
-//                if (daySummary.advShares == 0) {
-//                    dayAdvPayout = 0;
-//                } else {
-//                  dayAdvPayout =
-//                      daySummary.newInflation +
-//                      daySummary.redistribution -
-//                      dailyIncentive -
-//                      dayBasicPayout;
-//                }
-//
-//                if (daySummary.basicShares == 0) {
-//                    dayBasicPayPerShare = 0;
-//                } else {
-//                    dayBasicPayPerShare =
-//                        dayBasicPayout * SHARE_PRECISION / daySummary.basicShares;
-//                }
-//
-//                if (daySummary.advShares == 0) {
-//                    dayAdvPayPerShare = 0;
-//                } else {
-//                    dayAdvPayPerShare =
-//                        dayAdvPayout * SHARE_PRECISION / daySummary.advShares;
-//                }
-//
-//                summary.basicPayoutPerShare += dayBasicPayPerShare;
-//                summary.advPayoutPerShare += dayAdvPayPerShare;
-//                summary.newInflation += daySummary.newInflation;
-//                summary.redistribution += daySummary.redistribution;
-
                 ++j;
             } while (j < startDay + 10);
 //            for (uint256 j = startDay; j < (startDay + 10); j++) {
@@ -1598,7 +1480,6 @@ contract Calendar is GeniusCore {
                 basic: uint128(basicSumPps)
             });
             for10day[i] = new10daySummary;
-//            _save10daySummary(genius10DaySummaryStore[i], summary);
 
 // TODO: update thingy
             if (packed.mintNft != 0) {
@@ -1615,7 +1496,6 @@ contract Calendar is GeniusCore {
 
             ++i;
         } while(i < num10daySummaries + packed.maxWork);
-        } // end do...while
 //        for (
 //            uint256 i = num10daySummaries;
 //            i < num10daySummaries + packed.maxWork;
@@ -1635,9 +1515,6 @@ contract Calendar is GeniusCore {
 
     /**
      * @dev INTERNAL, do necessary calculations for a 100 day summary and store
-     * @param periodsMax maximum number of 100 day periods to summarize
-     * @param summarizer address responsible for rewards
-     * @param mintNft  if true, the end user has a chance of minting an NFT.
      */
 //    function _summarize100Days(uint256 periodsMax, address summarizer, bool mintNft) internal returns(uint256) {
     function _summarize100days(
@@ -1669,6 +1546,8 @@ contract Calendar is GeniusCore {
             packed.maxWork = uint16(maxSummaries - num100daySummaries);
         }
 
+// TODO: for all of these summarizations, is this condition even possible?
+// Research this, and if it is not possible, then remove it.
         if (today._10daySummaries < (num100daySummaries + packed.maxWork) * 10) {
             revert ENotEnoughSummaries();
 // TODO: are we sure we need to revert?  Many functions are depending on this functionality
@@ -1738,9 +1617,6 @@ contract Calendar is GeniusCore {
 
     /**
      * @dev INTERNAL, do necessary calculations for a 1000 day summary and store
-     * @param periodsMax maximum number of 1000 day periods to summarize
-     * @param summarizer address responsible for rewards
-     * @param mintNft  if true, the end user has a chance of minting an NFT.
      */
 //    function _summarize1000Days(uint256 periodsMax, address summarizer, bool mintNft) internal returns(uint256) {
     function _summarize1000days(
@@ -1836,6 +1712,186 @@ contract Calendar is GeniusCore {
         return packed.maxWork;
         } // end unchecked
     }
+
+    /**
+     * @notice all periods within the SERVED DAYS are summarized
+     * @dev define it as private so it can cost gas less than inernal
+     * @param beneficiary the EOA that will receive any summary rewards.
+     * @param startDay the Genius day that the miner started.
+     * @param promiseDays the number of days the miner promised to serve.
+     * @param mintNft if true, the end user has a chance of minting an NFT.
+     */
+
+// TODO: the Rewards contract may also need privileged access to this
+// functionality so that ERA mining will calculate a Miner's Total PPS properly.
+// Note that any summaries that are fetched (and have not yet been created) will
+// result in 0 PPS for the Miner.
+
+    /**
+     * @notice use this for Miners that are Ending Normally!
+     * @dev Runs the summary calculations for all periods served by the Miner.
+     */
+    function _summarizeServedPeriods(
+// TODO: check all calls for this function (and the other summarized functions)
+// and determine: is it better that the calling function passes the TodayStorage
+// struct and/or ShareSummary struct?
+//
+// WAIT, if the Calendar contract is calling this... then we need to just simply
+// implement this into the calendar contract! xD
+
+        TodayStorage memory t,
+        PackedCalendarEndMining memory packed,
+        GeniusLib.MinerEnd memory miner
+
+// TODO: pack this stuff based on End Miners' needs.  because.
+// the following necessary parameters are available in PackedCalendarEndMining:
+//        address beneficiary,    --> packed.msgSender
+//        uint256 startDay,       --> mining.startDay
+//        uint256 promiseDays,    --> mining.promiseDays
+//        bool mintNft            --> packed.mintNft
+    ) internal {
+
+// TODO: wait... do we even NEED `shares` for the multi-day summaries? o.O
+// do the values need to update?
+
+        PackedCalendarSummarize memory sumPacked = PackedCalendarSummarize({
+            mintNft: packed.mintNft ? 1 : 0,
+            summarizer: packed.msgSender,
+            // `miningSupply` and `reserveSupply` will remain at 0 to signal for
+            // the final internal function loads this data itself.
+            miningSupply: 0,
+            maxWork: 0,
+            period: 1,
+            reserveSupply: 0
+        });
+
+        // STEP 1: calculate the number of days that require summarization, i.e.
+        // the number of "Periods that Require Summarization" (PRS).  Note: the
+        // "last day summarized" is the index minus 1.
+        if (t.daySummaries <= packed.lastDayServed) {
+            // {_summarizeGeniusDay} requires `shares`.  We will keep it blank
+            // so that the function will load this necessary data itself.
+            GeniusLib.ShareSummary memory shares;
+
+            // Set the maximum amount of work (days to summarize) as the PRS.
+            unchecked {
+                sumPacked.maxWork = uint16(
+                    packed.lastDayServed - t.daySummaries + 1);
+                t.daySummaries += uint32(
+                    _summarizeGeniusDay(t, sumPacked, shares).numPeriods);
+            }
+        }
+
+        // Last Served Day = Start Day + Served Days - 1;
+        // number of periods to summarize =
+        //      Last Served Day - Last Summarized Day Period
+
+        // STEP 2: calculate the number of 10-day periods needing summarization
+        if (t.daySummaries / 10 > t._10daySummaries) {
+            sumPacked.period = 10;
+            unchecked {
+                sumPacked.maxWork = uint16(
+                    t.daySummaries / 10 - t._10daySummaries);
+                t._10daySummaries += uint16(_summarize10days(t, sumPacked));
+            }
+        }
+
+        // STEP 3: calculate the  number of 100-day periods to summarize
+        if (t._10daySummaries / 10 > t._100daySummaries) {
+            sumPacked.period = 100;
+            unchecked {
+                sumPacked.maxWork = t._10daySummaries / 10 - t._100daySummaries;
+                t._100daySummaries += uint16(_summarize100days(t, sumPacked));
+            }
+        }
+
+        // STEP 4: calculate the  number of 1,000-day periods to summarize
+        if (t._100daySummaries / 10 > t._1000daySummaries) {
+            sumPacked.period = 1000;
+            unchecked {
+                sumPacked.maxWork = t._100daySummaries / 10 - t._1000daySummaries;
+            }
+            // We do not need to store the new cached 1000-day summaries total
+            _summarize1000days(t, sumPacked);
+        }
+    }
+
+    /**
+     * @notice use this for Miners that are Ending Early or Late.  The extra gas
+     * they will pay may be compensated with summaries, and as well, the initial
+     * costs to End Mining during times that go against the Miner's original
+     * commitment (promise days) must do extra work for the Genius economy.
+     *
+     * @dev Runs the summary calculations for all periods served by the Miner.
+     */
+    function _summarizeAllPeriods(
+        TodayStorage memory t,
+        PackedCalendarEndMining memory packed
+//        address beneficiary,
+//        bool mintNft
+// TODO: implement Packed parameter structure if it saves us gas <3
+    ) internal {
+// TODO: maybe this will be available for the ERA Scraping functions?  In other
+// words, for any miners that are scraping rewards early, we may want to require
+// that *all* summary calculations are up-to-date.
+//        if (msg.sender != GENIUS_CONTRACT_CALENDAR) {
+//            revert EUnauthorized();
+//        }
+
+        PackedCalendarSummarize memory packed = PackedCalendarSummarize({
+            mintNft: packed.mintNft ? 1 : 0,
+            summarizer: packed.msgSender,
+            // This will be set later within the final internal function
+            miningSupply: 0,
+            maxWork: 0,
+            period: 1,
+            // Setting to 0 will force the internal summarize functionality to
+            // load this data.
+            reserveSupply: 0 // calculateReserveSupply(s)
+        });
+
+        // Setting this to a blank ShareSummary will ultimately have the final
+        // internal function load this data.  There is no need to load this data
+        // here--it would be redundant.
+        GeniusLib.ShareSummary memory shares;
+        if (t.daySummaries < currentGeniusDay()) {
+            unchecked {
+                t.daySummaries +=
+                    uint32(_summarizeGeniusDay(t, packed, shares).numPeriods);
+            }
+        }
+
+        // Last Served Day = Start Day + Served Days - 1;
+        // number of periods to summarize = Last Served Day - Last Summarized Day Period
+
+        // STEP 2: calculate the number of 10-day periods needing summarization
+// TODO: prove this calculation method works
+        if (t.daySummaries / 10 > t._10daySummaries) {
+            packed.period = 10;
+// TODO: wait... do we even NEED `shares` for the multi-day summaries? o.O
+// do the values need to update?
+            unchecked {
+                t._10daySummaries += uint16(_summarize10days(t, packed));
+            }
+        }
+
+        // STEP 3: calculate the  number of 100-day periods to summarize
+        if (t._10daySummaries / 10 > t._100daySummaries) {
+            packed.period = 100;
+            unchecked {
+                t._100daySummaries += uint16(_summarize100days(t, packed));
+            }
+        }
+
+        // STEP 4: calculate the  number of 1,000-day periods to summarize
+        if (t._100daySummaries / 10 > t._1000daySummaries) {
+            packed.period = 1000;
+            _summarize1000days(t, packed);
+        }
+    }
+
+// TODO: this function will need to either be removed (replaced with calculatePps)
+// or refactored for the function that is calling it.
 
     /**
      * @dev INTERNAL VIEW, helper function extending _minerTotalPps() functionality
@@ -2317,15 +2373,35 @@ contract Calendar is GeniusCore {
         summaryStore.basicPayoutPerShare = uint104(summary.basicPayoutPerShare);
     }
 
-    /**
-     * @dev Privileged function for Genius Contracts that need access to
-     * increase the market premium for special endings of Miners.
-     */
+//    /**
+//     * @dev Privileged function for Genius Contracts that need access to
+//     * increase the market premium for special endings of Miners.
+//     */
+//    function increasePremium() external {
+//// TODO: ensure that reentrancy attack not possible
+//
+//// TODO: apparently just the (Collateral) Auctions will need this function...
+//// ...but do they?
+////        if (msg.sender != ) {
+////        }
+//
+//        _increasePremium(today);
+//    }
 
     /**
      * @dev Increases the Premium Level by the Miner's Weight
      */
-    function _increasePremium
+    function _increasePremium(TodayStorage memory t) internal {
+// TODO: implement this
+        // STEP 1: prevent premium overflow
+        if (t.premium > 0) {
+            return;
+        }
+
+        unchecked {
+            ++t.premium;
+        }
+    }
 
     /**
      * @dev Decreases the Premium Level by 1 phi'th.
@@ -2336,7 +2412,7 @@ contract Calendar is GeniusCore {
 // TODO: can we be cool and rewrite this to premium *= PHI_NPOW_1 / PHI_PRECISION; ??? :D
 
 // TDOO: TEST!  when we remove unchecked, does this overflow considering t.premium is uint32?
-                t.premium = t.premium * PHI_NPOW_1 / PHI_PRECISION;
+                t.premium = uint32(t.premium * PHI_NPOW_1 / PHI_PRECISION);
             }
             emit PremiumDecrease(t.premium);
         }

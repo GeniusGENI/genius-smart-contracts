@@ -750,7 +750,9 @@ contract Premium is GeniusCore {
         if (level > MAX_PREMIUM_LEVEL) {
             level = MAX_PREMIUM_LEVEL;
         }
-        emit PenaltyCounterIncrease(level);
+// NOTE: this code is necessary -- however, it is commented to avoid compilation
+// errors during the process of deprecating this Premium contract.
+//        emit PenaltyCounterIncrease(level);
     }
 
 // TODO V2: deprecate this internal call

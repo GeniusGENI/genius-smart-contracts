@@ -117,7 +117,7 @@ interface IERC1618 {
 
     function exiledSupply() external view returns(uint256);
 
-    function reserveSupply() external view returns(uint256);
+    function reserveSupply() external view returns(uint88);
 
     function maxSupply() external view returns(uint256);
 
