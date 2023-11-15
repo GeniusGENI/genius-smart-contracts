@@ -585,10 +585,6 @@ contract WeightedByShares {
     /**
      * @dev Determines the Miner's percentile by Shares
      */
-// TODO: the only difference between this and _geniusPercentile is:
-//  1. The MINER_MAX_*_OOM constant used
-//  2. The "<= OOM population" (population of miners within this OOM and under)
-//  3. The "<  OOM population" (population of miners under this OOM)
     function _percentile(uint256 _shares)
         internal view returns(uint256 perc)
     {
@@ -614,14 +610,6 @@ contract WeightedByShares {
                 shareOrder2 = shareOrder + 1;
             }
 
-        //console.log("calculating the total Orders. OOM.");
-// TODO: do this :D
-//        for (uint256 i = 0; i <= shareOrder; i++) {
-//            underOrders += sharePopulation[i];
-//        }
-// TODO: ^-- have a 'switch' statement select the storage pointer and return the
-// value as uint256 :)  (I think the uint256 cast will not be necessary...)
-
             // STEP 3: calculate the total population that is UNDER this share
             // amount OOM.
 
@@ -644,16 +632,15 @@ contract WeightedByShares {
                 underOrders2 = shareOrder2 == shareOrder
                     ? underOrders
                     : underOrders + _oomPopulation(shareOrder2);
-            }
 
-            // NOTE: these will not be declared -- save the memory/gas.
-            //uint256 x = _shares;
-            //uint256 x1 = 10**shareOrder2;
-            //uint256 x2 = 10**(shareOrder2 + 1);
-            //uint256 y1 = underOrders;
-            //uint256 y2 = underOrders2;
+                // NOTE: these will not be declared -- save the memory/gas.
+                //uint256 x = _shares;
+                //uint256 x1 = 10**shareOrder2;
+                //uint256 x2 = 10**(shareOrder2 + 1);
+                //uint256 y1 = underOrders;
+                //uint256 y2 = underOrders2;
 
-            unchecked {
+                // STEP 4: calculate the percentile
                 if (shareOrder < shareOrder2) {
                     /**
                      * @dev The formula for the percentile...
