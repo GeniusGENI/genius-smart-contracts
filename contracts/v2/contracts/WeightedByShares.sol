@@ -52,7 +52,7 @@ import "./GeniusLib.sol";
  *
  ******************************************************************************/
 
-error EInvalidGeniusShares();
+error EInvalidShareAmount();
 
 /*******************************************************************************
  *
@@ -256,7 +256,7 @@ contract WeightedByShares {
 
 // Making these internal saves 1,374 bytes
 //    GeniusPopulation internal geniusPopulation;
-    SharesPopulation internal sharesPopulation;
+    SharesPopulation internal _sharesPopulation;
 
     /***************************************************************************
      *
@@ -334,11 +334,8 @@ contract WeightedByShares {
      */
 // WOW!!!!! this adds 2,947 bytes to the code @.@
 // TODO: To save space, consider moving the Genius NFT Abilities to another contract
-    function _incMinerPopulation(uint256 _genius, uint256 _shares) internal {
-// TODO: if order was already calculated, can we just calculate it again?  first research:
-// does it cost less gas to store the value in memory?  or less gas to do the operations
-// again?  The operations are quite expensive!  Research and do the one that costs less
-// in gas.
+//    function _incMinerPopulation(uint256 _genius, uint256 _shares) internal {
+    function _incMinerPopulation(uint256 _shares) internal {
         unchecked {
             // STEP 1: increment the actual population
             ++totalPopulation;
@@ -371,38 +368,40 @@ contract WeightedByShares {
 // ...betcha it will be...
 // https://forum.openzeppelin.com/t/switch-the-way-you-use-conditionals/1651
             uint256 order = _findOom(_shares);
-            if (order == 24) { ++sharesPopulation._15._24; } else
-            if (order == 23) { ++sharesPopulation._15._23; } else
-            if (order == 22) { ++sharesPopulation._15._22; } else
-            if (order == 21) { ++sharesPopulation._15._21; } else
-            if (order == 20) { ++sharesPopulation._15._20; } else
-            if (order == 19) { ++sharesPopulation._15._19; } else
-            if (order == 18) { ++sharesPopulation._15._18; } else
-            if (order == 17) { ++sharesPopulation._15._17; } else
-            if (order == 16) { ++sharesPopulation._15._16; } else
-            if (order == 15) { ++sharesPopulation._15._15; } else
-            if (order == 14) { ++sharesPopulation._10._14; } else
-            if (order == 13) { ++sharesPopulation._10._13; } else
-            if (order == 12) { ++sharesPopulation._10._12; } else
-            if (order == 11) { ++sharesPopulation._10._11; } else
-            if (order == 10) { ++sharesPopulation._10._10; } else
-            if (order ==  9) { ++sharesPopulation._06._09; } else
-            if (order ==  8) { ++sharesPopulation._06._08; } else
-            if (order ==  7) { ++sharesPopulation._06._07; } else
-            if (order ==  6) { ++sharesPopulation._06._06; } else
-            if (order ==  5) { ++sharesPopulation._03._05; } else
-            if (order ==  4) { ++sharesPopulation._03._04; } else
-            if (order ==  3) { ++sharesPopulation._03._03; } else
-            if (order ==  2) { ++sharesPopulation._00._02; } else
-            if (order ==  1) { ++sharesPopulation._00._01; } else {
-                ++sharesPopulation._00._00;
+            if (order == 24) { ++_sharesPopulation._15._24; } else
+            if (order == 23) { ++_sharesPopulation._15._23; } else
+            if (order == 22) { ++_sharesPopulation._15._22; } else
+            if (order == 21) { ++_sharesPopulation._15._21; } else
+            if (order == 20) { ++_sharesPopulation._15._20; } else
+            if (order == 19) { ++_sharesPopulation._15._19; } else
+            if (order == 18) { ++_sharesPopulation._15._18; } else
+            if (order == 17) { ++_sharesPopulation._15._17; } else
+            if (order == 16) { ++_sharesPopulation._15._16; } else
+            if (order == 15) { ++_sharesPopulation._15._15; } else
+            if (order == 14) { ++_sharesPopulation._10._14; } else
+            if (order == 13) { ++_sharesPopulation._10._13; } else
+            if (order == 12) { ++_sharesPopulation._10._12; } else
+            if (order == 11) { ++_sharesPopulation._10._11; } else
+            if (order == 10) { ++_sharesPopulation._10._10; } else
+            if (order ==  9) { ++_sharesPopulation._06._09; } else
+            if (order ==  8) { ++_sharesPopulation._06._08; } else
+            if (order ==  7) { ++_sharesPopulation._06._07; } else
+            if (order ==  6) { ++_sharesPopulation._06._06; } else
+            if (order ==  5) { ++_sharesPopulation._03._05; } else
+            if (order ==  4) { ++_sharesPopulation._03._04; } else
+            if (order ==  3) { ++_sharesPopulation._03._03; } else
+            if (order ==  2) { ++_sharesPopulation._00._02; } else
+            if (order ==  1) { ++_sharesPopulation._00._01; } else {
+                // order 0
+                ++_sharesPopulation._00._00;
             }
         } // end unchecked
     }
 
 // WOW!!!!! this adds 2,947 bytes to the code @.@
 // TODO: To save space, consider moving the Genius NFT Abilities to another contract
-    function _decMinerPopulation(uint256 _genius, uint256 _shares) internal {
+//    function _decMinerPopulation(uint256 _genius, uint256 _shares) internal {
+    function _decMinerPopulation(uint256 _shares) internal {
         unchecked {
             // STEP 1: decrease the actual population
             --totalPopulation;
@@ -432,31 +431,32 @@ contract WeightedByShares {
 
             // STEP 2: decrease the population by the Miner's Shares OOM
             uint256 order = _findOom(_shares);
-            if (order == 24) { --sharesPopulation._15._24; } else
-            if (order == 23) { --sharesPopulation._15._23; } else
-            if (order == 22) { --sharesPopulation._15._22; } else
-            if (order == 21) { --sharesPopulation._15._21; } else
-            if (order == 20) { --sharesPopulation._15._20; } else
-            if (order == 19) { --sharesPopulation._15._19; } else
-            if (order == 18) { --sharesPopulation._15._18; } else
-            if (order == 17) { --sharesPopulation._15._17; } else
-            if (order == 16) { --sharesPopulation._15._16; } else
-            if (order == 15) { --sharesPopulation._15._15; } else
-            if (order == 14) { --sharesPopulation._10._14; } else
-            if (order == 13) { --sharesPopulation._10._13; } else
-            if (order == 12) { --sharesPopulation._10._12; } else
-            if (order == 11) { --sharesPopulation._10._11; } else
-            if (order == 10) { --sharesPopulation._10._10; } else
-            if (order ==  9) { --sharesPopulation._06._09; } else
-            if (order ==  8) { --sharesPopulation._06._08; } else
-            if (order ==  7) { --sharesPopulation._06._07; } else
-            if (order ==  6) { --sharesPopulation._06._06; } else
-            if (order ==  5) { --sharesPopulation._03._05; } else
-            if (order ==  4) { --sharesPopulation._03._04; } else
-            if (order ==  3) { --sharesPopulation._03._03; } else
-            if (order ==  2) { --sharesPopulation._00._02; } else
-            if (order ==  1) { --sharesPopulation._00._01; } else {
-                --sharesPopulation._00._00;
+            if (order == 24) { --_sharesPopulation._15._24; } else
+            if (order == 23) { --_sharesPopulation._15._23; } else
+            if (order == 22) { --_sharesPopulation._15._22; } else
+            if (order == 21) { --_sharesPopulation._15._21; } else
+            if (order == 20) { --_sharesPopulation._15._20; } else
+            if (order == 19) { --_sharesPopulation._15._19; } else
+            if (order == 18) { --_sharesPopulation._15._18; } else
+            if (order == 17) { --_sharesPopulation._15._17; } else
+            if (order == 16) { --_sharesPopulation._15._16; } else
+            if (order == 15) { --_sharesPopulation._15._15; } else
+            if (order == 14) { --_sharesPopulation._10._14; } else
+            if (order == 13) { --_sharesPopulation._10._13; } else
+            if (order == 12) { --_sharesPopulation._10._12; } else
+            if (order == 11) { --_sharesPopulation._10._11; } else
+            if (order == 10) { --_sharesPopulation._10._10; } else
+            if (order ==  9) { --_sharesPopulation._06._09; } else
+            if (order ==  8) { --_sharesPopulation._06._08; } else
+            if (order ==  7) { --_sharesPopulation._06._07; } else
+            if (order ==  6) { --_sharesPopulation._06._06; } else
+            if (order ==  5) { --_sharesPopulation._03._05; } else
+            if (order ==  4) { --_sharesPopulation._03._04; } else
+            if (order ==  3) { --_sharesPopulation._03._03; } else
+            if (order ==  2) { --_sharesPopulation._00._02; } else
+            if (order ==  1) { --_sharesPopulation._00._01; } else {
+                // order 0
+                --_sharesPopulation._00._00;
             }
         } // end unchecked
     }
@@ -476,7 +476,7 @@ contract WeightedByShares {
 //        internal view returns(uint256 order)
 //    {
 //        if (_shares > MINER_MAX_SHARES) {
-//            revert EInvalidGeniusShares();
+//            revert EInvalidShareAmount();
 //        }
 //
 //        order = _findOom(_shares, MINER_MAX_SHARES_OOM);
@@ -501,44 +501,42 @@ contract WeightedByShares {
 //        } // end unchecked
 
 // Saved 43 bytes of contract size by breaking this code into an internal :)
-    function _findOom(uint256 number) internal view returns(uint256 order) {
-        // NOTE: number is the amount of Genius Shares
-        if (number < MINER_MAX_SHARES) {
 
+    /**
+     * @dev Finds the number (of shares) Order of Magnitude
+     * @param number of shares
+     * @return order of magnitude
+     */
+    function _findOom(uint256 number) internal view returns(uint256 order) {
+        if (number < MINER_MAX_SHARES) {
 // TODO: gas optimization: is it better for the counter to be `order`?
 // Or is the current solution better?  I imagine the current solution would only
 // be better if there's a higher gas cost to access the return variable `order`.
 //
 // TODO: OR TO SAVE GAS, is it best for 'maxOrder' to be the counter? xD
 // or is it better on gas to start from the lowest OOM?
-            uint256 i = MINER_MAX_SHARES_OOM;
-            uint256 oom;
+//            uint256 i = MINER_MAX_SHARES_OOM;
+//            uint256 oom;
 
+// TODO: gas optimization: if this function can be done in a way that counts
+// down from i = MINER_MAX_SHARES_OOM, AND if that method costs less gas than
+// the current implementation, then update this implementation to be the gas-
+// better version that counts down :)
+            // ^-- do not start at 0 because 0 will never be true?
+
+            uint256 i;
             do {
-                unchecked {
-                    oom = number / 10 ** i;
-                }
-
-                // if _genius is 1, and `i` is checking the OOM of its value of 20,
-                // then oom will be 0, and we need to continue checking lower OOMs
-                // until the calculated OOM is equal to the increment that we are
-                // checking.
-                if (oom == i) {
+                if (number / 10 ** i < 10) {
+                    order = i;
                     break;
                 }
-
-                unchecked { --i; }
-
-                // NOTE: once `i` reaches 0, we do not need to loop again to
-                // calculate the OOM.  At that point, it can only be 0 due to the
-                // revert check at the beginning of this function.
-            } while (i > 0);
-
-            order = i;
+            } while(i <= MINER_MAX_SHARES_OOM);
         }
         else {
-            order = MINER_MAX_SHARES_OOM;
-        } // end if...else (number >= MINER_MAX_SHARES)
+            // It's actually not even possible for the number of Shares to be
+            // equal to the maximum.  The real max is actually lower :)
+            revert EInvalidShareAmount();
+        }
     }
 
 //    /**
@@ -552,6 +550,39 @@ contract WeightedByShares {
 //    }
 
     /**
+     * @dev Retrieve the population of Miners for the Share OOM
+     */
+    function _oomPopulation(uint256 oom) internal view returns(uint256 pop) {
+        if (oom == 24) { pop = _sharesPopulation._15._24; } else
+        if (oom == 23) { pop = _sharesPopulation._15._23; } else
+        if (oom == 22) { pop = _sharesPopulation._15._22; } else
+        if (oom == 21) { pop = _sharesPopulation._15._21; } else
+        if (oom == 20) { pop = _sharesPopulation._15._20; } else
+        if (oom == 19) { pop = _sharesPopulation._15._19; } else
+        if (oom == 18) { pop = _sharesPopulation._15._18; } else
+        if (oom == 17) { pop = _sharesPopulation._15._17; } else
+        if (oom == 16) { pop = _sharesPopulation._15._16; } else
+        if (oom == 15) { pop = _sharesPopulation._15._15; } else
+        if (oom == 14) { pop = _sharesPopulation._10._14; } else
+        if (oom == 13) { pop = _sharesPopulation._10._13; } else
+        if (oom == 12) { pop = _sharesPopulation._10._12; } else
+        if (oom == 11) { pop = _sharesPopulation._10._11; } else
+        if (oom == 10) { pop = _sharesPopulation._10._10; } else
+        if (oom ==  9) { pop = _sharesPopulation._06._09; } else
+        if (oom ==  8) { pop = _sharesPopulation._06._08; } else
+        if (oom ==  7) { pop = _sharesPopulation._06._07; } else
+        if (oom ==  6) { pop = _sharesPopulation._06._06; } else
+        if (oom ==  5) { pop = _sharesPopulation._03._05; } else
+        if (oom ==  4) { pop = _sharesPopulation._03._04; } else
+        if (oom ==  3) { pop = _sharesPopulation._03._03; } else
+        if (oom ==  2) { pop = _sharesPopulation._00._02; } else
+        if (oom ==  1) { pop = _sharesPopulation._00._01; } else {
+            // oom 0
+            pop = _sharesPopulation._00._00;
+        }
+    }
+
+    /**
      * @dev Determines the Miner's percentile by Shares
      */
 // TODO: the only difference between this and _geniusPercentile is:
@@ -561,39 +592,27 @@ contract WeightedByShares {
     function _percentile(uint256 _shares)
         internal view returns(uint256 perc)
     {
-// TODO: make this a public view?
+        // Check to save us from having to calculate things unnecessarily :)
+        if (totalPopulation != 0) {
+            // STEP 1: Get the OOM for this number of `_shares`
+            uint256 order = _findOom(_shares);//, MINER_MAX_SHARES_OOM);
 
-        // STEP 0: checks to save us from having to calculate things :)
-// totalPopulation will almost always be != 0
-// Consider changing the if/else scopes...
-        if (totalPopulation == 0) {
-            perc = 0;
-            return 0;
-        }
-
-        // STEP 1: get the maximum OOM for all Genius shares.  Hint: that number
-        // is already known :)
-
-        // STEP 2: Get the OOM for this number of `_shares`
-        uint256 order = _findOom(_shares);//, MINER_MAX_SHARES_OOM);
-
-        // STEP 3: Calculate percentile!
+            // STEP 2: Calculate percentile!
 // Whatever OOM _shares is, get the OOM below it.
-        uint256 shareOrder;
+            uint256 shareOrder;
 // The next "point" in the (x, y) of the _shares OOM must be the next OOM level
-        uint256 shareOrder2;
-        shareOrder = order > 0 ? order - 1 : 0;
-        if (10**order == _shares) {
-            shareOrder2 = shareOrder;
-        } else {
-            shareOrder2 = shareOrder + 1;
-        }
+            uint256 shareOrder2;
+            shareOrder = order > 0 ? order - 1 : 0;
 
-// this is the total population of miners UNDER this _share's OOM.
-        uint256 underOrders;
-// this is the total population of miners UNDER this _share's OOM and including
-// this _share's OOM.
-        uint256 underOrders2;
+            // is this ever going to be true?
+// TODO: is the intention to determine if 10**order is EXACTLY _shares?  Or to
+// determine if 10**order <= _shares ?
+            if (10 ** order == _shares) {
+                shareOrder2 = shareOrder;
+            }
+            else {
+                shareOrder2 = shareOrder + 1;
+            }
 
         //console.log("calculating the total Orders. OOM.");
 // TODO: do this :D
@@ -603,40 +622,68 @@ contract WeightedByShares {
 // TODO: ^-- have a 'switch' statement select the storage pointer and return the
 // value as uint256 :)  (I think the uint256 cast will not be necessary...)
 
-// DISCOVERY: we do not need to calculate x, x1, or x2 when shareOrder == shareOrder2.
-// Therefore, we also do not need to calculate underOrders2.
-        if (shareOrder == shareOrder2) {
-            // TODO: grab total population from cache?
-            perc = underOrders * PERCENTILE_PRECISION / totalPopulation;
-            return perc;
-        }
+            // STEP 3: calculate the total population that is UNDER this share
+            // amount OOM.
 
-// TODO: do this :D
-//        underOrders2 = (shareOrder2 == shareOrder)
-//            ? underOrders
-//            : underOrders + sharePopulation[shareOrder2];
+            // This is the total population of miners UNDER this _share's OOM
+            uint256 underOrders;
+            // This is the total population of miners UNDER this _share's OOM
+            // and including this _share's OOM.
+            uint256 underOrders2;
 
-// OBJECTIVE: remove the need to read all of these values from storage.
-// MISSION COMPLETE!  The solution was to store the Total Population into the
-// contract's state.
-//        for (uint256 j = 0; j <= _maxOrder; j++) {
-//            totalOrders += sharePopulation[j];
-//        }
-//        if (totalOrders == 0) return 0;
+//            SharesPopulation storage _sp = _sharesPopulation;
+            uint256 i;
+            do {
+                unchecked {
+                    underOrders += _oomPopulation(i);
+                    ++i;
+                }
+            } while(i <= shareOrder);
 
-        //console.log("calculating the x/y coordinates of our line.");
-        uint256 x = _shares;
-        uint256 x1 = 10**shareOrder2;
-        uint256 x2 = 10**(shareOrder2 + 1);
+            unchecked {
+                underOrders2 = shareOrder2 == shareOrder
+                    ? underOrders
+                    : underOrders + _oomPopulation(shareOrder2);
+            }
 
-// Using Total Population is no-longer necessary because we know the value is
-// greater than 0.  If it were not, then this point in the code would not be
-// reached due to the code reverting prior to this code.
-//        uint256 y1 = totalOrders > 0 ? underOrders : 0;
-//        uint256 y2 = totalOrders > 0 ? underOrders2 : 0;
-// Therefore, do we even need the variables y1 and y2?
-        uint256 y1 = underOrders;
-        uint256 y2 = underOrders2;
+            // NOTE: these will not be declared -- save the memory/gas.
+            //uint256 x = _shares;
+            //uint256 x1 = 10**shareOrder2;
+            //uint256 x2 = 10**(shareOrder2 + 1);
+            //uint256 y1 = underOrders;
+            //uint256 y2 = underOrders2;
+
+            unchecked {
+                if (shareOrder < shareOrder2) {
+                    /**
+                     * @dev The formula for the percentile...
+                     *
+                     * perc = (y1 + ((x - x1) * (y2 - y1)) / (x2 - x1))
+                     *      * PERCENTILE_PRECISION
+                     *      / totalPopulation
+                     *
+                     * Here,    x = _shares (function parameter)
+                     *          x1 = 10 ** shareOrder2
+                     *          x2 = 10 ** (shareOrder2 + 1)
+                     *          y1 = underOrders
+                     *          y2 = underOrders2
+                     */
+
+                    perc = (underOrders + (
+                        (_shares - 10 ** shareOrder2) * (underOrders2 - underOrders)
+                        ) / (10 ** (shareOrder2 + 1) - 10 ** shareOrder2)
+                    ) * PERCENTILE_PRECISION / totalPopulation;
+                }
+
+                // else: shareOrder == shareOrder2
+                else {
+                    // DISCOVERY: we do not need to calculate x, x1, or x2 when
+                    // shareOrder == shareOrder2.  Therefore, we also do not
+                    // need to calculate underOrders2.
+                    perc = underOrders * PERCENTILE_PRECISION / totalPopulation;
+                }
+            }
+        } // end if totalPopulation != 0
 
 // TODO V2: no need to store this variable, just return it!
         //console.log("going to return the percentile");
@@ -651,19 +698,28 @@ contract WeightedByShares {
 // NOTE: if shareOrder >= shareOrder2, (basically, shareOrder == shareOrder2)
 // then we do not need x, x1, or x2.
 
-        return (y1 + ((x - x1) * (y2 - y1)) / (x2 - x1))
-            * PERCENTILE_PRECISION
-            / totalPopulation;
+// TODO: is this a percentile precision number... therefore, do we need to update
+// the {_weight}'s numbers?
+
+//
+//        // Else: total population == 0
+//        else {
+//            perc = 0;
+//        }
     }
 
     /**
      * @dev Converts a Genius/Shares percentile into its WEIGHT, based on the
      * Sr. Curve.
+     *
+     * @param perc is the percent; a number from 0-100.
      */
 // IDEA: have the "calendar" calculate these daily population ranges??? :D  These could
 // be the SUMMARIES :D percentages??? :D
 
     function _weight(uint256 perc) internal pure returns(uint256 weight) {
+// TODO: should perc be from 0.00 to 100.00 ? for example, the number can also
+// be 50.26
         uint256 x1;
         uint256 x2;
         uint256 y1;
