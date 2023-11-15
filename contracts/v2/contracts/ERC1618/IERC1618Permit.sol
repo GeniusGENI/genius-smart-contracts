@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-pragma solidity ^0.8.4;
+pragma solidity 0.8.23;
 
 /**
  * @dev Interface of the ERC1618 Permit extension allowing approvals to be made via signatures, as defined in
