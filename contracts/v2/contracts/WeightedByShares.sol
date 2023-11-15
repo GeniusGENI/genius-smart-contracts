@@ -218,6 +218,38 @@ contract WeightedByShares {
      *
      **************************************************************************/
 
+    /** @dev someone please validate these */
+    // slot storage offsets
+    // _sharesPopulation._00  
+    uint256 constant SHARES_00_01_OFFSET = 88; 
+    uint256 constant SHARES_00_02_OFFSET = 168;
+    // _sharesPopulation._03
+    uint256 constant SHARES_03_03_OFFSET = 248;
+    uint256 constant SHARES_03_04_OFFSET = 328;
+    uint256 constant SHARES_03_05_OFFSET = 400;
+    // _sharesPopulation._06  
+    uint256 constant SHARES_06_06_OFFSET = 472;
+    uint256 constant SHARES_06_07_OFFSET = 536; 
+    uint256 constant SHARES_06_08_OFFSET = 600;
+    uint256 constant SHARES_06_09_OFFSET = 664;
+    // _sharesPopulation._10
+    uint256 constant SHARES_10_10_OFFSET = 728; 
+    uint256 constant SHARES_10_11_OFFSET = 792;
+    uint256 constant SHARES_10_12_OFFSET = 840; 
+    uint256 constant SHARES_10_13_OFFSET = 888;
+    uint256 constant SHARES_10_14_OFFSET = 928;
+    // _sharesPopulation._15 
+    uint256 constant SHARES_15_15_OFFSET = 968;
+    uint256 constant SHARES_15_16_OFFSET = 1008; 
+    uint256 constant SHARES_15_17_OFFSET = 1040;
+    uint256 constant SHARES_15_18_OFFSET = 1072;
+    uint256 constant SHARES_15_19_OFFSET = 1104;
+    uint256 constant SHARES_15_20_OFFSET = 1136;
+    uint256 constant SHARES_15_21_OFFSET = 1152;
+    uint256 constant SHARES_15_22_OFFSET = 1168;
+    uint256 constant SHARES_15_23_OFFSET = 1184;
+    uint256 constant SHARES_15_24_OFFSET = 1200;
+
     // Data that appears in both Genius v1 and v2
 
     // Genius v1
@@ -396,6 +428,124 @@ contract WeightedByShares {
                 ++_sharesPopulation._00._00;
             }
         } // end unchecked
+    }
+
+    function _incMinerPopulationOptimized(uint256 _shares) internal {
+      uint256 order = _findOom(_shares);
+      assembly {
+        let sharesPop := _sharesPopulation.slot
+        
+        // Increment total population 
+        sstore(totalPopulation.slot, add(sload(totalPopulation.slot), 1))
+
+        // Switch on order
+        switch order
+          // _sharesPopulation._15
+          case 24 {
+            let slot := add(sharesPop, SHARES_15_24_OFFSET)
+            sstore(slot, add(sload(slot), 1))  
+          }
+          case 23 {
+            let slot := add(sharesPop, SHARES_15_23_OFFSET)  
+            sstore(slot, add(sload(slot), 1))
+          }
+          case 22 {
+            let slot := add(sharesPop, SHARES_15_22_OFFSET)  
+            sstore(slot, add(sload(slot), 1))
+          }
+          case 21 {
+            let slot := add(sharesPop, SHARES_15_21_OFFSET)  
+            sstore(slot, add(sload(slot), 1))
+          }
+          case 20 {
+            let slot := add(sharesPop, SHARES_15_20_OFFSET)  
+            sstore(slot, add(sload(slot), 1))
+          }
+          case 19 {
+            let slot := add(sharesPop, SHARES_15_19_OFFSET)  
+            sstore(slot, add(sload(slot), 1))
+          }
+          case 18 {
+            let slot := add(sharesPop, SHARES_15_18_OFFSET)  
+            sstore(slot, add(sload(slot), 1))
+          }
+          case 17 {
+            let slot := add(sharesPop, SHARES_15_17_OFFSET)  
+            sstore(slot, add(sload(slot), 1))
+          }
+          case 16 {
+            let slot := add(sharesPop, SHARES_15_16_OFFSET)  
+            sstore(slot, add(sload(slot), 1))
+          }
+          case 15 {
+            let slot := add(sharesPop, SHARES_15_15_OFFSET)
+            sstore(slot, add(sload(slot), 1))
+          }
+          // _sharesPopulation._10 
+          case 14 {
+            let slot := add(sharesPop, SHARES_10_14_OFFSET)
+            sstore(slot, add(sload(slot), 1))
+          }
+          case 13 {
+            let slot := add(sharesPop, SHARES_10_13_OFFSET)
+            sstore(slot, add(sload(slot), 1))
+          }
+          case 12 {
+            let slot := add(sharesPop, SHARES_10_12_OFFSET)
+            sstore(slot, add(sload(slot), 1))
+          }
+          case 11 {
+            let slot := add(sharesPop, SHARES_10_11_OFFSET)
+            sstore(slot, add(sload(slot), 1))
+          }
+          case 10 {
+            let slot := add(sharesPop, SHARES_10_10_OFFSET) 
+            sstore(slot, add(sload(slot), 1))
+          }
+          // _sharesPopulation._06
+          case 9 {
+            let slot := add(sharesPop, SHARES_06_09_OFFSET)
+            sstore(slot, add(sload(slot), 1))
+          }
+          case 8 {
+            let slot := add(sharesPop, SHARES_06_08_OFFSET)
+            sstore(slot, add(sload(slot), 1))
+          }
+          case 7 {
+            let slot := add(sharesPop, SHARES_06_07_OFFSET)
+            sstore(slot, add(sload(slot), 1))
+          }
+          case 6 {
+            let slot := add(sharesPop, SHARES_06_06_OFFSET)
+            sstore(slot, add(sload(slot), 1))
+          }
+          // _sharesPopulation._03
+          case 5 {
+            let slot := add(sharesPop, SHARES_03_05_OFFSET)
+            sstore(slot, add(sload(slot), 1)) 
+          }
+          case 4 {
+            let slot := add(sharesPop, SHARES_03_04_OFFSET)
+            sstore(slot, add(sload(slot), 1)) 
+          }
+          case 3 {
+            let slot := add(sharesPop, SHARES_03_03_OFFSET)
+            sstore(slot, add(sload(slot), 1))
+          }
+          // _sharesPopulation._00
+          case 2 {
+            let slot := add(sharesPop, SHARES_00_02_OFFSET)
+            sstore(slot, add(sload(slot), 1))
+          } 
+          case 1 {
+            let slot := add(sharesPop, SHARES_00_01_OFFSET)
+            sstore(slot, add(sload(slot), 1)) 
+          }
+          default {
+            // _sharesPopulation._00._00
+            sstore(sharesPop, add(sload(sharesPop), 1))
+          }
+        }   
     }
 
 // WOW!!!!! this adds 2,947 bytes to the code @.@
