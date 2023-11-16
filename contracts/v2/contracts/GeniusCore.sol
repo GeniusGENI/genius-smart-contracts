@@ -249,21 +249,8 @@ address constant V1_GENIUS_CONTRACT_TOKEN = 0x444444444444C1a66F394025Ac839A5352
  ******************************************************************************/
 
 /**
- * @dev Miner Storage - State Flags
+ * @dev Miner Storage - Note that State and Share Flags are in GeniusLib.sol
  */
-// TODO: to prevent all of the conversions, change these to uint8 if we save a
-// pip of gas.
-uint256 constant MINER_STATE_ERA = 2**0;
-uint256 constant MINER_STATE_EXODUS = 2**1;
-// Flag marking to allow access to reserved data
-uint256 constant MINER_STATE_RESERVE = 2**2;
-uint256 constant MINER_STATE_LEMCLAIM = 2**3;
-// Flag marking "do not transfer"
-uint256 constant MINER_STATE_NOTX = 2**4;
-// Flag marking to allow Registered User access
-uint256 constant MINER_STATE_RUACCESS = 2**5;
-uint256 constant MINER_STATE_AUCTION = 2**6;
-uint256 constant MINER_STATE_GUARANTEED = 2**7;
 
 /**
  * @dev Miner Storage - Share Flags.  Bits 0-82 store the share amount value.
@@ -276,18 +263,6 @@ uint256 constant MINER_SHARE_COACCESS = 2**84;
 uint256 constant MINER_SHARE_RELEASED = 2**85;
 uint256 constant MINER_SHARE_CREDIT = 2**86;
 uint256 constant MINER_SHARE_POLICY = 2**87;
-
-// When packing State + Share flags into 16 bits, the Share flags will be in the
-// following bit positions: [87-79] --> [15-8]
-// TODO: to prevent all of the conversions, change these to uint16 if we save a
-// pip of gas.
-// TODO: DO THE SAME FOR ALL OTHER FLAGS / MASKS: if we save gas by casting the
-// constants to another value, then change the type of the constant.
-uint256 constant MINER_SHARE_PACK16_BENEFICIARY = 2**11;
-uint256 constant MINER_SHARE_PACK16_COACCESS = 2**12;
-uint256 constant MINER_SHARE_PACK16_RELEASED = 2**13;
-uint256 constant MINER_SHARE_PACK16_CREDIT = 2**14;
-uint256 constant MINER_SHARE_PACK16_POLICY = 2**15;
 
 /**
  * @dev Miner Event Logs - Share Flags (8 bits)

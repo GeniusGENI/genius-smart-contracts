@@ -1171,8 +1171,15 @@ contract Miners is GeniusCore {
     function newGeniusMiner(GeniusLib.PackedNewGeniusMiner calldata params)
         external nonReentrant
     {
+        // STEP 1: Burn the GENI token :D
+// TODO: do we need _owner any more?  maybe because of the mintNft thing...
+// TODO: into params, put the BENEFICIARY stuff :D <3
+        _v2genius.transferFrom(msg.sender, address(this), params.genius);
+
+        // STEP 2: Load the Miners account to manage Registered user / Co-Access
         GeniusLib.MinerAccount memory ma = _cacheMinerAccount(msg.sender);
 
+        // STEP 3: Create Miner with the Miner account's parameters
         unchecked {
         emit MinerNew(
             msg.sender,
@@ -1189,16 +1196,29 @@ contract Miners is GeniusCore {
 // within the _newGeniusMiner function?
             uint88(_newGeniusMiner(
                 msg.sender, ma.nextMinerKey,
-                params.genius, params.promiseDays, params.flags, params.mintNft
+                params.genius, params.promiseDays, params.flags//, params.mintNft
             ))
         );
         } // end unchecked
 
+        // STEP 4: Update account information
         unchecked {
 //          ++ma.nextMinerKey;
           ++ma.minerCount;
         }
         _saveMinerAccount(msg.sender, ma);
+    }
+
+    function convertGift(GeniusLib.PackedNewGeniusMiner calldata params)
+        external nonReentrant
+    {
+        // STEP 1: Burn the GIFT token :D
+
+        // STEP 2: Load the Miners account to manage Registered user / Co-Access
+
+        // STEP 3: Create Miner with the Miner account params
+
+        // STEP 4: Update account information
     }
 
 // TODO: implement function to create a new Genius miner from inactive shares
@@ -2520,7 +2540,6 @@ contract Miners is GeniusCore {
      * @param _promiseDays amount of time pledged to mine
      * @param _minerKey the next Miner Key that is available
      * @param _flags initial State and Share flags; share flags are bits[15, 8]
-     * @param _mintNft spend extra gas to possibly mint an NFT.
      */
 // TODO: the initial "miner state" will be packed, getting rid of bools
 //        bool _miningPolicy,
@@ -2540,16 +2559,15 @@ contract Miners is GeniusCore {
         uint256 _genius,
         uint256 _promiseDays,
         // state flags = bits[7, 0], share flags = bits[15, 8]
-        uint256 _flags,
-        bool _mintNft
+        uint256 _flags
+//        bool _mintNft
     ) internal returns(uint256 rewardShares) {
-// TODO: how about we move these verification checks to the main New Genius
-// Miner external call?
-        if (_owner == address(0)) {
-// TODO: do we have to do this check?  internal functions are only passing msg.sender
-// as the _owner ...
-            revert ENullAddress();
-        }
+//        if (_owner == address(0)) {
+//// TODO: do we have to do this check?  internal functions are only passing msg.sender
+//// as the _owner ...
+//            revert ENullAddress();
+//        }
+
         if (_promiseDays > 4444 || _promiseDays == 0) {
             revert EPromiseDays();
         }
@@ -2568,10 +2586,10 @@ contract Miners is GeniusCore {
         // It's ok for ERA to be 1.  Sure, ERA Mining did not start,
         // however, this flag being set can show everyone this miner's early
         // intent to do ERA Mining.
-        if (_flags & MINER_STATE_EXODUS > 0 ||
-            _flags & MINER_STATE_LEMCLAIM > 0 ||
-            _flags & MINER_STATE_AUCTION > 0 ||
-            _flags & MINER_SHARE_PACK16_RELEASED > 0
+        if (_flags & MINER_STATE_EXODUS != 0 ||
+            _flags & MINER_STATE_LEMCLAIM != 0 ||
+            _flags & MINER_STATE_AUCTION != 0 ||
+            _flags & MINER_SHARE_PACK16_RELEASED != 0
         ) {
             revert EInvalidMinerFlags();
         }
@@ -2591,7 +2609,7 @@ contract Miners is GeniusCore {
         // then require a GENFT to be burned!
 
 //        if (_miningPolicy && _promiseDays < 90) {
-        if (_flags & MINER_SHARE_PACK16_POLICY > 0 && _promiseDays < 90) {
+        if (_flags & MINER_SHARE_PACK16_POLICY != 0 && _promiseDays < 90) {
             revert EPromiseDays();
         }
 
@@ -2611,7 +2629,16 @@ contract Miners is GeniusCore {
 //        _v2calendar.newMiner(_owner, _mintNft);
 // the New Miner function will need to increase the Miner population and make
 // many adjustments to the Calendar.
-        _v2calendar.localSummarizeGeniusDay(0, _owner, _mintNft);
+// TODO: _mintNft is false until it's implemented
+        _v2calendar.localSummarizeGeniusDay(0, _owner, false);
+
+// TODO: pass the Miner's contract stuff here... like the 'shares'
+// (this will be better CCC management!)
+// TODO: program miningCalculations so that setting 0 will do all available days.
+// ...also, update this so that the CCC only does (if possible) 1 call to Genius.
+// meaning that we should've done the call earlier, right? :D <3
+        _v2genius.miningCalculations(1, 10, false);
+
 // TODO:
 // CCC opportunity: do we simply store the share data into the Calendar?  This
 // may lower the number of CCCs...
@@ -2644,20 +2671,38 @@ contract Miners is GeniusCore {
 // reward shares.  We should still allow users to lock up their tokens,
 // right?  I mean, why not?
 
-        if (
-            _genius == 0 ||
-// TODO: when the user is burning their IQ Share tokens, I guess the burn function will
-// have to throttle the principal, first, eh?
-            _genius > MINER_MAX_GENIUS ||
-            // Miners are only allowed ot have 0 shares if the shars are Credit
-// TODO: rewardShares == 0 is only allowed for Credit Miners -- Is this logic
-// proper?
-            !(rewardShares == 0 && _flags & MINER_SHARE_PACK16_CREDIT > 0)
-        ) {
+        if (_genius == 0) {
+// TODO: does it actually use less gas to have this blank condition scope?
+// ...instead of capturing !(condition) ?  My guess is that the worst case
+// scenario is that the byte size of the contract is larger...
+            if (rewardShares == 0 && _flags & MINER_SHARE_PACK16_CREDIT != 0) {
+                // allowed :)
+            }
+            else {
+                // not allowed ;(
+                revert EInvalidGeniusMiner();
+            }
+        }
+        else if (_genius > MINER_MAX_GENIUS) {
             revert EInvalidGeniusMiner();
         }
 
-        if (_mintNft) {
+//        if (
+//            _genius == 0 ||
+//// TODO: when the user is burning their IQ Share tokens, I guess the burn function will
+//// have to throttle the principal, first, eh?
+//            _genius > MINER_MAX_GENIUS ||
+//            // Miners are only allowed ot have 0 shares if the shares are Credit
+//// TODO: rewardShares == 0 is only allowed for Credit Miners -- Is this logic
+//// proper?
+//            !(rewardShares == 0 && _flags & MINER_SHARE_PACK16_CREDIT > 0)
+//        ) {
+//            revert EInvalidGeniusMiner();
+//        }
+
+// TODO: read mintNft from the miner packed flags
+// for now (so Johnathan's stuff compiles), 'false' is used.
+        if (false) {
 //            if (_miningPolicy) {
             unchecked {
             if (_flags & MINER_SHARE_PACK16_POLICY > 0) {
@@ -2730,9 +2775,9 @@ contract Miners is GeniusCore {
 //        });
 //        _minerStore[_owner].push(miner);
 
-        _v2genius.transferFrom(_owner, address(this), _genius);
 //        if (_miningPolicy) {
-        if (_flags & MINER_SHARE_PACK16_POLICY > 0) {
+        if (_flags & MINER_SHARE_PACK16_POLICY != 0) {
+            // This miner uses the Advanced Mining policy
             unchecked {
                 globalShares.pending += rewardShares;
             }
