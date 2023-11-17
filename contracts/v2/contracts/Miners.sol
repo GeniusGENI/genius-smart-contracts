@@ -2731,7 +2731,9 @@ contract Miners is GeniusCore {
 // read from storage will be a "warm read" instead of a cold read.
         GeniusLib.ShareSummary memory ss = shareSummary();
         CalendarResults memory results = _v2calendar.newMiner(
-            _owner, ss,
+            _owner,
+            rewardShares,
+            ss,
             _flags & MINER_SHARE_PACK16_MINT_NFT != 0
         );
 

@@ -597,6 +597,7 @@ contract Calendar is GeniusCore, WeightedByShares {
      */
     function newMiner(
         address owner,
+        uint256 rewardShares,
         GeniusLib.ShareSummary memory ss,
         bool mintNft
     ) external returns(uint32 level) {
@@ -604,6 +605,7 @@ contract Calendar is GeniusCore, WeightedByShares {
         if (msg.sender != GENIUS_CONTRACT_MINERS) {
             revert EUnauthorized();
         }
+
         // STEP 1: save the premium level, as we will be reporting that to the
         // Miners contract.
         TodayStorage memory t = today;
@@ -621,6 +623,9 @@ contract Calendar is GeniusCore, WeightedByShares {
             reserveSupply: 0
         });
         _summarizeGeniusDay(t, sumPacked, ss);
+
+        // STEP 3: increase the Miner population
+        _incMinerPopulation(rewardShares);
     }
 
     /**
