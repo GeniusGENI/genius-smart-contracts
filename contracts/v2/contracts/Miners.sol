@@ -1426,209 +1426,209 @@ contract Miners is GeniusCore {
 
 // TODO: upgrade this to use v2 miner data
 
-//    /**
-//     * @dev GENFT Ability to extend the length of a Miner's promise.
-//     */
-//    function extendMinerPromise(
-//        uint256 minerKey,
-//        uint256 extraDays,
-//        uint256 genftId
-//    ) external {
-//// TODO: non reentrant?
+    /**
+     * @dev GENFT Ability to extend the length of a Miner's promise.
+     */
+    function extendMinerPromise(
+        uint256 minerKey,
+        uint256 extraDays,
+        uint256 genftId
+    ) external {
+// TODO: non reentrant?
+
+// TODO: discuss
 //
-//// TODO: discuss
-////
-//// How about having a callback and params? a GENFT project could call
-//// this and have some cool things happen...  Soooo how about having any
-//// GENFT Edition contract be able to implement the function (optionally)
-////  extendMinerPromiseResponse ?  We can have a try/catch to prevent
-//// anything from crashing.
-////
-//// ANOTHER DISCUSSION:
-////
-//// How about for any contract that can be 'upgraded' (GAN / GENFTs) we
-//// have all of their function calls (from Genius) wrap the function call
-//// in a try/catch?  This would have allowed everyone to "exodus" their
-//// Miners even though there was that issue >.<
+// How about having a callback and params? a GENFT project could call
+// this and have some cool things happen...  Soooo how about having any
+// GENFT Edition contract be able to implement the function (optionally)
+//  extendMinerPromiseResponse ?  We can have a try/catch to prevent
+// anything from crashing.
 //
-//        // Checking for extraDays > 4444 prevents an overflow
-//        if (extraDays < 30 || extraDays > 4444) {
-//// TODO: instead of failing, how about just like, set the days to
-//// the minimum? (30)  Or max 4444 when extraDays is beyond 4444?
-//// Discuss...
-//            revert EPromiseDays();
-//        }
+// ANOTHER DISCUSSION:
 //
-//        // STEP 1: load the miner
-//        _MinerGenftExtend memory miner;
+// How about for any contract that can be 'upgraded' (GAN / GENFTs) we
+// have all of their function calls (from Genius) wrap the function call
+// in a try/catch?  This would have allowed everyone to "exodus" their
+// Miners even though there was that issue >.<
+
+        // Checking for extraDays > 4444 prevents an overflow
+        if (extraDays < 30 || extraDays > 4444) {
+// TODO: instead of failing, how about just like, set the days to
+// the minimum? (30)  Or max 4444 when extraDays is beyond 4444?
+// Discuss...
+            revert EPromiseDays();
+        }
+
+        // STEP 1: load the miner
+        _MinerGenftExtend memory miner;
+
+        // Separate scope to handle miner loading
+        {
+            MinerStorage memory m = _minerStorage[msg.sender][minerKey];
+            miner.exodus = m.state & MINER_STATE_EXODUS;
+            miner.auction = m.state & MINER_STATE_AUCTION;
+            miner.policy = m.share & MINER_SHARE_POLICY;
+            miner.sharesReleased = m.state & MINER_SHARE_RELEASED;
+            miner.promiseDays = m.promiseDays;
+        }
+
+        // STEP 2:
+        //
+        // - The miner must exist, still have its shares, and have NOT been
+        //   Proof of Exodus.
+        if (miner.promiseDays == 0 || miner.sharesReleased > 0 || miner.exodus > 0) {
+            revert EMinerNotActive();
+        }
+
+        // - Miner cannot be in the auction pool.  This way, people who are
+        //   bidding on the auction do not get any surprises, such as a longer
+        //   Promise Period than they have expected!
+        if (miner.auction > 0) {
+            revert EAuctionNotAllowed();
+        }
+
+        // - Policy must be Advanced!  Basic miners may try to "game" their
+        //   Promise Period so that they can get their miner outside of the
+        //   Blackout Period, which prevents them from ending early.
+        if (miner.policy == 0) {
+            revert EBasicNotEligible();
+        }
+
+        // STEP 3: burn the user's latest edition GENFT.  All GENFTs allow
+        // The Miners contract to have access.  GENFTs of the future may allow
+        // other contracts to have access...
+        IGenftAccess(_v2nftController.currentEditionAddress())
+            .burn(msg.sender, genftId, 1);
+
+        // TODO: test case for both of these should yield no problems.  Remember
+        // that promiseDays is uint16.
+        //
+        // STEP 4: change the number of days.  NOTE: end users will waste gas if
+        // they run this function on a miner that is already at the maximum of
+        // 4,444 days.
+        unchecked {
+            // Overflow not possible since extraDay's value was checked at the
+            // beginning of this function's implementation.
+            if (miner.promiseDays + extraDays > 4444) {
+                // ^-- TODO V2: ensure that setting extraDays to 2^256-1 will fail:)
+                // Follow-up: well, if it fails, then the person needs to not input
+                // weird shit...
+
+                // NOTE: if the miner was created on the very first day for 4,444
+                // promise days, then this will switch their 4,445 days to 4,444.
+                // They may not want to use this function if they already have the
+                // max days!
+                _minerStorage[msg.sender][minerKey].promiseDays = 4444;
+                emit MiningExtension(msg.sender, uint24(minerKey), 4444);
+            }
+            else {
+                _minerStorage[msg.sender][minerKey].promiseDays
+                    = uint16(miner.promiseDays + extraDays);
+                emit MiningExtension(msg.sender, uint24(minerKey),
+                    uint16(miner.promiseDays + extraDays));
+            }
+        }
+
+        // TODO: discussion.  Should the miner NOT be allowed to be transfered
+        // after this?  Auctions may be a little misleading...  For example,
+        // someone could try to make their Miner seem more valuable since it has
+        // been running for so long... maybe that's not a problem.  The idea is:
+        // do we disable the miner's ability to be transferable after someone
+        // extends the promise?
+        //
+        // ANSWER: No, do not make miner non-transferable.
+        // (keep this answer until end of upgrades.)
+    }
+
+// TODO V2: cancel Miner:)
 //
-//        // Separate scope to handle miner loading
-//        {
-//            MinerStorage memory m = _minerStorage[msg.sender][minerKey];
-//            miner.exodus = m.state & MINER_STATE_EXODUS;
-//            miner.auction = m.state & MINER_STATE_AUCTION;
-//            miner.policy = m.share & MINER_SHARE_POLICY;
-//            miner.sharesReleased = m.state & MINER_SHARE_RELEASED;
-//            miner.promiseDays = m.promiseDays;
-//        }
+// NEEDS TO BE IMPLEMENTED NEXT:
+// TODO V2: if this were a Credit Miner, than the credit must be canceled.  So eh.  Unfortunately,
+// when someone does this, there are serious issues...
 //
-//        // STEP 2:
-//        //
-//        // - The miner must exist, still have its shares, and have NOT been
-//        //   Proof of Exodus.
-//        if (miner.promiseDays == 0 || miner.sharesReleased > 0 || miner.exodus > 0) {
-//            revert EMinerNotActive();
-//        }
-//
-//        // - Miner cannot be in the auction pool.  This way, people who are
-//        //   bidding on the auction do not get any surprises, such as a longer
-//        //   Promise Period than they have expected!
-//        if (miner.auction > 0) {
-//            revert EAuctionNotAllowed();
-//        }
-//
-//        // - Policy must be Advanced!  Basic miners may try to "game" their
-//        //   Promise Period so that they can get their miner outside of the
-//        //   Blackout Period, which prevents them from ending early.
-//        if (miner.policy == 0) {
-//            revert EBasicNotEligible();
-//        }
-//
-//        // STEP 3: burn the user's latest edition GENFT.  All GENFTs allow
-//        // The Miners contract to have access.  GENFTs of the future may allow
-//        // other contracts to have access...
-//        IGenftAccess(_v2nftController.currentEditionAddress())
-//            .burn(msg.sender, genftId, 1);
-//
-//        // TODO: test case for both of these should yield no problems.  Remember
-//        // that promiseDays is uint16.
-//        //
-//        // STEP 4: change the number of days.  NOTE: end users will waste gas if
-//        // they run this function on a miner that is already at the maximum of
-//        // 4,444 days.
-//        unchecked {
-//            // Overflow not possible since extraDay's value was checked at the
-//            // beginning of this function's implementation.
-//            if (miner.promiseDays + extraDays > 4444) {
-//                // ^-- TODO V2: ensure that setting extraDays to 2^256-1 will fail:)
-//                // Follow-up: well, if it fails, then the person needs to not input
-//                // weird shit...
-//
-//                // NOTE: if the miner was created on the very first day for 4,444
-//                // promise days, then this will switch their 4,445 days to 4,444.
-//                // They may not want to use this function if they already have the
-//                // max days!
-//                _minerStorage[msg.sender][minerKey].promiseDays = 4444;
-//                emit MiningExtension(msg.sender, uint24(minerKey), 4444);
-//            }
-//            else {
-//                _minerStorage[msg.sender][minerKey].promiseDays
-//                    = uint16(miner.promiseDays + extraDays);
-//                emit MiningExtension(msg.sender, uint24(minerKey),
-//                    uint16(miner.promiseDays + extraDays));
-//            }
-//        }
-//
-//        // TODO: discussion.  Should the miner NOT be allowed to be transfered
-//        // after this?  Auctions may be a little misleading...  For example,
-//        // someone could try to make their Miner seem more valuable since it has
-//        // been running for so long... maybe that's not a problem.  The idea is:
-//        // do we disable the miner's ability to be transferable after someone
-//        // extends the promise?
-//        //
-//        // ANSWER: No, do not make miner non-transferable.
-//        // (keep this answer until end of upgrades.)
-//    }
-//
-//// TODO V2: cancel Miner:)
-////
-//// NEEDS TO BE IMPLEMENTED NEXT:
-//// TODO V2: if this were a Credit Miner, than the credit must be canceled.  So eh.  Unfortunately,
-//// when someone does this, there are serious issues...
-////
-//// WELP!  Looks like it's settled: Collateral Miners cannot be canceled.
-//    /**
-//     * @dev  Cancel Miner (if user made a mistake) -- requires burning 2 GENFTs
-//     * @param  minerKey  Account's Miner ID
-//     * @param  genftId1  The first GENFT to be burned.
-//     * @param  genftId2  The second GENFT to be burned.
-//     */
-//    function cancelMiner(
-//        uint256 minerKey,
-//        uint256 genftId1,
-//        uint256 genftId2
-//    ) external {
-//        // STEP 1: load the pertinent data from the Miner's storage.
-//        _MinerGenftCancel memory miner;
-//// TODO: remove these extra scopes if there isn't an overflow
-//// TODO: check if creating a nested scope results in extra gas... IT SHOULD!
-//// ...or else maybe EVMs should do that...
-//        // Separate scope to handle miner loading (less chance of overflow?)
-//        {
-//            MinerStorage memory m = _minerStorage[msg.sender][minerKey];
-//            miner.exodus = m.state & MINER_STATE_EXODUS;
-//            miner.auction = m.state & MINER_STATE_AUCTION;
-//            miner.guaranteed = m.state & MINER_STATE_GUARANTEED;
-//            miner.credit = m.state & MINER_SHARE_CREDIT;
-//            miner.startDay = m.startDay;
-//            miner.promiseDays = m.promiseDays;
-//            miner.genius = m.genius;
-//            miner.share = m.share;
-//        }
-//
-//        // STEP 2: upgrade rules and restrictions
-//        //
-//        // - The miner must exist and have NOT been Proof of Exodus
-//        if (miner.promiseDays == 0 || miner.exodus > 0) {
-//            revert EMinerNotActive();
-//        }
-//
-//        // - Miner cannot be in the auction pool.  This way, people who are
-//        //   bidding on the auction do not get any surprises, such as having
-//        //   placed a bid on a Miner that ends up getting canceled!
-//        if (miner.auction > 0) {
-//            revert EAuctionNotAllowed();
-//        }
-//
-//        // - The Miner's creation (or new state) should not have been Guaranteed
-//        //   by the owner.  Remember: a guaranteed Miner is GUARANTEED to serve
-//        //   its promise days, which means that it is guaranteed to not cancel
-//        //   at any time.
-//        //
-//        // - The same is true for Credit Miners: Credit Miners cannot be canceled
-//        //   because their creation involved putting up liquidity for the Genius
-//        //   token.  It's too complicating to cancel it.  And we don't want to
-//        //   do all of that programming work.
-//        if (miner.guaranteed > 0 || miner.credit > 0) {
-//            revert ECancelNotEligible();
-//        }
-//
-//        // - The Miner has not started yet!
-//        if (currentGeniusDay() >= miner.startDay) {
-//            revert EMinerAlreadyStarted();
-//        }
-//
-//        // STEP 3: burn both GENFTs
-//        if (genftId1 == genftId2) {
-//            // save some gas :)
-//            IGenftAccess(_v2nftController.currentEditionAddress())
-//                .burn(msg.sender, genftId1, 2);
-//        }
-//        else {
-//            _burnGenft(genftId1);
-//            _burnGenft(genftId2);
-//        }
-//
-//        // STEP 4: delete the miner -- call a function to delete the Miner.
-//        // Because then we can guarantee that the "Oldest Miner Key" is set
-//        // properly.
-//        _deleteMiner(msg.sender, minerKey, miner.genius,
-//            miner.share & MINER_SHARE_MASK_AMOUNT);
-//
-//        emit MinerCancel(msg.sender, uint24(minerKey),
-//            uint64(miner.genius), uint16(miner.promiseDays),
-//            _unpackShareFlags(miner.share), _unpackShareAmount(miner.share));
-//    }
+// WELP!  Looks like it's settled: Collateral Miners cannot be canceled.
+    /**
+     * @dev  Cancel Miner (if user made a mistake) -- requires burning 2 GENFTs
+     * @param  minerKey  Account's Miner ID
+     * @param  genftId1  The first GENFT to be burned.
+     * @param  genftId2  The second GENFT to be burned.
+     */
+    function cancelMiner(
+        uint256 minerKey,
+        uint256 genftId1,
+        uint256 genftId2
+    ) external {
+        // STEP 1: load the pertinent data from the Miner's storage.
+        _MinerGenftCancel memory miner;
+// TODO: remove these extra scopes if there isn't an overflow
+// TODO: check if creating a nested scope results in extra gas... IT SHOULD!
+// ...or else maybe EVMs should do that...
+        // Separate scope to handle miner loading (less chance of overflow?)
+        {
+            MinerStorage memory m = _minerStorage[msg.sender][minerKey];
+            miner.exodus = m.state & MINER_STATE_EXODUS;
+            miner.auction = m.state & MINER_STATE_AUCTION;
+            miner.guaranteed = m.state & MINER_STATE_GUARANTEED;
+            miner.credit = m.state & MINER_SHARE_CREDIT;
+            miner.startDay = m.startDay;
+            miner.promiseDays = m.promiseDays;
+            miner.genius = m.genius;
+            miner.share = m.share;
+        }
+
+        // STEP 2: upgrade rules and restrictions
+        //
+        // - The miner must exist and have NOT been Proof of Exodus
+        if (miner.promiseDays == 0 || miner.exodus > 0) {
+            revert EMinerNotActive();
+        }
+
+        // - Miner cannot be in the auction pool.  This way, people who are
+        //   bidding on the auction do not get any surprises, such as having
+        //   placed a bid on a Miner that ends up getting canceled!
+        if (miner.auction > 0) {
+            revert EAuctionNotAllowed();
+        }
+
+        // - The Miner's creation (or new state) should not have been Guaranteed
+        //   by the owner.  Remember: a guaranteed Miner is GUARANTEED to serve
+        //   its promise days, which means that it is guaranteed to not cancel
+        //   at any time.
+        //
+        // - The same is true for Credit Miners: Credit Miners cannot be canceled
+        //   because their creation involved putting up liquidity for the Genius
+        //   token.  It's too complicating to cancel it.  And we don't want to
+        //   do all of that programming work.
+        if (miner.guaranteed > 0 || miner.credit > 0) {
+            revert ECancelNotEligible();
+        }
+
+        // - The Miner has not started yet!
+        if (currentGeniusDay() >= miner.startDay) {
+            revert EMinerAlreadyStarted();
+        }
+
+        // STEP 3: burn both GENFTs
+        if (genftId1 == genftId2) {
+            // save some gas :)
+            IGenftAccess(_v2nftController.currentEditionAddress())
+                .burn(msg.sender, genftId1, 2);
+        }
+        else {
+            _burnGenft(genftId1);
+            _burnGenft(genftId2);
+        }
+
+        // STEP 4: delete the miner -- call a function to delete the Miner.
+        // Because then we can guarantee that the "Oldest Miner Key" is set
+        // properly.
+        _deleteMiner(msg.sender, minerKey, miner.genius,
+            miner.share & MINER_SHARE_MASK_AMOUNT);
+
+        emit MinerCancel(msg.sender, uint24(minerKey),
+            uint64(miner.genius), uint16(miner.promiseDays),
+            _unpackShareFlags(miner.share), _unpackShareAmount(miner.share));
+    }
 
 // TODO V2:
     /**
@@ -1655,107 +1655,107 @@ contract Miners is GeniusCore {
 //        }
 
 // TODO V2: upgrade to an advanced miner.
-//    /**
-//     * @dev  Upgrades a Basic Miner to an Advanced Miner
-//     * @param  minerKey  the user's miner
-//     * @param  genftId  the GENFT necessary for "extra functionality"
-//     */
+    /**
+     * @dev  Upgrades a Basic Miner to an Advanced Miner
+     * @param  minerKey  the user's miner
+     * @param  genftId  the GENFT necessary for "extra functionality"
+     */
 // TODO: upgrade this to use v2 miner data
-//    function upgradeToAdvanced(
-//        uint256 minerKey,
-//        uint256 genftId
-//    ) external {
-//        // TODO V2: should this be non-reentrant? o.O
-//        // my guess is YES because supply accounting is adjusted here...
-//
-//        // STEP 1: load the pertinent data from the Miner's storage.
-////        _MinerGenftUpgrade memory miner;
-//        MinerStorageCache memory miner = _cacheMiner(msg.sender, minerKey);
-//        // Separate scope to handle miner loading (less chance of overflow?)
-////        {
-////            MinerStorage memory m = _minerStorage[msg.sender][minerKey];
-////        miner.auction = m.state & MINER_STATE_AUCTION;
-////        miner.startDay = m.startDay;
-////        miner.promiseDays = m.promiseDays;
-////        miner.share = m.share;
-////        }
-//
-//        // STEP 2: upgrade rules and restrictions
-//        //
-//        // - The miner must exist
-//        if (miner.promiseDays == 0) {
-//            // If they are upgrading an Exodus'd miner, then that's cool!  This
-//            // will net more benefit to the entire Genius economy.
-//            revert EMinerNotActive();
+    function upgradeToAdvanced(
+        uint256 minerKey,
+        uint256 genftId
+    ) external {
+        // TODO V2: should this be non-reentrant? o.O
+        // my guess is YES because supply accounting is adjusted here...
+
+        // STEP 1: load the pertinent data from the Miner's storage.
+//        _MinerGenftUpgrade memory miner;
+        MinerStorageCache memory miner = _cacheMiner(msg.sender, minerKey);
+        // Separate scope to handle miner loading (less chance of overflow?)
+//        {
+//            MinerStorage memory m = _minerStorage[msg.sender][minerKey];
+//        miner.auction = m.state & MINER_STATE_AUCTION;
+//        miner.startDay = m.startDay;
+//        miner.promiseDays = m.promiseDays;
+//        miner.share = m.share;
 //        }
-//        // - Miner cannot be in the auction pool.  This way, people who are
-//        //   bidding on the auction do not get any surprises, such as having
-//        //   placed a bid on a Miner that ends up getting canceled!
-//        if (miner.state & MINER_STATE_AUCTION > 0) {
-//            revert EAuctionNotAllowed();
-//        }
-//
-//        // - Only Basic Miners are allowed!
-//        if (miner.share & MINER_SHARE_POLICY > 0) {
-//            // These are "Advanced Shares", Basic Shares are required :(
-//            revert ENeedRewardShares();
-//        }
-//
-//        // - Upgrade can only happen before the miner starts!
-//        if (currentGeniusDay() >= miner.startDay) {
-//            revert EMinerAlreadyStarted();
-//        }
-//
-//        // STEP 3: burn the user's latest edition GENFT.
-//        _burnGenft(genftId);
-//
-//        // TODO !!!!
-//        // Checklist of things to be sure this remains compatible...
-////        //  -> Exodus
-////        //  -> Non Transferable
-////        //  -> Policy?
-////        //  -> Auctioned?
-////        //  -> startDay?
-////        //  -> promiseDays?
-////        //  -> lemClaimDay? -- -- -- not possible for lemClaimDay to be set!
-////        //  -> rewardShares?
-////        //  -> penaltyDelta?
-////        //  -> ended? -- -- -- not possible for 'ended' to be set!
-////        //  -> principal?
-////        //  -> debtIssueRate?
-//
-//        // STEP 4: update miner's policy to Advanced and ensure that the minimum
-//        // Promise Days are set.
-//        miner.share |= MINER_SHARE_POLICY;
-//        if (miner.promiseDays < 90) {
-//            miner.promiseDays = 90;
-//        }
-//        _saveMinerCache(msg.sender, minerKey, miner);
-//
-//        // STEP 5: adjust accounting accordingly!
-//        // TODO V2: this is pretty dangerous... needs to be researched!!!
-//// TODO: combine these and emit the event!
-//        uint256 shareAmount = uint256(_unpackShareAmount(miner.share));
-//        unchecked {
-//            BasicShare memory share = _cacheBasicShare();
-//            // No need to incredment the amount of Advanced Miner Genius that is
-//            // locked up because we derive it by subtracting the value of the
-//            // Basic Miner Genius that's locked.
-//            share.mining -= miner.genius;
-//            share.pending -= shareAmount;
-//            _saveBasicShare(share);
-//
-//// TODO: maybe we don't need to cast this to uint96?  (since shareAmount uint88 < uint96)
-//// let's see what the compiler says :)
-//            // Increase the system's newest Advanced Shares by the share amount
-//            _share.pending += uint96(shareAmount);
-//        }
-//
-////        _v2genius.moveBasicToAdvancedSupply(m.principal);
-////        _v2calendar.moveBasicToAdvancedShares(m.rewardShares);
-//        emit MinerUpgraded(msg.sender, uint24(minerKey), uint64(miner.genius),
-//            uint88(shareAmount));
-//    }
+
+        // STEP 2: upgrade rules and restrictions
+        //
+        // - The miner must exist
+        if (miner.promiseDays == 0) {
+            // If they are upgrading an Exodus'd miner, then that's cool!  This
+            // will net more benefit to the entire Genius economy.
+            revert EMinerNotActive();
+        }
+        // - Miner cannot be in the auction pool.  This way, people who are
+        //   bidding on the auction do not get any surprises, such as having
+        //   placed a bid on a Miner that ends up getting canceled!
+        if (miner.state & MINER_STATE_AUCTION > 0) {
+            revert EAuctionNotAllowed();
+        }
+
+        // - Only Basic Miners are allowed!
+        if (miner.share & MINER_SHARE_POLICY > 0) {
+            // These are "Advanced Shares", Basic Shares are required :(
+            revert ENeedRewardShares();
+        }
+
+        // - Upgrade can only happen before the miner starts!
+        if (currentGeniusDay() >= miner.startDay) {
+            revert EMinerAlreadyStarted();
+        }
+
+        // STEP 3: burn the user's latest edition GENFT.
+        _burnGenft(genftId);
+
+        // TODO !!!!
+        // Checklist of things to be sure this remains compatible...
+//        //  -> Exodus
+//        //  -> Non Transferable
+//        //  -> Policy?
+//        //  -> Auctioned?
+//        //  -> startDay?
+//        //  -> promiseDays?
+//        //  -> lemClaimDay? -- -- -- not possible for lemClaimDay to be set!
+//        //  -> rewardShares?
+//        //  -> penaltyDelta?
+//        //  -> ended? -- -- -- not possible for 'ended' to be set!
+//        //  -> principal?
+//        //  -> debtIssueRate?
+
+        // STEP 4: update miner's policy to Advanced and ensure that the minimum
+        // Promise Days are set.
+        miner.share |= MINER_SHARE_POLICY;
+        if (miner.promiseDays < 90) {
+            miner.promiseDays = 90;
+        }
+        _saveMinerCache(msg.sender, minerKey, miner);
+
+        // STEP 5: adjust accounting accordingly!
+        // TODO V2: this is pretty dangerous... needs to be researched!!!
+// TODO: combine these and emit the event!
+        uint256 shareAmount = uint256(_unpackShareAmount(miner.share));
+        unchecked {
+            BasicShare memory share = _cacheBasicShare();
+            // No need to incredment the amount of Advanced Miner Genius that is
+            // locked up because we derive it by subtracting the value of the
+            // Basic Miner Genius that's locked.
+            share.mining -= miner.genius;
+            share.pending -= shareAmount;
+            _saveBasicShare(share);
+
+// TODO: maybe we don't need to cast this to uint96?  (since shareAmount uint88 < uint96)
+// let's see what the compiler says :)
+            // Increase the system's newest Advanced Shares by the share amount
+            _share.pending += uint96(shareAmount);
+        }
+
+//        _v2genius.moveBasicToAdvancedSupply(m.principal);
+//        _v2calendar.moveBasicToAdvancedShares(m.rewardShares);
+        emit MinerUpgraded(msg.sender, uint24(minerKey), uint64(miner.genius),
+            uint88(shareAmount));
+    }
 
 // ^-- TODO V2: code end
 
@@ -1769,128 +1769,128 @@ contract Miners is GeniusCore {
     // Non Transferable Miner?  Sure, you're wasting gas tho...
     // Exodus?  Sure, you're wasting gas tho...
 
-//    /**
-//     * @dev  Sets the Miner nonTransferable attribute to True.
-//     * @param  minerKey  the end user's miner ID.
-//     */
-//// TODO: upgrade this to use v2 miner data
-//    function setNonTransferable(uint256 minerKey, uint256 genftId) external {
-//        // STEP 1: load pertinent miner information
-//        _MinerGenftNonTransferable memory miner;
-//        {
-//            MinerStorage memory m = _minerStorage[msg.sender][minerKey];
-//            miner.state = m.state;
-//            miner.coAccess = m.share & MINER_SHARE_COACCESS;
-//            miner.promiseDays = m.promiseDays;
-//        }
+    /**
+     * @dev  Sets the Miner nonTransferable attribute to True.
+     * @param  minerKey  the end user's miner ID.
+     */
+// TODO: upgrade this to use v2 miner data
+    function setNonTransferable(uint256 minerKey, uint256 genftId) external {
+        // STEP 1: load pertinent miner information
+        _MinerGenftNonTransferable memory miner;
+        {
+            MinerStorage memory m = _minerStorage[msg.sender][minerKey];
+            miner.state = m.state;
+            miner.coAccess = m.share & MINER_SHARE_COACCESS;
+            miner.promiseDays = m.promiseDays;
+        }
+
+        // STEP 2: upgrade rules and restrictions
+        //
+        // - The miner must exist
+        if (miner.promiseDays == 0) {
+            // If they are upgrading an Exodus'd miner, then that's cool!  This
+            // will net more benefit to the entire Genius economy.
+            revert EMinerNotActive();
+        }
+
+        // - Miner cannot be in the auction pool.  Auctioned Miners are never
+        //   allowed to have any of their properties changed.
+        if (miner.state & MINER_STATE_AUCTION > 0) {
+            revert EAuctionNotAllowed();
+        }
+
+        // - Miners with a Registered User or a Co-Owner are disallowed to
+        //   prevent transfers.
+        if (miner.state & MINER_STATE_RUACCESS > 0 || miner.coAccess > 0) {
+            revert EOwnerExclusiveRequired();
+        }
+
+        // STEP 3: burn the user's latest edition GENFT
+        _burnGenft(genftId);
+
+        // TODO !!!!
+        // Checklist of things to be sure this remains compatible...
+//        //  -> Exodus
+//        //  -> Non Transferable
+//        //  -> Policy?
+//        //  -> Auctioned?
+//        //  -> startDay?
+//        //  -> promiseDays?
+//        //  -> lemClaimDay? -- -- -- not possible for lemClaimDay to be set!
+//        //  -> rewardShares?
+//        //  -> penaltyDelta?
+//        //  -> ended? -- -- -- not possible for 'ended' to be set!
+//        //  -> principal?
+//        //  -> debtIssueRate?
+
+        // FINALLY: Set the Miner to be non-transferable!  And we are done!
+        miner.state |= MINER_STATE_NOTX;
+        _minerStorage[msg.sender][minerKey].state = uint8(miner.state);
+        emit MinerNonTransferable(msg.sender, uint24(minerKey));
+    }
+
+// TODO: upgrade this to use v2 miner data
+    /**
+     * @dev  Sets the Miner's Guaranteed state flag, which means that the miner
+     * becomes both non-transferable and unable to end until all promise days
+     * are served.
+     * @param  minerKey  the end user's miner ID.
+     * @param  genftId  the current edition's GENFT token ID.
+     */
+// TODO: upgrade this to use v2 miner data
+// TODO: may be able to shave some contract byte space by combining this with
+// {setNonTransferable}...
 //
-//        // STEP 2: upgrade rules and restrictions
-//        //
-//        // - The miner must exist
-//        if (miner.promiseDays == 0) {
-//            // If they are upgrading an Exodus'd miner, then that's cool!  This
-//            // will net more benefit to the entire Genius economy.
-//            revert EMinerNotActive();
-//        }
-//
-//        // - Miner cannot be in the auction pool.  Auctioned Miners are never
-//        //   allowed to have any of their properties changed.
-//        if (miner.state & MINER_STATE_AUCTION > 0) {
-//            revert EAuctionNotAllowed();
-//        }
-//
-//        // - Miners with a Registered User or a Co-Owner are disallowed to
-//        //   prevent transfers.
-//        if (miner.state & MINER_STATE_RUACCESS > 0 || miner.coAccess > 0) {
-//            revert EOwnerExclusiveRequired();
-//        }
-//
-//        // STEP 3: burn the user's latest edition GENFT
-//        _burnGenft(genftId);
-//
-//        // TODO !!!!
-//        // Checklist of things to be sure this remains compatible...
-////        //  -> Exodus
-////        //  -> Non Transferable
-////        //  -> Policy?
-////        //  -> Auctioned?
-////        //  -> startDay?
-////        //  -> promiseDays?
-////        //  -> lemClaimDay? -- -- -- not possible for lemClaimDay to be set!
-////        //  -> rewardShares?
-////        //  -> penaltyDelta?
-////        //  -> ended? -- -- -- not possible for 'ended' to be set!
-////        //  -> principal?
-////        //  -> debtIssueRate?
-//
-//        // FINALLY: Set the Miner to be non-transferable!  And we are done!
-//        miner.state |= MINER_STATE_NOTX;
-//        _minerStorage[msg.sender][minerKey].state = uint8(miner.state);
-//        emit MinerNonTransferable(msg.sender, uint24(minerKey));
-//    }
-//
-//// TODO: upgrade this to use v2 miner data
-//    /**
-//     * @dev  Sets the Miner's Guaranteed state flag, which means that the miner
-//     * becomes both non-transferable and unable to end until all promise days
-//     * are served.
-//     * @param  minerKey  the end user's miner ID.
-//     * @param  genftId  the current edition's GENFT token ID.
-//     */
-//// TODO: upgrade this to use v2 miner data
-//// TODO: may be able to shave some contract byte space by combining this with
-//// {setNonTransferable}...
-////
-//// TODO: how about this feature does not burn a GENFT, BUT it will guarantee that
-//// you get a GENFT if the miner weight is >1.  But eh, they probably should not
-//// get this because they can do ERA mining and get a free GENFT >.<  Ok so maybe
-//// not.
-//    function setGuaranteed(uint256 minerKey, uint256 genftId) external {
-//// TODO: not sure if this needs to be non-reentrant... it doesn't look like
-//// anyone will be able to f with this function to manipulate the contract state.
-//
-//        // STEP 1: load pertinent miner information
-//        _MinerGenftGuaranteed memory miner;
-//        {
-//            MinerStorage memory m = _minerStorage[msg.sender][minerKey];
-//            miner.state = m.state;
-//            miner.coAccess = m.share & MINER_SHARE_COACCESS;
-//            miner.promiseDays = m.promiseDays;
-//        }
-//
-//        // STEP 2: upgrade rules and restrictions
-//        //
-//        // - The miner must exist.
-//        if (miner.promiseDays == 0) {
-//            // If they are upgrading an Exodus'd miner, then that's cool!  This
-//            // will net more benefit to the entire Genius economy.
-//            revert EMinerNotActive();
-//        }
-//
-//        // - Cannot be in the auction pool
-//        if (miner.state & MINER_STATE_AUCTION > 0) {
-//            revert EAuctionNotAllowed();
-//        }
-//
-//        // - Cannot be accessible by the Registered User or Co-Owner
-//        // - Miners with a Registered User or a Co-Owner are disallowed to
-//        //   prevent transfers, and a Guaranteed Miner is one that is guaranteed
-//        //   to remain under the same account and not end early.
-//// TODO: perhaps a Guaranteed Miner should not extend its days?  For example,
-//// the GAN protocol may need a Miner to guarantee that they also will not mine
-//// beyond the reasonable period...
-//        if (miner.state & MINER_STATE_RUACCESS > 0 || miner.coAccess > 0) {
-//            revert EOwnerExclusiveRequired();
-//        }
-//
-//        // STEP 3: burn the user's latest edition GENFT
-//        _burnGenft(genftId);
-//
-//        // FINALLY: Set the Miner as guaranteed!  And we are done!
-//        miner.state |= MINER_STATE_GUARANTEED;
-//        _minerStorage[msg.sender][minerKey].state = uint8(miner.state);
-//        emit MiningNowGuaranteed(msg.sender, uint24(minerKey));
-//    }
+// TODO: how about this feature does not burn a GENFT, BUT it will guarantee that
+// you get a GENFT if the miner weight is >1.  But eh, they probably should not
+// get this because they can do ERA mining and get a free GENFT >.<  Ok so maybe
+// not.
+    function setGuaranteed(uint256 minerKey, uint256 genftId) external {
+// TODO: not sure if this needs to be non-reentrant... it doesn't look like
+// anyone will be able to f with this function to manipulate the contract state.
+
+        // STEP 1: load pertinent miner information
+        _MinerGenftGuaranteed memory miner;
+        {
+            MinerStorage memory m = _minerStorage[msg.sender][minerKey];
+            miner.state = m.state;
+            miner.coAccess = m.share & MINER_SHARE_COACCESS;
+            miner.promiseDays = m.promiseDays;
+        }
+
+        // STEP 2: upgrade rules and restrictions
+        //
+        // - The miner must exist.
+        if (miner.promiseDays == 0) {
+            // If they are upgrading an Exodus'd miner, then that's cool!  This
+            // will net more benefit to the entire Genius economy.
+            revert EMinerNotActive();
+        }
+
+        // - Cannot be in the auction pool
+        if (miner.state & MINER_STATE_AUCTION > 0) {
+            revert EAuctionNotAllowed();
+        }
+
+        // - Cannot be accessible by the Registered User or Co-Owner
+        // - Miners with a Registered User or a Co-Owner are disallowed to
+        //   prevent transfers, and a Guaranteed Miner is one that is guaranteed
+        //   to remain under the same account and not end early.
+// TODO: perhaps a Guaranteed Miner should not extend its days?  For example,
+// the GAN protocol may need a Miner to guarantee that they also will not mine
+// beyond the reasonable period...
+        if (miner.state & MINER_STATE_RUACCESS > 0 || miner.coAccess > 0) {
+            revert EOwnerExclusiveRequired();
+        }
+
+        // STEP 3: burn the user's latest edition GENFT
+        _burnGenft(genftId);
+
+        // FINALLY: Set the Miner as guaranteed!  And we are done!
+        miner.state |= MINER_STATE_GUARANTEED;
+        _minerStorage[msg.sender][minerKey].state = uint8(miner.state);
+        emit MiningNowGuaranteed(msg.sender, uint24(minerKey));
+    }
 
 // ^-- TODO V2: end code
 

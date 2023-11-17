@@ -605,6 +605,14 @@ contract CollateralVault is GeniusCore {
 // TODO: HAH!!!!  JEEZ!!! why is the function gate in the INTERNAL function???  did that lower the contract
 // storage size?  because if it did... then that's an amazing way to save the contract byte size :)
         _beginCollateral(collateralToken, initRate);
+// TODO V2: do not allow the following Collaterals to be accepted into the CV...
+// (perhaps do an assembly 'switch' for better gas efficiency?)
+//      - Legacy GENI
+//      - Genius v1
+//      - Genius v2 (this will already be allowed -- it will just not affect or
+//          influence the CV's limitations.
+//      - GIFT
+//      - Any Genius NFTs
     }
 
     /**
