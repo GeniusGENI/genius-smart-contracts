@@ -361,8 +361,9 @@ contract Miners is GeniusCore {
         uint24 oldestMinerKey;
         uint24 minerCount;
 // TODO: program access for GAN
-// TODO: may need to update the specs on the new size of 'reserved' and the 'oldestMinerKey' addition.
-        uint24 reserved;
+// TODO: may need to update the specs on the new size of `unused` and the
+// `oldestMinerKey` addition.
+        uint24 unused;
     }
 
     // Avoid reading this from storage by inspecting the Miner State Flag for
@@ -1163,6 +1164,51 @@ contract Miners is GeniusCore {
 //    }
 
     /**
+     * @dev Setup the Miner's shared account access
+     * @param ru is true when the `coAccess` address is a new Registered User
+     * @param coAccess is the account address that will have co-access, whether
+     * it is a new (and only) Registered User or a per-miner user with access to
+     * take control of the Miner.
+     * @param bene is short for the Beneficiary of the Miner's rewards
+     */
+    function _setupAccountAccess(
+        GeniusLib.MinerAccount memory account,
+        bool ru,
+        address coAccess,
+        address bene
+    ) internal {
+        // If the setup will be for a Registered User, and no Registered User is
+        // set yet... then set it!
+        if (ru && coAccess != address(0) && account.registeredUser != address(0)) {
+            minerAccount[msg.sender].registeredUser = coAccess;
+        }
+        else if (coAccess != address(0)) {
+            // Hopefully the user/interface intended to set the Co-Access user!
+            minerCoAccess[msg.sender][account.nextMinerKey + 1] = coAccess;
+        }
+
+        if (bene != address(0)) {
+            minerBeneficiary[msg.sender][account.nextMinerKey + 1] = bene;
+        }
+    }
+
+    /**
+     * @dev Determines by New Genius Miner parameters if this Miner will have
+     * any form of co-access to Mining funds.  "Co"-access is a little mis-
+     * leading because the Registered User (RU) and Co-Access account is able
+     * to remove the access from the Miner's current owner.
+     * @param minerFlags is the 16-bit packing of the Miner's State and Share
+     * flags.  Miner State = bits 0-7, Miner Share = bits 8-15.
+     * @return whether or not we need to setup additional Miner Account access
+     */
+    function _coAccess(uint16 minerFlags) internal pure returns(bool) {
+        return
+            minerFlags & MINER_STATE_RUACCESS != 0 ||
+            minerFlags & MINER_SHARE_PACK16_BENEFICIARY != 0 ||
+            minerFlags & MINER_SHARE_PACK16_COACCESS != 0;
+    }
+
+    /**
      * @dev Initiates a new genius miner
      * @param params are packed into the GeniusLib.PackedNewGeniusMiner struct
      */
@@ -1176,8 +1222,17 @@ contract Miners is GeniusCore {
 // TODO: into params, put the BENEFICIARY stuff :D <3
         _v2genius.transferFrom(msg.sender, address(this), params.genius);
 
-        // STEP 2: Load the Miners account to manage Registered user / Co-Access
+        // STEP 2: Load the Miners account and manage Registered/Co-Access user
         GeniusLib.MinerAccount memory ma = _cacheMinerAccount(msg.sender);
+
+        if (_coAccess(params.flags)) {
+            _setupAccountAccess(
+                ma,
+                params.flags & MINER_STATE_RUACCESS != 0,
+                params.coAccess,
+                params.beneficiary
+            );
+        }
 
         // STEP 3: Create Miner with the Miner account's parameters
         unchecked {
@@ -2893,7 +2948,7 @@ contract Miners is GeniusCore {
             nextMinerKey: mas.nextMinerKey,
             oldestMinerKey: mas.oldestMinerKey,
             minerCount: mas.minerCount,
-            reserved: mas.reserved
+            unused: mas.unused
         });
     }
 
@@ -2903,7 +2958,7 @@ contract Miners is GeniusCore {
             nextMinerKey: uint24(account.nextMinerKey),
             oldestMinerKey: uint24(account.oldestMinerKey),
             minerCount: uint24(account.minerCount),
-            reserved: uint24(account.reserved)
+            unused: uint24(account.unused)
         });
     }
 

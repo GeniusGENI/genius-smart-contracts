@@ -63,8 +63,12 @@ interface ICalendarAccess is ICalendarPublic {
     function moveBasicToAdvancedShares(uint256 _amount) external;
     function incAdvSharesNext(uint256 _amount) external;
     function incBasicSharesNext(uint256 _amount) external;
-    function newMiner(address owner, GeniusLib.ShareSummary memory ss, bool mintNft)
-        external returns(CalendarResults memory);
+    function newMiner(
+        address owner,
+        uint256 rewardShares,
+        GeniusLib.ShareSummary memory ss,
+        bool mintNft
+    ) external returns(CalendarResults memory);
 
     // Required for Rewards
     function endMining(

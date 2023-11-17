@@ -606,10 +606,8 @@ library GeniusLib {
          *      15: Policy -- 0 = basic, 1 = advanced
          */
 
-//        bool mintNft;
-
-// TODO: should we remove this if it is not used when deploy time comes?
-        uint160 reserved;
+        address coAccess;
+        address beneficiary;
     }
 
     /***************************************************************************
@@ -757,8 +755,8 @@ library GeniusLib {
         uint256 nextMinerKey;
         uint256 oldestMinerKey;
         uint256 minerCount;
-        // 24 bits of reserved data
-        uint256 reserved;
+        // 24 bits of data that is currently unused
+        uint256 unused;
     }
 
 //                // A complete representation of the Miner's fundamental data

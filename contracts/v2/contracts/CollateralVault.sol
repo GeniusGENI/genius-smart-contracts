@@ -1126,6 +1126,8 @@ contract CollateralVault is GeniusCore {
      * @param   collateralToken  the token to calculate the issue rate for
      * @return  val  The Debt Issue Rate for the collateral token.
      */
+// TODO: call the "issue rate" the price floor...?  People will understand this
+// terminology in regards to Genius's pumpamentals.
     function _issueRate(address collateralToken)
         internal view returns (uint256 val)
     {
