@@ -595,22 +595,32 @@ contract Calendar is GeniusCore, WeightedByShares {
      * @return level is the current premium level at the time of registering a
      * new Genius Miner.
      */
-    function newMiner(address owner, bool mintNft)
-        external returns(uint32 level) {
+    function newMiner(
+        address owner,
+        GeniusLib.ShareSummary memory ss,
+        bool mintNft
+    ) external returns(uint32 level) {
 // TODO: ensure no reentrancy attack
+        if (msg.sender != GENIUS_CONTRACT_MINERS) {
+            revert EUnauthorized();
+        }
+        // STEP 1: save the premium level, as we will be reporting that to the
+        // Miners contract.
+        TodayStorage memory t = today;
+        level = t.premium;
 
-// TODO: implement this so that the New Genius Miner functionality will only
-// call this Calendar contract once to change the data necessary to be changed
-// and to retrieve updated accounting.  Note that if days are summarized, then
-// the Miners contract will be called multiple times... and this is redundant!!
-
-        // STEP 1: run calculations to summarize all prior single days
-
-        // STEP 2: MAYBE: add to the miner population?  that is only if we will
-        // account for the miner population here within the Calendar.  This may
-        // make sense since every time the Miner's premium increases, or when
-        // we need to calculate the miner weight, we will need access to the
-        // miner population data.  UGH, it can be as much as 5-6 reads ! :(
+        // STEP 2: run calculations to summarize all prior single days.
+        PackedCalendarSummarize memory sumPacked = PackedCalendarSummarize({
+            mintNft: mintNft ? 1 : 0,
+            summarizer: owner,
+            // The necessary supply variables will be set automatically when we
+            // set the reserve supply to 0.
+            miningSupply: 0,
+            maxWork: 0,
+            period: 1,
+            reserveSupply: 0
+        });
+        _summarizeGeniusDay(t, sumPacked, ss);
     }
 
     /**
@@ -831,6 +841,7 @@ contract Calendar is GeniusCore, WeightedByShares {
     function miningCalculations(PackedCalendarSummarize calldata packed)
         external returns(CalendarResults memory results)
     {
+// TODO: do all calculations from within the Mining contract?
         if (msg.sender != GENIUS_CONTRACT_TOKEN) {
             revert EUnauthorized();
         }
@@ -1282,9 +1293,14 @@ contract Calendar is GeniusCore, WeightedByShares {
                 shareRateInc /= SHARE_RATE__TO__GENIUS_PRECISION;
             }
 
+// TODO: gas optimization: is it better on gas to set the values as
+//      1. = CalendarResults({ ... }); ?
+//      or...
+//      2. results.minted = ..., results.shareRateInc = ... etc. ?
             results.minted = uint128(newInflation);
             results.shareRateInc = uint64(shareRateInc);
-            results.numPeriods = uint64(packed.maxWork);
+            results.numPeriods = uint32(packed.maxWork);
+            results.premiumLevel = t.premium;
 
 // TODO: is there any other way to determine whether or not the miners contract
 // called this function?  By introducing 'msg.sender', we will push more onto

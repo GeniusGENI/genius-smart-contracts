@@ -63,6 +63,8 @@ interface ICalendarAccess is ICalendarPublic {
     function moveBasicToAdvancedShares(uint256 _amount) external;
     function incAdvSharesNext(uint256 _amount) external;
     function incBasicSharesNext(uint256 _amount) external;
+    function newMiner(address owner, GeniusLib.ShareSummary memory ss, bool mintNft)
+        external returns(CalendarResults memory);
 
     // Required for Rewards
     function endMining(
@@ -475,7 +477,8 @@ struct CalendarResults {
 
     // For the 1-, 10-, 100-, or 1,000-day summary, how many of those periods
     // were summarized?
-    uint64 numPeriods;
+    uint32 numPeriods;
+    uint32 premiumLevel;
 }
 
 struct PackedCalendarEndMining {

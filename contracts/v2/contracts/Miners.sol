@@ -1119,7 +1119,19 @@ contract Miners is GeniusCore {
             revert EUnauthorized();
         }
 
-        uint256 shareRate = _share.rate;
+        _increaseShareRate(increase, 0);
+    }
+
+    /**
+     * @dev Specifies how much to increase the share rate by
+     */
+    function _increaseShareRate(uint256 increase, uint256 shareRate) internal {
+        if (shareRate == 0) {
+            // If the share rate information has not been loaded yet, then load
+            // it from storage
+            shareRate = _share.rate;
+        }
+
         if (shareRate < MAX_SHARE_RATE) {
             // Overflow not possible: increase is 64 bits.
             unchecked {
@@ -1137,18 +1149,6 @@ contract Miners is GeniusCore {
      *
      *
      **************************************************************************/
-
-    function shareSummary()
-        external view returns(GeniusLib.ShareSummary memory shares)
-    {
-        shares = GeniusLib.ShareSummary({
-            advanced: _share.amount,
-            advancedPending: _share.pending,
-            basic: _basicShare.amount,
-            basicPending: _basicShare.pending,
-            basicMining: _basicShare.mining
-        });
-    }
 
     function shareRate() external view returns(uint64 rate) {
         return _share.rate;
@@ -1194,10 +1194,8 @@ contract Miners is GeniusCore {
             // The number of reward shares
 // TODO: does having 'unchecked' wrap the function also NOT check for overflows
 // within the _newGeniusMiner function?
-            uint88(_newGeniusMiner(
-                msg.sender, ma.nextMinerKey,
-                params.genius, params.promiseDays, params.flags//, params.mintNft
-            ))
+            uint88(_newGeniusMiner(msg.sender, ma.nextMinerKey, params.genius,
+                params.promiseDays, params.flags))
         );
         } // end unchecked
 
@@ -1207,6 +1205,27 @@ contract Miners is GeniusCore {
           ++ma.minerCount;
         }
         _saveMinerAccount(msg.sender, ma);
+
+        // FINALLY: give the msg.sender a chance to mint a Genius NFT
+        if (params.flags & MINER_SHARE_PACK16_MINT_NFT != 0) {
+            unchecked {
+            if (params.flags & MINER_SHARE_PACK16_POLICY != 0) {
+                // This is an advanced miner
+                if (probability(msg.sender, params.promiseDays == 4444 ? PHI_NPOW_1 : PHI_DIV_10,
+                    PHI_PRECISION, params.genius, 0))
+                {
+                    _v2nftController.mintNft(msg.sender, 1);
+                }
+            }
+            else {
+                if (probability(msg.sender, params.promiseDays == 4444 ? PHI_DIV_10 : PHI_DIV_100,
+                    PHI_PRECISION, params.genius, 0))
+                {
+                    _v2nftController.mintNft(msg.sender, 1);
+                }
+            }
+            } // end unchecked
+        }
     }
 
     function convertGift(GeniusLib.PackedNewGeniusMiner calldata params)
@@ -1215,10 +1234,13 @@ contract Miners is GeniusCore {
         // STEP 1: Burn the GIFT token :D
 
         // STEP 2: Load the Miners account to manage Registered user / Co-Access
+// TODO: can be DRY'd
 
         // STEP 3: Create Miner with the Miner account params
 
         // STEP 4: Update account information
+
+        // FINALLY: give the msg.sender a chance to mint a Genius NFT
     }
 
 // TODO: implement function to create a new Genius miner from inactive shares
@@ -1900,7 +1922,7 @@ contract Miners is GeniusCore {
 //        });
 //        _minerStore[msg.sender].push(miner);
 
-        if (_mintNft && probability(msg.sender, _promiseDays == 4444 ? PHI_NPOW_1 : phi / 10,
+        if (_mintNft && probability(msg.sender, _promiseDays == 4444 ? PHI_NPOW_1 : PHI_DIV_10,
             PHI_PRECISION, geniusTotal, 0))
         {
             _v2nftController.mintNft(msg.sender, 1);
@@ -2216,7 +2238,7 @@ contract Miners is GeniusCore {
                     _v2nftController.mintNft(msg.sender, 200000 + i);
                 }
             }
-            else if (mintNft && probability(msg.sender, phi / 10, PHI_PRECISION,
+            else if (mintNft && probability(msg.sender, PHI_DIV_10, PHI_PRECISION,
                 miner.genius, i))
             {
                 _v2nftController.mintNft(msg.sender, 200000 + i);
@@ -2402,6 +2424,18 @@ contract Miners is GeniusCore {
      *
      **************************************************************************/
 
+    function shareSummary()
+        public view returns(GeniusLib.ShareSummary memory shares)
+    {
+        shares = GeniusLib.ShareSummary({
+            advanced: _share.amount,
+            advancedPending: _share.pending,
+            basic: _basicShare.amount,
+            basicPending: _basicShare.pending,
+            basicMining: _basicShare.mining
+        });
+    }
+
 // TODO V2: shouldn't pure functions just be inside of an include?  Why not?
 // What would be wrong with doing that?  This could save significant contract
 // space :)
@@ -2562,12 +2596,7 @@ contract Miners is GeniusCore {
         uint256 _flags
 //        bool _mintNft
     ) internal returns(uint256 rewardShares) {
-//        if (_owner == address(0)) {
-//// TODO: do we have to do this check?  internal functions are only passing msg.sender
-//// as the _owner ...
-//            revert ENullAddress();
-//        }
-
+        // STEP 1: validate all Miner creation parameters
         if (_promiseDays > 4444 || _promiseDays == 0) {
             revert EPromiseDays();
         }
@@ -2613,60 +2642,6 @@ contract Miners is GeniusCore {
             revert EPromiseDays();
         }
 
-// TODO V2: do not call contract unless absolutely necessary.  Is it better to
-// read the last summarized day to check if this must be called?  Or is it more
-// expensive to just call this function?
-
-/*******************************************************************************
-*
-* CCC Strategy: since we have to call the Calendar anyways, use this as an
-* opportunity to pass all necessary information to the Calendar and retrieve,
-* in return, the premium level to use for the Miner.
-*
-*******************************************************************************/
-
-// TODO: Robert
-//        _v2calendar.newMiner(_owner, _mintNft);
-// the New Miner function will need to increase the Miner population and make
-// many adjustments to the Calendar.
-// TODO: _mintNft is false until it's implemented
-        _v2calendar.localSummarizeGeniusDay(0, _owner, false);
-
-// TODO: pass the Miner's contract stuff here... like the 'shares'
-// (this will be better CCC management!)
-// TODO: program miningCalculations so that setting 0 will do all available days.
-// ...also, update this so that the CCC only does (if possible) 1 call to Genius.
-// meaning that we should've done the call earlier, right? :D <3
-        _v2genius.miningCalculations(1, 10, false);
-
-// TODO:
-// CCC opportunity: do we simply store the share data into the Calendar?  This
-// may lower the number of CCCs...
-
-// TODO: consider renaming _calculateRewardShares to _calculateEffectiveGenius
-// ...which returns the "effective" Genius :D
-        AdvShare memory globalShares = _cacheAdvShare();
-        unchecked {
-// TODO: !!!  Here's a precision issue.  Need to multiply the effective Genius
-// Reward Shares UP before dividing by the Initial Share Rate.  This is an
-// important lesson to learn for all Genius calculations.
-//
-// After "multiplying up", we must guarantee that the numbers will not overflow!
-// Before all "unchecked" scopes, we should explain why it's not possible and
-// show the math.
-//
-// TODO: whenever dividing to scale down a number, we should consider to
-// "multiply" that value upwards before dividing by the precision number.  This
-// will guarantee us a more accurate result instead of many extra zeros.
-            rewardShares = calculateEffectiveGenius(_genius, _promiseDays)
-                * SHARE_PRECISION
-                / globalShares.rate;
-//        uint256 rewardShares = _calculateRewardShares(
-//            _genius,
-//            _promiseDays
-//        );
-        } // end unchecked
-
 // TODO V2: we should find a way to resolve an issue where there are no
 // reward shares.  We should still allow users to lock up their tokens,
 // right?  I mean, why not?
@@ -2687,39 +2662,132 @@ contract Miners is GeniusCore {
             revert EInvalidGeniusMiner();
         }
 
-//        if (
-//            _genius == 0 ||
-//// TODO: when the user is burning their IQ Share tokens, I guess the burn function will
-//// have to throttle the principal, first, eh?
-//            _genius > MINER_MAX_GENIUS ||
-//            // Miners are only allowed ot have 0 shares if the shares are Credit
-//// TODO: rewardShares == 0 is only allowed for Credit Miners -- Is this logic
-//// proper?
-//            !(rewardShares == 0 && _flags & MINER_SHARE_PACK16_CREDIT > 0)
-//        ) {
-//            revert EInvalidGeniusMiner();
-//        }
+// SHEIT!  We do need the mintNft thing
 
-// TODO: read mintNft from the miner packed flags
-// for now (so Johnathan's stuff compiles), 'false' is used.
-        if (false) {
-//            if (_miningPolicy) {
+// TODO: pass the Miner's contract stuff here... like the 'shares'
+// (this will be better CCC management!)
+// TODO: program miningCalculations so that setting 0 will do all available days.
+// ...also, update this so that the CCC only does (if possible) 1 call to Genius.
+// meaning that we should've done the call earlier, right? :D <3
+//        _v2genius.miningCalculations(1, 10, false);
+//        _v2calendar.miningCalculations
+
+// TODO:
+// CCC opportunity: do we simply store the share data into the Calendar?  This
+// may lower the number of CCCs...
+
+        // STEP 2A: Grant the account owner new Genius Shares.  If this is a
+        // Basic Miner, we must make sure the total amount of (basic) shares
+        // does not go over the system limit.
+
+// TODO: consider renaming _calculateRewardShares to _calculateEffectiveGenius
+// ...which returns the "effective" Genius :D
+//        AdvShare memory globalShares = _cacheAdvShare();
+
+        unchecked {
+// TODO: !!!  Here's a precision issue.  Need to multiply the effective Genius
+// Reward Shares UP before dividing by the Initial Share Rate.  This is an
+// important lesson to learn for all Genius calculations.
+//
+// After "multiplying up", we must guarantee that the numbers will not overflow!
+// Before all "unchecked" scopes, we should explain why it's not possible and
+// show the math.
+//
+// TODO: whenever dividing to scale down a number, we should consider to
+// "multiply" that value upwards before dividing by the precision number.  This
+// will guarantee us a more accurate result instead of many extra zeros.
+
+            // Overflow not possible:
+            // max value = (2^64 - 1) * 10^18 (max 129.795 bits) / share rate
+            rewardShares = calculateEffectiveGenius(_genius, _promiseDays)
+                * SHARE_PRECISION
+// TODO: gas optimization: reading _share.rate will be ~2100 gas; however, we
+// do need to read this slot anyways for the share information... but we only
+// need the share information if we will summarize a day :|  We have options to
+// what type of data we will load, logically.  For example,
+//
+//  1. load the Genius Calendar information -- this tells us if we need to even
+//      read all share information from Miner's storage.
+//  2. Well, we have to call the Genius Calendar twice to have this info...
+//  3. We need to call the Genius Calendar to get the premium level.  So we must
+//      load the Genius Calendar information anyways.
+                / _share.rate;
+        } // end unchecked
+
+        // STEP 3: Modify (and collect) external contract states
+        //  - Genius days must move forward if prior calculations aren't done
+        //  - The Miner population must be increased
+
+/*******************************************************************************
+*
+* CCC Strategy: since we have to call the Calendar anyways, use this as an
+* opportunity to pass all necessary information to the Calendar and retrieve,
+* in return, the premium level to use for the Miner.
+*
+*******************************************************************************/
+
+// TODO: gas optimization: do we need to load all of this?  For example
+// TODO: gas optimization: accessing _share.rate will cost 100 gas since the
+// read from storage will be a "warm read" instead of a cold read.
+        GeniusLib.ShareSummary memory ss = shareSummary();
+        CalendarResults memory results = _v2calendar.newMiner(
+            _owner, ss,
+            _flags & MINER_SHARE_PACK16_MINT_NFT != 0
+        );
+
+// TODO V2: do not call contract unless absolutely necessary.  Is it better to
+// read the last summarized day to check if this must be called?  Or is it more
+// expensive to just call this function?
+
+
+// TODO V2: shouldn't the miner population information remain in the Miners
+// contract?  This saves gas when creating miners and NEM-ing.  The premium
+// contract, however, will need this information passed to it (or it will have
+// to do a cross-contract call) to get information to properly calculate the
+// miner's weight and such.
+        //_v2premium.incMinerPopulation(_genius);
+
+// TODO: wrap this into the first Calendar CCC
+//        _incMinerPopulation(_genius, rewardShares);
+//        _v2calendar.incMinerPopulation(rewardShares);
+
+        // STEP 4: update contract state data to reflect the new miner
+        if (results.numPeriods != 0) {
+            // If periods were summarized, then we must update
+            // ^-- if new days were summarized, then we need to run...
+            // _activatePendingShares()
+            // _increaseShareRate(increase value returned, loaded memory shareRate)
+            _activatePendingShares();
+            _increaseShareRate(results.shareRateInc, _share.rate);
+        }
+
+        if (_flags & MINER_SHARE_PACK16_POLICY != 0) {
+            // This miner uses the Advanced Mining policy
             unchecked {
-            if (_flags & MINER_SHARE_PACK16_POLICY > 0) {
-                if (probability(_owner, _promiseDays == 4444 ? PHI_NPOW_1 : phi / 10,
-                    PHI_PRECISION, _genius, 0))
-                {
-                    _v2nftController.mintNft(_owner, 1);
-                }
+                // pending = 96 bit
+                _share.pending += uint96(rewardShares);
             }
-            else {
-                if (probability(_owner, phi / (_promiseDays == 4444 ? 10 : 100),
-                    PHI_PRECISION, _genius, 0))
+        }
+        else {
+// TODO: check if we are even saving gas by using the cached structure
+// (use the gas policy sheet for Miner Struct)
+            BasicShare memory bs = _cacheBasicShare();
+            unchecked {
+                if (MAX_TOTAL_BASIC_SHARES <
+                    bs.mining + bs.pending + rewardShares)
                 {
-                    _v2nftController.mintNft(_owner, 1);
+                    // communicate how many shares over the limit this was...
+                    revert EOverBasicSharesLimit(
+                        bs.mining + bs.pending + rewardShares
+                        - MAX_TOTAL_BASIC_SHARES
+                    );
                 }
+
+// TODO: enforce limitation
+                bs.pending += uint88(rewardShares);
+                bs.mining += _genius;
             }
-            } // end unchecked
+            _saveBasicShare(bs);
         }
 
 // EXTRA ITEMS TO SET WITH MINERS V2:
@@ -2738,6 +2806,7 @@ contract Miners is GeniusCore {
 //  --> Ended
 //  --> Non-Transferable
 
+        // FINALLY: Create the new Mining record
         unchecked {
         _minerStorage[_owner][_minerKey] = MinerStorage({
             state: uint8(_flags),
@@ -2748,73 +2817,10 @@ contract Miners is GeniusCore {
             eraStart: 0,
 // TODO: since we are already calling the _v2calendar, have that function return the premiumLevel ;)
 // This abides by our CCC policy to have as little CCC's as possible.
-            premiumStart: uint32(_v2calendar.premiumLevel())
+            premiumStart: results.premiumLevel
         });
         } // end unchecked
-
-        // TODO V2: GAS SAVINGS FOR STARTING / ENDING MINERS!
-        // What can be done to save gas?
-
-        // TODO V2: FOR ALL INSTANCES OF THIS CALL -- use copy/paste
-        // calculation instead, like from the upgradeToAdvanced function
-        // above.  This will likely save a HUGE chunk of gas!
-//        uint256 start = currentGeniusDay() + 1;
-//        Miner memory miner = Miner({
-//            lemClaimDay: 0,
-//            policy: _miningPolicy,
-//            principal: uint64(_genius),
-//            promiseDays: uint16(start == 1 ? _promiseDays + 1 : _promiseDays),
-//            startDay: uint16(start == 1 ? 0 : start),
-//            penaltyDelta: uint96(_v2calendar.premiumLevel()),
-//            rewardShares: uint88(rewardShares),
-//            debtIssueRate: 0,
-//            auctioned: false,
-//            exodus: false,
-//            ended: 0,
-//            nonTransferable: false//_nonTransferable
-//        });
-//        _minerStore[_owner].push(miner);
-
-//        if (_miningPolicy) {
-        if (_flags & MINER_SHARE_PACK16_POLICY != 0) {
-            // This miner uses the Advanced Mining policy
-            unchecked {
-                globalShares.pending += rewardShares;
-            }
-//            _v2calendar.incAdvSharesNext(rewardShares);
-
-// TODO V2: accounting values will be stored in the GENI contract.
-// WILL NEED TO REMOVE THE BURN!!!!!
-//            _v2genius.incAdvLockedSupply(_genius);
-        }
-        else {
-// TODO: check if we are even saving gas (use the gas policy sheet for Miner Struct)
-            BasicShare memory bs = _cacheBasicShare();
-            unchecked {
-                bs.pending += rewardShares;
-                bs.mining += _genius;
-            }
-            _saveBasicShare(bs);
-//            _v2calendar.incBasicSharesNext(rewardShares);
-//// TODO: we need to account for the basic locked supply, so we can determine adv/basic locked
-////            _v2genius.incBasicLockedSupply(_genius);
-        }
-
-// TODO V2: shouldn't the miner population information remain in the Miners
-// contract?  This saves gas when creating miners and NEM-ing.  The premium
-// contract, however, will need this information passed to it (or it will have
-// to do a cross-contract call) to get information to properly calculate the
-// miner's weight and such.
-        //_v2premium.incMinerPopulation(_genius);
-
-// TODO: wrap this into the first Calendar CCC
-//        _incMinerPopulation(_genius, rewardShares);
-//        _v2calendar.incMinerPopulation(rewardShares);
-
-// TODO V2: for accounting, the GENI will be sent to the Miners contract.
-//        _v2genius.burn(_owner, _genius);
     }
-
 
 ///**
 // * @dev Returns the storage pointer
@@ -3030,7 +3036,7 @@ contract Miners is GeniusCore {
         //address settleCollateral,
         bool mintNft
     ) internal {
-        if (mintNft && probability(msg.sender, phi / 100, PHI_PRECISION, tokenAmount,
+        if (mintNft && probability(msg.sender, PHI_DIV_100, PHI_PRECISION, tokenAmount,
             123000))
         {
             _v2nftController.mintNft(msg.sender, 123444);

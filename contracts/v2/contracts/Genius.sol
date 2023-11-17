@@ -1030,54 +1030,59 @@ contract Genius is GeniusCore, ERC1618, ERC1618Permit {
 // balance within the contract, should also not allow the Grantor to claim those
 // tokens.
 
-    /**
-     * @dev Mining Calculations
-     */
-// TODO: consider packing these parameters... because gas research shows it saves gas when the UI packs these.
-// period will be 1, 10, 100, or 1000. (16 bit)
-// max days is 24 bits
-// if it's better on gas for mintNft to be uint8 versus bool, then reimplement to do uint8
-    function miningCalculations(uint256 period, uint256 maxWork, bool mintNft) external nonReentrant {
-        // STEP 1: user must own a Miner
-// TODO: require the user to have a miner?  if so, required the minerKey as a parameter
 
-        // STEP 2: Prepare summarizer parameters
-        PackedCalendarSummarize memory packed = PackedCalendarSummarize({
-            mintNft: mintNft ? 1 : 0,
-// do we actually need to know or set the summarizer? ;x
-//      Yes.  GENFT Minter needs it.
-            summarizer: msg.sender,
-            // The Genius Supply accounts will be provided only if the miner
-            // will perform calculations for single day summaries.
-            miningSupply: 0,
-            maxWork: uint16(maxWork),
-            period: uint16(period),
-            reserveSupply: 0
-// IDEA: also pass other values from other contracts.  if these values do not exist,
-// then let's take it as a hint that the Calendar contract needs to grab these values
-// themselves :D
-        });
+// TODO: implement this into the Mining contract (if we can)
+// ...because this function require that the user already HAS a miner (or that the
+// user is creating their miner for the first time and will have a miner soon...)
 
-        // STEP 3: execute the calculations to create the summary(ies).  We will
-        // calculate the mining rewards for the end user during this Step.
-        if (period == 1) {
-            // STEP 3A: the single-day summary calculations need to know the
-            // Genius Supply information as well as Mining Shares.
-            SupplyAccounting memory s = supply();
-// TODO: it appears that we do not need the mining nor exiled supply for these
-// summarizations, and therefore, we will see how the compilation results when we
-// remove them :)
-//            packed.miningSupply = uint88(s.mining);
-//            packed.exiledSupply = uint88(s.exiled);
-            packed.reserveSupply = calculateReserveSupply(s);
-            _updateSupplyBySummary(msg.sender, period,
-                _v2calendar.miningCalculations(packed));
-        }
-        else {
-            _admitBySummary(msg.sender, period,
-                _v2calendar.makeGeniusSummary(packed));
-        }
-    }
+//    /**
+//     * @dev Mining Calculations
+//     */
+//// TODO: consider packing these parameters... because gas research shows it saves gas when the UI packs these.
+//// period will be 1, 10, 100, or 1000. (16 bit)
+//// max days is 24 bits
+//// if it's better on gas for mintNft to be uint8 versus bool, then reimplement to do uint8
+//    function miningCalculations(uint256 period, uint256 maxWork, bool mintNft) external nonReentrant {
+//        // STEP 1: user must own a Miner
+//// TODO: require the user to have a miner?  if so, required the minerKey as a parameter
+//
+//        // STEP 2: Prepare summarizer parameters
+//        PackedCalendarSummarize memory packed = PackedCalendarSummarize({
+//            mintNft: mintNft ? 1 : 0,
+//// do we actually need to know or set the summarizer? ;x
+////      Yes.  GENFT Minter needs it.
+//            summarizer: msg.sender,
+//            // The Genius Supply accounts will be provided only if the miner
+//            // will perform calculations for single day summaries.
+//            miningSupply: 0,
+//            maxWork: uint16(maxWork),
+//            period: uint16(period),
+//            reserveSupply: 0
+//// IDEA: also pass other values from other contracts.  if these values do not exist,
+//// then let's take it as a hint that the Calendar contract needs to grab these values
+//// themselves :D
+//        });
+//
+//        // STEP 3: execute the calculations to create the summary(ies).  We will
+//        // calculate the mining rewards for the end user during this Step.
+//        if (period == 1) {
+//            // STEP 3A: the single-day summary calculations need to know the
+//            // Genius Supply information as well as Mining Shares.
+//            SupplyAccounting memory s = supply();
+//// TODO: it appears that we do not need the mining nor exiled supply for these
+//// summarizations, and therefore, we will see how the compilation results when we
+//// remove them :)
+////            packed.miningSupply = uint88(s.mining);
+////            packed.exiledSupply = uint88(s.exiled);
+//            packed.reserveSupply = calculateReserveSupply(s);
+//            _updateSupplyBySummary(msg.sender, period,
+//                _v2calendar.miningCalculations(packed));
+//        }
+//        else {
+//            _admitBySummary(msg.sender, period,
+//                _v2calendar.makeGeniusSummary(packed));
+//        }
+//    }
 
 // TODO: we may not need this function because it appears that summarization
 // calculations only need to know the reserve supply.  Aka, the "ENTIRE" supply.
