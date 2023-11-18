@@ -65,7 +65,8 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
 // TODO: can this exiled account be public?  like, if we make it public, does that give
 // external contracts the ability to read this constant? :D  We want external contracts
 // to be able to read this value.
-    address public constant EXILED_ACCOUNT = 0x11ED000000000000000000000000000000000000;
+    address public constant ERC1618_EXILED_ACCOUNT =
+        0x11ED000000000000000000000000000000000000;
     // The account that will hold all "mining" supply.  THIS MUST BE SET AND CANNOT BE NULL_ACCOUNT !!!
     address public constant MINING_ACCOUNT = GENIUS_CONTRACT_MINERS;
 // TODO: will we really want the NULL_ACCOUNT to be public? o.O  maybe another implementation of ERC1618 desires to have
