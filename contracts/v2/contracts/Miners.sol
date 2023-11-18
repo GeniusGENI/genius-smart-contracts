@@ -42,6 +42,10 @@ error EInvalidBenevolenceContract();
  *
  ******************************************************************************/
 
+interface ICalendarV1 {
+    function shareRate() external view returns(uint256);
+}
+
 // Version 1 interfaces to remove
 
 // TODO V2: use this damn interface!!! :)  Will need to update the exodus and
@@ -129,6 +133,9 @@ contract Miners is GeniusCore {
         _v2premium = IPremiumAccess(GENIUS_CONTRACT_PREMIUM);
         _v2calendar = ICalendarAccess(GENIUS_CONTRACT_CALENDAR);
         _v2cv = ICollateralVaultAccess(GENIUS_CONTRACT_COLLATERAL_VAULT);
+
+        // Migration Genius v1 contract state
+        _share.rate = uint64(ICalendarV1(V1_GENIUS_CONTRACT_CALENDAR));
     }
 
     /***************************************************************************
