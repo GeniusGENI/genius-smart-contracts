@@ -135,7 +135,7 @@ contract Miners is GeniusCore {
         _v2cv = ICollateralVaultAccess(GENIUS_CONTRACT_COLLATERAL_VAULT);
 
         // Migration Genius v1 contract state
-        _share.rate = uint64(ICalendarV1(V1_GENIUS_CONTRACT_CALENDAR));
+        _share.rate = uint64(ICalendarV1(V1_GENIUS_CONTRACT_CALENDAR).shareRate());
     }
 
     /***************************************************************************
