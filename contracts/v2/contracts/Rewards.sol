@@ -1826,7 +1826,7 @@ contract Rewards is GeniusCore {
                 }
 
                 // Strict calculation
-                //     phi_0_1 is 1/10 of the PHI_PRECISION (PHI_PRECISION_DIV10)
+                //     phi_0_1 is 1/10 of the PHI_PRECISION (PHI_PRECISION_DIV_10)
                 //
                 // uint256 min = _min(
                 //     PHI_NPOW_2 / PHI_PRECISION,
@@ -1838,10 +1838,10 @@ contract Rewards is GeniusCore {
 // Then we figure out if that's even possible...  (use google docs spreadsheet)
                 unchecked {
                 uint256 blackoutPeriod = _max(
-                    PHI_PRECISION_DIV10,
+                    PHI_PRECISION_DIV_10,
                     _min(
                         PHI_NPOW_2 * PHI_PRECISION * PREMIUM_PRECISION,
-                        PHI_PRECISION_DIV10
+                        PHI_PRECISION_DIV_10
                             * PHI_NPOW_3_5
                             * multiplier(premiumNow, miner.premiumStart, false)
                     ) / (PHI_PRECISION * PREMIUM_PRECISION)

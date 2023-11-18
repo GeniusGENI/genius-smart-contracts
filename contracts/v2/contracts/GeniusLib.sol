@@ -144,9 +144,12 @@ interface IGenftPublic {
         bytes memory) external returns(bytes4);
 }
 
-// constants:
-//    function ULTIMATE_YIELD
 interface IGenftPacksPublic {
+    struct StandardMintSetting {
+        uint128 feeForUltimate;
+        uint128 feeForBooster;
+    }
+
     // The number of varieties per rarity class
     function VARIETIES(uint256 index) external view returns(uint256);
 
@@ -154,8 +157,6 @@ interface IGenftPacksPublic {
     function ULTIMATE_YIELD() external view returns(uint256);
     function BOOSTER_YIELD() external view returns(uint256);
     function LAUNCH_TIMESTAMP() external view returns(uint256);
-// TODO: can this go here? o.O
-//    function mintSettings(address collateral) external view returns(StandardMintSetting);
 
     // Use these functions to purchase packs
     function userMintUltimate(address paymentToken, uint256 amount) external payable;
@@ -170,6 +171,10 @@ interface IGenftPacksPublic {
 // ^-- Permit
 // ^-- DaiPermit
 // unpackBooster(uint256 amount) external;
+
+    // Privileged Functions (for Grantor / DAO)
+    function mintSettings(address collateral)
+        external view returns(IGenftPacksPublic.StandardMintSetting memory);
 }
 
 interface IGeniusPublic {
@@ -423,9 +428,7 @@ bytes32 constant MERKLE_ROOT = 0xcad71776a60b1a4ca80bfa5452bfc50beeb645b7f64e97f
  */
 uint256 constant GENIUS_PRECISION = 10 ** 9;
 uint256 constant PHI_PRECISION = 10 ** 27;
-// TODO: change to DIV_10 (follow conventions above)
-uint256 constant PHI_PRECISION_DIV10 = PHI_PRECISION / 10;
-
+uint256 constant PHI_PRECISION_DIV_10 = PHI_PRECISION / 10;
 uint256 constant SHARE_PRECISION = 10 ** 18;
 uint256 constant PREMIUM_PRECISION = 10 ** 4;
 

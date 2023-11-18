@@ -134,6 +134,10 @@ contract NftController is GeniusCore, IERC1155Receiver {
 
 // TODO: perhaps this should be in an Genius Edition NFT Abstract? o.O
     struct ClaimStorage {
+        // When ready block number is further in history than the number of
+        // block hashes saved by the EVM (256 blocks), the claim will expire :(
+        // And therefore, we will push the `readyBlock` up to the current block
+        // plus the GENFT_READY_BLOCKS amount.
         uint40 readyBlock;
         // Total number of chances out of PHI_PRECISION
         // NOTE: 2^96/10^27 = 79.22.  So technically, the "chances" can be
