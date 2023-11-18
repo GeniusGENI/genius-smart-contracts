@@ -115,7 +115,14 @@ interface ICollateralVaultAccess is ICollateralVaultPublic {
 }
 
 interface IGenftAccess is IGenftPublic {
-    function burn(address account, uint256 id, uint256 amount) external;
+    // Genius Version 1 NFT Edition support
+    function mint(address _to, uint256 _amount, uint256 _rand1, uint256 _rand2)
+        external returns(uint256, uint8, uint8);
+
+    // Genius Version 2
+    function mint(address _to, uint256 _rand1, uint256 _rand2)
+        external returns(uint256);
+    function burn(address _account, uint256 _id, uint256 _amount) external;
 }
 
 interface IGeniusAccess is IGeniusPublic {
@@ -181,7 +188,7 @@ interface INftControllerAccess is INftControllerPublic {
     // Required by Miners contract
 // TODO: NOTE that if a new edition is being launched, we can finally rename mintNft to mintGenft
 // *AND* change the useless "1 quantity" that happens every time ;(
-    function mintNft(address _recipient, uint256 _salt) external returns(uint256);
+    function mintNft(address _recipient, PackedMintNft calldata _packed) external returns(uint256);
     function burnGenft(address _owner, uint256 _genftId) external;
 }
 
@@ -215,7 +222,8 @@ address constant V1_GENIUS_CONTRACT_CALENDAR = 0x44444489FA9588870d4e06003B516d5
 address constant V1_GENIUS_CONTRACT_COLLATERAL_VAULT = 0xDCA692d433Fe291ef72c84652Af2fe04DA4B4444;
 address constant V1_GENIUS_CONTRACT_MINERS = 0x4444444ffA9bD8AF854Ea4E353756b06472F4444;
 address constant V1_GENIUS_CONTRACT_NFT_CONTROLLER = 0x4444444444329C1eC1E8e5aC8903d183F91f3A3f;
-address constant V1_GENIUS_CONTRACT_NFT_EDITION_001 = 0x0001196f33963B1e3A93836887a8080dF3888888;
+address constant V1_GENIUS_CONTRACT_NFT_001_EDITION = 0x0001196f33963B1e3A93836887a8080dF3888888;
+address constant V1_GENIUS_CONTRACT_NFT_001_PACKS = address(0);
 // Previously named "Penalty.sol"
 address constant V1_GENIUS_CONTRACT_PREMIUM = 0x44444444444FBb03DDee0cce1B8191d0A64BC5Ee;
 address constant V1_GENIUS_CONTRACT_TOKEN = 0x444444444444C1a66F394025Ac839A535246FCc8;
@@ -301,6 +309,15 @@ uint256 constant CV_COLLATERAL_MASK_OVERSETTLED = 0xe0;
  * @dev Calendar Items (No-need to be Public)
  */
 uint256 constant INITIAL_SHARE_RATE = 2618033988749;
+
+/**
+ * @dev NFT Controller {mintNft} modes to communicate which Miner weight to use
+ * to skew the probability of minting a Genius NFT.
+ */
+// TODO: consider changing these to uint8 so that lots of bit packing doesn't have to be done.....
+uint8 constant MODE_PRECALC = 0;
+uint8 constant MODE_GENIUS = 1;
+uint8 constant MODE_SHARES = 2;
 
 /*******************************************************************************
  *
@@ -446,6 +463,51 @@ struct PackedCalendarEndMining {
 //    uint32 reserved;
 }
 
+struct PackedMintNft {
+    uint96 chances;
+
+    // MODE_PRECALC
+    // Mode = 0 when the weight was pre-calculated by the function caller.
+    //      , This value will only be supplied if the Miner's contract is
+    //      , able to calculate the weight without doing a CCC.
+    //
+    //      About Mode 0: this costs the user more for the transaction to {mintNft}.
+    //
+    // MODE_GENIUS
+    // Mode = 1 means the caller is requesting the contract to calculate the
+    //      , ultimate resulting weight by using the `weight` value as the
+    //      , Miner's Genius amount.
+    //
+    //      About Mode 1: this is a good mode to use when the principal amount is the
+    //          important factor.  Use Mode 2 when "the amount of time the miner has
+    //          been in the ecosystem" is important, like a loyalty program.
+    //
+    //      Furthermore, this mode is better on gas because the user can decide when
+    //          they want to claim the NFT (to see if they won) in the future.  In
+    //          other words, the end user can wait until gas costs are cheap :)
+    //
+    // MODE_SHARES
+    // Mode = 2 means the caller requests this contract to calculate the
+    //      , ultimate resulting weight by using the `weight` value as the
+    //      , Miner's amount of Shares.
+    //
+    //      About Mode 2: this is a good mode to use when the principal amount is the
+    //          important factor.  Use Mode 2 when "the amount of time the miner has
+    //          been in the ecosystem" is important, like a loyalty program.
+    //
+    //      Furthermore, this mode is better on gas because of the same reasoning
+    //          mentioned in Mode 1.
+    //
+    uint8 mode;
+
+    // The weight is the number of principal or shares; however, when Mode is 0,
+    // the weight becomes the pre-calculated weight (uint32).
+    uint88 weight;
+    uint40 salt;
+// TODO: remove this if it is not used when deploy time comes
+    uint24 unused;
+}
+
 // NOTE: Due to the MAX_GENITO_PRINCIPAL constraint, the maximum bit size of
 // the base shares will be determined by it.  Based on a maximum of 4.444
 // Billion Genius, the max bit size is 80.49 bits.  Therefore, we can pack
@@ -516,7 +578,15 @@ abstract contract GeniusCore is ReentrancyGuard {
      *
      **************************************************************************/
 
-// TODO: put onlyGrantor here ;)
+// TODO: is there a way to save gas with this?  perhaps each contract can have
+// 'treasury' with cache, and Grantor can just not be grantor: it just costs more
+// for the CCC.
+    modifier onlyGrantor {
+        if (msg.sender != _v2genius.grantor()) {
+            revert EUnauthorized();
+        }
+        _;
+    }
 
     /**
      * @dev Checks that the index does not equal zero.  Use this for functions

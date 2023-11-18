@@ -529,6 +529,8 @@ contract Miners is GeniusCore {
     AdvShareStorage internal _share;
     BasicShareStorage internal _basicShare;
 
+// TODO: shouldn't miner storage be PUBLIC???
+
 // TODO V2: new V2 Miner Storage -- should we use uint24 for miner key?
     // Maps the Owner (address) and Miner Key (uint256) to the MinerStorage struct
     mapping(address => mapping(uint256 => MinerStorage)) internal _minerStorage;
@@ -776,7 +778,9 @@ contract Miners is GeniusCore {
     /**
      * @notice only callable by genius and auction contracts, set auctioned status of a miner
      */
-    function setMinerStoreAuctioned(address owner, uint256 minerKey, bool auctioned) external {
+    function setMinerStoreAuctioned(address owner, uint256 minerKey, bool auctioned)
+        external
+    {
 // TODO: implement a version of this that will set the miner as auctioned.  However, this
 // ends up becoming a CCC.  Is this the really best implementation?  Can multiple calls
 // from the contract be converted into 1 single CCC?
@@ -1134,6 +1138,10 @@ contract Miners is GeniusCore {
 
 // TODO: Since only GENFTs will be allowed to do this, make a function for the
 // NFT Controller to have privileged access to this external function.
+
+
+// TODO: maybe allow ANYONE to do this...???  people can give miners to other
+// people xD
     }
 
 // TODO: allow a "delegated" call to come from Genius NFTs?  This way, GENFTs can be used to make miners.  Yay!
@@ -1945,22 +1953,28 @@ contract Miners is GeniusCore {
             revert EInvalidGeniusMiner();
         }
 
+// TODO: ALL FUNCTIONS WILL CALL {mintNft} DIRECTLY AND PASS ALL OF THE PROBABILITY
+// INFORMATION DIRECTLY INTO THE MINT INFORMATION!
         if (_mintNft) {
 //            if (_miningPolicy) {
             unchecked {
             if (_flags & MINER_SHARE_PACK16_POLICY > 0) {
-                if (probability(_owner, _promiseDays == 4444 ? PHI_NPOW_1 : phi / 10,
-                    PHI_PRECISION, _genius, 0))
-                {
-                    _v2nftController.mintNft(_owner, 1);
-                }
+                _v2nftController.mintNft(_owner, PackedMintNft({
+                    chances: uint96(_promiseDays == 4444 ? PHI_NPOW_1 : PHI_DIV_10),
+                    mode: MODE_GENIUS,
+                    weight: uint88(_genius),
+                    salt: 1,
+                    unused: 0
+                }));
             }
             else {
-                if (probability(_owner, phi / (_promiseDays == 4444 ? 10 : 100),
-                    PHI_PRECISION, _genius, 0))
-                {
-                    _v2nftController.mintNft(_owner, 1);
-                }
+                _v2nftController.mintNft(_owner, PackedMintNft({
+                    chances: uint96(_promiseDays == 4444 ? PHI_DIV_10 : PHI_DIV_100),
+                    mode: MODE_GENIUS,
+                    weight: uint88(_genius),
+                    salt: 1,
+                    unused: 0
+                }));
             }
             } // end unchecked
         }
@@ -2198,11 +2212,14 @@ contract Miners is GeniusCore {
 //            nonTransferable: false
 //        });
 //        _minerStore[msg.sender].push(miner);
-
-        if (_mintNft && probability(msg.sender, _promiseDays == 4444 ? PHI_NPOW_1 : phi / 10,
-            PHI_PRECISION, geniusTotal, 0))
-        {
-            _v2nftController.mintNft(msg.sender, 1);
+        if (_mintNft) {
+            _v2nftController.mintNft(msg.sender, PackedMintNft({
+                chances: uint96(_promiseDays == 4444 ? PHI_DIV_10 : PHI_DIV_100),
+                mode: MODE_GENIUS,
+                weight: uint88(geniusTotal),
+                salt: 1,
+                unused: 0
+            }));
         }
 
         _v2calendar.incAdvSharesNext(rewardShares);
@@ -2235,7 +2252,9 @@ contract Miners is GeniusCore {
         bool _nonTransferable,
         bool _mintNft
     ) external nonReentrant {
-        if (msg.sender != address(_v2cv)) revert EUnauthorized();
+        if (msg.sender != GENIUS_CONTRACT_COLLATERAL_VAULT) {
+            revert EUnauthorized();
+        }
 
         // NOTE: this requirement is performed in the Stability Pool
         //require(principal > 0, "T");
@@ -2288,12 +2307,16 @@ contract Miners is GeniusCore {
 // TODO V2: give a 100% chance if they're doing < 361 days ;)
 // no chance of minting a GENFT for >360 days.
         // Does the EOA want an NFT?
-        if (_mintNft &&
-            probability(owner, promiseDays == 4444 ? PHI_PRECISION : PHI_NPOW_1,
-                PHI_PRECISION, principal, 0))
-        {
-            _v2nftController.mintNft(owner, 1);
+        if (_mintNft) {
+            _v2nftController.mintNft(owner, PackedMintNft({
+                chances: uint96(promiseDays == 4444 ? PHI_PRECISION : PHI_NPOW_1),
+                mode: MODE_GENIUS,
+                weight: uint88(principal),
+                salt: 1,
+                unused: 0
+            }));
         }
+
 
 // TODO V2: convert this to the MINER KEY
         // TODO V2: anywhere we use 'length', in regards to the account's number
@@ -2742,16 +2765,25 @@ contract Miners is GeniusCore {
                 // therefore, we should also discuss removing the GENFT ability.
                 //
                 // Alternative idea: maybe give a special "exodus" token? xD
-                if (mintNft && probability(msg.sender, PHI_PRECISION, PHI_PRECISION,
-                    miner.genius, i))
-                {
-                    _v2nftController.mintNft(msg.sender, 200000 + i);
+                if (mintNft) {
+                    _v2nftController.mintNft(msg.sender, PackedMintNft({
+                        chances: uint96(PHI_PRECISION),
+                        mode: MODE_GENIUS,
+                        weight: uint88(miner.genius),
+                        salt: uint40(200000 + i),
+                        unused: 0
+                    }));
                 }
             }
-            else if (mintNft && probability(msg.sender, phi / 10, PHI_PRECISION,
-                miner.genius, i))
+            else if (mintNft)
             {
-                _v2nftController.mintNft(msg.sender, 200000 + i);
+                _v2nftController.mintNft(msg.sender, PackedMintNft({
+                    chances: uint96(PHI_DIV_10),
+                    mode: MODE_GENIUS,
+                    weight: uint88(miner.genius),
+                    salt: uint40(200000 + i),
+                    unused: 0
+                }));
             }
 
             miner.exodus = true;
@@ -3190,10 +3222,15 @@ contract Miners is GeniusCore {
         //address settleCollateral,
         bool mintNft
     ) internal {
-        if (mintNft && probability(msg.sender, phi / 100, PHI_PRECISION, tokenAmount,
-            123000))
+        if (mintNft)
         {
-            _v2nftController.mintNft(msg.sender, 123444);
+            _v2nftController.mintNft(msg.sender, PackedMintNft({
+                chances: uint96(PHI_DIV_100),
+                mode: MODE_PRECALC,
+                weight: uint88(tokenAmount),
+                salt: 123444,
+                unused: 0
+            }));
         }
 
         unchecked {

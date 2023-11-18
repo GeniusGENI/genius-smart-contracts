@@ -86,16 +86,25 @@ error EMinerAlreadyStarted();
 error EBasicNotEligible();
 error ECancelNotEligible();
 error EOwnerExclusiveRequired();
-error ESaltIsZero();
-error EEditionAddress();
-error EEditionNotFound();
-error EMaxExpelAge();
-// TODO: from now on, Error names will be appended with the Contract name or
-// simply "E" for a Generic error.
-error MinerUnacceptedAuctionToken();
 
-// TODO: are these used?  check!
-error EConstructorParams();
+// NFT Controller and Genius NFT Editions
+error EInvalidSalt();
+error EEditionNotFound();
+error EOnlyClaimOncePerBlock();
+error EClaimDoesNotExist();
+error EAlreadyClaimed();
+error EClaimNotReady();
+
+//error ESaltIsZero();
+//error EEditionAddress();
+//error EEditionNotFound();
+//error EMaxExpelAge();
+//// TODO: from now on, Error names will be appended with the Contract name or
+//// simply "E" for a Generic error.
+error MinerUnacceptedAuctionToken();
+//
+//// TODO: are these used?  check!
+//error EConstructorParams();
 
 /*******************************************************************************
  *
@@ -113,8 +122,59 @@ error EConstructorParams();
 // TODO: abc-order these babies!
 
 interface IGenftPublic {
+// TODO: Only include all standard functions that will be available for GENFTs...
+    function tokenToRarity(uint256 genftId) external view returns(uint8);
+    function tokenToVariety(uint256 genftId) external view returns(uint8);
+    // The number of varieties per rarity class
+    function VARIETIES(uint256 index) external view returns(uint256);
+    // The contract that handles distributing GENFT Packs for this Edition
+    function packAddress() external view returns(address);
 
-    // TODO: remove these because they only temporarily help migrate from v1 -> v2
+// TODO: why will we have this here?  it's broken :(
+//    function claimFreeNft(address recipient, uint256 sacGrantAmount, bytes32[] calldata merkleProof)
+//        external returns(uint256);
+
+    // Standard ERC1155 -- Abstract
+    function contractURI() external view returns(string memory);
+    function baseURI() external view returns(string memory);
+    function supportsInterface(bytes4 interfaceId) external view returns(bool);
+    function onERC1155Received(address, address, uint256, uint256, bytes memory)
+        external returns(bytes4);
+    function onERC1155BatchReceived(address, address, uint256[] memory, uint256[] memory,
+        bytes memory) external returns(bytes4);
+}
+
+interface IGenftPacksPublic {
+    struct StandardMintSetting {
+        uint128 feeForUltimate;
+        uint128 feeForBooster;
+    }
+
+    // The number of varieties per rarity class
+    function VARIETIES(uint256 index) external view returns(uint256);
+
+    // These are constants...are we able to grab their value? :(
+    function ULTIMATE_YIELD() external view returns(uint256);
+    function BOOSTER_YIELD() external view returns(uint256);
+    function LAUNCH_TIMESTAMP() external view returns(uint256);
+
+    // Use these functions to purchase packs
+    function userMintUltimate(address paymentToken, uint256 amount) external payable;
+// TODO: if this is using a permit...........does it make any sense to have it payable? o.O
+    function userMintUltimatePermit(address paymentToken, uint256 amount,
+        uint8 v, bytes32 r, bytes32 s) external payable;
+
+// TODO: maybe add the following...
+// userMintUltimateDaiPermit
+// unpackUltimate(uint256 amount) external;
+// userMintBooster(address, uint256) external payable;
+// ^-- Permit
+// ^-- DaiPermit
+// unpackBooster(uint256 amount) external;
+
+    // Privileged Functions (for Grantor / DAO)
+    function mintSettings(address collateral)
+        external view returns(IGenftPacksPublic.StandardMintSetting memory);
 }
 
 interface IGeniusPublic {
@@ -137,6 +197,11 @@ interface IGeniusPublic {
     // Genius Implementation
     function grantor() external returns(address);
     function treasury() external returns(address);
+
+// TODO: V1 support.  We may need oaGrantor and oaBeneficiary since RRC and NFTs use
+// them :|  Remove them if we find a way to NOT use them any more :D
+    function oaGrantor() external returns(address);
+    function oaBeneficiary() external returns(address);
 
     // TODO: remove these because they only temporarily help migrate from v1 -> v2
 // TODO: UNLESS RRC AND UPGRADES/GENFTS ARE UPGRADED, WE NEED the oaGrantor function, and it is possible that we also
@@ -363,8 +428,7 @@ bytes32 constant MERKLE_ROOT = 0xcad71776a60b1a4ca80bfa5452bfc50beeb645b7f64e97f
  */
 uint256 constant GENIUS_PRECISION = 10 ** 9;
 uint256 constant PHI_PRECISION = 10 ** 27;
-uint256 constant PHI_PRECISION_DIV10 = 10 ** 26;
-
+uint256 constant PHI_PRECISION_DIV_10 = PHI_PRECISION / 10;
 uint256 constant SHARE_PRECISION = 10 ** 18;
 uint256 constant PREMIUM_PRECISION = 10 ** 4;
 
@@ -380,7 +444,10 @@ uint256 constant PREMIUM_PRECISION = 10 ** 4;
 // without the added gas expense to call a Genius contract for the value, then
 // grab the lowercase "phi" constant.
 uint256 constant phi = 1618033988749894848204586834;
+uint256 constant PHI_DIV_10 = 161803398874989484820458683;
 uint256 constant PHI_DIV_100 = 16180339887498948482045868;
+// TODO: so far unused...gunna be used in the new CV calculations?? :D
+uint256 constant PHI_POW_2_DIV_100 = PHI_POW_2 / 100;
 
 // TODO: may be removed for another constant...
 // phi ^ 1.275
@@ -411,6 +478,15 @@ uint256 constant MAX_ISSUED_GENITOS = 2 ** 83 - 1;
 // It's not possible--and not allowed--for a Miner to have more than this number
 // of Genius Shares = 567 Million Genius
 uint256 constant MAX_GENIUS_SHARES = 567890000000000000000000000;
+
+/**
+ * @dev Constants regarding Genius NFTs
+ */
+// the number of blocks into the future that the user can check to see if they
+// won a GENFT.
+// TODO: remove this comment line and the next comment line before publishing
+// this source file: this constant must be greater than 1. (@dev @notice)
+uint256 constant GENFT_READY_BLOCKS = 2;
 
 /**
  * @dev important contract management constants
@@ -866,146 +942,6 @@ function checkForGenius(address _contractToCheck) view {
 function currentGeniusDay() view returns(uint256) {
     unchecked {
         return (block.timestamp - GENIUS_LAUNCH_TIME) / 1 days;
-    }
-}
-
-/**
- * @dev Calculates a secure-ish random 256-bit number for GENFTs.  These are the
- * motivations and purposes behind each parameter to calculate the random
- * number:
- *
- *      *** THIS FUNCTIONALITY SHOULD NOT BE USED FOR HUGE FINANCIAL PRICES ***
- *
- *      Any functionality that uses {rand} must recognize that the "prize" they
- *      win must have net benefit to the Genius ecosystem.
- *
- * 1. salt: each function that initially invokes the first {probability} or
- *      {random} function will originate with its own unique `salt`.  This is to
- *      ensure that when multiple functions are called by the EOA within the
- *      same transaction, the EOA will have equally-random chances to yield a
- *      completely different GENFT.  The block timestamp is added to salt to
- *      make it more difficult for an end user to predict which GENFT they'll
- *      mint.
- * 2. timestamp: this is used as it is the only value that cannot be reasonably
- *      determined by computing.
- *
- * 3. blockhash: the only EOAs that can reasonably use this to their advantage
- *      are EOAs that run the function to summarize a Genius Calendar period.
- *      That is because these functions have a 100% chance to mint a GENFT.
- *      This allows them to merely "choose the GENFTs that they want".
- *
- *      In most cases, the EOA is prevented from "waiting for the right moment"
- *      to determine their best chances of random success because most Genius
- *      functionality has one of the following qualities:
- *
- *      a. It is a "first-come, first-to-benefit" function, e.g. the functions
- *          to claimAuction, releaseShares, etc.
- *      b. The function is necessary for "cleaning up" or updating Genius'
- *          environment, active shares, etc., and therefore, the EOA should be
- *          rewarded as they wish.
- *      c. The EOA had to have input something of value to the network, i.e.
- *          they had to put up a significant, non-dust amount of GENI capital,
- *          which ultimately benefitted the Genius end users.
- *      d. The reward is a Genius NFT.
- *
- *      Therefore, if it is worth it for the EOA to exert the positioning and
- *      effort to influence the block timestamp (a number that can reasonably
- *      be guessed or predicted), even though the success is not guaranteed,
- *      then the repeated action to guess correctly is a design to benefit the
- *      Genius end user and ecosystem.  Since the purpose of GENFTs is purely
- *      collectibles and *not* for significant financial value, it is perfectly
- *      acceptable for EOAs to "game" the possibilities of yielding the GENFT
- *      that they desire.
- *
- * 4. account: used so that different EOAs running the same GENFT minting
- *      functions within the same block will not generate the same GENFTs.
- *      Likewise, if different accounts are unpacking booster/ultimate packs
- *      within the same transaction, this will ensure that the end users do not
- *      unpack the same GENFTs.
- *
- * Finally, it should be noted that the GENFT controller prevents EOAs from
- * minting GENFTs with the same randomization salt or unpacking to mint multiple
- * GENFTs within the same block.  This is done to prevent the end user from
- * duplicating multiple copies of the same GENFTs.
- *
- * @param account address used to generate a random number
- *
- * @param salt  when multiple random numbers are necessary, this is used to add
- * some randomness.  This is important because within a single transaction, the
- * random number will be exactly the same without this `salt`.
- */
-function rand(address account, uint256 salt) view returns(uint256) {
-    // This is unchecked because these operations will definitely overflow,
-    // and they are intended to overflow :)
-    unchecked {
-        return uint256(
-            keccak256(abi.encodePacked(
-                salt
-                + block.timestamp
-                + uint256(blockhash(block.number - 1))
-                + uint256(uint160(account))
-            ))
-        );
-    }
-}
-
-// TODO: implement a random function where the random number is not revealed until
-// a future block.
-
-/**
- * @dev You tell the function the "probability" that something will happen, and
- * this function tells you if it happened :)
- *
- * @param   account  address used for the calculation.
- *
- * @param   chances  The number of chances of successes if this function were
- * called the "total" number of times.
- *
- * @param   total  The denominator for chances of success; in other words, this
- * builds the probability for `chances` of success out of `total`.
- *
- * @param   weight  A number between 0 and 20,000.  This number will be divided
- * by 10**4 (the Premium Precision) and a value of 2 will double the probability
- * of the chances.  It is suggested to set the Premium "weight" of a Miner's
- * Genius (or Shares) to this value.
- *
- * @param   nonce  The developer must anticipate that this function will be
- * called multiple times within a transaction, and therefore, this nonce value
- * will make the "random" number different each time this function is invoked
- * within the same transaction.
- *
- * @return  Whether the probability test was succcessful :)
- */
-function probability(
-    address account,
-    uint256 chances,
-    uint256 total,
-    uint256 weight,
-    uint256 nonce
-) view returns(bool) {
-    // STEP 1: increase the weight of the chances if necessary.
-    if (weight > 0) {
-        chances = chances * weight / PREMIUM_PRECISION;
-    }
-
-    if (chances >= total) {
-        return true;
-    }
-
-    // NOTE: beyond this point, chances < total, and therefore, it is not
-    // possible for chances to be equal to or greater than total, resulting in
-    // an overflow.
-
-    // STEP 2: Find a random number between 0 and the total.
-    uint256 r = rand(account, nonce) % total;
-
-    // STEP 3: Is the random number within the probability range of chance?  The
-    // minimum that (total - chances) will be is 1, so therefore, if the random
-    // number is 0, then the return value will be false.  In the situation where
-    // this is a "1 in X" chance, "random" must be 0 in order for the logical
-    // expression (below) to be true.
-    unchecked {
-        return r >= total - chances;
     }
 }
 

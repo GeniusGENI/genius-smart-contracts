@@ -570,20 +570,15 @@ contract Auctions is GeniusCore {
         // STEP 5: if `mintNft` was enabled--and this function was called by
         // an EOA other than the miner's prior owner and the highest bidder...
         if (mintNft) {
-//// TODO: update to mint NFTs the proper way
-////            if (mintNft &&
-////                GeniusLib.probability(msg.sender, PHI / 100, PHI_PRECISION, auction.highestBid, 0, _v2premium.minerWeight(auction.highestBid)))
-////            {
-////                _v2nftController.mintNft(msg.sender, 1);
-////            }
+            _v2nftController.mintNft(msg.sender, PackedMintNft({
+                chances: uint96(PHI_DIV_100),
+                mode: MODE_GENIUS,
+                weight: auction.highestBid,
+                salt: 1,
+                unused: 0
+            }));
         }
 
-//        event MiningAuctionTransfer(
-//            uint24 newMinerKey,
-//            uint80 winningBid,
-//            uint80 pownerTokens,
-//            uint80 extraRevenue
-//        );
         emit MiningAuctionTransfer(
             auction.owner,
             auction.minerKey,
