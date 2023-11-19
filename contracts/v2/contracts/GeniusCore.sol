@@ -336,8 +336,8 @@ uint256 constant DEADLINE = 0x7fffffffffffffffffffffffffffffffffffffffffffffffff
 // TODO: at the end of dev, if any of these items are NOT shared between contracts,
 // then move them to be located only in the contract that needs them.
 
-// For (Collateral) Auctions
-uint256 constant AUCTION_MAX_MINER_KEY = type(uint24).max;
+// For the Miner's Account and (Collateral) Auctions
+uint256 constant MAX_MINER_KEY = type(uint24).max;
 
 // SUMMARY_REWARD = 10_000 GENI
 // NOTE: the 100-day summary reward will be 100_000 GENI, and

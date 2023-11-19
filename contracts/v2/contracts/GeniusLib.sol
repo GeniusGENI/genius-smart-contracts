@@ -48,6 +48,7 @@ error EInvalidCollateral();
 // TODO: give these E(etc,etc) Error names.  (follow convention)
 // Auction
 // Replaces underlying, commented errors
+error EInvalidMinerKey();
 error EInvalidMinerForAuction();
 error ErrorCannotTransfer();
 error ErrorMinerNotActive();

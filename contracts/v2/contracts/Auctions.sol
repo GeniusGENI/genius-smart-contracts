@@ -208,8 +208,8 @@ contract Auctions is GeniusCore {
     function offerMiner(uint256 _minerKey) external nonReentrant {
 // TODO: for Collateral Auction, disallow the end user to set Genius as the token.
 // Also disallow GENI v1 and Legacy GENI.  (Do the same for the CV!)
-        if (_minerKey > AUCTION_MAX_MINER_KEY) {
-            revert EInvalidMinerForAuction();
+        if (_minerKey > MAX_MINER_KEY) {
+            revert EInvalidMinerKey();
         }
 
         MinerAuctionStorage memory auction;

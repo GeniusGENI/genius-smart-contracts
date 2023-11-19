@@ -676,10 +676,10 @@ contract Miners is GeniusCore {
             // state.ruAccess: N/A
             // state.auction: NOT PERMITTED, the Miner is already in the pool!
             // state.guaranteed: NOT PERMITTED
-            miner.state & MINER_STATE_EXODUS > 0 ||
-            miner.state & MINER_STATE_NOTX > 0 ||
-            miner.state & MINER_STATE_AUCTION > 0 ||
-            miner.state & MINER_STATE_GUARANTEED > 0 ||
+            miner.state & MINER_STATE_EXODUS != 0 ||
+            miner.state & MINER_STATE_NOTX != 0 ||
+            miner.state & MINER_STATE_AUCTION != 0 ||
+            miner.state & MINER_STATE_GUARANTEED != 0 ||
 
             // == Miner Days ==
             // NOT PERMITTED: promiseDays == 0, Miner already ended or deleted
@@ -781,24 +781,24 @@ contract Miners is GeniusCore {
         // - Shares Beneficiary
         // - Shares Co-Access
 
-        if (miner.state & MINER_STATE_RESERVE > 0) {
+        if (miner.state & MINER_STATE_RESERVE != 0) {
             _reservedStorage[receiver][nextMinerKey]
                 = _reservedStorage[owner][key];
             delete _reservedStorage[owner][key];
         }
 
-        if (miner.share & MINER_SHARE_CREDIT > 0) {
+        if (miner.share & MINER_SHARE_CREDIT != 0) {
             _v2cv.minerTransferCredit(receiver, nextMinerKey, owner, key);
         }
 
-        if (miner.share & MINER_SHARE_BENEFICIARY > 0) {
+        if (miner.share & MINER_SHARE_BENEFICIARY != 0) {
             // The Beneficiary flag is not allowed to be copied to new owner
 // TODO: but what if the new owner wanted to specify a bene? :(
             miner.share ^= uint8(MINER_SHARE_BENEFICIARY);
             delete minerBeneficiary[owner][key];
         }
 
-        if (miner.share & MINER_SHARE_COACCESS > 0) {
+        if (miner.share & MINER_SHARE_COACCESS != 0) {
             // The Co-Access flag is not allowed to be copied to new owner
 // TODO: but what if the new owner wanted to specify a co owner? :(
             miner.share ^= uint8(MINER_SHARE_COACCESS);
@@ -891,7 +891,7 @@ contract Miners is GeniusCore {
             _saveMiner(owner, i + newestKey, miner);
 
             // STEP 2: add reserved data if necessary
-            if (miner.reserved.lemClaimDay > 0) {
+            if (miner.reserved.lemClaimDay != 0) {
                 _reservedStorage[owner][i + newestKey] = MinerReservedStorage({
                     lemClaimDay: uint24(miner.reserved.lemClaimDay),
                     reserved: 0
@@ -1182,48 +1182,15 @@ contract Miners is GeniusCore {
 //    }
 
     /**
-     * @dev Setup the Miner's shared account access
-     * @param ru is true when the `coAccess` address is a new Registered User
-     * @param coAccess is the account address that will have co-access, whether
-     * it is a new (and only) Registered User or a per-miner user with access to
-     * take control of the Miner.
-     * @param bene is short for the Beneficiary of the Miner's rewards
+     * @dev Registers another user account to be able to manage access for any
+     * Genius Miner with RU Access permission.
      */
-    function _setupAccountAccess(
-        GeniusLib.MinerAccount memory account,
-        bool ru,
-        address coAccess,
-        address bene
-    ) internal {
-        // If the setup will be for a Registered User, and no Registered User is
-        // set yet... then set it!
-        if (ru && coAccess != address(0) && account.registeredUser != address(0)) {
-            minerAccount[msg.sender].registeredUser = coAccess;
+    function registerUserAccount(address user) external {
+        GeniusLib.MinerAccount memory account = _cacheMinerAccount(msg.sender);
+        if (user != address(0) && account.registeredUser == address(0)) {
+            // NOTE: user may only once specify an additional user
+            minerAccount[msg.sender].registeredUser = registeredUser;
         }
-        else if (coAccess != address(0)) {
-            // Hopefully the user/interface intended to set the Co-Access user!
-            minerCoAccess[msg.sender][account.nextMinerKey + 1] = coAccess;
-        }
-
-        if (bene != address(0)) {
-            minerBeneficiary[msg.sender][account.nextMinerKey + 1] = bene;
-        }
-    }
-
-    /**
-     * @dev Determines by New Genius Miner parameters if this Miner will have
-     * any form of co-access to Mining funds.  "Co"-access is a little mis-
-     * leading because the Registered User (RU) and Co-Access account is able
-     * to remove the access from the Miner's current owner.
-     * @param minerFlags is the 16-bit packing of the Miner's State and Share
-     * flags.  Miner State = bits 0-7, Miner Share = bits 8-15.
-     * @return whether or not we need to setup additional Miner Account access
-     */
-    function _coAccess(uint16 minerFlags) internal pure returns(bool) {
-        return
-            minerFlags & MINER_STATE_RUACCESS != 0 ||
-            minerFlags & MINER_SHARE_PACK16_BENEFICIARY != 0 ||
-            minerFlags & MINER_SHARE_PACK16_COACCESS != 0;
     }
 
     /**
@@ -1244,6 +1211,9 @@ contract Miners is GeniusCore {
         GeniusLib.MinerAccount memory ma = _cacheMinerAccount(msg.sender);
 
         if (_coAccess(params.flags)) {
+            // NOTE: when the end user wants to register a user to manage the
+            // Miner, this function sets ma.registeredUser so that it will be
+            // saved to storage during {_newGeniusMiner}.
             _setupAccountAccess(
                 ma,
                 params.flags & MINER_STATE_RUACCESS != 0,
@@ -1282,6 +1252,11 @@ contract Miners is GeniusCore {
 
             // STEP 4: Update account information
             ++ma.minerCount;
+            if (ma.minerCount > MAX_MINER_KEY) {
+                // Eek!  This account is not permitted to add any more miners.
+                // Dayum, they created >16.7 million Miners???
+                revert EInvalidMinerKey();
+            }
         } // end unchecked
         _saveMinerAccount(msg.sender, ma);
 
@@ -1515,14 +1490,14 @@ contract Miners is GeniusCore {
         //
         // - The miner must exist, still have its shares, and have NOT been
         //   Proof of Exodus.
-        if (miner.promiseDays == 0 || miner.sharesReleased > 0 || miner.exodus > 0) {
+        if (miner.promiseDays == 0 || miner.sharesReleased != 0 || miner.exodus != 0) {
             revert EMinerNotActive();
         }
 
         // - Miner cannot be in the auction pool.  This way, people who are
         //   bidding on the auction do not get any surprises, such as a longer
         //   Promise Period than they have expected!
-        if (miner.auction > 0) {
+        if (miner.auction != 0) {
             revert EAuctionNotAllowed();
         }
 
@@ -1618,14 +1593,14 @@ contract Miners is GeniusCore {
         // STEP 2: upgrade rules and restrictions
         //
         // - The miner must exist and have NOT been Proof of Exodus
-        if (miner.promiseDays == 0 || miner.exodus > 0) {
+        if (miner.promiseDays == 0 || miner.exodus != 0) {
             revert EMinerNotActive();
         }
 
         // - Miner cannot be in the auction pool.  This way, people who are
         //   bidding on the auction do not get any surprises, such as having
         //   placed a bid on a Miner that ends up getting canceled!
-        if (miner.auction > 0) {
+        if (miner.auction != 0) {
             revert EAuctionNotAllowed();
         }
 
@@ -1638,7 +1613,7 @@ contract Miners is GeniusCore {
         //   because their creation involved putting up liquidity for the Genius
         //   token.  It's too complicating to cancel it.  And we don't want to
         //   do all of that programming work.
-        if (miner.guaranteed > 0 || miner.credit > 0) {
+        if (miner.guaranteed != 0 || miner.credit != 0) {
             revert ECancelNotEligible();
         }
 
@@ -1730,12 +1705,12 @@ contract Miners is GeniusCore {
         // - Miner cannot be in the auction pool.  This way, people who are
         //   bidding on the auction do not get any surprises, such as having
         //   placed a bid on a Miner that ends up getting canceled!
-        if (miner.state & MINER_STATE_AUCTION > 0) {
+        if (miner.state & MINER_STATE_AUCTION != 0) {
             revert EAuctionNotAllowed();
         }
 
         // - Only Basic Miners are allowed!
-        if (miner.share & MINER_SHARE_POLICY > 0) {
+        if (miner.share & MINER_SHARE_POLICY != 0) {
             // These are "Advanced Shares", Basic Shares are required :(
             revert ENeedRewardShares();
         }
@@ -1834,13 +1809,25 @@ contract Miners is GeniusCore {
 
         // - Miner cannot be in the auction pool.  Auctioned Miners are never
         //   allowed to have any of their properties changed.
-        if (miner.state & MINER_STATE_AUCTION > 0) {
+        if (miner.state & MINER_STATE_AUCTION != 0) {
             revert EAuctionNotAllowed();
         }
 
         // - Miners with a Registered User or a Co-Owner are disallowed to
         //   prevent transfers.
-        if (miner.state & MINER_STATE_RUACCESS > 0 || miner.coAccess > 0) {
+// TODO: JOHNATHAN: let's discuss this.  Users MAY want to know that if there's an
+// account that can transfer user access, then they will not be able to do an
+// auction.  However, this can be quite a problem that we should discuss.  The purpose
+// of RU/CO access is to improve security, should an account get hacked or the main
+// owner loses access to their miner.  However, in the event that the Miner account
+// does get compromised, the hacker can simply send the Miner to auction.
+//
+// Perhaps a solution is to allow an auction *if* the RU/CO also approves of the
+// Miner going to auction?
+//
+// Or the end user will want to know that doing this to a Miner will not permit
+// it to ever go to auction...
+        if (miner.state & MINER_STATE_RUACCESS != 0 || miner.coAccess != 0) {
             revert EOwnerExclusiveRequired();
         }
 
@@ -2682,6 +2669,57 @@ contract Miners is GeniusCore {
      *
      *
      **************************************************************************/
+
+    /**
+     * @dev Determines by New Genius Miner parameters if this Miner will have
+     * any form of co-access to Mining funds.  "Co"-access is a little mis-
+     * leading because the Registered User (RU) and Co-Access account is able
+     * to remove the access from the Miner's current owner.
+     * @param minerFlags is the 16-bit packing of the Miner's State and Share
+     * flags.  Miner State = bits 0-7, Miner Share = bits 8-15.
+     * @return whether or not we need to setup additional Miner Account access
+     */
+    function _coAccess(uint16 minerFlags) internal pure returns(bool) {
+        return
+            minerFlags & MINER_STATE_RUACCESS != 0 ||
+            minerFlags & MINER_SHARE_PACK16_BENEFICIARY != 0 ||
+            minerFlags & MINER_SHARE_PACK16_COACCESS != 0;
+    }
+
+    /**
+     * @dev Setup the Miner's shared account access for the NEXT Miner.  This
+     * should only be called while creating a new Genius Miner.
+     *
+     * @param ru is true when the `coAccess` address is a new Registered User
+     * @param coAccess is the account address that will have co-access, whether
+     * it is a new (and only) Registered User or a per-miner user with access to
+     * take control of the Miner.
+     * @param bene is short for the Beneficiary of the Miner's rewards
+     */
+    function _setupAccountAccess(
+        GeniusLib.MinerAccount memory account,
+        bool ru,
+        address coAccess,
+        address bene
+    ) internal {
+        // If the setup will be for a Registered User, and no Registered User is
+        // set yet... then set it!
+        if (ru && coAccess != address(0) && account.registeredUser == address(0)) {
+// TODO: gas optimization: the function that calls this should only update the
+// value within memory so that the Miner's Account can all be updated in 1 shot!
+            // NOTE: the calling function is responsible for updating the
+            // `registeredUser` value from memory.
+            account.registeredUser = coAccess;
+        }
+        else if (coAccess != address(0)) {
+            // Hopefully the user/interface intended to set the Co-Access user!
+            minerCoAccess[msg.sender][account.nextMinerKey] = coAccess;
+        }
+
+        if (bene != address(0)) {
+            minerBeneficiary[msg.sender][account.nextMinerKey] = bene;
+        }
+    }
 
 // TODO: yea, use this elsewhere... code be gettin' copied
     function _burnGenft(uint256 genftId) internal {
