@@ -126,7 +126,7 @@ uint256 constant MINER_MAX_LEGACY = 4444000000000000000000000;
 contract Miners is GeniusCore {
     constructor() {
         // Pre-Genius Contracts
-        _legacyGenius = IERC20(GENIUS_CONTRACT_LEGACY);
+//        _legacyGenius = IERC20(GENIUS_CONTRACT_LEGACY);
 
         // Genius contracts
 // TODO: remove premium
@@ -152,7 +152,7 @@ contract Miners is GeniusCore {
     // Genius v1 -- it is mandatory for these members to be internal.
 // TODO: Only during development will these contracts remain as public.  After
 // the QA phrase is complete, these contracts will become internal again.
-    IERC20 internal immutable _legacyGenius;
+//    IERC20 internal immutable _legacyGenius;
 
     // Genius v2 -- should be internal.  If you believe that any of these should
     // be public, discuss it with the team before changing the visibility.
@@ -1350,7 +1350,8 @@ contract Miners is GeniusCore {
 
         // STEP 1: Burn the Legacy GENI token :D
 // TODO: try transferring more LGENI than is available in the user's balance =X
-        _legacyGenius.transferFrom(msg.sender, address(0), _legacyAmount);
+        IERC20(GENIUS_CONTRACT_LEGACY).transferFrom(msg.sender, address(0),
+            _legacyAmount);
 
         // New GENI will be minted into the Mining Supply.  At this point (with
         // Genius v2 launch) the Legacy Miner burn bonus cannot be greater than
