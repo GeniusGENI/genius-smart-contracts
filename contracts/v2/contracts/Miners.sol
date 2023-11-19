@@ -2959,19 +2959,29 @@ contract Miners is GeniusCore {
 // right?  I mean, why not?
 
         if (_genius == 0) {
-// TODO: does it actually use less gas to have this blank condition scope?
-// ...instead of capturing !(condition) ?  My guess is that the worst case
-// scenario is that the byte size of the contract is larger...
-            if (rewardShares == 0 && _flags & MINER_SHARE_PACK16_CREDIT != 0) {
-                // allowed :)
-            }
-            else {
-                // not allowed ;(
-                revert EInvalidGeniusMiner();
-            }
+            revert EInvalidGeniusMiner();
         }
         else if (_genius > MINER_MAX_GENIUS) {
             revert EInvalidGeniusMiner();
+        }
+        else {
+            // The Genius amount is VALID, and how about the Shares amount?
+// TODO: does it actually use less gas to have this blank condition scope?
+// ...instead of capturing !(condition) ?  My guess is that the worst case
+// scenario is that the byte size of the contract is larger...
+
+// TODO: at the moment, we will allow 0-share Miners to be created, regardless
+// of the token used to create the Miner.  This rule may remain since Miners are
+// required to do any revenue action.  (Except the market arbitrage revenue
+// actions, of course...)
+//
+//            if (rewardShares == 0 && _flags & MINER_SHARE_PACK16_CREDIT != 0) {
+//                // allowed :)
+//            }
+//            else {
+//                // not allowed ;(
+//                revert EInvalidGeniusMiner();
+//            }
         }
 
 // SHEIT!  We do need the mintNft thing
