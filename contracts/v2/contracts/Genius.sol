@@ -868,7 +868,14 @@ contract Genius is GeniusCore, ERC1618, ERC1618Permit {
         // STEP 3: they will now claim their Genius!
         claimed[participant] = true;
         if (mintNft) {
-            _v2nftController.mintNft(participant, 1);
+// TODO: test that this guarantees a mint (100% probability)
+            _v2nftController.mintNft(participant, PackedMintNft({
+                chances: uint96(PHI_PRECISION),
+                mode: 0,
+                weight: 0,
+                salt: 1,
+                unused: 0
+            }));
         }
 
 // TODO: need test cases for this new implementation of {claimGenius}

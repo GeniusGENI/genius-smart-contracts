@@ -1822,6 +1822,9 @@ contract CollateralVault is GeniusCore {
      * @return minerSettlementAmount the total amount settled
      */
     function _settleGeniusDebt(
+// TODO: for dapp UI security, consider only allowing a 'beneficiary' to be
+// passed when a Genius contract is calling {settleGeniusDebt}.  When the
+// general public is calling this function, then force msg.sender.
         address beneficiary,
         address colToken,
         uint256 settleAmount,
@@ -1927,15 +1930,23 @@ contract CollateralVault is GeniusCore {
 
             if (weight > PREMIUM_PRECISION / 2) {
                 // if the miner weight is >0.5
-                if (probability(beneficiary, PHI_NPOW_3, PHI_PRECISION, weight, 50000)) {
-                    _v2nftController.mintNft(beneficiary, 50001);
-                }
+                _v2nftController.mintNft(beneficiary, PackedMintNft({
+                    chances: uint96(PHI_NPOW_3),
+                    mode: 0,
+                    weight: uint88(weight),
+                    salt: 50000,
+                    unused: 0
+                }));
             }
             else {
                 // else if the weight is <= 0.5
-                if (probability(beneficiary, PHI_NPOW_4, PHI_PRECISION, weight, 50000)) {
-                    _v2nftController.mintNft(beneficiary, 50001);
-                }
+                _v2nftController.mintNft(beneficiary, PackedMintNft({
+                    chances: uint96(PHI_NPOW_4),
+                    mode: 0,
+                    weight: uint88(weight),
+                    salt: 50000,
+                    unused: 0
+                }));
             }
         }
 
