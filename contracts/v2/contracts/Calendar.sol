@@ -1170,7 +1170,13 @@ contract Calendar is GeniusCore, WeightedByShares {
 // faster than "> 0".  Implement the faster one here and/or remove this TODO.
                 if (packed.mintNft != 0) {
                     unchecked {
-                        _v2nftController.mintNft(packed.summarizer, 10000 + i);
+                        _v2nftController.mintNft(packed.summarizer, PackedMintNft({
+                            chances: uint96(PHI_PRECISION),
+                            mode: 0,
+                            weight: 0,
+                            salt: uint40(10000 + i),
+                            unused: 0
+                        }));
                     }
                 }
 
@@ -1403,9 +1409,14 @@ contract Calendar is GeniusCore, WeightedByShares {
             });
             for10day[i] = new10daySummary;
 
-// TODO: update thingy
             if (packed.mintNft != 0) {
-                _v2nftController.mintNft(packed.summarizer, 20000 + i);
+                _v2nftController.mintNft(packed.summarizer, PackedMintNft({
+                    chances: uint96(PHI_PRECISION),
+                    mode: 0,
+                    weight: 0,
+                    salt: uint40(20000 + i),
+                    unused: 0
+                }));
             }
 
             // if policy == true, advPps will be increased with summary.advPayoutPerShare else basicPps will do with summary.basicPayoutPerShare
@@ -1508,7 +1519,13 @@ contract Calendar is GeniusCore, WeightedByShares {
             for100day[i] = new100daySummary;
 
             if (packed.mintNft != 0) {
-                _v2nftController.mintNft(packed.summarizer, 30000 + i);
+                _v2nftController.mintNft(packed.summarizer, PackedMintNft({
+                    chances: uint96(PHI_PRECISION),
+                    mode: 0,
+                    weight: 0,
+                    salt: uint40(30000 + i),
+                    unused: 0
+                }));
             }
 
             emit New100daySummary(
@@ -1603,7 +1620,13 @@ contract Calendar is GeniusCore, WeightedByShares {
             for1000day[i] = new1000daySummary;
 
             if (packed.mintNft != 0) {
-                _v2nftController.mintNft(packed.summarizer, 40000 + i);
+                _v2nftController.mintNft(packed.summarizer, PackedMintNft({
+                    chances: uint96(PHI_PRECISION),
+                    mode: 0,
+                    weight: 0,
+                    salt: uint40(40000 + i),
+                    unused: 0
+                }));
             }
 
             emit New1000daySummary(
