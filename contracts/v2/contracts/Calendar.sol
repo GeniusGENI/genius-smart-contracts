@@ -591,6 +591,8 @@ contract Calendar is GeniusCore, WeightedByShares {
      * new Genius Miner.
      */
     function newMiner(
+// TODO: gas optimization: pack the owner, rewardShares, and mintNft values?
+// They are exactly 256 bits...!
         address owner,
         uint256 rewardShares,
         GeniusLib.ShareSummary memory ss,

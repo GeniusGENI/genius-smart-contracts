@@ -418,6 +418,32 @@ contract Genius is GeniusCore, ERC1618, ERC1618Permit {
     }
 
     /**
+     * @dev This is {_admit} except the `to` account will be the EXILED_ACCOUNT
+     */
+    function mintShareToken(uint256 amount) external {
+        if (msg.sender != GENIUS_CONTRACT_MINERS) {
+            revert EUnauthorized();
+        }
+
+        // STEP 1: check that account balances are sufficient
+        SupplyAccounting memory s = supply();
+        if (s.exiled < amount) {
+            revert ERC1618ExiledSupplyInsufficient();
+        }
+
+        // STEP 2: transact and adjust accounting
+        unchecked {
+            s.exiled -= amount;
+            s.mining += amount;
+        }
+
+        // FINALLY: save and log these accounting changes
+        // Overflow not possible because no new supply is introduced.
+        _saveSupply(s);
+        emit Transfer(EXILED_ACCOUNT, MINING_ACCOUNT, amount);
+    }
+
+    /**
      * @dev transfers tokens FROM a user to the Genius Treasury
      */
 // TODO: are there any security issues?  for example, can't anyone just call this
@@ -427,6 +453,7 @@ contract Genius is GeniusCore, ERC1618, ERC1618Permit {
 // ...why will anyone use this function???
 // I guess it makes sense cause a CCC would be IERC(GeniusAddress).transfer -.-
     function transferToTreasury(address from, uint256 amount) external {
+// TODO: Miners contract is not using this yet...maybe Rewards contract will?
         if (msg.sender != GENIUS_CONTRACT_MINERS) {
             revert EUnauthorized();
         }

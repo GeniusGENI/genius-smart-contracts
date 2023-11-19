@@ -164,10 +164,9 @@ interface IGeniusAccess is IGeniusPublic {
     function burn(address account, uint256 value) external;
 
     // Required for Miners contract
-    function mintLock(uint256 _amount) external;
     function exile(address owner, uint256 _amount) external;
-    function moveBasicToAdvancedSupply(uint256 _amount) external;
     function transferToTreasury(address _from, uint256 _amount) external;
+    function mintShareToken(uint256 amount) external;
 }
 
 interface IMinersAccess is IMinersPublic {
@@ -560,17 +559,18 @@ struct PackedMintNft {
     uint24 unused;
 }
 
-// NOTE: Due to the MAX_GENITO_PRINCIPAL constraint, the maximum bit size of
-// the base shares will be determined by it.  Based on a maximum of 4.444
-// Billion Genius, the max bit size is 80.49 bits.  Therefore, we can pack
-// the entire range of this value into a uint88.
+// NOTE: Due to the MINER_MAX_GENIUS constraint, the maximum bit size of the
+// base shares will be determined by it.  Based on a maximum of 4.444 Billion
+// Genius, the max bit size is (2^64-1) * GENIUS_PRECISION / the initial share
+// rate, or ~52.6 bits.  Therefore, we can pack the entire range of this value
+// into a uint64.
 struct PackedGiftExtractGenius {
     address owner;
-    uint88 amount;
+    uint64 amount;
 // TODO: remove this if we will not use it -- AND THE SAME FOR ALL PACKED STRUCTS!
 // Remove any unused bits...it only ends up requiring extra gas from packing operations
 // and memory allocation.
-    uint8 unused;
+    uint32 unused;
 }
 
 /*******************************************************************************

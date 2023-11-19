@@ -2,6 +2,7 @@
 // Genius is NOT LICENSED FOR COPYING.
 // Genius (C) 2022-2023. All Rights Reserved.
 pragma solidity ^0.8.4;
+import "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import {IERC1618} from "./ERC1618/IERC1618.sol";
 
 /*******************************************************************************
@@ -209,6 +210,35 @@ interface IGeniusPublic is IERC1618 {
     // TODO: remove these because they only temporarily help migrate from v1 -> v2
 // TODO: UNLESS RRC AND UPGRADES/GENFTS ARE UPGRADED, WE NEED the oaGrantor function, and it is possible that we also
 // need the oaBeneficiary function; however, that will need to be researched, first.
+}
+
+// Genius IQ Feature Token (GIFT)
+interface IGiftPublic is IERC20 {
+    struct PackedGiftExtractGenius {
+        address owner;
+        uint64 amount;
+// TODO: remove `unused` if it continues to not be used :)
+        uint32 unused;
+    }
+
+    function permit(address owner, address spender, uint256 gvalue,
+        uint256 deadline, uint8 v, bytes32 r, bytes32 s) external;
+
+    // Note: Genius (GENI) is not actually extracted--the GIFT token is burned
+    // in exchange of retrieving a value from this function.
+    function extractGenius(IGiftPublic.PackedGiftExtractGenius calldata packed)
+        external returns(uint64 genius);
+
+    // Calculates the amount of Genius that will be granted for burning GIFT
+    function baseGenius(uint256 amount) external returns(uint64 genius);
+
+    // Calculates the amount of Base Shares that will be granted for burning
+    // GIFT at the given `shareRate`.
+    function baseShares(uint256 amount, uint256 shareRate)
+        external returns(uint256 shares);
+
+// TODO: JOHNATHAN -- add other functions here that developers will use to do
+// the whole permit thing for GIFT.
 }
 
 interface IAuctionPublic {
@@ -652,15 +682,9 @@ library GeniusLib {
     struct PackedNewGeniusMiner {
         uint64 genius;
         uint16 promiseDays;
-// TODO: research: is there any gas benefit doing uint16 versus doing 2 members
-// as uint8 and uint8?
-        // Combination of State and Share flags.
-        //  - State Flags: bits[7, 0]
-        //  - Share Flags: bits[15, 8]
-        uint16 flags;
 
         /**
-         * @dev Flags can be the following...
+         * @dev Combination of State and Share flags.  Flags can be:
          *
          * bits[7:0] --> Genius Miner State Flags
          *       0: ERA Mining
@@ -682,7 +706,7 @@ library GeniusLib {
          *      14: (Genius) Credit Mining
          *      15: Policy -- 0 = basic, 1 = advanced
          */
-
+        uint16 flags;
         address coAccess;
         address beneficiary;
     }

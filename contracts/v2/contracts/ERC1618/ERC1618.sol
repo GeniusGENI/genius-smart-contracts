@@ -1436,6 +1436,16 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
         emit Transfer(from, to, value);
     }
 
+    function _saveSupply(SupplyAccounting memory s) internal {
+// TODO: needs test cases
+        _supplyStorage = SupplyAccountingStorage({
+            genius: uint80(s.genius),
+            mining: uint80(s.mining),
+            exiled: uint80(s.exiled),
+            overage: _overageBits(s)
+        });
+    }
+
     /***************************************************************************
      *
      *
@@ -1492,16 +1502,6 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
             revert ERC1618InvalidReceiver(to);
         }
         _update(from, to, value);
-    }
-
-    function _saveSupply(SupplyAccounting memory s) private {
-// TODO: needs test cases
-        _supplyStorage = SupplyAccountingStorage({
-            genius: uint80(s.genius),
-            mining: uint80(s.mining),
-            exiled: uint80(s.exiled),
-            overage: _overageBits(s)
-        });
     }
 
     /**
