@@ -57,11 +57,6 @@ error CannotShutdown();
 interface IGeniusV1 {
     function canClaim(address participant, uint256 amount, bytes32[] calldata proof) external view returns(bool);
 
-// TODO: We may not need to access these.  If that's the case, remove them.  If we do need to access
-// them, then put them ABOVE this TODO.
-    function advLockedSupply() external view returns(uint256);
-    function basicLockedSupply() external view returns(uint256);
-
 // TODO: may not use these either...
     function oaGrantor() external returns(address);
     function oaBeneficiary() external returns(address);
@@ -88,22 +83,25 @@ interface IGeniusV1 {
 
 contract Genius is GeniusCore, ERC1618, ERC1618Permit {
     constructor(
+// TODO: JOHNATHAN: remove the grantor/treasury parameters...we will grab them
+// from Genius V1.
         address _grantor,
         address _treasury
     ) ERC1618("Genius", "GENI") ERC1618Permit("Genius") {
         if (_grantor == address(0) || _treasury == address(0)) {
             revert ENullAddress();
         }
-        grantor = _grantor;
-        treasury = _treasury;
-
-        // TODO: this is still being determined and specified
-        // STEP 1: Migrate Pertinent Genius accounting
 
         _v1genius = IGeniusV1(V1_GENIUS_CONTRACT_TOKEN);
-// TODO: alternatively, set the grantor/treasury that is within the Genius v1 contract.
+//        grantor = _grantor;
+//        treasury = _treasury;
+
+// TODO: this doesn't work now, but with the upgrade to solidity 0.8.23, this
+// may work!
 //        grantor = _v1genius.oaGrantor();
 //        treasury = _v1genius.oaBeneficiary();
+        grantor = IGeniusV1(V1_GENIUS_CONTRACT_TOKEN).oaGrantor();
+        treasury = IGeniusV1(V1_GENIUS_CONTRACT_TOKEN).oaBeneficiary();
 
         _v2cv = ICollateralVaultAccess(GENIUS_CONTRACT_COLLATERAL_VAULT);
         _v2auction = IAuctionAccess(GENIUS_CONTRACT_AUCTIONS);
@@ -116,145 +114,6 @@ contract Genius is GeniusCore, ERC1618, ERC1618Permit {
 
 // TODO: update treasury / grantor cache in each connected contract
     }
-
-/**
- * @dev Contract Setter Functions
- *
- * TODO: The goal is to remove all of these functions, entirely.  They will exist here, and be
- * removed from time-to-time, once the constructors for all other contracts have been finished
- * and are verified / peer-reviewed to "setup" properly.
- */
-
-// TODO: remove setAuctionContract.  Having constants will likely resolve the need to do this :)
-//    /**
-//     * @notice public facing, shielded. Only OA can set the auction.
-//     * @notice auction house must be set before auction functions are operable
-//     */
-//    function setAuctionContract(address _auction) external {
-//// NOTE: OA Grantor check removed because deployment will include these "set"
-//// functions.  The actual gate that will prevent the Auction Contract being
-//// set again is the requirement that address(v2auction) is not yet set.
-////        require(msg.sender == oaGrantor && address(v2auction) == address(0), "u");
-//        if (_auction == address(0)) revert ENullAddress();
-//        if (address(v2auction) != address(0)) revert EUnauthorized();
-//        address(v2auction) = _auction;
-//        v2auction = IGeniusAuction(_auction);
-//        v2cv.setAuctionContract(_auction);
-//    }
-
-// TODO: remove setStabilityPoolAddress.  Contract constants will likely resolve the need for this.
-//    /**
-//     * @dev only callable by oaGrantor, set stability pool address (only callable once)
-//     */
-//    function setStabilityPoolAddress(address _stabilityPool) external {
-//// NOTE: this prevents Stability Pool from being set again AFTER deployment
-//// by ensuring that the contract address has not already been set.
-////        require(msg.sender == oaGrantor && address(v2cv) == address(0), "u");
-//        if (_stabilityPool == address(0)) revert ENullAddress();
-//        if (address(v2cv) != address(0)) revert EUnauthorized();
-//        address(v2cv) = _stabilityPool;
-//        v2cv = IStabilityPool(_stabilityPool);
-//        // NOTE: to prevent a circular dependency, the OA Grantor will need to
-//        // call this separately.
-//        //v2auction.setStabilityContract(_stabilityPool);
-//    }
-
-// TODO: remove setCalendarContract.  New constants will likely resolve the need for this.
-//    /**
-//     * @dev only callable by oaGrantor, set calendar address and calls setters on calendar and auction (only callable once)
-//     */
-//    function setCalendarContract(address _calendar) external {
-//// NOTE: this prevents Calendar from being set again AFTER deployment by
-//// ensuring that the contract address has not already been set.
-//        if (_calendar == address(0)) revert ENullAddress();
-//        if (address(v2calendar) != address(0)) revert EUnauthorized();
-//        address(v2calendar) = _calendar;
-//        v2calendar = IGeniusCalendar(_calendar);
-//        v2auction.setCalendarContract(_calendar);
-//    }
-
-// TODO: remove setPenaltyContract.  New constants will likely resolve the need for this.
-//    /**
-//     * @dev only callable by oaGrantor, set penalty address and calls setters on calendar, stability pool and auction (only callable once)
-//     */
-//    function setPenaltyContract(address _pcAddress) external {
-//// NOTE: this prevents Penalty from being set again AFTER deployment by
-//// ensuring that the contract address has not already been set.  The deploy
-//// scripts manage and ensure that this is set at launch.
-//        if (_pcAddress == address(0)) revert ENullAddress();
-//        if (address(v2premium) != address(0)) revert EUnauthorized();
-////        require(
-////            msg.sender == oaGrantor &&
-////            address(v2premium) == address(0) &&
-////            address(v2calendar) != address(0) &&
-////            address(v2cv) != address(0) &&
-////            address(v2auction) != address(0)
-////        , "u");
-//
-//// NOTE: combining these saves 0.111 KB.
-////        require(msg.sender == oaGrantor && address(v2premium) == address(0), "u");
-////        require(address(v2calendar) != address(0), "1");
-////        require(address(v2cv) != address(0), "2");
-////        require(address(v2auction) != address(0), "3");
-//        v2premium = IPenalty(_pcAddress);
-//        address(v2premium) = _pcAddress;
-//        v2calendar.setPenaltyContract(_pcAddress);
-//        v2cv.setPenaltyContract(_pcAddress);
-//        v2auction.setPenaltyAddress(_pcAddress);
-//    }
-
-// TODO: remove setMinersContract.  New constants will likely resolve the need for this.
-//    /**
-//     * @dev only callable by oaGrantor, sets miners address and calls setters on auction, calendar and stability pool (only callable once)
-//     */
-//    function setMinersContract(address _minersAddress) external {
-//// NOTE: this prevents Miners from being set again AFTER deployment by
-//// ensuring that the contract address has not already been set.  The deploy
-//// scripts manage and ensure that this is set at launch.
-////        require(msg.sender == oaGrantor && address(v2miners) == address(0), "u");
-//        if (_minersAddress == address(0)) revert ENullAddress();
-//        if (address(v2miners) != address(0)) revert EUnauthorized();
-//        address(v2miners) = _minersAddress;
-//        v2miners = IMiners(_minersAddress);
-//        v2auction.setMinersContract(_minersAddress);
-//        v2calendar.setMinersContract(_minersAddress);
-//        v2cv.setMinersContract(_minersAddress);
-//        v2premium.setMinersContract(_minersAddress);
-//    }
-
-// TODO: remove setHexodusContract.  New constants will likely resolve the need for this.
-//    function setHexodusContract(address _hexodus) external {
-//        if (_hexodus == address(0)) revert ENullAddress();
-//        if (msg.sender != oaGrantor || hexodusAddress != address(0)) {
-//            revert EUnauthorized();
-//        }
-//        hexodusAddress = _hexodus;
-//        v2miners.setHexodusContract(_hexodus);
-//        v2calendar.setHexodusContract(_hexodus);
-//    }
-
-// TODO: remove setGnftContract.  New constants will likely resolve the need for this.
-//    /**
-//     * @notice set up Genius NFT controller
-//     * @dev allowed only by OA grantor or deployer
-//     * @param _gnftAddress address of genius NFT controller
-//     */
-//    function setGnftContract(address _gnftAddress) external {
-//// NOTE: GNFT will be launched after the core Genius contracts, and therefore,
-//// it is necessary to also gate the setting of GNFT's address by limiting this
-//// action to the OA Grantor.
-//        if (_gnftAddress == address(0)) revert ENullAddress();
-//        if (msg.sender != oaGrantor || address(v2nftController) != address(0)) {
-//            revert EUnauthorized();
-//        }
-//        address(v2nftController) = _gnftAddress;
-//        v2nftController = IGnft(_gnftAddress);
-//
-//        v2auction.setGnftContract(_gnftAddress);
-//        v2calendar.setGnftContract(_gnftAddress);
-//        v2miners.setGnftContract(_gnftAddress);
-//        v2cv.setGnftContract(_gnftAddress);
-//    }
 
     /***************************************************************************
      *
@@ -303,6 +162,12 @@ contract Genius is GeniusCore, ERC1618, ERC1618Permit {
 // once you have done them (and have Pull Request)
     event NewTreasury(address account);
 
+// TODO: REMOVE THIS FUNCTIONALITY BEFORE GOING LIVE!!!
+    function mintFree() external nonReentrant {
+        // Mints 12,987,555 GENI
+        _mint(msg.sender, 12987555 * GENIUS_PRECISION);
+    }
+
     /***************************************************************************
      *
      * LEGACY
@@ -317,11 +182,6 @@ contract Genius is GeniusCore, ERC1618, ERC1618Permit {
      *
      **************************************************************************/
 
-// NOTE: adv+basic locked is now stored in this._supplyStorage.locked
-// TODO: IMPLEMENT MIGRATION
-    uint256 public advLockedSupply;
-    uint256 public basicLockedSupply;
-
     /***************************************************************************
      *
      * PUBLIC ACCESS STATE DATA
@@ -335,10 +195,21 @@ contract Genius is GeniusCore, ERC1618, ERC1618Permit {
      **************************************************************************/
 
     // Genius v2
+// TODO: we may need to have the oaGrantor and oaBeneficiary functions publicly
+// available to fetch these values ;(
+//
+// TODO: enforce that the new grantor (or new treasury) accepts their new position
+// this can prevent erroneously setting these values.  Since Genius does depend
+// on some decision maker for certain items!
+// functionality!
+//
+// NOTE: we *could* get rid of a Grantor, though... hmmm... explore whether that
+// is a possibility...
     address public grantor;
     address public treasury;
 
-    // Have these users claimed their sacrifice?
+    // Have these users claimed their sacrifice?  This is *only* the V2 claim
+    // data.  All v1 claim data is still on _v1genius.
     mapping(address => bool) public claimed;
 
     /***************************************************************************
@@ -1037,54 +908,59 @@ contract Genius is GeniusCore, ERC1618, ERC1618Permit {
 // balance within the contract, should also not allow the Grantor to claim those
 // tokens.
 
-    /**
-     * @dev Mining Calculations
-     */
-// TODO: consider packing these parameters... because gas research shows it saves gas when the UI packs these.
-// period will be 1, 10, 100, or 1000. (16 bit)
-// max days is 24 bits
-// if it's better on gas for mintNft to be uint8 versus bool, then reimplement to do uint8
-    function miningCalculations(uint256 period, uint256 maxWork, bool mintNft) external nonReentrant {
-        // STEP 1: user must own a Miner
-// TODO: require the user to have a miner?  if so, required the minerKey as a parameter
 
-        // STEP 2: Prepare summarizer parameters
-        PackedCalendarSummarize memory packed = PackedCalendarSummarize({
-            mintNft: mintNft ? 1 : 0,
-// do we actually need to know or set the summarizer? ;x
-//      Yes.  GENFT Minter needs it.
-            summarizer: msg.sender,
-            // The Genius Supply accounts will be provided only if the miner
-            // will perform calculations for single day summaries.
-            miningSupply: 0,
-            maxWork: uint16(maxWork),
-            period: uint16(period),
-            reserveSupply: 0
-// IDEA: also pass other values from other contracts.  if these values do not exist,
-// then let's take it as a hint that the Calendar contract needs to grab these values
-// themselves :D
-        });
+// TODO: implement this into the Mining contract (if we can)
+// ...because this function require that the user already HAS a miner (or that the
+// user is creating their miner for the first time and will have a miner soon...)
 
-        // STEP 3: execute the calculations to create the summary(ies).  We will
-        // calculate the mining rewards for the end user during this Step.
-        if (period == 1) {
-            // STEP 3A: the single-day summary calculations need to know the
-            // Genius Supply information as well as Mining Shares.
-            SupplyAccounting memory s = supply();
-// TODO: it appears that we do not need the mining nor exiled supply for these
-// summarizations, and therefore, we will see how the compilation results when we
-// remove them :)
-//            packed.miningSupply = uint88(s.mining);
-//            packed.exiledSupply = uint88(s.exiled);
-            packed.reserveSupply = calculateReserveSupply(s);
-            _updateSupplyBySummary(msg.sender, period,
-                _v2calendar.miningCalculations(packed));
-        }
-        else {
-            _admitBySummary(msg.sender, period,
-                _v2calendar.makeGeniusSummary(packed));
-        }
-    }
+//    /**
+//     * @dev Mining Calculations
+//     */
+//// TODO: consider packing these parameters... because gas research shows it saves gas when the UI packs these.
+//// period will be 1, 10, 100, or 1000. (16 bit)
+//// max days is 24 bits
+//// if it's better on gas for mintNft to be uint8 versus bool, then reimplement to do uint8
+//    function miningCalculations(uint256 period, uint256 maxWork, bool mintNft) external nonReentrant {
+//        // STEP 1: user must own a Miner
+//// TODO: require the user to have a miner?  if so, required the minerKey as a parameter
+//
+//        // STEP 2: Prepare summarizer parameters
+//        PackedCalendarSummarize memory packed = PackedCalendarSummarize({
+//            mintNft: mintNft ? 1 : 0,
+//// do we actually need to know or set the summarizer? ;x
+////      Yes.  GENFT Minter needs it.
+//            summarizer: msg.sender,
+//            // The Genius Supply accounts will be provided only if the miner
+//            // will perform calculations for single day summaries.
+//            miningSupply: 0,
+//            maxWork: uint16(maxWork),
+//            period: uint16(period),
+//            reserveSupply: 0
+//// IDEA: also pass other values from other contracts.  if these values do not exist,
+//// then let's take it as a hint that the Calendar contract needs to grab these values
+//// themselves :D
+//        });
+//
+//        // STEP 3: execute the calculations to create the summary(ies).  We will
+//        // calculate the mining rewards for the end user during this Step.
+//        if (period == 1) {
+//            // STEP 3A: the single-day summary calculations need to know the
+//            // Genius Supply information as well as Mining Shares.
+//            SupplyAccounting memory s = supply();
+//// TODO: it appears that we do not need the mining nor exiled supply for these
+//// summarizations, and therefore, we will see how the compilation results when we
+//// remove them :)
+////            packed.miningSupply = uint88(s.mining);
+////            packed.exiledSupply = uint88(s.exiled);
+//            packed.reserveSupply = calculateReserveSupply(s);
+//            _updateSupplyBySummary(msg.sender, period,
+//                _v2calendar.miningCalculations(packed));
+//        }
+//        else {
+//            _admitBySummary(msg.sender, period,
+//                _v2calendar.makeGeniusSummary(packed));
+//        }
+//    }
 
 // TODO: we may not need this function because it appears that summarization
 // calculations only need to know the reserve supply.  Aka, the "ENTIRE" supply.
@@ -1211,66 +1087,7 @@ contract Genius is GeniusCore, ERC1618, ERC1618Permit {
         _admit(beneficiary, miningRewards);
     }
 
-// REMOVED THIS!  it was freaking people out (and scripts) that auto check DeFi
-// contracts.  And Genius was getting "false-flagged" as a security issue >.<
-//
-//    /**
-//     * @dev only callable by calendar, mint summary rewards calculated by
-//     * summarize functions in calendar.
-//     */
-//// TODO: instead, have users call this function from here.
-//// This way, the address(v2calendar) gate doesn't freak people out :)
-////
-//// Users will need to call the "makeSummary" functions from Genius instead of
-//// calling them directly on the Calendar contract.  Maybe that'll help people
-//// chill out and not rushingly jump-to-conclusions to call Genius a scam?
-//    function mintSummaryReward(address _to, uint256 _amount) external {
-//// TODO: is this function even necessary any more?
-//        if (msg.sender != GENIUS_CONTRACT_CALENDAR) {
-//            revert EUnauthorized();
-//        }
-//        _mint(_to, _amount);
-//    }
-
-    /**
-     * @dev only callable by Miners contract, advLockedSupply accounting.
-     */
-    function incAdvLockedSupply(uint256 _amount) external {
-// TODO: I believe this function will be unnecessary since the Miners contract
-// will have the ability to lock supply on its own.
-        if (msg.sender != GENIUS_CONTRACT_MINERS) revert EUnauthorized();
-// TODO: ? -> locked
-        unchecked { advLockedSupply += _amount; }
-    }
-
-    /**
-     * @dev only callable by Miners contract, basicLockedSupply accounting.
-     */
-    function incBasicLockedSupply(uint256 _amount) external {
-// TODO: I believe this function will be unnecessary since the Miners contract
-// will have the ability to lock supply on its own.
-        if (msg.sender != GENIUS_CONTRACT_MINERS) revert EUnauthorized();
-// TODO: ? -> locked
-        unchecked { basicLockedSupply += _amount; }
-    }
-
 // TODO V2: required to support Miners contract ability to upgrade a miner
-
-    /**
-     * @dev  only callable by Miners contract; moves basic locked supply to adv
-     */
-// TODO: DEPRECATED!!!  Things work differently, now!
-// TODO: non reentrant???
-//    function moveBasicToAdvancedSupply(uint256 _amount) external {
-//        if (msg.sender != address(v2miners)) revert EUnauthorized();
-//        unchecked {
-//// TODO: locked supply does not change.  only the Miner's accounting changes.  so yay,
-//// this can probably continue to live on the Miners contract ;D
-//            basicLockedSupply -= _amount;
-//            advLockedSupply += _amount;
-//        }
-//    }
-// ^-- TODO V2: end code
 
     /***************************************************************************
      *

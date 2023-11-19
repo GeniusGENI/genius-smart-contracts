@@ -82,6 +82,10 @@ error EPromiseDays();                       // The # of promise days is invalid 
 // TODO: May not be used in Miners/Rewards any more...
 error ErrorDaysLate();
 
+// The maximum number of Basic Shares has been reached, and this error reports
+// the amount of share capacity remaining.
+error EOverBasicSharesLimit(uint256 capacityRemaining);
+
 // Miners + GENFT Abilities
 error EAuctionNotAllowed();
 error EMinerAlreadyStarted();
@@ -191,6 +195,8 @@ interface IGeniusPublic is IERC1618 {
         uint256 deadline, uint8 v, bytes32 r, bytes32 s) external;
 
     // Genius Implementation
+// TODO: change bools to uint8 ;x
+    function miningCalculations(uint256 period, uint256 maxWork, bool mintNft) external;
     function grantor() external returns(address);
     function treasury() external returns(address);
 
@@ -467,8 +473,8 @@ uint256 constant PPS_PRECISION = GENIUS_PRECISION * PPS_EXTRA_PRECISION;
 // without the added gas expense to call a Genius contract for the value, then
 // grab the lowercase "phi" constant.
 uint256 constant phi = 1618033988749894848204586834;
-uint256 constant PHI_DIV_10 = 161803398874989484820458683;
-uint256 constant PHI_DIV_100 = 16180339887498948482045868;
+uint256 constant PHI_DIV_10 = phi / 10;
+uint256 constant PHI_DIV_100 = phi / 100;
 // TODO: so far unused...gunna be used in the new CV calculations?? :D
 uint256 constant PHI_POW_2_DIV_100 = PHI_POW_2 / 100;
 
@@ -499,13 +505,14 @@ uint256 constant MAX_ISSUED_GENITOS = 2 ** 83 - 1;
 
 // 4.444 Billion Genius (in Genito units)
 uint256 constant MINER_MAX_GENIUS = 4444000000000000000;
-// 5.67 million Genius Shares
+// 5.67 million Genius Shares per Genius Miner
 uint256 constant MINER_MAX_SHARES = 5670000 * SHARE_PRECISION;
 
-// TODO: remove this if it is not used
-// It's not possible for the Genius economy to have more than 567.8 Million
-// Genius Shares.
-uint256 constant ECONOMY_MAX_GENIUS_SHARES = 567800000000000000000000000;
+// The maximum possible Share population is 567,800,000 * SHARE_PRECISION,
+// a value that is sufficiently held by 89 bits.  Since the Basic Mining Share
+// population counter is stored as uint88, the Miners contract will not allow
+// more than this number of Basic Mining Shares to enter the ecosystem.
+uint256 constant MAX_TOTAL_BASIC_SHARES = type(uint88).max;
 
 /**
  * @dev Constants regarding Genius NFTs
@@ -522,7 +529,6 @@ uint256 constant GENFT_READY_BLOCKS = 2;
 // TODO: consider putting this into GeniusCore.sol -- maybe the public has no
 // need for this?
 uint256 constant EXODUS_DEADLINE_DAY = 554;
-
 
 
 /*******************************************************************************
@@ -558,6 +564,42 @@ address constant EXILED_ACCOUNT = 0x11ED000000000000000000000000000000000000;
 // TODO: ^-- make sure that not even the Exiled Account can transfer tokens using the
 // public transfer function ;)  The EVM will not protect this if someone figures out
 // the address's private key.
+
+
+/*******************************************************************************
+ *
+ *
+ * GENIUS MINING
+ *
+ *
+ ******************************************************************************/
+
+// TODO: to prevent all of the conversions, change these to uint8 if we save a
+// pip of gas.
+uint256 constant MINER_STATE_ERA = 2**0;
+uint256 constant MINER_STATE_EXODUS = 2**1;
+// Flag marking to allow access to reserved data
+uint256 constant MINER_STATE_RESERVE = 2**2;
+uint256 constant MINER_STATE_LEMCLAIM = 2**3;
+// Flag marking "do not transfer"
+uint256 constant MINER_STATE_NOTX = 2**4;
+// Flag marking to allow Registered User access
+uint256 constant MINER_STATE_RUACCESS = 2**5;
+uint256 constant MINER_STATE_AUCTION = 2**6;
+uint256 constant MINER_STATE_GUARANTEED = 2**7;
+
+// When packing State + Share flags into 16 bits, the Share flags will be in the
+// following bit positions: [87-79] --> [15-8]
+// TODO: to prevent all of the conversions, change these to uint16 if we save a
+// pip of gas.
+// TODO: DO THE SAME FOR ALL OTHER FLAGS / MASKS: if we save gas by casting the
+// constants to another value, then change the type of the constant.
+uint256 constant MINER_SHARE_PACK16_MINT_NFT = 2**8;
+uint256 constant MINER_SHARE_PACK16_BENEFICIARY = 2**11;
+uint256 constant MINER_SHARE_PACK16_COACCESS = 2**12;
+uint256 constant MINER_SHARE_PACK16_RELEASED = 2**13;
+uint256 constant MINER_SHARE_PACK16_CREDIT = 2**14;
+uint256 constant MINER_SHARE_PACK16_POLICY = 2**15;
 
 /*******************************************************************************
  *
@@ -615,9 +657,33 @@ library GeniusLib {
         //  - State Flags: bits[7, 0]
         //  - Share Flags: bits[15, 8]
         uint16 flags;
-        bool mintNft;
-// TODO: should we remove this if it is not used when deploy time comes?
-        uint152 reserved;
+
+        /**
+         * @dev Flags can be the following...
+         *
+         * bits[7:0] --> Genius Miner State Flags
+         *       0: ERA Mining
+         *       1: Exodused Miner
+         *       2: Allow Reserved Data Access
+         *       3: LEM Reward Claimed
+         *       4: Non-Transferable Miner
+         *       5: Registered User Access Granted
+         *       6: Auction In Progress
+         *       7: Guaranteed to Commit
+         *
+         * bits[15:8] --> Genius Miner Share Flags
+         *       8: Reserved -- will be used for Mint NFT flag :)
+         *       9: Reserved for the share amount (can be used with parameters!)
+         *      10: Reserved for the share amount (can be used with parameters!)
+         *      11: Beneficiary for Rewards is another account
+         *      12: Co-Access Granted to another account
+         *      13: Released Shares
+         *      14: (Genius) Credit Mining
+         *      15: Policy -- 0 = basic, 1 = advanced
+         */
+
+        address coAccess;
+        address beneficiary;
     }
 
     /***************************************************************************
@@ -765,8 +831,8 @@ library GeniusLib {
         uint256 nextMinerKey;
         uint256 oldestMinerKey;
         uint256 minerCount;
-        // 24 bits of reserved data
-        uint256 reserved;
+        // 24 bits of data that is currently unused
+        uint256 unused;
     }
 
 //                // A complete representation of the Miner's fundamental data
@@ -1011,6 +1077,7 @@ function _ceiling(uint256 a, uint256 m) pure returns (uint256) {
 
 /**
  * @notice MIN(Genitos * φ^φ, Genitos * (Promise Days - 1) / 1456)
+ * @return cappedCommitmentBonus is a GENIUS_PRECISION value
  */
 function commitmentBonus(uint256 genius, uint256 promiseDays)
     pure returns(uint256 cappedCommitmentBonus)
@@ -1024,7 +1091,8 @@ function commitmentBonus(uint256 genius, uint256 promiseDays)
 }
 
 /**
- *  @notice Genitos * MIN(Genitos, φ/10 * 10^18) / 10^18
+ * @notice Genitos * MIN(Genitos, φ/10 * 10^18) / 10^18
+ * @return cappedSizeBonus is a GENIUS_PRECISION value
  */
 function genitoSizeBonus(uint256 genius)
     pure returns(uint256 cappedSizeBonus)
@@ -1051,8 +1119,8 @@ function genitoSizeBonus(uint256 genius)
 
 /**
  * @dev Calculates the Effective Genius amount for a Genius Miner's Shares
- * @return effective (genius + commitmentBonus(genius, promiseDays) +
- * geniusSizeBonus(genius)) / The Current Share Rate
+ * @return effective is the Genius amount plus the Genius amounts from the
+ * commitment bonus and the Genito size bonus.
  */
 function calculateEffectiveGenius(uint256 genius, uint256 promiseDays)
     pure returns (uint256 effective)
@@ -1066,7 +1134,7 @@ function calculateEffectiveGenius(uint256 genius, uint256 promiseDays)
         effective = (genius
             + commitmentBonus(genius, promiseDays)
             + genitoSizeBonus(genius)
-        ) * SHARE_PRECISION;
+        );
     }
 }
 

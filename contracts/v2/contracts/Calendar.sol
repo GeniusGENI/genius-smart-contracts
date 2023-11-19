@@ -61,10 +61,9 @@ interface ICalendarV1 {
 //        external view returns(v1_Genius1000DaySummaryStore memory);
 
     // Migration: other Genius contracts will want to work with this information
-    function shareRate() external view returns(uint256);
-    function basicShares() external view returns(uint256);
-    function advShares() external view returns(uint256);
-    function burnedSupply() external view returns(uint256);
+//    function basicShares() external view returns(uint256);
+//    function advShares() external view returns(uint256);
+//    function burnedSupply() external view returns(uint256);
     // ^-- the *SharesNext data is not necessary for v2.
     // Also, 'dailyPenalties' is not necessary for v2.  All that is needed for
     // v2 is historical or summarized data--not "current" data tracking.  v2
@@ -436,6 +435,8 @@ contract Calendar is GeniusCore, WeightedByShares {
 
 //// TODO: it looks like this will be useful for gas optimization.  Since that is
 //// the case, move this to GeniusLib if it is also useful for the public.
+//
+//// Only used for snapshots
 //    struct Performance {
 //        uint256 advanced;
 //        uint256 basic;
@@ -488,16 +489,16 @@ contract Calendar is GeniusCore, WeightedByShares {
 // Billion GENI to get IQ // Shares... then they gunna have to realize that they
 // are just gunna end up burning GENI ;(  or the tokenizing feature can prevent
 // they asses from doing this.
-    uint256 public shareRate = INITIAL_SHARE_RATE;
-    uint256 public basicShares;
-    uint256 public basicSharesNext; // for local testing = 1111000000000000;
-    uint256 public advShares;
-    uint256 public advSharesNext; // for local testing = 981790700000000000;
-// TODO V2: move this to the GENI v2 ERC20
-    uint256 public burnedSupply;
 
-// NOT AN ADDRESS >.<
-    uint256 public dailyPenalties;
+//    uint256 public basicShares;
+//    uint256 public basicSharesNext; // for local testing = 1111000000000000;
+//    uint256 public advShares;
+//    uint256 public advSharesNext; // for local testing = 981790700000000000;
+//// TODO V2: move this to the GENI v2 ERC20
+//    uint256 public burnedSupply;
+//
+//// NOT AN ADDRESS >.<
+//    uint256 public dailyPenalties;
 
 // TODO V2: is it more optimal to have this be uint24 => Struct?  Since the
 // maximum number of days Genius will run is capped at ~16.7 million...
@@ -506,6 +507,7 @@ contract Calendar is GeniusCore, WeightedByShares {
 //      - fixed array (2^24-1 elements!)
 //      - dynamic array
 //      - mapping (as it currently is)
+
     mapping(uint256 => v1_GeniusDaySummaryStore) public geniusDaySummaryStore;
     mapping(uint256 => v1_Genius10DaySummaryStore) public genius10DaySummaryStore;
     mapping(uint256 => v1_Genius100DaySummaryStore)
@@ -583,136 +585,42 @@ contract Calendar is GeniusCore, WeightedByShares {
      *
      **************************************************************************/
 
-//struct PackedCalendarNewMiner {
-//    address owner;
-//    uint8 mintNft;
-//    uint64 genius;
-//    uint88 shares;
-//}
-//
     /**
      * @dev Registers a new Miner with the Calendar and all of its Calendar data
      * @return level is the current premium level at the time of registering a
      * new Genius Miner.
      */
-    function newMiner(address owner, bool mintNft)
-        external returns(uint32 level) {
+    function newMiner(
+        address owner,
+        uint256 rewardShares,
+        GeniusLib.ShareSummary memory ss,
+        bool mintNft
+    ) external returns(uint32 level) {
 // TODO: ensure no reentrancy attack
-
-// TODO: implement this so that the New Genius Miner functionality will only
-// call this Calendar contract once to change the data necessary to be changed
-// and to retrieve updated accounting.  Note that if days are summarized, then
-// the Miners contract will be called multiple times... and this is redundant!!
-
-        // STEP 1: run calculations to summarize all prior single days
-
-        // STEP 2: MAYBE: add to the miner population?  that is only if we will
-        // account for the miner population here within the Calendar.  This may
-        // make sense since every time the Miner's premium increases, or when
-        // we need to calculate the miner weight, we will need access to the
-        // miner population data.  UGH, it can be as much as 5-6 reads ! :(
-    }
-
-    /**
-     * @dev only callable by genius or penalty, decrease burned supply store
-     */
-    function decreaseBurnedSupply(uint256 _amount) external {
-        if (
-            msg.sender != GENIUS_CONTRACT_TOKEN &&
-            msg.sender != GENIUS_CONTRACT_PREMIUM &&
-            msg.sender != GENIUS_CONTRACT_AUCTIONS
-        ) {
-            revert EUnauthorized();
-        }
-
-// TODO V2: wait, so this is technically "checking" if the burned supply would
-// go under 0?  This is already proven to never happen.  Consider removing this.
-        if (_amount <= burnedSupply) {
-            unchecked { burnedSupply -= _amount; }
-        } else {
-            burnedSupply = 0;
-        }
-    }
-
-    /**
-     * @dev only callable by genius, penalty, auction, or miners, increase burned supply store
-     */
-    function increaseBurnedSupply(uint256 _amount) external {
-        if (
-            msg.sender != GENIUS_CONTRACT_TOKEN &&
-            msg.sender != GENIUS_CONTRACT_AUCTIONS &&
-            msg.sender != GENIUS_CONTRACT_PREMIUM &&
-            msg.sender != GENIUS_CONTRACT_MINERS
-        ) {
-            revert EUnauthorized();
-        }
-        unchecked { burnedSupply += _amount; }
-    }
-
-    /**
-     * @dev only callable by genius, decrease adv shares store
-     */
-    function decAdvShares(uint256 _amount) external {
-        if (msg.sender != GENIUS_CONTRACT_TOKEN) revert EUnauthorized();
-        unchecked { advShares -= _amount; }
-    }
-
-    /**
-     * @dev only callable by genius, decrease basic shares store
-     */
-    function decBasicShares(uint256 _amount) external {
-        if (msg.sender != GENIUS_CONTRACT_TOKEN) revert EUnauthorized();
-        unchecked { basicShares -= _amount; }
-    }
-
-// TODO V2: move this to Miners so we can do that accounting here.
-    /**
-     * @dev only callable by miners, increase adv shares next store
-     */
-    function incAdvSharesNext(uint256 _amount) external {
         if (msg.sender != GENIUS_CONTRACT_MINERS) {
             revert EUnauthorized();
         }
-        unchecked { advSharesNext += _amount; }
-    }
 
-    /**
-     * @dev only callable by miners, increase basic shares next store
-     */
-    function incBasicSharesNext(uint256 _amount) external {
-        if (msg.sender != GENIUS_CONTRACT_MINERS) revert EUnauthorized();
-        unchecked { basicSharesNext += _amount; }
-    }
+        // STEP 1: save the premium level, as we will be reporting that to the
+        // Miners contract.
+        TodayStorage memory t = today;
+        level = t.premium;
 
-// TODO V2:
-// Functionality that supports a Basic Miner converting to an Advanced Miner
+        // STEP 2: run calculations to summarize all prior single days.
+        PackedCalendarSummarize memory sumPacked = PackedCalendarSummarize({
+            mintNft: mintNft ? 1 : 0,
+            summarizer: owner,
+            // The necessary supply variables will be set automatically when we
+            // set the reserve supply to 0.
+            miningSupply: 0,
+            maxWork: 0,
+            period: 1,
+            reserveSupply: 0
+        });
+        _summarizeGeniusDay(t, sumPacked, ss);
 
-    /**
-     * @dev  only callable by miners; moves basic shares to adv shares.
-     */
-    function moveBasicToAdvancedShares(uint256 _amount) external {
-        if (msg.sender != GENIUS_CONTRACT_MINERS) revert EUnauthorized();
-        unchecked {
-            basicSharesNext -= _amount;
-            advSharesNext += _amount;
-        }
-    }
-// ^-- TODO V2: code end
-
-    /**
-     * @dev increase dailyPenalties
-     */
-// TODO: rename this to incExtraRevenue :)
-// or increaseRevenue
-    function incDailyPenalties(uint256 _amount) external {
-        if (
-            msg.sender != GENIUS_CONTRACT_TOKEN &&
-            msg.sender != GENIUS_CONTRACT_AUCTIONS &&
-            msg.sender != GENIUS_CONTRACT_MINERS
-        ) {
-            revert EUnauthorized();
-        }
-        unchecked { dailyPenalties += _amount; }
+        // STEP 3: increase the Miner population
+        _incMinerPopulation(rewardShares);
     }
 
     /**
@@ -831,6 +739,7 @@ contract Calendar is GeniusCore, WeightedByShares {
     function miningCalculations(PackedCalendarSummarize calldata packed)
         external returns(CalendarResults memory results)
     {
+// TODO: do all calculations from within the Mining contract?
         if (msg.sender != GENIUS_CONTRACT_TOKEN) {
             revert EUnauthorized();
         }
@@ -897,95 +806,85 @@ contract Calendar is GeniusCore, WeightedByShares {
 
     /**
      * @dev EXTERNAL VIEW, return genius day summary array specified by start and end index offsets
-     * @param startIndex start index of snapshot
-     * @param endIndex end index of snapshot
+     * @param offset start index of snapshot
+     * @param length of snapshot
      */
 // NOTE: used by the UI
-    function geniusSummarySnapshot(uint256 startIndex, uint256 endIndex)
-        external
-        view
-        returns (v1_GeniusDaySummaryStore[] memory)
+//    function geniusSummarySnapshot(uint256 startIndex, uint256 endIndex)
+    function geniusSummarySnapshot(uint256 offset, uint256 length)
+        external view returns(PerformanceStorage[] memory summaries)
     {
-        uint256 j = 0;
-        v1_GeniusDaySummaryStore[] memory summaries = new v1_GeniusDaySummaryStore[](endIndex - startIndex + 1);
-
-        for (uint256 i = startIndex; i <= endIndex; i++) {
-            summaries[j] = geniusDaySummaryStore[i];
-            j += 1;
-        }
-
-        return summaries;
+        uint256 i;
+        do {
+            unchecked {
+                summaries[i] = forDay[offset + i];
+                ++i;
+            }
+        } while(i < length);
     }
 
     /**
      * @dev EXTERNAL VIEW, return genius 10 day summary array specified by start and end index offsets
-     * @param startIndex start index of snapshot
-     * @param endIndex end index of snapshot
+     * @param offset start index of snapshot
+     * @param length of snapshot
      */
 // NOTE: used by the UI
-    function genius10DaySummarySnapshot(uint256 startIndex, uint256 endIndex)
-        external
-        view
-        returns (v1_Genius10DaySummaryStore[] memory)
+//    function genius10DaySummarySnapshot(uint256 startIndex, uint256 endIndex)
+    function genius10DaySummarySnapshot(uint256 offset, uint256 length)
+        external view returns(PerformanceStorage[] memory summaries)
     {
-        uint256 j = 0;
-        v1_Genius10DaySummaryStore[] memory summaries = new v1_Genius10DaySummaryStore[](endIndex - startIndex + 1);
-
-        for (uint256 i = startIndex; i <= endIndex; i++) {
-            summaries[j] = genius10DaySummaryStore[i];
-            j += 1;
-        }
-
-        return summaries;
+        uint256 i;
+        do {
+            unchecked {
+                summaries[i] = for10day[offset + i];
+                ++i;
+            }
+        } while(i < length);
     }
 
     /**
      * @dev EXTERNAL VIEW, return genius 100 day summary array specified by start and end index offsets
-     * @param startIndex start index of snapshot
-     * @param endIndex end index of snapshot
+     * @param offset start index of snapshot
+     * @param length of snapshot
      */
 // NOTE: used by the UI
-    function genius100DaySummarySnapshot(uint256 startIndex, uint256 endIndex)
-        external
-        view
-        returns (v1_Genius100DaySummaryStore[] memory)
+//    function genius100DaySummarySnapshot(uint256 startIndex, uint256 endIndex)
+    function genius100DaySummarySnapshot(uint256 offset, uint256 length)
+        external view returns(PerformanceStorage[] memory summaries)
     {
-        uint256 j = 0;
-        v1_Genius100DaySummaryStore[] memory summaries = new v1_Genius100DaySummaryStore[](endIndex - startIndex + 1);
-
-        for (uint256 i = startIndex; i <= endIndex; i++) {
-            summaries[j] = genius100DaySummaryStore[i];
-            j += 1;
-        }
-
-        return summaries;
+        uint256 i;
+        do {
+            unchecked {
+                summaries[i] = for100day[offset + i];
+                ++i;
+            }
+        } while(i < length);
     }
 
     /**
      * @dev EXTERNAL VIEW, return genius 1000 day summary array specified by start and end index offsets
-     * @param startIndex start index of snapshot
-     * @param endIndex end index of snapshot
+     * @param offset start index of snapshot
+     * @param length of snapshot
      */
 // NOTE: used by the UI
-    function genius1000DaySummarySnapshot(uint256 startIndex, uint256 endIndex)
-        external
-        view
-        returns (v1_Genius1000DaySummaryStore[] memory)
+    function genius1000DaySummarySnapshot(uint256 offset, uint256 length)
+        external view returns(PerformanceStorage[] memory summaries)
     {
-        uint256 j = 0;
-        v1_Genius1000DaySummaryStore[] memory summaries = new v1_Genius1000DaySummaryStore[](endIndex - startIndex + 1);
-
-        for (uint256 i = startIndex; i <= endIndex; i++) {
-            summaries[j] = genius1000DaySummaryStore[i];
-            j += 1;
-        }
-
-        return summaries;
+        uint256 i;
+        do {
+            unchecked {
+                summaries[i] = for1000day[offset + i];
+                ++i;
+            }
+        } while(i < length);
     }
 
     /**
      * @dev EXTERNAL VIEW, return share data snapshot
      */
+// TODO: JOHNATHAN:
+// You will need to grab this information from the Miners contract
+
 // NOTE: used by the UI
 // TODO: does the UI need this?  if so, the UI can grab this information from
 // the Miners contract.  Likewise, the Miners contract may have enough byte
@@ -1288,9 +1187,14 @@ contract Calendar is GeniusCore, WeightedByShares {
                 shareRateInc /= SHARE_RATE__TO__GENIUS_PRECISION;
             }
 
+// TODO: gas optimization: is it better on gas to set the values as
+//      1. = CalendarResults({ ... }); ?
+//      or...
+//      2. results.minted = ..., results.shareRateInc = ... etc. ?
             results.minted = uint128(newInflation);
             results.shareRateInc = uint64(shareRateInc);
-            results.numPeriods = uint64(packed.maxWork);
+            results.numPeriods = uint32(packed.maxWork);
+            results.premiumLevel = t.premium;
 
 // TODO: is there any other way to determine whether or not the miners contract
 // called this function?  By introducing 'msg.sender', we will push more onto
