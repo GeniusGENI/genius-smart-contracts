@@ -69,6 +69,7 @@ error EMaxGenius();
 
 // Miners and Rewards Contract
 // TODO: put these bad boys in ABC order or something?
+error EMustBeAdvanced();
 error EInvalidMinerFlags();
 error EInvalidGeniusMiner();
 error EMinerNotActive();
@@ -708,7 +709,16 @@ library GeniusLib {
          */
         uint16 flags;
         address coAccess;
+
+        // slot 2
         address beneficiary;
+        uint96 legacyAmount;
+
+        // slot 3
+        // The `token` can be GENI, LGENI, or GIFT.  When the Collateral Vault
+        // uses these parameters, it does not need to be the token because it
+        // will manage the collateral token within its own contract.
+        address token;
     }
 
     /***************************************************************************

@@ -146,8 +146,11 @@ contract CollateralVault is GeniusCore {
 // to uint104 -- which supports numbers of up to ~20.2 Quadrillion.  This also makes the size of the
 // log 640 bytes instead of 632 bytes :D <3
         uint96 amount,
-        uint96 issueReciprocal,
-        uint96 newIssueReciprocal
+// TODO: we don't need this... we could calculate it instead with the Genius amount issued.
+//        uint96 issueReciprocal,
+        uint64 geniusCreditIssued//,
+//        uint96 newIssueReciprocal
+// TODO: ^-- this currently removed to prevent stack too deep
     );
 
     event CreditSettlement(
@@ -1809,8 +1812,62 @@ contract CollateralVault is GeniusCore {
 // emission.
 //        minerCollateralToken[owner][minerIndex] = token;
 
-        uint256 minerKey = _v2miners.mintCreditMiner(msg.sender, newIssuedGenitos,
-            lPromiseDays, lRate, lCollateralToken, lNonTransferable, lMintNft);
+//        uint256 minerKey = _v2miners.mintCreditMiner(msg.sender, newIssuedGenitos,
+//            lPromiseDays, lRate, lCollateralToken, lNonTransferable, lMintNft);
+
+        uint16 flags;
+        // TODO: Non-Transferable will be set with a GENFT ability.  So we can
+        // get rid of this flag being set here.
+        if (_nonTransferable) {
+            flags |= uint16(MINER_STATE_NOTX);
+        }
+
+// TODO: will the account's Registered User have access?
+//        if (registered_user_access) {
+//            flags |= MINER_STATE_RUACCESS);
+//        }
+
+// TODO: can the 'guarantee' be set here?
+//        if (guarantee_can_be_set) {
+//            flags |= MINER_STATE_GUARANTEED);
+//        }
+
+        // TODO: set Mint NFT
+        if (mintNft) {
+            flags |= uint16(MINER_SHARE_PACK16_MINT_NFT);
+        }
+
+// TODO: is there a beneficiary to the rewards?
+//        if (there_is_a_beneficiary) {
+//            flags |= uint16(MINER_SHARE_PACK16_BENEFICIARY);
+//        }
+
+// TODO: will this miner have its own co-access user?
+//        if (there_is_coaccess_user) {
+//            flags |= uint16(MINER_SHARE_PACK16_COACCESS);
+//        }
+
+        // TODO: mandatory!  Set 'credit' for shares and 'policy'.
+        flags = uint16(flags | MINER_SHARE_PACK16_CREDIT | MINER_SHARE_PACK16_POLICY);
+
+        uint256 minerKey = _v2miners.newGeniusMiner(GeniusLib.PackedNewGeniusMiner({
+            genius: uint64(newIssuedGenitos),
+            promiseDays: uint16(lPromiseDays),
+            flags: uint16(0), // mintNft
+// TODO: implement co access and beneficiary
+            coAccess: address(0),
+            beneficiary: address(0),
+            legacyAmount: 0,
+            // NOTE: this parameter does not matter because the Miners contract
+            // expects the CV to manage the collateral token itself, within its
+            // own contract--this contract file.
+            token: address(0)
+        }), msg.sender);
+//
+//
+//        msg.sender, newIssuedGenitos,
+//            lPromiseDays, lRate, lCollateralToken, lNonTransferable, lMintNft);
+
         minerCredit[msg.sender][minerKey] = MinerCreditStorage({
             collateral: lCollateralToken,
             creditIssueRate: uint96(lRate)
@@ -1834,8 +1891,14 @@ contract CollateralVault is GeniusCore {
                 lCollateralAmount);
         }
 
-        emit DebtIssued(lCollateralToken, lCollateralAmount,
-            msg.sender, rate, col.latestIssueBidRate, _settlementRate(lCollateralToken));
+// TODO: cap the token amount to type(uint96).max
+        emit MiningCreditIssue(msg.sender, uint24(minerKey), lCollateralToken,
+            uint96(lCollateralAmount), uint64(newIssuedGenitos));//,
+// TODO: fix the stack too deep issue that this causes :)  use less stack xD
+//            uint96(col.latestIssueBidRate));
+
+//        emit DebtIssued(lCollateralToken, lCollateralAmount,
+//            msg.sender, rate, col.latestIssueBidRate, _settlementRate(lCollateralToken));
         } // end unchecked
     }
 

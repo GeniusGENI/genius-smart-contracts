@@ -1092,41 +1092,95 @@ contract Miners is GeniusCore {
     }
 
     /**
-     * @dev Initiates a new genius miner
+     * @dev Initiates a new Genius Miner
      * @param params are packed into the GeniusLib.PackedNewGeniusMiner struct
+     * @param owner is only permitted to be used by the CV; the Miner's owner
+     * @return minerKey is the new Miner Key used for this miner.
      */
 // TODO: make a research report to show how much gas doing 'params' saves, if
 // any gas is saved at all!
-    function newGeniusMiner(GeniusLib.PackedNewGeniusMiner calldata params)
-        external nonReentrant
-    {
-        // STEP 1: Burn the GENI token :D
-// TODO: do we need _owner any more?  maybe because of the mintNft thing...
-// TODO: into params, put the BENEFICIARY stuff :D <3
-        _v2genius.transferFrom(msg.sender, address(this), params.genius);
+    function newGeniusMiner(
+        GeniusLib.PackedNewGeniusMiner calldata params,
+        address owner
+    ) external nonReentrant returns(uint256 minerKey) {
+        // STEP 1: Manage token accounting
+        uint256 genius;
+
+        // Which token is used to create the Genius Miner?  Start with the most
+        // probable token: native GENI.
+        if (params.token == GENIUS_CONTRACT_TOKEN) {
+            owner = msg.sender;
+            genius = params.genius;
+            _v2genius.transferFrom(owner, address(this), genius);
+        }
+
+        // Miner created by the Collateral Vault with a collateral deposit
+        else if (msg.sender == GENIUS_CONTRACT_COLLATERAL_VAULT) {
+            // we will not override `owner` parameter when it is set by the CV
+            genius = params.genius;
+            _v2genius.mintMining(genius);
+        }
+
+        // User burns their GIFT token for actual, active IQ Shares
+        else if (params.token == GENIUS_CONTRACT_GIFT_TOKEN) {
+            if (params.flags & MINER_SHARE_PACK16_POLICY != 0) {
+                revert EMustBeAdvanced();
+            }
+            owner = msg.sender;
+            genius = IGiftPublic(GENIUS_CONTRACT_GIFT_TOKEN).extractGenius(
+                IGiftPublic.PackedGiftExtractGenius({
+                    owner: owner,
+                    amount: params.genius,
+                    unused: 0
+                })
+            );
+            _v2genius.mintShareToken(genius);
+        }
+
+        // The Legacy Token (Genius "pre"-token)
+// TODO: discuss deprecating the Legacy Token?  Not sure if this will be healthy
+        else if (params.token == GENIUS_CONTRACT_LEGACY) {
+            if (params.legacyAmount > MINER_MAX_LEGACY) {
+                revert EOverLegacyMaximum();
+            }
+
+            if (params.flags & MINER_SHARE_PACK16_POLICY != 0) {
+                revert EMustBeAdvanced();
+            }
+            owner = msg.sender;
+            // New GENI will be minted into the Mining Supply.  At this point
+            // (with Genius v2 launch) the Legacy Miner burn bonus cannot be
+            // greater than 16.9x the LGENI amount.
+            genius = params.legacyAmount * 169 / LGENI_GENI_DIFF_PRECISION / 10;
+
+            IERC20(GENIUS_CONTRACT_LEGACY).transferFrom(owner, address(0),
+                params.legacyAmount);
+            _v2genius.mintMining(genius);
+        }
+
+        // The token is some other unauthorized token
+        else {
+// TODO: how about something like 'invalid genius miner'? :D  makes more sense
+            revert EUnauthorized();
+        }
 
         // STEP 2: Load the Miners account and manage Registered/Co-Access user
-        GeniusLib.MinerAccount memory ma = _cacheMinerAccount(msg.sender);
-
+        GeniusLib.MinerAccount memory ma = _cacheMinerAccount(owner);
         if (_coAccess(params.flags)) {
             // NOTE: when the end user wants to register a user to manage the
             // Miner, this function sets ma.registeredUser so that it will be
             // saved to storage during {_newGeniusMiner}.
-            _setupAccountAccess(
-                ma,
-                params.flags,
-                params.coAccess,
-                params.beneficiary
-            );
+            _setupAccountAccess(ma, params.flags, params.coAccess,
+                params.beneficiary);
         }
 
-        // STEP 3: Create Miner with the Miner account's parameters
+        // STEP 3: Create Miner with the Miner account's parameters.
         uint88 rewardShares = _newGeniusMiner(
-            msg.sender,
+            owner,
             ma.nextMinerKey,
 // TODO: gas optimization
 // Why not just pass the params here?  Wouldn't that be better on gas?
-            params.genius,
+            genius,
             params.promiseDays,
             params.flags
         );
@@ -1134,105 +1188,18 @@ contract Miners is GeniusCore {
 // overflows within {_newGeniusMiner} ?
 
         unchecked {
-            emit MinerNew(
-                msg.sender,
-// TODO: does this pass the next miner key value to the function and THEN
-// increment the value after the 'emit' line?  If so, we can just increment
-// it here and probably shave a lil pip of gas...
-                uint24(ma.nextMinerKey++),
-                uint24(currentGeniusDay() + 1),
-                params.promiseDays,
-                params.genius,
-                uint8(params.flags >> 8),
-                rewardShares
-            );
-
-            // STEP 4: Update account information
-            ++ma.minerCount;
-        } // end unchecked
-        _saveMinerAccount(msg.sender, ma);
-
-        // FINALLY: give the msg.sender a chance to mint a Genius NFT
-        if (params.flags & MINER_SHARE_PACK16_MINT_NFT != 0) {
-            // If this is an advanced miner...
-            if (params.flags & MINER_SHARE_PACK16_POLICY != 0) {
-                _v2nftController.mintNft(msg.sender, PackedMintNft({
-                    chances: uint96(params.promiseDays == 4444
-                        ? PHI_NPOW_1
-                        : PHI_DIV_10
-                    ),
-                    mode: MODE_SHARES,
-                    weight: rewardShares,
-                    salt: 1,
-                    unused: 0
-                }));
-            }
-            else {
-// TODO: update documentation on chances
-                _v2nftController.mintNft(msg.sender, PackedMintNft({
-                    chances: uint96(params.promiseDays == 4444
-                        ? PHI_NPOW_2
-                        : PHI_NPOW_6
-                    ),
-                    mode: MODE_SHARES,
-                    weight: rewardShares,
-                    salt: 1,
-                    unused: 0
-                }));
-            }
-        } // end if Mint NFT flagged
-    }
-
-    /**
-     * @dev Only allowed to be called by Collateral Vault, mints a credit miner
-     * @param params are the Packed New Genius Miner parameters (data structure)
-     * @param owner of the new miner
-     */
-// TODO: use the new Miner external function instead?  we could save a lot of byte code...
-    function mintCreditMiner(
-        GeniusLib.PackedNewGeniusMiner calldata params,
-        address owner
-//        uint256 genius,
-//        uint256 promiseDays,
-//// TODO: I believe that issueRate and collateralToken will be saved on the CV in
-//// Genius v2.
-////        uint256 issueRate,
-////        address collateralToken,
-//// Setting nonTransferable must come by GENIUS NFT ability
-////        bool _nonTransferable,
-//        bool _mintNft
-    ) external returns(uint256 minerKey) {
-// TODO: does this still need to be nonReentrant?  The function called on the CV
-// is already nonReentrant (double check that it is still nonReentrant, tho!)
-        if (msg.sender != GENIUS_CONTRACT_COLLATERAL_VAULT) {
-            revert EUnauthorized();
-        }
-
-        // STEP 1: update Genius accounting
-// TODO: well, there's no token to burn... instead
-        _v2genius.mintMining(params.genius);
-
-        // STEP 2: Load the Miners account and manage Registered/Co-Access user
-        GeniusLib.MinerAccount memory ma = _cacheMinerAccount(owner);
-        if (_coAccess(params.flags)) {
-            _setupAccountAccess(ma, params.flags, params.coAccess,
-                params.beneficiary);
-        }
-
-        // STEP 3: Create Miner with the Miner account's parameters
-        uint88 rewardShares = _newGeniusMiner(owner, ma.nextMinerKey,
-            params.genius, params.promiseDays, params.flags);
-
-        unchecked {
-            // This must be variable++, necessary for the Collateral Vault
+            // This must be variable++
             minerKey = ma.nextMinerKey++;
 
             emit MinerNew(
                 owner,
+// TODO: does this pass the next miner key value to the function and THEN
+// increment the value after the 'emit' line?  If so, we can just increment
+// it here and probably shave a lil pip of gas...
                 uint24(minerKey),
                 uint24(currentGeniusDay() + 1),
                 params.promiseDays,
-                params.genius,
+                uint64(genius),
                 uint8(params.flags >> 8),
                 rewardShares
             );
@@ -1240,227 +1207,356 @@ contract Miners is GeniusCore {
             // STEP 4: Update account information
             ++ma.minerCount;
         } // end unchecked
-        _saveMinerAccount(msg.sender, ma);
+        _saveMinerAccount(owner, ma);
 
-        // FINALLY: give the msg.sender a chance to mint a Genius NFT
+        // FINALLY: give the owner a chance to mint a Genius NFT
         if (params.flags & MINER_SHARE_PACK16_MINT_NFT != 0) {
-            _v2nftController.mintNft(owner, PackedMintNft({
+// TODO: gas optimization: is the gas savings worth converting IF statements of
+// 4 (or more) conditions to an assembly switch?  The New Genius Miner function
+// could really use this! :)  The more gas savings for New Miner and End Miner
+// that we have...the better!!!
+//
+// TODO: Jose --^
+
+            // Default Advanced Miner parameters
+            uint96 chances;
+// TODO: all logic that must act when a flag is not set should by default to
+// == 0.  The else statement will handle the flag being on (!= 0).
+            if (params.flags & MINER_SHARE_PACK16_POLICY == 0) {
+                // If this is a Basic Miner, then the token can only be the raw
+                // GENI v2 token.
+                chances = uint96(params.promiseDays == 4444
+                    ? PHI_NPOW_2
+                    : PHI_NPOW_6
+                );
+            }
+
+            // This is an Advanced Miner.  But what kind?
+            else {
+                // Genius token...
+                if (params.token == GENIUS_CONTRACT_TOKEN) {
+                    chances = uint96(params.promiseDays == 4444
+                        ? PHI_NPOW_1
+                        : PHI_DIV_10
+                    );
+                }
+
+                // Credit Miner...
+                else if (msg.sender == GENIUS_CONTRACT_COLLATERAL_VAULT) {
 // TODO: update documentation
 // If promiseDays < 181, then give an NFT :)  ... if their weight is 1!!! :D
 // Chances lower when > 180 days (from PHI_NPOW_1 -> PHI_NPOW_2)
-                chances: uint96(params.promiseDays < 181
-                    ? PHI_PRECISION
-                    : PHI_NPOW_2
-                ),
+                    chances = uint96(params.promiseDays < 181
+                        ? PHI_PRECISION
+                        : PHI_NPOW_2
+                    );
+                }
+
+                // GIFT token...
+                else if (params.token == GENIUS_CONTRACT_GIFT_TOKEN) {
+                    chances = uint96(params.promiseDays == 4444
+                        ? PHI_NPOW_1
+                        : PHI_NPOW_3
+                    );
+                }
+
+                // Else this can only be the Legacy GENI token
+                else {
+                    chances = uint96(params.promiseDays == 4444
+                        ? PHI_NPOW_1
+                        : PHI_NPOW_3
+                    );
+                }
+            } // end if (basic miner) else (advanced miner)
+
+            _v2nftController.mintNft(owner, PackedMintNft({
+                chances: chances,
                 mode: MODE_SHARES,
                 weight: rewardShares,
                 salt: 1,
                 unused: 0
             }));
-        }
-
-// TODO: review the following v1 code and ensure that this v2 flow (within this
-// function) is doing this!!!  Delete the code, and this TODO, as you work.
-
-        // NOTE: this requirement is performed in the Stability Pool
-        //require(principal > 0, "T");
-
-        // NOTE: this requirement is performed in the Stability Pool
-        //require(promiseDays <= 4444 && promiseDays >= 90, "d");
-
-        // NOTE: can Credit miners mint 0 shares??? they best!
-        // Furthermore, any miners created via GIFT and LGENI should also have
-        // shares...
-
-// OR SIMPLIFY THINGS: allow people to create a miner with no shares no matter what!
-// that way, the Miner can run any functions they want!  Like for active income.
-
-// NOTE: are we doing this?
-//        _v2premium.incMinerPopulation(principal);
+        } // end if Mint NFT flagged
     }
 
-// TODO: use the new Miner external function instead?  we could save a lot of byte code...
-// For example, the New Genius Miner external function can accept a collateral address,
-// and the collateral address can be: LGENI, GENI v2, GIFT, or any token acceptable by
-// the CV.
+//    /**
+//     * @dev Only allowed to be called by Collateral Vault, mints a credit miner
+//     * @param params are the Packed New Genius Miner parameters (data structure)
+//     * @param owner of the new miner
+//     */
+//// TODO: use the new Miner external function instead?  we could save a lot of byte code...
+//    function mintCreditMiner(
+//        GeniusLib.PackedNewGeniusMiner calldata params,
+//        address owner
+////        uint256 genius,
+////        uint256 promiseDays,
+////// TODO: I believe that issueRate and collateralToken will be saved on the CV in
+////// Genius v2.
+//////        uint256 issueRate,
+//////        address collateralToken,
+////// Setting nonTransferable must come by GENIUS NFT ability
+//////        bool _nonTransferable,
+////        bool _mintNft
+//    ) external returns(uint256 minerKey) {
+//// TODO: does this still need to be nonReentrant?  The function called on the CV
+//// is already nonReentrant (double check that it is still nonReentrant, tho!)
+//        if (msg.sender != GENIUS_CONTRACT_COLLATERAL_VAULT) {
+//            revert EUnauthorized();
+//        }
 //
-// TODO: Should GENI v1 be explicitly not allowed?
-
-    /**
-     * @dev creates a new genius miner with legacy tokens
-     * @param _legacyAmount amount of the Legacy GENI tokens to burn.
-     * @param _promiseDays amount of time pledged to mine
-     * @param _mintNft spend extra gas to possibly mint an NFT.
-     */
-    function mintGeniusMiner(
-// TODO: convert/simplify to use New Genius Miner?
-        uint256 _legacyAmount,
-        uint256 _promiseDays,
-        address _user,
-        address _beneficiary,
-        bool _mintNft
-    ) external nonReentrant {
-        if (_legacyAmount > MINER_MAX_LEGACY) {
-            revert EOverLegacyMaximum();
-        }
-
-        // STEP 0: Create the Miner's State and Share flags.  Note that Miners
-        // minted from Legacy tokens must use the Advanced Policy.
-        uint16 flags = uint16(MINER_SHARE_PACK16_POLICY);
-
-        if (_beneficiary != address(0)) {
-            flags |= uint16(MINER_SHARE_PACK16_BENEFICIARY);
-        }
-
-        if (_user != address(0)) {
-            flags |= uint16(MINER_SHARE_PACK16_COACCESS);
-        }
-
-        // the `_mintNft` parameter flag must be encoded in the Miner flags for
-        // {_newGeniusMiner}.
-        if (_mintNft) {
-            flags |= uint16(MINER_SHARE_PACK16_MINT_NFT);
-        }
-
-        // STEP 1: Burn the Legacy GENI token :D
-// TODO: try transferring more LGENI than is available in the user's balance =X
-        IERC20(GENIUS_CONTRACT_LEGACY).transferFrom(msg.sender, address(0),
-            _legacyAmount);
-
-        // New GENI will be minted into the Mining Supply.  At this point (with
-        // Genius v2 launch) the Legacy Miner burn bonus cannot be greater than
-        // 16.9x the LGENI amount.
-        unchecked {
-            _v2genius.mintMining(
-                _legacyAmount * 169 / LGENI_GENI_DIFF_PRECISION / 10);
-        }
-// TODO: gas optimization: do we save on gas by saving the GENI principal into
-// memory instead of making the calculations each time?
-
-        // STEP 2: Load the Miners account and manage Registered/Co-Access user
-        GeniusLib.MinerAccount memory ma = _cacheMinerAccount(msg.sender);
-
-        // Side note: When Minting a Genius Miner from Legacy GENI, the end user
-        // may not set a Registered User, but they may set Co Access.  Why?
-        // Simply to lessen implementation time since the number of Legacy GENI
-        // tokens in existence is extremely small...
-        _setupAccountAccess(ma, flags, _user, _beneficiary);
-
-        // STEP 3: Create Miner with the Miner account's parameters.  Note that
-        uint88 rewardShares;
-
-        unchecked {
-            rewardShares = _newGeniusMiner(
-                msg.sender,
-                ma.nextMinerKey,
-                _legacyAmount * 169 / LGENI_GENI_DIFF_PRECISION / 10,
-                _promiseDays,
-                flags
-            );
-
-            emit MinerNew(
-                msg.sender,
-                uint24(ma.nextMinerKey++),
-                uint24(currentGeniusDay() + 1),
-                uint16(_promiseDays),
-                uint64(_legacyAmount * 169 / LGENI_GENI_DIFF_PRECISION / 10),
-                uint8(flags >> 8),
-                rewardShares
-            );
-
-            // STEP 4: Update account information
-            ++ma.minerCount;
-        } // end unchecked
-        _saveMinerAccount(msg.sender, ma);
-
-// TODO: will {_newGeniusMiner} mint the LGENI even if shares == 0?
-// Check, because we should allow shares to be 0 as long as the principal
-// amount is positive!
-
-        // FINALLY: give the msg.sender a chance to mint a Genius NFT
-        if (_mintNft) {
-            _v2nftController.mintNft(msg.sender, PackedMintNft({
-// TODO: update documentation on chances being higher <3
-                chances: uint96(_promiseDays == 4444 ? PHI_NPOW_1 : PHI_NPOW_3),
-                mode: MODE_SHARES,
-                weight: rewardShares,
-                salt: 1,
-                unused: 0
-            }));
-        }
-    }
-
-    /**
-     * @dev Set params.genius to the amount of GIFT tokens to convert to a Miner
-     */
-    function convertGift(GeniusLib.PackedNewGeniusMiner calldata params)
-        external nonReentrant
-    {
-        // STEP 1: Burn the GIFT token :D
-        uint64 genius = //_v2gift.extractGenius(IGiftPublic.PackedGiftExtractGenius({
-        IGiftPublic(GENIUS_CONTRACT_GIFT_TOKEN).extractGenius(IGiftPublic.PackedGiftExtractGenius({
-            owner: msg.sender,
-            amount: params.genius,
-            unused: 0
-        }));
-
-        // GIFT holds Genius within the Exiled Supply, and therefore, the GENI
-        // amount extracted from GIFT will go into the Mining Supply.
-        _v2genius.mintShareToken(genius);
-
-        // STEP 2: Load the Miners account and manage Registered/Co-Access user
-        GeniusLib.MinerAccount memory ma = _cacheMinerAccount(msg.sender);
-
-        if (_coAccess(params.flags)) {
-            _setupAccountAccess(
-                ma,
-                params.flags,
-                params.coAccess,
-                params.beneficiary
-            );
-        }
-
-        // STEP 3: Create Miner with the Miner account's parameters
-        uint88 rewardShares = _newGeniusMiner(
-            msg.sender,
-            ma.nextMinerKey,
-            genius,
-            params.promiseDays,
-            // Note: Genius IQ Feature Token's (GIFT)'s policy must be Advanced!
-            params.flags | uint16(MINER_SHARE_PACK16_POLICY)
-        );
-
-        unchecked {
-            emit MinerNew(
-                msg.sender,
-                uint24(ma.nextMinerKey++),
-                uint24(currentGeniusDay() + 1),
-                params.promiseDays,
-                genius,
-                uint8(params.flags >> 8),
-                rewardShares
-            );
-
-            // STEP 4: Update account information
-            ++ma.minerCount;
-        } // end unchecked
-        _saveMinerAccount(msg.sender, ma);
-
-        // FINALLY: give the msg.sender a chance to mint a Genius NFT
-        if (params.flags & MINER_SHARE_PACK16_MINT_NFT != 0) {
-            _v2nftController.mintNft(msg.sender, PackedMintNft({
-// TODO: document that chances are a *wee* bit higher when minting from GIFT <3
-                chances: uint96(params.promiseDays == 4444
-                    ? PHI_NPOW_1
-                    : PHI_NPOW_3
-                ),
-                mode: MODE_SHARES,
-                weight: rewardShares,
-                salt: 1,
-                unused: 0
-            }));
-        }
-    }
+//        // STEP 1: update Genius accounting
+//// TODO: well, there's no token to burn... instead
+//        _v2genius.mintMining(params.genius);
+//
+//        // STEP 2: Load the Miners account and manage Registered/Co-Access user
+//        GeniusLib.MinerAccount memory ma = _cacheMinerAccount(owner);
+//        if (_coAccess(params.flags)) {
+//            _setupAccountAccess(ma, params.flags, params.coAccess,
+//                params.beneficiary);
+//        }
+//
+//        // STEP 3: Create Miner with the Miner account's parameters
+//        uint88 rewardShares = _newGeniusMiner(owner, ma.nextMinerKey,
+//            params.genius, params.promiseDays, params.flags);
+//
+//        unchecked {
+//            // This must be variable++, necessary for the Collateral Vault
+//            minerKey = ma.nextMinerKey++;
+//
+//            emit MinerNew(
+//                owner,
+//                uint24(minerKey),
+//                uint24(currentGeniusDay() + 1),
+//                params.promiseDays,
+//                params.genius,
+//                uint8(params.flags >> 8),
+//                rewardShares
+//            );
+//
+//            // STEP 4: Update account information
+//            ++ma.minerCount;
+//        } // end unchecked
+//        _saveMinerAccount(msg.sender, ma);
+//
+//        // FINALLY: give the msg.sender a chance to mint a Genius NFT
+//        if (params.flags & MINER_SHARE_PACK16_MINT_NFT != 0) {
+//            _v2nftController.mintNft(owner, PackedMintNft({
+//// TODO: update documentation
+//// If promiseDays < 181, then give an NFT :)  ... if their weight is 1!!! :D
+//// Chances lower when > 180 days (from PHI_NPOW_1 -> PHI_NPOW_2)
+//                chances: uint96(params.promiseDays < 181
+//                    ? PHI_PRECISION
+//                    : PHI_NPOW_2
+//                ),
+//                mode: MODE_SHARES,
+//                weight: rewardShares,
+//                salt: 1,
+//                unused: 0
+//            }));
+//        }
+//
+//// TODO: review the following v1 code and ensure that this v2 flow (within this
+//// function) is doing this!!!  Delete the code, and this TODO, as you work.
+//
+//        // NOTE: this requirement is performed in the Stability Pool
+//        //require(principal > 0, "T");
+//
+//        // NOTE: this requirement is performed in the Stability Pool
+//        //require(promiseDays <= 4444 && promiseDays >= 90, "d");
+//
+//        // NOTE: can Credit miners mint 0 shares??? they best!
+//        // Furthermore, any miners created via GIFT and LGENI should also have
+//        // shares...
+//
+//// OR SIMPLIFY THINGS: allow people to create a miner with no shares no matter what!
+//// that way, the Miner can run any functions they want!  Like for active income.
+//
+//// NOTE: are we doing this?
+////        _v2premium.incMinerPopulation(principal);
+//    }
+//
+//    /**
+//     * @dev Set params.genius to the amount of GIFT tokens to convert to a Miner
+//     */
+//    function convertGift(GeniusLib.PackedNewGeniusMiner calldata params)
+//        external nonReentrant
+//    {
+//        // STEP 1: Burn the GIFT token :D
+//        uint64 genius = //_v2gift.extractGenius(IGiftPublic.PackedGiftExtractGenius({
+//        IGiftPublic(GENIUS_CONTRACT_GIFT_TOKEN).extractGenius(IGiftPublic.PackedGiftExtractGenius({
+//            owner: msg.sender,
+//            amount: params.genius,
+//            unused: 0
+//        }));
+//
+//        // GIFT holds Genius within the Exiled Supply, and therefore, the GENI
+//        // amount extracted from GIFT will go into the Mining Supply.
+//        _v2genius.mintShareToken(genius);
+//
+//        // STEP 2: Load the Miners account and manage Registered/Co-Access user
+//        GeniusLib.MinerAccount memory ma = _cacheMinerAccount(msg.sender);
+//
+//        if (_coAccess(params.flags)) {
+//            _setupAccountAccess(
+//                ma,
+//                params.flags,
+//                params.coAccess,
+//                params.beneficiary
+//            );
+//        }
+//
+//        // STEP 3: Create Miner with the Miner account's parameters
+//        uint88 rewardShares = _newGeniusMiner(
+//            msg.sender,
+//            ma.nextMinerKey,
+//            genius,
+//            params.promiseDays,
+//            // Note: Genius IQ Feature Token's (GIFT)'s policy must be Advanced!
+//            params.flags | uint16(MINER_SHARE_PACK16_POLICY)
+//        );
+//
+//        unchecked {
+//            emit MinerNew(
+//                msg.sender,
+//                uint24(ma.nextMinerKey++),
+//                uint24(currentGeniusDay() + 1),
+//                params.promiseDays,
+//                genius,
+//                uint8(params.flags >> 8),
+//                rewardShares
+//            );
+//
+//            // STEP 4: Update account information
+//            ++ma.minerCount;
+//        } // end unchecked
+//        _saveMinerAccount(msg.sender, ma);
+//
+//        // FINALLY: give the msg.sender a chance to mint a Genius NFT
+//        if (params.flags & MINER_SHARE_PACK16_MINT_NFT != 0) {
+//            _v2nftController.mintNft(msg.sender, PackedMintNft({
+//// TODO: document that chances are a *wee* bit higher when minting from GIFT <3
+//                chances: uint96(params.promiseDays == 4444
+//                    ? PHI_NPOW_1
+//                    : PHI_NPOW_3
+//                ),
+//                mode: MODE_SHARES,
+//                weight: rewardShares,
+//                salt: 1,
+//                unused: 0
+//            }));
+//        }
+//    }
+//
+//// TODO: use the new Miner external function instead?  we could save a lot of byte code...
+//// For example, the New Genius Miner external function can accept a collateral address,
+//// and the collateral address can be: LGENI, GENI v2, GIFT, or any token acceptable by
+//// the CV.
+////
+//// TODO: Should GENI v1 be explicitly not allowed?
+//
+//    /**
+//     * @dev creates a new genius miner with legacy tokens
+//     * @param _legacyAmount amount of the Legacy GENI tokens to burn.
+//     * @param _promiseDays amount of time pledged to mine
+//     * @param _mintNft spend extra gas to possibly mint an NFT.
+//     */
+//    function mintGeniusMiner(
+//// TODO: convert/simplify to use New Genius Miner?
+//        uint256 _legacyAmount,
+//        uint256 _promiseDays,
+//        address _user,
+//        address _beneficiary,
+//        bool _mintNft
+//    ) external nonReentrant {
+//        if (_legacyAmount > MINER_MAX_LEGACY) {
+//            revert EOverLegacyMaximum();
+//        }
+//
+//        // STEP 0: Create the Miner's State and Share flags.  Note that Miners
+//        // minted from Legacy tokens must use the Advanced Policy.
+//        uint16 flags = uint16(MINER_SHARE_PACK16_POLICY);
+//
+//        if (_beneficiary != address(0)) {
+//            flags |= uint16(MINER_SHARE_PACK16_BENEFICIARY);
+//        }
+//
+//        if (_user != address(0)) {
+//            flags |= uint16(MINER_SHARE_PACK16_COACCESS);
+//        }
+//
+//        // the `_mintNft` parameter flag must be encoded in the Miner flags for
+//        // {_newGeniusMiner}.
+//        if (_mintNft) {
+//            flags |= uint16(MINER_SHARE_PACK16_MINT_NFT);
+//        }
+//
+//        // STEP 1: Burn the Legacy GENI token :D
+//// TODO: try transferring more LGENI than is available in the user's balance =X
+//        IERC20(GENIUS_CONTRACT_LEGACY).transferFrom(msg.sender, address(0),
+//            _legacyAmount);
+//
+//        // New GENI will be minted into the Mining Supply.  At this point (with
+//        // Genius v2 launch) the Legacy Miner burn bonus cannot be greater than
+//        // 16.9x the LGENI amount.
+//        unchecked {
+//            _v2genius.mintMining(
+//                _legacyAmount * 169 / LGENI_GENI_DIFF_PRECISION / 10);
+//        }
+//// TODO: gas optimization: do we save on gas by saving the GENI principal into
+//// memory instead of making the calculations each time?
+//
+//        // STEP 2: Load the Miners account and manage Registered/Co-Access user
+//        GeniusLib.MinerAccount memory ma = _cacheMinerAccount(msg.sender);
+//
+//        // Side note: When Minting a Genius Miner from Legacy GENI, the end user
+//        // may not set a Registered User, but they may set Co Access.  Why?
+//        // Simply to lessen implementation time since the number of Legacy GENI
+//        // tokens in existence is extremely small...
+//        _setupAccountAccess(ma, flags, _user, _beneficiary);
+//
+//        // STEP 3: Create Miner with the Miner account's parameters.  Note that
+//        uint88 rewardShares;
+//
+//        unchecked {
+//            rewardShares = _newGeniusMiner(
+//                msg.sender,
+//                ma.nextMinerKey,
+//                _legacyAmount * 169 / LGENI_GENI_DIFF_PRECISION / 10,
+//                _promiseDays,
+//                flags
+//            );
+//
+//            emit MinerNew(
+//                msg.sender,
+//                uint24(ma.nextMinerKey++),
+//                uint24(currentGeniusDay() + 1),
+//                uint16(_promiseDays),
+//                uint64(_legacyAmount * 169 / LGENI_GENI_DIFF_PRECISION / 10),
+//                uint8(flags >> 8),
+//                rewardShares
+//            );
+//
+//            // STEP 4: Update account information
+//            ++ma.minerCount;
+//        } // end unchecked
+//        _saveMinerAccount(msg.sender, ma);
+//
+//// TODO: will {_newGeniusMiner} mint the LGENI even if shares == 0?
+//// Check, because we should allow shares to be 0 as long as the principal
+//// amount is positive!
+//
+//        // FINALLY: give the msg.sender a chance to mint a Genius NFT
+//        if (_mintNft) {
+//            _v2nftController.mintNft(msg.sender, PackedMintNft({
+//// TODO: update documentation on chances being higher <3
+//                chances: uint96(_promiseDays == 4444 ? PHI_NPOW_1 : PHI_NPOW_3),
+//                mode: MODE_SHARES,
+//                weight: rewardShares,
+//                salt: 1,
+//                unused: 0
+//            }));
+//        }
+//    }
 
 // TODO: if we're delegating this, how about Allow Reserved and set reserved data too?  the delegator may want to have some info.
     function delegateNewGeniusMiner(

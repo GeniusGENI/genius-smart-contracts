@@ -187,14 +187,9 @@ interface IMinersAccess is IMinersPublic {
     function increaseShareRate(uint64 increase) external;
 
     // Required for Collateral Vault contract
-    function mintCreditMiner(
-        address owner,
-        uint256 principal,
-        uint256 promiseDays,
-        uint256 issueRate,
-        address collateralToken,
-        bool _nonTransferable,
-        bool _mintNft
+    function newGeniusMiner(
+        GeniusLib.PackedNewGeniusMiner calldata params,
+        address owner
     ) external returns(uint256 minerKey);
 }
 
