@@ -1253,53 +1253,69 @@ contract Miners is GeniusCore {
         }
 
         // STEP 3: Create Miner with the Miner account's parameters
-        unchecked {
-        emit MinerNew(
+        uint88 rewardShares = _newGeniusMiner(
             msg.sender,
+            ma.nextMinerKey,
+// TODO: gas optimization
+// Why not just pass the params here?  Wouldn't that be better on gas?
+            params.genius,
+            params.promiseDays,
+            params.flags
+        );
+
+        unchecked {
+            emit MinerNew(
+                msg.sender,
 // TODO: does this pass the next miner key value to the function and THEN
 // increment the value after the 'emit' line?  If so, we can just increment
 // it here and probably shave a lil pip of gas...
-            uint24(ma.nextMinerKey++),
-            uint24(currentGeniusDay() + 1),
-            params.promiseDays,
-            params.genius,
-            uint8(params.flags >> 8),
-            // The number of reward shares
+                uint24(ma.nextMinerKey++),
+                uint24(currentGeniusDay() + 1),
+                params.promiseDays,
+                params.genius,
+                uint8(params.flags >> 8),
+                // The number of reward shares
 // TODO: does having 'unchecked' wrap the function also NOT check for overflows
 // within the _newGeniusMiner function?
-            uint88(_newGeniusMiner(msg.sender, ma.nextMinerKey, params.genius,
-                params.promiseDays, params.flags))
-        );
-        } // end unchecked
+                rewardShares
+            );
 
-        // STEP 4: Update account information
-        unchecked {
-//          ++ma.nextMinerKey;
-          ++ma.minerCount;
-        }
+            // STEP 4: Update account information
+            ++ma.minerCount;
+        } // end unchecked
         _saveMinerAccount(msg.sender, ma);
 
         // FINALLY: give the msg.sender a chance to mint a Genius NFT
         if (params.flags & MINER_SHARE_PACK16_MINT_NFT != 0) {
             unchecked {
+            // If this is an advanced miner...
             if (params.flags & MINER_SHARE_PACK16_POLICY != 0) {
-                // This is an advanced miner
-                if (probability(msg.sender, params.promiseDays == 4444 ? PHI_NPOW_1 : PHI_DIV_10,
-                    PHI_PRECISION, params.genius, 0))
-                {
-                    _v2nftController.mintNft(msg.sender, 1);
-                }
+                _v2nftController.mintNft(msg.sender, PackedMintNft({
+                    chances: uint96(params.promiseDays == 4444
+                        ? PHI_NPOW_1
+                        : PHI_DIV_10
+                    ),
+                    mode: MODE_SHARES,
+                    weight: rewardShares,
+                    salt: 1,
+                    unused: 0
+                }));
             }
             else {
 // TODO: update documentation on chances
-                if (probability(msg.sender, params.promiseDays == 4444 ? PHI_NPOW_2 : PHI_NPOW_6,
-                    PHI_PRECISION, params.genius, 0))
-                {
-                    _v2nftController.mintNft(msg.sender, 1);
-                }
+                _v2nftController.mintNft(msg.sender, PackedMintNft({
+                    chances: uint96(params.promiseDays == 4444
+                        ? PHI_NPOW_2
+                        : PHI_NPOW_6
+                    ),
+                    mode: MODE_SHARES,
+                    weight: rewardShares,
+                    salt: 1,
+                    unused: 0
+                }));
             }
             } // end unchecked
-        }
+        } // end if Mint NFT flagged
     }
 
     function convertGift(GeniusLib.PackedNewGeniusMiner calldata params)
@@ -2785,7 +2801,7 @@ contract Miners is GeniusCore {
         // state flags = bits[7, 0], share flags = bits[15, 8]
         uint256 _flags
 //        bool _mintNft
-    ) internal returns(uint256 rewardShares) {
+    ) internal returns(uint88 rewardShares) {
         // STEP 1: validate all Miner creation parameters
         if (_promiseDays > 4444 || _promiseDays == 0) {
             revert EPromiseDays();
@@ -2888,8 +2904,9 @@ contract Miners is GeniusCore {
 
             // Overflow not possible:
             // max value = (2^64 - 1) * 10^18 (max 129.795 bits) / share rate
-            rewardShares = calculateEffectiveGenius(_genius, _promiseDays)
-                * SHARE_PRECISION
+            rewardShares = uint88(
+                calculateEffectiveGenius(_genius, _promiseDays)
+                    * SHARE_PRECISION
 // TODO: gas optimization: reading _share.rate will be ~2100 gas; however, we
 // do need to read this slot anyways for the share information... but we only
 // need the share information if we will summarize a day :|  We have options to
@@ -2900,7 +2917,8 @@ contract Miners is GeniusCore {
 //  2. Well, we have to call the Genius Calendar twice to have this info...
 //  3. We need to call the Genius Calendar to get the premium level.  So we must
 //      load the Genius Calendar information anyways.
-                / _share.rate;
+                    / _share.rate
+            );
         } // end unchecked
 
         // STEP 3: Modify (and collect) external contract states
