@@ -672,7 +672,7 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
     function transferFrom(address from, address to, uint256 value) public override returns(bool) {
         if (_msgSender() == MINING_ACCOUNT) {
             // This complex logic will be performed by the internal function.
-            return _transferSenderIsMiningAccount(MINING_ACCOUNT, to, value);
+            return _transferSenderIsMiningAccount(from, to, value);
         }
         else if (from == MINING_ACCOUNT) {
             // Only the Mining Account is permitted to spend ("unlock") its tokens
