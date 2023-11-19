@@ -187,7 +187,7 @@ interface IMinersAccess is IMinersPublic {
     function increaseShareRate(uint64 increase) external;
 
     // Required for Collateral Vault contract
-    function mintDebtMiner(
+    function mintCreditMiner(
         address owner,
         uint256 principal,
         uint256 promiseDays,
@@ -195,7 +195,7 @@ interface IMinersAccess is IMinersPublic {
         address collateralToken,
         bool _nonTransferable,
         bool _mintNft
-    ) external;
+    ) external returns(uint256 minerKey);
 }
 
 interface INftControllerAccess is INftControllerPublic {

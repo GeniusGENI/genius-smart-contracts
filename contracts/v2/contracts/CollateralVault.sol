@@ -1604,6 +1604,33 @@ contract CollateralVault is GeniusCore {
         });
     }
 
+    /**
+     * @dev GENI V2 for Issue Genius "Debt".  It'll now be called something less
+     * intimidating: "Credit" :)
+     */
+    function _issueGeniusCredit(
+        address collateralToken,
+// NOTE: this should probably be uint96 limit considering Credit limitations.
+        uint256 collateralAmount,
+        uint256 promiseDays,
+        bool mintNft
+    ) internal {
+        // STEP 1: verify that the Collateral Token is still accepted
+// TODO
+
+        // STEP 2: calculate the amount of Credit to be issued
+        //  - NOTE: we may have to call the Genius contract twice :(
+//        uint256
+
+        // STEP 3: cap the Credit amount per limitations:
+        //  - System limitation of 1/phi of the Max Supply
+        //      NOTE: should it be of the ENTIRE SUPPLY??  This would mean that
+        //      as people Issue Credit, the ceiling for Credit rises by another
+        //      1/phi.
+        //  - Transactional limitation
+
+        // STEP 4: create the Miner in storage
+    }
 
     /**
      * @dev calculate and issue genius debt to a new debt miner
@@ -1775,19 +1802,19 @@ contract CollateralVault is GeniusCore {
         col.lastIssuance = block.timestamp;
         _saveCollateral(collateral[lCollateralToken], col);
 
-        // TODO V2: save on gas by removing the stability pool function from the
-        // mintDebtMiner call and simply setting the stability pool collateral
-        // token from within this contract, itself.  Hopefully, we do not run
-        // into the Stack Too Deep issue :)  We probably will just from the
-        // looks of this function... :(
-        //
-        // Idea: save ourselves from "stack too deep" by splitting this function
-        // into 2 functions: _issueGeniusDebt, and _regulateGeniusDebt.  The
-        // regulation function can handle issuance limitations, end user payment
-        // transfers, and event emission.
+// TODO: gas optimization
+// Idea: save ourselves from "stack too deep" by splitting this function into 2
+// functions: _issueGeniusDebt, and _regulateGeniusDebt.  The regulation func
+// can handle issuance limitations, end user payment transfers, and event
+// emission.
 //        minerCollateralToken[owner][minerIndex] = token;
-        _v2miners.mintDebtMiner(msg.sender, newIssuedGenitos, lPromiseDays,
-            lRate, lCollateralToken, lNonTransferable, lMintNft);
+
+        uint256 minerKey = _v2miners.mintCreditMiner(msg.sender, newIssuedGenitos,
+            lPromiseDays, lRate, lCollateralToken, lNonTransferable, lMintNft);
+        minerCredit[msg.sender][minerKey] = MinerCreditStorage({
+            collateral: lCollateralToken,
+            creditIssueRate: uint96(lRate)
+        });
 
         if (lCollateralToken == address(0)) {
             if (msg.value < lCollateralAmount) {

@@ -1026,123 +1026,6 @@ contract Miners is GeniusCore {
     }
 
     /**
-     * @dev only allowed to be called by stability pool contract, mints a debt miner
-     * @param owner owner of the new miner
-     * @param promiseDays promise days
-     * @param issueRate the rate at which genitos get issued per collateral
-     * @param collateralToken address of the collateral token
-     */
-// TODO: use the new Miner external function instead?  we could save a lot of byte code...
-    function mintDebtMiner(
-        address owner,
-        uint256 principal,
-        uint256 promiseDays,
-        uint256 issueRate,
-        address collateralToken,
-// TODO V2: if we have 'nonTransferable', then we should consider: who will
-// benefit from the interest?  Should it be some pool that DAO Embassies receive
-// their share of GENI from?
-        bool _nonTransferable,
-        bool _mintNft
-    ) external nonReentrant {
-        if (msg.sender != GENIUS_CONTRACT_COLLATERAL_VAULT) {
-            revert EUnauthorized();
-        }
-
-        // NOTE: this requirement is performed in the Stability Pool
-        //require(principal > 0, "T");
-
-        // NOTE: this requirement is performed in the Stability Pool
-        //require(promiseDays <= 4444 && promiseDays >= 90, "d");
-
-// TODO V2: compare the current day with the last summarized day.  This way we save gas
-// and don't call these contract functions!
-//
-// TODO V2: Optimization for all contracts!  Do not call external contracts unless we
-// have to.  Check those things.  Also, for global variables, use a struct instead!!!
-// And pack the structs based on when they are accessed.
-        _v2calendar.localSummarizeGeniusDay(0, owner, _mintNft);
-
-// TODO: implement
-        uint256 rewardShares;// = _calculateRewardShares(principal, promiseDays);
-
-// TODO V2: REMOVE THIS!!!  this is a new "feature", where Credit Miners may
-// mine with 0 shares.  This allows the Credit Miner to at least get non-credit
-// Genius.  HOWEVER, perhaps we should require a GENFT under the circumstances
-// that the Miner wishes to have zero shares... o.O  ALSO, if that's the case,
-// then shouldn't zero-share miners not have a late penalty?  Ah yes, they'll
-// have a late penalty anyways because they had the outstanding credit for a
-// much longer time than they promised ;D  So it's like an extra premium because
-// they didn't have to spend the gas to end the mining yet :D
-        if (rewardShares == 0) revert ENeedRewardShares();
-
-        unchecked {
-// TODO V2: bruh! calculate it instead!
-        uint256 start = currentGeniusDay() + 1;
-
-// TODO: implement!!!
-//        Miner memory miner = Miner({
-//            lemClaimDay: 0,
-//            policy: true,
-//            principal: uint64(principal),
-//            promiseDays: uint16(start == 1 ? promiseDays + 1 : promiseDays),
-//            startDay: uint16(start == 1 ? 0 : start),
-//            penaltyDelta: uint96(0), // TODO: replace with calendar's equivalent of: _v2premium.counter()),
-//            rewardShares: uint88(rewardShares),
-//            debtIssueRate: uint96(issueRate),
-//            auctioned: false,
-//            exodus: false,
-//            ended: 0,
-//            nonTransferable: _nonTransferable
-//        });
-//        _minerStore[owner].push(miner);
-
-// TODO V2: give a 100% chance if they're doing < 361 days ;)
-// no chance of minting a GENFT for >360 days.
-
-        // Does the EOA want an NFT?
-        if (_mintNft) {
-            _v2nftController.mintNft(msg.sender, PackedMintNft({
-// TODO: update documentation
-// If promiseDays < 181, then give an NFT :)
-// Chances lower when > 180 days (from PHI_NPOW_1 -> PHI_NPOW_2)
-                chances: uint96(promiseDays < 181 ? PHI_PRECISION : PHI_NPOW_2),
-                mode: MODE_SHARES,
-                weight: uint88(rewardShares),
-                salt: 1,
-                unused: 0
-            }));
-        }
-
-// TODO V2: convert this to the MINER KEY
-        // TODO V2: anywhere we use 'length', in regards to the account's number
-        // of miners, can get pretty crazy expensive...right?  May want to
-        // consider refactoring this OR having a recommended number of miners.
-        // For example, WITH THE ROYALTY RECEIVER CONTRACT, this will become
-        // more and more expensive for the royalty receiver.
-// TODO: implement!
-        uint256 minerKey;// = _minerStore[owner].length - 1;
-
-        // TODO V2: why not just set this information from within the Stability
-        // Pool contract anyways?  Since the Stability Pool *is* calling this
-        // function... saves on gas, right? :)
-        _v2cv.newMinerCollateralToken(owner, collateralToken, minerKey);
-        _v2calendar.incAdvSharesNext(rewardShares);
-// TODO: mint a locked supply -- because this is Genius "Credit".
-//        _v2genius.incAdvLockedSupply(principal);
-
-//        _v2genius.mintLock(principal);
-        _v2genius.mintMining(principal);
-
-// ^-- TODO: since it's credit, I believe we will also need to implement other functions like...
-//      - unlockBurn ?
-        _v2premium.incMinerPopulation(principal);
-
-        emit MintDebtMiner(owner);//, miner);
-        } // end unchecked
-    }
-
-    /**
      * @dev Privileged function to allow contracts to specify how much the
      * share rate will increase.  This "increase" amount is calculated (or
      * received) by the originating contract.
@@ -1266,11 +1149,6 @@ contract Miners is GeniusCore {
 
             // STEP 4: Update account information
             ++ma.minerCount;
-            if (ma.minerCount > MAX_MINER_KEY) {
-                // Eek!  This account is not permitted to add any more miners.
-                // Dayum, they created >16.7 million Miners???
-                revert EInvalidMinerKey();
-            }
         } // end unchecked
         _saveMinerAccount(msg.sender, ma);
 
@@ -1303,6 +1181,102 @@ contract Miners is GeniusCore {
                 }));
             }
         } // end if Mint NFT flagged
+    }
+
+    /**
+     * @dev Only allowed to be called by Collateral Vault, mints a credit miner
+     * @param params are the Packed New Genius Miner parameters (data structure)
+     * @param owner of the new miner
+     */
+// TODO: use the new Miner external function instead?  we could save a lot of byte code...
+    function mintCreditMiner(
+        GeniusLib.PackedNewGeniusMiner calldata params,
+        address owner
+//        uint256 genius,
+//        uint256 promiseDays,
+//// TODO: I believe that issueRate and collateralToken will be saved on the CV in
+//// Genius v2.
+////        uint256 issueRate,
+////        address collateralToken,
+//// Setting nonTransferable must come by GENIUS NFT ability
+////        bool _nonTransferable,
+//        bool _mintNft
+    ) external returns(uint256 minerKey) {
+// TODO: does this still need to be nonReentrant?  The function called on the CV
+// is already nonReentrant (double check that it is still nonReentrant, tho!)
+        if (msg.sender != GENIUS_CONTRACT_COLLATERAL_VAULT) {
+            revert EUnauthorized();
+        }
+
+        // STEP 1: update Genius accounting
+// TODO: well, there's no token to burn... instead
+        _v2genius.mintMining(params.genius);
+
+        // STEP 2: Load the Miners account and manage Registered/Co-Access user
+        GeniusLib.MinerAccount memory ma = _cacheMinerAccount(owner);
+        if (_coAccess(params.flags)) {
+            _setupAccountAccess(ma, params.flags, params.coAccess,
+                params.beneficiary);
+        }
+
+        // STEP 3: Create Miner with the Miner account's parameters
+        uint88 rewardShares = _newGeniusMiner(owner, ma.nextMinerKey,
+            params.genius, params.promiseDays, params.flags);
+
+        unchecked {
+            // This must be variable++, necessary for the Collateral Vault
+            minerKey = ma.nextMinerKey++;
+
+            emit MinerNew(
+                owner,
+                uint24(minerKey),
+                uint24(currentGeniusDay() + 1),
+                params.promiseDays,
+                params.genius,
+                uint8(params.flags >> 8),
+                rewardShares
+            );
+
+            // STEP 4: Update account information
+            ++ma.minerCount;
+        } // end unchecked
+        _saveMinerAccount(msg.sender, ma);
+
+        // FINALLY: give the msg.sender a chance to mint a Genius NFT
+        if (params.flags & MINER_SHARE_PACK16_MINT_NFT != 0) {
+            _v2nftController.mintNft(owner, PackedMintNft({
+// TODO: update documentation
+// If promiseDays < 181, then give an NFT :)  ... if their weight is 1!!! :D
+// Chances lower when > 180 days (from PHI_NPOW_1 -> PHI_NPOW_2)
+                chances: uint96(params.promiseDays < 181
+                    ? PHI_PRECISION
+                    : PHI_NPOW_2
+                ),
+                mode: MODE_SHARES,
+                weight: rewardShares,
+                salt: 1,
+                unused: 0
+            }));
+        }
+
+// TODO: review the following v1 code and ensure that this v2 flow (within this
+// function) is doing this!!!  Delete the code, and this TODO, as you work.
+
+        // NOTE: this requirement is performed in the Stability Pool
+        //require(principal > 0, "T");
+
+        // NOTE: this requirement is performed in the Stability Pool
+        //require(promiseDays <= 4444 && promiseDays >= 90, "d");
+
+        // NOTE: can Credit miners mint 0 shares??? they best!
+        // Furthermore, any miners created via GIFT and LGENI should also have
+        // shares...
+
+// OR SIMPLIFY THINGS: allow people to create a miner with no shares no matter what!
+// that way, the Miner can run any functions they want!  Like for active income.
+
+// NOTE: are we doing this?
+//        _v2premium.incMinerPopulation(principal);
     }
 
 // TODO: use the new Miner external function instead?  we could save a lot of byte code...
@@ -1396,9 +1370,6 @@ contract Miners is GeniusCore {
 
             // STEP 4: Update account information
             ++ma.minerCount;
-            if (ma.minerCount > MAX_MINER_KEY) {
-                revert EInvalidMinerKey();
-            }
         } // end unchecked
         _saveMinerAccount(msg.sender, ma);
 
@@ -1472,9 +1443,6 @@ contract Miners is GeniusCore {
 
             // STEP 4: Update account information
             ++ma.minerCount;
-            if (ma.minerCount > MAX_MINER_KEY) {
-                revert EInvalidMinerKey();
-            }
         } // end unchecked
         _saveMinerAccount(msg.sender, ma);
 
@@ -3148,7 +3116,15 @@ contract Miners is GeniusCore {
         });
     }
 
-    function _saveMinerAccount(address owner, GeniusLib.MinerAccount memory account) internal {
+    function _saveMinerAccount(address owner, GeniusLib.MinerAccount memory account)
+        internal
+    {
+        if (account.nextMinerKey == MAX_MINER_KEY) {
+            // Eek!  This account is not permitted to add any more miners.
+            // Dayum, they created >16.7 million Miners???
+            revert EInvalidMinerKey();
+        }
+
         minerAccount[owner] = MinerAccountStorage({
             registeredUser: account.registeredUser,
             nextMinerKey: uint24(account.nextMinerKey),
