@@ -172,6 +172,16 @@ contract NftController is GeniusCore, IERC1155Receiver {
         uint8 unused;
     }
 
+    // When we only have the Miner's Genius amount and we want the Share Weight,
+    // the latest day's Share Rate (needed to calculate the amount of Shares) is
+    // cached in storage.
+    struct DayShare {
+        uint24 day;
+        uint64 shareRate;
+// TODO: remove if not used any more ;(
+        uint168 unused;
+    }
+
     /***************************************************************************
      *
      * PUBLIC ACCESS STATE DATA
@@ -207,6 +217,8 @@ contract NftController is GeniusCore, IERC1155Receiver {
 // mapping to get the reserved data and start time :|  Do we ever even care about
 // the start time???
 //    EditionStorage
+
+    DayShare internal _dayShare;
 
     // mapping variable to check if the _recipient received a NFT in current
     // block with the same "salt" for the hash.  The value stored in this
@@ -465,13 +477,23 @@ contract NftController is GeniusCore, IERC1155Receiver {
         uint256 weight;
         if (_packed.weight != 0) {
             if (_packed.mode == MODE_GENIUS) {
-                // Calculate the weight based on the Miner's Genius
-    // TODO: this function will surely be renamed to shareWeight in the future
-    //            weight = _v2premium.minerWeight(_packed.weight);
+                // Step 1: Get the Share Rate (cached)
+                DayShare memory ds = _dayShare;
+                if (currentGeniusDay() > ds.day) {
+                    ds.day = currentGeniusDay();
+                    ds.shareRate = _v2miners.shareRate();
+                    _dayShare = ds;
+                }
+
+                // Step 2: Convert the Genius amount to Shares.  Of course, this
+                // is merely an estimate, and that is OK.  The Shares amount
+                // is passed to the Calendar's Weighting system to get the
+                // latest weight by Shares.
+                weight = _v2calendar.shareWeight(_packed.weight
+                    * SHARE_PRECISION / ds.shareRate);
             }
             else if (_packed.mode == MODE_SHARES) {
-    // TODO: implement
-    //            weight = v2premium.minerWeightByShares(_packed.weight);
+                weight = _v2calendar.shareWeight(_packed.weight);
             }
             else {
                 // For any other mode, we will just assume that the weight was

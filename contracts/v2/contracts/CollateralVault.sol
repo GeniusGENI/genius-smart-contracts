@@ -2021,7 +2021,7 @@ contract CollateralVault is GeniusCore {
 
         if (mintNft) {
 // TODO: grab the share rate :|  gone be a read ;(
-            uint256 weight = _v2premium.minerWeight(minerSettlementAmount);
+            uint256 weight = _v2calendar.shareWeight(minerSettlementAmount);
 
             if (weight > PREMIUM_PRECISION / 2) {
                 // if the miner weight is >0.5
