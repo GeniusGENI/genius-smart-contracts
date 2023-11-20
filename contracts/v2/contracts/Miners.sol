@@ -1102,7 +1102,7 @@ contract Miners is GeniusCore {
     function newGeniusMiner(
         GeniusLib.PackedNewGeniusMiner calldata params,
         address owner
-    ) external nonReentrant returns(uint256 minerKey) {
+    ) external nonReentrant returns(uint256 minerKey, uint256 rewardShares) {
         // STEP 1: Manage token accounting
         uint256 genius;
 
@@ -1175,7 +1175,7 @@ contract Miners is GeniusCore {
         }
 
         // STEP 3: Create Miner with the Miner account's parameters.
-        uint88 rewardShares = _newGeniusMiner(
+        rewardShares = _newGeniusMiner(
             owner,
             ma.nextMinerKey,
 // TODO: gas optimization
@@ -1201,7 +1201,7 @@ contract Miners is GeniusCore {
                 params.promiseDays,
                 uint64(genius),
                 uint8(params.flags >> 8),
-                rewardShares
+                uint88(rewardShares)
             );
 
             // STEP 4: Update account information
@@ -1272,7 +1272,7 @@ contract Miners is GeniusCore {
             _v2nftController.mintNft(owner, PackedMintNft({
                 chances: chances,
                 mode: MODE_SHARES,
-                weight: rewardShares,
+                weight: uint88(rewardShares),
                 salt: 1,
                 unused: 0
             }));

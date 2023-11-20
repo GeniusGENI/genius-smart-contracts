@@ -190,7 +190,7 @@ interface IMinersAccess is IMinersPublic {
     function newGeniusMiner(
         GeniusLib.PackedNewGeniusMiner calldata params,
         address owner
-    ) external returns(uint256 minerKey);
+    ) external returns(uint256 minerKey, uint256 rewardShares);
 }
 
 interface INftControllerAccess is INftControllerPublic {

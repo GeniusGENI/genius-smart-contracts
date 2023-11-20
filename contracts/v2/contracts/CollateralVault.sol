@@ -74,7 +74,8 @@ contract CollateralVault is GeniusCore {
         // Set version 1 contracts (if applicable)
 
         // Set version 2 contracts
-        _v2premium = IPremiumPublic(GENIUS_CONTRACT_PREMIUM);
+//        _v2premium = IPremiumPublic(GENIUS_CONTRACT_PREMIUM);
+        _v2calendar = ICalendarAccess(GENIUS_CONTRACT_CALENDAR);
 
         // NOTE: the OA must call the public version of this, separately, once
         // all Genius contracts have been deployed:
@@ -106,7 +107,8 @@ contract CollateralVault is GeniusCore {
     // be public, discuss it with the team before changing the visibility.
 // TODO: Only during development will these contracts remain as public.  After
 // the QA phrase is complete, these contracts will become internal again.
-    IPremiumPublic public immutable _v2premium;
+//    IPremiumPublic public immutable _v2premium;
+    ICalendarAccess internal immutable _v2calendar;
 
     /***************************************************************************
      *
@@ -1753,58 +1755,6 @@ contract CollateralVault is GeniusCore {
         uint256 lPromiseDays = promiseDays;
         uint256 lCollateralAmount = collateralAmount;
 
-        // NOTE: as mentioned in the "_issueRate" function in this contract,
-        // if the issue bid rate is < 36 units, then the issue bid rate will
-        // not be increased.  The DAO or Grantor must be aware of this rate
-        // limitation in regards to the Collateral Token's precision.
-        //
-        // For example, let's take an ERC-20 that requires less than 36 units
-        // to represent the market value (or debt issue rate) of a single Genito
-        // unit (0.000000001 GENI / 1 Genito).  In order to pump the issue rate
-        // within this Collateral Vault (StabilityPool contract), the Miner's
-        // Percentile (See: Penalty.sol) must be greater than 25%.  For any
-        // lower percentile, the issue rate will never pump.
-        //
-        // Therefore, if the market rate for GENI is less than 36 units of
-        // another token, that token becomes a dangerous option for the Genius
-        // DAO or Grantor to activate in the Stability Pool.  Here's an example
-        // of a token that would be dangerous to use should its market value be
-        // less than 36 units:
-        //
-        // 1 GENI = 0.000036 USDC
-        //
-        // USDC from Circle has a precision of 6, meaning that 0.000036 * 10^6
-        // = 36 units.
-        //
-        // Any Debt Issue Rate under 36 units requires significant collateral to
-        // mint enough Genius Credit (debt) in order to increase the DIR (Debt
-        // Issue Rate) to be able to grow higher than 36 units.
-
-        // TODO V2:
-        // Is there a solution to resolve the possibility of the Native Token
-        // becoming less than 36 units?  For example, is there a condition we
-        // can find to give the DAO / Grantor the ability to change the Native
-        // Token's Issue Rate?
-        //
-        // Alternatively, the DAPP UI can always wrap the Native Token, give it
-        // a standard "permit" for spending, and then scale up the precision of
-        // the ERC-20 so that super low prices of GENI (versus the Native Token)
-        // are compatible with the CV.  Still, the Genius contract would suffer
-        // the reality that the Native Token itself depends on a DAO.
-        //
-        // Recommendation: find a way to describe the "special condition" that
-        // allows the DAO / Grantor to access a function to "reset" the Native
-        // Token's value.
-        col.latestIssueBidRate = lRate *
-            (PHI_NPOW_6 * _v2premium.minerWeight(newIssuedGenitos) +
-                (PREMIUM_PRECISION * PHI_PRECISION)) /
-            (PREMIUM_PRECISION * PHI_PRECISION);
-
-        totalIssuedGenitos += newIssuedGenitos;
-        col.issuedGenitos += newIssuedGenitos;
-        col.lastIssuance = block.timestamp;
-        _saveCollateral(collateral[lCollateralToken], col);
-
 // TODO: gas optimization
 // Idea: save ourselves from "stack too deep" by splitting this function into 2
 // functions: _issueGeniusDebt, and _regulateGeniusDebt.  The regulation func
@@ -1850,7 +1800,7 @@ contract CollateralVault is GeniusCore {
         // TODO: mandatory!  Set 'credit' for shares and 'policy'.
         flags = uint16(flags | MINER_SHARE_PACK16_CREDIT | MINER_SHARE_PACK16_POLICY);
 
-        uint256 minerKey = _v2miners.newGeniusMiner(GeniusLib.PackedNewGeniusMiner({
+        (uint256 minerKey, uint256 rewardShares) = _v2miners.newGeniusMiner(GeniusLib.PackedNewGeniusMiner({
             genius: uint64(newIssuedGenitos),
             promiseDays: uint16(lPromiseDays),
             flags: uint16(0), // mintNft
@@ -1863,6 +1813,58 @@ contract CollateralVault is GeniusCore {
             // own contract--this contract file.
             token: address(0)
         }), msg.sender);
+
+        // NOTE: as mentioned in the "_issueRate" function in this contract,
+        // if the issue bid rate is < 36 units, then the issue bid rate will
+        // not be increased.  The DAO or Grantor must be aware of this rate
+        // limitation in regards to the Collateral Token's precision.
+        //
+        // For example, let's take an ERC-20 that requires less than 36 units
+        // to represent the market value (or debt issue rate) of a single Genito
+        // unit (0.000000001 GENI / 1 Genito).  In order to pump the issue rate
+        // within this Collateral Vault (StabilityPool contract), the Miner's
+        // Percentile (See: Penalty.sol) must be greater than 25%.  For any
+        // lower percentile, the issue rate will never pump.
+        //
+        // Therefore, if the market rate for GENI is less than 36 units of
+        // another token, that token becomes a dangerous option for the Genius
+        // DAO or Grantor to activate in the Stability Pool.  Here's an example
+        // of a token that would be dangerous to use should its market value be
+        // less than 36 units:
+        //
+        // 1 GENI = 0.000036 USDC
+        //
+        // USDC from Circle has a precision of 6, meaning that 0.000036 * 10^6
+        // = 36 units.
+        //
+        // Any Debt Issue Rate under 36 units requires significant collateral to
+        // mint enough Genius Credit (debt) in order to increase the DIR (Debt
+        // Issue Rate) to be able to grow higher than 36 units.
+
+        // TODO V2:
+        // Is there a solution to resolve the possibility of the Native Token
+        // becoming less than 36 units?  For example, is there a condition we
+        // can find to give the DAO / Grantor the ability to change the Native
+        // Token's Issue Rate?
+        //
+        // Alternatively, the DAPP UI can always wrap the Native Token, give it
+        // a standard "permit" for spending, and then scale up the precision of
+        // the ERC-20 so that super low prices of GENI (versus the Native Token)
+        // are compatible with the CV.  Still, the Genius contract would suffer
+        // the reality that the Native Token itself depends on a DAO.
+        //
+        // Recommendation: find a way to describe the "special condition" that
+        // allows the DAO / Grantor to access a function to "reset" the Native
+        // Token's value.
+        col.latestIssueBidRate = lRate *
+            (PHI_NPOW_6 * _v2calendar.shareWeight(rewardShares) +
+                (PREMIUM_PRECISION * PHI_PRECISION)) /
+            (PREMIUM_PRECISION * PHI_PRECISION);
+
+        totalIssuedGenitos += newIssuedGenitos;
+        col.issuedGenitos += newIssuedGenitos;
+        col.lastIssuance = block.timestamp;
+        _saveCollateral(collateral[lCollateralToken], col);
 //
 //
 //        msg.sender, newIssuedGenitos,
@@ -1979,6 +1981,8 @@ contract CollateralVault is GeniusCore {
 // TODO: update this to the only contracts that call this function!
         if (msg.sender != GENIUS_CONTRACT_REWARDS &&
             msg.sender != GENIUS_CONTRACT_MINERS)
+// TODO: if the contract is Miners, then technically it can pass the share rate
+// to us and save 1 CCC.
         {
             _v2genius.burn(msg.sender, minerSettlementAmount);
         }
@@ -2016,6 +2020,7 @@ contract CollateralVault is GeniusCore {
         }
 
         if (mintNft) {
+// TODO: grab the share rate :|  gone be a read ;(
             uint256 weight = _v2premium.minerWeight(minerSettlementAmount);
 
             if (weight > PREMIUM_PRECISION / 2) {
