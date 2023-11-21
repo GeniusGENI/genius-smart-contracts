@@ -68,9 +68,11 @@ error ECollateralOverflow();
 //
 // MAKE THIS CONTRACT PAYABLE!!! :)
 contract CollateralVault is GeniusCore {
+// TODO:
+// Why we using this? ;x  Research this wrapper...
     using SafeERC20 for IERC20;
 
-    constructor() {
+    constructor() payable {
         // Set version 1 contracts (if applicable)
 
         // Set version 2 contracts
@@ -90,6 +92,17 @@ contract CollateralVault is GeniusCore {
 
         //_beginCollateral(genius, GENIUS_PRECISION);
     }
+
+    /**
+     * @dev Fallback function must be declared as external
+     */
+    fallback() external payable {}
+
+    /**
+     *  @dev  Receive is a variant of fallback that is triggered when msg.data
+     *        is empty.
+     */
+    receive() external payable {}
 
     /***************************************************************************
      *
@@ -282,25 +295,23 @@ contract CollateralVault is GeniusCore {
 // POSSIBLY SPLIT THE CREDIT DATA INTO THESE STRUCTS...
 // The first struct is designed for settlement.  SETTLEMENT MAY ALWAYS HAPPEN, regardless of whether or not
 // a collateral is active in the acceptance of new deposits.
-    struct CollateralCreditStorage {
+    struct CreditAccountingStorage {
+// Note: the Collateral Maximum could be uint80, which will occur on Genius year 368
+// In this case, tokens can be "wrapped" and put as other ERC20 as a solution -- instead
+// of implementing 'overage' bits.
         uint80 issued;
         uint80 settled;
+
         // exists = bit[0],
         // active = bit[1],
-        // issued overage = bits[4, 2],
-        // settled overage = bits[7, 5].
+        // unused = bits[7, 2]
         uint8 flags;
         // TOTAL: 168 bits
-        // +88 reserved bits
-// This could be reserved for the refunds... OR WE CAN SIMPLY FIGURE OUT HOW TO FORWARD THAT NATIVE TOKEN
-// VALUE BACK TO THE USER!!! ...developers should know if this is possible to do within 1 transaction.
-//
+
 // With 18-decimal precision, the native tokens can hold "refunds" for up to ~309 Million tokens.
 // ~309 Million = (2^88 - 1) / 10^18
 
-// TODO: need to implement an "out of refunds" thingy. But even better: we can get rid of "overage" flags
-// and other things if we can figure out how to have the Collateral Vault *AUTOMATICALLY GIVE A REFUND*
-// for the native token to the user.  MUST BE BACKWARDS COMPATIBLE WITH THE ROYALTY CONTRACT!!!
+// TODO: is there a way to just refund the native token refund to the account?
         uint88 refunds;
     }
 
@@ -318,21 +329,25 @@ contract CollateralVault is GeniusCore {
         // TOTAL: 136 bits
         // +120 reserved bits
 // TODO: implement accessors to read/write to this... maybe even 'inject' these? ;x
-        uint120 reserved;
+// TODO: remove if this remains unused
+        uint120 unused;
     }
 
 // TODO V2: may as well use the entire slot...
-    struct NativeTokenRefund {
+//    struct NativeTokenRefund {
+    struct RefundStorage {
         uint96 amount;
         uint40 expiration;
 // TODO: implement reservation access
-        uint120 reserved;
+// if remains unused, then just delete? ;x
+        uint120 unused;
     }
 
-    struct NativeTokenRefundCache {
+//    struct NativeTokenRefundCache {
+    struct Refund {
         uint256 amount;
         uint256 expiration;
-        uint256 reserved;
+//        uint256 unused;
     }
 
     // Penalty Counter Precision: 10 ** 12
@@ -348,9 +363,9 @@ contract CollateralVault is GeniusCore {
      **************************************************************************/
 
 // TODO: all 3 of these will be deprecated >D
-    mapping(address => Collateral) public collateral;
-    mapping(address => bool) public existingCollaterals;
-    mapping(address => bool) public activeCollaterals;
+//    mapping(address => Collateral) public collateral;
+//    mapping(address => bool) public existingCollaterals;
+//    mapping(address => bool) public activeCollaterals;
 
 // Is there a "cached" way to read this?  For example, the end user can "save
 // gas" by providing (via parameter) the OAB and OAG?
@@ -362,15 +377,13 @@ contract CollateralVault is GeniusCore {
 //          hmmm...)
 //      3 - Ok yes, allow the Grantor to have a function "ResetTreasuryCache" which will force the
 //          cache to be updated to save everyone the gas :) <3
-    address public oaBeneficiary;
-    address public oaGrantor;
 
     // the total refunds across all users.
 // TODO: Deprecated...use the new storage structures
-    uint256 public totalNativeTokenRefunds;
-    uint256 public totalIssuedGenitos;
-    uint256 public totalSettledGenitos;
-    uint256 public totalClearedGenitos;
+//    uint256 public totalNativeTokenRefunds;
+//    uint256 public totalIssuedGenitos;
+//    uint256 public totalSettledGenitos;
+//    uint256 public totalClearedGenitos;
 
     /***************************************************************************
      *
@@ -391,7 +404,7 @@ contract CollateralVault is GeniusCore {
     // The individual (mapping) amount of native token due to each account as
     // a refund.
 // TODO: will be DEPRECATED >D
-    mapping(address => NativeTokenRefund) public nativeTokenRefund;
+//    mapping(address => NativeTokenRefund) public nativeTokenRefund;
 
     // Genius v1
 
@@ -399,8 +412,11 @@ contract CollateralVault is GeniusCore {
     TotalCreditStorage public totalCredit;
     // Mapping of Miner Owner => Miner Key to discover their Credit :)
     mapping(address => mapping(uint256 => MinerCreditStorage)) public minerCredit;
-    mapping(address => CollateralCreditStorage) public collateralCredit;
+    // Accounting per Collateral (issued, settled, refunds, etc)
+    mapping(address => CreditAccountingStorage) public creditAccounting;
+    // Information specifically on Credit Issuance (per collateral)
     mapping(address => IssueCreditStorage) public issueCredit;
+    mapping(address => RefundStorage) public refund;
 
     /***************************************************************************
      *
@@ -533,21 +549,21 @@ contract CollateralVault is GeniusCore {
 //
 // *************************************************************************************************
 
-    struct Collateral {
-        uint40 lastIssuance;
-        uint96 latestIssueBidRate;
-        uint256 issuedGenitos;
-        uint256 settledGenitos;
-        uint256 clearedGenitos;
-    }
-
-    struct CollateralCache {
-        uint256 lastIssuance;
-        uint256 latestIssueBidRate;
-        uint256 issuedGenitos;
-        uint256 settledGenitos;
-        uint256 clearedGenitos;
-    }
+//    struct Collateral {
+//        uint40 lastIssuance;
+//        uint96 latestIssueBidRate;
+//        uint256 issuedGenitos;
+//        uint256 settledGenitos;
+//        uint256 clearedGenitos;
+//    }
+//
+//    struct CollateralCache {
+//        uint256 lastIssuance;
+//        uint256 latestIssueBidRate;
+//        uint256 issuedGenitos;
+//        uint256 settledGenitos;
+//        uint256 clearedGenitos;
+//    }
 
     /***************************************************************************
      *
@@ -565,29 +581,88 @@ contract CollateralVault is GeniusCore {
      *
      **************************************************************************/
 
-    function endCollateral(address collateralToken) external {
-        if (
-            msg.sender != oaGrantor ||
-            collateralToken == GENIUS_CONTRACT_TOKEN ||
-            collateralToken == address(0)
+    /**
+     * @dev begin a new collateral mapping
+     * @param collateralToken address of the collateral token to add to the mapping
+     * @param initRate the initial rate at which genitos will be issued per unit of collateral token
+     */
+    function beginCollateral(
+        address token,
+        uint256 initRate
+    ) external onlyGrantor {
+//TODO: auto accept the Genius and Native Token ;D
+// TODO: is there a way to prevent GENFTs? ;x
+        if (token == GENIUS_CONTRACT_LEGACY ||
+            token == V1_GENIUS_CONTRACT_TOKEN ||
+            token == GENIUS_CONTRACT_GIFT_TOKEN ||
+            initRate == 0
         ) {
-            revert EUnauthorized();
+            revert EInvalidCollateral();
         }
-        if (!activeCollaterals[collateralToken]) revert ErrorNoActiveCollateral();
 
-        activeCollaterals[collateralToken] = false;
+        // Ensure that the collateral does not already exist...
+        if (creditAccounting[token].flags != 0) {
+            revert ECollateralExists();
+        }
+
+        // FINALLY: add the collateral to the Vault :)
+        collateralPool.push(token);
+        creditAccounting[token].flags = VAULT_ACTIVE;
+
+        IssueCreditStorage memory ics = IssueCreditStorage({
+            rate: uint96(initRate),
+            when: uint40(block.timestamp),
+            unused: 0
+        });
+        issueCredit[token] = ics;//.rate = uint96(initRate);
     }
 
-    function resumeCollateral(address collateralToken) external {
-        if (msg.sender != oaGrantor || collateralToken == GENIUS_CONTRACT_TOKEN) {
+    /**
+     * @dev Pauses an already activate collateral token
+     */
+    function pauseCollateral(address token) external onlyGrantor {
+        // The native token and the Genius token can never be "ended" (paused)
+        if (token == address(0) || token == GENIUS_CONTRACT_TOKEN) {
             revert EUnauthorized();
         }
-        if (!existingCollaterals[collateralToken] || activeCollaterals[collateralToken]) {
-            revert ErrorCollateralInvalid();
+
+        // Ensure that the Collateral already exists and is active!
+// TODO: if overage flags will be used, then:
+//        if (use some other logic) {
+        if (creditAccounting[token].flags != VAULT_ACTIVE) {
+            revert EInvalidCollateral();
         }
 
-        activeCollaterals[collateralToken] = true;
-        collateral[collateralToken].lastIssuance = uint40(block.timestamp);
+        // End (pause) the collateral by removing the Active flag
+        creditAccounting[token].flags = VAULT_EXISTS;
+
+// TODO: if overage flags will be used, then they need to be preserved when removing
+// the Active Flag.
+//        if (creditAccounting[token].flags & VAULT_ACTIVE == VAULT_ACTIVE) {
+//            creditAccounting[token].flags = creditAccounting[token].flags
+//                & (VAULT_MASK_OVERSETTLED | VAULT_MASK_OVERISSUED)
+//                | VAULT_EXISTS;
+//        }
+    }
+
+    function resumeCollateral(address token) external onlyGrantor {
+        // Since these tokens cannot be paused, do not allow them to be resumed,
+        // either!
+        if (token == address(0) || token == GENIUS_CONTRACT_TOKEN) {
+            revert EUnauthorized();
+        }
+
+        // First, the Collateral must already exist and be in the paused state
+        if (creditAccounting[token].flags != VAULT_EXISTS) {
+            revert EInvalidCollateral();
+        }
+
+        creditAccounting[token].flags = VAULT_ACTIVE;
+        // To prevent the issue rate from decaying, the 'when' for the rate
+        // change is set to the current timestamp.  This way, too much time will
+        // not have passed since the last issuance, and therefore, the price
+        // will not decay further by the code's logic.
+        issueCredit[token].when = uint40(block.timestamp);
     }
 
     /***************************************************************************
@@ -597,28 +672,6 @@ contract CollateralVault is GeniusCore {
      *
      *
      **************************************************************************/
-
-    /**
-     * @dev begin a new collateral mapping
-     * @param collateralToken address of the collateral token to add to the mapping
-     * @param initRate the initial rate at which genitos will be issued per unit of collateral token
-     */
-    function beginCollateral(
-        address collateralToken,
-        uint256 initRate
-    ) external {
-// TODO: HAH!!!!  JEEZ!!! why is the function gate in the INTERNAL function???  did that lower the contract
-// storage size?  because if it did... then that's an amazing way to save the contract byte size :)
-        _beginCollateral(collateralToken, initRate);
-// TODO V2: do not allow the following Collaterals to be accepted into the CV...
-// (perhaps do an assembly 'switch' for better gas efficiency?)
-//      - Legacy GENI
-//      - Genius v1
-//      - Genius v2 (this will already be allowed -- it will just not affect or
-//          influence the CV's limitations.
-//      - GIFT
-//      - Any Genius NFTs
-    }
 
     /**
      * @dev calculate and issue genius debt to a new debt miner
@@ -1385,32 +1438,6 @@ contract CollateralVault is GeniusCore {
     }
 
     /**
-     * @notice begin a new collateral mapping
-     * @dev internal function to begin a new callateral
-     * @param collateralToken address of the collateral token to add to the mapping
-     * @param initRate the initial rate at which genitos will be issued per unit of collateral token
-     */
-    function _beginCollateral(
-        address collateralToken,
-        uint256 initRate
-    ) internal {
-        if (msg.sender != oaGrantor) revert EUnauthorized();
-        if (existingCollaterals[collateralToken]) revert ErrorExistingCollateral();
-
-        collateral[collateralToken] = Collateral({
-            lastIssuance: uint40(block.timestamp),
-            latestIssueBidRate: uint96(initRate),
-            issuedGenitos: 0,
-            settledGenitos: 0,
-            clearedGenitos: 0
-        });
-
-        existingCollaterals[collateralToken] = true;
-        activeCollaterals[collateralToken] = true;
-        collateralPool.push(collateralToken);
-    }
-
-    /**
      * @dev caches the Collateral Credit.
      */
     function _cacheCollateralCredit(address addr)
@@ -1435,30 +1462,30 @@ contract CollateralVault is GeniusCore {
 
         if (collateral.flags > 0) {
             // STEP 1: handle the issued overage
-            if (collateral.flags & CV_COLLATERAL_MASK_OVERISSUED > 0) {
+            if (collateral.flags & VAULT_MASK_OVERISSUED > 0) {
                 unchecked {
                 collateral.issued
-                    |= collateral.flags & CV_COLLATERAL_MASK_OVERISSUED << 80;
+                    |= collateral.flags & VAULT_MASK_OVERISSUED << 80;
                 } // end unchecked
             }
 
             // STEP 2: handle the settled overage
-            if (collateral.flags & CV_COLLATERAL_MASK_OVERSETTLED > 0) {
+            if (collateral.flags & VAULT_MASK_OVERSETTLED > 0) {
                 unchecked {
                 collateral.settled
-                    |= collateral.flags & CV_COLLATERAL_MASK_OVERSETTLED << 80;
+                    |= collateral.flags & VAULT_MASK_OVERSETTLED << 80;
                 } // end unchecked
             }
 
             // STEP 3: overwrite cached "flags" to encode whether the Collateral
             // Exists or is Active within the CV.
-            if (collateral.flags & CV_COLLATERAL_ACTIVE > 0) {
-                collateral.flags = CV_COLLATERAL_ACTIVE;
+            if (collateral.flags & VAULT_ACTIVE > 0) {
+                collateral.flags = VAULT_ACTIVE;
             }
             else {
                 // Since we already know that collateral.flags is > 0, then we
                 // will always AT LEAST set the "exists" flag.
-                collateral.flags = CV_COLLATERAL_EXISTS;
+                collateral.flags = VAULT_EXISTS;
             }
         }
     }
@@ -1481,7 +1508,7 @@ contract CollateralVault is GeniusCore {
         // If the record did not already exist, then we will change that :)
         if (collateral.flags == 0) {
             collateralPool.push(addr);
-            collateral.flags |= CV_COLLATERAL_EXISTS;
+            collateral.flags |= VAULT_EXISTS;
         }
 
         collateralCredit[addr] = CollateralCreditStorage({
@@ -1508,27 +1535,27 @@ contract CollateralVault is GeniusCore {
 
         unchecked {
             // If the record is already active...
-            if (collateral.flags == CV_COLLATERAL_ACTIVE) {
-                flags |= uint8(CV_COLLATERAL_ACTIVE);
+            if (collateral.flags == VAULT_ACTIVE) {
+                flags |= uint8(VAULT_ACTIVE);
             }
             else {
                 // The record is always considered to "exist" when we are
                 // preparing the bits :)
-                flags |= uint8(CV_COLLATERAL_EXISTS);
+                flags |= uint8(VAULT_EXISTS);
             }
         } // end unchecked
 
         if (collateral.issued > MAX_COLLATERAL_STORAGE_VALUE) {
             unchecked {
                 flags |= uint8(
-                    collateral.issued >> 80 & CV_COLLATERAL_MASK_OVERISSUED);
+                    collateral.issued >> 80 & VAULT_MASK_OVERISSUED);
             }
         }
 
         if (collateral.settled > MAX_COLLATERAL_STORAGE_VALUE) {
             unchecked {
                 flags |= uint8(
-                    collateral.settled >> 80 & CV_COLLATERAL_MASK_OVERSETTLED);
+                    collateral.settled >> 80 & VAULT_MASK_OVERSETTLED);
             }
         }
     }

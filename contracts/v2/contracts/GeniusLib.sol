@@ -38,8 +38,9 @@ error ENo10daySummaryWork();
 error ENo100daySummaryWork();
 error ENo1000daySummaryWork();
 
-// Collateral Vault
+// Collateral (Vault) Related
 error EInvalidCollateral();
+error ECollateralExists();
 
 // DEPRECATED: we will allow the owner to be the first bid.  We just won't allow
 // people to bid twice in a row... (increases the chances of totalBids overflowing,

@@ -293,11 +293,11 @@ uint256 constant MINER_SHARE_MASK_FLAGS = 0xf8 << 80;
 /**
  * @dev Collateral Vault Storage - Flags.
  */
-uint256 constant CV_COLLATERAL_EXISTS = 0x1;
-uint256 constant CV_COLLATERAL_ACTIVE = 0x3;
-uint256 constant CV_COLLATERAL_MASK_FLAGS = 0x3;
-uint256 constant CV_COLLATERAL_MASK_OVERISSUED = 0x1c;
-uint256 constant CV_COLLATERAL_MASK_OVERSETTLED = 0xe0;
+uint256 constant VAULT_EXISTS = 0x1;
+uint256 constant VAULT_ACTIVE = 0x3;
+uint256 constant VAULT_MASK_FLAGS = 0x3;
+uint256 constant VAULT_MASK_OVERISSUED = 0x1c;
+uint256 constant VAULT_MASK_OVERSETTLED = 0xe0;
 
 /**
  * @dev Genius Shares (No-need to be Public)
