@@ -56,6 +56,34 @@ error ECollateralOverflow();
 
 /*******************************************************************************
  *
+ * PRIVATE CONSTANTS SPECIFIC TO THIS CONTRACT
+ *
+ * Only put constants here if there's a reason to not show the constant data,
+ * such as Migration-specific functions within other contracts or interfaces
+ * only for Genius v1.  Genius v1 information will not be made public in the
+ * Genius Library.
+ *
+ ******************************************************************************/
+
+// The minimum rate (in reciprocal form) of the Credit Issue Rate that can be
+// pumped by the weight of a Miner in the 0th percentile.  This value is some-
+// what arbitrary, but it is important because the decay rate will not be
+// allowed to become lower than this amount.  It must be certain that the
+// Collateral accepted within this Vault cannot possibly drop under this price.
+//
+// For example, using the current constant value below, let's say that the
+// current Credit Issue Rate is 180,000 units of Ether and the market price of
+// Ether is $5,000.  Therefore, with this Credit Issue Rate, 1 GENI Credit can
+// be issued with 0.00000000000018 ETH, or @ $5,000 ETH/USD, 0.0000000009 USD.
+// So for every 9/10 Billionth of a Dollar of value, 1 Genius Credit is issued.
+// Therefore: 9/10 Billionth of a Dollar = 1,000,000,000 Genitos of Credit.
+//
+// Permissioned Research document located here:
+// https://docs.google.com/spreadsheets/d/1ZUs62IU3qN02bMZPmEQl_s__BGzRmMvKyCrk5Ww6WKE/edit?usp=sharing
+uint256 constant MIN_PUMPABLE_RATE = 180000;
+
+/*******************************************************************************
+ *
  *
  * CONTRACT IMPLEMENTATION
  *
@@ -1203,7 +1231,7 @@ contract CollateralVault is GeniusCore {
      */
 // TODO: call the "issue rate" the price floor...?  People will understand this
 // terminology in regards to Genius's pumpamentals.
-    function _issueRate(address collateralToken)
+    function _issueRate(address token)
         internal view returns (uint256 val)
     {
         // TODO V2: consider removing GENIUS as a possible item in the
@@ -1221,22 +1249,32 @@ contract CollateralVault is GeniusCore {
         // Collateral struct.
 
         // if the collateral is GENI itself, return "1 GENI"
-        if (collateralToken == GENIUS_CONTRACT_TOKEN) {
+        if (token == GENIUS_CONTRACT_TOKEN) {
+// TODO: gas optimization: can the overall gas consumption be improved by changing
+// this constant to be its expected size of uint96 ?
             return GENIUS_PRECISION;
         }
 
-        if (!activeCollaterals[collateralToken]) {
-            return collateral[collateralToken].latestIssueBidRate;
+        // If the token is not active, return the latest issue rate.  In this
+        // case, the storage flags value will simply just be "exists".
+        CreditAccountingStorage memory ca = creditAccounting[token];
+        if (ca.flags & VAULT_MASK_FLAGS == VAULT_EXISTS) {
+            return issueCredit[token].rate;
         }
 
-        CollateralCache memory col;
-        _loadCollateral(collateral[collateralToken], col);
+//        if (!activeCollaterals[token]) {
+//            return collateral[token].latestIssueBidRate;
+//        }
+
+        IssueCreditStorage memory col = issueCredit[token];
+//        CollateralCache memory col;
+//        _loadCollateral(collateral[token], col);
         unchecked {
-// NOTE: these are the number of phi'th days (1/phi'th) since last issuance...
-        uint256 daysSinceLastIssue = (block.timestamp - col.lastIssuance) * PHI / (1 days * PHI_PRECISION);
+        // NOTE: these are the number of phi'th days (1/phi'th) since last issuance...
+        uint256 daysSinceLastIssue = (block.timestamp - col.when) * PHI / (1 days * PHI_PRECISION);
 
         if (daysSinceLastIssue == 0) {
-            return col.latestIssueBidRate;
+            return col.when;
         }
 
         // TODO V2: consider implementing an "emergency explode" feature, which
@@ -1253,7 +1291,8 @@ contract CollateralVault is GeniusCore {
         // TODO V2: if the max debt amount has been reached, DO NOT DECAY the
         // issue rate.  return the latestIssueBidRate.
 
-// Can this be a constant?
+// TODO: gas optimization: is there a less gas way to do this unusual way of
+// using an array within a function? :D
         uint256[20] memory PHI_DECAY_DAY;
         PHI_DECAY_DAY[0] = 1000000000000000000000000000;
         PHI_DECAY_DAY[1] = 909830056250525758977065828;
@@ -1276,18 +1315,51 @@ contract CollateralVault is GeniusCore {
         PHI_DECAY_DAY[18] = 182509314460734517940312701;
         PHI_DECAY_DAY[19] = 166052459842054980784427200;
 
+/**
+ * @dev RESEARCH NEEDED
+ *
+ * Lowest Issue Bid Rate (spreadsheet)
+ * https://docs.google.com/spreadsheets/d/1ZUs62IU3qN02bMZPmEQl_s__BGzRmMvKyCrk5Ww6WKE/edit#gid=1171256214
+ *
+ * Verify that the "minimum bid rate" is also applicable for 6-digit precisioned
+ * tokens such as USDC / USDT.
+ */
+
         // @dev this is the correct calculation verified
         if (daysSinceLastIssue < 94) {
-            uint256 phiDecayDay = PHI_DECAY_DAY[daysSinceLastIssue < 20 ? daysSinceLastIssue : 19]
-                / (daysSinceLastIssue < 20 ? 1 : 2 ** (daysSinceLastIssue - 19));
-            // TODO V2: also consider NOT decaying by a power of 2.
-            uint256 latestIssueRate = col.latestIssueBidRate * phiDecayDay / PHI_PRECISION;
-            return latestIssueRate == 0 ? 1 : latestIssueRate;
-        } else {
-            // TODO V2: the minimum issue rate should not be 1, because it will
-            // then become impossible to pump it's value (the Debt Issue Rate)
-            // once it goes below a certain point.
-            return 1;
+            // The phi-day decay is used only when < 20 phi days have passed
+            uint256 phiDecayDay = PHI_DECAY_DAY[daysSinceLastIssue < 20
+                ? daysSinceLastIssue
+                : 19
+            ];// / (daysSinceLastIssue < 20
+//                ? 1
+//                : 2 ** (daysSinceLastIssue - 19)
+//            );
+
+// TODO: gas optimization: is this faster than the tertiary operator?  If not,
+// switch code back to using the tertiary operator...
+            if (daysSinceLastIssue > 19) {
+                phiDecayDay /= 2 ** (daysSinceLastIssue - 19);
+            }
+
+// TODO V2: also consider NOT decaying by a power of 2.
+// TODO: is it possible to overflow here?
+//            uint256 latestIssueRate = uint96(col.rate * phiDecayDay / PHI_PRECISION);
+            if (col.rate * phiDecayDay / PHI_PRECISION < MIN_PUMPABLE_RATE) {
+                return MIN_PUMPABLE_RATE;
+            }
+            else {
+                // Overflow not possible:
+                // max value = (2^96-1) * 10^27 --> 185.69 bits
+                return col.latestIssueBidRate * phiDecayDay / PHI_PRECISION;
+            }
+//            return latestIssueRate == 0 ? 1 : latestIssueRate;
+        }
+
+        // Else: 94 or more (phi'th) days since the last issuance of Credit with
+        // this collateral.
+        else {
+            return MIN_PUMPABLE_RATE;
         }
         } // end unchecked
     }
@@ -1375,8 +1447,11 @@ contract CollateralVault is GeniusCore {
     }
 
 // TODO: consider making these public
-    function maxSystemDebt(uint256 _reserveSupply) external view returns (uint256) {
+    function maxSystemDebt(uint256 _reserveSupply) public view returns (uint256) {
         return _maxSystemDebt(_reserveSupply);
+//        unchecked {
+//            return (_reserveSupply - totalIssuedGenitos + totalClearedGenitos) * PHI_NPOW_3 / PHI_PRECISION;
+//        } // end unchecked
     }
 
     function _maxSystemDebt(uint256 _reserveSupply) internal view returns(uint256) {
@@ -1687,6 +1762,9 @@ contract CollateralVault is GeniusCore {
         bool _nonTransferable,
         bool mintNft
     ) internal {
+// TODO: test case where the collateral is USDC (or anything that has 6-digits
+// of precision) and the end user deposits 0.000001 USDC.  Use the Minimum pump
+// rate of 180,000 and see how this is affected.
         uint256 rSupply = _v2genius.reserveSupply();
         uint256 localMaxSystemDebt = _maxSystemDebt(rSupply);
 
@@ -1696,7 +1774,7 @@ contract CollateralVault is GeniusCore {
 
         CollateralCache memory col;
         _loadCollateral(collateral[collateralToken], col);
-        if (col.issuedGenitos >= MAX_ISSUED_GENITOS) revert ErrorMaxIssuedGenitos();
+        if (col.issuedGenitos >= MAX_CREDITED_GENITOS) revert ErrorMaxIssuedGenitos();
 
         // Step 1: calculate the Genitos to issue as new debt
         uint256 rate = _issueRate(collateralToken);
@@ -1732,8 +1810,8 @@ contract CollateralVault is GeniusCore {
         }
 // ^-- TODO V2: testing new code :)
 
-        if (totalIssuedGenitos + newIssuedGenitos > MAX_ISSUED_GENITOS) {
-            newIssuedGenitos = MAX_ISSUED_GENITOS - totalIssuedGenitos;
+        if (totalIssuedGenitos + newIssuedGenitos > MAX_CREDITED_GENITOS) {
+            newIssuedGenitos = MAX_CREDITED_GENITOS - totalIssuedGenitos;
 // TODO V2:
 //
 // Once this point is reached, we need a solution to stop all collaterals from
