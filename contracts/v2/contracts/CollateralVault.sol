@@ -443,16 +443,6 @@ contract CollateralVault is GeniusCore {
     // A list of all existing collateral tokens.
     address[] public collateralPool;
 
-// TODO V2:
-// We will store a struct w/ (160) collateral and (96) credit issue rate
-
-// v1: remove
-    mapping(address => mapping(uint256 => address)) public minerCollateralToken;
-
-// v2: rename and set all `minerCollateralToken` to `minerCreditStorage`
-// DONE!  Renamed to something better... just minerCredit lawlz
-//    mapping(address => mapping(uint256 => MinerCreditStorage)) public v2minerCreditStorage;
-
     /***************************************************************************
      *
      *
@@ -673,21 +663,27 @@ contract CollateralVault is GeniusCore {
      *
      **************************************************************************/
 
-    /**
-     * @dev calculate and issue genius debt to a new debt miner
-     * @param collateralToken the collateral to calculate the debt for
-     * @param collateralAmount the amount of the collateral to issue debt for
-     * @param promiseDays the amount of promise days for the new miner
-     */
-    function issueGeniusDebtNonTransferable(
-        address collateralToken,
-        uint256 collateralAmount,
-        uint256 promiseDays,
-        bool mintNft
-    ) external nonReentrant payable {
-        _issueGeniusDebt(collateralToken, collateralAmount, promiseDays, true,
-            mintNft);
-    }
+// TODO: to do a non-transferable Miner, the end user must use a GENFT.
+// what is non-transferable even used for?  May as well have the 'guaranteed'
+// flag be used instead...
+//
+// Not sure why anyone would ever want to make their Miner non-transferable =X
+
+//    /**
+//     * @dev calculate and issue genius debt to a new debt miner
+//     * @param collateralToken the collateral to calculate the debt for
+//     * @param collateralAmount the amount of the collateral to issue debt for
+//     * @param promiseDays the amount of promise days for the new miner
+//     */
+//    function issueGeniusDebtNonTransferable(
+//        address collateralToken,
+//        uint256 collateralAmount,
+//        uint256 promiseDays,
+//        bool mintNft
+//    ) external nonReentrant payable {
+//        _issueGeniusDebt(collateralToken, collateralAmount, promiseDays, true,
+//            mintNft);
+//    }
 
     /**
      * @dev calculate and issue genius debt to a new debt miner with transferable
@@ -705,29 +701,29 @@ contract CollateralVault is GeniusCore {
         _issueGeniusDebt(collateralToken, collateralAmount, promiseDays, false, mintNft);
     }
 
-    /**
-     * @dev   permit token approval and settle genius debt for the specified collateral
-     * @param collateralToken the collateral to calculate the debt for
-     * @param collateralAmount the amount of the collateral to issue debt for
-     * @param promiseDays the amount of promise days for the new miner
-     * @param v signature value
-     * @param r signature value
-     * @param s signature value
-     */
-    function issueGeniusDebtWithPermitNonTransferable(
-        address collateralToken,
-        uint256 collateralAmount,
-        uint256 promiseDays,
-        bool _mintNft,
-        uint8 v,
-        bytes32 r,
-        bytes32 s
-    ) external nonReentrant payable {
-        if (collateralToken != address(0)) {
-            IERC20Permit(collateralToken).permit(msg.sender, address(this), collateralAmount, DEADLINE, v, r, s);
-        }
-        _issueGeniusDebt(collateralToken, collateralAmount, promiseDays, true, _mintNft);
-    }
+//    /**
+//     * @dev   permit token approval and settle genius debt for the specified collateral
+//     * @param collateralToken the collateral to calculate the debt for
+//     * @param collateralAmount the amount of the collateral to issue debt for
+//     * @param promiseDays the amount of promise days for the new miner
+//     * @param v signature value
+//     * @param r signature value
+//     * @param s signature value
+//     */
+//    function issueGeniusDebtWithPermitNonTransferable(
+//        address collateralToken,
+//        uint256 collateralAmount,
+//        uint256 promiseDays,
+//        bool _mintNft,
+//        uint8 v,
+//        bytes32 r,
+//        bytes32 s
+//    ) external nonReentrant payable {
+//        if (collateralToken != address(0)) {
+//            IERC20Permit(collateralToken).permit(msg.sender, address(this), collateralAmount, DEADLINE, v, r, s);
+//        }
+//        _issueGeniusDebt(collateralToken, collateralAmount, promiseDays, true, _mintNft);
+//    }
 
     // TODO V2: ^-- version of this function that will do this with the non-
     // standard DAI permit.
@@ -830,29 +826,29 @@ contract CollateralVault is GeniusCore {
         }
     }
 
-    /**
-     * @dev set a collateral token mapping to a miner (only applies to collateral miners)
-     * @param owner the owner of the mienr
-     * @param token address of the collateral token
-     * @param minerIndex index of the miner
-     */
-    function newMinerCollateralToken(address owner, address token, uint256 minerIndex) external {
-// TODO V2: remember that the Auction contract needs this function. -- and CollateralAuction contract?
-// TODO V2: we may be able to save gas from within the Miners contract by adding this functionality to
-// issueGeniusDebt ... and as for transfers of ownership, we'll just have to do an external contract
-// call :(
-        if (
-            msg.sender != GENIUS_CONTRACT_MINERS &&
-            msg.sender != GENIUS_CONTRACT_AUCTIONS
-        ) {
-            revert EUnauthorized();
-        }
-
-// TODO V2:
-// WAIT!!!!!!!!  If the collateral was Native Token, then we never had to set this variable...
-// damn xD
-        minerCollateralToken[owner][minerIndex] = token;
-    }
+//    /**
+//     * @dev set a collateral token mapping to a miner (only applies to collateral miners)
+//     * @param owner the owner of the mienr
+//     * @param token address of the collateral token
+//     * @param minerIndex index of the miner
+//     */
+//    function newMinerCollateralToken(address owner, address token, uint256 minerIndex) external {
+//// TODO V2: remember that the Auction contract needs this function. -- and CollateralAuction contract?
+//// TODO V2: we may be able to save gas from within the Miners contract by adding this functionality to
+//// issueGeniusDebt ... and as for transfers of ownership, we'll just have to do an external contract
+//// call :(
+//        if (
+//            msg.sender != GENIUS_CONTRACT_MINERS &&
+//            msg.sender != GENIUS_CONTRACT_AUCTIONS
+//        ) {
+//            revert EUnauthorized();
+//        }
+//
+//// TODO V2:
+//// WAIT!!!!!!!!  If the collateral was Native Token, then we never had to set this variable...
+//// damn xD
+//        minerCollateralToken[owner][minerIndex] = token;
+//    }
 
     /**
      * @dev   permit token approval and settle genius debt for the specified collateral
@@ -946,8 +942,14 @@ contract CollateralVault is GeniusCore {
         uint256 cgd,
         bool benevolent
     ) external nonReentrant returns (uint256 minerSettlementAmount) {
+// TODO: does this even need to be nonReentrant?
+// will be the rewards contract, right?
         if (msg.sender != GENIUS_CONTRACT_TOKEN) revert EUnauthorized();
-        address colToken = minerCollateralToken[minerOwner][minerIndex];
+//        address colToken = minerCollateralToken[minerOwner][minerIndex];
+        address colToken = minerCredit[minerOwner][minerKey].collateral;
+// NOTE: if creditIssueRate is 0, then this Miner does not exist!  That will be handled
+// by the function that is calling clearGeniusDebt...
+
         // TODO V2:
         // Test that ending a Credit Miner (where collateral is GENI) results
         // in the expected return amount of GENI :)
@@ -1099,9 +1101,9 @@ contract CollateralVault is GeniusCore {
         } // end unchecked
     }
 
-    function getMinerColAddress(address owner, uint256 minerIndex) external view returns (address) {
-        return minerCollateralToken[owner][minerIndex];
-    }
+//    function getMinerColAddress(address owner, uint256 minerIndex) external view returns (address) {
+//        return minerCollateralToken[owner][minerIndex];
+//    }
 
     /**
      * @dev intended for the User Interface to gather the Miner Credit data
