@@ -525,12 +525,15 @@ contract WeightedByShares {
             // ^-- do not start at 0 because 0 will never be true?
 
             uint256 i;
-            do {
-                if (number / 10 ** i < 10) {
-                    order = i;
-                    break;
-                }
-            } while(i <= MINER_MAX_SHARES_OOM);
+            unchecked {
+                do {
+                    if (number / 10 ** i < 10) {
+                        order = i;
+                        break;
+                    }
+                    ++i;
+                } while(i <= MINER_MAX_SHARES_OOM);
+            }
         }
         else {
             // It's actually not even possible for the number of Shares to be

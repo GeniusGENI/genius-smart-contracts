@@ -587,8 +587,9 @@ contract Calendar is GeniusCore, WeightedByShares {
 
     /**
      * @dev Registers a new Miner with the Calendar and all of its Calendar data
-     * @return level is the current premium level at the time of registering a
-     * new Genius Miner.
+     * @return results is the results of summarizing the days.  Even if there
+     * are no results, this struct is guaranteed to have the most current,
+     * global Premium Level.
      */
     function newMiner(
 // TODO: gas optimization: pack the owner, rewardShares, and mintNft values?
@@ -597,7 +598,7 @@ contract Calendar is GeniusCore, WeightedByShares {
         uint256 rewardShares,
         GeniusLib.ShareSummary memory ss,
         bool mintNft
-    ) external returns(uint32 level) {
+    ) external returns(CalendarResults memory results) {
 // TODO: ensure no reentrancy attack
         if (msg.sender != GENIUS_CONTRACT_MINERS) {
             revert EUnauthorized();
@@ -606,9 +607,11 @@ contract Calendar is GeniusCore, WeightedByShares {
         // STEP 1: save the premium level, as we will be reporting that to the
         // Miners contract.
         TodayStorage memory t = today;
-        level = t.premium;
 
-        // STEP 2: run calculations to summarize all prior single days.
+        // STEP 2: increase the Miner population
+        _incMinerPopulation(rewardShares);
+
+        // STEP 3: run calculations to summarize all prior single days.
         PackedCalendarSummarize memory sumPacked = PackedCalendarSummarize({
             mintNft: mintNft ? 1 : 0,
             summarizer: owner,
@@ -619,10 +622,12 @@ contract Calendar is GeniusCore, WeightedByShares {
             period: 1,
             reserveSupply: 0
         });
-        _summarizeGeniusDay(t, sumPacked, ss);
 
-        // STEP 3: increase the Miner population
-        _incMinerPopulation(rewardShares);
+        // FINALLY: Ensure that the results have the latest premium
+        results = _summarizeGeniusDay(t, sumPacked, ss);
+        if (results.numPeriods == 0) {
+            results.premiumLevel = t.premium;
+        }
     }
 
     /**
