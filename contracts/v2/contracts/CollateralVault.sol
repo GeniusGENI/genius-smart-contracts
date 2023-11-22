@@ -728,6 +728,9 @@ contract CollateralVault is GeniusCore {
     // TODO V2: ^-- version of this function that will do this with the non-
     // standard DAI permit.
 
+// TODO: JOHNATHAN or JOSE: implement DAI permit so people can approve DAI (gasless)
+// for deposit into the CV.
+
     /**
      * @dev   permit token approval and settle genius debt for the specified collateral
      * with nonTransferable = false so that it can be auctioned
@@ -1119,15 +1122,19 @@ contract CollateralVault is GeniusCore {
     }
 
     /** Public functions */
+    // For dapp UIs
 
-    function unsettledDebtPerCollateralToken(address token) external view returns(uint256) {
-        if (existingCollaterals[token]) {
-            CollateralCache memory c;
-            _loadCollateral(collateral[token], c);
-            unchecked { return c.issuedGenitos - c.settledGenitos; } // end unchecked
-        } else {
-            return 0;
+    function unsettledDebtPerCollateralToken(address token)
+        external view returns(uint256)
+    {
+        CreditAccountingStorage memory ca = creditAccounting[token];
+        if (ca.flags != 0) {
+            unchecked {
+                return ca.issued - ca.settled;
+            }
         }
+
+        return 0;
     }
 
     /**
