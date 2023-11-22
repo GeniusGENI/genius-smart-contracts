@@ -718,8 +718,11 @@ contract WeightedByShares {
         // The intention is to do a calculation that is equivalent to the EXCEL
         // (spreadsheet) formula: x1 = FLOOR(perc, 5)
         unchecked {
-            // SECURITY ISSUE: `perc` should not be a number > 100 :)
-            x1 = perc * 5 / 5;
+            x1 = perc / 5 * 5;
+            // Do not allow `x1` to go out of bounds (beyond 95)
+            if (x1 > 95) {
+                x1 = 95;
+            }
             x2 = x1 + 5;
         }
 
@@ -819,9 +822,9 @@ contract WeightedByShares {
 
 // TODO V2:
 // We can just save gas and do return (calculation) ... right?
-// TODO: DISCOVERY!  convert the above from 12 precision to 4 precision.
 
-        // divide by 10**8 (original precision of 12 minus new precision of 4)
+        // divide by 10**8, which is the original Premium Precision (GENI v1) of
+        // 12 minus the new GENI v2 precision of 4.
         unchecked {
             weight = (y1 + (y2 - y1) * (perc - x1) / (x2 - x1))
                 / (10**12 / PREMIUM_PRECISION);
