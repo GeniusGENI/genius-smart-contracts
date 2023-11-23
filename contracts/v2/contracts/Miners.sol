@@ -1118,6 +1118,7 @@ contract Miners is GeniusCore {
         else if (msg.sender == GENIUS_CONTRACT_COLLATERAL_VAULT) {
             // we will not override `owner` parameter when it is set by the CV
             genius = params.genius;
+// TODO: CCC policy: damn, we cannot get around not calling this twice :(
             _v2genius.mintMining(genius);
         }
 
@@ -2924,6 +2925,7 @@ contract Miners is GeniusCore {
         // need to be shifted so they properly align with _flags bit positions
         // bits[15-8].
         //
+        // TODO: discuss
         // It's ok for ERA to be 1.  Sure, ERA Mining did not start,
         // however, this flag being set can show everyone this miner's early
         // intent to do ERA Mining.

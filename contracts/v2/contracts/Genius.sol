@@ -807,12 +807,7 @@ contract Genius is GeniusCore, ERC1618, ERC1618Permit {
      **************************************************************************/
 
     function creditUnsettled() public view override returns(uint256) {
-// TODO: update this to just use 1 accounting thing :)
-// btw, should the Stability Pool just use the Genius contract for accounting
-// for issued credit???
-
-// TODO: call the cv only once instead of twice.
-        return _v2cv.totalIssuedGenitos() + _v2cv.totalClearedGenitos();
+        return _v2cv.creditUnsettled();
     }
 
 //// TODO V2: have a function to grab the Stability Pool's total issued - total settled.

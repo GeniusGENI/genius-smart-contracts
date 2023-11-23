@@ -179,6 +179,7 @@ contract CollateralVault is GeniusCore {
 
     // V2 Events
     // TODO: put this into the docs
+// TODO: since max token units size will be 96 bits, change size of `refund`
     event NewRefund(address indexed account, uint104 refund, uint40 expiration);
 
     event MiningCreditIssue(
@@ -200,6 +201,10 @@ contract CollateralVault is GeniusCore {
         address indexed collateral,
         address indexed beneficiary,
         uint64 credit,
+// TODO: consider collateral amount to not be greater than uint96 bits
+// TODO: research: is uint96 sufficient with the reciprocal of the issue rate?
+// we need to unit test the issue rate being the max, and the collateral amount
+// given is the max.  what happens?
         uint104 collateralReturned,
 
 // TODO: maybe the user doesn't need to know the premium... like maybe all they need to know is how
@@ -372,11 +377,12 @@ contract CollateralVault is GeniusCore {
     }
 
 //    struct NativeTokenRefundCache {
-    struct Refund {
-        uint256 amount;
-        uint256 expiration;
-//        uint256 unused;
-    }
+// TODO: remove this if it continues to not be used
+//    struct Refund {
+//        uint256 amount;
+//        uint256 expiration;
+////        uint256 unused;
+//    }
 
     // Penalty Counter Precision: 10 ** 12
 // NOTE: this has been changed to 1000, soooo we gotta test that the calculations are still good... ;x
@@ -720,13 +726,14 @@ contract CollateralVault is GeniusCore {
      * @param collateralAmount the amount of the collateral to issue debt for
      * @param promiseDays the amount of promise days for the new miner
      */
-    function issueGeniusDebt(
-        address collateralToken,
-        uint256 collateralAmount,
-        uint256 promiseDays,
-        bool mintNft
+    function issueGeniusCredit(
+        GeniusLib.PackedNewGeniusMiner calldata params
+//        address collateralToken,
+//        uint256 collateralAmount,
+//        uint256 promiseDays,
+//        bool mintNft
     ) external nonReentrant payable {
-        _issueGeniusDebt(collateralToken, collateralAmount, promiseDays, false, mintNft);
+        _issueGeniusCredit(params);
     }
 
 //    /**
@@ -770,18 +777,16 @@ contract CollateralVault is GeniusCore {
      * @param s signature value
      */
     function issueGeniusDebtWithPermit(
-        address collateralToken,
-        uint256 collateralAmount,
-        uint256 promiseDays,
-        bool _mintNft,
+        GeniusLib.PackedNewGeniusMiner calldata params,
         uint8 v,
         bytes32 r,
         bytes32 s
     ) external nonReentrant payable {
         if (collateralToken != address(0)) {
-            IERC20Permit(collateralToken).permit(msg.sender, address(this), collateralAmount, DEADLINE, v, r, s);
+            IERC20Permit(collateralToken).permit(msg.sender, address(this),
+                params.collateralAmount, DEADLINE, v, r, s);
         }
-        _issueGeniusDebt(collateralToken, collateralAmount, promiseDays, false, _mintNft);
+        _issueGeniusCredit(params);
     }
 
     // TODO V2: ^-- version of this function that will do this with the non-
@@ -1004,7 +1009,7 @@ contract CollateralVault is GeniusCore {
          */
 
         // wow, max clearance fee is 0.456 (0983504) ~45.6%
-        uint256 clearanceFee = clearanceFeeDays < 360 ? PHI_POW_1_275 / 100 : PHI_POW_1_275 * (clearanceFeeDays / 180) / 100;
+        uint256 clearanceFee = clearanceFeeDays < 360 ? PHI_POW_2_DIV_100 : PHI_POW_2 * (clearanceFeeDays / 180) / 100;
 
         // Amount To Pool Beneficiary = Collateral Unlocked * Clearance Fee
         uint256 remainsInPool = colUnlocked * clearanceFee / PHI_PRECISION;
@@ -1219,7 +1224,7 @@ contract CollateralVault is GeniusCore {
      *       must enforce a rule that if the Miner's Weight is a weighted value
      *       within the 25-30th percentile, then 36 units for a precision 6
      *       ERC-20 token's issue rate will effectively increase the issue rate
-     *       when it is pumped by the "_issueGeniusDebt" function.
+     *       when it is pumped by the "_issueGeniusCredit" function.
      *
      *  This value must
      *          not be less than a certain value, or else it will become
@@ -1446,26 +1451,62 @@ contract CollateralVault is GeniusCore {
         } // end unchecked
     }
 
-// TODO: consider making these public
-    function maxSystemDebt(uint256 _reserveSupply) public view returns (uint256) {
-        return _maxSystemDebt(_reserveSupply);
-//        unchecked {
-//            return (_reserveSupply - totalIssuedGenitos + totalClearedGenitos) * PHI_NPOW_3 / PHI_PRECISION;
-//        } // end unchecked
-    }
-
-    function _maxSystemDebt(uint256 _reserveSupply) internal view returns(uint256) {
+    /**
+     * @dev Calculates the total amount of Genius Credit that is unsettled.
+     * NOTE: the prior calculations in GENI v1 use the amount of Credit that
+     * has been issued and not yet cleared.  The calculations with GENI v2 are
+     * more concerned with *not* the outstanding Credit (that has yet to be
+     * cleared) but is more concerned with the amount that has not been settled.
+     *
+     * It's important to make this calculation based on the *unsettled* Genius
+     * credit because it prevents Collateral liquidity from dropping over time
+     * as a result of multiple maximum Promise Day Credit Miners.
+     */
+    function creditUnsettled() public view returns(uint256 unsettled) {
+        // Overflow now possible: the `settled` property is enforced to not grow
+        // larger than the `issued` property.
+// TODO: make sure it is enforced! :)
         unchecked {
-        return (_reserveSupply - totalIssuedGenitos + totalClearedGenitos) * PHI_NPOW_3 / PHI_PRECISION;
-        } // end unchecked
+            unsettled = totalCredit.issued - totalCredit.settled;
+        }
     }
 
-    function maxTxDebt(uint256 _reserveSupply) external view returns(uint256) {
-        return _maxTxDebt(_reserveSupply);
+    /**
+     * @dev An implementation of Genius's ERC1618 "Max Supply".  This is re-
+     * implemented to avoid redundant CCCs.
+     */
+    function _geniusMaxSupply() internal view returns(uint256 maxSupply) {
+        uint256 supply = _v2genius.supply();
+        unchecked {
+            // Overflow not possible: creditUnsettled() is enforced to not be
+            // larger than the Mining Supply.
+            maxSupply = s.genius + s.mining - creditUnsettled() + s.exiled;
+        }
     }
 
-    function _maxTxDebt(uint256 _reserveSupply) internal view returns(uint256) {
-        return (_reserveSupply - totalIssuedGenitos + totalClearedGenitos) * PHI_NPOW_2 / (100 * PHI_PRECISION);
+    function maxSystemCredit(uint256 _maxSupply) public pure returns(uint256 max) {
+        unchecked {
+            // 1/phi of the {_maxSupply}
+            max = _maxSupply * PHI_NPOW_1 / PHI_PRECISION;
+
+            // NOTE: in 1,000 years, the maximum system credit that can be
+            // issued will be less than 82 bits worth.  And therefore, we will
+            // not check if the size maximum has been reached.  When Genius is
+            // beyond 1,000 years old, someone will need to Exodus the Credit to
+            // support the actual VAULT_MAX_SYSTEM_CREDIT amount with the code
+            // below... ;)
+            //
+            //if (max > VAULT_MAX_SYSTEM_CREDIT) {
+            //    max = VAULT_MAX_SYSTEM_CREDIT;
+            //}
+        }
+    }
+
+    function maxTxCredit(uint256 _maxSupply) public pure returns(uint256 max) {
+        unchecked {
+            // 1% of the {maxSystemCredit}
+            max = _maxSupply * PHI_NPOW_1 / (100 * PHI_PRECISION);
+        }
     }
 
     /***************************************************************************
@@ -1721,83 +1762,93 @@ contract CollateralVault is GeniusCore {
     }
 
     /**
-     * @dev GENI V2 for Issue Genius "Debt".  It'll now be called something less
-     * intimidating: "Credit" :)
-     */
-    function _issueGeniusCredit(
-        address collateralToken,
-// NOTE: this should probably be uint96 limit considering Credit limitations.
-        uint256 collateralAmount,
-        uint256 promiseDays,
-        bool mintNft
-    ) internal {
-        // STEP 1: verify that the Collateral Token is still accepted
-// TODO
-
-        // STEP 2: calculate the amount of Credit to be issued
-        //  - NOTE: we may have to call the Genius contract twice :(
-//        uint256
-
-        // STEP 3: cap the Credit amount per limitations:
-        //  - System limitation of 1/phi of the Max Supply
-        //      NOTE: should it be of the ENTIRE SUPPLY??  This would mean that
-        //      as people Issue Credit, the ceiling for Credit rises by another
-        //      1/phi.
-        //  - Transactional limitation
-
-        // STEP 4: create the Miner in storage
-    }
-
-    /**
      * @dev calculate and issue genius debt to a new debt miner
-     * @param collateralToken the collateral to calculate the debt for
+     * @param token the collateral to calculate the debt for
      * @param collateralAmount the amount of the collateral to issue debt for
      * @param promiseDays the amount of promise days for the new miner
      * @param _nonTransferable flag for transferred status
      */
-    function _issueGeniusDebt(
-        address collateralToken,
-        uint256 collateralAmount,
-        uint256 promiseDays,
-        bool _nonTransferable,
-        bool mintNft
+    function _issueGeniusCredit(
+        GeniusLib.PackedNewGeniusMiner calldata params
+//        address token,
+//// TODO: on parent calling function, implement the maximum uint96 size for the
+//// token amount.
+//        uint256 tokenAmount,
+//        uint256 promiseDays,
+//        bool _nonTransferable,
+//        bool mintNft
     ) internal {
 // TODO: test case where the collateral is USDC (or anything that has 6-digits
 // of precision) and the end user deposits 0.000001 USDC.  Use the Minimum pump
 // rate of 180,000 and see how this is affected.
-        uint256 rSupply = _v2genius.reserveSupply();
-        uint256 localMaxSystemDebt = _maxSystemDebt(rSupply);
+        uint256 maxSupply = _geniusMaxSupply();
+//        uint256 localMaxSystemDebt = maxSystemCredit(maxSupply);
 
-        if (!activeCollaterals[collateralToken]) revert ErrorNoActiveCollateral();
-        if (collateralAmount == 0) revert ErrorCollateralAmountInvalid();
-        if (promiseDays > 4444 || promiseDays < 90) revert ErrorPromiseDaysInvalid();
-
-        CollateralCache memory col;
-        _loadCollateral(collateral[collateralToken], col);
-        if (col.issuedGenitos >= MAX_CREDITED_GENITOS) revert ErrorMaxIssuedGenitos();
-
-        // Step 1: calculate the Genitos to issue as new debt
-        uint256 rate = _issueRate(collateralToken);
-
-// TODO V2: multiplication (which can overflow!) should absolutely NOT be unchecked!
-        unchecked {
-            // Maximum value will still be uint88, so there are still 64 bits unused...
-        // Step 2: calculate Genius Debt Amount
-        uint256 geniusDebtAmount = collateralAmount * GENIUS_PRECISION / rate;
-
-        // Step 3: adjust the Genius Deb Amount if .... localMaxTxDebt was removed due to stack too deep
-        uint256 newIssuedGenitos = geniusDebtAmount > _maxTxDebt(rSupply) ? _maxTxDebt(rSupply) : geniusDebtAmount;
-        if (totalIssuedGenitos + newIssuedGenitos > localMaxSystemDebt) {
-            newIssuedGenitos = localMaxSystemDebt - totalIssuedGenitos;
+        // PART A: the collateral token's limitations and requirements
+        //  1) Not 0
+        //  2) Not greater than the maximum collateral amount allowed (uint96?)
+        //  3) Active
+        if (params.collateralAmount == 0 ||
+            params.collateralAmount > VAULT_MAX_TOKEN_UNITS)
+        {
+            revert EInvalidTokenAmount();
         }
 
-// TODO: implement overflow check for max issued genitos.  It's a new value: 2 ** 83 - 1
+        CreditAccountingStorage memory cas = creditAccounting[params.token];
+        if (cas.flags & VAULT_MASK_FLAGS != VAULT_ACTIVE) {
+            revert EInvalidCollateral();
+        }
+//        if (!activeCollaterals[token]) revert ErrorNoActiveCollateral();
+//        if (collateralAmount == 0) revert ErrorCollateralAmountInvalid();
+
+// TODO: remove this...because this will be checked within the newGeniusMiner function
+//        if (promiseDays > 4444 || promiseDays < 90) revert ErrorPromiseDaysInvalid();
+
+//        CollateralCache memory col;
+//        _loadCollateral(collateral[token], col);
+
+// TODO: need to enforce the maximum on a SYSTEM TOTAL basis
+        // PART B: Enforce credit issuance limitations.  If we are already at
+        // the token's max amount of credit that can be issued, then end now.
+        if (col.issued == MAX_PER_TOKEN_CREDIT) {
+            revert EMaxTokenCredit();
+        }
+
+        // Step 1: calculate the Genitos to issue as new debt
+        uint256 rate = _issueRate(params.token);
+
+        // Maximum value will still be uint88, so there are still 64 bits unused...
+// TODO: huh? --^
+        unchecked {
+        // Step 2: calculate Genius Credit Amount
+        // Overflow not possible:
+        // max value = (2^96-1) * 10^9 --> 125.89 bits
+        uint256 geniusCredit = params.collateralAmount * GENIUS_PRECISION / rate;
+
+        // Step 3: adjust the Genius Credit Amount if we have hit the limit for
+        // credit per collateral deposit within 1 transaction.
+        uint256 newIssuedCredit = geniusCredit > maxTxCredit(maxSupply)
+            ? maxTxCredit(maxSupply)
+            : geniusCredit;
+
+        // STEP 4: if we are over the maximum system credit, only issue new GENI
+        // credit in the amount of credit remaining.
+        TotalCreditStorage memory total = totalCredit;
+        if (total.issued + newIssuedCredit > maxSystemCredit(maxSupply)) {
+            newIssuedCredit = maxSystemCredit(maxSupply) - total.issued;
+
+// TODO: implement situation where ALL COLLATERAL needs to be paused.  That's
+// when the maximum system credit has been hit!  This will be implemented within
+// this scope.
+        }
 
 // TODO V2:
 // REMOVE THIS CODE...new code appears to work nice <3
+// The following code, which is commented, capped the total credit issued to be
+// only 4.444 Billion GENI :( !!!
         // be sure the new issued is not greater than the max.
-//        if (totalIssuedGenitos + newIssuedGenitos > MINER_MAX_GENIUS) {
-//            newIssuedGenitos = MINER_MAX_GENIUS - totalIssuedGenitos;
+//        if (total.issued + newIssuedCredit > MINER_MAX_GENIUS) {
+//            newIssuedCredit = MINER_MAX_GENIUS - total.issued;
 //        }
 
         // TODO V2:
@@ -1805,13 +1856,47 @@ contract CollateralVault is GeniusCore {
         // prevent the total issued debt from going beyond the MAX_ GENITO_
         // PRINCIPAL until all Collateral Miners have ended.  Here is the new
         // code that shall replace the above code...
-        if (newIssuedGenitos > MINER_MAX_GENIUS) {
-            newIssuedGenitos -= MINER_MAX_GENIUS;
-        }
-// ^-- TODO V2: testing new code :)
 
-        if (totalIssuedGenitos + newIssuedGenitos > MAX_CREDITED_GENITOS) {
-            newIssuedGenitos = MAX_CREDITED_GENITOS - totalIssuedGenitos;
+        // Step 5: Do not allow the newly issued credit for the Genius Miner to
+        // become greater than the Miner's maximum Genius amount: 4.444 Billion.
+        if (newIssuedCredit > MINER_MAX_GENIUS) {
+            // The code was previously -= miner max genius... however, isn't the
+            // correct amount of new issued credit supposed to be the maximum
+            // itself?
+//            newIssuedCredit -= MINER_MAX_GENIUS;
+            newIssuedCredit = MINER_MAX_GENIUS;
+        }
+
+        // STEP 6: ensure that the new issued credit is not greater than the
+        // remaining supply of credit for this token.
+        if (newIssuedCredit > MAX_PER_TOKEN_CREDIT) {
+// TODO: test case: is this the proper way to calculate the remaining amount of
+// credit for the collateral token's max allocation?  (the max size)
+            newIssuedCredit = MAX_PER_TOKEN_CREDIT - col.issued;
+        }
+
+        // TODO V2:
+        // Whether the condition above happened or not, we will only reach this
+        // section if the condition already happened in the past.  Right? o.O
+        // Should prove this situation...
+        if (newIssuedCredit == 0) {
+            revert ENoCreditIssued();
+        }
+
+// TODO: implement situation where we need to pause the collateral.  This should
+// be handled here.
+//        if (pauseCollateral) {
+//            // we hit a condition where the collateral needed to be paused!
+//        }
+
+// TODO:
+// NEW FEATURE:
+// - Auto Pause All, when system max is met!
+// - Auto Resume All, when Calendar pushes forward... do we need to auto resume?
+// - Auto Resume All, when any Credit is settled
+// - Auto Pause Token, when uint80 is met!
+// - Auto Resume Token, when any of that collateral is settled.
+
 // TODO V2:
 //
 // Once this point is reached, we need a solution to stop all collaterals from
@@ -1848,85 +1933,88 @@ contract CollateralVault is GeniusCore {
 //
 // Therefore, there will be a side-effect: the rate will not be able to decay
 // until ~15 hours after the new Genius Day has been summarized.
-        }
 
-        // TODO V2:
-        // Whether the condition above happened or not, we will only reach this
-        // section if the condition already happened in the past.  Right? o.O
-        // Should prove this situation...
-        if (newIssuedGenitos == 0) revert ErrorIssuedGenitosInvalid();
-
-        // Final Step: if the Genius Debt Amount changed, then we we need to
+        // Final Step: if the Genius Credit Amount changed, then we we need to
         // alter the Collateral Amount.
-        if (newIssuedGenitos != geniusDebtAmount) {
-            collateralAmount = newIssuedGenitos * rate / GENIUS_PRECISION;
-            if (collateralAmount == 0) revert ErrorCollateralAmountInvalid();
+        if (newIssuedCredit != geniusCredit) {
+            params.collateralAmount = newIssuedCredit * rate / GENIUS_PRECISION;
+            if (params.collateralAmount == 0) {
+                revert EInvalidTokenAmount();
+            }
         }
+
         uint256 lRate = rate;
-        address lCollateralToken = collateralToken;
-        bool lNonTransferable = _nonTransferable;
-        bool lMintNft = mintNft;
-        uint256 lPromiseDays = promiseDays;
-        uint256 lCollateralAmount = collateralAmount;
+        address lCollateralToken = params.token;
+//        bool lNonTransferable = _nonTransferable;
+//        bool lMintNft = mintNft;
+        uint256 lPromiseDays = params.promiseDays;
+        uint256 lCollateralAmount = params.collateralAmount;
 
 // TODO: gas optimization
 // Idea: save ourselves from "stack too deep" by splitting this function into 2
-// functions: _issueGeniusDebt, and _regulateGeniusDebt.  The regulation func
+// functions: _issueGeniusCredit, and _regulateGeniusDebt.  The regulation func
 // can handle issuance limitations, end user payment transfers, and event
 // emission.
 //        minerCollateralToken[owner][minerIndex] = token;
 
-//        uint256 minerKey = _v2miners.mintCreditMiner(msg.sender, newIssuedGenitos,
+//        uint256 minerKey = _v2miners.mintCreditMiner(msg.sender, newIssuedCredit,
 //            lPromiseDays, lRate, lCollateralToken, lNonTransferable, lMintNft);
 
-        uint16 flags;
+//        uint16 flags;
         // TODO: Non-Transferable will be set with a GENFT ability.  So we can
         // get rid of this flag being set here.
-        if (_nonTransferable) {
-            flags |= uint16(MINER_STATE_NOTX);
-        }
+//        if (_nonTransferable) {
+//            flags |= uint16(MINER_STATE_NOTX);
+//        }
 
+// TODO: make sure newGeniusMiner is covering this
 // TODO: will the account's Registered User have access?
-//        if (registered_user_access) {
-//            flags |= MINER_STATE_RUACCESS);
+// TODO: pack dis sheit
+//        if (coAccess != address(0)) {
+//            if (ruAccess) {
+//                flags |= MINER_STATE_RUACCESS);
+//            }
+//            else {
+//                flags |= uint16(MINER_SHARE_PACK16_COACCESS);
+//            }
 //        }
 
-// TODO: can the 'guarantee' be set here?
-//        if (guarantee_can_be_set) {
-//            flags |= MINER_STATE_GUARANTEED);
-//        }
-
-        // TODO: set Mint NFT
-        if (mintNft) {
-            flags |= uint16(MINER_SHARE_PACK16_MINT_NFT);
-        }
-
+// TODO: check that newGeniusMiner is handling this properly
 // TODO: is there a beneficiary to the rewards?
-//        if (there_is_a_beneficiary) {
+//        if (beneficiary != address(0)) {
 //            flags |= uint16(MINER_SHARE_PACK16_BENEFICIARY);
 //        }
 
-// TODO: will this miner have its own co-access user?
-//        if (there_is_coaccess_user) {
-//            flags |= uint16(MINER_SHARE_PACK16_COACCESS);
-//        }
+        // PART C: Create the Miner
+// TODO: gas optimization: is it better to first check if these flags were set?
+        params.flags = uint16(params.flags
+            | MINER_SHARE_PACK16_CREDIT
+            | MINER_SHARE_PACK16_POLICY
+        );
 
-        // TODO: mandatory!  Set 'credit' for shares and 'policy'.
-        flags = uint16(flags | MINER_SHARE_PACK16_CREDIT | MINER_SHARE_PACK16_POLICY);
+        (uint256 minerKey, uint256 rewardShares) = _v2miners.newGeniusMiner(
+            params,
+            msg.sender
+        );
 
-        (uint256 minerKey, uint256 rewardShares) = _v2miners.newGeniusMiner(GeniusLib.PackedNewGeniusMiner({
-            genius: uint64(newIssuedGenitos),
-            promiseDays: uint16(lPromiseDays),
-            flags: uint16(0), // mintNft
-// TODO: implement co access and beneficiary
-            coAccess: address(0),
-            beneficiary: address(0),
-            legacyAmount: 0,
-            // NOTE: this parameter does not matter because the Miners contract
-            // expects the CV to manage the collateral token itself, within its
-            // own contract--this contract file.
-            token: address(0)
-        }), msg.sender);
+        minerCredit[msg.sender][minerKey] = MinerCreditStorage({
+            collateral: lCollateralToken,
+            creditIssueRate: uint96(lRate)
+        });
+
+//        GeniusLib.PackedNewGeniusMiner({
+//            genius: uint64(newIssuedCredit),
+//            promiseDays: uint16(lPromiseDays),
+//            flags: flags,
+//// TODO: implement co access and beneficiary
+//            coAccess: address(0),
+//            beneficiary: address(0),
+//            legacyAmount: 0,
+//            // NOTE: this parameter does not matter because the Miners contract
+//            // expects the CV to manage the collateral token itself, within its
+//            // own contract--this contract file.
+//            token: address(0)
+//        }), msg.sender);
 
         // NOTE: as mentioned in the "_issueRate" function in this contract,
         // if the issue bid rate is < 36 units, then the issue bid rate will
@@ -1951,9 +2039,9 @@ contract CollateralVault is GeniusCore {
         // USDC from Circle has a precision of 6, meaning that 0.000036 * 10^6
         // = 36 units.
         //
-        // Any Debt Issue Rate under 36 units requires significant collateral to
-        // mint enough Genius Credit (debt) in order to increase the DIR (Debt
-        // Issue Rate) to be able to grow higher than 36 units.
+        // Any Credit Issue Rate under 36 units requires significant collateral
+        // to mint enough Genius Credit (debt) in order to increase the DIR
+        // (Debt Issue Rate) to be able to grow higher than 36 units.
 
         // TODO V2:
         // Is there a solution to resolve the possibility of the Native Token
@@ -1970,46 +2058,78 @@ contract CollateralVault is GeniusCore {
         // Recommendation: find a way to describe the "special condition" that
         // allows the DAO / Grantor to access a function to "reset" the Native
         // Token's value.
-        col.latestIssueBidRate = lRate *
-            (PHI_NPOW_6 * _v2calendar.shareWeight(rewardShares) +
-                (PREMIUM_PRECISION * PHI_PRECISION)) /
-            (PREMIUM_PRECISION * PHI_PRECISION);
 
-        totalIssuedGenitos += newIssuedGenitos;
-        col.issuedGenitos += newIssuedGenitos;
-        col.lastIssuance = block.timestamp;
-        _saveCollateral(collateral[lCollateralToken], col);
-//
-//
-//        msg.sender, newIssuedGenitos,
-//            lPromiseDays, lRate, lCollateralToken, lNonTransferable, lMintNft);
-
-        minerCredit[msg.sender][minerKey] = MinerCreditStorage({
-            collateral: lCollateralToken,
-            creditIssueRate: uint96(lRate)
-        });
+        // PART D: if the collateral is the native token, give the end user a
+        // refund if native token is due to them--this happens when less credit
+        // is issued than what was expected from their original deposit amount.
 
         if (lCollateralToken == address(0)) {
             if (msg.value < lCollateralAmount) {
                 revert ErrorInsufficientDeposit();
             }
 
-            if (newIssuedGenitos != geniusDebtAmount) {
+            if (newIssuedCredit != geniusCredit) {
                 // Register a refund for the end user :)  Refunds can be
                 // claimed by using the claimRefund function.
-                nativeTokenRefund[msg.sender].amount += uint96(msg.value - lCollateralAmount);
-                nativeTokenRefund[msg.sender].expiration = uint40(block.timestamp + 30 days);
-                totalNativeTokenRefunds += (msg.value - lCollateralAmount);
+                RefundStorage memory rs = refund[msg.sender];
+                rs.amount += uint96(msg.value - lCollateralAmount);
+                rs.expiration = uint40(block.timestamp + 30 days);
+                refund[msg.sender] = rs;
+
+                // Add the refunds to the system total refunds
+// TODO: is there a way to just forward the refund to the user? o.O
+// instead of storing this value...
+                uint256 caRefunds = cas.refunds;
+                caRefunds += uint88(msg.value - lCollateralAmount);
+                if (caRefunds > type(uint88).max) {
+                    revert EUnableToRefund(lCollateralAmount);
+                }
+                cas.refunds = caRefunds;
+
+//                nativeTokenRefund[msg.sender].amount += uint96(msg.value - lCollateralAmount);
+//                nativeTokenRefund[msg.sender].expiration = uint40(block.timestamp + 30 days);
+//                totalNativeTokenRefunds += (msg.value - lCollateralAmount);
             }
         }
         else {
+// TODO: CHECK THE RETURN VALUE!  Older tokens will not revert if there is a
+// balance issue, but instead, they will simply return 0 or false.  Therefore,
+// check this :)  Research the ERC20 implementation for some of the oldest
+// ERC20s.
             IERC20(lCollateralToken).safeTransferFrom(msg.sender, address(this),
                 lCollateralAmount);
         }
 
+        // PART E: write updated Credit information to storage
+        IssueCreditStorage memory ics = issueCredit[params.token];
+        ics.rate = uint96(lRate * (
+            PHI_NPOW_6 * _v2calendar.shareWeight(rewardShares)
+            + PREMIUM_PRECISION * PHI_PRECISION
+        ) / (PREMIUM_PRECISION * PHI_PRECISION));
+        ics.when = uint40(block.timestamp);
+        issueCredit[params.token] = ics;
+
+//        col.latestIssueBidRate = lRate *
+//            (PHI_NPOW_6 * _v2calendar.shareWeight(rewardShares) +
+//                (PREMIUM_PRECISION * PHI_PRECISION)) /
+//            (PREMIUM_PRECISION * PHI_PRECISION);
+
+        cas.issued += newIssuedCredit;
+        creditAccounting[params.token] = cas;
+
+        total.issued += newIssuedCredit;
+        totalCredit = total;
+
+//        col.issuedGenitos += newIssuedCredit;
+//        col.lastIssuance = block.timestamp;
+//        _saveCollateral(collateral[lCollateralToken], col);
+
+//        msg.sender, newIssuedCredit,
+//            lPromiseDays, lRate, lCollateralToken, lNonTransferable, lMintNft);
+
 // TODO: cap the token amount to type(uint96).max
         emit MiningCreditIssue(msg.sender, uint24(minerKey), lCollateralToken,
-            uint96(lCollateralAmount), uint64(newIssuedGenitos));//,
+            uint96(lCollateralAmount), uint64(newIssuedCredit));//,
 // TODO: fix the stack too deep issue that this causes :)  use less stack xD
 //            uint96(col.latestIssueBidRate));
 
@@ -2075,7 +2195,7 @@ contract CollateralVault is GeniusCore {
         // Settlement Fee =
         // Settlement Fee Days < 360 ? φ^1.275 / 100
         // ELSE: φ^1.275 * FLOOR(Settlement Fee Days / 180, 1) / 100
-        uint256 settleFee = settleFeeDays < 360 ? PHI_POW_1_275 / 100 : PHI_POW_1_275 * (settleFeeDays / 180) / 100;
+        uint256 settleFee = settleFeeDays < 360 ? PHI_POW_2_DIV_100 : PHI_POW_2 * (settleFeeDays / 180) / 100;
 
         uint256 remainsInPool = colUnlocked * settleFee / PHI_PRECISION;
         uint256 colTransferAmount = colUnlocked - remainsInPool;

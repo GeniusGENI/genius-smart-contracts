@@ -41,6 +41,12 @@ error ENo1000daySummaryWork();
 // Collateral (Vault) Related
 error EInvalidCollateral();
 error ECollateralExists();
+error EInvalidTokenAmount();
+// The maximum amount of Credit for the token has been issued
+error EMaxTokenCredit();
+error ENoCreditIssued();
+// The amount of Native Tokens that can be accepted
+error EUnableToRefund(uint256 tryThisAmount);
 
 // DEPRECATED: we will allow the owner to be the first bid.  We just won't allow
 // people to bid twice in a row... (increases the chances of totalBids overflowing,
@@ -508,14 +514,14 @@ uint256 constant PPS_PRECISION = GENIUS_PRECISION * PPS_EXTRA_PRECISION;
 uint256 constant phi = 1618033988749894848204586834;
 uint256 constant PHI_DIV_10 = phi / 10;
 uint256 constant PHI_DIV_100 = phi / 100;
-// TODO: so far unused...gunna be used in the new CV calculations?? :D
-uint256 constant PHI_POW_2_DIV_100 = PHI_POW_2 / 100;
 
 // TODO: may be removed for another constant...
 // phi ^ 1.275
-uint256 constant PHI_POW_1_275 = 1846967448267348537935309369;
+//uint256 constant PHI_POW_1_275 = 1846967448267348537935309369;
 uint256 constant PHI_POW_PHI = 2178457567937599147372545702;
 uint256 constant PHI_POW_2 = 2618033988749894848204586834;
+// TODO: so far unused...gunna be used in the new CV calculations?? :D
+uint256 constant PHI_POW_2_DIV_100 = PHI_POW_2 / 100;
 
 uint256 constant PHI_NPOW_1 = 618033988749894848204586834;
 uint256 constant PHI_NPOW_2 = 381966011250105151795413165;
@@ -534,7 +540,10 @@ uint256 constant PHI_NPOW_7 = 34441853748633026659628846;
 // The Maximum amount of Genius Credit.  When this maximum is reached, for there
 // to be more Genius Credit issued, the existing credit must be cleared (by a
 // Miner ending) or the next Genius Day must come.
-uint256 constant MAX_CREDITED_GENITOS = 2 ** 83 - 1;
+uint256 constant VAULT_MAX_SYSTEM_CREDIT = type(uint88).max;
+// Maximum amount of Credit per token
+uint256 constant VAULT_MAX_PER_TOKEN_CREDIT = type(uint80).max;
+uint256 constant VAULT_MAX_TOKEN_UNITS = type(uint96).max;
 
 // 4.444 Billion Genius (in Genito units)
 uint256 constant MINER_MAX_GENIUS = 4444000000000000000;
@@ -716,10 +725,11 @@ library GeniusLib {
         uint96 legacyAmount;
 
         // slot 3
-        // The `token` can be GENI, LGENI, or GIFT.  When the Collateral Vault
-        // uses these parameters, it does not need to be the token because it
-        // will manage the collateral token within its own contract.
+        // The `token` can be GENI, LGENI, GIFT, or any collateral token that is
+        // accepted into the Collateral Vault.
         address token;
+        // The amount of collateral is hard-capped at uint96
+        uint96 collateralAmount;
     }
 
     /***************************************************************************

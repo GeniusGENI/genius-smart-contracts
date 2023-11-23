@@ -404,6 +404,10 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
      * @dev Token Credit Supply.  Functions here should all be overridden by
      * the child contract so that it can provide the proper data and method of
      * calculation.
+     *
+     * {creditUnsettled} must enforce that its value is not greater than the
+     * Mining Supply.  Therefore, this ERC1618 implementation assumes that any
+     * Credit amount issued (and not settled) is added to the Mining Supply.
      */
     function creditUnsettled() public view virtual returns(uint256);
 
@@ -431,7 +435,9 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
      */
     function totalSupply() public view override returns(uint256) {
         SupplyAccounting memory s = supply();
-        return s.genius + s.mining - creditUnsettled();
+        unchecked {
+            return s.genius + s.mining - creditUnsettled();
+        }
     }
 
     /**
@@ -487,12 +493,20 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
      */
     function maxSupply() public view override returns(uint256) {
         SupplyAccounting memory s = supply();
+
         // Although the actual "Max Supply" should be:
         // (2^85-1) * 2 + (2^86-1) = 2^87-1
         //
         // It is hard-capped at the MAX_EXILED_SUPPLY due to packing.
         // Which is currently 86 bits :)
-        return s.genius + s.mining - creditUnsettled() + s.exiled;
+
+        // {creditUnsettled} must enforce that its value is not greater than
+        // the Mining Supply.  Therefore, this ERC1618 implementation assumes
+        // that any Credit amount issued (and not settled) is added to the
+        // Mining Supply.
+        unchecked {
+            return s.genius + s.mining - creditUnsettled() + s.exiled;
+        }
     }
 
     /**
