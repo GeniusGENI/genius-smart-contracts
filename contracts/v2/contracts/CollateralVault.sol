@@ -1271,12 +1271,10 @@ contract CollateralVault is GeniusCore {
     function _issueRate(address token)
         internal view returns (uint256 val)
     {
-        // TODO V2: consider removing GENIUS as a possible item in the
-        // stability pool. Its use is for a "special purpose" (DAO) that may
-        // be better used with a POB function that specifies a 'proxy' EOA
-        // that will be responsible for having the GENI balance...
-        //
-        // UPDATED: BETTER IDEA!!!
+        // TODO: within the far future, the weight of most miners will be closer
+        // to a weight that is less than the minimum 'pumpable' weight.
+
+        // TODO V2
         //
         // Since it is useful to use GENI as Collateral for Genius Credit,
         // REMOVE the accounting for issued Genius Credit with GENI collateral,
@@ -1292,6 +1290,8 @@ contract CollateralVault is GeniusCore {
             return GENIUS_PRECISION;
         }
 
+        // STEP 1: handle non-active collaterals
+
         // If the token is not active, return the latest issue rate.  In this
         // case, the storage flags value will simply just be "exists".
         CreditAccountingStorage memory ca = creditAccounting[token];
@@ -1299,20 +1299,20 @@ contract CollateralVault is GeniusCore {
             return issueCredit[token].rate;
         }
 
-//        if (!activeCollaterals[token]) {
-//            return collateral[token].latestIssueBidRate;
-//        }
-
+        // STEP 2: calculate the number of phi'th days that have passed since
+        // the last that Genius Credit was issued.  If it's less than 1 day,
+        // then we do not need to decay the credit issue rate.
         IssueCreditStorage memory col = issueCredit[token];
-//        CollateralCache memory col;
-//        _loadCollateral(collateral[token], col);
         unchecked {
         // NOTE: these are the number of phi'th days (1/phi'th) since last issuance...
-        uint256 daysSinceLastIssue = (block.timestamp - col.when) * PHI / (1 days * PHI_PRECISION);
-
+        uint256 daysSinceLastIssue = (block.timestamp - col.when) * PHI
+            / (1 days * PHI_PRECISION);
         if (daysSinceLastIssue == 0) {
             return col.when;
         }
+
+        // STEP 3: decay the credit issue rate based on the number of phi'th
+        // days that have passed.
 
         // TODO V2: consider implementing an "emergency explode" feature, which
         // will multiply the result by 1000.  These would be the fundamental
