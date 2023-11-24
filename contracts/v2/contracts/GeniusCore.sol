@@ -568,9 +568,6 @@ struct PackedGiftExtractGenius {
     uint32 unused;
 }
 
-struct PackedSettleGeniusCredit {
-}
-
 /*******************************************************************************
  *
  *

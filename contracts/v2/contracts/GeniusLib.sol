@@ -737,6 +737,20 @@ library GeniusLib {
         uint96 collateralAmount;
     }
 
+    struct PackedSettleGeniusCredit {
+        // slot 1
+        address beneficiary;
+        // Amount of real GENI tokens used to settle the outstanding Credit
+        uint96 settleAmount;
+
+        // slot 2
+        address token;
+        uint16 premiumDays;
+        uint8 mintNft;
+    // TODO: remove this if it continues to not be used
+        uint72 unused;
+    }
+
     /***************************************************************************
      *
      *
