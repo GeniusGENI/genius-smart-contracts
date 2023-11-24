@@ -733,6 +733,20 @@ contract Calendar is GeniusCore, WeightedByShares {
     /***************************************************************************
      *
      *
+     * EXTERNAL VIEWS only for the UI (not internal, not public)
+     *
+     *
+     **************************************************************************/
+
+    function newGeniusDayTimestamp() external view returns(uint256 timestamp) {
+        unchecked {
+            timestamp = GENIUS_LAUNCH_TIME + today.daySummaries * 1 days;
+        }
+    }
+
+    /***************************************************************************
+     *
+     *
      * EXTERNAL FUNCTIONALITY for the user's interface
      *
      *

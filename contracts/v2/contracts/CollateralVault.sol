@@ -250,6 +250,10 @@ contract CollateralVault is GeniusCore {
         uint8 benevolence
     );
 
+// TODO: add to the public documentation
+    event CreditPaused();
+    event CreditResumed();
+
     /***************************************************************************
      *
      *
@@ -354,7 +358,7 @@ contract CollateralVault is GeniusCore {
 // struct is necessary.  That's fine, and that's good because it is better for Credit Settlement to cost
 // less in transaction fees -- this makes the "arbitrage" gap even wide to assist the open-market Genius
 // price to rise from market/contract arbitrage.
-    struct IssueCreditStorage {
+    struct CreditRateStorage {
         // can call them 'rate' and 'when' (--it was issued) ?
         uint96 rate;
         uint40 when;
@@ -453,7 +457,7 @@ contract CollateralVault is GeniusCore {
     // Accounting per Collateral (issued, settled, refunds, etc)
     mapping(address => CreditAccountingStorage) public creditAccounting;
     // Information specifically on Credit Issuance (per collateral)
-    mapping(address => IssueCreditStorage) public issueCredit;
+    mapping(address => CreditRateStorage) public creditRate;
     mapping(address => RefundStorage) public refund;
 
     /***************************************************************************
@@ -639,12 +643,12 @@ contract CollateralVault is GeniusCore {
         collateralPool.push(token);
         creditAccounting[token].flags = VAULT_ACTIVE;
 
-        IssueCreditStorage memory ics = IssueCreditStorage({
+        CreditRateStorage memory col = CreditRateStorage({
             rate: uint96(initRate),
             when: uint40(block.timestamp),
             unused: 0
         });
-        issueCredit[token] = ics;//.rate = uint96(initRate);
+        creditRate[token] = col;//.rate = uint96(initRate);
     }
 
     /**
@@ -692,7 +696,7 @@ contract CollateralVault is GeniusCore {
         // change is set to the current timestamp.  This way, too much time will
         // not have passed since the last issuance, and therefore, the price
         // will not decay further by the code's logic.
-        issueCredit[token].when = uint40(block.timestamp);
+        creditRate[token].when = uint40(block.timestamp);
     }
 
     /***************************************************************************
@@ -1242,12 +1246,18 @@ contract CollateralVault is GeniusCore {
      *
      **************************************************************************/
 
-    /** @notice PUBLIC FACING
+    /**
+     * @notice PUBLIC FACING
+     * @param token contract's address
      * @return val current issue rate
      */
 // TODO: may want to have this be public, instead.
-    function issueRate(address collateralToken) external view returns (uint256) {
-        return _issueRate(collateralToken);
+    function issueRate(address token) external view returns(uint256 rate) {
+        rate = _issueRate(
+            creditAccounting[token],
+            creditRate[token],
+            totalCredit
+        );
     }
 
     /**
@@ -1263,14 +1273,17 @@ contract CollateralVault is GeniusCore {
      *          impossible for the Debt Issue Rate to be pumped by math.  This
      *          value is effectively a "Market Value" for receiving GENI Credit.
      *
-     * @param   collateralToken  the token to calculate the issue rate for
-     * @return  val  The Debt Issue Rate for the collateral token.
+     * @param ca is the Credit Accounting loaded from storage
+     * @param col is the collateral rate information
+     * @return rate is the credit issue rate when depositing this collateral
      */
 // TODO: call the "issue rate" the price floor...?  People will understand this
 // terminology in regards to Genius's pumpamentals.
-    function _issueRate(address token)
-        internal view returns (uint256 val)
-    {
+    function _issueRate(
+        CreditAccountingStorage memory ca,
+        CreditRateStorage memory col,
+        TotalCreditStorage memory tc
+    ) internal view returns (uint256 rate) {
         // TODO: within the far future, the weight of most miners will be closer
         // to a weight that is less than the minimum 'pumpable' weight.
 
@@ -1287,6 +1300,7 @@ contract CollateralVault is GeniusCore {
         if (token == GENIUS_CONTRACT_TOKEN) {
 // TODO: gas optimization: can the overall gas consumption be improved by changing
 // this constant to be its expected size of uint96 ?
+            rate = GENIUS_PRECISION;
             return GENIUS_PRECISION;
         }
 
@@ -1294,21 +1308,44 @@ contract CollateralVault is GeniusCore {
 
         // If the token is not active, return the latest issue rate.  In this
         // case, the storage flags value will simply just be "exists".
-        CreditAccountingStorage memory ca = creditAccounting[token];
+//        CreditAccountingStorage memory ca = creditAccounting[token];
         if (ca.flags & VAULT_MASK_FLAGS == VAULT_EXISTS) {
-            return issueCredit[token].rate;
+            rate = col.rate;
+            return col.rate;
         }
 
         // STEP 2: calculate the number of phi'th days that have passed since
         // the last that Genius Credit was issued.  If it's less than 1 day,
         // then we do not need to decay the credit issue rate.
-        IssueCreditStorage memory col = issueCredit[token];
+//        CreditRateStorage memory col = creditRate[token];
         unchecked {
-        // NOTE: these are the number of phi'th days (1/phi'th) since last issuance...
-        uint256 daysSinceLastIssue = (block.timestamp - col.when) * PHI
-            / (1 days * PHI_PRECISION);
+        // NOTE: these are the number of phi'th days (1/phi'th) since last
+        // issuance.  Furthermore, this calculation considers whether or not the
+        // system paused credit issuance due to the system limitation being hit.
+        uint256 daysSinceLastIssue;
+// TODO: gas optimization: can we make it more efficient with the tertiary operator?
+        if (col.when < tc.autoPause) {
+            daysSinceLastIssue =
+                (block.timestamp - tc.autoResume + tc.autoPause - col.when)
+                * PHI / (1 days * PHI_PRECISION);
+        }
+        else {
+            daysSinceLastIssue = (block.timestamp - col.when) * PHI
+                / (1 days * PHI_PRECISION);
+        }
+
+//        daysSinceLastIssue = ((col.when < tc.autoPause)
+//            ?
+//            :
+//            (block.timestamp - col.when)
+//            ) * PHI / (1 days * PHI_PRECISION);
+
         if (daysSinceLastIssue == 0) {
-            return col.when;
+            rate = col.rate;
+            return col.rate;
+// TODO: this looks like a bug...so just incase it is not, I am keeping this code here.
+// Remove once it's known that this is NOT the correct thing to do :)
+//            return col.when;
         }
 
         // STEP 3: decay the credit issue rate based on the number of phi'th
@@ -1386,20 +1423,19 @@ contract CollateralVault is GeniusCore {
 // TODO: is it possible to overflow here?
 //            uint256 latestIssueRate = uint96(col.rate * phiDecayDay / PHI_PRECISION);
             if (col.rate * phiDecayDay / PHI_PRECISION < MIN_PUMPABLE_RATE) {
-                return MIN_PUMPABLE_RATE;
+                rate = MIN_PUMPABLE_RATE;
             }
             else {
                 // Overflow not possible:
                 // max value = (2^96-1) * 10^27 --> 185.69 bits
-                return col.rate * phiDecayDay / PHI_PRECISION;
+                rate = col.rate * phiDecayDay / PHI_PRECISION;
             }
-//            return latestIssueRate == 0 ? 1 : latestIssueRate;
         }
 
         // Else: 94 or more (phi'th) days since the last issuance of Credit with
         // this collateral.
         else {
-            return MIN_PUMPABLE_RATE;
+            rate = MIN_PUMPABLE_RATE;
         }
         } // end unchecked
     }
@@ -1655,12 +1691,12 @@ contract CollateralVault is GeniusCore {
     function _cacheIssueCredit(address addr)
         internal view returns(GeniusLib.IssueCredit memory issue)
     {
-        IssueCreditStorage memory ic = issueCredit[addr];
+        CreditRateStorage memory col = creditRate[addr];
 
         GeniusLib.IssueCredit memory issue = GeniusLib.IssueCredit({
-            rate: ic.rate,
-            when: ic.when,
-            reserved: ic.reserved
+            rate: col.rate,
+            when: col.when,
+            reserved: col.reserved
         });
     }
 
@@ -1721,7 +1757,7 @@ contract CollateralVault is GeniusCore {
     }
 
     function _saveIssueCredit(address addr, GeniusLib.IssueCredit memory issue) internal {
-        issueCredit[addr] = IssueCreditStorage({
+        creditRate[addr] = CreditRateStorage({
             rate: uint96(issue.rate),
             when: uint40(issue.when),
             reserved: uint120(issue.reserved)
@@ -1823,24 +1859,40 @@ contract CollateralVault is GeniusCore {
         //  1) Not 0
         //  2) Not greater than the maximum collateral amount allowed (uint96?)
         //  3) Active
+        //  4) Has not been paused due to system credit limit being reached
+
+        // STEP 1: CV hasn't been paused due to system limitations
+        TotalCreditStorage memory total = totalCredit;
+        if (total.autoPause > total.autoResume) {
+            // if system credit issuance has been paused, let's inspect if we
+            // can resume credit.
+            // TODO: ^-- this can be done within the Calendar, right???  Maybe
+            // it should to handle all of the CCCs.
+
+            // If a new Genius day came since the pause, then resume issuance!
+            uint256 recentDayStart = _v2calendar.newGeniusDayTimestamp();
+            if (total.autoPause < recentDayStart) {
+                revert ECreditTemporarilyPaused(total.autoPause);
+            }
+            else {
+                // Resume credit issuance
+                total.autoResume = uint40(block.timestamp);
+                emit CreditResumed();
+            }
+        }
+
+        // STEP 2: token amount limitations
         if (params.collateralAmount == 0 ||
             params.collateralAmount > VAULT_MAX_TOKEN_UNITS)
         {
             revert EInvalidTokenAmount();
         }
 
+        // STEP 3: collateral is active
         CreditAccountingStorage memory cas = creditAccounting[params.token];
         if (cas.flags & VAULT_MASK_FLAGS != VAULT_ACTIVE) {
             revert EInvalidCollateral();
         }
-//        if (!activeCollaterals[token]) revert ErrorNoActiveCollateral();
-//        if (collateralAmount == 0) revert ErrorCollateralAmountInvalid();
-
-// TODO: remove this...because this will be checked within the newGeniusMiner function
-//        if (promiseDays > 4444 || promiseDays < 90) revert ErrorPromiseDaysInvalid();
-
-//        CollateralCache memory col;
-//        _loadCollateral(collateral[token], col);
 
 // TODO: need to enforce the maximum on a SYSTEM TOTAL basis
         // PART B: Enforce credit issuance limitations.  If we are already at
@@ -1849,11 +1901,12 @@ contract CollateralVault is GeniusCore {
             revert EMaxTokenCredit();
         }
 
-        // Step 1: calculate the Genitos to issue as new debt
-        uint256 rate = _issueRate(params.token);
+        // Step 1: calculate the Genitos to issue as new debt.  Note that the
+        // total credit's `autoResume` will change if the CV's credit issuance
+        // was previously paused and will now resume.
+        CreditRateStorage memory col = creditRate[params.token];
+        uint256 rate = _issueRate(cas, col, total);
 
-        // Maximum value will still be uint88, so there are still 64 bits unused...
-// TODO: huh? --^
         unchecked {
         // Step 2: calculate Genius Credit Amount
         // Overflow not possible:
@@ -1868,13 +1921,14 @@ contract CollateralVault is GeniusCore {
 
         // STEP 4: if we are over the maximum system credit, only issue new GENI
         // credit in the amount of credit remaining.
-        TotalCreditStorage memory total = totalCredit;
         if (total.issued + newIssuedCredit > maxSystemCredit(maxSupply)) {
             newIssuedCredit = maxSystemCredit(maxSupply) - total.issued;
 
 // TODO: implement situation where ALL COLLATERAL needs to be paused.  That's
 // when the maximum system credit has been hit!  This will be implemented within
 // this scope.
+            total.autoPause = uint40(block.timestamp);
+            emit CreditPaused();
         }
 
 // TODO V2:
@@ -1908,6 +1962,10 @@ contract CollateralVault is GeniusCore {
 // TODO: test case: is this the proper way to calculate the remaining amount of
 // credit for the collateral token's max allocation?  (the max size)
             newIssuedCredit = MAX_PER_TOKEN_CREDIT - col.issued;
+// TODO: ^-- when this happens, that collateral needs to be paused... like for
+// eva.  Instead, once credit is cleared, then when it is determined that col.issued
+// was equal to the max per token, then set the `when` value to the time that this
+// happened.  This will prevent further decay of the floor price.
         }
 
         // TODO V2:
@@ -2136,13 +2194,12 @@ contract CollateralVault is GeniusCore {
         }
 
         // PART E: write updated Credit information to storage
-        IssueCreditStorage memory ics = issueCredit[params.token];
-        ics.rate = uint96(lRate * (
+        col.rate = uint96(lRate * (
             PHI_NPOW_6 * _v2calendar.shareWeight(rewardShares)
             + PREMIUM_PRECISION * PHI_PRECISION
         ) / (PREMIUM_PRECISION * PHI_PRECISION));
-        ics.when = uint40(block.timestamp);
-        issueCredit[params.token] = ics;
+        col.when = uint40(block.timestamp);
+        creditRate[params.token] = col;
 
 //        col.latestIssueBidRate = lRate *
 //            (PHI_NPOW_6 * _v2calendar.shareWeight(rewardShares) +

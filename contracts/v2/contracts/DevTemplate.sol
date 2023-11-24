@@ -196,6 +196,14 @@ contract DevTemplate is GeniusCore {
     /***************************************************************************
      *
      *
+     * EXTERNAL VIEWS only for the UI (not internal, not public)
+     *
+     *
+     **************************************************************************/
+
+    /***************************************************************************
+     *
+     *
      * EXTERNAL FUNCTIONALITY for the user's interface
      *
      *

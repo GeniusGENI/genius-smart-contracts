@@ -39,6 +39,7 @@ error ENo100daySummaryWork();
 error ENo1000daySummaryWork();
 
 // Collateral (Vault) Related
+error ECreditTemporarilyPaused(uint256 pausedOn);
 error EInvalidCollateral();
 error ECollateralExists();
 error EInvalidTokenAmount();
@@ -274,6 +275,9 @@ interface ICalendarPublic {
     function premiumLevel() external view returns(uint256);
 // TODO: wasn't this moved to Miners?
 //    function shareRate() external view returns(uint256);
+
+    // The latest Genius Day calculation's starting timestamp
+    function newGeniusDayTimestamp() external view returns(uint256 timestamp);
 
     // TODO: remove these because they only temporarily help migrate from v1 -> v2
 
