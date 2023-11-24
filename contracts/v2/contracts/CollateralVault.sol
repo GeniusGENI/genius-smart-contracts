@@ -82,6 +82,8 @@ error ECollateralOverflow();
 // https://docs.google.com/spreadsheets/d/1ZUs62IU3qN02bMZPmEQl_s__BGzRmMvKyCrk5Ww6WKE/edit?usp=sharing
 uint256 constant MIN_PUMPABLE_RATE = 180000;
 
+uint256 constant PHI_DECAY_SCALE_UP = 10 ** 8;
+
 /*******************************************************************************
  *
  *
@@ -1326,39 +1328,42 @@ contract CollateralVault is GeniusCore {
         // TODO V2: if the max debt amount has been reached, DO NOT DECAY the
         // issue rate.  return the latestIssueBidRate.
 
-// TODO: gas optimization: is there a less gas way to do this unusual way of
-// using an array within a function? :D
-        uint256[20] memory PHI_DECAY_DAY;
-        PHI_DECAY_DAY[0] = 1000000000000000000000000000;
-        PHI_DECAY_DAY[1] = 909830056250525758977065828;
-        PHI_DECAY_DAY[2] = 827790731256834866701855766;
-        PHI_DECAY_DAY[3] = 753148887583069918376400851;
-        PHI_DECAY_DAY[4] = 685237494754725405172797636;
-        PHI_DECAY_DAY[5] = 623449668397661165105959909;
-        PHI_DECAY_DAY[6] = 567233246867615689476704825;
-        PHI_DECAY_DAY[7] = 516085856904731147031603730;
-        PHI_DECAY_DAY[8] = 469550424217732327167095415;
-        PHI_DECAY_DAY[9] = 427211088878477635824599365;
-        PHI_DECAY_DAY[10] = 388689489025153666881742183;
-        PHI_DECAY_DAY[11] = 353641379663743675392055356;
-        PHI_DECAY_DAY[12] = 321753556351977444397555624;
-        PHI_DECAY_DAY[13] = 292741056274526347855614188;
-        PHI_DECAY_DAY[14] = 266344611697090633749872589;
-        PHI_DECAY_DAY[15] = 242328333042388412336587584;
-        PHI_DECAY_DAY[16] = 220477600883052389127040108;
-        PHI_DECAY_DAY[17] = 200597148013408522949057992;
-        PHI_DECAY_DAY[18] = 182509314460734517940312701;
-        PHI_DECAY_DAY[19] = 166052459842054980784427200;
+        // We will remove 8 of the least significant digits, and then add 8
+        // digits when calculating the phi decay.  This allows the number to fit
+        // into 64 bits, allocating only 5 slots of memory instead of 20 slots!
+        // We do not need so much accuracy for the credit issue rate's decay per
+        // phi-day...
+        uint64[20] memory PHI_DECAY_DAY;
+        PHI_DECAY_DAY[0] = 10000000000000000000;//00000000;
+        PHI_DECAY_DAY[1] = 9098300562505257589;//77065828;
+        PHI_DECAY_DAY[2] = 8277907312568348667;//01855766;
+        PHI_DECAY_DAY[3] = 7531488875830699183;//76400851;
+        PHI_DECAY_DAY[4] = 6852374947547254051;//72797636;
+        PHI_DECAY_DAY[5] = 6234496683976611651;//05959909;
+        PHI_DECAY_DAY[6] = 5672332468676156894;//76704825;
+        PHI_DECAY_DAY[7] = 5160858569047311470;//31603730;
+        PHI_DECAY_DAY[8] = 4695504242177323271;//67095415;
+        PHI_DECAY_DAY[9] = 4272110888784776358;//24599365;
+        PHI_DECAY_DAY[10] = 3886894890251536668;//81742183;
+        PHI_DECAY_DAY[11] = 3536413796637436753;//92055356;
+        PHI_DECAY_DAY[12] = 3217535563519774443;//97555624;
+        PHI_DECAY_DAY[13] = 2927410562745263478;//55614188;
+        PHI_DECAY_DAY[14] = 2663446116970906337;//49872589;
+        PHI_DECAY_DAY[15] = 2423283330423884123;//36587584;
+        PHI_DECAY_DAY[16] = 2204776008830523891;//27040108;
+        PHI_DECAY_DAY[17] = 2005971480134085229;//49057992;
+        PHI_DECAY_DAY[18] = 1825093144607345179;//40312701;
+        PHI_DECAY_DAY[19] = 1660524598420549807;//84427200;
 
-/**
- * @dev RESEARCH NEEDED
- *
- * Lowest Issue Bid Rate (spreadsheet)
- * https://docs.google.com/spreadsheets/d/1ZUs62IU3qN02bMZPmEQl_s__BGzRmMvKyCrk5Ww6WKE/edit#gid=1171256214
- *
- * Verify that the "minimum bid rate" is also applicable for 6-digit precisioned
- * tokens such as USDC / USDT.
- */
+        /**
+         * @dev RESEARCH NEEDED
+         *
+         * Lowest Issue Bid Rate (spreadsheet)
+         * https://docs.google.com/spreadsheets/d/1ZUs62IU3qN02bMZPmEQl_s__BGzRmMvKyCrk5Ww6WKE/edit#gid=1171256214
+         *
+         * Verify that the "minimum bid rate" is also applicable for 6-digit
+         * precisioned tokens such as USDC / USDT.
+         */
 
         // @dev this is the correct calculation verified
         if (daysSinceLastIssue < 94) {
@@ -1366,7 +1371,7 @@ contract CollateralVault is GeniusCore {
             uint256 phiDecayDay = PHI_DECAY_DAY[daysSinceLastIssue < 20
                 ? daysSinceLastIssue
                 : 19
-            ];// / (daysSinceLastIssue < 20
+            ] * PHI_DECAY_SCALE_UP;// / (daysSinceLastIssue < 20
 //                ? 1
 //                : 2 ** (daysSinceLastIssue - 19)
 //            );
@@ -1386,7 +1391,7 @@ contract CollateralVault is GeniusCore {
             else {
                 // Overflow not possible:
                 // max value = (2^96-1) * 10^27 --> 185.69 bits
-                return col.latestIssueBidRate * phiDecayDay / PHI_PRECISION;
+                return col.rate * phiDecayDay / PHI_PRECISION;
             }
 //            return latestIssueRate == 0 ? 1 : latestIssueRate;
         }
