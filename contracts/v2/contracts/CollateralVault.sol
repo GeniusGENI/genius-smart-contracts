@@ -369,6 +369,8 @@ contract CollateralVault is GeniusCore {
 // TODO V2: may as well use the entire slot...
 //    struct NativeTokenRefund {
     struct RefundStorage {
+// TODO: need to discuss / figure out the actual size to do, because the
+// credit accounting only has the max amount as uint88 =X
         uint96 amount;
         uint40 expiration;
 // TODO: implement reservation access
@@ -610,6 +612,8 @@ contract CollateralVault is GeniusCore {
      * @param collateralToken address of the collateral token to add to the mapping
      * @param initRate the initial rate at which genitos will be issued per unit of collateral token
      */
+// TODO: have instructions on how to set the `initRate` based on the current
+// token's USD rate and the GENI token's rate <3
     function beginCollateral(
         address token,
         uint256 initRate
@@ -709,13 +713,13 @@ contract CollateralVault is GeniusCore {
 //     * @param collateralAmount the amount of the collateral to issue debt for
 //     * @param promiseDays the amount of promise days for the new miner
 //     */
-//    function issueGeniusDebtNonTransferable(
+//    function issueGeniusCreditNonTransferable(
 //        address collateralToken,
 //        uint256 collateralAmount,
 //        uint256 promiseDays,
 //        bool mintNft
 //    ) external nonReentrant payable {
-//        _issueGeniusDebt(collateralToken, collateralAmount, promiseDays, true,
+//        _issueGeniusCredit(collateralToken, collateralAmount, promiseDays, true,
 //            mintNft);
 //    }
 
@@ -745,7 +749,7 @@ contract CollateralVault is GeniusCore {
 //     * @param r signature value
 //     * @param s signature value
 //     */
-//    function issueGeniusDebtWithPermitNonTransferable(
+//    function issueGeniusCreditWithPermitNonTransferable(
 //        address collateralToken,
 //        uint256 collateralAmount,
 //        uint256 promiseDays,
@@ -757,7 +761,7 @@ contract CollateralVault is GeniusCore {
 //        if (collateralToken != address(0)) {
 //            IERC20Permit(collateralToken).permit(msg.sender, address(this), collateralAmount, DEADLINE, v, r, s);
 //        }
-//        _issueGeniusDebt(collateralToken, collateralAmount, promiseDays, true, _mintNft);
+//        _issueGeniusCredit(collateralToken, collateralAmount, promiseDays, true, _mintNft);
 //    }
 
     // TODO V2: ^-- version of this function that will do this with the non-
@@ -776,7 +780,7 @@ contract CollateralVault is GeniusCore {
      * @param r signature value
      * @param s signature value
      */
-    function issueGeniusDebtWithPermit(
+    function issueGeniusCreditWithPermit(
         GeniusLib.PackedNewGeniusMiner calldata params,
         uint8 v,
         bytes32 r,
@@ -796,10 +800,15 @@ contract CollateralVault is GeniusCore {
      * @dev Migrates Genius v1 Credit Miner and accounting to v2.  This assumes
      * that all Genius v1 Credit is settled.  Which it is :)
      */
+// TODO: pack these parameters <3
     function migrationAddMiner(address owner, uint256 minerKey, uint256 genius, GeniusLib.MinerCredit calldata credit)
         external
         nonReentrant
     {
+// TODO: re-implement and finish implementing this shiz
+// TODO: wait, what contract uses this?
+
+
         // STEP 1: Only allow the migration contract
 // TODO:
 //        if (msg.sender != _migration) {
@@ -819,16 +828,24 @@ contract CollateralVault is GeniusCore {
 // the "begin collateral" function when they resume collateral if we discover that the collateral's issue rate is 0.
 
         // STEP 2: update collateral credit accounting
-        GeniusLib.CollateralCredit memory cc = _cacheCollateralCredit(credit.collateral);
-// TODO: don't forget "unchecked" for these migration functions...
-        cc.issued += genius;
+// TODO: re-implement this
+//        GeniusLib.CollateralCredit memory cc = _cacheCollateralCredit(credit.collateral);
+//// TODO: don't forget "unchecked" for these migration functions...
+//        unchecked {
+//            cc.issued += genius;
+//        }
+
+// TODO: instead, set all collaterals automatically within the constructor
+// Set the credit for every credit ever accepted in the current pool.
+// If the collateral is paused, have it be in the paused state.
+// Update the price to the latest -- especially for Native Tokens :)
 
         // If the collateral does not exist yet, then the Grantor needs to create it!!! :(
-        if (cc.flags == 0) {
-// TODO: we do need to ensure that, once this is created, "active" flag is not true :)
-// to make this collateral active, the Grantor will need to set the initial "issue" rate.
-            _saveCollateralCredit(credit.collateral, cc);
-        }
+//        if (cc.flags == 0) {
+//// TODO: we do need to ensure that, once this is created, "active" flag is not true :)
+//// to make this collateral active, the Grantor will need to set the initial "issue" rate.
+//            _saveCollateralCredit(credit.collateral, cc);
+//        }
 
         // STEP 2: save miner's collateral mapping
 // TODO: remember, Do Repeat Yourself until it becomes a problem :)
@@ -850,15 +867,28 @@ contract CollateralVault is GeniusCore {
      * the native token when no debt can be settled.
      */
     function claimRefund() external nonReentrant {
-        NativeTokenRefundCache memory refund;
-        _loadNativeTokenRefund(nativeTokenRefund[msg.sender], refund);
-        // nullify this account's refund tracking
-        delete nativeTokenRefund[msg.sender];
-        unchecked { totalNativeTokenRefunds -= refund.amount; }
+// TODO: gas optimization: is there a more efficient way to read the value and
+// then delete it?  Which reminds me... we should search for .pop(), because I
+// believe .pop() will also return the value of the array... that may be more
+// gas efficient <3 ;x
+        RefundStorage memory rs = refund[msg.sender];
+//        NativeTokenRefundCache memory refund;
+//        _loadNativeTokenRefund(nativeTokenRefund[msg.sender], refund);
 
-        (bool success, ) = payable(msg.sender).call{value: refund.amount}("");
+        // nullify this account's refund tracking
+        delete refund[msg.sender];
+        unchecked {
+// TODO: this is an issue because rs.amount is uint96, but `refunds` is uint88
+            creditAccounting.refunds -= rs.amount;
+        }
+//        delete nativeTokenRefund[msg.sender];
+//        unchecked { totalNativeTokenRefunds -= refund.amount; }
+
+        (bool success, ) = payable(msg.sender).call{value: rs.amount}("");
         if (!success) {
-            revert ErrorNativeTokenTransfer({to: msg.sender, amount: refund.amount});
+// TODO: is this less on gas when the error's parameter `amount` matches the
+// same size as `rs`'s `amount` ?
+            revert ENativeTransfer(msg.sender, rs.amount);
         }
     }
 
@@ -871,7 +901,7 @@ contract CollateralVault is GeniusCore {
 //    function newMinerCollateralToken(address owner, address token, uint256 minerIndex) external {
 //// TODO V2: remember that the Auction contract needs this function. -- and CollateralAuction contract?
 //// TODO V2: we may be able to save gas from within the Miners contract by adding this functionality to
-//// issueGeniusDebt ... and as for transfers of ownership, we'll just have to do an external contract
+//// issueGeniusCredit ... and as for transfers of ownership, we'll just have to do an external contract
 //// call :(
 //        if (
 //            msg.sender != GENIUS_CONTRACT_MINERS &&
@@ -903,7 +933,7 @@ contract CollateralVault is GeniusCore {
 // Because it makes no sense!  Also, someone could settle with GENI to cause a
 // crazy overflow :(  This overflow would be created when we stop accounting for
 // the Genius Collateral used to issue/settle/clear Genius Credit.
-    function settleGeniusDebtWithPermit(
+    function settleGeniusCreditWithPermit(
         address beneficiary,
         address colToken,
         uint256 settleAmount,
@@ -915,7 +945,7 @@ contract CollateralVault is GeniusCore {
         bytes32 s
     ) external nonReentrant returns (uint256) {
         _v2genius.permit(msg.sender, address(this), approvalAmount, DEADLINE, v, r, s);
-        return _settleGeniusDebt(beneficiary, colToken, settleAmount,
+        return _settleGeniusCredit(beneficiary, colToken, settleAmount,
             settleFeeDays, mintNft);
     }
 
@@ -928,14 +958,14 @@ contract CollateralVault is GeniusCore {
      * @param  mintNft if true, the end user has a chance of minting an NFT.
      * @return minerSettlementAmount the total amount settled
      */
-    function settleGeniusDebt(
+    function settleGeniusCredit(
         address beneficiary,
         address colToken,
         uint256 settleAmount,
         uint256 settleFeeDays,
         bool mintNft
     ) external nonReentrant returns (uint256) {
-        return _settleGeniusDebt(beneficiary, colToken, settleAmount,
+        return _settleGeniusCredit(beneficiary, colToken, settleAmount,
             settleFeeDays, mintNft);
     }
 
@@ -947,13 +977,13 @@ contract CollateralVault is GeniusCore {
      */
 // TODO: consider removing this, OR consider only allowing this to run if Genius
 // is in Phase 3.  POB Settlement is less efficient when not in Phase 3.
-    function pobSettleGeniusDebt(
+    function pobSettleGeniusCredit(
         address colToken,
         uint256 settleAmount
     ) external nonReentrant returns (uint256) {
 // TODO: this may need to be updated...
         if (msg.sender != GENIUS_CONTRACT_MINERS) revert EUnauthorized();
-        return _settleGeniusDebt(address(0), colToken, settleAmount, 0, false);
+        return _settleGeniusCredit(address(0), colToken, settleAmount, 0, false);
     }
 
     /**
@@ -968,7 +998,7 @@ contract CollateralVault is GeniusCore {
      * @param beneficiary the address of the receiver of the converted genitos
      * @param cgd Current Genius Day used to calculate the settle amount
      */
-    function clearGeniusDebt(
+    function clearGeniusCredit(
         GeniusLib.LegacyMiner calldata miner,
         address minerOwner,
         uint256 minerIndex,
@@ -984,7 +1014,7 @@ contract CollateralVault is GeniusCore {
 //        address colToken = minerCollateralToken[minerOwner][minerIndex];
         address colToken = minerCredit[minerOwner][minerKey].collateral;
 // NOTE: if creditIssueRate is 0, then this Miner does not exist!  That will be handled
-// by the function that is calling clearGeniusDebt...
+// by the function that is calling clearGeniusCredit...
 
         // TODO V2:
         // Test that ending a Credit Miner (where collateral is GENI) results
@@ -1047,7 +1077,7 @@ contract CollateralVault is GeniusCore {
                 //
                 // Actually wait...for that to happen, the "benevolent" flag was set :)
                 //
-                // It appears that clearGeniusDebt is only called by Genius (when end mining happens),
+                // It appears that clearGeniusCredit is only called by Genius (when end mining happens),
                 // and a zero address is never specified.
                 (bool success, ) = payable(beneficiary).call{value: colTransferAmount}("");
                 if (!success) {
@@ -1061,7 +1091,7 @@ contract CollateralVault is GeniusCore {
                 //
                 // If beneficiary is the null address, do not transfer.  However,
                 //
-                // It appears that clearGeniusDebt is only called by Genius (when end mining happens),
+                // It appears that clearGeniusCredit is only called by Genius (when end mining happens),
                 // and a zero address is never specified.
                 IERC20(colToken).safeTransfer(beneficiary, colTransferAmount);
 // TODO V2: ERC1618
@@ -1952,7 +1982,7 @@ contract CollateralVault is GeniusCore {
 
 // TODO: gas optimization
 // Idea: save ourselves from "stack too deep" by splitting this function into 2
-// functions: _issueGeniusCredit, and _regulateGeniusDebt.  The regulation func
+// functions: _issueGeniusCredit, and _regulateGeniusCredit.  The regulation func
 // can handle issuance limitations, end user payment transfers, and event
 // emission.
 //        minerCollateralToken[owner][minerIndex] = token;
@@ -2147,9 +2177,9 @@ contract CollateralVault is GeniusCore {
      * @param  mintNft if true, the end user has a chance of minting an NFT.
      * @return minerSettlementAmount the total amount settled
      */
-    function _settleGeniusDebt(
+    function _settleGeniusCredit(
 // TODO: for dapp UI security, consider only allowing a 'beneficiary' to be
-// passed when a Genius contract is calling {settleGeniusDebt}.  When the
+// passed when a Genius contract is calling {settleGeniusCredit}.  When the
 // general public is calling this function, then force msg.sender.
         address beneficiary,
         address colToken,

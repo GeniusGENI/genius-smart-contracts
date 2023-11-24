@@ -47,6 +47,7 @@ error EMaxTokenCredit();
 error ENoCreditIssued();
 // The amount of Native Tokens that can be accepted
 error EUnableToRefund(uint256 tryThisAmount);
+error ENativeTransfer(address to, uint256 amount);
 
 // DEPRECATED: we will allow the owner to be the first bid.  We just won't allow
 // people to bid twice in a row... (increases the chances of totalBids overflowing,
