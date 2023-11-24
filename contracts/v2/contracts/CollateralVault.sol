@@ -1027,7 +1027,7 @@ contract CollateralVault is GeniusCore {
         // in the expected return amount of GENI :)
 
         minerSettlementAmount = _genitosRequiredToClear(colToken, miner.genius);
-        uint256 settleRate = miner.creditIssueRate < _settlementRate(colToken) ? miner.creditIssueRate : _settlementRate(colToken);
+        uint256 settleRate = miner.creditIssueRate < _redeemRate(colToken) ? miner.creditIssueRate : _redeemRate(colToken);
 
         unchecked {
         // NOTE if settlementRate is 0, following variables such as colUnlocked and remainsInPool will be 0
@@ -1110,11 +1110,11 @@ contract CollateralVault is GeniusCore {
 // Then, technically, isn't this "benevolent"?
             emit DebtCleared(colToken2, colTransferAmount, remainsInPool / GENIUS_PRECISION,
                 beneficiary2, settleRate, minerSettlementAmount2, minerPrincipal,
-                _settlementRate(colToken2));
+                _redeemRate(colToken2));
         } else {
             emit DebtCleared(colToken2, 0, colUnlocked / GENIUS_PRECISION,
                 address(0), settleRate, minerSettlementAmount2, minerPrincipal,
-                _settlementRate(colToken2));
+                _redeemRate(colToken2));
         }
 
         // is this the great reset?
@@ -1440,36 +1440,65 @@ contract CollateralVault is GeniusCore {
         } // end unchecked
     }
 
-    /** @notice PUBLIC FACING
-     * @return val current settlement rate for collateral see _settlementRate
+    /**
+     * @dev The rate which GENI can be redeemed for the `token` collateral.
+     * @param token collateral's contract address
+     * @return rate is the current redeem rate for collateral
      */
 // TODO: may want to have this be public, instead.
-    function settlementRate(address collateralToken) external view returns (uint256) {
-        return _settlementRate(collateralToken);
+    function redeemRate(address token) external view returns(uint256 rate) {
+        if (token == GENIUS_CONTRACT_TOKEN) {
+            rate = GENIUS_PRECISION;
+        }
+        else {
+            rate = _redeemRate(
+                creditAccounting[token],
+                creditRate[token],
+                token
+            );
+        }
     }
 
     /**
      * @dev calculates and returns the number of collateral units the user will receive per genius settled
-     * @param collateralToken the collateral token to calculate the rate for
+     * @param ca is the credit accounting for the collateral
+     * @param token is the collateral token that we'll calculate its settlement rate
      */
 // TODO V2: rename this to "redeem rate" so that it is less ambiguous.
-    function _settlementRate(address collateralToken) internal view returns (uint256) {
-        // if the collateral is GENI itself, return "1 GENI"
-        if (collateralToken == GENIUS_CONTRACT_TOKEN) {
-            return GENIUS_PRECISION;
-        }
+    function _redeemRate(
+        CreditAccountingStorage memory ca,
+        CreditRateStorage memory col,
+        address token
+    ) internal view returns(uint256 rate) {
+// TODO: calling function (within this contract) needs to check if the token ==
+// GENIUS_CONTRACT_TOKEN !
 
-        CollateralCache memory col;
-        _loadCollateral(collateral[collateralToken], col);
         unchecked {
-        if (col.issuedGenitos > col.settledGenitos) {
-            return collateralToken == address(0)
-            ?
-            (address(this).balance - totalNativeTokenRefunds) *
-            GENIUS_PRECISION / (col.issuedGenitos - col.settledGenitos)
-            :
-            IERC20(collateralToken).balanceOf(address(this)) *
-            GENIUS_PRECISION / (col.issuedGenitos - col.settledGenitos);
+        if (ca.issued == col.settled) {
+            // There is no credit to settle, and therefore the rate will be 0
+// TODO: considering that the 'price' of GENI is the _redeemRate, can we grab
+// the 'price' elsewhere?  like from the floor?  yea that's a good fallback :)
+// but this will be implemented into the Genius contract, directly.
+            rate = 0;
+        }
+        else {
+            // Redeem Rate for the EVM's native token
+            if (token == address(0)) {
+                rate = (address(this).balance - uint256(ca.refunds))
+                    * GENIUS_PRECISION
+                    / (col.issued - col.settled);
+            }
+
+            // Redeem Rate for any other ERC20-compatible token
+            else {
+// TODO: document this ecosystem vulnerability!  Any collateral accepted by the vault
+// must not have an admin function that can manage/chance this balance at will.  Because
+// if this ability exists, then the controlling entity can manipulate the Redeem Rate
+// for their own greed!
+                rate = IERC20(token).balanceOf(address(this))
+                    * GENIUS_PRECISION
+                    / (col.issued - col.settled);
+            }
         }
         } // end unchecked
 
@@ -1484,7 +1513,6 @@ contract CollateralVault is GeniusCore {
 // The solution is to return 0 here, but in the function that is calculating the amount of tokens to receive
 // for settlement should make sure that the minimum value is 1 if there is outstanding credit due to be
 // settled.
-        return 0;
     }
 
     /** @notice PUBLIC FACING
@@ -2226,7 +2254,7 @@ contract CollateralVault is GeniusCore {
 //            uint96(col.latestIssueBidRate));
 
 //        emit DebtIssued(lCollateralToken, lCollateralAmount,
-//            msg.sender, rate, col.latestIssueBidRate, _settlementRate(lCollateralToken));
+//            msg.sender, rate, col.latestIssueBidRate, _redeemRate(lCollateralToken));
         } // end unchecked
     }
 
@@ -2282,7 +2310,7 @@ contract CollateralVault is GeniusCore {
         // Settlement Amount = MIN(Param:settlementAmount, collateral.issuedGenitos - collateral.settledGenitos)
         minerSettlementAmount = settleAmount < unsettledDebt ? settleAmount : unsettledDebt;
 
-        uint256 colUnlocked = minerSettlementAmount * _settlementRate(colToken) / GENIUS_PRECISION;
+        uint256 colUnlocked = minerSettlementAmount * _redeemRate(colToken) / GENIUS_PRECISION;
 
         // Settlement Fee =
         // Settlement Fee Days < 360 ? φ^1.275 / 100
@@ -2373,7 +2401,7 @@ contract CollateralVault is GeniusCore {
 
         address colToken2 = colToken;
         emit DebtSettled(colToken2, colTransferAmount, beneficiary,
-            minerSettlementAmount, _settlementRate(colToken2));
+            minerSettlementAmount, _redeemRate(colToken2));
         return minerSettlementAmount;
         } // end unchecked
     }
