@@ -84,6 +84,12 @@ interface IERC1618 {
     }
 
     /**
+     * @dev Returns the ERC standard :)  It's the developers responsibility to
+     * know what this standard is capable of! :)
+     */
+    function erc() external view returns(uint16);
+
+    /**
      * @dev Returns the name of the token.
      */
     function name() external view returns(string memory);

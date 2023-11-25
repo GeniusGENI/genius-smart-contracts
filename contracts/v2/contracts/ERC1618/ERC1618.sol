@@ -42,6 +42,7 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
      *
      **************************************************************************/
 
+// TODO: these are all internal...right?  Verify!
     uint256 constant OVERAGE_MASK_GENIUS = 0x1f;
     uint256 constant OVERAGE_MASK_MINING = 0x3e0;
     uint256 constant OVERAGE_MASK_EXILED = 0xfc00;
@@ -228,7 +229,7 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
     /***************************************************************************
      *
      *
-     * GRANTOR OR CONTRACT-PRIVILEGED EXTERNAL FUNCTIONALITY
+     * EXTERNAL CONTRACT, PRIVILEGED FUNCTIONALITY
      *
      *
      **************************************************************************/
@@ -307,6 +308,16 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
      *
      *
      **************************************************************************/
+
+    /**
+     * @dev Returns uint16(1618).  Even though ERC1618 is implemented to be
+     * backwards compatible with ERC20, {isERC1618} is implemented so that it
+     * can be determined that the token is ERC1618 and also ERC20 backwards
+     * compatible.
+     */
+    function erc() public view override returns(uint16) {
+        return 1618;
+    }
 
     /**
      * @dev Returns the name of the token.
