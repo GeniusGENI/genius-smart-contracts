@@ -109,6 +109,8 @@ interface IERC1618 {
      */
     function supply() external view returns(SupplyAccounting memory);
 
+    function creditOutstanding() external view returns(uint256);
+
     function totalSupply() external view returns(uint256);
 
     function circulatingSupply() external view returns(uint256);
@@ -117,9 +119,36 @@ interface IERC1618 {
 
     function exiledSupply() external view returns(uint256);
 
-    function reserveSupply() external view returns(uint88);
+// TODO: update public docs
+    function entireSupply() external view returns(uint88);
 
     function maxSupply() external view returns(uint256);
+
+    /**
+     * @dev Market-aware views
+     * @param token is the contract address for the base ERC20 token for the
+     * ERC1618's market data.
+     */
+
+    /**
+     * @dev Price is the market price of GENI relative to the token parameter
+     */
+    function price(address token) external view returns(uint256);
+
+    /**
+     * @dev Market Cap
+     */
+    function mc(address token) external view returns(uint256);
+
+    /**
+     * @dev Fully-Diluted Market Cap
+     */
+    function fdmc(address token) external view returns(uint256);
+
+    /**
+     * @dev Total Value Locked
+     */
+    function tvl(address token) external view returns(uint256);
 
     /**
      * @dev Returns the value of tokens owned by `account`.

@@ -405,11 +405,11 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
      * the child contract so that it can provide the proper data and method of
      * calculation.
      *
-     * {creditUnsettled} must enforce that its value is not greater than the
+     * {creditOutstanding} must enforce that its value is not greater than the
      * Mining Supply.  Therefore, this ERC1618 implementation assumes that any
      * Credit amount issued (and not settled) is added to the Mining Supply.
      */
-    function creditUnsettled() public view virtual returns(uint256);
+    function creditOutstanding() public view virtual returns(uint256);
 
     /**
      * @dev Token Supply
@@ -436,7 +436,7 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
     function totalSupply() public view override returns(uint256) {
         SupplyAccounting memory s = supply();
         unchecked {
-            return s.genius + s.mining - creditUnsettled();
+            return s.genius + s.mining - creditOutstanding();
         }
     }
 
@@ -468,7 +468,7 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
 // YEA, I vote to rename this to "Entire Supply".  Genius contract may need a
 // wrapper, though, so that RRC v1 can access this functionality... if RRC does
 // not get upgraded...
-    function reserveSupply() public view override returns(uint88 reserve) {
+    function entireSupply() public view override returns(uint88 reserve) {
         SupplyAccounting memory s = supply();
         unchecked {
             reserve = uint88(s.genius + s.mining + s.exiled);
@@ -480,7 +480,7 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
 //    /**
 //     * @dev only used when the Supply Accounting does not need to be loaded.
 //     */
-//    function _reserveSupply(SupplyAccounting memory s)
+//    function _entireSupply(SupplyAccounting memory s)
 //        internal pure returns(uint88 reserve)
 //    {
 //        reserve = s.genius + s.mining + s.exiled;
@@ -500,14 +500,25 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
         // It is hard-capped at the MAX_EXILED_SUPPLY due to packing.
         // Which is currently 86 bits :)
 
-        // {creditUnsettled} must enforce that its value is not greater than
+        // {creditOutstanding} must enforce that its value is not greater than
         // the Mining Supply.  Therefore, this ERC1618 implementation assumes
         // that any Credit amount issued (and not settled) is added to the
         // Mining Supply.
         unchecked {
-            return s.genius + s.mining - creditUnsettled() + s.exiled;
+            return s.genius + s.mining - creditOutstanding() + s.exiled;
         }
     }
+
+    /**
+     * @dev Market-aware views
+     */
+    function price(address token) public view virtual returns(uint256);
+
+    function mc(address token) public view virtual returns(uint256);
+
+    function fdmc(address token) public view virtual returns(uint256);
+
+    function tvl(address token) public view virtual returns(uint256);
 
     /**
      * @dev See {IERC1618-balanceOf}.

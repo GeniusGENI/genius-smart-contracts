@@ -512,7 +512,7 @@ contract Genius is GeniusCore, ERC1618, ERC1618Permit {
 //// 2. implement a Genius function that returns bth the supply and reserved supply total?
 //// 3. or shiz, how about the calculated function is put into Genius Core?
 ////            exiledSupply: 0,//uint88(s.exiled),
-//            reserveSupply: 0    //_reserveSupply(s)
+//            entireSupply: 0    //_entireSupply(s)
 //        });
 //
 //        GeniusLib.ShareSummary memory shares;// = _v2miners.shareSummary();
@@ -596,7 +596,7 @@ contract Genius is GeniusCore, ERC1618, ERC1618Permit {
 //// 2. implement a Genius function that returns bth the supply and reserved supply total?
 //// 3. or shiz, how about the calculated function is put into Genius Core?
 //            exiledSupply: uint88(s.exiled),
-//            reserveSupply: _reserveSupply(s)
+//            entireSupply: _entireSupply(s)
 //        });
 //
 //        GeniusLib.ShareSummary memory shares = _v2miners.shareSummary();
@@ -756,7 +756,7 @@ contract Genius is GeniusCore, ERC1618, ERC1618Permit {
 //// 2. implement a Genius function that returns bth the supply and reserved supply total?
 //// 3. or shiz, how about the calculated function is put into Genius Core?
 //            exiledSupply: uint88(s.exiled),
-//            reserveSupply: _reserveSupply(s)
+//            entireSupply: _entireSupply(s)
 //        });
 //
 //        GeniusLib.ShareSummary memory shares = _v2miners.shareSummary();
@@ -804,13 +804,35 @@ contract Genius is GeniusCore, ERC1618, ERC1618Permit {
     /***************************************************************************
      *
      *
+     * EXTERNAL VIEWS only for the UI (not internal, not public)
+     *
+     *
+     **************************************************************************/
+
+    /**
+     * @dev Market price of Genius relative to the token parameter
+     */
+    function price(address token) public view returns(uint256) {
+// TODO: how about for all of these market insight views, we pass the supply
+// data from the Genius contract into the Vault, and the vault calculates these
+// values based on its own internal data? :)
+        return _v2vault.price(token);
+
+// TODO: {price} may simply be the collateral's redeem rate, and if the redeem
+// rate is 0, then the default is the current {issueRate} floor price for the
+// collateral.
+    }
+
+    /***************************************************************************
+     *
+     *
      * EXTERNAL FUNCTIONALITY for the user's interface
      *
      *
      **************************************************************************/
 
-    function creditUnsettled() public view override returns(uint256) {
-        return _v2vault.creditUnsettled();
+    function creditOutstanding() public view override returns(uint256) {
+        return _v2vault.creditOutstanding();
     }
 
 //// TODO V2: have a function to grab the Stability Pool's total issued - total settled.
@@ -960,7 +982,7 @@ contract Genius is GeniusCore, ERC1618, ERC1618Permit {
 //            miningSupply: 0,
 //            maxWork: uint16(maxWork),
 //            period: uint16(period),
-//            reserveSupply: 0
+//            entireSupply: 0
 //// IDEA: also pass other values from other contracts.  if these values do not exist,
 //// then let's take it as a hint that the Calendar contract needs to grab these values
 //// themselves :D
@@ -977,7 +999,7 @@ contract Genius is GeniusCore, ERC1618, ERC1618Permit {
 //// remove them :)
 ////            packed.miningSupply = uint88(s.mining);
 ////            packed.exiledSupply = uint88(s.exiled);
-//            packed.reserveSupply = calculateReserveSupply(s);
+//            packed.entireSupply = calculateReserveSupply(s);
 //            _updateSupplyBySummary(msg.sender, period,
 //                _v2calendar.miningCalculations(packed));
 //        }
@@ -990,11 +1012,11 @@ contract Genius is GeniusCore, ERC1618, ERC1618Permit {
 // TODO: we may not need this function because it appears that summarization
 // calculations only need to know the reserve supply.  Aka, the "ENTIRE" supply.
 //    function exiledAndReserveSupply()
-//        external view returns(uint88 exiledSupply, uint88 reserveSupply)
+//        external view returns(uint88 exiledSupply, uint88 entireSupply)
 //    {
 //        SupplyAccounting memory s = supply();
 //        exiledSupply = uint88(s.exiled);
-//        reserveSupply = _reserveSupply(s);
+//        entireSupply = _entireSupply(s);
 //    }
 
     function updateSupplyBySummary(
