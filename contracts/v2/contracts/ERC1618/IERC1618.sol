@@ -163,10 +163,16 @@ interface IERC1618 {
      * Emits a {Transfer} event.
      */
     function transfer(address to, uint256 value) external returns(bool);
+//    function transfer(uint256 packed) external returns(bool);
+
+    /**
+     * @dev Transfers the accounts entire balance.  This is useful for contracts that
+     * can now save the gas expense of an additional cross-contract call when
+     * a function requires an account to be emptied.  See: {transfer}
+     */
+    function transferAll(address to) external returns(bool);
 
     function batchTx(BatchTx[] calldata txs) external returns(bool);
-
-//    function transfer(uint256 packed) external returns(bool);
 
     /**
      * @dev Complex special accounting features.  If the developer / implementer
@@ -213,6 +219,15 @@ interface IERC1618 {
      *
      * Emits a {Transfer} event.
      */
-    function transferFrom(address from, address to, uint256 value) external returns(bool);
+    function transferFrom(address from, address to, uint256 value)
+        external returns(bool);
+// TODO: pack it all if we save gas
 //    function transferFrom(address from, uint256 packed) external returns(bool);
+
+    /**
+     * @dev Transfers the accounts entire balance.  This is useful for contracts that
+     * can now save the gas expense of an additional cross-contract call when
+     * a function requires an account to be emptied.  See: {transfer}
+     */
+    function transferAllFrom(address from, address to) external returns(bool);
 }

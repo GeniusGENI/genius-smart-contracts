@@ -565,6 +565,10 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
         return true;
     }
 
+    function transferAll(address to) public override returns(bool) {
+        return transfer(to, _balances[_msgSender()]);
+    }
+
     /**
      * @dev allows a single Genius account to send multiple transfers to other
      * accounts.  The intent is to save gas on the transaction overhead, such as
@@ -694,7 +698,9 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
      * - the caller must have allowance for ``from``'s tokens of at least
      * `value`.
      */
-    function transferFrom(address from, address to, uint256 value) public override returns(bool) {
+    function transferFrom(address from, address to, uint256 value)
+        public override returns(bool)
+    {
         if (_msgSender() == MINING_ACCOUNT) {
             // This complex logic will be performed by the internal function.
             return _transferSenderIsMiningAccount(from, to, value);
@@ -767,6 +773,12 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
         // and/or receiver.
         _transfer(from, to, value);
         return true;
+    }
+
+    function transferAllFrom(address from, address to)
+        public override returns(bool)
+    {
+        return transferFrom(from, to, _balances[from]);
     }
 
 //    /**
