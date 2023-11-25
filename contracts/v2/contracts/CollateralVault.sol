@@ -923,73 +923,75 @@ contract CollateralVault is GeniusCore {
 //    }
 
     /**
-     * @dev   permit token approval and settle genius credit for the specified collateral
-     * @param  beneficiary the beneficiary to receive the collateral
-     * @param  colToken the collateral to settle credit for
-     * @param  settleAmount the amount of genius credit to settle
-     * @param  settleFeeDays the amoutn of settlement fee days
-     * @param  mintNft if true, the end user has a chance of minting an NFT.
-     * @param  approvalAmount approval amount.
-     * @param  v signature value
-     * @param  r signature value
-     * @param  s signature value
-     * @return minerSettlementAmount the total amount settled
+     * @dev permit token approval and settle genius credit for the specified collateral
+     * @param packed is the struct: PackedSettleGeniusCredit
+     * @param approvalAmount approval amount.
+     * @param v signature value
+     * @param r signature value
+     * @param s signature value
+     * @return effectiveGenius the actual amount settled
      */
-// TODO V2: do not allow GENI to be the collateral token to settle.  Why?
-// Because it makes no sense!  Also, someone could settle with GENI to cause a
-// crazy overflow :(  This overflow would be created when we stop accounting for
-// the Genius Collateral used to issue/settle/clear Genius Credit.
     function settleGeniusCreditWithPermit(
-        address beneficiary,
-        address colToken,
-        uint256 settleAmount,
-        uint256 settleFeeDays,
-        bool mintNft,
+        GeniusLib.PackedSettleGeniusCredit calldata packed,
         uint256 approvalAmount,
         uint8 v,
         bytes32 r,
         bytes32 s
-    ) external nonReentrant returns (uint256) {
+    ) external nonReentrant returns(uint256 effectiveGenius) {
         _v2genius.permit(msg.sender, address(this), approvalAmount, DEADLINE, v, r, s);
-        return _settleGeniusCredit(beneficiary, colToken, settleAmount,
-            settleFeeDays, mintNft);
+        effectiveGenius = _settleGeniusCredit(
+            packed,
+            creditAccounting[token],
+            creditRate[token]
+        );
     }
 
     /**
-     * @dev    settle genius credit for the specified collateral
-     * @param  beneficiary the beneficiary to receive the collateral
-     * @param  colToken the collateral to settle credit for
-     * @param  settleAmount the amount of genius credit to settle
-     * @param  settleFeeDays the amoutn of settlement fee days
-     * @param  mintNft if true, the end user has a chance of minting an NFT.
-     * @return minerSettlementAmount the total amount settled
+     * @dev settle genius credit for the specified collateral
+     * @param p is the struct: PackedSettleGeniusCredit
+     * @return effectiveGenius the total amount settled
      */
-    function settleGeniusCredit(
-        address beneficiary,
-        address colToken,
-        uint256 settleAmount,
-        uint256 settleFeeDays,
-        bool mintNft
-    ) external nonReentrant returns (uint256) {
-        return _settleGeniusCredit(beneficiary, colToken, settleAmount,
-            settleFeeDays, mintNft);
+    function settleGeniusCredit(GeniusLib.PackedSettleGeniusCredit calldata p)
+        external nonReentrant returns(uint256 effectiveGenius)
+    {
+        effectiveGenius = _settleGeniusCredit(
+            p,
+            creditAccounting[token],
+            creditRate[token]
+        );
     }
 
     /**
      * @dev    Proof of Benevolence way to Settle Genius Credit.
      * @param  colToken the collateral to settle credit for
      * @param  settleAmount the amount of genius credit to settle
-     * @return minerSettlementAmount the total amount settled
+     * @return effectiveGenius the actual amount settled
      */
 // TODO: consider removing this, OR consider only allowing this to run if Genius
 // is in Phase 3.  POB Settlement is less efficient when not in Phase 3.
     function pobSettleGeniusCredit(
-        address colToken,
-        uint256 settleAmount
-    ) external nonReentrant returns (uint256) {
+// TODO: gas optimization: is it better to pack these into a struct?  Or is the
+// token / uint96 settlementAmount sufficient?
+        address token,
+        uint96 settleAmount
+    ) external nonReentrant returns(uint256 effectiveGenius) {
 // TODO: this may need to be updated...
-        if (msg.sender != GENIUS_CONTRACT_MINERS) revert EUnauthorized();
-        return _settleGeniusCredit(address(0), colToken, settleAmount, 0, false);
+        if (msg.sender != GENIUS_CONTRACT_MINERS) {
+            revert EUnauthorized();
+        }
+
+        effectiveGenius = _settleGeniusCredit(
+            GeniusLib.PackedSettleGeniusCredit({
+                beneficiary: address(0),
+                genius: settleAmount,
+                token: token,
+                premiumDays: 0,
+                mintNft: false,
+                unused: 0
+            }),
+            creditAccounting[token],
+            creditRate[token]
+        );
     }
 
     /**
@@ -2260,12 +2262,17 @@ contract CollateralVault is GeniusCore {
 
     /**
      * @dev settle genius credit for the specified collateral
-     * 
-     * @return minerSettlementAmount the total amount settled
+     * @param packed parameters: GeniusLib.PackedSettleGeniusCredit
+     * @param ca is the credit accounting data for the collateral token
+     * @param col is the contract address for the collateral token the end user
+     * wants to receive in exchange for settling GENI Credit.
+     * @return effectiveGenius the effective amount of Genius that was settled.
+     * This amount may differ than the amount requested to be redeemed.
      */
     function _settleGeniusCredit(
 // TODO: don't do redundant loading of collateral and such
-        PackedSettleGeniusCredit calldata packed,
+        GeniusLib.PackedSettleGeniusCredit calldata packed,
+        CreditAccountingStorage memory ca,
         CreditRateStorage memory col
 // TODO: for dapp UI security, consider only allowing a 'beneficiary' to be
 // passed when a Genius contract is calling {settleGeniusCredit}.  When the
@@ -2280,7 +2287,7 @@ contract CollateralVault is GeniusCore {
 //        uint256 settleAmount,
 //        uint256 settleFeeDays,
 //        bool mintNft
-    ) internal returns (uint256 minerSettlementAmount) {
+    ) internal returns(uint256 effectiveGenius) {
 // TODO V2:
 // We must check whether any of these ERC20 tokens return False when transferring for
 // the "Settle Genius Credit".  If false, then we must revert the Settle functions.
@@ -2292,122 +2299,158 @@ contract CollateralVault is GeniusCore {
 // TODO: implement a maximum amount of credit that can be settled at once.  Perhaps this should be
 // 1/phi'th of the limit to how much credit can be issued within 1 transaction.  By doing this, we
 // enforce that the Redeem Rate does climb up more and more for each subsequent settler :)
-        if (packed.premiumDays > 4445) {
-            packed.premiumDays = 4445;
-        }
-        CollateralCache memory col;
-        _loadCollateral(collateral[packed.token], col);
-        // for an initialized collateral, lastIssuance will always be greater than zero.
-        if (col.lastIssuance == 0) revert ErrorLastIssuanceInvalid();
+
+        // STEP 0: ensure there is credit that can be settled for this token!
+        // NOTE: if the collateral does not exist, then the amount of credit
+        // outstanding will be calculated as 0, and we will revert.
         unchecked {
-        uint256 unsettledCredit = col.issuedGenitos - col.settledGenitos;
+            effectiveGenius = _min(packed.genius, col.issued - col.settled);
+        }
+//        uint256 unsettledCredit = col.issuedGenitos - col.settledGenitos;
 
         // NOTE: since this is an internal function that can be used from
         // multiple external wrappers, let us not fail if the amount of
         // unsettled credit is 0.  Instead, return 0 as the miner settlement
         // amount because nothing had (could have) been settled.
         //require(unsettledCredit > 0, "U");
-        if (unsettledCredit == 0) {
-            return 0;
+        if (effectiveGenius == 0) {
+            revert ENoCreditOutstanding();
         }
 
         // Settlement Amount = MIN(Param:settlementAmount, collateral.issuedGenitos - collateral.settledGenitos)
-        minerSettlementAmount = packed.settleAmount < unsettledCredit ? packed.settleAmount : unsettledCredit;
+//        effectiveGenius = packed.genius < unsettledCredit ? packed.genius : unsettledCredit;
 
-        uint256 colUnlocked = minerSettlementAmount * _redeemRate(packed.token) / GENIUS_PRECISION;
+        // STEP 1: calculate the amount of Collateral to Unlock from the GENI
+        uint256 remainsInPool;
+        uint256 releaseTokens;
+        unchecked {
+            uint256 unlocked = effectiveGenius * _redeemRate(ca, col, packed.token)
+                / GENIUS_PRECISION;
+            // Settlement Premium =
+            // Settlement Premium Days < 360 ? φ^2 / 100
+            // ELSE: φ^2 * FLOOR(Settlement Fee Days / 180, 1) / 100
+            uint256 premium = packed.premiumDays < 360
+                    ? PHI_POW_2_DIV_100
+                    : PHI_POW_2 * _min(packed.premiumDays / 180, 27) / 100;
+            // ^-- {_min} here will cap the fee at a number of premium days that
+            //     will yield a maximum multiplier of 27 periods (4,860 days)
 
-        // Settlement Fee =
-        // Settlement Fee Days < 360 ? φ^1.275 / 100
-        // ELSE: φ^1.275 * FLOOR(Settlement Fee Days / 180, 1) / 100
-        uint256 settleFee = packed.premiumDays < 360 ? PHI_POW_2_DIV_100 : PHI_POW_2 * (packed.premiumDays / 180) / 100;
+            remainsInPool = unlocked * premium / PHI_PRECISION;
+            if (remainsInPool == 0) {
+                revert EGeniusSettlementTooSmall();
+            }
 
-        uint256 remainsInPool = colUnlocked * settleFee / PHI_PRECISION;
-        uint256 colTransferAmount = colUnlocked - remainsInPool;
-        totalSettledGenitos += minerSettlementAmount;
-        col.settledGenitos += minerSettlementAmount;
-        _saveCollateral(collateral[packed.token], col);
+            releaseTokens = unlocked - remainsInPool;
+            ca.settled += effectiveGenius;
+// TODO: gas optimization: is it less on gas to directly set
+// creditAccounting[packed.token].settled = ca.settled?
 
-        // Do not burn the GENI if this settlement is a result of the EOA
-        // calling Release Shares.  When Release Shares is called on a miner
-        // that was created by a collateral deposit, the miner's principal--
-        // which is what the Release Shares reward is based upon--is removed
-        // from supply ENTIRELY and not added to the Burned Supply amount.
+            // Save state variables
+            totalCredit.settled += effectiveGenius;
+            creditAccounting[packed.token] = ca;
+        } // end unchecked
+
+        // STEP 2: redeem the GENI
         //
-        // Therefore, the only time we "burn" the supply is when someone is
-        // repaying credit from their freely available GENI that is within the
-        // ERC20 "Total Supply" and *not* locked up in a miner.
-// TODO: update this to the only contracts that call this function!
+        // The tokens are always burned unless this function were called from
+        // within a Genius contract.  In those cases, the Genius contract will
+        // hold the responsibility of managing the token supply and accounting.
         if (msg.sender != GENIUS_CONTRACT_REWARDS &&
             msg.sender != GENIUS_CONTRACT_MINERS)
 // TODO: if the contract is Miners, then technically it can pass the share rate
 // to us and save 1 CCC.
         {
-            _v2genius.burn(msg.sender, minerSettlementAmount);
+            _v2genius.burn(msg.sender, effectiveGenius);
         }
 
-        if (packed.token == address(0)) {
-            // TODO V2: if the beneficiary is address(0), then keep the released
-            // collateral in the Collateral Pool (this contract) instead of
-            // burning the collateral.  Therefore, to keep the released tokens
-            // in this contract, wrap the payable transfer and the if (!success)
-            // with...
-            //      if (beneficiary != address(0)) {
-            //      }
-            (bool success, ) = payable(packed.beneficiary).call{value: colTransferAmount}("");
-            if (!success) {
-                revert ErrorNativeTokenTransfer({to: packed.beneficiary, amount: colTransferAmount});
-            }
-        } else {
-            // NOTE: if the end user does settle w/ the beneficiary as the NULL
-            // address, then that will be considered an unaccounted tokenomic
-            // burn.  The GENI must still be transferred out of the Stability
-            // Pool.
+        // STEP 3: payout the collateral to the user (beneficiary) who is
+        // settling the Genius Credit.
 
-            // TODO V2: keep the collateral in the pool--it will pump the PSR.
-            // The code, as it is, will revert if beneficiary == address(0) :(
-            // to keep the collateral in the pool, do not do a transfer.
-            IERC20(packed.token).safeTransfer(packed.beneficiary, colTransferAmount);
-
-            if (packed.token == GENIUS_CONTRACT_TOKEN) {
-                // Prevent GENI's Stability Pool value from "pumping" so that it
-                // remains 1-to-1 with GENI collateral and GENI credit.
-                uint256 bal = IERC20(packed.token).balanceOf(address(this));
-                remainsInPool = remainsInPool > bal ? bal : remainsInPool;
-                IERC20(packed.token).safeTransfer(oaBeneficiary, remainsInPool);
-            }
+        // But if there is no beneficiary, then do nothing.  Therefore, all of
+        // the tokens will remain in the Vault.
+        if (packed.beneficiary == address(0)) {
+// TODO: ^-- is it more gas efficient to have this blank scope?  Or is it more
+// efficient to do != address(0) ?
         }
 
-        if (packed.mintNft) {
-// TODO: grab the share rate :|  gone be a read ;(
-            uint256 weight = _v2calendar.shareWeight(minerSettlementAmount);
+        // Transfer the collateral to the beneficiary
+        else {
+            if (packed.token == address(0)) {
+                // Transfer the Native Token
+                (bool success,) = payable(packed.beneficiary)
+                    .call{value: releaseTokens}("");
 
-            if (weight > PREMIUM_PRECISION / 2) {
-                // if the miner weight is >0.5
-                _v2nftController.mintNft(packed.beneficiary, PackedMintNft({
-                    chances: uint96(PHI_NPOW_3),
-                    mode: 0,
-                    weight: uint88(weight),
-                    salt: 50000,
-                    unused: 0
-                }));
+                if (!success) {
+                    revert ENativeTransfer({
+                        to: packed.beneficiary,
+                        amount: releaseTokens
+                    });
+                }
             }
+
+            // Else transfer the ERC20
             else {
-                // else if the weight is <= 0.5
-                _v2nftController.mintNft(packed.beneficiary, PackedMintNft({
-                    chances: uint96(PHI_NPOW_4),
-                    mode: 0,
-                    weight: uint88(weight),
-                    salt: 50000,
-                    unused: 0
-                }));
+// TODO: research:
+//
+// What is the effect of settlement of GENI for GENI w/ beneficiary == null?
+// (i.e. POB settlement.)  We may need to _exile the CV's GENI balance (the
+// `releaseTokens` amount plus the `remainsInPool` amount) since those tokens
+// are currently in the Genius Supply.
+//
+// TODO: research: how do we handle issueGeniusCredit when beneficiary is not
+// null and Genius is settled with Genius.
+
+                bool success = IERC20(packed.token).safeTransfer(
+                    packed.beneficiary,
+                    releaseTokens
+                );
+
+                if (!success) {
+                    revert ETransfer({
+                        to: packed.beneficiary,
+                        amount: releaseTokens
+                    });
+                }
+
+                if (packed.token == GENIUS_CONTRACT_TOKEN) {
+                    // To prevent the CV's GENI rate from "pumping" as a result
+                    // of settlement / redeeming, the amount that was supposed
+                    // to remain in the vault will now go to the Treasury.
+
+                    // Prevent GENI's Stability Pool value from "pumping" so that it
+                    // remains 1-to-1 with GENI collateral and GENI credit.
+                    remainsInPool = _min(
+                        remainsInPool,
+                        IERC20(packed.token).balanceOf(address(this))
+                    );
+
+                    if (remainsInPool != 0) {
+                        _v2genius.transferToTreasury(address(this), remainsInPool);
+                    }
+//                    IERC20(packed.token).safeTransfer(oaBeneficiary, remainsInPool);
+                }
             }
         }
 
+        // STEP 4: register the beneficiary's chance to mint a Genius NFT
+        if (packed.mintNft && packed.beneficiary != address(0)) {
+            _v2nftController.mintNft(packed.beneficiary, PackedMintNft({
+                chances: uint96(PHI_NPOW_3),
+// TODO: all mode constants should already be 8 bit
+                mode: MODE_GENIUS,
+                weight: uint88(effectiveGenius),
+                salt: 50000,
+                unused: 0
+            }));
+        }
+
+// TODO: remove the extra variables that were preventing Stack Too Deep.  They
+// may not be necessary any more with the new implementation.
         address colToken2 = packed.token;
-        emit CreditSettled(colToken2, colTransferAmount, packed.beneficiary,
-            minerSettlementAmount, _redeemRate(colToken2));
-        return minerSettlementAmount;
-        } // end unchecked
+        emit CreditSettled(colToken2, releaseTokens, packed.beneficiary,
+            effectiveGenius, _redeemRate(ca, col, colToken2));
+// since this is a named variable, we may not need to do this
+//        return effectiveGenius;
     }
 
     /***************************************************************************

@@ -49,6 +49,12 @@ error ENoCreditIssued();
 // The amount of Native Tokens that can be accepted
 error EUnableToRefund(uint256 tryThisAmount);
 error ENativeTransfer(address to, uint256 amount);
+// Error transferring an ERC20 token in/out of the Vault
+error ETransfer(address to, uint256 amount);
+// When settling Genius Credit
+error ENoCreditOutstanding();
+// The amount of Genius settled must yield a non-zero premium
+error EGeniusSettlementTooSmall();
 
 // DEPRECATED: we will allow the owner to be the first bid.  We just won't allow
 // people to bid twice in a row... (increases the chances of totalBids overflowing,
@@ -741,7 +747,7 @@ library GeniusLib {
         // slot 1
         address beneficiary;
         // Amount of real GENI tokens used to settle the outstanding Credit
-        uint96 settleAmount;
+        uint96 genius;
 
         // slot 2
         address token;

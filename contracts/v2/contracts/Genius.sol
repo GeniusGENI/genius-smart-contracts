@@ -453,8 +453,11 @@ contract Genius is GeniusCore, ERC1618, ERC1618Permit {
 // ...why will anyone use this function???
 // I guess it makes sense cause a CCC would be IERC(GeniusAddress).transfer -.-
     function transferToTreasury(address from, uint256 amount) external {
+// TODO: does this need to be nonReentrant? o.O
 // TODO: Miners contract is not using this yet...maybe Rewards contract will?
-        if (msg.sender != GENIUS_CONTRACT_MINERS) {
+        if (msg.sender != GENIUS_CONTRACT_MINERS &&
+            msg.sender != GENIUS_CONTRACT_COLLATERAL_VAULT
+        ) {
             revert EUnauthorized();
         }
 
