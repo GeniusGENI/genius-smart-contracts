@@ -2,7 +2,7 @@
 // Genius is NOT LICENSED FOR COPYING.
 // Genius (C) 2022-2023. All Rights Reserved.
 pragma solidity ^0.8.4;
-import "./GeniusLib.sol";
+import "./LibGenius.sol";
 
 // TODO: consider the weight *only* being done by the Miner's SHARES ...since
 // *time* is a valuable weighted resource for Miners.  However, do note that for

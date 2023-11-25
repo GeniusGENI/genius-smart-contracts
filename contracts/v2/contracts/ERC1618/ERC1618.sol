@@ -2,7 +2,7 @@
 pragma solidity ^0.8.4;
 import {IERC1618} from "./IERC1618.sol";
 import {IERC1618Errors} from "./IERC1618Errors.sol";
-import "../GeniusLib.sol";
+import "../LibGenius.sol";
 
 /*******************************************************************************
  *

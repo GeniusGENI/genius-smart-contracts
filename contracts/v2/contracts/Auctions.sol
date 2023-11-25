@@ -719,7 +719,7 @@ contract Auctions is GeniusCore {
 //        _v2miners.setMinerStoreTransferred(prevOwner, minerKey, true);
 //
 //        // For the New Owner: auctioned and transferred are both FALSE
-//        GeniusLib.LegacyMiner memory miner = _v2miners.minerStore(prevOwner, minerKey);
+//        LibGenius.LegacyMiner memory miner = _v2miners.minerStore(prevOwner, minerKey);
 //        miner.state.auction = false;
 //        miner.state.nonTransferable = false;
 //

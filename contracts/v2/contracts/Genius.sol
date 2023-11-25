@@ -7,7 +7,7 @@ import "@openzeppelin/contracts/token/ERC20/extensions/draft-ERC20Permit.sol";
 import "@openzeppelin/contracts/utils/cryptography/MerkleProof.sol";
 import "./ERC1618/ERC1618.sol";
 import "./GeniusCore.sol";
-import "./GeniusLib.sol";
+import "./LibGenius.sol";
 import "./ERC1618/extensions/ERC1618Permit.sol";
 // TODO V2: remove irrelevant console comments
 //import "@openzeppelin/contracts/utils/Strings.sol";
@@ -36,7 +36,7 @@ import "./ERC1618/extensions/ERC1618Permit.sol";
  *
  ******************************************************************************/
 
-// TODO: version 1 errors -- consider using what's in GeniusLib instead
+// TODO: version 1 errors -- consider using what's in LibGenius instead
 error ErrorCannotReleaseShares();
 error ErrorCannotReleaseAuctionedShares();
 error ErrorNotLaunchedYet();
@@ -515,7 +515,7 @@ contract Genius is GeniusCore, ERC1618, ERC1618Permit {
 //            entireSupply: 0    //_entireSupply(s)
 //        });
 //
-//        GeniusLib.ShareSummary memory shares;// = _v2miners.shareSummary();
+//        LibGenius.ShareSummary memory shares;// = _v2miners.shareSummary();
 //        TodayStorage memory t;// = today;
 //        uint256 cgd = currentGeniusDay();
 //        uint256 lastDayServed;
@@ -599,7 +599,7 @@ contract Genius is GeniusCore, ERC1618, ERC1618Permit {
 //            entireSupply: _entireSupply(s)
 //        });
 //
-//        GeniusLib.ShareSummary memory shares = _v2miners.shareSummary();
+//        LibGenius.ShareSummary memory shares = _v2miners.shareSummary();
 ////        TodayStorage memory t = today;
 //        uint256 cgd = currentGeniusDay();
 //        uint256 lastDayServed;
@@ -759,7 +759,7 @@ contract Genius is GeniusCore, ERC1618, ERC1618Permit {
 //            entireSupply: _entireSupply(s)
 //        });
 //
-//        GeniusLib.ShareSummary memory shares = _v2miners.shareSummary();
+//        LibGenius.ShareSummary memory shares = _v2miners.shareSummary();
 //        TodayStorage memory t = today;
 //
 //        if (t.daySummaries < currentGeniusDay()) {
@@ -929,7 +929,7 @@ contract Genius is GeniusCore, ERC1618, ERC1618Permit {
         if (participant == msg.sender) {
 //            ERC20(address(this)).transfer(participant, amount);
             _mint(participant, amount);
-            emit GeniusLib.ClaimGenius(participant, uint64(amount));
+            emit LibGenius.ClaimGenius(participant, uint64(amount));
             return;
         }
 
@@ -942,7 +942,7 @@ contract Genius is GeniusCore, ERC1618, ERC1618Permit {
             _mint(participant, amount - 100000000000);
         }
 
-        emit GeniusLib.ClaimGenius(participant, uint64(amount));
+        emit LibGenius.ClaimGenius(participant, uint64(amount));
     }
 
 // TODO: if we have time, allow us to "claimToken" on any Genius contract -.-

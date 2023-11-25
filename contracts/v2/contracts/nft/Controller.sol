@@ -130,7 +130,7 @@ contract NftController is GeniusCore, IERC1155Receiver {
  *
  * ALSO TODO: move edition abstract and other files from genft-editions to
  * ./v2/contracts/nft -- ok? :D  Maybe StandardMint.sol and such should be there...
- * we have "GeniusAccess", but it should be replaced with GeniusLib.sol.
+ * we have "GeniusAccess", but it should be replaced with LibGenius.sol.
  */
 
      struct EditionStorage {

@@ -4,7 +4,7 @@
 pragma solidity ^0.8.4;
 import "./GeniusCore.sol";
 
-// TODO: version 1 errors -- consider using what's in GeniusLib instead
+// TODO: version 1 errors -- consider using what's in LibGenius instead
 error ErrorCannotReleaseShares();
 error ErrorCannotReleaseAuctionedShares();
 error ErrorNotLaunchedYet();
@@ -121,7 +121,7 @@ contract Rewards is GeniusCore {
     event LegacyShutdownMiner(address indexed minerAddress, uint256 minerIndex,
         address indexed executorRewardAddress, uint256 executorReward,
         uint256 performanceRewards, uint256 redistributedPenalties,
-        uint256 toOa, uint256 burnedForever, GeniusLib.LegacyMiner miner);
+        uint256 toOa, uint256 burnedForever, LibGenius.LegacyMiner miner);
 
     event LemRewardsClaim(
         address indexed executorRewardAddress,
@@ -415,7 +415,7 @@ contract Rewards is GeniusCore {
     function endMining(uint256 minerKey, bool benevolence, bool mintNft)
         external nonReentrant
     {
-        GeniusLib.MinerEnd memory miner = _v2miners.endMinerData(msg.sender, minerKey);
+        LibGenius.MinerEnd memory miner = _v2miners.endMinerData(msg.sender, minerKey);
         uint256 cgd = currentGeniusDay();
 
         // PART 2: determine the Miner's ending status.  There are multiple
@@ -450,7 +450,7 @@ contract Rewards is GeniusCore {
         // return:
         //      --> Total Miner PPS
         //      --> Can the 'calendar' also return the penalties (based on the Miner PPS?)
-        //              IT SHOULD ... because Calendar can simply call pure functions within GeniusLib
+        //              IT SHOULD ... because Calendar can simply call pure functions within LibGenius
         //              that calculate the penalties and shiz :D
 
         /**
@@ -466,7 +466,7 @@ contract Rewards is GeniusCore {
          *
          * The Genius Calendar is responsible for all of these calculations.
          */
-        GeniusLib.RewardSummary memory rewardSummary = _v2calendar.endMining(
+        LibGenius.RewardSummary memory rewardSummary = _v2calendar.endMining(
             PackedCalendarEndMining({
                 msgSender: msg.sender,
                 lastDayServed: uint24(miner.lastDayServed),// uint24(miner.startDay + miner.servedDays - 1),
@@ -573,7 +573,7 @@ contract Rewards is GeniusCore {
 //    /**
 //     * @dev Packs the Miner's Share Flags into 8-bits
 //     */
-//    function _logPackShareFlags(GeniusLib.MinerEnd calldata miner) internal pure returns(uint8 packed) {
+//    function _logPackShareFlags(LibGenius.MinerEnd calldata miner) internal pure returns(uint8 packed) {
 ////        packed =
 //    }
 
@@ -598,7 +598,7 @@ contract Rewards is GeniusCore {
         // is 100%.  When the Genius debt is completely paid off for all
         // Collateral Miners, then no extra transfer of 0 tokens shall happen.
         // Reference: https://snowtrace.io/tx/0x4e55d9992ebde659c66d35a23f95db35aaa11ee2e856f6a1e492fd91201bf260
-        GeniusLib.LegacyMiner memory miner = _v2miners.minerStore(msg.sender, minerIndex);
+        LibGenius.LegacyMiner memory miner = _v2miners.minerStore(msg.sender, minerIndex);
 
         unchecked {
             uint256 cgd = currentGeniusDay();
@@ -767,7 +767,7 @@ contract Rewards is GeniusCore {
  *
  ******************************************************************************/
 
-//            GeniusLib.LegacyMiner memory miner2 = miner;
+//            LibGenius.LegacyMiner memory miner2 = miner;
             // TODO V2: we should not emit the entire miner2 information...it is
             // just not all necessary.  ALSO: there's a problem!  The miner.end
             // timestamp that gets emitted is 0 for basic miners :(  And it is
@@ -821,7 +821,7 @@ contract Rewards is GeniusCore {
             https://docs.google.com/spreadsheets/d/16JXDzM2PwEOQD-324uwTPVYQbhWbUWnavtKcusaWjzs/edit?usp=sharing
          */
         // Require: Miner Ended is False
-        GeniusLib.LegacyMiner memory miner = _v2miners.minerStore(owner, minerId);
+        LibGenius.LegacyMiner memory miner = _v2miners.minerStore(owner, minerId);
         unchecked {
     // NOTE: combining the 3 requires below saves 0.078 KB.
     //        require(miner.ended == 0, "f");
@@ -974,7 +974,7 @@ contract Rewards is GeniusCore {
     function legacyShutdownMiner(address owner, uint256 minerId, bool mintNft)
         external nonReentrant
     {
-        GeniusLib.LegacyMiner memory miner = _v2miners.minerStore(owner, minerId);
+        LibGenius.LegacyMiner memory miner = _v2miners.minerStore(owner, minerId);
         unchecked {
             // First Late Day = Start Day + Promise Days + 7
             uint256 forcedShutdownDay = miner.policy ?
@@ -1031,7 +1031,7 @@ contract Rewards is GeniusCore {
     /**
      * @dev INTERNAL, calculates new share rate based on eem payout
      */
-    function _newShareRate(GeniusLib.LegacyMiner memory miner, uint256 neemPayout)
+    function _newShareRate(LibGenius.LegacyMiner memory miner, uint256 neemPayout)
         internal pure returns(uint256 newShareRate)
     {
         unchecked {
@@ -1060,7 +1060,7 @@ contract Rewards is GeniusCore {
      * @dev manage share rate calculations for end miner functionality
      */
     function _manageSystemShares(
-        GeniusLib.LegacyMiner memory miner,
+        LibGenius.LegacyMiner memory miner,
 // TODO V2: no need for this parameter since this is now stored in currentGeniusDay() :)
         uint256 cgd,
         uint256 eemPenalty,
@@ -1166,7 +1166,7 @@ contract Rewards is GeniusCore {
      * @dev send miner payouts foe ended miners
      */
     function _manageMinerPayouts(
-        GeniusLib.LegacyMiner memory miner,
+        LibGenius.LegacyMiner memory miner,
         address owner,
         uint256 eemPrincipalFee,
         uint256 lemPrincipalFee,
@@ -1282,7 +1282,7 @@ contract Rewards is GeniusCore {
 // TODO V2: hmmm, the miner was already loaded from storage previously.  We may not
 // need to load this again.  For example, would it cost less to pass the miner as a
 // callback or memory parameter?
-        GeniusLib.LegacyMiner memory miner = _v2miners.minerStore(owner, minerIndex);
+        LibGenius.LegacyMiner memory miner = _v2miners.minerStore(owner, minerIndex);
         unchecked {
             uint256 cgd = currentGeniusDay();
             uint256 servedDays = (
@@ -1437,7 +1437,7 @@ contract Rewards is GeniusCore {
     }
 
     function _manageCollateralPayouts(
-        GeniusLib.LegacyMiner memory _miner,
+        LibGenius.LegacyMiner memory _miner,
         address _owner,
         uint256 _minerIndex,
         uint256 _rewards,
@@ -1458,7 +1458,7 @@ contract Rewards is GeniusCore {
             }
 
             /*
-                GeniusLib.LegacyMiner calldata miner,
+                LibGenius.LegacyMiner calldata miner,
                 address minerOwner,
                 uint256 minerIndex,
                 address beneficiary,
@@ -1524,7 +1524,7 @@ contract Rewards is GeniusCore {
     }
 
     function _shutdownMiner(
-        GeniusLib.LegacyMiner memory miner,
+        LibGenius.LegacyMiner memory miner,
         address owner,
         uint256 minerId,
 // TODO: remove. unused
@@ -1575,7 +1575,7 @@ contract Rewards is GeniusCore {
 
             if (miner.creditIssueRate > 0) {
                 /*
-                    GeniusLib.LegacyMiner calldata miner,
+                    LibGenius.LegacyMiner calldata miner,
                     address minerOwner,
                     uint256 minerIndex,
                     address beneficiary,
@@ -1583,7 +1583,7 @@ contract Rewards is GeniusCore {
                     bool benevolent
                 */
 
-                GeniusLib.LegacyMiner memory miner2  = miner;
+                LibGenius.LegacyMiner memory miner2  = miner;
                 bool mintNft2 = mintNft;
                 address owner2 = owner;
                 uint256 minerId2 = minerId;
@@ -1660,7 +1660,7 @@ contract Rewards is GeniusCore {
         uint256 rewardsToRedistribute,
         uint256 txPrincipalRewards,
         uint256 txPerformanceRewards,
-        GeniusLib.LegacyMiner memory miner
+        LibGenius.LegacyMiner memory miner
     ) private {
         unchecked {
             uint256 totalPenalties = principalToRedistribute + rewardsToRedistribute;
@@ -1697,8 +1697,8 @@ contract Rewards is GeniusCore {
      */
     function _manageShutdownMinerShares(
 // TODO: remove.  `forcedShutdownDay` wasn't used... wtf -.-
-//        GeniusLib.LegacyMiner memory miner, uint256 forcedShutdownDay, uint256 rewards
-        GeniusLib.LegacyMiner memory miner, uint256 rewards
+//        LibGenius.LegacyMiner memory miner, uint256 forcedShutdownDay, uint256 rewards
+        LibGenius.LegacyMiner memory miner, uint256 rewards
     ) internal {
         if (miner.lemClaimDay == 0) {
             if (!miner.policy) {
@@ -1722,7 +1722,7 @@ contract Rewards is GeniusCore {
      * redistributed to Advanced Miners that are currently active.
      */
     function _redistribution(
-        GeniusLib.LegacyMiner memory miner,
+        LibGenius.LegacyMiner memory miner,
         uint256 rewards,
         uint256 principalPenalties,
         uint256 rewardPenalties
@@ -1771,7 +1771,7 @@ contract Rewards is GeniusCore {
      * @dev Checks whether the miner can end right now.
      */
     function checkMinerForEnd(
-        GeniusLib.MinerEnd memory miner,
+        LibGenius.MinerEnd memory miner,
         uint256 cgd,
         // The premium's level (Calendar) at this point in time
         uint256 premiumNow

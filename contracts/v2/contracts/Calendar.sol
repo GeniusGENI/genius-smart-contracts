@@ -434,7 +434,7 @@ contract Calendar is GeniusCore, WeightedByShares {
     }
 
 //// TODO: it looks like this will be useful for gas optimization.  Since that is
-//// the case, move this to GeniusLib if it is also useful for the public.
+//// the case, move this to LibGenius if it is also useful for the public.
 //
 //// Only used for snapshots
 //    struct Performance {
@@ -596,7 +596,7 @@ contract Calendar is GeniusCore, WeightedByShares {
 // They are exactly 256 bits...!
         address owner,
         uint256 rewardShares,
-        GeniusLib.ShareSummary memory ss,
+        LibGenius.ShareSummary memory ss,
         bool mintNft
     ) external returns(CalendarResults memory results) {
 // TODO: ensure no reentrancy attack
@@ -635,14 +635,14 @@ contract Calendar is GeniusCore, WeightedByShares {
      */
     function endMining(
         PackedCalendarEndMining calldata packed,
-        GeniusLib.MinerEnd calldata miner
-    ) external returns(GeniusLib.RewardSummary memory) {
+        LibGenius.MinerEnd calldata miner
+    ) external returns(LibGenius.RewardSummary memory) {
         if (msg.sender != GENIUS_CONTRACT_REWARDS) {
             revert EUnauthorized();
         }
 
         TodayStorage memory t = today;
-        GeniusLib.RewardSummary memory rewardSummary;
+        LibGenius.RewardSummary memory rewardSummary;
 
         rewardSummary.premiumLevel = t.premium;
 // TODO: update... Isn't the PPS now a different base?  Like an extra precision?
@@ -1025,7 +1025,7 @@ contract Calendar is GeniusCore, WeightedByShares {
     function _summarizeGeniusDay(
         TodayStorage memory t,
         PackedCalendarSummarize memory packed,
-        GeniusLib.ShareSummary memory shares
+        LibGenius.ShareSummary memory shares
     ) internal returns(CalendarResults memory results) {
         // GAS INTENTION:
         //
@@ -1611,7 +1611,7 @@ contract Calendar is GeniusCore, WeightedByShares {
 
         TodayStorage memory t,
         PackedCalendarEndMining memory packed,
-        GeniusLib.MinerEnd memory miner
+        LibGenius.MinerEnd memory miner
 
 // TODO: pack this stuff based on End Miners' needs.  because.
 // the following necessary parameters are available in PackedCalendarEndMining:
@@ -1641,7 +1641,7 @@ contract Calendar is GeniusCore, WeightedByShares {
         if (t.daySummaries <= packed.lastDayServed) {
             // {_summarizeGeniusDay} requires `shares`.  We will keep it blank
             // so that the function will load this necessary data itself.
-            GeniusLib.ShareSummary memory shares;
+            LibGenius.ShareSummary memory shares;
 
             // Set the maximum amount of work (days to summarize) as the PRS.
             unchecked {
@@ -1723,7 +1723,7 @@ contract Calendar is GeniusCore, WeightedByShares {
         // Setting this to a blank ShareSummary will ultimately have the final
         // internal function load this data.  There is no need to load this data
         // here--it would be redundant.
-        GeniusLib.ShareSummary memory shares;
+        LibGenius.ShareSummary memory shares;
         if (t.daySummaries < currentGeniusDay()) {
             unchecked {
                 t.daySummaries +=

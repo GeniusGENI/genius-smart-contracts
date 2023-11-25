@@ -257,7 +257,7 @@ contract CollateralAuction is GeniusCore {
 
 // TODO: determine the actual data we need for the Miner, and then grab a custom
 // struct :)  Like AuctionMiner ?
-//        GeniusLib.Miner memory miner = _v2miners.minerStorage(msg.sender, minerKey);
+//        LibGenius.Miner memory miner = _v2miners.minerStorage(msg.sender, minerKey);
 
         uint256 auctionId = _collateralAuctionPool.length;
         _collateralAuctionPool[auctionId] = CollateralAuctionStorage({

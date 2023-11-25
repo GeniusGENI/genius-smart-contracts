@@ -304,7 +304,7 @@ interface IPenaltyPublic {
 //interface IMiners { }
 
 // TODO: remove?  (from auctions v2)
-//library GeniusLib {
+//library LibGenius {
     // Constants
 //    uint256 constant GENIUS_LAUNCH_TIME = 1670964246;
 //    address constant LEGACY_GENI = 0xAAC1abdb4fB7a91a0e2E036dFacC45F708ed6a39;
@@ -351,7 +351,7 @@ interface IVaultPublic {
         returns(IVaultPublic.MinerCreditStorage memory);
 
     function minerCreditData(address owner, uint256 minerKey) external view
-        returns(GeniusLib.MinerCredit memory);
+        returns(LibGenius.MinerCredit memory);
 
     // TODO: this is 'temporary' functionality to allow Genius v1 to migrate to v2
     // TODO: replace this functionality once it is upgraded to v2
@@ -371,7 +371,7 @@ interface IVaultPublic {
         external returns(uint256);
 
     function clearGeniusDebt(
-        GeniusLib.LegacyMiner calldata miner,
+        LibGenius.LegacyMiner calldata miner,
         address minerOwner,
         uint256 minerIndex,
         address beneficiary,
@@ -387,16 +387,16 @@ interface IVaultPublic {
 }
 
 interface IMinersPublic {
-    function endMinerData(address owner, uint256 minerKey) external view returns(GeniusLib.MinerEnd memory);
+    function endMinerData(address owner, uint256 minerKey) external view returns(LibGenius.MinerEnd memory);
     function shareRate() external returns(uint64 rate);
-    function shareSummary() external returns(GeniusLib.ShareSummary memory);
+    function shareSummary() external returns(LibGenius.ShareSummary memory);
 
     // TODO: remove these because they only temporarily help migrate from v1 -> v2
 
     // Used by Genius
 // V2: code no-longer necessary
 //    function checkMinerForEnd(
-//        GeniusLib.LegacyMiner memory miner,
+//        LibGenius.LegacyMiner memory miner,
 //        address owner,
 //        uint256 minerIndex,
 //        uint256 currentDay,
@@ -407,12 +407,12 @@ interface IMinersPublic {
 
     // Used by Genius, Auctions
     function minerStore(address owner, uint256 minerIndex) external view
-        returns(GeniusLib.LegacyMiner memory);
+        returns(LibGenius.LegacyMiner memory);
 
     // Used by Auctions
     function setMinerStoreAuctioned(address owner, uint256 minerIndex, bool auctioned) external;
     function setMinerStoreTransferred(address prevOwner, uint256 minerIndex, bool transferred) external;
-    function addMiner(address newOwner, GeniusLib.Miner memory miner) external;
+    function addMiner(address newOwner, LibGenius.Miner memory miner) external;
     function minerStoreLength(address owner) external view returns (uint256 length);
 
 }
@@ -427,7 +427,7 @@ interface IPremiumPublic {
      * @dev USED BY GENIUS.SOL
      */
 // Used by Rewards
-    function calcLemClaimed(GeniusLib.LegacyMiner memory miner) external pure returns(uint256);
+    function calcLemClaimed(LibGenius.LegacyMiner memory miner) external pure returns(uint256);
 
 // These are used by Rewards
     struct PenaltyDataCache {
@@ -440,7 +440,7 @@ interface IPremiumPublic {
     }
 
     function endMinerPenalties(
-        GeniusLib.LegacyMiner calldata miner,
+        LibGenius.LegacyMiner calldata miner,
         uint256 servedDays,
         uint256 cgd,
         uint256 rewards
@@ -663,7 +663,7 @@ uint256 constant MINER_SHARE_PACK16_POLICY = 2**15;
  *
  ******************************************************************************/
 
-library GeniusLib {
+library LibGenius {
     /***************************************************************************
      *
      *
@@ -766,7 +766,7 @@ library GeniusLib {
      *
      **************************************************************************/
 
-    // TODO: put all errors within here. -- it won't cost more gas versus removing "library GeniusLib", right? =X
+    // TODO: put all errors within here. -- it won't cost more gas versus removing "library LibGenius", right? =X
     // TODO: All constants within here. -- as long as it doesn't cost more gas versus removing "library" declaration.
 
 // TODO: turn these boolean flags into uint256 (better for cache structs?)
@@ -1219,7 +1219,7 @@ function calculateEffectiveGenius(uint256 genius, uint256 promiseDays)
  * @param `miner`  The Miner's data relevant to end mining.
  * @param `cgd`  The current Genius Day.
  * @param `totalRewards`  The miner's total rewards.
- * @return rewardSummary  GeniusLib.RewardSummary
+ * @return rewardSummary  LibGenius.RewardSummary
  */
 
 struct PackedEndMinerPremium {
@@ -1235,17 +1235,17 @@ struct PackedEndMinerPremium {
     uint112 unused;
 }
 
-//function endMinerPenalties(GeniusLib.MinerEnd calldata miner, uint256 cgd, uint256 totalRewards)
+//function endMinerPenalties(LibGenius.MinerEnd calldata miner, uint256 cgd, uint256 totalRewards)
 // TODO: is it better on gas / contract size to have memory rewardSummary?
 function endMinerPremium(
 // TODO: wait, this is massive... with lots of 256-bit values... if that's the case, then
 // this should be packed?  OR: should none of these be packed?  I feel that we may not want to pack these
 // values at all because these are NOT external functions.
-    GeniusLib.MinerEnd calldata miner,
+    LibGenius.MinerEnd calldata miner,
     PackedEndMinerPremium memory packed
-//    GeniusLib.RewardSummary memory rewardSummary
+//    LibGenius.RewardSummary memory rewardSummary
 // TODO: maybe it's not possible to have the parameter and return the same variable? =X
-) pure returns(GeniusLib.RewardSummary memory rewardSummary) {
+) pure returns(LibGenius.RewardSummary memory rewardSummary) {
     rewardSummary.rewards = packed.totalRewards;
 
     // If the miner is ending early...

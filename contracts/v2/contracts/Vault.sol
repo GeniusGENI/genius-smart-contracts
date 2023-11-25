@@ -738,7 +738,7 @@ contract Vault is GeniusCore {
      * @param promiseDays the amount of promise days for the new miner
      */
     function issueGeniusCredit(
-        GeniusLib.PackedNewGeniusMiner calldata params
+        LibGenius.PackedNewGeniusMiner calldata params
 //        address collateralToken,
 //        uint256 collateralAmount,
 //        uint256 promiseDays,
@@ -788,7 +788,7 @@ contract Vault is GeniusCore {
      * @param s signature value
      */
     function issueGeniusCreditWithPermit(
-        GeniusLib.PackedNewGeniusMiner calldata params,
+        LibGenius.PackedNewGeniusMiner calldata params,
         uint8 v,
         bytes32 r,
         bytes32 s
@@ -808,7 +808,7 @@ contract Vault is GeniusCore {
      * that all Genius v1 Credit is settled.  Which it is :)
      */
 // TODO: pack these parameters <3
-    function migrationAddMiner(address owner, uint256 minerKey, uint256 genius, GeniusLib.MinerCredit calldata credit)
+    function migrationAddMiner(address owner, uint256 minerKey, uint256 genius, LibGenius.MinerCredit calldata credit)
         external
         nonReentrant
     {
@@ -836,7 +836,7 @@ contract Vault is GeniusCore {
 
         // STEP 2: update collateral credit accounting
 // TODO: re-implement this
-//        GeniusLib.CollateralCredit memory cc = _cacheCollateralCredit(credit.collateral);
+//        LibGenius.CollateralCredit memory cc = _cacheCollateralCredit(credit.collateral);
 //// TODO: don't forget "unchecked" for these migration functions...
 //        unchecked {
 //            cc.issued += genius;
@@ -933,7 +933,7 @@ contract Vault is GeniusCore {
      * @return effectiveGenius the actual amount settled
      */
     function settleGeniusCreditWithPermit(
-        GeniusLib.PackedSettleGeniusCredit calldata packed,
+        LibGenius.PackedSettleGeniusCredit calldata packed,
         uint256 approvalAmount,
         uint8 v,
         bytes32 r,
@@ -952,7 +952,7 @@ contract Vault is GeniusCore {
      * @param p is the struct: PackedSettleGeniusCredit
      * @return effectiveGenius the total amount settled
      */
-    function settleGeniusCredit(GeniusLib.PackedSettleGeniusCredit calldata p)
+    function settleGeniusCredit(LibGenius.PackedSettleGeniusCredit calldata p)
         external nonReentrant returns(uint256 effectiveGenius)
     {
         effectiveGenius = _settleGeniusCredit(
@@ -985,7 +985,7 @@ contract Vault is GeniusCore {
 // in memory and then pass that variable as a parameter versus what is done
 // below?
         effectiveGenius = _settleGeniusCredit(
-            GeniusLib.PackedSettleGeniusCredit({
+            LibGenius.PackedSettleGeniusCredit({
                 beneficiary: address(0),
                 genius: settleAmount,
                 token: token,
@@ -1016,7 +1016,7 @@ contract Vault is GeniusCore {
 // is it better to pack the function instead of a struct?
 // is it better to use standard sizes when packing (8, 16, 32, etc.) or custom?
         PackedClearGeniusCredit calldata param
-//        GeniusLib.LegacyMiner calldata miner,
+//        LibGenius.LegacyMiner calldata miner,
 //        address minerOwner,
 //        uint256 minerIndex,
 //        address beneficiary,
@@ -1464,11 +1464,11 @@ contract Vault is GeniusCore {
      * @dev intended for the User Interface to gather the Miner Credit data
      */
     function minerCreditData(address owner, uint256 minerKey)
-        external view returns(GeniusLib.MinerCredit memory)
+        external view returns(LibGenius.MinerCredit memory)
     {
 // TODO: is this even in use?  if not, remove it
         MinerCreditStorage memory mcs = minerCredit[owner][minerKey];
-        return GeniusLib.MinerCredit({
+        return LibGenius.MinerCredit({
             collateral: mcs.collateral,
             creditIssueRate: mcs.creditIssueRate
         });
@@ -1951,14 +1951,14 @@ contract Vault is GeniusCore {
      * @dev caches the Collateral Credit.
      */
     function _cacheCollateralCredit(address addr)
-        internal view returns(GeniusLib.CollateralCredit memory collateral)
+        internal view returns(LibGenius.CollateralCredit memory collateral)
     {
 // TODO: if the collateral storage will be public, then this this function will be internal with the
 // "_cache" prepended.
         CollateralCreditStorage memory cc = collateralCredit[addr];
 
         // TODO: implement any overage for issued/settled
-        GeniusLib.CollateralCredit memory collateral = GeniusLib.CollateralCredit({
+        LibGenius.CollateralCredit memory collateral = LibGenius.CollateralCredit({
             issued: cc.issued,
             settled: cc.settled,
             flags: cc.flags,
@@ -2003,18 +2003,18 @@ contract Vault is GeniusCore {
 //// TODO: test in remix (with a report) and find out, "Does this return named variable save gas versus the alternative?"
 //// And, "Is it worth it to cache this?"
 //    function _cacheIssueCredit(address addr)
-//        internal view returns(GeniusLib.IssueCredit memory issue)
+//        internal view returns(LibGenius.IssueCredit memory issue)
 //    {
 //        CreditRateStorage memory col = creditRate[addr];
 //
-//        GeniusLib.IssueCredit memory issue = GeniusLib.IssueCredit({
+//        LibGenius.IssueCredit memory issue = LibGenius.IssueCredit({
 //            rate: col.rate,
 //            when: col.when,
 //            reserved: col.reserved
 //        });
 //    }
 
-//    function _saveCollateralCredit(address addr, GeniusLib.CollateralCredit memory collateral) internal {
+//    function _saveCollateralCredit(address addr, LibGenius.CollateralCredit memory collateral) internal {
 //        // If the record did not already exist, then we will change that :)
 //        if (collateral.flags == 0) {
 //            vault.push(addr);
@@ -2031,7 +2031,7 @@ contract Vault is GeniusCore {
 
 // TODO: remove flag constants and such (below) that are not in use anymore.
 
-//    function _packCollateralFlags(GeniusLib.CollateralCredit memory collateral)
+//    function _packCollateralFlags(LibGenius.CollateralCredit memory collateral)
 //        internal returns(uint8 flags)
 //    {
 //// TODO: needs test cases
@@ -2072,7 +2072,7 @@ contract Vault is GeniusCore {
 //        }
 //    }
 
-/    function _saveIssueCredit(address addr, GeniusLib.IssueCredit memory issue) internal {
+/    function _saveIssueCredit(address addr, LibGenius.IssueCredit memory issue) internal {
 /        creditRate[addr] = CreditRateStorage({
 /            rate: uint96(issue.rate),
 /            when: uint40(issue.when),
@@ -2112,7 +2112,7 @@ contract Vault is GeniusCore {
 //    /**
 //     * @notice Public facing way to get the Total Credit accounting.
 //     */
-//    function _cacheTotalCredit() internal view returns(GeniusLib.TotalCredit memory) {
+//    function _cacheTotalCredit() internal view returns(LibGenius.TotalCredit memory) {
 //// TODO: make this a coding practice!
 ////      1. Save contract space (deployment): function public view
 ////      2. read from storage as many times as possible -- do not copy to memory!
@@ -2120,7 +2120,7 @@ contract Vault is GeniusCore {
 //// TODO: ^-- only do this if it is more gas efficient for the end user.  This is
 //// gas efficient for contract deployment; however, if it is not gas efficient
 //// for the user, then don't do it.
-//        return GeniusLib.TotalCredit({
+//        return LibGenius.TotalCredit({
 //            issued: totalCredit.issued,
 //            settled: totalCredit.settled,
 //            autoPause: totalCredit.autoPause,
@@ -2128,7 +2128,7 @@ contract Vault is GeniusCore {
 //        });
 //    }
 
-//    function _saveTotalCredit(GeniusLib.TotalCredit memory total) internal {
+//    function _saveTotalCredit(LibGenius.TotalCredit memory total) internal {
 //        if (
 //            total.issued > MAX_TOTAL_ISSUED ||
 //            total.settled > MAX_TOTAL_SETTLED
@@ -2156,7 +2156,7 @@ contract Vault is GeniusCore {
      * @param _nonTransferable flag for transferred status
      */
     function _issueGeniusCredit(
-        GeniusLib.PackedNewGeniusMiner calldata params
+        LibGenius.PackedNewGeniusMiner calldata params
 //        address token,
 //// TODO: on parent calling function, implement the maximum uint96 size for the
 //// token amount.
@@ -2409,7 +2409,7 @@ contract Vault is GeniusCore {
             creditIssueRate: uint96(lRate)
         });
 
-//        GeniusLib.PackedNewGeniusMiner({
+//        LibGenius.PackedNewGeniusMiner({
 //            genius: uint64(newIssuedCredit),
 //            promiseDays: uint16(lPromiseDays),
 //            flags: flags,
@@ -2546,7 +2546,7 @@ contract Vault is GeniusCore {
 
     /**
      * @dev settle genius credit for the specified collateral
-     * @param packed parameters: GeniusLib.PackedSettleGeniusCredit
+     * @param packed parameters: LibGenius.PackedSettleGeniusCredit
      * @param ca is the credit accounting data for the collateral token
      * @param col is the contract address for the collateral token the end user
      * wants to receive in exchange for settling GENI Credit.
@@ -2555,7 +2555,7 @@ contract Vault is GeniusCore {
      */
     function _settleGeniusCredit(
 // TODO: don't do redundant loading of collateral and such
-        GeniusLib.PackedSettleGeniusCredit calldata packed,
+        LibGenius.PackedSettleGeniusCredit calldata packed,
         CreditAccountingStorage memory ca,
         CreditRateStorage memory col
 // TODO: for dapp UI security, consider only allowing a 'beneficiary' to be

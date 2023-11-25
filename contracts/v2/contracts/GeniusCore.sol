@@ -3,14 +3,14 @@
 // Genius (C) 2022-2023. All Rights Reserved.
 pragma solidity ^0.8.4;
 import "@openzeppelin/contracts/security/ReentrancyGuard.sol";
-import "./GeniusLib.sol";
+import "./LibGenius.sol";
 
 /*******************************************************************************
  *
  * Genius Core -- inherited by all Genius contracts
  *
  * A "Private Library" for all Genius functionality shared between almost
- * all contracts.  None of this information is to reside in GeniusLib.sol, which
+ * all contracts.  None of this information is to reside in LibGenius.sol, which
  * is meant to be public information for community developers.  Therefore,
  * functionality that will not be exposed to the community--such as Exodus,
  * cross-contract-call structures and functions (for privileged access only),
@@ -66,15 +66,15 @@ interface ICalendarAccess is ICalendarPublic {
     function newMiner(
         address owner,
         uint256 rewardShares,
-        GeniusLib.ShareSummary memory ss,
+        LibGenius.ShareSummary memory ss,
         bool mintNft
     ) external returns(CalendarResults memory);
 
     // Required for Rewards
     function endMining(
         PackedCalendarEndMining calldata packed,
-        GeniusLib.MinerEnd calldata miner
-    ) external returns(GeniusLib.RewardSummary memory);
+        LibGenius.MinerEnd calldata miner
+    ) external returns(LibGenius.RewardSummary memory);
 
 // TODO: these will be moved to Miners since Shares will be accounted there, and
 // some other of these functions are deprecated and will be removed.
@@ -121,7 +121,7 @@ interface IVaultAccess is IVaultPublic {
         address owner,
         uint256 minerKey,
         uint256 genius,
-        GeniusLib.MinerCredit calldata credit
+        LibGenius.MinerCredit calldata credit
     ) external;
 
     function minerTransferCredit(
@@ -188,7 +188,7 @@ interface IMinersAccess is IMinersPublic {
 
     // Required for Collateral Vault contract
     function newGeniusMiner(
-        GeniusLib.PackedNewGeniusMiner calldata params,
+        LibGenius.PackedNewGeniusMiner calldata params,
         address owner
     ) external returns(uint256 minerKey, uint256 rewardShares);
 }
@@ -242,11 +242,11 @@ address constant V1_GENIUS_CONTRACT_TOKEN = 0x444444444444C1a66F394025Ac839A5352
 /**
  * @dev Genius v2 Contracts
  *
- * These are the contract addresses that are not exposed to community developers via GeniusLib.sol.
+ * These are the contract addresses that are not exposed to community developers via LibGenius.sol.
  */
 // TODO: update with a vanity address -- this is null because it is currently unknown.
 //address constant GENIUS_CONTRACT_MIGRATION = address(0);
-// TODO: ^-- this is not necessary any more... it's now in the GeniusLib.
+// TODO: ^-- this is not necessary any more... it's now in the LibGenius.
 
 /*******************************************************************************
  *
@@ -257,7 +257,7 @@ address constant V1_GENIUS_CONTRACT_TOKEN = 0x444444444444C1a66F394025Ac839A5352
  ******************************************************************************/
 
 /**
- * @dev Miner Storage - Note that State and Share Flags are in GeniusLib.sol
+ * @dev Miner Storage - Note that State and Share Flags are in LibGenius.sol
  */
 
 /**
