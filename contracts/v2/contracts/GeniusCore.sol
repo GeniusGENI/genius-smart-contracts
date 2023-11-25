@@ -509,6 +509,27 @@ struct PackedCalendarEndMining {
 //    uint32 reserved;
 }
 
+struct PackedClearGeniusCredit {
+    // slot 1
+    address owner;
+    // actual size is 24 bit; but standard solidity type size 32 is used
+    uint32 minerKey;
+    uint64 genius;
+
+    // slot 2
+// TODO: isn't it possible that beneficiary is ALWAYS the owner?  Maybe not...
+// inspect existing contracts that call Clear Genius Credit...
+    address beneficiary
+    // actual size for `startDay` is 16, but we'll use the type 32 standard :)
+    uint32 startDay;
+    // boolean -- there are 2 ways to set a benevolent Clear Genius Credit:
+    // 1 is to set this value to be != 0 and the other way is to set the
+    // `beneficiary` address to the null account.
+    uint32 benevolence;
+// TODO: remove this if it remains unused
+    uint64 unused;
+}
+
 struct PackedMintNft {
     uint96 chances;
 

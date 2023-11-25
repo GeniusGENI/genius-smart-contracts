@@ -551,9 +551,10 @@ uint256 constant PHI_NPOW_7 = 34441853748633026659628846;
 // The Maximum amount of Genius Credit.  When this maximum is reached, for there
 // to be more Genius Credit issued, the existing credit must be cleared (by a
 // Miner ending) or the next Genius Day must come.
+// TODO: this term is ambiguous because the max keeps rising.  How about storage max?
 uint256 constant VAULT_MAX_SYSTEM_CREDIT = type(uint88).max;
 // Maximum amount of Credit per token
-uint256 constant VAULT_MAX_PER_TOKEN_CREDIT = type(uint80).max;
+uint256 constant VAULT_MAX_ISSUED_PER_TOKEN = type(uint80).max;
 uint256 constant VAULT_MAX_TOKEN_UNITS = type(uint96).max;
 
 // 4.444 Billion Genius (in Genito units)

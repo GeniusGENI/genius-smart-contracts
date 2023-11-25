@@ -227,13 +227,18 @@ contract Vault is GeniusCore {
         address indexed powner,
         uint24 minerKey,
         address indexed collateral,
+// TODO: may be lowered ... wait for the VAULT_MAX_TOKEN_UNITS
+// TODO: naming!  have it be more consistent: `releaseTokens`, `remainsInVault`
         uint104 collateralReturned,
+// TODO: will also be the new VAULT_MAX_TOKEN_UNITS.  It *should* be this size
+// because the premium can be > collateral returned...
         uint96 collateralPremium,
 // TODO: discuss: maybe remove this?  it can be here for accounting purposes; however, it's redundant...
 // maybe that's fine for the UI...
         uint64 creditCleared,
         // The amount of Genius Credit returned to the Collateral Vault contract
         // and was buend...
+// TODO: ^-- (?? was this intended to say 'burned'?  Document it to the correct diction!)
         uint64 creditReturned,
         // The amount of Genius Credit that turned into GENI
         uint64 creditReleased,
@@ -628,6 +633,7 @@ contract Vault is GeniusCore {
         ) {
             revert EInvalidCollateral();
         }
+// TODO: begin the native token within the constructor?
 
         // Ensure that the collateral does not already exist...
         if (creditAccounting[token].flags != 0) {
@@ -975,6 +981,9 @@ contract Vault is GeniusCore {
             revert EUnauthorized();
         }
 
+// TODO: gas optimization: isn't it more efficient to set the packed variable
+// in memory and then pass that variable as a parameter versus what is done
+// below?
         effectiveGenius = _settleGeniusCredit(
             GeniusLib.PackedSettleGeniusCredit({
                 beneficiary: address(0),
@@ -1001,51 +1010,104 @@ contract Vault is GeniusCore {
      * @param beneficiary the address of the receiver of the converted genitos
      * @param cgd Current Genius Day used to calculate the settle amount
      */
+// TODO: move this function to the privileged section
     function clearGeniusCredit(
-        GeniusLib.LegacyMiner calldata miner,
-        address minerOwner,
-        uint256 minerIndex,
-        address beneficiary,
-// TODO V2: if we have a beneficiary for the miner ending, should there also be
-// a beneficiary for the interest?
-        uint256 cgd,
-        bool benevolent
-    ) external nonReentrant returns (uint256 minerSettlementAmount) {
+// TODO: gas optimization:
+// is it better to pack the function instead of a struct?
+// is it better to use standard sizes when packing (8, 16, 32, etc.) or custom?
+        PackedClearGeniusCredit calldata param
+//        GeniusLib.LegacyMiner calldata miner,
+//        address minerOwner,
+//        uint256 minerIndex,
+//        address beneficiary,
+//// TODO V2: if we have a beneficiary for the miner ending, should there also be
+//// a beneficiary for the interest?
+//        uint256 cgd,
+//        bool benevolent
+    ) external nonReentrant returns(uint256 effectiveGenius) {
 // TODO: does this even need to be nonReentrant?
 // will be the rewards contract, right?
-        if (msg.sender != GENIUS_CONTRACT_TOKEN) revert EUnauthorized();
-//        address colToken = minerCollateralToken[minerOwner][minerIndex];
-        address colToken = minerCredit[minerOwner][minerKey].collateral;
+        if (msg.sender != GENIUS_CONTRACT_REWARDS) {
+            revert EUnauthorized();
+        }
+
+        // STEP 1: load the Miner's credit data
+        MinerCreditStorage memory mc = minerCredit[param.owner][param.minerKey];
+        if (mc.creditIssueRate == 0) {
+// TODO: remove after development done?
 // NOTE: if creditIssueRate is 0, then this Miner does not exist!  That will be handled
 // by the function that is calling clearGeniusCredit...
+            revert DevelopmentNotCreditMiner();
+        }
 
-        // TODO V2:
-        // Test that ending a Credit Miner (where collateral is GENI) results
-        // in the expected return amount of GENI :)
+// TODO V2:
+// Test that ending a Credit Miner (where collateral is GENI) results
+// in the expected return amount of GENI :)
+        // STEP 2: settle the remaining credit
+        effectiveGenius = genitosRequiredToClear(mc.collateral, param.genius);
+// TODO: do we ever need settleRate again after the unchecked scope?
+        uint256 settleRate = _min(mc.creditIssueRate, _redeemRate(mc.collateral));
+//        mc.creditIssueRate < _redeemRate(mc.collateral) ? mc.creditIssueRate : _redeemRate(mc.collateral);
 
-        minerSettlementAmount = _genitosRequiredToClear(colToken, miner.genius);
-        uint256 settleRate = miner.creditIssueRate < _redeemRate(colToken) ? miner.creditIssueRate : _redeemRate(colToken);
-
+        // STEP 3: calculate the payout distribution
+// TODO: cannot there be a dry function for this?
+        uint256 remainsInVault;
+        uint256 releaseTokens;
         unchecked {
-        // NOTE if settlementRate is 0, following variables such as colUnlocked and remainsInVault will be 0
-        // So here is a chance to save gas fee by checking the settlementRate.
-        // If the probability for settlement fee to be zero is very rare, we don't need to take care of the gas fee
-        // REVIEW: minerSettlementAmount is GENI, settleRate is ERC20 Precision.
-        // Therefore its current unit is "GENI-ERC20"
-        uint256 colUnlocked = minerSettlementAmount * settleRate;
+// TODO: note that the Settle Genius Credit function does / GENIUS_PRECISION,
+// but CLEAR CREDIT waits until the final calculations to do / GENIUS_PRECISION?
+// Why?  What's the significance?  Is it more accurate to wait until / Genius's
+// precision?
+            uint256 unlocked = effectiveGenius * settleRate;
+            uint256 premiumDays = currentGeniusDay() - param.startDay;
+            uint256 premium = premiumDays < 360
+                ? PHI_POW_2_DIV_100
+                : PHI_POW_2 * _min(premiumDays / 180, 27) / 100;
+// NOTE: since Settle Genius Credit has unlocked / GENIUS_PRECISION, this value
+// for `remainsInVault` may also need / GENIUS_PRECISION.  Check for potential
+// overflow!
+            remainsInVault = unlocked * premium / PHI_PRECISION;
+// TODO: do we REALLY want to do this with Clear Genius Credit?  It will prevent
+// a miner from ending!
+            if (remainsInVault == 0) {
+                revert EGeniusSettlementTooSmall();
+            }
 
-        // Clearance Fee Days = Current Genius Day - miner.startDay
-        uint256 clearanceFeeDays = cgd - miner.startDay;
+// TODO: check this for accuracy since {_settleGeniusCredit} does not divide by
+// the precision at this point.  This may be the best time to do it for the sake
+// of a more precise calculation...
+            releaseTokens = (unlocked - remainsInVault) / GENIUS_PRECISION;
+// TODO: not done yet... so commented for now.
+//            ca.settled += effectiveGenius;
+//// TODO: gas optimization: is it less on gas to directly set
+//// creditAccounting[packed.token].settled = ca.settled?
+//
+//            // Save state variables
+//            totalCredit.settled += effectiveGenius;
+//            creditAccounting[packed.token] = ca;
+        }
 
-        /**
-         *  Clearance Fee = Clearance Fee Days < 360 ? φ^1.275 / 100 : φ^1.275 * FLOOR(Settlement Fee Days / 180, 1) / 100
-         */
 
-        // wow, max clearance fee is 0.456 (0983504) ~45.6%
-        uint256 clearanceFee = clearanceFeeDays < 360 ? PHI_POW_2_DIV_100 : PHI_POW_2 * (clearanceFeeDays / 180) / 100;
+//        unchecked {
+//        // NOTE if settlementRate is 0, following variables such as colUnlocked and remainsInVault will be 0
+//        // So here is a chance to save gas fee by checking the settlementRate.
+//        // If the probability for settlement fee to be zero is very rare, we don't need to take care of the gas fee
+//        // REVIEW: effectiveGenius is GENI, settleRate is ERC20 Precision.
+//        // Therefore its current unit is "GENI-ERC20"
+//        uint256 colUnlocked = effectiveGenius * settleRate;
+//
+//        // Clearance Fee Days = Current Genius Day - miner.startDay
+//        uint256 clearanceFeeDays = currentGeniusDay() - param.startDay;
+//
+//        /**
+//         *  Clearance Fee = Clearance Fee Days < 360 ? φ^1.275 / 100 : φ^1.275 * FLOOR(Settlement Fee Days / 180, 1) / 100
+//         */
+//
+//        // wow, max clearance fee is 0.456 (0983504) ~45.6%
+//        uint256 clearanceFee = clearanceFeeDays < 360 ? PHI_POW_2_DIV_100 : PHI_POW_2 * (clearanceFeeDays / 180) / 100;
 
         // Amount To Vault Beneficiary = Collateral Unlocked * Clearance Fee
-        uint256 remainsInVault = colUnlocked * clearanceFee / PHI_PRECISION;
+//        uint256 remainsInVault = colUnlocked * clearanceFee / PHI_PRECISION;
         // TODO V2:
         // If this is a nonTransferable miner with GENI as the collateral
         // deposit, is there a way to find the Embassy (or Sovereign) for where
@@ -1055,20 +1117,67 @@ contract Vault is GeniusCore {
         // Will need to check the Grantor if there's a function that will find
         // and return the embassy address for us...
 
-        uint256 minerPrincipal = miner.genius;
-        CollateralCache memory col;
-        _loadCollateral(collateral[colToken], col);
-        col.settledGenitos += minerSettlementAmount;
-        col.clearedGenitos += miner.genius;
-        totalSettledGenitos += minerSettlementAmount;
-        totalClearedGenitos += miner.genius;
-        uint256 colTransferAmount = (colUnlocked - remainsInVault) /
-            GENIUS_PRECISION;
 
-        uint256 minerSettlementAmount2 = minerSettlementAmount;
-        address colToken2 = colToken;
-        if (!benevolent) {
-            if (colToken == address(0)) {
+        // STEP 4: Update credit accounting
+        CreditAccountingStorage memory cas = creditAccounting[mc.collateral];
+        TotalCreditStorage memory total = totalCredit;
+
+        // If the token's Credit Accounting was at its maximum, then we will
+        // reset the last time credit was issued so that the rate will not have
+        // decayed to an unreasonably low value.
+        if (cas.issued == VAULT_MAX_ISSUED_PER_TOKEN) {
+            creditRate[mc.collateral].when = uint40(block.timestamp);
+        }
+
+        // Same with Total Credit: if we were at the system maximum credit, then
+        // also resume credit issuance if it were paused.
+// TODO: gas optimization: is it better to save block.timestamp to memory or
+// invoke it twice?
+
+        // NOTE: the maximum *STORAGE* size is never checked because it will
+        // take over 1,000 years for this point to be reached, and that goes
+        // beyond the requirements for Genius's economy.
+        //if (total.issued == VAULT_MAX_SYSTEM_CREDIT) {
+        //}
+
+        if (total.autoPause > total.autoResume) {
+            total.autoResume = uint40(block.timestamp);
+            emit CreditResumed();
+        }
+
+// TODO: is it correct to just remove the Miner's 'cleared' Genius from both the
+// issued and settled amount?  Note that settled may be 0, so therefore, I think
+// this is right.  Needs accounting testing.
+        unchecked {
+            cas.issued -= param.genius;
+            cas.settled -= effectiveGenius;
+            total.issued -= param.genius;
+            total.settled -= effectiveGenius;
+        }
+        creditAccounting[mc.collateral] = cas;
+        totalCredit = total;
+
+        uint256 minerPrincipal = param.genius;
+//        CollateralCache memory col;
+//        _loadCollateral(collateral[mc.collateral], col);
+//        col.settledGenitos += effectiveGenius;
+//        col.clearedGenitos += param.genius;
+//        totalSettledGenitos += effectiveGenius;
+//        totalClearedGenitos += param.genius;
+//        uint256 colTransferAmount = (colUnlocked - remainsInVault) /
+//            GENIUS_PRECISION;
+
+        // STEP 5: token payouts
+
+        uint256 effectiveGenius2 = effectiveGenius;
+        address colToken2 = mc.collateral;
+
+// TODO: gas optimization: do we even need to check that param.beneficiary is
+// not equal to the null account?  It may be redundant considering the privileged
+// function that calls Clear Genius Credit...
+//
+// Here is the original documentation from GENIUS V1:
+
                 // TODO V2:
                 // Only pay if the colTransferAmount is greater than 0 :)
                 //
@@ -1083,92 +1192,268 @@ contract Vault is GeniusCore {
                 //
                 // It appears that clearGeniusCredit is only called by Genius (when end mining happens),
                 // and a zero address is never specified.
-                (bool success, ) = payable(beneficiary).call{value: colTransferAmount}("");
+
+        // If this is not a benevolent Clear Genius Credit, then we will release
+        // the tokens from the Vault...if we are actually releasing a token
+        // amount that is greater than 0!
+        if (param.benevolent == 0 && releaseTokens != 0) {
+            // Release the Native Token
+            if (mc.collateral == address(0)) {
+                (bool success,) = payable(param.beneficiary)
+                    .call{value: releaseTokens}("");
+
                 if (!success) {
-                    revert ErrorNativeTokenTransfer({to: beneficiary, amount: colTransferAmount});
+// TODO: this will only be "not successful" if the balance of the Vault's native token
+// is less than the amount that needs to be paid out, right?  If that's the case, we
+// should not fail so that the end user still clears credit and gets their Genius Mining
+// Rewards!  We should inspect all functions for, "do we really need to revert if the
+// revert potentially threatens the economy to a halt?"
+//
+// ^-- dayum that's important!
+                    revert ENativeTransfer({
+                        to: param.beneficiary,
+                        amount: releaseTokens
+                    });
                 }
-            } else {
-                // TODO V2:
-                // Only pay if the colTransferAmount is greater than 0 :)
-                //
-                // BUG FIX!!!
-                //
-                // If beneficiary is the null address, do not transfer.  However,
-                //
-                // It appears that clearGeniusCredit is only called by Genius (when end mining happens),
-                // and a zero address is never specified.
-                IERC20(colToken).safeTransfer(beneficiary, colTransferAmount);
-// TODO V2: ERC1618
-// for any tokens that are released, the GENI amount (not Genius Credit) must be _unlock'd as normal.
-// However, the Genius Credit amount that is released as a non-GENI token, that amount must be
-// burnLock'd -- i.e. removed from the locked supply in a manner where the destination is NULL (burned).
             }
-            address beneficiary2 = beneficiary;
-// TODO V2: if we are shutting down the miner, then beneficiary will be address(0).
-// Then, technically, isn't this "benevolent"?
-            emit CreditCleared(colToken2, colTransferAmount, remainsInVault / GENIUS_PRECISION,
-                beneficiary2, settleRate, minerSettlementAmount2, minerPrincipal,
-                _redeemRate(colToken2));
-        } else {
-            emit CreditCleared(colToken2, 0, colUnlocked / GENIUS_PRECISION,
-                address(0), settleRate, minerSettlementAmount2, minerPrincipal,
-                _redeemRate(colToken2));
+
+            // Release the ERC20 token collateral
+            else {
+// TODO: is this the proper way to handle the return value for ERC20s?
+// and why is it appropriate to do {safeTransfer}?
+                (bool success,) = IERC20(mc.collateral).safeTransfer(
+                    param.beneficiary, releaseTokens);
+
+// TODO: isn't it more gas efficient to do == false ?  or false == ?
+// It's also easier to read with false == ....
+                if (!success) {
+                    revert ETransfer({
+                        to: param.beneficiary,
+                        amount: releaseTokens
+                    });
+                }
+
+// TODO V2: ERC1618
+// for any tokens that are released, the GENI amount (not Genius Credit) must be
+// {_unlock}'d as normal, right?  Or was that collateral released just always
+// considered to be in the CV as the Genius supply?
+//
+// However, the Genius Credit amount that is released as a non-GENI token, that
+// amount must be {burnLock}'d -- i.e. removed from the locked supply in a way
+// where the destination is NULL (burned).  Right?  Research!
+
+//                address beneficiary2 = param.beneficiary;
+                emit MiningCreditClear(
+                    param.owner,
+                    uint24(param.minerKey),
+                    mc.collateral,
+                    // Collateral amounts
+                    // returned: (to the user)
+                    uint104(releaseTokens),
+                    // premium: (remains in the vault and not returned to the user)
+                    uint96(remainsInVault),
+
+                    // Credit amounts
+                    // gross cleared (Miner's Genius)
+                    param.genius,
+
+                    // Credit Returned: the amount settled/cleared
+// TODO: currently, this is the effectiveGenius.
+                    // returns (Credit that became GENI and sent to the user)
+                    // ...hmm, maybe this is genius - effectiveGenius?
+// TODO: `effectiveGenius` should be documented, defined, and actual return value's
+// name must be non-ambiguous!  I have a feeling it is currently ambiguous.
+//
+// TODO: research that this is the right amount!
+                    uint64(effectiveGenius),
+
+                    // Credit Released: this is the amount given up into circulation.
+                    // Shouldn't this be done on the contract that calls this function?
+                    // maybe...
+// TODO: ^-- heh.  at the moment, this will just be the Miner's Genius - effectiveGenius
+                    uint64(param.genius - effectiveGenius),
+
+                    // Credit Premium: ahhhh yes!  we forgot
+// TODO: ah yes!  the credit premium... forgot to remove this :)  TODO: remove it and
+// set it below!  at the moment, param.genius will be used.
+                    uint64(param.genius),
+
+                    // New Redeem Rate as a result of credit being cleared. Should
+                    // the user really spend the gas to log this?
+// TODO: --^
+                    _redeemRate(mc.collateral),
+
+                    // Benevolence -- we already know it's 0 :)
+                    0
+                );
+// TODO: make this 'unchecked' if Credit Released remains as a difference.
+
+                // TODO: remove this reference
+                //event MiningCreditClear(
+                //    address indexed powner,
+                //    uint24 minerKey,
+                //    address indexed collateral,
+
+// TODO: do we want to put the beneficiary in here?
+// only if the beneficiary is someone OTHER THAN the owner... and btw, maybe it's
+// possible for the Registered User or Co-Access User to call a Delegate End Miner
+// function and THEY are the beneficiary for everything? :D <3
+
+                //    uint104 collateralReturned,
+                //    uint96 collateralPremium,
+
+                //    uint64 creditCleared,
+                //    uint64 creditReturned,
+                //    uint64 creditReleased,
+                //    uint64 creditPremium,
+                //    uint96 newRedeemRate,
+                //    uint8 benevolence
+                //);
+            }
         }
 
-        // is this the great reset?
+        // If this is a benevolent Clear Genius Credit, then we only need to
+        // emit the event log.
+        else if (param.benevolent != 0) {
+// TODO: update to the proper event
+//            emit CreditCleared(colToken2, 0, colUnlocked / GENIUS_PRECISION,
+//                address(0), settleRate, effectiveGenius2, minerPrincipal,
+//                _redeemRate(colToken2));
+//    event CreditCleared(address indexed collateralToken, uint256 colAmount,
+//        uint256 colRemainsInPool, address beneficiary,
+//        uint256 settleRate, uint256 amountSettled, uint256 principalCleared,
+//        uint256 latestSettlementRate);
+
+            unchecked {
+            emit MiningCreditClear(
+                param.owner,
+                uint24(param.minerKey),
+                mc.collateral,
+                // Collateral amounts
+                // returned: (to the user)
+                0,
+                // premium: (remains in the vault and not returned to the user)
+                uint96(releaseTokens + remainsInVault),
+
+                // Credit amounts
+                // gross cleared (Miner's Genius)
+                param.genius,
+
+                // Credit Returned: the amount settled/cleared
+// TODO: currently, this is the effectiveGenius.
+                // returns (Credit that became GENI and sent to the user)
+                // ...hmm, maybe this is genius - effectiveGenius?
+// TODO: `effectiveGenius` should be documented, defined, and actual return value's
+// name must be non-ambiguous!  I have a feeling it is currently ambiguous.
+//
+// TODO: research that this is the right amount!
+                uint64(effectiveGenius),
+
+                // Credit Released: this is the amount given up into circulation.
+                // Shouldn't this be done on the contract that calls this function?
+                // maybe...
+// TODO: ^-- heh.  at the moment, this will just be the Miner's Genius - effectiveGenius
+                uint64(param.genius - effectiveGenius),
+
+                // Credit Premium: ahhhh yes!  we forgot
+// TODO: ah yes!  the credit premium... forgot to remove this :)  TODO: remove it and
+// set it below!  at the moment, param.genius will be used.
+                uint64(param.genius),
+
+                // New Redeem Rate as a result of credit being cleared. Should
+                // the user really spend the gas to log this?
+// TODO: --^
+                _redeemRate(mc.collateral),
+
+                // Benevolence -- we already know it's 1 :)
+                1
+            );
+            } // end unchecked
+        }
+
+        // STEP 6: treasury payouts (for "Great Reset")
+        // This likely *never* happens, but if it does, then the Treasury will
+        // benefit for the greater good of the network.
+        if (cas.issued == 0) {
+            if (total.issued == 0) {
+                _resetAllCollateral();
+            }
+            else {
+                _resetCollateral(mc.collateral);
+            }
+
+            if (mc.collateral == address(0)) {
+            }
+
+            // if total issued is also 0, then loop through all them other tokens :D
+        }
+
         if (col.settledGenitos == col.clearedGenitos &&
             col.issuedGenitos == col.settledGenitos)
         {
-            totalIssuedGenitos -= col.issuedGenitos;
-            totalSettledGenitos -= col.settledGenitos;
-            totalClearedGenitos -= col.clearedGenitos;
-
-            col.issuedGenitos = 0;
-            col.clearedGenitos = 0;
-            col.settledGenitos = 0;
-            _saveCollateral(collateral[colToken], col);
-
-            // also reset Stability Vault global accounting.
-            // NOTE: (GAS OPTIMIZATION) start "AND" logic with the least-
-            // statistically likely scenario.  It will prevent useless
-            // logical operations :)
-            if (totalSettledGenitos == totalClearedGenitos &&
-                totalIssuedGenitos > 0 &&
-                totalIssuedGenitos == totalSettledGenitos)
-            {
-                totalIssuedGenitos = 0;
-                totalSettledGenitos = 0;
-                totalClearedGenitos = 0;
-            }
-
-            if (colToken == address(0)) {
+            if (mc.collateral == address(0)) {
                 uint256 amount = address(this).balance - totalNativeTokenRefunds;
                 (bool success, ) = payable(oaBeneficiary).call{ value: amount}("");
                 if (!success) revert ErrorNativeTokenTransfer({to: oaBeneficiary, amount: amount});
             } else {
-                IERC20(colToken).safeTransfer(
+                IERC20(mc.collateral).safeTransfer(
                     oaBeneficiary,
-                    IERC20(colToken).balanceOf(address(this))
+                    IERC20(mc.collateral).balanceOf(address(this))
                 );
             }
         }
-        else {
-            // TODO V2: how about "clearedGenitos" is always zero?
-            //      1. we could get rid of the need to store "cleared Genitos",
-            //      2. this would simplify math where ever clearedGenitos (or
-            //         totalClearedGenitos) is used.
-            //
-            // We could have an "else if
-            //      (col.issuedGenitos == col.settledGenitos)",
-            //
-            // I think it would happen like this:
-            //      When clearing:
-            //          Subtract principal from Issued Genitos,
-            //          Subtract (principal - minerSettlementAmount) from Settled Genitos
-            //              i.e. subtract the 'already settled' amount of Miner from Settled Genitos.
-            _saveCollateral(collateral[colToken], col);
+//        } // end unchecked
+    }
+
+    function _releaseCollateral(address token) internal {
+        address treasury = _v2genius.treasury();
+
+        // NOTE: if the Credit Accounting for the native token was already
+        // loaded, then this will be an extra cost of 100 gas for the "warm
+        // read" from storage.
+// TODO: gas optimization: can we make this more efficient? --^
+        if (token == address(0)) {
+            uint256 amount =
+                address(this).balance - creditAccounting[address(0)].refunds;
+
+            (bool success,) = payable(treasury).call{ value: amount}("");
+
+            if (!success) {
+// TODO: why would this ever not be successful?  Could it halt the economy?  What's
+// the worst case scenario if this happens?
+                revert ENativeTransfer({to: treasury, amount: amount });
+            }
         }
-        } // end unchecked
+
+// TODO: handle ERC1618 Genius v2???
+// hmm, how can we know if a token is ERC1618? ;x  read the state of the contract?
+// that's quite expensive!
+        // Release ERC1618 collateral
+        else if (token == GENIUS_CONTRACT_TOKEN) {
+            bool success = _v2genius.transferAll(treasury);
+            if (!success) {
+                revert ETransfer({
+                    to: treasury,
+                    amount: amount
+                });
+            }
+        }
+
+        // Release ERC20 collateral
+        else {
+// TODO: ERC1618 should have a 'transferAll' implemented?  It can prevent a contract
+// from having to incur the transactional expense of another CCC to first find out
+// the account's balance before transferring all of it...?
+            uint256 amount = IERC(mc.collateral).balanceOf(address(this));
+            (bool success,) = IERC(mc.collateral).safeTransfer(treasury, amount);
+
+            if (!success) {
+                revert ETransfer({
+                    to: treasury,
+                    amount: amount
+                });
+            }
+        }
     }
 
 //    function getMinerColAddress(address owner, uint256 minerIndex) external view returns (address) {
@@ -1181,6 +1466,7 @@ contract Vault is GeniusCore {
     function minerCreditData(address owner, uint256 minerKey)
         external view returns(GeniusLib.MinerCredit memory)
     {
+// TODO: is this even in use?  if not, remove it
         MinerCreditStorage memory mcs = minerCredit[owner][minerKey];
         return GeniusLib.MinerCredit({
             collateral: mcs.collateral,
@@ -1513,40 +1799,37 @@ contract Vault is GeniusCore {
 // settled.
     }
 
-    /** @notice PUBLIC FACING
-     * @return minerSettlementAmount the amount required to clear in genitos
-     */
-// TODO: make this "public"?  Seems like we may as well do that...
-    function genitosRequiredToClear(address colToken, uint256 minerPrincipal)
-        external view returns(uint256 minerSettlementAmount)
-    {
-        minerSettlementAmount = _genitosRequiredToClear(colToken, minerPrincipal);
-    }
+// TODO: move to the public section
 
     /**
-     * @dev calculate the amount of genitos required to clear a credit for a collateral miner
-     * @param colToken the collateral token
-     * @param minerPrincipal the principal of the miner
-     * @return minerSettlementAmount the amount required to clear in genitos
+     * @dev the amount of Genitos required to clear a Credit Miner's credit
+     * @param token is the contract address of the collateral token
+     * @param genius is the Miner's original Genius amount
+     * @return effectiveGenius the actual amount required to clear
      */
-    function _genitosRequiredToClear(address colToken, uint256 minerPrincipal)
-        internal view returns (uint256 minerSettlementAmount)
+    function genitosRequiredToClear(address token, uint256 genius)
+        public view returns(uint256 effectiveGenius)
     {
-        CollateralCache memory col;
-        _loadCollateral(collateral[colToken], col);
-        if (col.issuedGenitos == col.clearedGenitos) {
-            return 0;
-        }
-        if (col.settledGenitos == col.clearedGenitos) {
-            return minerPrincipal;
-        }
-        unchecked {
-        uint256 creditAlreadyPaid = minerPrincipal * (col.settledGenitos - col.clearedGenitos)
-            / (col.issuedGenitos - col.clearedGenitos);
+        CreditAccountingStorage memory cas = creditAccounting[token];
 
-        minerSettlementAmount = minerPrincipal - creditAlreadyPaid;
-        } // end unchecked
+        if (cas.issued == cas.settled) {
+            effectiveGenius = 0;
+        }
+        else {
+            unchecked {
+// TODO: double check this math.  it was proved within some Genius calculations
+// spreadsheet...
+                effectiveGenius = genius - (
+                    // This is the amount of Genius Credit (outstanding) that is
+                    // considered to have already been paid by the public on
+                    // behalf of this Miner.
+                    genius * cas.settled / cas.issued;
+                );
+            }
+        }
     }
+
+// TODO: move to the public section
 
     /**
      * @dev Calculates the total amount of Genius Credit that is unsettled.
@@ -1559,14 +1842,17 @@ contract Vault is GeniusCore {
      * credit because it prevents Collateral liquidity from dropping over time
      * as a result of multiple maximum Promise Day Credit Miners.
      */
-    function creditUnsettled() public view returns(uint256 unsettled) {
+    function creditOutstanding() public view returns(uint256 unsettled) {
         // Overflow now possible: the `settled` property is enforced to not grow
         // larger than the `issued` property.
 // TODO: make sure it is enforced! :)
+// TODO: gas optimization: is there even a more efficient way to do this?
         unchecked {
             unsettled = totalCredit.issued - totalCredit.settled;
         }
     }
+
+// TODO: move to internal section
 
     /**
      * @dev An implementation of Genius's ERC1618 "Max Supply".  This is re-
@@ -1575,9 +1861,9 @@ contract Vault is GeniusCore {
     function _geniusMaxSupply() internal view returns(uint256 maxSupply) {
         uint256 supply = _v2genius.supply();
         unchecked {
-            // Overflow not possible: creditUnsettled() is enforced to not be
+            // Overflow not possible: creditOutstanding() is enforced to not be
             // larger than the Mining Supply.
-            maxSupply = s.genius + s.mining - creditUnsettled() + s.exiled;
+            maxSupply = s.genius + s.mining - creditOutstanding() + s.exiled;
         }
     }
 
@@ -1614,50 +1900,52 @@ contract Vault is GeniusCore {
      *
      **************************************************************************/
 
-    /**
-     * @dev loads values from a collateral store into a collateral cache
-     * @param colStore "Collateral" object to be loaded
-     * @param colCache "CollateralCache" object to be populated with storage data
-     */
-    function _loadCollateral(
-        Collateral storage colStore,
-        CollateralCache memory colCache
-    ) internal view {
-        colCache.clearedGenitos = colStore.clearedGenitos;
-        colCache.issuedGenitos = colStore.issuedGenitos;
-        colCache.lastIssuance = colStore.lastIssuance;
-        colCache.settledGenitos = colStore.settledGenitos;
-        colCache.latestIssueBidRate = colStore.latestIssueBidRate;
-    }
+//    /**
+//     * @dev loads values from a collateral store into a collateral cache
+//     * @param colStore "Collateral" object to be loaded
+//     * @param colCache "CollateralCache" object to be populated with storage data
+//     */
+//    function _loadCollateral(
+//        Collateral storage colStore,
+//        CollateralCache memory colCache
+//    ) internal view {
+//        colCache.clearedGenitos = colStore.clearedGenitos;
+//        colCache.issuedGenitos = colStore.issuedGenitos;
+//        colCache.lastIssuance = colStore.lastIssuance;
+//        colCache.settledGenitos = colStore.settledGenitos;
+//        colCache.latestIssueBidRate = colStore.latestIssueBidRate;
+//    }
+//
+//    /**
+//     * @dev saves values from a collateral cache into a collateral
+//     * @param colStore "Collateral" object to be loaded
+//     * @param colCache "CollateralCache" object to be populated with storage data
+//     */
+//    function _saveCollateral(
+//        Collateral storage colStore,
+//        CollateralCache memory colCache
+//    ) internal {
+//        colStore.clearedGenitos = colCache.clearedGenitos;
+//        colStore.issuedGenitos = colCache.issuedGenitos;
+//        colStore.lastIssuance = uint40(colCache.lastIssuance);
+//        colStore.settledGenitos = colCache.settledGenitos;
+//        colStore.latestIssueBidRate = uint96(colCache.latestIssueBidRate);
+//    }
 
-    /**
-     * @dev saves values from a collateral cache into a collateral
-     * @param colStore "Collateral" object to be loaded
-     * @param colCache "CollateralCache" object to be populated with storage data
-     */
-    function _saveCollateral(
-        Collateral storage colStore,
-        CollateralCache memory colCache
-    ) internal {
-        colStore.clearedGenitos = colCache.clearedGenitos;
-        colStore.issuedGenitos = colCache.issuedGenitos;
-        colStore.lastIssuance = uint40(colCache.lastIssuance);
-        colStore.settledGenitos = colCache.settledGenitos;
-        colStore.latestIssueBidRate = uint96(colCache.latestIssueBidRate);
-    }
+//    /**
+//     * @dev loads values from a NativeTokenRefund into a NativeTokenRefund cache
+//     * @param refundStore "NativeTokenRefund" object to be loaded
+//     * @param refundCache "NativeTokenRefundCache" object to be populated with storage data
+//     */
+//    function _loadNativeTokenRefund(
+//        NativeTokenRefund storage refundStore,
+//        NativeTokenRefundCache memory refundCache
+//    ) internal view {
+//        refundCache.amount = refundStore.amount;
+//        refundCache.expiration = refundStore.expiration;
+//    }
 
-    /**
-     * @dev loads values from a NativeTokenRefund into a NativeTokenRefund cache
-     * @param refundStore "NativeTokenRefund" object to be loaded
-     * @param refundCache "NativeTokenRefundCache" object to be populated with storage data
-     */
-    function _loadNativeTokenRefund(
-        NativeTokenRefund storage refundStore,
-        NativeTokenRefundCache memory refundCache
-    ) internal view {
-        refundCache.amount = refundStore.amount;
-        refundCache.expiration = refundStore.expiration;
-    }
+// TODO: are we actually using this?  if not, plz remove
 
     /**
      * @dev caches the Collateral Credit.
@@ -1712,83 +2000,85 @@ contract Vault is GeniusCore {
         }
     }
 
-// TODO: test in remix (with a report) and find out, "Does this return named variable save gas versus the alternative?"
-// And, "Is it worth it to cache this?"
-    function _cacheIssueCredit(address addr)
-        internal view returns(GeniusLib.IssueCredit memory issue)
-    {
-        CreditRateStorage memory col = creditRate[addr];
+//// TODO: test in remix (with a report) and find out, "Does this return named variable save gas versus the alternative?"
+//// And, "Is it worth it to cache this?"
+//    function _cacheIssueCredit(address addr)
+//        internal view returns(GeniusLib.IssueCredit memory issue)
+//    {
+//        CreditRateStorage memory col = creditRate[addr];
+//
+//        GeniusLib.IssueCredit memory issue = GeniusLib.IssueCredit({
+//            rate: col.rate,
+//            when: col.when,
+//            reserved: col.reserved
+//        });
+//    }
 
-        GeniusLib.IssueCredit memory issue = GeniusLib.IssueCredit({
-            rate: col.rate,
-            when: col.when,
-            reserved: col.reserved
-        });
-    }
+//    function _saveCollateralCredit(address addr, GeniusLib.CollateralCredit memory collateral) internal {
+//        // If the record did not already exist, then we will change that :)
+//        if (collateral.flags == 0) {
+//            vault.push(addr);
+//            collateral.flags |= VAULT_EXISTS;
+//        }
+//
+//        collateralCredit[addr] = CollateralCreditStorage({
+//            issued: uint80(collateral.issued),
+//            settled: uint80(collateral.settled),
+//            flags: _packCollateralFlags(collateral),
+//            refunds: uint88(collateral.refunds)
+//        });
+//    }
 
-    function _saveCollateralCredit(address addr, GeniusLib.CollateralCredit memory collateral) internal {
-        // If the record did not already exist, then we will change that :)
-        if (collateral.flags == 0) {
-            vault.push(addr);
-            collateral.flags |= VAULT_EXISTS;
-        }
+// TODO: remove flag constants and such (below) that are not in use anymore.
 
-        collateralCredit[addr] = CollateralCreditStorage({
-            issued: uint80(collateral.issued),
-            settled: uint80(collateral.settled),
-            flags: _packCollateralFlags(collateral),
-            refunds: uint88(collateral.refunds)
-        });
-    }
+//    function _packCollateralFlags(GeniusLib.CollateralCredit memory collateral)
+//        internal returns(uint8 flags)
+//    {
+//// TODO: needs test cases
+//        // Check if issued / settled overflows its overage bit size
+//        if (
+//// TODO: should this be 'unchecked'?  not sure if overflow check happens during > operations; however,
+//// we can test by simply doing: if (value > 2**300) ... hehehe...
+//            collateral.issued > MAX_COLLATERAL_ISSUED ||
+//            collateral.settled > MAX_COLLATERAL_SETTLED
+//        ) {
+//            revert ECollateralOverflow();
+//        }
+//
+//        unchecked {
+//            // If the record is already active...
+//            if (collateral.flags == VAULT_ACTIVE) {
+//                flags |= uint8(VAULT_ACTIVE);
+//            }
+//            else {
+//                // The record is always considered to "exist" when we are
+//                // preparing the bits :)
+//                flags |= uint8(VAULT_EXISTS);
+//            }
+//        } // end unchecked
+//
+//        if (collateral.issued > MAX_COLLATERAL_STORAGE_VALUE) {
+//            unchecked {
+//                flags |= uint8(
+//                    collateral.issued >> 80 & VAULT_MASK_OVERISSUED);
+//            }
+//        }
+//
+//        if (collateral.settled > MAX_COLLATERAL_STORAGE_VALUE) {
+//            unchecked {
+//                flags |= uint8(
+//                    collateral.settled >> 80 & VAULT_MASK_OVERSETTLED);
+//            }
+//        }
+//    }
 
-    function _packCollateralFlags(GeniusLib.CollateralCredit memory collateral)
-        internal returns(uint8 flags)
-    {
-// TODO: needs test cases
-        // Check if issued / settled overflows its overage bit size
-        if (
-// TODO: should this be 'unchecked'?  not sure if overflow check happens during > operations; however,
-// we can test by simply doing: if (value > 2**300) ... hehehe...
-            collateral.issued > MAX_COLLATERAL_ISSUED ||
-            collateral.settled > MAX_COLLATERAL_SETTLED
-        ) {
-            revert ECollateralOverflow();
-        }
-
-        unchecked {
-            // If the record is already active...
-            if (collateral.flags == VAULT_ACTIVE) {
-                flags |= uint8(VAULT_ACTIVE);
-            }
-            else {
-                // The record is always considered to "exist" when we are
-                // preparing the bits :)
-                flags |= uint8(VAULT_EXISTS);
-            }
-        } // end unchecked
-
-        if (collateral.issued > MAX_COLLATERAL_STORAGE_VALUE) {
-            unchecked {
-                flags |= uint8(
-                    collateral.issued >> 80 & VAULT_MASK_OVERISSUED);
-            }
-        }
-
-        if (collateral.settled > MAX_COLLATERAL_STORAGE_VALUE) {
-            unchecked {
-                flags |= uint8(
-                    collateral.settled >> 80 & VAULT_MASK_OVERSETTLED);
-            }
-        }
-    }
-
-    function _saveIssueCredit(address addr, GeniusLib.IssueCredit memory issue) internal {
-        creditRate[addr] = CreditRateStorage({
-            rate: uint96(issue.rate),
-            when: uint40(issue.when),
-            reserved: uint120(issue.reserved)
-        });
-    }
+/    function _saveIssueCredit(address addr, GeniusLib.IssueCredit memory issue) internal {
+/        creditRate[addr] = CreditRateStorage({
+/            rate: uint96(issue.rate),
+/            when: uint40(issue.when),
+/            reserved: uint120(issue.reserved)
+/        });
+/    }
 
 // Read 1 property (128bit)
 // used for logic:
@@ -1819,44 +2109,44 @@ contract Vault is GeniusCore {
 //
 //
 
-    /**
-     * @notice Public facing way to get the Total Credit accounting.
-     */
-    function _cacheTotalCredit() internal view returns(GeniusLib.TotalCredit memory) {
-// TODO: make this a coding practice!
-//      1. Save contract space (deployment): function public view
-//      2. read from storage as many times as possible -- do not copy to memory!
-//        TotalCreditStorage memory total = totalCredit;
-// TODO: ^-- only do this if it is more gas efficient for the end user.  This is
-// gas efficient for contract deployment; however, if it is not gas efficient
-// for the user, then don't do it.
-        return GeniusLib.TotalCredit({
-            issued: totalCredit.issued,
-            settled: totalCredit.settled,
-            autoPause: totalCredit.autoPause,
-            autoResume: totalCredit.autoResume
-        });
-    }
+//    /**
+//     * @notice Public facing way to get the Total Credit accounting.
+//     */
+//    function _cacheTotalCredit() internal view returns(GeniusLib.TotalCredit memory) {
+//// TODO: make this a coding practice!
+////      1. Save contract space (deployment): function public view
+////      2. read from storage as many times as possible -- do not copy to memory!
+////        TotalCreditStorage memory total = totalCredit;
+//// TODO: ^-- only do this if it is more gas efficient for the end user.  This is
+//// gas efficient for contract deployment; however, if it is not gas efficient
+//// for the user, then don't do it.
+//        return GeniusLib.TotalCredit({
+//            issued: totalCredit.issued,
+//            settled: totalCredit.settled,
+//            autoPause: totalCredit.autoPause,
+//            autoResume: totalCredit.autoResume
+//        });
+//    }
 
-    function _saveTotalCredit(GeniusLib.TotalCredit memory total) internal {
-        if (
-            total.issued > MAX_TOTAL_ISSUED ||
-            total.settled > MAX_TOTAL_SETTLED
-        ) {
-            revert ECollateralOverflow();
-        }
-
-// TODO:
-// also test setting each one individually calling totalCredit.issued,
-// totalCredit.settled, etc.
-// Which one is better on gas for the end user?
-        totalCredit = TotalCreditStorage({
-            issued: uint88(total.issued),
-            settled: uint88(total.settled),
-            autoPause: uint40(total.autoPause),
-            autoResume: uint40(total.autoResume)
-        });
-    }
+//    function _saveTotalCredit(GeniusLib.TotalCredit memory total) internal {
+//        if (
+//            total.issued > MAX_TOTAL_ISSUED ||
+//            total.settled > MAX_TOTAL_SETTLED
+//        ) {
+//            revert ECollateralOverflow();
+//        }
+//
+//// TODO:
+//// also test setting each one individually calling totalCredit.issued,
+//// totalCredit.settled, etc.
+//// Which one is better on gas for the end user?
+//        totalCredit = TotalCreditStorage({
+//            issued: uint88(total.issued),
+//            settled: uint88(total.settled),
+//            autoPause: uint40(total.autoPause),
+//            autoResume: uint40(total.autoResume)
+//        });
+//    }
 
     /**
      * @dev calculate and issue genius credit to a new credit miner
@@ -1923,7 +2213,7 @@ contract Vault is GeniusCore {
 // TODO: need to enforce the maximum on a SYSTEM TOTAL basis
         // PART B: Enforce credit issuance limitations.  If we are already at
         // the token's max amount of credit that can be issued, then end now.
-        if (col.issued == MAX_PER_TOKEN_CREDIT) {
+        if (col.issued == VAULT_MAX_ISSUED_PER_TOKEN) {
             revert EMaxTokenCredit();
         }
 
@@ -1984,14 +2274,10 @@ contract Vault is GeniusCore {
 
         // STEP 6: ensure that the new issued credit is not greater than the
         // remaining supply of credit for this token.
-        if (newIssuedCredit > MAX_PER_TOKEN_CREDIT) {
+        if (newIssuedCredit > VAULT_MAX_ISSUED_PER_TOKEN) {
 // TODO: test case: is this the proper way to calculate the remaining amount of
 // credit for the collateral token's max allocation?  (the max size)
-            newIssuedCredit = MAX_PER_TOKEN_CREDIT - col.issued;
-// TODO: ^-- when this happens, that collateral needs to be paused... like for
-// eva.  Instead, once credit is cleared, then when it is determined that col.issued
-// was equal to the max per token, then set the `when` value to the time that this
-// happened.  This will prevent further decay of the floor price.
+            newIssuedCredit = VAULT_MAX_ISSUED_PER_TOKEN - col.issued;
         }
 
         // TODO V2:
@@ -2062,6 +2348,8 @@ contract Vault is GeniusCore {
             }
         }
 
+// TODO: when testing compilation, remove all of the extra variables we do not
+// need anymore (as long as no stack too deep error).
         uint256 lRate = rate;
         address lCollateralToken = params.token;
 //        bool lNonTransferable = _nonTransferable;
@@ -2320,6 +2608,7 @@ contract Vault is GeniusCore {
         uint256 remainsInVault;
         uint256 releaseTokens;
         unchecked {
+// TODO: work out / calculate whether overflow is possible and comment on this!
             uint256 unlocked = effectiveGenius * _redeemRate(ca, col, packed.token)
                 / GENIUS_PRECISION;
             // Settlement Premium =
@@ -2331,11 +2620,16 @@ contract Vault is GeniusCore {
             // ^-- {_min} here will cap the fee at a number of premium days that
             //     will yield a maximum multiplier of 27 periods (4,860 days)
 
+// TODO: work out / calculate whether overflow is possible and comment on this!
             remainsInVault = unlocked * premium / PHI_PRECISION;
             if (remainsInVault == 0) {
                 revert EGeniusSettlementTooSmall();
             }
 
+// TODO: don't we need to divide by the GENIUS_PRECISION ?  Probably not because
+// we already did when calculating `unlocked`; however, we should go for the
+// option that does not lose accuracy...  (this may be why {clearGeniusCredit}
+// does not remove the precision decimals until later...)
             releaseTokens = unlocked - remainsInVault;
             ca.settled += effectiveGenius;
 // TODO: gas optimization: is it less on gas to directly set
@@ -2396,6 +2690,8 @@ contract Vault is GeniusCore {
 // TODO: research: how do we handle issueGeniusCredit when beneficiary is not
 // null and Genius is settled with Genius.
 
+// TODO: if this is Genius v2 token, shouldn't we use IERC1618 ???  I believe so!
+// Also, when Genius v2, is there any additional accounting we need to do?
                 bool success = IERC20(packed.token).safeTransfer(
                     packed.beneficiary,
                     releaseTokens
