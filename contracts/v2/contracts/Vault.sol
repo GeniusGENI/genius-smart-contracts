@@ -9,7 +9,7 @@ import "./GeniusCore.sol";
 
 /*******************************************************************************
  *
- * Genius Collateral Vault
+ * Genius Vault
  *
  * Explanation of the purpose of this contract.
  *
@@ -92,12 +92,7 @@ uint256 constant PHI_DECAY_SCALE_UP = 10 ** 8;
  *
  ******************************************************************************/
 
-// TODO V2: since this contract is not payable, end users are unable to send
-// the native token to the stability pool.  And because of this, the PSR is
-// unable to be pumped by GENFTs or any other special-purpose items.
-//
-// MAKE THIS CONTRACT PAYABLE!!! :)
-contract CollateralVault is GeniusCore {
+contract Vault is GeniusCore {
 // TODO:
 // Why we using this? ;x  Research this wrapper...
     using SafeERC20 for IERC20;
@@ -482,8 +477,8 @@ contract CollateralVault is GeniusCore {
      * Both v1 and v2 state data
      **************************************************************************/
 
-    // A list of all existing collateral tokens.
-    address[] public collateralPool;
+    // A list of all existing collateral tokens with the Vault.
+    address[] public vault;
 
     /***************************************************************************
      *
@@ -640,7 +635,7 @@ contract CollateralVault is GeniusCore {
         }
 
         // FINALLY: add the collateral to the Vault :)
-        collateralPool.push(token);
+        vault.push(token);
         creditAccounting[token].flags = VAULT_ACTIVE;
 
         CreditRateStorage memory col = CreditRateStorage({
@@ -824,7 +819,7 @@ contract CollateralVault is GeniusCore {
 
         // STEP 2: CV contract initialization -- and Update Collateral Account
         //
-        // If the collateral pool does not yet exist in this contract, then add
+        // If the collateral vault does not yet exist in this contract, then add
         // it.  The default status for the collateral will be inactive so that
         // an Issue Rate can be specified by the Grantor.
         //
@@ -842,7 +837,7 @@ contract CollateralVault is GeniusCore {
 //        }
 
 // TODO: instead, set all collaterals automatically within the constructor
-// Set the credit for every credit ever accepted in the current pool.
+// Set the credit for every credit ever accepted in the current vault.
 // If the collateral is paused, have it be in the paused state.
 // Update the price to the latest -- especially for Native Tokens :)
 
@@ -869,7 +864,7 @@ contract CollateralVault is GeniusCore {
      * Genius Credit, it's possible that they will have over-spent the
      * native token and will be issued a refund.  This function allows
      * them to claim that refund.  The claim comes back primarily as
-     * GENI if there is unsettled credit in the pool, and secondarily as
+     * GENI if there is unsettled credit in the vault, and secondarily as
      * the native token when no credit can be settled.
      */
     function claimRefund() external nonReentrant {
@@ -1032,7 +1027,7 @@ contract CollateralVault is GeniusCore {
         uint256 settleRate = miner.creditIssueRate < _redeemRate(colToken) ? miner.creditIssueRate : _redeemRate(colToken);
 
         unchecked {
-        // NOTE if settlementRate is 0, following variables such as colUnlocked and remainsInPool will be 0
+        // NOTE if settlementRate is 0, following variables such as colUnlocked and remainsInVault will be 0
         // So here is a chance to save gas fee by checking the settlementRate.
         // If the probability for settlement fee to be zero is very rare, we don't need to take care of the gas fee
         // REVIEW: minerSettlementAmount is GENI, settleRate is ERC20 Precision.
@@ -1049,8 +1044,8 @@ contract CollateralVault is GeniusCore {
         // wow, max clearance fee is 0.456 (0983504) ~45.6%
         uint256 clearanceFee = clearanceFeeDays < 360 ? PHI_POW_2_DIV_100 : PHI_POW_2 * (clearanceFeeDays / 180) / 100;
 
-        // Amount To Pool Beneficiary = Collateral Unlocked * Clearance Fee
-        uint256 remainsInPool = colUnlocked * clearanceFee / PHI_PRECISION;
+        // Amount To Vault Beneficiary = Collateral Unlocked * Clearance Fee
+        uint256 remainsInVault = colUnlocked * clearanceFee / PHI_PRECISION;
         // TODO V2:
         // If this is a nonTransferable miner with GENI as the collateral
         // deposit, is there a way to find the Embassy (or Sovereign) for where
@@ -1067,7 +1062,8 @@ contract CollateralVault is GeniusCore {
         col.clearedGenitos += miner.genius;
         totalSettledGenitos += minerSettlementAmount;
         totalClearedGenitos += miner.genius;
-        uint256 colTransferAmount = (colUnlocked - remainsInPool) / GENIUS_PRECISION;
+        uint256 colTransferAmount = (colUnlocked - remainsInVault) /
+            GENIUS_PRECISION;
 
         uint256 minerSettlementAmount2 = minerSettlementAmount;
         address colToken2 = colToken;
@@ -1110,7 +1106,7 @@ contract CollateralVault is GeniusCore {
             address beneficiary2 = beneficiary;
 // TODO V2: if we are shutting down the miner, then beneficiary will be address(0).
 // Then, technically, isn't this "benevolent"?
-            emit CreditCleared(colToken2, colTransferAmount, remainsInPool / GENIUS_PRECISION,
+            emit CreditCleared(colToken2, colTransferAmount, remainsInVault / GENIUS_PRECISION,
                 beneficiary2, settleRate, minerSettlementAmount2, minerPrincipal,
                 _redeemRate(colToken2));
         } else {
@@ -1132,7 +1128,7 @@ contract CollateralVault is GeniusCore {
             col.settledGenitos = 0;
             _saveCollateral(collateral[colToken], col);
 
-            // also reset Stability Pool global accounting.
+            // also reset Stability Vault global accounting.
             // NOTE: (GAS OPTIMIZATION) start "AND" logic with the least-
             // statistically likely scenario.  It will prevent useless
             // logical operations :)
@@ -1733,7 +1729,7 @@ contract CollateralVault is GeniusCore {
     function _saveCollateralCredit(address addr, GeniusLib.CollateralCredit memory collateral) internal {
         // If the record did not already exist, then we will change that :)
         if (collateral.flags == 0) {
-            collateralPool.push(addr);
+            vault.push(addr);
             collateral.flags |= VAULT_EXISTS;
         }
 
@@ -2153,7 +2149,7 @@ contract CollateralVault is GeniusCore {
         //
         // Therefore, if the market rate for GENI is less than 36 units of
         // another token, that token becomes a dangerous option for the Genius
-        // DAO or Grantor to activate in the Stability Pool.  Here's an example
+        // DAO or Grantor to activate in the Stability Vault.  Here's an example
         // of a token that would be dangerous to use should its market value be
         // less than 36 units:
         //
@@ -2321,7 +2317,7 @@ contract CollateralVault is GeniusCore {
 //        effectiveGenius = packed.genius < unsettledCredit ? packed.genius : unsettledCredit;
 
         // STEP 1: calculate the amount of Collateral to Unlock from the GENI
-        uint256 remainsInPool;
+        uint256 remainsInVault;
         uint256 releaseTokens;
         unchecked {
             uint256 unlocked = effectiveGenius * _redeemRate(ca, col, packed.token)
@@ -2335,12 +2331,12 @@ contract CollateralVault is GeniusCore {
             // ^-- {_min} here will cap the fee at a number of premium days that
             //     will yield a maximum multiplier of 27 periods (4,860 days)
 
-            remainsInPool = unlocked * premium / PHI_PRECISION;
-            if (remainsInPool == 0) {
+            remainsInVault = unlocked * premium / PHI_PRECISION;
+            if (remainsInVault == 0) {
                 revert EGeniusSettlementTooSmall();
             }
 
-            releaseTokens = unlocked - remainsInPool;
+            releaseTokens = unlocked - remainsInVault;
             ca.settled += effectiveGenius;
 // TODO: gas optimization: is it less on gas to directly set
 // creditAccounting[packed.token].settled = ca.settled?
@@ -2394,7 +2390,7 @@ contract CollateralVault is GeniusCore {
 //
 // What is the effect of settlement of GENI for GENI w/ beneficiary == null?
 // (i.e. POB settlement.)  We may need to _exile the CV's GENI balance (the
-// `releaseTokens` amount plus the `remainsInPool` amount) since those tokens
+// `releaseTokens` amount plus the `remainsInVault` amount) since those tokens
 // are currently in the Genius Supply.
 //
 // TODO: research: how do we handle issueGeniusCredit when beneficiary is not
@@ -2417,17 +2413,17 @@ contract CollateralVault is GeniusCore {
                     // of settlement / redeeming, the amount that was supposed
                     // to remain in the vault will now go to the Treasury.
 
-                    // Prevent GENI's Stability Pool value from "pumping" so that it
+                    // Prevent GENI's Collateral value from "pumping" so that it
                     // remains 1-to-1 with GENI collateral and GENI credit.
-                    remainsInPool = _min(
-                        remainsInPool,
+                    remainsInVault = _min(
+                        remainsInVault,
                         IERC20(packed.token).balanceOf(address(this))
                     );
 
-                    if (remainsInPool != 0) {
-                        _v2genius.transferToTreasury(address(this), remainsInPool);
+                    if (remainsInVault != 0) {
+                        _v2genius.transferToTreasury(address(this), remainsInVault);
                     }
-//                    IERC20(packed.token).safeTransfer(oaBeneficiary, remainsInPool);
+//                    IERC20(packed.token).safeTransfer(oaBeneficiary, remainsInVault);
                 }
             }
         }
@@ -2476,34 +2472,8 @@ contract CollateralVault is GeniusCore {
     //     refundStore.expiration = uint40(refundCache.expiration);
     // }
 
-//    function setMinersContract(address _mcAddress) external {
-//        if (msg.sender != geniusContractAddress) revert EUnauthorized();
-//        minersContract = IMiners(_mcAddress);
-//        minersContractAddress = _mcAddress;
-//    }
-
-//    function setPenaltyContract(address _pcAddress) external {
-//        if (msg.sender != geniusContractAddress) revert EUnauthorized();
-//        penaltyContract = IPenalty(_pcAddress);
-//    }
-
-//    function setAuctionContract(address _acAddress) external {
-//        if (msg.sender != geniusContractAddress) revert EUnauthorized();
-//        if (auctionContractAddress != address(0)) revert EUnauthorized();
-//        auctionContractAddress = _acAddress;
-//    }
-
-//    /**
-//     * @notice set up Genius NFT controller to Stability Pool
-//     * @dev allowed only by Genius
-//     * @param _gnftAddress address of genius NFT controller
-//     */
-//    function setGnftContract(address _gnftAddress) external {
-//        if (msg.sender != geniusContractAddress) revert EUnauthorized();
-//        _gnftContract = IGnft(_gnftAddress);
-//    }
-
     function minerTransferCredit(
+// TODO: do we even need this function???
 // TODO: do we save gas by packing this? prob not since it's a CCC :(
         address receiver,
         uint256 nextKey,

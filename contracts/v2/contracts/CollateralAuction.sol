@@ -35,10 +35,6 @@ import "./GeniusCore.sol";
  *
  ******************************************************************************/
 
-//TODO might not need private interface, remove if not needed
-interface ICollateralVaultCollateralAuctionAccess {
-}
-
 /*******************************************************************************
  *
  * PRIVATE CONSTANTS SPECIFIC TO THIS CONTRACT
@@ -58,12 +54,11 @@ interface ICollateralVaultCollateralAuctionAccess {
  *
  ******************************************************************************/
 
-//TODO update ICollateralVault with necessary functions
 contract CollateralAuction is GeniusCore {
 
     constructor() {
         _v2calendar = ICalendarAccess(GENIUS_CONTRACT_CALENDAR);
-        _v2cv = ICollateralVaultAccess(GENIUS_CONTRACT_COLLATERAL_VAULT);
+        _v2vault = IVaultAccess(GENIUS_CONTRACT_COLLATERAL_VAULT);
     }
 
     /***************************************************************************
@@ -84,7 +79,7 @@ contract CollateralAuction is GeniusCore {
 // TODO: Only during development will these contracts remain as public.  After
 // the QA phrase is complete, these contracts will become internal again.
     ICalendarAccess internal immutable _v2calendar;
-    ICollateralVaultAccess internal immutable _v2cv;
+    IVaultAccess internal immutable _v2vault;
 
     /***************************************************************************
      *
@@ -256,7 +251,7 @@ contract CollateralAuction is GeniusCore {
     //TODO calldata uint24 minerKey + address collateral (single word)?
     function startCollateralAuction(uint256 minerKey, address collateral) external {
         //TODO check CV for 'active' collateral status
-        if (!_v2cv.existingCollaterals(collateral)) {
+        if (!_v2vault.existingCollaterals(collateral)) {
             revert EInvalidCollateral();
         }
 

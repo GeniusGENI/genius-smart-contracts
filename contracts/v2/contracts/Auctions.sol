@@ -49,7 +49,7 @@ contract Auctions is GeniusCore {
 
     constructor() {
         _v2calendar = ICalendarAccess(GENIUS_CONTRACT_CALENDAR);
-        _v2cv = ICollateralVaultAccess(GENIUS_CONTRACT_COLLATERAL_VAULT);
+        _v2vault = IVaultAccess(GENIUS_CONTRACT_COLLATERAL_VAULT);
         _v2premium = IPremiumAccess(GENIUS_CONTRACT_PREMIUM);
 
         // NOTE: the first auction is prohibited for use!  It is only added to
@@ -76,7 +76,7 @@ contract Auctions is GeniusCore {
 // TODO: Only during development will these contracts remain as public.  After
 // the QA phrase is complete, these contracts will become internal again.
     ICalendarAccess internal immutable _v2calendar;
-    ICollateralVaultAccess internal immutable _v2cv;
+    IVaultAccess internal immutable _v2vault;
     IPremiumAccess internal immutable _v2premium;
 
     /***************************************************************************
@@ -728,9 +728,9 @@ contract Auctions is GeniusCore {
 //        unchecked {
 //        // Handle the transfer of the collateral record (if one exists)
 //            if (miner.debtIssueRate > 0) {
-//                _v2cv.newMinerCollateralToken(
+//                _v2vault.newMinerCollateralToken(
 //                    newOwner,
-//                    _v2cv.getMinerColAddress(prevOwner, minerKey),
+//                    _v2vault.getMinerColAddress(prevOwner, minerKey),
 //                    _v2miners.minerStoreLength(newOwner) - 1
 //                );
 //            }

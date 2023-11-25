@@ -104,7 +104,7 @@ interface ICalendarAccess is ICalendarPublic {
         external;
 }
 
-interface ICollateralVaultAccess is ICollateralVaultPublic {
+interface IVaultAccess is IVaultPublic {
 
     // Required for Collateral Auction
 // TODO: this will be deprecated

@@ -132,7 +132,7 @@ contract Miners is GeniusCore {
 // TODO: remove premium
         _v2premium = IPremiumAccess(GENIUS_CONTRACT_PREMIUM);
         _v2calendar = ICalendarAccess(GENIUS_CONTRACT_CALENDAR);
-        _v2cv = ICollateralVaultAccess(GENIUS_CONTRACT_COLLATERAL_VAULT);
+        _v2vault = IVaultAccess(GENIUS_CONTRACT_COLLATERAL_VAULT);
 // TODO: calling a function by using _v2gift will add 40 bytes of contract byte code
 //        _v2gift = IGiftPublic(GENIUS_CONTRACT_GIFT_TOKEN);
 
@@ -160,7 +160,7 @@ contract Miners is GeniusCore {
 // the QA phrase is complete, these contracts will become internal again.
     IPremiumAccess internal immutable _v2premium;
     ICalendarAccess internal immutable _v2calendar;
-    ICollateralVaultAccess internal immutable _v2cv;
+    IVaultAccess internal immutable _v2vault;
 //    IGiftPublic internal immutable _v2gift;
 
     /***************************************************************************
@@ -800,7 +800,7 @@ contract Miners is GeniusCore {
         }
 
         if (miner.share & MINER_SHARE_CREDIT != 0) {
-            _v2cv.minerTransferCredit(receiver, nextMinerKey, owner, key);
+            _v2vault.minerTransferCredit(receiver, nextMinerKey, owner, key);
         }
 
         if (miner.share & MINER_SHARE_BENEFICIARY != 0) {
@@ -916,7 +916,7 @@ contract Miners is GeniusCore {
             // TODO: only directly call the CV now if the amount of memory (per
             // miner) is more than the extra gas to call the Migration contract.
             if (miner.share.credit) {
-                _v2cv.exodusAddMiner(
+                _v2vault.exodusAddMiner(
                     owner, i + newestKey, miner.genius, miner.credit);
             }
 
@@ -2238,7 +2238,7 @@ contract Miners is GeniusCore {
         address collateral;
         uint256 creditIssueRate;
         if (ms.share & MINER_SHARE_CREDIT > 0) {
-            ICollateralVaultPublic.MinerCreditStorage memory mcs = _v2cv.v2minerCreditStorage(owner, minerKey);
+            IVaultAccess.MinerCreditStorage memory mcs = _v2vault.v2minerCreditStorage(owner, minerKey);
             collateral = mcs.collateral;
             creditIssueRate = mcs.creditIssueRate;
         }
@@ -3399,7 +3399,7 @@ contract Miners is GeniusCore {
         // pool that can be settled, then also do not attempt to settle.
 // TODO V2: removed settleCollateral ability for now
 //        if (settleCollateral == address(_v2genius) ||
-//            !_v2cv.existingCollaterals(settleCollateral))
+//            !_v2vault.existingCollaterals(settleCollateral))
 //        {
             // STEP 1: Increase Daily Penalties so that Advanced Miners will
             // receive the burned tokens.
@@ -3420,7 +3420,7 @@ contract Miners is GeniusCore {
 //            // For other ERC20s, another contract must receive the ERC20 and
 //            // then forward the ERC20 to the Stability Pool contract so that the
 //            // collateral released pumps the Public Settlement Rate.
-//            uint256 unsettled = toAdv - _v2cv.pobSettleGeniusDebt(
+//            uint256 unsettled = toAdv - _v2vault.pobSettleGeniusDebt(
 //                settleCollateral, toAdv);
 //
 //            // NOTE: the Settle Genius Debt functionality will not burn the

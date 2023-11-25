@@ -341,14 +341,14 @@ interface ICollateralAuctionPublic {
     // TODO: remove these because they only temporarily help migrate from v1 -> v2
 }
 
-interface ICollateralVaultPublic {
+interface IVaultPublic {
     struct MinerCreditStorage {
         address collateral;
         uint96 creditIssueRate;
     }
     // TODO: this will be renamed for the official release
     function v2minerCreditStorage(address owner, uint256 minerKey) external view
-        returns(ICollateralVaultPublic.MinerCreditStorage memory);
+        returns(IVaultPublic.MinerCreditStorage memory);
 
     function minerCreditData(address owner, uint256 minerKey) external view
         returns(GeniusLib.MinerCredit memory);

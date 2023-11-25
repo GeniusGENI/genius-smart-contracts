@@ -55,7 +55,7 @@ contract Rewards is GeniusCore {
 
         _v2auction = IAuctionAccess(GENIUS_CONTRACT_AUCTIONS);
         _v2calendar = ICalendarAccess(GENIUS_CONTRACT_CALENDAR);
-        _v2cv = ICollateralVaultAccess(GENIUS_CONTRACT_COLLATERAL_VAULT);
+        _v2vault = IVaultAccess(GENIUS_CONTRACT_COLLATERAL_VAULT);
         _v2premium = IPremiumAccess(GENIUS_CONTRACT_PREMIUM);
     }
 
@@ -74,7 +74,7 @@ contract Rewards is GeniusCore {
 // TODO: ^-- if royalty v1 is still not in use, remove it
     IAuctionAccess internal immutable _v2auction;
     ICalendarAccess internal immutable _v2calendar;
-    ICollateralVaultAccess internal immutable _v2cv;
+    IVaultAccess internal immutable _v2vault;
     IPremiumAccess internal immutable _v2premium;
 
     /***************************************************************************
@@ -896,9 +896,9 @@ contract Rewards is GeniusCore {
             uint256 minerSettlementAmount;
             if (miner.creditIssueRate > 0) {
                 if (lemReleaseReward > 0) {
-                    address colToken = _v2cv.getMinerColAddress(owner, minerId);
+                    address colToken = _v2vault.getMinerColAddress(owner, minerId);
                     minerSettlementAmount =
-                        _v2cv.settleGeniusDebt(msg.sender, colToken, lemReleaseReward, cgd - miner.startDay, false);
+                        _v2vault.settleGeniusDebt(msg.sender, colToken, lemReleaseReward, cgd - miner.startDay, false);
                     // NOTE: the full reward may not be available -- the amount
                     // of reward available ALSO depends on how much Credit can
                     // be settled.
@@ -1468,7 +1468,7 @@ contract Rewards is GeniusCore {
             address owner = _owner;
 // TODO: to minimize cross-contract calls, consider simplifying the Miner struct to be
 // prepared ("simplified") for the CV contract to receive.
-            uint256 minerSettlementAmount = _v2cv.clearGeniusDebt(
+            uint256 minerSettlementAmount = _v2vault.clearGeniusDebt(
                 _miner, owner, _minerIndex, owner,
                 cgd, _benevolence);
     //        netPrincipalPayout = availablePrincipal > minerSettlementAmount ? availablePrincipal - minerSettlementAmount : 0;
@@ -1588,9 +1588,9 @@ contract Rewards is GeniusCore {
                 address owner2 = owner;
                 uint256 minerId2 = minerId;
 
-                uint256 txSettledRewards = _v2cv.settleGeniusDebt(
+                uint256 txSettledRewards = _v2vault.settleGeniusDebt(
                     msg.sender,
-                    _v2cv.getMinerColAddress(owner2, minerId2),
+                    _v2vault.getMinerColAddress(owner2, minerId2),
                     shutdownData.txPrincipalRewards,
                     currentGeniusDay() - miner2.startDay,
                     mintNft2
@@ -1601,7 +1601,7 @@ contract Rewards is GeniusCore {
                 // and keeps the collateral tokens within the contract...
                 //
                 // ah yes, benevolent=true
-                uint256 minerDebtCleared = _v2cv.clearGeniusDebt(
+                uint256 minerDebtCleared = _v2vault.clearGeniusDebt(
                     miner2, owner2, minerId2, address(0),
                     currentGeniusDay(), true);
 

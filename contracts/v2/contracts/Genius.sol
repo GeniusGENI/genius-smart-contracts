@@ -103,7 +103,7 @@ contract Genius is GeniusCore, ERC1618, ERC1618Permit {
         grantor = IGeniusV1(V1_GENIUS_CONTRACT_TOKEN).oaGrantor();
         treasury = IGeniusV1(V1_GENIUS_CONTRACT_TOKEN).oaBeneficiary();
 
-        _v2cv = ICollateralVaultAccess(GENIUS_CONTRACT_COLLATERAL_VAULT);
+        _v2vault = IVaultAccess(GENIUS_CONTRACT_COLLATERAL_VAULT);
         _v2auction = IAuctionAccess(GENIUS_CONTRACT_AUCTIONS);
 // TODO: we will likely need the following contracts, too:
 //      - v2colAuction (collateral auction)
@@ -132,7 +132,7 @@ contract Genius is GeniusCore, ERC1618, ERC1618Permit {
     // be public, discuss it with the team before changing the visibility.
 // TODO: Only during development will these contracts remain as public.  After
 // the QA phrase is complete, these contracts will become internal again.
-    ICollateralVaultAccess internal immutable _v2cv;
+    IVaultAccess internal immutable _v2vault;
     IAuctionAccess internal immutable _v2auction;
     ICalendarAccess internal immutable _v2calendar;
     IPremiumAccess internal immutable _v2premium;
@@ -810,7 +810,7 @@ contract Genius is GeniusCore, ERC1618, ERC1618Permit {
      **************************************************************************/
 
     function creditUnsettled() public view override returns(uint256) {
-        return _v2cv.creditUnsettled();
+        return _v2vault.creditUnsettled();
     }
 
 //// TODO V2: have a function to grab the Stability Pool's total issued - total settled.
@@ -856,8 +856,8 @@ contract Genius is GeniusCore, ERC1618, ERC1618Permit {
 // NOTE: there may be something now (ERC1618) for determining the 'circulating supply'.
         return totalSupply() <
             // TODO: call the cv only once instead of twice.
-            _v2cv.totalIssuedGenitos() -
-            _v2cv.totalSettledGenitos();
+            _v2vault.totalIssuedGenitos() -
+            _v2vault.totalSettledGenitos();
     }
 // ^-- TODO V2: end code
 
