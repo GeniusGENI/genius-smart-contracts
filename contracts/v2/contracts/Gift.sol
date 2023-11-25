@@ -6,7 +6,7 @@ pragma solidity ^0.8.4;
 // TODO: Remix tests and gas reports to see how much less gas this shiz is :)
 // The AssemblyERC20 has both the permit functionality and standard ERC20 items
 import "./AssemblyERC20/AssemblyERC20.sol";
-import "./GeniusCore.sol";
+import "./Core.sol";
 
 /*******************************************************************************
  *

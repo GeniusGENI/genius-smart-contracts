@@ -580,7 +580,7 @@ uint256 constant GENFT_READY_BLOCKS = 2;
 /**
  * @dev important contract management constants
  */
-// TODO: consider putting this into GeniusCore.sol -- maybe the public has no
+// TODO: consider putting this into Core.sol -- maybe the public has no
 // need for this?
 uint256 constant EXODUS_DEADLINE_DAY = 554;
 

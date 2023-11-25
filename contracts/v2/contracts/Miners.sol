@@ -4,7 +4,7 @@
 pragma solidity ^0.8.4;
 import "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import "@openzeppelin/contracts/token/ERC20/extensions/draft-IERC20Permit.sol";
-import "./GeniusCore.sol";
+import "./Core.sol";
 
 /*******************************************************************************
  *
@@ -292,7 +292,7 @@ contract Miners is GeniusCore {
     /**
      * @dev Miner Storage implementation guidelines are within this doc block.
      *
-     * TODO: put these into GeniusCore.sol ...
+     * TODO: put these into Core.sol ...
      *
      * =================================
      * STATE BITS BY NUMBER:

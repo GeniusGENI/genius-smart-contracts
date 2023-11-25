@@ -2,7 +2,7 @@
 // Genius is NOT LICENSED FOR COPYING.
 // Genius (C) 2022-2023. All Rights Reserved.
 pragma solidity ^0.8.4;
-import "./GeniusCore.sol";
+import "./Core.sol";
 
 /*******************************************************************************
  *

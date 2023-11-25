@@ -3,7 +3,7 @@
 // Genius (C) 2023. All Rights Reserved.
 pragma solidity ^0.8.4;
 import "@openzeppelin/contracts/token/ERC20/ERC20.sol";
-import "./GeniusCore.sol";
+import "./Core.sol";
 import "./LibGenius.sol";
 
 // TODO: put this into the new ERC Standard for Genius.
