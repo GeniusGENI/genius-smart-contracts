@@ -55,6 +55,8 @@ error ETransfer(address to, uint256 amount);
 error ENoCreditOutstanding();
 // The amount of Genius settled must yield a non-zero premium
 error EGeniusSettlementTooSmall();
+error ERefundNotExpired();
+error EInvalidRefund();
 
 // DEPRECATED: we will allow the owner to be the first bid.  We just won't allow
 // people to bid twice in a row... (increases the chances of totalBids overflowing,
