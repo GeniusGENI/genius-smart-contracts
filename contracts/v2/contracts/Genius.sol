@@ -876,53 +876,13 @@ contract Genius is GeniusCore, ERC1618, ERC1618Permit {
         return _v2vault.creditOutstanding();
     }
 
-//// TODO V2: have a function to grab the Stability Pool's total issued - total settled.
-
-// TODO V2: phase3 boolean function -- tells end user if we're in Phase 3 or not.
     /**
-     * @dev  let's the world know if we are in "phase 3" or not.
+     * @dev Let's the world know if Genius is in Phase 3
      */
-    function phase3() external view returns (bool) {
-        // Genius is in Phase 3 if the circulating supply (not locked) is not
-        // enough to drain the Collateral Vault.
-
-//        console.log("==========================================================");
-//        console.log("total supply:");
-//        console.log(Strings.toString(totalSupply()));
-//        console.log("burned supply:");
-//        console.log(Strings.toString(v2calendar.burnedSupply()));
-//        console.log("advLocked supply:");
-//        console.log(Strings.toString(advLockedSupply));
-//        console.log("basicLocked supply:");
-//        console.log(Strings.toString(basicLockedSupply));
-//        console.log("----------------------------------------------------------");
-//        console.log("CV - Total Issued:");
-//        console.log(Strings.toString(v2cv.totalIssuedGenitos()));
-//        console.log("CV - Total Settled:");
-//        console.log(Strings.toString(v2cv.totalSettledGenitos()));
-////        console.log("CV - Total Cleared:");
-////        console.log(Strings.toString(v2cv.totalClearedGenitos()));
-//        console.log("==========================================================");
-
-        // TODO V2:
-        // IMPORTANT: if this calculation does 2 contract calls (extra gas!) then simplify
-        // this function to simply call stabilityPool.phase3() and pass the total supply.
-        // Or another way.  Right now, there are 2 calls.  This must be simplified.
-
-// TODO V2: totalSuppy() - _balanceOf(v2miners) <
-// ^-- do this because the Miners contract will include the total supply.
-// NOTE: shouldn't the Rewards contract have it?  Because the rewards contract is where people
-// end mining....
-//
-// In that case, this will be easier with new ERC1618 accounting:
-// return supply.total - supply.locked < cv.totalIssued - cv.totalSettled;
-// NOTE: there may be something now (ERC1618) for determining the 'circulating supply'.
-        return totalSupply() <
-            // TODO: call the cv only once instead of twice.
-            _v2vault.totalIssuedGenitos() -
-            _v2vault.totalSettledGenitos();
+    function phase3() external view returns(bool) {
+        SupplyAccounting memory s = supply();
+        return s.genius < _v2vault.creditOutstanding();
     }
-// ^-- TODO V2: end code
 
     /**
      * @dev Claims for initial GENI distribution
