@@ -682,7 +682,7 @@ contract Miners is GeniusCore {
             //
             // state.era: N/A -- ERA Scraping disabled when state.auction=True
             // state.exodus: NOT PERMITTED
-            // state.allowReserve: N/A
+            // state.allowReserved: N/A
             // state.lemClaimed: N/A
             // state.nonTransferable: NOT PERMITTED
             // state.ruAccess: N/A
@@ -793,7 +793,7 @@ contract Miners is GeniusCore {
         // - Shares Beneficiary
         // - Shares Co-Access
 
-        if (miner.state & MINER_STATE_RESERVE != 0) {
+        if (miner.state & MINER_STATE_RESERVED != 0) {
             _reservedStorage[receiver][nextMinerKey]
                 = _reservedStorage[owner][key];
             delete _reservedStorage[owner][key];
@@ -3434,8 +3434,8 @@ contract Miners is GeniusCore {
         if (state.exodus) {
             packed |= uint8(MINER_STATE_EXODUS);
         }
-        if (state.allowReserve) {
-            packed |= uint8(MINER_STATE_RESERVE);
+        if (state.allowReserved) {
+            packed |= uint8(MINER_STATE_RESERVED);
         }
         if (state.lemClaimed) {
             packed |= uint8(MINER_STATE_LEMCLAIM);

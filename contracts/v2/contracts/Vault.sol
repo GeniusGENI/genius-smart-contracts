@@ -2,9 +2,14 @@
 // Genius is NOT LICENSED FOR COPYING.
 // Genius (C) 2022-2023. All Rights Reserved.
 pragma solidity ^0.8.4;
+// TODO: do we even want this IERC20 and/or SafeERC20 thing? o.O
 import "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
+// TODO: note that when working with an ERC20 token, yes we want the permit that
+// is below; however, if it's an ERC1618 token, we want ERC1618's permit.  Right?
+// or is the ERC1618 permit backwards compatible and we can just use that?
 import "@openzeppelin/contracts/token/ERC20/extensions/draft-IERC20Permit.sol";
+import {IERC1618} from "./ERC1618/IERC1618.sol";
 import "./Core.sol";
 
 /*******************************************************************************
@@ -1381,31 +1386,63 @@ contract Vault is GeniusCore {
             else {
                 _resetCollateral(mc.collateral);
             }
-
-            if (mc.collateral == address(0)) {
-            }
-
-            // if total issued is also 0, then loop through all them other tokens :D
         }
-
-        if (col.settledGenitos == col.clearedGenitos &&
-            col.issuedGenitos == col.settledGenitos)
-        {
-            if (mc.collateral == address(0)) {
-                uint256 amount = address(this).balance - totalNativeTokenRefunds;
-                (bool success, ) = payable(oaBeneficiary).call{ value: amount}("");
-                if (!success) revert ErrorNativeTokenTransfer({to: oaBeneficiary, amount: amount});
-            } else {
-                IERC20(mc.collateral).safeTransfer(
-                    oaBeneficiary,
-                    IERC20(mc.collateral).balanceOf(address(this))
-                );
-            }
-        }
-//        } // end unchecked
     }
 
-    function _releaseCollateral(address token) internal {
+    /**
+     * @dev So that we do not have to iterate through the vault and find the
+     * collateral token address, enforce that the Grantor supplies the vault's
+     * index.
+     */
+    function purgeVault(uint256 index) external onlyGrantor {
+// TODO: doesn't need to be nonReentrant, right?
+        // STEP 1: enforce that the token is *not* the Native Token.  The Native
+        // Token is always allowed to be in the Vault.
+        address token = vault[index];
+        if (token == address(0)) {
+            revert EInvalidCollateral();
+        }
+
+        // STEP 2: only remove this collateral if no credit has been issued.
+        // Even if there's no outstanding credit, this must be available until
+// TODO: WAIT!!!!!  We should be able to purge it when everything is settled!
+// That way, maybe we can free up credit and allow end users to add more Vault
+// liquidity? ;D  Fuck yea!
+        CreditAccountingStorage memory cas = creditAccounting[token];
+// TODO: if we allow the purge of vaults with zero outstanding credit, then we
+// will add the || cas.issued == cas.settled clause *and* we must modify the
+// genitosRequiredToClear and clearGeniusCredit functions.
+        if (cas.issued == 0) {
+            // Remove the collateral from the vault
+            unchecked {
+                // If this is any index other than the last one, copy the last
+                // vault token address before we purge (pop) the last element.
+                if (index < token.length - 1) {
+                    vault[index] = vault[token.length - 1];
+                }
+            }
+            vault.pop();
+
+            // FINALLY: remove the credit accounting and credit rate storage
+            // data for the collateral.
+            delete creditAccounting[token];
+            delete creditRate[token];
+        }
+    }
+
+    function _resetAllCollateral() internal {
+// TODO: consider a Grantor function to purge 'existing' collaterals.
+// A collateral may be 'purged' if there is 0 credit issued.
+        address[] memory v = vault;
+
+        uint256 i;
+        do {
+            _resetCollateral(v[i]);
+            unchecked { ++i; }
+        } while(i < v.length);
+    }
+
+    function _resetCollateral(address token) internal {
         address treasury = _v2genius.treasury();
 
         // NOTE: if the Credit Accounting for the native token was already
@@ -1444,8 +1481,8 @@ contract Vault is GeniusCore {
 // TODO: ERC1618 should have a 'transferAll' implemented?  It can prevent a contract
 // from having to incur the transactional expense of another CCC to first find out
 // the account's balance before transferring all of it...?
-            uint256 amount = IERC(mc.collateral).balanceOf(address(this));
-            (bool success,) = IERC(mc.collateral).safeTransfer(treasury, amount);
+            uint256 amount = IERC20(token).balanceOf(address(this));
+            (bool success,) = IERC20(token).safeTransfer(treasury, amount);
 
             if (!success) {
                 revert ETransfer({
@@ -1557,7 +1594,8 @@ contract Vault is GeniusCore {
         rate = _issueRate(
             creditAccounting[token],
             creditRate[token],
-            totalCredit
+            totalCredit,
+            token
         );
     }
 
@@ -1583,7 +1621,8 @@ contract Vault is GeniusCore {
     function _issueRate(
         CreditAccountingStorage memory ca,
         CreditRateStorage memory col,
-        TotalCreditStorage memory tc
+        TotalCreditStorage memory tc,
+        address token
     ) internal view returns (uint256 rate) {
         // TODO: within the far future, the weight of most miners will be closer
         // to a weight that is less than the minimum 'pumpable' weight.
@@ -1892,7 +1931,7 @@ contract Vault is GeniusCore {
      * implemented to avoid redundant CCCs.
      */
     function _geniusMaxSupply() internal view returns(uint256 maxSupply) {
-        uint256 supply = _v2genius.supply();
+        IERC1618.SupplyAccounting memory s = _v2genius.supply();
         unchecked {
             // Overflow not possible: creditOutstanding() is enforced to not be
             // larger than the Mining Supply.
@@ -1980,58 +2019,58 @@ contract Vault is GeniusCore {
 
 // TODO: are we actually using this?  if not, plz remove
 
-    /**
-     * @dev caches the Collateral Credit.
-     */
-    function _cacheCollateralCredit(address addr)
-        internal view returns(LibGenius.CollateralCredit memory collateral)
-    {
-// TODO: if the collateral storage will be public, then this this function will be internal with the
-// "_cache" prepended.
-        CollateralCreditStorage memory cc = collateralCredit[addr];
-
-        // TODO: implement any overage for issued/settled
-        LibGenius.CollateralCredit memory collateral = LibGenius.CollateralCredit({
-            issued: cc.issued,
-            settled: cc.settled,
-            flags: cc.flags,
-            refunds: cc.refunds
-        });
-
-// TODO: is this the correct way to "build" the values?  Testing needed.
-// The test can do the following: save the values to storage.  Load the values (as cache).  Are the values the same?
-// Will need to test multiple "overage" (maybe do a for loop count?)
-// And will need to do it for multiple non-overage amounts.  (Overage = value > 80 bits, non-overage = value < 80 bits)
-
-        if (collateral.flags > 0) {
-            // STEP 1: handle the issued overage
-            if (collateral.flags & VAULT_MASK_OVERISSUED > 0) {
-                unchecked {
-                collateral.issued
-                    |= collateral.flags & VAULT_MASK_OVERISSUED << 80;
-                } // end unchecked
-            }
-
-            // STEP 2: handle the settled overage
-            if (collateral.flags & VAULT_MASK_OVERSETTLED > 0) {
-                unchecked {
-                collateral.settled
-                    |= collateral.flags & VAULT_MASK_OVERSETTLED << 80;
-                } // end unchecked
-            }
-
-            // STEP 3: overwrite cached "flags" to encode whether the Collateral
-            // Exists or is Active within the CV.
-            if (collateral.flags & VAULT_ACTIVE > 0) {
-                collateral.flags = VAULT_ACTIVE;
-            }
-            else {
-                // Since we already know that collateral.flags is > 0, then we
-                // will always AT LEAST set the "exists" flag.
-                collateral.flags = VAULT_EXISTS;
-            }
-        }
-    }
+//    /**
+//     * @dev caches the Collateral Credit.
+//     */
+//    function _cacheCollateralCredit(address addr)
+//        internal view returns(LibGenius.CollateralCredit memory collateral)
+//    {
+//// TODO: if the collateral storage will be public, then this this function will be internal with the
+//// "_cache" prepended.
+//        CollateralCreditStorage memory cc = collateralCredit[addr];
+//
+//        // TODO: implement any overage for issued/settled
+//        LibGenius.CollateralCredit memory collateral = LibGenius.CollateralCredit({
+//            issued: cc.issued,
+//            settled: cc.settled,
+//            flags: cc.flags,
+//            refunds: cc.refunds
+//        });
+//
+//// TODO: is this the correct way to "build" the values?  Testing needed.
+//// The test can do the following: save the values to storage.  Load the values (as cache).  Are the values the same?
+//// Will need to test multiple "overage" (maybe do a for loop count?)
+//// And will need to do it for multiple non-overage amounts.  (Overage = value > 80 bits, non-overage = value < 80 bits)
+//
+//        if (collateral.flags > 0) {
+//            // STEP 1: handle the issued overage
+//            if (collateral.flags & VAULT_MASK_OVERISSUED > 0) {
+//                unchecked {
+//                collateral.issued
+//                    |= collateral.flags & VAULT_MASK_OVERISSUED << 80;
+//                } // end unchecked
+//            }
+//
+//            // STEP 2: handle the settled overage
+//            if (collateral.flags & VAULT_MASK_OVERSETTLED > 0) {
+//                unchecked {
+//                collateral.settled
+//                    |= collateral.flags & VAULT_MASK_OVERSETTLED << 80;
+//                } // end unchecked
+//            }
+//
+//            // STEP 3: overwrite cached "flags" to encode whether the Collateral
+//            // Exists or is Active within the CV.
+//            if (collateral.flags & VAULT_ACTIVE > 0) {
+//                collateral.flags = VAULT_ACTIVE;
+//            }
+//            else {
+//                // Since we already know that collateral.flags is > 0, then we
+//                // will always AT LEAST set the "exists" flag.
+//                collateral.flags = VAULT_EXISTS;
+//            }
+//        }
+//    }
 
 //// TODO: test in remix (with a report) and find out, "Does this return named variable save gas versus the alternative?"
 //// And, "Is it worth it to cache this?"
@@ -2246,9 +2285,13 @@ contract Vault is GeniusCore {
 // TODO: need to enforce the maximum on a SYSTEM TOTAL basis
         // PART B: Enforce credit issuance limitations.  If we are already at
         // the token's max amount of credit that can be issued, then end now.
-        if (col.issued == VAULT_MAX_ISSUED_PER_TOKEN) {
+        if (cas.issued == VAULT_MAX_ISSUED_PER_TOKEN) {
             revert EMaxTokenCredit();
         }
+// TODO: is this even necessary?  I see that it can help the UI determine if
+// the maximum token credit was received--versus debugging to figure out why
+// no credit was issued.  During Genius v1, confusion on the latter made it more
+// difficult to pin-point the actual Vault issue.
 
         // Step 1: calculate the Genitos to issue as new credit.  Note that the
         // total credit's `autoResume` will change if the CV's credit issuance
