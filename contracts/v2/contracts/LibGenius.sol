@@ -635,7 +635,7 @@ address constant EXILED_ACCOUNT = 0x11ED000000000000000000000000000000000000;
 uint256 constant MINER_STATE_ERA = 2**0;
 uint256 constant MINER_STATE_EXODUS = 2**1;
 // Flag marking to allow access to reserved data
-uint256 constant MINER_STATE_RESERVE = 2**2;
+uint256 constant MINER_STATE_RESERVED = 2**2;
 uint256 constant MINER_STATE_LEMCLAIM = 2**3;
 // Flag marking "do not transfer"
 uint256 constant MINER_STATE_NOTX = 2**4;
@@ -831,6 +831,8 @@ library LibGenius {
         //
         // TODO: only populate this information if a function asks for it... because
         // we don't always need to do all of these extra reads just to get this info
+// TODO: have the Miner Account specify if all (new) miners will have the Reserved
+// Data available?
         MinerReserved reserved;
         MinerCredit credit;
     }
@@ -844,7 +846,7 @@ library LibGenius {
         // ERA = Early Rewards Access
         bool era;
         bool exodus;
-        bool allowReserve;
+        bool allowReserved;
         bool lemClaimed;
 // TODO:
         // This is currently unused in storage by the Genius contract ecosystem.

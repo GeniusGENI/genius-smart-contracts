@@ -2336,23 +2336,165 @@ contract Miners is GeniusCore {
 //    }
 
     /**
-     * @notice public facing view, get all miners of a specified owner
+     * @notice public facing view, get all miners of a specified owner.  Notice
+     * that if an offset of 0 is specified, then the oldest known Miner Key is
+     * selected, instead.
      */
-    function getMiners(address owner) external view returns(MinerStorage[] memory miners) {
-        // In regards to the oldestMinerKey, see {_deleteMiner} comment for an explanation.
-        uint256 oldestMinerKey = uint256(minerAccount[owner].oldestMinerKey);
-        miners = _getMiners(owner, oldestMinerKey, oldestMinerKey + 10);
+    function getMiners(address owner, uint256 offset, uint256 length)
+        external view returns(LibGenius.Miner[] memory)
+    {
+        if (offset == 0) {
+            offset = minerAccount[owner].oldestMinerKey;
+        }
+        return _getMiners(owner, offset, length);
+    }
+
+    /**
+     * @notice the "lean" version merely returns the exact data from Storage.
+     */
+    function getMinersRaw(address owner, uint256 offset, uint256 length)
+        external view returns(MinerStorage[] memory)
+    {
+        if (offset == 0) {
+            offset = minerAccount[owner].oldestMinerKey;
+        }
+        return _getMinersRaw(owner, offset, length);
     }
 
 // TODO: make this part of the public function if we do not need the DRY-ness
     function _getMiners(address owner, uint256 offset, uint256 length)
-        internal view returns(MinerStorage[] memory miners)
+        internal view returns(LibGenius.Miner[] memory)
     {
+// TODO: how about prepare the LibGenius.Miner so that all information is given
+// to the UI?  UI doesn't have to fetch a ton of things... but maybeeee there
+// can be a lean version of this massive thing...
+        LibGenius.Miner[] memory miners = new LibGenius.Miner[](length);
+        MinerStorage memory miner;
+        LibGenius.MinerState memory state;
+        LibGenius.MinerShare memory share;
+
         uint256 i;
         do {
+            unchecked {
+                miner = _minerStorage[owner][i + offset];
+            }
+
+            // STEP 0: if no miner exists, then prevent all of this extra, heavy
+            // processing.
+            if (miner.promiseDays == 0) {
+// TODO: is settings miners[i] redundant?  Considering that a bunch of blank
+// LibGenius.Miner's were already set at the declaration above... it might be!
+// And if it is, remove it.
+                miners[i] = LibGenius.Miner();
+                unchecked { ++i; }
+                continue;
+            }
+
+            // STEP 1: get (unpack) the Miner State
+            state = LibGenius.MinerState({
+                era: miner.state & MINER_STATE_ERA != 0,
+                exodus: miner.state & MINER_STATE_EXODUS != 0,
+                allowReserved: miner.state & MINER_STATE_RESERVED != 0,
+                lemClaimed: miner.state & MINER_STATE_LEMCLAIM != 0,
+                nonTransferable: miner.state & MINER_STATE_NOTX != 0,
+                ruAccess: miner.state & MINER_STATE_RUACCESS != 0,
+                auction: miner.state & MINER_STATE_AUCTION != 0,
+                guaranteed: miner.state & MINER_STATE_GUARANTEED != 0
+            });
+
+            // STEP 2: get (unpack) the Miner's Share data
+            share = LibGenius.MinerShare({
+                amount: miner.share & MINER_SHARE_MASK_AMOUNT,
+                beneficiary: miner.share & MINER_SHARE_BENEFICIARY != 0,
+                coAccess: miner.share & MINER_SHARE_COACCESS != 0,
+                released: miner.share & MINER_SHARE_RELEASED != 0,
+                credit: miner.share & MINER_SHARE_CREDIT != 0,
+                policy: miner.share & MINER_SHARE_POLICY
+            });
+
+            // STEP 3: get the Miner's Reserved Data -- if permission for this
+            // data was granted.
+// TODO: check that having the declaration here definitely zeros-out the data.
+            LibGenius.MinerReserved memory reserved;
+
+// IMPORTANT:
+// TODO:
+// if a Miner's shares were released, is MinerReserved.lemClaimDay set?
+// if so, its name should be less ambiguous and just be: releaseDay
+// therefore, state.lemClaimed can ONLY refer to whether or not another user
+// received an LEM Claim Reward for releasing shares...which is different than
+// the shares being released and no one claiming a reward -- which means that
+// the Miner will have not incurred a premium on its Genius.
+
+// TODO: from the above important note/TODO information, if lemClaimDay is set
+// whether or not the Miner's Genius incurred a premium, we may want to consider
+// only writing this information to storage if a premium was incurred.
+//
+// Likewise, if no premium was incurred, we have no need to write the day to
+// storage.  All we need to know is whether or not shares were released.  For
+// the code, below:
+//
+// IF state.allowReserved is set, give all of the information.
+// IF state.allowReserved IS NOT SET, then check if state.lemClaimed is set,
+//  because if it is, then we need to load the LEM Claim Day :)
+            if (state.allowReserved || state.lemClaimed) {
+                MinerReservedStorage memory mrs;
+                unchecked {
+                    mrs = _reservedStorage[owner][i + offset];
+                }
+
+// TODO: implement the end miner data (and any other data encoding) the same way
+// ...but then again, End Miner doesn't need any reserved data.  Only other
+// contracts are going to want that information--mainly future Genius NFT
+// Edition contracts.
+                reserved = LibGenius.MinerReserved({
+                    lemClaimDay: mrs.lemClaimDay,
+                    reserved: state.allowReserved ? mrs.reserved : 0
+                });
+            }
+
+            // STEP 4: get the Miner's Credit information, if applicable.
+            LibGenius.MinerCredit memory credit;
+            if (share.credit) {
+                unchecked {
+// TODO: this is likely going to need its own struct =X  or the struct from the
+// Vault =X
+                    credit = _v2vault.minerCredit(owner, i + offset);
+                }
+            }
+
+            // STEP 5: build the Miner structure
+            miners[i] = LibGenius.Miner({
+                state: state,
+                genius: miner.genius,
+                promiseDays: miner.promiseDays,
+                share: share,
+                startDay: miner.startDay,
+                eraStart: miner.eraStart,
+                premiumStart: miner.premiumStart
+            });
+
             miners[i] = _minerStorage[owner][i];
             unchecked { ++i; }
         } while (i < length);
+
+        return miners;
+    }
+
+    function _getMinersRaw(address owner, uint256 offset, uint256 length)
+        internal view returns(MinerStorage[] memory)
+    {
+        MinerStorage[] memory miners = new MinerStorage[](length);
+
+        uint256 i;
+        do {
+            unchecked {
+                miners[i] = _minerStorage[owner][i + offset];
+                ++i;
+            }
+        } while (i < length);
+
+        return miners;
     }
 
 // Deprecated v1 implementation
