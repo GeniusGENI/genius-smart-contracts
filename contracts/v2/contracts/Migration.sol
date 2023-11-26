@@ -773,7 +773,7 @@ struct PackedUnlockMinersBatch {
             state: LibGenius.MinerState({
                 era: false,
                 exodus: false,
-                allowReserve: false,
+                allowReserved: false,
                 lemClaimed: miner.lemClaimDay > 0,
                 nonTransferable: false,
                 ruAccess: (registeredUser != address(0)),

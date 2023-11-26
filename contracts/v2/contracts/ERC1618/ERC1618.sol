@@ -435,7 +435,10 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
      * Mining Supply.  Therefore, this ERC1618 implementation assumes that any
      * Credit amount issued (and not settled) is added to the Mining Supply.
      */
-    function creditOutstanding() public view virtual returns(uint256);
+//    function creditOutstanding() public view virtual returns(uint256);
+    function creditOutstanding() public view override returns(uint256) {
+        return 0;
+    }
 
     /**
      * @dev Token Supply
@@ -538,20 +541,23 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
     }
 
     /**
-     * @dev Market insight views.
+     * @dev Market insight views.  These are all 'external' because it is
+     * intended that these functions are not used by their own contracts,
+     * except for {price} since most market insight views require this for
+     * their own calculations.
      */
 
     // Redeem rate (default: floor/issue rate)
-    function price(address token) public view virtual returns(uint256);
+//    function price(address token) public view virtual returns(uint256);
 
     // total supply * price
-    function marketcap(address token) public view virtual returns(uint256);
+//    function marketcap(address token) external view virtual returns(uint256);
 
     // max supply * price
-    function fdmc(address token) public view virtual returns(uint256);
+//    function fdmc(address token) external view virtual returns(uint256);
 
     // Total Value Locked: Mining Supply * price
-    function tvl(address token) public view virtual returns(uint256);
+//    function tvl(address token) external view virtual returns(uint256);
 
     /**
      * @dev See {IERC1618-balanceOf}.

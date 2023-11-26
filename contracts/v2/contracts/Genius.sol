@@ -814,16 +814,19 @@ contract Genius is GeniusCore, ERC1618, ERC1618Permit {
      */
 
     /**
-     * @dev The Price of GENI relative to the `token`
+     * @dev The Price of GENI relative to the `token`.  If the Genius token is
+     * passed as the `token`, then the value will be 1.
      */
-    function price(address token) external view returns(uint256 value) {
-        value = _v2vault.price(token);
+    function price(address token) public view override returns(uint256) {
+        return _v2vault.price(token);
     }
 
     /**
      * @dev Market Cap -- Price * Total Supply
      */
-    function marketcap(address token) external view returns(uint256 value) {
+    function marketcap(address token)
+        external view override returns(uint256)
+    {
 // TODO: test that this is giving us the proper value that we want
 // TODO: maybe do not do 'unchecked' since this will likely only be a view that is not
 // used within any Genius contracts?  If these market insights functions are not used
@@ -832,16 +835,16 @@ contract Genius is GeniusCore, ERC1618, ERC1618Permit {
 // 1. They should definitely be 'external'
 // 2. Sure, let's use unchecked
         unchecked {
-            value = price(token) * totalSupply();
+            return price(token) * totalSupply();
         }
     }
 
     /**
      * @dev The Fully-Diluted Market Cap -- Price * Max Supply
      */
-    function fdmc(address token) external view returns(uint256 value) {
+    function fdmc(address token) external view override returns(uint256) {
         unchecked {
-            value = price(token) * maxSupply();
+            return price(token) * maxSupply();
         }
     }
 
@@ -853,9 +856,9 @@ contract Genius is GeniusCore, ERC1618, ERC1618Permit {
      * and outstanding credit) can be drastically simplified by using the Mining
      * Supply :)
      */
-    function tvl(address token) external view returns(uint256 value) {
+    function tvl(address token) external view override returns(uint256) {
         unchecked {
-            value = price(token) * supply().mining;
+            return price(token) * supply().mining;
         }
     }
 
@@ -867,9 +870,21 @@ contract Genius is GeniusCore, ERC1618, ERC1618Permit {
      *
      **************************************************************************/
 
-    function creditOutstanding() public view override returns(uint256) {
-        return _v2vault.creditOutstanding();
-    }
+//    function totalSupply() public view override returns(uint256) {
+//        unchecked {
+//            return super.totalSupply() - creditOutstanding();
+//        }
+//    }
+//
+//    function maxSupply() public view override returns(uint256) {
+//        unchecked {
+//            return super.maxSupply() - creditOutstanding();
+//        }
+//    }
+//
+//    function creditOutstanding() public view override returns(uint256) {
+//        return _v2vault.creditOutstanding();
+//    }
 
 //// TODO V2: have a function to grab the Stability Pool's total issued - total settled.
 

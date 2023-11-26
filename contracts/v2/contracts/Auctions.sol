@@ -288,10 +288,10 @@ contract Auctions is GeniusCore {
     /**
      * @dev Place the first bid on an auction.
      * @param index of the Auction
-     * @param bid to place ONLY IF the Auction's first bid amount could not be
+     * @param _bid to place ONLY IF the Auction's first bid amount could not be
      *        calculated when creating the auction.
      */
-    function firstBid(uint256 index, uint256 bid) external prohibitFirstIndex(index) {
+    function firstBid(uint256 index, uint256 _bid) external prohibitFirstIndex(index) {
 // TODO: does this need to be non reentrant?  can crazy shiz happen, like
 // someone place the first bid on every single user...?
 
@@ -322,10 +322,10 @@ contract Auctions is GeniusCore {
 //            revert Auction...
 //        }
         if (auction.highestBid == 0) {
-            if (bid == 0) {
+            if (_bid == 0) {
                 revert AuctionInvalidBid();
             }
-            auction.highestBid = uint80(bid);
+            auction.highestBid = uint80(_bid);
         }
 
         // STEP 3: accept the first bid amount!  There is no need to set the

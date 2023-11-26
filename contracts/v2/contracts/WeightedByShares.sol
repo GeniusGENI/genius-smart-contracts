@@ -311,8 +311,9 @@ contract WeightedByShares {
      * @dev Gives the Miner's weight by the Miner's amount of Genius Shares
      */
 //    function weightByShares(uint256 s) public returns(uint256 weight) {
-    function shareWeight(uint256 s) public returns(uint256 weight) {
-        weight = _weight(_percentile(s));
+// TODO: the "weight" is the premium...isn't it? ;x
+    function shareWeight(uint256 shares) public returns(uint256 weight) {
+        weight = _weight(_percentile(shares));
     }
 
 // TODO: JOHNATHAN: do we want people to have access to their Miner's 'percentile'?

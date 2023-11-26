@@ -102,6 +102,9 @@ interface ICalendarAccess is ICalendarPublic {
     // Required for Miners and Rewards
     function localSummarizeGeniusDay(uint256 limit, address beneficiary, bool mintNft)
         external;
+
+    // Required for Vault
+    function shareWeight(uint256 shares) external returns(uint256 weight);
 }
 
 interface IVaultAccess is IVaultPublic {
@@ -130,6 +133,13 @@ interface IVaultAccess is IVaultPublic {
         address owner,
         uint256 key
     ) external;
+
+    function minerCredit(address owner, uint256 minerKey)
+        external view returns(LibGenius.MinerCredit memory);
+
+    // Required for Genius
+    function price(address token) external view returns(uint256 value);
+    function creditOutstanding() external view returns(uint256 outstanding);
 }
 
 interface IGenftAccess is IGenftPublic {
@@ -293,11 +303,11 @@ uint256 constant MINER_SHARE_MASK_FLAGS = 0xf8 << 80;
 /**
  * @dev Collateral Vault Storage - Flags.
  */
-uint256 constant VAULT_EXISTS = 0x1;
-uint256 constant VAULT_ACTIVE = 0x3;
-uint256 constant VAULT_MASK_FLAGS = 0x3;
-uint256 constant VAULT_MASK_OVERISSUED = 0x1c;
-uint256 constant VAULT_MASK_OVERSETTLED = 0xe0;
+uint8 constant VAULT_EXISTS = 0x1;
+uint8 constant VAULT_ACTIVE = 0x3;
+uint8 constant VAULT_MASK_FLAGS = 0x3;
+uint8 constant VAULT_MASK_OVERISSUED = 0x1c;
+uint8 constant VAULT_MASK_OVERSETTLED = 0xe0;
 
 /**
  * @dev Genius Shares (No-need to be Public)

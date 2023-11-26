@@ -1708,7 +1708,10 @@ contract Calendar is GeniusCore, WeightedByShares {
 //            revert EUnauthorized();
 //        }
 
-        PackedCalendarSummarize memory packed = PackedCalendarSummarize({
+// TODO: why the heck are we setting this???  Maybe this is old code that was
+// meant as a temporary reference and needs to be removed.  In the mean time,
+// I'm going to comment this out.
+        PackedCalendarSummarize memory params = PackedCalendarSummarize({
             mintNft: packed.mintNft ? 1 : 0,
             summarizer: packed.msgSender,
             // This will be set later within the final internal function
@@ -1727,7 +1730,7 @@ contract Calendar is GeniusCore, WeightedByShares {
         if (t.daySummaries < currentGeniusDay()) {
             unchecked {
                 t.daySummaries +=
-                    uint32(_summarizeGeniusDay(t, packed, shares).numPeriods);
+                    uint32(_summarizeGeniusDay(t, params, shares).numPeriods);
             }
         }
 
@@ -1737,26 +1740,26 @@ contract Calendar is GeniusCore, WeightedByShares {
         // STEP 2: calculate the number of 10-day periods needing summarization
 // TODO: prove this calculation method works
         if (t.daySummaries / 10 > t._10daySummaries) {
-            packed.period = 10;
+            params.period = 10;
 // TODO: wait... do we even NEED `shares` for the multi-day summaries? o.O
 // do the values need to update?
             unchecked {
-                t._10daySummaries += uint16(_summarize10days(t, packed));
+                t._10daySummaries += uint16(_summarize10days(t, params));
             }
         }
 
         // STEP 3: calculate the  number of 100-day periods to summarize
         if (t._10daySummaries / 10 > t._100daySummaries) {
-            packed.period = 100;
+            params.period = 100;
             unchecked {
-                t._100daySummaries += uint16(_summarize100days(t, packed));
+                t._100daySummaries += uint16(_summarize100days(t, params));
             }
         }
 
         // STEP 4: calculate the  number of 1,000-day periods to summarize
         if (t._100daySummaries / 10 > t._1000daySummaries) {
-            packed.period = 1000;
-            _summarize1000days(t, packed);
+            params.period = 1000;
+            _summarize1000days(t, params);
         }
     }
 

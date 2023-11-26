@@ -480,7 +480,7 @@ contract NftController is GeniusCore, IERC1155Receiver {
                 // Step 1: Get the Share Rate (cached)
                 DayShare memory ds = _dayShare;
                 if (currentGeniusDay() > ds.day) {
-                    ds.day = currentGeniusDay();
+                    ds.day = uint24(currentGeniusDay());
                     ds.shareRate = _v2miners.shareRate();
                     _dayShare = ds;
                 }
