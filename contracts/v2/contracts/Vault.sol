@@ -1491,36 +1491,52 @@ contract Vault is GeniusCore {
     }
 
     /**
-     * @dev  removes an expired refund, thus pumping the redeem rate.
+     * @dev Removes an expired refund, thus pumping the redeem rate.
      */
     function expireRefund(address account) external nonReentrant {
-        NativeTokenRefundCache memory refund;
-        _loadNativeTokenRefund(nativeTokenRefund[account], refund);
-        // if the time is LESS than the expiration time, OR
-        // the refund record does not exist (because expiration == 0)
-        if (block.timestamp < refund.expiration || refund.expiration == 0) {
-            revert RefundNotExpiredYet();
+        // STEP 1: load the refund
+        RefundStorage memory r = refund[account];
+        if (r.amount == 0) {
+            revert EInvalidRefund();
         }
-        totalNativeTokenRefunds -= refund.amount;
-        delete nativeTokenRefund[account];
-        emit ExpireRefund(account, refund.amount);
+
+        // STEP 2: require that the refund has expired
+// TODO: if it's not possible for r.expiration to be 0 at this point, then remove ||
+// r.expiration == 0 clause.
+        if (block.timestamp < r.expiration || r.expiration == 0) {
+            revert ERefundNotExpired();
+        }
+
+        // STEP 3: expire the refund
+        creditAccounting[address(0)].refunds -= r.amount;
+        delete refund[account];
+        emit ExpireRefund(account, r.amount);
     }
 
-    // TODO V2: allow an account to expire their own refund -- such as the RRC
-    // logic (or any other contract's logic) allowing the refund to pump the
-    // Collateral Vault when totalSupply() < Total Unsettled Credit.
+// TODO: batch the {expireRefund} call?
+
     /**
      * @dev external function for anyone to immediately expire their own refund.
      */
     function expireOwnRefund() external nonReentrant {
-        NativeTokenRefundCache memory refund;
-        _loadNativeTokenRefund(nativeTokenRefund[msg.sender], refund);
-        totalNativeTokenRefunds -= refund.amount;
-        delete nativeTokenRefund[msg.sender];
-        // TODO V2: instead -- do not emit?  how much gas to emit?
+        // STEP 1: load the refund
+        RefundStorage memory r = refund[msg.sender];
+        if (r.expiration == 0) {
+            revert EInvalidRefund();
+        }
+
+        // STEP 2: force the refund to expire
+        creditAccounting[address(0)].refunds -= r.amount;
+        delete refund[msg.sender];
         emit ExpireRefund(msg.sender, refund.amount);
+
+//        NativeTokenRefundCache memory refund;
+//        _loadNativeTokenRefund(nativeTokenRefund[msg.sender], refund);
+//        totalNativeTokenRefunds -= refund.amount;
+//        delete nativeTokenRefund[msg.sender];
+//        // TODO V2: instead -- do not emit?  how much gas to emit?
+//        emit ExpireRefund(msg.sender, refund.amount);
     }
-// ^-- TODO V2: testing new code :)
 
     /***************************************************************************
      *
@@ -1536,6 +1552,7 @@ contract Vault is GeniusCore {
      * @return val current issue rate
      */
 // TODO: may want to have this be public, instead.
+// maybe not since other functions will have already loaded the credit accounting / rate.
     function issueRate(address token) external view returns(uint256 rate) {
         rate = _issueRate(
             creditAccounting[token],
@@ -1823,7 +1840,7 @@ contract Vault is GeniusCore {
                     // This is the amount of Genius Credit (outstanding) that is
                     // considered to have already been paid by the public on
                     // behalf of this Miner.
-                    genius * cas.settled / cas.issued;
+                    genius * cas.settled / cas.issued
                 );
             }
         }
@@ -2072,13 +2089,13 @@ contract Vault is GeniusCore {
 //        }
 //    }
 
-/    function _saveIssueCredit(address addr, LibGenius.IssueCredit memory issue) internal {
-/        creditRate[addr] = CreditRateStorage({
-/            rate: uint96(issue.rate),
-/            when: uint40(issue.when),
-/            reserved: uint120(issue.reserved)
-/        });
-/    }
+//    function _saveIssueCredit(address addr, LibGenius.IssueCredit memory issue) internal {
+//        creditRate[addr] = CreditRateStorage({
+//            rate: uint96(issue.rate),
+//            when: uint40(issue.when),
+//            reserved: uint120(issue.reserved)
+//        });
+//    }
 
 // Read 1 property (128bit)
 // used for logic:
