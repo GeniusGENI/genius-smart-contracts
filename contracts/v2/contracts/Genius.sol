@@ -870,21 +870,11 @@ contract Genius is GeniusCore, ERC1618, ERC1618Permit {
      *
      **************************************************************************/
 
-//    function totalSupply() public view override returns(uint256) {
-//        unchecked {
-//            return super.totalSupply() - creditOutstanding();
-//        }
-//    }
-//
-//    function maxSupply() public view override returns(uint256) {
-//        unchecked {
-//            return super.maxSupply() - creditOutstanding();
-//        }
-//    }
-//
-//    function creditOutstanding() public view override returns(uint256) {
-//        return _v2vault.creditOutstanding();
-//    }
+    function creditOutstanding() public view override returns(uint256) {
+// TODO: make sure this override has the abstract implementation of {totalSupply}
+// and {maxSupply} ignore {super.creditOutstanding}.
+        return _v2vault.creditOutstanding();
+    }
 
 //// TODO V2: have a function to grab the Stability Pool's total issued - total settled.
 

@@ -330,7 +330,7 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
      * can be determined that the token is ERC1618 and also ERC20 backwards
      * compatible.
      */
-    function erc() public view override returns(uint16) {
+    function erc() public pure override returns(uint16) {
         return 1618;
     }
 
@@ -435,8 +435,7 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
      * Mining Supply.  Therefore, this ERC1618 implementation assumes that any
      * Credit amount issued (and not settled) is added to the Mining Supply.
      */
-//    function creditOutstanding() public view virtual returns(uint256);
-    function creditOutstanding() public view override returns(uint256) {
+    function creditOutstanding() public view virtual override returns(uint256) {
         return 0;
     }
 
