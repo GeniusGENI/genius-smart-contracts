@@ -839,7 +839,7 @@ contract NftController is GeniusCore, IERC1155Receiver {
  * motivations and purposes behind each parameter to calculate the random
  * number:
  *
- *      *** THIS FUNCTIONALITY SHOULD NOT BE USED FOR HUGE FINANCIAL PRICES ***
+ *      *** THIS FUNCTIONALITY SHOULD NOT BE USED FOR HUGE FINANCIAL PRIZES ***
  *
  *      Any functionality that uses {rand} must recognize that the "prize" they
  *      win must have net benefit to the Genius ecosystem.
@@ -903,10 +903,6 @@ contract NftController is GeniusCore, IERC1155Receiver {
  * the next set of blocks, which gives apps a better likelihood of guessing the
  * block hash correctly.
  *
- * If a blockNumber of 0 is specified, then the last block number will be
- * selected, as this block has the highest chance of being a pseudo random
- * number.
- *
  * @param account address used to generate a random number
  *
  * @param salt  when multiple random numbers are necessary, this is used to add
@@ -916,12 +912,6 @@ contract NftController is GeniusCore, IERC1155Receiver {
     function _rand(address account, uint256 blockNumber, uint256 salt)
         internal view returns(uint256 number)
     {
-        // If the block number is 0, then just set the `blockNumber` to be the
-        // last available block number that will yield an actual block hash.
-        if (blockNumber == 0) {
-            blockNumber = block.number - 1;
-        }
-
         // If the block number will not yield a value when passed to {blockhash}
         // then revert so the developer can fix their code!
         if (blockNumber == block.number || blockNumber < block.number - 255) {
@@ -972,7 +962,8 @@ contract NftController is GeniusCore, IERC1155Receiver {
         uint256 weight,
         uint256 salt
     ) internal view returns(bool) {
-        // STEP 1: increase the weight of the chances if necessary.
+        // STEP 1: modify the chances based on weight, if specified.  A weight
+        // of 0 will disable weighing the chances.
         if (weight > 0) {
             chances = chances * weight / PREMIUM_PRECISION;
         }

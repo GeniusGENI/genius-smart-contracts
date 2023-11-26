@@ -903,9 +903,9 @@ contract Genius is GeniusCore, ERC1618, ERC1618Permit {
             revert EWaitUntilDeadline();
         }
 
-        // STEP 2: may only claim Genius if it had not been claimed on the pre-
-        // exodus contract AND their Genius had not been claimed on this
-        // contract.
+        // STEP 2: on or after the exodus deadline, users may only claim Genius
+        // if they had not claimed their Genius on the pre-exodus contract AND
+        // they haven't claimed their Genius on v2.
         if (
             !canClaim(participant, amount, proof) &&
             !_v1genius.canClaim(participant, amount, proof)
