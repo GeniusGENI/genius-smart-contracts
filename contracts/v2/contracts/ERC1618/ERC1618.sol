@@ -90,6 +90,21 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
         // Supply of ~38.6 Quintillion fungible tokens.
         uint80 genius;
 
+        // TODO: for the ERC1618 standard, this will simply be called the
+        // "transferable" supply.  It is the supply that is transferable in only
+        // 1 transaction.  The other supplies take more than 1 transaction:
+        //
+        //      1. Genius Supply: requires only 1 transaction to transfer
+        //          Transfer time takes 1 network block.
+        //      2. Mining Supply: requires 2-3 transactions to transfer
+        //          Transfer time can take 24-25 hours.
+        //      3. Exiled Supply: requires 2 transactions to transfer
+        //          Transfer time takes at least 24 hours, but it can also take
+        //          over 100,000 hours depending on the contract's policy!
+        //
+        // Furthermore, the contract may not be able to determine how much of
+        // the Exiled Supply can be transferred.
+
         // TODO: the Miners contract will keep track of the Basic Supply that
         // locked up.  This way, with just 1 read from Supply Storage, we can
         // determine both the Advanced and Basic Supply.
@@ -457,10 +472,12 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
      * "circulating supply" can change in a moment's instant--with simply 1
      * transaction--and it should not be used to calculate the token's Market
      * Cap.
+     *
+     * Furthermore, if one is looking for the *Genius* supply, they want to
+     * simply call {supply.genius} -- i.e. supply().genius.
      */
     function circulatingSupply() public view override returns(uint256) {
-        SupplyAccounting memory s = supply();
-        return s.genius;
+        return totalSupply();
     }
 
     function miningSupply() public view override returns(uint256) {
@@ -521,14 +538,19 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
     }
 
     /**
-     * @dev Market-aware views
+     * @dev Market insight views.
      */
+
+    // Redeem rate (default: floor/issue rate)
     function price(address token) public view virtual returns(uint256);
 
-    function mc(address token) public view virtual returns(uint256);
+    // total supply * price
+    function marketcap(address token) public view virtual returns(uint256);
 
+    // max supply * price
     function fdmc(address token) public view virtual returns(uint256);
 
+    // Total Value Locked: Mining Supply * price
     function tvl(address token) public view virtual returns(uint256);
 
     /**

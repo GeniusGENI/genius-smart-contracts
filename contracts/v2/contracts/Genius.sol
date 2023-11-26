@@ -812,15 +812,51 @@ contract Genius is GeniusCore, ERC1618, ERC1618Permit {
     /**
      * @dev Market price of Genius relative to the token parameter
      */
-    function price(address token) public view returns(uint256) {
-// TODO: how about for all of these market insight views, we pass the supply
-// data from the Genius contract into the Vault, and the vault calculates these
-// values based on its own internal data? :)
-        return _v2vault.price(token);
 
-// TODO: {price} may simply be the collateral's redeem rate, and if the redeem
-// rate is 0, then the default is the current {issueRate} floor price for the
-// collateral.
+    /**
+     * @dev The Price of GENI relative to the `token`
+     */
+    function price(address token) external view returns(uint256 value) {
+        value = _v2vault.price(token);
+    }
+
+    /**
+     * @dev Market Cap -- Price * Total Supply
+     */
+    function marketcap(address token) external view returns(uint256 value) {
+// TODO: test that this is giving us the proper value that we want
+// TODO: maybe do not do 'unchecked' since this will likely only be a view that is not
+// used within any Genius contracts?  If these market insights functions are not used
+// within any contracts, then:
+//
+// 1. They should definitely be 'external'
+// 2. Sure, let's use unchecked
+        unchecked {
+            value = price(token) * totalSupply();
+        }
+    }
+
+    /**
+     * @dev The Fully-Diluted Market Cap -- Price * Max Supply
+     */
+    function fdmc(address token) external view returns(uint256 value) {
+        unchecked {
+            value = price(token) * maxSupply();
+        }
+    }
+
+    /**
+     * @dev The Total Locked Value -- Price * Mining Supply
+     *
+     * As simple as the equation is, calculating this is extremely complex;
+     * however, the calculations (which involved the Genius Vault issued credit
+     * and outstanding credit) can be drastically simplified by using the Mining
+     * Supply :)
+     */
+    function tvl(address token) external view returns(uint256 value) {
+        unchecked {
+            value = price(token) * supply().mining;
+        }
     }
 
     /***************************************************************************

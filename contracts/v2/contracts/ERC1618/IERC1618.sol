@@ -144,7 +144,7 @@ interface IERC1618 {
     /**
      * @dev Market Cap
      */
-    function mc(address token) external view returns(uint256);
+    function marketcap(address token) external view returns(uint256);
 
     /**
      * @dev Fully-Diluted Market Cap

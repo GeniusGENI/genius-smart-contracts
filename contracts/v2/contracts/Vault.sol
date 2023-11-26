@@ -1742,6 +1742,22 @@ contract Vault is GeniusCore {
     }
 
     /**
+     * @dev For the Genius contract that wants the GENI Price relative to
+     * another token, this prevents the Genius contract from performing multiple
+     * CCCs.
+     */
+    function price(address token) external view returns(uint256 value) {
+        CreditAccountingStorage memory cas = creditAccounting[token];
+        CreditRateStorage memory crs = creditRate[token];
+
+        value = _redeemRate(cas, crs, token);
+        if (value == 0) {
+// TODO: need to test that these values are what we're looking for!
+            value = _issueRate(cas, crs, token);
+        }
+    }
+
+    /**
      * @dev The rate which GENI can be redeemed for the `token` collateral.
      * @param token collateral's contract address
      * @return rate is the current redeem rate for collateral
