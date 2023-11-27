@@ -56,18 +56,24 @@ import "./Core.sol";
  *
  ******************************************************************************/
 
-contract CollateralAuction is GeniusCore {
+contract CollateralAuctions is GeniusCore {
 
     constructor() {
         _v2calendar = ICalendarAccess(GENIUS_CONTRACT_CALENDAR);
         _v2vault = IVaultAccess(GENIUS_CONTRACT_COLLATERAL_VAULT);
+
+        // Just like with Auctions, the first auction is prohibited for use, and
+        // it is only added to save end users gas when offering a miner to be
+        // auctioned with Vault collateral.
+        MinerCollateralAuctionStorage memory prohibitedAuction;
+        prohibitedAuction.owner = msg.sender;
+        collateralAuctionStorage.push(prohibitedAuction);
     }
 
     /***************************************************************************
      *
      *
      * GENIUS CONTRACTS
-     *
      *
      *
      **************************************************************************/
@@ -107,28 +113,40 @@ contract CollateralAuction is GeniusCore {
     );
 
     event CollateralAuctionFirstBid(
+// TODO: do we really need to index this?  any why?
         address indexed collateral,
+// TODO: do we really need to index this?  any why?
         address indexed powner,
         uint24 minerKey,
+// TODO: do we really need to index this?  any why?
         address indexed bidder,
         uint104 amount,
         uint40 expiration
     );
 
     event CollateralAuctionBid(
+// TODO: do we really need to index this?  any why?
         address indexed collateral,
+// TODO: do we really need to index this?  any why?
         address indexed powner,
         uint24 minerKey,
-        address priorBidder,
-        address indexed bidder,
+// TODO: maybe we do care about the prior Bidder?  can show auctions that
+// someone was a part of...
+        address indexed priorBidder,
+// TODO: update documentation on indexes
+        address bidder,
         uint104 amount,
         uint40 newExpiration
     );
 
+// TODO: this may make more sense to be in the Miners contract
     event MinerCollateralAuctionTransfer(
+// TODO: do we really need to index this?  any why?
         address indexed collateral,
+// TODO: do we really need to index this?  any why?
         address indexed powner,
         uint24 minerKey,
+// TODO: do we really need to index this?  any why?
         address indexed newOwner,
         uint24 newMinerKey,
         uint104 winningBid,
@@ -144,33 +162,40 @@ contract CollateralAuction is GeniusCore {
      *
      **************************************************************************/
 
-    struct CollateralAuctionStorage {
+    struct MinerCollateralAuctionStorage {
+        // Slot 1: constantly written to
+        address highestBidder;
+        // 18-digit precision tokens have a maximum of ~20.2 Quadrillion tokens
+        // If this were uint96, the same token would max at ~79.2 Billion tokens
+        // (fitting nicely into 1 slot!)
+        uint104 highestBid;
+
+        // Slot 2: constantly written to *OR* mostly read--may be frequently
+        // written to within the last 5 minutes of an auction.
+        uint24 totalBids;
+        uint40 endingOn;
         address owner;
         uint24 minerKey;
-        uint24 totalBids;
-        uint40 end;
-        uint8 overage;
+
+        // Slot 3: only read
         address collateral;
-        uint96 highestBid;
-        address highestBidder;
-        uint96 reserved;
+        uint96 unused;
+//        address owner;
+//        uint24 minerKey;
+//        uint24 totalBids;
+//        uint40 end;
+//        uint8 overage;
+//        address collateral;
+//        uint96 highestBid;
+//        address highestBidder;
+//        uint96 reserved;
     }
 
     /***************************************************************************
      *
-     * LEGACY
-     * GENIUS V1 STATE DATA
-     * --> These will all be deprecated
      *
-     * TODO: delete this line after reading this: if there is no Genius v1 state
-     * data, such as with brand new contracts or Genius v2-only contracts, then
-     * this comment block is useless and should be removed entirely.
+     * Memory Data Structures
      *
-     * The purpose of this coding section is to help with converting the Genius v1
-     * contract to a Genius v2 contract.  We should organize the code so that we are
-     * completely aware of which state data will *only* remain as Genius v1.  Once
-     * we are done with the contract, all state variables under this section can be
-     * removed to lessen the contract byte size.
      *
      **************************************************************************/
 
@@ -186,9 +211,7 @@ contract CollateralAuction is GeniusCore {
      *
      **************************************************************************/
 
-    // Genius v1
-
-    // Genius v2
+    MinerCollateralAuctionStorage[] public collateralAuctionStorage;
 
     /***************************************************************************
      *
@@ -199,30 +222,6 @@ contract CollateralAuction is GeniusCore {
      * we will re-use and is compatible with Genius v1.  Compatibility does not
      * matter; however, being aware of how the state data changes (or does not
      * change) is useful.
-     *
-     **************************************************************************/
-
-    // Genius v1
-
-    // Genius v2
-    mapping(address => uint256[]) internal _collateralAuctionUserStore;
-    CollateralAuctionStorage[] internal _collateralAuctionPool;
-
-    /***************************************************************************
-     *
-     * PRIVATE STATE DATA -- Abstract Contracts ONLY!!!
-     *
-     * For abstract contracts, the private members will be within their very own
-     * section.  If this contract is not abstract, do not implement private
-     * members, and remove this comment block!
-     *
-     **************************************************************************/
-
-    /***************************************************************************
-     *
-     *
-     * Cache Data Structs
-     *
      *
      **************************************************************************/
 
@@ -250,35 +249,121 @@ contract CollateralAuction is GeniusCore {
      *
      **************************************************************************/
 
-    //TODO calldata uint24 minerKey + address collateral (single word)?
-    function startCollateralAuction(uint256 minerKey, address collateral) external {
-        //TODO check CV for 'active' collateral status
-        if (!_v2vault.existingCollaterals(collateral)) {
+    /**
+     * @dev Offers the msg.sender's miner for auction bidding for any token
+     * currently allowed in the Genius Vault.
+     */
+    function offerMiner(uint256 minerKey, address token, uint256 genftId)
+        external nonReentrant
+    {
+        // STEP 1: do not allow the Genius token to be used for Collateral.
+        // The end user will have to use the normal Auctions contract to
+        // auction for Genius.
+        if (token == GENIUS_CONTRACT_TOKEN) {
+            // NOTE: the Miners contract will ensure that the Collateral token
+            // is accepted by the Vault.
             revert EInvalidCollateral();
         }
 
-// TODO: determine the actual data we need for the Miner, and then grab a custom
-// struct :)  Like AuctionMiner ?
-//        LibGenius.Miner memory miner = _v2miners.minerStorage(msg.sender, minerKey);
+        // STEP 2: burn the GENFT as "payment" for this special feature :D
+        _v2nftController.burnGenft(msg.sender, genftId);
 
-        uint256 auctionId = _collateralAuctionPool.length;
-        _collateralAuctionPool[auctionId] = CollateralAuctionStorage({
-            owner: msg.sender,
-            minerKey: uint24(minerKey),
-            totalBids: 0,
-            end: 0,
-            overage: 0,
-            collateral: collateral,
-            highestBid: 0,
-            highestBidder: address(0),
-            reserved: 0
-        });
+        // STEP 3: add the Auction to storage
+        MinerCollateralAuctionStorage memory auction;
+        auction.owner = msg.sender;
+        auction.minerKey = uint24(minerKey);
+        auction.highestBid = uint104(_v2miners.auctionOfferMiner(msg.sender,
+            minerKey, token));
+        auction.collateral = token;
+        collateralAuctionStorage.push(auction);
 
-        emit MinerCollateralAuctionOffered(collateral, msg.sender, uint24(minerKey));
+        emit MinerCollateralAuctionOffered(token, msg.sender, uint24(minerKey));
     }
 
-    function bidOnCollateralAuction(uint256 auctionId) public nonReentrant {
+    function cancel(uint256 index, address owner, uint256 minerKey)
+        external nonReentrant prohibitFirstIndex(index)
+    {
+// TODO: is this better as memory? or a storage pointer?
 
+        // STEP 0: Ensure no race condition occurred where we are canceling an
+        // auction that was already canceled.
+        MinerCollateralAuctionStorage memory auction
+            = collateralAuctionStorage[index];
+        if (auction.minerKey != minerKey || auction.owner != owner) {
+            revert EUnauthorized();
+        }
+
+        // STEP 1: implement other restrictions and prevention of any race
+        // condition.
+        if (auction.endingOn != 0 ||
+            (msg.sender != auction.owner && msg.sender != GENIUS_CONTRACT_REWARDS)
+        ) {
+            revert EUnauthorized();
+        }
+
+        // STEP 2: remove the 'auction' flag from the Miner
+        _v2miners.auctionCancel(msg.sender, auction.minerKey);
+
+        // FINALLY:
+        _removeAuction(index, collateralAuctionStorage.length);
+        emit MinerCollateralAuctionCancel(auction.collateral, msg.sender,
+            auction.minerKey);
+    }
+
+// TODO: need firstBid that is a PERMIT!
+
+    function firstBid(uint256 index, uint256 _bid)
+        external prohibitFirstIndex(index)
+    {
+        // STEP 1: verify that this is the first bidder
+//TODO: gas optimization: use storage pointer instead?
+        MinerCollateralAuctionStorage memory auction
+            = collateralAuctionStorage[index];
+        if (auction.highestBidder != address(0)) {
+            revert EMustBid();
+        }
+
+        // STEP 2: and verify that the bid is valid
+        if (_bid == 0) {
+            revert AuctionInvalidBid();
+        }
+
+        // STEP 3: accept the first bid amount!  There is no need to set the
+        // highest bid because it was already set by the Miners contract when
+        // the owner initially offered the Miner for auction.
+        auction.highestBidder = msg.sender;
+        unchecked {
+            auction.endingOn = uint40(block.timestamp + 1 days);
+        }
+        auction.totalBids = 1;
+// TODO: gas optimization: is there a better way to write this?  technically we will
+// only be writing at most 2 slots (instead of 3) , sooooo?
+        collateralAuctionStorage[index] = auction;
+
+        // STEP 4: send the user's token collateral to this contract! :)
+        if (!IERC20(auction.collateral).transfer(address(this), auction.highestBid)) {
+            revert ETransfer(address(this), auction.highestBid);
+        }
+//        _v2genius.exile(msg.sender, auction.highestBid);
+    }
+
+    function bid(uint256 index, uint256 _bid)
+        external nonReentrant prohibitFirstIndex(index)
+    {
+    }
+
+    function transfer(
+// TODO: pack this shiz
+        uint256 index,
+        bool ruAccess,
+        address acct,
+        address beneficiary,
+        bool mintNft
+    ) external nonReentrant prohibitFirstIndex(index) {
+    }
+
+    function auctionStorageLength() external view returns(uint256) {
+        return collateralAuctionStorage.length;
     }
 
     /***************************************************************************
@@ -296,6 +381,22 @@ contract CollateralAuction is GeniusCore {
      *
      *
      **************************************************************************/
+
+    function _ownerCappedDistGenius(uint256 amount)
+        internal returns(OwnerCappedDistGenius memory dist)
+    {
+// TODO: implement for COLLATERAL amounts
+    }
+
+    function _removeAuction(uint256 index, uint256 length) internal {
+        unchecked {
+            if (index < length - 1) {
+                collateralAuctionStorage[index]
+                    = collateralAuctionStorage[length - 1];
+            }
+            collateralAuctionStorage.pop();
+        }
+    }
 
     /***************************************************************************
      *

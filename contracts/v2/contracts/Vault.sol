@@ -625,6 +625,30 @@ contract Vault is GeniusCore {
      **************************************************************************/
 
     /**
+     * @dev Used by the Miners contract when adding a Miner to auctions for a
+     * collateral accepted by the Vault.
+     * @param token is the contract address for the token collateral
+     * @return p is the amount of tokens that equals 1 GENI
+     */
+    function minerCollateralAuction(address token)
+        external view returns(uint256 p)
+    {
+        if (msg.sender != GENIUS_CONTRACT_MINERS) {
+            revert EUnauthorized();
+        }
+
+        // STEP 1: ensure that the token is actively accepted by the Vault
+        CreditAccountingStorage memory cas = creditAccounting[token];
+        if (cas.flags != VAULT_ACTIVE) {
+            revert EInvalidCollateral();
+        }
+
+        // STEP 2: get the price of token per GENI
+// TODO: verify that p = amount of tokens that equal 1 GENI
+        p = _price(token, cas);
+    }
+
+    /**
      * @dev begin a new collateral mapping
      * @param token address of the collateral token to add to the mapping
      * @param initRate the initial rate at which genitos will be issued per unit of collateral token
@@ -1806,7 +1830,7 @@ contract Vault is GeniusCore {
      * another token, this prevents the Genius contract from performing multiple
      * CCCs.
      */
-    function price(address token) external view returns(uint256 value) {
+    function price(address token) public view returns(uint256 value) {
         if (token == GENIUS_CONTRACT_TOKEN) {
             return 1;
         }
@@ -1999,6 +2023,22 @@ contract Vault is GeniusCore {
      *
      *
      **************************************************************************/
+
+    /**
+     * @dev this one is used internally to avoid an additional storage read.  It
+     * does not check if the token is the Genius token since it is not required.
+     */
+    function _price(address token, CreditAccountingStorage memory cas)
+        internal view returns(uint256 value)
+    {
+        value = _redeemRate(cas, token);
+        if (value == 0) {
+// TODO: need to test that these values are what we're looking for!
+            TotalCreditStorage memory total = totalCredit;
+            CreditRateStorage memory crs = creditRate[token];
+            value = _issueRate(cas, crs, total, token);
+        }
+    }
 
 //    /**
 //     * @dev loads values from a collateral store into a collateral cache

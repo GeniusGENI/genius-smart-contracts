@@ -138,6 +138,8 @@ interface IVaultAccess is IVaultPublic {
     function minerCredit(address owner, uint256 minerKey)
         external view returns(LibGenius.MinerCredit memory);
 
+    function minerCollateralAuction(address token) external view returns(uint256 p);
+
     // Required for Genius
     function price(address token) external view returns(uint256 value);
     function creditOutstanding() external view returns(uint256 outstanding);
@@ -152,6 +154,12 @@ interface IGenftAccess is IGenftPublic {
     function mint(address _to, uint256 _rand1, uint256 _rand2)
         external returns(uint256);
     function burn(address _account, uint256 _id, uint256 _amount) external;
+
+    function burnBatch(
+        address account,
+        uint256[] calldata ids,
+        uint256[] calldata amounts
+    ) external;
 }
 
 interface IGeniusAccess is IGeniusPublic {

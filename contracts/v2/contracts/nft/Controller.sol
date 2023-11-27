@@ -301,16 +301,19 @@ contract NftController is GeniusCore, IERC1155Receiver {
 
     /**
      * @dev Privileged function for Genius contracts that need to burn a GENFT.
+     * @param account of the GENFT owner
      * @param id of the LATEST EDITION'S GENFT to burn
      */
     function burnGenft(address account, uint256 id) external onlyGeniusContracts {
 // TODO: does this even need to be non-reentrant?
-        IGenftAccess(_latestEdition).burn(owner, id, 1);
+        IGenftAccess(_latestEdition).burn(account, id, 1);
     }
 
     /**
      * @dev Privileged function for Genius contracts that need to burn a GENFT.
-     * @param id of the LATEST EDITION'S GENFT to burn
+     * @param account of the GENFT owner
+     * @param ids for all of the LATEST EDITION'S GENFT to burn
+     * @param amounts for each id that will be burned
      */
     function burnGenftBatch(
         address account,
@@ -318,7 +321,7 @@ contract NftController is GeniusCore, IERC1155Receiver {
         uint256[] calldata amounts
     ) external onlyGeniusContracts {
 // TODO: does this even need to be non-reentrant?
-        IGenftAccess(_latestEdition).burnBatch(owner, ids, amounts);
+        IGenftAccess(_latestEdition).burnBatch(account, ids, amounts);
     }
 
     /**

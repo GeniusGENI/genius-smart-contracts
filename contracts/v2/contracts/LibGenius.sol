@@ -29,6 +29,7 @@ error EMustBid();
 error EMustTxFirstBid();
 error EAuctionEnded();
 error EMustBidHigher();
+// TODO: put this into the "E" format, e.g. EInvalidBid()
 error AuctionInvalidBid();
 
 // Calendar Calculations
@@ -129,7 +130,7 @@ error EClaimNotReady();
 //error EMaxExpelAge();
 //// TODO: from now on, Error names will be appended with the Contract name or
 //// simply "E" for a Generic error.
-error MinerUnacceptedAuctionToken();
+//error MinerUnacceptedAuctionToken();
 //
 //// TODO: are these used?  check!
 //error EConstructorParams();

@@ -49,8 +49,7 @@ contract Auctions is GeniusCore {
 
     constructor() {
         _v2calendar = ICalendarAccess(GENIUS_CONTRACT_CALENDAR);
-        _v2vault = IVaultAccess(GENIUS_CONTRACT_COLLATERAL_VAULT);
-        _v2premium = IPremiumAccess(GENIUS_CONTRACT_PREMIUM);
+//        _v2vault = IVaultAccess(GENIUS_CONTRACT_COLLATERAL_VAULT);
 
         // NOTE: the first auction is prohibited for use!  It is only added to
         // save end users gas when offering a miner to auction.
@@ -76,8 +75,7 @@ contract Auctions is GeniusCore {
 // TODO: Only during development will these contracts remain as public.  After
 // the QA phrase is complete, these contracts will become internal again.
     ICalendarAccess internal immutable _v2calendar;
-    IVaultAccess internal immutable _v2vault;
-    IPremiumAccess internal immutable _v2premium;
+//    IVaultAccess internal immutable _v2vault;
 
     /***************************************************************************
      *
@@ -103,7 +101,7 @@ contract Auctions is GeniusCore {
         uint24 minerKey,
 // TODO: do we really need to index this?  any why?
         address indexed bidder,
-        uint80 amount,                                  // UPDATE PUBLIC DOC
+        uint80 amount,                                  // TODO: UPDATE PUBLIC DOC
         uint40 expiration
     );
 
@@ -115,7 +113,7 @@ contract Auctions is GeniusCore {
 // someone was a part of...
         address indexed priorBidder,
         address bidder,
-        uint80 amount,                                  // UPDATE PUBLIC DOC
+        uint80 amount,                                  // TODO: UPDATE PUBLIC DOC
         uint40 newExpiration
     );
 
@@ -176,6 +174,8 @@ contract Auctions is GeniusCore {
     // All of the currently active auctions
     MinerAuctionStorage[] public auctionStorage;
 // TODO: can the abstract set this value in the constructor? =X
+// TODO: Since we have to send funds to the treasury anyways, use the Genius
+// function specifically made for this CCC :)
     address public cacheTreasury;
 
     /***************************************************************************
@@ -206,12 +206,6 @@ contract Auctions is GeniusCore {
      * @dev offers the msg.sender's miner for auction to the public
      */
     function offerMiner(uint256 _minerKey) external nonReentrant {
-// TODO: for Collateral Auction, disallow the end user to set Genius as the token.
-// Also disallow GENI v1 and Legacy GENI.  (Do the same for the CV!)
-        if (_minerKey > MAX_MINER_KEY) {
-            revert EInvalidMinerKey();
-        }
-
         MinerAuctionStorage memory auction;
         auction.owner = msg.sender;
         auction.minerKey = uint24(_minerKey);
@@ -269,7 +263,7 @@ contract Auctions is GeniusCore {
         //      NOTE: only `endingOn` and `owner` are read so that only 1 data
         //      slot is read.  This saves gas versus reading both data slots :)
         // - The auction's owner is not the message sender
-        if (auction.endingOn > 0 ||
+        if (auction.endingOn != 0 ||
             (msg.sender != auction.owner && msg.sender != GENIUS_CONTRACT_REWARDS)
         ) {
             revert EUnauthorized();
@@ -291,7 +285,9 @@ contract Auctions is GeniusCore {
      * @param _bid to place ONLY IF the Auction's first bid amount could not be
      *        calculated when creating the auction.
      */
-    function firstBid(uint256 index, uint256 _bid) external prohibitFirstIndex(index) {
+    function firstBid(uint256 index, uint256 _bid)
+        external prohibitFirstIndex(index)
+    {
 // TODO: does this need to be non reentrant?  can crazy shiz happen, like
 // someone place the first bid on every single user...?
 
@@ -321,21 +317,30 @@ contract Auctions is GeniusCore {
 //        if (auction.highestBidder == address(0) && msg.sender == auction.owner) {
 //            revert Auction...
 //        }
-        if (auction.highestBid == 0) {
-            if (_bid == 0) {
-                revert AuctionInvalidBid();
-            }
-            auction.highestBid = uint80(_bid);
+
+// TODO: this may not be useful anymore now that highestBid starts AT LEAST 1 NOW.
+// (verify this before removing the code from here and Collateral Auctions)
+//        if (auction.highestBid == 0) {
+//            if (_bid == 0) {
+//                revert AuctionInvalidBid();
+//            }
+//            auction.highestBid = uint80(_bid);
+//        }
+
+        if (_bid == 0) {
+            revert AuctionInvalidBid();
         }
 
         // STEP 3: accept the first bid amount!  There is no need to set the
         // highest bid because it was already set by the Miners contract when
-        // the owner initially offering the Miner for auction.
+        // the owner initially offered the Miner for auction.
         auction.highestBidder = msg.sender;
         unchecked {
             auction.endingOn = uint40(block.timestamp + 1 days);
         }
         auction.totalBids = 1;
+// TODO: gas optimization: is there a better way to write this?  technically we will
+// only be writing at most 1 slot (instead of 2) , sooooo?
         auctionStorage[index] = auction;
 
         // STEP 4: exile user's GENI tokens
@@ -480,6 +485,8 @@ contract Auctions is GeniusCore {
 // cost will be the first logical check that we indefinitely do for Genius's life
 // just go give better gas fees in the beginning of Genius's life? xD
         address treasury,
+// TODO: REMOVE TREASURY!!!
+// and TODO: pack this shiz
         bool mintNft
     ) external nonReentrant prohibitFirstIndex(index) {
 // TODO V2:
@@ -562,7 +569,7 @@ contract Auctions is GeniusCore {
 
         // STEP 3D: Increment the Genius economy's extra revenue for the day :)
 // TODO: we may change the location of the daily revenue to help gas costs...
-        _v2calendar.incDailyPenalties(dist.revenue);
+        _v2calendar.increaseRevenue(dist.revenue);
 
         // STEP 4: remove this Miner from the auctions listing
         _removeAuction(index, auctionStorage.length);
@@ -571,6 +578,8 @@ contract Auctions is GeniusCore {
         // an EOA other than the miner's prior owner and the highest bidder...
         if (mintNft) {
             _v2nftController.mintNft(msg.sender, PackedMintNft({
+// TODO: considering that a 1% chance is soooo low... is it even worth the gas
+// on any of these EVM networks?  Consider upping the chances.
                 chances: uint96(PHI_DIV_100),
                 mode: MODE_GENIUS,
                 weight: auction.highestBid,
@@ -618,6 +627,7 @@ contract Auctions is GeniusCore {
      * call a function or receive a payment!
      */
 // TODO: consider created Cache contracts such as Grantor Cache, Treasury Cache...
+// TODO: remove and use the Genius function built specifically for this :D
     function updateTreasuryCache(address _treasury) public returns(address treasury) {
         // if this call is coming from the main Genius token contract, then we
         // allow the address to be changed to any address specified.
@@ -686,6 +696,7 @@ contract Auctions is GeniusCore {
     /**
      * @dev Checks the treasury account in cache.
      */
+// TODO: remove this -- we don't wanna rely on it
     function _treasuryCache(address _treasury) internal returns(address treasury) {
         if (_treasury == cacheTreasury) {
             treasury = _treasury;

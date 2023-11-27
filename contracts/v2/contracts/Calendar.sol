@@ -586,6 +586,19 @@ contract Calendar is GeniusCore, WeightedByShares {
      **************************************************************************/
 
     /**
+     * @dev Increases the daily revenue accounting
+     */
+    function increaseRevenue(uint256 rev) external {
+// TODO: does this need to be nonReentrant?
+        if (msg.sender != GENIUS_CONTRACT_AUCTIONS) {// &&
+//            msg.sender != GENIUS_CONTRACT_REWARDS
+            revert EUnauthorized();
+        }
+
+        today.revenue += uint128(rev);
+    }
+
+    /**
      * @dev Registers a new Miner with the Calendar and all of its Calendar data
      * @return results is the results of summarizing the days.  Even if there
      * are no results, this struct is guaranteed to have the most current,

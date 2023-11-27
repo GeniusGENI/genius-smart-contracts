@@ -446,7 +446,7 @@ contract Rewards is GeniusCore {
         //      --> rewardShares (this function needs to decrement the shares...)
         //              also needs to 'setShareRate', which needs the neemPayout
         //              --> aka: genius + rewards - (cgd < startDay + promiseDays ? eemPenalty : 0);
-        //      --> incDailyPenalties(redistribution penalties);
+        //      --> increaseRevenue(redistribution penalties);
         // return:
         //      --> Total Miner PPS
         //      --> Can the 'calendar' also return the penalties (based on the Miner PPS?)
@@ -1665,7 +1665,7 @@ contract Rewards is GeniusCore {
         unchecked {
             uint256 totalPenalties = principalToRedistribute + rewardsToRedistribute;
             uint256 redistributedPenalties = totalPenalties * PHI_PRECISION / PHI;
-            _v2calendar.incDailyPenalties(redistributedPenalties);
+            _v2calendar.increaseRevenue(redistributedPenalties);
             uint256 toOa = totalPenalties - redistributedPenalties - (totalPenalties * PHI_NPOW_3 / PHI_PRECISION);
             uint256 resurrection = toOa + txPrincipalRewards + txPerformanceRewards;
 
@@ -1754,7 +1754,7 @@ contract Rewards is GeniusCore {
             }
 
             redistributedPenalties = totalPenalties * PHI_PRECISION / PHI;
-            _v2calendar.incDailyPenalties(redistributedPenalties);
+            _v2calendar.increaseRevenue(redistributedPenalties);
             uint256 oaReceivingAmount = totalPenalties - redistributedPenalties
                 - totalPenalties * PHI_NPOW_3 / PHI_PRECISION;
 

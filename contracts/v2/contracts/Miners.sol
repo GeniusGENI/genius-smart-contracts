@@ -641,7 +641,7 @@ contract Miners is GeniusCore {
     function auctionOfferMiner(
         address _owner,
         uint256 _key,
-        address _collateral
+        address _token
 // NOTE: keep the 'firstBid' as uint256 -- because Collateral auctions will need
 // to cast to a larger size.
     ) external returns(uint256 firstBid) {
@@ -662,19 +662,17 @@ contract Miners is GeniusCore {
             revert EUnauthorized();
         }
 
-        // STEP 0: handle the collateral
-// TODO: also check for a collateral that is accepted in the CV in place of 'true'
-        if (_collateral != GENIUS_CONTRACT_TOKEN) {
-            // && true) {
-            if (true) {
-                revert MinerUnacceptedAuctionToken();
-            }
+        if (_key > MAX_MINER_KEY) {
+            revert EInvalidMinerKey();
         }
 
         // STEP 1: verify that this Miner may be offered for auction
 // TODO: perhaps this can be a 'view' in LibGenius.  CollateralAuction.sol could
 // really use this!
         MinerStorage memory miner = _minerStorage[_owner][_key];
+
+// TODO: consider NOTX being "credit auction"?  We have no real use for NOTX,
+// except GUARANTEED doesn't allow any modifications ;x
 
         unchecked {
         if (
@@ -716,17 +714,23 @@ contract Miners is GeniusCore {
         // as the first bid.  A Collateral Auction should convert the Genius to
         // the approximate collateral amount on the first bid, and if the amount
         // cannot be determined, than allow the suggestion from the bidder.
-        //
-        // NOTE: Overflow is not possible since the maximum Miner Genius is
-        // 4.444 Billion GENI.
-        firstBid = miner.genius * PHI_NPOW_5 / PHI_PRECISION;
-        if (_collateral != GENIUS_CONTRACT_TOKEN) {
-            // Calculate the minimum first Bid for the Miner by converting this
-            // GENI amount to the collateral amount.
-// TODO
+        if (_token == GENIUS_CONTRACT_TOKEN) {
+            // Overflow is not possible since the maximum Miner Genius is 4.444
+            // Billion GENI.
+            firstBid = miner.genius * PHI_NPOW_5 / PHI_PRECISION;
         }
-        // NOTE: it is still possible for the First Bid to be zero.  In this
-        // instance, the end user is free to specify any first bid amount.
+        else {
+            // Collateral Auctions - this will revert if the auction is not
+            // accepted by the Vault.
+            firstBid = miner.genius * _v2vault.minerCollateralAuction(_token)
+                * PHI_NPOW_5 / PHI_PRECISION;
+        }
+
+        // NOTE: it is still possible for the First Bid to be zero after these
+        // calculations.  Ensure that the value is not zero.
+        if (firstBid == 0) {
+            ++firstBid;
+        }
         } // end unchecked
     }
 
@@ -3574,7 +3578,7 @@ contract Miners is GeniusCore {
 //        {
             // STEP 1: Increase Daily Penalties so that Advanced Miners will
             // receive the burned tokens.
-            _v2calendar.incDailyPenalties(toAdv);
+            _v2calendar.increaseRevenue(toAdv);
 //        }
 //        else {
 //            // STEP 0: settle as much debt with toAdv as possible.  Record the
