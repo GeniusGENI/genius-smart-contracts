@@ -24,13 +24,17 @@ error EInvalidGenius();
 
 // Error codes specific to ERC1618
 
+// TODO: how about naming convention is E[Contract][Error] ?
+// Where Contract = a short name for the contract and feature, and
+// Error = a short phrase for the error?
+
 // (Collateral) Auctions
 error EMustBid();
 error EMustTxFirstBid();
 error EAuctionEnded();
 error EMustBidHigher();
 // TODO: put this into the "E" format, e.g. EInvalidBid()
-error AuctionInvalidBid();
+error EInvalidBid();
 
 // Calendar Calculations
 error EMustSummarizeDays();

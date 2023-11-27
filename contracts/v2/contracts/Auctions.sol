@@ -322,13 +322,13 @@ contract Auctions is GeniusCore {
 // (verify this before removing the code from here and Collateral Auctions)
 //        if (auction.highestBid == 0) {
 //            if (_bid == 0) {
-//                revert AuctionInvalidBid();
+//                revert EInvalidBid();
 //            }
 //            auction.highestBid = uint80(_bid);
 //        }
 
         if (_bid == 0) {
-            revert AuctionInvalidBid();
+            revert EInvalidBid();
         }
 
         // STEP 3: accept the first bid amount!  There is no need to set the
@@ -358,7 +358,7 @@ contract Auctions is GeniusCore {
 // bidder reaches this number?  Is it even possible?
         if (_bid > type(uint80).max) {
 // TODO: Johnathan, do we even need this error?  Or to even check for the error?
-            revert AuctionInvalidBid();
+            revert EInvalidBid();
         }
 
 // TODO: upgrade this to use _cacheAuctionStorage :)

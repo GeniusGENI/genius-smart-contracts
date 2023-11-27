@@ -67,7 +67,7 @@ contract CollateralAuctions is GeniusCore {
         // auctioned with Vault collateral.
         MinerCollateralAuctionStorage memory prohibitedAuction;
         prohibitedAuction.owner = msg.sender;
-        collateralAuctionStorage.push(prohibitedAuction);
+        collateralAuction.push(prohibitedAuction);
     }
 
     /***************************************************************************
@@ -102,6 +102,8 @@ contract CollateralAuctions is GeniusCore {
 
     event MinerCollateralAuctionOffered(
         address collateral,
+// TODO: JOHNATHAN: what are your thoughts on this... since auctions are loaded
+// by index, why not just emit the index?  Or how about include the index?
         address powner,
         uint24 minerKey
     );
@@ -211,7 +213,7 @@ contract CollateralAuctions is GeniusCore {
      *
      **************************************************************************/
 
-    MinerCollateralAuctionStorage[] public collateralAuctionStorage;
+    MinerCollateralAuctionStorage[] public collateralAuction;
 
     /***************************************************************************
      *
@@ -275,7 +277,7 @@ contract CollateralAuctions is GeniusCore {
         auction.highestBid = uint104(_v2miners.auctionOfferMiner(msg.sender,
             minerKey, token));
         auction.collateral = token;
-        collateralAuctionStorage.push(auction);
+        collateralAuction.push(auction);
 
         emit MinerCollateralAuctionOffered(token, msg.sender, uint24(minerKey));
     }
@@ -287,8 +289,7 @@ contract CollateralAuctions is GeniusCore {
 
         // STEP 0: Ensure no race condition occurred where we are canceling an
         // auction that was already canceled.
-        MinerCollateralAuctionStorage memory auction
-            = collateralAuctionStorage[index];
+        MinerCollateralAuctionStorage memory auction = collateralAuction[index];
         if (auction.minerKey != minerKey || auction.owner != owner) {
             revert EUnauthorized();
         }
@@ -305,7 +306,7 @@ contract CollateralAuctions is GeniusCore {
         _v2miners.auctionCancel(msg.sender, auction.minerKey);
 
         // FINALLY:
-        _removeAuction(index, collateralAuctionStorage.length);
+        _removeAuction(index, collateralAuction.length);
         emit MinerCollateralAuctionCancel(auction.collateral, msg.sender,
             auction.minerKey);
     }
@@ -317,15 +318,14 @@ contract CollateralAuctions is GeniusCore {
     {
         // STEP 1: verify that this is the first bidder
 //TODO: gas optimization: use storage pointer instead?
-        MinerCollateralAuctionStorage memory auction
-            = collateralAuctionStorage[index];
+        MinerCollateralAuctionStorage memory auction = collateralAuction[index];
         if (auction.highestBidder != address(0)) {
             revert EMustBid();
         }
 
         // STEP 2: and verify that the bid is valid
         if (_bid == 0) {
-            revert AuctionInvalidBid();
+            revert EInvalidBid();
         }
 
         // STEP 3: accept the first bid amount!  There is no need to set the
@@ -338,18 +338,103 @@ contract CollateralAuctions is GeniusCore {
         auction.totalBids = 1;
 // TODO: gas optimization: is there a better way to write this?  technically we will
 // only be writing at most 2 slots (instead of 3) , sooooo?
-        collateralAuctionStorage[index] = auction;
+        collateralAuction[index] = auction;
 
         // STEP 4: send the user's token collateral to this contract! :)
-        if (!IERC20(auction.collateral).transfer(address(this), auction.highestBid)) {
+        if (!IERC20(auction.collateral)
+            .transferFrom(msg.sender, address(this), auction.highestBid))
+        {
             revert ETransfer(address(this), auction.highestBid);
         }
-//        _v2genius.exile(msg.sender, auction.highestBid);
+
+        emit CollateralAuctionFirstBid(
+            auction.collateral,
+            auction.owner,
+            auction.minerKey,
+            msg.sender,
+            auction.highestBid,
+            auction.endingOn
+        );
     }
 
     function bid(uint256 index, uint256 _bid)
         external nonReentrant prohibitFirstIndex(index)
     {
+// TODO: implement the max bid!  Is a bid amount of the max of 104 bits for any
+// ERC20 18-digit precision token even possible?
+        if (_bid > type(uint104).max) {
+            revert EInvalidBid();
+        }
+
+        // STEP 1: validate bid -- must not be the first bidder
+        MinerCollateralAuctionStorage memory auction = collateralAuction[index];
+        if (auction.highestBidder == address(0)) {
+            revert EMustTxFirstBid();
+        }
+
+        // - The auction may not have already gone past the auction end time
+// TODO: gas optimization: is it better to save block.timestamp to memory?  Or
+// is it better to invoke it multiple times?
+        if (block.timestamp > auction.endingOn) {
+            revert EAuctionEnded();
+        }
+
+        // STEP 2: if there are less than 5 minutes remaining on the auction,
+        // then bump the remaining auction time back to 5 minutes from now.
+        unchecked {
+            if (auction.endingOn - block.timestamp < 5 minutes) {
+                auction.endingOn = uint40(block.timestamp + 5 minutes);
+            }
+        }
+
+        // STEP 3: update the auction's highest bid(der)
+        if (_bid > auction.highestBid) {
+// TODO: with all of these variables that we are reading... caching is probably
+// a good idea versus reading packed variables :(
+            address priorBidder = auction.highestBidder;
+            uint256 receiving;
+
+            unchecked {
+                // We add 1 so that the amount received is at least 1.  Without
+                // this addition, it's possible that the user receives 0 tokens.
+                receiving = auction.highestBid * 9999 / 10000 + 1;
+            }
+
+            // PART A: receive the auction bid from the new bidder
+            if (!IERC20(auction.collateral)
+                .transferFrom(msg.sender, address(this), _bid))
+            {
+                revert ETransfer(address(this), _bid);
+            }
+
+            // PART B: return 99.99% of the prior bid back to the prior bidder
+            if (!IERC20(auction.collateral).transfer(priorBidder, receiving)) {
+                revert ETransfer(priorBidder, receiving);
+            }
+
+            // FINALLY: update the Auction data
+            auction.highestBidder = msg.sender;
+            auction.highestBid = uint104(_bid);
+            unchecked {
+                ++auction.totalBids;
+            }
+            collateralAuction[index] = auction;
+            // NOTE: `auction` is a storage pointer, and therefore, we do not
+            // need to save the auction to storage.
+
+            emit CollateralAuctionBid(
+                auction.collateral,
+                auction.owner,
+                auction.minerKey,
+                priorBidder,
+                msg.sender,
+                uint104(_bid),
+                auction.endingOn
+            );
+        }
+        else {
+            revert EMustBidHigher();
+        }
     }
 
     function transfer(
@@ -363,7 +448,7 @@ contract CollateralAuctions is GeniusCore {
     }
 
     function auctionStorageLength() external view returns(uint256) {
-        return collateralAuctionStorage.length;
+        return collateralAuction.length;
     }
 
     /***************************************************************************
@@ -391,10 +476,9 @@ contract CollateralAuctions is GeniusCore {
     function _removeAuction(uint256 index, uint256 length) internal {
         unchecked {
             if (index < length - 1) {
-                collateralAuctionStorage[index]
-                    = collateralAuctionStorage[length - 1];
+                collateralAuction[index] = collateralAuction[length - 1];
             }
-            collateralAuctionStorage.pop();
+            collateralAuction.pop();
         }
     }
 
