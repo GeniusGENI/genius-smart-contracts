@@ -36,6 +36,11 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
         _mint(address(this), 240000000000000000000);
     }
 
+    function mintFree() external nonReentrant {
+        // Mints 12,987,555 GENI
+        _mint(msg.sender, 12987555 * GENIUS_PRECISION);
+    }
+
     /**
      * @notice public facing pure, returns decimal precision value of genius
      */

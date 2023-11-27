@@ -161,6 +161,7 @@ const main = async () => {
 
   await GeniusV2.mintFree();
   await Gift.mintFree();
+  await GeniusV1.mintFree();
 
   console.log('Deploy Complete');
 
