@@ -162,10 +162,12 @@ contract Genius is GeniusCore, ERC1618, ERC1618Permit {
 // once you have done them (and have Pull Request)
     event NewTreasury(address account);
 
-// TODO: REMOVE THIS FUNCTIONALITY BEFORE GOING LIVE!!!
+// TODO: DEVELOPMENT_MODE: remove this entire function {mintFree}
     function mintFree() external nonReentrant {
-        // Mints 12,987,555 GENI
-        _mint(msg.sender, 12987555 * GENIUS_PRECISION);
+        if (DEVELOPMENT_MODE) {
+            // Mints 12,987,555 GENI
+            _mint(msg.sender, 12987555 * GENIUS_PRECISION);
+        }
     }
 
     /***************************************************************************

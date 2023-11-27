@@ -98,9 +98,13 @@ contract LegacyGenius {
         return true;
     }
 
+// TODO: DEVELOPMENT_MODE: remove this entire function {mintFree}
     function mintFree() external {
-        // Mints 12,987,555 LGENI
-        transfer(msg.sender, 12987555 * decimals);
+        bool DEVELOPMENT_MODE = true;
+        if (DEVELOPMENT_MODE) {
+            // Mints 12,987,555 LGENI
+            transfer(msg.sender, 12987555 * decimals);
+        }
     }
 
     function approve(address _spender, uint256 _value)

@@ -5,6 +5,9 @@ pragma solidity ^0.8.4;
 import "@openzeppelin/contracts/security/ReentrancyGuard.sol";
 import "./LibGenius.sol";
 
+// TODO: remove this AND ALL CODE WRAPPED WITH IT before deploy
+bool constant DEVELOPMENT_MODE = true;
+
 /*******************************************************************************
  *
  * Genius Core -- inherited by all Genius contracts
