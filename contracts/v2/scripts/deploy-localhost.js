@@ -90,7 +90,7 @@ const main = async () => {
     },
   ]);
 
-  let GeniusLib = await hre.ethers.getContractFactory("GeniusLib");
+  let GeniusLib = await hre.ethers.getContractFactory("LibGenius");
   GeniusLib = await GeniusLib.deploy();
   await GeniusLib.deployed();
 
@@ -106,7 +106,7 @@ const main = async () => {
   GeniusV2 = await GeniusV2.deploy(GENIUS_OA, GENIUS_OA);
   await GeniusV2.deployed();
 
-  let StabilityPoolV2 = await hre.ethers.getContractFactory("contracts/v2/contracts/CollateralVault.sol:CollateralVault");
+  let StabilityPoolV2 = await hre.ethers.getContractFactory("contracts/v2/contracts/Vault.sol:Vault");
   StabilityPoolV2 = await StabilityPoolV2.deploy();
   await StabilityPoolV2.deployed();
 
