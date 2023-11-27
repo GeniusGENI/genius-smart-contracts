@@ -50,8 +50,9 @@ error EFirstIndexProhibited();
 interface IAuctionAccess is IAuctionPublic { }
 
 interface ICalendarAccess is ICalendarPublic {
-    // Required for Auctions
-    function incDailyPenalties(uint256 _amount) external;
+    // Required for Auctions and...
+    function increaseRevenue(uint256 rev) external;
+//    function incDailyPenalties(uint256 _amount) external;
 
     // Required for Genius
     function miningCalculations(PackedCalendarSummarize calldata packed)
@@ -204,13 +205,22 @@ interface IMinersAccess is IMinersPublic {
 }
 
 interface INftControllerAccess is INftControllerPublic {
+    // Necessary for many contracts -- Privileged functions
+    function burnGenft(address account, uint256 id) external;
+    function burnGenftBatch(
+        address account,
+        uint256[] calldata ids,
+        uint256[] calldata amounts
+    ) external;
 
-    // Required by Inactive Shares contract
-    // Required by Miners contract
 // TODO: NOTE that if a new edition is being launched, we can finally rename mintNft to mintGenft
 // *AND* change the useless "1 quantity" that happens every time ;(
-    function mintNft(address _recipient, PackedMintNft calldata _packed) external returns(uint256);
-    function burnGenft(address _owner, uint256 _genftId) external;
+    function mintNft(address _recipient, PackedMintNft calldata _packed)
+        external returns(uint256);
+
+//    // Required by Inactive Shares contract
+//    // Required by Miners contract
+//    function burnGenft(address _owner, uint256 _genftId) external;
 }
 
 interface IPremiumAccess is IPremiumPublic {
@@ -306,8 +316,8 @@ uint256 constant MINER_SHARE_MASK_FLAGS = 0xf8 << 80;
 uint8 constant VAULT_EXISTS = 0x1;
 uint8 constant VAULT_ACTIVE = 0x3;
 uint8 constant VAULT_MASK_FLAGS = 0x3;
-uint8 constant VAULT_MASK_OVERISSUED = 0x1c;
-uint8 constant VAULT_MASK_OVERSETTLED = 0xe0;
+//uint8 constant VAULT_MASK_OVERISSUED = 0x1c;
+//uint8 constant VAULT_MASK_OVERSETTLED = 0xe0;
 
 /**
  * @dev Genius Shares (No-need to be Public)

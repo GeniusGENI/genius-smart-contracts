@@ -280,6 +280,47 @@ contract NftController is GeniusCore, IERC1155Receiver {
      *
      **************************************************************************/
 
+    modifier onlyGeniusContracts {
+// TODO:
+// Other Genius contracts that will likely have access:
+//
+//      1. Royalty Receiver
+//      2. Auctions
+//      3. Calendar
+//      4. Miners
+
+        if (msg.sender != GENIUS_CONTRACT_COLLATERAL_AUCTIONS
+//            && msg.sender !=
+//            && msg.sender != GENIUS_CONTRACT_MINERS
+        ) {
+            revert EUnauthorized();
+        }
+
+        _;
+    }
+
+    /**
+     * @dev Privileged function for Genius contracts that need to burn a GENFT.
+     * @param id of the LATEST EDITION'S GENFT to burn
+     */
+    function burnGenft(address account, uint256 id) external onlyGeniusContracts {
+// TODO: does this even need to be non-reentrant?
+        IGenftAccess(_latestEdition).burn(owner, id, 1);
+    }
+
+    /**
+     * @dev Privileged function for Genius contracts that need to burn a GENFT.
+     * @param id of the LATEST EDITION'S GENFT to burn
+     */
+    function burnGenftBatch(
+        address account,
+        uint256[] calldata ids,
+        uint256[] calldata amounts
+    ) external onlyGeniusContracts {
+// TODO: does this even need to be non-reentrant?
+        IGenftAccess(_latestEdition).burnBatch(owner, ids, amounts);
+    }
+
     /**
      * @dev add a new edition
      * @dev called by only owner, edition id starts from 1
