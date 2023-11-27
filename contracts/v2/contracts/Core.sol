@@ -449,23 +449,38 @@ struct OwnerCappedDistGenius {
 /**
  * @dev Owner-Capped Distribution Model for Genius Credit
  *
- *      76.4% (PHI_NPOW_2 * 2) -- to the Owner (Transfer from the CV)
+ * Default Tier -- should any GENFTs even be required? o.O
+ * 3?
+ * 5? (anything +1 more than what 1 pack yields -- perhaps the NFT controller should receive the pack size from the new Editions NFT?)
+ *
+ * ...maybe just 1 GENFT so the user doesn't have to wait 24 hours MWA HAHAHAHA...
+ * ...that way, the Collateral Auction winning is promoted for longer? ;x
+ * ...in a "recently ended and pending claim" area? ;x
+ *
+ *      38.1% (PHI_NPOW_2) -- to the Owner (Transfer from the contract)
+ *      61.8% (PHI_NPOW_1) -- transfer to the Collateral Vault
+ *
+ * Next Tier (21 GENFTs required)
+ *
+ *      61.8% (PHI_NPOW_1) -- to the Owner
+ *      38.1% (PHI_NPOW_2) -- to the CV
+ *
+ * Next Tier (55 GENFTs required!)
+ *
+ *      76.4% (PHI_NPOW_2 * 2) -- to the Owner
  *      23.6% (PHI_NPOW_3) -- transfer to (or remains in) the Vault
+ *
+ * FINAL TIER (144 GENFTs required!)
+ *      85.4% (PHI_NPOW_2 * 2 + PHI_NPOW_5) -- to the Owner
+ *      14.5% (PHI_NPOW_4) -- for the Vault ;x <3
+ *
+ * NOTE: do the calculation for the 'fee' to the CV first.  The remainder will
+ * go to the other account ;D
+ *
  */
 struct OwnerCappedDistCredit {
     uint256 owner;
     uint256 vault;
-}
-
-function _ownerCappedDistCredit(uint256 amount)
-    pure returns(OwnerCappedDistCredit memory dist)
-{
-    dist = OwnerCappedDistCredit({
-        owner: amount * PHI_NPOW_2 * 2 / PHI_PRECISION,
-        vault: amount - amount * PHI_NPOW_2 * 2 / PHI_PRECISION
-        // ^-- subtraction is done so not a single Genito is left undistributed
-        // amount * (PHI_PRECISION - PHI_NPOW_2 * 2) / PHI_PRECISION
-    });
 }
 
 /**
@@ -483,6 +498,7 @@ struct OwnerRewardsDist {
     uint256 exile;
     uint256 revenue;
 }
+// TODO: ^-- is this even used?  yet?
 
 /**
  * @dev Function Parameters

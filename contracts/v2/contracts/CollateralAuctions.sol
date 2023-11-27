@@ -164,6 +164,7 @@ contract CollateralAuctions is GeniusCore {
      *
      **************************************************************************/
 
+// TODO: update public documentation!
     struct MinerCollateralAuctionStorage {
         // Slot 1: constantly written to
         address highestBidder;
@@ -171,6 +172,15 @@ contract CollateralAuctions is GeniusCore {
         // If this were uint96, the same token would max at ~79.2 Billion tokens
         // (fitting nicely into 1 slot!)
         uint104 highestBid;
+// TODO: have highest bid max be 96?  Can that work out?  Possibly if the CV's
+// max accepted tokens (for deposit) is 88 bits or less.
+//
+// Here's why: 2^88-1 = ~300m tokens, so a max bid of 256x higher than this will
+// be fine :)
+
+        // NOTE: auction users will have to realize that if the collateral they select
+        // cannot support the value of their Miner, then they'll have to deal with the
+        // fact that someone will win the auction by placing it at the highest value!
 
         // Slot 2: constantly written to *OR* mostly read--may be frequently
         // written to within the last 5 minutes of an auction.
@@ -182,6 +192,24 @@ contract CollateralAuctions is GeniusCore {
         // Slot 3: only read
         address collateral;
         uint96 unused;
+
+// Idea for slot 2 and 3, and the goal is to store an "extra fee" amount earned
+// in the collateral to transfer to the Collateral Vault at the end of the
+// auction.
+
+        // Slot 2: (if highest bid is 96 bits)
+        // 16 = total bids
+        // 80 = extra CV revenue -- CV can earn as much as an extra 1 Million tokens!
+                            //   -- code should be updated to auto transfer those tokens
+                            //   -- once they will surpass their max storage ;x
+        // 160 = owner
+
+        // Slot 3: (also if highest bid is 96 bits)
+        // 64 = endingOn    --> must be truncated to 40 bits tho!
+        // 32 = minerKey    --> must be truncated to 24 bits, still!
+        // (32 = unused     --> only use this if it costs less gas to be packed like this)
+        // 160 = collateral
+
 //        address owner;
 //        uint24 minerKey;
 //        uint24 totalBids;
@@ -266,6 +294,9 @@ contract CollateralAuctions is GeniusCore {
             // is accepted by the Vault.
             revert EInvalidCollateral();
         }
+
+// TODO: consider incinerating 3.  Their default tier is 38.1% of the winning bid.
+// Look at the OwnerCappedDistCredit for more information
 
         // STEP 2: burn the GENFT as "payment" for this special feature :D
         _v2nftController.burnGenft(msg.sender, genftId);
@@ -379,9 +410,20 @@ contract CollateralAuctions is GeniusCore {
             revert EAuctionEnded();
         }
 
-        // STEP 2: if there are less than 5 minutes remaining on the auction,
-        // then bump the remaining auction time back to 5 minutes from now.
+        // STEP 2A: if someone placed the maximum possible bid, then allow them
+        // to automatically win the auction.  This is done by setting the end
+        // time of the auction to now.
         unchecked {
+            if (_bid == type(uint104).max) {
+                // 1 second is subtracted from the timestamp to prevent any bots
+                // (similar to MEV bots) from sniping the auction after this
+                // user places the bid, which would result in the user losing
+                // their bid funds :(
+                auction.endingOn = uint40(block.timestamp - 1);
+            }
+
+            // STEP 2B: otherwise, extend the time remaining if there are less
+            // than 5 minutes remaining for the auction.
             if (auction.endingOn - block.timestamp < 5 minutes) {
                 auction.endingOn = uint40(block.timestamp + 5 minutes);
             }
@@ -394,11 +436,19 @@ contract CollateralAuctions is GeniusCore {
             address priorBidder = auction.highestBidder;
             uint256 receiving;
 
+// TODO: inspect the accounting for this!  It's possible that an amount of ERC20
+// will remain in the Collateral Auctions contract -- and how do we get that
+// balance to move if there are no more auctions for this Collateral? :(
+
             unchecked {
                 // We add 1 so that the amount received is at least 1.  Without
                 // this addition, it's possible that the user receives 0 tokens.
-                receiving = auction.highestBid * 9999 / 10000 + 1;
+                // ~0.1% will go to the Collateral Vault
+                receiving = auction.highestBid * 999 / 1000 + 1;
             }
+
+// TODO: is there a way to call the contract ONCE (instead of multiple CCCs) to
+// do batch transfers?
 
             // PART A: receive the auction bid from the new bidder
             if (!IERC20(auction.collateral)
@@ -445,6 +495,102 @@ contract CollateralAuctions is GeniusCore {
         address beneficiary,
         bool mintNft
     ) external nonReentrant prohibitFirstIndex(index) {
+        MinerCollateralAuctionStorage memory auction = collateralAuction[index];
+
+        // STEP 1: can the Auction be transferred?
+        // - Auction must exist: if it does not, then the out-of-bounds `index`
+        //   will revert.
+        // - Auction must be in progress with active bids (`endingOn` is not 0)
+        // - Auction must have ended
+        if (auction.endingOn != 0 && block.timestamp < auction.endingOn) {
+            revert EAuctionInProgress();
+        }
+
+        // STEP 2: who can end the auction right now?  For the first 24 hours,
+        // only the original owner of the Miner may transfer -- this allows them
+        // to set any transfer variables now instead of later :D
+        if (block.timestamp < auction.endingOn + 1 days) {
+            if (msg.sender != auction.owner) {
+                revert EUnauthorized();
+            }
+
+            // TODO:
+            // Add the Registered User in the first CCC!
+
+// Transfer Option 1: set the Registered User to have access
+// Transfer Option 2: set a Rewards Beneficiary
+// Transfer Option 3: set a Co-Access account for the Miner
+// Transfer Option 4: GENFT to amplify the receiving collateral >D
+// Transfer Option 5: GENFT to amplify the receiving collateral EVEN MORE >D
+// Transfer Option 6: GENFT to directly issue a CV Miner for 90 Days!
+//      --> This can be for people that don't want that shiz immediately ;x
+        }
+        // Since we are beyond the first day, anyone is allowed to transfer
+
+        // STEP 3: calculate and distribute the auction's winnings
+// TODO: needs to accept the distribution cap for higher tiers.  See the comment
+// in Core.sol (by the data structure declaration) for more information.
+        OwnerCappedDistCredit memory dist
+            = _ownerCappedDistCredit(auction.highestBid);
+
+// NOTE: we may be able to just ignore this...
+//        dist.exile = dist.owner + dist.treasury - dist.exile;
+
+        // STEP 3A: Release tokens to the prior owner
+        if (!IERC20(auction.collateral).transfer(auction.owner, dist.owner)) {
+            revert ETransfer(auction.owner, dist.owner);
+        }
+
+        // STEP 3B: Release tokens to the Vault
+// TODO: rename the Collateral Vault contract constant to the Vault :)
+        unchecked {
+            if (!IERC20(auction.collateral).transfer(
+                GENIUS_CONTRACT_COLLATERAL_VAULT,
+// TODO: update "0" to be the extra tokens collected during bidding fees <3
+                dist.vault + 0
+            )) {
+                revert ETransfer(
+                    GENIUS_CONTRACT_COLLATERAL_VAULT,
+// TODO: update "0" to be the extra tokens collected during bidding fees <3
+                    dist.vault + 0
+                );
+            }
+        }
+
+        // STEP 4: remove this Miner from the auctions listing
+        _removeAuction(index, collateralAuction.length);
+
+        // STEP 5: if `mintNft` was enabled and this function was called by
+        // an EOA other than the miner's prior owner...
+// TODO: how (or WHY?!) do we determine that this function was called by someone
+// other than the prior owner / highest bidder?
+        if (mintNft && msg.sender != auction.owner) {
+            _v2nftController.mintNft(msg.sender, PackedMintNft({
+                chances: uint96(PHI_NPOW_5),
+                mode: MODE_PRECALC,
+                weight: 0,
+                salt: 1,
+                unused: 0
+            }));
+        }
+
+        emit MinerCollateralAuctionTransfer(
+            auction.collateral,
+            auction.owner,
+            auction.minerKey,
+            auction.highestBidder,
+
+            // FINALLY: handle ownership transfer; returns the Next Miner Key
+            _v2miners.auctionMiningTransfer(
+                auction.owner,
+                auction.minerKey,
+                auction.highestBidder
+            ),
+
+            auction.highestBid,
+            uint104(dist.owner),
+            uint104(dist.vault)
+        );
     }
 
     function auctionStorageLength() external view returns(uint256) {
@@ -467,10 +613,22 @@ contract CollateralAuctions is GeniusCore {
      *
      **************************************************************************/
 
-    function _ownerCappedDistGenius(uint256 amount)
-        internal returns(OwnerCappedDistGenius memory dist)
+    function _ownerCappedDistCredit(uint256 amount)
+        internal returns(OwnerCappedDistCredit memory dist)
     {
-// TODO: implement for COLLATERAL amounts
+        // Overflow not possible since amount is capped in the calling function
+        // (maxvalue = 2^104-1 * 10^27 = ~193 bits
+        unchecked {
+            uint256 phiNpow2 = amount * PHI_NPOW_2;
+
+            dist = OwnerCappedDistCredit({
+                owner: phiNpow2 / PHI_PRECISION,
+                // Prioritize the `vault` revenue by giving it the remainder,
+                // which is a value slightly larger than its proper share due to
+                // the non-floating point math of Solidity.
+                vault: amount - phiNpow2 / PHI_PRECISION
+            });
+        }
     }
 
     function _removeAuction(uint256 index, uint256 length) internal {

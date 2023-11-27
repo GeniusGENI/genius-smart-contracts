@@ -1246,6 +1246,13 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
         }
     }
 
+// TODO: implement a batchTxFrom
+//    function batchTransferFrom(BatchTxFrom[] calldata txs)
+//        external virtual returns(bool[] memory success)
+//    {
+//// TODO: does this need to be non-reentrant? ;x
+//    }
+
     /**
      * @dev Batches a bunch of Genius transfers for use between smart contracts
      * that intimately work with this contract and have safe, privileged access.
@@ -1260,6 +1267,11 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
 // that they want?
         uint256 i;
         do {
+// TODO: if any of these revert because there is not enough allowance, we should
+// simply skip that transaction.  Therefore, we may want to return an array of
+// boolean to the calling contract/EOA -- this way, the contract will not fail
+// and lose gas, but instead, the contract must implement a way to handle the
+// accounts that did not have balances transferred.
             _update(txs[i].from, txs[i].to, txs[i].amount);
         } while(i < txs.length);
 
