@@ -35,6 +35,7 @@ error EAuctionEnded();
 error EMustBidHigher();
 // TODO: put this into the "E" format, e.g. EInvalidBid()
 error EInvalidBid();
+error EAuctionInProgress();
 
 // Calendar Calculations
 error EMustSummarizeDays();
@@ -77,7 +78,6 @@ error ErrorCannotTransfer();
 error ErrorMinerNotActive();
 error ErrorBidInvalid();
 error ErrorOwnerInvalid();
-error ErrorAuctionInProgress();
 error ErrorNoAuction();
 error ErrorAuctionIdInvalid();
 error ErrorOutOfRange();
