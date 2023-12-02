@@ -607,21 +607,21 @@ uint256 constant EXODUS_DEADLINE_DAY = 554;
  *
  ******************************************************************************/
 
-address constant GENIUS_CONTRACT_AUCTIONS = address(0);
-address constant GENIUS_CONTRACT_CALENDAR = address(0);
-address constant GENIUS_CONTRACT_COLLATERAL_AUCTIONS = address(0);
-address constant GENIUS_CONTRACT_COLLATERAL_VAULT = address(0);
-address constant GENIUS_CONTRACT_GIFT_TOKEN = address(0);
+address constant GENIUS_CONTRACT_AUCTIONS = 0x4ed7c70F96B99c776995fB64377f0d4aB3B0e1C1;
+address constant GENIUS_CONTRACT_CALENDAR = 0x7a2088a1bFc9d81c55368AE168C2C02570cB814F;
+address constant GENIUS_CONTRACT_COLLATERAL_AUCTIONS = 0x0165878A594ca255338adfa4d48449f69242Eb8F;
+address constant GENIUS_CONTRACT_COLLATERAL_VAULT = 0x4A679253410272dd5232B3Ff7cF5dbB88f295319;
+address constant GENIUS_CONTRACT_GIFT_TOKEN = 0x0165878A594ca255338adfa4d48449f69242Eb8F;
 //address constant GENIUS_CONTRACT_COLLATERAL_AUCTION = address(0);
-address constant GENIUS_CONTRACT_LEGACY = 0xAAC1abdb4fB7a91a0e2E036dFacC45F708ed6a39;
-address constant GENIUS_CONTRACT_MINERS = address(0);
-address constant GENIUS_CONTRACT_NFT_CONTROLLER = address(0);
+address constant GENIUS_CONTRACT_LEGACY = 0x5FbDB2315678afecb367f032d93F642f64180aa3;
+address constant GENIUS_CONTRACT_MINERS = 0xc5a5C42992dECbae36851359345FE25997F5C42d;
+address constant GENIUS_CONTRACT_NFT_CONTROLLER = 0x67d269191c92Caf3cD7723F116c85e6E9bf55933;
 // This *only* refers to the Genius NFT First Edition (v2)
-address constant GENIUS_CONTRACT_NFT_EDITION = address(0);
-address constant GENIUS_CONTRACT_NFT_ROYALTIES = address(0);
-address constant GENIUS_CONTRACT_PREMIUM = address(0);
-address constant GENIUS_CONTRACT_REWARDS = address(0);
-address constant GENIUS_CONTRACT_TOKEN = address(0);
+address constant GENIUS_CONTRACT_NFT_EDITION = 0x0165878A594ca255338adfa4d48449f69242Eb8F;
+address constant GENIUS_CONTRACT_NFT_ROYALTIES = 0x0165878A594ca255338adfa4d48449f69242Eb8F;
+address constant GENIUS_CONTRACT_PREMIUM = 0x0165878A594ca255338adfa4d48449f69242Eb8F;
+address constant GENIUS_CONTRACT_REWARDS = 0x0165878A594ca255338adfa4d48449f69242Eb8F;
+address constant GENIUS_CONTRACT_TOKEN = 0xa85233C63b9Ee964Add6F2cffe00Fd84eb32338f;
 
 // TODO: this will be set to the Migration contract -- remove this TODO before
 // publicizing this Genius Library source code.

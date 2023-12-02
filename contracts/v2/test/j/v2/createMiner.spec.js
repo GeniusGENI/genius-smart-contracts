@@ -9,55 +9,205 @@ const APPROVAL_LIMIT = '240000000000000000000';
 
 describe('Create Miner', async () => {
 
-  // let LGenius, StabilityPool, AuctionHouse, Calendar, Penalty, Miners, deployer, alice, bob, Dai, Weth;
+  let LGenius, GeniusV1, StabilityPoolV1, AuctionHouseV1, CalendarV1, PenaltyV1, MinersV1, HexodusV1,GenftV1, Dai, GeniusLib, Migration, GeniusV2, VaultV2, CalendarV2, AuctionHouseV2, Gift, MinersV2, GenftV2, owner;
 
-  // beforeEach(async () => {
-  //   // await hre.ethers.provider.send("hardhat_reset");
-  //   // [deployer, alice, bob] = await hre.ethers.getSigners();
-  //   // const key = deployer.address;
+  before(async () => {
+    [owner, user1, user2, user3, user4, user5, user6, user7, user8, user9] = await hre.ethers.getSigners();
+    const {GENIUS_OA} = process.env;
+  
+    LGenius = await hre.ethers.getContractFactory("LegacyGenius");
+    LGenius = await LGenius.deploy();
+    await LGenius.deployed();
+  
+    GeniusV1 = await hre.ethers.getContractFactory("contracts/v1/contracts/Genius.sol:Genius");
+    GeniusV1 = await GeniusV1.deploy(GENIUS_OA, GENIUS_OA);
+    await GeniusV1.deployed();
+  
+    StabilityPoolV1 = await hre.ethers.getContractFactory("contracts/v1/contracts/StabilityPool.sol:StabilityPool");
+    StabilityPoolV1 = await StabilityPoolV1.deploy(GeniusV1.address, GENIUS_OA, GENIUS_OA);
+    await StabilityPoolV1.deployed();
+  
+    AuctionHouseV1 = await hre.ethers.getContractFactory("contracts/v1/contracts/Auction.sol:GeniusAuctionHouse");
+    AuctionHouseV1 = await AuctionHouseV1.deploy(GeniusV1.address);
+    await AuctionHouseV1.deployed();
+  
+    CalendarV1 = await hre.ethers.getContractFactory("contracts/v1/contracts/Calendar.sol:Calendar");
+    CalendarV1 = await CalendarV1.deploy(GeniusV1.address, AuctionHouseV1.address);
+    await CalendarV1.deployed();
+  
+    PenaltyV1 = await hre.ethers.getContractFactory("contracts/v1/contracts/Penalty.sol:PenaltyCounter");
+    PenaltyV1 = await PenaltyV1.deploy(GeniusV1.address, CalendarV1.address, AuctionHouseV1.address);
+    await PenaltyV1.deployed();
+  
+    MinersV1 = await hre.ethers.getContractFactory("contracts/v1/contracts/Miners.sol:Miners");
+    MinersV1 = await MinersV1.deploy(GeniusV1.address, PenaltyV1.address,
+      CalendarV1.address, StabilityPoolV1.address, AuctionHouseV1.address, LGenius.address);
+    await MinersV1.deployed();
+  
+    HexodusV1 = await hre.ethers.getContractFactory("contracts/v1/contracts/Hexodus.sol:Hexodus");
+    HexodusV1 = await HexodusV1.deploy(GeniusV1.address, MinersV1.address, CalendarV1.address);
+    await HexodusV1.deployed();
+  
+    GenftV1 = await hre.ethers.getContractFactory("contracts/v1/contracts/nft/Controller.sol:Genft");
+    GenftV1 = await GenftV1.deploy(GeniusV1.address,
+      AuctionHouseV1.address,
+      CalendarV1.address,
+      MinersV1.address,
+      StabilityPoolV1.address,
+      PenaltyV1.address
+    );
+    await GenftV1.deployed();
+  
+    await GeniusV1.setStabilityPoolAddress(StabilityPoolV1.address);
+    await GeniusV1.setAuctionContract(AuctionHouseV1.address);
+    await GeniusV1.setCalendarContract(CalendarV1.address);
+    await GeniusV1.setPenaltyContract(PenaltyV1.address);
+    await GeniusV1.setMinersContract(MinersV1.address);
+    await GeniusV1.setHexodusContract(HexodusV1.address);
+    await GeniusV1.setGnftContract(GenftV1.address);
+    await AuctionHouseV1.setStabilityContract(StabilityPoolV1.address);
+  
+    Dai = await hre.ethers.getContractFactory("Dai");
+    Dai = await Dai.deploy();
+  
+    console.log("Legacy Genius deployed to:", LGenius.address);
+    console.log("Dai deployed to: ", Dai.address);
+  
+    console.log('--------------------------------------------');
+    console.log('V1 Contracts');
+    console.log('--------------------------------------------');
+    console.log("[V1] LegacyGenius deployed to: ", LGenius.address);
+    console.log("[V1] Genius deployed to: ", GeniusV1.address);
+    console.log("[V1] Calendar deployed to: ", CalendarV1.address);
+    console.log("[V1] Auction House deployed to: ", AuctionHouseV1.address);
+    console.log("[V1] Stability Pool deployed to: ", StabilityPoolV1.address);
+    console.log("[V1] Penalty Counter deployed to: ", PenaltyV1.address);
+    console.log("[V1] Miners deployed to: ", MinersV1.address);
+    console.log("[V1] Hexodus deployed to: ", HexodusV1.address);
+    console.log("[V1] GNFT deployed to: ", GenftV1.address);
+  
+    await beginCollateral(StabilityPoolV1, [
+      {
+        address: Dai.address,
+        rate: 1400000000000000
+      },
+      {
+        address: GeniusV1.address,
+        rate: 1098039216000
+      },
+      {
+        address: ethers.constants.AddressZero,
+        rate: 1098039216000
+      },
+    ]);
 
-  //   // Genius = await (await hre.ethers.getContractFactory('contracts/v2/contracts/Genius.sol:Genius')).deploy(key, key); 
+    GeniusLib = await hre.ethers.getContractFactory("LibGenius");
+    GeniusLib = await GeniusLib.deploy();
+    await GeniusLib.deployed();
+  
+    AuctionHouseV2 = await hre.ethers.getContractFactory("contracts/v2/contracts/Auctions.sol:Auctions");
+    AuctionHouseV2 = await AuctionHouseV2.deploy();
+    await AuctionHouseV2.deployed();
+  
+    Migration = await hre.ethers.getContractFactory("Migration");
+    Migration = await Migration.deploy();
+    await Migration.deployed();
+  
+    GeniusV2 = await hre.ethers.getContractFactory("contracts/v2/contracts/Genius.sol:Genius");
+    GeniusV2 = await GeniusV2.deploy(GENIUS_OA, GENIUS_OA);
+    await GeniusV2.deployed();
+  
+    VaultV2 = await hre.ethers.getContractFactory("contracts/v2/contracts/Vault.sol:Vault");
+    VaultV2 = await VaultV2.deploy();
+    await VaultV2.deployed();
+  
+    CalendarV2 = await hre.ethers.getContractFactory("contracts/v2/contracts/Calendar.sol:Calendar");
+    CalendarV2 = await CalendarV2.deploy();
+    await CalendarV2.deployed();
+  
+    Gift = await hre.ethers.getContractFactory("contracts/v2/contracts/Gift.sol:Gift");
+    Gift = await Gift.deploy();
+    await Gift.deployed();
+  
+    MinersV2 = await hre.ethers.getContractFactory("contracts/v2/contracts/Miners.sol:Miners");
+    MinersV2 = await MinersV2.deploy();
+    await MinersV2.deployed();
+  
+    GenftV2 = await hre.ethers.getContractFactory("contracts/v2/contracts/nft/Controller.sol:NftController");
+    GenftV2 = await GenftV2.deploy();
+  
+    console.log('--------------------------------------------');
+    console.log("GeniusLib deployed to:", GeniusLib.address);
+    console.log("Migration deployed to:", Migration.address);
+    console.log('--------------------------------------------');
+    console.log('V2 Contracts');
+    console.log('--------------------------------------------');
+    console.log("[V2] Genius deployed to:", GeniusV2.address);
+    console.log("[V2] Calendar deployed to:", CalendarV2.address);
+    console.log("[V2] Auction House deployed to:", AuctionHouseV2.address);
+    console.log("[V2] DAI deployed to: ", Dai.address);
+    console.log("[V2] Vault deployed to: ", VaultV2.address);
+    console.log("[V2] Gift deployed to: ", Gift.address);
+    console.log("[V2] Miners deployed to: ", MinersV2.address);
+    console.log("[V2] GNFT deployed to: ", GenftV2.address);
+    console.log('--------------------------------------------');
+  
+    await beginCollateral(VaultV2, [
+      {
+        address: Dai.address,
+        rate: 1400000000000000
+      },
+      {
+        address: GeniusV2.address,
+        rate: 1098039216000
+      },
+      {
+        address: ethers.constants.AddressZero,
+        rate: 1098039216000
+      },
+    ]);
+  
+    console.log('--------------------------------------------');
+  
+  
+    await GeniusV2.mintFree();
+    await Gift.mintFree();
+    await GeniusV1.mintFree();
+  
+    console.log('Deploy Complete');
+  
+  });
 
-  //   // LGenius = await (await hre.ethers.getContractFactory('LegacyGenius')).deploy();
-  //   // await LGenius.deployed();
-
-  //   // StabilityPool = await (await hre.ethers.getContractFactory('StabilityPool')).deploy(Genius.address, key, key);
-  //   // AuctionHouse = await (await hre.ethers.getContractFactory('GeniusAuctionHouse')).deploy(Genius.address);
-  //   // Calendar = await (await hre.ethers.getContractFactory('Calendar')).deploy(Genius.address, AuctionHouse.address);
-  //   // Penalty = await (await hre.ethers.getContractFactory('PenaltyCounter')).deploy(Genius.address, Calendar.address, AuctionHouse.address);
-  //   // Miners = await (await hre.ethers.getContractFactory('Miners')).deploy(Genius.address, Penalty.address,
-  //   //   Calendar.address, StabilityPool.address, AuctionHouse.address, LGenius.address);
-
-  //   // await Genius.setStabilityPoolAddress(StabilityPool.address);
-  //   // await Genius.setAuctionContract(AuctionHouse.address);
-  //   // await Genius.setCalendarContract(Calendar.address);
-  //   // await Genius.setPenaltyContract(Penalty.address);
-  //   // await Genius.setMinersContract(Miners.address);
-  //   // await Genius.connect(alice).approve(Miners.address, hre.ethers.utils.parseUnits(APPROVAL_LIMIT.toString(), 18));
-
-  //   // Dai = await hre.ethers.getContractFactory("Dai");
-  //   // Dai = await Dai.deploy();
-
-  //   // Weth = await hre.ethers.getContractFactory("WrappedEther");
-  //   // Weth = await Weth.deploy();
-
-  //   // await beginCollateral(StabilityPool, [
-  //   //   {
-  //   //     address: Dai.address,
-  //   //     rate: 1400000000000000
-  //   //   },
-  //   //   {
-  //   //     address: Weth.address,
-  //   //     rate: 638103919800000
-  //   //   },
-  //   // ]);
-
-  //   // await Dai.connect(deployer).approve(StabilityPool.address, hre.ethers.utils.parseUnits(APPROVAL_LIMIT, 18));
-  //   // await Weth.connect(deployer).approve(StabilityPool.address, hre.ethers.utils.parseUnits(APPROVAL_LIMIT, 18));
-  // });
 
     describe('Create a miner with promise days', async () => {
-        it('Should always revert if promise days > 4445', async () => {});
+        it('Should always revert if promise days > 4445', async () => { 
+          const params = ethers.utils.defaultAbiCoder.encode(
+            [
+              "uint64", // genius
+              "uint16", // promiseDays 
+              "uint16", // flags
+              "address", // coAccess 
+              "address", // beneficiary
+              "uint96", // legacyAmount
+              "address", // token
+              "uint96" // collateralAmount
+            ],
+            [
+              1000n, 
+              30,
+              0,
+              owner.address,
+              owner.address,
+              0n,
+              Gift.address, 
+              0n
+            ]
+          );
+          const tx = await MinersV2.newGeniusMiner(params, owner.address);  
+          console.log(tx);
+          
+          // await expect(tx).to.be.revertedWith('Miners: Promise days must be between 1 and 4445 days');
+        });
         it('Should always revert if promise days < 1', async () => {});
         it("Should successfully create a miner with correct promise days", async () => {});
     });
