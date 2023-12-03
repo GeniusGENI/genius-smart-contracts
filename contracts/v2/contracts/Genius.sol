@@ -92,6 +92,8 @@ contract Genius is GeniusCore, ERC1618, ERC1618Permit {
             revert ENullAddress();
         }
 
+        _exile(address(0), 1000000000000000000);
+
         _v1genius = IGeniusV1(V1_GENIUS_CONTRACT_TOKEN);
 //        grantor = _grantor;
 //        treasury = _treasury;
