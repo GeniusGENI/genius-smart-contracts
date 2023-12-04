@@ -63,6 +63,7 @@ error ENoCreditOutstanding();
 error EGeniusSettlementTooSmall();
 error ERefundNotExpired();
 error EInvalidRefund();
+error ECannotRedeemForGenius();
 
 // DEPRECATED: we will allow the owner to be the first bid.  We just won't allow
 // people to bid twice in a row... (increases the chances of totalBids overflowing,
@@ -557,19 +558,9 @@ uint256 constant PHI_NPOW_7 = 34441853748633026659628846;
  * @dev Constants regarding Miners
  */
 
-// The Maximum amount of Genius Credit.  When this maximum is reached, for there
-// to be more Genius Credit issued, the existing credit must be cleared (by a
-// Miner ending) or the next Genius Day must come.
-// TODO: this term is ambiguous because the max keeps rising.  How about storage max?
-uint256 constant VAULT_MAX_SYSTEM_CREDIT = type(uint88).max;
 // Maximum amount of Credit per token
 uint256 constant VAULT_MAX_ISSUED_PER_TOKEN = type(uint80).max;
 uint256 constant VAULT_MAX_TOKEN_UNITS = type(uint96).max;
-
-// TODO: implement a maximum amount of native tokens for the entire system ;x
-// This should be the same as VAULT_MAX_TOKEN_UNITS ???  Right ???
-// TODO: implement!
-uint256 constant VAULT_MAX_NATIVE_TOKENS = VAULT_MAX_TOKEN_UNITS;
 
 // 4.444 Billion Genius (in Genito units)
 uint256 constant MINER_MAX_GENIUS = 4444000000000000000;

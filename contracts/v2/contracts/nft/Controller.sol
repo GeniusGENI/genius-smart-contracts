@@ -777,7 +777,7 @@ contract NftController is GeniusCore, IERC1155Receiver {
      * @return bool whether or not the claim is valid
      */
     function _validateClaim(ClaimStorage memory claim, bool die)
-        internal returns(bool)
+        internal view returns(bool)
     {
         // STEP 1: have we reached the block where this claim is ready?
         if (block.number < claim.readyBlock) {

@@ -389,7 +389,8 @@ contract Genius is GeniusCore, ERC1618, ERC1618Permit {
         if (
             msg.sender != GENIUS_CONTRACT_AUCTIONS &&
             msg.sender != GENIUS_CONTRACT_MINERS &&
-            msg.sender != GENIUS_CONTRACT_GIFT_TOKEN
+            msg.sender != GENIUS_CONTRACT_GIFT_TOKEN &&
+            msg.sender != GENIUS_CONTRACT_COLLATERAL_VAULT
         ) {
             revert EUnauthorized();
         }

@@ -327,8 +327,7 @@ uint256 constant MINER_SHARE_MASK_FLAGS = 0xf8 << 80;
 uint8 constant VAULT_EXISTS = 0x1;
 uint8 constant VAULT_ACTIVE = 0x3;
 uint8 constant VAULT_MASK_FLAGS = 0x3;
-//uint8 constant VAULT_MASK_OVERISSUED = 0x1c;
-//uint8 constant VAULT_MASK_OVERSETTLED = 0xe0;
+uint8 constant VAULT_REFUND_OVERAGE = 0xfc;
 
 /**
  * @dev Genius Shares (No-need to be Public)
