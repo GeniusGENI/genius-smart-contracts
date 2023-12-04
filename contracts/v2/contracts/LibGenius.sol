@@ -427,38 +427,6 @@ interface IMinersPublic {
 
 }
 
-interface IPremiumPublic {
-    // TODO: consider renaming to "geniusWeight"
-    function minerWeight(uint256 _genius) external view returns(uint256);
-
-    // TODO: remove these because they only temporarily help migrate from v1 -> v2
-
-    /**
-     * @dev USED BY GENIUS.SOL
-     */
-// Used by Rewards
-    function calcLemClaimed(LibGenius.LegacyMiner memory miner) external pure returns(uint256);
-
-// These are used by Rewards
-    struct PenaltyDataCache {
-        uint256 eemRewardFee;
-        uint256 eemPrincipalFee;
-        uint256 eemPenalty;
-        uint256 lemRewardFee;
-        uint256 lemPrincipalFee;
-        uint256 lemPenalty;
-    }
-
-    function endMinerPenalties(
-        LibGenius.LegacyMiner calldata miner,
-        uint256 servedDays,
-        uint256 cgd,
-        uint256 rewards
-    ) external returns(IPremiumPublic.PenaltyDataCache memory);
-
-    function decMinerPopulation(uint256 _genitos) external;
-}
-
 // TODO:
 // OMGGGGGG seeing how inefficient this contract is... MAKES ME want to have it
 // updated... xD  Is it possible?

@@ -111,7 +111,6 @@ contract Genius is GeniusCore, ERC1618, ERC1618Permit {
 //      - v2colAuction (collateral auction)
 //      - v2rewards
         _v2calendar = ICalendarAccess(GENIUS_CONTRACT_CALENDAR);
-        _v2premium = IPremiumAccess(GENIUS_CONTRACT_PREMIUM);
 // TODO: ^-- check that any of these are even still being used ;)
 
 // TODO: update treasury / grantor cache in each connected contract
@@ -137,7 +136,6 @@ contract Genius is GeniusCore, ERC1618, ERC1618Permit {
     IVaultAccess internal immutable _v2vault;
     IAuctionAccess internal immutable _v2auction;
     ICalendarAccess internal immutable _v2calendar;
-    IPremiumAccess internal immutable _v2premium;
 
     /***************************************************************************
      *

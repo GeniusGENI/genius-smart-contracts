@@ -490,6 +490,7 @@ contract Auctions is GeniusCore {
         uint256 index,
         bool ruAccess,
         address acct,
+// TODO: not using `beneficiary` yet...implement it!
         address beneficiary,
 // TODO: cache the treasury
 // During caching, perhaps the default value can be a constant? =X how much gas
@@ -668,7 +669,7 @@ contract Auctions is GeniusCore {
      * Genius economy.
      */
     function _ownerCappedDistGenius(uint256 amount)
-        internal returns(OwnerCappedDistGenius memory dist)
+        internal pure returns(OwnerCappedDistGenius memory dist)
     {
 //        uint256 rtd = auction.highestBid - auction.firstBid;
 //        uint256 sellerLiquidity = rtd * PHI_NPOW_2 / PHI_PRECISION;

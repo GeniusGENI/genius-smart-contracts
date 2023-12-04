@@ -614,7 +614,7 @@ contract CollateralAuctions is GeniusCore {
      **************************************************************************/
 
     function _ownerCappedDistCredit(uint256 amount)
-        internal returns(OwnerCappedDistCredit memory dist)
+        internal pure returns(OwnerCappedDistCredit memory dist)
     {
         // Overflow not possible since amount is capped in the calling function
         // (maxvalue = 2^104-1 * 10^27 = ~193 bits

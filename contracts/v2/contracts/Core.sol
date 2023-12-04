@@ -187,8 +187,8 @@ interface IGeniusAccess is IGeniusPublic {
 
     // Required for Miners contract
     function exile(address owner, uint256 _amount) external;
-    function transferToTreasury(address _from, uint256 _amount) external;
     function mintShareToken(uint256 amount) external;
+    function transferToTreasury(address _from, uint256 _amount) external;
 }
 
 interface IMinersAccess is IMinersPublic {
@@ -232,13 +232,6 @@ interface INftControllerAccess is INftControllerPublic {
 //    // Required by Inactive Shares contract
 //    // Required by Miners contract
 //    function burnGenft(address _owner, uint256 _genftId) external;
-}
-
-interface IPremiumAccess is IPremiumPublic {
-
-    // Required for Miners contract
-    function incMinerPopulation(uint256 _genitos) external;
-//    function minerWeight(uint256 weight) external view returns(uint256);
 }
 
 /*******************************************************************************

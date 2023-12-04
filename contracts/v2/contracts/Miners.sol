@@ -129,8 +129,6 @@ contract Miners is GeniusCore {
 //        _legacyGenius = IERC20(GENIUS_CONTRACT_LEGACY);
 
         // Genius contracts
-// TODO: remove premium
-        _v2premium = IPremiumAccess(GENIUS_CONTRACT_PREMIUM);
         _v2calendar = ICalendarAccess(GENIUS_CONTRACT_CALENDAR);
         _v2vault = IVaultAccess(GENIUS_CONTRACT_COLLATERAL_VAULT);
 // TODO: calling a function by using _v2gift will add 40 bytes of contract byte code
@@ -158,7 +156,6 @@ contract Miners is GeniusCore {
     // be public, discuss it with the team before changing the visibility.
 // TODO: Only during development will these contracts remain as public.  After
 // the QA phrase is complete, these contracts will become internal again.
-    IPremiumAccess internal immutable _v2premium;
     ICalendarAccess internal immutable _v2calendar;
     IVaultAccess internal immutable _v2vault;
 //    IGiftPublic internal immutable _v2gift;
@@ -2746,24 +2743,27 @@ contract Miners is GeniusCore {
         // TODO V2:
         // the spaces need to be removed, because this "callback" contract is
         // unable to be executed.
-        (bool success,) = callbackContract.call(
+//        (bool success,) = callbackContract.call(
 // TODO V2: all of these bytes and characters make this pretty expensive... how
 // about we just make and call the interface? -.-
-            abi.encodeWithSignature(
-                // TODO V2: Spaces removed after the commas
-                "benevolence(address,uint256,uint256,uint256)",
-                msg.sender, tokenAmount,
-                _v2premium.minerWeight(tokenAmount), params
-                // TODO V2: here's a copy of the old parameters
-                //"benevolence(address, address, uint256, uint256)",
-                //msg.sender, settleCollateral, tokenAmount, _v2premium.minerWeight(tokenAmount)
-                // TODO V2: do we still want to specify the 'settleCollateral'?
-                // Can the POB also be a way to send collateral to the receiver?
-            )
-        );
-        if (!success) {
-            revert EInvalidBenevolenceContract();
-        }
+
+// TODO: USE AN INTERFACE!!!  This will be removed for now... and the _v2premium
+// contract is deprecated.  (Use the Calendar contract.)
+//            abi.encodeWithSignature(
+//                // TODO V2: Spaces removed after the commas
+//                "benevolence(address,uint256,uint256,uint256)",
+//                msg.sender, tokenAmount,
+//                _v2premium.minerWeight(tokenAmount), params
+//                // TODO V2: here's a copy of the old parameters
+//                //"benevolence(address, address, uint256, uint256)",
+//                //msg.sender, settleCollateral, tokenAmount, _v2premium.minerWeight(tokenAmount)
+//                // TODO V2: do we still want to specify the 'settleCollateral'?
+//                // Can the POB also be a way to send collateral to the receiver?
+//            )
+//        );
+//        if (!success) {
+//            revert EInvalidBenevolenceContract();
+//        }
     }
 
 // TODO V2: update this implementation (and the above implementation) to use an
@@ -3372,7 +3372,8 @@ contract Miners is GeniusCore {
         _v2genius.mintMining(bonus);
 
 // TODO: Miner Population MIGHT be better to store in the miners contract...
-        _v2premium.incMinerPopulation(bonus);
+// TODO: implement increase of population with the Calendar contract
+//        _v2premium.incMinerPopulation(bonus);
 
 // TODO: SINCE THIS IS NOT A BASIC MINER, we will not increase the basic mining supply.
 // With other "new miner" functionality, we'll need to increase the basic mining supply

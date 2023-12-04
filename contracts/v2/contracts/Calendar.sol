@@ -962,7 +962,7 @@ contract Calendar is GeniusCore, WeightedByShares {
         uint256 startDay,
         uint256 lastDayServed,
         bool minerPolicy
-    ) external view returns(uint128 pps) {
+    ) external pure returns(uint128 pps) {
         pps = _minerTotalPps(startDay, lastDayServed, minerPolicy);
     }
 
@@ -975,7 +975,7 @@ contract Calendar is GeniusCore, WeightedByShares {
         uint256 _startDay,
         uint256 _lastDayServed,
         bool _minerPolicy
-    ) internal view returns(uint128) {
+    ) internal pure returns(uint128) {
 
         uint256[7] memory geniusPeriods = [uint(1), uint(10), uint(100), uint(1000), uint(100), uint(10), uint(1)];
         uint256[] memory numOfReads = new uint256[](7);
@@ -1782,9 +1782,14 @@ contract Calendar is GeniusCore, WeightedByShares {
     /**
      * @dev INTERNAL VIEW, helper function extending _minerTotalPps() functionality
      */
-    function _calcPps(uint256 summaryKey, uint256 periodStart, uint256 periodCount, bool policy) internal view returns (uint256) {
+    function _calcPps(
+        uint256 summaryKey,
+        uint256 periodStart,
+        uint256 periodCount,
+        bool policy
+    ) internal pure returns(uint256) {
 // TODO: we can also pass a storage pointer as a parameter?
-        if(periodCount == 0) {
+        if (periodCount == 0) {
             return 0;
         }
         uint256 totalPps;
