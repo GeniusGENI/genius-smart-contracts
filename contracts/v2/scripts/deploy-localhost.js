@@ -105,7 +105,7 @@ const main = async () => {
   let GeniusV2 = await hre.ethers.getContractFactory("contracts/v2/contracts/Genius.sol:Genius");
   GeniusV2 = await GeniusV2.deploy(GENIUS_OA, GENIUS_OA);
   await GeniusV2.deployed();
-
+  
   let VaultV2 = await hre.ethers.getContractFactory("contracts/v2/contracts/Vault.sol:Vault");
   VaultV2 = await VaultV2.deploy();
   await VaultV2.deployed();

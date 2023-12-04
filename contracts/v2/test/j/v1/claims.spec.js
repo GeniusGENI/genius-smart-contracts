@@ -1,11 +1,11 @@
 const { expect } = require("chai");
 const { ethers } = require("hardhat");
 const { MerkleTree } = require("merkletreejs");
-const data = require("../../data/genius-account-claims.json");
-const mockData = require("../../data/mock-data.json");
+const data = require("../../../data/genius-account-claims.json");
+const mockData = require("../../../data/mock-data.json");
 const keccak256 = require("keccak256");
 
-const { format, parse, randomAddress, genMTree } = require("../../utils");
+const { format, parse, randomAddress, genMTree } = require("../../../utils");
 
 describe("Claims tests", async () => {
   let genius;
