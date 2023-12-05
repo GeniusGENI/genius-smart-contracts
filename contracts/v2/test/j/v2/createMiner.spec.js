@@ -2,6 +2,7 @@ const { expect } = require("chai");
 const { beginCollateral } = require("../../../utils");
 const config = require("../../../scripts/config/deploy-config")
 const hre = require("hardhat");
+const { getNewMinerFlags, packNewGeniusMiner } = require("../utils")
 
 describe("Create Miner", async () => {
   let LGenius, GeniusV1, StabilityPoolV1, AuctionHouseV1, CalendarV1, PenaltyV1, MinersV1, HexodusV1,GenftV1, Dai, GeniusLib, Migration, GeniusV2, VaultV2, CalendarV2, AuctionHouseV2, Gift, MinersV2, GenftV2, owner;
@@ -147,20 +148,20 @@ describe("Create Miner", async () => {
     console.log("[V2] GNFT deployed to: ", GenftV2.address);
     console.log('--------------------------------------------');
 
-    await beginCollateral(VaultV2, [
-      {
-        address: Dai.address,
-        rate: 1400000000000000
-      },
-      {
-        address: GeniusV2.address,
-        rate: 1098039216000
-      },
-      {
-        address: ethers.constants.AddressZero,
-        rate: 1098039216000
-      },
-    ]);
+    // await beginCollateral(VaultV2, [
+    //   {
+    //     address: Dai.address,
+    //     rate: 1400000000000000
+    //   },
+    //   {
+    //     address: GeniusV2.address,
+    //     rate: 1098039216000
+    //   },
+    //   {
+    //     address: ethers.constants.AddressZero,
+    //     rate: 1098039216000
+    //   },
+    // ]);
 
     console.log('--------------------------------------------');
 
@@ -230,8 +231,6 @@ describe("Create Miner", async () => {
       ).to.be.revertedWith("EInvalidGeniusMiner()");
     });
     it("Should successfully create a miner with correct promise days and sufficient genius", async () => {
-      const geniusBalanceBefore = await GeniusV2.balanceOf(user1.address);
-      console.log("geniusBalanceBefore", geniusBalanceBefore.toString()); 
       await MinersV2.connect(user1).newGeniusMiner(
         { 
           genius: 1000n,
@@ -245,10 +244,8 @@ describe("Create Miner", async () => {
         },
         owner.address,
       );
-      const geniusBalanceAfter = await GeniusV2.balanceOf(user1.address);
-      console.log("geniusBalanceAfter", geniusBalanceAfter.toString());
 
-      let miner = await MinersV2.getMiners(owner.address, 0, 1);
+      let miner = await MinersV2.getMiners(user1.address, 0, 1);
       miner = miner[0];
 
       expect(miner.promiseDays).to.equal(4444);
@@ -265,6 +262,24 @@ describe("Create Miner", async () => {
   });
 
   describe("Create an advanced miner", async () => {
+    it("Should always fail to create an advanced miner if there are less than 90 promise days", async () => {
+      const flags = getNewMinerFlags([15]);
+      await expect(
+        MinersV2.newGeniusMiner(
+          { 
+            genius: 1000n,
+            promiseDays: 30,
+            flags: flags,
+            coAccess: ethers.constants.AddressZero,
+            beneficiary: ethers.constants.AddressZero,
+            legacyAmount: 0n,
+            token: GeniusV2.address,
+            collateralAmount: 0n,
+          },
+          owner.address,
+        )
+      ).to.be.revertedWith("EPromiseDays()");
+    });
     // what if miner.shares is set, or miner.policy is set, but not both?
     it("Should revert if miner.shares and miner.policy are both set, but the promise days is less than 90 days", async () => {});
   });

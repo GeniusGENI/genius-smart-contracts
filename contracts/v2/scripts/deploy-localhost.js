@@ -141,20 +141,20 @@ const main = async () => {
   console.log("[V2] GNFT deployed to: ", GenftV2.address);
   console.log('--------------------------------------------');
 
-  await beginCollateral(VaultV2, [
-    {
-      address: Dai.address,
-      rate: 1400000000000000
-    },
-    {
-      address: GeniusV2.address,
-      rate: 1098039216000
-    },
-    {
-      address: ethers.constants.AddressZero,
-      rate: 1098039216000
-    },
-  ]);
+  // await beginCollateral(VaultV2, [
+  //   {
+  //     address: Dai.address,
+  //     rate: 1400000000000000
+  //   },
+  //   {
+  //     address: GeniusV2.address,
+  //     rate: 1098039216000
+  //   },
+  //   {
+  //     address: ethers.constants.AddressZero,
+  //     rate: 1098039216000
+  //   },
+  // ]);
 
   console.log('--------------------------------------------');
 

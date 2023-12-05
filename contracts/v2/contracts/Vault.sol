@@ -113,13 +113,13 @@ contract Vault is GeniusCore {
     using SafeERC20 for IERC20;
 
     /**
-     * @param nativeTokenRate will be the stored value of the initial Issue Rate
+     * 
      * of Genius Credit for the Native Token.
      *
      * Issue Rate = FLOOR(USD Price of GENI / USD Price of Native Token
      *      * GENIUS_PRECISION * ERC20_PRECISION, 1)
      */
-    constructor(uint256 nativeTokenRate) payable {
+    constructor() payable {
         // Set version 1 contracts (if applicable)
 
         // Set version 2 contracts
@@ -127,7 +127,7 @@ contract Vault is GeniusCore {
         _v2calendar = ICalendarAccess(GENIUS_CONTRACT_CALENDAR);
 
         // Set initial credit issuance values
-        _beginCreditIssuance(address(0), nativeTokenRate);
+        _beginCreditIssuance(address(0), PHI);
         _beginCreditIssuance(GENIUS_CONTRACT_TOKEN, GENIUS_PRECISION);
 
         // NOTE: the OA must call the public version of this, separately, once
