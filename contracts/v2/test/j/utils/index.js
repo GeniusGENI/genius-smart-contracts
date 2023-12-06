@@ -31,7 +31,6 @@ function getNewMinerFlags(setBits) {
   });
 
   return flags.getUint16(0);
-
 }
 
 function packNewGeniusMiner(

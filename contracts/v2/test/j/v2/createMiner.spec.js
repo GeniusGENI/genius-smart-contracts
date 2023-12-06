@@ -172,10 +172,10 @@ describe("Create Miner", async () => {
 
     console.log('Deploy Complete');
     // transfer 1000 genius to user1
-    await GeniusV2.transfer(user1.address, 1000n);
+    await GeniusV2.transfer(user1.address, 2000n);
   });
 
-  describe("Create a miner with promise days", async () => {
+  describe("Create Miner promise days checks", async () => {
     it("Should always revert if promise days are greater than 4444", async () => {
       await expect(
         MinersV2.newGeniusMiner(
@@ -213,7 +213,7 @@ describe("Create Miner", async () => {
   });
 
   describe("Create a miner with Genius", async () => {
-    it("Should always revert for a zero or less genius miner ", async () => {
+    it("Should always revert if zero genius is sent", async () => {
       await expect(
         MinersV2.newGeniusMiner(
           {
@@ -252,13 +252,81 @@ describe("Create Miner", async () => {
       expect(miner.genius).to.equal(1000n);
       expect(miner.state).to.equal(0);
     });
+    it("Should always revert miner.shares is set, but the genius token is used", async () => {
+      const flags = getNewMinerFlags([14]);
+      await expect(
+        MinersV2.newGeniusMiner(
+          {
+            genius: 1000n,
+            promiseDays: 30,
+            flags: flags,
+            coAccess: ethers.constants.AddressZero,
+            beneficiary: ethers.constants.AddressZero,
+            legacyAmount: 0n,
+            token: GeniusV2.address,
+            collateralAmount: 0n,
+          },
+          owner.address,
+        ),
+      ).to.be.revertedWith("ECannotBeCredit()");
+    });
   });
 
-  describe("Create a miner with shares", async () => {
-    it("Should always revert if miner.shares == 0", async () => {});
-    it("Should always revert if share amount flag is not set", async () => {});
+  describe("Create a miner with legacy tokens (LGENI)", async () => {
+    it("Should always revert miner.shares is set, but the legacy token is used", async () => {
+      const flags = getNewMinerFlags([14]);
+      await expect(
+        MinersV2.newGeniusMiner(
+          {
+            genius: 1000n,
+            promiseDays: 30,
+            flags: flags,
+            coAccess: ethers.constants.AddressZero,
+            beneficiary: ethers.constants.AddressZero,
+            legacyAmount: 0n,
+            token: LGenius.address,
+            collateralAmount: 0n,
+          },
+          owner.address,
+        ),
+      ).to.be.revertedWith("ECannotBeCredit()");
+    });
     // are these two independent? ie; if the flag is set, but miner.shares is 0, should it still revert?
-    it("Should successfully create a miner if miner.shares > 0 and the share flag is set", async () => {});
+    it("Should fail if more than MAX_LEGACY is sent", async () => {
+      await expect(
+        MinersV2.newGeniusMiner(
+          {
+            genius: 1000n,
+            promiseDays: 30,
+            flags: 0,
+            coAccess: ethers.constants.AddressZero,
+            beneficiary: ethers.constants.AddressZero,
+            legacyAmount: ethers.utils.parseEther("4444001"),
+            token: LGenius.address,
+            collateralAmount: 0,
+          },
+          owner.address,
+        ),
+      ).to.be.revertedWith("EOverLegacyMaximum()");
+    });
+    it("Should fail if legacy is used, but the miner is not advanced", async () => {
+      const flags = getNewMinerFlags([15]);
+      await expect(
+        MinersV2.newGeniusMiner(
+          {
+            genius: 1000n,
+            promiseDays: 30,
+            flags: flags,
+            coAccess: ethers.constants.AddressZero,
+            beneficiary: ethers.constants.AddressZero,
+            legacyAmount: ethers.utils.parseEther("4444000"),
+            token: LGenius.address,
+            collateralAmount: 0,
+          },
+          owner.address,
+        ),
+      ).to.be.revertedWith("EMustBeAdvanced()");
+    });
   });
 
   describe("Create an advanced miner", async () => {
@@ -280,8 +348,41 @@ describe("Create Miner", async () => {
         )
       ).to.be.revertedWith("EPromiseDays()");
     });
-    // what if miner.shares is set, or miner.policy is set, but not both?
-    it("Should revert if miner.shares and miner.policy are both set, but the promise days is less than 90 days", async () => {});
+  });
+
+  describe("Create a miner with the collateral contract (VAULT)", async () => {
+    it("Should revert if collateral amount is zero", async () => {
+      await expect(
+        VaultV2.issueGeniusCredit(
+          { 
+            genius: 1000n,
+            promiseDays: 30,
+            flags: 0,
+            coAccess: ethers.constants.AddressZero,
+            beneficiary: ethers.constants.AddressZero,
+            legacyAmount: 0n,
+            token: GeniusV2.address,
+            collateralAmount: 0n,
+          }
+        )
+      ).to.be.revertedWith("EInvalidTokenAmount()");
+    });
+    it("Should revert if miner policy is not set", async () => {
+      await expect(
+        VaultV2.connect(user1).issueGeniusCredit(
+          { 
+            genius: 10,
+            promiseDays: 30,
+            flags: 0,
+            coAccess: ethers.constants.AddressZero,
+            beneficiary: ethers.constants.AddressZero,
+            legacyAmount: 0n,
+            token: GeniusV2.address,
+            collateralAmount: 1000n,
+          }
+        )
+      ).to.be.revertedWith("EMustBeAdvancedCredit()");
+    });
   });
 
   describe("Create a miner via Issue Genius Credits", async () => {
