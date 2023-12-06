@@ -280,6 +280,11 @@ interface IAuctionPublic {
     function cancelAuction(address owner, uint256 minerIndex) external;
 }
 
+// DEVELOPER_MODE
+interface ICalendarDevelopment {
+    function getTempo() external view returns(uint256);
+}
+
 interface ICalendarPublic {
     function calculatePps(
         bool policy,
@@ -1085,7 +1090,14 @@ function checkForGenius(address _contractToCheck) view {
  */
 function currentGeniusDay() view returns(uint256) {
     unchecked {
+        // DEVELOPMENT_MODE
+        uint256 tempo = ICalendarDevelopment(GENIUS_CONTRACT_CALENDAR).getTempo();
+        if (tempo > 0) {
+            return (block.timestamp - GENIUS_LAUNCH_TIME) / tempo;
+        }
+        else {
         return (block.timestamp - GENIUS_LAUNCH_TIME) / 1 days;
+        }
     }
 }
 

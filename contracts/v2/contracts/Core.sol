@@ -686,6 +686,19 @@ abstract contract GeniusCore is ReentrancyGuard {
      *
      **************************************************************************/
 
+// DEVELOPMENT_MODE
+    error MustRemoveDevelopmentMode();
+
+// DEVELOPMENT_MODE
+    modifier forDevelopment {
+        if (DEVELOPMENT_MODE) {
+            _;
+        }
+        else {
+            revert MustRemoveDevelopmentMode();
+        }
+    }
+
 // TODO: is there a way to save gas with this?  perhaps each contract can have
 // 'treasury' with cache, and Grantor can just not be grantor: it just costs more
 // for the CCC.
