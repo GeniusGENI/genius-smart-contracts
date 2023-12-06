@@ -60,7 +60,7 @@ contract CollateralAuctions is GeniusCore {
 
     constructor() {
         _v2calendar = ICalendarAccess(GENIUS_CONTRACT_CALENDAR);
-        _v2vault = IVaultAccess(GENIUS_CONTRACT_COLLATERAL_VAULT);
+        _v2vault = IVaultAccess(GENIUS_CONTRACT_VAULT);
 
         // Just like with Auctions, the first auction is prohibited for use, and
         // it is only added to save end users gas when offering a miner to be
@@ -545,12 +545,12 @@ contract CollateralAuctions is GeniusCore {
 // TODO: rename the Collateral Vault contract constant to the Vault :)
         unchecked {
             if (!IERC20(auction.collateral).transfer(
-                GENIUS_CONTRACT_COLLATERAL_VAULT,
+                GENIUS_CONTRACT_VAULT,
 // TODO: update "0" to be the extra tokens collected during bidding fees <3
                 dist.vault + 0
             )) {
                 revert ETransfer(
-                    GENIUS_CONTRACT_COLLATERAL_VAULT,
+                    GENIUS_CONTRACT_VAULT,
 // TODO: update "0" to be the extra tokens collected during bidding fees <3
                     dist.vault + 0
                 );

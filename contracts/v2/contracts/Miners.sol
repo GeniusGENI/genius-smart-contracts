@@ -130,7 +130,7 @@ contract Miners is GeniusCore {
 
         // Genius contracts
         _v2calendar = ICalendarAccess(GENIUS_CONTRACT_CALENDAR);
-        _v2vault = IVaultAccess(GENIUS_CONTRACT_COLLATERAL_VAULT);
+        _v2vault = IVaultAccess(GENIUS_CONTRACT_VAULT);
 // TODO: calling a function by using _v2gift will add 40 bytes of contract byte code
 //        _v2gift = IGiftPublic(GENIUS_CONTRACT_GIFT_TOKEN);
 
@@ -1115,7 +1115,7 @@ contract Miners is GeniusCore {
 
         // CREDIT MINER
         // Miner created by the Collateral Vault with a collateral deposit
-        if (msg.sender == GENIUS_CONTRACT_COLLATERAL_VAULT) {
+        if (msg.sender == GENIUS_CONTRACT_VAULT) {
             // we will not override `owner` parameter when it is set by the CV
             genius = credit;
 
@@ -1275,7 +1275,7 @@ contract Miners is GeniusCore {
                 }
 
                 // Credit Miner...
-                else if (msg.sender == GENIUS_CONTRACT_COLLATERAL_VAULT) {
+                else if (msg.sender == GENIUS_CONTRACT_VAULT) {
 // TODO: update documentation
 // If promiseDays < 181, then give an NFT :)  ... if their weight is 1!!! :D
 // Chances lower when > 180 days (from PHI_NPOW_1 -> PHI_NPOW_2)
@@ -1333,7 +1333,7 @@ contract Miners is GeniusCore {
 //    ) external returns(uint256 minerKey) {
 //// TODO: does this still need to be nonReentrant?  The function called on the CV
 //// is already nonReentrant (double check that it is still nonReentrant, tho!)
-//        if (msg.sender != GENIUS_CONTRACT_COLLATERAL_VAULT) {
+//        if (msg.sender != GENIUS_CONTRACT_VAULT) {
 //            revert EUnauthorized();
 //        }
 //

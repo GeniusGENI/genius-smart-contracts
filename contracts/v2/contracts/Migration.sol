@@ -138,7 +138,7 @@ contract Migration is GeniusCore {
         // Set version 1 contracts
         v1genius = IGeniusV1(V1_GENIUS_CONTRACT_TOKEN);
         v1miners = IMinersV1(V1_GENIUS_CONTRACT_MINERS);
-        v1cv = ICollateralVaultV1(V1_GENIUS_CONTRACT_COLLATERAL_VAULT);
+        v1cv = ICollateralVaultV1(V1_GENIUS_CONTRACT_VAULT);
 
 // TODO: now that the contract addresses are hard-coded, do we really need to
 // check these "for Genius"?  And if we want, we can check the contract IDs

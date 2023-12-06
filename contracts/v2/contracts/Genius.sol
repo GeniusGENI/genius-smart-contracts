@@ -105,7 +105,7 @@ contract Genius is GeniusCore, ERC1618, ERC1618Permit {
         grantor = IGeniusV1(V1_GENIUS_CONTRACT_TOKEN).oaGrantor();
         treasury = IGeniusV1(V1_GENIUS_CONTRACT_TOKEN).oaBeneficiary();
 
-        _v2vault = IVaultAccess(GENIUS_CONTRACT_COLLATERAL_VAULT);
+        _v2vault = IVaultAccess(GENIUS_CONTRACT_VAULT);
         _v2auction = IAuctionAccess(GENIUS_CONTRACT_AUCTIONS);
 // TODO: we will likely need the following contracts, too:
 //      - v2colAuction (collateral auction)
@@ -371,7 +371,7 @@ contract Genius is GeniusCore, ERC1618, ERC1618Permit {
 // TODO: look through all 'privileged access' and remove contracts that are no-
 // longer using the privileged access.
         if (
-            msg.sender != GENIUS_CONTRACT_COLLATERAL_VAULT &&
+            msg.sender != GENIUS_CONTRACT_VAULT &&
             msg.sender != GENIUS_CONTRACT_AUCTIONS &&
             msg.sender != GENIUS_CONTRACT_MINERS
         ) {
@@ -390,7 +390,7 @@ contract Genius is GeniusCore, ERC1618, ERC1618Permit {
             msg.sender != GENIUS_CONTRACT_AUCTIONS &&
             msg.sender != GENIUS_CONTRACT_MINERS &&
             msg.sender != GENIUS_CONTRACT_GIFT_TOKEN &&
-            msg.sender != GENIUS_CONTRACT_COLLATERAL_VAULT
+            msg.sender != GENIUS_CONTRACT_VAULT
         ) {
             revert EUnauthorized();
         }
@@ -459,7 +459,7 @@ contract Genius is GeniusCore, ERC1618, ERC1618Permit {
 // TODO: does this need to be nonReentrant? o.O
 // TODO: Miners contract is not using this yet...maybe Rewards contract will?
         if (msg.sender != GENIUS_CONTRACT_MINERS &&
-            msg.sender != GENIUS_CONTRACT_COLLATERAL_VAULT
+            msg.sender != GENIUS_CONTRACT_VAULT
         ) {
             revert EUnauthorized();
         }

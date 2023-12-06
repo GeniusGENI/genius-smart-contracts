@@ -49,7 +49,6 @@ contract Auctions is GeniusCore {
 
     constructor() {
         _v2calendar = ICalendarAccess(GENIUS_CONTRACT_CALENDAR);
-//        _v2vault = IVaultAccess(GENIUS_CONTRACT_COLLATERAL_VAULT);
 
         // NOTE: the first auction is prohibited for use!  It is only added to
         // save end users gas when offering a miner to auction.
