@@ -377,6 +377,8 @@ contract Miners is GeniusCore {
     // `reserved` and `lemClaimed`.
     struct MinerReservedStorage {
         uint24 lemClaimDay;
+// 160 bits can be registered in the beginning by the user ;)
+// another 72 bits can be reserved and ONLY used by the NFT Controller
         uint232 reserved;
     }
 
@@ -1105,6 +1107,7 @@ contract Miners is GeniusCore {
      */
 // TODO: make a research report to show how much gas doing 'params' saves, if
 // any gas is saved at all!
+// TODO: we can register ~160 bits of RESERVED DATA here :)
     function newGeniusMiner(
         LibGenius.PackedNewGeniusMiner calldata params,
         address owner,
@@ -1194,6 +1197,10 @@ contract Miners is GeniusCore {
         // The token is some other unauthorized token
         else {
 // TODO: how about something like 'invalid genius miner'? :D  makes more sense
+
+// TODO: discuss: we can also have this be an address of a GENFT that will take
+// advantage of the 'reserved data' for GENFT functionality? ;x  Like, we can
+// pass that information to the GENFT, and the GENFT can do cool shit...
             revert EUnauthorized();
         }
 
@@ -1203,7 +1210,7 @@ contract Miners is GeniusCore {
             // NOTE: when the end user wants to register a user to manage the
             // Miner, this function sets ma.registeredUser so that it will be
             // saved to storage during {_newGeniusMiner}.
-            _setupAccountAccess(ma, params.flags, params.coAccess,
+            _setupAccountAccess(ma, owner, params.flags, params.coAccess,
                 params.beneficiary);
         }
 
@@ -2936,10 +2943,15 @@ contract Miners is GeniusCore {
      */
     function _setupAccountAccess(
         LibGenius.MinerAccount memory account,
+        address owner,
         uint16 flags,
         address user,
         address bene
     ) internal {
+        if (owner == user || owner == bene) {
+            revert EInvalidSubAccount();
+        }
+
         // If the setup will be for a Registered User, and no Registered User is
         // set yet... then set it!
         if (
@@ -2955,12 +2967,12 @@ contract Miners is GeniusCore {
         // Else if we will setup access by a secondary user just for this Miner
         else if (flags & MINER_SHARE_PACK16_COACCESS != 0 && user != address(0)) {
             // Hopefully the user/interface intended to set the Co-Access user!
-            minerCoAccess[msg.sender][account.nextMinerKey] = user;
+            minerCoAccess[owner][account.nextMinerKey] = user;
         }
 
         // Will this Miner have a beneficiary to the Mining rewards?
         if (flags & MINER_SHARE_PACK16_BENEFICIARY != 0 && bene != address(0)) {
-            minerBeneficiary[msg.sender][account.nextMinerKey] = bene;
+            minerBeneficiary[owner][account.nextMinerKey] = bene;
         }
     }
 

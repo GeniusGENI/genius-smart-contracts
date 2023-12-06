@@ -831,6 +831,7 @@ contract Vault is GeniusCore {
      * nonTransferable = false so that it can be auctioned
      * @param params from LibGenius.PackedNewGeniusMiner
      */
+// TODO: we can register ~160 bits of RESERVED DATA here :)
     function issueGeniusCredit(LibGenius.PackedNewGeniusMiner calldata params)
 // TODO: for this function and w/ Permit, make a function that can delegate the miner?
 // but wait, if the miner is delegated... then shouldn't that contract just hold onto

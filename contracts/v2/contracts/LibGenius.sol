@@ -100,6 +100,8 @@ error EInvalidGeniusMiner();
 error EMinerNotActive();
 error ENoDaysServed();
 error ESubscriptionRequiresGenfts();
+// Neither sub account can be the Mining primary owner
+error EInvalidSubAccount();
 
 error EAlreadyAuctioned();
 error EAlreadyExodused();
