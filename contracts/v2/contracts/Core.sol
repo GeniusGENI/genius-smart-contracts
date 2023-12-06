@@ -211,7 +211,8 @@ interface IMinersAccess is IMinersPublic {
     // Required for Collateral Vault contract
     function newGeniusMiner(
         LibGenius.PackedNewGeniusMiner calldata params,
-        address owner
+        address owner,
+        uint96 credit
     ) external returns(uint256 minerKey, uint256 rewardShares);
 }
 

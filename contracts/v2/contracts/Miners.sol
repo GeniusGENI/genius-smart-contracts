@@ -1100,35 +1100,24 @@ contract Miners is GeniusCore {
      * @dev Initiates a new Genius Miner
      * @param params are packed into the LibGenius.PackedNewGeniusMiner struct
      * @param owner is only permitted to be used by the CV; the Miner's owner
+     * @param credit is ignored if the msg.sender is not the Genius Vault
      * @return minerKey is the new Miner Key used for this miner.
      */
 // TODO: make a research report to show how much gas doing 'params' saves, if
 // any gas is saved at all!
     function newGeniusMiner(
         LibGenius.PackedNewGeniusMiner calldata params,
-        address owner
+        address owner,
+        uint96 credit
     ) external nonReentrant returns(uint256 minerKey, uint256 rewardShares) {
         // STEP 1: Manage token accounting and token-specific requirement checks
         uint256 genius;
 
-        // Which token is used to create the Genius Miner?  Start with the most
-        // probable token: native GENI.
-        if (params.token == GENIUS_CONTRACT_TOKEN) {
-            // The Credit flag must be False!
-            if (params.flags & MINER_SHARE_PACK16_CREDIT != 0) {
-                revert ECannotBeCredit();
-            }
-
-            owner = msg.sender;
-            genius = params.genius;
-            _v2genius.transferFrom(owner, address(this), genius);
-        }
-
         // CREDIT MINER
         // Miner created by the Collateral Vault with a collateral deposit
-        else if (msg.sender == GENIUS_CONTRACT_COLLATERAL_VAULT) {
+        if (msg.sender == GENIUS_CONTRACT_COLLATERAL_VAULT) {
             // we will not override `owner` parameter when it is set by the CV
-            genius = params.genius;
+            genius = credit;
 
             // Flags must be set: credit and policy (advanced)
             if (params.flags & MINER_SHARE_PACK16_CREDIT == 0 ||
@@ -1137,8 +1126,21 @@ contract Miners is GeniusCore {
                 revert EMustBeAdvancedCredit();
             }
 
-// TODO: CCC policy: damn, we cannot get around not calling this twice :(
+// TODO: CCC policy: damn, can we get around calling this contract twice? :(
             _v2genius.mintMining(genius);
+        }
+
+        // Which token is used to create the Genius Miner?  Start with the most
+        // probable token: native GENI.
+        else if (params.token == GENIUS_CONTRACT_TOKEN) {
+            // The Credit flag must be False!
+            if (params.flags & MINER_SHARE_PACK16_CREDIT != 0) {
+                revert ECannotBeCredit();
+            }
+
+            owner = msg.sender;
+            genius = params.amount;
+            _v2genius.transferFrom(owner, address(this), genius);
         }
 
         // User burns their GIFT token for actual, active IQ Shares
@@ -1156,7 +1158,7 @@ contract Miners is GeniusCore {
             genius = IGiftPublic(GENIUS_CONTRACT_GIFT_TOKEN).extractGenius(
                 IGiftPublic.PackedGiftExtractGenius({
                     owner: owner,
-                    amount: params.genius,
+                    amount: uint64(params.amount),
                     unused: 0
                 })
             );
@@ -1171,7 +1173,7 @@ contract Miners is GeniusCore {
                 revert ECannotBeCredit();
             }
 
-            if (params.legacyAmount > MINER_MAX_LEGACY) {
+            if (params.amount > MINER_MAX_LEGACY) {
                 revert EOverLegacyMaximum();
             }
 
@@ -1182,10 +1184,10 @@ contract Miners is GeniusCore {
             // New GENI will be minted into the Mining Supply.  At this point
             // (with Genius v2 launch) the Legacy Miner burn bonus cannot be
             // greater than 16.9x the LGENI amount.
-            genius = params.legacyAmount * 169 / LGENI_GENI_DIFF_PRECISION / 10;
+            genius = params.amount * 169 / LGENI_GENI_DIFF_PRECISION / 10;
 
             IERC20(GENIUS_CONTRACT_LEGACY).transferFrom(owner, address(0),
-                params.legacyAmount);
+                params.amount);
             _v2genius.mintMining(genius);
         }
 
