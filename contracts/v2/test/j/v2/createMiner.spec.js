@@ -2,7 +2,7 @@ const { expect } = require("chai");
 const { beginCollateral } = require("../../../utils");
 const config = require("../../../scripts/config/deploy-config");
 const hre = require("hardhat");
-const { getMinerParams } = require("./utils");
+const { getMinerParams, getShareBit } = require("./utils");
 
 async function expectMinerRevert(params, contract, owner, reason) {
   await expect(
@@ -303,7 +303,7 @@ describe("Create Miner", async () => {
     });
 
     describe("Create a miner with legacy tokens (LGENI)", () => {
-      it("Should always revert miner.shares is set, but the legacy token is used", async () => {
+      it("Should always revert miner.shares is set, but the legacy token is used", async () => {      
         const params = getMinerParams({
           token: LGenius.address,
           flags: ethers.BigNumber.from(16384),
@@ -336,6 +336,10 @@ describe("Create Miner", async () => {
         );
         const miner = (await MinersV2.getMiners(owner.address, 0, 1))[0];
 
+        // Test getShareBit utility
+        const bit85Released = getShareBit(miner.share, 85); 
+        expect(bit85Released).to.be.false; // Not released yet
+
         expect(miner.promiseDays).to.equal(365);
         expect(miner.genius).to.equal(10);
         expect(miner.state).to.equal(0);
@@ -363,8 +367,7 @@ describe("Create Miner", async () => {
       });
       it("Should revert if miner policy is not set", async () => {
         const params = getMinerParams({
-          token: GeniusV2.address,
-          flags: ethers.BigNumber.from(0),
+          token: GeniusV2.address
         });
         await expectVaultRevert(params, VaultV2, "EMustBeAdvancedCredit");
       });
