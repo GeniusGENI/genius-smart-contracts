@@ -326,6 +326,20 @@ describe("Create Miner", async () => {
         });
         await expectMinerRevert(params, MinersV2, owner, "EMustBeAdvanced");
       });
+      it("Should successfully create a miner with legacy tokens", async () => {
+        const params = getMinerParams({ token: LGenius.address, amount: ethers.BigNumber.from(100000000) });
+        await LGenius.approve(MinersV2.address, ethers.BigNumber.from(100000000));
+        await MinersV2.newGeniusMiner(
+          params,
+          owner.address,
+          ethers.BigNumber.from(0),
+        );
+        const miner = (await MinersV2.getMiners(owner.address, 0, 1))[0];
+
+        expect(miner.promiseDays).to.equal(365);
+        expect(miner.genius).to.equal(10);
+        expect(miner.state).to.equal(0);
+      });
     });
 
     describe("Create an advanced miner", async () => {

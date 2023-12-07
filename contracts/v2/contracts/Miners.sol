@@ -1193,7 +1193,7 @@ contract Miners is GeniusCore {
 
             IERC20(GENIUS_CONTRACT_LEGACY).transferFrom(owner, address(0),
                 params.amount);
-            _v2genius.mintMining(genius);
+            // _v2genius.mintMining(genius);
         }
 
         // The token is some other unauthorized token
