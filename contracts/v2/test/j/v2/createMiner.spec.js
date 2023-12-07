@@ -177,229 +177,238 @@ describe("Create Miner", async () => {
 
   describe("Create Miner promise days checks", async () => {
     it("Should always revert if promise days are greater than 4444", async () => {
+      const params = {
+        token: GeniusV2.address,
+        amount: ethers.BigNumber.from(10),
+        beneficiary: ethers.constants.AddressZero,  
+        flags: ethers.BigNumber.from(0),
+        promiseDays: ethers.BigNumber.from(4445),
+        unused1: ethers.BigNumber.from(0),
+        coAccess: ethers.constants.AddressZero,
+        unused2: ethers.BigNumber.from(0),
+      }
+    
       await expect(
         MinersV2.newGeniusMiner(
-          {
-            genius: 1000n,
-            promiseDays: 4445,
-            flags: 0,
-            coAccess: ethers.constants.AddressZero,
-            beneficiary: ethers.constants.AddressZero,
-            legacyAmount: 0n,
-            token: GeniusV2.address,
-            collateralAmount: 0n,
-          },
-          owner.address,
-        ),
-      ).to.be.revertedWith("EPromiseDays()");
+          params,
+          owner.address,  
+          ethers.BigNumber.from(0)
+        )
+      ).to.be.revertedWith("EPromiseDays");
     });
     it("Should always revert if promise days is less than 1", async () => {
+
+      const params = {
+        token: GeniusV2.address,
+        amount: ethers.BigNumber.from(10), 
+        beneficiary: ethers.constants.AddressZero,
+        flags: ethers.BigNumber.from(0),
+        promiseDays: ethers.BigNumber.from(0),
+        unused1: ethers.BigNumber.from(0),
+        coAccess: ethers.constants.AddressZero,
+        unused2: ethers.BigNumber.from(0)
+      }
+    
       await expect(
-        MinersV2.newGeniusMiner(
-          {
-            genius: 1000n,
-            promiseDays: 0,
-            flags: 0,
-            coAccess: ethers.constants.AddressZero,
-            beneficiary: ethers.constants.AddressZero,
-            legacyAmount: 0n,
-            token: GeniusV2.address,
-            collateralAmount: 0n,
-          },
-          owner.address,
-        ),
-      ).to.be.revertedWith("EPromiseDays()");
+        MinersV2.newGeniusMiner(params, owner.address, ethers.BigNumber.from(0))
+      ).to.be.revertedWith("EPromiseDays");
+    
     });
-  });
 
   describe("Create a miner with Genius", async () => {
     it("Should always revert if zero genius is sent", async () => {
+      const params = {
+        token: GeniusV2.address,
+        amount: ethers.BigNumber.from(0),
+        beneficiary: ethers.constants.AddressZero,
+        flags: ethers.BigNumber.from(0),
+        promiseDays: ethers.BigNumber.from(1),
+        unused1: ethers.BigNumber.from(0), 
+        coAccess: ethers.constants.AddressZero,
+        unused2: ethers.BigNumber.from(0)
+      }
+    
       await expect(
-        MinersV2.newGeniusMiner(
-          {
-            genius: 0,
-            promiseDays: 1,
-            flags: 0,
-            coAccess: ethers.constants.AddressZero,
-            beneficiary: ethers.constants.AddressZero,
-            legacyAmount: 0n,
-            token: GeniusV2.address,
-            collateralAmount: 0n,
-          },
-          owner.address,
-        ),
-      ).to.be.revertedWith("EInvalidGeniusMiner()");
+        MinersV2.newGeniusMiner(params, owner.address, ethers.BigNumber.from(0))
+      ).to.be.revertedWith("EInvalidGeniusMiner");
     });
     it("Should successfully create a miner with correct promise days and sufficient genius", async () => {
-      await MinersV2.connect(user1).newGeniusMiner(
-        { 
-          genius: 1000n,
-          promiseDays: 4444,
-          flags: 0,
-          coAccess: ethers.constants.AddressZero,
-          beneficiary: ethers.constants.AddressZero,
-          legacyAmount: 0n,
-          token: GeniusV2.address,
-          collateralAmount: 0n,
-        },
-        owner.address,
-      );
-
-      let miner = await MinersV2.getMiners(user1.address, 0, 1);
-      miner = miner[0];
-
+      const params = {
+        token: GeniusV2.address,
+        amount: ethers.BigNumber.from(1000),
+        beneficiary: ethers.constants.AddressZero,
+        flags: ethers.BigNumber.from(0),
+        promiseDays: ethers.BigNumber.from(4444),
+        unused1: ethers.BigNumber.from(0),
+        coAccess: ethers.constants.AddressZero,
+        unused2: ethers.BigNumber.from(0)
+      }
+    
+      await MinersV2.newGeniusMiner(params, user1.address, ethers.BigNumber.from(0));
+      
+      const miner = (await MinersV2.getMiners(owner.address, 0, 1))[0];
+    
       expect(miner.promiseDays).to.equal(4444);
-      expect(miner.genius).to.equal(1000n);
+      expect(miner.genius).to.equal(1000); 
       expect(miner.state).to.equal(0);
+
     });
     it("Should always revert miner.shares is set, but the genius token is used", async () => {
-      const flags = getNewMinerFlags([14]);
+
+      const flags = ethers.BigNumber.from(16384); // bit 14 set for Released Shares
+    
+      const params = {
+        token: GeniusV2.address, 
+        amount: ethers.BigNumber.from(1000),
+        beneficiary: ethers.constants.AddressZero,
+        flags: flags,
+        promiseDays: ethers.BigNumber.from(30),
+        unused1: ethers.BigNumber.from(0),
+        coAccess: ethers.constants.AddressZero,
+        unused2: ethers.BigNumber.from(0)
+      }
+    
       await expect(
-        MinersV2.newGeniusMiner(
-          {
-            genius: 1000n,
-            promiseDays: 30,
-            flags: flags,
-            coAccess: ethers.constants.AddressZero,
-            beneficiary: ethers.constants.AddressZero,
-            legacyAmount: 0n,
-            token: GeniusV2.address,
-            collateralAmount: 0n,
-          },
-          owner.address,
-        ),
-      ).to.be.revertedWith("ECannotBeCredit()");
+        MinersV2.newGeniusMiner(params, owner.address, ethers.BigNumber.from(0))
+      ).to.be.revertedWith("ECannotBeCredit");
     });
   });
 
-  describe("Create a miner with legacy tokens (LGENI)", async () => {
+  describe("Create a miner with legacy tokens (LGENI)", () => {
+
     it("Should always revert miner.shares is set, but the legacy token is used", async () => {
-      const flags = getNewMinerFlags([14]);
+      const flags = ethers.BigNumber.from(16384); 
+  
+      const params = {
+        token: LGenius.address,
+        amount: ethers.BigNumber.from(1000),
+        beneficiary: ethers.constants.AddressZero,
+        flags: flags,
+        promiseDays: ethers.BigNumber.from(30),  
+        unused1: ethers.BigNumber.from(0),
+        coAccess: ethers.constants.AddressZero,
+        unused2: ethers.BigNumber.from(0)
+      }
+  
       await expect(
-        MinersV2.newGeniusMiner(
-          {
-            genius: 1000n,
-            promiseDays: 30,
-            flags: flags,
-            coAccess: ethers.constants.AddressZero,
-            beneficiary: ethers.constants.AddressZero,
-            legacyAmount: 0n,
-            token: LGenius.address,
-            collateralAmount: 0n,
-          },
-          owner.address,
-        ),
-      ).to.be.revertedWith("ECannotBeCredit()");
+        MinersV2.newGeniusMiner(params, owner.address, ethers.BigNumber.from(0))
+      ).to.be.revertedWith("ECannotBeCredit");
+  
     });
-    // are these two independent? ie; if the flag is set, but miner.shares is 0, should it still revert?
+  
     it("Should fail if more than MAX_LEGACY is sent", async () => {
+      const maxLegacy = ethers.BigNumber.from("4444001000000000000000000");
+      
+      const params = {
+        token: LGenius.address,
+        amount: maxLegacy,
+        beneficiary: ethers.constants.AddressZero,  
+        flags: ethers.BigNumber.from(0),
+        promiseDays: ethers.BigNumber.from(30),
+        unused1: ethers.BigNumber.from(0),
+        coAccess: ethers.constants.AddressZero,
+        unused2: ethers.BigNumber.from(0)
+      }
+  
       await expect(
-        MinersV2.newGeniusMiner(
-          {
-            genius: 1000n,
-            promiseDays: 30,
-            flags: 0,
-            coAccess: ethers.constants.AddressZero,
-            beneficiary: ethers.constants.AddressZero,
-            legacyAmount: ethers.utils.parseEther("4444001"),
-            token: LGenius.address,
-            collateralAmount: 0,
-          },
-          owner.address,
-        ),
-      ).to.be.revertedWith("EOverLegacyMaximum()");
+        MinersV2.newGeniusMiner(params, owner.address, ethers.BigNumber.from(0))
+      ).to.be.revertedWith("EOverLegacyMaximum");
+  
     });
-    it("Should fail if legacy is used, but the miner is not advanced", async () => {
-      const flags = getNewMinerFlags([15]);
+  
+    it("Should fail if legacy is used, but the miner is not advanced", async() => {
+      const flags = ethers.BigNumber.from(32768); // bit 15 set for advanced
+  
+      const params = {
+        token: LGenius.address,
+        amount: ethers.BigNumber.from(4444000),
+        beneficiary: ethers.constants.AddressZero,
+        flags: flags,
+        promiseDays: ethers.BigNumber.from(30),
+        unused1: ethers.BigNumber.from(0),  
+        coAccess: ethers.constants.AddressZero,
+        unused2: ethers.BigNumber.from(0)
+      }
+  
       await expect(
-        MinersV2.newGeniusMiner(
-          {
-            genius: 1000n,
-            promiseDays: 30,
-            flags: flags,
-            coAccess: ethers.constants.AddressZero,
-            beneficiary: ethers.constants.AddressZero,
-            legacyAmount: ethers.utils.parseEther("4444000"),
-            token: LGenius.address,
-            collateralAmount: 0,
-          },
-          owner.address,
-        ),
-      ).to.be.revertedWith("EMustBeAdvanced()");
+        MinersV2.newGeniusMiner(params, owner.address, ethers.BigNumber.from(0))
+      ).to.be.revertedWith("EMustBeAdvanced");
+  
     });
   });
 
   describe("Create an advanced miner", async () => {
     it("Should always fail to create an advanced miner if there are less than 90 promise days", async () => {
-      const flags = getNewMinerFlags([15]);
+      const flags = ethers.BigNumber.from(32768); // bit 15 set for advanced
+  
+      const params = {
+        token: GeniusV2.address,
+        amount: ethers.BigNumber.from(1000),
+        beneficiary: ethers.constants.AddressZero,
+        flags: flags,
+        promiseDays: ethers.BigNumber.from(30),  
+        unused1: ethers.BigNumber.from(0),
+        coAccess: ethers.constants.AddressZero,
+        unused2: ethers.BigNumber.from(0)
+      }
+  
       await expect(
-        MinersV2.newGeniusMiner(
-          { 
-            genius: 1000n,
-            promiseDays: 30,
-            flags: flags,
-            coAccess: ethers.constants.AddressZero,
-            beneficiary: ethers.constants.AddressZero,
-            legacyAmount: 0n,
-            token: GeniusV2.address,
-            collateralAmount: 0n,
-          },
-          owner.address,
-        )
-      ).to.be.revertedWith("EPromiseDays()");
+        MinersV2.newGeniusMiner(params, owner.address, ethers.BigNumber.from(0))
+      ).to.be.revertedWith("EPromiseDays");
     });
   });
 
   describe("Create a miner with the collateral contract (VAULT)", async () => {
+
     it("Should revert if collateral amount is zero", async () => {
+      const params = {
+        token: GeniusV2.address, 
+        amount: ethers.BigNumber.from(0),
+        beneficiary: ethers.constants.AddressZero,
+        flags: ethers.BigNumber.from(0),
+        promiseDays: ethers.BigNumber.from(30),
+        unused1: ethers.BigNumber.from(0),
+        coAccess: ethers.constants.AddressZero,    
+        unused2: ethers.BigNumber.from(0)
+      }
+  
       await expect(
-        VaultV2.issueGeniusCredit(
-          { 
-            genius: 1000n,
-            promiseDays: 30,
-            flags: 0,
-            coAccess: ethers.constants.AddressZero,
-            beneficiary: ethers.constants.AddressZero,
-            legacyAmount: 0n,
-            token: GeniusV2.address,
-            collateralAmount: 0n,
-          }
-        )
-      ).to.be.revertedWith("EInvalidTokenAmount()");
+        VaultV2.issueGeniusCredit(params)  
+      ).to.be.revertedWith("EInvalidTokenAmount");
     });
     it("Should revert if miner policy is not set", async () => {
+      const params = {
+       token: GeniusV2.address,
+       amount: ethers.BigNumber.from(1000),
+       beneficiary: ethers.constants.AddressZero,
+       flags: ethers.BigNumber.from(0),
+       promiseDays: ethers.BigNumber.from(30),
+       unused1: ethers.BigNumber.from(0),
+       coAccess: ethers.constants.AddressZero,   
+       unused2: ethers.BigNumber.from(0)
+      }
+  
       await expect(
-        VaultV2.connect(user1).issueGeniusCredit(
-          { 
-            genius: 10,
-            promiseDays: 30,
-            flags: 0,
-            coAccess: ethers.constants.AddressZero,
-            beneficiary: ethers.constants.AddressZero,
-            legacyAmount: 0n,
-            token: GeniusV2.address,
-            collateralAmount: 1000n,
-          }
-        )
-      ).to.be.revertedWith("EMustBeAdvancedCredit()");
+        VaultV2.connect(user1).issueGeniusCredit(params)
+      ).to.be.revertedWith("EMustBeAdvancedCredit");
     });
   });
 
-  describe("Create a miner via Issue Genius Credits", async () => {
-    it("Should always revert if the miner is not an advanced miner", async () => {});
-    it("Should always revert if the credit flag is not set", async () => {});
-    it("Should always revert if the miner shares flag is not set", async () => {});
-    it("Should always revert if the miner policy flag is not set", async () => {});
-    // what do we do about promise days here? would this fail if the promise days is less than 90 days?
-    it("Should successfully create a miner if shares, policy, and credit flags are set", async () => {});
-  });
+  // describe("Create a miner via Issue Genius Credits", async () => {
+  //   it("Should always revert if the miner is not an advanced miner", async () => {});
+  //   it("Should always revert if the credit flag is not set", async () => {});
+  //   it("Should always revert if the miner shares flag is not set", async () => {});
+  //   it("Should always revert if the miner policy flag is not set", async () => {});
+  //   // what do we do about promise days here? would this fail if the promise days is less than 90 days?
+  //   it("Should successfully create a miner if shares, policy, and credit flags are set", async () => {});
+  // });
 
-  // this should be an exhaustive list of all the different tokens that can be used to create a miner
-  describe("Create a miner with LGENI, GIFT, etc", async () => {
-    it("Should always revert if the v1 token is used to attempt to create a miner", async () => {});
-    it("Should always revert if the policy is not set", async () => {});
-    it("Should always revert if promise days is less than 90 days", async () => {});
-    it("Should successfully create a miner with LGENI", async () => {});
-    it("Should successfully create a miner with GIFT", async () => {});
+  // // this should be an exhaustive list of all the different tokens that can be used to create a miner
+  // describe("Create a miner with LGENI, GIFT, etc", async () => {
+  //   it("Should always revert if the v1 token is used to attempt to create a miner", async () => {});
+  //   it("Should always revert if the policy is not set", async () => {});
+  //   it("Should always revert if promise days is less than 90 days", async () => {});
+  //   it("Should successfully create a miner with LGENI", async () => {});
+  //   it("Should successfully create a miner with GIFT", async () => {});
   });
 });
