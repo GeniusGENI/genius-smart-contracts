@@ -592,7 +592,14 @@ contract Calendar is GeniusCore, WeightedByShares {
     function setTempo(uint256 daySizeInSeconds)
         external forDevelopment onlyGrantor
     {
-        devDayTempo = daySizeInSeconds;
+        uint256 tempo = devDayTempo;
+        if (tempo != 0 && daySizeInSeconds > devDayTempo) {
+            // Only allow the tempo to be increased.  If we decrease the tempo,
+            // then this will be like "going back in time", and this can be very
+            // troublesome!  Lots of unexpected and unanticipated (and un-
+            // supported) results will come if we decrease the tempo.
+            devDayTempo = daySizeInSeconds;
+        }
     }
 
 
