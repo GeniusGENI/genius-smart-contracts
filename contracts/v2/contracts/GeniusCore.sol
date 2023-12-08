@@ -325,7 +325,8 @@ uint8 constant MODE_SHARES = 2;
  ******************************************************************************/
 
 // Default permit deadlines
-uint256 constant DEADLINE = 0x7fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff;
+uint256 constant DEADLINE
+    = 0x7fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff;
 
 // TODO: at the end of dev, if any of these items are NOT shared between contracts,
 // then move them to be located only in the contract that needs them.
