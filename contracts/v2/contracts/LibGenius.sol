@@ -33,7 +33,7 @@ error EMustBid();
 error EMustTxFirstBid();
 error EAuctionEnded();
 error EMustBidHigher();
-// TODO: put this into the "E" format, e.g. EInvalidBid()
+error EInvalidAuction();
 error EInvalidBid();
 error EAuctionInProgress();
 
