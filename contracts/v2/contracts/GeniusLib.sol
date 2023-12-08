@@ -274,6 +274,7 @@ interface ICalendarPublic {
     // Because remember: all of those globals for the "latest summarized periods" can be packed
     // into a single slot.
     function geniusDay() external view returns(uint256);
+// NOTE: ^-- that may need to be there for backwards compatibility with RRC / Editions v2...
 }
 
 // TODO: remove?  (from auctions v2)
