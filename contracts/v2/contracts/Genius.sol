@@ -112,13 +112,12 @@ contract Genius is GeniusCore, ERC1618, ERC1618Permit {
         grantor = IGeniusV1(V1_GENIUS_CONTRACT_TOKEN).oaGrantor();
         treasury = IGeniusV1(V1_GENIUS_CONTRACT_TOKEN).oaBeneficiary();
 
-        _v2vault = IVaultAccess(GENIUS_CONTRACT_COLLATERAL_VAULT);
+        _v2vault = IVaultAccess(GENIUS_CONTRACT_VAULT);
         _v2auction = IAuctionAccess(GENIUS_CONTRACT_AUCTIONS);
 // TODO: we will likely need the following contracts, too:
 //      - v2colAuction (collateral auction)
 //      - v2rewards
         _v2calendar = ICalendarAccess(GENIUS_CONTRACT_CALENDAR);
-        _v2premium = IPremiumAccess(GENIUS_CONTRACT_PREMIUM);
 // TODO: ^-- check that any of these are even still being used ;)
 
 // TODO: update treasury / grantor cache in each connected contract
@@ -144,7 +143,6 @@ contract Genius is GeniusCore, ERC1618, ERC1618Permit {
     IVaultAccess internal immutable _v2vault;
     IAuctionAccess internal immutable _v2auction;
     ICalendarAccess internal immutable _v2calendar;
-    IPremiumAccess internal immutable _v2premium;
 
     /***************************************************************************
      *
@@ -171,10 +169,12 @@ contract Genius is GeniusCore, ERC1618, ERC1618Permit {
 // once you have done them (and have Pull Request)
     event NewTreasury(address account);
 
-// TODO: REMOVE THIS FUNCTIONALITY BEFORE GOING LIVE!!!
+// TODO: DEVELOPMENT_MODE: remove this entire function {mintFree}
     function mintFree() external nonReentrant {
-        // Mints 12,987,555 GENI
-        _mint(msg.sender, 12987555 * GENIUS_PRECISION);
+        if (DEVELOPMENT_MODE) {
+            // Mints 12,987,555 GENI
+            _mint(msg.sender, 12987555 * GENIUS_PRECISION);
+        }
     }
 
     /***************************************************************************
@@ -378,7 +378,7 @@ contract Genius is GeniusCore, ERC1618, ERC1618Permit {
 // TODO: look through all 'privileged access' and remove contracts that are no-
 // longer using the privileged access.
         if (
-            msg.sender != GENIUS_CONTRACT_COLLATERAL_VAULT &&
+            msg.sender != GENIUS_CONTRACT_VAULT &&
             msg.sender != GENIUS_CONTRACT_AUCTIONS &&
             msg.sender != GENIUS_CONTRACT_MINERS
         ) {
@@ -396,7 +396,8 @@ contract Genius is GeniusCore, ERC1618, ERC1618Permit {
         if (
             msg.sender != GENIUS_CONTRACT_AUCTIONS &&
             msg.sender != GENIUS_CONTRACT_MINERS &&
-            msg.sender != GENIUS_CONTRACT_GIFT_TOKEN
+            msg.sender != GENIUS_CONTRACT_GIFT_TOKEN &&
+            msg.sender != GENIUS_CONTRACT_VAULT
         ) {
             revert EUnauthorized();
         }
@@ -465,7 +466,7 @@ contract Genius is GeniusCore, ERC1618, ERC1618Permit {
 // TODO: does this need to be nonReentrant? o.O
 // TODO: Miners contract is not using this yet...maybe Rewards contract will?
         if (msg.sender != GENIUS_CONTRACT_MINERS &&
-            msg.sender != GENIUS_CONTRACT_COLLATERAL_VAULT
+            msg.sender != GENIUS_CONTRACT_VAULT
         ) {
             revert EUnauthorized();
         }

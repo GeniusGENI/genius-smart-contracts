@@ -312,7 +312,7 @@ contract WeightedByShares {
      */
 //    function weightByShares(uint256 s) public returns(uint256 weight) {
 // TODO: the "weight" is the premium...isn't it? ;x
-    function shareWeight(uint256 shares) public returns(uint256 weight) {
+    function shareWeight(uint256 shares) public view returns(uint256 weight) {
         weight = _weight(_percentile(shares));
     }
 
@@ -508,7 +508,7 @@ contract WeightedByShares {
      * @param number of shares
      * @return order of magnitude
      */
-    function _findOom(uint256 number) internal view returns(uint256 order) {
+    function _findOom(uint256 number) internal pure returns(uint256 order) {
         if (number < MINER_MAX_SHARES) {
 // TODO: gas optimization: is it better for the counter to be `order`?
 // Or is the current solution better?  I imagine the current solution would only

@@ -7,8 +7,8 @@ config = config[env];
 
 console.log('applying config for env:', env);
 
-const filePathGeniusCore = path.join(__dirname, '../../contracts/GeniusCore.sol');
-const filePathGeniusLib = path.join(__dirname, '../../contracts/GeniusLib.sol');
+const filePathGeniusCore = path.join(__dirname, '../../contracts/Core.sol');
+const filePathGeniusLib = path.join(__dirname, '../../contracts/LibGenius.sol');
 
 let fileContentGeniusCore = fs.readFileSync(filePathGeniusCore, 'utf8');
 let fileContentGeniusLib = fs.readFileSync(filePathGeniusLib, 'utf8');

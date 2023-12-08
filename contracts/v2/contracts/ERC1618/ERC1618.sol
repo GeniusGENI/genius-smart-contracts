@@ -540,25 +540,6 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
     }
 
     /**
-     * @dev Market insight views.  These are all 'external' because it is
-     * intended that these functions are not used by their own contracts,
-     * except for {price} since most market insight views require this for
-     * their own calculations.
-     */
-
-    // Redeem rate (default: floor/issue rate)
-//    function price(address token) public view virtual returns(uint256);
-
-    // total supply * price
-//    function marketcap(address token) external view virtual returns(uint256);
-
-    // max supply * price
-//    function fdmc(address token) external view virtual returns(uint256);
-
-    // Total Value Locked: Mining Supply * price
-//    function tvl(address token) external view virtual returns(uint256);
-
-    /**
      * @dev See {IERC1618-balanceOf}.
      */
     function balanceOf(address account) public view override returns(uint256) {
@@ -1246,6 +1227,13 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
         }
     }
 
+// TODO: implement a batchTxFrom
+//    function batchTransferFrom(BatchTxFrom[] calldata txs)
+//        external virtual returns(bool[] memory success)
+//    {
+//// TODO: does this need to be non-reentrant? ;x
+//    }
+
     /**
      * @dev Batches a bunch of Genius transfers for use between smart contracts
      * that intimately work with this contract and have safe, privileged access.
@@ -1260,6 +1248,11 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
 // that they want?
         uint256 i;
         do {
+// TODO: if any of these revert because there is not enough allowance, we should
+// simply skip that transaction.  Therefore, we may want to return an array of
+// boolean to the calling contract/EOA -- this way, the contract will not fail
+// and lose gas, but instead, the contract must implement a way to handle the
+// accounts that did not have balances transferred.
             _update(txs[i].from, txs[i].to, txs[i].amount);
         } while(i < txs.length);
 

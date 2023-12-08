@@ -1,6 +1,6 @@
 const { ethers } = require("hardhat");
 const { expect } = require("chai");
-const { parse } = require("../../utils");
+const { parse } = require("../../../utils");
 
 describe("AuctionHouse", function () {
   let genius, alice, bob;

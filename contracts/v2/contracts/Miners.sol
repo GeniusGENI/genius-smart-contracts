@@ -129,10 +129,8 @@ contract Miners is GeniusCore {
 //        _legacyGenius = IERC20(GENIUS_CONTRACT_LEGACY);
 
         // Genius contracts
-// TODO: remove premium
-        _v2premium = IPremiumAccess(GENIUS_CONTRACT_PREMIUM);
         _v2calendar = ICalendarAccess(GENIUS_CONTRACT_CALENDAR);
-        _v2vault = IVaultAccess(GENIUS_CONTRACT_COLLATERAL_VAULT);
+        _v2vault = IVaultAccess(GENIUS_CONTRACT_VAULT);
 // TODO: calling a function by using _v2gift will add 40 bytes of contract byte code
 //        _v2gift = IGiftPublic(GENIUS_CONTRACT_GIFT_TOKEN);
 
@@ -158,7 +156,6 @@ contract Miners is GeniusCore {
     // be public, discuss it with the team before changing the visibility.
 // TODO: Only during development will these contracts remain as public.  After
 // the QA phrase is complete, these contracts will become internal again.
-    IPremiumAccess internal immutable _v2premium;
     ICalendarAccess internal immutable _v2calendar;
     IVaultAccess internal immutable _v2vault;
 //    IGiftPublic internal immutable _v2gift;
@@ -380,6 +377,8 @@ contract Miners is GeniusCore {
     // `reserved` and `lemClaimed`.
     struct MinerReservedStorage {
         uint24 lemClaimDay;
+// 160 bits can be registered in the beginning by the user ;)
+// another 72 bits can be reserved and ONLY used by the NFT Controller
         uint232 reserved;
     }
 
@@ -1103,35 +1102,25 @@ contract Miners is GeniusCore {
      * @dev Initiates a new Genius Miner
      * @param params are packed into the LibGenius.PackedNewGeniusMiner struct
      * @param owner is only permitted to be used by the CV; the Miner's owner
+     * @param credit is ignored if the msg.sender is not the Genius Vault
      * @return minerKey is the new Miner Key used for this miner.
      */
 // TODO: make a research report to show how much gas doing 'params' saves, if
 // any gas is saved at all!
+// TODO: we can register ~160 bits of RESERVED DATA here :)
     function newGeniusMiner(
         LibGenius.PackedNewGeniusMiner calldata params,
-        address owner
+        address owner,
+        uint96 credit
     ) external nonReentrant returns(uint256 minerKey, uint256 rewardShares) {
         // STEP 1: Manage token accounting and token-specific requirement checks
         uint256 genius;
 
-        // Which token is used to create the Genius Miner?  Start with the most
-        // probable token: native GENI.
-        if (params.token == GENIUS_CONTRACT_TOKEN) {
-            // The Credit flag must be False!
-            if (params.flags & MINER_SHARE_PACK16_CREDIT != 0) {
-                revert ECannotBeCredit();
-            }
-
-            owner = msg.sender;
-            genius = params.genius;
-            _v2genius.transferFrom(owner, address(this), genius);
-        }
-
         // CREDIT MINER
         // Miner created by the Collateral Vault with a collateral deposit
-        else if (msg.sender == GENIUS_CONTRACT_COLLATERAL_VAULT) {
+        if (msg.sender == GENIUS_CONTRACT_VAULT) {
             // we will not override `owner` parameter when it is set by the CV
-            genius = params.genius;
+            genius = credit;
 
             // Flags must be set: credit and policy (advanced)
             if (params.flags & MINER_SHARE_PACK16_CREDIT == 0 ||
@@ -1140,8 +1129,21 @@ contract Miners is GeniusCore {
                 revert EMustBeAdvancedCredit();
             }
 
-// TODO: CCC policy: damn, we cannot get around not calling this twice :(
+// TODO: CCC policy: damn, can we get around calling this contract twice? :(
             _v2genius.mintMining(genius);
+        }
+
+        // Which token is used to create the Genius Miner?  Start with the most
+        // probable token: native GENI.
+        else if (params.token == GENIUS_CONTRACT_TOKEN) {
+            // The Credit flag must be False!
+            if (params.flags & MINER_SHARE_PACK16_CREDIT != 0) {
+                revert ECannotBeCredit();
+            }
+
+            owner = msg.sender;
+            genius = params.amount;
+            _v2genius.transferFrom(owner, address(this), genius);
         }
 
         // User burns their GIFT token for actual, active IQ Shares
@@ -1159,7 +1161,7 @@ contract Miners is GeniusCore {
             genius = IGiftPublic(GENIUS_CONTRACT_GIFT_TOKEN).extractGenius(
                 IGiftPublic.PackedGiftExtractGenius({
                     owner: owner,
-                    amount: params.genius,
+                    amount: uint64(params.amount),
                     unused: 0
                 })
             );
@@ -1174,7 +1176,7 @@ contract Miners is GeniusCore {
                 revert ECannotBeCredit();
             }
 
-            if (params.legacyAmount > MINER_MAX_LEGACY) {
+            if (params.amount > MINER_MAX_LEGACY) {
                 revert EOverLegacyMaximum();
             }
 
@@ -1185,16 +1187,20 @@ contract Miners is GeniusCore {
             // New GENI will be minted into the Mining Supply.  At this point
             // (with Genius v2 launch) the Legacy Miner burn bonus cannot be
             // greater than 16.9x the LGENI amount.
-            genius = params.legacyAmount * 169 / LGENI_GENI_DIFF_PRECISION / 10;
+            genius = params.amount * 169 / LGENI_GENI_DIFF_PRECISION / 10;
 
             IERC20(GENIUS_CONTRACT_LEGACY).transferFrom(owner, address(0),
-                params.legacyAmount);
+                params.amount);
             _v2genius.mintMining(genius);
         }
 
         // The token is some other unauthorized token
         else {
 // TODO: how about something like 'invalid genius miner'? :D  makes more sense
+
+// TODO: discuss: we can also have this be an address of a GENFT that will take
+// advantage of the 'reserved data' for GENFT functionality? ;x  Like, we can
+// pass that information to the GENFT, and the GENFT can do cool shit...
             revert EUnauthorized();
         }
 
@@ -1204,7 +1210,7 @@ contract Miners is GeniusCore {
             // NOTE: when the end user wants to register a user to manage the
             // Miner, this function sets ma.registeredUser so that it will be
             // saved to storage during {_newGeniusMiner}.
-            _setupAccountAccess(ma, params.flags, params.coAccess,
+            _setupAccountAccess(ma, owner, params.flags, params.coAccess,
                 params.beneficiary);
         }
 
@@ -1276,7 +1282,7 @@ contract Miners is GeniusCore {
                 }
 
                 // Credit Miner...
-                else if (msg.sender == GENIUS_CONTRACT_COLLATERAL_VAULT) {
+                else if (msg.sender == GENIUS_CONTRACT_VAULT) {
 // TODO: update documentation
 // If promiseDays < 181, then give an NFT :)  ... if their weight is 1!!! :D
 // Chances lower when > 180 days (from PHI_NPOW_1 -> PHI_NPOW_2)
@@ -1334,7 +1340,7 @@ contract Miners is GeniusCore {
 //    ) external returns(uint256 minerKey) {
 //// TODO: does this still need to be nonReentrant?  The function called on the CV
 //// is already nonReentrant (double check that it is still nonReentrant, tho!)
-//        if (msg.sender != GENIUS_CONTRACT_COLLATERAL_VAULT) {
+//        if (msg.sender != GENIUS_CONTRACT_VAULT) {
 //            revert EUnauthorized();
 //        }
 //
@@ -2746,24 +2752,27 @@ contract Miners is GeniusCore {
         // TODO V2:
         // the spaces need to be removed, because this "callback" contract is
         // unable to be executed.
-        (bool success,) = callbackContract.call(
+//        (bool success,) = callbackContract.call(
 // TODO V2: all of these bytes and characters make this pretty expensive... how
 // about we just make and call the interface? -.-
-            abi.encodeWithSignature(
-                // TODO V2: Spaces removed after the commas
-                "benevolence(address,uint256,uint256,uint256)",
-                msg.sender, tokenAmount,
-                _v2premium.minerWeight(tokenAmount), params
-                // TODO V2: here's a copy of the old parameters
-                //"benevolence(address, address, uint256, uint256)",
-                //msg.sender, settleCollateral, tokenAmount, _v2premium.minerWeight(tokenAmount)
-                // TODO V2: do we still want to specify the 'settleCollateral'?
-                // Can the POB also be a way to send collateral to the receiver?
-            )
-        );
-        if (!success) {
-            revert EInvalidBenevolenceContract();
-        }
+
+// TODO: USE AN INTERFACE!!!  This will be removed for now... and the _v2premium
+// contract is deprecated.  (Use the Calendar contract.)
+//            abi.encodeWithSignature(
+//                // TODO V2: Spaces removed after the commas
+//                "benevolence(address,uint256,uint256,uint256)",
+//                msg.sender, tokenAmount,
+//                _v2premium.minerWeight(tokenAmount), params
+//                // TODO V2: here's a copy of the old parameters
+//                //"benevolence(address, address, uint256, uint256)",
+//                //msg.sender, settleCollateral, tokenAmount, _v2premium.minerWeight(tokenAmount)
+//                // TODO V2: do we still want to specify the 'settleCollateral'?
+//                // Can the POB also be a way to send collateral to the receiver?
+//            )
+//        );
+//        if (!success) {
+//            revert EInvalidBenevolenceContract();
+//        }
     }
 
 // TODO V2: update this implementation (and the above implementation) to use an
@@ -2934,10 +2943,15 @@ contract Miners is GeniusCore {
      */
     function _setupAccountAccess(
         LibGenius.MinerAccount memory account,
+        address owner,
         uint16 flags,
         address user,
         address bene
     ) internal {
+        if (owner == user || owner == bene) {
+            revert EInvalidSubAccount();
+        }
+
         // If the setup will be for a Registered User, and no Registered User is
         // set yet... then set it!
         if (
@@ -2953,12 +2967,12 @@ contract Miners is GeniusCore {
         // Else if we will setup access by a secondary user just for this Miner
         else if (flags & MINER_SHARE_PACK16_COACCESS != 0 && user != address(0)) {
             // Hopefully the user/interface intended to set the Co-Access user!
-            minerCoAccess[msg.sender][account.nextMinerKey] = user;
+            minerCoAccess[owner][account.nextMinerKey] = user;
         }
 
         // Will this Miner have a beneficiary to the Mining rewards?
         if (flags & MINER_SHARE_PACK16_BENEFICIARY != 0 && bene != address(0)) {
-            minerBeneficiary[msg.sender][account.nextMinerKey] = bene;
+            minerBeneficiary[owner][account.nextMinerKey] = bene;
         }
     }
 
@@ -3372,7 +3386,8 @@ contract Miners is GeniusCore {
         _v2genius.mintMining(bonus);
 
 // TODO: Miner Population MIGHT be better to store in the miners contract...
-        _v2premium.incMinerPopulation(bonus);
+// TODO: implement increase of population with the Calendar contract
+//        _v2premium.incMinerPopulation(bonus);
 
 // TODO: SINCE THIS IS NOT A BASIC MINER, we will not increase the basic mining supply.
 // With other "new miner" functionality, we'll need to increase the basic mining supply

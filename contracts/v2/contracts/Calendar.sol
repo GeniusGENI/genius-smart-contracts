@@ -585,10 +585,33 @@ contract Calendar is GeniusCore, WeightedByShares {
      *
      **************************************************************************/
 
+// DEVELOPMENT MODE
+    uint256 public devDayTempo;
+
+// DEVELOPMENT MODE
+    function setTempo(uint256 daySizeInSeconds)
+        external forDevelopment onlyGrantor
+    {
+        uint256 tempo = devDayTempo;
+        if (tempo != 0 && daySizeInSeconds > devDayTempo) {
+            // Only allow the tempo to be increased.  If we decrease the tempo,
+            // then this will be like "going back in time", and this can be very
+            // troublesome!  Lots of unexpected and unanticipated (and un-
+            // supported) results will come if we decrease the tempo.
+            devDayTempo = daySizeInSeconds;
+        }
+    }
+
+
+// DEVELOPMENT MODE
+    function getTempo() external forDevelopment view returns(uint256 tempo) {
+        tempo = devDayTempo;
+    }
+
     /**
      * @dev Increases the daily revenue accounting
      */
-    function increaseRevenue(uint256 rev) external {
+    function increaseRevenue(uint256 rev) external forDevelopment {
 // TODO: does this need to be nonReentrant?
         if (msg.sender != GENIUS_CONTRACT_AUCTIONS) {// &&
 //            msg.sender != GENIUS_CONTRACT_REWARDS
@@ -962,7 +985,7 @@ contract Calendar is GeniusCore, WeightedByShares {
         uint256 startDay,
         uint256 lastDayServed,
         bool minerPolicy
-    ) external view returns(uint128 pps) {
+    ) external pure returns(uint128 pps) {
         pps = _minerTotalPps(startDay, lastDayServed, minerPolicy);
     }
 
@@ -975,7 +998,7 @@ contract Calendar is GeniusCore, WeightedByShares {
         uint256 _startDay,
         uint256 _lastDayServed,
         bool _minerPolicy
-    ) internal view returns(uint128) {
+    ) internal pure returns(uint128) {
 
         uint256[7] memory geniusPeriods = [uint(1), uint(10), uint(100), uint(1000), uint(100), uint(10), uint(1)];
         uint256[] memory numOfReads = new uint256[](7);
@@ -1782,9 +1805,14 @@ contract Calendar is GeniusCore, WeightedByShares {
     /**
      * @dev INTERNAL VIEW, helper function extending _minerTotalPps() functionality
      */
-    function _calcPps(uint256 summaryKey, uint256 periodStart, uint256 periodCount, bool policy) internal view returns (uint256) {
+    function _calcPps(
+        uint256 summaryKey,
+        uint256 periodStart,
+        uint256 periodCount,
+        bool policy
+    ) internal pure returns(uint256) {
 // TODO: we can also pass a storage pointer as a parameter?
-        if(periodCount == 0) {
+        if (periodCount == 0) {
             return 0;
         }
         uint256 totalPps;

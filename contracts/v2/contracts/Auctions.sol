@@ -49,7 +49,6 @@ contract Auctions is GeniusCore {
 
     constructor() {
         _v2calendar = ICalendarAccess(GENIUS_CONTRACT_CALENDAR);
-//        _v2vault = IVaultAccess(GENIUS_CONTRACT_COLLATERAL_VAULT);
 
         // NOTE: the first auction is prohibited for use!  It is only added to
         // save end users gas when offering a miner to auction.
@@ -379,9 +378,20 @@ contract Auctions is GeniusCore {
             revert EAuctionEnded();
         }
 
-        // STEP 2: if there are less than 5 minutes remaining on the auction,
-        // then bump the remaining auction time back to 5 minutes from now.
+        // STEP 2A: if someone placed the maximum possible bid, then allow them
+        // to automatically win the auction.  This is done by setting the end
+        // time of the auction to now.
         unchecked {
+            if (_bid == type(uint80).max) {
+                // 1 second is subtracted from the timestamp to prevent any bots
+                // (similar to MEV bots) from sniping the auction after this
+                // user places the bid, which would result in the user losing
+                // their bid funds :(
+                auction.endingOn = uint40(block.timestamp - 1);
+            }
+
+            // STEP 2B: otherwise, extend the time remaining if there are less
+            // than 5 minutes remaining for the auction.
             if (auction.endingOn - block.timestamp < 5 minutes) {
                 auction.endingOn = uint40(block.timestamp + 5 minutes);
             }
@@ -479,6 +489,7 @@ contract Auctions is GeniusCore {
         uint256 index,
         bool ruAccess,
         address acct,
+// TODO: not using `beneficiary` yet...implement it!
         address beneficiary,
 // TODO: cache the treasury
 // During caching, perhaps the default value can be a constant? =X how much gas
@@ -500,7 +511,7 @@ contract Auctions is GeniusCore {
         // - Auction must be in progress with active bids (`endingOn` is not 0)
         // - Auction must have ended
         if (auction.endingOn != 0 && block.timestamp < auction.endingOn) {
-            revert ErrorAuctionInProgress();
+            revert EAuctionInProgress();
         }
 
         // STEP 2: who can end the auction right now?  For the first 24 hours,
@@ -513,6 +524,10 @@ contract Auctions is GeniusCore {
 
             // TODO:
             // Add the Registered User in the first CCC!
+
+// Transfer Option 1: set the Registered User to have access
+// Transfer Option 2: set a Rewards Beneficiary
+// Transfer Option 3: set a Co-Access account for the Miner
         }
         // Since we are beyond the first day, anyone is allowed to transfer
 
@@ -574,13 +589,11 @@ contract Auctions is GeniusCore {
         // STEP 4: remove this Miner from the auctions listing
         _removeAuction(index, auctionStorage.length);
 
-        // STEP 5: if `mintNft` was enabled--and this function was called by
-        // an EOA other than the miner's prior owner and the highest bidder...
-        if (mintNft) {
+        // STEP 5: if `mintNft` was enabled and this function was called by
+        // an EOA other than the miner's prior owner...
+        if (mintNft && msg.sender != auction.owner) {
             _v2nftController.mintNft(msg.sender, PackedMintNft({
-// TODO: considering that a 1% chance is soooo low... is it even worth the gas
-// on any of these EVM networks?  Consider upping the chances.
-                chances: uint96(PHI_DIV_100),
+                chances: uint96(PHI_NPOW_5),
                 mode: MODE_GENIUS,
                 weight: auction.highestBid,
                 salt: 1,
@@ -593,7 +606,7 @@ contract Auctions is GeniusCore {
             auction.minerKey,
             auction.highestBidder,
 
-            // STEP 4: handle the ownership transfer; returns the Next Miner Key
+            // FINALLY: handle ownership transfer; returns the Next Miner Key
             _v2miners.auctionMiningTransfer(
                 auction.owner,
                 auction.minerKey,
@@ -655,7 +668,7 @@ contract Auctions is GeniusCore {
      * Genius economy.
      */
     function _ownerCappedDistGenius(uint256 amount)
-        internal returns(OwnerCappedDistGenius memory dist)
+        internal pure returns(OwnerCappedDistGenius memory dist)
     {
 //        uint256 rtd = auction.highestBid - auction.firstBid;
 //        uint256 sellerLiquidity = rtd * PHI_NPOW_2 / PHI_PRECISION;
@@ -663,18 +676,23 @@ contract Auctions is GeniusCore {
 //        uint256 toAdvancedMiners = excess * PHI_NPOW_3 / PHI_PRECISION;
 //        uint256 toOa = excess - (excess * PHI_NPOW_1 / PHI_PRECISION) - toAdvancedMiners;
         // ^-- distribution calculations have changed
-        uint256 phiNpow1 = amount * PHI_NPOW_1;
-        uint256 phiNpow4 = amount * PHI_NPOW_4;
 
-        dist = OwnerCappedDistGenius({
-            owner: phiNpow1 / PHI_PRECISION,
-            exile: phiNpow1 / PHI_PRECISION,
-            treasury: phiNpow4 / PHI_PRECISION,
-            // Prioritize `revenue` by giving it the remainder, which will be a
-            // number slightly larger than its proper share, due to non-floating
-            // numbers in solidity.
-            revenue: amount - (phiNpow1 * 2 + phiNpow4) / PHI_PRECISION
-        });
+        // Overflow not possible since amount is capped in the calling function
+        // (maxvalue = 2^104-1 * 10^27 = ~193 bits
+        unchecked {
+            uint256 phiNpow1 = amount * PHI_NPOW_1;
+            uint256 phiNpow4 = amount * PHI_NPOW_4;
+
+            dist = OwnerCappedDistGenius({
+                owner: phiNpow1 / PHI_PRECISION,
+                exile: phiNpow1 / PHI_PRECISION,
+                treasury: phiNpow4 / PHI_PRECISION,
+                // Prioritize `revenue` by giving it the remainder, which will
+                // be a number slightly larger than its proper share, due to
+                // non-floating numbers in solidity.
+                revenue: amount - (phiNpow1 * 2 + phiNpow4) / PHI_PRECISION
+            });
+        }
     }
 
     /**

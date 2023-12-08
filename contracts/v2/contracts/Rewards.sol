@@ -55,8 +55,7 @@ contract Rewards is GeniusCore {
 
         _v2auction = IAuctionAccess(GENIUS_CONTRACT_AUCTIONS);
         _v2calendar = ICalendarAccess(GENIUS_CONTRACT_CALENDAR);
-        _v2vault = IVaultAccess(GENIUS_CONTRACT_COLLATERAL_VAULT);
-        _v2premium = IPremiumAccess(GENIUS_CONTRACT_PREMIUM);
+        _v2vault = IVaultAccess(GENIUS_CONTRACT_VAULT);
     }
 
     /***************************************************************************
@@ -75,7 +74,6 @@ contract Rewards is GeniusCore {
     IAuctionAccess internal immutable _v2auction;
     ICalendarAccess internal immutable _v2calendar;
     IVaultAccess internal immutable _v2vault;
-    IPremiumAccess internal immutable _v2premium;
 
     /***************************************************************************
      *
@@ -750,13 +748,21 @@ contract Rewards is GeniusCore {
  *
  ******************************************************************************/
 
+// TODO: the _endMinerDeep was removed; however, the variables remained.  This
+// is a WIP to update to the new Genius v2 standards.
             // End Phase EM_02
-            (
-                uint256 netPrincipalPayout,
-                uint256 netRewardsPayout,
-                uint256 penaltyToMiners
-            )
-            = _endMinerDeep(msg.sender, minerIndex, rewards, benevolence, mintNft);
+//            (
+                uint256 netPrincipalPayout;
+                uint256 netRewardsPayout;
+                uint256 penaltyToMiners;
+//            )
+//            = _endMinerDeep(msg.sender, minerIndex, rewards, benevolence, mintNft);
+//            (
+//                uint256 netPrincipalPayout,
+//                uint256 netRewardsPayout,
+//                uint256 penaltyToMiners
+//            )
+//            = _endMinerDeep(msg.sender, minerIndex, rewards, benevolence, mintNft);
 
 /*******************************************************************************
  *
@@ -1179,7 +1185,10 @@ contract Rewards is GeniusCore {
 // TODO V2: we only need to check this information if the miner ended early or late...right?
 // Correct, this only needs to be re-calculated if the miner is late.  Currently, _manageMinerPayouts
 // is being called simply because it's not a Credit Miner.
-            uint256 principalPenalties = _max(eemPrincipalFee, lemPrincipalFee + _v2premium.calcLemClaimed(miner));
+
+// TODO: this was commented out because _v2premium is deprecated.  Make sure
+// this functionality is upgraded/included in final implementations!!!
+            uint256 principalPenalties;// TODO: = _max(eemPrincipalFee, lemPrincipalFee + _v2premium.calcLemClaimed(miner));
             uint256 rewardPenalties = _max(eemRewardFee, lemRewardFee);
             netPrincipalPayout = miner.genius > principalPenalties ? miner.genius - principalPenalties : 0;
             netRewardsPayout = rewards > rewardPenalties ? rewards - rewardPenalties : 0;
@@ -1262,179 +1271,182 @@ contract Rewards is GeniusCore {
         }
     }
 
-    /**
-     * @dev extended logic for endMiner() function
-     * @param  owner  the owner of the miner -- it is the responsibility of the
-     *                external functions that call this function to provide end
-     *                user security.  Only the msg sender can end a miner.
-     * @param  minerIndex   miner index
-     * @param  rewards      all performance rewards earned during this miner's
-     *                      serving period.
-     * @param  benevolence  is this miner ending for the sake of benevolence?
-     *                      then anything minted will be burned.
-     * @param  mintNft      end user opt-in to spend gas and possibly get an NFT
-     */
-    function _endMinerDeep(address owner, uint256 minerIndex, uint256 rewards, bool benevolence, bool mintNft) internal
-        returns (
-            uint256 netPrincipalPayout, uint256 netRewardsPayout, uint256 penaltyToMiners
-        ) {
-
-// TODO V2: hmmm, the miner was already loaded from storage previously.  We may not
-// need to load this again.  For example, would it cost less to pass the miner as a
-// callback or memory parameter?
-        LibGenius.LegacyMiner memory miner = _v2miners.minerStore(owner, minerIndex);
-        unchecked {
-            uint256 cgd = currentGeniusDay();
-            uint256 servedDays = (
-                cgd < (miner.startDay + miner.promiseDays)
-                    ? cgd
-                    : (miner.startDay + miner.promiseDays)
-                ) - miner.startDay;
-
-            // EM_03
-            // TODO V2: we only need to call this if servedDays != promiseDays, right?
-//            PenaltyData memory ptData = v2premium.endMinerPenalties(miner, servedDays, cgd, rewards);
-            IPremiumPublic.PenaltyDataCache memory ptData = _v2premium.endMinerPenalties(miner, servedDays, cgd, rewards);
-
-            // EM_04
-            if (servedDays < miner.promiseDays) {
-                // @dev miner is ending early.
-                penaltyToMiners = _redistribution(miner, rewards, ptData.eemPrincipalFee, ptData.eemRewardFee);
-
-                if (mintNft) {
-                    if (benevolence) {
-                        _v2nftController.mintNft(owner, PackedMintNft({
-                            chances: uint96(PHI_PRECISION),
-                            mode: MODE_GENIUS,
-                            weight: uint88(miner.genius),
-                            salt: 1,
-                            unused: 0
-                        }));
-                    }
-                    else {
-                        _v2nftController.mintNft(owner, PackedMintNft({
-                            chances: uint96(miner.policy ? PHI_DIV_10 : PHI_DIV_100),
-                            mode: MODE_GENIUS,
-                            weight: uint88(miner.genius),
-                            salt: 1,
-                            unused: 0
-                        }));
-                    }
-                }
-            }
-            else {
-                if (cgd > miner.startDay + miner.promiseDays + 7) {
-                    // @dev miner ended late and will serve late penalties.
-                    penaltyToMiners = _redistribution(miner, rewards, ptData.lemPrincipalFee, ptData.lemRewardFee);
-
-                    if (mintNft) {
-                        if (benevolence) {
-                            _v2nftController.mintNft(owner, PackedMintNft({
-                                chances: uint96(PHI_DIV_10),
-                                mode: MODE_GENIUS,
-                                weight: uint88(miner.genius),
-                                salt: 11,
-                                unused: 0
-                            }));
-                        }
-                        else {
-                            _v2nftController.mintNft(owner, PackedMintNft({
-                                chances: uint96(miner.policy ? PHI_DIV_10 : PHI_DIV_100),
-                                mode: MODE_GENIUS,
-                                weight: uint88(miner.genius),
-                                salt: 11,
-                                unused: 0
-                            }));
-                        }
-                    }
-                }
-                else {
-                    // @dev miner ended on time, as promised by the EOA.
-
-                    // if the EOA opted-in to mint an NFT...
-                    if (mintNft) {
-                        // NOTE: MODE_GENIUS is used to save the end user on gas
-                        // since they have been a good actor, ending on time :)
-                        // They'll only have to pay for the gas later... Instead
-                        // of right now ;)
-
-                        // if this miner had 90 or more promise days...
-                        if (benevolence) {
-                            // if this condition is met, then this is a miner
-                            // that was Proof Of Benevolence'd.
-                            _v2nftController.mintNft(owner, PackedMintNft({
-                                chances: uint96(PHI_PRECISION),
-                                mode: MODE_GENIUS,
-                                weight: uint88(miner.genius),
-                                salt: 4,
-                                unused: 0
-                            }));
-                        }
-                        else if (miner.promiseDays > 89) {
-                            _v2nftController.mintNft(owner, PackedMintNft({
-                                chances: uint96(PHI_PRECISION),
-                                mode: MODE_GENIUS,
-                                weight: uint88(miner.genius),
-                                salt: 1,
-                                unused: 0
-                            }));
-
-                            // NOTE: if someone created a BASIC miner w/ 89 Promise
-                            // Days on Day 0, then they get a free day and free NFT
-                            // ...lucky!! :D
-                        }
-                        else {
-                            // Promise days will be < 90, and therefore this must be a
-                            // Basic Miner.
-                            _v2nftController.mintNft(owner, PackedMintNft({
-                                chances: uint96(PHI_DIV_100),
-                                mode: MODE_GENIUS,
-                                weight: uint88(miner.genius),
-                                salt: 1,
-                                unused: 0
-                            }));
-                        }
-                    }
-                }
-            }
-
-            // EM_05 Manage System Shares
-            _manageSystemShares(
-                miner,
-                cgd,
-                ptData.eemPenalty,
-//                ptData.lemPenalty,
-                rewards
-            );
-
-// TODO: or creditIssueRate == 0 ...
-            if (miner.creditIssueRate > 0) {
-                // EM_06B Manage Collateral Payouts
-// TODO: note that when we are BENEVOLENCING, the Net Genius Credit (GENI that gets minted due to
-// the Credit already being settled), MUST go to the Exiled supply.  More pumpz :)
-// Right?  Think abt it =X
-                (netPrincipalPayout, netRewardsPayout) = _manageCollateralPayouts(
-                    miner, owner, minerIndex, rewards,
-                    ptData.lemPrincipalFee, ptData.lemRewardFee, benevolence);
-            } else {
-                // EM_06A Manage Payouts
-                // uint256 principalPenalties = _max(eemPrincipalFee, lemPrincipalFee + lemClaimed);
-                // address localOwner = owner;
-                uint256 _rewards = rewards;
-                bool _benev = benevolence;
-                (netPrincipalPayout, netRewardsPayout) = _manageMinerPayouts(
-                    miner,
-                    owner,
-                    ptData.eemPrincipalFee,
-                    ptData.lemPrincipalFee,
-                    ptData.eemRewardFee,
-                    ptData.lemRewardFee,
-                    _rewards,
-                    _benev
-                );
-            }
-        }
-    }
+// TODO V2: deprecated!
+//    /**
+//     * @dev extended logic for endMiner() function
+//     * @param  owner  the owner of the miner -- it is the responsibility of the
+//     *                external functions that call this function to provide end
+//     *                user security.  Only the msg sender can end a miner.
+//     * @param  minerIndex   miner index
+//     * @param  rewards      all performance rewards earned during this miner's
+//     *                      serving period.
+//     * @param  benevolence  is this miner ending for the sake of benevolence?
+//     *                      then anything minted will be burned.
+//     * @param  mintNft      end user opt-in to spend gas and possibly get an NFT
+//     */
+//    function _endMinerDeep(address owner, uint256 minerIndex, uint256 rewards, bool benevolence, bool mintNft) internal
+//        returns (
+//            uint256 netPrincipalPayout, uint256 netRewardsPayout, uint256 penaltyToMiners
+//        ) {
+//
+//// TODO V2: hmmm, the miner was already loaded from storage previously.  We may not
+//// need to load this again.  For example, would it cost less to pass the miner as a
+//// callback or memory parameter?
+//        LibGenius.LegacyMiner memory miner = _v2miners.minerStore(owner, minerIndex);
+//        unchecked {
+//            uint256 cgd = currentGeniusDay();
+//            uint256 servedDays = (
+//                cgd < (miner.startDay + miner.promiseDays)
+//                    ? cgd
+//                    : (miner.startDay + miner.promiseDays)
+//                ) - miner.startDay;
+//
+//            // EM_03
+//            // TODO V2: we only need to call this if servedDays != promiseDays, right?
+////            PenaltyData memory ptData = v2premium.endMinerPenalties(miner, servedDays, cgd, rewards);
+//// TODO: this was commented out because _v2premium is deprecated.  Make sure
+//// this functionality is upgraded/included in final implementations!!!
+//            IPremiumPublic.PenaltyDataCache memory ptData;// TODO: = _v2premium.endMinerPenalties(miner, servedDays, cgd, rewards);
+//
+//            // EM_04
+//            if (servedDays < miner.promiseDays) {
+//                // @dev miner is ending early.
+//                penaltyToMiners = _redistribution(miner, rewards, ptData.eemPrincipalFee, ptData.eemRewardFee);
+//
+//                if (mintNft) {
+//                    if (benevolence) {
+//                        _v2nftController.mintNft(owner, PackedMintNft({
+//                            chances: uint96(PHI_PRECISION),
+//                            mode: MODE_GENIUS,
+//                            weight: uint88(miner.genius),
+//                            salt: 1,
+//                            unused: 0
+//                        }));
+//                    }
+//                    else {
+//                        _v2nftController.mintNft(owner, PackedMintNft({
+//                            chances: uint96(miner.policy ? PHI_DIV_10 : PHI_DIV_100),
+//                            mode: MODE_GENIUS,
+//                            weight: uint88(miner.genius),
+//                            salt: 1,
+//                            unused: 0
+//                        }));
+//                    }
+//                }
+//            }
+//            else {
+//                if (cgd > miner.startDay + miner.promiseDays + 7) {
+//                    // @dev miner ended late and will serve late penalties.
+//                    penaltyToMiners = _redistribution(miner, rewards, ptData.lemPrincipalFee, ptData.lemRewardFee);
+//
+//                    if (mintNft) {
+//                        if (benevolence) {
+//                            _v2nftController.mintNft(owner, PackedMintNft({
+//                                chances: uint96(PHI_DIV_10),
+//                                mode: MODE_GENIUS,
+//                                weight: uint88(miner.genius),
+//                                salt: 11,
+//                                unused: 0
+//                            }));
+//                        }
+//                        else {
+//                            _v2nftController.mintNft(owner, PackedMintNft({
+//                                chances: uint96(miner.policy ? PHI_DIV_10 : PHI_DIV_100),
+//                                mode: MODE_GENIUS,
+//                                weight: uint88(miner.genius),
+//                                salt: 11,
+//                                unused: 0
+//                            }));
+//                        }
+//                    }
+//                }
+//                else {
+//                    // @dev miner ended on time, as promised by the EOA.
+//
+//                    // if the EOA opted-in to mint an NFT...
+//                    if (mintNft) {
+//                        // NOTE: MODE_GENIUS is used to save the end user on gas
+//                        // since they have been a good actor, ending on time :)
+//                        // They'll only have to pay for the gas later... Instead
+//                        // of right now ;)
+//
+//                        // if this miner had 90 or more promise days...
+//                        if (benevolence) {
+//                            // if this condition is met, then this is a miner
+//                            // that was Proof Of Benevolence'd.
+//                            _v2nftController.mintNft(owner, PackedMintNft({
+//                                chances: uint96(PHI_PRECISION),
+//                                mode: MODE_GENIUS,
+//                                weight: uint88(miner.genius),
+//                                salt: 4,
+//                                unused: 0
+//                            }));
+//                        }
+//                        else if (miner.promiseDays > 89) {
+//                            _v2nftController.mintNft(owner, PackedMintNft({
+//                                chances: uint96(PHI_PRECISION),
+//                                mode: MODE_GENIUS,
+//                                weight: uint88(miner.genius),
+//                                salt: 1,
+//                                unused: 0
+//                            }));
+//
+//                            // NOTE: if someone created a BASIC miner w/ 89 Promise
+//                            // Days on Day 0, then they get a free day and free NFT
+//                            // ...lucky!! :D
+//                        }
+//                        else {
+//                            // Promise days will be < 90, and therefore this must be a
+//                            // Basic Miner.
+//                            _v2nftController.mintNft(owner, PackedMintNft({
+//                                chances: uint96(PHI_DIV_100),
+//                                mode: MODE_GENIUS,
+//                                weight: uint88(miner.genius),
+//                                salt: 1,
+//                                unused: 0
+//                            }));
+//                        }
+//                    }
+//                }
+//            }
+//
+//            // EM_05 Manage System Shares
+//            _manageSystemShares(
+//                miner,
+//                cgd,
+//                ptData.eemPenalty,
+////                ptData.lemPenalty,
+//                rewards
+//            );
+//
+//// TODO: or creditIssueRate == 0 ...
+//            if (miner.creditIssueRate > 0) {
+//                // EM_06B Manage Collateral Payouts
+//// TODO: note that when we are BENEVOLENCING, the Net Genius Credit (GENI that gets minted due to
+//// the Credit already being settled), MUST go to the Exiled supply.  More pumpz :)
+//// Right?  Think abt it =X
+//                (netPrincipalPayout, netRewardsPayout) = _manageCollateralPayouts(
+//                    miner, owner, minerIndex, rewards,
+//                    ptData.lemPrincipalFee, ptData.lemRewardFee, benevolence);
+//            } else {
+//                // EM_06A Manage Payouts
+//                // uint256 principalPenalties = _max(eemPrincipalFee, lemPrincipalFee + lemClaimed);
+//                // address localOwner = owner;
+//                uint256 _rewards = rewards;
+//                bool _benev = benevolence;
+//                (netPrincipalPayout, netRewardsPayout) = _manageMinerPayouts(
+//                    miner,
+//                    owner,
+//                    ptData.eemPrincipalFee,
+//                    ptData.lemPrincipalFee,
+//                    ptData.eemRewardFee,
+//                    ptData.lemRewardFee,
+//                    _rewards,
+//                    _benev
+//                );
+//            }
+//        }
+//    }
 
     function _manageCollateralPayouts(
         LibGenius.LegacyMiner memory _miner,
@@ -1537,8 +1549,10 @@ contract Rewards is GeniusCore {
 // {rewardsShutdownMiner}
         _v2miners.setMinerEnded(owner, minerId, block.timestamp);
         miner.ended = block.timestamp;
-        _v2premium.decMinerPopulation(miner.genius);
-        uint256 lemClaimed = _v2premium.calcLemClaimed(miner);
+// TODO: this was commented out because _v2premium is deprecated.  Make sure
+// this functionality is upgraded/included in final implementations!!!
+//        _v2premium.decMinerPopulation(miner.genius);
+        uint256 lemClaimed;// TODO: = _v2premium.calcLemClaimed(miner);
 
         // Before we calculate the rewards, we need to be sure that all
         // SERVED DAYS are Summarized.

@@ -131,13 +131,18 @@ interface IERC1618 {
     function maxSupply() external view returns(uint256);
 
     /**
-     * @dev Market-aware views
+     * @dev Market insight views.  These are all 'external' because it is
+     * intended that these functions are not used by their own contracts,
+     * except for {price} since most market insight views require this for
+     * their own calculations.
+     *
      * @param token is the contract address for the base ERC20 token for the
      * ERC1618's market data.
      */
 
     /**
-     * @dev Price is the market price of GENI relative to the token parameter
+     * @dev Price is the market price of GENI relative to the token parameter.
+     * This is also known as the "Redeem" rate, or the price floor rate.
      */
     function price(address token) external view returns(uint256);
 

@@ -35,6 +35,7 @@ error EAuctionEnded();
 error EMustBidHigher();
 // TODO: put this into the "E" format, e.g. EInvalidBid()
 error EInvalidBid();
+error EAuctionInProgress();
 
 // Calendar Calculations
 error EMustSummarizeDays();
@@ -62,6 +63,7 @@ error ENoCreditOutstanding();
 error EGeniusSettlementTooSmall();
 error ERefundNotExpired();
 error EInvalidRefund();
+error ECannotRedeemForGenius();
 
 // DEPRECATED: we will allow the owner to be the first bid.  We just won't allow
 // people to bid twice in a row... (increases the chances of totalBids overflowing,
@@ -77,7 +79,6 @@ error ErrorCannotTransfer();
 error ErrorMinerNotActive();
 error ErrorBidInvalid();
 error ErrorOwnerInvalid();
-error ErrorAuctionInProgress();
 error ErrorNoAuction();
 error ErrorAuctionIdInvalid();
 error ErrorOutOfRange();
@@ -99,6 +100,8 @@ error EInvalidGeniusMiner();
 error EMinerNotActive();
 error ENoDaysServed();
 error ESubscriptionRequiresGenfts();
+// Neither sub account can be the Mining primary owner
+error EInvalidSubAccount();
 
 error EAlreadyAuctioned();
 error EAlreadyExodused();
@@ -277,6 +280,11 @@ interface IAuctionPublic {
     function cancelAuction(address owner, uint256 minerIndex) external;
 }
 
+// DEVELOPER_MODE
+interface ICalendarDevelopment {
+    function getTempo() external view returns(uint256);
+}
+
 interface ICalendarPublic {
     function calculatePps(
         bool policy,
@@ -426,38 +434,6 @@ interface IMinersPublic {
 
 }
 
-interface IPremiumPublic {
-    // TODO: consider renaming to "geniusWeight"
-    function minerWeight(uint256 _genius) external view returns(uint256);
-
-    // TODO: remove these because they only temporarily help migrate from v1 -> v2
-
-    /**
-     * @dev USED BY GENIUS.SOL
-     */
-// Used by Rewards
-    function calcLemClaimed(LibGenius.LegacyMiner memory miner) external pure returns(uint256);
-
-// These are used by Rewards
-    struct PenaltyDataCache {
-        uint256 eemRewardFee;
-        uint256 eemPrincipalFee;
-        uint256 eemPenalty;
-        uint256 lemRewardFee;
-        uint256 lemPrincipalFee;
-        uint256 lemPenalty;
-    }
-
-    function endMinerPenalties(
-        LibGenius.LegacyMiner calldata miner,
-        uint256 servedDays,
-        uint256 cgd,
-        uint256 rewards
-    ) external returns(IPremiumPublic.PenaltyDataCache memory);
-
-    function decMinerPopulation(uint256 _genitos) external;
-}
-
 // TODO:
 // OMGGGGGG seeing how inefficient this contract is... MAKES ME want to have it
 // updated... xD  Is it possible?
@@ -557,19 +533,9 @@ uint256 constant PHI_NPOW_7 = 34441853748633026659628846;
  * @dev Constants regarding Miners
  */
 
-// The Maximum amount of Genius Credit.  When this maximum is reached, for there
-// to be more Genius Credit issued, the existing credit must be cleared (by a
-// Miner ending) or the next Genius Day must come.
-// TODO: this term is ambiguous because the max keeps rising.  How about storage max?
-uint256 constant VAULT_MAX_SYSTEM_CREDIT = type(uint88).max;
 // Maximum amount of Credit per token
 uint256 constant VAULT_MAX_ISSUED_PER_TOKEN = type(uint80).max;
 uint256 constant VAULT_MAX_TOKEN_UNITS = type(uint96).max;
-
-// TODO: implement a maximum amount of native tokens for the entire system ;x
-// This should be the same as VAULT_MAX_TOKEN_UNITS ???  Right ???
-// TODO: implement!
-uint256 constant VAULT_MAX_NATIVE_TOKENS = VAULT_MAX_TOKEN_UNITS;
 
 // 4.444 Billion Genius (in Genito units)
 uint256 constant MINER_MAX_GENIUS = 4444000000000000000;
@@ -607,21 +573,21 @@ uint256 constant EXODUS_DEADLINE_DAY = 554;
  *
  ******************************************************************************/
 
-address constant GENIUS_CONTRACT_AUCTIONS = address(0);
-address constant GENIUS_CONTRACT_CALENDAR = address(0);
-address constant GENIUS_CONTRACT_COLLATERAL_AUCTIONS = address(0);
-address constant GENIUS_CONTRACT_COLLATERAL_VAULT = address(0);
-address constant GENIUS_CONTRACT_GIFT_TOKEN = address(0);
+address constant GENIUS_CONTRACT_AUCTIONS = 0x4ed7c70F96B99c776995fB64377f0d4aB3B0e1C1;
+address constant GENIUS_CONTRACT_CALENDAR = 0x7a2088a1bFc9d81c55368AE168C2C02570cB814F;
+address constant GENIUS_CONTRACT_COLLATERAL_AUCTIONS = 0x0165878A594ca255338adfa4d48449f69242Eb8F;
+address constant GENIUS_CONTRACT_VAULT = 0x4A679253410272dd5232B3Ff7cF5dbB88f295319;
+address constant GENIUS_CONTRACT_GIFT_TOKEN = 0x0165878A594ca255338adfa4d48449f69242Eb8F;
 //address constant GENIUS_CONTRACT_COLLATERAL_AUCTION = address(0);
-address constant GENIUS_CONTRACT_LEGACY = 0xAAC1abdb4fB7a91a0e2E036dFacC45F708ed6a39;
-address constant GENIUS_CONTRACT_MINERS = address(0);
-address constant GENIUS_CONTRACT_NFT_CONTROLLER = address(0);
+address constant GENIUS_CONTRACT_LEGACY = 0x5FbDB2315678afecb367f032d93F642f64180aa3;
+address constant GENIUS_CONTRACT_MINERS = 0xc5a5C42992dECbae36851359345FE25997F5C42d;
+address constant GENIUS_CONTRACT_NFT_CONTROLLER = 0x67d269191c92Caf3cD7723F116c85e6E9bf55933;
 // This *only* refers to the Genius NFT First Edition (v2)
-address constant GENIUS_CONTRACT_NFT_EDITION = address(0);
-address constant GENIUS_CONTRACT_NFT_ROYALTIES = address(0);
-address constant GENIUS_CONTRACT_PREMIUM = address(0);
-address constant GENIUS_CONTRACT_REWARDS = address(0);
-address constant GENIUS_CONTRACT_TOKEN = address(0);
+address constant GENIUS_CONTRACT_NFT_EDITION = 0x0165878A594ca255338adfa4d48449f69242Eb8F;
+address constant GENIUS_CONTRACT_NFT_ROYALTIES = 0x0165878A594ca255338adfa4d48449f69242Eb8F;
+address constant GENIUS_CONTRACT_PREMIUM = 0x0165878A594ca255338adfa4d48449f69242Eb8F;
+address constant GENIUS_CONTRACT_REWARDS = 0x0165878A594ca255338adfa4d48449f69242Eb8F;
+address constant GENIUS_CONTRACT_TOKEN = 0xa85233C63b9Ee964Add6F2cffe00Fd84eb32338f;
 
 // TODO: this will be set to the Migration contract -- remove this TODO before
 // publicizing this Genius Library source code.
@@ -717,8 +683,14 @@ library LibGenius {
 
     // Used with the Mining contract # New Genius Miner
     struct PackedNewGeniusMiner {
-        uint64 genius;
-        uint16 promiseDays;
+        // Slot 1
+        // The `token` can be GENI, LGENI, GIFT, or any collateral token that is
+        // accepted into the Collateral Vault.
+        address token;
+        // The amount of the selected token.  This is hard-capped at uint96.
+        uint96 amount;
+
+        // Slot 2
 
         /**
          * @dev Combination of State and Share flags.  Flags can be:
@@ -743,19 +715,18 @@ library LibGenius {
          *      14: (Genius) Credit Mining
          *      15: Policy -- 0 = basic, 1 = advanced
          */
-        uint16 flags;
-        address coAccess;
-
-        // slot 2
         address beneficiary;
-        uint96 legacyAmount;
+        uint16 flags;
+        uint16 promiseDays;
+// TODO: gas optimization: do we save gas by having this here?  if not... let's
+// remove it!  Or have it as `reserved1` for future stuff.
+        uint64 unused1;
 
         // slot 3
-        // The `token` can be GENI, LGENI, GIFT, or any collateral token that is
-        // accepted into the Collateral Vault.
-        address token;
-        // The amount of collateral is hard-capped at uint96
-        uint96 collateralAmount;
+        address coAccess;
+// TODO: gas optimization: do we save gas by having this here?  if not... let's
+// remove it!  Or have it as `reserved2` for future stuff.
+        uint96 unused2;
     }
 
     struct PackedSettleGeniusCredit {
@@ -1119,7 +1090,14 @@ function checkForGenius(address _contractToCheck) view {
  */
 function currentGeniusDay() view returns(uint256) {
     unchecked {
+        // DEVELOPMENT_MODE
+        uint256 tempo = ICalendarDevelopment(GENIUS_CONTRACT_CALENDAR).getTempo();
+        if (tempo > 0) {
+            return (block.timestamp - GENIUS_LAUNCH_TIME) / tempo;
+        }
+        else {
         return (block.timestamp - GENIUS_LAUNCH_TIME) / 1 days;
+        }
     }
 }
 
