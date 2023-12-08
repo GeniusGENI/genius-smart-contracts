@@ -351,6 +351,7 @@ contract CollateralAuctions is GeniusCore {
         collateralAuction[index] = auction;
 
         // STEP 4: send the user's token collateral to this contract! :)
+// TODO: implement: if the collateral is the Native Token, handle that instead!
         if (!IERC20(auction.collateral)
             .transferFrom(msg.sender, address(this), auction.highestBid))
         {
@@ -439,6 +440,7 @@ contract CollateralAuctions is GeniusCore {
 // do batch transfers?
 
             // PART A: receive the auction bid from the new bidder
+// TODO: implement: if the collateral is the Native Token, handle that instead!
             if (!IERC20(auction.collateral)
                 .transferFrom(msg.sender, address(this), _bid))
             {
@@ -446,6 +448,7 @@ contract CollateralAuctions is GeniusCore {
             }
 
             // PART B: return 99.9% of the prior bid back to the prior bidder
+// TODO: implement: if the collateral is the Native Token, handle that instead!
             if (!IERC20(auction.collateral).transfer(priorBidder, receiving)) {
                 revert ETransfer(priorBidder, receiving);
             }
@@ -531,6 +534,7 @@ contract CollateralAuctions is GeniusCore {
 //        dist.exile = dist.owner + dist.treasury - dist.exile;
 
         // STEP 3A: Release tokens to the prior owner
+// TODO: implement: if the collateral is the Native Token, handle that instead!
         if (!IERC20(auction.collateral).transfer(auction.owner, dist.owner)) {
             revert ETransfer(auction.owner, dist.owner);
         }
@@ -555,15 +559,16 @@ contract CollateralAuctions is GeniusCore {
 // respond?  Should it just be able to forward the tokens to the vault?  Should
 // it be able to convert the tokens to the native token with some DEX?
             if (!IERC20(auction.collateral).transfer(
+// TODO: implement: if the collateral is the Native Token, handle that instead!
+// TODO: unit test: to verify that sending NATIVE TOKEN to either of these 2
+// contracts works and does not fail.
                 _v2genius.phase3()
                     ? GENIUS_CONTRACT_VAULT
                     : GENIUS_CONTRACT_NFT_ROYALTIES,
-// TODO: update "0" to be the extra tokens collected during bidding fees <3
                 dist.vault + auction.biddingFees
             )) {
                 revert ETransfer(
                     GENIUS_CONTRACT_VAULT,
-// TODO: update "0" to be the extra tokens collected during bidding fees <3
                     dist.vault + auction.biddingFees
                 );
             }
