@@ -289,7 +289,12 @@ contract CollateralAuctions is GeniusCore {
         // STEP 1: do not allow the Genius token to be used for Collateral.
         // The end user will have to use the normal Auctions contract to
         // auction for Genius.
-        if (token == GENIUS_CONTRACT_TOKEN) {
+        //
+        // Also, is the collateral allowed to be used?  The only collaterals
+        // acceptable are the ones that are actively issuing credit.
+        if (token == GENIUS_CONTRACT_TOKEN ||
+            _v2vault.creditAccounting(token).flags != VAULT_ACTIVE
+        ) {
             // NOTE: the Miners contract will ensure that the Collateral token
             // is accepted by the Vault.
             revert EInvalidCollateral();
@@ -548,10 +553,28 @@ contract CollateralAuctions is GeniusCore {
         }
 
         // STEP 3B: Release tokens to the Vault
-// TODO: rename the Collateral Vault contract constant to the Vault :)
+        //
+        // Here is what is better for the GENI ecosystem:
+        //
+        // 1. If Genius is in Phase 3, then it's better for these collateral
+        //    tokens to go directly into the Vault.
+        //
+        // 2. If Genius is *NOT* in Phase 3, then it's better for these
+        //    collateral tokens to go to the Royalty Receiver, where they will
+        //    then be created as 90-day Miners that ultimately will be ended
+        //    with benevolence.
+
         unchecked {
+            // Furthermore, although the collateral was determined to be active
+            // within the Vault ~24 hours ago, it may not be active any more :(
+// TODO: discuss
+// If the vault is no longer active, how should the Royalty Receiver Contract
+// respond?  Should it just be able to forward the tokens to the vault?  Should
+// it be able to convert the tokens to the native token with some DEX?
             if (!IERC20(auction.collateral).transfer(
-                GENIUS_CONTRACT_VAULT,
+                _v2genius.phase3()
+                    ? GENIUS_CONTRACT_VAULT
+                    : GENIUS_CONTRACT_NFT_ROYALTIES,
 // TODO: update "0" to be the extra tokens collected during bidding fees <3
                 dist.vault + 0
             )) {
