@@ -2664,6 +2664,8 @@ contract Vault is GeniusCore {
             // If a new Genius day came since the pause, then resume issuance!
 // TODO: this CCC can be avoided if... (see next TODO)
             uint256 recentDayStart = _v2calendar.newGeniusDayTimestamp();
+// TODO: unit tests needed!  If the calendar was paused, wouldn't the autoPause
+// time come AFTER the latest summarized Genius day's day timestamp???
             if (total.autoPause < recentDayStart) {
                 // When issuing Genius Credit from GENI token, Credit issuance
                 // is never paused because the GENI token cannot consume any of
