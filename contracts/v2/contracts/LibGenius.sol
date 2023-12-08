@@ -576,7 +576,6 @@ uint256 constant EXODUS_DEADLINE_DAY = 554;
 address constant GENIUS_CONTRACT_AUCTIONS = address(0);
 address constant GENIUS_CONTRACT_CALENDAR = address(0);
 address constant GENIUS_CONTRACT_COLLATERAL_AUCTIONS = address(0);
-address constant GENIUS_CONTRACT_COLLATERAL_VAULT = address(0);
 address constant GENIUS_CONTRACT_GIFT_TOKEN = address(0);
 //address constant GENIUS_CONTRACT_COLLATERAL_AUCTION = address(0);
 address constant GENIUS_CONTRACT_LEGACY = 0xAAC1abdb4fB7a91a0e2E036dFacC45F708ed6a39;
@@ -585,9 +584,9 @@ address constant GENIUS_CONTRACT_NFT_CONTROLLER = address(0);
 // This *only* refers to the Genius NFT First Edition (v2)
 address constant GENIUS_CONTRACT_NFT_EDITION = address(0);
 address constant GENIUS_CONTRACT_NFT_ROYALTIES = address(0);
-address constant GENIUS_CONTRACT_PREMIUM = address(0);
 address constant GENIUS_CONTRACT_REWARDS = address(0);
 address constant GENIUS_CONTRACT_TOKEN = address(0);
+address constant GENIUS_CONTRACT_VAULT = address(0);
 
 // TODO: this will be set to the Migration contract -- remove this TODO before
 // publicizing this Genius Library source code.
