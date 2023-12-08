@@ -103,7 +103,7 @@ contract LegacyGenius {
         bool DEVELOPMENT_MODE = true;
         if (DEVELOPMENT_MODE) {
             // Mints 12,987,555 LGENI
-            transfer(msg.sender, 12987555 * decimals);
+            balanceOf[msg.sender] +=  12987555 * (10 ** decimals);
         }
     }
 
