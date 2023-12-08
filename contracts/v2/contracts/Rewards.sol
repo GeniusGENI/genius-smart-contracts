@@ -55,7 +55,7 @@ contract Rewards is GeniusCore {
 
         _v2auction = IAuctionAccess(GENIUS_CONTRACT_AUCTIONS);
         _v2calendar = ICalendarAccess(GENIUS_CONTRACT_CALENDAR);
-        _v2vault = IVaultAccess(GENIUS_CONTRACT_COLLATERAL_VAULT);
+        _v2vault = IVaultAccess(GENIUS_CONTRACT_VAULT);
     }
 
     /***************************************************************************

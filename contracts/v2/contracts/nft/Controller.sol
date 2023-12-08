@@ -505,7 +505,7 @@ contract NftController is GeniusCore, IERC1155Receiver {
             msg.sender != GENIUS_CONTRACT_AUCTIONS &&
             msg.sender != GENIUS_CONTRACT_CALENDAR &&
             msg.sender != GENIUS_CONTRACT_MINERS &&
-            msg.sender != GENIUS_CONTRACT_COLLATERAL_VAULT &&
+            msg.sender != GENIUS_CONTRACT_VAULT &&
             msg.sender != GENIUS_CONTRACT_TOKEN
         ) {
             revert EUnauthorized();

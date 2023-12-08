@@ -585,10 +585,33 @@ contract Calendar is GeniusCore, WeightedByShares {
      *
      **************************************************************************/
 
+// DEVELOPMENT MODE
+    uint256 public devDayTempo;
+
+// DEVELOPMENT MODE
+    function setTempo(uint256 daySizeInSeconds)
+        external forDevelopment onlyGrantor
+    {
+        uint256 tempo = devDayTempo;
+        if (tempo != 0 && daySizeInSeconds > devDayTempo) {
+            // Only allow the tempo to be increased.  If we decrease the tempo,
+            // then this will be like "going back in time", and this can be very
+            // troublesome!  Lots of unexpected and unanticipated (and un-
+            // supported) results will come if we decrease the tempo.
+            devDayTempo = daySizeInSeconds;
+        }
+    }
+
+
+// DEVELOPMENT MODE
+    function getTempo() external forDevelopment view returns(uint256 tempo) {
+        tempo = devDayTempo;
+    }
+
     /**
      * @dev Increases the daily revenue accounting
      */
-    function increaseRevenue(uint256 rev) external {
+    function increaseRevenue(uint256 rev) external forDevelopment {
 // TODO: does this need to be nonReentrant?
         if (msg.sender != GENIUS_CONTRACT_AUCTIONS) {// &&
 //            msg.sender != GENIUS_CONTRACT_REWARDS

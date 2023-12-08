@@ -100,6 +100,8 @@ error EInvalidGeniusMiner();
 error EMinerNotActive();
 error ENoDaysServed();
 error ESubscriptionRequiresGenfts();
+// Neither sub account can be the Mining primary owner
+error EInvalidSubAccount();
 
 error EAlreadyAuctioned();
 error EAlreadyExodused();
@@ -276,6 +278,11 @@ interface IAuctionPublic {
      */
     function verifyAuctionNoBid(address owner, uint256 minerIndex) external view returns(bool);
     function cancelAuction(address owner, uint256 minerIndex) external;
+}
+
+// DEVELOPER_MODE
+interface ICalendarDevelopment {
+    function getTempo() external view returns(uint256);
 }
 
 interface ICalendarPublic {
@@ -676,8 +683,14 @@ library LibGenius {
 
     // Used with the Mining contract # New Genius Miner
     struct PackedNewGeniusMiner {
-        uint64 genius;
-        uint16 promiseDays;
+        // Slot 1
+        // The `token` can be GENI, LGENI, GIFT, or any collateral token that is
+        // accepted into the Collateral Vault.
+        address token;
+        // The amount of the selected token.  This is hard-capped at uint96.
+        uint96 amount;
+
+        // Slot 2
 
         /**
          * @dev Combination of State and Share flags.  Flags can be:
@@ -702,19 +715,18 @@ library LibGenius {
          *      14: (Genius) Credit Mining
          *      15: Policy -- 0 = basic, 1 = advanced
          */
-        uint16 flags;
-        address coAccess;
-
-        // slot 2
         address beneficiary;
-        uint96 legacyAmount;
+        uint16 flags;
+        uint16 promiseDays;
+// TODO: gas optimization: do we save gas by having this here?  if not... let's
+// remove it!  Or have it as `reserved1` for future stuff.
+        uint64 unused1;
 
         // slot 3
-        // The `token` can be GENI, LGENI, GIFT, or any collateral token that is
-        // accepted into the Collateral Vault.
-        address token;
-        // The amount of collateral is hard-capped at uint96
-        uint96 collateralAmount;
+        address coAccess;
+// TODO: gas optimization: do we save gas by having this here?  if not... let's
+// remove it!  Or have it as `reserved2` for future stuff.
+        uint96 unused2;
     }
 
     struct PackedSettleGeniusCredit {
@@ -1078,7 +1090,14 @@ function checkForGenius(address _contractToCheck) view {
  */
 function currentGeniusDay() view returns(uint256) {
     unchecked {
+        // DEVELOPMENT_MODE
+        uint256 tempo = ICalendarDevelopment(GENIUS_CONTRACT_CALENDAR).getTempo();
+        if (tempo > 0) {
+            return (block.timestamp - GENIUS_LAUNCH_TIME) / tempo;
+        }
+        else {
         return (block.timestamp - GENIUS_LAUNCH_TIME) / 1 days;
+        }
     }
 }
 

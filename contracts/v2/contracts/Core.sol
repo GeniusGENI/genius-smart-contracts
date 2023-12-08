@@ -211,7 +211,8 @@ interface IMinersAccess is IMinersPublic {
     // Required for Collateral Vault contract
     function newGeniusMiner(
         LibGenius.PackedNewGeniusMiner calldata params,
-        address owner
+        address owner,
+        uint96 credit
     ) external returns(uint256 minerKey, uint256 rewardShares);
 }
 
@@ -684,6 +685,19 @@ abstract contract GeniusCore is ReentrancyGuard {
      *
      *
      **************************************************************************/
+
+// DEVELOPMENT_MODE
+    error MustRemoveDevelopmentMode();
+
+// DEVELOPMENT_MODE
+    modifier forDevelopment {
+        if (DEVELOPMENT_MODE) {
+            _;
+        }
+        else {
+            revert MustRemoveDevelopmentMode();
+        }
+    }
 
 // TODO: is there a way to save gas with this?  perhaps each contract can have
 // 'treasury' with cache, and Grantor can just not be grantor: it just costs more
