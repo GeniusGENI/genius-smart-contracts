@@ -418,7 +418,7 @@ contract Genius is GeniusCore, ERC1618, ERC1618Permit {
     }
 
     /**
-     * @dev This is {_admit} except the `to` account will be the EXILED_ACCOUNT
+     * @dev This is {_admit} except the `to` account will be the MINING_ACCOUNT
      */
     function mintShareToken(uint256 amount) external {
         if (msg.sender != GENIUS_CONTRACT_MINERS) {
@@ -1043,6 +1043,12 @@ contract Genius is GeniusCore, ERC1618, ERC1618Permit {
 // TODO: gas optimization: if it's possible to implement the pseudo code, below,
 // then we can reduce 1 update storage operation.  The {_exile} and {_admin}
 // calls can do this, instead:
+//
+// YES!  Of course it is possible.  There is plenty of contract space and this
+// contract has direct access to the ERC1618 abstract.  Therefore, we should do
+// more complex accounting to save the extra read/write.  However, we should
+// also experiment to see if the 'refactored' version (the one that prevents the
+// extra read/write to storage) actually does save gas or not :)
 
 //        // Update accounting -- may need to grab this from the ERC1618 interface
 //        int88 totalReward = results.numPeriods * SUMMARY_REWARD_1_DAY;
@@ -1097,6 +1103,36 @@ contract Genius is GeniusCore, ERC1618, ERC1618Permit {
         uint256 numPeriods
     ) internal {
         uint256 miningRewards;
+
+// TODO: the summary rewards can be made to guarantee profit.  How?  Do this:
+//
+// 1: reimburse the end user's gas in GENI by a factor of 2 *and* give them the
+//    default summary reward in addition?
+//
+// 2: be aware of exactly how much gas summarization needs.
+//
+// 3: determine the price of GENI relative to ETH (use the 'price' function)
+//    NOTE: this function will become more expensive because there will be an
+//    extra CCC and another read from storage to determine this price.
+//
+//    ALSO NOTE: it's possible to skip the CCC if the end user is issuing
+//    Genius Credit and has already hit the Vault contract before running into
+//    this contract...
+//
+// 4: calculate the amount of GENI to receive so that it is "profitable" for the
+// Miner to summarize the period.  A limit should be specified so that the Miner
+// cannot receive more than X% of the entire daily revenue's inflation.
+//
+// Additional facts pertinent to this possible implementation:
+//      - The minimum daily inflation is 27,660,276.6 GENI
+//      - 10,000 GENI (for every day) is 0.03% of the supply
+//      - 100,000 GENI (for every 10 days) is 0.3% of the supply
+//      - 1,000,000 GENI (for every 1,000 days) is 3% of the supply
+//
+// Perhaps an acceptable "max" can be 4.236% ? :D
+// And for the 1,000th day, the maximum "max" can be 7.236%
+// (The maximum gas reimbursement with GENI will be 4.236%, and the actual
+// mining reward will be another 3%)
 
         if (period == 10) {
             miningRewards = numPeriods * SUMMARY_REWARD_10_DAYS;
