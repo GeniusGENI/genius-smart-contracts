@@ -165,60 +165,29 @@ contract CollateralAuctions is GeniusCore {
      **************************************************************************/
 
 // TODO: update public documentation!
+    // NOTE: auction users will have to realize that if the collateral they
+    // select cannot support the value of their Miner, then they'll have to deal
+    // with the fact that someone will win the auction by placing it at the
+    // highest value!
     struct MinerCollateralAuctionStorage {
-        // Slot 1: constantly written to
+        // Slot 1-2: constantly updating
         address highestBidder;
         // 18-digit precision tokens have a maximum of ~20.2 Quadrillion tokens
         // If this were uint96, the same token would max at ~79.2 Billion tokens
         // (fitting nicely into 1 slot!)
         uint104 highestBid;
-// TODO: have highest bid max be 96?  Can that work out?  Possibly if the CV's
-// max accepted tokens (for deposit) is 88 bits or less.
-//
-// Here's why: 2^88-1 = ~300m tokens, so a max bid of 256x higher than this will
-// be fine :)
 
-        // NOTE: auction users will have to realize that if the collateral they select
-        // cannot support the value of their Miner, then they'll have to deal with the
-        // fact that someone will win the auction by placing it at the highest value!
-
-        // Slot 2: constantly written to *OR* mostly read--may be frequently
-        // written to within the last 5 minutes of an auction.
+        // Slot 2: constantly updating
+        // First 16 bits are the ending part of highestBid
+        uint96 biddingFees;
         uint24 totalBids;
         uint40 endingOn;
-        address owner;
         uint24 minerKey;
+        // Owner is the last 64 bits: Slot 2 bits 192 through Slot 3 bits 96
 
-        // Slot 3: only read
+        // Slot 2-3: only ever read.
+        address owner;
         address collateral;
-        uint96 unused;
-
-// Idea for slot 2 and 3, and the goal is to store an "extra fee" amount earned
-// in the collateral to transfer to the Collateral Vault at the end of the
-// auction.
-
-        // Slot 2: (if highest bid is 96 bits)
-        // 16 = total bids
-        // 80 = extra CV revenue -- CV can earn as much as an extra 1 Million tokens!
-                            //   -- code should be updated to auto transfer those tokens
-                            //   -- once they will surpass their max storage ;x
-        // 160 = owner
-
-        // Slot 3: (also if highest bid is 96 bits)
-        // 64 = endingOn    --> must be truncated to 40 bits tho!
-        // 32 = minerKey    --> must be truncated to 24 bits, still!
-        // (32 = unused     --> only use this if it costs less gas to be packed like this)
-        // 160 = collateral
-
-//        address owner;
-//        uint24 minerKey;
-//        uint24 totalBids;
-//        uint40 end;
-//        uint8 overage;
-//        address collateral;
-//        uint96 highestBid;
-//        address highestBidder;
-//        uint96 reserved;
     }
 
     /***************************************************************************
@@ -292,11 +261,13 @@ contract CollateralAuctions is GeniusCore {
         //
         // Also, is the collateral allowed to be used?  The only collaterals
         // acceptable are the ones that are actively issuing credit.
-        if (token == GENIUS_CONTRACT_TOKEN ||
-            _v2vault.creditAccounting(token).flags != VAULT_ACTIVE
-        ) {
-            // NOTE: the Miners contract will ensure that the Collateral token
-            // is accepted by the Vault.
+        //
+        // NOTE: later in this function, the Miners contract's {auctionOfferMiner} will call the Vault's
+        // {minerCollateralAuction}, which will revert if the collatera's flag
+        // is *not* VAULT_ACTIVE.
+        if (token == GENIUS_CONTRACT_TOKEN) {
+// TODO: make a unit test that will verify that offering a miner for auction
+// will revert if the token is not VAULT_ACTIVE in the collateral vault.
             revert EInvalidCollateral();
         }
 
@@ -310,6 +281,8 @@ contract CollateralAuctions is GeniusCore {
         MinerCollateralAuctionStorage memory auction;
         auction.owner = msg.sender;
         auction.minerKey = uint24(minerKey);
+        // Remember: {auctionOfferMiner} will revert if the collateral vault is
+        // not actively issuing credit for the collateral token.
         auction.highestBid = uint104(_v2miners.auctionOfferMiner(msg.sender,
             minerKey, token));
         auction.collateral = token;
@@ -348,6 +321,7 @@ contract CollateralAuctions is GeniusCore {
     }
 
 // TODO: need firstBid that is a PERMIT!
+// ...and the DAI permit :)
 
     function firstBid(uint256 index, uint256 _bid)
         external prohibitFirstIndex(index)
@@ -392,6 +366,9 @@ contract CollateralAuctions is GeniusCore {
             auction.endingOn
         );
     }
+
+// TODO: need firstBid that is a PERMIT!
+// ...and the DAI permit :)
 
     function bid(uint256 index, uint256 _bid)
         external nonReentrant prohibitFirstIndex(index)
@@ -450,6 +427,12 @@ contract CollateralAuctions is GeniusCore {
                 // this addition, it's possible that the user receives 0 tokens.
                 // ~0.1% will go to the Collateral Vault
                 receiving = auction.highestBid * 999 / 1000 + 1;
+
+                // Keep track of the total amount of collateral that is not
+                // returned to the prior bidder.  This will be transferred to
+                // the Vault (or the Royalty Receiver) when the auction is won
+                // and the collateral is distributed.
+                auction.biddingFees += uint96(auction.highestBid - receiving);
             }
 
 // TODO: is there a way to call the contract ONCE (instead of multiple CCCs) to
@@ -462,7 +445,7 @@ contract CollateralAuctions is GeniusCore {
                 revert ETransfer(address(this), _bid);
             }
 
-            // PART B: return 99.99% of the prior bid back to the prior bidder
+            // PART B: return 99.9% of the prior bid back to the prior bidder
             if (!IERC20(auction.collateral).transfer(priorBidder, receiving)) {
                 revert ETransfer(priorBidder, receiving);
             }
@@ -576,12 +559,12 @@ contract CollateralAuctions is GeniusCore {
                     ? GENIUS_CONTRACT_VAULT
                     : GENIUS_CONTRACT_NFT_ROYALTIES,
 // TODO: update "0" to be the extra tokens collected during bidding fees <3
-                dist.vault + 0
+                dist.vault + auction.biddingFees
             )) {
                 revert ETransfer(
                     GENIUS_CONTRACT_VAULT,
 // TODO: update "0" to be the extra tokens collected during bidding fees <3
-                    dist.vault + 0
+                    dist.vault + auction.biddingFees
                 );
             }
         }

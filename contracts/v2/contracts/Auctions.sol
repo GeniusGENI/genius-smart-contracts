@@ -112,6 +112,8 @@ contract Auctions is GeniusCore {
 // someone was a part of...
         address indexed priorBidder,
         address bidder,
+// TODO: discuss: isn't it possible for the amount to be 81 or 82 bits? ;x
+// probably not...  These auctions should probably not be auctioned xD
         uint80 amount,                                  // TODO: UPDATE PUBLIC DOC
         uint40 newExpiration
     );

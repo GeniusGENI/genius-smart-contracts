@@ -238,6 +238,8 @@ interface IGeniusPublic is IERC1618 {
     // TODO: remove these because they only temporarily help migrate from v1 -> v2
 // TODO: UNLESS RRC AND UPGRADES/GENFTS ARE UPGRADED, WE NEED the oaGrantor function, and it is possible that we also
 // need the oaBeneficiary function; however, that will need to be researched, first.
+
+    function phase3() external view returns(bool);
 }
 
 // Genius IQ Feature Token (GIFT)
