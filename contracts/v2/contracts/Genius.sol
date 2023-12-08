@@ -92,7 +92,14 @@ contract Genius is GeniusCore, ERC1618, ERC1618Permit {
             revert ENullAddress();
         }
 
-        _exile(address(0), 1000000000000000000);
+// TODO: remove when done with DEVELOPMENT_MODE
+        if (DEVELOPMENT_MODE) {
+            // NOTE: why is this even a problem?  what code fails as a result of
+            // there being no exiled supply?  This should be documented, here,
+            // so that we can 1) fix the issue, or 2) be aware that there will
+            // be no issue once we launch to production :)
+            _exile(address(0), 1000000000000000000);
+        }
 
         _v1genius = IGeniusV1(V1_GENIUS_CONTRACT_TOKEN);
 //        grantor = _grantor;
