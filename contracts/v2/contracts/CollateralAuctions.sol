@@ -497,6 +497,12 @@ contract CollateralAuctions is GeniusCore {
     ) external nonReentrant prohibitFirstIndex(index) {
         MinerCollateralAuctionStorage memory auction = collateralAuction[index];
 
+        // STEP 0: ensure that the auction index EXISTS has started.  If the
+        // auction has not yet started, then `endingOn` will be 0.
+        if (auction.endingOn == 0 || auction.owner == address(0)) {
+            revert EInvalidAuction();
+        }
+
         // STEP 1: can the Auction be transferred?
         // - Auction must exist: if it does not, then the out-of-bounds `index`
         //   will revert.
