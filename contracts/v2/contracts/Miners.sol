@@ -1233,22 +1233,28 @@ contract Miners is GeniusCore {
 
             // This is an Advanced Miner.  But what kind?
             else {
+                // Genius token...
+                if (params.token == GENIUS_CONTRACT_TOKEN) {
+                    chances = uint96(params.promiseDays == 4444
+                        ? PHI_NPOW_1
+                        : PHI_DIV_10
+                    );
+                }
+
+                // NOTE: if a Credit Miner is created with Genius token as the
+                // collateral, than this condition will not execute--AND THIS IS
+                // THE INTENDED FUNCTIONALITY!  Genius Miners that are issued by
+                // Genius collateral for Genius Credit will not receive the
+                // higher probability of minting a Genius NFT.
+
                 // Credit Miner...
-                if (msg.sender == GENIUS_CONTRACT_COLLATERAL_VAULT) {
+                else if (msg.sender == GENIUS_CONTRACT_COLLATERAL_VAULT) {
 // TODO: update documentation
 // If promiseDays < 181, then give an NFT :)  ... if their weight is 1!!! :D
 // Chances lower when > 180 days (from PHI_NPOW_1 -> PHI_NPOW_2)
                     chances = uint96(params.promiseDays < 181
                         ? PHI_PRECISION
                         : PHI_NPOW_2
-                    );
-                }
-
-                // Genius token...
-                else if (params.token == GENIUS_CONTRACT_TOKEN) {
-                    chances = uint96(params.promiseDays == 4444
-                        ? PHI_NPOW_1
-                        : PHI_DIV_10
                     );
                 }
 
