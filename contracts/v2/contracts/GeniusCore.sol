@@ -477,6 +477,8 @@ struct PackedCalendarSummarize {
     uint16 period;
     uint88 reserveSupply;
     // 136 bits remaining
+// TODO: if many bits are still remaining... then we should just use standard
+// types (8, 16, 32, 64, etc bits) for less gas usage.
 }
 
 struct CalendarResults {
