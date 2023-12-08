@@ -2,6 +2,8 @@
 // Genius is NOT LICENSED FOR COPYING.
 // Genius (C) 2022-2023. All Rights Reserved.
 pragma solidity ^0.8.4;
+import "@openzeppelin/contracts/token/ERC20/IERC20.sol";
+import {IERC1618} from "./ERC1618/IERC1618.sol";
 
 /*******************************************************************************
  *
@@ -31,6 +33,14 @@ error AuctionInvalidBid();
 
 // Calendar Calculations
 error EMustSummarizeDays();
+error ENo1daySummaryWork();
+error ENo10daySummaryWork();
+error ENo100daySummaryWork();
+error ENo1000daySummaryWork();
+
+// Collateral Vault
+error EInvalidCollateral();
+
 // DEPRECATED: we will allow the owner to be the first bid.  We just won't allow
 // people to bid twice in a row... (increases the chances of totalBids overflowing,
 // which we are coo wit...)
@@ -39,13 +49,8 @@ error EMustSummarizeDays();
 // TODO: give these E(etc,etc) Error names.  (follow convention)
 // Auction
 // Replaces underlying, commented errors
+error EInvalidMinerKey();
 error EInvalidMinerForAuction();
-//error ErrorNullAddress();
-//error ErrorUnauthorized();
-//error ErrorCannotAuctionMinerIndex();
-//error ErrorAlreadyAuctioned();
-//error ErrorAlreadyEnded();
-//error ErrorAlreadyExodused();
 error ErrorCannotTransfer();
 error ErrorMinerNotActive();
 error ErrorBidInvalid();
@@ -64,9 +69,9 @@ error EMaxGenius();
 
 // Miners and Rewards Contract
 // TODO: put these bad boys in ABC order or something?
+error EMustBeAdvanced();
 error EInvalidMinerFlags();
 error EInvalidGeniusMiner();
-error EInvalidGeniusShares();
 error EMinerNotActive();
 error ENoDaysServed();
 error ESubscriptionRequiresGenfts();
@@ -79,6 +84,10 @@ error EShutdownRequired();
 error EPromiseDays();                       // The # of promise days is invalid for this type of Mining
 // TODO: May not be used in Miners/Rewards any more...
 error ErrorDaysLate();
+
+// The maximum number of Basic Shares has been reached, and this error reports
+// the amount of share capacity remaining.
+error EOverBasicSharesLimit(uint256 capacityRemaining);
 
 // Miners + GENFT Abilities
 error EAuctionNotAllowed();
@@ -177,24 +186,20 @@ interface IGenftPacksPublic {
         external view returns(IGenftPacksPublic.StandardMintSetting memory);
 }
 
-interface IGeniusPublic {
+interface IGeniusPublic is IERC1618 {
     // Genius Standard
     function PHI() external view returns(uint256);
 
-    // ERC1618 Standard
-    function reserveSupply() external view returns(uint256);
-    function balanceOf(address account) external view returns(uint256);
-    function transferFrom(address sender, address recipient, uint256 amount)
-        external returns(bool);
-    function transfer(address recipient, uint256 amount) external returns(bool);
 // TODO: is this still valid and compatible with Johnathan's ERC1618 permit?
 // Consider updating this if necessary...
+//
+// TODO: this needs to be moved to IERC1618
     function permit(address owner, address spender, uint256 value,
         uint256 deadline, uint8 v, bytes32 r, bytes32 s) external;
-    function burn(address account, uint256 value) external;
-    function mint(address account, uint256 value) external;
 
     // Genius Implementation
+// TODO: change bools to uint8 ;x
+    function miningCalculations(uint256 period, uint256 maxWork, bool mintNft) external;
     function grantor() external returns(address);
     function treasury() external returns(address);
 
@@ -206,6 +211,35 @@ interface IGeniusPublic {
     // TODO: remove these because they only temporarily help migrate from v1 -> v2
 // TODO: UNLESS RRC AND UPGRADES/GENFTS ARE UPGRADED, WE NEED the oaGrantor function, and it is possible that we also
 // need the oaBeneficiary function; however, that will need to be researched, first.
+}
+
+// Genius IQ Feature Token (GIFT)
+interface IGiftPublic is IERC20 {
+    struct PackedGiftExtractGenius {
+        address owner;
+        uint64 amount;
+// TODO: remove `unused` if it continues to not be used :)
+        uint32 unused;
+    }
+
+    function permit(address owner, address spender, uint256 gvalue,
+        uint256 deadline, uint8 v, bytes32 r, bytes32 s) external;
+
+    // Note: Genius (GENI) is not actually extracted--the GIFT token is burned
+    // in exchange of retrieving a value from this function.
+    function extractGenius(IGiftPublic.PackedGiftExtractGenius calldata packed)
+        external returns(uint64 genius);
+
+    // Calculates the amount of Genius that will be granted for burning GIFT
+    function baseGenius(uint256 amount) external returns(uint64 genius);
+
+    // Calculates the amount of Base Shares that will be granted for burning
+    // GIFT at the given `shareRate`.
+    function baseShares(uint256 amount, uint256 shareRate)
+        external returns(uint256 shares);
+
+// TODO: JOHNATHAN -- add other functions here that developers will use to do
+// the whole permit thing for GIFT.
 }
 
 interface IAuctionPublic {
@@ -220,9 +254,18 @@ interface IAuctionPublic {
 }
 
 interface ICalendarPublic {
+    function calculatePps(
+        bool policy,
+        uint256 dayIndex,
+        uint256 minted,
+        uint256 revenue,
+        uint256 advShares,
+        uint256 basicShares
+    ) external pure returns(uint128 pps);
+
     function premiumLevel() external view returns(uint256);
 // TODO: wasn't this moved to Miners?
-    function shareRate() external view returns(uint256);
+//    function shareRate() external view returns(uint256);
 
     // TODO: remove these because they only temporarily help migrate from v1 -> v2
 
@@ -230,7 +273,8 @@ interface ICalendarPublic {
     // or "latestGeniusDaySummary", or "latestGeniusSummary", where it's a struct or something.
     // Because remember: all of those globals for the "latest summarized periods" can be packed
     // into a single slot.
-    function geniusDay() external returns(uint256);
+    function geniusDay() external view returns(uint256);
+// NOTE: ^-- that may need to be there for backwards compatibility with RRC / Editions v2...
 }
 
 // TODO: remove?  (from auctions v2)
@@ -265,7 +309,7 @@ interface IPenaltyPublic {
 //        returns(uint256);
 //    function local1000daySummary(uint256 _summarizeLimit, address _summarizer, bool mintNft) external
 //        returns(uint256);
-//    function minerTotalPps(uint256 startDay, uint256 lastServedDay, bool minerPolicy) external view returns(uint256);
+//    function minerTotalPps(uint256 startDay, uint256 lastDayServed, bool minerPolicy) external view returns(uint256);
 //    function decAdvShares(uint256 _amount) external;
 //    function decBasicShares(uint256 _amount) external;
 //    function increaseBurnedSupply(uint256 _amount) external;
@@ -328,6 +372,7 @@ interface ICollateralVaultPublic {
 interface IMinersPublic {
     function endMinerData(address owner, uint256 minerKey) external view returns(GeniusLib.MinerEnd memory);
     function shareRate() external returns(uint64 rate);
+    function shareSummary() external returns(GeniusLib.ShareSummary memory);
 
     // TODO: remove these because they only temporarily help migrate from v1 -> v2
 
@@ -364,8 +409,10 @@ interface IPremiumPublic {
     /**
      * @dev USED BY GENIUS.SOL
      */
+// Used by Rewards
     function calcLemClaimed(GeniusLib.LegacyMiner memory miner) external pure returns(uint256);
 
+// These are used by Rewards
     struct PenaltyDataCache {
         uint256 eemRewardFee;
         uint256 eemPrincipalFee;
@@ -418,6 +465,14 @@ interface IBenevolenceReceiverPublic {}
  *
  ******************************************************************************/
 
+/**
+ * @dev Genius Launch Time
+ *
+ * Tue Dec 13 2022 20:44:06 GMT+0000
+ * Tue Dec 13 2022 13:44:06 GMT-0700 (Mountain Standard Time)
+ * Tue Dec 13 2022 14:44:06 PM CST GMT-0600 (Central Standard)
+ */
+
 uint256 constant GENIUS_LAUNCH_TIME = 1670964246;
 uint256 constant GENIUS_DECIMALS = 9;
 // Merkle Root for all sacrifice participants and their claimable amount of GENI
@@ -431,6 +486,13 @@ uint256 constant PHI_PRECISION = 10 ** 27;
 uint256 constant PHI_PRECISION_DIV_10 = PHI_PRECISION / 10;
 uint256 constant SHARE_PRECISION = 10 ** 18;
 uint256 constant PREMIUM_PRECISION = 10 ** 4;
+uint256 constant PERCENTILE_PRECISION = 100;
+
+// Although Performance Per Share (PPS) is measured in Genius tokens, the PPS
+// values must have more precision so that rewards calculations are accurate to
+// the nearest Genito.
+uint256 constant PPS_EXTRA_PRECISION = 10 ** 4;
+uint256 constant PPS_PRECISION = GENIUS_PRECISION * PPS_EXTRA_PRECISION;
 
 /**
  * @dev PHI ratio numbers
@@ -444,8 +506,8 @@ uint256 constant PREMIUM_PRECISION = 10 ** 4;
 // without the added gas expense to call a Genius contract for the value, then
 // grab the lowercase "phi" constant.
 uint256 constant phi = 1618033988749894848204586834;
-uint256 constant PHI_DIV_10 = 161803398874989484820458683;
-uint256 constant PHI_DIV_100 = 16180339887498948482045868;
+uint256 constant PHI_DIV_10 = phi / 10;
+uint256 constant PHI_DIV_100 = phi / 100;
 // TODO: so far unused...gunna be used in the new CV calculations?? :D
 uint256 constant PHI_POW_2_DIV_100 = PHI_POW_2 / 100;
 
@@ -468,16 +530,22 @@ uint256 constant PHI_NPOW_7 = 34441853748633026659628846;
 /**
  * @dev Constants regarding Miners
  */
-// Units are in GENItos (1 GENI = 1,000,000,000 GENItos)
-// 4.444 Billion
-uint256 constant MAX_GENITO_PRINCIPAL = 4444000000000000000;
+
 // The Maximum amount of Genius Credit.  When this maximum is reached, for there
 // to be more Genius Credit issued, the existing credit must be cleared (by a
 // Miner ending) or the next Genius Day must come.
 uint256 constant MAX_ISSUED_GENITOS = 2 ** 83 - 1;
-// It's not possible--and not allowed--for a Miner to have more than this number
-// of Genius Shares = 567 Million Genius
-uint256 constant MAX_GENIUS_SHARES = 567890000000000000000000000;
+
+// 4.444 Billion Genius (in Genito units)
+uint256 constant MINER_MAX_GENIUS = 4444000000000000000;
+// 5.67 million Genius Shares per Genius Miner
+uint256 constant MINER_MAX_SHARES = 5670000 * SHARE_PRECISION;
+
+// The maximum possible Share population is 567,800,000 * SHARE_PRECISION,
+// a value that is sufficiently held by 89 bits.  Since the Basic Mining Share
+// population counter is stored as uint88, the Miners contract will not allow
+// more than this number of Basic Mining Shares to enter the ecosystem.
+uint256 constant MAX_TOTAL_BASIC_SHARES = type(uint88).max;
 
 /**
  * @dev Constants regarding Genius NFTs
@@ -494,7 +562,6 @@ uint256 constant GENFT_READY_BLOCKS = 2;
 // TODO: consider putting this into GeniusCore.sol -- maybe the public has no
 // need for this?
 uint256 constant EXODUS_DEADLINE_DAY = 554;
-
 
 
 /*******************************************************************************
@@ -530,6 +597,42 @@ address constant EXILED_ACCOUNT = 0x11ED000000000000000000000000000000000000;
 // TODO: ^-- make sure that not even the Exiled Account can transfer tokens using the
 // public transfer function ;)  The EVM will not protect this if someone figures out
 // the address's private key.
+
+
+/*******************************************************************************
+ *
+ *
+ * GENIUS MINING
+ *
+ *
+ ******************************************************************************/
+
+// TODO: to prevent all of the conversions, change these to uint8 if we save a
+// pip of gas.
+uint256 constant MINER_STATE_ERA = 2**0;
+uint256 constant MINER_STATE_EXODUS = 2**1;
+// Flag marking to allow access to reserved data
+uint256 constant MINER_STATE_RESERVE = 2**2;
+uint256 constant MINER_STATE_LEMCLAIM = 2**3;
+// Flag marking "do not transfer"
+uint256 constant MINER_STATE_NOTX = 2**4;
+// Flag marking to allow Registered User access
+uint256 constant MINER_STATE_RUACCESS = 2**5;
+uint256 constant MINER_STATE_AUCTION = 2**6;
+uint256 constant MINER_STATE_GUARANTEED = 2**7;
+
+// When packing State + Share flags into 16 bits, the Share flags will be in the
+// following bit positions: [87-79] --> [15-8]
+// TODO: to prevent all of the conversions, change these to uint16 if we save a
+// pip of gas.
+// TODO: DO THE SAME FOR ALL OTHER FLAGS / MASKS: if we save gas by casting the
+// constants to another value, then change the type of the constant.
+uint256 constant MINER_SHARE_PACK16_MINT_NFT = 2**8;
+uint256 constant MINER_SHARE_PACK16_BENEFICIARY = 2**11;
+uint256 constant MINER_SHARE_PACK16_COACCESS = 2**12;
+uint256 constant MINER_SHARE_PACK16_RELEASED = 2**13;
+uint256 constant MINER_SHARE_PACK16_CREDIT = 2**14;
+uint256 constant MINER_SHARE_PACK16_POLICY = 2**15;
 
 /*******************************************************************************
  *
@@ -581,23 +684,43 @@ library GeniusLib {
     struct PackedNewGeniusMiner {
         uint64 genius;
         uint16 promiseDays;
-// TODO: research: is there any gas benefit doing uint16 versus doing 2 members
-// as uint8 and uint8?
-        // Combination of State and Share flags.
-        //  - State Flags: bits[7, 0]
-        //  - Share Flags: bits[15, 8]
-        uint16 flags;
-        bool mintNft;
-// TODO: should we remove this if it is not used when deploy time comes?
-        uint152 reserved;
-    }
 
-    // Errors
-    error EConstructorParams();
-    error ENullGenius();
-    // TODO: may not need this anymore... check during final code merge.
-    error EInvalidGenius();
-    error EInvalidCollateral();
+        /**
+         * @dev Combination of State and Share flags.  Flags can be:
+         *
+         * bits[7:0] --> Genius Miner State Flags
+         *       0: ERA Mining
+         *       1: Exodused Miner
+         *       2: Allow Reserved Data Access
+         *       3: LEM Reward Claimed
+         *       4: Non-Transferable Miner
+         *       5: Registered User Access Granted
+         *       6: Auction In Progress
+         *       7: Guaranteed to Commit
+         *
+         * bits[15:8] --> Genius Miner Share Flags
+         *       8: Reserved -- will be used for Mint NFT flag :)
+         *       9: Reserved for the share amount (can be used with parameters!)
+         *      10: Reserved for the share amount (can be used with parameters!)
+         *      11: Beneficiary for Rewards is another account
+         *      12: Co-Access Granted to another account
+         *      13: Released Shares
+         *      14: (Genius) Credit Mining
+         *      15: Policy -- 0 = basic, 1 = advanced
+         */
+        uint16 flags;
+        address coAccess;
+
+        // slot 2
+        address beneficiary;
+        uint96 legacyAmount;
+
+        // slot 3
+        // The `token` can be GENI, LGENI, or GIFT.  When the Collateral Vault
+        // uses these parameters, it does not need to be the token because it
+        // will manage the collateral token within its own contract.
+        address token;
+    }
 
     /***************************************************************************
      *
@@ -744,8 +867,8 @@ library GeniusLib {
         uint256 nextMinerKey;
         uint256 oldestMinerKey;
         uint256 minerCount;
-        // 24 bits of reserved data
-        uint256 reserved;
+        // 24 bits of data that is currently unused
+        uint256 unused;
     }
 
 //                // A complete representation of the Miner's fundamental data
@@ -780,16 +903,7 @@ library GeniusLib {
 
 // TODO: turn these boolean flags into uint256 (better for cache structs?)
     struct MinerEnd {
-//        // Miner Flags
-//        MinerState state;
-//        // Original Miner state loaded from storage
-//        uint8 stateFlags;
-//
-//        // Share Flags
-//        MinerShare share;
-//        // Original Share flags loaded from storage
-//        uint8 shareFlags
-
+// TODO: set these to uint8 (faster?)
         // Early Rewards Access
         bool era;
         bool exodus;
@@ -799,9 +913,7 @@ library GeniusLib {
         bool guaranteed;
         bool policy;
 
-// where can we SQUEEZE in the beneficiary?
-
-        // data amounts
+        // The rewards beneficiary
         address beneficiary;
         address collateral;
         uint256 creditIssueRate;
@@ -809,7 +921,7 @@ library GeniusLib {
         uint256 promiseDays;
         uint256 genius;
         uint256 premiumStart;
-// TODO: deprecate `shares` for the flag stuff above
+        // The amount of Genius (IQ) Shares
         uint256 shares;
 
         // calculated data
@@ -818,7 +930,7 @@ library GeniusLib {
         // the day to start collecting rewards
         uint256 eraStart;
         // the last day to collect rewards
-        uint256 lastServedDay;
+        uint256 lastDayServed;
     }
 
     struct RewardSummary {
@@ -830,6 +942,20 @@ library GeniusLib {
         // The Genius economy's current premium level
 // TODO: consider naming this "level"
         uint256 premiumLevel;
+    }
+
+    /**
+     * @dev Information on all Genius share information.  The shares that are
+     * not yet earning rewards, but will begin earning rewards on the next
+     * Genius Day, are referred to as "Pending".
+     */
+    struct ShareSummary {
+        uint256 advanced;
+        uint256 advancedPending;
+        uint256 basic;
+        uint256 basicPending;
+        // To be more clear, this is the Mining Supply dedicated to Basic Mining
+        uint256 basicMining;
     }
 
     // The entirety of Genius Credit accounting.  The `issued` and `settled`
@@ -986,6 +1112,69 @@ function _ceiling(uint256 a, uint256 m) pure returns (uint256) {
 }
 
 /**
+ * @notice MIN(Genitos * φ^φ, Genitos * (Promise Days - 1) / 1456)
+ * @return cappedCommitmentBonus is a GENIUS_PRECISION value
+ */
+function commitmentBonus(uint256 genius, uint256 promiseDays)
+    pure returns(uint256 cappedCommitmentBonus)
+{
+    unchecked {
+        cappedCommitmentBonus = _min(
+            genius * PHI_POW_PHI / PHI_PRECISION,
+            genius * (promiseDays - 1) / 1456
+        );
+    }
+}
+
+/**
+ * @notice Genitos * MIN(Genitos, φ/10 * 10^18) / 10^18
+ * @return cappedSizeBonus is a GENIUS_PRECISION value
+ */
+function genitoSizeBonus(uint256 genius)
+    pure returns(uint256 cappedSizeBonus)
+{
+    // we are up-scaling the Genius amount to compare accurately with the raw
+    // phi number's precision:
+    //      MIN(Genitos, φ/10 * 10^18)
+    //      genitoSizeBonus = Genitos
+    //          * MIN(Genitos, φ/10 * 10^18)
+    //          / 10^18 / PHI_PRECISION (from previous up-scaling)
+
+    // Overflow is not possible.  Max Genius * PHI_PRECISION is...
+    //      log2( (2^88-1) * 10^27 ) = ~177.69
+    //
+    // And PHI * 10**17 is...
+    //      log2( phi * 10^27 * 10^17 ) = ~146.86
+
+    unchecked {
+        cappedSizeBonus = genius
+            * _min(genius * PHI_PRECISION, phi * 10**17) / 10**18
+            / PHI_PRECISION;
+    } // end unchecked
+}
+
+/**
+ * @dev Calculates the Effective Genius amount for a Genius Miner's Shares
+ * @return effective is the Genius amount plus the Genius amounts from the
+ * commitment bonus and the Genito size bonus.
+ */
+function calculateEffectiveGenius(uint256 genius, uint256 promiseDays)
+    pure returns (uint256 effective)
+{
+    // NOTE: this is an old comment:
+    // @notice genitoPrincipal, promiseDayBonus, genitoSizebonus, AND shareRate
+    // are all in genitos precision WHILE share precision is 12.
+
+// TODO: Share Precision is 18.  Does that effect this calculation?  Check! :(
+    unchecked {
+        effective = (genius
+            + commitmentBonus(genius, promiseDays)
+            + genitoSizeBonus(genius)
+        );
+    }
+}
+
+/**
  * @dev Calculates the End Miner Penalties
  *
  * Before we can know the penalties to apply to the miner that is ending, we
@@ -1007,7 +1196,7 @@ struct PackedEndMinerPremium {
     uint88 totalRewards;
     // The entire Genius economy's premium level
     uint32 premiumLevel;
-    uint112 reserved;
+    uint112 unused;
 }
 
 //function endMinerPenalties(GeniusLib.MinerEnd calldata miner, uint256 cgd, uint256 totalRewards)
@@ -1189,4 +1378,13 @@ function lemClaimAmount(PackedLemClaimAmount memory miner) pure returns(uint256)
             ) * lemClaimDailyFee
         );
     }
+}
+
+function calculateReserveSupply(IGeniusPublic.SupplyAccounting memory s)
+    pure returns(uint88 reserve)
+{
+    unchecked {
+        reserve = uint88(s.genius + s.mining + s.exiled);
+    }
+// TODO: is this faster to use named return variable?  or not?
 }

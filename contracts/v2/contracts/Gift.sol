@@ -42,6 +42,15 @@ contract Gift is GeniusCore, AssemblyERC20 {
     event Exiled(address account, uint64 genius);
     event Extracted(address account, uint64 genius);
 
+// TODO: REMOVE THIS FUNCTIONALITY BEFORE GOING LIVE!!!
+    function mintFree() external nonReentrant {
+        _mint(
+            msg.sender,
+            // Mints 12,987,555 GENI worth of GIFT
+            12987555 * GENIUS_PRECISION
+                * GENIUS_PRECISION / INITIAL_SHARE_RATE);
+    }
+
     /***************************************************************************
      *
      *
@@ -173,7 +182,7 @@ contract Gift is GeniusCore, AssemblyERC20 {
      * @param _genius is the amount of GENI tokens
      */
     function _externalMint(address _receiver, uint256 _genius) internal {
-        if (_genius > MAX_GENITO_PRINCIPAL) {
+        if (_genius > MINER_MAX_GENIUS) {
             revert EMaxGenius();
         }
 // TEST: verify that someone cannot get a miner with more than the max Genius

@@ -257,7 +257,7 @@ contract CollateralAuction is GeniusCore {
     function startCollateralAuction(uint256 minerKey, address collateral) external {
         //TODO check CV for 'active' collateral status
         if (!_v2cv.existingCollaterals(collateral)) {
-            revert GeniusLib.EInvalidCollateral();
+            revert EInvalidCollateral();
         }
 
 // TODO: determine the actual data we need for the Miner, and then grab a custom

@@ -1,11 +1,8 @@
 const hre = require("hardhat");
 const {ethers} = require('hardhat');
 const {beginCollateral} = require('../utils');
-const {overrideLocal} = require('../utils/override-local');
 const main = async () => {
   const {GENIUS_OA} = process.env;
-
-  // await overrideLocal();
 
   let LGenius = await hre.ethers.getContractFactory("LegacyGenius");
   LGenius = await LGenius.deploy();
@@ -68,6 +65,7 @@ const main = async () => {
   console.log('--------------------------------------------');
   console.log('V1 Contracts');
   console.log('--------------------------------------------');
+  console.log("[V1] LegacyGenius deployed to: ", LGenius.address);
   console.log("[V1] Genius deployed to: ", GeniusV1.address);
   console.log("[V1] Calendar deployed to: ", CalendarV1.address);
   console.log("[V1] Auction House deployed to: ", AuctionHouseV1.address);
@@ -113,25 +111,19 @@ const main = async () => {
   await StabilityPoolV2.deployed();
 
   let CalendarV2 = await hre.ethers.getContractFactory("contracts/v2/contracts/Calendar.sol:Calendar");
-  CalendarV2 = await CalendarV2.deploy(GeniusV2.address, AuctionHouseV2.address);
+  CalendarV2 = await CalendarV2.deploy();
   await CalendarV2.deployed();
 
-  let PenaltyV2 = await hre.ethers.getContractFactory("contracts/v2/contracts/Penalty.sol:PenaltyCounter");
-  PenaltyV2 = await PenaltyV2.deploy(GeniusV2.address, CalendarV2.address, AuctionHouseV2.address);
-  await PenaltyV2.deployed();
+  let Gift = await hre.ethers.getContractFactory("contracts/v2/contracts/Gift.sol:Gift");
+  Gift = await Gift.deploy();
+  await Gift.deployed();
 
   let MinersV2 = await hre.ethers.getContractFactory("contracts/v2/contracts/Miners.sol:Miners");
   MinersV2 = await MinersV2.deploy();
   await MinersV2.deployed();
 
-  // await Migration.ownerSetUpgradeContracts(GeniusV2.address, MinersV2.address, CalendarV2.address);
-
-  // let HexodusV2 = await hre.ethers.getContractFactory("contracts/Hexodus.sol:Hexodus");
-  // HexodusV2 = await HexodusV2.deploy(GeniusV2.address, MinersV2.address, CalendarV2.address);
-
-  let GenftV2 = await hre.ethers.getContractFactory("contracts/v2/contracts/nft/Controller.sol:GenftController");
+  let GenftV2 = await hre.ethers.getContractFactory("contracts/v2/contracts/nft/Controller.sol:NftController");
   GenftV2 = await GenftV2.deploy();
-  // await GeniusV2.setHexodusContract(HexodusV2.address);
   console.log('--------------------------------------------');
   console.log("GeniusLib deployed to:", GeniusLib.address);
   console.log("Migration deployed to:", Migration.address);
@@ -142,11 +134,14 @@ const main = async () => {
   console.log("[V2] Calendar deployed to:", CalendarV2.address);
   console.log("[V2] Auction House deployed to:", AuctionHouseV2.address);
   console.log("[V2] Stability Pool deployed to: ", StabilityPoolV2.address);
-  console.log("[V2] Penalty Counter deployed to: ", PenaltyV2.address);
+  console.log("[V2] Gift deployed to: ", Gift.address);
   console.log("[V2] Miners deployed to: ", MinersV2.address);
-  // console.log("[V2] Hexodus deployed to: ", HexodusV2.address);
   console.log("[V2] GNFT deployed to: ", GenftV2.address);
   console.log('--------------------------------------------');
+
+  await GeniusV2.mintFree();
+  await Gift.mintFree();
+
   console.log('Deploy Complete');
 
 }

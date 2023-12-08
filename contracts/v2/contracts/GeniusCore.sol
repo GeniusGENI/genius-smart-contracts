@@ -29,6 +29,12 @@ import "./GeniusLib.sol";
  *
  ******************************************************************************/
 
+// Calendar Summary Calculations may only have `period` 1, 10, 100, and 1,000
+error DeveloperInvalidPeriod(uint256 period);
+
+// Certain storage arrays disallow the developer from allowing the end user to
+// access or modify the 0th element, as a way to prevent higher gas costs for
+// unlucky users.
 error EFirstIndexProhibited();
 
 /*******************************************************************************
@@ -47,10 +53,22 @@ interface ICalendarAccess is ICalendarPublic {
     // Required for Auctions
     function incDailyPenalties(uint256 _amount) external;
 
+    // Required for Genius
+    function miningCalculations(PackedCalendarSummarize calldata packed)
+        external returns(CalendarResults memory);
+    function makeGeniusSummary(PackedCalendarSummarize calldata packed)
+        external returns(uint256 newPeriods);
+
     // Required for Miners
     function moveBasicToAdvancedShares(uint256 _amount) external;
     function incAdvSharesNext(uint256 _amount) external;
     function incBasicSharesNext(uint256 _amount) external;
+    function newMiner(
+        address owner,
+        uint256 rewardShares,
+        GeniusLib.ShareSummary memory ss,
+        bool mintNft
+    ) external returns(CalendarResults memory);
 
     // Required for Rewards
     function endMining(
@@ -127,34 +145,28 @@ interface IGenftAccess is IGenftPublic {
 
 interface IGeniusAccess is IGeniusPublic {
     // Required for Auctions
-    struct AccountingEntry {
-        // The account balance that will have its Genius debited/credited.  This
-        // is the only EOA that has its balance mapping updated.  When we have a
-        // non-null `account` value, the `genius` account's balance will be
-        // adjusted.
-        address account;
-        int88 genius;
-        int88 mining;
-        int88 exiled;
-        int88 none;
-    }
-
-    struct TransferEvent {
-        address from;
-        address to;
-        uint256 value;
-    }
-
     function batch(
         IGeniusAccess.AccountingEntry[] calldata journal,
         IGeniusAccess.TransferEvent[] calldata txs
     ) external;
 
+    // Privileged Access for Calendar
+    function mintSummaryReward(address _to, uint256 _amount) external;
+    function exiledAndReserveSupply()
+        external view returns(uint88 exiledSupply, uint88 reserveSupply);
+    function updateSupplyBySummary(
+        address beneficiary,
+        uint256 period,
+        CalendarResults memory results
+    ) external;
+
+    // Privileged Access for Collateral Vault
+    function burn(address account, uint256 value) external;
+
     // Required for Miners contract
-    function mintLock(uint256 _amount) external;
     function exile(address owner, uint256 _amount) external;
-    function moveBasicToAdvancedSupply(uint256 _amount) external;
     function transferToTreasury(address _from, uint256 _amount) external;
+    function mintShareToken(uint256 amount) external;
 }
 
 interface IMinersAccess is IMinersPublic {
@@ -170,16 +182,15 @@ interface IMinersAccess is IMinersPublic {
 // TODO: discuss: we may not need this at all... if v2 can successfully work with RRC / Editions / Etc :(
     function delegateBurnGenft(address _account, uint256 _genftId) external;
 
+    // Required for the Calendar contract
+    function activatePendingShares() external;
+    function increaseShareRate(uint64 increase) external;
+
     // Required for Collateral Vault contract
-    function mintDebtMiner(
-        address owner,
-        uint256 principal,
-        uint256 promiseDays,
-        uint256 issueRate,
-        address collateralToken,
-        bool _nonTransferable,
-        bool _mintNft
-    ) external;
+    function newGeniusMiner(
+        GeniusLib.PackedNewGeniusMiner calldata params,
+        address owner
+    ) external returns(uint256 minerKey);
 }
 
 interface INftControllerAccess is INftControllerPublic {
@@ -246,37 +257,20 @@ address constant V1_GENIUS_CONTRACT_TOKEN = 0x444444444444C1a66F394025Ac839A5352
  ******************************************************************************/
 
 /**
- * @dev Miner Storage - State Flags
+ * @dev Miner Storage - Note that State and Share Flags are in GeniusLib.sol
  */
-uint256 constant MINER_STATE_ERA = 2**0;
-uint256 constant MINER_STATE_EXODUS = 2**1;
-// Flag marking to allow access to reserved data
-uint256 constant MINER_STATE_RESERVE = 2**2;
-uint256 constant MINER_STATE_LEMCLAIM = 2**3;
-// Flag marking "do not transfer"
-uint256 constant MINER_STATE_NOTX = 2**4;
-// Flag marking to allow Registered User access
-uint256 constant MINER_STATE_RUACCESS = 2**5;
-uint256 constant MINER_STATE_AUCTION = 2**6;
-uint256 constant MINER_STATE_GUARANTEED = 2**7;
 
 /**
  * @dev Miner Storage - Share Flags.  Bits 0-82 store the share amount value.
  */
+// TODO: to prevent all of the conversions, change these to uint88 if we save a
+// pip of gas.
 uint256 constant MINER_SHARE_BENEFICIARY = 2**83;
 uint256 constant MINER_SHARE_COACCESS = 2**84;
 // NOTE: this is unused :(  so far...
 uint256 constant MINER_SHARE_RELEASED = 2**85;
 uint256 constant MINER_SHARE_CREDIT = 2**86;
 uint256 constant MINER_SHARE_POLICY = 2**87;
-
-// When packing State + Share flags into 16 bits, the Share flags will be in the
-// following bit positions: [87-79] --> [15-8]
-uint256 constant MINER_SHARE_PACK16_BENEFICIARY = 2**11;
-uint256 constant MINER_SHARE_PACK16_COACCESS = 2**12;
-uint256 constant MINER_SHARE_PACK16_RELEASED = 2**13;
-uint256 constant MINER_SHARE_PACK16_CREDIT = 2**14;
-uint256 constant MINER_SHARE_PACK16_POLICY = 2**15;
 
 /**
  * @dev Miner Event Logs - Share Flags (8 bits)
@@ -306,9 +300,12 @@ uint256 constant CV_COLLATERAL_MASK_OVERISSUED = 0x1c;
 uint256 constant CV_COLLATERAL_MASK_OVERSETTLED = 0xe0;
 
 /**
- * @dev Calendar Items (No-need to be Public)
+ * @dev Genius Shares (No-need to be Public)
  */
 uint256 constant INITIAL_SHARE_RATE = 2618033988749;
+// NOTE: In 1,000 years, the minimum possible share rate will be ~2^58.
+// TODO: can we please confirm that type(uint64).max is actually 2^64-1 ?
+uint64 constant MAX_SHARE_RATE = type(uint64).max;
 
 /**
  * @dev NFT Controller {mintNft} modes to communicate which Miner weight to use
@@ -328,10 +325,22 @@ uint8 constant MODE_SHARES = 2;
  ******************************************************************************/
 
 // Default permit deadlines
-uint256 constant DEADLINE = 0x7fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff;
+uint256 constant DEADLINE
+    = 0x7fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff;
 
-// For (Collateral) Auctions
-uint256 constant AUCTION_MAX_MINER_KEY = type(uint24).max;
+// TODO: at the end of dev, if any of these items are NOT shared between contracts,
+// then move them to be located only in the contract that needs them.
+
+// For the Miner's Account and (Collateral) Auctions
+uint256 constant MAX_MINER_KEY = type(uint24).max;
+
+// SUMMARY_REWARD = 10_000 GENI
+// NOTE: the 100-day summary reward will be 100_000 GENI, and
+// the 1,000-day summary reward will be 1_000_000 GENI!
+uint256 constant SUMMARY_REWARD_1_DAY = 10000000000000;
+uint256 constant SUMMARY_REWARD_10_DAYS = SUMMARY_REWARD_1_DAY;
+uint256 constant SUMMARY_REWARD_100_DAYS = 10 * SUMMARY_REWARD_1_DAY;
+uint256 constant SUMMARY_REWARD_1000_DAYS = 100 * SUMMARY_REWARD_1_DAY;
 
 /*******************************************************************************
  *
@@ -451,13 +460,53 @@ struct OwnerRewardsDist {
 /**
  * @dev Function Parameters
  */
+struct PackedCalendarSummarize {
+    // slot 1
+    uint8 mintNft;
+    address summarizer;
+// TODO: since only the single-day summary needs the `miningSupply` and the
+// `reserveSupply`, let's create a 1-slot PackedCalendarMultiSummarize struct as
+// well if it saves on gas!  This new struct will not have the mining nor
+// reserve supply.
+    uint88 miningSupply;
+
+    // slot 2
+    // A value of 0 means to summarize all work available!
+    uint16 maxWork;
+    // whether this is a 1-, 10-, 100-, or 1,000-day summary
+    uint16 period;
+    uint88 reserveSupply;
+    // 136 bits remaining
+// TODO: if many bits are still remaining... then we should just use standard
+// types (8, 16, 32, 64, etc bits) for less gas usage.
+}
+
+struct CalendarResults {
+    // The actual maximum amount minted is specified in ERC1618 as an amount
+    // smaller than 128 bits.  For the calendar summarizations, the maximum
+    // per day is 64 bits, and for multiple days, this can be >64 bits.
+    uint128 minted;
+
+    // The amount that the share rate increased as a result of summarizing the
+    // period(s).  It'll really be smaller than uint64, since this is the max
+    // value of `shareRate` itself; however, the actual size of the increase is
+    // a value no greater than 64 bits.
+    uint64 shareRateInc;
+
+    // For the 1-, 10-, 100-, or 1,000-day summary, how many of those periods
+    // were summarized?
+    uint32 numPeriods;
+    uint32 premiumLevel;
+}
+
 struct PackedCalendarEndMining {
     address msgSender;
-    uint24 lastServedDay;
+    uint24 lastDayServed;
     // the current Genius day
     uint24 cgd;
+// TODO: consider changing to uint8 (better on gas? when checking != 0 / == 0 ?)
     bool mintNft;
-    uint40 reserved;
+    uint40 unused;
 // TODO: probably need 'benevolence' into the Calendars thingy...
 //    bool benevolence;
 //    uint32 reserved;
@@ -508,17 +557,18 @@ struct PackedMintNft {
     uint24 unused;
 }
 
-// NOTE: Due to the MAX_GENITO_PRINCIPAL constraint, the maximum bit size of
-// the base shares will be determined by it.  Based on a maximum of 4.444
-// Billion Genius, the max bit size is 80.49 bits.  Therefore, we can pack
-// the entire range of this value into a uint88.
+// NOTE: Due to the MINER_MAX_GENIUS constraint, the maximum bit size of the
+// base shares will be determined by it.  Based on a maximum of 4.444 Billion
+// Genius, the max bit size is (2^64-1) * GENIUS_PRECISION / the initial share
+// rate, or ~52.6 bits.  Therefore, we can pack the entire range of this value
+// into a uint64.
 struct PackedGiftExtractGenius {
     address owner;
-    uint88 amount;
+    uint64 amount;
 // TODO: remove this if we will not use it -- AND THE SAME FOR ALL PACKED STRUCTS!
 // Remove any unused bits...it only ends up requiring extra gas from packing operations
 // and memory allocation.
-    uint8 unused;
+    uint32 unused;
 }
 
 /*******************************************************************************

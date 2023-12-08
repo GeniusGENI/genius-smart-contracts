@@ -65,7 +65,8 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
 // TODO: can this exiled account be public?  like, if we make it public, does that give
 // external contracts the ability to read this constant? :D  We want external contracts
 // to be able to read this value.
-    address public constant EXILED_ACCOUNT = 0x11ED000000000000000000000000000000000000;
+    address public constant ERC1618_EXILED_ACCOUNT =
+        0x11ED000000000000000000000000000000000000;
     // The account that will hold all "mining" supply.  THIS MUST BE SET AND CANNOT BE NULL_ACCOUNT !!!
     address public constant MINING_ACCOUNT = GENIUS_CONTRACT_MINERS;
 // TODO: will we really want the NULL_ACCOUNT to be public? o.O  maybe another implementation of ERC1618 desires to have
@@ -455,10 +456,29 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
         return s.exiled;
     }
 
-    function reserveSupply() public view override returns(uint256) {
+// TODO: why not call this something like "Entire Supply"?
+// It's the max supply plus the issued.
+//
+// YEA, I vote to rename this to "Entire Supply".  Genius contract may need a
+// wrapper, though, so that RRC v1 can access this functionality... if RRC does
+// not get upgraded...
+    function reserveSupply() public view override returns(uint88 reserve) {
         SupplyAccounting memory s = supply();
-        return s.genius + s.mining + s.exiled;
+        unchecked {
+            reserve = uint88(s.genius + s.mining + s.exiled);
+        }
+// TODO: is this faster to use named return variable?  or not?
     }
+
+//
+//    /**
+//     * @dev only used when the Supply Accounting does not need to be loaded.
+//     */
+//    function _reserveSupply(SupplyAccounting memory s)
+//        internal pure returns(uint88 reserve)
+//    {
+//        reserve = s.genius + s.mining + s.exiled;
+//    }
 
     /**
      * @dev For Aggregate websites that want to know the token's "Maximum
@@ -467,6 +487,11 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
      */
     function maxSupply() public view override returns(uint256) {
         SupplyAccounting memory s = supply();
+        // Although the actual "Max Supply" should be:
+        // (2^85-1) * 2 + (2^86-1) = 2^87-1
+        //
+        // It is hard-capped at the MAX_EXILED_SUPPLY due to packing.
+        // Which is currently 86 bits :)
         return s.genius + s.mining - creditUnsettled() + s.exiled;
     }
 
@@ -647,7 +672,7 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
     function transferFrom(address from, address to, uint256 value) public override returns(bool) {
         if (_msgSender() == MINING_ACCOUNT) {
             // This complex logic will be performed by the internal function.
-            return _transferSenderIsMiningAccount(MINING_ACCOUNT, to, value);
+            return _transferSenderIsMiningAccount(from, to, value);
         }
         else if (from == MINING_ACCOUNT) {
             // Only the Mining Account is permitted to spend ("unlock") its tokens
@@ -1035,11 +1060,16 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
         emit Transfer(EXILED_ACCOUNT, to, value);
     }
 
+// TODO: do we need a _batchSingle ?
+//    function _batchSingle(AccountingEntry memory entry, TransferEvent
+
     /**
      * @dev adjusts all supply accounts with values specified in the Accounting
      * Entry data structure.  If multiple accounts are used, then multiple array
      * elements should be used--one account per array element.
      */
+// TODO: inspect code -- are we still even using TransferEvent from the function
+// that calls this?  Or is the calling function implementing its own Transfer?
     function _batch(AccountingEntry[] memory journal, TransferEvent[] memory t)
         internal
     {
@@ -1406,6 +1436,16 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
         emit Transfer(from, to, value);
     }
 
+    function _saveSupply(SupplyAccounting memory s) internal {
+// TODO: needs test cases
+        _supplyStorage = SupplyAccountingStorage({
+            genius: uint80(s.genius),
+            mining: uint80(s.mining),
+            exiled: uint80(s.exiled),
+            overage: _overageBits(s)
+        });
+    }
+
     /***************************************************************************
      *
      *
@@ -1462,16 +1502,6 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
             revert ERC1618InvalidReceiver(to);
         }
         _update(from, to, value);
-    }
-
-    function _saveSupply(SupplyAccounting memory s) private {
-// TODO: needs test cases
-        _supplyStorage = SupplyAccountingStorage({
-            genius: uint80(s.genius),
-            mining: uint80(s.mining),
-            exiled: uint80(s.exiled),
-            overage: _overageBits(s)
-        });
     }
 
     /**

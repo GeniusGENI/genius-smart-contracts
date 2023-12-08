@@ -65,7 +65,7 @@ uint40 constant NFT_001_EDITION_LAUNCH = 1691900147;
 
 contract NftController is GeniusCore, IERC1155Receiver {
     constructor() {
-        _v2premium = IPremiumAccess(GENIUS_CONTRACT_PREMIUM);
+        _v2calendar = ICalendarAccess(GENIUS_CONTRACT_CALENDAR);
 
         // Migrate prior Genius NFT editions to this new contract
         editions.push(V1_GENIUS_CONTRACT_NFT_001_EDITION);
@@ -84,7 +84,7 @@ contract NftController is GeniusCore, IERC1155Receiver {
      **************************************************************************/
 
     // Genius v2
-    IPremiumAccess internal immutable _v2premium;
+    ICalendarAccess internal immutable _v2calendar;
 
     /***************************************************************************
      *
@@ -100,6 +100,16 @@ contract NftController is GeniusCore, IERC1155Receiver {
     event NewEdition(address _edition);
     event EditionExpelled(address _edition);
 
+// TODO: gas optimization
+// TODO: we may want to remove the 'index' later...because, cannot the ready block
+// itself be an index?  Also, in regards to whether to use the Auctions.sol style
+// of array storage, why not used the fixed array size?  For example, if we are
+// going to check whether the element's index 'exists' (is not 0), then we may
+// as well use the Miners.sol style of storage.
+    event GenftReady(address indexed account, uint256 index, uint40 readyBlock);
+    event GenftClaimed(address indexed account, uint256 index, uint256 genftId);
+    // NOTE: no event is emitted if the end user's claim does not yield a GENFT
+
     /***************************************************************************
      *
      *
@@ -113,6 +123,10 @@ contract NftController is GeniusCore, IERC1155Receiver {
  *
  * This is going to be pretty important for the future... isn't it?  Won't we need
  * to know?  Will it be stored in the Edition.packsAddress ?
+ *
+ * We may never need to know the "Packs" address, since the Editions contract is the
+ * main source of access.  All UIs will need to know the additional contracts that
+ * they need to interract with for the end user.
  *
  * ALSO TODO: move edition abstract and other files from genft-editions to
  * ./v2/contracts/nft -- ok? :D  Maybe StandardMint.sol and such should be there...
@@ -449,19 +463,21 @@ contract NftController is GeniusCore, IERC1155Receiver {
 // TODO: may be better to specify weight as uint32 from the start.  Research
 // this and put code with the more economic gas.
         uint256 weight;
-        if (_packed.mode == MODE_GENIUS) {
-            // Calculate the weight based on the Miner's Genius
-// TODO: this function will surely be renamed to geniusWeight in the future
-            weight = _v2premium.minerWeight(_packed.weight);
-        }
-        else if (_packed.mode == MODE_SHARES) {
-// TODO: implement
-//            weight = v2premium.minerWeightByShares(_packed.weight);
-        }
-        else {
-            // For any other mode, we will just assume that the weight was
-            // pre-calculated :)
-            weight = _packed.weight;
+        if (_packed.weight != 0) {
+            if (_packed.mode == MODE_GENIUS) {
+                // Calculate the weight based on the Miner's Genius
+    // TODO: this function will surely be renamed to shareWeight in the future
+    //            weight = _v2premium.minerWeight(_packed.weight);
+            }
+            else if (_packed.mode == MODE_SHARES) {
+    // TODO: implement
+    //            weight = v2premium.minerWeightByShares(_packed.weight);
+            }
+            else {
+                // For any other mode, we will just assume that the weight was
+                // pre-calculated :)
+                weight = _packed.weight;
+            }
         }
 
         // STEP 2: create the claim
@@ -477,8 +493,11 @@ contract NftController is GeniusCore, IERC1155Receiver {
                 claimedOn: 0,
                 unused: 0
             });
+
+            claimStorage[_recipient].push(claim);
+            emit GenftReady(msg.sender, claimStorage[_recipient].length - 1,
+                claim.readyBlock);
         }
-        claimStorage[_recipient].push(claim);
     }
 
     /**
@@ -505,21 +524,42 @@ contract NftController is GeniusCore, IERC1155Receiver {
         lastClaimBlock[msg.sender] = block.number;
 
         // STEP 3: see if the user received a random GENFT! :)
-        genftId = _processClaimToMint(claim, latest, 0);
+// TODO: how about make a batch claim?  then the 0 for salt (3rd parameter, below)
+// can increment...
 
-        // FINALLY: update the claim so it is not used again
-        claimStorage[msg.sender][index].claimedOn = uint40(block.timestamp);
+        if (claim.readyBlock > block.number - 256) {
+            genftId = _processClaimToMint(claim, latest, 0);
 
+            // FINALLY: update the claim so it is not used again
+            claimStorage[msg.sender][index].claimedOn = uint40(block.timestamp);
+
+            // TODO: consider using the same storage mechanism as Auctions.sol
 // TODO: how much gas is even saved when using this 'pop' method?  Because if
 // the end user is going to save some gas by doing this, then we should give
 // them some refund...
-//        uint256 length = claimStorage[msg.sender].length;
-//        if (length > 1) {
-//            unchecked {
-//            claimStorage[msg.sender][0] = claimStorage[msg.sender][length - 1];
-//            } // end unchecked
-//        }
-//        claimStorage[msg.sender].pop();
+//            uint256 length = claimStorage[msg.sender].length;
+//            if (length > 1) {
+//                unchecked {
+//                claimStorage[msg.sender][0] = claimStorage[msg.sender][length - 1];
+//                } // end unchecked
+//            }
+//            claimStorage[msg.sender].pop();
+
+            if (genftId != 0) {
+                emit GenftClaimed(msg.sender, index, genftId);
+            }
+        }
+        else {
+            // If the Claim's ready block is over 256 blocks ago, then we will
+            // have to reset the claim's ready block.
+            claimStorage[msg.sender][index].readyBlock
+                = uint40(block.number + GENFT_READY_BLOCKS);
+            emit GenftReady(
+                msg.sender,
+                index,
+                uint40(block.number + GENFT_READY_BLOCKS)
+            );
+        }
     }
 
     /**
@@ -673,7 +713,17 @@ contract NftController is GeniusCore, IERC1155Receiver {
     function _validateClaim(ClaimStorage memory claim, bool die)
         internal returns(bool)
     {
-        // STEP 1: if this claim does not exist, then `readyBlock` will be 0
+        // STEP 1: have we reached the block where this claim is ready?
+        if (block.number < claim.readyBlock) {
+            if (die) {
+                revert EClaimNotReady();
+            }
+            else {
+                return false;
+            }
+        }
+
+        // STEP 2: if this claim does not exist, then `readyBlock` will be 0
         if (claim.readyBlock == 0) {
             if (die) {
                 revert EClaimDoesNotExist();
@@ -683,20 +733,10 @@ contract NftController is GeniusCore, IERC1155Receiver {
             }
         }
 
-        // STEP 2: has this claim already been claimed?
+        // STEP 3: has this claim already been claimed?
         if (claim.claimedOn > 0) {
             if (die) {
                 revert EAlreadyClaimed();
-            }
-            else {
-                return false;
-            }
-        }
-
-        // STEP 3: have we reached the block where this claim is ready?
-        if (block.number < claim.readyBlock) {
-            if (die) {
-                revert EClaimNotReady();
             }
             else {
                 return false;
@@ -737,6 +777,7 @@ contract NftController is GeniusCore, IERC1155Receiver {
         // returning a blank hash due to the hash being unknown.
         unchecked {
         if (
+            claim.chances == PHI_PRECISION ||
             _probability(msg.sender, claim.readyBlock - 1, claim.chances,
                 claim.weight, salt)
         ) {
