@@ -1478,12 +1478,28 @@ contract Rewards is GeniusCore {
                 bool benevolent
             */
             address owner = _owner;
+
 // TODO: to minimize cross-contract calls, consider simplifying the Miner struct to be
 // prepared ("simplified") for the CV contract to receive.
             uint256 minerSettlementAmount = _v2vault.clearGeniusDebt(
                 _miner, owner, _minerIndex, owner,
                 cgd, _benevolence);
     //        netPrincipalPayout = availablePrincipal > minerSettlementAmount ? availablePrincipal - minerSettlementAmount : 0;
+
+// TODO V2: the receiver of the Genius ("principal") must also pay a premium for
+// the Genius that they will receive.  This premium is...
+//
+// Premium = PHI^2 / 100 for the first 360 days.
+//      And then an additional PHI^2 / 100 for every 180 days afterwards
+//      ...but no more than 27 periods of 180 days!!!
+//
+// Or...
+//
+// uint256 premium = currentGeniusDay() - param.startDay < 360
+//      ? PHI_POW_2_DIV_100
+//      : PHI_POW_2
+//          * _min((currentGeniusDay() - param.startDay) / 180, 27)
+//          / 100;
             netPrincipalPayout = _miner.genius > minerSettlementAmount ?
                 _miner.genius - minerSettlementAmount : 0;
 

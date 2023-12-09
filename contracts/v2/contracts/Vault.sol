@@ -91,6 +91,10 @@ uint256 constant MIN_PUMPABLE_RATE = 180000;
 uint256 constant MAX_RATE = type(uint96).max;
 uint256 constant PHI_DECAY_SCALE_UP = 10 ** 8;
 
+// TODO: consider giving this a less ambiguous name.  What it really is, is the
+// default data size for all user refunds in the system.  Then there are extra
+// "overage" bits so that the total of all user refunds can be as large as 94
+// bits.
 uint256 constant STORAGE_REFUNDS_SIZE = type(uint88).max;
 uint256 constant MAX_TOTAL_REFUNDS = 2 ** 94 - 1;
 uint256 constant MAX_USER_REFUND = type(uint88).max;
@@ -1294,7 +1298,6 @@ contract Vault is GeniusCore {
         //
         // Will need to check the Grantor if there's a function that will find
         // and return the embassy address for us...
-
 
         // STEP 4: Update credit accounting
         TotalCreditStorage memory total = totalCredit;
