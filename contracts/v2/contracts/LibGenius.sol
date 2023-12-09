@@ -90,11 +90,12 @@ error EWaitUntilDeadline();
 // Inactive Shares -- contract for minting temporarily-inactive Genius Shares
 error EMaxGenius();
 
-// Miners and Rewards Contract
+// Miners and Rewards Contract -- Note that any errors that begin with the word
+// 'Dev' are errors that are caused by the developer's implementation.
 // TODO: put these bad boys in ABC order or something?
-error EMustBeAdvanced();
-error EMustBeAdvancedCredit();
-error ECannotBeCredit();
+error DevMustBeAdvanced();
+error DevMustBeAdvancedCredit();
+error DevCannotBeCredit();
 error EInvalidMinerFlags();
 error EInvalidGeniusMiner();
 error EMinerNotActive();

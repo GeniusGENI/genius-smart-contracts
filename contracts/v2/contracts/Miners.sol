@@ -1126,7 +1126,7 @@ contract Miners is GeniusCore {
             if (params.flags & MINER_SHARE_PACK16_CREDIT == 0 ||
                 params.flags & MINER_SHARE_PACK16_POLICY == 0)
             {
-                revert EMustBeAdvancedCredit();
+                revert DevMustBeAdvancedCredit();
             }
 
 // TODO: CCC policy: damn, can we get around calling this contract twice? :(
@@ -1138,7 +1138,7 @@ contract Miners is GeniusCore {
         else if (params.token == GENIUS_CONTRACT_TOKEN) {
             // The Credit flag must be False!
             if (params.flags & MINER_SHARE_PACK16_CREDIT != 0) {
-                revert ECannotBeCredit();
+                revert DevCannotBeCredit();
             }
 
             owner = msg.sender;
@@ -1150,11 +1150,13 @@ contract Miners is GeniusCore {
         else if (params.token == GENIUS_CONTRACT_GIFT_TOKEN) {
             // The Credit flag must be False!
             if (params.flags & MINER_SHARE_PACK16_CREDIT != 0) {
-                revert ECannotBeCredit();
+                revert DevCannotBeCredit();
             }
 
-            if (params.flags & MINER_SHARE_PACK16_POLICY != 0) {
-                revert EMustBeAdvanced();
+            // If this is a Basic Miner, the Developer needs to update their
+            // parameters to set it as an Advanced Miner.
+            if (params.flags & MINER_SHARE_PACK16_POLICY == 0) {
+                revert DevMustBeAdvanced();
             }
 
             owner = msg.sender;
@@ -1173,15 +1175,15 @@ contract Miners is GeniusCore {
         else if (params.token == GENIUS_CONTRACT_LEGACY) {
             // The Credit flag must be False!
             if (params.flags & MINER_SHARE_PACK16_CREDIT != 0) {
-                revert ECannotBeCredit();
+                revert DevCannotBeCredit();
             }
 
             if (params.amount > MINER_MAX_LEGACY) {
                 revert EOverLegacyMaximum();
             }
 
-            if (params.flags & MINER_SHARE_PACK16_POLICY != 0) {
-                revert EMustBeAdvanced();
+            if (params.flags & MINER_SHARE_PACK16_POLICY == 0) {
+                revert DevMustBeAdvanced();
             }
             owner = msg.sender;
             // New GENI will be minted into the Mining Supply.  At this point
