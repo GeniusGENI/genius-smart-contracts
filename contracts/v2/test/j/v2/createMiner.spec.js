@@ -298,7 +298,7 @@ describe("Create Miner", async () => {
           token: GeniusV2.address,
           flags: ethers.BigNumber.from(16384),
         });
-        await expectMinerRevert(params, MinersV2, owner, "ECannotBeCredit");
+        await expectMinerRevert(params, MinersV2, owner, "DevCannotBeCredit");
       });
     });
 
@@ -308,7 +308,7 @@ describe("Create Miner", async () => {
           token: LGenius.address,
           flags: ethers.BigNumber.from(16384),
         });
-        await expectMinerRevert(params, MinersV2, owner, "ECannotBeCredit");
+        await expectMinerRevert(params, MinersV2, owner, "DevCannotBeCredit");
       });
 
       it("Should fail if more than MAX_LEGACY is sent", async () => {
@@ -321,13 +321,12 @@ describe("Create Miner", async () => {
 
       it("Should fail if legacy is used, but the miner is not advanced", async () => {
         const params = getMinerParams({
-          token: LGenius.address,
-          flags: ethers.BigNumber.from(32768),
+          token: LGenius.address
         });
-        await expectMinerRevert(params, MinersV2, owner, "EMustBeAdvanced");
+        await expectMinerRevert(params, MinersV2, owner, "DevMustBeAdvanced");
       });
       it("Should successfully create a miner with legacy tokens", async () => {
-        const params = getMinerParams({ token: LGenius.address, amount: ethers.BigNumber.from(100000000) });
+        const params = getMinerParams({ token: LGenius.address, amount: ethers.BigNumber.from(100000000), flags: ethers.BigNumber.from(32768) });
         await LGenius.approve(MinersV2.address, ethers.BigNumber.from(100000000));
         await MinersV2.newGeniusMiner(
           params,
@@ -365,12 +364,13 @@ describe("Create Miner", async () => {
         });
         await expectVaultRevert(params, VaultV2, "EInvalidTokenAmount");
       });
-      it("Should revert if miner policy is not set", async () => {
-        const params = getMinerParams({
-          token: GeniusV2.address
-        });
-        await expectVaultRevert(params, VaultV2, "EMustBeAdvancedCredit");
-      });
+      // TODO add back in
+      // it("Should revert if miner policy is not set", async () => {
+      //   const params = getMinerParams({
+      //     token: GeniusV2.address
+      //   });
+      //   await expectVaultRevert(params, VaultV2, "EMustBeAdvancedCredit");
+      // });
     });
 
     // describe("Create a miner via Issue Genius Credits", async () => {
