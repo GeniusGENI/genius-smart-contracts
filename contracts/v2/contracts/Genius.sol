@@ -173,7 +173,7 @@ contract Genius is GeniusCore, ERC1618, ERC1618Permit {
     function mintFree() external nonReentrant {
         if (DEVELOPMENT_MODE) {
             // Mints 12,987,555 GENI
-            _mint(msg.sender, 12987555 * GENIUS_PRECISION);
+            _mint(msg.sender, 12987555000 * GENIUS_PRECISION);
         }
     }
 

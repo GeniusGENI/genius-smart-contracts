@@ -427,6 +427,42 @@ describe("Create Miner", async () => {
         });
         await expectMinerRevert(params, MinersV2, owner, "EPromiseDays");
       });
+      it("_newGeniusMiner: Should always revert if the exodus flag is set", async () => {
+        const params = getMinerParams({
+          token: GeniusV2.address,
+          flags: ethers.BigNumber.from(64),
+        });
+        await expectMinerRevert(params, MinersV2, owner, "EInvalidMinerFlags");
+      });
+      it("_newGeniusMiner: Should always revert if the exodus flag is set", async () => {
+        const params = getMinerParams({
+          token: GeniusV2.address,
+          flags: ethers.BigNumber.from(8192),
+        });
+        await expectMinerRevert(params, MinersV2, owner, "EInvalidMinerFlags");
+      });
+      it("_newGeniusMiner: Should always revert if policy is set and promise days are less than 90", async () => {
+        const params = getMinerParams({
+          token: GeniusV2.address,
+          flags: ethers.BigNumber.from(32768),
+          promiseDays: ethers.BigNumber.from(89),
+        });
+        await expectMinerRevert(params, MinersV2, owner, "EPromiseDays");
+      });
+      it("_newGeniusMiner: Should always revert if genius is zero", async () => {
+        const params = getMinerParams({
+          token: GeniusV2.address,
+          amount: ethers.BigNumber.from(0),
+        });
+        await expectMinerRevert(params, MinersV2, owner, "EInvalidGeniusMiner");
+      });
+      // it("_newGeniusMiner: Should always revert if more than max genius is sent", async () => {
+      //   const params = getMinerParams({
+      //     token: GeniusV2.address,
+      //     amount: ethers.utils.parseUnits("4444000001", 9),
+      //   });
+      //   await expectMinerRevert(params, MinersV2, owner, "EInvalidGeniusMiner");
+      // });
     });
   });
 });
