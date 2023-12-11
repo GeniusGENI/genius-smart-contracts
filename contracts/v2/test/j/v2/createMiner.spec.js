@@ -406,15 +406,24 @@ describe("Create Miner", async () => {
         // test fails if amount is =< 100000
         const params = getMinerParams({
           token: Gift.address,
-          amount: ethers.BigNumber.from(100000),
+          amount: ethers.BigNumber.from(1000000),
           flags: ethers.BigNumber.from(32768),
         });
-        await Gift.approve(MinersV2.address, ethers.BigNumber.from(100000));
+        await Gift.approve(MinersV2.address, ethers.BigNumber.from(1000000));
         await MinersV2.newGeniusMiner(
           params,
           owner.address,
           0,
         );
+      });
+    });
+
+    describe("Create a miner with a non authorized token", async () => {
+      it("Should always revert if the token is not authorized", async () => {
+        const params = getMinerParams({
+          token: Dai.address,
+        });
+        await expectMinerRevert(params, MinersV2, owner, "EUnauthorized");
       });
     });
 
