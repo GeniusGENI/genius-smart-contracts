@@ -256,22 +256,7 @@ describe("Create Miner", async () => {
     await GeniusV2.transfer(user1.address, 2000n);
   });
 
-  describe("Create Miner promise days checks", async () => {
-    it("Should always revert if promise days are greater than 4444", async () => {
-      const params = getMinerParams({
-        token: GeniusV2.address,
-        promiseDays: ethers.BigNumber.from(4445),
-      });
-      await expectMinerRevert(params, MinersV2, owner, "EPromiseDays");
-    });
-    it("Should always revert if promise days is less than 1", async () => {
-      const params = getMinerParams({
-        token: GeniusV2.address,
-        promiseDays: ethers.BigNumber.from(0),
-      });
-      await expectMinerRevert(params, MinersV2, owner, "EPromiseDays");
-    });
-
+  describe("Miner creation tests", async () => {
     describe("Create a miner with Genius", async () => {
       it("Should always revert if zero genius is sent", async () => {
         const params = getMinerParams({
@@ -427,21 +412,21 @@ describe("Create Miner", async () => {
       });
     });
 
-    // describe("Create a miner via Issue Genius Credits", async () => {
-    //   it("Should always revert if the miner is not an advanced miner", async () => {});
-    //   it("Should always revert if the credit flag is not set", async () => {});
-    //   it("Should always revert if the miner shares flag is not set", async () => {});
-    //   it("Should always revert if the miner policy flag is not set", async () => {});
-    //   // what do we do about promise days here? would this fail if the promise days is less than 90 days?
-    //   it("Should successfully create a miner if shares, policy, and credit flags are set", async () => {});
-    // });
-
-    // // this should be an exhaustive list of all the different tokens that can be used to create a miner
-    // describe("Create a miner with LGENI, GIFT, etc", async () => {
-    //   it("Should always revert if the v1 token is used to attempt to create a miner", async () => {});
-    //   it("Should always revert if the policy is not set", async () => {});
-    //   it("Should always revert if promise days is less than 90 days", async () => {});
-    //   it("Should successfully create a miner with LGENI", async () => {});
-    //   it("Should successfully create a miner with GIFT", async () => {});
+    describe("Miner internal tests", async () => {
+      it("_newGeniusMiner: Should always revert if promise days are greater than 4444", async () => {
+        const params = getMinerParams({
+          token: GeniusV2.address,
+          promiseDays: ethers.BigNumber.from(4445),
+        });
+        await expectMinerRevert(params, MinersV2, owner, "EPromiseDays");
+      });
+      it("_newGeniusMiner: Should always revert if promise days is less than 1", async () => {
+        const params = getMinerParams({
+          token: GeniusV2.address,
+          promiseDays: ethers.BigNumber.from(0),
+        });
+        await expectMinerRevert(params, MinersV2, owner, "EPromiseDays");
+      });
+    });
   });
 });
