@@ -5,6 +5,7 @@ pragma solidity ^0.8.4;
 import "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import "@openzeppelin/contracts/token/ERC20/extensions/draft-IERC20Permit.sol";
 import "./Core.sol";
+import "hardhat/console.sol";
 
 /*******************************************************************************
  *
@@ -1108,6 +1109,7 @@ contract Miners is GeniusCore {
 // TODO: make a research report to show how much gas doing 'params' saves, if
 // any gas is saved at all!
 // TODO: we can register ~160 bits of RESERVED DATA here :)
+// TODO: discuss: seperate function for vault to create miners?
     function newGeniusMiner(
         LibGenius.PackedNewGeniusMiner calldata params,
         address owner,

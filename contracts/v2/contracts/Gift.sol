@@ -104,7 +104,7 @@ contract Gift is GeniusCore, AssemblyERC20 {
      */
     function baseShares(uint256 _amount, uint256 _shareRate)
         external pure returns(uint256 shares)
-    {
+    {   
         shares = baseGenius(_amount) * SHARE_PRECISION / _shareRate;
     }
 

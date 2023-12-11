@@ -364,13 +364,58 @@ describe("Create Miner", async () => {
         });
         await expectVaultRevert(params, VaultV2, "EInvalidTokenAmount");
       });
-      // TODO add back in
-      // it("Should revert if miner policy is not set", async () => {
-      //   const params = getMinerParams({
-      //     token: GeniusV2.address
-      //   });
-      //   await expectVaultRevert(params, VaultV2, "EMustBeAdvancedCredit");
-      // });
+      it("Should revert if miner policy is not set", async () => {
+        const params = getMinerParams({
+          token: GeniusV2.address,
+          flags: ethers.BigNumber.from(32768),
+        });
+        await expectVaultRevert(params, VaultV2, "DevMustBeAdvancedCredit");
+      });
+      it("Should revert if the credit policy is not set", async () => {
+        const params = getMinerParams({
+          token: GeniusV2.address,
+          flags: ethers.BigNumber.from(16384),
+        });
+        await expectVaultRevert(params, VaultV2, "DevMustBeAdvancedCredit");
+      });
+      it("Should succesfully create a miner with the collateral contract", async () => {
+        const params = getMinerParams({
+          token: GeniusV2.address,
+          flags: ethers.BigNumber.from(49152)
+        });
+        await GeniusV2.approve(VaultV2.address, ethers.BigNumber.from(100000000));
+        await VaultV2.issueGeniusCredit(params);
+      });
+    });
+
+    describe("Create a miner with the gift contract", async () => {
+      it("Should always revert if the gift contract is used, but the credit flag is set", async () => {
+        const params = getMinerParams({
+          token: Gift.address,
+          flags: ethers.BigNumber.from(16384),
+        });
+        await expectMinerRevert(params, MinersV2, owner, "DevCannotBeCredit");
+      });
+      it("Should always revert if the gift contract is used, but the credit policy is not set", async () => {
+        const params = getMinerParams({
+          token: Gift.address
+        });
+        await expectMinerRevert(params, MinersV2, owner, "DevMustBeAdvanced");
+      });
+      it("Should successfully create a miner with the gift contract", async () => {
+        // test fails if amount is =< 100000
+        const params = getMinerParams({
+          token: Gift.address,
+          amount: ethers.BigNumber.from(100000),
+          flags: ethers.BigNumber.from(32768),
+        });
+        await Gift.approve(MinersV2.address, ethers.BigNumber.from(100000));
+        await MinersV2.newGeniusMiner(
+          params,
+          owner.address,
+          0,
+        );
+      });
     });
 
     // describe("Create a miner via Issue Genius Credits", async () => {
