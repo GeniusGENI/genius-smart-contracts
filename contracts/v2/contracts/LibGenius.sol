@@ -70,6 +70,13 @@ error ECannotRedeemForGenius();
 // which we are coo wit...)
 //error EOwnerCannotBidFirst();
 
+/**
+ * @dev GIFT-related
+ */
+
+// Not enough GIFT tokens to yield any Genius for the Miner :(
+error EGiftNotEnough();
+
 // TODO: give these E(etc,etc) Error names.  (follow convention)
 // Auction
 // Replaces underlying, commented errors
@@ -551,6 +558,11 @@ uint256 constant MINER_MAX_SHARES = 5670000 * SHARE_PRECISION;
 // population counter is stored as uint88, the Miners contract will not allow
 // more than this number of Basic Mining Shares to enter the ecosystem.
 uint256 constant MAX_TOTAL_BASIC_SHARES = type(uint88).max;
+
+// Genius IQ Feature Token
+// The Minimum GIFT amount of atomic units that will yield 1 Genito.  Review the
+// Genius Math Proofs for more information.
+uint256 constant MIN_GIFT = 375786;
 
 /**
  * @dev Constants regarding Genius NFTs

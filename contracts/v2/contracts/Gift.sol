@@ -78,6 +78,9 @@ contract Gift is GeniusCore, AssemblyERC20 {
         _burn(packed.owner, packed.amount);
 
         // STEP 2: Calculate the amount of Genius, minus the premium :)
+        if (packed.amount < MIN_GIFT) {
+            revert EGiftNotEnough();
+        }
         genius = baseGenius(packed.amount);
 
 // TODO: where do we do this?  the mining contract?
