@@ -330,7 +330,7 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
      * can be determined that the token is ERC1618 and also ERC20 backwards
      * compatible.
      */
-    function erc() public pure override returns(uint16) {
+    function erc() public pure virtual override returns(uint16) {
         return 1618;
     }
 
@@ -362,11 +362,11 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
      * no way affects any of the arithmetic of the contract, including
      * {IERC1618-balanceOf} and {IERC1618-transfer}.
      */
-    function decimals() public pure override returns(uint8) {
+    function decimals() public pure virtual override returns(uint8) {
         return 9;
     }
 
-    function maxMining() public pure override returns(uint256) {
+    function maxMining() public pure virtual override returns(uint256) {
         // The maximum number of tokens that can be mining
         // 4.444 Billion * 10^9 decimal precision
         return 4444000000000000000;
@@ -427,44 +427,52 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
     }
 
     /**
-     * @dev Token Credit Supply.  Functions here should all be overridden by
-     * the child contract so that it can provide the proper data and method of
-     * calculation.
-     *
-     * {creditOutstanding} must enforce that its value is not greater than the
-     * Mining Supply.  Therefore, this ERC1618 implementation assumes that any
-     * Credit amount issued (and not settled) is added to the Mining Supply.
-     */
-    function creditOutstanding() public view virtual override returns(uint256) {
-        return 0;
-    }
-
-    /**
      * @dev Token Supply
      */
 
     /**
+     * @dev Token Virtual Supply.  Functions here should all be overridden by
+     * the child contract so that it can provide the proper data and method of
+     * calculation.
+     *
+     * {virtualSupply} must enforce that its value is not greater than the
+     * Mining Supply because all virtual supply is intended to live inside of
+     * the Mining Supply.  Therefore, this ERC1618 implementation assumes that
+     * any virtual amount, such as unsettled Genius "Credit", is added to the
+     * Mining Supply.
+     */
+    function virtualSupply() public view virtual override returns(uint256) {
+        return 0;
+    }
+
+    /**
      * @dev See {IERC1618-totalSupply}.
      *
-     * Since most Price / Listing aggregate data websites consider the "genius
-     * supply" to be the liquid amount that is readily available for transacting
-     * to/from other accounts, this ERC20-compatible function will return just
-     * that.
+     * This formula is compliant with most Price / Listing aggregate data
+     * websites, which consider the total supply to be a supply that is liquid
+     * or can be transacted.  In the words of Coin Market Cap .com:
      *
-     * However, with fungible mining tokens, the way to calculate the liquid
-     * supply is very different than an ERC20's stored `_totalSupply`.  With
-     * the ERC1618 standard, the liquid supply is calculated as:
+     * "Total supply = Total coins created - coins that have been burned (if
+     * any).  It is comparable to outstanding shares in the stock market."
      *
-     *      Genius Supply + Mining Supply - Genius Unsettled Credit.
+     * Therefore, this is sum of the following supplies: Genius and Mining.  In
+     * the formula, below, the {virtualSupply} amount is removed because this is
+     * a "virtual" supply of tokens that is represented by the deposit of other
+     * tokens.  These virtual tokens are never part of the Total Supply.
      *
-     * To get the amount of tokens currently in circulation, with the under-
-     * standing that this supply can change within 1 single transaction, see
+     *      Genius Supply + Mining Supply - Virtual Supply
+     *
+     * For ERC1618, virtual supply is expected to be accounted in the contract
+     * that implements this abstract or accounting in the contract supporting
+     * the contract that implements this abstract.
+     *
+     * To get the amount of tokens currently in circulation, see:
      * {circulatingSupply}.
      */
     function totalSupply() public view override returns(uint256) {
         SupplyAccounting memory s = supply();
         unchecked {
-            return s.genius + s.mining - creditOutstanding();
+            return s.genius + s.mining - virtualSupply();
         }
     }
 
@@ -473,12 +481,23 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
      * given moment, call this view.  The developer should be aware that this
      * "circulating supply" can change in a moment's instant--with simply 1
      * transaction--and it should not be used to calculate the token's Market
-     * Cap.
+     * Cap.  The rapid changes in the Circulating / Total Supply is a mechanic
+     * of Genius's rebasing its supply due to end user actions.
      *
-     * Furthermore, if one is looking for the *Genius* supply, they want to
-     * simply call {supply.genius} -- i.e. supply().genius.
+     * According to Coin Market Cap .com, and most token and dex aggregators,
+     * the Circulating Supply is defined as:
+     *
+     * "The amount of coins that are circulating in the market and are in
+     * public hands. It is analogous to the flowing shares in the stock market."
+     *
+     * By definition, this is also an ERC1618's "total supply".  The Genius
+     * Supply and the Mining Supply are both in circulation until the supply is
+     * Exiled, where it will remain out of supply until it is extracted by a
+     * Genius Miner.
      */
     function circulatingSupply() public view override returns(uint256) {
+// TODO: gas optimization: will it cost less gas to just paste the {totalSupply}
+// code into this function?
         return totalSupply();
     }
 
@@ -490,20 +509,6 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
     function exiledSupply() public view override returns(uint256) {
         SupplyAccounting memory s = supply();
         return s.exiled;
-    }
-
-// TODO: why not call this something like "Entire Supply"?
-// It's the max supply plus the issued.
-//
-// YEA, I vote to rename this to "Entire Supply".  Genius contract may need a
-// wrapper, though, so that RRC v1 can access this functionality... if RRC does
-// not get upgraded...
-    function entireSupply() public view override returns(uint88 reserve) {
-        SupplyAccounting memory s = supply();
-        unchecked {
-            reserve = uint88(s.genius + s.mining + s.exiled);
-        }
-// TODO: is this faster to use named return variable?  or not?
     }
 
 //
@@ -530,13 +535,22 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
         // It is hard-capped at the MAX_EXILED_SUPPLY due to packing.
         // Which is currently 86 bits :)
 
-        // {creditOutstanding} must enforce that its value is not greater than
-        // the Mining Supply.  Therefore, this ERC1618 implementation assumes
-        // that any Credit amount issued (and not settled) is added to the
-        // Mining Supply.
+        // {virtualSupply} must enforce that its value is not greater than the
+        // Mining Supply.  Therefore, this ERC1618 implementation assumes that
+        // any Credit amount issued (and not settled) is added to the Mining
+        // Supply.
         unchecked {
-            return s.genius + s.mining - creditOutstanding() + s.exiled;
+            return s.genius + s.mining - virtualSupply() + s.exiled;
         }
+    }
+
+    function entireSupply() public view override returns(uint88 reserve) {
+        SupplyAccounting memory s = supply();
+        unchecked {
+            reserve = uint88(s.genius + s.mining + s.exiled);
+        }
+// TODO: is this faster (more gas efficient) to use named return variable?
+// Or not?
     }
 
     /**

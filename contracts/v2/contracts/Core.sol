@@ -145,7 +145,7 @@ interface IVaultAccess is IVaultPublic {
 
     // Required for Genius
     function price(address token) external view returns(uint256 value);
-    function creditOutstanding() external view returns(uint256 outstanding);
+    function virtualSupply() external view returns(uint256 outstanding);
 }
 
 interface IGenftAccess is IGenftPublic {

@@ -2206,7 +2206,9 @@ contract Vault is GeniusCore {
 // TODO: move to the public section
 
     /**
-     * @dev Calculates the total amount of Genius Credit that is unsettled.
+     * @dev Calculates the total amount of Genius Credit that is unsettled, as
+     * this is the *virtual* supply of Genius.
+     *
      * NOTE: the prior calculations in GENI v1 use the amount of Credit that
      * has been issued and not yet cleared.  The calculations with GENI v2 are
      * more concerned with *not* the outstanding Credit (that has yet to be
@@ -2216,7 +2218,7 @@ contract Vault is GeniusCore {
      * credit because it prevents Collateral liquidity from dropping over time
      * as a result of multiple maximum Promise Day Credit Miners.
      */
-    function creditOutstanding() public view returns(uint256 outstanding) {
+    function virtualSupply() public view returns(uint256 outstanding) {
         // Overflow now possible: the `settled` property is enforced to not grow
         // larger than the `issued` property.
 // TODO: make sure it is enforced! :)
@@ -2235,9 +2237,9 @@ contract Vault is GeniusCore {
     function _geniusMaxSupply() internal view returns(uint256 maxSupply) {
         IERC1618.SupplyAccounting memory s = _v2genius.supply();
         unchecked {
-            // Overflow not possible: creditOutstanding() is enforced to not be
+            // Overflow not possible: virtualSupply() is enforced to not be
             // larger than the Mining Supply.
-            maxSupply = s.genius + s.mining - creditOutstanding() + s.exiled;
+            maxSupply = s.genius + s.mining - virtualSupply() + s.exiled;
         }
     }
 

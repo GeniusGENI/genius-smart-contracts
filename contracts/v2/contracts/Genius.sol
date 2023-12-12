@@ -880,10 +880,8 @@ contract Genius is GeniusCore, ERC1618, ERC1618Permit {
      *
      **************************************************************************/
 
-    function creditOutstanding() public view override returns(uint256) {
-// TODO: make sure this override has the abstract implementation of {totalSupply}
-// and {maxSupply} ignore {super.creditOutstanding}.
-        return _v2vault.creditOutstanding();
+    function virtualSupply() public view override returns(uint256) {
+        return _v2vault.virtualSupply();
     }
 
     /**
@@ -891,7 +889,7 @@ contract Genius is GeniusCore, ERC1618, ERC1618Permit {
      */
     function phase3() external view returns(bool) {
         SupplyAccounting memory s = supply();
-        return s.genius < _v2vault.creditOutstanding();
+        return s.genius < _v2vault.virtualSupply();
     }
 
     /**
