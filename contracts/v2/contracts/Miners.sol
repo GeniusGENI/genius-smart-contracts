@@ -2028,13 +2028,13 @@ contract Miners is GeniusCore {
 // TODO: combine these and emit the event!
         uint256 shareAmount = uint256(_unpackShareAmount(miner.share));
         unchecked {
-            BasicShare memory share = _cacheBasicShare();
+            BasicShare memory bs = _cacheBasicShare();
             // No need to incredment the amount of Advanced Miner Genius that is
             // locked up because we derive it by subtracting the value of the
             // Basic Miner Genius that's locked.
-            share.mining -= miner.genius;
-            share.pending -= shareAmount;
-            _saveBasicShare(share);
+            bs.mining -= miner.genius;
+            bs.pending -= shareAmount;
+            _saveBasicShare(bs);
 
 // TODO: maybe we don't need to cast this to uint96?  (since shareAmount uint88 < uint96)
 // let's see what the compiler says :)
@@ -3033,26 +3033,26 @@ contract Miners is GeniusCore {
 //        _decMinerPopulation(_genius, _shares);
     }
 
-    function _cacheBasicShare() internal view returns(BasicShare memory share) {
+    function _cacheBasicShare() internal view returns(BasicShare memory s) {
         BasicShareStorage memory basic = _basicShare;
-        share = BasicShare({
+        s = BasicShare({
             amount: basic.amount,
             pending: basic.pending,
             mining: basic.mining
         });
     }
 
-    function _saveBasicShare(BasicShare memory share) internal {
+    function _saveBasicShare(BasicShare memory s) internal {
         _basicShare = BasicShareStorage({
-            amount: uint88(share.amount),
-            pending: uint80(share.pending),
-            mining: uint88(share.mining)
+            amount: uint88(s.amount),
+            pending: uint80(s.pending),
+            mining: uint88(s.mining)
         });
     }
 
-    function _cacheAdvShare() internal view returns(AdvShare memory share) {
+    function _cacheAdvShare() internal view returns(AdvShare memory s) {
         AdvShareStorage memory adv = _share;
-        share = AdvShare({
+        s = AdvShare({
             amount: adv.amount,
             pending: adv.pending,
             rate: adv.rate
@@ -3060,11 +3060,11 @@ contract Miners is GeniusCore {
     }
 
 // TODO: note that this has NOT BEEN USED YET.  So we will delete it if it does not get used by end of project.
-    function _saveAdvShare(AdvShare memory share) internal {
+    function _saveAdvShare(AdvShare memory s) internal {
         _share = AdvShareStorage({
-            amount: uint96(share.amount),
-            pending: uint96(share.pending),
-            rate: uint64(share.rate)
+            amount: uint96(s.amount),
+            pending: uint96(s.pending),
+            rate: uint64(s.rate)
         });
     }
 
@@ -3504,7 +3504,7 @@ contract Miners is GeniusCore {
         }
     }
 
-    function _packShare(LibGenius.MinerShare memory share) private pure returns(uint88 packed) {
+    function _packShare(LibGenius.MinerShare memory s) private pure returns(uint88 packed) {
         // bits 0-82 is share.amount
         // bit 83 is share.beneficiary
         // bit 84 is share.coAccess
@@ -3516,24 +3516,24 @@ contract Miners is GeniusCore {
         //                              0x1         2         3         4         5         6         1234
         //                              0xffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff
         //                                1234         6         5         4         3         2         1
-//        packed |= uint88(share.amount & 0x00000000000000000000000000000000000000000003ffffffffffffffffffff);
-        packed |= uint88(share.amount & MINER_SHARE_MASK_AMOUNT);
+//        packed |= uint88(s.amount & 0x00000000000000000000000000000000000000000003ffffffffffffffffffff);
+        packed |= uint88(s.amount & MINER_SHARE_MASK_AMOUNT);
 
 // TODO: does solidity calculate these large numbers in byte code?  or does solidity always do the calculations when
 // this function runs?  if the latter, then it's better to simply use a constant, right?
-        if (share.beneficiary) {
+        if (s.beneficiary) {
             packed |= uint88(MINER_SHARE_BENEFICIARY);
         }
-        if (share.coAccess) {
+        if (s.coAccess) {
             packed |= uint88(MINER_SHARE_COACCESS);
         }
-        if (share.released) {
+        if (s.released) {
             packed |= uint88(MINER_SHARE_RELEASED);
         }
-        if (share.credit) {
+        if (s.credit) {
             packed |= uint88(MINER_SHARE_CREDIT);
         }
-        if (share.policy) {
+        if (s.policy) {
             packed |= uint88(MINER_SHARE_POLICY);
         }
     }
@@ -3541,15 +3541,15 @@ contract Miners is GeniusCore {
     /**
      * @dev Unpacks only the "share flags" from the MinerStorage `share`.
      */
-    function _unpackShareFlags(uint256 share) internal pure returns(uint8 shareFlags) {
-        shareFlags = uint8(share >> 82);
+    function _unpackShareFlags(uint256 s) internal pure returns(uint8 shareFlags) {
+        shareFlags = uint8(s >> 82);
     }
 
     /**
-     * @dev Unpacks only the `amount` from the MinerStorage `share`.
+     * @dev Unpacks only the `amount` from the MinerStorage `s`.
      */
-    function _unpackShareAmount(uint256 share) internal pure returns(uint88 amount) {
-        amount = uint88(share & MINER_SHARE_MASK_FLAGS);
+    function _unpackShareAmount(uint256 s) internal pure returns(uint88 amount) {
+        amount = uint88(s & MINER_SHARE_MASK_FLAGS);
     }
 
     /**
