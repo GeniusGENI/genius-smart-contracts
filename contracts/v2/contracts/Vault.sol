@@ -1878,7 +1878,9 @@ contract Vault is GeniusCore {
         // If the token is not active, return the latest issue rate.  In this
         // case, the storage flags value will simply just be "exists".
 //        CreditAccountingStorage memory ca = creditAccounting[token];
-        if (ca.flags & VAULT_MASK_FLAGS == VAULT_EXISTS) {
+        if (ca.flags & VAULT_MASK_FLAGS == VAULT_EXISTS ||
+            tc.autoResume < tc.autoPause
+        ) {
             rate = col.rate;
             return col.rate;
         }
@@ -1903,14 +1905,43 @@ contract Vault is GeniusCore {
 //      pause/resume calculation
 // else:
 //      normal calculation
+
+        // If the Vault has paused issuing credit, calculate the rate until the
+        // point of Pause or Last Issued (`when`), whichever is greater.
+        // TODO: does the vault's price resume from this rate/time?
+
+// TODO: unit test
+// What if tc.autoResume is AFTER autoPause???  Does this still work?
+        if (tc.autoResume < tc.autoPause) {
+        }
+
+        // Likewise, if credit is currently paused, (autoResume < autoPause)
+        // then return the time that had passed between the last time credit
+        // was issued for the collateral.
+
+// if paused:
+// paused <= block.timestamp
+// 'when' <= paused
+// 'when' <= block.timestamp
+// resumed < paused
+//
+// if resumed:
+// resumed <= block.timestamp
+// 'when' <= resumed
+// 'when' <= block.timestamp
+// paused <= resumed
+
         if (col.when < tc.autoPause) {
+// TODO: review this formula.  I think the formula should be something like:
+// Days Since Last Issued = (block.timestamp - col.when) minus the time that
+// credit had been paused.
             daysSinceLastIssue =
                 (block.timestamp - tc.autoResume + tc.autoPause - col.when)
                 * PHI / (1 days * PHI_PRECISION);
         }
         else {
-            daysSinceLastIssue = (block.timestamp - col.when) * PHI
-                / (1 days * PHI_PRECISION);
+            daysSinceLastIssue = (block.timestamp - col.when)
+                * PHI / (1 days * PHI_PRECISION);
         }
 
 //        daysSinceLastIssue = ((col.when < tc.autoPause)
@@ -2030,7 +2061,7 @@ contract Vault is GeniusCore {
      * another token, this prevents the Genius contract from performing multiple
      * CCCs.
      */
-    function price(address token) public view returns(uint256 value) {
+    function price(address token) external view returns(uint256 value) {
         if (token == GENIUS_CONTRACT_TOKEN) {
             value = 1;
             return 1;
