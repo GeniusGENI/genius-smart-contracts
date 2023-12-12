@@ -3128,54 +3128,17 @@ contract Miners is GeniusCore {
             revert EInvalidMinerFlags();
         }
 
-        // TODO V2: what if it is eventually impossible to own 1 Share of
-        // Genius?  I guess it only makes sense that no one does Genius mining!
-        // So then what do people do?  We need to allow miners to be created
-        // even if they yield 0 Shares.  This allows people to still use the
-        // Collateral Vault to potentially get GENI for "under market rate".
-        //
-        // Let's figure out "how far into the future" it will take GENI to get
-        // to this point.  Then what do we want to do, then?  We may want to
-        // increase the precision of Genius Shares.
-        //
-        // Proposal: if someone wants to create a 0-share miner that has not
-        // deposited liquidity (i.e. this is a regular basic or advanced miner)
-        // then require a GENFT to be burned!
-
-//        if (_miningPolicy && _promiseDays < 90) {
+        // If an advanced miner was set for less than 90 promise days...
         if (_flags & MINER_SHARE_PACK16_POLICY != 0 && _promiseDays < 90) {
             revert EPromiseDays();
         }
 
-// TODO V2: we should find a way to resolve an issue where there are no
-// reward shares.  We should still allow users to lock up their tokens,
-// right?  I mean, why not?
-
+        // Although Miners may be created with zero shares, they are not
+        // permitted to be created without Genius.
         if (_genius == 0) {
             revert EInvalidGeniusMiner();
         }
-        else if (_genius > MINER_MAX_GENIUS) {
-            revert EInvalidGeniusMiner();
-        }
-        else {
-            // The Genius amount is VALID, and how about the Shares amount?
-// TODO: does it actually use less gas to have this blank condition scope?
-// ...instead of capturing !(condition) ?  My guess is that the worst case
-// scenario is that the byte size of the contract is larger...
-
-// TODO: at the moment, we will allow 0-share Miners to be created, regardless
-// of the token used to create the Miner.  This rule may remain since Miners are
-// required to do any revenue action.  (Except the market arbitrage revenue
-// actions, of course...)
-//
-//            if (rewardShares == 0 && _flags & MINER_SHARE_PACK16_CREDIT != 0) {
-//                // allowed :)
-//            }
-//            else {
-//                // not allowed ;(
-//                revert EInvalidGeniusMiner();
-//            }
-        }
+        // NOTE: ERC1618 handles the maximum amount of Miner Genius allowed
 
 // SHEIT!  We do need the mintNft thing
 
