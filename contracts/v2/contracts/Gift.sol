@@ -45,12 +45,8 @@ contract Gift is GeniusCore, AssemblyERC20 {
 // TODO: DEVELOPMENT_MODE: remove this entire function {mintFree}
     function mintFree() external nonReentrant {
         if (DEVELOPMENT_MODE) {
-            _mint(
-                msg.sender,
-                // Mints 12,987,555 GENI worth of GIFT
-                12987555 * GENIUS_PRECISION * GENIUS_PRECISION
-                    / INITIAL_SHARE_RATE
-            );
+            // Mints 12,987,555 GENI worth of GIFT
+            _mint(msg.sender, 12987555 * GIFT_PRECISION / INITIAL_SHARE_RATE);
         }
     }
 
@@ -78,6 +74,9 @@ contract Gift is GeniusCore, AssemblyERC20 {
         _burn(packed.owner, packed.amount);
 
         // STEP 2: Calculate the amount of Genius, minus the premium :)
+// TODO: JOSE: if this fails, try MIN_GIFT + 1 ... keep trying until something
+// yields a value.  I have a feeling that the precision difference between GENI
+// (10^9) and GIFT (10^18) may have something to do with this =X  Maybe not...
         if (packed.amount < MIN_GIFT) {
             revert EGiftNotEnough();
         }
@@ -201,8 +200,7 @@ contract Gift is GeniusCore, AssemblyERC20 {
 
         // STEP 2: Calculate the original amount of IQ Shares with this amount
         // of Genius and mint them! :)
-        _mint(_receiver, _genius * GENIUS_PRECISION / INITIAL_SHARE_RATE);
-
+        _mint(_receiver, _genius * GIFT_PRECISION / INITIAL_SHARE_RATE);
         emit Exiled(msg.sender, uint64(_genius));
     }
 }

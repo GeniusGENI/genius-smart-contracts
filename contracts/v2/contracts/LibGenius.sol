@@ -494,6 +494,7 @@ bytes32 constant MERKLE_ROOT = 0xcad71776a60b1a4ca80bfa5452bfc50beeb645b7f64e97f
  * @dev System math number precisions
  */
 uint256 constant GENIUS_PRECISION = 10 ** 9;
+uint256 constant GIFT_PRECISION = 10 ** 18;
 uint256 constant PHI_PRECISION = 10 ** 27;
 uint256 constant PHI_PRECISION_DIV_10 = PHI_PRECISION / 10;
 // This was 12 before... why 18?
