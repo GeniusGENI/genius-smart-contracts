@@ -74,7 +74,7 @@ contract Gift is GeniusCore, AssemblyERC20 {
         _burn(packed.owner, packed.amount);
 
         // STEP 2: Calculate the amount of Genius, minus the premium :)
-// TODO: JOSE: if this fails, try MIN_GIFT + 1 ... keep trying until something
+// TODO: Jose: if this fails, try MIN_GIFT + 1 ... keep trying until something
 // yields a value.  I have a feeling that the precision difference between GENI
 // (10^9) and GIFT (10^18) may have something to do with this =X  Maybe not...
         if (packed.amount < MIN_GIFT) {
