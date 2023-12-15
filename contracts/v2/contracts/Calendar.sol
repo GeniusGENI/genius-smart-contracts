@@ -871,13 +871,16 @@ contract Calendar is GeniusCore, WeightedByShares {
     function geniusSummarySnapshot(uint256 offset, uint256 length)
         external view returns(PerformanceStorage[] memory summaries)
     {
-        uint256 i;
-        do {
-            unchecked {
-                summaries[i] = forDay[offset + i];
-                ++i;
-            }
-        } while(i < length);
+        if (length > 0) {
+            uint256 i;
+            summaries = new PerformanceStorage[](length);
+            do {
+                unchecked {
+                    summaries[i] = forDay[offset + i];
+                    ++i;
+                }
+            } while(i < length);
+        }
     }
 
     /**
@@ -890,13 +893,16 @@ contract Calendar is GeniusCore, WeightedByShares {
     function genius10DaySummarySnapshot(uint256 offset, uint256 length)
         external view returns(PerformanceStorage[] memory summaries)
     {
-        uint256 i;
-        do {
-            unchecked {
-                summaries[i] = for10day[offset + i];
-                ++i;
-            }
-        } while(i < length);
+        if (length > 0) {
+            uint256 i;
+            summaries = new PerformanceStorage[](length);
+            do {
+                unchecked {
+                    summaries[i] = for10day[offset + i];
+                    ++i;
+                }
+            } while(i < length);
+        }
     }
 
     /**
@@ -909,13 +915,16 @@ contract Calendar is GeniusCore, WeightedByShares {
     function genius100DaySummarySnapshot(uint256 offset, uint256 length)
         external view returns(PerformanceStorage[] memory summaries)
     {
-        uint256 i;
-        do {
-            unchecked {
-                summaries[i] = for100day[offset + i];
-                ++i;
-            }
-        } while(i < length);
+        if (length > 0) {
+            uint256 i;
+            summaries = new PerformanceStorage[](length);
+            do {
+                unchecked {
+                    summaries[i] = for100day[offset + i];
+                    ++i;
+                }
+            } while(i < length);
+        }
     }
 
     /**
@@ -927,13 +936,16 @@ contract Calendar is GeniusCore, WeightedByShares {
     function genius1000DaySummarySnapshot(uint256 offset, uint256 length)
         external view returns(PerformanceStorage[] memory summaries)
     {
-        uint256 i;
-        do {
-            unchecked {
-                summaries[i] = for1000day[offset + i];
-                ++i;
-            }
-        } while(i < length);
+        if (length > 0) {
+            uint256 i;
+            summaries = new PerformanceStorage[](length);
+            do {
+                unchecked {
+                    summaries[i] = for1000day[offset + i];
+                    ++i;
+                }
+            } while(i < length);
+        }
     }
 
     /**
