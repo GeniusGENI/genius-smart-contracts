@@ -2,7 +2,7 @@ const hre = require("hardhat");
 const {ethers} = require('hardhat');
 const {beginCollateral} = require('../utils');
 const main = async () => {
-  const {GENIUS_OA} = process.env;
+  const GENIUS_OA = '0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266';
 
   let LGenius = await hre.ethers.getContractFactory("LegacyGenius");
   LGenius = await LGenius.deploy();
