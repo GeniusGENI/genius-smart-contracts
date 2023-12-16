@@ -48,6 +48,8 @@
     "predeploy-localhost-v2": "node contracts/v2/scripts/helpers/apply-deploy-config.js hardhat",
     "deploy-localhost-v2": "yarn hardhat run contracts/v2/scripts/deploy-localhost.js --network localhost",
 
+    "increment-days": "yarn hardhat increment-days --network localhost --days",
+
     "test:j": "npx hardhat test contracts/v2/test/j/v2/*.spec.js"
   },
   "keywords": [],
