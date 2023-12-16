@@ -3,6 +3,17 @@ require("hardhat-prettier");
 require("hardhat-contract-sizer");
 require("hardhat-gas-reporter");
 require('dotenv').config();
+const { task } = require("hardhat/config");
+
+// Define the task
+task("increment-days", "Increments the days")
+  .addOptionalParam("days", "The number of days to increment", 1, types.int)
+  .setAction(async (taskArgs, hre) => {
+    const { days } = taskArgs;
+    await hre.network.provider.send("evm_increaseTime", [days * 86400]);
+    await hre.network.provider.send("evm_mine");
+    console.log(`------------------ incremented ${days} day(s) ------------------`);
+  });
 
 module.exports = {
   solidity: {
@@ -37,3 +48,4 @@ module.exports = {
     only: ['^contracts\\/v2\\/.+\\.sol:[^\\/]+$']
   }
 };
+
