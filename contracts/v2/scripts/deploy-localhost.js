@@ -105,10 +105,12 @@ const main = async () => {
   let GeniusV2 = await hre.ethers.getContractFactory("contracts/v2/contracts/Genius.sol:Genius");
   GeniusV2 = await GeniusV2.deploy(GENIUS_OA, GENIUS_OA);
   await GeniusV2.deployed();
-  
+
   let VaultV2 = await hre.ethers.getContractFactory("contracts/v2/contracts/Vault.sol:Vault");
-  VaultV2 = await VaultV2.deploy();
+  VaultV2 = await VaultV2.deploy(1098039216000);
   await VaultV2.deployed();
+
+  await VaultV2.beginCreditIssuance(Dai.address, 1400000000000000);
 
   let CalendarV2 = await hre.ethers.getContractFactory("contracts/v2/contracts/Calendar.sol:Calendar");
   CalendarV2 = await CalendarV2.deploy();
@@ -139,23 +141,6 @@ const main = async () => {
   console.log("[V2] Gift deployed to: ", Gift.address);
   console.log("[V2] Miners deployed to: ", MinersV2.address);
   console.log("[V2] GNFT deployed to: ", GenftV2.address);
-  console.log('--------------------------------------------');
-
-  await beginCollateral(VaultV2, [
-    {
-      address: Dai.address,
-      rate: 1400000000000000
-    },
-    {
-      address: GeniusV2.address,
-      rate: 1098039216000
-    },
-    {
-      address: ethers.constants.AddressZero,
-      rate: 1098039216000
-    },
-  ]);
-
   console.log('--------------------------------------------');
 
 
