@@ -1168,6 +1168,19 @@ contract Genius is GeniusCore, ERC1618, ERC1618Permit {
             MerkleProof.verify(proof, MERKLE_ROOT, node);
     }
 
+    /**
+     * @dev Adds the entirety of GENI from the account to be extra revenue for
+     * Advanced Miners.
+     */
+    function addRevenue(uint256 amount) external nonReentrant {
+// TODO: do we even need to worry about reentrancy?
+        // Exile the tokens so miners can extract them
+        _exile(msg.sender, amount);
+        _v2calendar.increaseRevenue(amount);
+    }
+
+// TODO: make a batch function for merchant use
+
     /***************************************************************************
      *
      *

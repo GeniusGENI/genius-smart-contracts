@@ -53,9 +53,8 @@ error EFirstIndexProhibited();
 interface IAuctionAccess is IAuctionPublic { }
 
 interface ICalendarAccess is ICalendarPublic {
-    // Required for Auctions and...
+    // Required for Auctions and Genius
     function increaseRevenue(uint256 rev) external;
-//    function incDailyPenalties(uint256 _amount) external;
 
     // Required for Genius
     function miningCalculations(PackedCalendarSummarize calldata packed)
