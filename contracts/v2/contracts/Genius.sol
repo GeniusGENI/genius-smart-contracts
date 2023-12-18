@@ -356,7 +356,9 @@ contract Genius is GeniusCore, ERC1618, ERC1618Permit {
      * @dev only callable by auction contract.  Mints Genius token.
      */
     function mint(address owner, uint256 amount) external {
-// TODO: is this 'mint' function even called anymore?
+// TODO: is this 'mint' function even called anymore?  If not, remove it.  But
+// if so, consider refactoring it so the function call does not scare the shit
+// out of paranoid, amateur "security analysts" :D
         if (msg.sender != GENIUS_CONTRACT_AUCTIONS) revert EUnauthorized();
         _mint(owner, amount);
     }
@@ -810,6 +812,813 @@ contract Genius is GeniusCore, ERC1618, ERC1618Permit {
 //            _summarize1000days(t, packed, shares);
 //        }
 //    }
+
+    /**
+     * @dev In regards to Miner End Payouts, all functions have noted the supply
+     * accounting changes that must be made.  Note that if any Miner's released
+     * shares resulted in an LEM Claim Reward being paid, the LEM Claim Reward
+     * must be added to Net Genius (below) in order for the accounting to
+     * balance.
+     *
+     * With these accounting changes, the following marks and definitions are as
+     * follows:
+     *
+     *      (+) means a credit to this account.
+     *      (-) means a debit from this account.
+     *      (o) means that there is no change, no credit/debit, and the note is
+     *          only here for illustrative purposes.
+     *
+     *      Genius: the Miner's Genius.
+     *      Genius Premium: the Premium paid (from the Miner's Genius) in order
+     *          to perform the Miner end function at the owner's desired time.
+     *      Net Genius: the Miner's Genius minus the Genius Premium.
+     *
+     *      Rewards: the Miner's Rewards, not yet paid out.  If a Miner Share
+     *          Beneficiary is specified, then these are always paid to the
+     *          Beneficiary--even if the owner chooses the benevolence mode of
+     *          ending their Miner.
+     *      Rewards Premium: the Premium paid (from the Miner's Rewards) so that
+     *          the Miner could end at the owner's desired time.
+     *      Net Rewards: the Miner's unpaid Rewards minus the Rewards Premium.
+     *
+     *      Total Premium: the Genius Premium plus the Rewards Premium.  This is
+     *          always paid to the Treasury.
+     */
+
+    /**
+     * @dev Early End Mining (non-credit)
+     * @param owner of the miner
+     * @param benevolence means that the miner's owner will be donating their
+     * Genius and Rewards to the crowd.  Note that if the owner has a rewards
+     * beneficiary, the rewards are given to the Beneficiary instead of being
+     * donated to the crowd.
+     * @param miner is the final end-result data of the Miner
+     * @param rs is a summary of the rewards earned and all premiums
+     *
+     * Genius Supply:
+     *  -> (+) Net Genius to msg.sender (not benevolence)
+     *  -> (+) Net Rewards to Reward Beneficiary OR msg.sender (not benevolence)
+     *  -> (+) Total Premium for EEM is sent to the Treasury
+     *
+     * Mining Supply:
+     *  -> (-) Genius
+     *
+     * Exiled Supply:
+     *  -> (+) Genius Premium
+     *  -> (-) Net Rewards
+     *  -> (o) Rewards Premium
+     *  -> (-) Total Premium for EEM
+     *
+     *
+     */
+// TODO: pack parameters
+    function eePayout(
+        address owner,
+        uint16 benevolence,
+        LibGenius.MinerEndResults calldata miner,
+        LibGenius.RewardSummary calldata rs
+    ) external {
+// TODO: does this need to be nonReentrant?  maybe
+        if (msg.sender != GENIUS_CONTRACT_REWARDS) {
+            revert EUnauthorized();
+        }
+
+// TODO: gas optimization:
+// Put allllll of these transactions into batch transactions :D <3
+// This will limit the number of reads/updates to storage.
+
+// TODO: responsibly implement 'unchecked'
+
+        // STEP 1: payout the Net Genius to the owner
+        if (miner.data.genius - rs.premiumGenius != 0) {
+            if (benevolence == 0) {
+                // Payout goes to the owner -- Note that it is not possible in
+                // the EEM mode for the Miner's shares to be released, and
+                // therefore we do not need to check whether this has happened.
+                _unlock(owner, miner.data.genius - rs.premiumGenius);
+            }
+
+            // EEM mode is Benevolence
+            else {
+// TODO: research:
+// If we are doing POB on the Miner, does the entire Mining supply (Genius and
+// Rewards) get distributed to the Revenue pool and Genius Treasury?
+                _lockExiled(miner.data.genius - rs.premiumGenius);
+            }
+        } // End payout Net Genius
+
+// TODO: implement:
+// It will be super useful to have a function that takes the total reward premium
+// and determines the Net Genius and Net Rewards to go to the owner!
+
+        // STEP 2: payout the Net Rewards
+
+// TODO: research, specs, and implementation:
+// If there is a beneficiary, they will get all of the rewards.  Else the
+// rewards will be distributed per the POB Mining specifications.
+        if (rs.rewards - rs.premiumRewards != 0) {
+            // Else if the EEM mode is NOT `benevolence`, then we pay the owner
+            // of the miner.
+
+            // If the EEM mode is NOT benevolence, then we will pay some real
+            // account the Rewards.
+            if (benevolence == 0) {
+                // Who do we pay?  Pay the owner by default.
+                if (miner.beneficiary == address(0)) {
+                    _admit(owner, rs.rewards - rs.premiumRewards);
+                }
+
+                // Else: when a Miner's rewards beneficiary is specified, then
+                // pay them the rewards instead.
+                else {
+                    _admit(miner.beneficiary, rs.rewards - rs.premiumRewards);
+                }
+            }
+
+            // Else: no action is necessary, because when ending mode is POB,
+            // no one will be paid the rewards.  In this situation, the rewards
+            // just stay in the Exiled Supply.
+        }
+    }
+
+    /**
+     * @dev Normal End Mining (non-credit)
+     *
+     * Genius Supply:
+     *  -> (+) Genius to msg.sender
+     *  -> (+) Rewards to the Rewards Beneficiary OR the msg.sender
+     *
+     * Mining Supply:
+     *  -> (-) Genius
+     *
+     * Exiled Supply:
+     *  -> (-) Rewards
+     */
+// TODO: pack parameters
+    function nePayout(
+        address owner,
+        uint16 benevolence,
+// NOICE, this fits perfect for packing into 1 slot :)
+        uint80 rewards,
+        LibGenius.MinerEndResults calldata miner
+    ) external {
+// TODO: does this need to be nonReentrant?  maybe
+        if (msg.sender != GENIUS_CONTRACT_REWARDS) {
+            revert EUnauthorized();
+        }
+
+// TODO: gas optimization:
+// Combine these transactions so that there are less reads/updates to storage.
+// Perhaps ERC1618 can have a combined function?  {unlockAndAdmit} ?
+
+// TODO: responsibly implement 'unchecked'
+
+        // STEP 1: payout the Genius to the owner
+        if (benevolence == 0) {
+// TODO: research:
+// This is the right thing to do only if the miner's shares were NOT RELEASED.
+// I believe if the shares WERE released, then the Miner's Genius will already
+// be in the Exiled Supply.
+            if (miner.data.share & MINER_SHARE_RELEASED == 0) {
+                _unlock(owner, miner.data.genius);
+            }
+            else {
+                _admit(owner, miner.data.genius);
+            }
+        }
+
+        // Else the ending mode is POB, and the Miner's Genius will go to the
+        // Exiled Supply--if it is not already in the Exiled Supply from having
+        // its shares released!
+        else if (miner.data.share & MINER_SHARE_RELEASED == 0) {
+            _lockExiled(miner.data.genius);
+        }
+
+        // STEP 2: payout the Miner's Rewards.  Note that it is possible that
+        // the Miner had zero shares, and therefore, it is possible that the
+        // Miner earned no rewards :(
+        if (rewards != 0) {
+            if (benevolence == 0) {
+                // Pay the owner by default
+                if (miner.beneficiary == address(0)) {
+                    _admit(owner, rewards);
+                }
+
+                // Else: the Miner has a Rewards Beneficiary to receive the
+                // Rewards.
+                else {
+                    _admit(miner.beneficiary, rewards);
+                }
+            }
+
+            // Else: no action is necessary since the rewards are already in the
+            // Exiled Supply.  The Mining rewards will remain there when the
+            // ending mode is POB.
+        }
+    }
+
+// TODO: IMPORTANT!!!!!  we need a way to communicate the new Miner Key for
+// whenever a new miner is created.  Where/how do we communicate this?  Check...
+// because if contracts make miners for themselves, they may want to assign a
+// miner key to someone that is interacting with the contract.
+
+    /**
+     * @dev Late End Mining (non-credit)
+     */
+    function lePayout(
+        address owner,
+        uint16 benevolence,
+        LibGenius.MinerEndResults calldata miner,
+        LibGenius.RewardSummary calldata rs
+    ) external {
+// TODO: does this need to be nonReentrant?  maybe
+        if (msg.sender != GENIUS_CONTRACT_REWARDS) {
+            revert EUnauthorized();
+        }
+// TODO: ^-- can the contract byte code be lessened with a modifier?
+
+// TODO: gas optimization:
+// Put allllll of these transactions into batch transactions :D <3
+// This will limit the number of reads/updates to storage.
+
+// TODO: responsibly implement 'unchecked'
+
+        // STEP 1: payout the Net Genius to the owner
+        if (miner.data.genius - rs.premiumGenius != 0) {
+            if (benevolence == 0) {
+                // Payout goes to the owner
+
+// TODO: research:
+// This is the right thing to do only if the miner's shares were NOT RELEASED.
+// I believe if the shares WERE released, then the Miner's Genius will already
+// be in the Exiled Supply.
+                if (miner.data.share & MINER_SHARE_RELEASED == 0) {
+                    _unlock(owner, miner.data.genius - rs.premiumGenius);
+                }
+                else {
+// TODO: verify that rs.premiumGenius includes the LEM Claim reward
+// And is it proper to remove {_admit} the difference?  Seems right... but need
+// to verify.
+                    _admit(owner, miner.data.genius - rs.premiumGenius);
+                }
+            }
+
+            // EEM mode is Benevolence
+            else {
+// TODO: research:
+// If we are doing POB on the Miner, does the entire Mining supply (Genius and
+// Rewards) get distributed to the Revenue pool and Genius Treasury?
+//
+// TODO: combine this 'if' into an 'else if', replacing the 'else' above
+                if (miner.data.share & MINER_SHARE_RELEASED == 0) {
+                    _lockExiled(miner.data.genius - rs.premiumGenius);
+                }
+                // Do nothing if the shares have already been released because
+                // all Genius is already in the Exiled Supply.
+            }
+        } // End payout Net Genius
+
+// TODO: implement:
+// It will be super useful to have a function that takes the total reward premium
+// and determines the Net Genius and Net Rewards to go to the owner!
+
+        // STEP 2: payout the Net Rewards
+
+// TODO: research, specs, and implementation:
+// If there is a beneficiary, they will get all of the rewards.  Else the
+// rewards will be distributed per the POB Mining specifications.
+        if (rs.rewards - rs.premiumRewards != 0) {
+            // Else if the EEM mode is NOT `benevolence`, then we pay the owner
+            // of the miner.
+
+            // If the EEM mode is NOT benevolence, then we will pay some real
+            // account the Rewards.
+            if (benevolence == 0) {
+                // Who do we pay?  Pay the owner by default.
+                if (miner.beneficiary == address(0)) {
+                    _admit(owner, rs.rewards - rs.premiumRewards);
+                }
+
+                // Else: when a Miner's rewards beneficiary is specified, then
+                // pay them the rewards instead.
+                else {
+                    _admit(miner.beneficiary, rs.rewards - rs.premiumRewards);
+                }
+            }
+
+            // Else: no action is necessary, because when ending mode is POB,
+            // no one will be paid the rewards.  In this situation, the rewards
+            // just stay in the Exiled Supply.
+        }
+
+// TODO: research LEM distribution.  I believe Advanced Miners and others get a
+// piece, and that must be implemented...
+//
+// HOWEVER, the RS Premium must be known if this has happened, or a data struct
+// that includes the payouts to be distributed (minus the RS Premium).
+    }
+
+    /**
+     * @dev In regards to Miner End *CREDIT* Payouts, all functions use the
+     * same notations for the supply accounting changes that will be made.  Note
+     * that if any Miner's released shares resulted in an LEM Claim Reward being
+     * paid, the LEM Claim Reward must be added to Net Genius Genius (below) in
+     * order for the accounting to balance.  Also remember that when Releasing
+     * Shares on a Credit Miner does not result in Genius being paid to the
+     * msg.sender, but instead it results in an attempt to settled Genius Credit
+     * for the Miner's collateral held within the Vault.  The msg.sender may or
+     * may not receive Genius Credit collateral tokens.
+     *
+     * With these necessary accounting changes, the following keys are reserved
+     * and introduced only for Credit Miner endings:
+     *
+     *      Genius Credit: the Miner's Genius Credit.  This amount is always
+     *          removed from the Vault's accounting when the Miner's Credit is
+     *          cleared.
+     *      Genius Credit Premium: this is the Genius to be paid, as a result
+     *          of the Miner's Credit portion that has already been settled by
+     *          the crowd, as a premium for ending late.
+     *      Net Genius Credit: the Miner's Genius Credit minus the Genius Credit
+     *          Premium.
+     *
+     *      Net Collateral: this is the portion of the Genius Credit that has
+     *          not been settled by the crowd, and therefore, it will be sent
+     *          back to the owner (minus the Settlement Premium).  Note that
+     *          the owner will never receive their Gross Collateral back because
+     *          once the Miner's Genius Credit is cleared, the Miner pays a
+     *          premium for borrowing the Genius Credit.
+     *
+     * NOTE: Genius Credit is never "paid out".  Instead, the portion of the
+     * Miner's Genius Credit settlement is paid in Genius token.  In this
+     * context, "Genius Credit" means the portion of Genius Credit, in Genius,
+     * that did not need to be settled to clear the Credit Miner's outstanding
+     * credit.
+     *
+     * Likewise, the prior Rewards definitions refer to only Genius being paid
+     * out.  Rewards are always paid in Genius token.
+     *
+     *      Total Premium: a portion of the Rewards Premium, only, that is paid
+     *          to the Genius Treasury.  In other words, this is a Premium that
+     *          only applies to the Genius (not Genius Credit) amount.  In
+     *          regards to any Premium paid from the Collateral, that Premium
+     *          will remain in the Vault and is automatically managed (by the
+     *          Vault) to increase the price of GENI.
+     */
+
+    /**
+     * @dev CREDIT Normal End Mining (non-credit)
+     */
+// TODO: pack parameters
+    function neCreditPayout(
+        address owner,
+        uint16 benevolence,
+        uint80 rewards,
+        LibGenius.MinerEndResults calldata miner
+    ) external {
+// TODO: does this need to be nonReentrant?  maybe
+        if (msg.sender != GENIUS_CONTRACT_REWARDS) {
+            revert EUnauthorized();
+        }
+
+// TODO: gas optimization:
+// Combine these transactions so that there are less reads/updates to storage.
+// Perhaps ERC1618 can have a combined function?  {unlockAndAdmit} ?
+
+// TODO: responsibly implement 'unchecked'
+
+        // STEP 1: return the Genius Credit to the Vault and calculate the
+        // Net Genius to give to the owner.
+
+// TODO: gas optimization:
+// If *only* Genius calls clearGeniusCredit ... wait, nah, no, it's not.  But if
+// possible, maybe it's OK for only Genius to call this function?  Actually yea
+// that makes sense considering that we can lessen the CCCs by having Genius
+// work intimately with 'clear genius credit'...
+
+        // The amount of Genius Credit "returned" to the Vault.  Any amount of
+        // the Genius Credit that was not returned to the Vault is permitted to
+        // enter circulation as Genius token! :)
+
+// TODO: research: it has not been determined yet whether netGenius will need
+// the RS Reward removed from it.  Once this is determined, `netGenius` must be
+// documented (via comment here) to clarify whether or not it includes the RS
+// Premium.  Furthermore, the comment must also clarify whether or not the RS
+// Premium needs to be removed from the `netGenius`.
+//
+// NOTE: this function is for "Normal Ending", and when this happens, it is not
+// possible for there to be an RS Premium.
+        uint256 netGenius;
+        uint256 premiumGenius;
+        uint256 treasuryGenius;
+
+        unchecked {
+// TODO: implement:
+// We may want {clearGeniusCredit} to also return the settlement fee?  This is
+// also applied to the netGenius, and that amount will go from the mining supply
+// to the exiled supply.
+//
+// Also, it may be less calculations to simply calculate the GROSS Genius Credit
+            // Remember: Genius Credit may never enter the Normal Supply.  This
+            // credit will be burned.
+            uint256 netGeniusCredit = _v2vault.clearGeniusCredit(
+                PackedClearGeniusCredit({
+                    owner: owner,
+                    minerKey: miner.key,
+                    genius: miner.data.genius,
+                    beneficiary: miner.beneficiary,
+                    startDay: miner.data.startDay,
+                    benevolence: benevolence,
+                    unused: 0
+                })
+            );
+
+// TODO: implement: we should remove the RS Premium from the netGenius!  There
+// must be an overflow check without reverting.
+// TODO: implement: RS Premium should also give a lil piece to the Treasury and
+// Advanced Miners... ;x  Since those Advanced Miners did lose a piece ;x
+            // All Genius Credit is returned to the Vault, and what is remaining
+            // is the raw GENI tokens permitted to enter the Normal Supply.
+            netGenius = miner.data.genius - netGeniusCredit;
+
+// TODO: need comment proving that overflow is not possible
+
+            // It's possible, but highly improbable, that the netGenius will
+            // ever be zero.  This can only happen when no one redeemed the
+            // Miner's collateral token.  Therefore, we will not perform this
+            // logical check unless necessary to prevent an Overflow.
+            // if (netGenius != 0) {
+            uint256 premium
+                = creditPremium(currentGeniusDay() - miner.data.startDay);
+
+            // Note: if netGenius is < 20, then it is not possible for there to
+            // be any premium, and we do not need to distribute the premium.
+            if (netGenius > 19) {
+// TODO: discuss: should the premium be based on the entire Genius Credit amount?
+// probably not since {clearGeniusCredit} applies a premium only to the amount of
+// Collateral that has been unlocked -- NOT to the entirety of the Genius Credit.
+                premiumGenius = netGenius * premium / PHI_PRECISION;
+
+                if (premiumGenius == 0) {
+                    ++premiumGenius;
+                    --netGenius;
+                }
+                else {
+                    // STEP 2: Calculate the extra revenue to give to Advanced
+                    // Miners and the Treasury's revenue.
+
+                    // Overflow not possible: the `premiumGenius` is a portion
+                    // of `netGenius`.
+                    netGenius -= premiumGenius;
+
+                    // Else if the premium is greater than 1:
+                    // (This is the same as != 0 and != 1, and therefore this is
+                    // used just to save the smallest pip of gas!)
+                    if (premiumGenius != 1) {
+// TODO: research:
+// Consider 'revenue' being accounted for within the Genius contract instead of
+// the Calendar contract?  Only if this reduces overall CCCs throughout the
+// entire contract ecosystem.
+                        // We do not need to store the extra revenue calculation
+                        // into memory.  This value can just be added to the
+                        // overall extra revenue, accounted by the Calendar.
+                        // The remainder of the premium is the amount that will
+                        // stay in the exiled supply, indefinitely.
+                        _v2calendar.increaseRevenue(
+                            premiumGenius * PHI_NPOW_1 / PHI_PRECISION);
+
+                        if (premiumGenius > 6) {
+                            treasuryGenius
+                                = premiumGenius * PHI_NPOW_4 / PHI_PRECISION;
+                        }
+                    }
+                }
+            }
+        } // end unchecked
+
+        // STEP 3: handle Normal (or Exiled) Supply accounting
+// TODO: gas optimization: the accounting can be simplified to prevent redundant
+// reads and updates.  Ultimately, these are the accounting operations that we
+// want to happen:
+
+        // If the Genius (Credit) was *not* already Exiled due to a RS Premium
+        // paid out for the Release of this Miner's Shares...
+// TODO: replace 'true' with a conditional check to ensure no RS Premium was
+// removed from the Genius Credit, which would result in the Miner's Genius
+// Credit being in the Exiled Supply.
+//
+// WAIT!  It's probably better to just remove the RS Premium from the Mining
+// Supply.
+
+// TODO: gas optimization: perhaps it's better to simply perform these operations
+// in the code above when the items are being calculated?  It may even become
+// unnecessary to store the calculations into memory :D
+
+// TODO: gas optimization: may not be possible to optimize gas since the extra
+// operations to perform the logical checks may net 0 gas savings.
+        // - `netGenius` to be paid to the owner.  Net Genius does not
+        //   include the Premium amount that was used for holding the
+        //   Credit since the day the Miner was created.
+        //
+        // - All Genius Credit (miner.data.genius) must be removed from the
+        //   Mining Supply.
+        //
+        // - Premium (minus the amount that will go to the treasury) must be
+        //   in the Exiled Supply.
+        //
+        // - treasuryGenius comes from the Premium, which was derived (and
+        //   removed) from the netGenius amount.
+        //
+        // - All rewards are given to the end user -- from the Exiled Supply :)
+        //   Because that's what Miners do: extract from the Exiled Supply.
+
+        // Remove the entire Genius Credit from the Mining Supply, and the
+        // owner's account will receive the `netGenius`.
+// TODO: check accounting math :|
+
+// TODO: research:
+// When doing benevolence on Mining, do the tokens that WOULD have been received
+// by the Miner owner all get burned?  Or are they redistributed?  Probably
+// better for the ecosystem that they're redistributed!
+
+        // With the Benevolence ending mode, the only supply that will get into
+        // the Normal Supply is the Treasury's revenue.
+        if (benevolence == 0) {
+// TODO: gas optimization: is it better to have the more probable condition in
+// the beginning of the if/else ?   Or is it better to have the condition that
+// refrains from negating the condition?  (e.g. using !, !=, etc.)
+            if (netGenius == 0) {
+                _burnMining(miner.data.genius);
+            }
+            else {
+                _unlock(owner, netGenius);
+                unchecked {
+                    _burnMining(miner.data.genius - netGenius);
+                }
+            }
+
+            if (rewards != 0) {
+                _admit(
+                    miner.beneficiary == address(0) ? owner
+                        : miner.beneficiary,
+                    rewards
+                );
+            }
+        }
+        else {
+            _burnMining(miner.data.genius);
+            // No need to pay the Miner's Rewards -- they will remain in the
+            // Exiled Supply.
+        }
+
+// TODO: check if premiumGenius and/or treasuryGenius is zero -- because we won't do this
+// stuff if it's zero.
+        if (treasuryGenius == 0) {
+// TODO: gas optimization:
+// It is probably better to do this operation once the math is calculated (above)
+            if (premiumGenius != 0) {
+                _exile(address(0), premiumGenius);
+            }
+        }
+        else {
+            // When `treasuryGenius` > 0, it's not possible for the Premium to
+            // be 0.
+            _exile(address(0), premiumGenius - treasuryGenius);
+            // We are 'minting' because the premium amount of GENI was
+            // burned with {_burnMining}.
+            _mint(treasury, treasuryGenius);
+        }
+    }
+
+    /**
+     * @dev CREDIT Late End Mining (non-credit)
+     */
+    function leCreditPayout(
+        address owner,
+        uint16 benevolence,
+        LibGenius.MinerEndResults calldata miner,
+        LibGenius.RewardSummary calldata rs
+    ) external {
+// TODO: does this need to be nonReentrant?  maybe
+        if (msg.sender != GENIUS_CONTRACT_REWARDS) {
+            revert EUnauthorized();
+        }
+
+// TODO: review this code for accuracy once all TODOs are handled for the
+// neCreditPayout.
+
+        // STEP 1: return the Genius Credit to the Vault and calculate the
+        // Net Genius to give to the owner.
+
+        // The amount of Genius Credit "returned" to the Vault.  Any amount of
+        // the Genius Credit that was not returned to the Vault is permitted to
+        // enter circulation as Genius token! :)
+
+// TODO: research: it has not been determined yet whether netGenius will need
+// the RS Reward removed from it.  Once this is determined, `netGenius` must be
+// documented (via comment here) to clarify whether or not it includes the RS
+// Premium.  Furthermore, the comment must also clarify whether or not the RS
+// Premium needs to be removed from the `netGenius`.
+        uint256 netGenius;
+        // These are the Premiums for holding Genius Credit -- they are
+        // different Premiums from those calculated for the Miner's Reward
+        // Summary.
+        uint256 premiumGeniusCredit;
+        uint256 treasuryGeniusCredit;
+
+        unchecked {
+// TODO: implement:
+// We may want {clearGeniusCredit} to also return the settlement fee?  This is
+// also applied to the netGenius, and that amount will go from the mining supply
+// to the exiled supply.
+//
+// Also, it may be less calculations to simply calculate the GROSS Genius Credit
+            // Remember: Genius Credit may never enter the Normal Supply.  This
+            // credit will be burned.
+            uint256 netGeniusCredit = _v2vault.clearGeniusCredit(
+                PackedClearGeniusCredit({
+                    owner: owner,
+                    minerKey: miner.key,
+                    genius: miner.data.genius,
+                    beneficiary: miner.beneficiary,
+                    startDay: miner.data.startDay,
+                    benevolence: benevolence,
+                    unused: 0
+                })
+            );
+
+// TODO: implement: we should remove the RS Premium from the netGenius!  There
+// must be an overflow check without reverting.
+// TODO: implement: RS Premium should also give a lil piece to the Treasury and
+// Advanced Miners... ;x  Since those Advanced Miners did lose a piece ;x
+            // All Genius Credit is returned to the Vault, and what is remaining
+            // is the raw GENI tokens permitted to enter the Normal Supply.
+
+// TODO: we need to prove this calculation
+            // Overflow not possible because _min() constrains the value to be
+            // no larger than the Miner's Genius (Credit).
+            netGenius = miner.data.genius - _min(
+                miner.data.genius,
+                netGeniusCredit + miner.rsPremium
+            );
+// TODO: ^-- the math may be easier for accounting to not include the RS Premium
+
+            // For LEM, it's much more probable that the `netGenius` can be 0.
+            // It is worth the logical check.
+            if (netGenius != 0) {
+                // `premium` will be stored in PHI_PRECISION
+// TODO: need comment proving that overflow is not possible
+                uint256 premium
+                    = creditPremium(currentGeniusDay() - miner.data.startDay);
+
+                // Note: if `netGenius` is < 20, then it is not possible for
+                // there to be any premium, and we do not need to distribute the
+                // premium.
+                if (netGenius > 19) {
+                    premiumGeniusCredit = netGenius * premium / PHI_PRECISION;
+
+                    if (premiumGeniusCredit == 0) {
+                        ++premiumGeniusCredit;
+                        --netGenius;
+                    }
+                    else {
+                        // STEP 2: Calculate the extra revenue to give to
+                        // Advanced Miners and the Treasury's revenue.
+
+                        // Overflow not possible: the `premiumGenius` is a
+                        // portion of `netGenius`.
+                        netGenius -= premiumGeniusCredit;
+
+                        // Else if the premium is greater than 1:
+                        // (This is the same as != 0 and != 1, and therefore
+                        // this is used just to save the smallest pip of gas!)
+                        if (premiumGeniusCredit != 1) {
+                            _v2calendar.increaseRevenue(premiumGeniusCredit
+                                * PHI_NPOW_1 / PHI_PRECISION);
+
+                            if (premiumGeniusCredit > 6) {
+                                treasuryGeniusCredit = premiumGeniusCredit
+                                    * PHI_NPOW_4 / PHI_PRECISION;
+                            }
+                        }
+                    }
+                }
+            }
+        } // end unchecked
+
+        // STEP 3: handle Normal (or Exiled) Supply accounting
+
+        // If the Genius (Credit) was *not* already Exiled due to a RS Premium
+        // paid out for the Release of this Miner's Shares...
+//        if (miner.rsPremium == 0) {
+// TODO: gas optimization: may not be possible to optimize gas since the extra
+// operations to perform the logical checks may net 0 gas savings.
+
+        // - `netGenius` to be paid to the owner.  Net Genius does not include
+        //   the Premium amount that was used for holding the Credit since the
+        //   day the Miner was created.
+        //
+        // - All Genius Credit (miner.data.genius) must be removed from the
+        //   Mining Supply.
+        //
+        // - Premium (minus the amount that will go to the treasury) must be in
+        //   the Exiled Supply.
+        //
+        // - treasuryGenius comes from the Premium, which was derived (and
+        //   removed) from the netGenius amount.
+
+        // Remove the entire Genius Credit from the Mining Supply, and the
+        // owner's account will receive the `netGenius`.
+// TODO: check accounting math :|
+
+        // STEP 1: handle the Net Genius
+        if (benevolence == 0) {
+// TODO: update all NEM and LEM code: the Mining Supply will always remain in
+// the Mining Supply -- Release Shares will not move Mining -> Exiled.
+//
+// ^-- And because of this, we may be able to merge the "End Mining" payout
+// functions?
+            if (netGenius == 0) {
+                _burnMining(miner.data.genius);
+            }
+            else {
+                _unlock(owner, netGenius);
+                unchecked {
+                    _lockExiled(miner.data.genius - netGenius);
+                }
+            }
+
+            // Payout the rewards to the proper receiver
+            // NOTE: 'rewards' and 'premiumRewards' could be 0
+// TODO: gas optimization: do we bother to ignore the subtraction if premiumRewards is 0?
+// TODO: research:
+// Is it possible for the Credit Premium to be charged to the rewards?  I don't
+// think so, but I also don't know the answer!  This is important because if
+// this is true, then we will need to remove some value from the Rewards.
+            if (rs.premiumRewards == 0) {
+                if (rs.rewards != 0) {
+                    _admit(
+                        miner.beneficiary == address(0) ? owner
+                            : miner.beneficiary,
+                        rs.rewards
+                    );
+                }
+            }
+            else {
+                // When `rs.premiumRewards` is > 0, it's not possible for
+                // the Miner's Rewards to be 0.
+                unchecked {
+                    _admit(
+                        miner.beneficiary == address(0) ? owner
+                            : miner.beneficiary,
+                        // Overflow not possible: `premiumRewards` is a
+                        // fraction of the Miner's Rewards.
+                        rs.rewards - rs.premiumRewards
+                    );
+                }
+            }
+        }
+
+        // Else this Miner was ended benevolently, and all Net Genius and Net
+        // Premium will be burned.
+        else {
+            // PART A: Miner Genius accounting
+            if (netGenius == 0) {
+                _burnMining(miner.data.genius);
+            }
+            else {
+                _burnMining(netGenius);
+                unchecked {
+                    _lockExiled(miner.data.genius - netGenius);
+                }
+            }
+
+            // PART B: Miner Rewards accounting -- no (trans)action necessary
+            // because the rewards will remain in the Exiled Supply.
+// TODO: implement: also for NEM Benevolence we will pay the beneficiary if a
+// Miner Rewards Beneficiary is specified.
+            if (miner.beneficiary != address(0)) {
+                unchecked {
+                    _admit(miner.beneficiary, rs.rewards - rs.premiumRewards);
+                }
+            }
+        }
+
+        // PART C: Treasury Revenue (next scope after this condition)
+        if (treasuryGeniusCredit == 0) {
+            if (premiumGeniusCredit != 0) {
+                _exile(address(0), premiumGeniusCredit);
+            }
+        }
+        else {
+            // When `treasuryGenius` > 0, it's not possible for the Premium to
+            // be 0.
+            _exile(address(0), premiumGeniusCredit - treasuryGeniusCredit);
+            // We are 'minting' because the premium amount of GENI was
+            // burned with {_burnMining}.
+            _mint(treasury, treasuryGeniusCredit);
+        }
+// TODO: ^-- the above can be much more DRY !
+    }
 
     /***************************************************************************
      *

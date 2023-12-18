@@ -1163,12 +1163,20 @@ contract Vault is GeniusCore {
     }
 
     /**
-     * @dev clears the entire credit miner converting the genito principal to the
-     *      collateral token.
-     *      Note: this functionality can only happen when an Advanced Genius
-     *      Miner is ended.  Also, this function assumes the owner is calling
-     *      from end miner or shutdown miner
+     * @dev clears the entire credit miner converting the Miner's Genito Credit
+     * back into the collateral token, minus the premium the Miner will pay for
+     * for holding onto the credit.
+     *
+     * NOTE: this functionality can only happen at the time that the Credit
+     * Miner is ended by the owner or forced to shutdown.
+     *
      * @param param is the parameters packed by PackedClearGeniusCredit
+     *
+     * @return netGeniusCredit the actual amount of Genius Credit required to
+     * clear (entirely resolve) the Miner's unsettled Credit.  This amount is
+     * forced to be "paid back" to the Vault to resolve the credit and result
+     * in the end user receiving their Collateral tokens back, minus the premium
+     * for the time the Miner held onto the credit.
      */
 // TODO: move this function to the privileged section
     function clearGeniusCredit(
@@ -1184,7 +1192,7 @@ contract Vault is GeniusCore {
 //// a beneficiary for the interest?
 //        uint256 cgd,
 //        bool benevolent
-    ) external nonReentrant returns(uint256 effectiveGenius) {
+    ) external nonReentrant returns(uint256 netGeniusCredit) {
 // TODO: does this even need to be nonReentrant?
 // will be the rewards contract, right?
         if (msg.sender != GENIUS_CONTRACT_REWARDS) {
@@ -1213,11 +1221,11 @@ contract Vault is GeniusCore {
             // Since GENI is not permitted to settle Genius Credit, the amount
             // of Genius necessary to clear the Credit for this type of Miner
             // will always be the full Miner Genius.
-            effectiveGenius = param.genius;
+            netGeniusCredit = param.genius;
         }
         else {
             cas = creditAccounting[mc.collateral];
-            effectiveGenius = genitosRequiredToClear(cas, mc.collateral, param.genius);
+            netGeniusCredit = genitosRequiredToClear(cas, mc.collateral, param.genius);
         }
 //        mc.creditIssueRate < _redeemRate(mc.collateral) ? mc.creditIssueRate : _redeemRate(mc.collateral);
 
@@ -1227,22 +1235,13 @@ contract Vault is GeniusCore {
         uint256 releaseTokens;
         unchecked {
             uint256 unlocked = mc.collateral == GENIUS_CONTRACT_TOKEN
-                ? effectiveGenius
-                : effectiveGenius
+                ? netGeniusCredit
+                : netGeniusCredit
                     * _min(mc.creditIssueRate, _redeemRate(cas, mc.collateral))
                     / GENIUS_PRECISION;
 
-// TODO: gas optimization: would it cost less to store uint256 versus the simple
-// operations of running the calculations to figure out the nubmer of days? (96
-// bytes for uint256 memory, right?)
-//            uint256 premiumDays = currentGeniusDay() - param.startDay;
-            // NOTE: currentGeniusDay() - param.startDay is the number of
-            // Premium Days to use for the premium calculation.
-            uint256 premium = currentGeniusDay() - param.startDay < 360
-                ? PHI_POW_2_DIV_100
-                : PHI_POW_2
-                    * _min((currentGeniusDay() - param.startDay) / 180, 27)
-                    / 100;
+            uint256 premium
+                = creditPremium(currentGeniusDay() - param.startDay);
 
             remainsInVault = unlocked * premium / PHI_PRECISION;
             // If no tokens remain in the fault, then this is a very small GENI
@@ -1261,12 +1260,12 @@ contract Vault is GeniusCore {
 
             releaseTokens = unlocked - remainsInVault;
 // TODO: not done yet... so commented for now.
-//            ca.settled += effectiveGenius;
+//            ca.settled += netGeniusCredit;
 //// TODO: gas optimization: is it less on gas to directly set
 //// creditAccounting[packed.token].settled = ca.settled?
 //
 //            // Save state variables
-//            totalCredit.settled += effectiveGenius;
+//            totalCredit.settled += netGeniusCredit;
 //            creditAccounting[packed.token] = ca;
         } // end unchecked
 
@@ -1274,9 +1273,9 @@ contract Vault is GeniusCore {
 //        // NOTE if settlementRate is 0, following variables such as colUnlocked and remainsInVault will be 0
 //        // So here is a chance to save gas fee by checking the settlementRate.
 //        // If the probability for settlement fee to be zero is very rare, we don't need to take care of the gas fee
-//        // REVIEW: effectiveGenius is GENI, settleRate is ERC20 Precision.
+//        // REVIEW: netGeniusCredit is GENI, settleRate is ERC20 Precision.
 //        // Therefore its current unit is "GENI-ERC20"
-//        uint256 colUnlocked = effectiveGenius * settleRate;
+//        uint256 colUnlocked = netGeniusCredit * settleRate;
 //
 //        // Clearance Fee Days = Current Genius Day - miner.startDay
 //        uint256 clearanceFeeDays = currentGeniusDay() - param.startDay;
@@ -1330,9 +1329,9 @@ contract Vault is GeniusCore {
 // this is right.  Needs accounting testing.
         unchecked {
             cas.issued -= uint80(param.genius);
-            cas.settled -= uint80(effectiveGenius);
+            cas.settled -= uint80(netGeniusCredit);
             total.issued -= uint88(param.genius);
-            total.settled -= uint88(effectiveGenius);
+            total.settled -= uint88(netGeniusCredit);
         }
         creditAccounting[mc.collateral] = cas;
         totalCredit = total;
@@ -1340,16 +1339,16 @@ contract Vault is GeniusCore {
 //        uint256 minerPrincipal = param.genius;
 //        CollateralCache memory col;
 //        _loadCollateral(collateral[mc.collateral], col);
-//        col.settledGenitos += effectiveGenius;
+//        col.settledGenitos += netGeniusCredit;
 //        col.clearedGenitos += param.genius;
-//        totalSettledGenitos += effectiveGenius;
+//        totalSettledGenitos += netGeniusCredit;
 //        totalClearedGenitos += param.genius;
 //        uint256 colTransferAmount = (colUnlocked - remainsInVault) /
 //            GENIUS_PRECISION;
 
         // STEP 5: token payouts
 
-//        uint256 effectiveGenius2 = effectiveGenius;
+//        uint256 effectiveGenius2 = netGeniusCredit;
 //        address colToken2 = mc.collateral;
 
 // TODO: gas optimization: do we even need to check that param.beneficiary is
@@ -1445,20 +1444,20 @@ contract Vault is GeniusCore {
                     param.genius,
 
                     // Credit Returned: the amount settled/cleared
-// TODO: currently, this is the effectiveGenius.
+// TODO: currently, this is the netGeniusCredit.
                     // returns (Credit that became GENI and sent to the user)
-                    // ...hmm, maybe this is genius - effectiveGenius?
-// TODO: `effectiveGenius` should be documented, defined, and actual return value's
+                    // ...hmm, maybe this is genius - netGeniusCredit?
+// TODO: `netGeniusCredit` should be documented, defined, and actual return value's
 // name must be non-ambiguous!  I have a feeling it is currently ambiguous.
 //
 // TODO: research that this is the right amount!
-                    uint64(effectiveGenius),
+                    uint64(netGeniusCredit),
 
                     // Credit Released: this is the amount given up into circulation.
                     // Shouldn't this be done on the contract that calls this function?
                     // maybe...
-// TODO: ^-- heh.  at the moment, this will just be the Miner's Genius - effectiveGenius
-                    uint64(param.genius - effectiveGenius),
+// TODO: ^-- heh.  at the moment, this will just be the Miner's Genius - netGeniusCredit
+                    uint64(param.genius - netGeniusCredit),
 
                     // Credit Premium: ahhhh yes!  we forgot
 // TODO: ah yes!  the credit premium... forgot to remove this :)  TODO: remove it and
@@ -1531,20 +1530,20 @@ contract Vault is GeniusCore {
                 param.genius,
 
                 // Credit Returned: the amount settled/cleared
-// TODO: currently, this is the effectiveGenius.
+// TODO: currently, this is the netGeniusCredit.
                 // returns (Credit that became GENI and sent to the user)
-                // ...hmm, maybe this is genius - effectiveGenius?
-// TODO: `effectiveGenius` should be documented, defined, and actual return value's
+                // ...hmm, maybe this is genius - netGeniusCredit?
+// TODO: `netGeniusCredit` should be documented, defined, and actual return value's
 // name must be non-ambiguous!  I have a feeling it is currently ambiguous.
 //
 // TODO: research that this is the right amount!
-                uint64(effectiveGenius),
+                uint64(netGeniusCredit),
 
                 // Credit Released: this is the amount given up into circulation.
                 // Shouldn't this be done on the contract that calls this function?
                 // maybe...
-// TODO: ^-- heh.  at the moment, this will just be the Miner's Genius - effectiveGenius
-                uint64(param.genius - effectiveGenius),
+// TODO: ^-- heh.  at the moment, this will just be the Miner's Genius - netGeniusCredit
+                uint64(param.genius - netGeniusCredit),
 
                 // Credit Premium: ahhhh yes!  we forgot
 // TODO: ah yes!  the credit premium... forgot to remove this :)  TODO: remove it and
@@ -2176,24 +2175,27 @@ contract Vault is GeniusCore {
      * @param cas is the Credit Accounting Storage in memory
      * @param token is the contract address of the collateral token
      * @param genius is the Miner's original Genius amount
-     * @return effectiveGenius the actual amount of Genius Credit required to
-     * clear (entirely resolve) the Miner's unsettled Credit.
+     * @return netGeniusCredit the actual amount of Genius Credit required to
+     * clear (entirely resolve) the Miner's unsettled Credit.  This amount is
+     * forced to be "paid back" to the Vault to resolve the credit and result
+     * in the end user receiving their Collateral tokens back, minus the premium
+     * for the time the Miner held onto the credit.
      */
     function genitosRequiredToClear(
         CreditAccountingStorage memory cas,
         address token,
         uint256 genius
-    ) public pure returns(uint256 effectiveGenius) {
+    ) public pure returns(uint256 netGeniusCredit) {
         if (cas.issued == cas.settled) {
             // All Genius Credit has been settled, and therefore no Genius
             // Credit is necessary to clear the Miner's Credit.
-            effectiveGenius = 0;
+            netGeniusCredit = 0;
         }
         else {
             unchecked {
 // TODO: double check this math.  it was proved within some Genius calculations
 // spreadsheet...
-                effectiveGenius = genius - (
+                netGeniusCredit = genius - (
                     // This is the amount of Genius Credit (outstanding) that is
                     // considered to have already been paid by the public on
                     // behalf of this Miner.
@@ -3204,18 +3206,12 @@ contract Vault is GeniusCore {
         // STEP 1: calculate the amount of Collateral to Unlock from the GENI
         uint256 remainsInVault;
         uint256 releaseTokens;
+
         unchecked {
 // TODO: work out / calculate whether overflow is possible and comment on this!
             uint256 unlocked = effectiveGenius * _redeemRate(ca, packed.token)
                 / GENIUS_PRECISION;
-            // Settlement Premium =
-            // Settlement Premium Days < 360 ? φ^2 / 100
-            // ELSE: φ^2 * FLOOR(Settlement Fee Days / 180, 1) / 100
-            uint256 premium = packed.premiumDays < 360
-                    ? PHI_POW_2_DIV_100
-                    : PHI_POW_2 * _min(packed.premiumDays / 180, 27) / 100;
-            // ^-- {_min} here will cap the fee at a number of premium days that
-            //     will yield a maximum multiplier of 27 periods (4,860 days)
+            uint256 premium = creditPremium(packed.premiumDays);
 
 // TODO: work out / calculate whether overflow is possible and comment on this!
             remainsInVault = unlocked * premium / PHI_PRECISION;

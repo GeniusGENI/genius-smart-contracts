@@ -49,6 +49,8 @@ contract Rewards is GeniusCore {
 // Jayyyyzuz!  On Ethereum, it'll be 10 cents just to see if the user is
 // subscribed -.-  Maybe cache this value?  It'll be just 50 cents to cache it,
 // thus beginning our convention for "cached cross-contract calls".
+//
+// TODO: implement the 'subscription' within this contract instead.
         _v1royalty = IRoyaltyReceiverPublic(GENIUS_CONTRACT_NFT_ROYALTIES);
         // TODO: test that this is a valid Royalty Receiver contract.  Check to
         // see if there's the public subscription member?
@@ -137,7 +139,7 @@ contract Rewards is GeniusCore {
         // since that is technically possible.  If someone ever makes more than
         // this amount of Genius, then they're going to want to look at the
         // transfer event to see the actual amount xD
-        uint72 rewards,
+        uint80 rewards,
         uint64 netGenius
     );
 
@@ -154,7 +156,7 @@ contract Rewards is GeniusCore {
     event MiningRewardsAccess(
         address indexed powner,
         uint24 minerKey,
-        uint72 grossRewards,
+        uint80 grossRewards,
         uint24 eraStart,
         uint16 collectDays,
         // Will be address(0) if these rewards were from Proof of Benevolence.
@@ -163,8 +165,13 @@ contract Rewards is GeniusCore {
         // NOTE: this will only be emitted if this amount ends up being variable
         // and not static.  It's possible that this will be based on the premium
         // multiplier.
-        uint72 premiumRewards
+        uint80 premiumRewards
     );
+
+// TODO: remove this if MiningEnd() event resides within Rewards.
+    // This may just live in Miners.sol, as the Mining contract will handle this
+    // log.
+    // event MiningEnd();
 
     // Basic Event with "End Miner".  This event will dictate which other events
     // have been logged.
@@ -196,16 +203,17 @@ contract Rewards is GeniusCore {
         address indexed powner,
         uint24 minerKey,
         uint16 servedDays,
-        uint32 premiumPoints,
         uint64 premiumGenius,
-        uint72 premiumRewards
+        uint80 premiumRewards,
+        // The amount of Premium points that were actually applied
+        uint32 premiumPoints
     );
 
     event MiningLe(
         address indexed powner,
         uint24 minerKey,
         uint64 premiumGenius,
-        uint72 premiumRewards
+        uint80 premiumRewards
     );
 
     /***************************************************************************
@@ -410,10 +418,24 @@ contract Rewards is GeniusCore {
     /**
      * @dev Ends Mining
      */
+// TODO: pack parameters?
     function endMining(uint256 minerKey, bool benevolence, bool mintNft)
         external nonReentrant
     {
-        LibGenius.MinerEnd memory miner = _v2miners.endMinerData(msg.sender, minerKey);
+// TODO: test: can Basic Miners even end after serving 1 day?
+// Can they end on the same day they started?  (Probably not)  what happens?
+        /**
+         * @dev SECTION: EM_05
+         *
+         * During execution of the Miners contract, this is the best time to
+         * release the shares, if they were not already released, because the
+         * Miners contract is responsible for Genius Share accounting.
+         */
+
+        // PART 1: normal Mining data and logs
+        // Reverts if this is an invalid miner or the miner has not started
+        LibGenius.MinerEndResults memory miner
+            = _v2miners.endMiningData(msg.sender, minerKey);
         uint256 cgd = currentGeniusDay();
 
         // PART 2: determine the Miner's ending status.  There are multiple
@@ -452,7 +474,7 @@ contract Rewards is GeniusCore {
         //              that calculate the penalties and shiz :D
 
         /**
-         * SECTION: EM_02 and EM_03
+         * SECTION: EM_02, EM_03, and EM_04
          *
          * NOTE: These sections are done first so that the Calendar can supply
          * the current Premium Points without there having to be another cross-
@@ -464,20 +486,19 @@ contract Rewards is GeniusCore {
          *
          * The Genius Calendar is responsible for all of these calculations.
          */
-        LibGenius.RewardSummary memory rewardSummary = _v2calendar.endMining(
+        LibGenius.RewardSummary memory rs = _v2calendar.endMining(
             PackedCalendarEndMining({
                 msgSender: msg.sender,
-                lastDayServed: uint24(miner.lastDayServed),// uint24(miner.startDay + miner.servedDays - 1),
+// TODO: gas optimization:
+// Since `miner` is already accepted and contains the `lastDayServed` in this
+// context, does it matter on gas to remove this parameter?
+                lastDayServed: miner.lastDayServed,// uint24(miner.startDay + miner.servedDays - 1),
                 cgd: uint24(cgd),
                 mintNft: mintNft,
                 unused: 0
             }),
             miner
         );
-
-// TODO: procedures that were previously performed within {checkMinerForEnd} and
-// these may be performed elsewhere.  TODO: implement these *somewhere* within
-// {endMining}.
 //        v2premium.decMinerPopulation(miner.genius);
 
         /**
@@ -485,7 +506,10 @@ contract Rewards is GeniusCore {
          * Determine Miner End Requirements.  This will revert if there's an
          * issue.
          */
-        checkMinerForEnd(miner, cgd, rewardSummary.premiumLevel);
+// TODO: JOHNATHAN: the UI should definitely check the view checkMinerForEnd() before allowing the
+// end user to end their miner...or else the end user could waste a LOT of gas just to find out that
+// the contract does not yet permit them to end their miner!
+        _checkMinerForEnd(miner, cgd, rs.premiumPoints);
 
         // At this point, it is known that we are definitely ending the miner,
         // and that there is no turning back.
@@ -509,7 +533,7 @@ contract Rewards is GeniusCore {
 //            msg.sender,
 //            uint24(minerKey),
 //            uint64(miner.genius),
-//            _logCapGrossRewards(rewardSummary.rewards),
+//            _logCapGrossRewards(rs.rewards),
 //            // share flags go here,
 //            _logPackShareFlags(miner),
 //            miner.shares,
@@ -527,11 +551,7 @@ contract Rewards is GeniusCore {
 //            0
 //        );
 
-        /**
-         * @dev SECTION: EM_04
-         * Premium Redistribution
-         */
-
+// TODO: this may need to just go into the 'check end miner' function
         // STEP 1: determine if the miner is even eligible to end.  If it is,
         // then we will call the appropriate function for ending the miner.
         // Examples of miners that may not end:
@@ -552,9 +572,232 @@ contract Rewards is GeniusCore {
         //      - Basic (share.88) where currentGeniusDay() > Forced Shutdown Day
         //      - Advanced (share.88) where currentGeniusDay() > Forced Shutdown Day
 
-        // Re-work the End Miner struct!
-//        emit EndMiner(msg.sender, minerIndex, benevolence,
-//            netPrincipalPayout, rewards, netRewardsPayout, penaltyToMiners);
+        /**
+         * @dev EM_06 A and B
+         *
+         * The Miner is definitely ending!  It is now time to give the owner
+         * their allocated Miner's Genius and Genius Rewards earned during the
+         * days served.
+         */
+
+        // First, we will emit the base MinerEnd log.  All subsequent logs will
+        // be determined by the ending status.
+
+// TODO: if we run into stack too deep issues, call this as a function!
+        // We will create a new scope so that the variables defined here will
+        // only be temporary.
+        {
+            // PART A: construct the share flags for logging purposes
+
+// TODO: make sure none of these calculates are redundant :)
+            // STEP 1: copy the share flags to another variable
+            uint8 shareLogFlags = uint8(
+                (miner.data.share & MINER_SHARE_MASK_FLAGS) >> 80
+            );
+
+            // STEP 2: bits 0, 1, and 2 are off.  If the Miner ended early, bit
+            // 2 will be true.
+            if (miner.servedDays < miner.data.promiseDays) {
+                shareLogFlags |= MINER_SHARE_LOG_EEM;
+            }
+
+            // STEP 3: for what was once the Share "Released" flag when in
+            // storage will now, in the event log state, become a flag to let
+            // us know if the LEM Reward was Claimed.
+
+            // So if RS Premium was *not* granted and the bit in the share
+            // storage flag was set, then we need to set that share log flag to
+            // false.
+            if (miner.data.state & MINER_STATE_RSPREMIUM == 0) {
+                if (shareLogFlags & MINER_SHARE_LOG_RSPREMIUM != 0) {
+                    // zero the bit to flag that no RS Premium was granted
+                    shareLogFlags ^= MINER_SHARE_LOG_RSPREMIUM;
+                }
+            }
+            // Else we do not need to do anything!  If LEM was Claimed, then the
+            // Release Shares flag will be true and will remain true in the log.
+// TODO: ^-- need test case!
+
+            // PART B: construct the state flags for logging purposes
+
+            // STEP 1: copy the flags to another variable
+            uint8 stateLogFlags = miner.data.state;
+
+            // STEP 2: If the Miner was *not* late and the bit in the state
+            // storage flag was set, then we need to set that log flag to false.
+            if (cgd < miner.data.startDay + miner.data.promiseDays + 7) {
+                if (stateLogFlags & MINER_STATE_LOG_LEM != 0) {
+                    // zero the bit since miner did not end late
+                    stateLogFlags ^= MINER_STATE_LOG_LEM;
+                }
+            }
+
+            // Else the miner was late
+            else {
+// TODO: inspect whether this is redundant; this logic may be able to be simplified
+// to save gas.
+                stateLogFlags |= MINER_STATE_LOG_LEM;
+            }
+
+            // STEP 3: Log if the Miner End mode is benevolence
+
+            // So if the Miner's end mode was *not* benevolence and the bit in
+            // the state storage flag was set, then we need to set that log flag
+            // to false.
+            if (benevolence) {
+                if (stateLogFlags & MINER_STATE_LOG_BENEVOLENCE != 0) {
+                    // zero the bit since miner did not end with benevolence
+                    stateLogFlags ^= MINER_STATE_LOG_BENEVOLENCE;
+                }
+            }
+
+            // Else the miner ended with benevolence
+            else {
+// TODO: inspect whether this is redundant; this logic may be able to be simplified
+// to save gas.
+                stateLogFlags |= MINER_STATE_LOG_BENEVOLENCE;
+            }
+
+            // PART C: Emit the Mining End log
+            emit MiningEnd(
+                msg.sender,
+                uint24(minerKey),
+                miner.data.genius,
+// TODO: implement the rewards amount.  This could possibly be embedded into the
+// MinerEndResults (miner) from _v2calendar.
+                rs.rewards,
+                shareLogFlags,
+                miner.data.share & MINER_SHARE_MASK_AMOUNT,
+                miner.data.promiseDays,
+                stateLogFlags,
+                miner.beneficiary,
+                miner.data.startDay,
+                uint24(cgd)
+            );
+
+            // If the Miner was EARLY or LATE, we will emit another event later
+            // during the payout.  This is done to prevent calculating another
+            // redundant logical check as to whether the miner was EEM or LEM.
+// TODO: if stack too deep, consider emitting EEM and LEM events now.
+// TODO: make sure all math that doesn't need to be checked is 'unchecked'
+        } // end of blank scope (new stack)
+
+        /**
+         * @dev EM_06 A or B -- Handle Payouts depending on whether the miner is
+         * a Credit Miner or not.
+         */
+
+        // If this is NOT a Credit Miner
+        if (miner.data.share & MINER_SHARE_CREDIT == 0) {
+            // EM_06A: Manage Payouts (non-Credit Mining)
+
+// TODO: ERA Mining LATE ENDING must be handled differently
+
+// TODO: is there a better way to short-circuit the logic to benefit Mining
+// Owners who end on time?  For example...
+//
+// If (miner.servedDays == miner.data.promiseDays)
+//      Miner ended on time or late.
+//      if (cgd < miner.data.startDay + miner.data.promiseDays + 7)
+//          Miner ended on time
+//      Else:
+//          Miner ended late
+// Else:
+//      Miner ended early
+//
+// ^-- this seems to yield the same logical paths required before knowing that
+//     a Miner ended on-time :(
+
+            // Payout will depend on whether the Genius Miner ended early (EEM),
+            // late (LEM), or on-time (NEM).
+
+            // If the ending mode is EEM
+            if (miner.servedDays < miner.data.promiseDays) {
+                emit MiningEe(
+                    msg.sender,
+                    uint24(minerKey),
+                    miner.servedDays,
+                    rs.premiumGenius,
+                    rs.premiumRewards,
+                    rs.premiumPoints
+                );
+
+                // Early w/ Penalty
+// TODO: pack these parameters -- can we use call data???  Try it!  BIG GAS SAVINGS TIP!
+// Calldata should be used with CCC's, always, unless the destination contract will change
+// the values of what was passed.  If the parameter values may be changed, such as with
+// ....not sure the function... hmm, can LibGenius's {endMinerPremium} pure function accept
+// a memory pointer and modify that data directly?  RewardSummary can be one of the
+// parameters...
+
+// TODO: gas optimization: is it better on gas to set endMinerPremium to a variable before
+// passing it to the function?  I believe it is...
+                _v2genius.eePayout(msg.sender, benevolence ? 1 : 0, miner, rs);
+            }
+
+// TODO: readability:
+// If we use a pure function to determine whether or not the miner is late, will
+// that cost more transactional gas?  Or is it the same?  If it's the same, we
+// may as well make pure functions...
+
+            // Else if the ending mode is NEM
+            else if (cgd < miner.data.startDay + miner.data.promiseDays + 7) {
+// TODO: ^-- verify math
+// TODO: if this math is right, consider changing the Calendar to also use this
+// same "order" of checking early/nem/late -- for code consistency, readability,
+// and review-ability!!
+                // On-Time (within the Grace Period)
+//                _nemPayout(miner);
+                _v2genius.nePayout(
+                    msg.sender,
+                    benevolence ? 1 : 0,
+                    rs.rewards,
+                    miner
+                );
+            }
+
+            // Else: the ending mode is LEM
+            else {
+                emit MiningLe(
+                    msg.sender,
+                    uint24(minerKey),
+                    rs.premiumGenius,
+                    rs.premiumRewards
+                );
+
+                // Late w/ Penalty
+                _v2genius.lePayout(msg.sender, benevolence ? 1 : 0, miner, rs);
+            }
+        }
+
+        // Else this is a Credit Miner
+        else {
+            // EM_06B: Manage Payouts (Credit Mining)
+            // Payout will depend on whether the Credit Miner ended on-time
+            // (NEM) or late (LEM).
+
+            // If the Miner ended on time (within the grace period)
+            if (cgd < miner.data.startDay + miner.data.promiseDays + 7) {
+                // On-Time (within the Grace Period)
+                _v2genius.neCreditPayout(
+                    msg.sender,
+                    benevolence ? 1 : 0,
+                    rs.rewards,
+                    miner
+                );
+            }
+            else {
+                // Late w/ Penalty
+// TODO: wouldn't the function be the same?  (nemPaytout instead a new
+// nemCreditPayout function?)
+                _v2genius.leCreditPayout(
+                    msg.sender,
+                    benevolence ? 1 : 0,
+                    miner,
+                    rs
+                );
+            }
+        }
     }
 
     /**
@@ -653,6 +896,9 @@ contract Rewards is GeniusCore {
                 // 1) summarize all single-day summaries: only summarize the served
                 //    days that have not yet been summarized.
                 //if (lastDayServed > lastSummarizedDay) {
+
+                // Over flow is not possible because Start Day cannot be < 1
+// TODO V2: this is an edge-case bug for Basic Miners that ended on the day they started.
                 uint256 lastDayServed = miner.startDay + servedDays - 1;
                 if (lastDayServed > lastSummarizedDay) {
                     //v2calendar.localSummarizeGeniusDay(lastDayServed - lastSummarizedDay, msg.sender);
@@ -702,6 +948,9 @@ contract Rewards is GeniusCore {
                     // maxXIndex = (miner.startDay +servedDays - 1) / X-days;
                     // maxXPeriod = max10Index + 1 = (miner.startDay +servedDays - 1) / X-days + 1;
                     // actualXPeriod = maxXPeriod - 1 = (miner.startDay +servedDays - 1) / X-days + 1 - 1 = (miner.startDay +servedDays - 1) / X-days
+
+// TODO V2:
+// Should we add 1 to these values to prevent all from being summarized? :)
                     _v2calendar.local10daySummary(lastDayServed / 10, msg.sender, mintNft);
 
                 // 3) Just like with the 10-day periods, we must summarize all
@@ -833,7 +1082,7 @@ contract Rewards is GeniusCore {
     //        require(miner.ended == 0, "f");
 
             // Require: Miner LEM Claim Day == 0
-    //        require(miner.lemClaimDay == 0, "L");
+    //        require(miner.rsPremiumDay == 0, "L");
 
             uint256 promiseEndDay = miner.startDay + miner.promiseDays;
             uint256 cgd = currentGeniusDay();
@@ -845,7 +1094,7 @@ contract Rewards is GeniusCore {
             }
             if (
                 miner.ended > 0 ||
-                miner.lemClaimDay > 0 ||
+                miner.rsPremiumDay > 0 ||
                 cgd < promiseEndDay ||
                 miner.promiseDays == 0
             ) {
@@ -1074,7 +1323,7 @@ contract Rewards is GeniusCore {
 //        uint256 lemPenalty,
         uint256 rewards
     ) internal {
-        if (miner.lemClaimDay == 0) {
+        if (miner.rsPremiumDay == 0) {
             if (!miner.policy) {
                 _v2calendar.decBasicShares(miner.shares);
             } else {
@@ -1193,7 +1442,7 @@ contract Rewards is GeniusCore {
             netPrincipalPayout = miner.genius > principalPenalties ? miner.genius - principalPenalties : 0;
             netRewardsPayout = rewards > rewardPenalties ? rewards - rewardPenalties : 0;
 
-            if (miner.lemClaimDay == 0) {
+            if (miner.rsPremiumDay == 0) {
                 // NOTE: the Release Shares function is responsible for moving the
                 // entire principal out of the Locked Supply--because that principal
                 // is no-longer "locked".  However, when LEM Claim Day is not set,
@@ -1234,7 +1483,7 @@ contract Rewards is GeniusCore {
                     // increase the burned supply by only the principal penalties,
                     // which *will not* include the LEM Claim Reward.  That reward
                     // will not be included in the 'principalPenalties' calculation
-                    // because the lemClaimDay property is 0 :)
+                    // because the rsPremiumDay property is 0 :)
 // TODO: ? -> unminted
                     _v2calendar.increaseBurnedSupply(principalPenalties);
                 }
@@ -1463,7 +1712,7 @@ contract Rewards is GeniusCore {
             uint256 cgd = currentGeniusDay();
 
             // EM_06B
-            if (_miner.lemClaimDay == 0) {
+            if (_miner.rsPremiumDay == 0) {
 // TODO: locked -> ?
 // TODO: need to reimplement advLockedSupply
 //                advLockedSupply -= _miner.genius;
@@ -1650,7 +1899,7 @@ contract Rewards is GeniusCore {
                 }
                 shutdownData.rewardsToRedistribute = rewards > shutdownData.txPerformanceRewards ? rewards - shutdownData.txPerformanceRewards : 0;
 
-                if (miner2.lemClaimDay == 0) {
+                if (miner2.rsPremiumDay == 0) {
                     if (miner2.policy) {
 // TODO: locked -> ?
 // TODO: need to reimplement advLockedSupply
@@ -1666,7 +1915,7 @@ contract Rewards is GeniusCore {
                 shutdownData.principalToRedistribute = netPrincipal > shutdownData.txPrincipalRewards ? netPrincipal - shutdownData.txPrincipalRewards : 0;
                 shutdownData.rewardsToRedistribute = rewards > shutdownData.txPerformanceRewards ? rewards - shutdownData.txPerformanceRewards : 0;
 
-                if (miner.lemClaimDay == 0)  {
+                if (miner.rsPremiumDay == 0)  {
                     _v2calendar.increaseBurnedSupply(miner.genius);
                     if (miner.policy) {
 // TODO: locked -> ?
@@ -1730,7 +1979,7 @@ contract Rewards is GeniusCore {
 //        LibGenius.LegacyMiner memory miner, uint256 forcedShutdownDay, uint256 rewards
         LibGenius.LegacyMiner memory miner, uint256 rewards
     ) internal {
-        if (miner.lemClaimDay == 0) {
+        if (miner.rsPremiumDay == 0) {
             if (!miner.policy) {
                 _v2calendar.decBasicShares(miner.shares);
             } else {
@@ -1764,7 +2013,7 @@ contract Rewards is GeniusCore {
                 rewardPenalties = totalPenalties;
                 principalPenalties = 0;
             } else {
-                if (miner.lemClaimDay == 0) {
+                if (miner.rsPremiumDay == 0) {
 //                    if (miner.policy) {
 //// TODO: locked -> unminted
 //                        advLockedSupply -= principalPenalties;
@@ -1796,12 +2045,28 @@ contract Rewards is GeniusCore {
         }
     }
 
+    /**
+     * @dev Quick way for the UI to determine if the Miner's owner can end their
+     * Mining and collect (any of) the rewards.
+     */
+// TODO: consider renaming this to something that means, "Rewards can be collected"
+    function checkMinerForEnd(
+        address owner,
+        uint256 minerKey
+    ) external view returns(bool) {
+        return _checkMinerForEnd(
+            _v2miners.minerEndResults(owner, minerKey),
+            currentGeniusDay(),
+            _v2calendar.premiumLevel()
+        );
+    }
+
     /** This function checks all miner config requirements, enforces calendar rules, and basic miner blackout days */
     /**
      * @dev Checks whether the miner can end right now.
      */
-    function checkMinerForEnd(
-        LibGenius.MinerEnd memory miner,
+    function _checkMinerForEnd(
+        LibGenius.MinerEndResults memory miner,
         uint256 cgd,
         // The premium's level (Calendar) at this point in time
         uint256 premiumNow
@@ -1811,30 +2076,38 @@ contract Rewards is GeniusCore {
         // Genius is 0 or Shares is 0 is not reliable because it may be possible
         // to create a Miner with 0 Genius or 0 Shares, but not both set to 0.
         // Therefore, checking the Promise Days is the most reliable way.
-        if (miner.promiseDays == 0) {
-            revert EMinerNotActive();
+        if (miner.data.promiseDays == 0) {
+            revert EInvalidGeniusMiner();
         }
 
-        if (miner.servedDays == 0) {
-            // it's also possible that this was an invalid miner index with
-            // startDay = 0 and promiseDays = 0.
-            revert ENoDaysServed();
-        }
-        if (miner.auction) {
+        // NOTE: this check is redundant because obtaining MinerEndResults can only be
+        // done with the Miners contract, and this contract reverts if no days have been
+        // served.
+        // if (miner.servedDays == 0) {
+        //     // it's also possible that this was an invalid miner index with
+        //     // startDay = 0 and promiseDays = 0.
+        //     revert ENoDaysServed();
+        // }
+
+        if (miner.data.state & MINER_STATE_AUCTION != 0) {
             revert EAlreadyAuctioned();
         }
-        if (miner.exodus) {
+        if (miner.data.state & MINER_STATE_EXODUS != 0) {
             revert EAlreadyExodused();
         }
 
         unchecked {
-            uint256 forcedEndDay = miner.startDay + miner.promiseDays;
-            if (miner.era) {
+            uint256 forcedEndDay = miner.data.startDay + miner.data.promiseDays;
+            if (miner.data.state & MINER_STATE_ERA != 0) {
                 forcedEndDay += 15;
             }
-            else if (miner.policy) {
+
+            // Advanced Miner
+            else if (miner.data.share & MINER_SHARE_POLICY != 0) {
                 forcedEndDay += 274;
             }
+
+            // Basic Miner
             else {
                 forcedEndDay += 439;
             }
@@ -1845,91 +2118,98 @@ contract Rewards is GeniusCore {
         }
 
         // ERA Mining and Guaranteed Mining must serve all days!
-        if (miner.era || miner.guaranteed) {
-            if (miner.servedDays != miner.promiseDays) {
+        if (miner.data.state & MINER_STATE_ERA != 0 ||
+            miner.data.state & MINER_STATE_GUARANTEED != 0
+        ) {
+            if (miner.servedDays != miner.data.promiseDays) {
                 revert ENotAllDaysServed();
             }
         }
 
-        if (miner.creditIssueRate == 0) {
-            if (miner.policy) {
-                /** This is an advanced miner */
-                if (miner.servedDays < miner.promiseDays && miner.servedDays < 180) {
-                    revert EBlackoutDays();
-                }
+        // If this is NOT a Credit Miner, enforce the Advanced and Basic Miner
+        // blackout periods -- periods of time where the owner may not end their
+        // Miner.
+        if (miner.data.share & MINER_SHARE_CREDIT == 0) {
+            // This is a Basic Miner
+            if (miner.data.share & MINER_SHARE_POLICY == 0) {
+// TODO V2: we only need to check that the basic miner is ending early, right??
 
-                unchecked {
-// TODO: shouldn't this never trigger...? because of the forced shutdown thing?
-                    if (cgd > (miner.startDay + miner.promiseDays + 6 + 268)) {
-                        revert EShutdownRequired();
-                    }
-                }
-            }
-            else {
-                // This is a basic miner
-
-                // TODO V2: we only need to check that the basic miner is ending early, right??
-
-                // The chances of the premium being 0 are very, very small.  Therefore, let's
-                // assume the UI called this function without fetching that value, and we will
-                // fetch that value for the UI.
-                //
-                // TODO: REMOVE THIS if the contract size is too large!
-                //      149 bytes required for: v2calendar.premiumLevel()
+// The chances of the premium being 0 are very, very small.  Therefore, let's
+// assume the UI called this function without fetching that value, and we will
+// fetch that value for the UI.
+//
+// TODO: REMOVE THIS if the contract size is too large!
+//      149 bytes required for: v2calendar.premiumLevel()
                 if (premiumNow == 0) {
+// TODO: isn't there a new way to get this value now? :D
                     premiumNow = _v2calendar.premiumLevel();
                 }
 
-                // Strict calculation
-                //     phi_0_1 is 1/10 of the PHI_PRECISION (PHI_PRECISION_DIV_10)
-                //
-                // uint256 min = _min(
-                //     PHI_NPOW_2 / PHI_PRECISION,
-                //     phi_0_1 * PHI_NPOW_3_5 * penaltyMultiplier / (PHI_PRECISION * PHI_PRECISION * PREMIUM_PRECISION)
-                // );
-                // uint256 blackoutPeriod = _max(phi_0_1 / PHI_PRECISION, min);
-
+// Strict calculation
+//     phi_0_1 is 1/10 of the PHI_PRECISION (PHI_PRECISION_DIV_10)
+//
+// uint256 min = _min(
+//     PHI_NPOW_2 / PHI_PRECISION,
+//     phi_0_1 * PHI_NPOW_3_5 * penaltyMultiplier / (PHI_PRECISION * PHI_PRECISION * PREMIUM_PRECISION)
+// );
+// uint256 blackoutPeriod = _max(phi_0_1 / PHI_PRECISION, min);
 // TODO: research and find what values will overflow this.
 // Then we figure out if that's even possible...  (use google docs spreadsheet)
                 unchecked {
+// TODO: need comment proving/illustrating that overflow is not possible
                 uint256 blackoutPeriod = _max(
                     PHI_PRECISION_DIV_10,
                     _min(
                         PHI_NPOW_2 * PHI_PRECISION * PREMIUM_PRECISION,
                         PHI_PRECISION_DIV_10
                             * PHI_NPOW_3_5
-                            * multiplier(premiumNow, miner.premiumStart, false)
+                            * multiplier(premiumNow, miner.data.premiumStart, false)
                     ) / (PHI_PRECISION * PREMIUM_PRECISION)
                 );
-                uint256 blackoutDays = miner.promiseDays * blackoutPeriod / PHI_PRECISION;
+
+                uint256 blackoutDays = miner.data.promiseDays * blackoutPeriod
+                    / PHI_PRECISION;
 
                 if (blackoutDays > 0) {
                     --blackoutDays;
                 }
 
-                if (
-                    miner.servedDays != miner.promiseDays &&
-                    (blackoutDays > miner.servedDays || miner.servedDays + blackoutDays >= miner.promiseDays)
-                ) {
+                if (miner.servedDays != miner.data.promiseDays && (
+                    blackoutDays > miner.servedDays ||
+                    miner.servedDays + blackoutDays >= miner.data.promiseDays
+                )) {
                     revert EBlackoutDays();
                 }
 
 // TODO: these numbers look beyond the "forced mining" time...so audit this functionality
 // with the Lucid Charts and implement the correct numbers.
-                if (
-                    cgd > miner.startDay + miner.promiseDays + 6 + 443
-                ) {
+                if (cgd > miner.data.startDay + miner.data.promiseDays + 6 + 443) {
 // TODO: shouldn't this never trigger...? because of the forced shutdown thing?
                     revert EShutdownRequired();
                 }
                 } // end unchecked
             }
 
+            // Else this is an Advanced Miner
+            else {
+                if (miner.servedDays < miner.data.promiseDays && miner.servedDays < 180) {
+                    revert EBlackoutDays();
+                }
+
+                unchecked {
+// TODO: shouldn't this never trigger...? because of the forced shutdown thing?
+                    if (cgd > (miner.data.startDay + miner.data.promiseDays + 6 + 268)) {
+                        revert EShutdownRequired();
+                    }
+                }
+            }
+
         }
+
+        // Else this is a Credit Miner
         else {
-            // Else this is a Credit Miner
             // NOTE: if this is a credit miner, then the miner's policy is true.
-            if (miner.servedDays != miner.promiseDays) {
+            if (miner.servedDays != miner.data.promiseDays) {
                 revert ENotAllDaysServed();
             }
         }

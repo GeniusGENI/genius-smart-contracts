@@ -227,6 +227,7 @@ contract Miners is GeniusCore {
     event MinerUpgraded(address indexed powner, uint24 minerKey, uint64 genius,
         uint88 shares);
 
+// TODO: consider removing for a "special" flag that prevents the miner from ending =X
     event MinerNonTransferable(address indexed powner, uint24 minerKey);
 
     // Previously, the Miner was not guaranteed.  And now the Miner will be
@@ -286,69 +287,18 @@ contract Miners is GeniusCore {
         uint88 mining;
     }
 
-    /**
-     * @dev Miner Storage implementation guidelines are within this doc block.
-     *
-     * TODO: put these into Core.sol ...
-     *
-     * =================================
-     * STATE BITS BY NUMBER:
-     *
-     * TODO: we need to find a way to restrict ERA mining -- like, allow the
-     * Miner's Share beneficiary to also call the ERA mining function?
-     *
-     *  0 - ERA mining: Miner owner is allowed to collect rewards early
-     *  1 - Exodus
-     *  2 - Allow Reserve: Owner allows Genius contracts to read/write reserve
-     *      data.
-     *  3 - LEM Claimed: Another user claimed a reward for this miner being >7
-     *      days late.
-     *  4 - Non-Transferable: The miner may never be transferred to another
-     *      account.  THIS MAY NOT BE SET IF `ruAccess` or `coAccess` is already
-     *      enabled!
-     *  5 - Registered User Access: The miner's Registered User is allowed to
-     *      transfer the ownership of this Miner to their account.  This MAY NOT
-     *      be set if Non-Transferable or Guaranteed is already true.
-     *  6 - Auction: The Miner is currently being auctioned, and NO DATA about
-     *      the miner may be changed.  It would be better to call this something
-     *      else like "readonly" or "disableChanges"?  Do not allow *any* Miner
-     *      data or flags to be changed by the end user if this is set.
-     *  7 - Guaranteed: The Miner was set to be a "guaranteed" Miner.  This may
-     *      only be set if `ruAccess` and `coAccess` is false.
-     *
-     * Miners may only enter an auction if...
-     *
-     * Miners may only be transferred if...
-     *
-     * =================================
-     * SHARE BITS BY NUMBER:
-     *
-     * 82 - Reserved.
-     * 83 - Beneficiary: The owner does not receive their rewards, and instead,
-     *      another account receives them.
-     * 84 - CO-Access: Another user is registered to be able to transfer the
-     *      Miner to be under their control.
-     * 85 - Released: The Shares were released.  Note: this does not mean that
-     *      the Miner is considered late...yet.  TAKE CAREFUL NOTE OF THIS
-     *      DIFFERENCE DURING IMPLEMENTATION!!!  Some implementations require
-     *      that the Miner still has its shares, and this is the proper flag to
-     *      check.  If any implementation requires that the Miner's principal
-     *      had already incurred a fee for being late, the proper flag to check
-     *      is the STATE flag for "LEM Claimed", or MINER_STATE_LEMCLAIM.
-     * 86 - Credit: The Shares were purchased with Genius Credit.
-     * 87 - Policy: True if this is an Advanced Miner, else it is a Basic Miner.
-     *
-     */
+// TODO: we need to find a way to restrict ERA mining -- like, allow the
+// Miner's Share beneficiary to also call the ERA mining function?
 
-    struct MinerStorage {
-        uint8 state;
-        uint64 genius;
-        uint16 promiseDays;
-        uint88 share;
-        uint24 startDay;
-        uint24 eraStart;
-        uint32 premiumStart;
-    }
+//    struct MinerStorage {
+//        uint8 state;
+//        uint64 genius;
+//        uint16 promiseDays;
+//        uint88 share;
+//        uint24 startDay;
+//        uint24 eraStart;
+//        uint32 premiumStart;
+//    }
 
 // TODO: GAS OPTIMIZATION!
 // Is there a way to save gas here?  Or are we doomed for the first Miner
@@ -365,6 +315,15 @@ contract Miners is GeniusCore {
 // Fits great into uint64 bit, but 4 bits unused -- could be part of "reserved" bits???
 //  ... that gives 28 reserved bits.
         uint24 nextMinerKey;
+
+// TODO: it may not be feasible to store the oldest miner :(  in this case, perhaps the
+// UI should keep an account of this value?  The best this contract can do is just check
+// whether or not a miner is the first one :|  or store whether the oldest miner key
+// is known or not... for example, the value is 0 if the oldest miner is 'unknown' (and
+// the interface should start checking the oldest miner from zero), and if the oldest
+// miner value is POSITIVE, then the oldest miner key is known =X
+//
+// TODO: remove the value if a solution isn't found ;(
         uint24 oldestMinerKey;
         uint24 minerCount;
 // TODO: program access for GAN
@@ -375,11 +334,15 @@ contract Miners is GeniusCore {
 
     // Avoid reading this from storage by inspecting the Miner State Flag for
     // `reserved` and `lemClaimed`.
+// TODO: need function to read and set the Reserved data.
+// NOTE: if the owner has not permitted access, then only the LEM Claim Day is
+// read.  The other values are zeroed.
     struct MinerReservedStorage {
-        uint24 lemClaimDay;
-// 160 bits can be registered in the beginning by the user ;)
-// another 72 bits can be reserved and ONLY used by the NFT Controller
-        uint232 reserved;
+        uint24 rsPremiumDay;
+        // Can be set only during Miner creation
+        uint160 creation;
+        // Can only be set *after* Miner creation
+        uint72 reserved;
     }
 
 // TODO V2: remember, when the RRC needs to get a miner from storage, we must
@@ -394,7 +357,7 @@ contract Miners is GeniusCore {
 //        bool exodus;
 //        uint16 startDay;
 //        uint16 promiseDays;
-//        uint16 lemClaimDay;
+//        uint16 rsPremiumDay;
 //        uint88 rewardShares;
 //        uint96 penaltyDelta;
 //
@@ -564,7 +527,8 @@ contract Miners is GeniusCore {
 
 // TODO V2: new V2 Miner Storage -- should we use uint24 for miner key?
     // Maps the Owner (address) and Miner Key (uint256) to the MinerStorage struct
-    mapping(address => mapping(uint256 => MinerStorage)) internal _minerStorage;
+    mapping(address => mapping(uint256 => LibGenius.MinerStorage))
+        internal _minerStorage;
 
 // TODO: make a view that grabs the reserved data *ONLY IF* the owner allows it
 // likewise, make a view that sets the reserved data *ONLY IF* owner permits
@@ -668,7 +632,7 @@ contract Miners is GeniusCore {
         // STEP 1: verify that this Miner may be offered for auction
 // TODO: perhaps this can be a 'view' in LibGenius.  CollateralAuction.sol could
 // really use this!
-        MinerStorage memory miner = _minerStorage[_owner][_key];
+        LibGenius.MinerStorage memory miner = _minerStorage[_owner][_key];
 
 // TODO: consider NOTX being "credit auction"?  We have no real use for NOTX,
 // except GUARANTEED doesn't allow any modifications ;x
@@ -767,7 +731,7 @@ contract Miners is GeniusCore {
 // TODO: REMEMBER!!!  There are special state/flag items for Miners that must be
 // reset when transferring ownership by auction, co-owner, registered user, etc.
 
-        MinerStorage memory miner = _minerStorage[owner][key];
+        LibGenius.MinerStorage memory miner = _minerStorage[owner][key];
 //        uint256 nextMinerKey = minerAccount[receiver].nextMinerKey;
 
         // STEP X: update Miner Account
@@ -906,9 +870,11 @@ contract Miners is GeniusCore {
             _saveMiner(owner, i + newestKey, miner);
 
             // STEP 2: add reserved data if necessary
-            if (miner.reserved.lemClaimDay != 0) {
+            if (miner.reserved.rsPremiumDay != 0) {
+// TODO: since the Miner is being created upon its Exodus, set 'creation' data.
                 _reservedStorage[owner][i + newestKey] = MinerReservedStorage({
-                    lemClaimDay: uint24(miner.reserved.lemClaimDay),
+                    rsPremiumDay: uint24(miner.reserved.rsPremiumDay),
+                    creation: 0,
                     reserved: 0
                 });
             }
@@ -1755,7 +1721,8 @@ contract Miners is GeniusCore {
 
         // Separate scope to handle miner loading
         {
-            MinerStorage memory m = _minerStorage[msg.sender][minerKey];
+            LibGenius.MinerStorage memory
+                m = _minerStorage[msg.sender][minerKey];
             miner.exodus = m.state & MINER_STATE_EXODUS;
             miner.auction = m.state & MINER_STATE_AUCTION;
             miner.policy = m.share & MINER_SHARE_POLICY;
@@ -1856,7 +1823,8 @@ contract Miners is GeniusCore {
 // ...or else maybe EVMs should do that...
         // Separate scope to handle miner loading (less chance of overflow?)
         {
-            MinerStorage memory m = _minerStorage[msg.sender][minerKey];
+            LibGenius.MinerStorage memory
+                m = _minerStorage[msg.sender][minerKey];
             miner.exodus = m.state & MINER_STATE_EXODUS;
             miner.auction = m.state & MINER_STATE_AUCTION;
             miner.guaranteed = m.state & MINER_STATE_GUARANTEED;
@@ -1961,6 +1929,7 @@ contract Miners is GeniusCore {
 
         // STEP 1: load the pertinent data from the Miner's storage.
 //        _MinerGenftUpgrade memory miner;
+// TODO: gas optimization: how about no cache?  will that be better on gas?
         MinerStorageCache memory miner = _cacheMiner(msg.sender, minerKey);
         // Separate scope to handle miner loading (less chance of overflow?)
 //        {
@@ -2008,7 +1977,7 @@ contract Miners is GeniusCore {
 //        //  -> Auctioned?
 //        //  -> startDay?
 //        //  -> promiseDays?
-//        //  -> lemClaimDay? -- -- -- not possible for lemClaimDay to be set!
+//        //  -> rsPremiumDay? -- -- -- not possible for rsPremiumDay to be set!
 //        //  -> rewardShares?
 //        //  -> penaltyDelta?
 //        //  -> ended? -- -- -- not possible for 'ended' to be set!
@@ -2122,7 +2091,8 @@ contract Miners is GeniusCore {
         // STEP 1: load pertinent miner information
         _MinerGenftChangeFlag memory miner;
         {
-            MinerStorage memory m = _minerStorage[msg.sender][minerKey];
+            LibGenius.MinerStorage memory
+                m = _minerStorage[msg.sender][minerKey];
             miner.state = m.state;
             miner.coAccess = m.share & MINER_SHARE_COACCESS;
             miner.promiseDays = m.promiseDays;
@@ -2180,7 +2150,7 @@ contract Miners is GeniusCore {
 //        //  -> Auctioned?
 //        //  -> startDay?
 //        //  -> promiseDays?
-//        //  -> lemClaimDay? -- -- -- not possible for lemClaimDay to be set!
+//        //  -> rsPremiumDay? -- -- -- not possible for rsPremiumDay to be set!
 //        //  -> rewardShares?
 //        //  -> penaltyDelta?
 //        //  -> ended? -- -- -- not possible for 'ended' to be set!
@@ -2261,108 +2231,247 @@ contract Miners is GeniusCore {
     //
     // Anything else necessary? :D
 
+// TODO: gas optimization: make 'policy' compatible with uint8 (should set the
+// constant value for the policy flags to uint8 or something?  uint88?  whichever
+// is better on gas!)
     /**
-     * @dev retrieves miner data for the purpose of End Mining
+     * @notice Only intended to be called by Rewards#releaseShares
+     *
+     * @dev performs the accounting for releasing shares.  Note that when shares
+     * are removed for Basic Miners, the Genius supply that is Mining is also
+     * removed since the MIners contract keeps an account of the Basic Mining
+     * supply.  ERC1618 does not keep track of this value.
+     *
+     * @param policy is 0 if basic, != 0 if advanced
+     * @param amount of shares to be released
+     * @param mining supply -- this value only needs to be set if the policy is
+     * 0 for Basic Mining.
      */
-    function endMinerData(address owner, uint256 minerKey) external view returns(LibGenius.MinerEnd memory) {
-        MinerStorage memory ms = _minerStorage[owner][minerKey];
-        LibGenius.MinerEnd memory data;// = LibGenius.MinerEnd();
+    function releaseSharesAccounting(uint256 policy, uint256 amount, uint256 mining)
+        external
+    {
+        if (msg.sender != GENIUS_CONTRACT_REWARDS) {
+            revert EUnauthorized();
+        }
+
+        // Return value is ignored
+        _releaseSharesAccounting(policy, amount, mining);
+    }
+
+    /**
+     * @notice Internal functionality to handle Release Shares accounting
+     * @return csr is the current share rate
+     */
+    function _releaseSharesAccounting(uint256 policy, uint256 amount, uint256 mining)
+        internal returns(uint64 csr)
+    {
+        // If Basic Mining
+        if (policy == 0) {
+            // Overflow not possible: these shares were only added to the Miner
+            // from Miner creation, and Shares can only be removed from the
+            // existing Miner once.
+            unchecked {
+// TODO: gas optimization: is this the most optimal way to update the data?
+// Perhaps we can do something like ( , , ) = ( , , ) ?
+                BasicShareStorage memory bs = g_basicShare;
+                bs.amount -= uint88(amount);
+                bs.mining -= uint88(mining);
+                g_basicShare = bs;
+            }
+        }
+
+        // Else: Advanced Mining
+        else {
+            // Overflow not possible: for the same reason above.
+            unchecked {
+                g_share.amount -= uint96(amount);
+            }
+        }
+
+        csr = g_share.rate;
+    }
+
+// TODO: pack the params?
+    function endMiningData(address owner, uint256 minerKey)
+        external returns(LibGenius.MinerEndResults memory miner)
+    {
+// TODO: does this even need to be nonReentrant?  maybe... since other EOAs can
+// attempt to jump into this...?
+        if (msg.sender != GENIUS_CONTRACT_REWARDS) {
+            revert EUnauthorized();
+        }
+
+        // STEP 1: load the miner
+        // Reverts as EInvalidGeniusMiner if the miner does not exist
+        miner = minerEndResults(owner, minerKey);
+
+        // If the Miner has not yet started, then revert!
+
+        // STEP 2: If the shares have not already been released, now is the time
+        // to release them!  (Remove the shares from the accounting.)
+        if (miner.data.share & MINER_SHARE_RELEASED == 0) {
+            miner.currentShareRate = _releaseSharesAccounting(
+                miner.data.share & MINER_SHARE_POLICY,
+                miner.data.share & MINER_SHARE_MASK_AMOUNT,
+                miner.data.genius
+            );
+        }
+        else {
+            // We still need the share rate even if we are not releasing shares!
+            miner.currentShareRate = g_share.rate;
+        }
+
+        // STEP 3: Update Miner Account information
+// TODO: implementation: we may just be able to use the _deleteMiner function within here?  Inspect that!
+//        MinerAccountStorage memory ma = minerAccount[owner];
+
+        // Overflow not possible: `minerCount` is incremented upon creating a
+        // miner, and it is only decremented when the miner ends and is deleted.
+        unchecked {
+            --minerAccount[owner].minerCount;
+        }
+// TODO: discuss:
+//
+// Is there a way we can update the oldest miner key? ;(  Is there a way that we
+// can keep track of the "oldest" miner?  This seems like it would be a common
+// computer science algorithm...
+//
+// Alternatively, this may just be something that the UI does...
+//            if (minerKey == ma.oldestMinerKey) {
+//                ++ma.oldestMinerKey;
+//            }
+
+        // FINALLY: Clean up all storage data and get that gas rebate!
+
+        // Remove Beneficiary
+        if (miner.data.share & MINER_SHARE_BENEFICIARY != 0) {
+            miner.beneficiary = minerBeneficiary[owner][minerKey];
+            delete minerBeneficiary[owner][minerKey];
+        }
+
+        // Remove Co-Access data
+        if (miner.data.share & MINER_SHARE_COACCESS != 0) {
+            delete minerCoAccess[owner][minerKey];
+        }
+
+        // Remove Reserved data
+        if (miner.data.state & MINER_STATE_RESERVED != 0) {
+// TODO: discuss:
+// Since Reserved Data may be used by GENFT contracts, should we report this to
+// the NFT Controller?
+            delete _reservedStorage[owner][minerKey];
+        }
+
+        // Remove the Miner data!  Bye :(
+        delete _minerStorage[owner][minerKey];
+    }
+
+// TODO: pack parameters 160 / 96 ?
+    function minerEndResults(address owner, uint256 minerKey)
+        public view returns(LibGenius.MinerEndResults memory miner)
+    {
+        // STEP 1: load the miner data from storage
+        LibGenius.MinerStorage memory ms = _minerStorage[owner][minerKey];
+// TODO: test: does the UI reading the view get a blank MinerEndResults?  This is what
+// implementation is expecting.
         if (ms.promiseDays == 0) {
-            // The miner was not found, so return a blank miner struct
-            return data;
+            revert EInvalidGeniusMiner();
+        }
+//        if (ms.promiseDays == 0) {
+//            // The miner was not found, so return a blank miner struct
+//// TODO: does this actually return a blank MinerEndResults struct?
+//// Learning more about solidity every day...
+//            return miner;
+//        }
+
+// TODO: gas optimization: is it better on gas for us to NOT store this value
+// and just keep on calling currentGeniusDay() ?  The operations may be simple
+// enough to warrant calling the pure function multiple times.
+        uint256 cgd = currentGeniusDay();
+        if (cgd <= ms.startDay) {
+            revert ENoDaysServed();
         }
 
-        // STEP 1: set all miner flags
-//        data.
+        // Save the Miner Storage data into the Miner End Results
+        miner.data = ms;
 
-        // Get Credit Miner information
-        address collateral;
-        uint256 creditIssueRate;
-        if (ms.share & MINER_SHARE_CREDIT > 0) {
-            IVaultAccess.MinerCreditStorage memory mcs = _v2vault.v2minerCreditStorage(owner, minerKey);
-            collateral = mcs.collateral;
-            creditIssueRate = mcs.creditIssueRate;
+        // STEP 2: calculate the Miner's statistics for the number of days
+        // served and the last day served.
+        unchecked {
+            // Overflow not possible when cgd > `startDay`.  The revert (above)
+            // ensures that cgd > `startDay`.
+            miner.servedDays = uint16((
+                cgd < ms.startDay + ms.promiseDays
+                    ? cgd
+                    : ms.startDay + ms.promiseDays
+            ) - ms.startDay);
+
+            // Overflow not possible: `startDay` is > 0, and if the number of
+            // days served is less than 1 full day, this transaction will revert
+            // to ENoDaysServed() (above).
+            //
+            // For example, if a Basic Miner ends on the day that it started or
+            // was created, then < 1 day was served and the code will not even
+            // make it this far.
+            miner.lastDayServed = ms.startDay + miner.servedDays - 1;
         }
 
-        // Get the LEM Claim Amount...if any.
-//        uint256 lemClaimDay;
-        uint256 releaseSharesPrize;
-        if (ms.state & MINER_STATE_LEMCLAIM > 0) {
+        // STEP 3: If rewards were claimed from the miner itself for being late,
+        // then calculate the LEM Claim Amount.
+        if (ms.state & MINER_STATE_RSPREMIUM != 0) {
+            // Fetch the day that Release Shares was called on the Miner to
+            // obtain a piece of its Genius as a reward.
             MinerReservedStorage memory mrs = _reservedStorage[owner][minerKey];
 
-            if (mrs.lemClaimDay != 0) {
-                releaseSharesPrize = lemClaimAmount(PackedLemClaimAmount({
+            // If the day is not 0, then a reward was claimed!  Now, let's
+            // calculate the reward claimed.
+            if (mrs.rsPremiumDay != 0) {
+// TODO: ensure this is the same bit size
+                miner.rsPremium = uint64(rsPremium(PackedLemClaimAmount({
                     genius: ms.genius,
                     startDay: ms.startDay,
                     promiseDays: ms.promiseDays,
                     policy: ms.share & MINER_SHARE_POLICY != 0,
-                    lemClaimDay: mrs.lemClaimDay,
+                    rsPremiumDay: mrs.rsPremiumDay,
                     reserved: 0
-                }));
+                })));
             }
         }
 
-        // FINALLY: Clean up data we don't need and get that gas rebate!
-        unchecked {
-        uint256 servedDays = (
-            currentGeniusDay() < ms.startDay + ms.promiseDays
-                ? currentGeniusDay()
-                : ms.startDay + ms.promiseDays
-        ) - ms.startDay;
+        // STEP 4: Is this a Credit Miner?  Get the Miner Credit information.
+        if (ms.share & MINER_SHARE_CREDIT != 0) {
+// TODO: gas optimization: how about just have v2minerCreditStorage return the data we
+// need?  For example, is it better to return (token, rate) ?
+            IVaultAccess.MinerCreditStorage memory mcs = _v2vault.v2minerCreditStorage(owner, minerKey);
+            miner.collateral = mcs.collateral;
+            miner.creditIssueRate = mcs.creditIssueRate;
+        }
 
-        return LibGenius.MinerEnd({
-            // Data Flags
-            era: ms.state & MINER_STATE_ERA != 0,
-            exodus: ms.state & MINER_STATE_EXODUS != 0,
-            auction: ms.state & MINER_STATE_AUCTION != 0,
-            guaranteed: ms.state & MINER_STATE_GUARANTEED != 0,
-            policy: ms.share & MINER_SHARE_POLICY != 0,
-
-            // Data Values
-            beneficiary: ms.share & MINER_SHARE_BENEFICIARY != 0
-                ? minerBeneficiary[owner][minerKey]
-                : address(0),
-            collateral: collateral,
-            creditIssueRate: creditIssueRate,
-            startDay: ms.startDay,
-            promiseDays: ms.promiseDays,
-            genius: ms.genius,
-            // the hexadecimal number is 2**82 - 1
-            shares: ms.share & MINER_SHARE_MASK_AMOUNT,
-            premiumStart: ms.premiumStart,
-//            lemClaimDay: lemClaimDay,
-
-            // Data Calculated
-            servedDays: servedDays,
-            lemClaimAmount: releaseSharesPrize,
-            eraStart: ms.eraStart == 0 ? ms.startDay : ms.eraStart,
-            lastDayServed: ms.startDay + servedDays - 1
-        });
-        } // end unchecked
+        // FINALLY: if there is a rewards beneficiary, then this is important
+        // information to know!
+        if (ms.state & MINER_SHARE_BENEFICIARY != 0) {
+            miner.beneficiary = minerBeneficiary[owner][minerKey];
+        }
     }
 
-//    /**
-//     * @notice public facing view, return miner specified by param of owner and minerKey
-//     */
-//    function minerStore(address owner, uint256 minerKey) external view returns(LibGenius.LegacyMiner memory miner) {
+// TODO: have this return (as a view) the Gross Rewards.  This will be extremely convenient
+// for Genius UIs!  (Hehe: GUIs) -- however, we won't populate the data struct with the
+// Gross Rewards if the Rewards contract is fetching the data from this Miners contract
+// because that will result in more CCCs than necessary.  However, the UI gets this data
+// for free...and it'll be very convenient :)
 //
-//// TODO: I believe it is RRC that will want this data to be in the Legacy Format?
-//// TODO: IMPLEMENT
-////        Miner memory m = _minerStore[owner][minerKey];
-////        return LibGenius.LegacyMiner({
-////            lemClaimDay: m.lemClaimDay,
-////            principal: m.principal,
-////            promiseDays: m.promiseDays,
-////            startDay: m.startDay,
-////            penaltyDelta: m.penaltyDelta,
-////            rewardShares: m.rewardShares,
-////            debtIssueRate: m.debtIssueRate,
-////            policy: m.policy,
-////            auctioned: m.auctioned,
-////            exodus: m.exodus,
-////            ended: m.ended,
-////            nonTransferable: m.nonTransferable
-////        });
+//    /**
+//     * @dev retrieves miner data for the purpose of End Mining
+//     */
+//    function minerEndResults(address owner, uint256 minerKey)
+//        external view returns(MinerEndResults memory results)
+//    {
+//// TODO: perhaps this functionality can return the end data?
+//// such as ... the amount of rewards?  penalty?  etc.
+////
+//// TODO:
+//// Nahhhh probably better to put that into the Rewards contract???
+//        results = _endMinerData(_minerStorage[owner][minerKey]);
 //    }
 
 //    /**
@@ -2394,7 +2503,7 @@ contract Miners is GeniusCore {
      * @notice the "lean" version merely returns the exact data from Storage.
      */
     function getMiners(address owner, uint256 offset, uint256 length)
-        external view returns(MinerStorage[] memory)
+        external view returns(LibGenius.MinerStorage[] memory)
     {
         if (offset == 0) {
             offset = minerAccount[owner].oldestMinerKey;
@@ -2410,7 +2519,7 @@ contract Miners is GeniusCore {
 //// to the UI?  UI doesn't have to fetch a ton of things... but maybeeee there
 //// can be a lean version of this massive thing...
 //        LibGenius.Miner[] memory miners = new LibGenius.Miner[](length);
-//        MinerStorage memory miner;
+//        LibGenius.MinerStorage memory miner;
 //        LibGenius.MinerState memory state;
 //        LibGenius.MinerShare memory share;
 //
@@ -2436,7 +2545,7 @@ contract Miners is GeniusCore {
 //                era: miner.state & MINER_STATE_ERA != 0,
 //                exodus: miner.state & MINER_STATE_EXODUS != 0,
 //                allowReserved: miner.state & MINER_STATE_RESERVED != 0,
-//                lemClaimed: miner.state & MINER_STATE_LEMCLAIM != 0,
+//                lemClaimed: miner.state & MINER_STATE_RSPREMIUM != 0,
 //                nonTransferable: miner.state & MINER_STATE_NOTX != 0,
 //                ruAccess: miner.state & MINER_STATE_RUACCESS != 0,
 //                auction: miner.state & MINER_STATE_AUCTION != 0,
@@ -2460,14 +2569,14 @@ contract Miners is GeniusCore {
 //
 //// IMPORTANT:
 //// TODO:
-//// if a Miner's shares were released, is MinerReserved.lemClaimDay set?
+//// if a Miner's shares were released, is MinerReserved.rsPremiumDay set?
 //// if so, its name should be less ambiguous and just be: releaseDay
 //// therefore, state.lemClaimed can ONLY refer to whether or not another user
 //// received an LEM Claim Reward for releasing shares...which is different than
 //// the shares being released and no one claiming a reward -- which means that
 //// the Miner will have not incurred a premium on its Genius.
 //
-//// TODO: from the above important note/TODO information, if lemClaimDay is set
+//// TODO: from the above important note/TODO information, if rsPremiumDay is set
 //// whether or not the Miner's Genius incurred a premium, we may want to consider
 //// only writing this information to storage if a premium was incurred.
 ////
@@ -2489,7 +2598,7 @@ contract Miners is GeniusCore {
 //// contracts are going to want that information--mainly future Genius NFT
 //// Edition contracts.
 //                reserved = LibGenius.MinerReserved({
-//                    lemClaimDay: mrs.lemClaimDay,
+//                    rsPremiumDay: mrs.rsPremiumDay,
 //                    reserved: state.allowReserved ? mrs.reserved : 0
 //                });
 //            }
@@ -2523,9 +2632,10 @@ contract Miners is GeniusCore {
 //    }
 
     function _getMiners(address owner, uint256 offset, uint256 length)
-        internal view returns(MinerStorage[] memory)
+        internal view returns(LibGenius.MinerStorage[] memory)
     {
-        MinerStorage[] memory miners = new MinerStorage[](length);
+        LibGenius.MinerStorage[] memory miners
+            = new LibGenius.MinerStorage[](length);
 
         uint256 i;
         do {
@@ -3095,6 +3205,7 @@ contract Miners is GeniusCore {
         uint256 _promiseDays,
         // state flags = bits[7, 0], share flags = bits[15, 8]
         // Note: the flag to Mint a Genius NFT is embedded in bit 8 of flags
+// TODO: why wouldn't we set this as uint8 ?  is it because it'll be packed at 1 slot anyways?
         uint256 _flags
     ) internal returns(uint88 rewardShares) {
         // STEP 1: validate all Miner creation parameters
@@ -3121,7 +3232,7 @@ contract Miners is GeniusCore {
         // however, this flag being set can show everyone this miner's early
         // intent to do ERA Mining.
         if (_flags & MINER_STATE_EXODUS != 0 ||
-            _flags & MINER_STATE_LEMCLAIM != 0 ||
+            _flags & MINER_STATE_RSPREMIUM != 0 ||
             _flags & MINER_STATE_AUCTION != 0 ||
             _flags & MINER_SHARE_PACK16_RELEASED != 0
         ) {
@@ -3290,7 +3401,7 @@ contract Miners is GeniusCore {
 
         // FINALLY: Create the new Mining record
         unchecked {
-        _minerStorage[_owner][_minerKey] = MinerStorage({
+        _minerStorage[_owner][_minerKey] = LibGenius.MinerStorage({
             state: uint8(_flags),
             genius: uint64(_genius),
             promiseDays: uint16(_promiseDays),
@@ -3325,7 +3436,7 @@ contract Miners is GeniusCore {
 
 // TODO: IMPLEMENT!
 //        Miner memory miner = Miner({
-//            lemClaimDay: 0,
+//            rsPremiumDay: 0,
 //            policy: true,
 //            principal: uint64(bonus),
 //            promiseDays: 365,
@@ -3379,6 +3490,12 @@ contract Miners is GeniusCore {
         });
     }
 
+// TODO: remove all of these save / cache / etc functions.
+// We are no-longer using the bloated "cached" Miner data, *and* we need remove for more
+// Sub-account things.  Sub-Account stuff should be in another contract that Miners inherits!!!
+// Furthermore, to save more contract space, the Core.sol should be trimmer ;x
+// ...and PHI doesn't need to be in there...
+
     function _saveMinerAccount(address owner, LibGenius.MinerAccount memory account)
         internal
     {
@@ -3400,7 +3517,7 @@ contract Miners is GeniusCore {
     function _cacheMiner(address owner, uint256 minerKey)
         internal view returns(MinerStorageCache memory cache)
     {
-        MinerStorage memory miner = _minerStorage[owner][minerKey];
+        LibGenius.MinerStorage memory miner = _minerStorage[owner][minerKey];
         cache = MinerStorageCache({
             state: miner.state,
             genius: miner.genius,
@@ -3415,7 +3532,7 @@ contract Miners is GeniusCore {
     function _saveMiner(address owner, uint256 minerKey, LibGenius.Miner memory miner) internal {
 // TODO: note...this is pretty intensive on memory/gas.  May want to consider
 // NOT doing this, and just making a separate cache struct for miners =X
-        _minerStorage[owner][minerKey] = MinerStorage({
+        _minerStorage[owner][minerKey] = LibGenius.MinerStorage({
             state: _packState(miner.state),
             genius: uint64(miner.genius),
             promiseDays: uint16(miner.promiseDays),
@@ -3427,7 +3544,7 @@ contract Miners is GeniusCore {
     }
 
     function _saveMinerCache(address owner, uint256 minerKey, MinerStorageCache memory miner) internal {
-        _minerStorage[owner][minerKey] = MinerStorage({
+        _minerStorage[owner][minerKey] = LibGenius.MinerStorage({
             state: uint8(miner.state),
             genius: uint64(miner.genius),
             promiseDays: uint16(miner.promiseDays),
@@ -3442,28 +3559,28 @@ contract Miners is GeniusCore {
 // TODO: there's gotta be a better way to encode / implement this... any ideas?
 // TODO: yup, there's a better way!  but for now, program what works.  Refactor later.
         if (state.era) {
-            packed |= uint8(MINER_STATE_ERA);
+            packed |= MINER_STATE_ERA;
         }
         if (state.exodus) {
-            packed |= uint8(MINER_STATE_EXODUS);
+            packed |= MINER_STATE_EXODUS;
         }
         if (state.allowReserved) {
-            packed |= uint8(MINER_STATE_RESERVED);
+            packed |= MINER_STATE_RESERVED;
         }
         if (state.lemClaimed) {
-            packed |= uint8(MINER_STATE_LEMCLAIM);
+            packed |= MINER_STATE_RSPREMIUM;
         }
         if (state.nonTransferable) {
-            packed |= uint8(MINER_STATE_NOTX);
+            packed |= MINER_STATE_NOTX;
         }
         if (state.ruAccess) {
-            packed |= uint8(MINER_STATE_RUACCESS);
+            packed |= MINER_STATE_RUACCESS;
         }
         if (state.auction) {
-            packed |= uint8(MINER_STATE_AUCTION);
+            packed |= MINER_STATE_AUCTION;
         }
         if (state.guaranteed || state.era) {
-            packed |= uint8(MINER_STATE_GUARANTEED);
+            packed |= MINER_STATE_GUARANTEED;
         }
     }
 
@@ -3485,31 +3602,31 @@ contract Miners is GeniusCore {
 // TODO: does solidity calculate these large numbers in byte code?  or does solidity always do the calculations when
 // this function runs?  if the latter, then it's better to simply use a constant, right?
         if (s.beneficiary) {
-            packed |= uint88(MINER_SHARE_BENEFICIARY);
+            packed |= MINER_SHARE_BENEFICIARY;
         }
         if (s.coAccess) {
-            packed |= uint88(MINER_SHARE_COACCESS);
+            packed |= MINER_SHARE_COACCESS;
         }
         if (s.released) {
-            packed |= uint88(MINER_SHARE_RELEASED);
+            packed |= MINER_SHARE_RELEASED;
         }
         if (s.credit) {
-            packed |= uint88(MINER_SHARE_CREDIT);
+            packed |= MINER_SHARE_CREDIT;
         }
         if (s.policy) {
-            packed |= uint88(MINER_SHARE_POLICY);
+            packed |= MINER_SHARE_POLICY;
         }
     }
 
     /**
-     * @dev Unpacks only the "share flags" from the MinerStorage `share`.
+     * @dev Unpacks only the "share flags" from the LibGenius.MinerStorage `share`.
      */
     function _unpackShareFlags(uint256 s) internal pure returns(uint8 shareFlags) {
-        shareFlags = uint8(s >> 82);
+        shareFlags = uint8(s >> 80);
     }
 
     /**
-     * @dev Unpacks only the `amount` from the MinerStorage `s`.
+     * @dev Unpacks only the `amount` from the LibGenius.MinerStorage `s`.
      */
     function _unpackShareAmount(uint256 s) internal pure returns(uint88 amount) {
         amount = uint88(s & MINER_SHARE_MASK_FLAGS);

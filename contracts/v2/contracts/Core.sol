@@ -76,7 +76,7 @@ interface ICalendarAccess is ICalendarPublic {
     // Required for Rewards
     function endMining(
         PackedCalendarEndMining calldata packed,
-        LibGenius.MinerEnd calldata miner
+        LibGenius.MinerEndResults calldata miner
     ) external returns(LibGenius.RewardSummary memory);
 
 // TODO: these will be moved to Miners since Shares will be accounted there, and
@@ -145,6 +145,8 @@ interface IVaultAccess is IVaultPublic {
     // Required for Genius
     function price(address token) external view returns(uint256 value);
     function virtualSupply() external view returns(uint256 outstanding);
+    function clearGeniusCredit(PackedClearGeniusCredit calldata param)
+        external returns(uint256 netGeniusCredit);
 }
 
 interface IGenftAccess is IGenftPublic {
@@ -188,10 +190,45 @@ interface IGeniusAccess is IGeniusPublic {
     function exile(address owner, uint256 _amount) external;
     function mintShareToken(uint256 amount) external;
     function transferToTreasury(address _from, uint256 _amount) external;
+
+    // Required for Rewards
+    function eePayout(
+        address minerOwner,
+        uint16 benevolence,
+        LibGenius.MinerEndResults calldata miner,
+        LibGenius.RewardSummary calldata rs
+    ) external;
+
+    function nePayout(
+        address minerOwner,
+        uint16 benevolence,
+        uint80 rewards,
+        LibGenius.MinerEndResults calldata miner
+    ) external;
+
+    function lePayout(
+        address minerOwner,
+        uint16 benevolence,
+        LibGenius.MinerEndResults calldata miner,
+        LibGenius.RewardSummary calldata rs
+    ) external;
+
+    function neCreditPayout(
+        address minerOwner,
+        uint16 benevolence,
+        uint80 rewards,
+        LibGenius.MinerEndResults calldata miner
+    ) external;
+
+    function leCreditPayout(
+        address minerOwner,
+        uint16 benevolence,
+        LibGenius.MinerEndResults calldata miner,
+        LibGenius.RewardSummary calldata rs
+    ) external;
 }
 
 interface IMinersAccess is IMinersPublic {
-
     // Required for (Collateral) Auction
     function auctionOfferMiner(address owner, uint256 key, address collateral)
         external returns(uint256 firstBid);
@@ -213,6 +250,10 @@ interface IMinersAccess is IMinersPublic {
         address owner,
         uint96 credit
     ) external returns(uint256 minerKey, uint256 rewardShares);
+
+    // Required for Rewards
+    function endMiningData(address owner, uint256 minerKey)
+        external returns(LibGenius.MinerEndResults memory miner);
 }
 
 interface INftControllerAccess is INftControllerPublic {
@@ -279,40 +320,6 @@ address constant V1_GENIUS_CONTRACT_VAULT = 0xDCA692d433Fe291ef72c84652Af2fe04DA
  *
  *
  ******************************************************************************/
-
-/**
- * @dev Miner Storage - Note that State and Share Flags are in LibGenius.sol
- */
-
-/**
- * @dev Miner Storage - Share Flags.  Bits 0-82 store the share amount value.
- */
-// TODO: to prevent all of the conversions, change these to uint88 if we save a
-// pip of gas.
-uint256 constant MINER_SHARE_BENEFICIARY = 2**83;
-uint256 constant MINER_SHARE_COACCESS = 2**84;
-// NOTE: this is unused :(  so far...
-uint256 constant MINER_SHARE_RELEASED = 2**85;
-uint256 constant MINER_SHARE_CREDIT = 2**86;
-uint256 constant MINER_SHARE_POLICY = 2**87;
-
-/**
- * @dev Miner Event Logs - Share Flags (8 bits)
- */
-// The miner ended early
-uint256 constant MINER_SHARE_LOG_EEM = 2**2;
-// The rewards were sent to the miner's beneficiary, not the owner
-uint256 constant MINER_SHARE_LOG_BENEFICIARY = 2**3;
-uint256 constant MINER_SHARE_LOG_COACCESS = 2**4;
-uint256 constant MINER_SHARE_LOG_LEMCLAIM = 2**5;
-uint256 constant MINER_SHARE_LOG_CREDIT = 2**6;
-uint256 constant MINER_SHARE_LOG_POLICY = 2**7;
-
-/**
- * @dev Miner Storage - Bit Masks to extract values from stored data.
- */
-uint256 constant MINER_SHARE_MASK_AMOUNT = 0x7ffffffffffffffffffff;
-uint256 constant MINER_SHARE_MASK_FLAGS = 0xf8 << 80;
 
 /**
  * @dev Collateral Vault Storage - Flags.
@@ -553,6 +560,8 @@ struct PackedClearGeniusCredit {
     address owner;
     // actual size is 24 bit; but standard solidity type size 32 is used
     uint32 minerKey;
+// TODO: suggestion for naming: this could be less ambiguous by calling this
+// `credit` instead of `genius`.
     uint64 genius;
 
     // slot 2
@@ -626,6 +635,17 @@ struct PackedGiftExtractGenius {
 // Remove any unused bits...it only ends up requiring extra gas from packing operations
 // and memory allocation.
     uint32 unused;
+}
+
+// Used for paying Genius and the Miner's Collateral
+struct PackedGeniusPayout {
+    uint64 genius;
+    uint64 premiumGenius;
+    uint64 netGenius;
+
+    uint80 grossRewards;
+    uint80 premiumRewards;
+//    uint80
 }
 
 /*******************************************************************************

@@ -774,7 +774,7 @@ struct PackedUnlockMinersBatch {
                 era: false,
                 exodus: false,
                 allowReserved: false,
-                lemClaimed: miner.lemClaimDay > 0,
+                lemClaimed: miner.rsPremiumDay > 0,
                 nonTransferable: false,
                 ruAccess: (registeredUser != address(0)),
                 auction: false,
@@ -799,7 +799,9 @@ struct PackedUnlockMinersBatch {
                 miner.premiumStart / PREMIUM_NEW_CONVERSION)),
 
             reserved: LibGenius.MinerReserved({
-                lemClaimDay: miner.lemClaimDay,
+                rsPremiumDay: miner.rsPremiumDay,
+// TODO: set creation data
+                creation: 0,
                 reserved: 0
             }),
 

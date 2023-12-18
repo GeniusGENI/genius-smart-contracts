@@ -414,9 +414,10 @@ interface IVaultPublic {
 }
 
 interface IMinersPublic {
-    function endMinerData(address owner, uint256 minerKey) external view returns(LibGenius.MinerEnd memory);
     function shareRate() external returns(uint64 rate);
     function shareSummary() external returns(LibGenius.ShareSummary memory);
+    function minerEndResults(address owner, uint256 minerKey)
+        external view returns(LibGenius.MinerEndResults memory miner);
 
     // TODO: remove these because they only temporarily help migrate from v1 -> v2
 
@@ -429,7 +430,7 @@ interface IMinersPublic {
 //        uint256 currentDay,
 //        uint256 servedDays
 //    ) external;
-    function setMinerStoreLemClaimDay(address owner, uint256 minerIndex, uint256 lemClaimDay) external;
+    function setMinerStoreLemClaimDay(address owner, uint256 minerIndex, uint256 rsPremiumDay) external;
     function setMinerEnded(address owner, uint256 minerIndex, uint256 ended) external;
 
     // Used by Genius, Auctions
@@ -460,7 +461,12 @@ interface INftControllerPublic {
     function currentEditionAddress() external view returns(address);
 }
 
-interface IRewardsPublic {}
+interface IRewardsPublic {
+// TODO: consider a better name for UI developers
+    function checkMinerForEnd(address owner, uint256 minerKey)
+        external view returns(bool);
+}
+
 interface IExodusReceiverPublic {}
 interface IBenevolenceReceiverPublic {}
 
@@ -520,16 +526,16 @@ uint256 constant PPS_PRECISION = GENIUS_PRECISION * PPS_EXTRA_PRECISION;
 // without the added gas expense to call a Genius contract for the value, then
 // grab the lowercase "phi" constant.
 uint256 constant phi = 1618033988749894848204586834;
+//uint256 constant PHI_10 = phi * 10;
 uint256 constant PHI_DIV_10 = phi / 10;
 uint256 constant PHI_DIV_100 = phi / 100;
 
-// TODO: may be removed for another constant...
-// phi ^ 1.275
-//uint256 constant PHI_POW_1_275 = 1846967448267348537935309369;
+// PHI ^ PHI
 uint256 constant PHI_POW_PHI = 2178457567937599147372545702;
 uint256 constant PHI_POW_2 = 2618033988749894848204586834;
-// TODO: so far unused...gunna be used in the new CV calculations?? :D
-uint256 constant PHI_POW_2_DIV_100 = PHI_POW_2 / 100;
+uint256 constant PHI_2_POW_2 = 2 * PHI_POW_2;
+// Genius Credit annual (and minimum) premium by PHI_PRECISION
+uint256 constant PHI_2_POW_2_DIV_100 = PHI_2_POW_2 / 100;
 
 uint256 constant PHI_NPOW_1 = 618033988749894848204586834;
 uint256 constant PHI_NPOW_2 = 381966011250105151795413165;
@@ -624,22 +630,97 @@ address constant EXILED_ACCOUNT = 0x11ED000000000000000000000000000000000000;
  *
  ******************************************************************************/
 
-// TODO: to prevent all of the conversions, change these to uint8 if we save a
-// pip of gas.
-uint256 constant MINER_STATE_ERA = 2**0;
-uint256 constant MINER_STATE_EXODUS = 2**1;
-// Flag marking to allow access to reserved data
-uint256 constant MINER_STATE_RESERVED = 2**2;
-uint256 constant MINER_STATE_LEMCLAIM = 2**3;
-// Flag marking "do not transfer"
-uint256 constant MINER_STATE_NOTX = 2**4;
-// Flag marking to allow Registered User access
-uint256 constant MINER_STATE_RUACCESS = 2**5;
-uint256 constant MINER_STATE_AUCTION = 2**6;
-uint256 constant MINER_STATE_GUARANTEED = 2**7;
+/**
+ * @dev Miner State Logs - State Flags (8 bits)
+ */
 
-// When packing State + Share flags into 16 bits, the Share flags will be in the
-// following bit positions: [87-79] --> [15-8]
+uint8 constant MINER_STATE_ERA = 2**0;
+uint8 constant MINER_STATE_EXODUS = 2**1;
+// Flag marking to allow access to reserved data
+uint8 constant MINER_STATE_RESERVED = 2**2;
+uint8 constant MINER_STATE_RSPREMIUM = 2**3;
+// Flag marking "do not transfer"
+uint8 constant MINER_STATE_NOTX = 2**4;
+// Flag marking to allow Registered User access
+uint8 constant MINER_STATE_RUACCESS = 2**5;
+uint8 constant MINER_STATE_AUCTION = 2**6;
+uint8 constant MINER_STATE_GUARANTEED = 2**7;
+
+/**
+ * @dev Miner Storage - Bit Masks to extract values from stored data.
+ */
+uint88 constant MINER_SHARE_MASK_AMOUNT = 0x7ffffffffffffffffffff;
+uint88 constant MINER_SHARE_MASK_FLAGS = 0xf8 << 80;
+
+/**
+ * @dev Miner Storage - Share Flags.  Bits 0-82 store the share amount value,
+ * and the remainder of the 88 bits (bits 83-87) are the share data flags.
+ */
+
+// TODO: to prevent all of the conversions, change these to uint88 if we save a
+// pip of gas.
+uint88 constant MINER_SHARE_BENEFICIARY = 2**83;
+uint88 constant MINER_SHARE_COACCESS = 2**84;
+// NOTE: this is unused :(  so far...
+uint88 constant MINER_SHARE_RELEASED = 2**85;
+uint88 constant MINER_SHARE_CREDIT = 2**86;
+uint88 constant MINER_SHARE_POLICY = 2**87;
+
+/**
+ * @dev Miner Event Logs - State Flags (8 bits) that override the meaning of
+ * the MINER_STATE_ data flags.
+ */
+
+// This Miner ended late
+uint8 constant MINER_STATE_LOG_LEM = 2**3;
+
+// This Miner ended benevolently
+uint8 constant MINER_STATE_LOG_BENEVOLENCE = 2**4;
+
+// The remaining flags are Unused, and therefore, they will store historical
+// data as to whether the Miner had RU Access.  The Auction flag will always be
+// false, and the Guaranteed flag is historical.
+//uint8 constant MINER_STATE_LOG_RUACCESS = 2**5;
+//uint8 constant MINER_STATE_LOG_AUCTION = 2**6;
+//uint8 constant MINER_STATE_LOG_GUARANTEED = 2**7;
+
+/**
+ * @dev Miner Event Logs - Share Flags (8 bits) that override the meaning of
+ * the MINER_SHARE_ data flags.
+ */
+
+// The miner ended early
+uint8 constant MINER_SHARE_LOG_EEM = 2**2;
+// The rewards were sent to the miner's beneficiary, not the owner
+//uint256 constant MINER_SHARE_LOG_BENEFICIARY = 2**3;
+//uint256 constant MINER_SHARE_LOG_COACCESS = 2**4;
+uint8 constant MINER_SHARE_LOG_RSPREMIUM = 2**5;
+//uint256 constant MINER_SHARE_LOG_CREDIT = 2**6;
+//uint256 constant MINER_SHARE_LOG_POLICY = 2**7;
+
+// The rewards were collected early (ERA Mining) and have prior logs of the
+// total rewards that were previously collected.
+//uint8 constant MINER_STATE_LOG_ERA = 2**0;
+
+// Unused.  This could be used to flag another fact about the Miner's end state.
+// This can serve as a flag so people can know that this miner was POE'd.
+//uint8 constant MINER_STATE_LOG_EXODUS = 2**1;
+
+// Unused.  Serves as a reminder that Genius-approved contracts had automated
+// access to the Miner's Reserved Data.
+//uint8 constant MINER_STATE_LOG_RESERVED = 2**2;
+
+/**
+ * @dev Miner Storage - Share Flags packed into 16 bits.  This bits are used to
+ * represent the Miner's Share data when both the State and Share flags are
+ * packed into 16 bits (8 bits state flags and + 8 bits share flags).
+ *
+ * This is only used when calling functions to create a new Genius Miner.
+ *
+ * When packing State + Share flags into 16 bits, the Share flags will be in the
+ * following bit positions: [87-79] --> [15-8]
+ */
+
 // TODO: to prevent all of the conversions, change these to uint16 if we save a
 // pip of gas.
 // TODO: DO THE SAME FOR ALL OTHER FLAGS / MASKS: if we save gas by casting the
@@ -707,6 +788,7 @@ library LibGenius {
         uint96 amount;
 
         // Slot 2
+        address beneficiary;
 
         /**
          * @dev Combination of State and Share flags.  Flags can be:
@@ -731,7 +813,6 @@ library LibGenius {
          *      14: (Genius) Credit Mining
          *      15: Policy -- 0 = basic, 1 = advanced
          */
-        address beneficiary;
         uint16 flags;
         uint16 promiseDays;
 // TODO: gas optimization: do we save gas by having this here?  if not... let's
@@ -755,7 +836,7 @@ library LibGenius {
         address token;
         uint16 premiumDays;
         uint8 mintNft;
-    // TODO: remove this if it continues to not be used
+// TODO: remove this if it continues to not be used
         uint72 unused;
     }
 
@@ -789,7 +870,7 @@ library LibGenius {
         uint256 startDay;
         uint256 promiseDays;
         // The day that a Late End Mining reward was claimed from the Miner's Genius
-        uint256 lemClaimDay;
+        uint256 rsPremiumDay;
         uint256 shares;
         uint256 premiumStart;
         // Although this is uint8 within storage, ultimately in memory it is treated
@@ -887,9 +968,10 @@ library LibGenius {
 
     struct MinerReserved {
         // Maximum value is 24 bits
-        uint256 lemClaimDay;
-        // Data bits for the Miner's reserved data.  The actual reserved data spans
-        // only 232 bits.
+        uint256 rsPremiumDay;
+        // 160 bits
+        uint256 creation;
+        // 72 bits
         uint256 reserved;
     }
 
@@ -907,80 +989,148 @@ library LibGenius {
         uint256 oldestMinerKey;
         uint256 minerCount;
         // 24 bits of data that is currently unused
+// TODO: 'unused' information should not be cached.  Instead, omit caching this
+// value when loading/saving to disk.
         uint256 unused;
     }
 
-//                // A complete representation of the Miner's fundamental data
-//                struct Miner {
-//                    // 8 bits of encoded data to describe the Miner's most current condition
-//                    // TODO: is it better to leave this out?  keep it as a struct?  or keep the
-//                    // data as 256 bits?
-//                    MinerState state;
-//                    // The original amount of Genius used to create the Miner
-//                    uint256 genius;
-//                    uint256 promiseDays;
-//                    // 8 bits of encoded data for the Miner's share of the Genius economy
-//                    // TODO: is it better to leave this out?  keep it as a struct?  or keep the
-//                    // data as 256 bits?  Or separate the "shares" and the data struct?
-//                    // or even just have a separate MinerShareFlags struct and 'rewardShares'
-//                    // data will be uint256?  This will be more compatible with Genius's code...
-//                    MinerShare share;
-//                    uint256 startDay;
-//                    // The first day that the Miner begins collecting revenue.  This value
-//                    // defaults to the startDay if it is set to zero.
-//                    uint256 eraStart;
-//                    // The market premium for Early End Mining at the time the Miner was created
-//                    uint256 premiumStart;
+    /**
+     * @dev Miner Storage structure
+     *
+     * @param state is packed bits with the following information:
+     *     bits[7:0] --> Genius Miner State Flags
+     *            0: ERA Mining: Miner owner and beneficiary are allowed to
+     *                  collect Rewards early.
+     *            1: Exodus: the Miner has exodused onto another contract.
+     *            2: Allow Reserved Data Access: owner permits all contracts
+     *                  within the economy to read/write reserved data slots.
+     *            3: RS Premium: a Release Shares premium was collected
+
+// TODO: perhaps something like "a GENFT ability is preventing this from being transferred" ?
+// Whichever it is, this is a Collateral Auction.  Perhaps there are 3 flagged values that can
+// prevent transfers:
+//      0,0 = transfer is permitted
+//      0,1 = GENI auction in progress
+//      1,0 = Vault auction in progress
+//      1,1 = Some other type of Auction is in progress.... (Check all Genius Edition NFTs,
+//              starting from the latest going back in time to the oldest...)
 //
-//                    // Extra information
-//                    //
-//                    // TODO: only populate this information if a function asks for it... because
-//                    // we don't always need to do all of these extra reads just to get this info
-//                    MinerReserved reserved;
-//                    MinerCredit credit;
-//                }
+// NOTE: in order for transferring to not be permitted, the RU Access and CO Access accounts
+// may not be active.
+//
+// TODO: let's implement a way so that if an account already has an RU / CO Access, that
+// account is able to get those accounts removed (securely) so that the Miner can be auctioned
+// or set to be Guaranteed.  To solve this, we need these functions for Sub Accounts:
+//
+//      - Request Withdrawal: the owner of the account requests that the Sub Account withdraws
+//          their access entirely.  If this happens, the Miner can be auctioned.
+//      - Accept Withdrawal: subaccount accepts the withdrawal, the entry is removed, and the
+//          Miner flag is set so there is no RU Access or CO Access :)
+//
+// NOTE: a function already exists where the sub account can elect another account ;D
+//      - However, this should be approved by the main account...shouldn't it?
 
-// TODO: turn these boolean flags into uint256 (better for cache structs?)
-    struct MinerEnd {
-// TODO: set these to uint8 (faster?)
-        // Early Rewards Access
-        bool era;
-        bool exodus;
-        bool auction;
-// TODO: do we have a function to set a miner as a guaranteed miner?
-// (for example, the miner was converted to a 'guaranteed' miner
-        bool guaranteed;
-        bool policy;
+     *            4: Non-Transferable Miner
+     *            5: Registered User Access Granted
+     *            6: Auction In Progress
+     *            7: Guaranteed to Commit
+     *
+     * @param genius is the amount of Genius token atomic units reserved by the
+     * Genius Miner.
+     *
+     * @param promiseDays is a number from 1 to 4,445.  The owner may only input
+     * a value up to 4,444; however, Miners created on Genius Day 0 receive 1
+     * extra mining day.
+     *
+     * @param share is packed bits with the following information:
+     *     bits[82:0]  --> The amount of Genius Shares (atomic units) allocated
+     *                     to this Genius Miner.
+     *     bits[87:83] --> Genius Miner Share Flags
+     *             83: There is a Beneficiary account for the Miner's Rewards.
+     *                  This Beneficiary will receive the rewards even if the
+     *                  Miner ends benevolently.
 
-        // The rewards beneficiary
-        address beneficiary;
+// TODO: ^-- this can be set any time as long as 1) no Beneficiary exists, and
+// 2) rewards have not been scraped yet (Miner exists and eraStart == 0)
+// Beneficiary account can withdraw at any time without electing another.
+//
+// TODO: FOR GAN:
+// Can we create a way to override a beneficiary being paid?  We'd have to remove
+// the Beneficiary flag...
+
+     *             84: Co-Access Granted to another account
+     *             85: Shares have been released
+     *             86: (Genius) Credit Mining
+     *             87: Policy -- 0 = Basic, 1 = Advanced
+     *
+     * @param startDay is the Genius Day when the Miner began mining and earning
+     * rewards.
+     *
+     * @param eraStart is not 0 when the owner opted for Early Rewards Access
+     * (ERA).  This is the Genius Day from where to begin calculating the next
+     * batch of unclaimed rewards earnings.
+     *
+     * @param premiumStart is a copy of the Genius Market Premium at the moment
+     * that the Miner was created.
+     */
+
+    struct MinerStorage {
+        uint8 state;
+        uint64 genius;
+        uint16 promiseDays;
+        uint88 share;
+        uint24 startDay;
+        uint24 eraStart;
+        uint32 premiumStart;
+    }
+
+// TODO: clean up the many unused items within Lib Genius
+
+    /**
+     * @dev Data structure used between function calls to assist in the End Mining
+     * functionality.  This is the Miner's "End Results".
+     */
+    struct MinerEndResults {
+        // Slot 1
+    // TODO: Reuse this as much as possible within the Rewards # End Mining functionality!
+        LibGenius.MinerStorage data;
+
+        // Slot 2
+        uint16 servedDays;
+        uint24 lastDayServed;
+        uint64 rsPremium;
+        uint64 currentShareRate;
+    // TODO: Genius Rewards -- AND BENEVOLENCE!!! Wow this packs nice :D
+        uint88 unused1;
+
+    // TODO: maybe put this slot last?
+        // Slot 3
         address collateral;
-        uint256 creditIssueRate;
-        uint256 startDay;
-        uint256 promiseDays;
-        uint256 genius;
-        uint256 premiumStart;
-        // The amount of Genius (IQ) Shares
-        uint256 shares;
+    // TODO: cgd ?
+        uint96 creditIssueRate;
 
-        // calculated data
-        uint256 servedDays;
-        uint256 lemClaimAmount;
-        // the day to start collecting rewards
-        uint256 eraStart;
-        // the last day to collect rewards
-        uint256 lastDayServed;
+        // Slot 4
+        address beneficiary;
+    // we can put the miner key here?  Seems to be a common thing desired...
+        uint24 key;
+        uint72 unused3;
+    // TODO: may add the Reserved Data here
     }
 
     struct RewardSummary {
-        // this value is capped at uint88
-        uint256 rewards;
-        uint256 premium;
-        uint256 geniusPremium;
-        uint256 rewardsPremium;
-        // The Genius economy's current premium level
-// TODO: consider naming this "level"
-        uint256 premiumLevel;
+        // The gross rewards earned by the Miner at the time of Ending the Miner
+        uint80 rewards;
+// TODO: naming:
+// Why not call all premiums the amount "Exiled" since all premiums are exiled?
+// For example, geniusExiled, rewardsExiled, etc.
+// TODO: question:
+// does the Premium Genius contain the LEM Claimed?  I believe so...
+//      From my research so far, NO IT DOES NOT INCLUDE IT.  Luckily, when End
+//      Mining, the `MiningEndResults` data structure contains the RS Premium.
+        uint64 premiumGenius;
+        uint80 premiumRewards;
+// TODO: this is the _subLimit0(Global Market Premium, effectiveMinerPremium(Miner Premium Start, cgd))
+        uint32 premiumPoints;
     }
 
     /**
@@ -1131,7 +1281,7 @@ function currentGeniusDay() view returns(uint256) {
  * @param b number b
  * @return smaller value
  */
-function _min(uint256 a, uint256 b) pure returns (uint256) {
+function _min(uint256 a, uint256 b) pure returns(uint256) {
     return a < b ? a : b;
 }
 
@@ -1141,8 +1291,16 @@ function _min(uint256 a, uint256 b) pure returns (uint256) {
  * @param b number b
  * @return greater value
  */
-function _max(uint256 a, uint256 b) pure returns (uint256) {
+function _max(uint256 a, uint256 b) pure returns(uint256) {
     return a > b ? a : b;
+}
+
+/**
+ * @dev "Subtract to the Limit of 0" will perform `a` - `b`; however, instead
+ * of the result becoming negative, it will go as far down as zero.
+ */
+function _subLimit0(uint256 a, uint256 b) pure returns(uint256) {
+    return a > b ? a - b : 0;
 }
 
 /**
@@ -1151,7 +1309,7 @@ function _max(uint256 a, uint256 b) pure returns (uint256) {
  * @param m precision (10^x, where x >= 0) of ceiling the number
  * @return ceiled value
  */
-function _ceiling(uint256 a, uint256 m) pure returns (uint256) {
+function _ceiling(uint256 a, uint256 m) pure returns(uint256) {
     unchecked {
         return (a / m + (a % m == 0 ? 0 : 1)) * m;
     }
@@ -1228,7 +1386,7 @@ function calculateEffectiveGenius(uint256 genius, uint256 promiseDays)
  *
  * @param `miner`  The Miner's data relevant to end mining.
  * @param `cgd`  The current Genius Day.
- * @param `totalRewards`  The miner's total rewards.
+ * @param `grossRewards`  The miner's gross rewards.
  * @return rewardSummary  LibGenius.RewardSummary
  */
 
@@ -1239,28 +1397,58 @@ struct PackedEndMinerPremium {
     // rewards from the Genius economy, and with Extra Revenue from the GENI
     // supply, it is not possible to earn more than the entirety of Genius
     // minted within 1,000 years -- this amount is < 82 bits.
-    uint88 totalRewards;
+    uint80 grossRewards;
     // The entire Genius economy's premium level
     uint32 premiumLevel;
     uint112 unused;
 }
 
-//function endMinerPenalties(LibGenius.MinerEnd calldata miner, uint256 cgd, uint256 totalRewards)
+//function endMinerPenalties(LibGenius.MinerEnd calldata miner, uint256 cgd, uint256 grossRewards)
 // TODO: is it better on gas / contract size to have memory rewardSummary?
 function endMinerPremium(
 // TODO: wait, this is massive... with lots of 256-bit values... if that's the case, then
 // this should be packed?  OR: should none of these be packed?  I feel that we may not want to pack these
 // values at all because these are NOT external functions.
-    LibGenius.MinerEnd calldata miner,
+    LibGenius.MinerEndResults calldata miner,
+// TODO: if PackedEndMinerPremium is not part of LibGenius, then technically this is "closed source";
+// we should consider also adding LibGenius.PackedEndMinerPremium ...
     PackedEndMinerPremium memory packed
 //    LibGenius.RewardSummary memory rewardSummary
 // TODO: maybe it's not possible to have the parameter and return the same variable? =X
 ) pure returns(LibGenius.RewardSummary memory rewardSummary) {
-    rewardSummary.rewards = packed.totalRewards;
+
+// TODO: gas optimization: pass LibGenius.RewardSummary as memory as we can just modify it
+// directly; there will be no need to copy values.
+    rewardSummary.rewards = packed.grossRewards;
+
+// TODO: double check all of this math with the Misc. Genius Math Proofs:
+// https://docs.google.com/spreadsheets/d/1Ox_J7el5XjZd4WVbOSBgXxeNjd0eqRcGJo6u5hXco_o/edit?usp=sharing
 
     // If the miner is ending early...
-    if (miner.servedDays < miner.promiseDays) {
-        if (miner.policy) {
+    if (miner.servedDays < miner.data.promiseDays) {
+        if (miner.data.share & MINER_SHARE_POLICY == 0) {
+            unchecked {
+            // This is a basic miner: they cannot be penalized on their Genius.
+            rewardSummary.premiumRewards = uint80(_min(
+                packed.grossRewards,
+                miner.data.promiseDays * PHI_NPOW_1 * packed.grossRewards
+                    / (miner.servedDays * PHI_PRECISION)
+            ));
+
+            // Since this is a basic miner, the total premium (rewardSummary
+            // premium) will be equal to the rewards Premium.
+//            rewardSummary.premium = rewardSummary.rewardsPremium;
+
+            // There will not be a premium applied to the miner's Genius.  And
+            // there is no need to set the value since it remains zero :)  The
+            // comment remains here for illustrative purposes.  Do not uncomment
+            // the code below!  And keep it here! :)
+            //rewardSummary.geniusPremium = 0;
+            } // end unchecked
+        }
+
+        // Else this is an Advanced Miner
+        else {
             //  EEM Penalty =
             //      MIN(
             //          Principal + Rewards,
@@ -1268,42 +1456,22 @@ function endMinerPremium(
             //      )
 
             unchecked {
-            rewardSummary.premium = _min(
-                miner.genius + packed.totalRewards,
-                multiplier(packed.premiumLevel, miner.premiumStart, true)
-                    * miner.promiseDays * PHI_NPOW_1 * packed.totalRewards
+//            rewardSummary.premium = _min(
+            uint256 premium = _min(
+                miner.data.genius + packed.grossRewards,
+// TODO: need a comment to prove that Overflow is not possible
+                multiplier(packed.premiumLevel, miner.data.premiumStart, true)
+                    * miner.data.promiseDays * PHI_NPOW_1 * packed.grossRewards
                     / miner.servedDays
                     / PHI_PRECISION
                     / PREMIUM_PRECISION
             );
 
-            rewardSummary.geniusPremium = _min(miner.genius, rewardSummary.premium);
-            rewardSummary.rewardsPremium = _min(
-                packed.totalRewards,
-                rewardSummary.premium > miner.genius
-                    ? rewardSummary.premium - miner.genius
-                    : 0
-            );
-            } // end unchecked
-        }
-        else {
-            unchecked {
-            // This is a basic miner: they cannot be penalized on their Genius.
-            rewardSummary.rewardsPremium = _min(
-                packed.totalRewards,
-                miner.promiseDays * PHI_NPOW_1 * packed.totalRewards
-                    / (miner.servedDays * PHI_PRECISION)
-            );
-
-            // Since this is a basic miner, the total premium (rewardSummary
-            // premium) will be equal to the rewards Premium.
-            rewardSummary.premium = rewardSummary.rewardsPremium;
-
-            // There will not be a premium applied to the miner's Genius.  And
-            // there is no need to set the value since it remains zero :)  The
-            // comment remains here for illustrative purposes.  Do not uncomment
-            // the code below!  And keep it here! :)
-            //rewardSummary.geniusPremium = 0;
+            rewardSummary.premiumGenius = uint64(_min(miner.data.genius, premium));
+            rewardSummary.premiumRewards = uint80(_min(
+                packed.grossRewards,
+                _subLimit0(premium, miner.data.genius)
+            ));
             } // end unchecked
         }
 
@@ -1315,41 +1483,93 @@ function endMinerPremium(
 
     // Else: the miner is possibly late.  Let's see!
     unchecked {
-    uint256 firstLateDay = miner.startDay + miner.promiseDays + 7;
-    uint256 lateDayCount = packed.cgd > firstLateDay ? packed.cgd - firstLateDay : 0;
+// TODO: gas optimization:
+// a lot of these checks may be redundant; however, if it costs less gas to be redundant rather than
+// store / pass these values into memory, then be redundant! :)
+    // last day count = _subLimit0(Current Genius Day, First Late Day)
+    uint256 lateDayCount = _subLimit0(
+        packed.cgd,
+        miner.data.startDay + miner.data.promiseDays + 7
+    );
+//packed.cgd > firstLateDay ? packed.cgd - firstLateDay : 0;
 
     if (lateDayCount > 0) {
         // Yup!  The miner is late!  Let's calculate the premiums.
 
         // STEP 1: calculate the LEM daily premium
         uint256 lemDailyFee = _min(
-            miner.genius + rewardSummary.rewards,
+            miner.data.genius + rewardSummary.rewards,
             _ceiling(
-                (miner.genius + rewardSummary.rewards)
-                    * (miner.policy ? PHI_POW_2 : phi)
-                    / 7 / 100,
+                (miner.data.genius + rewardSummary.rewards)
+                    * (miner.data.share & MINER_SHARE_POLICY == 0 ? phi : PHI_POW_2)
+                    // Divided by 7, divided by 100
+                    / 700,
                 PHI_PRECISION
             ) / PHI_PRECISION
         );
 
         // STEP 2: Get the total premium for ending late
-        // NOTE: Overflow is not possible.  See: {lemClaimAmount}.
-        rewardSummary.premium = _min(miner.genius + rewardSummary.rewards, lateDayCount * lemDailyFee)
-            - miner.lemClaimAmount;
+        // NOTE: Overflow is not possible.  See: {rsPremium}.
+        uint256 premium = _min(
+            miner.data.genius + rewardSummary.rewards,
+            lateDayCount * lemDailyFee
+        ) - miner.rsPremium;
 
-        // STEP 3: Get the premium on the Miner's Genius
-        rewardSummary.geniusPremium = _min(miner.genius, rewardSummary.premium);
+        if (miner.creditIssueRate == 0) {
+            // STEP 3: get the premium on the Miner's Genius
+            rewardSummary.premiumGenius = uint64(_min(miner.data.genius, premium));
 
-        // FINALLY: Get the premium on the Rewards.
-        rewardSummary.rewardsPremium = _min(
-            rewardSummary.rewards,
-            miner.lemClaimAmount + rewardSummary.premium > miner.genius
-                ? miner.lemClaimAmount + rewardSummary.premium - miner.genius
-                : 0
-        );
+            // FINALLY (A): Get the premium on the Rewards
+            rewardSummary.premiumRewards = uint80(_min(
+                rewardSummary.rewards,
+                miner.rsPremium + premium > miner.data.genius
+                    ? miner.rsPremium + premium - miner.data.genius
+                    : 0
+            ));
+        }
+        else {
+            // FINALLY (B): if this is a Credit Miner, then the premium can only
+            // be applied to the Miner's Rewards.
+// TODO: verify the math!
+            // rewardSummary.premiumGenius = 0;
+            rewardSummary.premiumRewards = uint80(_min(
+                rewardSummary.rewards,
+                premium
+            ));
+        }
     } // end if lateDayCount > 0
     } // end unchecked
 }
+
+/**
+ * @dev The Effective Premium Start of a miner decays every 90 days that the
+ * miner has served.
+ * @return emp is the Effective Miner Premium
+ */
+function effectiveMinerPremium(uint256 premiumStart, uint256 servedDays)
+    pure returns(uint256 emp)
+{
+    // No need to run calculations if the Premium Start is already 0.
+    if (premiumStart != 0) {
+        emp = premiumStart;
+        uint256 i;
+
+// TODO: gas optimization:
+// this will loop as many as 49 times (4444/90) -- is that healthy for 'while' gas? =X
+        do {
+            unchecked {
+                emp = emp * PHI_NPOW_1 / PHI_PRECISION;
+                ++i;
+            }
+
+            // Loop until we decay the `emp` to zero or until we have decayed the
+            // `emp` for all of the 90-day periods that it has served.
+        } while(i < servedDays / 90 && emp != 0);
+    }
+}
+
+// TODO: this is experimental.  Discuss this before implementation.
+// TODO: ^-- implement that for anywhere that needs the use the Miner's Premium Start
 
 /**
  * @dev Calculates the Premium Multiplier based on the Premium Delta.
@@ -1365,12 +1585,19 @@ function endMinerPremium(
  *
  * @return PREMIUM_PRECISION value
  */
-function multiplier(uint256 premiumNow, uint256 premiumStart, bool policy) pure returns(uint256) {
-    // Underflow check :)
+function multiplier(uint256 premiumNow, uint256 premiumStart, bool policy)
+    pure returns(uint256)
+{
+    // Prevent premiumNow - premiumStart overflow
     if (premiumNow > premiumStart) {
         unchecked {
+            // Overflow not possible:
+            // max value = (2^32-1) * 10^27 --> ~118 bits
             return (premiumNow - premiumStart) * PHI_NPOW_5
-                / (policy ? phi * 10 : PHI_PRECISION)
+// TODO: research:
+// May want to use PHI_POW_2 instead of PHI_10
+// https://docs.google.com/spreadsheets/d/1Ox_J7el5XjZd4WVbOSBgXxeNjd0eqRcGJo6u5hXco_o/edit?usp=sharing
+                / (policy ? PHI_POW_2 : PHI_PRECISION)
                 + PREMIUM_PRECISION;
         }
     }
@@ -1388,20 +1615,21 @@ struct PackedLemClaimAmount {
     uint64 genius;
     uint24 startDay;
     uint16 promiseDays;
+// TODO: gas optimization: set as uint8 ?  will that be faster? only do if better gas ;x
     bool policy;
-    uint24 lemClaimDay;
+    uint24 rsPremiumDay;
     uint120 reserved;
 }
 
 // TODO: maybe it's inappropriate to pack these considering this is NOT an external function...
 // abi.encodePacked may also help, too :)
-function lemClaimAmount(PackedLemClaimAmount memory miner) pure returns(uint256) {
+function rsPremium(PackedLemClaimAmount memory miner) pure returns(uint256) {
 // TODO: WAIT! are we still even using this functionality?
 //      YES!!!!  The Miners contract is using this.  Very valuable.  But probably no need to pack
 //               the parameters since this is not an external function...
 
 // TODO: this could be an external view (pure?) for the UI to figure out this shiz...
-    if (miner.lemClaimDay == 0) {
+    if (miner.rsPremiumDay == 0) {
         return 0;
     }
 
@@ -1418,9 +1646,9 @@ function lemClaimAmount(PackedLemClaimAmount memory miner) pure returns(uint256)
         return _min(
             miner.genius,
             (
-                miner.lemClaimDay >= firstLateDay
-                ? miner.lemClaimDay - firstLateDay
-                : 0
+                miner.rsPremiumDay >= firstLateDay
+                    ? miner.rsPremiumDay - firstLateDay
+                    : 0
             ) * lemClaimDailyFee
         );
     }
@@ -1433,4 +1661,20 @@ function calculateReserveSupply(IGeniusPublic.SupplyAccounting memory s)
         reserve = uint88(s.genius + s.mining + s.exiled);
     }
 // TODO: is this faster to use named return variable?  or not?
+}
+
+/**
+ * @dev Calculates the `premium` for holding Genius Credit by the number of days
+ * that the Genius Credit was held by the Miner.
+ * @param creditDays is capped at 4900 days, which is about the maximum time
+ * that a Basic Miner can last until it can be Forcibly Shutdown.
+ * @return premium in PHI_PRECISION, maximum value is ~71.269%
+ */
+function creditPremium(uint256 creditDays) pure returns(uint256 premium) {
+    unchecked {
+        premium = creditDays < 361
+            ? PHI_2_POW_2_DIV_100
+            // divided by 360 days, divided by 100 (percent) is 36,000
+            : PHI_2_POW_2 * _min(4900, creditDays) / 36000;
+    }
 }

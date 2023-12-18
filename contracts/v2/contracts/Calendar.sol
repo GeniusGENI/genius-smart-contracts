@@ -671,28 +671,49 @@ contract Calendar is GeniusCore, WeightedByShares {
      * @dev Prepares "end mining" data for the Rewards contract.
      */
     function endMining(
+// TODO: gas optimization: we can definitely refactor the parameters passed here
+// for better gas optimization.  This can be done now that the `miner` parameter
+// structure was redefined.
         PackedCalendarEndMining calldata packed,
-        LibGenius.MinerEnd calldata miner
-    ) external returns(LibGenius.RewardSummary memory) {
+// TODO: may have to be 'memory' ;x
+        LibGenius.MinerEndResults calldata miner
+//        LibGenius.MinerEnd calldata miner
+    ) external returns(LibGenius.RewardSummary memory rewardSummary) {
         if (msg.sender != GENIUS_CONTRACT_REWARDS) {
             revert EUnauthorized();
         }
 
+        // STEP 1: calculate the gross rewards earned by the Miner
         TodayStorage memory t = today;
-        LibGenius.RewardSummary memory rewardSummary;
+        rewardSummary.premiumPoints = uint32(_subLimit0(
+            t.premium,
+            miner.data.premiumStart
+        ));
 
-        rewardSummary.premiumLevel = t.premium;
 // TODO: update... Isn't the PPS now a different base?  Like an extra precision?
-// UPDATE IT!
-        rewardSummary.rewards = miner.shares
+// UPDATE IT!  Note that the ()'s must be used for & to yield the proper calculation.
+
+// TODO: SERIOUS ISSUE!!!  It is possible that a (Basic) Miner will end on the
+// day that it starts.  Under this condition, `lastDayServed` will be 0, meaning
+// that rewards for this miner should not be calculated.
+
+        rewardSummary.rewards = miner.lastDayServed == 0
+            ? 0
+            : uint80((miner.data.share & MINER_SHARE_MASK_AMOUNT)
 // TODO: if overflow is not possible, then unchecked {}
 // TODO: rename this to _minerTotalPerformance (it's less ambiguous)
-            * _minerTotalPps(miner.startDay, packed.lastDayServed, miner.policy)
-            / SHARE_PRECISION;
+// TODO: gas optimization: consider _minerTotalPps parameter being uint8 or
+// something instead of boolean ?
+                * _minerTotalPps(
+                    miner.data.startDay,
+                    miner.lastDayServed,
+                    miner.data.share & MINER_SHARE_POLICY != 0
+                ) / SHARE_PRECISION
+            );
 
         // Only when miners are early will they trigger to increase the
         // economy's Premium.
-        if (miner.servedDays < miner.promiseDays) {
+        if (miner.servedDays < miner.data.promiseDays) {
 // TODO:
 //
 // ...HOWEVER, shouldn't the increase happen depending on the number of shares?
@@ -704,14 +725,16 @@ contract Calendar is GeniusCore, WeightedByShares {
 // within the internal function.
 
 // TODO: implement this!!!!!
-            _increasePremium(t, miner.shares);
+            _increasePremium(t, miner.data.share & MINER_SHARE_MASK_AMOUNT);
         }
+
+        // STEP 2: calculate miner Early End (or Late End) Mining Premiums
 
         // if the miner is ending early OR the miner is ending beyond the grace period...
         unchecked {
         if (
-            miner.servedDays < miner.promiseDays
-            || miner.startDay + miner.promiseDays + 6 < packed.cgd
+            miner.servedDays < miner.data.promiseDays
+            || miner.data.startDay + miner.data.promiseDays + 6 < packed.cgd
         ) {
 // TODO: it looks like this functionality actually belongs in the Calendar...:)
 // implement it here instead.
@@ -720,10 +743,10 @@ contract Calendar is GeniusCore, WeightedByShares {
             // Calculate the premiums for ending early or late.
             rewardSummary = endMinerPremium(miner, PackedEndMinerPremium({
                 cgd: uint24(packed.cgd),
-                totalRewards: uint88(rewardSummary.rewards),
+                grossRewards: rewardSummary.rewards,
 // TODO: this is 1 read from storage =X  I do not believe we can get around it...
 // but if there's a way... let's discuss!
-                premiumLevel: uint32(t.premium),//premiumLevel),
+                premiumLevel: t.premium,
                 unused: 0
             }));
         }
@@ -758,13 +781,16 @@ contract Calendar is GeniusCore, WeightedByShares {
 // TODO: it looks like this functionality actually belongs in the Calendar...:)
 // implement it here instead.
 
-            _summarizeServedPeriods(t, packed, miner);
-//            _summarizeServedPeriods(packed.msgSender, miner.startDay,
-//                miner.promiseDays, packed.mintNft);
+            _summarizeServedPeriods(t, packed);
         }
         } // end unchecked
 
-        return rewardSummary;
+        // STEP 3: Premium Management
+        //
+        // Decrease the Mining Population for this level of Shares.  Notice that
+        // if the premium was increased due to early ending, then this function
+        // is deliberately performed afterwards.
+        _decMinerPopulation(miner.data.share & MINER_SHARE_MASK_AMOUNT);
     }
 
     /***************************************************************************
@@ -1177,6 +1203,7 @@ contract Calendar is GeniusCore, WeightedByShares {
                 );
 
                 // NOTE: these logs were broken up because of Stack Too Deep :(
+// TODO: can this also emit the APY for basic and advanced miners?
                 emit PerformanceDay(
                     uint24(localGeniusDay),
                     uint64(newInflation),
@@ -1647,8 +1674,8 @@ contract Calendar is GeniusCore, WeightedByShares {
 // implement this into the calendar contract! xD
 
         TodayStorage memory t,
-        PackedCalendarEndMining memory packed,
-        LibGenius.MinerEnd memory miner
+        PackedCalendarEndMining memory packed
+//        LibGenius.MinerEnd memory miner
 
 // TODO: pack this stuff based on End Miners' needs.  because.
 // the following necessary parameters are available in PackedCalendarEndMining:
