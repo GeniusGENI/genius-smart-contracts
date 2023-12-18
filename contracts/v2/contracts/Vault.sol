@@ -1320,7 +1320,14 @@ contract Vault is GeniusCore {
         //if (total.issued == VAULT_MAX_SYSTEM_CREDIT) {
         //}
 
-        if (total.autoPause > total.autoResume) {
+        // NOTE: to avoid race conditions, the Vault is not permitted to resume
+        // on the same block time that credit was paused.
+        if (total.autoPause > total.autoResume &&
+            block.timestamp != total.autoPause)
+// TODO: unit test: within 1 block, attempt to pause the credit, clear credit, and
+// clearing the credit within the same block where a prior transaction paused the
+// credit should NOT emit CreditResumed().
+        {
             total.autoResume = uint40(block.timestamp);
             emit CreditResumed();
         }
@@ -1888,13 +1895,12 @@ contract Vault is GeniusCore {
         // STEP 2: calculate the number of phi'th days that have passed since
         // the last that Genius Credit was issued.  If it's less than 1 day,
         // then we do not need to decay the credit issue rate.
-//        CreditRateStorage memory col = creditRate[token];
         unchecked {
-        // NOTE: these are the number of phi'th days (1/phi'th) since last
-        // issuance.  Furthermore, this calculation considers whether or not the
-        // system paused credit issuance due to the system limitation being hit.
-        uint256 daysSinceLastIssue;
-// TODO: gas optimization: can we make it more efficient with the tertiary operator?
+        // The number of phi'th-day periods (1/phi) since the Collateral's rate
+        // was last set.
+        uint256 phiSinceLastSet;
+
+// TODO: gas optimization: can we make it more efficient with the ternary operator?
 // TODO: what about when autoPause == 0 ?  I feel like this condition should not
 // execute when autoPause == 0.
 //
@@ -1908,49 +1914,43 @@ contract Vault is GeniusCore {
 
         // If the Vault has paused issuing credit, calculate the rate until the
         // point of Pause or Last Issued (`when`), whichever is greater.
-        // TODO: does the vault's price resume from this rate/time?
-
-// TODO: unit test
-// What if tc.autoResume is AFTER autoPause???  Does this still work?
-        if (tc.autoResume < tc.autoPause) {
-        }
+// TODO: does the vault's price resume from this rate/time?
 
         // Likewise, if credit is currently paused, (autoResume < autoPause)
         // then return the time that had passed between the last time credit
         // was issued for the collateral.
 
-// if paused:
-// paused <= block.timestamp
-// 'when' <= paused
-// 'when' <= block.timestamp
-// resumed < paused
-//
-// if resumed:
-// resumed <= block.timestamp
-// 'when' <= resumed
-// 'when' <= block.timestamp
-// paused <= resumed
-
-        if (col.when < tc.autoPause) {
-// TODO: review this formula.  I think the formula should be something like:
-// Days Since Last Issued = (block.timestamp - col.when) minus the time that
-// credit had been paused.
-            daysSinceLastIssue =
-                (block.timestamp - tc.autoResume + tc.autoPause - col.when)
-                * PHI / (1 days * PHI_PRECISION);
+        // This might be the result of most of the contract's life: where the
+        // Vault has yet to have its first pause.
+        //
+        // If collateral issuance has never before paused
+        if (tc.autoPause == 0) {
+            // The Vault has never paused, and calculating the periods is easy
+            phiSinceLastSet = (block.timestamp - col.when) * PHI
+                / (1 days * PHI_PRECISION);
         }
+
+        // If collateral issuance resumed from recently being paused
+        else if (tc.autoResume > tc.autoPause) {
+            phiSinceLastSet
+                = (block.timestamp - col.when + tc.autoResume - tc.autoPause)
+                    * PHI / (1 days * PHI_PRECISION);
+        }
+
+        // The Vault is currently paused
         else {
-            daysSinceLastIssue = (block.timestamp - col.when)
-                * PHI / (1 days * PHI_PRECISION);
+            // Shift the bits by 1 instead of multiplying by 2 -- acceptable
+            // gas optimization :)
+            //
+            // Original formula:
+            //  = (block.timestamp - col.when + block.timestamp - tc.autoPause)
+            //      * PHI / (1 days * PHI_PRECISION);
+            phiSinceLastSet
+                = ((block.timestamp << 1) - col.when - tc.autoPause)
+                    * PHI / (1 days * PHI_PRECISION);
         }
 
-//        daysSinceLastIssue = ((col.when < tc.autoPause)
-//            ?
-//            :
-//            (block.timestamp - col.when)
-//            ) * PHI / (1 days * PHI_PRECISION);
-
-        if (daysSinceLastIssue == 0) {
+        if (phiSinceLastSet == 0) {
             rate = col.rate;
             return col.rate;
 // TODO: this looks like a bug...so just incase it is not, I am keeping this code here.
@@ -2013,20 +2013,21 @@ contract Vault is GeniusCore {
          */
 
         // @dev this is the correct calculation verified
-        if (daysSinceLastIssue < 94) {
+        if (phiSinceLastSet < 94) {
             // The phi-day decay is used only when < 20 phi days have passed
-            uint256 phiDecayDay = PHI_DECAY_DAY[daysSinceLastIssue < 20
-                ? daysSinceLastIssue
+            uint256 phiDecayDay = PHI_DECAY_DAY[phiSinceLastSet < 20
+                ? phiSinceLastSet
                 : 19
-            ] * PHI_DECAY_SCALE_UP;// / (daysSinceLastIssue < 20
+            ] * PHI_DECAY_SCALE_UP;// / (phiSinceLastSet < 20
 //                ? 1
-//                : 2 ** (daysSinceLastIssue - 19)
+//                : 2 ** (phiSinceLastSet - 19)
 //            );
 
 // TODO: gas optimization: is this faster than the tertiary operator?  If not,
 // switch code back to using the tertiary operator...
-            if (daysSinceLastIssue > 19) {
-                phiDecayDay /= 2 ** (daysSinceLastIssue - 19);
+            if (phiSinceLastSet > 19) {
+// TODO: gas optimization: shift the bits instead
+                phiDecayDay /= 2 ** (phiSinceLastSet - 19);
             }
 
 // TODO V2: also consider NOT decaying by a power of 2.
@@ -2710,7 +2711,15 @@ contract Vault is GeniusCore {
 // clearing Genius Credit with GENI token.
                 revert ECreditTemporarilyPaused(total.autoPause);
             }
+
             else {
+                // NOTE: to avoid race conditions, the Vault is not permitted to
+                // resume on the same block time that credit was paused.  Since
+                // it is not possible for the current block timestamp to be
+                // greater than `total.autoPause` (a new period passed) then we
+                // do not need to check for this race condition, and therefore,
+                // it is safe to do "else" instead of "else if (condition)".
+
                 // Resume credit issuance
 // TODO: we can save gas by forcing the CALENDAR to resume issuing of credit.
 // The strategy to force as many CCCs to come from the calendar (Genius Mining)
