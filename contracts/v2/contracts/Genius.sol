@@ -416,6 +416,7 @@ contract Genius is GeniusCore, ERC1618, ERC1618Permit {
     function vaultRelease(address receiver, uint256 amount, uint256 premium)
         external
     {
+// TODO: waiiiiittt... should this be protected from re-entrancy??
         if (msg.sender != GENIUS_CONTRACT_VAULT) {
             revert EUnauthorized();
         }

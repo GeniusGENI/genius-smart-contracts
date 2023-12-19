@@ -3269,6 +3269,7 @@ contract Vault is GeniusCore {
                 revert EGeniusSettlementTooSmall();
             }
 
+            // STEP 2: update the acccounting to reflect the settlement
 // TODO: don't we need to divide by the GENIUS_PRECISION ?  Probably not because
 // we already did when calculating `unlocked`; however, we should go for the
 // option that does not lose accuracy...  (this may be why {clearGeniusCredit}
@@ -3283,7 +3284,7 @@ contract Vault is GeniusCore {
             creditAccounting[packed.token] = ca;
         } // end unchecked
 
-        // STEP 2: redeem the GENI
+        // STEP 3: redeem the Collateral Tokens for the GENI
         //
         // The tokens are always burned unless this function were called from
         // within a Genius contract.  In those cases, the Genius contract will
@@ -3379,6 +3380,7 @@ contract Vault is GeniusCore {
             }
         }
 
+// TODO: changes should be much higher when "benevolence" is done!
         // STEP 4: register the beneficiary's chance to mint a Genius NFT.  Do
         // not attempt to mint if the beneficiary is the null account.
         if (packed.mintNft != 0 && packed.beneficiary != address(0)) {
