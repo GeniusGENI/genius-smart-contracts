@@ -2639,8 +2639,9 @@ contract Vault is GeniusCore {
     function _issueGeniusCreditWithGenius(
         LibGenius.PackedNewGeniusMiner calldata params
     ) internal {
+// TODO: review: ensure that these are implemented :)
         // PART A: the collateral token's limitations and requirements
-        //  1) Not 0
+        //  1) Collateral amount and Genius Credit amount is Not 0
         //  2) Not greater than the maximum collateral amount allowed (uint96?)
         //      **We do not need to test this for GENI**
         //  3) Active
@@ -2716,8 +2717,9 @@ contract Vault is GeniusCore {
         uint256 maxSupply = _geniusMaxSupply();
 //        uint256 localMaxSystemCredit = maxSystemCredit(maxSupply);
 
+// TODO: review: ensure that these are implemented :)
         // PART A: the collateral token's limitations and requirements
-        //  1) Not 0
+        //  1) Collateral amount and Genius Credit amount is Not 0
         //  2) Not greater than the maximum collateral amount allowed (uint96?)
         //  3) Active
         //  4) Has not been paused due to system credit limit being reached
