@@ -1253,11 +1253,13 @@ contract Vault is GeniusCore {
             //    revert EGeniusSettlementTooSmall();
             //}
 
-            // If the token is GENI itself, then the tokens do not remain in the
-            // Vault.  Instead, they are Exiled.
-            if (mc.collateral == GENIUS_CONTRACT_TOKEN && remainsInVault != 0) {
-                _v2genius.exile(address(this), remainsInVault);
-            }
+// NOTE: this will not be done -- why?  To reduce CCCs and call a combined function
+// for releasing the Collateral and exiling what will remain in the vault.
+//            // If the token is GENI itself, then the tokens do not remain in the
+//            // Vault.  Instead, they are Exiled.
+//            if (mc.collateral == GENIUS_CONTRACT_TOKEN && remainsInVault != 0) {
+//                _v2genius.exile(address(this), remainsInVault);
+//            }
 
             releaseTokens = unlocked - remainsInVault;
 // TODO: not done yet... so commented for now.
@@ -1418,8 +1420,15 @@ contract Vault is GeniusCore {
 // TODO: what about when the collateral is GENI?  Is there a more efficient call to make?
 // probably not... then again, we do not need to do the checks to ensure that the transfer
 // happened...!
+
+// TODO: gas optimization: it likely is less gas for the most often selected collateral
+// (assuming those will be NT or non-GENI tokens) to come now (and spend gas by doing !=)
+// versus not coming now, doing ==, and having a 'jump' opcode to jump to the next if thingy?
+// or maybe the 'jump' only matters when the condition isn't the last one on the 'if'
+// blocks?
+
             // Release the ERC20 token collateral
-            else {
+            else if (mc.collateral != GENIUS_CONTRACT_TOKEN) {
 // TODO: is this the proper way to handle the return value for ERC20s?
 // {safeTransfer} will not return a value and it assumes that non-reverting
 // calls are successful >[
@@ -1447,6 +1456,8 @@ contract Vault is GeniusCore {
 // where the destination is NULL (burned).  Right?  Research!
 
 //                address beneficiary2 = param.beneficiary;
+// TODO: bug!  This must be moved down a scope so that it is also emitted when
+// Native Token is cleared.
                 emit MiningCreditClear(
                     param.owner,
                     uint24(param.minerKey),
@@ -1522,6 +1533,14 @@ contract Vault is GeniusCore {
                 //    uint8 benevolence
                 //);
             }
+
+            // The token is GENI itself
+            else {
+// TODO: if benevolence, *all* of the Miner's Genius Credit must be Exiled.  Yassss.
+                _v2genius.vaultRelease(param.beneficiary, releaseTokens,
+                    remainsInVault);
+            }
+
         }
 
         // If this is a benevolent Clear Genius Credit, then we only need to
@@ -1599,7 +1618,7 @@ contract Vault is GeniusCore {
             else if (mc.collateral != GENIUS_CONTRACT_TOKEN) {
                 _moveCollateral(mc.collateral);
             }
-        }
+        } // end if (logic to determine what Collateral will be paid out)
     }
 
     /**
@@ -2637,8 +2656,8 @@ contract Vault is GeniusCore {
         }
 
 //        TotalCreditStorage memory total = totalCredit;
-        CreditAccountingStorage memory cas = creditAccounting[params.token];
-        CreditRateStorage memory col = creditRate[params.token];
+//        CreditAccountingStorage memory cas = creditAccounting[params.token];
+//        CreditRateStorage memory col = creditRate[params.token];
 
         // PART C: Create the Miner and send the user's GENI to the Vault
 
@@ -2647,7 +2666,7 @@ contract Vault is GeniusCore {
         uint256 newIssuedCredit = _min(MINER_MAX_GENIUS, params.amount);
 
         // STEP 2: Create the miner
-        (uint256 minerKey, uint256 rewardShares) = _v2miners.newGeniusMiner(
+        (uint256 minerKey, ) = _v2miners.newGeniusMiner(
             params,
             msg.sender,
             uint96(newIssuedCredit)
@@ -2661,32 +2680,10 @@ contract Vault is GeniusCore {
         // STEP 3: move the user's GENI to the Vault
         _v2genius.transferFrom(msg.sender, address(this), newIssuedCredit);
 
-        // PART D: write updated Credit information to storage
-// TODO: do we even need any of this?
-//        col.rate = uint128(GENIUS_PRECISION);
-//        col.when = uint64(block.timestamp);
-//        creditRate[params.token] = col;
-
-// TODO: calculate that overflow is not possible, and document.  Likely, it is
-// not logically possible due to newIssueCredit being "sized down" to fit the
-// remaining amount of collateral available in the Collateral vault and the
-// Total Credit amount permitted.
-
-// TODO: probably don't need any of this with GENI token
-//        unchecked {
-//            // Overflow not possible: prior code within function checks
-//            cas.issued += uint80(newIssuedCredit);
-//            creditAccounting[params.token] = cas;
-//
-//            // Overflow not possible: total.issued + newIssuedCredit > 88 bits
-//            // will never happen within the 1,000-year requirements of Genius.
-//            // Around Genius year 1,000 there will be ~83 bits of credit issued
-//            // at maximum.
-//            // if (total.issued + newIssuedCredit > VAULT_MAX_SYSTEM_CREDIT) {
-//// TODO: GENI collateral will not affect the total credit / credit limitations
-////            total.issued += uint88(newIssuedCredit);
-//        }
-//        totalCredit = total;
+        // NOTE: we do not need to update credit accounting for GENI.  The
+        // accounting is satisfied by the Vault's GENI balance.  Furthermore,
+        // the Total Credit accounting is unchanged by GENI because there are
+        // no enforced limitations for Issuing Genius Credit with GENI token.
 
         // For GENI collateral, the `newIssuedCredit` is the collateral amount
         // that was deposited.
@@ -3289,6 +3286,7 @@ contract Vault is GeniusCore {
         // The tokens are always burned unless this function were called from
         // within a Genius contract.  In those cases, the Genius contract will
         // hold the responsibility of managing the token supply and accounting.
+// TODO: I believe that only Release Shares needs this?
         if (msg.sender != GENIUS_CONTRACT_REWARDS &&
             msg.sender != GENIUS_CONTRACT_MINERS)
 // TODO: if the contract is Miners, then technically it can pass the share rate

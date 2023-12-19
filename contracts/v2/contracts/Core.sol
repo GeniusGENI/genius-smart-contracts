@@ -182,13 +182,16 @@ interface IGeniusAccess is IGeniusPublic {
         CalendarResults memory results
     ) external;
 
-    // Privileged Access for Collateral Vault
-    function burn(address account, uint256 value) external;
-
     // Required for Miners contract
     function exile(address owner, uint256 _amount) external;
     function mintShareToken(uint256 amount) external;
     function transferToTreasury(address _from, uint256 _amount) external;
+
+    // Required for the Vault
+    function burn(address account, uint256 value) external;
+// TODO: gas optimization: do we pack these? ;x  does that help for gas? ;x
+    function vaultRelease(address receiver, uint256 amount, uint256 premium)
+        external;
 }
 
 interface IMinersAccess is IMinersPublic {

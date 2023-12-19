@@ -377,6 +377,9 @@ contract Genius is GeniusCore, ERC1618, ERC1618Permit {
 //
 // TODO: look through all 'privileged access' and remove contracts that are no-
 // longer using the privileged access.
+//
+// TODO: for all privileged access, put the most likely (higher traffic) address
+// checks first-most.
         if (
             msg.sender != GENIUS_CONTRACT_VAULT &&
             msg.sender != GENIUS_CONTRACT_AUCTIONS &&
@@ -396,12 +399,36 @@ contract Genius is GeniusCore, ERC1618, ERC1618Permit {
         if (
             msg.sender != GENIUS_CONTRACT_AUCTIONS &&
             msg.sender != GENIUS_CONTRACT_MINERS &&
-            msg.sender != GENIUS_CONTRACT_GIFT_TOKEN &&
-            msg.sender != GENIUS_CONTRACT_VAULT
+            msg.sender != GENIUS_CONTRACT_GIFT_TOKEN
         ) {
             revert EUnauthorized();
         }
         _exile(owner, amount);
+    }
+
+    /**
+     * @dev Releases GENI tokens from the Vault.  May only be called from the
+     * Vault contract.
+     * @param receiver of the Net Genius
+     * @param amount that the `receiver` will receive
+     * @param premium is the amount of GENI that will be exiled from the Vault
+     */
+    function vaultRelease(address receiver, uint256 amount, uint256 premium)
+        external
+    {
+        if (msg.sender != GENIUS_CONTRACT_VAULT) {
+            revert EUnauthorized();
+        }
+
+// TODO: gas optimization: these can be combined to reduce reads / updates ;x
+// Also notice that != 0 is being done so we do not needless do a transfer.
+        if (amount != 0) {
+            _update(GENIUS_CONTRACT_VAULT, receiver, amount);
+        }
+
+        if (premium != 0) {
+            _exile(GENIUS_CONTRACT_VAULT, premium);
+        }
     }
 
     /**
