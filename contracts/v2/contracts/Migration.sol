@@ -3,8 +3,8 @@
 // Genius (C) 2023. All Rights Reserved.
 pragma solidity 0.8.23;
 import "@openzeppelin/contracts/token/ERC20/ERC20.sol";
-import "./GeniusCore.sol";
-import "./GeniusLib.sol";
+import "./Core.sol";
+import "./LibGenius.sol";
 
 // TODO: put this into the new ERC Standard for Genius.
 //
@@ -64,12 +64,12 @@ interface IGeniusV1 {
 
 interface IMinersV1 {
     function minerStore(address owner, uint256 minerKey) external view
-        returns(GeniusLib.LegacyMiner memory);
+        returns(LibGenius.LegacyMiner memory);
 
     function minerStoreLength(address owner) external view returns(uint256);
 
     function getMiners(address owner) external view
-        returns(GeniusLib.LegacyMiner[] memory);
+        returns(LibGenius.LegacyMiner[] memory);
 }
 
 interface ICollateralVaultV1 {
@@ -87,13 +87,13 @@ interface IMinersMigrationAccess {
     function exodusAddMiner(
         address owner,
         address registeredUser,
-        GeniusLib.Miner calldata miners
+        LibGenius.Miner calldata miners
     ) external;
 
     function exodusBatchAddMiners(
         address owner,
         address registeredUser,
-        GeniusLib.Miner[] calldata miners
+        LibGenius.Miner[] calldata miners
     ) external;
 }
 
@@ -115,7 +115,7 @@ interface IMinersMigrationAccess {
 // Whatever this value is, it must provide ample time (at least 180 days) for
 // users to begin the migration.
 //
-// NOTE: this will now live within the GeniusLib.sol as EXODUS_DEADLINE_DAY
+// NOTE: this will now live within the LibGenius.sol as EXODUS_DEADLINE_DAY
 //uint256 constant MIGRATION_DEADLINE_DAY = 554;
 
 // To convert the v1 Penalty Counter to the v2 Premium, divide by this
@@ -138,7 +138,7 @@ contract Migration is GeniusCore {
         // Set version 1 contracts
         v1genius = IGeniusV1(V1_GENIUS_CONTRACT_TOKEN);
         v1miners = IMinersV1(V1_GENIUS_CONTRACT_MINERS);
-        v1cv = ICollateralVaultV1(V1_GENIUS_CONTRACT_COLLATERAL_VAULT);
+        v1cv = ICollateralVaultV1(V1_GENIUS_CONTRACT_VAULT);
 
 // TODO: now that the contract addresses are hard-coded, do we really need to
 // check these "for Genius"?  And if we want, we can check the contract IDs
@@ -415,7 +415,7 @@ contract Migration is GeniusCore {
         //
         // NOTE: if exodus were possible from v1, then the Miner can still be
         // upgraded for migration regardless of the status of `exodus`.
-        GeniusLib.LegacyMiner memory miner = v1miners.minerStore(
+        LibGenius.LegacyMiner memory miner = v1miners.minerStore(
             msg.sender, minerKey);
 
         if (
@@ -445,7 +445,7 @@ contract Migration is GeniusCore {
         uint256 eligible;
         uint256 i;
         do {
-            GeniusLib.LegacyMiner memory m = v1miners.minerStore(
+            LibGenius.LegacyMiner memory m = v1miners.minerStore(
                 msg.sender,
                 i + offset
             );
@@ -485,13 +485,13 @@ contract Migration is GeniusCore {
     function upgradeAllMiners() external onlyBeforeDeadline {
 // TODO: Why not save gas by asking the Miners contract if the miner can be registered?  There will be no
 // need to pay for the memory gas.
-        GeniusLib.LegacyMiner[] memory miners = v1miners.getMiners(msg.sender);
+        LibGenius.LegacyMiner[] memory miners = v1miners.getMiners(msg.sender);
         uint256 eligible;
 
         // miners.length is not cached because the value is already in memory.
         uint256 i;
         do {
-            GeniusLib.LegacyMiner memory m = miners[i];
+            LibGenius.LegacyMiner memory m = miners[i];
 
             if (
                 m.auctioned == false &&
@@ -520,7 +520,7 @@ contract Migration is GeniusCore {
      * address registeredUser   --> data [175: 16]
      */
     function unlockMiner(uint256 data) external onlyOnAfterDeadline {
-        GeniusLib.LegacyMiner memory miner = v1miners.minerStore(
+        LibGenius.LegacyMiner memory miner = v1miners.minerStore(
             msg.sender,
             uint256(uint16(data))
         );
@@ -538,7 +538,7 @@ contract Migration is GeniusCore {
         ) {
             // STEP 1: Unlock the Miner by converting the v1 Miner data to the
             // new v2 data.
-            GeniusLib.Miner memory newMiner = _unlockV2(
+            LibGenius.Miner memory newMiner = _unlockV2(
                 // the registered user
                 address(uint160(data >> 16)),
                 // Miner Index
@@ -582,7 +582,7 @@ struct PackedUnlockMinersBatch {
     function unlockMinersBatch(PackedUnlockMinersBatch calldata packed)
         external nonReentrant onlyOnAfterDeadline
     {
-        GeniusLib.Miner[] memory newMiners = new GeniusLib.Miner[](packed.length);
+        LibGenius.Miner[] memory newMiners = new LibGenius.Miner[](packed.length);
         uint256 eligible;
 
         // STEP 1: unlock the batch of eligible miners
@@ -590,7 +590,7 @@ struct PackedUnlockMinersBatch {
         uint256 i;
 //        for (uint256 i; i < uint256(uint32(data) >> 16); ) {
         do {
-            GeniusLib.LegacyMiner memory miner = v1miners.minerStore(
+            LibGenius.LegacyMiner memory miner = v1miners.minerStore(
                 msg.sender,
                 // miner index = i + offset
                 i + uint256(packed.offset)
@@ -643,8 +643,8 @@ struct PackedUnlockMinersBatch {
     function unlockAllMiners(address registeredUser)
         external nonReentrant onlyOnAfterDeadline
     {
-        GeniusLib.LegacyMiner[] memory miners = v1miners.getMiners(msg.sender);
-        GeniusLib.Miner[] memory newMiners = new GeniusLib.Miner[](miners.length);
+        LibGenius.LegacyMiner[] memory miners = v1miners.getMiners(msg.sender);
+        LibGenius.Miner[] memory newMiners = new LibGenius.Miner[](miners.length);
         uint256 eligible;
 
         // STEP 1: unlock all of the upgraded miners
@@ -652,7 +652,7 @@ struct PackedUnlockMinersBatch {
         uint256 i;
 //        for (uint256 i; i < miners.length; ) {
         do {
-            GeniusLib.LegacyMiner memory m = miners[i];
+            LibGenius.LegacyMiner memory m = miners[i];
 
             if (
                 upgraded[msg.sender][i] == 1 &&
@@ -767,13 +767,13 @@ struct PackedUnlockMinersBatch {
     function _unlockV2(
         address registeredUser,
         uint256 minerKey,
-        GeniusLib.LegacyMiner memory miner
-    ) internal returns(GeniusLib.Miner memory) {
-        return GeniusLib.Miner({
-            state: GeniusLib.MinerState({
+        LibGenius.LegacyMiner memory miner
+    ) internal returns(LibGenius.Miner memory) {
+        return LibGenius.Miner({
+            state: LibGenius.MinerState({
                 era: false,
                 exodus: false,
-                allowReserve: false,
+                allowReserved: false,
                 lemClaimed: miner.lemClaimDay > 0,
                 nonTransferable: false,
                 ruAccess: (registeredUser != address(0)),
@@ -784,7 +784,7 @@ struct PackedUnlockMinersBatch {
             genius: miner.genius,
             promiseDays: miner.promiseDays,
 
-            share: GeniusLib.MinerShare({
+            share: LibGenius.MinerShare({
                 amount: miner.shares,
                 beneficiary: false,
                 coAccess: false,
@@ -798,12 +798,12 @@ struct PackedUnlockMinersBatch {
             premiumStart: uint256(uint32(
                 miner.premiumStart / PREMIUM_NEW_CONVERSION)),
 
-            reserved: GeniusLib.MinerReserved({
+            reserved: LibGenius.MinerReserved({
                 lemClaimDay: miner.lemClaimDay,
                 reserved: 0
             }),
 
-            credit: GeniusLib.MinerCredit({
+            credit: LibGenius.MinerCredit({
                 collateral: miner.creditIssueRate > 0
                     ? v1cv.minerCollateralToken(msg.sender, minerKey)
                     : address(0),

@@ -3,14 +3,17 @@
 // Genius (C) 2022-2023. All Rights Reserved.
 pragma solidity 0.8.23;
 import "@openzeppelin/contracts/security/ReentrancyGuard.sol";
-import "./GeniusLib.sol";
+import "./LibGenius.sol";
+
+// TODO: remove this AND ALL CODE WRAPPED WITH IT before deploy
+bool constant DEVELOPMENT_MODE = true;
 
 /*******************************************************************************
  *
  * Genius Core -- inherited by all Genius contracts
  *
  * A "Private Library" for all Genius functionality shared between almost
- * all contracts.  None of this information is to reside in GeniusLib.sol, which
+ * all contracts.  None of this information is to reside in LibGenius.sol, which
  * is meant to be public information for community developers.  Therefore,
  * functionality that will not be exposed to the community--such as Exodus,
  * cross-contract-call structures and functions (for privileged access only),
@@ -50,8 +53,9 @@ error EFirstIndexProhibited();
 interface IAuctionAccess is IAuctionPublic { }
 
 interface ICalendarAccess is ICalendarPublic {
-    // Required for Auctions
-    function incDailyPenalties(uint256 _amount) external;
+    // Required for Auctions and...
+    function increaseRevenue(uint256 rev) external;
+//    function incDailyPenalties(uint256 _amount) external;
 
     // Required for Genius
     function miningCalculations(PackedCalendarSummarize calldata packed)
@@ -66,15 +70,15 @@ interface ICalendarAccess is ICalendarPublic {
     function newMiner(
         address owner,
         uint256 rewardShares,
-        GeniusLib.ShareSummary memory ss,
+        LibGenius.ShareSummary memory ss,
         bool mintNft
     ) external returns(CalendarResults memory);
 
     // Required for Rewards
     function endMining(
         PackedCalendarEndMining calldata packed,
-        GeniusLib.MinerEnd calldata miner
-    ) external returns(GeniusLib.RewardSummary memory);
+        LibGenius.MinerEnd calldata miner
+    ) external returns(LibGenius.RewardSummary memory);
 
 // TODO: these will be moved to Miners since Shares will be accounted there, and
 // some other of these functions are deprecated and will be removed.
@@ -102,9 +106,12 @@ interface ICalendarAccess is ICalendarPublic {
     // Required for Miners and Rewards
     function localSummarizeGeniusDay(uint256 limit, address beneficiary, bool mintNft)
         external;
+
+    // Required for Vault
+    function shareWeight(uint256 shares) external returns(uint256 weight);
 }
 
-interface ICollateralVaultAccess is ICollateralVaultPublic {
+interface IVaultAccess is IVaultPublic {
 
     // Required for Collateral Auction
 // TODO: this will be deprecated
@@ -121,7 +128,7 @@ interface ICollateralVaultAccess is ICollateralVaultPublic {
         address owner,
         uint256 minerKey,
         uint256 genius,
-        GeniusLib.MinerCredit calldata credit
+        LibGenius.MinerCredit calldata credit
     ) external;
 
     function minerTransferCredit(
@@ -130,6 +137,15 @@ interface ICollateralVaultAccess is ICollateralVaultPublic {
         address owner,
         uint256 key
     ) external;
+
+    function minerCredit(address owner, uint256 minerKey)
+        external view returns(LibGenius.MinerCredit memory);
+
+    function minerCollateralAuction(address token) external view returns(uint256 p);
+
+    // Required for Genius
+    function price(address token) external view returns(uint256 value);
+    function creditOutstanding() external view returns(uint256 outstanding);
 }
 
 interface IGenftAccess is IGenftPublic {
@@ -141,6 +157,12 @@ interface IGenftAccess is IGenftPublic {
     function mint(address _to, uint256 _rand1, uint256 _rand2)
         external returns(uint256);
     function burn(address _account, uint256 _id, uint256 _amount) external;
+
+    function burnBatch(
+        address account,
+        uint256[] calldata ids,
+        uint256[] calldata amounts
+    ) external;
 }
 
 interface IGeniusAccess is IGeniusPublic {
@@ -165,8 +187,8 @@ interface IGeniusAccess is IGeniusPublic {
 
     // Required for Miners contract
     function exile(address owner, uint256 _amount) external;
-    function transferToTreasury(address _from, uint256 _amount) external;
     function mintShareToken(uint256 amount) external;
+    function transferToTreasury(address _from, uint256 _amount) external;
 }
 
 interface IMinersAccess is IMinersPublic {
@@ -188,26 +210,29 @@ interface IMinersAccess is IMinersPublic {
 
     // Required for Collateral Vault contract
     function newGeniusMiner(
-        GeniusLib.PackedNewGeniusMiner calldata params,
-        address owner
-    ) external returns(uint256 minerKey);
+        LibGenius.PackedNewGeniusMiner calldata params,
+        address owner,
+        uint96 credit
+    ) external returns(uint256 minerKey, uint256 rewardShares);
 }
 
 interface INftControllerAccess is INftControllerPublic {
+    // Necessary for many contracts -- Privileged functions
+    function burnGenft(address account, uint256 id) external;
+    function burnGenftBatch(
+        address account,
+        uint256[] calldata ids,
+        uint256[] calldata amounts
+    ) external;
 
-    // Required by Inactive Shares contract
-    // Required by Miners contract
 // TODO: NOTE that if a new edition is being launched, we can finally rename mintNft to mintGenft
 // *AND* change the useless "1 quantity" that happens every time ;(
-    function mintNft(address _recipient, PackedMintNft calldata _packed) external returns(uint256);
-    function burnGenft(address _owner, uint256 _genftId) external;
-}
+    function mintNft(address _recipient, PackedMintNft calldata _packed)
+        external returns(uint256);
 
-interface IPremiumAccess is IPremiumPublic {
-
-    // Required for Miners contract
-    function incMinerPopulation(uint256 _genitos) external;
-//    function minerWeight(uint256 weight) external view returns(uint256);
+//    // Required by Inactive Shares contract
+//    // Required by Miners contract
+//    function burnGenft(address _owner, uint256 _genftId) external;
 }
 
 /*******************************************************************************
@@ -230,7 +255,6 @@ interface IPremiumAccess is IPremiumPublic {
 address constant V1_GENIUS_CONTRACT_AUCTIONS = 0x4444445594EE5DeF125A9a30C9962dB911f24444;
 address constant V1_GENIUS_CONTRACT_CALENDAR = 0x44444489FA9588870d4e06003B516d54A2af4444;
 // Previously named "StabilityPool.sol"
-address constant V1_GENIUS_CONTRACT_COLLATERAL_VAULT = 0xDCA692d433Fe291ef72c84652Af2fe04DA4B4444;
 address constant V1_GENIUS_CONTRACT_MINERS = 0x4444444ffA9bD8AF854Ea4E353756b06472F4444;
 address constant V1_GENIUS_CONTRACT_NFT_CONTROLLER = 0x4444444444329C1eC1E8e5aC8903d183F91f3A3f;
 address constant V1_GENIUS_CONTRACT_NFT_001_EDITION = 0x0001196f33963B1e3A93836887a8080dF3888888;
@@ -238,15 +262,16 @@ address constant V1_GENIUS_CONTRACT_NFT_001_PACKS = address(0);
 // Previously named "Penalty.sol"
 address constant V1_GENIUS_CONTRACT_PREMIUM = 0x44444444444FBb03DDee0cce1B8191d0A64BC5Ee;
 address constant V1_GENIUS_CONTRACT_TOKEN = 0x444444444444C1a66F394025Ac839A535246FCc8;
+address constant V1_GENIUS_CONTRACT_VAULT = 0xDCA692d433Fe291ef72c84652Af2fe04DA4B4444;
 
 /**
  * @dev Genius v2 Contracts
  *
- * These are the contract addresses that are not exposed to community developers via GeniusLib.sol.
+ * These are the contract addresses that are not exposed to community developers via LibGenius.sol.
  */
 // TODO: update with a vanity address -- this is null because it is currently unknown.
 //address constant GENIUS_CONTRACT_MIGRATION = address(0);
-// TODO: ^-- this is not necessary any more... it's now in the GeniusLib.
+// TODO: ^-- this is not necessary any more... it's now in the LibGenius.
 
 /*******************************************************************************
  *
@@ -257,7 +282,7 @@ address constant V1_GENIUS_CONTRACT_TOKEN = 0x444444444444C1a66F394025Ac839A5352
  ******************************************************************************/
 
 /**
- * @dev Miner Storage - Note that State and Share Flags are in GeniusLib.sol
+ * @dev Miner Storage - Note that State and Share Flags are in LibGenius.sol
  */
 
 /**
@@ -293,11 +318,10 @@ uint256 constant MINER_SHARE_MASK_FLAGS = 0xf8 << 80;
 /**
  * @dev Collateral Vault Storage - Flags.
  */
-uint256 constant CV_COLLATERAL_EXISTS = 0x1;
-uint256 constant CV_COLLATERAL_ACTIVE = 0x3;
-uint256 constant CV_COLLATERAL_MASK_FLAGS = 0x3;
-uint256 constant CV_COLLATERAL_MASK_OVERISSUED = 0x1c;
-uint256 constant CV_COLLATERAL_MASK_OVERSETTLED = 0xe0;
+uint8 constant VAULT_EXISTS = 0x1;
+uint8 constant VAULT_ACTIVE = 0x3;
+uint8 constant VAULT_MASK_FLAGS = 0x3;
+uint8 constant VAULT_REFUND_OVERAGE = 0xfc;
 
 /**
  * @dev Genius Shares (No-need to be Public)
@@ -422,23 +446,38 @@ struct OwnerCappedDistGenius {
 /**
  * @dev Owner-Capped Distribution Model for Genius Credit
  *
- *      76.4% (PHI_NPOW_2 * 2) -- to the Owner (Transfer from the CV)
+ * Default Tier -- should any GENFTs even be required? o.O
+ * 3?
+ * 5? (anything +1 more than what 1 pack yields -- perhaps the NFT controller should receive the pack size from the new Editions NFT?)
+ *
+ * ...maybe just 1 GENFT so the user doesn't have to wait 24 hours MWA HAHAHAHA...
+ * ...that way, the Collateral Auction winning is promoted for longer? ;x
+ * ...in a "recently ended and pending claim" area? ;x
+ *
+ *      38.1% (PHI_NPOW_2) -- to the Owner (Transfer from the contract)
+ *      61.8% (PHI_NPOW_1) -- transfer to the Collateral Vault
+ *
+ * Next Tier (21 GENFTs required)
+ *
+ *      61.8% (PHI_NPOW_1) -- to the Owner
+ *      38.1% (PHI_NPOW_2) -- to the CV
+ *
+ * Next Tier (55 GENFTs required!)
+ *
+ *      76.4% (PHI_NPOW_2 * 2) -- to the Owner
  *      23.6% (PHI_NPOW_3) -- transfer to (or remains in) the Vault
+ *
+ * FINAL TIER (144 GENFTs required!)
+ *      85.4% (PHI_NPOW_2 * 2 + PHI_NPOW_5) -- to the Owner
+ *      14.5% (PHI_NPOW_4) -- for the Vault ;x <3
+ *
+ * NOTE: do the calculation for the 'fee' to the CV first.  The remainder will
+ * go to the other account ;D
+ *
  */
 struct OwnerCappedDistCredit {
     uint256 owner;
     uint256 vault;
-}
-
-function _ownerCappedDistCredit(uint256 amount)
-    pure returns(OwnerCappedDistCredit memory dist)
-{
-    dist = OwnerCappedDistCredit({
-        owner: amount * PHI_NPOW_2 * 2 / PHI_PRECISION,
-        vault: amount - amount * PHI_NPOW_2 * 2 / PHI_PRECISION
-        // ^-- subtraction is done so not a single Genito is left undistributed
-        // amount * (PHI_PRECISION - PHI_NPOW_2 * 2) / PHI_PRECISION
-    });
 }
 
 /**
@@ -456,6 +495,7 @@ struct OwnerRewardsDist {
     uint256 exile;
     uint256 revenue;
 }
+// TODO: ^-- is this even used?  yet?
 
 /**
  * @dev Function Parameters
@@ -510,6 +550,27 @@ struct PackedCalendarEndMining {
 // TODO: probably need 'benevolence' into the Calendars thingy...
 //    bool benevolence;
 //    uint32 reserved;
+}
+
+struct PackedClearGeniusCredit {
+    // slot 1
+    address owner;
+    // actual size is 24 bit; but standard solidity type size 32 is used
+    uint32 minerKey;
+    uint64 genius;
+
+    // slot 2
+// TODO: isn't it possible that beneficiary is ALWAYS the owner?  Maybe not...
+// inspect existing contracts that call Clear Genius Credit...
+    address beneficiary;
+    // actual size for `startDay` is 16, but we'll use the type 32 standard :)
+    uint32 startDay;
+    // boolean -- there are 2 ways to set a benevolent Clear Genius Credit:
+    // 1 is to set this value to be != 0 and the other way is to set the
+    // `beneficiary` address to the null account.
+    uint32 benevolence;
+// TODO: remove this if it remains unused
+    uint64 unused;
 }
 
 struct PackedMintNft {
@@ -627,6 +688,19 @@ abstract contract GeniusCore is ReentrancyGuard {
      *
      *
      **************************************************************************/
+
+// DEVELOPMENT_MODE
+    error MustRemoveDevelopmentMode();
+
+// DEVELOPMENT_MODE
+    modifier forDevelopment {
+        if (DEVELOPMENT_MODE) {
+            _;
+        }
+        else {
+            revert MustRemoveDevelopmentMode();
+        }
+    }
 
 // TODO: is there a way to save gas with this?  perhaps each contract can have
 // 'treasury' with cache, and Grantor can just not be grantor: it just costs more

@@ -3,7 +3,7 @@
 // Genius (C) 2022-2023. All Rights Reserved.
 pragma solidity 0.8.23;
 import {IERC1618} from "./ERC1618/IERC1618.sol";
-import "./GeniusCore.sol";
+import "./Core.sol";
 import "./WeightedByShares.sol";
 
 /*******************************************************************************
@@ -439,7 +439,7 @@ contract Calendar is GeniusCore, WeightedByShares {
     }
 
 //// TODO: it looks like this will be useful for gas optimization.  Since that is
-//// the case, move this to GeniusLib if it is also useful for the public.
+//// the case, move this to LibGenius if it is also useful for the public.
 //
 //// Only used for snapshots
 //    struct Performance {
@@ -590,6 +590,42 @@ contract Calendar is GeniusCore, WeightedByShares {
      *
      **************************************************************************/
 
+// DEVELOPMENT MODE
+    uint256 public devDayTempo;
+
+// DEVELOPMENT MODE
+    function setTempo(uint256 daySizeInSeconds)
+        external forDevelopment onlyGrantor
+    {
+        uint256 tempo = devDayTempo;
+        if (tempo != 0 && daySizeInSeconds > devDayTempo) {
+            // Only allow the tempo to be increased.  If we decrease the tempo,
+            // then this will be like "going back in time", and this can be very
+            // troublesome!  Lots of unexpected and unanticipated (and un-
+            // supported) results will come if we decrease the tempo.
+            devDayTempo = daySizeInSeconds;
+        }
+    }
+
+
+// DEVELOPMENT MODE
+    function getTempo() external forDevelopment view returns(uint256 tempo) {
+        tempo = devDayTempo;
+    }
+
+    /**
+     * @dev Increases the daily revenue accounting
+     */
+    function increaseRevenue(uint256 rev) external forDevelopment {
+// TODO: does this need to be nonReentrant?
+        if (msg.sender != GENIUS_CONTRACT_AUCTIONS) {// &&
+//            msg.sender != GENIUS_CONTRACT_REWARDS
+            revert EUnauthorized();
+        }
+
+        today.revenue += uint128(rev);
+    }
+
     /**
      * @dev Registers a new Miner with the Calendar and all of its Calendar data
      * @return results is the results of summarizing the days.  Even if there
@@ -601,7 +637,7 @@ contract Calendar is GeniusCore, WeightedByShares {
 // They are exactly 256 bits...!
         address owner,
         uint256 rewardShares,
-        GeniusLib.ShareSummary memory ss,
+        LibGenius.ShareSummary memory ss,
         bool mintNft
     ) external returns(CalendarResults memory results) {
 // TODO: ensure no reentrancy attack
@@ -640,14 +676,14 @@ contract Calendar is GeniusCore, WeightedByShares {
      */
     function endMining(
         PackedCalendarEndMining calldata packed,
-        GeniusLib.MinerEnd calldata miner
-    ) external returns(GeniusLib.RewardSummary memory) {
+        LibGenius.MinerEnd calldata miner
+    ) external returns(LibGenius.RewardSummary memory) {
         if (msg.sender != GENIUS_CONTRACT_REWARDS) {
             revert EUnauthorized();
         }
 
         TodayStorage memory t = today;
-        GeniusLib.RewardSummary memory rewardSummary;
+        LibGenius.RewardSummary memory rewardSummary;
 
         rewardSummary.premiumLevel = t.premium;
 // TODO: update... Isn't the PPS now a different base?  Like an extra precision?
@@ -733,6 +769,20 @@ contract Calendar is GeniusCore, WeightedByShares {
         } // end unchecked
 
         return rewardSummary;
+    }
+
+    /***************************************************************************
+     *
+     *
+     * EXTERNAL VIEWS only for the UI (not internal, not public)
+     *
+     *
+     **************************************************************************/
+
+    function newGeniusDayTimestamp() external view returns(uint256 timestamp) {
+        unchecked {
+            timestamp = GENIUS_LAUNCH_TIME + today.daySummaries * 1 days;
+        }
     }
 
     /***************************************************************************
@@ -953,7 +1003,7 @@ contract Calendar is GeniusCore, WeightedByShares {
         uint256 startDay,
         uint256 lastDayServed,
         bool minerPolicy
-    ) external view returns(uint128 pps) {
+    ) external pure returns(uint128 pps) {
         pps = _minerTotalPps(startDay, lastDayServed, minerPolicy);
     }
 
@@ -966,7 +1016,7 @@ contract Calendar is GeniusCore, WeightedByShares {
         uint256 _startDay,
         uint256 _lastDayServed,
         bool _minerPolicy
-    ) internal view returns(uint128) {
+    ) internal pure returns(uint128) {
 
         uint256[7] memory geniusPeriods = [uint(1), uint(10), uint(100), uint(1000), uint(100), uint(10), uint(1)];
         uint256[] memory numOfReads = new uint256[](7);
@@ -1029,7 +1079,7 @@ contract Calendar is GeniusCore, WeightedByShares {
     function _summarizeGeniusDay(
         TodayStorage memory t,
         PackedCalendarSummarize memory packed,
-        GeniusLib.ShareSummary memory shares
+        LibGenius.ShareSummary memory shares
     ) internal returns(CalendarResults memory results) {
         // GAS INTENTION:
         //
@@ -1618,7 +1668,7 @@ contract Calendar is GeniusCore, WeightedByShares {
 
         TodayStorage memory t,
         PackedCalendarEndMining memory packed,
-        GeniusLib.MinerEnd memory miner
+        LibGenius.MinerEnd memory miner
 
 // TODO: pack this stuff based on End Miners' needs.  because.
 // the following necessary parameters are available in PackedCalendarEndMining:
@@ -1648,7 +1698,7 @@ contract Calendar is GeniusCore, WeightedByShares {
         if (t.daySummaries <= packed.lastDayServed) {
             // {_summarizeGeniusDay} requires `shares`.  We will keep it blank
             // so that the function will load this necessary data itself.
-            GeniusLib.ShareSummary memory shares;
+            LibGenius.ShareSummary memory shares;
 
             // Set the maximum amount of work (days to summarize) as the PRS.
             unchecked {
@@ -1715,7 +1765,10 @@ contract Calendar is GeniusCore, WeightedByShares {
 //            revert EUnauthorized();
 //        }
 
-        PackedCalendarSummarize memory packed = PackedCalendarSummarize({
+// TODO: why the heck are we setting this???  Maybe this is old code that was
+// meant as a temporary reference and needs to be removed.  In the mean time,
+// I'm going to comment this out.
+        PackedCalendarSummarize memory params = PackedCalendarSummarize({
             mintNft: packed.mintNft ? 1 : 0,
             summarizer: packed.msgSender,
             // This will be set later within the final internal function
@@ -1730,11 +1783,11 @@ contract Calendar is GeniusCore, WeightedByShares {
         // Setting this to a blank ShareSummary will ultimately have the final
         // internal function load this data.  There is no need to load this data
         // here--it would be redundant.
-        GeniusLib.ShareSummary memory shares;
+        LibGenius.ShareSummary memory shares;
         if (t.daySummaries < currentGeniusDay()) {
             unchecked {
                 t.daySummaries +=
-                    uint32(_summarizeGeniusDay(t, packed, shares).numPeriods);
+                    uint32(_summarizeGeniusDay(t, params, shares).numPeriods);
             }
         }
 
@@ -1744,26 +1797,26 @@ contract Calendar is GeniusCore, WeightedByShares {
         // STEP 2: calculate the number of 10-day periods needing summarization
 // TODO: prove this calculation method works
         if (t.daySummaries / 10 > t._10daySummaries) {
-            packed.period = 10;
+            params.period = 10;
 // TODO: wait... do we even NEED `shares` for the multi-day summaries? o.O
 // do the values need to update?
             unchecked {
-                t._10daySummaries += uint16(_summarize10days(t, packed));
+                t._10daySummaries += uint16(_summarize10days(t, params));
             }
         }
 
         // STEP 3: calculate the  number of 100-day periods to summarize
         if (t._10daySummaries / 10 > t._100daySummaries) {
-            packed.period = 100;
+            params.period = 100;
             unchecked {
-                t._100daySummaries += uint16(_summarize100days(t, packed));
+                t._100daySummaries += uint16(_summarize100days(t, params));
             }
         }
 
         // STEP 4: calculate the  number of 1,000-day periods to summarize
         if (t._100daySummaries / 10 > t._1000daySummaries) {
-            packed.period = 1000;
-            _summarize1000days(t, packed);
+            params.period = 1000;
+            _summarize1000days(t, params);
         }
     }
 
@@ -1773,9 +1826,14 @@ contract Calendar is GeniusCore, WeightedByShares {
     /**
      * @dev INTERNAL VIEW, helper function extending _minerTotalPps() functionality
      */
-    function _calcPps(uint256 summaryKey, uint256 periodStart, uint256 periodCount, bool policy) internal view returns (uint256) {
+    function _calcPps(
+        uint256 summaryKey,
+        uint256 periodStart,
+        uint256 periodCount,
+        bool policy
+    ) internal pure returns(uint256) {
 // TODO: we can also pass a storage pointer as a parameter?
-        if(periodCount == 0) {
+        if (periodCount == 0) {
             return 0;
         }
         uint256 totalPps;

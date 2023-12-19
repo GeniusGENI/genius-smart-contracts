@@ -90,7 +90,7 @@ const main = async () => {
     },
   ]);
 
-  let GeniusLib = await hre.ethers.getContractFactory("GeniusLib");
+  let GeniusLib = await hre.ethers.getContractFactory("LibGenius");
   GeniusLib = await GeniusLib.deploy();
   await GeniusLib.deployed();
 
@@ -105,10 +105,10 @@ const main = async () => {
   let GeniusV2 = await hre.ethers.getContractFactory("contracts/v2/contracts/Genius.sol:Genius");
   GeniusV2 = await GeniusV2.deploy(GENIUS_OA, GENIUS_OA);
   await GeniusV2.deployed();
-
-  let StabilityPoolV2 = await hre.ethers.getContractFactory("contracts/v2/contracts/CollateralVault.sol:CollateralVault");
-  StabilityPoolV2 = await StabilityPoolV2.deploy();
-  await StabilityPoolV2.deployed();
+  
+  let VaultV2 = await hre.ethers.getContractFactory("contracts/v2/contracts/Vault.sol:Vault");
+  VaultV2 = await VaultV2.deploy();
+  await VaultV2.deployed();
 
   let CalendarV2 = await hre.ethers.getContractFactory("contracts/v2/contracts/Calendar.sol:Calendar");
   CalendarV2 = await CalendarV2.deploy();
@@ -124,6 +124,7 @@ const main = async () => {
 
   let GenftV2 = await hre.ethers.getContractFactory("contracts/v2/contracts/nft/Controller.sol:NftController");
   GenftV2 = await GenftV2.deploy();
+
   console.log('--------------------------------------------');
   console.log("GeniusLib deployed to:", GeniusLib.address);
   console.log("Migration deployed to:", Migration.address);
@@ -133,14 +134,34 @@ const main = async () => {
   console.log("[V2] Genius deployed to:", GeniusV2.address);
   console.log("[V2] Calendar deployed to:", CalendarV2.address);
   console.log("[V2] Auction House deployed to:", AuctionHouseV2.address);
-  console.log("[V2] Stability Pool deployed to: ", StabilityPoolV2.address);
+  console.log("[V2] DAI deployed to: ", Dai.address);
+  console.log("[V2] Vault deployed to: ", VaultV2.address);
   console.log("[V2] Gift deployed to: ", Gift.address);
   console.log("[V2] Miners deployed to: ", MinersV2.address);
   console.log("[V2] GNFT deployed to: ", GenftV2.address);
   console.log('--------------------------------------------');
 
+  await beginCollateral(VaultV2, [
+    {
+      address: Dai.address,
+      rate: 1400000000000000
+    },
+    {
+      address: GeniusV2.address,
+      rate: 1098039216000
+    },
+    {
+      address: ethers.constants.AddressZero,
+      rate: 1098039216000
+    },
+  ]);
+
+  console.log('--------------------------------------------');
+
+
   await GeniusV2.mintFree();
   await Gift.mintFree();
+  await GeniusV1.mintFree();
 
   console.log('Deploy Complete');
 

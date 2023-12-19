@@ -2,7 +2,7 @@
 // Genius is NOT LICENSED FOR COPYING.
 // Genius (C) 2022-2023. All Rights Reserved.
 pragma solidity ^0.8.4;
-import "./GeniusLib.sol";
+import "./LibGenius.sol";
 
 // TODO: consider the weight *only* being done by the Miner's SHARES ...since
 // *time* is a valuable weighted resource for Miners.  However, do note that for
@@ -311,8 +311,9 @@ contract WeightedByShares {
      * @dev Gives the Miner's weight by the Miner's amount of Genius Shares
      */
 //    function weightByShares(uint256 s) public returns(uint256 weight) {
-    function shareWeight(uint256 s) public returns(uint256 weight) {
-        weight = _weight(_percentile(s));
+// TODO: the "weight" is the premium...isn't it? ;x
+    function shareWeight(uint256 shares) public view returns(uint256 weight) {
+        weight = _weight(_percentile(shares));
     }
 
 // TODO: JOHNATHAN: do we want people to have access to their Miner's 'percentile'?
@@ -514,7 +515,7 @@ contract WeightedByShares {
      * @param number of shares
      * @return order of magnitude
      */
-    function _findOom(uint256 number) internal view returns(uint256 order) {
+    function _findOom(uint256 number) internal pure returns(uint256 order) {
         if (number < MINER_MAX_SHARES) {
 // TODO: gas optimization: is it better for the counter to be `order`?
 // Or is the current solution better?  I imagine the current solution would only
@@ -725,8 +726,11 @@ contract WeightedByShares {
         // The intention is to do a calculation that is equivalent to the EXCEL
         // (spreadsheet) formula: x1 = FLOOR(perc, 5)
         unchecked {
-            // SECURITY ISSUE: `perc` should not be a number > 100 :)
-            x1 = perc * 5 / 5;
+            x1 = perc / 5 * 5;
+            // Do not allow `x1` to go out of bounds (beyond 95)
+            if (x1 > 95) {
+                x1 = 95;
+            }
             x2 = x1 + 5;
         }
 
@@ -826,9 +830,9 @@ contract WeightedByShares {
 
 // TODO V2:
 // We can just save gas and do return (calculation) ... right?
-// TODO: DISCOVERY!  convert the above from 12 precision to 4 precision.
 
-        // divide by 10**8 (original precision of 12 minus new precision of 4)
+        // divide by 10**8, which is the original Premium Precision (GENI v1) of
+        // 12 minus the new GENI v2 precision of 4.
         unchecked {
             weight = (y1 + (y2 - y1) * (perc - x1) / (x2 - x1))
                 / (10**12 / PREMIUM_PRECISION);

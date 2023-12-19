@@ -6,8 +6,8 @@ import "@openzeppelin/contracts/token/ERC20/ERC20.sol";
 import "@openzeppelin/contracts/token/ERC20/extensions/draft-ERC20Permit.sol";
 import "@openzeppelin/contracts/utils/cryptography/MerkleProof.sol";
 import "./ERC1618/ERC1618.sol";
-import "./GeniusCore.sol";
-import "./GeniusLib.sol";
+import "./Core.sol";
+import "./LibGenius.sol";
 import "./ERC1618/extensions/ERC1618Permit.sol";
 // TODO V2: remove irrelevant console comments
 //import "@openzeppelin/contracts/utils/Strings.sol";
@@ -36,7 +36,7 @@ import "./ERC1618/extensions/ERC1618Permit.sol";
  *
  ******************************************************************************/
 
-// TODO: version 1 errors -- consider using what's in GeniusLib instead
+// TODO: version 1 errors -- consider using what's in LibGenius instead
 error ErrorCannotReleaseShares();
 error ErrorCannotReleaseAuctionedShares();
 error ErrorNotLaunchedYet();
@@ -92,6 +92,15 @@ contract Genius is GeniusCore, ERC1618, ERC1618Permit {
             revert ENullAddress();
         }
 
+// TODO: remove when done with DEVELOPMENT_MODE
+        if (DEVELOPMENT_MODE) {
+            // NOTE: why is this even a problem?  what code fails as a result of
+            // there being no exiled supply?  This should be documented, here,
+            // so that we can 1) fix the issue, or 2) be aware that there will
+            // be no issue once we launch to production :)
+            _exile(address(0), 1000000000000000000);
+        }
+
         _v1genius = IGeniusV1(V1_GENIUS_CONTRACT_TOKEN);
 //        grantor = _grantor;
 //        treasury = _treasury;
@@ -103,13 +112,12 @@ contract Genius is GeniusCore, ERC1618, ERC1618Permit {
         grantor = IGeniusV1(V1_GENIUS_CONTRACT_TOKEN).oaGrantor();
         treasury = IGeniusV1(V1_GENIUS_CONTRACT_TOKEN).oaBeneficiary();
 
-        _v2cv = ICollateralVaultAccess(GENIUS_CONTRACT_COLLATERAL_VAULT);
+        _v2vault = IVaultAccess(GENIUS_CONTRACT_VAULT);
         _v2auction = IAuctionAccess(GENIUS_CONTRACT_AUCTIONS);
 // TODO: we will likely need the following contracts, too:
 //      - v2colAuction (collateral auction)
 //      - v2rewards
         _v2calendar = ICalendarAccess(GENIUS_CONTRACT_CALENDAR);
-        _v2premium = IPremiumAccess(GENIUS_CONTRACT_PREMIUM);
 // TODO: ^-- check that any of these are even still being used ;)
 
 // TODO: update treasury / grantor cache in each connected contract
@@ -132,10 +140,9 @@ contract Genius is GeniusCore, ERC1618, ERC1618Permit {
     // be public, discuss it with the team before changing the visibility.
 // TODO: Only during development will these contracts remain as public.  After
 // the QA phrase is complete, these contracts will become internal again.
-    ICollateralVaultAccess internal immutable _v2cv;
+    IVaultAccess internal immutable _v2vault;
     IAuctionAccess internal immutable _v2auction;
     ICalendarAccess internal immutable _v2calendar;
-    IPremiumAccess internal immutable _v2premium;
 
     /***************************************************************************
      *
@@ -162,10 +169,12 @@ contract Genius is GeniusCore, ERC1618, ERC1618Permit {
 // once you have done them (and have Pull Request)
     event NewTreasury(address account);
 
-// TODO: REMOVE THIS FUNCTIONALITY BEFORE GOING LIVE!!!
+// TODO: DEVELOPMENT_MODE: remove this entire function {mintFree}
     function mintFree() external nonReentrant {
-        // Mints 12,987,555 GENI
-        _mint(msg.sender, 12987555 * GENIUS_PRECISION);
+        if (DEVELOPMENT_MODE) {
+            // Mints 12,987,555 GENI
+            _mint(msg.sender, 12987555 * GENIUS_PRECISION);
+        }
     }
 
     /***************************************************************************
@@ -369,7 +378,7 @@ contract Genius is GeniusCore, ERC1618, ERC1618Permit {
 // TODO: look through all 'privileged access' and remove contracts that are no-
 // longer using the privileged access.
         if (
-            msg.sender != GENIUS_CONTRACT_COLLATERAL_VAULT &&
+            msg.sender != GENIUS_CONTRACT_VAULT &&
             msg.sender != GENIUS_CONTRACT_AUCTIONS &&
             msg.sender != GENIUS_CONTRACT_MINERS
         ) {
@@ -387,7 +396,8 @@ contract Genius is GeniusCore, ERC1618, ERC1618Permit {
         if (
             msg.sender != GENIUS_CONTRACT_AUCTIONS &&
             msg.sender != GENIUS_CONTRACT_MINERS &&
-            msg.sender != GENIUS_CONTRACT_GIFT_TOKEN
+            msg.sender != GENIUS_CONTRACT_GIFT_TOKEN &&
+            msg.sender != GENIUS_CONTRACT_VAULT
         ) {
             revert EUnauthorized();
         }
@@ -453,8 +463,11 @@ contract Genius is GeniusCore, ERC1618, ERC1618Permit {
 // ...why will anyone use this function???
 // I guess it makes sense cause a CCC would be IERC(GeniusAddress).transfer -.-
     function transferToTreasury(address from, uint256 amount) external {
+// TODO: does this need to be nonReentrant? o.O
 // TODO: Miners contract is not using this yet...maybe Rewards contract will?
-        if (msg.sender != GENIUS_CONTRACT_MINERS) {
+        if (msg.sender != GENIUS_CONTRACT_MINERS &&
+            msg.sender != GENIUS_CONTRACT_VAULT
+        ) {
             revert EUnauthorized();
         }
 
@@ -509,10 +522,10 @@ contract Genius is GeniusCore, ERC1618, ERC1618Permit {
 //// 2. implement a Genius function that returns bth the supply and reserved supply total?
 //// 3. or shiz, how about the calculated function is put into Genius Core?
 ////            exiledSupply: 0,//uint88(s.exiled),
-//            reserveSupply: 0    //_reserveSupply(s)
+//            entireSupply: 0    //_entireSupply(s)
 //        });
 //
-//        GeniusLib.ShareSummary memory shares;// = _v2miners.shareSummary();
+//        LibGenius.ShareSummary memory shares;// = _v2miners.shareSummary();
 //        TodayStorage memory t;// = today;
 //        uint256 cgd = currentGeniusDay();
 //        uint256 lastDayServed;
@@ -593,10 +606,10 @@ contract Genius is GeniusCore, ERC1618, ERC1618Permit {
 //// 2. implement a Genius function that returns bth the supply and reserved supply total?
 //// 3. or shiz, how about the calculated function is put into Genius Core?
 //            exiledSupply: uint88(s.exiled),
-//            reserveSupply: _reserveSupply(s)
+//            entireSupply: _entireSupply(s)
 //        });
 //
-//        GeniusLib.ShareSummary memory shares = _v2miners.shareSummary();
+//        LibGenius.ShareSummary memory shares = _v2miners.shareSummary();
 ////        TodayStorage memory t = today;
 //        uint256 cgd = currentGeniusDay();
 //        uint256 lastDayServed;
@@ -753,10 +766,10 @@ contract Genius is GeniusCore, ERC1618, ERC1618Permit {
 //// 2. implement a Genius function that returns bth the supply and reserved supply total?
 //// 3. or shiz, how about the calculated function is put into Genius Core?
 //            exiledSupply: uint88(s.exiled),
-//            reserveSupply: _reserveSupply(s)
+//            entireSupply: _entireSupply(s)
 //        });
 //
-//        GeniusLib.ShareSummary memory shares = _v2miners.shareSummary();
+//        LibGenius.ShareSummary memory shares = _v2miners.shareSummary();
 //        TodayStorage memory t = today;
 //
 //        if (t.daySummaries < currentGeniusDay()) {
@@ -801,67 +814,85 @@ contract Genius is GeniusCore, ERC1618, ERC1618Permit {
     /***************************************************************************
      *
      *
+     * EXTERNAL VIEWS only for the UI (not internal, not public)
+     *
+     *
+     **************************************************************************/
+
+    /**
+     * @dev Market price of Genius relative to the token parameter
+     */
+
+    /**
+     * @dev The Price of GENI relative to the `token`.  If the Genius token is
+     * passed as the `token`, then the value will be 1.
+     */
+    function price(address token) public view override returns(uint256) {
+        return _v2vault.price(token);
+    }
+
+    /**
+     * @dev Market Cap -- Price * Total Supply
+     */
+    function marketcap(address token)
+        external view override returns(uint256)
+    {
+// TODO: test that this is giving us the proper value that we want
+// TODO: maybe do not do 'unchecked' since this will likely only be a view that is not
+// used within any Genius contracts?  If these market insights functions are not used
+// within any contracts, then:
+//
+// 1. They should definitely be 'external'
+// 2. Sure, let's use unchecked
+        unchecked {
+            return price(token) * totalSupply();
+        }
+    }
+
+    /**
+     * @dev The Fully-Diluted Market Cap -- Price * Max Supply
+     */
+    function fdmc(address token) external view override returns(uint256) {
+        unchecked {
+            return price(token) * maxSupply();
+        }
+    }
+
+    /**
+     * @dev The Total Locked Value -- Price * Mining Supply
+     *
+     * As simple as the equation is, calculating this is extremely complex;
+     * however, the calculations (which involved the Genius Vault issued credit
+     * and outstanding credit) can be drastically simplified by using the Mining
+     * Supply :)
+     */
+    function tvl(address token) external view override returns(uint256) {
+        unchecked {
+            return price(token) * supply().mining;
+        }
+    }
+
+    /***************************************************************************
+     *
+     *
      * EXTERNAL FUNCTIONALITY for the user's interface
      *
      *
      **************************************************************************/
 
-    function creditUnsettled() public view override returns(uint256) {
-// TODO: update this to just use 1 accounting thing :)
-// btw, should the Stability Pool just use the Genius contract for accounting
-// for issued credit???
-
-// TODO: call the cv only once instead of twice.
-        return _v2cv.totalIssuedGenitos() + _v2cv.totalClearedGenitos();
+    function creditOutstanding() public view override returns(uint256) {
+// TODO: make sure this override has the abstract implementation of {totalSupply}
+// and {maxSupply} ignore {super.creditOutstanding}.
+        return _v2vault.creditOutstanding();
     }
 
-//// TODO V2: have a function to grab the Stability Pool's total issued - total settled.
-
-// TODO V2: phase3 boolean function -- tells end user if we're in Phase 3 or not.
     /**
-     * @dev  let's the world know if we are in "phase 3" or not.
+     * @dev Let's the world know if Genius is in Phase 3
      */
-    function phase3() external view returns (bool) {
-        // Genius is in Phase 3 if the circulating supply (not locked) is not
-        // enough to drain the Collateral Vault.
-
-//        console.log("==========================================================");
-//        console.log("total supply:");
-//        console.log(Strings.toString(totalSupply()));
-//        console.log("burned supply:");
-//        console.log(Strings.toString(v2calendar.burnedSupply()));
-//        console.log("advLocked supply:");
-//        console.log(Strings.toString(advLockedSupply));
-//        console.log("basicLocked supply:");
-//        console.log(Strings.toString(basicLockedSupply));
-//        console.log("----------------------------------------------------------");
-//        console.log("CV - Total Issued:");
-//        console.log(Strings.toString(v2cv.totalIssuedGenitos()));
-//        console.log("CV - Total Settled:");
-//        console.log(Strings.toString(v2cv.totalSettledGenitos()));
-////        console.log("CV - Total Cleared:");
-////        console.log(Strings.toString(v2cv.totalClearedGenitos()));
-//        console.log("==========================================================");
-
-        // TODO V2:
-        // IMPORTANT: if this calculation does 2 contract calls (extra gas!) then simplify
-        // this function to simply call stabilityPool.phase3() and pass the total supply.
-        // Or another way.  Right now, there are 2 calls.  This must be simplified.
-
-// TODO V2: totalSuppy() - _balanceOf(v2miners) <
-// ^-- do this because the Miners contract will include the total supply.
-// NOTE: shouldn't the Rewards contract have it?  Because the rewards contract is where people
-// end mining....
-//
-// In that case, this will be easier with new ERC1618 accounting:
-// return supply.total - supply.locked < cv.totalIssued - cv.totalSettled;
-// NOTE: there may be something now (ERC1618) for determining the 'circulating supply'.
-        return totalSupply() <
-            // TODO: call the cv only once instead of twice.
-            _v2cv.totalIssuedGenitos() -
-            _v2cv.totalSettledGenitos();
+    function phase3() external view returns(bool) {
+        SupplyAccounting memory s = supply();
+        return s.genius < _v2vault.creditOutstanding();
     }
-// ^-- TODO V2: end code
 
     /**
      * @dev Claims for initial GENI distribution
@@ -882,9 +913,9 @@ contract Genius is GeniusCore, ERC1618, ERC1618Permit {
             revert EWaitUntilDeadline();
         }
 
-        // STEP 2: may only claim Genius if it had not been claimed on the pre-
-        // exodus contract AND their Genius had not been claimed on this
-        // contract.
+        // STEP 2: on or after the exodus deadline, users may only claim Genius
+        // if they had not claimed their Genius on the pre-exodus contract AND
+        // they haven't claimed their Genius on v2.
         if (
             !canClaim(participant, amount, proof) &&
             !_v1genius.canClaim(participant, amount, proof)
@@ -909,7 +940,7 @@ contract Genius is GeniusCore, ERC1618, ERC1618Permit {
         if (participant == msg.sender) {
 //            ERC20(address(this)).transfer(participant, amount);
             _mint(participant, amount);
-            emit GeniusLib.ClaimGenius(participant, uint64(amount));
+            emit LibGenius.ClaimGenius(participant, uint64(amount));
             return;
         }
 
@@ -922,7 +953,7 @@ contract Genius is GeniusCore, ERC1618, ERC1618Permit {
             _mint(participant, amount - 100000000000);
         }
 
-        emit GeniusLib.ClaimGenius(participant, uint64(amount));
+        emit LibGenius.ClaimGenius(participant, uint64(amount));
     }
 
 // TODO: if we have time, allow us to "claimToken" on any Genius contract -.-
@@ -962,7 +993,7 @@ contract Genius is GeniusCore, ERC1618, ERC1618Permit {
 //            miningSupply: 0,
 //            maxWork: uint16(maxWork),
 //            period: uint16(period),
-//            reserveSupply: 0
+//            entireSupply: 0
 //// IDEA: also pass other values from other contracts.  if these values do not exist,
 //// then let's take it as a hint that the Calendar contract needs to grab these values
 //// themselves :D
@@ -979,7 +1010,7 @@ contract Genius is GeniusCore, ERC1618, ERC1618Permit {
 //// remove them :)
 ////            packed.miningSupply = uint88(s.mining);
 ////            packed.exiledSupply = uint88(s.exiled);
-//            packed.reserveSupply = calculateReserveSupply(s);
+//            packed.entireSupply = calculateReserveSupply(s);
 //            _updateSupplyBySummary(msg.sender, period,
 //                _v2calendar.miningCalculations(packed));
 //        }
@@ -992,11 +1023,11 @@ contract Genius is GeniusCore, ERC1618, ERC1618Permit {
 // TODO: we may not need this function because it appears that summarization
 // calculations only need to know the reserve supply.  Aka, the "ENTIRE" supply.
 //    function exiledAndReserveSupply()
-//        external view returns(uint88 exiledSupply, uint88 reserveSupply)
+//        external view returns(uint88 exiledSupply, uint88 entireSupply)
 //    {
 //        SupplyAccounting memory s = supply();
 //        exiledSupply = uint88(s.exiled);
-//        reserveSupply = _reserveSupply(s);
+//        entireSupply = _entireSupply(s);
 //    }
 
     function updateSupplyBySummary(

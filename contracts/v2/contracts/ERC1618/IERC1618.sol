@@ -84,6 +84,12 @@ interface IERC1618 {
     }
 
     /**
+     * @dev Returns the ERC standard :)  It's the developers responsibility to
+     * know what this standard is capable of! :)
+     */
+    function erc() external view returns(uint16);
+
+    /**
      * @dev Returns the name of the token.
      */
     function name() external view returns(string memory);
@@ -109,6 +115,8 @@ interface IERC1618 {
      */
     function supply() external view returns(SupplyAccounting memory);
 
+    function creditOutstanding() external view returns(uint256);
+
     function totalSupply() external view returns(uint256);
 
     function circulatingSupply() external view returns(uint256);
@@ -117,9 +125,41 @@ interface IERC1618 {
 
     function exiledSupply() external view returns(uint256);
 
-    function reserveSupply() external view returns(uint88);
+// TODO: update public docs
+    function entireSupply() external view returns(uint88);
 
     function maxSupply() external view returns(uint256);
+
+    /**
+     * @dev Market insight views.  These are all 'external' because it is
+     * intended that these functions are not used by their own contracts,
+     * except for {price} since most market insight views require this for
+     * their own calculations.
+     *
+     * @param token is the contract address for the base ERC20 token for the
+     * ERC1618's market data.
+     */
+
+    /**
+     * @dev Price is the market price of GENI relative to the token parameter.
+     * This is also known as the "Redeem" rate, or the price floor rate.
+     */
+    function price(address token) external view returns(uint256);
+
+    /**
+     * @dev Market Cap
+     */
+    function marketcap(address token) external view returns(uint256);
+
+    /**
+     * @dev Fully-Diluted Market Cap
+     */
+    function fdmc(address token) external view returns(uint256);
+
+    /**
+     * @dev Total Value Locked
+     */
+    function tvl(address token) external view returns(uint256);
 
     /**
      * @dev Returns the value of tokens owned by `account`.
@@ -134,10 +174,16 @@ interface IERC1618 {
      * Emits a {Transfer} event.
      */
     function transfer(address to, uint256 value) external returns(bool);
+//    function transfer(uint256 packed) external returns(bool);
+
+    /**
+     * @dev Transfers the accounts entire balance.  This is useful for contracts that
+     * can now save the gas expense of an additional cross-contract call when
+     * a function requires an account to be emptied.  See: {transfer}
+     */
+    function transferAll(address to) external returns(bool);
 
     function batchTx(BatchTx[] calldata txs) external returns(bool);
-
-//    function transfer(uint256 packed) external returns(bool);
 
     /**
      * @dev Complex special accounting features.  If the developer / implementer
@@ -184,6 +230,15 @@ interface IERC1618 {
      *
      * Emits a {Transfer} event.
      */
-    function transferFrom(address from, address to, uint256 value) external returns(bool);
+    function transferFrom(address from, address to, uint256 value)
+        external returns(bool);
+// TODO: pack it all if we save gas
 //    function transferFrom(address from, uint256 packed) external returns(bool);
+
+    /**
+     * @dev Transfers the accounts entire balance.  This is useful for contracts that
+     * can now save the gas expense of an additional cross-contract call when
+     * a function requires an account to be emptied.  See: {transfer}
+     */
+    function transferAllFrom(address from, address to) external returns(bool);
 }

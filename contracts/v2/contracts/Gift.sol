@@ -6,7 +6,7 @@ pragma solidity 0.8.23;
 // TODO: Remix tests and gas reports to see how much less gas this shiz is :)
 // The AssemblyERC20 has both the permit functionality and standard ERC20 items
 import "./AssemblyERC20/AssemblyERC20.sol";
-import "./GeniusCore.sol";
+import "./Core.sol";
 
 /*******************************************************************************
  *
@@ -42,13 +42,16 @@ contract Gift is GeniusCore, AssemblyERC20 {
     event Exiled(address account, uint64 genius);
     event Extracted(address account, uint64 genius);
 
-// TODO: REMOVE THIS FUNCTIONALITY BEFORE GOING LIVE!!!
+// TODO: DEVELOPMENT_MODE: remove this entire function {mintFree}
     function mintFree() external nonReentrant {
-        _mint(
-            msg.sender,
-            // Mints 12,987,555 GENI worth of GIFT
-            12987555 * GENIUS_PRECISION
-                * GENIUS_PRECISION / INITIAL_SHARE_RATE);
+        if (DEVELOPMENT_MODE) {
+            _mint(
+                msg.sender,
+                // Mints 12,987,555 GENI worth of GIFT
+                12987555 * GENIUS_PRECISION * GENIUS_PRECISION
+                    / INITIAL_SHARE_RATE
+            );
+        }
     }
 
     /***************************************************************************

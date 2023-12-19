@@ -46,7 +46,9 @@
     "deploy-mainnet-avax": "npx hardhat run scripts/deploy-mainnet-avax.js --network avax",
 
     "predeploy-localhost-v2": "node contracts/v2/scripts/helpers/apply-deploy-config.js hardhat",
-    "deploy-localhost-v2": "yarn hardhat run contracts/v2/scripts/deploy-localhost.js --network localhost"
+    "deploy-localhost-v2": "yarn hardhat run contracts/v2/scripts/deploy-localhost.js --network localhost",
+
+    "test:j": "npx hardhat test contracts/v2/test/j/v2/*.spec.js"
   },
   "keywords": [],
   "author": "",

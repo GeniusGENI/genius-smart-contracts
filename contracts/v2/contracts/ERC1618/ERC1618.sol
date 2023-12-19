@@ -2,7 +2,7 @@
 pragma solidity 0.8.23;
 import {IERC1618} from "./IERC1618.sol";
 import {IERC1618Errors} from "./IERC1618Errors.sol";
-import "../GeniusLib.sol";
+import "../LibGenius.sol";
 
 /*******************************************************************************
  *
@@ -42,6 +42,7 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
      *
      **************************************************************************/
 
+// TODO: these are all internal...right?  Verify!
     uint256 constant OVERAGE_MASK_GENIUS = 0x1f;
     uint256 constant OVERAGE_MASK_MINING = 0x3e0;
     uint256 constant OVERAGE_MASK_EXILED = 0xfc00;
@@ -88,6 +89,21 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
         // of 8 or 9 digits, maximum.  Using 9 digits gives a maximum Genius
         // Supply of ~38.6 Quintillion fungible tokens.
         uint80 genius;
+
+        // TODO: for the ERC1618 standard, this will simply be called the
+        // "transferable" supply.  It is the supply that is transferable in only
+        // 1 transaction.  The other supplies take more than 1 transaction:
+        //
+        //      1. Genius Supply: requires only 1 transaction to transfer
+        //          Transfer time takes 1 network block.
+        //      2. Mining Supply: requires 2-3 transactions to transfer
+        //          Transfer time can take 24-25 hours.
+        //      3. Exiled Supply: requires 2 transactions to transfer
+        //          Transfer time takes at least 24 hours, but it can also take
+        //          over 100,000 hours depending on the contract's policy!
+        //
+        // Furthermore, the contract may not be able to determine how much of
+        // the Exiled Supply can be transferred.
 
         // TODO: the Miners contract will keep track of the Basic Supply that
         // locked up.  This way, with just 1 read from Supply Storage, we can
@@ -228,7 +244,7 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
     /***************************************************************************
      *
      *
-     * GRANTOR OR CONTRACT-PRIVILEGED EXTERNAL FUNCTIONALITY
+     * EXTERNAL CONTRACT, PRIVILEGED FUNCTIONALITY
      *
      *
      **************************************************************************/
@@ -307,6 +323,16 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
      *
      *
      **************************************************************************/
+
+    /**
+     * @dev Returns uint16(1618).  Even though ERC1618 is implemented to be
+     * backwards compatible with ERC20, {isERC1618} is implemented so that it
+     * can be determined that the token is ERC1618 and also ERC20 backwards
+     * compatible.
+     */
+    function erc() public pure override returns(uint16) {
+        return 1618;
+    }
 
     /**
      * @dev Returns the name of the token.
@@ -404,8 +430,14 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
      * @dev Token Credit Supply.  Functions here should all be overridden by
      * the child contract so that it can provide the proper data and method of
      * calculation.
+     *
+     * {creditOutstanding} must enforce that its value is not greater than the
+     * Mining Supply.  Therefore, this ERC1618 implementation assumes that any
+     * Credit amount issued (and not settled) is added to the Mining Supply.
      */
-    function creditUnsettled() public view virtual returns(uint256);
+    function creditOutstanding() public view virtual override returns(uint256) {
+        return 0;
+    }
 
     /**
      * @dev Token Supply
@@ -431,7 +463,9 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
      */
     function totalSupply() public view override returns(uint256) {
         SupplyAccounting memory s = supply();
-        return s.genius + s.mining - creditUnsettled();
+        unchecked {
+            return s.genius + s.mining - creditOutstanding();
+        }
     }
 
     /**
@@ -440,10 +474,12 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
      * "circulating supply" can change in a moment's instant--with simply 1
      * transaction--and it should not be used to calculate the token's Market
      * Cap.
+     *
+     * Furthermore, if one is looking for the *Genius* supply, they want to
+     * simply call {supply.genius} -- i.e. supply().genius.
      */
     function circulatingSupply() public view override returns(uint256) {
-        SupplyAccounting memory s = supply();
-        return s.genius;
+        return totalSupply();
     }
 
     function miningSupply() public view override returns(uint256) {
@@ -462,7 +498,7 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
 // YEA, I vote to rename this to "Entire Supply".  Genius contract may need a
 // wrapper, though, so that RRC v1 can access this functionality... if RRC does
 // not get upgraded...
-    function reserveSupply() public view override returns(uint88 reserve) {
+    function entireSupply() public view override returns(uint88 reserve) {
         SupplyAccounting memory s = supply();
         unchecked {
             reserve = uint88(s.genius + s.mining + s.exiled);
@@ -474,7 +510,7 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
 //    /**
 //     * @dev only used when the Supply Accounting does not need to be loaded.
 //     */
-//    function _reserveSupply(SupplyAccounting memory s)
+//    function _entireSupply(SupplyAccounting memory s)
 //        internal pure returns(uint88 reserve)
 //    {
 //        reserve = s.genius + s.mining + s.exiled;
@@ -487,12 +523,20 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
      */
     function maxSupply() public view override returns(uint256) {
         SupplyAccounting memory s = supply();
+
         // Although the actual "Max Supply" should be:
         // (2^85-1) * 2 + (2^86-1) = 2^87-1
         //
         // It is hard-capped at the MAX_EXILED_SUPPLY due to packing.
         // Which is currently 86 bits :)
-        return s.genius + s.mining - creditUnsettled() + s.exiled;
+
+        // {creditOutstanding} must enforce that its value is not greater than
+        // the Mining Supply.  Therefore, this ERC1618 implementation assumes
+        // that any Credit amount issued (and not settled) is added to the
+        // Mining Supply.
+        unchecked {
+            return s.genius + s.mining - creditOutstanding() + s.exiled;
+        }
     }
 
     /**
@@ -538,6 +582,10 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
 
         _transfer(_msgSender(), to, value);
         return true;
+    }
+
+    function transferAll(address to) public override returns(bool) {
+        return transfer(to, _balances[_msgSender()]);
     }
 
     /**
@@ -669,7 +717,9 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
      * - the caller must have allowance for ``from``'s tokens of at least
      * `value`.
      */
-    function transferFrom(address from, address to, uint256 value) public override returns(bool) {
+    function transferFrom(address from, address to, uint256 value)
+        public override returns(bool)
+    {
         if (_msgSender() == MINING_ACCOUNT) {
             // This complex logic will be performed by the internal function.
             return _transferSenderIsMiningAccount(from, to, value);
@@ -742,6 +792,12 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
         // and/or receiver.
         _transfer(from, to, value);
         return true;
+    }
+
+    function transferAllFrom(address from, address to)
+        public override returns(bool)
+    {
+        return transferFrom(from, to, _balances[from]);
     }
 
 //    /**
@@ -1171,6 +1227,13 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
         }
     }
 
+// TODO: implement a batchTxFrom
+//    function batchTransferFrom(BatchTxFrom[] calldata txs)
+//        external virtual returns(bool[] memory success)
+//    {
+//// TODO: does this need to be non-reentrant? ;x
+//    }
+
     /**
      * @dev Batches a bunch of Genius transfers for use between smart contracts
      * that intimately work with this contract and have safe, privileged access.
@@ -1185,6 +1248,11 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
 // that they want?
         uint256 i;
         do {
+// TODO: if any of these revert because there is not enough allowance, we should
+// simply skip that transaction.  Therefore, we may want to return an array of
+// boolean to the calling contract/EOA -- this way, the contract will not fail
+// and lose gas, but instead, the contract must implement a way to handle the
+// accounts that did not have balances transferred.
             _update(txs[i].from, txs[i].to, txs[i].amount);
         } while(i < txs.length);
 

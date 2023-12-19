@@ -4,7 +4,7 @@
 pragma solidity 0.8.23;
 import "@openzeppelin/contracts/token/ERC1155/IERC1155Receiver.sol";
 import "@openzeppelin/contracts/token/ERC1155/IERC1155.sol";
-import "../GeniusCore.sol";
+import "../Core.sol";
 
 /*******************************************************************************
  *
@@ -130,7 +130,7 @@ contract NftController is GeniusCore, IERC1155Receiver {
  *
  * ALSO TODO: move edition abstract and other files from genft-editions to
  * ./v2/contracts/nft -- ok? :D  Maybe StandardMint.sol and such should be there...
- * we have "GeniusAccess", but it should be replaced with GeniusLib.sol.
+ * we have "GeniusAccess", but it should be replaced with LibGenius.sol.
  */
 
      struct EditionStorage {
@@ -172,6 +172,16 @@ contract NftController is GeniusCore, IERC1155Receiver {
         uint8 unused;
     }
 
+    // When we only have the Miner's Genius amount and we want the Share Weight,
+    // the latest day's Share Rate (needed to calculate the amount of Shares) is
+    // cached in storage.
+    struct DayShare {
+        uint24 day;
+        uint64 shareRate;
+// TODO: remove if not used any more ;(
+        uint168 unused;
+    }
+
     /***************************************************************************
      *
      * PUBLIC ACCESS STATE DATA
@@ -207,6 +217,8 @@ contract NftController is GeniusCore, IERC1155Receiver {
 // mapping to get the reserved data and start time :|  Do we ever even care about
 // the start time???
 //    EditionStorage
+
+    DayShare internal _dayShare;
 
     // mapping variable to check if the _recipient received a NFT in current
     // block with the same "salt" for the hash.  The value stored in this
@@ -267,6 +279,50 @@ contract NftController is GeniusCore, IERC1155Receiver {
      *
      *
      **************************************************************************/
+
+    modifier onlyGeniusContracts {
+// TODO:
+// Other Genius contracts that will likely have access:
+//
+//      1. Royalty Receiver
+//      2. Auctions
+//      3. Calendar
+//      4. Miners
+
+        if (msg.sender != GENIUS_CONTRACT_COLLATERAL_AUCTIONS
+//            && msg.sender !=
+//            && msg.sender != GENIUS_CONTRACT_MINERS
+        ) {
+            revert EUnauthorized();
+        }
+
+        _;
+    }
+
+    /**
+     * @dev Privileged function for Genius contracts that need to burn a GENFT.
+     * @param account of the GENFT owner
+     * @param id of the LATEST EDITION'S GENFT to burn
+     */
+    function burnGenft(address account, uint256 id) external onlyGeniusContracts {
+// TODO: does this even need to be non-reentrant?
+        IGenftAccess(_latestEdition).burn(account, id, 1);
+    }
+
+    /**
+     * @dev Privileged function for Genius contracts that need to burn a GENFT.
+     * @param account of the GENFT owner
+     * @param ids for all of the LATEST EDITION'S GENFT to burn
+     * @param amounts for each id that will be burned
+     */
+    function burnGenftBatch(
+        address account,
+        uint256[] calldata ids,
+        uint256[] calldata amounts
+    ) external onlyGeniusContracts {
+// TODO: does this even need to be non-reentrant?
+        IGenftAccess(_latestEdition).burnBatch(account, ids, amounts);
+    }
 
     /**
      * @dev add a new edition
@@ -449,7 +505,7 @@ contract NftController is GeniusCore, IERC1155Receiver {
             msg.sender != GENIUS_CONTRACT_AUCTIONS &&
             msg.sender != GENIUS_CONTRACT_CALENDAR &&
             msg.sender != GENIUS_CONTRACT_MINERS &&
-            msg.sender != GENIUS_CONTRACT_COLLATERAL_VAULT &&
+            msg.sender != GENIUS_CONTRACT_VAULT &&
             msg.sender != GENIUS_CONTRACT_TOKEN
         ) {
             revert EUnauthorized();
@@ -465,13 +521,23 @@ contract NftController is GeniusCore, IERC1155Receiver {
         uint256 weight;
         if (_packed.weight != 0) {
             if (_packed.mode == MODE_GENIUS) {
-                // Calculate the weight based on the Miner's Genius
-    // TODO: this function will surely be renamed to shareWeight in the future
-    //            weight = _v2premium.minerWeight(_packed.weight);
+                // Step 1: Get the Share Rate (cached)
+                DayShare memory ds = _dayShare;
+                if (currentGeniusDay() > ds.day) {
+                    ds.day = uint24(currentGeniusDay());
+                    ds.shareRate = _v2miners.shareRate();
+                    _dayShare = ds;
+                }
+
+                // Step 2: Convert the Genius amount to Shares.  Of course, this
+                // is merely an estimate, and that is OK.  The Shares amount
+                // is passed to the Calendar's Weighting system to get the
+                // latest weight by Shares.
+                weight = _v2calendar.shareWeight(_packed.weight
+                    * SHARE_PRECISION / ds.shareRate);
             }
             else if (_packed.mode == MODE_SHARES) {
-    // TODO: implement
-    //            weight = v2premium.minerWeightByShares(_packed.weight);
+                weight = _v2calendar.shareWeight(_packed.weight);
             }
             else {
                 // For any other mode, we will just assume that the weight was
@@ -711,7 +777,7 @@ contract NftController is GeniusCore, IERC1155Receiver {
      * @return bool whether or not the claim is valid
      */
     function _validateClaim(ClaimStorage memory claim, bool die)
-        internal returns(bool)
+        internal view returns(bool)
     {
         // STEP 1: have we reached the block where this claim is ready?
         if (block.number < claim.readyBlock) {
@@ -817,7 +883,7 @@ contract NftController is GeniusCore, IERC1155Receiver {
  * motivations and purposes behind each parameter to calculate the random
  * number:
  *
- *      *** THIS FUNCTIONALITY SHOULD NOT BE USED FOR HUGE FINANCIAL PRICES ***
+ *      *** THIS FUNCTIONALITY SHOULD NOT BE USED FOR HUGE FINANCIAL PRIZES ***
  *
  *      Any functionality that uses {rand} must recognize that the "prize" they
  *      win must have net benefit to the Genius ecosystem.
@@ -881,10 +947,6 @@ contract NftController is GeniusCore, IERC1155Receiver {
  * the next set of blocks, which gives apps a better likelihood of guessing the
  * block hash correctly.
  *
- * If a blockNumber of 0 is specified, then the last block number will be
- * selected, as this block has the highest chance of being a pseudo random
- * number.
- *
  * @param account address used to generate a random number
  *
  * @param salt  when multiple random numbers are necessary, this is used to add
@@ -894,12 +956,6 @@ contract NftController is GeniusCore, IERC1155Receiver {
     function _rand(address account, uint256 blockNumber, uint256 salt)
         internal view returns(uint256 number)
     {
-        // If the block number is 0, then just set the `blockNumber` to be the
-        // last available block number that will yield an actual block hash.
-        if (blockNumber == 0) {
-            blockNumber = block.number - 1;
-        }
-
         // If the block number will not yield a value when passed to {blockhash}
         // then revert so the developer can fix their code!
         if (blockNumber == block.number || blockNumber < block.number - 255) {
@@ -950,7 +1006,8 @@ contract NftController is GeniusCore, IERC1155Receiver {
         uint256 weight,
         uint256 salt
     ) internal view returns(bool) {
-        // STEP 1: increase the weight of the chances if necessary.
+        // STEP 1: modify the chances based on weight, if specified.  A weight
+        // of 0 will disable weighing the chances.
         if (weight > 0) {
             chances = chances * weight / PREMIUM_PRECISION;
         }

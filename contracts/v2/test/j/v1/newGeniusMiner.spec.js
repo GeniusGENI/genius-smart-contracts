@@ -1,6 +1,6 @@
 const { expect } = require("chai");
 const { ethers } = require("hardhat");
-const { format, parse } = require("../../utils");
+const { format, parse } = require("../../../utils");
 
 const testData = [
   {

@@ -2,7 +2,7 @@
 // Genius is NOT LICENSED FOR COPYING.
 // Genius (C) 2022-2023. All Rights Reserved.
 pragma solidity 0.8.23;
-import "./GeniusCore.sol";
+import "./Core.sol";
 
 /*******************************************************************************
  *
@@ -189,6 +189,14 @@ contract DevTemplate is GeniusCore {
      *
      *
      * GRANTOR OR CONTRACT-PRIVILEGED EXTERNAL FUNCTIONALITY
+     *
+     *
+     **************************************************************************/
+
+    /***************************************************************************
+     *
+     *
+     * EXTERNAL VIEWS only for the UI (not internal, not public)
      *
      *
      **************************************************************************/
