@@ -299,7 +299,7 @@ contract Vault is GeniusCore {
         uint8 benevolence
     );
 
-    event NewRedeemRate(uint96 rate);
+    event NewRedeemRate(address indexed token, uint96 rate);
 
 // TODO: add to the public documentation
     event CreditPaused();
@@ -1380,6 +1380,17 @@ contract Vault is GeniusCore {
                 // It appears that clearGeniusCredit is only called by Genius (when end mining happens),
                 // and a zero address is never specified.
 
+// TODO: this is a logical flaw that we need to fix!  Here's the change that should happen...
+//
+// if (releaseTokens == 0)
+//      just emit stuff.
+// else:
+//      if benevolence == 0:
+//          payout the collateral
+//          emit stuff
+//      else:
+//          emit different stuff
+
         // If this is not a benevolent Clear Genius Credit, then we will release
         // the tokens from the Vault...if we are actually releasing a token
         // amount that is greater than 0!
@@ -1481,7 +1492,11 @@ contract Vault is GeniusCore {
                     0
                 );
 
-                _emitNewRedeemRate(_redeemRate(cas, mc.collateral));
+                // No need to emit the new redeem rate if this is GENI token :)
+                if (mc.collateral != GENIUS_CONTRACT_TOKEN) {
+                    _emitNewRedeemRate(
+                        mc.collateral, _redeemRate(cas, mc.collateral));
+                }
 
 // TODO: make this 'unchecked' if Credit Released remains as a difference.
 
@@ -1568,7 +1583,10 @@ contract Vault is GeniusCore {
             );
             } // end unchecked
 
-            _emitNewRedeemRate(_redeemRate(cas, mc.collateral));
+            if (mc.collateral != GENIUS_CONTRACT_TOKEN) {
+                _emitNewRedeemRate(mc.collateral,
+                    _redeemRate(cas, mc.collateral));
+            }
         }
 
         // FINALLY: treasury payouts (for "Great Reset")
@@ -1587,8 +1605,9 @@ contract Vault is GeniusCore {
     /**
      * @dev implemented to prevent stack-too-deep :)
      */
-    function _emitNewRedeemRate(uint256 rate) internal {
-        emit NewRedeemRate(uint96(rate));
+    function _emitNewRedeemRate(address token, uint256 rate) internal {
+// TODO: event kinda needs the collateral ;D
+        emit NewRedeemRate(token, uint96(rate));
     }
 
     /**
@@ -2014,6 +2033,11 @@ contract Vault is GeniusCore {
 
         // @dev this is the correct calculation verified
         if (phiSinceLastSet < 94) {
+// TODO: gas optimization: Instead of multiplying by PHI_DECAY_SCALE_UP, can we
+// optimize gas by instead setting the PHI_DECAY_DAY values to a lower value by
+// (precalculating) the bits shifted to lower the value? And then shift the bits
+// back with this "scale up"? Does that math produce a similar result as this?
+
             // The phi-day decay is used only when < 20 phi days have passed
             uint256 phiDecayDay = PHI_DECAY_DAY[phiSinceLastSet < 20
                 ? phiSinceLastSet
@@ -2027,6 +2051,14 @@ contract Vault is GeniusCore {
 // switch code back to using the tertiary operator...
             if (phiSinceLastSet > 19) {
 // TODO: gas optimization: shift the bits instead
+// Also, how about a condition where if bits are shifted to a level that
+// will guarantee (via calculation) that the rate is less than the MIN_PUMPABLE_RATE,
+// then let's just set the variable that is tracking the "amount to decay to by
+// percentage" to 0.  If condition can be more efficient w/ gas by checking that
+// the percentage is 0.
+//
+// ^-- also note, that may just be the 'else' clause below.
+// TODO: research: --^
                 phiDecayDay /= 2 ** (phiSinceLastSet - 19);
             }
 
@@ -2064,22 +2096,22 @@ contract Vault is GeniusCore {
      */
     function price(address token) external view returns(uint256 value) {
         if (token == GENIUS_CONTRACT_TOKEN) {
-            value = 1;
-            return 1;
-        }
-
-// TODO: is it better for gas to put into _issueRate's parameters directly?
-// From prior solidity lessons learned, probably not!
-        CreditAccountingStorage memory cas = creditAccounting[token];
-
-        if (cas.issued == cas.settled) {
-// TODO: need to test that these values are what we're looking for!
-            TotalCreditStorage memory total = totalCredit;
-            CreditRateStorage memory crs = creditRate[token];
-            value = _issueRate(cas, crs, total, token);
+            value = GENIUS_PRECISION;
         }
         else {
-            value = _redeemRate(cas, token);
+// TODO: is it better for gas to put into _issueRate's parameters directly?
+// From prior solidity lessons learned, probably not!
+            CreditAccountingStorage memory cas = creditAccounting[token];
+
+            if (cas.issued == cas.settled) {
+// TODO: need to test that these values are what we're looking for!
+                TotalCreditStorage memory total = totalCredit;
+                CreditRateStorage memory crs = creditRate[token];
+                value = _issueRate(cas, crs, total, token);
+            }
+            else {
+                value = _redeemRate(cas, token);
+            }
         }
     }
 
@@ -2171,6 +2203,8 @@ contract Vault is GeniusCore {
 // TODO: move to the public section
 
     /**
+     * @notice Do not use this function when the Genius Credit minted from GENI
+     *
      * @dev the amount of previously-credited Genitos required to clear a Credit
      * Miner's credit.
      *
@@ -2280,7 +2314,9 @@ contract Vault is GeniusCore {
     /**
      * @notice this one is used internally to avoid an additional storage read.
      * It does not check if the token is the Genius token since it is not
-     * required.
+     * required.  Any function implemented within this contract, or any function
+     * that calls an external function within Vault that calls {_price} needs to
+     * ensure that the token is not GENIUS_CONTRACT_TOKEN.
      */
     function _price(address token, CreditAccountingStorage memory cas)
         internal view returns(uint256 value)
@@ -3152,6 +3188,8 @@ contract Vault is GeniusCore {
     }
 
     /**
+     * @notice Do not use if packed.token is GENIUS_CONTRACT_TOKEN
+     *
      * @dev settle genius credit for the specified collateral
      * @param packed parameters: LibGenius.PackedSettleGeniusCredit
      * @param ca is the credit accounting data for the collateral token
