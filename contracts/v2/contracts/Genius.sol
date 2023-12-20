@@ -456,7 +456,7 @@ contract Genius is GeniusCore, ERC1618, ERC1618Permit {
     }
 
     /**
-     * @dev This is {_admit} except the `to` account will be the EXILED_ACCOUNT
+     * @dev This is {_admit} except the `to` account will be the MINING_ACCOUNT
      */
     function mintShareToken(uint256 amount) external {
         if (msg.sender != GENIUS_CONTRACT_MINERS) {

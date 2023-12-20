@@ -1116,6 +1116,10 @@ contract Miners is GeniusCore {
         // STEP 1: Manage token accounting and token-specific requirement checks
         uint256 genius;
 
+// TODO: gas optimization
+// For any of these functions that are calling the _v2genius contract, Genius is
+// able to return the Supply Accounting to save on CCCs.
+
         // CREDIT MINER
         // Miner created by the Collateral Vault with a collateral deposit
         if (msg.sender == GENIUS_CONTRACT_VAULT) {
@@ -1130,6 +1134,9 @@ contract Miners is GeniusCore {
             }
 
 // TODO: CCC policy: damn, can we get around calling this contract twice? :(
+// TODO: receive Supply() to pass to NEW MINER :)
+// ...make a new function that's more descriptive?  as long as no one else is using this variable...
+// we only need to pass the (new) mining supply and the (updated) reserve supply.
             _v2genius.mintMining(genius);
         }
 
@@ -1143,6 +1150,9 @@ contract Miners is GeniusCore {
 
             owner = msg.sender;
             genius = params.amount;
+// TODO: receive Supply() to pass to NEW MINER :)
+// ...make a new function that's more descriptive?  as long as no one else is using this variable...
+// we only need to pass the (new) mining supply and the (updated) reserve supply.
             _v2genius.transferFrom(owner, address(this), genius);
         }
 
@@ -1159,14 +1169,21 @@ contract Miners is GeniusCore {
                 revert DevMustBeAdvanced();
             }
 
+// TODO: contract byte size
+// may be able to reduce byte size by changing to msg.sender with an
+// 'if' at the beginning of this function: if (not Vault contract) owner = msg.sender
             owner = msg.sender;
             genius = IGiftPublic(GENIUS_CONTRACT_GIFT_TOKEN).extractGenius(
                 IGiftPublic.PackedGiftExtractGenius({
                     owner: owner,
-                    amount: uint64(params.amount),
-                    unused: 0
+                    amount: uint96(params.amount)
                 })
             );
+
+            // Pulls the GENI from Exile and into the Mining Supply
+// TODO: receive Supply() to pass to NEW MINER :)
+// ...make a new function that's more descriptive?  as long as no one else is using this variable...
+// we only need to pass the (new) mining supply and the (updated) reserve supply.
             _v2genius.mintShareToken(genius);
         }
 
@@ -1193,6 +1210,9 @@ contract Miners is GeniusCore {
 
             IERC20(GENIUS_CONTRACT_LEGACY).transferFrom(owner, address(0),
                 params.amount);
+// TODO: receive Supply() to pass to NEW MINER :)
+// ...make a new function that's more descriptive?  as long as no one else is using this variable...
+// we only need to pass the (new) mining supply and the (updated) reserve supply.
             _v2genius.mintMining(genius);
         }
 
@@ -2944,6 +2964,8 @@ contract Miners is GeniusCore {
      * @param bene is short for the Beneficiary of the Miner's rewards
      */
     function _setupAccountAccess(
+// TODO: review: have we Emitted the proper sub-account items?
+// This way accounts know what accounts they have access to... ;x
         LibGenius.MinerAccount memory account,
         address owner,
         uint16 flags,
@@ -2961,6 +2983,7 @@ contract Miners is GeniusCore {
             user != address(0) &&
             account.registeredUser == address(0)
         ) {
+// TODO: this could just call an internal function ... and suppress any revert? ;x
             // NOTE: the parent function that called this function will be
             // responsible for updating the `registeredUser` value in storage.
             account.registeredUser = user;
@@ -3209,17 +3232,21 @@ contract Miners is GeniusCore {
 // TODO: gas optimization: accessing g_share.rate will cost 100 gas since the
 // read from storage will be a "warm read" instead of a cold read.
         LibGenius.ShareSummary memory ss = shareSummary();
+// TODO: gas optimization:
+// pass to the calendar the mining/entire supply (both uint88)
+// This will save us 1 CCC :)
         CalendarResults memory results = _v2calendar.newMiner(
             _owner,
             rewardShares,
             ss,
             _flags & MINER_SHARE_PACK16_MINT_NFT != 0
         );
+// TODO: we could always have da miner like, earn extra GENI principal from summarizing the days this way? ;x
+// That locks that shiz up longer ;)
 
 // TODO V2: do not call contract unless absolutely necessary.  Is it better to
 // read the last summarized day to check if this must be called?  Or is it more
 // expensive to just call this function?
-
 
 // TODO V2: shouldn't the miner population information remain in the Miners
 // contract?  This saves gas when creating miners and NEM-ing.  The premium
@@ -3302,15 +3329,9 @@ contract Miners is GeniusCore {
             premiumStart: results.premiumLevel
         });
         } // end unchecked
-    }
 
-///**
-// * @dev Returns the storage pointer
-// * @param genius is true if the population data is Genius, false for Shares.
-// * @param oom is the order of magnitude for the storage reference
-// */
-//function _populationStorageSlot(bool genius, uint256 oom) internal {
-//}
+// TODO: Emit an ActiveReward for this Miner key? ;x
+    }
 
     /**
      * @dev A Bonus Miner that users receive for migrating :D  They only receive

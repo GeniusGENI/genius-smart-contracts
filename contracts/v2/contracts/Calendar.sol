@@ -634,6 +634,8 @@ contract Calendar is GeniusCore, WeightedByShares {
         uint256 rewardShares,
         LibGenius.ShareSummary memory ss,
         bool mintNft
+// TODO: since creating a new Miner will most likely call the Genius contract
+// in some way or form, we can grab the Genius Supply data from parameter input.
     ) external returns(CalendarResults memory results) {
 // TODO: ensure no reentrancy attack
         if (msg.sender != GENIUS_CONTRACT_MINERS) {
@@ -653,6 +655,8 @@ contract Calendar is GeniusCore, WeightedByShares {
             summarizer: owner,
             // The necessary supply variables will be set automatically when we
             // set the reserve supply to 0.
+// TODO: accept the miningSupply and the reserveSupply
+// TODO: rename 'reserveSupply' to 'entireSupply' (search and rename! ...but make sure that's on this branch lawlz)
             miningSupply: 0,
             maxWork: 0,
             period: 1,
@@ -796,7 +800,24 @@ contract Calendar is GeniusCore, WeightedByShares {
     function miningCalculations(PackedCalendarSummarize calldata packed)
         external returns(CalendarResults memory results)
     {
+// TODO: ^-- does this function even still exist???  We may need to have it
+// called from the Mining contract, because the Mining contract can quickly
+// determine whether or not an account has a Miner... (and we will only allow
+// accounts with a Miner to call this external function!)
+//
 // TODO: do all calculations from within the Mining contract?
+// TODO: research: evaluate whether it will be better to call this function from
+// the Genius contract or the Mining contract!  (probably Genius due to byte size,
+// and also, Genius may need to grab more data than Miners needs?)
+// TODO: research: also think about how to calculate gas usage -- maybe that gas
+// usage will only be given to people who call the function DIRECTLY (instead of
+// indirectly by calling the New / End Miner / Release Shares / Shutdown Miner functionality...
+// ...may be better running from Mining contract!  should list pros/cons.
+// ...from the Mining contract, the Mining contract can just use the latest Miner to be the
+// one that gets "the credit" for the Summary Reward?
+//
+// When there's a Miner's "active reward", we can Emit a log or something.  Then the UI
+// can determine all passive AND active earnings of a Miner? ;x
         if (msg.sender != GENIUS_CONTRACT_TOKEN) {
             revert EUnauthorized();
         }
