@@ -502,6 +502,10 @@ uint256 constant SHARE_PRECISION = 10 ** 18;
 uint256 constant PREMIUM_PRECISION = 10 ** 4;
 uint256 constant PERCENTILE_PRECISION = 100;
 
+// The decimal precision of the Vault's Issue Rate and Redeem Rate
+// TODO: verify that this is also the precision for the Redeem Rate!!!
+uint256 constant VAULT_PRECISION = 10 ** 18;
+
 // Although Performance Per Share (PPS) is measured in Genius tokens, the PPS
 // values must have more precision so that rewards calculations are accurate to
 // the nearest Genito.

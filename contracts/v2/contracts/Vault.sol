@@ -70,6 +70,10 @@ error DevNotCreditMiner();
  *
  ******************************************************************************/
 
+// Used to convert the Genius price of a collateral, i.e. the amount of Genius
+// that will yield (in value) from 1 token of a Vault's collateral.
+uint256 constant GENIUS_VAULT_PRECISION = GENIUS_PRECISION * VAULT_PRECISION;
+
 // The minimum rate (in reciprocal form) of the Credit Issue Rate that can be
 // pumped by the weight of a Miner in the 0th percentile.  This value is some-
 // what arbitrary, but it is important because the decay rate will not be
@@ -116,8 +120,31 @@ contract Vault is GeniusCore {
      * @param nativeTokenRate will be the stored value of the initial Issue Rate
      * of Genius Credit for the Native Token.
      *
-     * Issue Rate = FLOOR(USD Price of GENI / USD Price of Native Token
-     *      * GENIUS_PRECISION * ERC20_PRECISION, 1)
+     * Using excel-style math, the calculation is:
+     * Issue Rate
+     *      = FLOOR(
+     *          USD Price of GENI / USD Price of Native Token
+     *              * 10^18,
+     *          1
+     *      )
+     *
+     * Example:
+     *      - GENI = 0.00001 USDC
+     *      - ETH = 2,184.78 USDC
+     *
+     * Issue Rate = FLOOR(0.00001 / 2184.78 * 10^18, 1)
+     *      = 4,577,119,893
+     *
+     * In solidity, both "USD Price" numbers should use 10^18 precision for
+     * atomic units.  For example, the above calculation will be in this format:
+     * Issue Rate = 10**18 * 10_000_000_000_000 / 2_184_780_000_000_000_000_000
+     *
+     * If you want to get the price of the Native token denominated in DAI, for
+     * example, you can use the GENI price() functions to calculate this.  But
+     * you will need to go to the spreadsheet of misc. math proofs for that :)
+     *
+     * See Sheet: "Vault Formulas"
+     * https://docs.google.com/spreadsheets/d/1Ox_J7el5XjZd4WVbOSBgXxeNjd0eqRcGJo6u5hXco_o/edit?usp=sharing
      */
     constructor(uint256 nativeTokenRate) payable {
         // Set version 1 contracts (if applicable)
@@ -2112,8 +2139,10 @@ contract Vault is GeniusCore {
      * @dev For the Genius contract that wants the GENI Price relative to
      * another token, this prevents the Genius contract from performing multiple
      * CCCs.
+     * @return value of the token's price using VAULT_PRECISION
      */
-    function price(address token) external view returns(uint256 value) {
+    function price(address token) public view returns(uint256 value) {
+// TODO: test what happens when token is not in the Vault!
         if (token == GENIUS_CONTRACT_TOKEN) {
             value = GENIUS_PRECISION;
         }
@@ -2132,6 +2161,46 @@ contract Vault is GeniusCore {
                 value = _redeemRate(cas, token);
             }
         }
+    }
+
+    /**
+     * @notice This gives the current amount of Genius (in Genitos) that will
+     * yield from 1 token of the Vault collateral.  This function is intended
+     * to be read as returning the value of the "genius per" (token address).
+     * @param token contract address
+     * @return genitos uses GENIUS_PRECISION
+     */
+    function geniusPer(address token) public view returns(uint256 genitos) {
+// TODO: test what happens when token is not in the Vault!
+// TODO: prove that overflow is not possible -- and "divide by zero" will also
+// not happen???  make sure it doesn't!
+// TODO: use unchecked
+        genitos = GENIUS_VAULT_PRECISION / price(token);
+    }
+
+    /**
+     * @notice This gives the "Price Per Token" in the `denomination` token.
+     * For example, if you want the "Price Per ETH" in USDC, you will call this
+     * function as:
+     *
+     *      pricePerToken(address(0), usdcTokenAddress);
+     *
+     * @dev Both the `token` and `denomination` must both be in the Vault.
+     * This function is meant to be read as, "The Price Per Token ETH is USDC."
+     * @param token contract address to calculate how much 1 Token unit is equal
+     * to.  Not that 1 Token unit = VAULT_PRECISION atomic units.
+     * @param denomination token's contract address
+     * @return value of the amount of `denomination` tokens per `token`,
+     * expressed in VAULT_PRECISION.
+     */
+// TODO: consider a less ambiguous name, such as _1 token Per?
+    function pricePerToken(address token, address denomination)
+// TODO: test what happens if either token/denomination is not in the Vault!
+        external view returns(uint256 value)
+    {
+// TODO: prove that overflow is not possible
+// TODO: use unchecked
+        value = geniusPer(token) * price(denomination) / GENIUS_PRECISION;
     }
 
     /**
