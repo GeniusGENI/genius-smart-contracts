@@ -4,6 +4,7 @@
 pragma solidity ^0.8.4;
 import "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import {IERC1618} from "./ERC1618/IERC1618.sol";
+import "./AllContracts.sol";
 
 /*******************************************************************************
  *
