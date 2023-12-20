@@ -254,9 +254,7 @@ interface IGeniusPublic is IERC1618 {
 interface IGiftPublic is IERC20 {
     struct PackedGiftExtractGenius {
         address owner;
-        uint64 amount;
-// TODO: remove `unused` if it continues to not be used :)
-        uint32 unused;
+        uint96 amount;
     }
 
     function permit(address owner, address spender, uint256 gvalue,
@@ -494,6 +492,7 @@ bytes32 constant MERKLE_ROOT = 0xcad71776a60b1a4ca80bfa5452bfc50beeb645b7f64e97f
  * @dev System math number precisions
  */
 uint256 constant GENIUS_PRECISION = 10 ** 9;
+// TODO: remove GIFT_PRECISION if it's not used...
 uint256 constant GIFT_PRECISION = 10 ** 18;
 uint256 constant PHI_PRECISION = 10 ** 27;
 uint256 constant PHI_PRECISION_DIV_10 = PHI_PRECISION / 10;
@@ -590,29 +589,19 @@ uint256 constant EXODUS_DEADLINE_DAY = 554;
  *
  ******************************************************************************/
 
-address constant GENIUS_CONTRACT_AUCTIONS = address(0);
-address constant GENIUS_CONTRACT_CALENDAR = address(0);
-address constant GENIUS_CONTRACT_COLLATERAL_AUCTIONS = address(0);
-address constant GENIUS_CONTRACT_GIFT_TOKEN = address(0);
-//address constant GENIUS_CONTRACT_COLLATERAL_AUCTION = address(0);
-address constant GENIUS_CONTRACT_LEGACY = 0xAAC1abdb4fB7a91a0e2E036dFacC45F708ed6a39;
-address constant GENIUS_CONTRACT_MINERS = address(0);
-address constant GENIUS_CONTRACT_NFT_CONTROLLER = address(0);
-// This *only* refers to the Genius NFT First Edition (v2)
-address constant GENIUS_CONTRACT_NFT_EDITION = address(0);
-address constant GENIUS_CONTRACT_NFT_ROYALTIES = address(0);
-address constant GENIUS_CONTRACT_REWARDS = address(0);
-address constant GENIUS_CONTRACT_TOKEN = address(0);
-address constant GENIUS_CONTRACT_VAULT = address(0);
+// TODO: put all Genius ecosystem contract addresses here
 
-// TODO: this will be set to the Migration contract -- remove this TODO before
-// publicizing this Genius Library source code.
-address constant GENIUS_CONTRACT_EXODUS = address(0);
+// TODO: insert the EIP reference showing that vanity addresses (used for
+// contract deployment) cannot be compromised for spending.  For example,
+// it is not possible for someone to import the private key of a contract
+// and then spend the funds that a contract holds.  The contract's funds can
+// only be spent by the operations of the contract's own byte code.
 
 // This is *not* a contract, but a pseudo-EOA for accounting
 address constant EXILED_ACCOUNT = 0x11ED000000000000000000000000000000000000;
-// TODO: ^-- make sure that not even the Exiled Account can transfer tokens using the
-// public transfer function ;)  The EVM will not protect this if someone figures out
+// TODO: test case:
+// Ensure that not even the Exiled Account can transfer tokens using the public
+// transfer function ;)  The EVM will not protect this if someone figures out
 // the address's private key.
 
 
@@ -1426,6 +1415,7 @@ function lemClaimAmount(PackedLemClaimAmount memory miner) pure returns(uint256)
     }
 }
 
+// TODO: rename everything ReserveSupply and reserveSupply -> EntireSupply
 function calculateReserveSupply(IGeniusPublic.SupplyAccounting memory s)
     pure returns(uint88 reserve)
 {
