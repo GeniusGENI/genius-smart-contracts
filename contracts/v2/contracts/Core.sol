@@ -294,6 +294,8 @@ uint256 constant MINER_SHARE_MASK_FLAGS = 0xf8 << 80;
 /**
  * @dev Collateral Vault Storage - Flags.
  */
+// TODO: consider moving EXISTS and ACTIVE to LibGenius so everyone knows and
+// can use these flags.
 uint8 constant VAULT_EXISTS = 0x1;
 uint8 constant VAULT_ACTIVE = 0x3;
 uint8 constant VAULT_MASK_FLAGS = 0x3;
@@ -302,6 +304,7 @@ uint8 constant VAULT_REFUND_OVERAGE = 0xfc;
 /**
  * @dev Genius Shares (No-need to be Public)
  */
+// TODO: consider moving to LibGenius so everyone knows this initial amount :)
 uint256 constant INITIAL_SHARE_RATE = 2618033988749;
 // NOTE: In 1,000 years, the minimum possible share rate will be ~2^58.
 // TODO: can we please confirm that type(uint64).max is actually 2^64-1 ?

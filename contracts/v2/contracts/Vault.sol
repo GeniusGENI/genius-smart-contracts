@@ -2045,6 +2045,7 @@ contract Vault is GeniusCore {
         // into 64 bits, allocating only 5 slots of memory instead of 20 slots!
         // We do not need so much accuracy for the credit issue rate's decay per
         // phi-day...
+// TODO: ensure this 'decay' amount is the new amount... (use PHI^-6 instead of PHI^-5 !)
         uint64[20] memory PHI_DECAY_DAY;
         PHI_DECAY_DAY[0] = 10000000000000000000;//00000000;
         PHI_DECAY_DAY[1] = 9098300562505257589;//77065828;
@@ -2434,6 +2435,7 @@ contract Vault is GeniusCore {
         // Max size = (2^96-1) * (10^27 * (2^32 - 1) + 10^4 * 10^27)
         // = 217 bits !!
         unchecked {
+// TODO: ensure that the pump max is increased to PHI_NPOW_5 (9%) instead of PHI_NPOW_6 (5.5%)
             newRate = currentRate * (
                 PHI_NPOW_6 * _v2calendar.shareWeight(rewardShares)
                 + PREMIUM_PRECISION * PHI_PRECISION

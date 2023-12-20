@@ -1221,7 +1221,6 @@ contract Calendar is GeniusCore, WeightedByShares {
 
                 unchecked {
                     if (localGeniusDay % 90 == 0) {
-    // TODO: implement this function :)
                         _decreasePremium(t);
                     }
                 }
@@ -1274,6 +1273,9 @@ contract Calendar is GeniusCore, WeightedByShares {
                 //
                 // And therefore, we will not lose any significant bits upon
                 // truncating the larger bits :)
+// TODO: doesn't the increase need to be divided by PHI and *then* divided by
+// Genius Precision?  Makes sense since it'd be a precision of 27 -> 18, so
+// perhaps a better name is PHI__TO__GENIUS_PRECISION ???
                 shareRateInc /= SHARE_RATE__TO__GENIUS_PRECISION;
             }
 
@@ -2383,8 +2385,6 @@ contract Calendar is GeniusCore, WeightedByShares {
         if (t.premium > 0) {
             unchecked {
 // TODO: can we be cool and rewrite this to premium *= PHI_NPOW_1 / PHI_PRECISION; ??? :D
-
-// TDOO: TEST!  when we remove unchecked, does this overflow considering t.premium is uint32?
                 t.premium = uint32(t.premium * PHI_NPOW_1 / PHI_PRECISION);
             }
 
