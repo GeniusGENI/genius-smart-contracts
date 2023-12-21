@@ -2,7 +2,7 @@
 pragma solidity ^0.8.4;
 
 /**
- * @dev Interface of the ERC444 standard as defined in the Genius Standard.
+ * @dev Interface of the ERC1618 standard as defined in the Genius Standard.
  *
  * https://geni.app
  * https://geni.to/smartcontract

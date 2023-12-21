@@ -1173,14 +1173,17 @@ contract Miners is GeniusCore {
 // may be able to reduce byte size by changing to msg.sender with an
 // 'if' at the beginning of this function: if (not Vault contract) owner = msg.sender
             owner = msg.sender;
-            genius = IGiftPublic(GENIUS_CONTRACT_GIFT_TOKEN).extractGenius(
-                IGiftPublic.PackedGiftExtractGenius({
+            genius = IGiftAccess(GENIUS_CONTRACT_GIFT_TOKEN).redeem(
+                IGiftPublic.PackedGiftRedeem({
                     owner: owner,
-                    amount: uint96(params.amount)
+                    amount: uint96(params.amount),
+// TODO: gas optimization: is there any way to get around this?  I guess a warm read isn't too bad!
+                    // Will cause a warm-read when the Share Rate is read again
+                    // in {_newGeniusMiner}.
+                    shareRate: g_share.rate
                 })
             );
 
-            // Pulls the GENI from Exile and into the Mining Supply
 // TODO: receive Supply() to pass to NEW MINER :)
 // ...make a new function that's more descriptive?  as long as no one else is using this variable...
 // we only need to pass the (new) mining supply and the (updated) reserve supply.

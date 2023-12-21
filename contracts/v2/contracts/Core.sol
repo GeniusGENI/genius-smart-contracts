@@ -194,6 +194,12 @@ interface IGeniusAccess is IGeniusPublic {
         external;
 }
 
+interface IGiftAccess is IGiftPublic {
+    // Permissible use by Miners
+    function redeem(IGiftPublic.PackedGiftRedeem calldata packed)
+        external returns(uint88 genius);
+}
+
 interface IMinersAccess is IMinersPublic {
 
     // Required for (Collateral) Auction
@@ -604,9 +610,12 @@ struct PackedMintNft {
 // Therefore, we will pack the entire range of this value into a uint96 since
 // that's also the nearest amount that'll fill up the remainder of the 1 slot
 // target struct size.
-struct PackedGiftExtractGenius {
+struct PackedGiftRedeem {
+    // slot 1
     address owner;
     uint96 amount;
+    // slot 2
+    uint256 shareRate;
 }
 
 /*******************************************************************************
@@ -642,7 +651,9 @@ abstract contract GeniusCore is ReentrancyGuard {
     // How about set all Genius Contract addresses through here...?  That sounds nice :)
     constructor() {
         _v2genius = IGeniusAccess(GENIUS_CONTRACT_TOKEN);
+// TODO: consider removing Miners since not every contract interracts with it.  Well, does every contract interract with Miners ???
         _v2miners = IMinersAccess(GENIUS_CONTRACT_MINERS);
+// TODO: if every contract doesn't use the NFT Controller, consider removing it
         _v2nftController = INftControllerAccess(GENIUS_CONTRACT_NFT_CONTROLLER);
     }
 

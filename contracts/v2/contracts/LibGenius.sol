@@ -3,6 +3,7 @@
 // Genius (C) 2022-2023. All Rights Reserved.
 pragma solidity ^0.8.4;
 import "@openzeppelin/contracts/token/ERC20/IERC20.sol";
+import "@openzeppelin/contracts/token/ERC20/extensions/draft-IERC20Permit.sol";
 import {IERC1618} from "./ERC1618/IERC1618.sol";
 import "./AllContracts.sol";
 
@@ -75,7 +76,9 @@ error ECannotRedeemForGenius();
  * @dev GIFT-related
  */
 
-// Not enough GIFT tokens to yield any Genius for the Miner :(
+// Not enough GIFT tokens to yield any Genius for the Miner :(  The end user
+// will need to get a larger GIFT balance in order to create a Miner from the
+// GIFT.
 error EGiftNotEnough();
 
 // TODO: give these E(etc,etc) Error names.  (follow convention)
@@ -251,29 +254,20 @@ interface IGeniusPublic is IERC1618 {
     function phase3() external view returns(bool);
 }
 
+// TODO: for all Public interfaces, define them in separate files!  Also document the ones that are
+// "privileged only" so that people will be aware of that... and aware that they cannot do anything
+// to call those functions themselves :D
+
 // Genius IQ Feature Token (GIFT)
-interface IGiftPublic is IERC20 {
-    struct PackedGiftExtractGenius {
+interface IGiftPublic is IERC20, IERC20Permit {
+    struct PackedGiftRedeem {
         address owner;
         uint96 amount;
+        uint256 shareRate;
     }
 
     function permit(address owner, address spender, uint256 gvalue,
         uint256 deadline, uint8 v, bytes32 r, bytes32 s) external;
-
-    // Note: Genius (GENI) is not actually extracted--the GIFT token is burned
-    // in exchange of retrieving a value from this function.
-    function extractGenius(IGiftPublic.PackedGiftExtractGenius calldata packed)
-        external returns(uint64 genius);
-
-    // Calculates the amount of Genius that will be granted for burning GIFT
-    function baseGenius(uint256 amount) external returns(uint64 genius);
-
-    // Calculates the amount of Base Shares that will be granted for burning
-    // GIFT at the given `shareRate`.
-    function baseShares(uint256 amount, uint256 shareRate)
-        external returns(uint256 shares);
-
 // TODO: JOHNATHAN -- add other functions here that developers will use to do
 // the whole permit thing for GIFT.
 }
@@ -554,7 +548,7 @@ uint256 constant VAULT_MAX_ISSUED_PER_TOKEN = type(uint80).max;
 uint256 constant VAULT_MAX_TOKEN_UNITS = type(uint96).max;
 
 // 4.444 Billion Genius (in Genito units)
-uint256 constant MINER_MAX_GENIUS = 4444000000000000000;
+uint64 constant MINER_MAX_GENIUS = 4444000000000000000;
 // 5.67 million Genius Shares per Genius Miner
 uint256 constant MINER_MAX_SHARES = 5670000 * SHARE_PRECISION;
 
