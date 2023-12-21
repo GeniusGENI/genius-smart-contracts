@@ -195,8 +195,14 @@ interface IGeniusAccess is IGeniusPublic {
 }
 
 interface IGiftAccess is IGiftPublic {
+    struct PackedGiftRedeem {
+        address owner;
+        uint96 amount;
+        uint256 shareRate;
+    }
+
     // Permissible use by Miners
-    function redeem(IGiftPublic.PackedGiftRedeem calldata packed)
+    function redeem(IGiftAccess.PackedGiftRedeem calldata packed)
         external returns(uint88 genius);
 }
 

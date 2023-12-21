@@ -1174,7 +1174,7 @@ contract Miners is GeniusCore {
 // 'if' at the beginning of this function: if (not Vault contract) owner = msg.sender
             owner = msg.sender;
             genius = IGiftAccess(GENIUS_CONTRACT_GIFT_TOKEN).redeem(
-                IGiftPublic.PackedGiftRedeem({
+                IGiftAccess.PackedGiftRedeem({
                     owner: owner,
                     amount: uint96(params.amount),
 // TODO: gas optimization: is there any way to get around this?  I guess a warm read isn't too bad!

@@ -259,18 +259,9 @@ interface IGeniusPublic is IERC1618 {
 // to call those functions themselves :D
 
 // Genius IQ Feature Token (GIFT)
-interface IGiftPublic is IERC20, IERC20Permit {
-    struct PackedGiftRedeem {
-        address owner;
-        uint96 amount;
-        uint256 shareRate;
-    }
-
-    function permit(address owner, address spender, uint256 gvalue,
-        uint256 deadline, uint8 v, bytes32 r, bytes32 s) external;
+interface IGiftPublic is IERC20, IERC20Permit {}
 // TODO: JOHNATHAN -- add other functions here that developers will use to do
-// the whole permit thing for GIFT.
-}
+// the whole permit thing for GIFT / GENI?
 
 interface IAuctionPublic {
 
