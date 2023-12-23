@@ -183,10 +183,7 @@ uint256 constant PHI__TO__GENIUS_PRECISION = 10 ** 18;
  * @dev Genius/Share Premium values and Miner weight calculations to obtain new
  * premium values.
  */
-// TODO: gas optimization: Gas optimization: which is better to use? The actual
-// calculated number? or the type().max thing? or does it not matter? Research.
 uint32 constant MAX_PREMIUM_LEVEL = type(uint32).max;
-// TODO: perhaps move MINER OOM constants from GeniusCore to here?
 
 /*******************************************************************************
  *
@@ -252,7 +249,7 @@ contract Calendar is GeniusCore, WeightedByShares {
         // Theoretical maximum in 1,000 years for Advanced Shares is ~88.7 bits
         uint96 advShares,
         // Although the theoretical maximum is ~88.7 bits, Basic Mining will be
-        // capped at type(uint88).max.
+        // capped at type(uint88).max by the Miners contract.
 // TODO: --^
         uint88 basicShares,
         uint88 advMining,
@@ -266,8 +263,9 @@ contract Calendar is GeniusCore, WeightedByShares {
     event New1daySummary(
         address beneficiary,
         uint24 index,
-        uint112 advPps,
-        uint112 basicPps
+// TODO: update public documentation on 112 -> 128 change
+        uint128 advPps,
+        uint128 basicPps
     );
 
     /**
@@ -286,8 +284,8 @@ contract Calendar is GeniusCore, WeightedByShares {
 //
 //        uint72 minted,
 //        uint88 revenue,
-        uint112 advPps,
-        uint112 basicPps
+        uint128 advPps,
+        uint128 basicPps
     );
 
     event New100daySummary(
@@ -296,8 +294,8 @@ contract Calendar is GeniusCore, WeightedByShares {
 // TODO: JOHNATHAN: same note
 //        uint72 minted,
 //        uint88 revenue,
-        uint112 advPps,
-        uint112 basicPps
+        uint128 advPps,
+        uint128 basicPps
     );
 
     event New1000daySummary(
@@ -306,8 +304,8 @@ contract Calendar is GeniusCore, WeightedByShares {
 // TODO: JOHNATHAN: same note
 //        uint80 minted,
 //        uint88 revenue,
-        uint112 advPps,
-        uint112 basicPps
+        uint128 advPps,
+        uint128 basicPps
     );
 
     event PremiumIncrease(uint32 newLevel);
@@ -429,6 +427,11 @@ contract Calendar is GeniusCore, WeightedByShares {
      */
     struct PerformanceStorage {
         uint128 advanced;
+// TODO: research:
+// We may be able to stuff more info in here... such as the extra revenue =X
+// Since Basic PPS is capped at a certain level under the Advanced PPS, the
+// size may be down-sized to uint80, thus freeing up resources for other data
+// storage.
         uint128 basic;
     }
 
@@ -536,9 +539,6 @@ contract Calendar is GeniusCore, WeightedByShares {
     PerformanceStorage[CALENDAR_MAX_PERIODS] public for10day;
     PerformanceStorage[CALENDAR_MAX_PERIODS] public for100day;
     PerformanceStorage[CALENDAR_MAX_PERIODS] public for1000day;
-
-// TODO V2: implement this here! :D
-//    uint256 public premiumLevel;
 
     /***************************************************************************
      *
@@ -2319,6 +2319,7 @@ contract Calendar is GeniusCore, WeightedByShares {
         // STEP 3: write the new premium to storage/memory :)
         t.premium = uint32(weight);
         today.premium = t.premium;
+        emit PremiumIncrease(uint32(weight));
     }
 
     /**
@@ -2326,9 +2327,8 @@ contract Calendar is GeniusCore, WeightedByShares {
      * to storage and modified in the `t` memory variable.
      */
     function _decreasePremium(TodayStorage memory t) internal {
-        if (t.premium > 0) {
+        if (t.premium != 0) {
             unchecked {
-// TODO: can we be cool and rewrite this to premium *= PHI_NPOW_1 / PHI_PRECISION; ??? :D
                 t.premium = uint32(t.premium * PHI_NPOW_1 / PHI_PRECISION);
             }
 
