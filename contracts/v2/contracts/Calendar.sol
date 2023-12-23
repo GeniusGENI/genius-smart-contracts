@@ -1040,13 +1040,13 @@ contract Calendar is GeniusCore, WeightedByShares {
      * @return pps the total Performance Per Share for this policy's range
      */
     function totalPps(LibGenius.PackedTotalPps calldata packed)
-        external pure returns(uint256 pps)
+        external view returns(uint256 pps)
     {
         pps = _totalPps(packed.startDay, packed.lastDayServed, packed.policy);
     }
 
     function _totalPps(uint256 startDay, uint256 lastDayServed, uint256 policy)
-        internal pure returns(uint256 pps)
+        internal view returns(uint256 pps)
     {
 // TODO: gas efficiency: is it faster to return uint256 ?
         // Each Genius "Period" (p) will be either 1, 10, 100, or 1000.  We will
@@ -1117,8 +1117,61 @@ contract Calendar is GeniusCore, WeightedByShares {
                 }
             }
 
+            // PART 3: read the PPS calculations for the period.
+            //
+            // If we have no PPS calculations to read for this period, then move
+            // onto the next period! :)
+            if (reads != 0) {
+                // `j` is the summary record index for the PPS summary period
+                uint256 j = offset / p[i];
+// TODO: gas optimization:
+// is it worth it to save to memory?  At the most, 'end' will be calculated 10 times,
+// and therefore, if the math operation cost * 10 is less than the memory for storage,
+// then it is better that we do not store this variable.  Otherwise, and my intuition
+// tells me this is a better option for gas consumption, we will store the value of the
+// finished record to where WE WILL READ ALL PRIOR RECORDS.
+                uint256 finished = j + reads;
+
+                do {
+                    if (p[i] == 1) {
+                        unchecked {
+                            pps += policy == 0
+                                ? forDay[j].basic
+                                : forDay[j].advanced;
+                        }
+                    }
+                    else if (p[i] == 10) {
+                        unchecked {
+                            pps += policy == 0
+                                ? for10day[j].basic
+                                : for10day[j].advanced;
+                        }
+                    }
+                    else if (p[i] == 100) {
+                        unchecked {
+                            pps += policy == 0
+                                ? for100day[j].basic
+                                : for100day[j].advanced;
+                        }
+                    }
+
+                    // Must be reading the 1000-day periods
+                    else {
+                        unchecked {
+                            pps += policy == 0
+                                ? for1000day[j].basic
+                                : for1000day[j].advanced;
+                        }
+                    }
+
+                    unchecked {
+                        ++j;
+                    }
+                } while(j < finished);
+            }
+
             unchecked {
-                pps += _calcPps(p[i], offset / p[i], reads, policy == 0 ? false : true);
+                ++i;
             }
         } while(i < 7);
     }
@@ -1884,65 +1937,6 @@ contract Calendar is GeniusCore, WeightedByShares {
         }
     }
 
-// TODO: this function will need to either be removed (replaced with calculatePps)
-// or refactored for the function that is calling it.
-
-    /**
-     * @dev INTERNAL VIEW, helper function extending _minerTotalPps() functionality
-     */
-    function _calcPps(
-        uint256 summaryKey,
-        uint256 periodStart,
-        uint256 periodCount,
-        bool policy
-    ) internal pure returns(uint256) {
-// TODO: we can also pass a storage pointer as a parameter?
-        if (periodCount == 0) {
-            return 0;
-        }
-        uint256 totalPps;
-        uint256 startIndex = periodStart;
-        unchecked {
-        uint256 endIndex = periodStart + periodCount - 1;
-        if(summaryKey == 1) {
-            for(uint256 i = startIndex; i <= endIndex; i++) {
-                v1_GeniusDaySummaryCache memory summary;
-// TODO: load the summary calculations
-//                _loadDaySummary(geniusDaySummaryStore[i], summary);
-                totalPps += _extractPps(i, summary, policy);
-            }
-        } else if(summaryKey == 10) {
-            for (uint i = startIndex; i <= endIndex; i ++) {
-                v1_Genius10DaySummaryCache memory summary;
-// TODO: load the summary calculations
-//                _load10daySummary(genius10DaySummaryStore[i], summary);
-                totalPps += policy ? summary.advPayoutPerShare : summary.basicPayoutPerShare;
-            }
-        } else if(summaryKey == 100) {
-            for (uint i = startIndex; i <= endIndex; i ++) {
-                v1_Genius100DaySummaryCache memory summary;
-// TODO: load the summary calculations
-//                _load100daySummary(genius100DaySummaryStore[i], summary);
-                totalPps += policy ? summary.advPayoutPerShare : summary.basicPayoutPerShare;
-            }
-        } else if(summaryKey == 1000) {
-            for (uint i = startIndex; i <= endIndex; i ++) {
-                v1_Genius1000DaySummaryCache memory summary;
-// TODO: load the summary calculations
-//                _load1000daySummary(genius1000DaySummaryStore[i], summary);
-                totalPps += policy ? summary.advPayoutPerShare : summary.basicPayoutPerShare;
-            }
-        }
-        }
-        return totalPps;
-    }
-
-// TODO: this will replace {_extractPps} and {_calcPps}.  {_calcPps} will be
-// embedded tiredly into {minerTotalPps}, which should also become public.
-
-// TODO: (also) research whether it is better to pack the parameters, and if so,
-// then pack them!
-
     /**
      * @dev Calculates the Performance Per Share, depending on many variables!
      * @param _policy true if the Mining policy is Advanced
@@ -1960,6 +1954,8 @@ contract Calendar is GeniusCore, WeightedByShares {
         uint256 _revenue,
         uint256 _advShares,
         uint256 _basicShares
+// TODO: wait, shouldn't this be 'internal' ?  Well, we can give this function
+// to the DAPP if contract space permits.
     ) public pure returns(uint128 pps) {
         // STEP 1: calculate the tokens that were minted to the Genius Supply
         // for this day.  These are the tokens that were sent to the owner of
@@ -2140,114 +2136,6 @@ contract Calendar is GeniusCore, WeightedByShares {
         if (pps > CALENDAR_MAX_PPS) {
             pps = uint128(CALENDAR_MAX_PPS);
         }
-    }
-
-//    /**
-//     * @notice only use this function if Advanced Genius Shares > 0 !
-//     *
-//     * @dev Returns the Basic Miners' portion of the daily performance.  By the
-//     * "Basic Miners' portion", this is meant to suggest that there are Advanced
-//     * Miners in the system.
-//     */
-//    function _basicPerformance(uint256 minted, uint256 summaryRewards
-
-    /**
-     * @dev INTERNAL VIEW, helper function extending _calcPps() functionality
-     */
-    function _extractPps(
-        uint256 iDay,
-        v1_GeniusDaySummaryCache memory summary,
-        bool policy
-    ) internal pure returns (uint256) {
-        // STEP 1: handle special circumstances that save our need for
-        // calculating the Performance Per Share.
-        if (iDay == 0) return 0;
-        if (!policy && summary.basicShares == 0) return 0;
-        if (policy && summary.advShares == 0) return 0;
-
-        // STEP 2: calculate the tokens that were minted to the Genius Supply
-        // for this day.  These are the tokens that were sent to the owner of
-        // the Miner's wallet, directly.
-        uint dailyIncentive;
-
-        unchecked {
-        if (iDay % 1000 == 0) {
-            dailyIncentive = SUMMARY_REWARD_TOTAL_MOD_1000;
-        } else if (iDay % 100 == 0) {
-            dailyIncentive = SUMMARY_REWARD_TOTAL_MOD_100;
-        } else if (iDay % 10 == 0) {
-            dailyIncentive = SUMMARY_REWARD_TOTAL_MOD_10;
-        } else {
-            dailyIncentive = SUMMARY_REWARD_1_DAY;
-        }
-
-        // STEP 3: calculate the total tokens that will be paid out to all Basic
-        // Miners for this day.
-        uint dayBasicPayout;
-
-        // If Miner Policy is Simple, calculate and return the value.  This is
-        // the extracted PPS value that we want :)
-        if (!policy) {
-            //  If Day Summary Advanced Shares is 0, set to: (Day Summary Inflation - Daily Incentive)
-            if (summary.advShares == 0) {
-                // NOTE: (newInflation - dailyIncentive) is already in GENIUS_PRECISION.
-                // Therefore, we only need to give it the extra precision to go from
-                // GENIUS -> SHARE PRECISION.  Do that by multiplication:
-                // value * (SHARE_PRECISION / GENIUS_PRECISION)
-                return ((summary.newInflation - dailyIncentive) * SHARE_PRECISION) / summary.basicShares;
-            } else {
-                /**
-                 Else, set to: (Day Summary Inflation - Daily Incentive) *
-                    MIN(φ^-3, φ^-3 * Day Summary Simple Shares / Day Summary Advanced Shares)
-                  Return = (Total Simple Payout / Day Summary Simple Shares)
-                 */
-                dayBasicPayout = (summary.newInflation - dailyIncentive) *
-                    _min(PHI_NPOW_3, PHI_NPOW_3 * summary.basicShares / summary.advShares) / PHI_PRECISION;
-                return
-                    dayBasicPayout * SHARE_PRECISION / summary.basicShares;
-            }
-        }
-
-// NOTE: dayBasicPayout is always zero here :|
-// TODO: is this a bug???
-
-// TODO: is this redundant?  As in, is it even possible to reach this condition
-// of advShares == 0 ?  If not, remove this condition and only run the "else"
-// scope.
-        if (summary.advShares == 0) {
-            return 0;
-        } else {
-
-// TODO: because of this bug, we are going to have to...
-//  - 1: do not use the PPS from v1 summaries, but instead, re-extract the PPS
-//       and save the new value.
-//  - 2: WE CAN POSSIBLY OVERFLOW.  However, due to all of the Beneficiary POB-
-//       ing that happened, this may have protected any Genius miners from
-//       overflowing the exiled supply account.  GENI v1 may overflow one day...
-
-            // At this point, the `policy` that we want to extract the PPS for
-            // is the Advanced policy.
-            if (summary.basicShares != 0) {
-                // To calculate the Advanced PPS, it is required that we
-                // calculate the daily PPS for Basic Miners, even if that value
-                // ends up being 0.
-// TODO: perhaps do a DRY implementation (since this code is repeated?)
-                dayBasicPayout = (summary.newInflation - dailyIncentive) *
-                    _min(PHI_NPOW_3, PHI_NPOW_3 * summary.basicShares / summary.advShares) / PHI_PRECISION;
-            }
-            // else dayBasicPayout will remain 0
-
-            uint256 dayAdvPayout;
-            // NOTE: all of the numbers for the Adv Payout calculation are
-            // Genius precision.
-            dayAdvPayout =
-                summary.newInflation +
-                summary.redistribution -
-                dailyIncentive -
-                dayBasicPayout;
-            return (dayAdvPayout * SHARE_PRECISION) / summary.advShares;
-        }
-        } // end unchecked
     }
 
     /***************************************************************************
