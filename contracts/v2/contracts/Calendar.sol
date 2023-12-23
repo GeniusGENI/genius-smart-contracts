@@ -177,7 +177,7 @@ uint256 constant CALENDAR_MAX_PERIODS = 2**16 - 1;
 uint128 constant CALENDAR_MAX_PPS = type(uint128).max;
 
 // Precision values
-uint256 constant SHARE_RATE__TO__GENIUS_PRECISION = 10 ** 18;
+uint256 constant PHI__TO__GENIUS_PRECISION = 10 ** 18;
 
 /**
  * @dev Genius/Share Premium values and Miner weight calculations to obtain new
@@ -1370,7 +1370,7 @@ contract Calendar is GeniusCore, WeightedByShares {
 // TODO: doesn't the increase need to be divided by PHI and *then* divided by
 // Genius Precision?  Makes sense since it'd be a precision of 27 -> 18, so
 // perhaps a better name is PHI__TO__GENIUS_PRECISION ???
-                shareRateInc /= SHARE_RATE__TO__GENIUS_PRECISION;
+                shareRateInc /= PHI__TO__GENIUS_PRECISION;
             }
 
 // TODO: gas optimization: is it better on gas to set the values as
