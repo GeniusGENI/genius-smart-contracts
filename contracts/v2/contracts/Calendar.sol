@@ -435,15 +435,6 @@ contract Calendar is GeniusCore, WeightedByShares {
         uint128 basic;
     }
 
-//// TODO: it looks like this will be useful for gas optimization.  Since that is
-//// the case, move this to LibGenius if it is also useful for the public.
-//
-//// Only used for snapshots
-//    struct Performance {
-//        uint256 advanced;
-//        uint256 basic;
-//    }
-
     /***************************************************************************
      *
      *
@@ -472,7 +463,6 @@ contract Calendar is GeniusCore, WeightedByShares {
 
     // Information about the current day period
 
-// TODO V2: pack these, too!
 // NOTE: the minimum share rate in 1000 years is 2^58.016
 // ...but the Share rate will depend on how much interest miners will have made
 // in the future.  Including extra revenue!  Therefore, it is quite unpredictable
@@ -484,23 +474,6 @@ contract Calendar is GeniusCore, WeightedByShares {
 // And if we set the max share rate to 2^64-1, then this is like saying that the
 // maximum-sized miner is only able to get...like 4 shares.  And mining that is
 // smaller than that will have fractions of a share.
-//
-// IS IT POSSIBLE TO HAVE A MINER that is larger than 4.444 Billion GENI?  What
-// if a user is minting from IQ Share Tokens?  Well, we are going to have to just
-// cap the principal at 4.444 Billion ... so if someone spends more than 4.444
-// Billion GENI to get IQ // Shares... then they gunna have to realize that they
-// are just gunna end up burning GENI ;(  or the tokenizing feature can prevent
-// they asses from doing this.
-
-//    uint256 public basicShares;
-//    uint256 public basicSharesNext; // for local testing = 1111000000000000;
-//    uint256 public advShares;
-//    uint256 public advSharesNext; // for local testing = 981790700000000000;
-//// TODO V2: move this to the GENI v2 ERC20
-//    uint256 public burnedSupply;
-//
-//// NOT AN ADDRESS >.<
-//    uint256 public dailyPenalties;
 
 // TODO V2: is it more optimal to have this be uint24 => Struct?  Since the
 // maximum number of days Genius will run is capped at ~16.7 million...
@@ -509,6 +482,8 @@ contract Calendar is GeniusCore, WeightedByShares {
 //      - fixed array (2^24-1 elements!)
 //      - dynamic array
 //      - mapping (as it currently is)
+//
+// ^-- Answer: better to store it as a fixed array.
 
     mapping(uint256 => v1_GeniusDaySummaryStore) public geniusDaySummaryStore;
     mapping(uint256 => v1_Genius10DaySummaryStore) public genius10DaySummaryStore;
@@ -611,6 +586,7 @@ contract Calendar is GeniusCore, WeightedByShares {
      * @dev Increases the daily revenue accounting
      */
     function increaseRevenue(uint256 rev) external forDevelopment {
+// TODO: ^-- ensure 'forDevelopment' is removed with other merges
 // TODO: does this need to be nonReentrant?
         if (msg.sender != GENIUS_CONTRACT_AUCTIONS) {// &&
 //            msg.sender != GENIUS_CONTRACT_REWARDS
@@ -697,17 +673,6 @@ contract Calendar is GeniusCore, WeightedByShares {
         // Only when miners are early will they trigger to increase the
         // economy's Premium.
         if (miner.servedDays < miner.promiseDays) {
-// TODO:
-//
-// ...HOWEVER, shouldn't the increase happen depending on the number of shares?
-// The person who is ending early WHO HAS THE MOST SHARES will affect the economy the most...
-// ...because they potentially admit the most REWARDS from the exiled supply...
-//            _increasePenaltyCounter(miner.principal);
-
-// TODO: if stack overflow becomes an issue, then just calculate the weight from
-// within the internal function.
-
-// TODO: implement this!!!!!
             _increasePremium(t, miner.shares);
         }
 
@@ -717,8 +682,6 @@ contract Calendar is GeniusCore, WeightedByShares {
             miner.servedDays < miner.promiseDays
             || miner.startDay + miner.promiseDays + 6 < packed.cgd
         ) {
-// TODO: it looks like this functionality actually belongs in the Calendar...:)
-// implement it here instead.
             _summarizeAllPeriods(t, packed);
 
             // Calculate the premiums for ending early or late.
@@ -805,7 +768,9 @@ contract Calendar is GeniusCore, WeightedByShares {
 // called from the Mining contract, because the Mining contract can quickly
 // determine whether or not an account has a Miner... (and we will only allow
 // accounts with a Miner to call this external function!)
-//
+
+// TODO: does this need to be nonReentrant?
+
 // TODO: do all calculations from within the Mining contract?
 // TODO: research: evaluate whether it will be better to call this function from
 // the Genius contract or the Mining contract!  (probably Genius due to byte size,
@@ -824,7 +789,7 @@ contract Calendar is GeniusCore, WeightedByShares {
         }
 
         if (packed.period != 1) {
-            revert DeveloperInvalidPeriod(packed.period);
+            revert DevInvalidPeriod(packed.period);
         }
 
         // NOTE: The Genius contract will not grab the pertinent Mining shares
@@ -847,7 +812,7 @@ contract Calendar is GeniusCore, WeightedByShares {
     function makeGeniusSummary(PackedCalendarSummarize calldata packed)
         external returns(uint256 newPeriods)
     {
-// TODO: implementation: new rule is that users must have a MIner to do these
+// TODO: implementation: new rule is that users must have a Miner to do these
 // things.  Perhaps the "active" revenue earned by miners should be recorded
 // Emitted for the user's information? ;x  For example, if they get GENI from
 // summarizing days (from creating a new miner) then it'll be kick ass to let
@@ -885,7 +850,7 @@ contract Calendar is GeniusCore, WeightedByShares {
             newPeriods = _summarize1000days(t, packed);
         }
         else {
-            revert DeveloperInvalidPeriod(packed.period);
+            revert DevInvalidPeriod(packed.period);
         }
     }
 
@@ -1245,14 +1210,9 @@ contract Calendar is GeniusCore, WeightedByShares {
                     newInflation = MAX_DAILY_INFLATION;
                 }
 
-// TODO: remove this _load and _save if we aren't going to use it anymore ;(
-//                _saveDaySummary(geniusDaySummaryStore[localGeniusDay], geniusDaySummary);
-
-// TODO: update to use the new format
-// TODO: also, I am only doing packed.mintNft != 0 because I believe it is
-// faster than "> 0".  Implement the faster one here and/or remove this TODO.
                 if (packed.mintNft != 0) {
                     unchecked {
+// TODO: why not pack the summarizer in with the PackedMintNft data?
                         _v2nftController.mintNft(packed.summarizer, PackedMintNft({
                             chances: uint96(PHI_PRECISION),
                             mode: 0,
@@ -1382,9 +1342,6 @@ contract Calendar is GeniusCore, WeightedByShares {
             results.numPeriods = uint32(packed.maxWork);
             results.premiumLevel = t.premium;
 
-// TODO: is there any other way to determine whether or not the miners contract
-// called this function?  By introducing 'msg.sender', we will push more onto
-// the stack *and* cost the end user more gas!
             if (msg.sender == GENIUS_CONTRACT_MINERS) {
                 // The Miners contract executed this function, and therefore,
                 // execute all necessary Genius contract accounting.
@@ -1481,12 +1438,6 @@ contract Calendar is GeniusCore, WeightedByShares {
             uint256 advSumPps;
             uint256 basicSumPps;
             do {
-// TODO: I do not believe that we need to load these...
-//                v1_GeniusDaySummaryCache memory daySummary;
-//                _loadDaySummary(geniusDaySummaryStore[j], daySummary);
-//                uint256 dailyIncentive;
-//                PerformanceStorage memory day = forDay[j];
-
 // TODO: gas optimization: is it less expensive to loop and add these up into a PerformanceStorage
 // struct's properties directly?  Or is the allocated memory for 2 uint256 variables sufficient and
 // better on gas for summarization?
@@ -1942,6 +1893,7 @@ contract Calendar is GeniusCore, WeightedByShares {
      * @return pps (Performance Per Share) is a PPS_PRECISION number
      */
     function calculatePps(
+// TODO: gas optimization: set policy to uint
         bool _policy,
         uint256 _dayIndex,
         uint256 _minted,
@@ -2154,36 +2106,6 @@ contract Calendar is GeniusCore, WeightedByShares {
 // Genius v1 performance data.
 
 //    /**
-//     * @dev loads values from a day summary store into a day summary store cache
-//     * @param summaryStore "GeniusDaySummaryStore" object to be loaded
-//     * @param summary "GeniusDaySummaryCache" object to be populated with storage data
-//     */
-//    function _loadDaySummary(
-//        v1_GeniusDaySummaryStore storage summaryStore,
-//        v1_GeniusDaySummaryCache memory summary
-//    ) internal view {
-//        summary.newInflation = summaryStore.newInflation;
-//        summary.redistribution = summaryStore.redistribution;
-//        summary.advShares = summaryStore.advShares;
-//        summary.basicShares = summaryStore.basicShares;
-//    }
-//
-//    /**
-//     * @dev saves values from a day summary store cache into a day summary store
-//     * @param summaryStore "GeniusDaySummaryStore" object to be saved
-//     * @param summary "GeniusDaySummaryCache" object with saved values
-//     */
-//    function _saveDaySummary(
-//        v1_GeniusDaySummaryStore storage summaryStore,
-//        v1_GeniusDaySummaryCache memory summary
-//    ) internal {
-//        summaryStore.newInflation = uint64(summary.newInflation);
-//        summaryStore.redistribution = uint80(summary.redistribution);
-//        summaryStore.advShares = uint96(summary.advShares);
-//        summaryStore.basicShares = uint96(summary.basicShares);
-//    }
-//
-//    /**
 //     * @dev loads values from a 10 day summary store into a 10 day summary store cache
 //     * @param summaryStore "Genius10DaySummaryStore" object to be loaded
 //     * @param summary "Genius10DaySummaryCache" object to be populated with storage data
@@ -2269,21 +2191,6 @@ contract Calendar is GeniusCore, WeightedByShares {
 //        summaryStore.basicPayoutPerShare = uint104(summary.basicPayoutPerShare);
 //    }
 
-//    /**
-//     * @dev Privileged function for Genius Contracts that need access to
-//     * increase the market premium for special endings of Miners.
-//     */
-//    function increasePremium() external {
-//// TODO: ensure that reentrancy attack not possible
-//
-//// TODO: apparently just the (Collateral) Auctions will need this function...
-//// ...but do they?
-////        if (msg.sender != ) {
-////        }
-//
-//        _increasePremium(today);
-//    }
-
     /**
      * @dev Increases the Premium Level depending on the Miner's Weight.
      * Premiums increase when a Miner wants to do something that affects the
@@ -2308,6 +2215,7 @@ contract Calendar is GeniusCore, WeightedByShares {
         // STEP 1: get the weight of the Miner's Genius Shares.  Convert the
         // current `weight` value to the weight in shares.
         unchecked {
+// TODO: make note proving that Overflow is not possible
             weight = t.premium + shareWeight(weight);
         }
 

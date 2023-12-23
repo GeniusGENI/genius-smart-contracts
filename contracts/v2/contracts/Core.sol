@@ -33,7 +33,7 @@ bool constant DEVELOPMENT_MODE = true;
  ******************************************************************************/
 
 // Calendar Summary Calculations may only have `period` 1, 10, 100, and 1,000
-error DeveloperInvalidPeriod(uint256 period);
+error DevInvalidPeriod(uint256 period);
 
 // Certain storage arrays disallow the developer from allowing the end user to
 // access or modify the 0th element, as a way to prevent higher gas costs for

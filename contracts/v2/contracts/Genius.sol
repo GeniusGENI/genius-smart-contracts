@@ -1091,7 +1091,7 @@ contract Genius is GeniusCore, ERC1618, ERC1618Permit {
 // TODO: should we give this function a less ambiguous name to indicate that the
 // Genius supply is updating for a single day summary?
         if (period != 1) {
-            revert DeveloperInvalidPeriod(period);
+            revert DevInvalidPeriod(period);
         }
 
         _exile(NULL_ACCOUNT, results.minted);
@@ -1201,7 +1201,7 @@ contract Genius is GeniusCore, ERC1618, ERC1618Permit {
             miningRewards = numPeriods * SUMMARY_REWARD_1000_DAYS;
         }
         else {
-            revert DeveloperInvalidPeriod(period);
+            revert DevInvalidPeriod(period);
         }
 
         _admit(beneficiary, miningRewards);
