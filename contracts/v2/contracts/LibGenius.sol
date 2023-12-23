@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: UNLICENSED
 // Genius is NOT LICENSED FOR COPYING.
 // Genius (C) 2022-2023. All Rights Reserved.
-pragma solidity ^0.8.4;
+pragma solidity 0.8.23;
 import "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import "@openzeppelin/contracts/token/ERC20/extensions/draft-IERC20Permit.sol";
 import {IERC1618} from "./ERC1618/IERC1618.sol";
@@ -303,6 +303,7 @@ interface ICalendarPublic {
     // Because remember: all of those globals for the "latest summarized periods" can be packed
     // into a single slot.
     function geniusDay() external view returns(uint256);
+// NOTE: ^-- that may need to be there for backwards compatibility with RRC / Editions v2...
 }
 
 // TODO: remove?  (from auctions v2)

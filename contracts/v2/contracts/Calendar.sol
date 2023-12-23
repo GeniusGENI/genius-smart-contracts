@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: UNLICENSED
 // Genius is NOT LICENSED FOR COPYING.
 // Genius (C) 2022-2023. All Rights Reserved.
-pragma solidity ^0.8.4;
+pragma solidity 0.8.23;
 import {IERC1618} from "./ERC1618/IERC1618.sol";
 import "./Core.sol";
 import "./WeightedByShares.sol";
@@ -40,6 +40,7 @@ error ENotEnoughSummaries();
  *
  ******************************************************************************/
 
+// TODO: ensure that this is renamed to INftController for consistency
 interface IGnft {
     function mintNft(address recipient, uint256 nextSalt) external;
 }
@@ -175,6 +176,8 @@ uint256 constant MAX_DAILY_INFLATION = type(uint64).max;
 //           new objective is to get rid of the word "inflation" and call it
 //           mintable supply.
 
+// TODO: consider changing these to uint24 / 16 / 112 if they'll improve gas
+// usage via less bit truncating.
 uint256 constant CALENDAR_MAX_DAYS = 2**24 - 1;
 uint256 constant CALENDAR_MAX_PERIODS = 2**16 - 1;
 uint256 constant CALENDAR_MAX_PPS = type(uint112).max;
@@ -186,6 +189,8 @@ uint256 constant SHARE_RATE__TO__GENIUS_PRECISION = 10 ** 18;
  * @dev Genius/Share Premium values and Miner weight calculations to obtain new
  * premium values.
  */
+// TODO: gas optimization: Gas optimization: which is better to use? The actual
+// calculated number? or the type().max thing? or does it not matter? Research.
 uint32 constant MAX_PREMIUM_LEVEL = type(uint32).max;
 // TODO: perhaps move MINER OOM constants from GeniusCore to here?
 
@@ -848,6 +853,19 @@ contract Calendar is GeniusCore, WeightedByShares {
     function makeGeniusSummary(PackedCalendarSummarize calldata packed)
         external returns(uint256 newPeriods)
     {
+// TODO: implementation: new rule is that users must have a MIner to do these
+// things.  Perhaps the "active" revenue earned by miners should be recorded
+// Emitted for the user's information? ;x  For example, if they get GENI from
+// summarizing days (from creating a new miner) then it'll be kick ass to let
+// the end user know that they made EVEN MORE SHIZ from their Miner ;D  By
+// default, pick the "oldest miner"? ;x  Or the newest one? ;x  Probably the
+// 'oldest known miner' will be the best one to know about -.-  Newest will be
+// better (if that newest miner is still mining) because it shows the end user
+// as making far more revenue than they thought!!  And it's more truthful!
+//
+// I believe the Miners contract should do this -- but if that contract is
+// filled too much, than it makes sense. Having the Mining contract call this
+// allows Miners contract to quickly check if the end user has Miners ;x
         if (msg.sender != GENIUS_CONTRACT_TOKEN) {
             revert EUnauthorized();
         }
@@ -1359,6 +1377,9 @@ contract Calendar is GeniusCore, WeightedByShares {
 // TODO: Johnathan: do we even need to return anything?  Does the UI benefit?  For
 // example, does the UI use this value?  Can it derive the value from somewhere else,
 // such as the live emit logs?
+//
+// Johnathan's answer:
+// No, UI does not need a return value.
         uint256 maxSummaries;
         unchecked {
             maxSummaries = t.daySummaries / 10;
@@ -2381,9 +2402,13 @@ contract Calendar is GeniusCore, WeightedByShares {
      * the Miner's weight for that given mode.  Currently, this function will
      * only support MODE_SHARES :)  The new Premium is written to storage and
      * the parameter's memory pointer.
+     *
+     * @param t is the TodayStorage information loaded into memory
+     * @param weight is first set to the Miner's NUMBER OF SHARES, but within
+     * the function, the value of this parameter will ultimately be used to
+     * calculate the WEIGHT of the miner.
      */
-    function _increasePremium(TodayStorage memory t, uint256 shares)
-    //uint8 mode, uint256 value)
+    function _increasePremium(TodayStorage memory t, uint256 weight)
         internal
     {
         if (t.premium == MAX_PREMIUM_LEVEL) {
@@ -2391,18 +2416,18 @@ contract Calendar is GeniusCore, WeightedByShares {
         }
 
         // STEP 1: get the weight of the Miner's Genius Shares.  Convert the
-        // current `shares` value to the weight in shares.
+        // current `weight` value to the weight in shares.
         unchecked {
-            shares = t.premium + shareWeight(shares);
+            weight = t.premium + shareWeight(weight);
         }
 
         // STEP 2: prevent overflow
-        if (shares > MAX_PREMIUM_LEVEL) {
-            shares = MAX_PREMIUM_LEVEL;
+        if (weight > MAX_PREMIUM_LEVEL) {
+            weight = MAX_PREMIUM_LEVEL;
         }
 
         // STEP 3: write the new premium to storage/memory :)
-        t.premium = uint32(shares);
+        t.premium = uint32(weight);
         today.premium = t.premium;
     }
 

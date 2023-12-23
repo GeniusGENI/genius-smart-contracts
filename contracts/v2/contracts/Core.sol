@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: UNLICENSED
 // Genius is NOT LICENSED FOR COPYING.
 // Genius (C) 2022-2023. All Rights Reserved.
-pragma solidity ^0.8.4;
+pragma solidity 0.8.23;
 import "@openzeppelin/contracts/security/ReentrancyGuard.sol";
 import "./LibGenius.sol";
 
@@ -334,7 +334,8 @@ uint8 constant MODE_SHARES = 2;
  ******************************************************************************/
 
 // Default permit deadlines
-uint256 constant DEADLINE = 0x7fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff;
+uint256 constant DEADLINE
+    = 0x7fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff;
 
 // TODO: at the end of dev, if any of these items are NOT shared between contracts,
 // then move them to be located only in the contract that needs them.
@@ -501,6 +502,8 @@ struct PackedCalendarSummarize {
     uint16 period;
     uint88 reserveSupply;
     // 136 bits remaining
+// TODO: if many bits are still remaining... then we should just use standard
+// types (8, 16, 32, 64, etc bits) for less gas usage.
 }
 
 struct CalendarResults {

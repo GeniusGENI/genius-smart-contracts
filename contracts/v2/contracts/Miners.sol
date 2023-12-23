@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: UNLICENSED
 // Genius is NOT LICENSED FOR COPYING.
 // Genius (C) 2022-2023. All Rights Reserved.
-pragma solidity ^0.8.4;
+pragma solidity 0.8.23;
 import "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import "@openzeppelin/contracts/token/ERC20/extensions/draft-IERC20Permit.sol";
 import "./Core.sol";
@@ -1305,6 +1305,12 @@ contract Miners is GeniusCore {
                         : PHI_DIV_10
                     );
                 }
+
+                // NOTE: if a Credit Miner is created with Genius token as the
+                // collateral, than this condition will not execute--AND THIS IS
+                // THE INTENDED FUNCTIONALITY!  Genius Miners that are issued by
+                // Genius collateral for Genius Credit will not receive the
+                // higher probability of minting a Genius NFT.
 
                 // Credit Miner...
                 else if (msg.sender == GENIUS_CONTRACT_VAULT) {
