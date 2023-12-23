@@ -676,6 +676,13 @@ library LibGenius {
      *
      **************************************************************************/
 
+    struct PackedTotalPps {
+        uint64 startDay;
+        uint64 lastDayServed;
+        // The Miner's share policy
+        uint128 policy;
+    }
+
     // Used with the Mining contract # New Genius Miner
     struct PackedNewGeniusMiner {
         // Slot 1
@@ -918,6 +925,9 @@ library LibGenius {
 //                    MinerReserved reserved;
 //                    MinerCredit credit;
 //                }
+
+// TODO: gas optimization:
+// Pack and optimize MinerEnd and everything that uses it @.@
 
 // TODO: turn these boolean flags into uint256 (better for cache structs?)
     struct MinerEnd {

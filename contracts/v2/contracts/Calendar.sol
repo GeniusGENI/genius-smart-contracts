@@ -675,6 +675,7 @@ contract Calendar is GeniusCore, WeightedByShares {
      */
     function endMining(
         PackedCalendarEndMining calldata packed,
+// TODO: SERIOUSLY need to pack MinerEnd
         LibGenius.MinerEnd calldata miner
     ) external returns(LibGenius.RewardSummary memory) {
         if (msg.sender != GENIUS_CONTRACT_REWARDS) {
@@ -690,7 +691,8 @@ contract Calendar is GeniusCore, WeightedByShares {
         rewardSummary.rewards = miner.shares
 // TODO: if overflow is not possible, then unchecked {}
 // TODO: rename this to _minerTotalPerformance (it's less ambiguous)
-            * _minerTotalPps(miner.startDay, packed.lastDayServed, miner.policy)
+//            * minerTotalPps(miner.startDay, packed.lastDayServed, miner.policy)
+            * _totalPps(miner.startDay, packed.lastDayServed, miner.policy ? 1 : 0)
             / SHARE_PRECISION;
 
         // Only when miners are early will they trigger to increase the
@@ -1012,68 +1014,95 @@ contract Calendar is GeniusCore, WeightedByShares {
      **************************************************************************/
 
     /**
-     * @dev PUBLIC VIEW, see _minertotalPps()
+     * @notice Fetches the Total PPS for a given range of Genius Days
+     * @param packed parameters:
+     *      - uint64 startDay
+     *      - uint64 lastDayServed
+     *      - uint128 policy
+     * @return pps the total Performance Per Share for this policy's range
      */
-    function minerTotalPps(
-        uint256 startDay,
-        uint256 lastDayServed,
-        bool minerPolicy
-    ) external pure returns(uint128 pps) {
-        pps = _minerTotalPps(startDay, lastDayServed, minerPolicy);
+    function totalPps(LibGenius.PackedTotalPps calldata packed)
+        external pure returns(uint256 pps)
+    {
+        pps = _totalPps(packed.startDay, packed.lastDayServed, packed.policy);
     }
 
-// TODO: MAKE PUBLIC ??? why not? :D
+    function _totalPps(uint256 startDay, uint256 lastDayServed, uint256 policy)
+        internal pure returns(uint256 pps)
+    {
+// TODO: gas efficiency: is it faster to return uint256 ?
+        // Each Genius "Period" (p) will be either 1, 10, 100, or 1000.  We will
+        // uint16 because it will consume 7x less gas than uint256[].
+        uint16[7] memory p = [1, 10, 100, 1000, 100, 10, 1];
 
-    /**
-     * @dev INTERNAL VIEW, calculates the pps for a basic or adv miner for specified days served
-     */
-    function _minerTotalPps(
-        uint256 _startDay,
-        uint256 _lastDayServed,
-        bool _minerPolicy
-    ) internal pure returns(uint128) {
+// TODO: test cases:
+// consider making a spreadsheet for all of these calculations, and go by each
+// possible miner serving day (to see if there are any issues!)
 
-        uint256[7] memory geniusPeriods = [uint(1), uint(10), uint(100), uint(1000), uint(100), uint(10), uint(1)];
-        uint256[] memory numOfReads = new uint256[](7);
-        uint256[] memory startOffset = new uint256[](7);
-        uint256 totalPps;
-        // calculate startOffset
-        startOffset[0] = _startDay;
+        // Since Genius only supports ~1,000 years of operation, `offset` will
+        // be a day number that fits into 24 bits.
+        uint256 offset = startDay;
 
-        unchecked {
-        for(uint256 i = 0; i < 7; i++) {
-            uint256 period = geniusPeriods[i];
-            if(i == 0) {
-                startOffset[i] = _startDay;
-            } else {
-                startOffset[i] =  startOffset[i - 1] + geniusPeriods[i - 1] * numOfReads[i - 1];
-            }
+        // Reads is equal to the maximum period's number of days (1,000)
+        uint256 reads;
+        uint256 i;
 
-            // Calculate  FLOOR((MIN(StartOffset(i, x[i])+(x[i]*10-MOD(StartOffset(i, x[i]),x[i]*10)), last_served_day+1) - StartOffset(i, x[i]))/x[i])
-            // Check canRead and calculate numer of reads
-            uint256 servedDays = _lastDayServed + 1;
-            if(i != 3) {
-                uint256 nextOffset = startOffset[i] + (period * 10 - (startOffset[i] % (period * 10)));
-                uint256 minValue = nextOffset < servedDays ? nextOffset : servedDays;
-                uint256 checkPoint = (minValue - startOffset[i]) / period;
-                if(checkPoint > 0 && checkPoint < 10)  {
-                    numOfReads[i] = checkPoint;
-                } else {
-                    numOfReads[i] = 0;
-                }
-            } else { // i == 3: if period is 1000-Day
-                uint256 checkPoint = (servedDays - startOffset[i]) / period;
-                if(checkPoint > 0) {
-                    numOfReads[i] = checkPoint;
-                } else {
-                    numOfReads[i] = 0;
+        do {
+            // PART 1: find the offset day to start reading from
+            if (offset != 0) {
+                unchecked {
+// TODO: gas efficiency: which is faster? offset = offset + ? or offset += ?
+                    offset += p[i - 1] * reads;
+//                    offset = offset + p[i - 1] * reads;
                 }
             }
 
-            totalPps += _calcPps(period, startOffset[i]/period, numOfReads[i],  _minerPolicy);
-        }
-        } // end unchecked
-        return uint128(totalPps);
+            // FLOOR((
+            //      MIN(StartOffset(i, x[i])+(x[i]*10-MOD(StartOffset(i, x[i]),x[i]*10)),
+            //          last_served_day+1)
+            //      - StartOffset(i, x[i])
+            //  ) / x[i], 1
+            // )
+
+            // If the period we are inspecting is any period other than the
+            // 1000-day period...
+// TODO: gas optimization:
+// There will be 7 possibilities, and we are looping through all of them.  Is it
+// better on gas to short circuit the if condition with 'i == 3' and then else?
+// Or is it better to start with 'i != 3' ?
+
+            // PART 2: find the number of days to read from (and including) this
+            // offset until the next period's offset day.
+            if (i != 3) {
+//                uint256 nextOffset = offset[i]
+//                    + (p[i] * 10 - (offset[i] % (p[i] * 10)));
+//                uint256 minValue = nextOffset < endDay ? nextOffset : endDay;
+//                uint256 checkPoint = (_min(nextOffset, endDay) - offset[i]) / p[i];
+                reads = (
+                    _min(
+                        offset + (p[i] * 10 - offset % (p[i] * 10)),
+                        lastDayServed + 1 // endDay
+                    ) - offset) / p[i];
+
+                if (reads > 9) {
+                    reads = 0;
+                }
+            }
+
+            // Else if this is the 1000-day period (3)
+            else {
+                // Since we know this is the 1000-day period, we can simply
+                // replace `p[i]` with 1000.  No need to use extra gas :)
+                unchecked {
+                    // (End Day - Offset) / 1000
+                    reads = (lastDayServed + 1 - offset) / 1000;
+                }
+            }
+
+            unchecked {
+                pps += _calcPps(p[i], offset / p[i], reads, policy == 0 ? false : true);
+            }
+        } while(i < 7);
     }
 
     /***************************************************************************

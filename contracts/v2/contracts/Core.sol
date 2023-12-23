@@ -93,7 +93,7 @@ interface ICalendarAccess is ICalendarPublic {
 // TODO: --^
 
     // PPS = Performance Per (Genius) Share
-    function minerTotalPps(uint256 startDay, uint256 lastDayServed, bool minerPolicy)
+    function totalPps(LibGenius.PackedTotalPps calldata packed)
         external returns(uint256 pps);
 
     function local10daySummary(uint256 limit, address beneficiary, bool mintNft)
@@ -195,14 +195,8 @@ interface IGeniusAccess is IGeniusPublic {
 }
 
 interface IGiftAccess is IGiftPublic {
-    struct PackedGiftRedeem {
-        address owner;
-        uint96 amount;
-        uint256 shareRate;
-    }
-
     // Permissible use by Miners
-    function redeem(IGiftAccess.PackedGiftRedeem calldata packed)
+    function redeem(PackedGiftRedeem calldata packed)
         external returns(uint88 genius);
 }
 
