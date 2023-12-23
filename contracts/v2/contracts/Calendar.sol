@@ -174,7 +174,7 @@ uint256 constant MAX_DAILY_INFLATION = type(uint64).max;
 
 uint256 constant CALENDAR_MAX_DAYS = 2**24 - 1;
 uint256 constant CALENDAR_MAX_PERIODS = 2**16 - 1;
-uint128 constant CALENDAR_MAX_PPS = type(uint112).max;
+uint128 constant CALENDAR_MAX_PPS = type(uint128).max;
 
 // Precision values
 uint256 constant SHARE_RATE__TO__GENIUS_PRECISION = 10 ** 18;
@@ -425,7 +425,7 @@ contract Calendar is GeniusCore, WeightedByShares {
     /**
      * @dev The maximum amount of Genius Performance Per Share, when the Genius
      * amount is scaled up an additional 9 digits of precision, which will now
-     * be considered PPS_PRECISION (18 digits), is 112 bits.
+     * be considered PPS_PRECISION (13 or 18 digits), is 128 bits.
      */
     struct PerformanceStorage {
         uint128 advanced;
