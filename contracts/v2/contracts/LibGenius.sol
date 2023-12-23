@@ -495,6 +495,8 @@ uint256 constant VAULT_PRECISION = 10 ** 18;
 // Although Performance Per Share (PPS) is measured in Genius tokens, the PPS
 // values must have more precision so that rewards calculations are accurate to
 // the nearest Genito.
+// TODO: I believe we are moving to a precision of 10**18 for PPS_PRECISION, so
+// therefore, the extra precision will be 9.
 uint256 constant PPS_EXTRA_PRECISION = 10 ** 4;
 uint256 constant PPS_PRECISION = GENIUS_PRECISION * PPS_EXTRA_PRECISION;
 

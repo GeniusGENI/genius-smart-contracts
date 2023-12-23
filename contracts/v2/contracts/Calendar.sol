@@ -40,11 +40,6 @@ error ENotEnoughSummaries();
  *
  ******************************************************************************/
 
-// TODO: ensure that this is renamed to INftController for consistency
-interface IGnft {
-    function mintNft(address recipient, uint256 nextSalt) external;
-}
-
 interface ICalendarV1 {
     function geniusDay() external view returns(uint256);
     function current10DayPeriod() external view returns(uint256);
@@ -152,8 +147,6 @@ uint256 constant SUMMARY_REWARD_TOTAL_MOD_1000
     + SUMMARY_REWARD_100_DAYS
     + SUMMARY_REWARD_1000_DAYS;
 
-//uint256 constant LAUNCH_TIMESTAMP = 1670964246;
-
 // The GENIUS_RATIO is the rate of daily inflation.  This number is written here
 // should be PHI_PRECISION (currently 10^27) and it is the equivalent to the
 // number: 11,525 / 99,999 / 1,000
@@ -173,14 +166,15 @@ uint256 constant BRILLIANT_RATIO = 225022502250225022502250;
 //uint256 constant MAX_SHARE_RATE = type(uint64).max;
 uint256 constant MAX_DAILY_INFLATION = type(uint64).max;
 // ^-- TODO: instead of calling this "INFLATION", let's call it "mintable".
-//           new objective is to get rid of the word "inflation" and call it
-//           mintable supply.
+//           ...even BETTER to call it "Mine-able", since this is the maximum
+//           amount that can granted to miners per day.
+//
+// New objective is to get rid of the word "inflation" and call it something like
+// "new resources that can be mined".
 
-// TODO: consider changing these to uint24 / 16 / 112 if they'll improve gas
-// usage via less bit truncating.
 uint256 constant CALENDAR_MAX_DAYS = 2**24 - 1;
 uint256 constant CALENDAR_MAX_PERIODS = 2**16 - 1;
-uint256 constant CALENDAR_MAX_PPS = type(uint112).max;
+uint128 constant CALENDAR_MAX_PPS = type(uint112).max;
 
 // Precision values
 uint256 constant SHARE_RATE__TO__GENIUS_PRECISION = 10 ** 18;
@@ -1271,15 +1265,15 @@ contract Calendar is GeniusCore, WeightedByShares {
 
                 // Write the Performance Per Share to storage
                 PerformanceStorage memory perf = PerformanceStorage({
-                    advanced: calculatePps(true, localGeniusDay, newInflation,
+                    advanced: uint128(calculatePps(true, localGeniusDay, newInflation,
 // TODO: update dailyPenalties to hold the revenue amount ;x where do we store that???
 // TODO: now definitely consider storing 'today' ... because we do keep accessing it...
 // but is it worth the 96 bytes per 1 extra slot of memory?  reading from storage again
 // will only be 100 bytes each time, because the storage is now considered "warn" after
 // it is first read within a transaction...
-                        t.revenue, shares.advanced, shares.basic),
-                    basic: calculatePps(false, localGeniusDay, newInflation,
-                        t.revenue, shares.advanced, shares.basic)
+                        t.revenue, shares.advanced, shares.basic)),
+                    basic: uint128(calculatePps(false, localGeniusDay, newInflation,
+                        t.revenue, shares.advanced, shares.basic))
                 });
                 forDay[localGeniusDay] = perf;
 
@@ -1956,7 +1950,7 @@ contract Calendar is GeniusCore, WeightedByShares {
         uint256 _basicShares
 // TODO: wait, shouldn't this be 'internal' ?  Well, we can give this function
 // to the DAPP if contract space permits.
-    ) public pure returns(uint128 pps) {
+    ) public pure returns(uint256 pps) {
         // STEP 1: calculate the tokens that were minted to the Genius Supply
         // for this day.  These are the tokens that were sent to the owner of
         // the Miner's wallet, directly.
@@ -1986,9 +1980,7 @@ contract Calendar is GeniusCore, WeightedByShares {
         if (_policy) {
             // The Advanced Mining Policy
             if (_advShares == 0) {
-// TODO: do we even need to set this?  Or can we just return 0?  Which is better
-// on gas?
-                pps = 0;
+                return 0;
             }
             else {
                 // Calculate the total tokens paid out to Basic Miners.  We must
@@ -2056,10 +2048,19 @@ contract Calendar is GeniusCore, WeightedByShares {
                 // Also, if Basic Performance is the largest it can become,
                 // theoretically (150 bits), then we do risk this number going
                 // below zero.
+
+// TODO: research:
+// need more research on PPS -- with the 'extra precision' (currently at 4) we
+// must ensure that the payout amount does not get too large.  It appears that
+// the amount can be greater than 160 bits, but this also requires there to be
+// a very small number of issued shares.  Alternatively, I believe a system cap
+// of PPS is acceptable, because this will only affect Miners if there is a
+// small population.  And this small population encourages others to "join in"
+// and get great pay :)
                 unchecked {
-                    pps = uint128((
+                    pps = (
                         _minted + _revenue - summaryRewards - basicPerformance
-                    ) * PPS_EXTRA_PRECISION * SHARE_PRECISION / _advShares);
+                    ) * PPS_EXTRA_PRECISION * SHARE_PRECISION / _advShares;
                 }
             } // end if _advShares == 0 / else
         }
@@ -2068,7 +2069,8 @@ contract Calendar is GeniusCore, WeightedByShares {
         else {
             // The Basic Mining policy
             if (_basicShares == 0) {
-                pps = 0;
+                // No need to set pps to 0 -- just return 0!
+                return 0;
             }
             else if (_advShares == 0) {
                 // This Basic Miners will earn everything left over from the
@@ -2080,10 +2082,10 @@ contract Calendar is GeniusCore, WeightedByShares {
                 // max value = (2^64 - 1) * 10^4 * 10^18 (137.08 bits)
                 //      / (minimum basic shares = 1) (137.08 bits)
                 unchecked {
-                    pps = uint128((_minted - summaryRewards)
+                    pps = (_minted - summaryRewards)
                         * PPS_EXTRA_PRECISION
                         * SHARE_PRECISION
-                        / _basicShares);
+                        / _basicShares;
                 }
             }
             else {
@@ -2119,14 +2121,14 @@ contract Calendar is GeniusCore, WeightedByShares {
                 // operations scale up to then divide those Genitos among a
                 // population of Basic Miners (by their Share amounts).
                 unchecked {
-                    pps = uint128((_minted - summaryRewards)
+                    pps = (_minted - summaryRewards)
                         * _min(
                             PHI_NPOW_3,
                             PHI_NPOW_3 * _basicShares / _advShares)
                         / PHI_PRECISION
                         * PPS_EXTRA_PRECISION
                         * SHARE_PRECISION
-                        / _basicShares);
+                        / _basicShares;
 
                 }
             } // end if _basicShares == 0 / else if _advShares == 0 / else
@@ -2134,7 +2136,7 @@ contract Calendar is GeniusCore, WeightedByShares {
 
         // This is only done because it is theoretically possible.
         if (pps > CALENDAR_MAX_PPS) {
-            pps = uint128(CALENDAR_MAX_PPS);
+            pps = CALENDAR_MAX_PPS;
         }
     }
 
