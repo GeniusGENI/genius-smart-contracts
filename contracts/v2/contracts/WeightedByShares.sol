@@ -321,6 +321,13 @@ contract WeightedByShares {
 // Genius world is not willing to give up at the moment.... perhaps a view for this
 // can be "gated" by the time in the future?
 
+//    /**
+//     * @dev Gives the percentile for Miners
+//     */
+//    function sharePercentile(uint256 s) external returns(uint256 perc) {
+//        perc = _percentile(s);
+//    }
+
     /***************************************************************************
      *
      *
