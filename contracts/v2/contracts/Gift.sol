@@ -171,8 +171,6 @@ contract Gift is GeniusCore, AssemblyERC20 {
 // It should not be possible to mint an amount of GIFT that is less than the
 // MIN_GIFT.  See if that can even be done with passing a small amount of GENI
 // tokens to this function.
-
-// Dayum these CCCs are expensive... 2650 + 2100 gas :( !
         _mintWithGenius(msg.sender, msg.sender, _genius);
     }
 
@@ -222,10 +220,6 @@ contract Gift is GeniusCore, AssemblyERC20 {
     function giftGenius(uint256 _amount, uint256 _shareRate)
         public pure returns(uint256 genius)
     {
-// TODO: JOHNATHAN: for UI and other developers, should we take advantage of the
-// 'free gas' and revert if genius == 0 ?  This is so that any other contracts that
-// intend to use the GIFT token don't accidentally mis-handle extracting the GIFT...
-
         // Overflow not possible:
         // Max value = (2^128-1) * INITIAL_SHARE_RATE --> ~169.3 bits
         //      / SHARE_PRECISION * INITIAL_SHARE_RATE --> ~150.7 bits
