@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: UNLICENSED
 // Genius is NOT LICENSED FOR COPYING.
 // Genius (C) 2022-2023. All Rights Reserved.
-pragma solidity ^0.8.4;
+pragma solidity 0.8.23;
 import "@openzeppelin/contracts/token/ERC20/IERC20.sol";
+import "@openzeppelin/contracts/token/ERC20/extensions/draft-IERC20Permit.sol";
 import {IERC1618} from "./ERC1618/IERC1618.sol";
+import "./AllContracts.sol";
 
 /*******************************************************************************
  *
@@ -74,7 +76,9 @@ error ECannotRedeemForGenius();
  * @dev GIFT-related
  */
 
-// Not enough GIFT tokens to yield any Genius for the Miner :(
+// Not enough GIFT tokens to yield any Genius for the Miner :(  The end user
+// will need to get a larger GIFT balance in order to create a Miner from the
+// GIFT.
 error EGiftNotEnough();
 
 // TODO: give these E(etc,etc) Error names.  (follow convention)
@@ -250,34 +254,14 @@ interface IGeniusPublic is IERC1618 {
     function phase3() external view returns(bool);
 }
 
+// TODO: for all Public interfaces, define them in separate files!  Also document the ones that are
+// "privileged only" so that people will be aware of that... and aware that they cannot do anything
+// to call those functions themselves :D
+
 // Genius IQ Feature Token (GIFT)
-interface IGiftPublic is IERC20 {
-    struct PackedGiftExtractGenius {
-        address owner;
-        uint64 amount;
-// TODO: remove `unused` if it continues to not be used :)
-        uint32 unused;
-    }
-
-    function permit(address owner, address spender, uint256 gvalue,
-        uint256 deadline, uint8 v, bytes32 r, bytes32 s) external;
-
-    // Note: Genius (GENI) is not actually extracted--the GIFT token is burned
-    // in exchange of retrieving a value from this function.
-    function extractGenius(IGiftPublic.PackedGiftExtractGenius calldata packed)
-        external returns(uint64 genius);
-
-    // Calculates the amount of Genius that will be granted for burning GIFT
-    function baseGenius(uint256 amount) external returns(uint64 genius);
-
-    // Calculates the amount of Base Shares that will be granted for burning
-    // GIFT at the given `shareRate`.
-    function baseShares(uint256 amount, uint256 shareRate)
-        external returns(uint256 shares);
-
+interface IGiftPublic is IERC20, IERC20Permit {}
 // TODO: JOHNATHAN -- add other functions here that developers will use to do
-// the whole permit thing for GIFT.
-}
+// the whole permit thing for GIFT / GENI?
 
 interface IAuctionPublic {
 
@@ -319,6 +303,7 @@ interface ICalendarPublic {
     // Because remember: all of those globals for the "latest summarized periods" can be packed
     // into a single slot.
     function geniusDay() external view returns(uint256);
+// NOTE: ^-- that may need to be there for backwards compatibility with RRC / Editions v2...
 }
 
 // TODO: remove?  (from auctions v2)
@@ -500,6 +485,7 @@ bytes32 constant MERKLE_ROOT = 0xcad71776a60b1a4ca80bfa5452bfc50beeb645b7f64e97f
  * @dev System math number precisions
  */
 uint256 constant GENIUS_PRECISION = 10 ** 9;
+// TODO: remove GIFT_PRECISION if it's not used...
 uint256 constant GIFT_PRECISION = 10 ** 18;
 uint256 constant PHI_PRECISION = 10 ** 27;
 uint256 constant PHI_PRECISION_DIV_10 = PHI_PRECISION / 10;
@@ -508,9 +494,15 @@ uint256 constant SHARE_PRECISION = 10 ** 18;
 uint256 constant PREMIUM_PRECISION = 10 ** 4;
 uint256 constant PERCENTILE_PRECISION = 100;
 
+// The decimal precision of the Vault's Issue Rate and Redeem Rate
+// TODO: verify that this is also the precision for the Redeem Rate!!!
+uint256 constant VAULT_PRECISION = 10 ** 18;
+
 // Although Performance Per Share (PPS) is measured in Genius tokens, the PPS
 // values must have more precision so that rewards calculations are accurate to
 // the nearest Genito.
+// TODO: I believe we are moving to a precision of 10**18 for PPS_PRECISION, so
+// therefore, the extra precision will be 9.
 uint256 constant PPS_EXTRA_PRECISION = 10 ** 4;
 uint256 constant PPS_PRECISION = GENIUS_PRECISION * PPS_EXTRA_PRECISION;
 
@@ -556,7 +548,7 @@ uint256 constant VAULT_MAX_ISSUED_PER_TOKEN = type(uint80).max;
 uint256 constant VAULT_MAX_TOKEN_UNITS = type(uint96).max;
 
 // 4.444 Billion Genius (in Genito units)
-uint256 constant MINER_MAX_GENIUS = 4444000000000000000;
+uint64 constant MINER_MAX_GENIUS = 4444000000000000000;
 // 5.67 million Genius Shares per Genius Miner
 uint256 constant MINER_MAX_SHARES = 5670000 * SHARE_PRECISION;
 
@@ -596,29 +588,19 @@ uint256 constant EXODUS_DEADLINE_DAY = 554;
  *
  ******************************************************************************/
 
-address constant GENIUS_CONTRACT_AUCTIONS = address(0);
-address constant GENIUS_CONTRACT_CALENDAR = address(0);
-address constant GENIUS_CONTRACT_COLLATERAL_AUCTIONS = address(0);
-address constant GENIUS_CONTRACT_GIFT_TOKEN = address(0);
-//address constant GENIUS_CONTRACT_COLLATERAL_AUCTION = address(0);
-address constant GENIUS_CONTRACT_LEGACY = 0xAAC1abdb4fB7a91a0e2E036dFacC45F708ed6a39;
-address constant GENIUS_CONTRACT_MINERS = address(0);
-address constant GENIUS_CONTRACT_NFT_CONTROLLER = address(0);
-// This *only* refers to the Genius NFT First Edition (v2)
-address constant GENIUS_CONTRACT_NFT_EDITION = address(0);
-address constant GENIUS_CONTRACT_NFT_ROYALTIES = address(0);
-address constant GENIUS_CONTRACT_REWARDS = address(0);
-address constant GENIUS_CONTRACT_TOKEN = address(0);
-address constant GENIUS_CONTRACT_VAULT = address(0);
+// TODO: put all Genius ecosystem contract addresses here
 
-// TODO: this will be set to the Migration contract -- remove this TODO before
-// publicizing this Genius Library source code.
-address constant GENIUS_CONTRACT_EXODUS = address(0);
+// TODO: insert the EIP reference showing that vanity addresses (used for
+// contract deployment) cannot be compromised for spending.  For example,
+// it is not possible for someone to import the private key of a contract
+// and then spend the funds that a contract holds.  The contract's funds can
+// only be spent by the operations of the contract's own byte code.
 
 // This is *not* a contract, but a pseudo-EOA for accounting
 address constant EXILED_ACCOUNT = 0x11ED000000000000000000000000000000000000;
-// TODO: ^-- make sure that not even the Exiled Account can transfer tokens using the
-// public transfer function ;)  The EVM will not protect this if someone figures out
+// TODO: test case:
+// Ensure that not even the Exiled Account can transfer tokens using the public
+// transfer function ;)  The EVM will not protect this if someone figures out
 // the address's private key.
 
 
@@ -777,6 +759,13 @@ library LibGenius {
      * Are used within the Genius smart contracts are defined here, below.
      *
      **************************************************************************/
+
+    struct PackedTotalPps {
+        uint64 startDay;
+        uint64 lastDayServed;
+        // The Miner's share policy
+        uint128 policy;
+    }
 
     // Used with the Mining contract # New Genius Miner
     struct PackedNewGeniusMiner {
@@ -1073,6 +1062,22 @@ library LibGenius {
      * @param premiumStart is a copy of the Genius Market Premium at the moment
      * that the Miner was created.
      */
+//=======
+//// TODO: gas optimization:
+//// Pack and optimize MinerEnd and everything that uses it @.@
+//
+//// TODO: turn these boolean flags into uint256 (better for cache structs?)
+//    struct MinerEnd {
+//// TODO: set these to uint8 (faster?)
+//        // Early Rewards Access
+//        bool era;
+//        bool exodus;
+//        bool auction;
+//// TODO: do we have a function to set a miner as a guaranteed miner?
+//// (for example, the miner was converted to a 'guaranteed' miner
+//        bool guaranteed;
+//        bool policy;
+//>>>>>>> cv-fixes-views-dev
 
     struct MinerStorage {
         uint8 state;
@@ -1654,6 +1659,7 @@ function rsPremium(PackedLemClaimAmount memory miner) pure returns(uint256) {
     }
 }
 
+// TODO: rename everything ReserveSupply and reserveSupply -> EntireSupply
 function calculateReserveSupply(IGeniusPublic.SupplyAccounting memory s)
     pure returns(uint88 reserve)
 {

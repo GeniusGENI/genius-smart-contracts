@@ -69,7 +69,10 @@ library SafeMath {
 contract LegacyGenius {
     string public name = "Legacy Genius";
     string public symbol = "LGENI";
-    uint256 public totalSupply = 250000000000000000000000000;
+// NOTE: this was changed for Genius upgrades testing
+//    uint256 public totalSupply = 250000000000000000000000000;
+// 1 less decimal :)
+    uint256 public totalSupply = 25000000000000000000000000;
     uint8 public decimals = 18;
 
     event Transfer(address indexed _from, address indexed _to, uint256 _value);
@@ -103,7 +106,7 @@ contract LegacyGenius {
         bool DEVELOPMENT_MODE = true;
         if (DEVELOPMENT_MODE) {
             // Mints 12,987,555 LGENI
-            balanceOf[msg.sender] +=  12987555 * (10 ** decimals);
+            balanceOf[msg.sender] +=  768456 * (10 ** decimals);
         }
     }
 

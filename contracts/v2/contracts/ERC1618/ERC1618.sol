@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-pragma solidity ^0.8.4;
+pragma solidity 0.8.23;
 import {IERC1618} from "./IERC1618.sol";
 import {IERC1618Errors} from "./IERC1618Errors.sol";
 import "../LibGenius.sol";
@@ -25,6 +25,7 @@ import "../LibGenius.sol";
 // ERC1618 wrapper will support with compatibility for ERC20 calls.  Definitely double check that all RRC and
 // GENFTs that use ERC20 functionality are doing so properly.
 
+// TODO: need to implement IERC1618Permit !
 abstract contract ERC1618 is IERC1618, IERC1618Errors {
     constructor(string memory name_, string memory symbol_) {
         _name = name_;

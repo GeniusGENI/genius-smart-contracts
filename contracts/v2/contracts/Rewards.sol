@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: UNLICENSED
 // Genius is NOT LICENSED FOR COPYING.
 // Genius (C) 2022-2023. All Rights Reserved.
-pragma solidity ^0.8.4;
+pragma solidity 0.8.23;
 import "./Core.sol";
 
 // TODO: version 1 errors -- consider using what's in LibGenius instead
@@ -963,8 +963,13 @@ contract Rewards is GeniusCore {
                     _v2calendar.local1000daySummary(lastDayServed / 1000, msg.sender, mintNft);
             }
 
-            //v2calendar.minerTotalPps(miner.startDay, lastDayServed, miner.policy)
-            uint256 totalMinerPps = _v2calendar.minerTotalPps(miner.startDay, (miner.startDay + servedDays - 1), miner.policy);
+// TODO: gas optimization: in other situations, gas costs were less by setting
+// the packed variable to memory *OUTSIDE* of the function call.
+            uint256 totalPps = _v2calendar.totalPps(LibGenius.PackedTotalPps({
+                startDay: uint64(miner.startDay),
+                lastDayServed: uint64(miner.startDay + servedDays - 1),
+                policy: miner.policy ? 1 : 0
+            }));
 
 // NOTE: overflow is not possible: (2^96-1) * (2^88-1) < 2^256-1
 // Even if the Total Miner PPS has an extra 9 digits of precision, which would make
@@ -987,7 +992,7 @@ contract Rewards is GeniusCore {
 //
 //      rewards = (2^96 - 1) * (2^112 - 1) ... = ~2^208
 // TODO:
-            uint256 rewards = miner.shares * totalMinerPps / SHARE_PRECISION;
+            uint256 rewards = miner.shares * totalPps / SHARE_PRECISION;
 
 /*******************************************************************************
  *
@@ -1841,7 +1846,11 @@ contract Rewards is GeniusCore {
         unchecked {
             uint256 netPrincipal = miner.genius > lemClaimed ? miner.genius - lemClaimed : 0;
             uint256 rewards = miner.shares *
-                _v2calendar.minerTotalPps(miner.startDay, miner.startDay + miner.promiseDays - 1, miner.policy)
+                _v2calendar.totalPps(LibGenius.PackedTotalPps({
+                    startDay: uint64(miner.startDay),
+                    lastDayServed: uint64(miner.startDay + miner.promiseDays - 1),
+                    policy: miner.policy ? 1 : 0
+                }))
                 / SHARE_PRECISION;
             uint256 netPayout = netPrincipal + rewards;
 
