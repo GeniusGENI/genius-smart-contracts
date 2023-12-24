@@ -1114,11 +1114,11 @@ contract Miners is GeniusCore {
 //        // Hmm, isn't the 
 //    }
 
-// TODO: JOHNATHAN: we have to remove this :( if any functions want the share
-// rate, they're just going to have to fetch the public `g_share` data :(
-//    function shareRate() external view returns(uint64 rate) {
-//        return g_share.rate;
-//    }
+// TODO: if we absolutely need the contract byte space, removing this and having
+// all other Contracts call `g_share().rate` will save 53 bytes :(
+    function shareRate() external view returns(uint64 rate) {
+        return g_share.rate;
+    }
 
 // TODO: search for functions that call shareRate() and fetch g_share.rate instead :(
 
