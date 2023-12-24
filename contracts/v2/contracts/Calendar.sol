@@ -625,18 +625,19 @@ contract Calendar is GeniusCore, WeightedByShares {
         _incMinerPopulation(rewardShares);
 
         // STEP 3: run calculations to summarize all prior single days.
-        PackedCalendarSummarize memory sumPacked = PackedCalendarSummarize({
-            mintNft: mintNft ? 1 : 0,
-            summarizer: owner,
-            // The necessary supply variables will be set automatically when we
-            // set the reserve supply to 0.
+        LibGenius.PackedCalendarSummarize memory sumPacked
+            = LibGenius.PackedCalendarSummarize({
+                mintNft: mintNft ? 1 : 0,
+                summarizer: owner,
+                // The necessary supply variables will be set automatically when we
+                // set the reserve supply to 0.
 // TODO: accept the miningSupply and the reserveSupply
 // TODO: rename 'reserveSupply' to 'entireSupply' (search and rename! ...but make sure that's on this branch lawlz)
-            miningSupply: 0,
-            maxWork: 0,
-            period: 1,
-            reserveSupply: 0
-        });
+                miningSupply: 0,
+                maxWork: 0,
+                period: 1,
+                reserveSupply: 0
+            });
 
         // FINALLY: Ensure that the results have the latest premium
         results = _summarizeGeniusDay(t, sumPacked, ss);
@@ -780,61 +781,24 @@ contract Calendar is GeniusCore, WeightedByShares {
      **************************************************************************/
 
     /**
-     * @dev PUBLIC FACING, execute a genius day summary
+     * @notice Makes a Genius Summary with the Active Miner
+     *
+     * @dev Both packed parameters have a `mintNft` property.  Since this call
+     * is all about making summaries, the `mintNft` property for the Packed
+     * Calendar Summarize calldata will be used and `mintNft` for `miner` will
+     * be ignored.
+     *
+     * @param miner is the Packed Active Miner information -- must be active!
+     * @param packed are the Calendar Summarize parameters
+     * @return rewards is the amount of rewards granted for the Miner making the
+     * summary calculations (via this call).
      */
-//    function makeGeniusDaySummary(uint256 _summarizeLimit, bool mintNft)
-//        external nonReentrant returns (uint256)
-    function miningCalculations(PackedCalendarSummarize calldata packed)
-        external returns(CalendarResults memory results)
-    {
-// TODO: ^-- does this function even still exist???  We may need to have it
-// called from the Mining contract, because the Mining contract can quickly
-// determine whether or not an account has a Miner... (and we will only allow
-// accounts with a Miner to call this external function!)
+    function makeGeniusSummary(
+        LibGenius.PackedActiveMiner calldata miner,
+        LibGenius.PackedCalendarSummarize calldata packed
+    ) external returns(uint256 rewards) {
+// TODO: nonReentrant ???
 
-// TODO: does this need to be nonReentrant?
-
-// TODO: do all calculations from within the Mining contract?
-// TODO: research: evaluate whether it will be better to call this function from
-// the Genius contract or the Mining contract!  (probably Genius due to byte size,
-// and also, Genius may need to grab more data than Miners needs?)
-// TODO: research: also think about how to calculate gas usage -- maybe that gas
-// usage will only be given to people who call the function DIRECTLY (instead of
-// indirectly by calling the New / End Miner / Release Shares / Shutdown Miner functionality...
-// ...may be better running from Mining contract!  should list pros/cons.
-// ...from the Mining contract, the Mining contract can just use the latest Miner to be the
-// one that gets "the credit" for the Summary Reward?
-//
-// When there's a Miner's "active reward", we can Emit a log or something.  Then the UI
-// can determine all passive AND active earnings of a Miner? ;x
-        if (msg.sender != GENIUS_CONTRACT_TOKEN) {
-            revert EUnauthorized();
-        }
-
-        if (packed.period != 1) {
-            revert DevInvalidPeriod(packed.period);
-        }
-
-        // NOTE: The Genius contract will not grab the pertinent Mining shares
-        // information.  That will be grabbed here so that the least number of
-        // CCCs are performed.
-
-// TODO: gas optimization: by caching today.daySummaries ?
-// Does this help on gas???
-        TodayStorage memory t = today;
-
-        if (currentGeniusDay() <= t.daySummaries) {
-            revert ENo1daySummaryWork();
-        }
-        results = _summarizeGeniusDay(t, packed, _v2miners.shareSummary());
-
-// TODO: pass the mining variables ;x well, since we don't have them... set them to
-// 0 ;x
-    }
-
-    function makeGeniusSummary(PackedCalendarSummarize calldata packed)
-        external returns(uint256 newPeriods)
-    {
 // TODO: implementation: new rule is that users must have a Miner to do these
 // things.  Perhaps the "active" revenue earned by miners should be recorded
 // Emitted for the user's information? ;x  For example, if they get GENI from
@@ -848,33 +812,77 @@ contract Calendar is GeniusCore, WeightedByShares {
 // I believe the Miners contract should do this -- but if that contract is
 // filled too much, than it makes sense. Having the Mining contract call this
 // allows Miners contract to quickly check if the end user has Miners ;x
-        if (msg.sender != GENIUS_CONTRACT_TOKEN) {
-            revert EUnauthorized();
+
+// TODO: gas optimization: we could possibly make another {active} function that
+// will also return information useful for summarizing...such as the Mining
+// supply :)
+
+        // STEP 1: ensure that the user's Miner is active
+        if (_v2miners.active(msg.sender, miner.activeKey) == 0) {
+            revert EActiveMinerRequired();
         }
 
+        // STEP 2: summarize the specified period
         TodayStorage memory t = today;
 
-        if (packed.period == 10) {
+        unchecked {
+        if (packed.period == 1) {
+// TODO: test that this works!
+            if (currentGeniusDay() == t.daySummaries) {
+                revert ENo1daySummaryWork();
+            }
+            rewards = SUMMARY_REWARD_1_DAY * _summarizeGeniusDay(
+                t, packed, _v2miners.shareSummary()).numPeriods;
+        }
+        else if (packed.period == 10) {
+// TODO: gas optimization: if the only possibility to revert is that
+// daySummaries / 10 == _10daySummaries, then use == instead of <= for all of
+// the if conditions within this function.
             if (t.daySummaries / 10 <= t._10daySummaries) {
                 revert ENo10daySummaryWork();
             }
-            newPeriods = _summarize10days(t, packed);
+            rewards = SUMMARY_REWARD_10_DAYS * _summarize10days(t, packed);
         }
         else if (packed.period == 100) {
             if (t.daySummaries / 100 <= t._100daySummaries) {
                 revert ENo100daySummaryWork();
             }
-            newPeriods = _summarize100days(t, packed);
+            rewards = SUMMARY_REWARD_100_DAYS * _summarize100days(t, packed);
         }
         else if (packed.period == 1000) {
             if (t.daySummaries / 1000 <= t._1000daySummaries) {
                 revert ENo1000daySummaryWork();
             }
-            newPeriods = _summarize1000days(t, packed);
+            rewards = SUMMARY_REWARD_1000_DAYS * _summarize1000days(t, packed);
         }
         else {
             revert DevInvalidPeriod(packed.period);
         }
+        } // end unchecked
+
+        // STEP 3: log an event that this Miner earned an Active reward
+
+// TODO: research: if it is possible for newPeriods to be 0, then implement an
+// if statement to stop the following, unnecessary gas expenditures!
+
+// TODO: discuss: should the user be able to just choose any miner they want to
+// get all of the active rewards?  Or should we just automatically have the
+// 'oldest miner key' in the Miner Account keep track of all of the rewards? =X
+// if we do this, we're going to want to call the _v2miners function at the
+// very end... AND we are going to definitely want to nonReentrant =X  I'm pretty
+// sure of it!
+//
+// TODO: JOHNATHAN: how does the ABI identify this event?  Since this event is
+// not GeniusCore, I feel that the event will simply be whatever ABI for whatever
+// contract emits it.  Therefore, any LibGenius events *may* want to become a part
+// of GeniusCore, should contract size permit...
+        emit LibGenius.MiningActiveReward(
+            msg.sender,
+            GENIUS_CONTRACT_TOKEN,
+            uint24(miner.activeKey),
+            uint96(rewards),
+            AR_CALENDAR_SUMMARY
+        );
     }
 
 // TODO: ^-- Summarize flow will be...
@@ -1175,7 +1183,7 @@ contract Calendar is GeniusCore, WeightedByShares {
      */
     function _summarizeGeniusDay(
         TodayStorage memory t,
-        PackedCalendarSummarize memory packed,
+        LibGenius.PackedCalendarSummarize memory packed,
         LibGenius.ShareSummary memory shares
     ) internal returns(CalendarResults memory results) {
         // GAS INTENTION:
@@ -1396,11 +1404,12 @@ contract Calendar is GeniusCore, WeightedByShares {
 
     /**
      * @dev INTERNAL, do necessary calculations for a 10 day summary and store
+     * @return the amount of periods summarized
      */
 //    function _summarize10Days(uint256 periodsMax, address summarizer, bool mintNft) internal returns(uint256) {
     function _summarize10days(
         TodayStorage memory t,
-        PackedCalendarSummarize memory packed
+        LibGenius.PackedCalendarSummarize memory packed
     ) internal returns(uint256) {
 // TODO: Johnathan: do we even need to return anything?  Does the UI benefit?  For
 // example, does the UI use this value?  Can it derive the value from somewhere else,
@@ -1516,11 +1525,12 @@ contract Calendar is GeniusCore, WeightedByShares {
 
     /**
      * @dev INTERNAL, do necessary calculations for a 100 day summary and store
+     * @return the amount of periods summarized
      */
 //    function _summarize100Days(uint256 periodsMax, address summarizer, bool mintNft) internal returns(uint256) {
     function _summarize100days(
         TodayStorage memory t,
-        PackedCalendarSummarize memory packed
+        LibGenius.PackedCalendarSummarize memory packed
     ) internal returns(uint256) {
 // TODO: can the _summarize10, 100, and 1000 Days functions become one function that
 // refer to a private function that does the summarizing and passes arguments to it? =X
@@ -1624,11 +1634,12 @@ contract Calendar is GeniusCore, WeightedByShares {
 
     /**
      * @dev INTERNAL, do necessary calculations for a 1000 day summary and store
+     * @return the amount of periods summarized
      */
 //    function _summarize1000Days(uint256 periodsMax, address summarizer, bool mintNft) internal returns(uint256) {
     function _summarize1000days(
         TodayStorage memory t,
-        PackedCalendarSummarize memory packed
+        LibGenius.PackedCalendarSummarize memory packed
     ) internal returns(uint256) {
         uint256 maxSummaries;
         unchecked {
@@ -1767,16 +1778,17 @@ contract Calendar is GeniusCore, WeightedByShares {
 // TODO: wait... do we even NEED `shares` for the multi-day summaries? o.O
 // do the values need to update?
 
-        PackedCalendarSummarize memory sumPacked = PackedCalendarSummarize({
-            mintNft: packed.mintNft ? 1 : 0,
-            summarizer: packed.msgSender,
-            // `miningSupply` and `reserveSupply` will remain at 0 to signal for
-            // the final internal function loads this data itself.
-            miningSupply: 0,
-            maxWork: 0,
-            period: 1,
-            reserveSupply: 0
-        });
+        LibGenius.PackedCalendarSummarize memory sumPacked
+            = LibGenius.PackedCalendarSummarize({
+                mintNft: packed.mintNft ? 1 : 0,
+                summarizer: packed.msgSender,
+                // `miningSupply` and `reserveSupply` will remain at 0 to signal for
+                // the final internal function loads this data itself.
+                miningSupply: 0,
+                maxWork: 0,
+                period: 1,
+                reserveSupply: 0
+            });
 
         // STEP 1: calculate the number of days that require summarization, i.e.
         // the number of "Periods that Require Summarization" (PRS).  Note: the
@@ -1854,17 +1866,18 @@ contract Calendar is GeniusCore, WeightedByShares {
 // TODO: why the heck are we setting this???  Maybe this is old code that was
 // meant as a temporary reference and needs to be removed.  In the mean time,
 // I'm going to comment this out.
-        PackedCalendarSummarize memory params = PackedCalendarSummarize({
-            mintNft: packed.mintNft ? 1 : 0,
-            summarizer: packed.msgSender,
-            // This will be set later within the final internal function
-            miningSupply: 0,
-            maxWork: 0,
-            period: 1,
-            // Setting to 0 will force the internal summarize functionality to
-            // load this data.
-            reserveSupply: 0 // calculateReserveSupply(s)
-        });
+        LibGenius.PackedCalendarSummarize memory params
+            = LibGenius.PackedCalendarSummarize({
+                mintNft: packed.mintNft ? 1 : 0,
+                summarizer: packed.msgSender,
+                // This will be set later within the final internal function
+                miningSupply: 0,
+                maxWork: 0,
+                period: 1,
+                // Setting to 0 will force the internal summarize functionality to
+                // load this data.
+                reserveSupply: 0 // calculateReserveSupply(s)
+            });
 
         // Setting this to a blank ShareSummary will ultimately have the final
         // internal function load this data.  There is no need to load this data

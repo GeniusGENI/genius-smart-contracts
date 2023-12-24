@@ -57,10 +57,6 @@ interface ICalendarAccess is ICalendarPublic {
     function increaseRevenue(uint256 rev) external;
 
     // Required for Genius
-    function miningCalculations(PackedCalendarSummarize calldata packed)
-        external returns(CalendarResults memory);
-    function makeGeniusSummary(PackedCalendarSummarize calldata packed)
-        external returns(uint256 newPeriods);
 
     // Required for Miners
     function moveBasicToAdvancedShares(uint256 _amount) external;
@@ -491,26 +487,6 @@ struct OwnerRewardsDist {
 /**
  * @dev Function Parameters
  */
-struct PackedCalendarSummarize {
-    // slot 1
-    uint8 mintNft;
-    address summarizer;
-// TODO: since only the single-day summary needs the `miningSupply` and the
-// `reserveSupply`, let's create a 1-slot PackedCalendarMultiSummarize struct as
-// well if it saves on gas!  This new struct will not have the mining nor
-// reserve supply.
-    uint88 miningSupply;
-
-    // slot 2
-    // A value of 0 means to summarize all work available!
-    uint16 maxWork;
-    // whether this is a 1-, 10-, 100-, or 1,000-day summary
-    uint16 period;
-    uint88 reserveSupply;
-    // 136 bits remaining
-// TODO: if many bits are still remaining... then we should just use standard
-// types (8, 16, 32, 64, etc bits) for less gas usage.
-}
 
 struct CalendarResults {
     // The actual maximum amount minted is specified in ERC1618 as an amount

@@ -1040,6 +1040,19 @@ contract Miners is GeniusCore {
      *
      **************************************************************************/
 
+    function active(address owner, uint256 key)
+        external view returns(uint8 act)
+    {
+        LibGenius.MinerStorage memory miner = _minerStorage[owner][key];
+        unchecked {
+            // The miner is active if the Current Genius Day is less than the
+            // Miner's "end day" (start day + promise days).  Note that if the
+            // Miner does not exist, it will not be possible for the CGD to be
+            // < the end day.
+            act = currentGeniusDay() < miner.startDay + miner.promiseDays ? 1 : 0;
+        }
+    }
+
     function shareRate() external view returns(uint64 rate) {
         return g_share.rate;
     }

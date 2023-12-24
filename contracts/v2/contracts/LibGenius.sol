@@ -16,6 +16,8 @@ import "./AllContracts.sol";
  ******************************************************************************/
 
 // General (all contracts)
+// This function requires that the caller owns an active Miner
+error EActiveMinerRequired();
 error EUnauthorized();
 error ERequiresGrantor();
 // TODO: remove this note before deploy.
@@ -238,7 +240,7 @@ interface IGeniusPublic is IERC1618 {
 
     // Genius Implementation
 // TODO: change bools to uint8 ;x
-    function miningCalculations(uint256 period, uint256 maxWork, bool mintNft) external;
+//    function miningCalculations(uint256 period, uint256 maxWork, bool mintNft) external;
     function grantor() external returns(address);
     function treasury() external returns(address);
 
@@ -311,43 +313,6 @@ interface IPenaltyPublic {
     function minerWeight(uint256 principal) external view returns (uint256);
 }
 
-
-// TODO: remove if we don't use this.  i'm sure we will tho...
-//interface IMiners { }
-
-// TODO: remove?  (from auctions v2)
-//library LibGenius {
-    // Constants
-//    uint256 constant GENIUS_LAUNCH_TIME = 1670964246;
-//    address constant LEGACY_GENI = 0xAAC1abdb4fB7a91a0e2E036dFacC45F708ed6a39;
-//    uint256 public constant PENALTY_COUNTER_PRECISION = 1000000000000;
-
-// NOTE: this may be the original public icalendar.  handle it :)
-//interface ICalendarPublicOriginal {
-//
-//    // TODO: remove these because they only temporarily help migrate from v1 -> v2
-//
-//    /**
-//     * @dev USED BY GENIUS.SOL
-//     */
-//    function localSummarizeGeniusDay(uint256 _summarizeLimit, address _summarizer, bool mintNft) external
-//        returns(uint256);
-//    function local10daySummary(uint256 _summarizeLimit, address _summarizer, bool mintNft) external
-//        returns(uint256);
-//    function local100daySummary(uint256 _summarizeLimit, address _summarizer, bool mintNft) external
-//        returns(uint256);
-//    function local1000daySummary(uint256 _summarizeLimit, address _summarizer, bool mintNft) external
-//        returns(uint256);
-//    function minerTotalPps(uint256 startDay, uint256 lastDayServed, bool minerPolicy) external view returns(uint256);
-//    function decAdvShares(uint256 _amount) external;
-//    function decBasicShares(uint256 _amount) external;
-//    function increaseBurnedSupply(uint256 _amount) external;
-//    function setShareRate(uint256 _shareRate) external;
-//    function decreaseBurnedSupply(uint256 _amount) external;
-//    function summarizeServedDays(address beneficiary, uint256 startDay, uint256 promiseDays, bool mintNft) external;
-//    function incDailyPenalties(uint256 _amount) external;
-//}
-
 interface ICollateralAuctionPublic {
 
     // TODO: remove these because they only temporarily help migrate from v1 -> v2
@@ -399,6 +364,7 @@ interface IVaultPublic {
 }
 
 interface IMinersPublic {
+    function active(address owner, uint256 key) external view returns(uint8 act);
     function shareRate() external returns(uint64 rate);
     function shareSummary() external returns(LibGenius.ShareSummary memory);
     function minerEndResults(address owner, uint256 minerKey)
@@ -714,6 +680,26 @@ uint256 constant MINER_SHARE_PACK16_RELEASED = 2**13;
 uint256 constant MINER_SHARE_PACK16_CREDIT = 2**14;
 uint256 constant MINER_SHARE_PACK16_POLICY = 2**15;
 
+/**
+ * @dev The different types of Active Reward contexts for LibGenius'
+ * MiningActiveReward.  The naming convention used is:
+ * AR_{Contract}_{Function}
+ */
+
+// Auction Transfer is for both Auctions and Collateral Auctions
+// NOTE: new rewards may come in the future SOOOOOOOO...we will space these
+// values out...maybe :)
+uint8 constant AR_AUCTION_TRANSFER = 10;     // TODO: remove this (and others) if there is no reward
+uint8 constant AR_CALENDAR_SUMMARY = 20;
+uint8 constant AR_GENIUS_CLAIM = 30;
+uint8 constant AR_EXODUS_PERFORMANCE = 40;
+uint8 constant AR_EXODUS_UNLOCK_MINER = 50;
+uint8 constant AR_REWARDS_RELEASE_SHARES = 60;
+uint8 constant AR_REWARDS_FORCED_SHUTDOWN = 70;
+uint8 constant AR_ROYAL_DEPLOY_TOKEN = 80;
+uint8 constant AR_ROYAL_END_MINING = 90;
+// TODO: there will be many more...  find them!
+
 /*******************************************************************************
  *
  *
@@ -750,6 +736,19 @@ library LibGenius {
         uint64 amount
     );
 
+// TODO: put into public docs
+    event MiningActiveReward(
+        address indexed owner,
+        address indexed token,
+        uint24 minerKey,
+        // The Genius equivalent is always given
+        uint96 amount,
+// TODO: how can we store a hash of the type of active reward that was called?
+// or can there simply be a bunch of different flags for this? =X  For example,
+// there could be uint8 possibilities of Active Rewards ;x
+        uint8 context
+    );
+
     /***************************************************************************
      *
      * Public Function Parameter Call-data -- Memory Data Structures
@@ -759,6 +758,37 @@ library LibGenius {
      * Are used within the Genius smart contracts are defined here, below.
      *
      **************************************************************************/
+
+    struct PackedActiveMiner {
+        address owner;
+        uint32 minerKey;
+        // This is the Message Sender's active Miner
+        uint32 activeKey;
+        // Boolean uint: 0 if false
+        uint32 mintNft;
+    }
+
+    struct PackedCalendarSummarize {
+        // slot 1
+        uint8 mintNft;
+        address summarizer;
+// TODO: since only the single-day summary needs the `miningSupply` and the
+// `reserveSupply`, let's create a 1-slot PackedCalendarMultiSummarize struct as
+// well if it saves on gas!  This new struct will not have the mining nor
+// reserve supply.
+        uint88 miningSupply;
+
+        // slot 2
+        // A value of 0 means to summarize all work available!
+        uint16 maxWork;
+        // whether this is a 1-, 10-, 100-, or 1,000-day summary
+        uint16 period;
+// TODO: gas optimization: pack to 128 bits to save that 1 pip of gas ;x
+        uint88 reserveSupply;
+        // 136 bits remaining
+// TODO: if many bits are still remaining... then we should just use standard
+// types (8, 16, 32, 64, etc bits) for less gas usage.
+    }
 
     struct PackedTotalPps {
         uint64 startDay;
