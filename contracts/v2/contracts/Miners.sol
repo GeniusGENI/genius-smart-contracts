@@ -176,7 +176,6 @@ contract Miners is GeniusCore {
 //    event MintSummaryRecord(MintSummary mintSummary, uint256 bonusLostForever);
     event MintDebtMiner(address owner);//, Miner miner);
 // TODO V2: removed 'address settledCollateral' from 2nd parameter
-    event ProofOfBenevolence(address owner, uint256 tokenAmount);
     event ProofOfExodus(address callbackContract,
         address beneficiary, uint256 amountGenitos, uint256 totalMiners);
 
@@ -525,7 +524,6 @@ contract Miners is GeniusCore {
 
 // TODO: shouldn't miner storage be PUBLIC???
 
-// TODO V2: new V2 Miner Storage -- should we use uint24 for miner key?
     // Maps the Owner (address) and Miner Key (uint256) to the MinerStorage struct
     mapping(address => mapping(uint256 => LibGenius.MinerStorage))
         internal _minerStorage;
@@ -1041,7 +1039,7 @@ contract Miners is GeniusCore {
      **************************************************************************/
 
     function active(address owner, uint256 key)
-        external view returns(uint8 act)
+        public view returns(uint8 act)
     {
         LibGenius.MinerStorage memory miner = _minerStorage[owner][key];
         unchecked {
@@ -1053,9 +1051,76 @@ contract Miners is GeniusCore {
         }
     }
 
-    function shareRate() external view returns(uint64 rate) {
-        return g_share.rate;
+    function activeGetMiner(PackedMinersActiveGetMiner calldata packed)
+        external view returns(LibGenius.MinerStorage memory miner)
+    {
+        if (active(packed.activeOwner, packed.activeKey) == 0) {
+            revert EActiveMinerRequired();
+        }
+
+        miner = _minerStorage[packed.owner][packed.minerKey];
     }
+
+//    function rewardsUpdateMiner(
+//        LibGenius.PackedMinerId calldata miner,
+//        LibGenius.MinerStorage calldata minerData
+//    ) external {
+//// TODO: nonReentrant?
+//        if (msg.sender != GENIUS_CONTRACT_REWARDS) {
+//            revert EUnauthorized();
+//        }
+//
+//        // STEP 1: write the core miner data
+//        _minerStorage[miner.owner][miner.key] = minerData;
+//
+//        // STEP 2: write the RS Premium information
+//    }
+
+//    /**
+//     * @dev Reverts if the `activeKey`
+//     */
+//// TODO: implement: since we cannot get around calling this contract twice (SINCE
+//// MINERS SPACE IS LIMITED), 
+//    function releaseShares(PackedMinersReleaseShares calldata packed)
+//        external returns(LibGenius.MinerStorage memory miner)
+//    {
+//        if (msg.sender != GENIUS_CONTRACT_REWARDS) {
+//            revert EUnauthorized();
+//        }
+//
+//        // STEP 1: revert if the account calling this function does not have an
+//        // active Miner.
+//        if (active(packed.activeOwner, packed.activeKey) == 0) {
+//            revert EActiveMinerRequired();
+//        }
+//
+//        // STEP 2: read the original Miner data that the Rewards contract needs
+//        // to finish its job of verifying and releasing Miner shares...
+//        miner = _minerStorage[packed.owner][packed.minerKey];
+//
+//        // STEP 3: update Miner storage.  Note that this will not write if the
+//        // Rewards contract reverts.  The Rewards contract's responsibility is
+//        // to verify that this is a valid Miner that can have its shares
+//        // released.
+//        miner.share |= MINER_SHARE_RELEASED;
+//
+//        // If the Miner is over 7 days late, there will be an RS Premium :(
+//// TODO: verify this is how we determine if a miner is late...
+//        if (currentGeniusDay() > miner.startDay + miner.promiseDays + 6) {
+//            miner.state |= MINER_STATE_RSPREMIUM;
+//        }
+//        _minerStorage[packed.owner][packed.minerKey] = miner;
+//
+//        // Hmm, isn't the 
+//    }
+
+// TODO: JOHNATHAN: we have to remove this :( if any functions want the share
+// rate, they're just going to have to fetch the public `g_share` data :(
+//    function shareRate() external view returns(uint64 rate) {
+//        return g_share.rate;
+//    }
+
+// TODO: search for functions that call shareRate() and fetch g_share.rate instead :(
 
 //    /**
 //     * @dev Breaks down the supply of Miners that are dedicated to advanced,
@@ -1608,23 +1673,23 @@ contract Miners is GeniusCore {
 //        }
 //    }
 
-// TODO: if we're delegating this, how about Allow Reserved and set reserved data too?  the delegator may want to have some info.
-    function delegateNewGeniusMiner(
-    ) external nonReentrant {
-        // FIRST OF ALL... contract/address needs ability to create miners...
-        // 1. Should the Registered User be able to create the miner on behalf
-        //      of the user?  I don't see why not!  The Register User can always
-        //      transfer anything from that User away from that user...
-        // 2. GENFTs should be able to do this... but only if RESERVE access is
-        //      allowed...eh??? :D
-
-// TODO: Since only GENFTs will be allowed to do this, make a function for the
-// NFT Controller to have privileged access to this external function.
-
-
-// TODO: maybe allow ANYONE to do this...???  people can give miners to other
-// people xD
-    }
+//// TODO: if we're delegating this, how about Allow Reserved and set reserved data too?  the delegator may want to have some info.
+//    function delegateNewGeniusMiner(
+//    ) external nonReentrant {
+//        // FIRST OF ALL... contract/address needs ability to create miners...
+//        // 1. Should the Registered User be able to create the miner on behalf
+//        //      of the user?  I don't see why not!  The Register User can always
+//        //      transfer anything from that User away from that user...
+//        // 2. GENFTs should be able to do this... but only if RESERVE access is
+//        //      allowed...eh??? :D
+//
+//// TODO: Since only GENFTs will be allowed to do this, make a function for the
+//// NFT Controller to have privileged access to this external function.
+//
+//
+//// TODO: maybe allow ANYONE to do this...???  people can give miners to other
+//// people xD
+//    }
 
 // TODO: allow a "delegated" call to come from Genius NFTs?  This way, GENFTs can be used to make miners.  Yay!
 
@@ -1973,6 +2038,7 @@ contract Miners is GeniusCore {
 //        _MinerGenftUpgrade memory miner;
 // TODO: gas optimization: how about no cache?  will that be better on gas?
         MinerStorageCache memory miner = _cacheMiner(msg.sender, minerKey);
+
         // Separate scope to handle miner loading (less chance of overflow?)
 //        {
 //            MinerStorage memory m = _minerStorage[msg.sender][minerKey];
@@ -2873,65 +2939,6 @@ contract Miners is GeniusCore {
         emit ProofOfExodus(callbackContract, msg.sender, balance, exodusMiners.length);
     }
 
-// TODO V2: removed 'settleCollateral' parameter, and this will only be added
-// back if it is determined necessary for potential future features.  At the
-// worst case scenario, a settleCollateral address can be packed into the params
-// parameter for the callback contract.
-//   * @param  settleCollateral  the token in the stability pool to settle debt.
-
-    /**
-     * @dev    External facing, burns supply specified by sender.
-     * @param  tokenAmount  the amount of tokens from the user's wallet that
-     *         will be used benevolently.
-     * @param  callbackContract callback contract, pass address(0) if there is
-     *         no callback.
-     * @param  params  extra parameters that the caller wants to send to the
-     *         callback contract--the receiver.
-     * @param  mintNft  If true, the end user has a chance of minting an NFT.
-     */
-    function proofOfBenevolence(
-        uint256 tokenAmount,
-// TODO V2: removed
-//        address settleCollateral,
-        address callbackContract,
-        uint256 params,
-        bool mintNft
-    ) external nonReentrant {
-// TODO V2: removed settleCollateral
-        _proofOfBenevolence(tokenAmount, mintNft);//settleCollateral, mintNft);
-        if (callbackContract == address(0)) {
-            return;
-        }
-
-        // TODO V2:
-        // the spaces need to be removed, because this "callback" contract is
-        // unable to be executed.
-//        (bool success,) = callbackContract.call(
-// TODO V2: all of these bytes and characters make this pretty expensive... how
-// about we just make and call the interface? -.-
-
-// TODO: USE AN INTERFACE!!!  This will be removed for now... and the _v2premium
-// contract is deprecated.  (Use the Calendar contract.)
-//            abi.encodeWithSignature(
-//                // TODO V2: Spaces removed after the commas
-//                "benevolence(address,uint256,uint256,uint256)",
-//                msg.sender, tokenAmount,
-//                _v2premium.minerWeight(tokenAmount), params
-//                // TODO V2: here's a copy of the old parameters
-//                //"benevolence(address, address, uint256, uint256)",
-//                //msg.sender, settleCollateral, tokenAmount, _v2premium.minerWeight(tokenAmount)
-//                // TODO V2: do we still want to specify the 'settleCollateral'?
-//                // Can the POB also be a way to send collateral to the receiver?
-//            )
-//        );
-//        if (!success) {
-//            revert EInvalidBenevolenceContract();
-//        }
-    }
-
-// TODO V2: update this implementation (and the above implementation) to use an
-// internal function that handles calling the Benevolence Callback contract.
-
     /**
      * @dev  proof of benevolence with permit.
      * @param  tokenAmount  the amount of tokens from the user's wallet that
@@ -3393,6 +3400,7 @@ contract Miners is GeniusCore {
 //        _v2calendar.incMinerPopulation(rewardShares);
 
         // STEP 4: update contract state data to reflect the new miner
+// TODO: if numPeriods == 0, then let's slip in here a way to emit AR_CALENDAR_SUMMARY
         if (results.numPeriods != 0) {
             // If periods were summarized, then we must update
             // ^-- if new days were summarized, then we need to run...
@@ -3676,98 +3684,6 @@ contract Miners is GeniusCore {
     }
 
     /**
-     * @dev  Internal function for the proof of benevolence, burns supply
-     * specified by sender.
-     * @param  tokenAmount  the amount of tokens from the user's wallet that
-     * will be used benevolently.
-     * @param  mintNft  If true, the end user has a chance of minting an NFT.
-     */
-    function _proofOfBenevolence(
-        uint256 tokenAmount,
-// TODO V2: removed settleCollateral
-        //address settleCollateral,
-        bool mintNft
-    ) internal {
-        if (mintNft) {
-            _v2nftController.mintNft(msg.sender, PackedMintNft({
-                chances: uint96(PHI_DIV_100),
-                mode: MODE_PRECALC,
-                weight: uint88(tokenAmount),
-                salt: 123000,
-                unused: 0
-            }));
-        }
-
-        unchecked {
-        // distribute the tokens benevolently
-// TODO: why not just * PHI_NPOW_1 / PHI_PRECISION ?  makes more sense the more ya work on these numbers :D
-        uint256 toAdv = tokenAmount * PHI_PRECISION / phi;
-        uint256 burnedIndefinitely = tokenAmount * PHI_NPOW_3 / PHI_PRECISION;
-        uint256 toOa = tokenAmount - toAdv - burnedIndefinitely;
-
-        // NOTE: if the settle collateral is the GENI token itself, then POB
-        // will not settle Stability Pool debt.  Instead, it will redistribute
-        // and burn the EOA's tokens according to the same tokenomics of
-        // redistributing mining penalties.
-        //
-        // OR: if the settle collateral is not a collateral in the stability
-        // pool that can be settled, then also do not attempt to settle.
-// TODO V2: removed settleCollateral ability for now
-//        if (settleCollateral == address(_v2genius) ||
-//            !_v2vault.existingCollaterals(settleCollateral))
-//        {
-            // STEP 1: Increase Daily Penalties so that Advanced Miners will
-            // receive the burned tokens.
-            _v2calendar.increaseRevenue(toAdv);
-//        }
-//        else {
-//            // STEP 0: settle as much debt with toAdv as possible.  Record the
-//            // amount that didn't get settled, because we will distribute that
-//            // amount back to the advanced miners.
-//
-//            // TODO V2: I believe this will only work for the native token;
-//            // however, the native token will be burned instead of remaining in
-//            // the collateral pool.  This is an inefficiency, and therefore it
-//            // is a missed opportunity for better tokenomics.  The native token
-//            // needs to remain in the collateral pool.  Check out the notes in
-//            // the comments of the pobSettleGeniusDebt function.
-//            //
-//            // For other ERC20s, another contract must receive the ERC20 and
-//            // then forward the ERC20 to the Stability Pool contract so that the
-//            // collateral released pumps the Public Settlement Rate.
-//            uint256 unsettled = toAdv - _v2vault.pobSettleGeniusDebt(
-//                settleCollateral, toAdv);
-//
-//            // NOTE: the Settle Genius Debt functionality will not burn the
-//            // Genius that is used for settlement because the Settle function
-//            // does not burn Genius when it is called by Genius or Miners--this
-//            // contract.
-//
-//            // STEP 1: For the amount that did not get settled, distribute that
-//            // to advanced miners.
-//            _v2calendar.incDailyPenalties(unsettled);
-//        }
-
-// TODO V2: this is still 2 external contract calls :|  implement a batch for these 2!
-
-        // STEP 2: Burn toAdv and burnedIndefinitely amount.
-        _v2genius.exile(msg.sender, toAdv + burnedIndefinitely);
-// TODO: exile replaces burn / increaseBurnedSupply
-//        _v2genius.burn(msg.sender, toAdv + burnedIndefinitely);
-//        _v2calendar.increaseBurnedSupply(toAdv + burnedIndefinitely);
-
-        // FINALLY: Send the OA Beneficiary their portion.
-        _v2genius.transferToTreasury(msg.sender, toOa);
-//        IERC20(address(_v2genius)).transferFrom(msg.sender,
-//            _v2genius.treasury(), toOa);
-
-// TODO V2: removed settleCollateral
-        //emit ProofOfBenevolence(msg.sender, settleCollateral, tokenAmount);
-        emit ProofOfBenevolence(msg.sender, tokenAmount);
-        } // end unchecked
-    }
-
-    /**
      * @dev Sets only the Share Rate to storage
      */
     function _setShareRate(uint256 rate) internal {
@@ -3779,22 +3695,6 @@ contract Miners is GeniusCore {
         }
     }
 
-//struct PackedUpdateShares {
-//    uint64 shareRate
-//}
-
-// NOTE: for the SUPPLY variables, Calendar will update Genius directly
-
-//    /**
-//     * @dev Gate to allow the Calendar inside -- to update Economic calculations
-//     */
-//    function calendarUpdateShares() external {
-//        if (msg.sender != GENIUS_CONTRACT_CALENDAR) {
-//            revert EUnauthorized();
-//        }
-//// TODO: ...is this even necessary?  what is meant to "update shares"?  update what?
-//    }
-
     /***************************************************************************
      *
      * PRIVATE FUNCTIONALITY -- Abstract Contracts ONLY!!!
@@ -3804,21 +3704,4 @@ contract Miners is GeniusCore {
      * private functions, and remove this comment block!
      *
      **************************************************************************/
-
-// quick reference...
-// TODO: why not have this shiz be public????  The public would love this info.
-//    AdvShareStorage internal g_share;
-//    struct AdvShareStorage {
-//        uint96 amount;
-//        uint96 next;
-//        uint64 rate;
-//    }
-//
-//    // Since Basic Miners are limited, make them do the extra read!  Fuckers.
-//    BasicShareStorage internal g_basicShare;
-//    struct BasicShareStorage {
-//        uint88 amount;
-//        uint80 next;
-//        uint88 mining;
-//    }
 }
