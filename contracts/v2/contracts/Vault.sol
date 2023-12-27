@@ -340,17 +340,17 @@ contract Vault is GeniusCore {
      *
      **************************************************************************/
 
-    struct TotalCreditStorage {
-        uint88 issued;
-        uint88 settled;
-        uint40 autoPause;
-        uint40 autoResume;
-    }
-
-    struct MinerCreditStorage {
-        address collateral;
-        uint96 creditIssueRate;
-    }
+//    struct TotalCreditStorage {
+//        uint88 issued;
+//        uint88 settled;
+//        uint40 autoPause;
+//        uint40 autoResume;
+//    }
+//
+//    struct MinerCreditStorage {
+//        address collateral;
+//        uint96 creditIssueRate;
+//    }
 
 // 2 slots each :(  shiz was over by only 64 bits :(
 // Well, if we are only SETTLING Credit, then technically we do not have to read
@@ -538,13 +538,14 @@ contract Vault is GeniusCore {
     // Genius v1
 
     // Genius v2
-    TotalCreditStorage public totalCredit;
+    IVaultPublic.TotalCreditStorage public totalCredit;
     // Mapping of Miner Owner => Miner Key to discover their Credit :)
 // TODO: consider making this public...may want to do it for the UI.  For example,
 // the UI may only be able to read the Genius Miners by reading directly from Storage =X
 // If that's the case, the UI will need a way to know a Miner's collateral, issue rate,
 // etc.
-    mapping(address => mapping(uint256 => MinerCreditStorage)) internal _minerCredit;
+    mapping(address => mapping(uint256 => IVaultPublic.MinerCreditStorage))
+        internal _minerCredit;
     // Accounting per Collateral (issued, settled, refunds, etc)
     mapping(address => CreditAccountingStorage) public creditAccounting;
     // Information specifically on Credit Issuance (per collateral)
@@ -970,7 +971,7 @@ contract Vault is GeniusCore {
 
         // STEP 2: save miner's collateral mapping
 // TODO: remember, Do Repeat Yourself until it becomes a problem :)
-        _minerCredit[owner][minerKey] = MinerCreditStorage({
+        _minerCredit[owner][minerKey] = IVaultPublic.MinerCreditStorage({
             collateral: credit.collateral,
             creditIssueRate: uint96(credit.creditIssueRate)
         });
@@ -1227,7 +1228,8 @@ contract Vault is GeniusCore {
         }
 
         // STEP 1: load the Miner's credit data
-        MinerCreditStorage memory mc = _minerCredit[param.owner][param.minerKey];
+        IVaultPublic.MinerCreditStorage memory mc
+            = _minerCredit[param.owner][param.minerKey];
         if (mc.creditIssueRate == 0) {
 // TODO: remove after development done?
 // NOTE: if creditIssueRate is 0, then this Miner does not exist!  That will be handled
@@ -1328,7 +1330,7 @@ contract Vault is GeniusCore {
         // and return the embassy address for us...
 
         // STEP 4: Update credit accounting
-        TotalCreditStorage memory total = totalCredit;
+        IVaultPublic.TotalCreditStorage memory total = totalCredit;
 
         // If the token's Credit Accounting was at its maximum, then we will
         // reset the last time credit was issued so that the rate will not have
@@ -1365,6 +1367,14 @@ contract Vault is GeniusCore {
 // this is right.  Needs accounting testing.
         unchecked {
             cas.issued -= uint80(param.genius);
+// TODO: Collateral Settled ("Redeemed" would be a better term to refer to the
+// amount of Genius Credit worth that has been redeemed?)
+//
+// TODO: is it possible for Total Settled to overflow if no Credit had yet been
+// settled?
+//
+// TODO: research: maybe the proper calculation here is _subLimit0(settled, netGeniusCredit) ?
+// OH WAIT, maybe it's not possible since there's a net...
             cas.settled -= uint80(netGeniusCredit);
             total.issued -= uint88(param.genius);
             total.settled -= uint88(netGeniusCredit);
@@ -1825,7 +1835,9 @@ contract Vault is GeniusCore {
         external view returns(LibGenius.MinerCredit memory)
     {
 // TODO: is this even in use?  if not, remove it
-        MinerCreditStorage memory mcs = _minerCredit[owner][minerKey];
+// TODO: it's not necessary.  Instead, set _minerCredit contract property to 'public'.
+        IVaultPublic.MinerCreditStorage memory mcs
+            = _minerCredit[owner][minerKey];
         return LibGenius.MinerCredit({
             collateral: mcs.collateral,
             creditIssueRate: mcs.creditIssueRate
@@ -1919,7 +1931,7 @@ contract Vault is GeniusCore {
     function _issueRate(
         CreditAccountingStorage memory ca,
         CreditRateStorage memory col,
-        TotalCreditStorage memory tc,
+        IVaultPublic.TotalCreditStorage memory tc,
         address token
     ) internal view returns(uint256 rate) {
         // TODO: within the far future, the weight of most miners will be closer
@@ -2153,7 +2165,7 @@ contract Vault is GeniusCore {
 
             if (cas.issued == cas.settled) {
 // TODO: need to test that these values are what we're looking for!
-                TotalCreditStorage memory total = totalCredit;
+                IVaultPublic.TotalCreditStorage memory total = totalCredit;
                 CreditRateStorage memory crs = creditRate[token];
                 value = _issueRate(cas, crs, total, token);
             }
@@ -2344,13 +2356,16 @@ contract Vault is GeniusCore {
      * credit because it prevents Collateral liquidity from dropping over time
      * as a result of multiple maximum Promise Day Credit Miners.
      */
-    function virtualSupply() public view returns(uint256 outstanding) {
-        // Overflow now possible: the `settled` property is enforced to not grow
-        // larger than the `issued` property.
-// TODO: make sure it is enforced! :)
-// TODO: gas optimization: is there even a more efficient way to do this?
+
+    /**
+     * @notice The maximum amount of Genius that can be used to redeem
+     * Collateral from the Vault.  This is the amount of Genius Credit that has
+     * yet to be settled.  "Genius Credit is *outstanding*!" :D
+     */
+    function outstandingCredit() public view returns(uint256 supply) {
         unchecked {
-            outstanding = totalCredit.issued - totalCredit.settled;
+// TODO: gas optimization: verify that this will only perform 1 storage read
+            supply = totalCredit.issued - totalCredit.settled;
         }
     }
 
@@ -2362,17 +2377,41 @@ contract Vault is GeniusCore {
      */
     function _geniusMaxSupply() internal view returns(uint256 maxSupply) {
         IERC1618.SupplyAccounting memory s = _v2genius.supply();
+
+        // Max Supply will now be:
+        // Normal
+        // + Normal that was exiled to Settle Credit (because it will later come back)
+        // ^-- when GENI is "burned" for credit, it goes to the exiled supply.  here's why:
+        //      -> GENI that is Mining on Credit gets burned when it is done
+        //          -- it never enters the Normal Supply!
+        //      -> However, Credit Miners are able to admit as much as 100% of their Genius
+        //          Credit from the Exiled Supply.
+        // + Mining
+        // + Exiled
+        // - Total Credit Issued
+
         unchecked {
-            // Overflow not possible: virtualSupply() is enforced to not be
-            // larger than the Mining Supply.
-            maxSupply = s.genius + s.mining - virtualSupply() + s.exiled;
+            // Overflow not possible: `totalCredit.issued` is enforced to not be
+            // larger than the Mining Supply because `totalCredit.issued` is
+            // always <= the Mining Supply.  Remember: the Mining Supply
+            // includes the Total Credit Issued.
+            maxSupply = s.genius + s.mining + s.exiled - totalCredit.issued;
         }
     }
 
-    function maxSystemCredit(uint256 _maxSupply) public pure returns(uint256 max) {
+    /**
+     * @notice The Credit Capacity, also known as the Maximum System Credit.
+     * This amount is equal to 1/phi of the Maximum Supply plus the Total Credit
+     * Settled.  The Total Credit Settled is (re-)added so that every time the
+     * crowd settled credit, that much more credit has been "freed up" and is
+     * now available for the crowd to issue as new Genius Credit.
+     */
+    function creditCapacity(uint256 _maxSupply, uint256 _totalSettled)
+        public pure returns(uint256 max)
+    {
         unchecked {
             // 1/phi of the {_maxSupply}
-            max = _maxSupply * PHI_NPOW_1 / PHI_PRECISION;
+            max = _maxSupply * PHI_NPOW_1 / PHI_PRECISION + _totalSettled;
 
             // NOTE: in 1,000 years, the maximum system credit that can be
             // issued will be less than 82 bits worth.  And therefore, we will
@@ -2381,16 +2420,34 @@ contract Vault is GeniusCore {
             // support the actual VAULT_MAX_SYSTEM_CREDIT amount with the code
             // below... ;)
             //
-            //if (max > VAULT_MAX_SYSTEM_CREDIT) {
-            //    max = VAULT_MAX_SYSTEM_CREDIT;
-            //}
+            // if (max > VAULT_MAX_SYSTEM_CREDIT) {
+            //     max = VAULT_MAX_SYSTEM_CREDIT;
+            // }
         }
     }
 
-    function maxTxCredit(uint256 _maxSupply) public pure returns(uint256 max) {
+    /**
+     * @notice The maximum amount of Genius Credit that can be issued within a
+     * single transaction to create a Genius Miner.  Note that if this amount is
+     * greater than the Miner's Maximum Genius, the Max. Genius is honored.
+     */
+    function maxTxCredit(uint256 _maxSupply, uint256 _totalSettled)
+        public pure returns(uint256 max)
+    {
+// TODO: consider NOT having a maximum since there is already a miner maximum.
+// However, we may want to have a maximum at the "beginning of the economy" for
+// some reason...?
         unchecked {
             // 1% of the {maxSystemCredit}
-            max = _maxSupply * PHI_NPOW_1 / (100 * PHI_PRECISION);
+// TODO: unit test: research that this is indeed 1% of the {creditCapacity} :)
+//            max = _maxSupply * PHI_NPOW_1 / (100 * PHI_PRECISION);
+
+// TODO: supply a comment that proves overflow is not possible -- will need to
+// consider the max supply within 1,000 years!
+            // Overflow not possible:
+            // Max Value = 2^83.05 * 10^27 --> ~172.7 bits
+            max = (_maxSupply * PHI_NPOW_1 / PHI_PRECISION + _totalSettled)
+                / 100;
         }
     }
 
@@ -2414,7 +2471,7 @@ contract Vault is GeniusCore {
     {
         if (cas.issued == cas.settled) {
 // TODO: need to test that these values are what we're looking for!
-            TotalCreditStorage memory total = totalCredit;
+            IVaultPublic.TotalCreditStorage memory total = totalCredit;
             CreditRateStorage memory crs = creditRate[token];
             value = _issueRate(cas, crs, total, token);
         }
@@ -2439,6 +2496,15 @@ contract Vault is GeniusCore {
         unchecked {
 // TODO: ensure that the pump max is increased to PHI_NPOW_5 (9%) instead of PHI_NPOW_6 (5.5%)
             newRate = currentRate * (
+// TODO: this is based on share weight, which means that someone with a small amount of
+// GENI (staked for a long period of time) can pump the issue rate much higher.  That does
+// not make tokenomic sense -- we should only pump that rate by the amount of GENI.
+// So, since the maximum amount of Genius Credit per transaction will be about 1.79 Billion
+// during year 1... does it make sense to scale?
+//
+// Wait, the amount this value scales up should be proportional to something ...
+// maybe it's proportional to the average sized miner's principal?
+// It should have been proportional to the average sized miner's principal...
                 PHI_NPOW_6 * _v2calendar.shareWeight(rewardShares)
                 + PREMIUM_PRECISION * PHI_PRECISION
             ) / (PREMIUM_PRECISION * PHI_PRECISION);
@@ -2746,7 +2812,7 @@ contract Vault is GeniusCore {
             uint96(newIssuedCredit)
         );
 
-        _minerCredit[msg.sender][minerKey] = MinerCreditStorage({
+        _minerCredit[msg.sender][minerKey] = IVaultPublic.MinerCreditStorage({
             collateral: GENIUS_CONTRACT_TOKEN,
             creditIssueRate: uint96(GENIUS_PRECISION)
         });
@@ -2788,7 +2854,7 @@ contract Vault is GeniusCore {
 // of precision) and the end user deposits 0.000001 USDC.  Use the Minimum pump
 // rate of 180,000 and see how this is affected.
         uint256 maxSupply = _geniusMaxSupply();
-//        uint256 localMaxSystemCredit = maxSystemCredit(maxSupply);
+//        uint256 localMaxSystemCredit = creditCapacity(maxSupply);
 
 // TODO: review: ensure that these are implemented :)
         // PART A: the collateral token's limitations and requirements
@@ -2798,7 +2864,7 @@ contract Vault is GeniusCore {
         //  4) Has not been paused due to system credit limit being reached
 
         // STEP 1: CV hasn't been paused due to system limitations
-        TotalCreditStorage memory total = totalCredit;
+        IVaultPublic.TotalCreditStorage memory total = totalCredit;
 //        if (params.token != GENIUS_CONTRACT_TOKEN &&
         if (total.autoPause > total.autoResume) {
             // if system credit issuance has been paused, let's inspect if we
@@ -2899,15 +2965,23 @@ contract Vault is GeniusCore {
 
         // Step 3: adjust the Genius Credit Amount if we have hit the limit for
         // credit per collateral deposit within 1 transaction.
-        newIssuedCredit = _min(geniusCredit, maxTxCredit(maxSupply));
+        newIssuedCredit = _min(
+            geniusCredit,
+            maxTxCredit(maxSupply, total.settled)
+        );
 //        geniusCredit > maxTxCredit(maxSupply)
 //            ? maxTxCredit(maxSupply)
 //            : geniusCredit;
 
         // STEP 4: if we are over the maximum system credit, only issue new GENI
         // credit in the amount of credit remaining.
-        if (total.issued + newIssuedCredit > maxSystemCredit(maxSupply)) {
-            newIssuedCredit = maxSystemCredit(maxSupply) - total.issued;
+        if (total.issued + newIssuedCredit >
+            creditCapacity(maxSupply, total.settled))
+        {
+// TODO: research: is this the proper calculation?
+            // Issue the remaining credit capacity above the total issued so far
+            newIssuedCredit = creditCapacity(maxSupply, total.settled)
+                - total.issued;
 
 // TODO: implement situation where ALL COLLATERAL needs to be paused.  That's
 // when the maximum system credit has been hit!  This will be implemented within
@@ -3072,6 +3146,12 @@ contract Vault is GeniusCore {
 
 // TODO: 'unchecked' should really end here...
 
+// TODO: gas optimization: CCC
+// Since the Miners function ultimately needs to read data from Genius, can we
+// supply Genius data to this contract?  I ask because the beginning of this
+// {_issueGeniusCredit} function ultimately calls Genius to get the supply
+// accounting (to determine the {maxSupply} of Genius), so perhaps other data
+// can be grabbed in the mean time?
         // PART C: Create the Miner
         (minerKey, rewardShares) = _v2miners.newGeniusMiner(
             params,
@@ -3080,7 +3160,7 @@ contract Vault is GeniusCore {
             uint96(newIssuedCredit)
         );
 
-        _minerCredit[msg.sender][minerKey] = MinerCreditStorage({
+        _minerCredit[msg.sender][minerKey] = IVaultPublic.MinerCreditStorage({
             collateral: lCollateralToken,
             creditIssueRate: uint96(rate)
         });
@@ -3362,7 +3442,11 @@ contract Vault is GeniusCore {
 // TODO: if the contract is Miners, then technically it can pass the share rate
 // to us and save 1 CCC.
         {
-            _v2genius.burn(msg.sender, effectiveGenius);
+// TODO: security:
+// Possible reentrancy if the GENI is not burned?  (is that even possible for it
+// not to be burned?)
+//            _v2genius.burn(msg.sender, effectiveGenius);
+            _v2genius.exile(msg.sender, effectiveGenius);
         }
 
         // STEP 3: payout the collateral to the user (beneficiary) who is
@@ -3460,6 +3544,13 @@ contract Vault is GeniusCore {
                 unused: 0
             }));
         }
+
+// TODO: it seems that there will always be an amount that "Remains In Vault".
+// What do we do with this collateral once the Collateral Vault is emptied?
+//
+// I believe the best answer is: the Collateral remains there for anyone to grab
+// by first issuing more credit.  Once a Miner Clears its Credit *and the amount
+// issued is 0*, then someone can receive that stuff ;x
 
 // TODO: remove the extra variables that were preventing Stack Too Deep.  They
 // may not be necessary any more with the new implementation.
