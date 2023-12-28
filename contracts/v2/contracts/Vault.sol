@@ -1254,7 +1254,7 @@ contract Vault is GeniusCore {
         }
         else {
             cas = creditAccounting[mc.collateral];
-            netGeniusCredit = genitosRequiredToClear(cas, mc.collateral, param.genius);
+            netGeniusCredit = genitosRequiredToClear(cas, param.genius);
         }
 //        mc.creditIssueRate < _redeemRate(mc.collateral) ? mc.creditIssueRate : _redeemRate(mc.collateral);
 
@@ -1362,22 +1362,18 @@ contract Vault is GeniusCore {
             emit CreditResumed();
         }
 
-// TODO: is it correct to just remove the Miner's 'cleared' Genius from both the
-// issued and settled amount?  Note that settled may be 0, so therefore, I think
-// this is right.  Needs accounting testing.
         unchecked {
             cas.issued -= uint80(param.genius);
-// TODO: Collateral Settled ("Redeemed" would be a better term to refer to the
-// amount of Genius Credit worth that has been redeemed?)
-//
-// TODO: is it possible for Total Settled to overflow if no Credit had yet been
-// settled?
-//
-// TODO: research: maybe the proper calculation here is _subLimit0(settled, netGeniusCredit) ?
-// OH WAIT, maybe it's not possible since there's a net...
-            cas.settled -= uint80(netGeniusCredit);
             total.issued -= uint88(param.genius);
-            total.settled -= uint88(netGeniusCredit);
+
+            // If no Genius was settled for this collateral, then the credit
+            // account `settled` does not need to be adjusted.
+            if (param.genius != netGeniusCredit) {
+                // Overflow not possible: `netGeniusCredit` is <= 100% of the
+                // Miner's Genius.
+                cas.settled -= uint80(param.genius - netGeniusCredit);
+                total.settled -= uint88(param.genius - netGeniusCredit);
+            }
         }
         creditAccounting[mc.collateral] = cas;
         totalCredit = total;
@@ -2319,7 +2315,6 @@ contract Vault is GeniusCore {
      */
     function genitosRequiredToClear(
         CreditAccountingStorage memory cas,
-        address token,
         uint256 genius
     ) public pure returns(uint256 netGeniusCredit) {
         if (cas.issued == cas.settled) {
