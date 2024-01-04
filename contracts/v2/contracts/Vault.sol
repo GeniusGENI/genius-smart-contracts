@@ -14,6 +14,19 @@ import "./Core.sol";
 
 /*******************************************************************************
  *
+ * Genius Vault - WISH LIST!!!
+ *
+ * 1. when someone issues credit, they won't issue credit if the rate has changed
+ *      greater than their threshold.  (This is done to prevent something similar
+ *      to "MEV" -- it's an optional, new call so that people don't spend as much
+ *      gas...)
+ *
+ ******************************************************************************/
+
+
+
+/*******************************************************************************
+ *
  * Genius Vault
  *
  * Explanation of the purpose of this contract.
@@ -90,9 +103,9 @@ uint256 constant GENIUS_VAULT_PRECISION = GENIUS_PRECISION * VAULT_PRECISION;
 // Permissioned Research document located here:
 // https://docs.google.com/spreadsheets/d/1ZUs62IU3qN02bMZPmEQl_s__BGzRmMvKyCrk5Ww6WKE/edit?usp=sharing
 uint256 constant MIN_PUMPABLE_RATE = 180000;
-// This is the maximum rate for Issuance -- the settlement (redeem) rate uses
-// the system limit of 256 bits.
-uint256 constant MAX_RATE = type(uint96).max;
+// This is the maximum rate for Credit Issuance / Collateral Redemption
+uint256 constant MAX_ISSUE_RATE = type(uint96).max;
+uint256 constant MAX_REDEEM_RATE = type(uint128).max;
 uint256 constant PHI_DECAY_SCALE_UP = 10 ** 8;
 
 // TODO: consider giving this a less ambiguous name.  What it really is, is the
@@ -272,6 +285,15 @@ contract Vault is GeniusCore {
 // TODO: ^-- this currently removed to prevent stack too deep
     );
 
+// TODO: update documentation on this -- it will be renamed from CreditSettlement
+// to CollateralRedeemed
+    event CollateralRedeemed(
+        address indexed collateral,
+        address indexed beneficiary,
+        uint96 amount,
+        uint64 genius,
+    );
+
     event CreditSettlement(
         address indexed collateral,
         address indexed beneficiary,
@@ -326,7 +348,7 @@ contract Vault is GeniusCore {
         uint8 benevolence
     );
 
-    event NewRedeemRate(address indexed token, uint96 rate);
+    event NewRedeemRate(address indexed token, uint128 rate);
 
 // TODO: add to the public documentation
     event CreditPaused();
@@ -754,7 +776,7 @@ contract Vault is GeniusCore {
             token == V1_GENIUS_CONTRACT_TOKEN ||
             token == GENIUS_CONTRACT_GIFT_TOKEN ||
             initRate == 0 ||
-            initRate > MAX_RATE
+            initRate > MAX_ISSUE_RATE
         ) {
             revert EInvalidCollateral();
         }
@@ -1265,6 +1287,9 @@ contract Vault is GeniusCore {
         unchecked {
             uint256 unlocked = mc.collateral == GENIUS_CONTRACT_TOKEN
                 ? netGeniusCredit
+                // Overflow not possible.  The maximum value is:
+                // = 4.444 * 10^9 * GENIUS_PRECISION (61.9 bits)
+                // * (2^96-1) (_min() forces this) --> <160 bits
                 : netGeniusCredit
                     * _min(mc.creditIssueRate, _redeemRate(cas, mc.collateral))
                     / GENIUS_PRECISION;
@@ -1272,7 +1297,11 @@ contract Vault is GeniusCore {
             uint256 premium
                 = creditPremium(currentGeniusDay() - param.startDay);
 
+            // Overflow not possible.
+            // Max Unlocked --> ~128 bits
+            // * PHI_2_POW_2 * 4900 / 36000 --> ~217.25 bits
             remainsInVault = unlocked * premium / PHI_PRECISION;
+
             // If no tokens remain in the fault, then this is a very small GENI
             // amount being settled!  Do not revert, as done with the Redeem
             // functionality, or else that may prevent the Credit from ever
@@ -1658,7 +1687,7 @@ contract Vault is GeniusCore {
      */
     function _emitNewRedeemRate(address token, uint256 rate) internal {
 // TODO: event kinda needs the collateral ;D
-        emit NewRedeemRate(token, uint96(rate));
+        emit NewRedeemRate(token, uint128(rate));
     }
 
     /**
@@ -2230,9 +2259,19 @@ contract Vault is GeniusCore {
     }
 
     /**
-     * @dev calculates and returns the number of collateral units the user will receive per genius settled
+     * @notice calculates the number of collateral atomic units the user will
+     * receive per each Genius atomic unit settled.
+     *
      * @param ca is the credit accounting for the collateral
-     * @param token is the collateral token that we'll calculate its settlement rate
+     * @param token is the collateral token that we'll calculate its settlement
+     * rate.
+     *
+// TODO: what precision is the rate considered???  WAD?  RAD?
+// TODO: what's the maximum value???  we need to know that so we do not overflow...
+     * @return rate in GENIUS_PRECISION.  If 1 GENI yields 1 Quadrillion of the
+     * `token` units (multiplied by 10^18 precision), then _redeemRate will be
+     * ~110 bits.  Since the formula for the redeem rate approaches infinity, we
+     * will still cap this value to 128 bits for safety.  And security.
      */
     function _redeemRate(
         CreditAccountingStorage memory ca,
@@ -2279,6 +2318,10 @@ contract Vault is GeniusCore {
                 rate = IERC20(token).balanceOf(address(this))
                     * GENIUS_PRECISION
                     / (ca.issued - ca.settled);
+            }
+
+            if (rate > MAX_REDEEM_RATE) {
+                rate = MAX_REDEEM_RATE;
             }
         }
         } // end unchecked
@@ -2476,15 +2519,37 @@ contract Vault is GeniusCore {
     }
 
     /**
-     * @dev Handles the pumping of the credit issue rate along with overflow
+     * @notice Handles the pumping of the credit issue rate along with overflow
      * protection.  This avoids a Stack Too Deep within the Issue Genius Credit
      * functionality.
+     *
+     * @dev the caller of this function is responsible for emitting the log for
+     * VaultIssueRateLimit, should the new rate be the maximum.  This is done to
+     * prevent passing the token address to this function.  Yes, we want those
+     * gas savings that badly!
+     *
+     * @param currentRate is the token's current issuance rate before the pump
+     * @param rewardShares is the amount of shares allotted to the new Miner
      */
     function _pumpIssueRate(
-        address token,
         uint256 currentRate,
         uint256 rewardShares
-    ) internal returns(uint256 newRate) {
+    ) internal view returns(uint256 newRate) {
+// TODO: SOLVE THIS!  IT IS UNSOLVED!
+// How do we know how much weight to pump a miner?  We cannot use Share Weight
+// Ideas...
+//
+// new method of pumping:
+// 1. what is the percentile of the miner compared to 4.444 B?
+// 2. wait... damn >.<  that *still* doesn't tell us the average miner's size
+//      relative to the masses :( !
+//
+// doing weight by shares makes no sense :|
+// maybe determine the percentile by the MAXIMUM amount of shares that can
+// be done (today) for 90 days? ;x
+//
+// have the weight be based on it being a 90-day miner? o.O
+
         // Overflow not possible:
         // Max size = (2^96-1) * (10^27 * (2^32 - 1) + 10^4 * 10^27)
         // = 217 bits !!
@@ -2505,16 +2570,8 @@ contract Vault is GeniusCore {
             ) / (PREMIUM_PRECISION * PHI_PRECISION);
         }
 
-        if (newRate > MAX_RATE) {
-            newRate = MAX_RATE;
-
-            // Alert everyone that the maximum rate has been reached.
-            // The Grantor / DAO / community must be aware of this so
-            // that they can consider issuing a 'wrapped' token that
-            // will adjust the precision of the collateral token so that
-            // it can be properly accepted into the Vault without over-
-            // flowing the acceptable rate size.
-            emit VaultIssueRateLimit(token);
+        if (newRate > MAX_ISSUE_RATE) {
+            newRate = MAX_ISSUE_RATE;
         }
     }
 
@@ -3280,7 +3337,19 @@ contract Vault is GeniusCore {
 // TODO: do the pump sooner as to save the end user gas incase the code reverts
 
         // PART E: write updated Credit information to storage
-        col.rate = uint128(_pumpIssueRate(params.token, rate, rewardShares));
+        if (col.rate != MAX_ISSUE_RATE) {
+            col.rate = uint128(_pumpIssueRate(rate, rewardShares));
+            if (col.rate == MAX_ISSUE_RATE) {
+                // Alert everyone that the maximum rate has been reached.
+                // The Grantor / DAO / community must be aware of this so
+                // that they can consider issuing a 'wrapped' token that
+                // will adjust the precision of the collateral token so that
+                // it can be properly accepted into the Vault without over-
+                // flowing the acceptable rate size.
+                emit VaultIssueRateLimit(token);
+            }
+        }
+
 //        col.rate = uint96(rate * (
 //            PHI_NPOW_6 * _v2calendar.shareWeight(rewardShares)
 //            + PREMIUM_PRECISION * PHI_PRECISION
@@ -3400,12 +3469,16 @@ contract Vault is GeniusCore {
         uint256 releaseTokens;
 
         unchecked {
-// TODO: work out / calculate whether overflow is possible and comment on this!
+            // Overflow not possible.  The maximum value is:
+            // = 4.444 * 10^9 * GENIUS_PRECISION (61.9 bits)
+            // * max theoretical redeem rate of 128 bits --> <189.95 bits
             uint256 unlocked = effectiveGenius * _redeemRate(ca, packed.token)
                 / GENIUS_PRECISION;
             uint256 premium = creditPremium(packed.premiumDays);
 
-// TODO: work out / calculate whether overflow is possible and comment on this!
+            // Overflow not possible.
+            // Maximum Value = max unlocked (<160.05 bits)
+            //      * PHI_2_POW_2 * 4900 / 36000 --> <249.26 bits
             remainsInVault = unlocked * premium / PHI_PRECISION;
             if (remainsInVault == 0) {
                 revert EGeniusSettlementTooSmall();
@@ -3550,6 +3623,8 @@ contract Vault is GeniusCore {
 // TODO: remove the extra variables that were preventing Stack Too Deep.  They
 // may not be necessary any more with the new implementation.
         address colToken2 = packed.token;
+
+
         emit CreditSettled(colToken2, releaseTokens, packed.beneficiary,
             effectiveGenius, _redeemRate(ca, colToken2));
 // since this is a named variable, we may not need to do this
