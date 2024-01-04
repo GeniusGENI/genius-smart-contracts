@@ -100,7 +100,8 @@ error ErrorOutOfRange();
 error EDeadlineReached();
 error EWaitUntilDeadline();
 
-// Inactive Shares -- contract for minting temporarily-inactive Genius Shares
+// GIFT Token / Inactive Shares -- contract for minting temporarily-inactive
+// Genius Shares.
 error EMaxGenius();
 
 // Miners and Rewards Contract -- Note that any errors that begin with the word
@@ -109,8 +110,17 @@ error EMaxGenius();
 error DevMustBeAdvanced();
 error DevMustBeAdvancedCredit();
 error DevCannotBeCredit();
+
 error EInvalidMinerFlags();
 error EInvalidGeniusMiner();
+
+// The Developer must specify auction information when Releasing Shares on a
+// Miner that is currently under auction.
+error DevMustGiveAuctionSpecs();
+error DevInvalidAuctionSpecs();
+
+// The Miner is not active in any way: it either does not exist in storage, its
+// shares were released, it has been exodused, etc.
 error EMinerNotActive();
 error ENoDaysServed();
 error ESubscriptionRequiresGenfts();
@@ -121,6 +131,7 @@ error EAlreadyAuctioned();
 error EAlreadyExodused();
 error ENotAllDaysServed();
 error EBlackoutDays();
+//error ECannotReleaseShares();
 error EShutdownRequired();
 error EPromiseDays();                       // The # of promise days is invalid for this type of Mining
 // TODO: May not be used in Miners/Rewards any more...
@@ -266,6 +277,8 @@ interface IGiftPublic is IERC20, IERC20Permit {}
 // the whole permit thing for GIFT / GENI?
 
 interface IAuctionPublic {
+    function cancel(uint256 index, address owner, uint256 minerKey)
+        external returns(bool);
 
     // TODO: remove these because they only temporarily help migrate from v1 -> v2
 
@@ -314,6 +327,8 @@ interface IPenaltyPublic {
 }
 
 interface ICollateralAuctionPublic {
+    function cancel(uint256 index, address owner, uint256 minerKey)
+        external returns(bool);
 
     // TODO: remove these because they only temporarily help migrate from v1 -> v2
 }
@@ -323,6 +338,19 @@ interface IVaultPublic {
         address collateral;
         uint96 creditIssueRate;
     }
+
+    struct TotalCreditStorage {
+        uint88 issued;
+        uint88 settled;
+        uint40 autoPause;
+        uint40 autoResume;
+    }
+
+    function totalCredit()
+        external view returns(IVaultPublic.TotalCreditStorage memory);
+    function price(address token) external view returns(uint256 value);
+    function outstandingCredit() external view returns(uint256 supply);
+
     // TODO: this will be renamed for the official release
     function v2minerCreditStorage(address owner, uint256 minerKey) external view
         returns(IVaultPublic.MinerCreditStorage memory);
@@ -332,6 +360,7 @@ interface IVaultPublic {
 
     // TODO: this is 'temporary' functionality to allow Genius v1 to migrate to v2
     // TODO: replace this functionality once it is upgraded to v2
+
 
     // TODO: remove these because they only temporarily help migrate from v1 -> v2
 
@@ -454,6 +483,10 @@ uint256 constant GENIUS_PRECISION = 10 ** 9;
 // TODO: remove GIFT_PRECISION if it's not used...
 uint256 constant GIFT_PRECISION = 10 ** 18;
 uint256 constant PHI_PRECISION = 10 ** 27;
+// TODO: find where PHI (or any other constant) is multiplied, and then create
+// a new constant that is a multiplied version of it ;D this saves a notable
+// amount of gas.
+uint256 constant PHI_PRECISION_100 = PHI_PRECISION * 100;
 uint256 constant PHI_PRECISION_DIV_10 = PHI_PRECISION / 10;
 // This was 12 before... why 18?
 uint256 constant SHARE_PRECISION = 10 ** 18;
@@ -512,6 +545,7 @@ uint256 constant PHI_NPOW_7 = 34441853748633026659628846;
 // Maximum amount of Credit per token
 uint256 constant VAULT_MAX_ISSUED_PER_TOKEN = type(uint80).max;
 uint256 constant VAULT_MAX_TOKEN_UNITS = type(uint96).max;
+uint256 constant VAULT_MAX_GENIUS_SETTLED = type(uint64).max;
 
 // 4.444 Billion Genius (in Genito units)
 uint64 constant MINER_MAX_GENIUS = 4444000000000000000;
@@ -695,10 +729,23 @@ uint8 constant AR_GENIUS_CLAIM = 30;
 uint8 constant AR_EXODUS_PERFORMANCE = 40;
 uint8 constant AR_EXODUS_UNLOCK_MINER = 50;
 uint8 constant AR_REWARDS_RELEASE_SHARES = 60;
-uint8 constant AR_REWARDS_FORCED_SHUTDOWN = 70;
+uint8 constant AR_REWARDS_FORCE_SHUTDOWN = 70;
 uint8 constant AR_ROYAL_DEPLOY_TOKEN = 80;
 uint8 constant AR_ROYAL_END_MINING = 90;
 // TODO: there will be many more...  find them!
+
+/*******************************************************************************
+ *
+ * GENIUS ENUMERATIONS
+ *
+ ******************************************************************************/
+
+/**
+ * @dev Auction Status None means that the Miner is not within any auction,
+ * Genius means that the Miner is within a Genius Auction (regular auction), and
+ * Collateral means that the Miner is within the Collateral Auction pool.
+ */
+enum AuctionType { None, Genius, Collateral }
 
 /*******************************************************************************
  *
@@ -759,6 +806,7 @@ library LibGenius {
      *
      **************************************************************************/
 
+// TODO: remove this and embed `activeKey` into the packed calendar summarize struct
     struct PackedActiveMiner {
         address owner;
         uint32 minerKey;
@@ -783,11 +831,35 @@ library LibGenius {
         uint16 maxWork;
         // whether this is a 1-, 10-, 100-, or 1,000-day summary
         uint16 period;
+// TODO: refactor and put activeKey (for the active miner) in here.  We are going
+// to need it in order to activate some shiz...  we MAY NOT NEED the active Miner's
+// owner account for this...?
+
 // TODO: gas optimization: pack to 128 bits to save that 1 pip of gas ;x
         uint88 reserveSupply;
         // 136 bits remaining
 // TODO: if many bits are still remaining... then we should just use standard
 // types (8, 16, 32, 64, etc bits) for less gas usage.
+    }
+
+    struct PackedRewardsReleaseShares {
+        address owner;
+        uint32 minerKey;
+        // This is the Message Sender's active Miner
+        uint32 activeKey;
+        // Auction Flags - Note that if the Auction ID is greater than uint16,
+        // no one will be able to release these shares until the Miner is out of
+        // the auction :(
+        uint16 auctionIndex;
+        // None, Genius, or Collateral
+        uint8 auctionType;
+        // Boolean uint: 0 if false
+        uint8 mintNft;
+    }
+
+    struct PackedMinerId {
+        address owner;
+        uint96 key;
     }
 
     struct PackedTotalPps {
@@ -848,7 +920,8 @@ library LibGenius {
     struct PackedSettleGeniusCredit {
         // slot 1
         address beneficiary;
-        // Amount of real GENI tokens used to settle the outstanding Credit
+        // Amount of real GENI tokens used to settle the outstanding Credit.
+        // The actual limit for this value fits in a uint64.
         uint96 genius;
 
         // slot 2
@@ -1316,8 +1389,11 @@ function currentGeniusDay() view returns(uint256) {
  * @param b number b
  * @return smaller value
  */
-function _min(uint256 a, uint256 b) pure returns(uint256) {
-    return a < b ? a : b;
+function _min(uint256 x, uint256 y) pure returns(uint256 z) {
+//    return a < b ? a : b;
+    assembly {
+        z := xor(x, mul(xor(x, y), lt(y, x)))
+    }
 }
 
 /**
@@ -1326,8 +1402,55 @@ function _min(uint256 a, uint256 b) pure returns(uint256) {
  * @param b number b
  * @return greater value
  */
-function _max(uint256 a, uint256 b) pure returns(uint256) {
-    return a > b ? a : b;
+function _max(uint256 x, uint256 y) pure returns(uint256 z) {
+//    return a > b ? a : b;
+    assembly {
+        z := xor(x, mul(xor(x, y), gt(y, x)))
+    }
+}
+
+/**
+ * @dev WAIIITTT what?!  This would be awesome for findOom (WeightedByShares.sol)
+ * See that this is actually doing what we want it to do... ;x
+ * I see that it rounds up, but ya that might be good (will need to change implementation of the
+ * findOom function).
+ */
+
+/// @dev Returns the log10 of `x`, rounded up.
+/// Returns 0 if `x` is zero.
+function log10Up(uint256 x) internal pure returns (uint256 r) {
+    r = log10(x);
+    /// @solidity memory-safe-assembly
+    assembly {
+        r := add(r, lt(exp(10, r), x))
+    }
+}
+
+// TODO: yea this one will be nice if we don't want to round up :)
+
+/// @dev Returns the log10 of `x`.
+/// Returns 0 if `x` is zero.
+function log10(uint256 x) internal pure returns (uint256 r) {
+    /// @solidity memory-safe-assembly
+    assembly {
+        if iszero(lt(x, 100000000000000000000000000000000000000)) {
+            x := div(x, 100000000000000000000000000000000000000)
+            r := 38
+        }
+        if iszero(lt(x, 100000000000000000000)) {
+            x := div(x, 100000000000000000000)
+            r := add(r, 20)
+        }
+        if iszero(lt(x, 10000000000)) {
+            x := div(x, 10000000000)
+            r := add(r, 10)
+        }
+        if iszero(lt(x, 100000)) {
+            x := div(x, 100000)
+            r := add(r, 5)
+        }
+        r := add(r, add(gt(x, 9), add(gt(x, 99), add(gt(x, 999), gt(x, 9999)))))
+    }
 }
 
 /**
@@ -1337,6 +1460,21 @@ function _max(uint256 a, uint256 b) pure returns(uint256) {
 function _subLimit0(uint256 a, uint256 b) pure returns(uint256) {
     return a > b ? a - b : 0;
 }
+
+// TODO: replace the above with the below...
+
+/// @dev Returns `max(0, x - y)`.
+function zeroFloorSub(uint256 x, uint256 y) internal pure returns (uint256 z) {
+    /// @solidity memory-safe-assembly
+    assembly {
+        z := mul(gt(x, y), sub(x, y))
+    }
+}
+
+// TODO: Solady also has some cool assembly language for 'ceil' functions =X
+//
+// Look here:
+// https://github.com/Vectorized/solady/blob/main/src/utils/FixedPointMathLib.sol#L569
 
 /**
  * @dev round up or ceiling a number with the precision specified.
@@ -1647,6 +1785,7 @@ function multiplier(uint256 premiumNow, uint256 premiumStart, bool policy)
 // TODO: this may be a better way to pack parameters
 // Yea, let's keep the struct here because it is only used for the function below...
 struct PackedLemClaimAmount {
+// TODO: ^-- LEM = RS Premium
     uint64 genius;
     uint24 startDay;
     uint16 promiseDays;
@@ -1673,14 +1812,21 @@ function rsPremium(PackedLemClaimAmount memory miner) pure returns(uint256) {
         uint256 lemClaimDailyFee = _min(
             miner.genius,
             _ceiling(
+// TODO: verify that at least 1 Genito is charged for a Premium even with the
+// smallest amount of Genius held by the Miner (1 Genito).
                 miner.genius * (miner.policy ? PHI_POW_2 : phi) / 7 / 100,
                 PHI_PRECISION
             ) / PHI_PRECISION
         );
 
+// TODO: implement a MAXIMUM RS Premium.  Original suggestions in V2 specs suggest
+// 14.5% (phi^-4) of the Principal, but we may be able to squeeze 23.6% of the
+// principal, max :D
         return _min(
             miner.genius,
             (
+// TODO: gas optimization: do what you have to do to use '>' with the equation
+// below...
                 miner.rsPremiumDay >= firstLateDay
                     ? miner.rsPremiumDay - firstLateDay
                     : 0

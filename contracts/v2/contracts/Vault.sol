@@ -232,9 +232,6 @@ contract Vault is GeniusCore {
      **************************************************************************/
 
 // TODO: Deprecate these V1 events
-    event CreditSettled(address indexed collateralToken, uint256 colAmount,
-        address indexed beneficiary, uint256 genitoAmount,
-        uint256 latestSettlementRate);
     event CreditCleared(address indexed collateralToken, uint256 colAmount,
         uint256 colRemainsInPool, address beneficiary,
         uint256 settleRate, uint256 amountSettled, uint256 principalCleared,
@@ -290,37 +287,12 @@ contract Vault is GeniusCore {
     event CollateralRedeemed(
         address indexed collateral,
         address indexed beneficiary,
-        uint96 amount,
         uint64 genius,
-    );
-
-    event CreditSettlement(
-        address indexed collateral,
-        address indexed beneficiary,
-        uint64 credit,
-// TODO: consider collateral amount to not be greater than uint96 bits
-// TODO: research: is uint96 sufficient with the reciprocal of the issue rate?
-// we need to unit test the issue rate being the max, and the collateral amount
-// given is the max.  what happens?
-        uint104 collateralReturned,
-
-// TODO: maybe the user doesn't need to know the premium... like maybe all they need to know is how
-// much bang they got for their Genius ;x  for example, even if we show users the settlement fee,
-// perhaps we should have another function that bakes-in the minimum premium?  And we can have the
-// developer supply the "number of days for settlement" to that view function, and tell them the
-// rate that they receive with that stuff...
-        uint96 collateralPremium,
-
-// TODO: what about telling the user how much collateral was paid as a premium?
-// And/or the previous redeem rate?  (so we can calculate how much the redeem rate "pumped"...
-        uint96 redeemRate,
-
-// TODO: what is the maximum value of the new "redeem rate"?  Gotta figure that out with a spreadsheet of
-// Collateral Vault calculations...
-        // The amount of collateral tokens received per GENI.  For a native token of 18-decimal digits of
-        // precision, uint96 allows as much as ~79.2 Billion tokens to be received PER GENIUS CREDIT that
-        // is settled.
-        uint96 newRedeemRate
+        uint104 amount,
+        // NOTE: the `premium` is purposely missing.  It should only go here if
+        // it will be useful for the UI to report what accounts are the most
+        // "benevolent" to the ecosystem.
+        uint128 newRate
     );
 
     event MiningCreditClear(
@@ -3461,6 +3433,10 @@ contract Vault is GeniusCore {
             revert ENoCreditOutstanding();
         }
 
+        if (effectiveGenius > VAULT_MAX_GENIUS_SETTLED) {
+            effectiveGenius = VAULT_MAX_GENIUS_SETTLED;
+        }
+
         // Settlement Amount = MIN(Param:settlementAmount, collateral.issuedGenitos - collateral.settledGenitos)
 //        effectiveGenius = packed.genius < unsettledCredit ? packed.genius : unsettledCredit;
 
@@ -3470,15 +3446,14 @@ contract Vault is GeniusCore {
 
         unchecked {
             // Overflow not possible.  The maximum value is:
-            // = 4.444 * 10^9 * GENIUS_PRECISION (61.9 bits)
-            // * max theoretical redeem rate of 128 bits --> <189.95 bits
+            // = 2^64-1 * max theoretical redeem rate of 128 bits --> 192 bits
             uint256 unlocked = effectiveGenius * _redeemRate(ca, packed.token)
                 / GENIUS_PRECISION;
             uint256 premium = creditPremium(packed.premiumDays);
 
             // Overflow not possible.
-            // Maximum Value = max unlocked (<160.05 bits)
-            //      * PHI_2_POW_2 * 4900 / 36000 --> <249.26 bits
+            // Maximum Value = max unlocked (<162.11 bits)
+            //      * PHI_2_POW_2 * 4900 / 36000 --> <251.4 bits
             remainsInVault = unlocked * premium / PHI_PRECISION;
             if (remainsInVault == 0) {
                 revert EGeniusSettlementTooSmall();
@@ -3622,11 +3597,27 @@ contract Vault is GeniusCore {
 
 // TODO: remove the extra variables that were preventing Stack Too Deep.  They
 // may not be necessary any more with the new implementation.
-        address colToken2 = packed.token;
+//        address colToken2 = packed.token;
+//        emit CreditSettled(colToken2, releaseTokens, packed.beneficiary,
+//            effectiveGenius, _redeemRate(ca, colToken2));
+
+        emit CollateralRedeemed(
+            packed.token,
+            packed.beneficiary,
+            uint64(effectiveGenius),
+            uint104(releaseTokens),
+            uint128(_redeemRate(ca, packed.token))
+        );
+// TODO: the above event combines the logged info below.  Since the only other
+// functionality that uses {_emitNewRedeemRate} is the Clear Genius Debt function,
+// perhaps update that to include the 'new redeem rate'?  UI Dev should just know
+// that if they wanna graph the Redeem Rate over time, they gotta look for 2
+// events instead of 1.
+// TODO: JOHNATHAN: ^-- I hope this is acceptable from a UI dev's perspective ;x
+//        _emitNewRedeemRate(
+//            mc.collateral, _redeemRate(cas, mc.collateral));
 
 
-        emit CreditSettled(colToken2, releaseTokens, packed.beneficiary,
-            effectiveGenius, _redeemRate(ca, colToken2));
 // since this is a named variable, we may not need to do this
 //        return effectiveGenius;
     }
