@@ -107,6 +107,8 @@ error EMaxGenius();
 // Miners and Rewards Contract -- Note that any errors that begin with the word
 // 'Dev' are errors that are caused by the developer's implementation.
 // TODO: put these bad boys in ABC order or something?
+error DevTooMuchGenius();
+error DevTooMuchShares();
 error DevMustBeAdvanced();
 error DevMustBeAdvancedCredit();
 error DevCannotBeCredit();
@@ -352,11 +354,11 @@ interface IVaultPublic {
     function outstandingCredit() external view returns(uint256 supply);
 
     // TODO: this will be renamed for the official release
-    function v2minerCreditStorage(address owner, uint256 minerKey) external view
-        returns(IVaultPublic.MinerCreditStorage memory);
-
-    function minerCreditData(address owner, uint256 minerKey) external view
-        returns(LibGenius.MinerCredit memory);
+//    function v2minerCreditStorage(address owner, uint256 minerKey) external view
+//        returns(IVaultPublic.MinerCreditStorage memory);
+//
+//    function minerCreditData(address owner, uint256 minerKey) external view
+//        returns(LibGenius.MinerCredit memory);
 
     // TODO: this is 'temporary' functionality to allow Genius v1 to migrate to v2
     // TODO: replace this functionality once it is upgraded to v2
@@ -1452,6 +1454,36 @@ function log10(uint256 x) internal pure returns (uint256 r) {
         r := add(r, add(gt(x, 9), add(gt(x, 99), add(gt(x, 999), gt(x, 9999)))))
     }
 }
+
+/*******************************************************************************
+ *
+ * << START >>
+ *
+ * So Lady stuff that we could use because we do these operations all the time.
+ *
+ ******************************************************************************/
+
+/// @dev Returns `floor(x * y / d)`.
+/// Reverts if `x * y` overflows, or `d` is zero.
+function mulDiv(uint256 x, uint256 y, uint256 d) internal pure returns (uint256 z) {
+    /// @solidity memory-safe-assembly
+    assembly {
+        // Equivalent to require(d != 0 && (y == 0 || x <= type(uint256).max / y))
+        if iszero(mul(d, iszero(mul(y, gt(x, div(not(0), y)))))) {
+            mstore(0x00, 0xad251c27) // `MulDivFailed()`.
+            revert(0x1c, 0x04)
+        }
+        z := div(mul(x, y), d)
+    }
+}
+
+/*******************************************************************************
+ *
+ * << END >>
+ *
+ * So Lady stuff that we could use because we do these operations all the time.
+ *
+ ******************************************************************************/
 
 /**
  * @dev "Subtract to the Limit of 0" will perform `a` - `b`; however, instead

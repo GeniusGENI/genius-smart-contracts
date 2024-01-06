@@ -4,7 +4,7 @@
 pragma solidity 0.8.23;
 import {IERC1618} from "./ERC1618/IERC1618.sol";
 import "./Core.sol";
-import "./WeightedByShares.sol";
+import "./Weighted.sol";
 
 /*******************************************************************************
  *
@@ -193,7 +193,7 @@ uint32 constant MAX_PREMIUM_LEVEL = type(uint32).max;
  *
  ******************************************************************************/
 
-contract Calendar is GeniusCore, WeightedByShares {
+contract Calendar is GeniusCore, Weighted {
     constructor() {
         _v1calendar = ICalendarV1(V1_GENIUS_CONTRACT_CALENDAR);
 
@@ -622,7 +622,7 @@ contract Calendar is GeniusCore, WeightedByShares {
         TodayStorage memory t = today;
 
         // STEP 2: increase the Miner population
-        _incMinerPopulation(rewardShares);
+        _incPopulation(rewardShares, OomType.Shares);
 
         // STEP 3: run calculations to summarize all prior single days.
         LibGenius.PackedCalendarSummarize memory sumPacked
@@ -755,7 +755,8 @@ contract Calendar is GeniusCore, WeightedByShares {
         // Decrease the Mining Population for this level of Shares.  Notice that
         // if the premium was increased due to early ending, then this function
         // is deliberately performed afterwards.
-        _decMinerPopulation(miner.data.share & MINER_SHARE_MASK_AMOUNT);
+        _decPopulation(
+            miner.data.share & MINER_SHARE_MASK_AMOUNT, OomType.Shares);
     }
 
     /***************************************************************************
@@ -781,6 +782,13 @@ contract Calendar is GeniusCore, WeightedByShares {
      **************************************************************************/
 
     /**
+     * @dev Gate to allow other contracts access to the abstract's Weight data
+     */
+    function shareWeight(uint256 shares) external view returns(uint256 w) {
+        w = _shareWeight(shares);
+    }
+
+    /**
      * @notice Makes a Genius Summary with the Active Miner
      *
      * @dev Both packed parameters have a `mintNft` property.  Since this call
@@ -795,6 +803,8 @@ contract Calendar is GeniusCore, WeightedByShares {
      */
     function makeGeniusSummary(
         LibGenius.PackedActiveMiner calldata miner,
+// TODO: since the parameters to run a calendar summary require an 'active miner',
+// let's add the active miner data to PackedCalendarSummarize.
         LibGenius.PackedCalendarSummarize calldata packed
     ) external returns(uint256 rewards) {
 // TODO: nonReentrant ???
@@ -2253,7 +2263,7 @@ contract Calendar is GeniusCore, WeightedByShares {
         // current `weight` value to the weight in shares.
         unchecked {
 // TODO: make note proving that Overflow is not possible
-            weight = t.premium + shareWeight(weight);
+            weight = t.premium + _shareWeight(weight);
         }
 
         // STEP 2: prevent overflow

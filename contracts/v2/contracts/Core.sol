@@ -75,6 +75,9 @@ interface ICalendarAccess is ICalendarPublic {
         LibGenius.MinerEndResults calldata miner
     ) external returns(LibGenius.RewardSummary memory);
 
+    // Required for the NFT Controller
+    function shareWeight(uint256 shares) external returns(uint256 weight);
+
 // TODO: these will be moved to Miners since Shares will be accounted there, and
 // some other of these functions are deprecated and will be removed.
     function decAdvShares(uint256 _amount) external;
@@ -102,8 +105,9 @@ interface ICalendarAccess is ICalendarPublic {
     function localSummarizeGeniusDay(uint256 limit, address beneficiary, bool mintNft)
         external;
 
-    // Required for Vault
-    function shareWeight(uint256 shares) external returns(uint256 weight);
+// TODO: remove because the Vault will use its own weighted system.
+//    // Required for Vault
+//    function shareWeight(uint256 shares) external returns(uint256 weight);
 }
 
 interface IVaultAccess is IVaultPublic {
@@ -139,8 +143,6 @@ interface IVaultAccess is IVaultPublic {
     function minerCollateralAuction(address token) external view returns(uint256 p);
 
     // Required for Genius
-    function price(address token) external view returns(uint256 value);
-    function virtualSupply() external view returns(uint256 outstanding);
     function clearGeniusCredit(PackedClearGeniusCredit calldata param)
         external returns(uint256 netGeniusCredit);
 }
@@ -254,11 +256,16 @@ interface IMinersAccess is IMinersPublic {
         LibGenius.PackedNewGeniusMiner calldata params,
         address owner,
         uint96 credit
-    ) external returns(uint256 minerKey, uint256 rewardShares);
+    ) external returns(uint256 minerKey);
 
     // Required for Rewards
     function endMiningData(address owner, uint256 minerKey)
         external returns(LibGenius.MinerEndResults memory miner);
+//    function releaseShares(PackedMinersReleaseShares calldata packed)
+//        external returns(LibGenius.MinerStorage memory miner);
+
+    function activeGetMiner(PackedMinersActiveGetMiner calldata packed)
+        external view returns(LibGenius.MinerStorage memory miner);
 }
 
 interface INftControllerAccess is INftControllerPublic {
@@ -616,6 +623,13 @@ struct PackedGeniusPayout {
 //    uint80
 }
 
+struct PackedMinersActiveGetMiner {
+    address owner;
+    uint96 minerKey;
+    address activeOwner;
+    uint96 activeKey;
+}
+
 /*******************************************************************************
  *
  *
@@ -704,6 +718,7 @@ abstract contract GeniusCore is ReentrancyGuard {
      */
     modifier prohibitFirstIndex(uint256 index) {
         if (index == 0) {
+// TODO: this should be a Dev[description]() error
             revert EFirstIndexProhibited();
         }
         _;

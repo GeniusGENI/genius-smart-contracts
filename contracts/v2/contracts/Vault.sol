@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: UNLICENSED
 // Genius is NOT LICENSED FOR COPYING.
-// Genius (C) 2022-2023. All Rights Reserved.
-pragma solidity ^0.8.4;
+// Genius (C) 2022-2024. All Rights Reserved.
+pragma solidity 0.8.23;
 // TODO: do we even want this IERC20 and/or SafeERC20 thing? o.O
 import "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
@@ -11,6 +11,7 @@ import "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
 import "@openzeppelin/contracts/token/ERC20/extensions/draft-IERC20Permit.sol";
 import {IERC1618} from "./ERC1618/IERC1618.sol";
 import "./Core.sol";
+import "./Weighted.sol";
 
 /*******************************************************************************
  *
@@ -22,8 +23,6 @@ import "./Core.sol";
  *      gas...)
  *
  ******************************************************************************/
-
-
 
 /*******************************************************************************
  *
@@ -124,7 +123,7 @@ uint256 constant MAX_USER_REFUND = type(uint88).max;
  *
  ******************************************************************************/
 
-contract Vault is GeniusCore {
+contract Vault is GeniusCore, Weighted {
 // TODO:
 // Why we using this? ;x  Research this wrapper...
     using SafeERC20 for IERC20;
@@ -1217,7 +1216,7 @@ contract Vault is GeniusCore {
     ) external nonReentrant returns(uint256 netGeniusCredit) {
 // TODO: does this even need to be nonReentrant?
 // will be the rewards contract, right?
-        if (msg.sender != GENIUS_CONTRACT_REWARDS) {
+        if (msg.sender != GENIUS_CONTRACT_TOKEN) {
             revert EUnauthorized();
         }
 
@@ -1641,7 +1640,8 @@ contract Vault is GeniusCore {
             }
         }
 
-        // FINALLY: treasury payouts (for "Great Reset")
+        // STEP 6: treasury payouts (for "Great Reset")
+        //
         // This likely *never* happens, but if it does, then the Treasury will
         // benefit for the greater good of the network.
         if (cas.issued == 0) {
@@ -1652,6 +1652,10 @@ contract Vault is GeniusCore {
                 _moveCollateral(mc.collateral);
             }
         } // end if (logic to determine what Collateral will be paid out)
+
+        // FINALLY: remove the Miner information from storage
+        delete _minerCredit[param.owner][param.minerKey];
+        _decPopulation(param.genius, OomType.Genius);
     }
 
     /**
@@ -2501,11 +2505,11 @@ contract Vault is GeniusCore {
      * gas savings that badly!
      *
      * @param currentRate is the token's current issuance rate before the pump
-     * @param rewardShares is the amount of shares allotted to the new Miner
+     * @param genius is the amount of Genius Credit allotted to the new Miner
      */
     function _pumpIssueRate(
         uint256 currentRate,
-        uint256 rewardShares
+        uint256 genius
     ) internal view returns(uint256 newRate) {
 // TODO: SOLVE THIS!  IT IS UNSOLVED!
 // How do we know how much weight to pump a miner?  We cannot use Share Weight
@@ -2537,7 +2541,7 @@ contract Vault is GeniusCore {
 // Wait, the amount this value scales up should be proportional to something ...
 // maybe it's proportional to the average sized miner's principal?
 // It should have been proportional to the average sized miner's principal...
-                PHI_NPOW_6 * _v2calendar.shareWeight(rewardShares)
+                PHI_NPOW_6 * _geniusWeight(genius)
                 + PREMIUM_PRECISION * PHI_PRECISION
             ) / (PREMIUM_PRECISION * PHI_PRECISION);
         }
@@ -2828,9 +2832,10 @@ contract Vault is GeniusCore {
         // Step 1: Do not allow the newly issued credit for the Genius Miner to
         // become greater than the Miner's maximum Genius amount: 4.444 Billion.
         uint256 newIssuedCredit = _min(MINER_MAX_GENIUS, params.amount);
+        _incPopulation(newIssuedCredit, OomType.Genius);
 
         // STEP 2: Create the miner
-        (uint256 minerKey, ) = _v2miners.newGeniusMiner(
+        uint256 minerKey = _v2miners.newGeniusMiner(
             params,
             msg.sender,
             uint96(newIssuedCredit)
@@ -3176,8 +3181,10 @@ contract Vault is GeniusCore {
 // {_issueGeniusCredit} function ultimately calls Genius to get the supply
 // accounting (to determine the {maxSupply} of Genius), so perhaps other data
 // can be grabbed in the mean time?
+
         // PART C: Create the Miner
-        (minerKey, rewardShares) = _v2miners.newGeniusMiner(
+        _incPopulation(newIssuedCredit, OomType.Genius);
+        minerKey = _v2miners.newGeniusMiner(
             params,
             msg.sender,
 // TODO: better to just keep using the packed thing?
@@ -3310,7 +3317,7 @@ contract Vault is GeniusCore {
 
         // PART E: write updated Credit information to storage
         if (col.rate != MAX_ISSUE_RATE) {
-            col.rate = uint128(_pumpIssueRate(rate, rewardShares));
+            col.rate = uint128(_pumpIssueRate(rate, newIssuedCredit));
             if (col.rate == MAX_ISSUE_RATE) {
                 // Alert everyone that the maximum rate has been reached.
                 // The Grantor / DAO / community must be aware of this so
