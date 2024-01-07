@@ -2058,25 +2058,44 @@ contract Vault is GeniusCore, WeightedByGenius {
 // TODO: ensure this 'decay' amount is the new amount... (use PHI^-6 instead of PHI^-5 !)
         uint64[20] memory PHI_DECAY_DAY;
         PHI_DECAY_DAY[0] = 10000000000000000000;//00000000;
-        PHI_DECAY_DAY[1] = 9098300562505257589;//77065828;
-        PHI_DECAY_DAY[2] = 8277907312568348667;//01855766;
-        PHI_DECAY_DAY[3] = 7531488875830699183;//76400851;
-        PHI_DECAY_DAY[4] = 6852374947547254051;//72797636;
-        PHI_DECAY_DAY[5] = 6234496683976611651;//05959909;
-        PHI_DECAY_DAY[6] = 5672332468676156894;//76704825;
-        PHI_DECAY_DAY[7] = 5160858569047311470;//31603730;
-        PHI_DECAY_DAY[8] = 4695504242177323271;//67095415;
-        PHI_DECAY_DAY[9] = 4272110888784776358;//24599365;
-        PHI_DECAY_DAY[10] = 3886894890251536668;//81742183;
-        PHI_DECAY_DAY[11] = 3536413796637436753;//92055356;
-        PHI_DECAY_DAY[12] = 3217535563519774443;//97555624;
-        PHI_DECAY_DAY[13] = 2927410562745263478;//55614188;
-        PHI_DECAY_DAY[14] = 2663446116970906337;//49872589;
-        PHI_DECAY_DAY[15] = 2423283330423884123;//36587584;
-        PHI_DECAY_DAY[16] = 2204776008830523891;//27040108;
-        PHI_DECAY_DAY[17] = 2005971480134085229;//49057992;
-        PHI_DECAY_DAY[18] = 1825093144607345179;//40312701;
-        PHI_DECAY_DAY[19] = 1660524598420549807;//84427200;
+//        PHI_DECAY_DAY[1] = 9098300562505257589;//77065828;
+        PHI_DECAY_DAY[1] = 9442719099991587856;//366946749251049417624734384461
+//        PHI_DECAY_DAY[2] = 8277907312568348667;//01855766;
+        PHI_DECAY_DAY[2] = 8916494400134594298;//1288520119832093180042498486235
+//        PHI_DECAY_DAY[3] = 7531488875830699183;//76400851;
+        PHI_DECAY_DAY[3] = 8419595197711896931;//8095157962854415939277525733999
+//        PHI_DECAY_DAY[4] = 6852374947547254051;//72797636;
+        PHI_DECAY_DAY[4] = 7950387238763157861;//1093794511642835852239564035785
+//        PHI_DECAY_DAY[5] = 6234496683976611651;//05959909;
+        PHI_DECAY_DAY[5] = 7507327343179825131;//202181521938528139260738717142
+//        PHI_DECAY_DAY[6] = 5672332468676156894;//76704825;
+        PHI_DECAY_DAY[6] = 7088958329333323678;//5151668676120871354114829829833
+//        PHI_DECAY_DAY[7] = 5160858569047311470;//31603730;
+        PHI_DECAY_DAY[7] = 6693904221544023242;//992234469223056061588091746539
+//        PHI_DECAY_DAY[8] = 4695504242177323271;//67095415;
+        PHI_DECAY_DAY[8] = 6320865724628806968;//3669183742244971811742597831089
+//        PHI_DECAY_DAY[9] = 4272110888784776358;//24599365;
+        PHI_DECAY_DAY[9] = 5968615950643460394;//0050575199769420866213114148829
+//        PHI_DECAY_DAY[10] = 3886894890251536668;//81742183;
+        PHI_DECAY_DAY[10] = 5635996383765545189;//7897736679608815128471738916151
+//        PHI_DECAY_DAY[11] = 3536413796637436753;//92055356;
+        PHI_DECAY_DAY[11] = 5321913070046643267;//4445416322569691803862003722847
+//        PHI_DECAY_DAY[12] = 3217535563519774443;//97555624;
+        PHI_DECAY_DAY[12] = 5025333019502430757;//5237125712625973193755763092872
+//        PHI_DECAY_DAY[13] = 2927410562745263478;//55614188;
+        PHI_DECAY_DAY[13] = 4745280808707400158;//7332649759099497761699850079594
+//        PHI_DECAY_DAY[14] = 2663446116970906337;//49872589;
+        PHI_DECAY_DAY[14] = 4480835372720489580;//6471615256423606912894608212446
+//        PHI_DECAY_DAY[15] = 2423283330423884123;//36587584;
+        PHI_DECAY_DAY[15] = 4231126975790569249;//3776552042814253580883869874369
+//        PHI_DECAY_DAY[16] = 2204776008830523891;//27040108;
+        PHI_DECAY_DAY[16] = 3995334350878725300;//312101141774965331217181340923
+//        PHI_DECAY_DAY[17] = 2005971480134085229;//49057992;
+        PHI_DECAY_DAY[17] = 3772681998589503185;//0488650001033604299392903442228
+//        PHI_DECAY_DAY[18] = 1825093144607345179;//40312701;
+        PHI_DECAY_DAY[18] = 3562437636627553844;//2117782667456784204462559472028
+//        PHI_DECAY_DAY[19] = 1660524598420549807;//84427200;
+        PHI_DECAY_DAY[19] = 3363909791391189453;//3933877337229121518885503523206
 
         /**
          * @dev RESEARCH NEEDED
@@ -2087,6 +2106,9 @@ contract Vault is GeniusCore, WeightedByGenius {
          * Verify that the "minimum bid rate" is also applicable for 6-digit
          * precisioned tokens such as USDC / USDT.
          */
+
+// TODO: unit test to test phiSinceLastSet up to the maximum that it can be
+// (1,000 years!)
 
         // @dev this is the correct calculation verified
         if (phiSinceLastSet < 94) {
@@ -2116,26 +2138,33 @@ contract Vault is GeniusCore, WeightedByGenius {
 //
 // ^-- also note, that may just be the 'else' clause below.
 // TODO: research: --^
-                phiDecayDay /= 2 ** (phiSinceLastSet - 19);
+                phiDecayDay >>= phiSinceLastSet - 19;// /= 2 ** (phiSinceLastSet - 19);
+
+// TODO: find all 'div 2', use shifting instead.
             }
 
 // TODO V2: also consider NOT decaying by a power of 2.
 // TODO: is it possible to overflow here?
 //            uint256 latestIssueRate = uint96(col.rate * phiDecayDay / PHI_PRECISION);
-            if (col.rate * phiDecayDay / PHI_PRECISION < MIN_PUMPABLE_RATE) {
+
+            // This is calculating the *DECAY*, which will always be an amount
+            // UNDER the issue rate that was loaded from storage.  Therefore, as
+            // long as overflow is not possible, then the rate will not be
+            // greater than the maximum allowable (storable) rate.
+
+            // Overflow not possible:
+            // max value = (2^96-1) * 10^27 --> 185.69 bits
+            rate = col.rate * phiDecayDay / PHI_PRECISION;
+            if (rate < MIN_PUMPABLE_RATE) {
                 rate = MIN_PUMPABLE_RATE;
             }
-            else {
-                // This is calculating the *DECAY*, which will always be an
-                // amount UNDER the issue rate that was loaded from storage.
-                // Therefore, as long as overflow is not possible, then the rate
-                // will not be greater than the maximum allowable (storable)
-                // rate.
 
-                // Overflow not possible:
-                // max value = (2^96-1) * 10^27 --> 185.69 bits
-                rate = col.rate * phiDecayDay / PHI_PRECISION;
-            }
+//            if (col.rate * phiDecayDay / PHI_PRECISION < MIN_PUMPABLE_RATE) {
+//                rate = MIN_PUMPABLE_RATE;
+//            }
+//            else {
+//                rate = col.rate * phiDecayDay / PHI_PRECISION;
+//            }
         }
 
         // Else: 94 or more (phi'th) days since the last issuance of Credit with
@@ -2527,18 +2556,9 @@ contract Vault is GeniusCore, WeightedByGenius {
         // Max size = (2^96-1) * (10^27 * (2^32 - 1) + 10^4 * 10^27)
         // = 217 bits !!
         unchecked {
-// TODO: ensure that the pump max is increased to PHI_NPOW_5 (9%) instead of PHI_NPOW_6 (5.5%)
+            // NOTE: since the Genius Weight is used here, the maximum pump is
+            // PHI_NPOW_6 (5.5%) * 1.99 (Approx. Max. Weight) = ~11.1%
             newRate = currentRate * (
-// TODO: this is based on share weight, which means that someone with a small amount of
-// GENI (staked for a long period of time) can pump the issue rate much higher.  That does
-// not make tokenomic sense -- we should only pump that rate by the amount of GENI.
-// So, since the maximum amount of Genius Credit per transaction will be about 1.79 Billion
-// during year 1... does it make sense to scale?
-//
-// Wait, the amount this value scales up should be proportional to something ...
-// maybe it's proportional to the average sized miner's principal?
-// It should have been proportional to the average sized miner's principal...
-
                 PHI_NPOW_6 * _geniusWeight(genius)
                 + PREMIUM_PRECISION * PHI_PRECISION
             ) / (PREMIUM_PRECISION * PHI_PRECISION);

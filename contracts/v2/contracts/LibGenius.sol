@@ -1827,7 +1827,8 @@ function rsPremium(PackedLemClaimAmount memory miner) pure returns(uint256) {
             _ceiling(
 // TODO: verify that at least 1 Genito is charged for a Premium even with the
 // smallest amount of Genius held by the Miner (1 Genito).
-                miner.genius * (miner.policy ? PHI_POW_2 : PHI) / 7 / 100,
+                miner.genius * (miner.policy ? PHI_POW_2 : PHI) / 700,
+//                miner.genius * (miner.policy ? PHI_POW_2 : PHI) / 7 / 100,
                 PHI_PRECISION
             ) / PHI_PRECISION
         );

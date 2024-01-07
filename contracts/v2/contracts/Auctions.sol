@@ -727,7 +727,7 @@ contract Auctions is GeniusCore {
                 // Prioritize `revenue` by giving it the remainder, which will
                 // be a number slightly larger than its proper share, due to
                 // non-floating numbers in solidity.
-                revenue: amount - (phiNpow1 * 2 + phiNpow4) / PHI_PRECISION
+                revenue: amount - ((phiNpow1 << 1) + phiNpow4) / PHI_PRECISION
             });
         }
     }
