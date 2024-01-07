@@ -20,7 +20,7 @@ import "./LibGenius.sol";
  ******************************************************************************/
 
 /**
- * Wish list:
+ * @dev Wish list:
  *
  * 1. Have each 'slot' not have 0 data in it? =X  how do we do that...?
  *      The idea is so that no one ever pays a fee for updating 0 -> non-0.
@@ -105,13 +105,12 @@ import "./LibGenius.sol";
  *
  ******************************************************************************/
 
-//enum OomType {
-//    Genius,
-//    Shares
-//}
-
-//uint256 constant MINER_MAX_GENIUS_OOM = 18;
-//uint256 constant MINER_MAX_SHARES_OOM = 24;
+uint256 constant BITS_40 = 0xffffffffff;
+uint256 constant BITS_48 = 0xffffffffffff;
+uint256 constant BITS_64 = 0xffffffffffffffff;
+uint256 constant BITS_72 = 0xffffffffffffffffff;
+uint256 constant BITS_80 = 0xffffffffffffffffffff;
+uint256 constant BITS_88 = 0xffffffffffffffffffffff;
 
 /*******************************************************************************
  *
@@ -156,45 +155,10 @@ abstract contract WeightedByGenius {
 
     // OOM = Order of Magnitude.  The OOM data is the same population size for
     // Genius tokens and Shares except for the last data slot.
-// TODO: probably a better name is PopulationByOom_00, _03, etc
-    struct OomPopulation_00 {
-        uint88 _00;
-        uint80 _01;
-        uint80 _02;
-    }
-
-    struct OomPopulation_03 {
-        uint80 _03;
-        uint72 _04;
-        uint72 _05;
-    }
-
-    struct OomPopulation_06 {
-        uint64 _06;
-        uint64 _07;
-        uint64 _08;
-        uint64 _09;
-    }
-
-    struct OomPopulation_10 {
-        uint64 _10;
-        uint64 _11;
-        uint48 _12;
-        uint40 _13;
-        uint40 _14;
-    }
 
     /**
      * @dev OOMs specific to the Genius amount
      */
-
-    struct OomGenius_15 {
-        uint64 _15;
-        uint64 _16;
-        uint64 _17;
-        uint64 _18;
-    }
-
     struct GeniusPopulationStorage {
         // Slot 1
         uint88 _00;
@@ -224,47 +188,6 @@ abstract contract WeightedByGenius {
         uint64 _16;
         uint64 _17;
         uint64 _18;
-    }
-
-//    struct GeniusPopulationStorage {
-//        OomPopulation_00 _00;
-//        OomPopulation_03 _03;
-//        OomPopulation_06 _06;
-//        OomPopulation_10 _10;
-//        // OOM 15 through 18
-//        OomGenius_15 _15;
-//    }
-
-//    uint256 slot1;      // (88, 80, 80): 0-87, 88-167, 168-247
-//    uint256 slot2;      // (80, 72, 72): 0-79, 80-151, 152-223
-//    uint256 slot3;      // (64, 64, 64, 64): 0-63, 64-127, 128-191, 192-255
-//    uint256 slot4;      // 64, 64, 48, 40, 40: 0-63, 64-127, 128-175, 176-215, 216-255
-//    uint256 slot5;      // (64, 64, 64, 64): 0-63, 64-127, 128-191, 192-255
-
-    /**
-     * @dev OOM specific to the amount of Shares
-     */
-
-    struct OomShares_15 {
-        uint40 _15;
-        uint32 _16;
-        uint32 _17;
-        uint32 _18;
-        uint32 _19;
-        uint16 _20;
-        uint16 _21;
-        uint16 _22;
-        uint16 _23;
-        uint16 _24;
-    }
-
-    struct SharesPopulationStorage {
-        OomPopulation_00 _00;
-        OomPopulation_03 _03;
-        OomPopulation_06 _06;
-        OomPopulation_10 _10;
-        // OOM 15 through 24
-        OomShares_15 _15;
     }
 
     /***************************************************************************
@@ -322,10 +245,7 @@ abstract contract WeightedByGenius {
 
     // Population tracking.  We may want to make this INTERNAL so that there is
     // less byte code usage :(
-
-// Making these internal saves 1,374 bytes
     GeniusPopulationStorage internal _geniusPopulation;
-//    SharesPopulationStorage internal _sharesPopulation;
 
     /***************************************************************************
      *
@@ -373,46 +293,22 @@ abstract contract WeightedByGenius {
      *
      **************************************************************************/
 
-// TODO: to prevent the contract size from growing too much, let's make this
-// internal, and expect the implementing contract make its own view for this
-// ...if that information will be publicly available.
-
     function _geniusWeight(uint256 genius) internal view returns(uint256 w) {
-        w = _weight(_percentile(genius));//, OomType.Genius));
+        w = _weight(_percentile(genius));
     }
-
-//    function _shareWeight(uint256 shares) internal view returns(uint256 w) {
-//        w = _weight(_percentile(shares, OomType.Shares));
-//    }
-
-// TODO: JOHNATHAN: do we want people to have access to their Miner's 'percentile'?
-// I think this would be nice; however, this may also expose research that the
-// Genius world is not willing to give up at the moment.... perhaps a view for this
-// can be "gated" by the time in the future?
-
-//    /**
-//     * @dev Gives the percentile for Miners
-//     */
-//    function sharePercentile(uint256 s) external returns(uint256 perc) {
-//        perc = _percentile(s);
-//    }
-
-// WOW!!!!! this adds 2,947 bytes to the code @.@
-// TODO: To save space, consider moving the Genius NFT Abilities to another contract
-//    function _incMinerPopulation(uint256 _genius, uint256 _shares) internal {
 
     /**
      * @notice increases the miner population by 1, as well as increases the OOM
      * ranking numbers for the amount of Genius (or Shares) per Miner.
      *
      * @dev WARNING: for the contract that implements this abstract, it should
-     * only ever use 1 OomType throughout the entire implementation because only
-     * one will be supported.
+     * only ever use a single OOM Type (Genius or Shares) throughout the entire
+     * implementation because only one will be supported.
      *
-     * @param _amount of the Miner's Genius or Shares, depending on the
-     * `figure` dataset we are working with.
+     * @param _amount of the Miner's Genius or Shares, depending on the figure
+     * dataset we are working with.
      */
-    function _incPopulation(uint256 _amount) internal {//, OomType _figure) internal {
+    function _incPopulation(uint256 _amount) internal {
         unchecked {
             // STEP 1: increment the actual population
             ++totalPopulation;
@@ -523,7 +419,7 @@ abstract contract WeightedByGenius {
      * @param _amount of the Miner's Genius or Shares, depending on the
      * `figure` dataset we are working with.
      */
-    function _decPopulation(uint256 _amount) internal {//, OomType _figure) internal {
+    function _decPopulation(uint256 _amount) internal {
         unchecked {
             // STEP 1: decrease the actual population
             --totalPopulation;
@@ -681,19 +577,10 @@ abstract contract WeightedByGenius {
      *
      **************************************************************************/
 
-    uint256 constant BITS_40 = 0xffffffffff;
-    uint256 constant BITS_48 = 0xffffffffffff;
-    uint256 constant BITS_64 = 0xffffffffffffffff;
-    uint256 constant BITS_72 = 0xffffffffffffffffff;
-    uint256 constant BITS_80 = 0xffffffffffffffffffff;
-    uint256 constant BITS_88 = 0xffffffffffffffffffffff;
-
     /**
      * @dev Retrieve the population of Miners for the Share OOM
      */
-    function _oomPopulation(uint256 _oom)//, OomType _figure)
-        private view returns(uint256 p)
-    {
+    function _oomPopulation(uint256 _oom) private view returns(uint256 p) {
         // Return the population by OOM for Genius amounts
 //        if (_figure == OomType.Genius) {
 
@@ -808,9 +695,7 @@ abstract contract WeightedByGenius {
      * @param _amount is the numerical value of the _figure
      * @return perc is a PERCENTILE_PRECISION scalar.
      */
-    function _percentile(uint256 _amount)//, OomType _figure)
-        private view returns(uint256 perc)
-    {
+    function _percentile(uint256 _amount) private view returns(uint256 perc) {
 // TODO: this function can still be simplified to save on gas.
         // Check to save us from having to calculate things unnecessarily :)
         if (totalPopulation != 0) {
