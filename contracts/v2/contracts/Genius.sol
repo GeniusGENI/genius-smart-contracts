@@ -1443,7 +1443,7 @@ contract Genius is GeniusCore, ERC1618, ERC1618Permit {
      */
     function phase3() external view returns(bool) {
         SupplyAccounting memory s = supply();
-        return s.genius < _v2vault.outstandingCredit();
+        return s.normal < _v2vault.outstandingCredit();
     }
 
     /**

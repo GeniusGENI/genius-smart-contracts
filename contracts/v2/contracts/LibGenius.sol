@@ -1853,7 +1853,7 @@ function calculateReserveSupply(IGeniusPublic.SupplyAccounting memory s)
     pure returns(uint88 reserve)
 {
     unchecked {
-        reserve = uint88(s.genius + s.mining + s.exiled);
+        reserve = uint88(s.normal + s.mining + s.exiled);
     }
 // TODO: is this faster to use named return variable?  or not?
 }

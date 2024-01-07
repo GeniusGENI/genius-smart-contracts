@@ -2406,7 +2406,7 @@ contract Vault is GeniusCore, WeightedByGenius {
             // larger than the Mining Supply because `totalCredit.issued` is
             // always <= the Mining Supply.  Remember: the Mining Supply
             // includes the Total Credit Issued.
-            maxSupply = s.genius + s.mining + s.exiled - totalCredit.issued;
+            maxSupply = s.normal + s.mining + s.exiled - totalCredit.issued;
         }
     }
 

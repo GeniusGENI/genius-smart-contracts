@@ -28,7 +28,7 @@ interface IERC1618 {
      * overage is not meant to be handled by child contracts.
      */
     struct SupplyAccounting {
-        uint256 genius;
+        uint256 normal;
         uint256 mining;
         uint256 exiled;
     }
@@ -42,10 +42,10 @@ interface IERC1618 {
     struct AccountingEntry {
         // The account balance that will have its Genius debited/credited.  This
         // is the only EOA that has its balance mapping updated.  When we have a
-        // non-null `account` value, the `genius` account's balance will be
+        // non-null `account` value, the `normal` account's balance will be
         // adjusted.
         address account;
-        int88 genius;
+        int88 normal;
 // TODO: the `mining` account has not been adjusted in any code, yet.  This is
 // expected to happen in the functions that work with accounting while a miner
 // is still in storage.

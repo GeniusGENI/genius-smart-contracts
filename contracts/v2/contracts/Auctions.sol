@@ -449,7 +449,7 @@ contract Auctions is GeniusCore {
 
             journal[0] = IERC1618.AccountingEntry({
                 account: priorBidder,
-                genius: int88(int(receiving)),
+                normal: int88(int(receiving)),
                 mining: 0,
                 exiled: -int88(int(receiving)),
                 none: 0
@@ -462,7 +462,7 @@ contract Auctions is GeniusCore {
 
             journal[1] = IERC1618.AccountingEntry({
                 account: msg.sender,
-                genius: -int88(int(_bid)),
+                normal: -int88(int(_bid)),
                 mining: 0,
                 exiled: int88(int(_bid)),
                 none: 0
@@ -588,7 +588,7 @@ contract Auctions is GeniusCore {
 
         journal[0] = IERC1618.AccountingEntry({
             account: auction.owner,
-            genius: int88(int(dist.owner)),
+            normal: int88(int(dist.owner)),
             mining: 0,
             exiled: -int88(int(dist.owner)),
             none: 0
@@ -604,7 +604,7 @@ contract Auctions is GeniusCore {
         address cachet = _treasuryCache(treasury);
         journal[1] = IERC1618.AccountingEntry({
             account: cachet,
-            genius: int88(int(dist.treasury)),
+            normal: int88(int(dist.treasury)),
             mining: 0,
             exiled: -int88(int(dist.treasury)),
             none: 0
