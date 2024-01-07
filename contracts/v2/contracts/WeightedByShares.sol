@@ -876,10 +876,10 @@ abstract contract WeightedByShares {
 //
 // TODO: check the value of `_perc`! it looks like it will use a scalar of 100...
 // as in the value will be multiplied by 100.
-        uint256 x1;
-        uint256 x2;
-        uint256 y1;
-        uint256 y2;
+//        uint256 x1;
+//        uint256 x2;
+//        uint256 y1;
+//        uint256 y2;
 
         // The intention is to do a calculation that is equivalent to the EXCEL
         // (spreadsheet) formula: x1 = FLOOR(_perc, 5)
@@ -904,9 +904,10 @@ abstract contract WeightedByShares {
 // TODO: use assembly switch :)  if we save gas tho... how much gas will we save???
 
         assembly {
-            x1 := mul(div(_perc, 5), 5)
+            let x1 := mul(div(_perc, 5), 5)
             if gt(x1, 95) { x1 := 95 }
-            x2 := add(x1, 5)
+            let x2 := add(x1, 5)
+            let y1 let y2
 
             switch div(_perc, 5)
             case  0 { y1 :=     158    y2 :=     911 }
