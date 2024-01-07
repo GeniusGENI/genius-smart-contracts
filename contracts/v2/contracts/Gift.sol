@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: UNLICENSED
 // Genius is NOT LICENSED FOR COPYING.
-// Genius (C) 2022-2024. All Rights Reserved.
+// Genius (C) 2023-2024. All Rights Reserved.
 pragma solidity 0.8.23;
 
 // TODO: Remix tests and gas reports to see how much less gas this shiz is :)
