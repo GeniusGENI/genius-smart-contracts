@@ -2,6 +2,9 @@
 // Genius is NOT LICENSED FOR COPYING.
 // Genius (C) 2022-2023. All Rights Reserved.
 pragma solidity 0.8.23;
+// TODO: remove all of these imports that we do not need any more
+// TODO: update all copyright years for all contracts
+// TODO: Replace MerkleProof with Solady's version
 import "@openzeppelin/contracts/token/ERC20/ERC20.sol";
 import "@openzeppelin/contracts/token/ERC20/extensions/draft-ERC20Permit.sol";
 import "@openzeppelin/contracts/utils/cryptography/MerkleProof.sol";
@@ -533,6 +536,26 @@ contract Genius is GeniusCore, ERC1618, ERC1618Permit {
         }
 
         _admitBySummary(beneficiary, period, numPeriods);
+    }
+
+    /**
+     * @dev The Rewards contract {releaseShares} access to Genius accounting
+     *
+     * @param beneficiary account to receive the Release Shares premium
+     * @param premium the Release Shares premium being given to the beneficiary
+     * @param credit is set if this is a Credit Miner
+     */
+    function releaseShares(
+        address beneficiary,
+        uint256 premium,
+        bool credit
+    ) external {
+// TODO: make nonReentrant ?
+        if (msg.sender != GENIUS_CONTRACT_REWARDS) {
+            revert EUnauthorized();
+        }
+
+        // If this is a Credit Miner, ...
     }
 
     /**
@@ -1412,7 +1435,7 @@ contract Genius is GeniusCore, ERC1618, ERC1618Permit {
      **************************************************************************/
 
     function virtualSupply() public view override returns(uint256) {
-        return _v2vault.virtualSupply();
+        return _v2vault.totalCredit().issued;
     }
 
     /**
@@ -1420,7 +1443,7 @@ contract Genius is GeniusCore, ERC1618, ERC1618Permit {
      */
     function phase3() external view returns(bool) {
         SupplyAccounting memory s = supply();
-        return s.genius < _v2vault.virtualSupply();
+        return s.genius < _v2vault.outstandingCredit();
     }
 
     /**
@@ -1591,6 +1614,9 @@ contract Genius is GeniusCore, ERC1618, ERC1618Permit {
         bytes32 node = keccak256(abi.encodePacked(participant, amount));
         return
             !claimed[participant] &&
+// TODO: use Solady's stuff ;D
+// TODO: since `proof` is calldata, use verifyCalldata instead -- it'll use less
+// gas! :)
             MerkleProof.verify(proof, MERKLE_ROOT, node);
     }
 
@@ -1763,7 +1789,7 @@ contract Genius is GeniusCore, ERC1618, ERC1618Permit {
         unchecked {
         // distribute the tokens benevolently
 // TODO: why not just * PHI_NPOW_1 / PHI_PRECISION ?  makes more sense the more ya work on these numbers :D
-        uint256 toAdv = tokenAmount * PHI_PRECISION / phi;
+        uint256 toAdv = tokenAmount * PHI_PRECISION / PHI;
         uint256 burnedIndefinitely = tokenAmount * PHI_NPOW_3 / PHI_PRECISION;
         uint256 toOa = tokenAmount - toAdv - burnedIndefinitely;
 

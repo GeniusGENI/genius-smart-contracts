@@ -81,7 +81,7 @@ import "./LibGenius.sol";
  *
  ******************************************************************************/
 
-error EInvalidShareAmount();
+//error EInvalidShareAmount();
 
 /*******************************************************************************
  *
@@ -105,13 +105,13 @@ error EInvalidShareAmount();
  *
  ******************************************************************************/
 
-enum OomType {
-    Genius,
-    Shares
-}
+//enum OomType {
+//    Genius,
+//    Shares
+//}
 
-uint256 constant MINER_MAX_GENIUS_OOM = 18;
-uint256 constant MINER_MAX_SHARES_OOM = 24;
+//uint256 constant MINER_MAX_GENIUS_OOM = 18;
+//uint256 constant MINER_MAX_SHARES_OOM = 24;
 
 /*******************************************************************************
  *
@@ -121,7 +121,7 @@ uint256 constant MINER_MAX_SHARES_OOM = 24;
  *
  ******************************************************************************/
 
-abstract contract Weighted {
+abstract contract WeightedByShares {
     constructor() {
         // Migrate Version 1 data (if applicable) -- only Migrate it for the
         // contract that needs this information.  I do not believe this will be
@@ -222,13 +222,50 @@ abstract contract Weighted {
     }
 
     struct SharesPopulationStorage {
-        OomPopulation_00 _00;
-        OomPopulation_03 _03;
-        OomPopulation_06 _06;
-        OomPopulation_10 _10;
-        // OOM 15 through 24
-        OomShares_15 _15;
+        // Slot 1
+        uint88 _00;
+        uint80 _01;
+        uint80 _02;
+
+        // Slot 2
+        uint80 _03;
+        uint72 _04;
+        uint72 _05;
+
+        // Slot 3
+        uint64 _06;
+        uint64 _07;
+        uint64 _08;
+        uint64 _09;
+
+        // Slot 4
+        uint64 _10;
+        uint64 _11;
+        uint48 _12;
+        uint40 _13;
+        uint40 _14;
+
+        // Slot 5
+        uint40 _15;
+        uint32 _16;
+        uint32 _17;
+        uint32 _18;
+        uint32 _19;
+        uint16 _20;
+        uint16 _21;
+        uint16 _22;
+        uint16 _23;
+        uint16 _24;
     }
+
+//    struct SharesPopulationStorage {
+//        OomPopulation_00 _00;
+//        OomPopulation_03 _03;
+//        OomPopulation_06 _06;
+//        OomPopulation_10 _10;
+//        // OOM 15 through 24
+//        OomShares_15 _15;
+//    }
 
     /***************************************************************************
      *
@@ -287,7 +324,7 @@ abstract contract Weighted {
     // less byte code usage :(
 
 // Making these internal saves 1,374 bytes
-    GeniusPopulationStorage internal _geniusPopulation;
+//    GeniusPopulationStorage internal _geniusPopulation;
     SharesPopulationStorage internal _sharesPopulation;
 
     /***************************************************************************
@@ -340,12 +377,12 @@ abstract contract Weighted {
 // internal, and expect the implementing contract make its own view for this
 // ...if that information will be publicly available.
 
-    function _geniusWeight(uint256 genius) internal view returns(uint256 w) {
-        w = _weight(_percentile(genius, OomType.Genius));
-    }
+//    function _geniusWeight(uint256 genius) internal view returns(uint256 w) {
+//        w = _weight(_percentile(genius, OomType.Genius));
+//    }
 
     function _shareWeight(uint256 shares) internal view returns(uint256 w) {
-        w = _weight(_percentile(shares, OomType.Shares));
+        w = _weight(_percentile(shares));//, OomType.Shares));
     }
 
 // TODO: JOHNATHAN: do we want people to have access to their Miner's 'percentile'?
@@ -374,9 +411,8 @@ abstract contract Weighted {
      *
      * @param _amount of the Miner's Genius or Shares, depending on the
      * `figure` dataset we are working with.
-     * @param _figure dataset: will this be Genius or Shares?
      */
-    function _incPopulation(uint256 _amount, OomType _figure) internal {
+    function _incPopulation(uint256 _amount) internal {//, OomType _figure) internal {
         unchecked {
             // STEP 1: increment the actual population
             ++totalPopulation;
@@ -387,67 +423,67 @@ abstract contract Weighted {
 // https://forum.openzeppelin.com/t/switch-the-way-you-use-conditionals/1651
 
             // STEP 2A: increment the population by the Miner's Genius OOM
-            if (_figure == OomType.Genius) {
-                if (_amount > MINER_MAX_GENIUS) {
-                    revert DevTooMuchGenius();
-                }
-
-                if (order == 18) { ++_geniusPopulation._15._18; } else
-                if (order == 17) { ++_geniusPopulation._15._17; } else
-                if (order == 16) { ++_geniusPopulation._15._16; } else
-                if (order == 15) { ++_geniusPopulation._15._15; } else
-                if (order == 14) { ++_geniusPopulation._10._14; } else
-                if (order == 13) { ++_geniusPopulation._10._13; } else
-                if (order == 12) { ++_geniusPopulation._10._12; } else
-                if (order == 11) { ++_geniusPopulation._10._11; } else
-                if (order == 10) { ++_geniusPopulation._10._10; } else
-                if (order ==  9) { ++_geniusPopulation._06._09; } else
-                if (order ==  8) { ++_geniusPopulation._06._08; } else
-                if (order ==  7) { ++_geniusPopulation._06._07; } else
-                if (order ==  6) { ++_geniusPopulation._06._06; } else
-                if (order ==  5) { ++_geniusPopulation._03._05; } else
-                if (order ==  4) { ++_geniusPopulation._03._04; } else
-                if (order ==  3) { ++_geniusPopulation._03._03; } else
-                if (order ==  2) { ++_geniusPopulation._00._02; } else
-                if (order ==  1) { ++_geniusPopulation._00._01; } else {
-                    ++_geniusPopulation._00._00;
-                }
-            }
+//            if (_figure == OomType.Genius) {
+//                if (_amount > MINER_MAX_GENIUS) {
+//                    revert DevTooMuchGenius();
+//                }
+//
+//                if (order == 18) { ++_geniusPopulation._15._18; } else
+//                if (order == 17) { ++_geniusPopulation._15._17; } else
+//                if (order == 16) { ++_geniusPopulation._15._16; } else
+//                if (order == 15) { ++_geniusPopulation._15._15; } else
+//                if (order == 14) { ++_geniusPopulation._10._14; } else
+//                if (order == 13) { ++_geniusPopulation._10._13; } else
+//                if (order == 12) { ++_geniusPopulation._10._12; } else
+//                if (order == 11) { ++_geniusPopulation._10._11; } else
+//                if (order == 10) { ++_geniusPopulation._10._10; } else
+//                if (order ==  9) { ++_geniusPopulation._06._09; } else
+//                if (order ==  8) { ++_geniusPopulation._06._08; } else
+//                if (order ==  7) { ++_geniusPopulation._06._07; } else
+//                if (order ==  6) { ++_geniusPopulation._06._06; } else
+//                if (order ==  5) { ++_geniusPopulation._03._05; } else
+//                if (order ==  4) { ++_geniusPopulation._03._04; } else
+//                if (order ==  3) { ++_geniusPopulation._03._03; } else
+//                if (order ==  2) { ++_geniusPopulation._00._02; } else
+//                if (order ==  1) { ++_geniusPopulation._00._01; } else {
+//                    ++_geniusPopulation._00._00;
+//                }
+//            }
 
             // STEP 2B: increment the population by the Miner's Shares OOM
-            else {
-                if (_amount > MINER_MAX_SHARES) {
-                    revert DevTooMuchShares();
-                }
-
-                if (order == 24) { ++_sharesPopulation._15._24; } else
-                if (order == 23) { ++_sharesPopulation._15._23; } else
-                if (order == 22) { ++_sharesPopulation._15._22; } else
-                if (order == 21) { ++_sharesPopulation._15._21; } else
-                if (order == 20) { ++_sharesPopulation._15._20; } else
-                if (order == 19) { ++_sharesPopulation._15._19; } else
-                if (order == 18) { ++_sharesPopulation._15._18; } else
-                if (order == 17) { ++_sharesPopulation._15._17; } else
-                if (order == 16) { ++_sharesPopulation._15._16; } else
-                if (order == 15) { ++_sharesPopulation._15._15; } else
-                if (order == 14) { ++_sharesPopulation._10._14; } else
-                if (order == 13) { ++_sharesPopulation._10._13; } else
-                if (order == 12) { ++_sharesPopulation._10._12; } else
-                if (order == 11) { ++_sharesPopulation._10._11; } else
-                if (order == 10) { ++_sharesPopulation._10._10; } else
-                if (order ==  9) { ++_sharesPopulation._06._09; } else
-                if (order ==  8) { ++_sharesPopulation._06._08; } else
-                if (order ==  7) { ++_sharesPopulation._06._07; } else
-                if (order ==  6) { ++_sharesPopulation._06._06; } else
-                if (order ==  5) { ++_sharesPopulation._03._05; } else
-                if (order ==  4) { ++_sharesPopulation._03._04; } else
-                if (order ==  3) { ++_sharesPopulation._03._03; } else
-                if (order ==  2) { ++_sharesPopulation._00._02; } else
-                if (order ==  1) { ++_sharesPopulation._00._01; } else {
-                    // order 0
-                    ++_sharesPopulation._00._00;
-                }
+//            else {
+            if (_amount > MINER_MAX_SHARES) {
+                revert DevTooMuchShares();
             }
+
+            if (order == 24) { ++_sharesPopulation._24; } else
+            if (order == 23) { ++_sharesPopulation._23; } else
+            if (order == 22) { ++_sharesPopulation._22; } else
+            if (order == 21) { ++_sharesPopulation._21; } else
+            if (order == 20) { ++_sharesPopulation._20; } else
+            if (order == 19) { ++_sharesPopulation._19; } else
+            if (order == 18) { ++_sharesPopulation._18; } else
+            if (order == 17) { ++_sharesPopulation._17; } else
+            if (order == 16) { ++_sharesPopulation._16; } else
+            if (order == 15) { ++_sharesPopulation._15; } else
+            if (order == 14) { ++_sharesPopulation._14; } else
+            if (order == 13) { ++_sharesPopulation._13; } else
+            if (order == 12) { ++_sharesPopulation._12; } else
+            if (order == 11) { ++_sharesPopulation._11; } else
+            if (order == 10) { ++_sharesPopulation._10; } else
+            if (order ==  9) { ++_sharesPopulation._09; } else
+            if (order ==  8) { ++_sharesPopulation._08; } else
+            if (order ==  7) { ++_sharesPopulation._07; } else
+            if (order ==  6) { ++_sharesPopulation._06; } else
+            if (order ==  5) { ++_sharesPopulation._05; } else
+            if (order ==  4) { ++_sharesPopulation._04; } else
+            if (order ==  3) { ++_sharesPopulation._03; } else
+            if (order ==  2) { ++_sharesPopulation._02; } else
+            if (order ==  1) { ++_sharesPopulation._01; } else {
+                // order 0
+                ++_sharesPopulation._00;
+            }
+//            }
         } // end unchecked
     }
 
@@ -465,76 +501,75 @@ abstract contract Weighted {
      *
      * @param _amount of the Miner's Genius or Shares, depending on the
      * `figure` dataset we are working with.
-     * @param _figure dataset: will this be Genius or Shares?
      */
-    function _decPopulation(uint256 _amount, OomType _figure) internal {
+    function _decPopulation(uint256 _amount) internal {//, OomType _figure) internal {
         unchecked {
             // STEP 1: decrease the actual population
             --totalPopulation;
             uint256 order = log10(_amount);
 
             // STEP 2B: decrease the population by the Miner's Genius OOM
-            if (_figure == OomType.Genius) {
-                if (_amount > MINER_MAX_GENIUS) {
-                    revert DevTooMuchGenius();
-                }
-
-                if (order == 18) { --_geniusPopulation._15._18; } else
-                if (order == 17) { --_geniusPopulation._15._17; } else
-                if (order == 16) { --_geniusPopulation._15._16; } else
-                if (order == 15) { --_geniusPopulation._15._15; } else
-                if (order == 14) { --_geniusPopulation._10._14; } else
-                if (order == 13) { --_geniusPopulation._10._13; } else
-                if (order == 12) { --_geniusPopulation._10._12; } else
-                if (order == 11) { --_geniusPopulation._10._11; } else
-                if (order == 10) { --_geniusPopulation._10._10; } else
-                if (order ==  9) { --_geniusPopulation._06._09; } else
-                if (order ==  8) { --_geniusPopulation._06._08; } else
-                if (order ==  7) { --_geniusPopulation._06._07; } else
-                if (order ==  6) { --_geniusPopulation._06._06; } else
-                if (order ==  5) { --_geniusPopulation._03._05; } else
-                if (order ==  4) { --_geniusPopulation._03._04; } else
-                if (order ==  3) { --_geniusPopulation._03._03; } else
-                if (order ==  2) { --_geniusPopulation._00._02; } else
-                if (order ==  1) { --_geniusPopulation._00._01; } else {
-                    --_geniusPopulation._00._00;
-                }
-            }
+//            if (_figure == OomType.Genius) {
+//                if (_amount > MINER_MAX_GENIUS) {
+//                    revert DevTooMuchGenius();
+//                }
+//
+//                if (order == 18) { --_geniusPopulation._15._18; } else
+//                if (order == 17) { --_geniusPopulation._15._17; } else
+//                if (order == 16) { --_geniusPopulation._15._16; } else
+//                if (order == 15) { --_geniusPopulation._15._15; } else
+//                if (order == 14) { --_geniusPopulation._10._14; } else
+//                if (order == 13) { --_geniusPopulation._10._13; } else
+//                if (order == 12) { --_geniusPopulation._10._12; } else
+//                if (order == 11) { --_geniusPopulation._10._11; } else
+//                if (order == 10) { --_geniusPopulation._10._10; } else
+//                if (order ==  9) { --_geniusPopulation._06._09; } else
+//                if (order ==  8) { --_geniusPopulation._06._08; } else
+//                if (order ==  7) { --_geniusPopulation._06._07; } else
+//                if (order ==  6) { --_geniusPopulation._06._06; } else
+//                if (order ==  5) { --_geniusPopulation._03._05; } else
+//                if (order ==  4) { --_geniusPopulation._03._04; } else
+//                if (order ==  3) { --_geniusPopulation._03._03; } else
+//                if (order ==  2) { --_geniusPopulation._00._02; } else
+//                if (order ==  1) { --_geniusPopulation._00._01; } else {
+//                    --_geniusPopulation._00._00;
+//                }
+//            }
 
             // STEP 2B: decrease the population by the Miner's Shares OOM
-            else {
-                if (_amount > MINER_MAX_SHARES) {
-                    revert DevTooMuchShares();
-                }
-
-                if (order == 24) { --_sharesPopulation._15._24; } else
-                if (order == 23) { --_sharesPopulation._15._23; } else
-                if (order == 22) { --_sharesPopulation._15._22; } else
-                if (order == 21) { --_sharesPopulation._15._21; } else
-                if (order == 20) { --_sharesPopulation._15._20; } else
-                if (order == 19) { --_sharesPopulation._15._19; } else
-                if (order == 18) { --_sharesPopulation._15._18; } else
-                if (order == 17) { --_sharesPopulation._15._17; } else
-                if (order == 16) { --_sharesPopulation._15._16; } else
-                if (order == 15) { --_sharesPopulation._15._15; } else
-                if (order == 14) { --_sharesPopulation._10._14; } else
-                if (order == 13) { --_sharesPopulation._10._13; } else
-                if (order == 12) { --_sharesPopulation._10._12; } else
-                if (order == 11) { --_sharesPopulation._10._11; } else
-                if (order == 10) { --_sharesPopulation._10._10; } else
-                if (order ==  9) { --_sharesPopulation._06._09; } else
-                if (order ==  8) { --_sharesPopulation._06._08; } else
-                if (order ==  7) { --_sharesPopulation._06._07; } else
-                if (order ==  6) { --_sharesPopulation._06._06; } else
-                if (order ==  5) { --_sharesPopulation._03._05; } else
-                if (order ==  4) { --_sharesPopulation._03._04; } else
-                if (order ==  3) { --_sharesPopulation._03._03; } else
-                if (order ==  2) { --_sharesPopulation._00._02; } else
-                if (order ==  1) { --_sharesPopulation._00._01; } else {
-                    // order 0
-                    --_sharesPopulation._00._00;
-                }
+//            else {
+            if (_amount > MINER_MAX_SHARES) {
+                revert DevTooMuchShares();
             }
+
+            if (order == 24) { --_sharesPopulation._24; } else
+            if (order == 23) { --_sharesPopulation._23; } else
+            if (order == 22) { --_sharesPopulation._22; } else
+            if (order == 21) { --_sharesPopulation._21; } else
+            if (order == 20) { --_sharesPopulation._20; } else
+            if (order == 19) { --_sharesPopulation._19; } else
+            if (order == 18) { --_sharesPopulation._18; } else
+            if (order == 17) { --_sharesPopulation._17; } else
+            if (order == 16) { --_sharesPopulation._16; } else
+            if (order == 15) { --_sharesPopulation._15; } else
+            if (order == 14) { --_sharesPopulation._14; } else
+            if (order == 13) { --_sharesPopulation._13; } else
+            if (order == 12) { --_sharesPopulation._12; } else
+            if (order == 11) { --_sharesPopulation._11; } else
+            if (order == 10) { --_sharesPopulation._10; } else
+            if (order ==  9) { --_sharesPopulation._09; } else
+            if (order ==  8) { --_sharesPopulation._08; } else
+            if (order ==  7) { --_sharesPopulation._07; } else
+            if (order ==  6) { --_sharesPopulation._06; } else
+            if (order ==  5) { --_sharesPopulation._05; } else
+            if (order ==  4) { --_sharesPopulation._04; } else
+            if (order ==  3) { --_sharesPopulation._03; } else
+            if (order ==  2) { --_sharesPopulation._02; } else
+            if (order ==  1) { --_sharesPopulation._01; } else {
+                // order 0
+                --_sharesPopulation._00;
+            }
+//            }
         } // end unchecked
     }
 
@@ -604,77 +639,120 @@ abstract contract Weighted {
      *
      **************************************************************************/
 
+    uint256 constant BITS_16 = 0xffff;
+    uint256 constant BITS_32 = 0xffffffff;
+    uint256 constant BITS_40 = 0xffffffffff;
+    uint256 constant BITS_48 = 0xffffffffffff;
+    uint256 constant BITS_64 = 0xffffffffffffffff;
+    uint256 constant BITS_72 = 0xffffffffffffffffff;
+    uint256 constant BITS_80 = 0xffffffffffffffffffff;
+    uint256 constant BITS_88 = 0xffffffffffffffffffffff;
+
     /**
      * @dev Retrieve the population of Miners for the Share OOM
      */
-    function _oomPopulation(uint256 _oom, OomType _figure)
-        private view returns(uint256 pop)
+    function _oomPopulation(uint256 _oom)//, OomType _figure)
+        private view returns(uint256 p)
     {
         // Return the population by OOM for Genius amounts
-        if (_figure == OomType.Genius) {
-            if (_oom == 18) { pop = _geniusPopulation._15._18; } else
-            if (_oom == 17) { pop = _geniusPopulation._15._17; } else
-            if (_oom == 16) { pop = _geniusPopulation._15._16; } else
-            if (_oom == 15) { pop = _geniusPopulation._15._15; } else
-            if (_oom == 14) { pop = _geniusPopulation._10._14; } else
-            if (_oom == 13) { pop = _geniusPopulation._10._13; } else
-            if (_oom == 12) { pop = _geniusPopulation._10._12; } else
-            if (_oom == 11) { pop = _geniusPopulation._10._11; } else
-            if (_oom == 10) { pop = _geniusPopulation._10._10; } else
-            if (_oom ==  9) { pop = _geniusPopulation._06._09; } else
-            if (_oom ==  8) { pop = _geniusPopulation._06._08; } else
-            if (_oom ==  7) { pop = _geniusPopulation._06._07; } else
-            if (_oom ==  6) { pop = _geniusPopulation._06._06; } else
-            if (_oom ==  5) { pop = _geniusPopulation._03._05; } else
-            if (_oom ==  4) { pop = _geniusPopulation._03._04; } else
-            if (_oom ==  3) { pop = _geniusPopulation._03._03; } else
-            if (_oom ==  2) { pop = _geniusPopulation._00._02; } else
-            if (_oom ==  1) { pop = _geniusPopulation._00._01; } else {
-                // oom 0
-                pop = _geniusPopulation._00._00;
-            }
-        }
+//        if (_figure == OomType.Genius) {
+//            if (_oom == 18) { pop = _geniusPopulation._15._18; } else
+//            if (_oom == 17) { pop = _geniusPopulation._15._17; } else
+//            if (_oom == 16) { pop = _geniusPopulation._15._16; } else
+//            if (_oom == 15) { pop = _geniusPopulation._15._15; } else
+//            if (_oom == 14) { pop = _geniusPopulation._10._14; } else
+//            if (_oom == 13) { pop = _geniusPopulation._10._13; } else
+//            if (_oom == 12) { pop = _geniusPopulation._10._12; } else
+//            if (_oom == 11) { pop = _geniusPopulation._10._11; } else
+//            if (_oom == 10) { pop = _geniusPopulation._10._10; } else
+//            if (_oom ==  9) { pop = _geniusPopulation._06._09; } else
+//            if (_oom ==  8) { pop = _geniusPopulation._06._08; } else
+//            if (_oom ==  7) { pop = _geniusPopulation._06._07; } else
+//            if (_oom ==  6) { pop = _geniusPopulation._06._06; } else
+//            if (_oom ==  5) { pop = _geniusPopulation._03._05; } else
+//            if (_oom ==  4) { pop = _geniusPopulation._03._04; } else
+//            if (_oom ==  3) { pop = _geniusPopulation._03._03; } else
+//            if (_oom ==  2) { pop = _geniusPopulation._00._02; } else
+//            if (_oom ==  1) { pop = _geniusPopulation._00._01; } else {
+//                // oom 0
+//                pop = _geniusPopulation._00._00;
+//            }
+//        }
 
         // Else the `_figure` is for Shares, and we will return the population
         // by OOM for the amount of Shares.
-        else {
-            if (_oom == 24) { pop = _sharesPopulation._15._24; } else
-            if (_oom == 23) { pop = _sharesPopulation._15._23; } else
-            if (_oom == 22) { pop = _sharesPopulation._15._22; } else
-            if (_oom == 21) { pop = _sharesPopulation._15._21; } else
-            if (_oom == 20) { pop = _sharesPopulation._15._20; } else
-            if (_oom == 19) { pop = _sharesPopulation._15._19; } else
-            if (_oom == 18) { pop = _sharesPopulation._15._18; } else
-            if (_oom == 17) { pop = _sharesPopulation._15._17; } else
-            if (_oom == 16) { pop = _sharesPopulation._15._16; } else
-            if (_oom == 15) { pop = _sharesPopulation._15._15; } else
-            if (_oom == 14) { pop = _sharesPopulation._10._14; } else
-            if (_oom == 13) { pop = _sharesPopulation._10._13; } else
-            if (_oom == 12) { pop = _sharesPopulation._10._12; } else
-            if (_oom == 11) { pop = _sharesPopulation._10._11; } else
-            if (_oom == 10) { pop = _sharesPopulation._10._10; } else
-            if (_oom ==  9) { pop = _sharesPopulation._06._09; } else
-            if (_oom ==  8) { pop = _sharesPopulation._06._08; } else
-            if (_oom ==  7) { pop = _sharesPopulation._06._07; } else
-            if (_oom ==  6) { pop = _sharesPopulation._06._06; } else
-            if (_oom ==  5) { pop = _sharesPopulation._03._05; } else
-            if (_oom ==  4) { pop = _sharesPopulation._03._04; } else
-            if (_oom ==  3) { pop = _sharesPopulation._03._03; } else
-            if (_oom ==  2) { pop = _sharesPopulation._00._02; } else
-            if (_oom ==  1) { pop = _sharesPopulation._00._01; } else {
-                // oom 0
-                pop = _sharesPopulation._00._00;
-            }
+//        else {
+
+        assembly {
+            switch _oom
+            case 24 { p := and(shr(232, sload(add(_sharesPopulation.slot, 4))), BITS_16) }
+            case 23 { p := and(shr(216, sload(add(_sharesPopulation.slot, 4))), BITS_16) }
+            case 22 { p := and(shr(200, sload(add(_sharesPopulation.slot, 4))), BITS_16) }
+            case 21 { p := and(shr(184, sload(add(_sharesPopulation.slot, 4))), BITS_16) }
+            case 20 { p := and(shr(168, sload(add(_sharesPopulation.slot, 4))), BITS_16) }
+            case 19 { p := and(shr(136, sload(add(_sharesPopulation.slot, 4))), BITS_32) }
+            case 18 { p := and(shr(104, sload(add(_sharesPopulation.slot, 4))), BITS_32) }
+            case 17 { p := and(shr(72, sload(add(_sharesPopulation.slot, 4))), BITS_32) }
+            case 16 { p := and(shr(40, sload(add(_sharesPopulation.slot, 4))), BITS_32) }
+            case 15 { p := and(sload(add(_sharesPopulation.slot, 4)), BITS_40) }
+
+            case 14 { p := and(shr(216, sload(add(_sharesPopulation.slot, 3))), BITS_40) }
+            case 13 { p := and(shr(176, sload(add(_sharesPopulation.slot, 3))), BITS_40) }
+            case 12 { p := and(shr(128, sload(add(_sharesPopulation.slot, 3))), BITS_48) }
+            case 11 { p := and(shr(64, sload(add(_sharesPopulation.slot, 3))), BITS_64) }
+            case 10 { p := and(sload(add(_sharesPopulation.slot, 3)), BITS_64) }
+
+            case  9 { p := and(shr(192, sload(add(_sharesPopulation.slot, 2))), BITS_64) }
+            case  8 { p := and(shr(128, sload(add(_sharesPopulation.slot, 2))), BITS_64) }
+            case  7 { p := and(shr(64, sload(add(_sharesPopulation.slot, 2))), BITS_64) }
+            case  6 { p := and(sload(add(_sharesPopulation.slot, 2)), BITS_64) }
+
+            case  5 { p := and(shr(152, sload(add(_sharesPopulation.slot, 1))), BITS_72) }
+            case  4 { p := and(shr(80, sload(add(_sharesPopulation.slot, 1))), BITS_72) }
+            case  3 { p := and(sload(add(_sharesPopulation.slot, 1)), BITS_80) }
+
+            case  2 { p := and(shr(168, sload(_sharesPopulation.slot)), BITS_80) }
+            case  1 { p := and(shr(88, sload(_sharesPopulation.slot)), BITS_80) }
+            default { p := and(sload(_sharesPopulation.slot), BITS_88) }
         }
+
+//        if (_oom == 24) { pop = _sharesPopulation._15._24; } else
+//        if (_oom == 23) { pop = _sharesPopulation._15._23; } else
+//        if (_oom == 22) { pop = _sharesPopulation._15._22; } else
+//        if (_oom == 21) { pop = _sharesPopulation._15._21; } else
+//        if (_oom == 20) { pop = _sharesPopulation._15._20; } else
+//        if (_oom == 19) { pop = _sharesPopulation._15._19; } else
+//        if (_oom == 18) { pop = _sharesPopulation._15._18; } else
+//        if (_oom == 17) { pop = _sharesPopulation._15._17; } else
+//        if (_oom == 16) { pop = _sharesPopulation._15._16; } else
+//        if (_oom == 15) { pop = _sharesPopulation._15._15; } else
+//        if (_oom == 14) { pop = _sharesPopulation._10._14; } else
+//        if (_oom == 13) { pop = _sharesPopulation._10._13; } else
+//        if (_oom == 12) { pop = _sharesPopulation._10._12; } else
+//        if (_oom == 11) { pop = _sharesPopulation._10._11; } else
+//        if (_oom == 10) { pop = _sharesPopulation._10._10; } else
+//        if (_oom ==  9) { pop = _sharesPopulation._06._09; } else
+//        if (_oom ==  8) { pop = _sharesPopulation._06._08; } else
+//        if (_oom ==  7) { pop = _sharesPopulation._06._07; } else
+//        if (_oom ==  6) { pop = _sharesPopulation._06._06; } else
+//        if (_oom ==  5) { pop = _sharesPopulation._03._05; } else
+//        if (_oom ==  4) { pop = _sharesPopulation._03._04; } else
+//        if (_oom ==  3) { pop = _sharesPopulation._03._03; } else
+//        if (_oom ==  2) { pop = _sharesPopulation._00._02; } else
+//        if (_oom ==  1) { pop = _sharesPopulation._00._01; } else {
+//            // oom 0
+//            pop = _sharesPopulation._00._00;
+//        }
+
+//        }
     }
 
     /**
      * @dev Determines the Miner's percentile by the `_figure`'s `_amount`.
      * @param _amount is the numerical value of the _figure
-     * @param _figure is OomType.Genius or OomType.Shares
      * @return perc is a PERCENTILE_PRECISION scalar.
      */
-    function _percentile(uint256 _amount, OomType _figure)
+    function _percentile(uint256 _amount)//, OomType _figure)
         private view returns(uint256 perc)
     {
 // TODO: this function can still be simplified to save on gas.
@@ -714,7 +792,7 @@ abstract contract Weighted {
             uint256 i;
             do {
                 unchecked {
-                    underOrders += _oomPopulation(i, _figure);
+                    underOrders += _oomPopulation(i);//, _figure);
                     ++i;
                 }
             } while(i <= shareOrder);
@@ -722,7 +800,7 @@ abstract contract Weighted {
             unchecked {
                 underOrders2 = shareOrder2 == shareOrder
                     ? underOrders
-                    : underOrders + _oomPopulation(shareOrder2, _figure);
+                    : underOrders + _oomPopulation(shareOrder2);//, _figure);
 
                 // NOTE: these will not be declared -- save the memory/gas.
                 //uint256 x = _amount;
@@ -787,7 +865,7 @@ abstract contract Weighted {
      * @dev Converts a Genius/Shares percentile into its WEIGHT, based on the
      * Sr. Curve.
      *
-     * @param perc is the percent; a number from 0-100.
+     * @param _perc is the percent; a number from 0-100.
      */
 // IDEA: have the "calendar" calculate these daily population ranges??? :D  These could
 // be the SUMMARIES :D percentages??? :D

@@ -4,7 +4,7 @@
 pragma solidity 0.8.23;
 import {IERC1618} from "./ERC1618/IERC1618.sol";
 import "./Core.sol";
-import "./Weighted.sol";
+import "./WeightedByShares.sol";
 
 /*******************************************************************************
  *
@@ -193,7 +193,7 @@ uint32 constant MAX_PREMIUM_LEVEL = type(uint32).max;
  *
  ******************************************************************************/
 
-contract Calendar is GeniusCore, Weighted {
+contract Calendar is GeniusCore, WeightedByShares {
     constructor() {
         _v1calendar = ICalendarV1(V1_GENIUS_CONTRACT_CALENDAR);
 
@@ -622,7 +622,7 @@ contract Calendar is GeniusCore, Weighted {
         TodayStorage memory t = today;
 
         // STEP 2: increase the Miner population
-        _incPopulation(rewardShares, OomType.Shares);
+        _incPopulation(rewardShares);
 
         // STEP 3: run calculations to summarize all prior single days.
         LibGenius.PackedCalendarSummarize memory sumPacked
@@ -756,7 +756,7 @@ contract Calendar is GeniusCore, Weighted {
         // if the premium was increased due to early ending, then this function
         // is deliberately performed afterwards.
         _decPopulation(
-            miner.data.share & MINER_SHARE_MASK_AMOUNT, OomType.Shares);
+            miner.data.share & MINER_SHARE_MASK_AMOUNT);
     }
 
     /***************************************************************************

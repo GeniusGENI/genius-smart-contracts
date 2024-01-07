@@ -3,7 +3,7 @@
 // Genius (C) 2022-2024. All Rights Reserved.
 pragma solidity 0.8.23;
 // TODO: do we even want this IERC20 and/or SafeERC20 thing? o.O
-import "@openzeppelin/contracts/token/ERC20/IERC20.sol";
+//import "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
 // TODO: note that when working with an ERC20 token, yes we want the permit that
 // is below; however, if it's an ERC1618 token, we want ERC1618's permit.  Right?
@@ -11,7 +11,7 @@ import "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
 import "@openzeppelin/contracts/token/ERC20/extensions/draft-IERC20Permit.sol";
 import {IERC1618} from "./ERC1618/IERC1618.sol";
 import "./Core.sol";
-import "./Weighted.sol";
+import "./WeightedByGenius.sol";
 
 /*******************************************************************************
  *
@@ -123,7 +123,7 @@ uint256 constant MAX_USER_REFUND = type(uint88).max;
  *
  ******************************************************************************/
 
-contract Vault is GeniusCore, Weighted {
+contract Vault is GeniusCore, WeightedByGenius {
 // TODO:
 // Why we using this? ;x  Research this wrapper...
     using SafeERC20 for IERC20;
@@ -229,15 +229,6 @@ contract Vault is GeniusCore, Weighted {
      * idea for people to use our events...?  Could it mess with our UIs
      *
      **************************************************************************/
-
-// TODO: Deprecate these V1 events
-    event CreditCleared(address indexed collateralToken, uint256 colAmount,
-        uint256 colRemainsInPool, address beneficiary,
-        uint256 settleRate, uint256 amountSettled, uint256 principalCleared,
-        uint256 latestSettlementRate);
-    event CreditIssued(address indexed collateralToken, uint256 colDepositAmount,
-        address depositor, uint256 issueRate, uint256 newRate,
-        uint256 latestSettlementRate);
 
     // V1 Events that may still be used -- the account address is indexed for V2
     // Also for V2, all refund amounts are set to uint88, or whatever the size
@@ -532,13 +523,14 @@ contract Vault is GeniusCore, Weighted {
 
     // Genius v2
     IVaultPublic.TotalCreditStorage public totalCredit;
+
     // Mapping of Miner Owner => Miner Key to discover their Credit :)
 // TODO: consider making this public...may want to do it for the UI.  For example,
 // the UI may only be able to read the Genius Miners by reading directly from Storage =X
 // If that's the case, the UI will need a way to know a Miner's collateral, issue rate,
 // etc.
     mapping(address => mapping(uint256 => IVaultPublic.MinerCreditStorage))
-        internal _minerCredit;
+        public minerCredit;
     // Accounting per Collateral (issued, settled, refunds, etc)
     mapping(address => CreditAccountingStorage) public creditAccounting;
     // Information specifically on Credit Issuance (per collateral)
@@ -964,13 +956,15 @@ contract Vault is GeniusCore, Weighted {
 
         // STEP 2: save miner's collateral mapping
 // TODO: remember, Do Repeat Yourself until it becomes a problem :)
-        _minerCredit[owner][minerKey] = IVaultPublic.MinerCreditStorage({
+        minerCredit[owner][minerKey] = IVaultPublic.MinerCreditStorage({
             collateral: credit.collateral,
             creditIssueRate: uint96(credit.creditIssueRate)
         });
 
         // STEP 3: update the total credit accounting
         totalCredit.issued = uint88(genius);
+// TODO: implement
+// Since we are assuming that all credit is already settled, we also need to update the `settled` amount, right?
     }
 
     /**
@@ -1042,10 +1036,12 @@ contract Vault is GeniusCore, Weighted {
     function _cacheRefundAccounting()
         internal view returns(RefundAccounting memory ra)
     {
-        ra = RefundAccounting({
-            flags: creditAccounting[address(0)].flags,
-            refunds: creditAccounting[address(0)].refunds
-        });
+        ra.flags = creditAccounting[address(0)].flags;
+        ra.refunds = creditAccounting[address(0)].refunds;
+//        ra = RefundAccounting({
+//            flags: creditAccounting[address(0)].flags,
+//            refunds: creditAccounting[address(0)].refunds
+//        });
 
         if (ra.flags & VAULT_REFUND_OVERAGE != 0) {
             // The overage bits are shifted to the right 2 bits to remove the
@@ -1147,41 +1143,41 @@ contract Vault is GeniusCore, Weighted {
         effectiveGenius = _settleGeniusCredit(p, creditAccounting[p.token]);
     }
 
-    /**
-     * @dev    Proof of Benevolence way to Settle Genius Credit.
-     * @param  token the collateral to settle credit for
-     * @param  settleAmount the amount of genius credit to settle
-     * @return effectiveGenius the actual amount settled
-     */
-// TODO: consider removing this, OR consider only allowing this to run if Genius
-// is in Phase 3.  POB Settlement is less efficient when not in Phase 3.
-    function pobSettleGeniusCredit(
-// TODO: gas optimization: is it better to pack these into a struct?  Or is the
-// token / uint96 settlementAmount sufficient?
-        address token,
-        uint96 settleAmount
-    ) external nonReentrant returns(uint256 effectiveGenius) {
-// TODO: this may need to be updated...
-        if (msg.sender != GENIUS_CONTRACT_MINERS) {
-            revert EUnauthorized();
-        }
-
-        if (token == GENIUS_CONTRACT_TOKEN) {
-            revert ECannotRedeemForGenius();
-        }
-
-        effectiveGenius = _settleGeniusCredit(
-            LibGenius.PackedSettleGeniusCredit({
-                beneficiary: address(0),
-                genius: settleAmount,
-                token: token,
-                premiumDays: 0,
-                mintNft: 0,
-                unused: 0
-            }),
-            creditAccounting[token]
-        );
-    }
+//    /**
+//     * @dev    Proof of Benevolence way to Settle Genius Credit.
+//     * @param  token the collateral to settle credit for
+//     * @param  settleAmount the amount of genius credit to settle
+//     * @return effectiveGenius the actual amount settled
+//     */
+//// TODO: consider removing this, OR consider only allowing this to run if Genius
+//// is in Phase 3.  POB Settlement is less efficient when not in Phase 3.
+//    function pobSettleGeniusCredit(
+//// TODO: gas optimization: is it better to pack these into a struct?  Or is the
+//// token / uint96 settlementAmount sufficient?
+//        address token,
+//        uint96 settleAmount
+//    ) external nonReentrant returns(uint256 effectiveGenius) {
+//// TODO: this may need to be updated...
+//        if (msg.sender != GENIUS_CONTRACT_MINERS) {
+//            revert EUnauthorized();
+//        }
+//
+//        if (token == GENIUS_CONTRACT_TOKEN) {
+//            revert ECannotRedeemForGenius();
+//        }
+//
+//        effectiveGenius = _settleGeniusCredit(
+//            LibGenius.PackedSettleGeniusCredit({
+//                beneficiary: address(0),
+//                genius: settleAmount,
+//                token: token,
+//                premiumDays: 0,
+//                mintNft: 0,
+//                unused: 0
+//            }),
+//            creditAccounting[token]
+//        );
+//    }
 
     /**
      * @dev clears the entire credit miner converting the Miner's Genito Credit
@@ -1222,7 +1218,7 @@ contract Vault is GeniusCore, Weighted {
 
         // STEP 1: load the Miner's credit data
         IVaultPublic.MinerCreditStorage memory mc
-            = _minerCredit[param.owner][param.minerKey];
+            = minerCredit[param.owner][param.minerKey];
         if (mc.creditIssueRate == 0) {
 // TODO: remove after development done?
 // NOTE: if creditIssueRate is 0, then this Miner does not exist!  That will be handled
@@ -1644,18 +1640,20 @@ contract Vault is GeniusCore, Weighted {
         //
         // This likely *never* happens, but if it does, then the Treasury will
         // benefit for the greater good of the network.
-        if (cas.issued == 0) {
-            if (total.issued == 0) {
-                _moveAllCollateral();
-            }
-            else if (mc.collateral != GENIUS_CONTRACT_TOKEN) {
-                _moveCollateral(mc.collateral);
-            }
-        } // end if (logic to determine what Collateral will be paid out)
+// TODO: if we have contract space, do this stuff.  If not, then well, we just
+// gotta accept that it'll stay locked within the vault FOREVA!!!
+//        if (cas.issued == 0) {
+//            if (total.issued == 0) {
+//                _moveAllCollateral();
+//            }
+//            else if (mc.collateral != GENIUS_CONTRACT_TOKEN) {
+//                _moveCollateral(mc.collateral);
+//            }
+//        } // end if (logic to determine what Collateral will be paid out)
 
         // FINALLY: remove the Miner information from storage
-        delete _minerCredit[param.owner][param.minerKey];
-        _decPopulation(param.genius, OomType.Genius);
+        delete minerCredit[param.owner][param.minerKey];
+        _decPopulation(param.genius);
     }
 
     /**
@@ -1734,130 +1732,130 @@ contract Vault is GeniusCore, Weighted {
         }
     }
 
-    /**
-     * @dev Moves all collateral (within the vault) to the Genius Treasury.
-     * See: {_moveCollateral}
-     */
-    function _moveAllCollateral() internal {
-// TODO: discuss: maybe this should only be called by the Grantor / Treasury?
-// and it can be as "_scrapeAllCollateral()" -- the idea is that this can be a
-// huge problem (with gas) for Clear Genius Credit to call this functionality.
-// TODO: consider a Grantor function to purge 'existing' collaterals.
-// A collateral may be 'purged' if there is 0 credit issued.
-        address[] memory v = vault;
+//    /**
+//     * @dev Moves all collateral (within the vault) to the Genius Treasury.
+//     * See: {_moveCollateral}
+//     */
+//    function _moveAllCollateral() internal {
+//// TODO: discuss: maybe this should only be called by the Grantor / Treasury?
+//// and it can be as "_scrapeAllCollateral()" -- the idea is that this can be a
+//// huge problem (with gas) for Clear Genius Credit to call this functionality.
+//// TODO: consider a Grantor function to purge 'existing' collaterals.
+//// A collateral may be 'purged' if there is 0 credit issued.
+//        address[] memory v = vault;
+//
+//        uint256 i;
+//        do {
+//            if (v[i] == GENIUS_CONTRACT_TOKEN) {
+//                unchecked { ++i; }
+//                continue;
+//            }
+//
+//            _moveCollateral(v[i]);
+//            unchecked { ++i; }
+//        } while(i < v.length);
+//    }
 
-        uint256 i;
-        do {
-            if (v[i] == GENIUS_CONTRACT_TOKEN) {
-                unchecked { ++i; }
-                continue;
-            }
-
-            _moveCollateral(v[i]);
-            unchecked { ++i; }
-        } while(i < v.length);
-    }
-
-    /**
-     * @notice This expects `token` TO NOT BE THE GENIUS TOKEN CONTRACT ADDRESS
-     *
-     * @dev Moves the collateral's entire balance (of this contract) to the
-     * Genius Treasury.
-     *
-     * @param token should never be the Genius Token Contract
-     */
-    function _moveCollateral(address token) internal {
-        address treasury = _v2genius.treasury();
-
-        // NOTE: if the Credit Accounting for the native token was already
-        // loaded, then this will be an extra cost of 100 gas for the "warm
-        // read" from storage.
-// TODO: gas optimization: can we make this more efficient? --^
-        if (token == address(0)) {
-            uint256 amount =
-                address(this).balance - creditAccounting[address(0)].refunds;
-// TODO: VAULT_MAX_NATIVE_TOKENS
-
-            if (amount != 0) {
-                (bool success,) = payable(treasury).call{ value: amount}("");
-                if (!success) {
-// TODO: why would this ever not be successful?  Could it halt the economy?  What's
-// the worst case scenario if this happens?
-                    revert ENativeTransfer({to: treasury, amount: amount });
-                }
-            }
-        }
-
-        // Release ERC1618 collateral
-// NOTE: this is already handled within the Clear Genius Credit functionality
-//        else if (token == GENIUS_CONTRACT_TOKEN) {
-//// TODO: v2 Genius's contract has a "transfer to treasury" function that prevents
-//// the extra CCC.  Use that?
-//            bool success = _v2genius.transferAll(treasury);
-//            if (!success) {
-//                revert ETransfer({
-//                    to: treasury,
-//                    amount: _v2genius.balanceOf(address(this))
-//                });
+//    /**
+//     * @notice This expects `token` TO NOT BE THE GENIUS TOKEN CONTRACT ADDRESS
+//     *
+//     * @dev Moves the collateral's entire balance (of this contract) to the
+//     * Genius Treasury.
+//     *
+//     * @param token should never be the Genius Token Contract
+//     */
+//    function _moveCollateral(address token) internal {
+//        address treasury = _v2genius.treasury();
+//
+//        // NOTE: if the Credit Accounting for the native token was already
+//        // loaded, then this will be an extra cost of 100 gas for the "warm
+//        // read" from storage.
+//// TODO: gas optimization: can we make this more efficient? --^
+//        if (token == address(0)) {
+//            uint256 amount =
+//                address(this).balance - creditAccounting[address(0)].refunds;
+//// TODO: VAULT_MAX_NATIVE_TOKENS
+//
+//            if (amount != 0) {
+//                (bool success,) = payable(treasury).call{ value: amount}("");
+//                if (!success) {
+//// TODO: why would this ever not be successful?  Could it halt the economy?  What's
+//// the worst case scenario if this happens?
+//                    revert ENativeTransfer({to: treasury, amount: amount });
+//                }
 //            }
 //        }
-
-        // Release ERC20 collateral
-        else {
-// TODO: ERC1618 should have a 'transferAll' implemented?  It can prevent a contract
-// from having to incur the transactional expense of another CCC to first find out
-// the account's balance before transferring all of it...?
-            uint256 amount = IERC20(token).balanceOf(address(this));
-// TODO: is this the proper way to handle the return value for ERC20s?
-// {safeTransfer} will not return a value and it assumes that non-reverting
-// calls are successful >[
-// https://github.com/OpenZeppelin/openzeppelin-contracts/blob/master/contracts/token/ERC20/utils/SafeERC20.sol
-//            (bool success,) = IERC20(token).safeTransfer(treasury, amount);
-            IERC20(token).safeTransfer(treasury, amount);
-
-// TODO: implement
-//            if (!success) {
-//                revert ETransfer({
-//                    to: treasury,
-//                    amount: amount
-//                });
-//            }
-        }
-    }
+//
+//        // Release ERC1618 collateral
+//// NOTE: this is already handled within the Clear Genius Credit functionality
+////        else if (token == GENIUS_CONTRACT_TOKEN) {
+////// TODO: v2 Genius's contract has a "transfer to treasury" function that prevents
+////// the extra CCC.  Use that?
+////            bool success = _v2genius.transferAll(treasury);
+////            if (!success) {
+////                revert ETransfer({
+////                    to: treasury,
+////                    amount: _v2genius.balanceOf(address(this))
+////                });
+////            }
+////        }
+//
+//        // Release ERC20 collateral
+//        else {
+//// TODO: ERC1618 should have a 'transferAll' implemented?  It can prevent a contract
+//// from having to incur the transactional expense of another CCC to first find out
+//// the account's balance before transferring all of it...?
+//            uint256 amount = IERC20(token).balanceOf(address(this));
+//// TODO: is this the proper way to handle the return value for ERC20s?
+//// {safeTransfer} will not return a value and it assumes that non-reverting
+//// calls are successful >[
+//// https://github.com/OpenZeppelin/openzeppelin-contracts/blob/master/contracts/token/ERC20/utils/SafeERC20.sol
+////            (bool success,) = IERC20(token).safeTransfer(treasury, amount);
+//            IERC20(token).safeTransfer(treasury, amount);
+//
+//// TODO: implement
+////            if (!success) {
+////                revert ETransfer({
+////                    to: treasury,
+////                    amount: amount
+////                });
+////            }
+//        }
+//    }
 
 //    function getMinerColAddress(address owner, uint256 minerIndex) external view returns (address) {
 //        return minerCollateralToken[owner][minerIndex];
 //    }
 
-    /**
-     * @dev intended for the User Interface to gather the Miner Credit data
-     */
-    function minerCredit(address owner, uint256 minerKey)
-        external view returns(LibGenius.MinerCredit memory)
-    {
-// TODO: is this even in use?  if not, remove it
-// TODO: it's not necessary.  Instead, set _minerCredit contract property to 'public'.
-        IVaultPublic.MinerCreditStorage memory mcs
-            = _minerCredit[owner][minerKey];
-        return LibGenius.MinerCredit({
-            collateral: mcs.collateral,
-            creditIssueRate: mcs.creditIssueRate
-        });
-    }
+//    /**
+//     * @dev intended for the User Interface to gather the Miner Credit data
+//     */
+//    function minerCredit(address owner, uint256 minerKey)
+//        external view returns(LibGenius.MinerCredit memory)
+//    {
+//// TODO: is this even in use?  if not, remove it
+//// TODO: it's not necessary.  Instead, set minerCredit contract property to 'public'.
+//        IVaultPublic.MinerCreditStorage memory mcs
+//            = minerCredit[owner][minerKey];
+//        return LibGenius.MinerCredit({
+//            collateral: mcs.collateral,
+//            creditIssueRate: mcs.creditIssueRate
+//        });
+//    }
 
     /** Public functions */
     // For dapp UIs
 
-// TODO: JOHNATHAN: heads up!  This function was renamed.
-    function unsettledCredit(address token) external view returns(uint256) {
-        CreditAccountingStorage memory ca = creditAccounting[token];
-        if (ca.flags != 0) {
-            unchecked {
-                return ca.issued - ca.settled;
-            }
-        }
-        return 0;
-    }
+//// TODO: JOHNATHAN: heads up!  This function was renamed.
+//    function unsettledCredit(address token) external view returns(uint256) {
+//        CreditAccountingStorage memory ca = creditAccounting[token];
+//        if (ca.flags != 0) {
+//            unchecked {
+//                return ca.issued - ca.settled;
+//            }
+//        }
+//        return 0;
+//    }
 
     /**
      * @dev Removes an expired refund, thus pumping the redeem rate.
@@ -2324,7 +2322,6 @@ contract Vault is GeniusCore, Weighted {
      * Miner's credit.
      *
      * @param cas is the Credit Accounting Storage in memory
-     * @param token is the contract address of the collateral token
      * @param genius is the Miner's original Genius amount
      * @return netGeniusCredit the actual amount of Genius Credit required to
      * clear (entirely resolve) the Miner's unsettled Credit.  This amount is
@@ -2376,7 +2373,7 @@ contract Vault is GeniusCore, Weighted {
      * Collateral from the Vault.  This is the amount of Genius Credit that has
      * yet to be settled.  "Genius Credit is *outstanding*!" :D
      */
-    function outstandingCredit() public view returns(uint256 supply) {
+    function outstandingCredit() external view returns(uint256 supply) {
         unchecked {
 // TODO: gas optimization: verify that this will only perform 1 storage read
             supply = totalCredit.issued - totalCredit.settled;
@@ -2440,30 +2437,30 @@ contract Vault is GeniusCore, Weighted {
         }
     }
 
-    /**
-     * @notice The maximum amount of Genius Credit that can be issued within a
-     * single transaction to create a Genius Miner.  Note that if this amount is
-     * greater than the Miner's Maximum Genius, the Max. Genius is honored.
-     */
-    function maxTxCredit(uint256 _maxSupply, uint256 _totalSettled)
-        public pure returns(uint256 max)
-    {
-// TODO: consider NOT having a maximum since there is already a miner maximum.
-// However, we may want to have a maximum at the "beginning of the economy" for
-// some reason...?
-        unchecked {
-            // 1% of the {maxSystemCredit}
-// TODO: unit test: research that this is indeed 1% of the {creditCapacity} :)
-//            max = _maxSupply * PHI_NPOW_1 / (100 * PHI_PRECISION);
-
-// TODO: supply a comment that proves overflow is not possible -- will need to
-// consider the max supply within 1,000 years!
-            // Overflow not possible:
-            // Max Value = 2^83.05 * 10^27 --> ~172.7 bits
-            max = (_maxSupply * PHI_NPOW_1 / PHI_PRECISION + _totalSettled)
-                / 100;
-        }
-    }
+//    /**
+//     * @notice The maximum amount of Genius Credit that can be issued within a
+//     * single transaction to create a Genius Miner.  Note that if this amount is
+//     * greater than the Miner's Maximum Genius, the Max. Genius is honored.
+//     */
+//    function maxTxCredit(uint256 _maxSupply, uint256 _totalSettled)
+//        public pure returns(uint256 max)
+//    {
+//// TODO: consider NOT having a maximum since there is already a miner maximum.
+//// However, we may want to have a maximum at the "beginning of the economy" for
+//// some reason...?
+//        unchecked {
+//            // 1% of the {maxSystemCredit}
+//// TODO: unit test: research that this is indeed 1% of the {creditCapacity} :)
+////            max = _maxSupply * PHI_NPOW_1 / (100 * PHI_PRECISION);
+//
+//// TODO: supply a comment that proves overflow is not possible -- will need to
+//// consider the max supply within 1,000 years!
+//            // Overflow not possible:
+//            // Max Value = 2^83.05 * 10^27 --> ~172.7 bits
+//            max = (_maxSupply * PHI_NPOW_1 / PHI_PRECISION + _totalSettled)
+//                / 100;
+//        }
+//    }
 
     /***************************************************************************
      *
@@ -2541,6 +2538,7 @@ contract Vault is GeniusCore, Weighted {
 // Wait, the amount this value scales up should be proportional to something ...
 // maybe it's proportional to the average sized miner's principal?
 // It should have been proportional to the average sized miner's principal...
+
                 PHI_NPOW_6 * _geniusWeight(genius)
                 + PREMIUM_PRECISION * PHI_PRECISION
             ) / (PREMIUM_PRECISION * PHI_PRECISION);
@@ -2832,7 +2830,7 @@ contract Vault is GeniusCore, Weighted {
         // Step 1: Do not allow the newly issued credit for the Genius Miner to
         // become greater than the Miner's maximum Genius amount: 4.444 Billion.
         uint256 newIssuedCredit = _min(MINER_MAX_GENIUS, params.amount);
-        _incPopulation(newIssuedCredit, OomType.Genius);
+        _incPopulation(newIssuedCredit);
 
         // STEP 2: Create the miner
         uint256 minerKey = _v2miners.newGeniusMiner(
@@ -2841,7 +2839,7 @@ contract Vault is GeniusCore, Weighted {
             uint96(newIssuedCredit)
         );
 
-        _minerCredit[msg.sender][minerKey] = IVaultPublic.MinerCreditStorage({
+        minerCredit[msg.sender][minerKey] = IVaultPublic.MinerCreditStorage({
             collateral: GENIUS_CONTRACT_TOKEN,
             creditIssueRate: uint96(GENIUS_PRECISION)
         });
@@ -2994,10 +2992,12 @@ contract Vault is GeniusCore, Weighted {
 
         // Step 3: adjust the Genius Credit Amount if we have hit the limit for
         // credit per collateral deposit within 1 transaction.
-        newIssuedCredit = _min(
-            geniusCredit,
-            maxTxCredit(maxSupply, total.settled)
-        );
+//        newIssuedCredit = _min(
+//            geniusCredit,
+//            maxTxCredit(maxSupply, total.settled)
+//        );
+        newIssuedCredit = _min(geniusCredit, MINER_MAX_GENIUS);
+
 //        geniusCredit > maxTxCredit(maxSupply)
 //            ? maxTxCredit(maxSupply)
 //            : geniusCredit;
@@ -3038,17 +3038,7 @@ contract Vault is GeniusCore, Weighted {
         // PRINCIPAL until all Collateral Miners have ended.  Here is the new
         // code that shall replace the above code...
 
-        // Step 5: Do not allow the newly issued credit for the Genius Miner to
-        // become greater than the Miner's maximum Genius amount: 4.444 Billion.
-        if (newIssuedCredit > MINER_MAX_GENIUS) {
-            // The code was previously -= miner max genius... however, isn't the
-            // correct amount of new issued credit supposed to be the maximum
-            // itself?
-//            newIssuedCredit -= MINER_MAX_GENIUS;
-            newIssuedCredit = MINER_MAX_GENIUS;
-        }
-
-        // STEP 6: ensure that the new issued credit is not greater than the
+        // STEP 5: ensure that the new issued credit is not greater than the
         // remaining supply of credit for this token.
         if (newIssuedCredit > VAULT_MAX_ISSUED_PER_TOKEN) {
 // TODO: test case: is this the proper way to calculate the remaining amount of
@@ -3183,7 +3173,7 @@ contract Vault is GeniusCore, Weighted {
 // can be grabbed in the mean time?
 
         // PART C: Create the Miner
-        _incPopulation(newIssuedCredit, OomType.Genius);
+        _incPopulation(newIssuedCredit);
         minerKey = _v2miners.newGeniusMiner(
             params,
             msg.sender,
@@ -3191,7 +3181,7 @@ contract Vault is GeniusCore, Weighted {
             uint96(newIssuedCredit)
         );
 
-        _minerCredit[msg.sender][minerKey] = IVaultPublic.MinerCreditStorage({
+        minerCredit[msg.sender][minerKey] = IVaultPublic.MinerCreditStorage({
             collateral: lCollateralToken,
             creditIssueRate: uint96(rate)
         });
@@ -3325,7 +3315,7 @@ contract Vault is GeniusCore, Weighted {
                 // will adjust the precision of the collateral token so that
                 // it can be properly accepted into the Vault without over-
                 // flowing the acceptable rate size.
-                emit VaultIssueRateLimit(token);
+                emit VaultIssueRateLimit(params.token);
             }
         }
 
@@ -3665,7 +3655,7 @@ contract Vault is GeniusCore, Weighted {
             revert EUnauthorized();
         }
 
-        _minerCredit[receiver][nextKey] = _minerCredit[owner][key];
-        delete _minerCredit[owner][key];
+        minerCredit[receiver][nextKey] = minerCredit[owner][key];
+        delete minerCredit[owner][key];
     }
 }

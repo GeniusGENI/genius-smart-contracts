@@ -6,6 +6,22 @@ import "../LibGenius.sol";
 
 /*******************************************************************************
  *
+ * ERC-1618 Wish List
+ *
+ *      1. {balanceOf} always reports 1 less unit (to prevent an account from
+ *          completely draining itself and incurring greater future gas costs)
+ *          -- But how will this work with modern DEXes???
+ *          -- Is it compatible?
+ *      2. "empty" method to empty an account completely, and therefore,
+ *          the caller receives the gas discount...
+ *      3. {distribute} method to save a ton of gas and payout a ton of GENI to
+ *          many people.  Promote it as something merchants can use? ;x  Also
+ *          great with mixing / coin join? ;x (nahhh...)
+ *
+ ******************************************************************************/
+
+/*******************************************************************************
+ *
  * @dev A gas-lean, ERC20-compatible standard for fungible mining tokens.
  * Mining tokens--a version of Staking tokens that also "mine" for a supply that
  * is waiting to be minted--have more complex accounting than ERC20's and the
@@ -449,8 +465,8 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
      * {virtualSupply} must enforce that its value is not greater than the
      * Mining Supply because all virtual supply is intended to live inside of
      * the Mining Supply.  Therefore, this ERC1618 implementation assumes that
-     * any virtual amount, such as unsettled Genius "Credit", is added to the
-     * Mining Supply.
+     * any virtual amount, such as all Issued Credit that belongs to the Mining
+     * supply, is added entirely to the Mining Supply.
      */
     function virtualSupply() public view virtual override returns(uint256) {
 // TODO: research:
@@ -496,6 +512,7 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
     function totalSupply() public view override returns(uint256) {
         SupplyAccounting memory s = supply();
         unchecked {
+            // Overflow not possible as long as the virtual supply (in the imple
             return s.genius + s.mining - virtualSupply();
         }
     }
@@ -522,6 +539,11 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
     function circulatingSupply() public view override returns(uint256) {
 // TODO: gas optimization: will it cost less gas to just paste the {totalSupply}
 // code into this function?
+
+// TODO: shouldn't this be (which is different than the current calculation for
+// {totalSupply} the Normal + Mining - credit issued supply? ;x
+// Credit supply won't be in the supply until the miner is done; however, the
+// is no guarantee that the supply will ever come to the market...
         return totalSupply();
     }
 
@@ -564,10 +586,26 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
         // any Credit amount issued (and not settled) is added to the Mining
         // Supply.
         unchecked {
-            return s.genius + s.mining - virtualSupply() + s.exiled;
+// TODO: test case:
+// Prove that this function is actually calling Genius.virtualSupply() to
+// calculate the Max Supply.
+
+            // This will be the Normal + Mining + Exiled - GROSS CREDIT ISSUED
+            return s.genius + s.mining + s.exiled - virtualSupply();
         }
     }
 
+// TODO: research:
+// Possible tokenomics vulnerability!
+// What happens to inflation when...
+// --> 1. Inflation is based on the Entire Supply (it already is)
+// --> 2. Issuing Genius Credit Miners inflates the Entire Supply (Genius Credit is added to Mining Supply)
+// -->      NO: THIS CONCLUSION IS FALSE:
+//              3. Settling Genius Credit allows the Entire Supply to be inflated even more (This raises
+//                  the 'maxSystemCredit' further...)
+//          Correction: when Genius Credit is settled, maxSupply doesn't change;
+//              3. Settling Genius Credit does not raise the Entire Supply by allowing more Credit to be
+//                  issued.
     function entireSupply() public view override returns(uint88 reserve) {
         SupplyAccounting memory s = supply();
         unchecked {
@@ -585,6 +623,8 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
         // balances are never saved, and therefore will return 0.  Developers
         // should know to use the functions {miningSupply} and {exiledSupply}
         // when they want the accounting balance.
+// TODO: research how this affects reporting on block explorer websites like
+// Etherscan.io.
         return _balances[account];
     }
 

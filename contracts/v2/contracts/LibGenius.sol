@@ -241,9 +241,6 @@ interface IGenftPacksPublic {
 }
 
 interface IGeniusPublic is IERC1618 {
-    // Genius Standard
-    function PHI() external view returns(uint256);
-
 // TODO: is this still valid and compatible with Johnathan's ERC1618 permit?
 // Consider updating this if necessary...
 //
@@ -401,6 +398,9 @@ interface IMinersPublic {
     function minerEndResults(address owner, uint256 minerKey)
         external view returns(LibGenius.MinerEndResults memory miner);
 
+    function minerStorage(address owner, uint256 key)
+        external view returns(LibGenius.MinerStorage memory);
+
     // TODO: remove these because they only temporarily help migrate from v1 -> v2
 
     // Used by Genius
@@ -518,10 +518,10 @@ uint256 constant PPS_PRECISION = GENIUS_PRECISION * PPS_EXTRA_PRECISION;
 // NOTE: PHI is defined in all Genius contracts.  If you want to grab this value
 // without the added gas expense to call a Genius contract for the value, then
 // grab the lowercase "phi" constant.
-uint256 constant phi = 1618033988749894848204586834;
+uint256 constant PHI = 1618033988749894848204586834;
 //uint256 constant PHI_10 = phi * 10;
-uint256 constant PHI_DIV_10 = phi / 10;
-uint256 constant PHI_DIV_100 = phi / 100;
+uint256 constant PHI_DIV_10 = PHI / 10;
+uint256 constant PHI_DIV_100 = PHI / 100;
 
 // PHI ^ PHI
 uint256 constant PHI_POW_PHI = 2178457567937599147372545702;
@@ -533,7 +533,7 @@ uint256 constant PHI_2_POW_2_DIV_100 = PHI_2_POW_2 / 100;
 uint256 constant PHI_NPOW_1 = 618033988749894848204586834;
 uint256 constant PHI_NPOW_2 = 381966011250105151795413165;
 uint256 constant PHI_NPOW_3 = 236067977499789696409173668;
-// phi ^ -3.5
+// PHI ^ -3.5
 uint256 constant PHI_NPOW_3_5 = 185585165755868070296169165;
 uint256 constant PHI_NPOW_4 = 145898033750315455386239496;
 uint256 constant PHI_NPOW_5 = 90169943749474241022934171;
@@ -854,7 +854,9 @@ library LibGenius {
         // the auction :(
         uint16 auctionIndex;
         // None, Genius, or Collateral
-        uint8 auctionType;
+// TODO: verify that this will be uint8 or something similar... but btw, we do
+// not need to be concerned with parameter packing -.-
+        AuctionType auctionType;
         // Boolean uint: 0 if false
         uint8 mintNft;
     }
@@ -1342,26 +1344,6 @@ library LibGenius {
  ******************************************************************************/
 
 /**
- * @dev cheap way to check if a contract should be in the Genius ecosystem
- */
-// TODO: for better function clarity, consider naming functions that revert:
-// "revertWhenNotGenius" ? :D
-function checkForGenius(address _contractToCheck) view {
-    if (_contractToCheck == address(0)) {
-        revert ENullAddress();
-    }
-
-    try IGeniusPublic(_contractToCheck).PHI() returns(uint256 p) {
-        if (p == 0) {
-            revert EInvalidGenius();
-        }
-    }
-    catch {
-        revert EInvalidGenius();
-    }
-}
-
-/**
  * @dev calculates the Current Genius Day
  */
 function currentGeniusDay() view returns(uint256) {
@@ -1387,12 +1369,11 @@ function currentGeniusDay() view returns(uint256) {
 
 /**
  * @dev compare two numbers and return smaller one.
- * @param a number a
- * @param b number b
- * @return smaller value
+ * @param x number x
+ * @param y number y
+ * @return z smaller value
  */
 function _min(uint256 x, uint256 y) pure returns(uint256 z) {
-//    return a < b ? a : b;
     assembly {
         z := xor(x, mul(xor(x, y), lt(y, x)))
     }
@@ -1400,12 +1381,11 @@ function _min(uint256 x, uint256 y) pure returns(uint256 z) {
 
 /**
  * @dev compare two numbers and return greater one.
- * @param a number a
- * @param b number b
- * @return greater value
+ * @param x number x
+ * @param y number y
+ * @return z greater value
  */
 function _max(uint256 x, uint256 y) pure returns(uint256 z) {
-//    return a > b ? a : b;
     assembly {
         z := xor(x, mul(xor(x, y), gt(y, x)))
     }
@@ -1420,7 +1400,7 @@ function _max(uint256 x, uint256 y) pure returns(uint256 z) {
 
 /// @dev Returns the log10 of `x`, rounded up.
 /// Returns 0 if `x` is zero.
-function log10Up(uint256 x) internal pure returns (uint256 r) {
+function log10Up(uint256 x) pure returns (uint256 r) {
     r = log10(x);
     /// @solidity memory-safe-assembly
     assembly {
@@ -1432,7 +1412,7 @@ function log10Up(uint256 x) internal pure returns (uint256 r) {
 
 /// @dev Returns the log10 of `x`.
 /// Returns 0 if `x` is zero.
-function log10(uint256 x) internal pure returns (uint256 r) {
+function log10(uint256 x) pure returns (uint256 r) {
     /// @solidity memory-safe-assembly
     assembly {
         if iszero(lt(x, 100000000000000000000000000000000000000)) {
@@ -1465,7 +1445,7 @@ function log10(uint256 x) internal pure returns (uint256 r) {
 
 /// @dev Returns `floor(x * y / d)`.
 /// Reverts if `x * y` overflows, or `d` is zero.
-function mulDiv(uint256 x, uint256 y, uint256 d) internal pure returns (uint256 z) {
+function mulDiv(uint256 x, uint256 y, uint256 d) pure returns (uint256 z) {
     /// @solidity memory-safe-assembly
     assembly {
         // Equivalent to require(d != 0 && (y == 0 || x <= type(uint256).max / y))
@@ -1496,7 +1476,7 @@ function _subLimit0(uint256 a, uint256 b) pure returns(uint256) {
 // TODO: replace the above with the below...
 
 /// @dev Returns `max(0, x - y)`.
-function zeroFloorSub(uint256 x, uint256 y) internal pure returns (uint256 z) {
+function zeroFloorSub(uint256 x, uint256 y) pure returns (uint256 z) {
     /// @solidity memory-safe-assembly
     assembly {
         z := mul(gt(x, y), sub(x, y))
@@ -1557,7 +1537,7 @@ function genitoSizeBonus(uint256 genius)
 
     unchecked {
         cappedSizeBonus = genius
-            * _min(genius * PHI_PRECISION, phi * 10**17) / 10**18
+            * _min(genius * PHI_PRECISION, PHI * 10**17) / 10**18
             / PHI_PRECISION;
     } // end unchecked
 }
@@ -1669,6 +1649,7 @@ function endMinerPremium(
                     * miner.data.promiseDays * PHI_NPOW_1 * packed.grossRewards
                     / miner.servedDays
                     / PHI_PRECISION
+// TODO: prove that this calculation is correct
                     / PREMIUM_PRECISION
             );
 
@@ -1706,7 +1687,7 @@ function endMinerPremium(
             miner.data.genius + rewardSummary.rewards,
             _ceiling(
                 (miner.data.genius + rewardSummary.rewards)
-                    * (miner.data.share & MINER_SHARE_POLICY == 0 ? phi : PHI_POW_2)
+                    * (miner.data.share & MINER_SHARE_POLICY == 0 ? PHI : PHI_POW_2)
                     // Divided by 7, divided by 100
                     / 700,
                 PHI_PRECISION
@@ -1846,13 +1827,13 @@ function rsPremium(PackedLemClaimAmount memory miner) pure returns(uint256) {
             _ceiling(
 // TODO: verify that at least 1 Genito is charged for a Premium even with the
 // smallest amount of Genius held by the Miner (1 Genito).
-                miner.genius * (miner.policy ? PHI_POW_2 : phi) / 7 / 100,
+                miner.genius * (miner.policy ? PHI_POW_2 : PHI) / 7 / 100,
                 PHI_PRECISION
             ) / PHI_PRECISION
         );
 
 // TODO: implement a MAXIMUM RS Premium.  Original suggestions in V2 specs suggest
-// 14.5% (phi^-4) of the Principal, but we may be able to squeeze 23.6% of the
+// 14.5% (PHI^-4) of the Principal, but we may be able to squeeze 23.6% of the
 // principal, max :D
         return _min(
             miner.genius,

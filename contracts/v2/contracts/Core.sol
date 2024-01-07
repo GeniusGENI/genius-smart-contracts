@@ -110,6 +110,8 @@ interface ICalendarAccess is ICalendarPublic {
 //    function shareWeight(uint256 shares) external returns(uint256 weight);
 }
 
+interface ICollateralAuctionAccess is ICollateralAuctionPublic {}
+
 interface IVaultAccess is IVaultPublic {
 
     // Required for Collateral Auction
@@ -145,6 +147,9 @@ interface IVaultAccess is IVaultPublic {
     // Required for Genius
     function clearGeniusCredit(PackedClearGeniusCredit calldata param)
         external returns(uint256 netGeniusCredit);
+
+    // Required for Rewards
+    function releaseShares() external;
 }
 
 interface IGenftAccess is IGenftPublic {
@@ -222,6 +227,9 @@ interface IGeniusAccess is IGeniusPublic {
         LibGenius.RewardSummary calldata rs
     ) external;
 
+    function releaseShares(address beneficiary, uint256 premium, bool credit)
+        external;
+
     // Required for the Vault
     function burn(address account, uint256 value) external;
 // TODO: gas optimization: do we pack these? ;x  does that help for gas? ;x
@@ -263,6 +271,12 @@ interface IMinersAccess is IMinersPublic {
         external returns(LibGenius.MinerEndResults memory miner);
 //    function releaseShares(PackedMinersReleaseShares calldata packed)
 //        external returns(LibGenius.MinerStorage memory miner);
+
+    function releaseShares(
+        address owner,
+        uint256 key,
+        LibGenius.MinerStorage calldata miner
+    ) external;
 
     function activeGetMiner(PackedMinersActiveGetMiner calldata packed)
         external view returns(LibGenius.MinerStorage memory miner);
@@ -656,10 +670,6 @@ struct PackedMinersActiveGetMiner {
  ******************************************************************************/
 
 abstract contract GeniusCore is ReentrancyGuard {
-    // constants that identify "Genius"
-    uint8 public constant VERSION = 2;
-    uint256 public constant PHI = 1618033988749894848204586834;
-
     // How about set all Genius Contract addresses through here...?  That sounds nice :)
     constructor() {
         _v2genius = IGeniusAccess(GENIUS_CONTRACT_TOKEN);

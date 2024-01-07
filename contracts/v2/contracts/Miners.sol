@@ -1036,6 +1036,11 @@ contract Miners is GeniusCore {
      *
      **************************************************************************/
 
+    /**
+     * @dev Returns 1 if the Miner has started serving days.  Miners are only
+     * considered active when the current Genius day is their Start Day and the
+     * current Genius day is before the promised end day.
+     */
     function active(address owner, uint256 key)
         public view returns(uint8 act)
     {

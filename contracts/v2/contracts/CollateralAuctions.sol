@@ -291,8 +291,17 @@ contract CollateralAuctions is GeniusCore {
         emit MinerCollateralAuctionOffered(token, msg.sender, uint24(minerKey));
     }
 
+    /**
+     * @notice Cancel a Genius Auction
+     * @param index of the Auction in storage
+     * @param owner must match the Miner's owner for the Auction located at the
+     * storage index.
+     * @param minerKey must match the Miner's Key for the Auction located at the
+     * storage index.
+     * @return true when the auction was successfully canceled
+     */
     function cancel(uint256 index, address owner, uint256 minerKey)
-        external nonReentrant prohibitFirstIndex(index)
+        external nonReentrant prohibitFirstIndex(index) returns(bool)
     {
 // TODO: is this better as memory? or a storage pointer?
 
@@ -300,24 +309,44 @@ contract CollateralAuctions is GeniusCore {
         // auction that was already canceled.
         MinerCollateralAuctionStorage memory auction = collateralAuction[index];
         if (auction.minerKey != minerKey || auction.owner != owner) {
+            if (msg.sender == GENIUS_CONTRACT_REWARDS) {
+                // Inform the dev that their Auction specifications are WRONG
+                revert DevInvalidAuctionSpecs();
+            }
             revert EUnauthorized();
         }
 
         // STEP 1: implement other restrictions and prevention of any race
         // condition.
-        if (auction.endingOn != 0 ||
-            (msg.sender != auction.owner && msg.sender != GENIUS_CONTRACT_REWARDS)
-        ) {
-            revert EUnauthorized();
+
+        // If the message sender is the Rewards contract and the auction already
+        // has bids, end this function without reverting.  The Rewards contract
+        // will be managing a Miner's Release Shares, and it should know what it
+        // is doing :)
+        if (msg.sender == GENIUS_CONTRACT_REWARDS && auction.endingOn != 0) {
+            // No auction will be canceled
+            return false;
         }
 
-        // STEP 2: remove the 'auction' flag from the Miner
-        _v2miners.auctionCancel(msg.sender, auction.minerKey);
+        // Else if the auction already started *OR* the one requesting to cancel
+        // is not the owner of the Miner...
+        else if (auction.endingOn != 0 || msg.sender != auction.owner) {
+            revert EUnauthorized();
+        }
+// TODO: unit tests: ^-- verify that these conditions are satisfactory
 
-        // FINALLY:
+        // STEP 2: remove the 'auction' flag from the Miner
+        if (msg.sender != GENIUS_CONTRACT_REWARDS) {
+            // When the Rewards contract calls this function, the Rewards
+            // contract will handle the Miners data with the Miners contract.
+            _v2miners.auctionCancel(msg.sender, auction.minerKey);
+        }
+
+        // FINALLY: remove the auction data from storage
         _removeAuction(index, collateralAuction.length);
         emit MinerCollateralAuctionCancel(auction.collateral, msg.sender,
             auction.minerKey);
+        return true;
     }
 
 // TODO: need firstBid that is a PERMIT!

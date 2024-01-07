@@ -219,18 +219,22 @@ contract Auctions is GeniusCore {
     }
 
     /**
-     * @dev Cancels the auction -- must have zero bids!  If this is a privileged
-     * Genius contract, then we may cancel the auction if there are no bids,
-     * regardless of the miner's owner.  By providing both the `owner` and the
-     * `minerKey`, we avoid a potential race condition where someone cancels the
-     * auction, resulting in the index being replaced by a different auction.
+     * @notice Cancels the auction -- must have zero bids!  If this is a
+     * privileged Genius contract, then we may cancel the auction if there are
+     * no bids, regardless of the miner's owner.  By providing both the `owner`
+     * and the `minerKey`, we avoid a potential race condition where someone
+     * cancels the auction, resulting in the index being replaced by a different
+     * auction.
      *
      * @param index should be provided by the UI prior to calling this function
      * @param owner of the miner being auctioned
      * @param minerKey of the miner being auctioned
+     * @return true when the auction was successfully canceled
      */
     function cancel(uint256 index, address owner, uint256 minerKey)
-        external nonReentrant prohibitFirstIndex(index)
+// TODO: pack these parameters!  (And do it in the Collateral Auction contract,
+// too!)
+        external nonReentrant prohibitFirstIndex(index) returns(bool)
     {
 // TODO: is there an easier way for the UI to cancel a miner's auction?  From
 // directly the UI where the UI is focused on the Miner details?  (Not from the
@@ -239,6 +243,10 @@ contract Auctions is GeniusCore {
 // TODO: is this better as memory?  or a storage pointer?
         MinerAuctionStorage storage auction = auctionStorage[index];
         if (auction.minerKey != minerKey || auction.owner != owner) {
+            if (msg.sender == GENIUS_CONTRACT_REWARDS) {
+                // Inform the dev that their Auction specifications are WRONG
+                revert DevInvalidAuctionSpecs();
+            }
             revert EUnauthorized();
         }
 
@@ -260,24 +268,45 @@ contract Auctions is GeniusCore {
 // can this happen if the owner has 2 miners?
 
         // STEP 1: implement restrictions.  The Auction cannot be canceled if...
+        //
         // - The auction has bidders (`endingOn` will be greater than 0)
         //      NOTE: only `endingOn` and `owner` are read so that only 1 data
         //      slot is read.  This saves gas versus reading both data slots :)
-        // - The auction's owner is not the message sender
-        if (auction.endingOn != 0 ||
-            (msg.sender != auction.owner && msg.sender != GENIUS_CONTRACT_REWARDS)
-        ) {
+        //
+        // OR...
+        //
+        // - The message sender is not the auction's owner or a permitted Genius
+        //      contract.
+
+        // But if the message sender is the Rewards contract and the auction
+        // already has bids, end this function without reverting.  The Rewards
+        // contract will be managing a Miner's Release Shares, and it should
+        // know what it is doing :)
+        if (msg.sender == GENIUS_CONTRACT_REWARDS && auction.endingOn != 0) {
+            // No auction will be canceled
+            return false;
+        }
+
+        // Else if the auction already started *OR* the one requesting to cancel
+        // is not the owner of the Miner...
+        else if (auction.endingOn != 0 || msg.sender != auction.owner) {
             revert EUnauthorized();
         }
+// TODO: unit tests: ^-- verify that these conditions are satisfactory
 
         // STEP 2: remove the 'auction' flag from the Miner
 // TODO: at this point (and for the next section of this function) does it cost
 // less gas to access auction.owner instead of msg.sender?
-        _v2miners.auctionCancel(msg.sender, auction.minerKey);
+        if (msg.sender != GENIUS_CONTRACT_REWARDS) {
+            // When the Rewards contract calls this function, the Rewards
+            // contract will handle the Miners data with the Miners contract.
+            _v2miners.auctionCancel(msg.sender, auction.minerKey);
+        }
 
-        // FINALLY:
+        // FINALLY: remove the auction data from storage
         _removeAuction(index, auctionStorage.length);
         emit MinerAuctionCancel(msg.sender, auction.minerKey);
+        return true;
     }
 
     /**

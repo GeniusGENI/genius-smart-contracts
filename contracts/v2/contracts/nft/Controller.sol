@@ -471,7 +471,7 @@ contract NftController is GeniusCore, IERC1155Receiver {
         address current = _latestEdition;
         oe = StandardEdition({
             editionAddress: current,
-            id: VERSION,
+            id: 2,//VERSION,
             startTime: editionStorage[current].startTime
         });
     }
