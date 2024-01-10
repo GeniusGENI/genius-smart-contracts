@@ -28,6 +28,15 @@ module.exports = {
         },
       },
       {
+        version: "0.8.23",
+        settings: {
+          optimizer: {
+            enabled: true,
+            runs: 200,
+          },
+        },
+      },
+      {
         version: "0.5.13",
         settings: {
           optimizer: {
@@ -42,6 +51,27 @@ module.exports = {
     hardhat: {
       blockGasLimit: 352450000,
       allowUnlimitedContractSize: true
+    },
+    sepolia: {
+      url: `https://sepolia.infura.io/v3/${process.env.INFURA_API_KEY}`,
+      accounts: [
+        process.env.SEPOLIA_PRIV_KEY,
+        process.env.GENIUS_CONTRACT_AUCTIONS,
+        process.env.GENIUS_CONTRACT_CALENDAR,
+        process.env.GENIUS_CONTRACT_COLLATERAL_AUCTIONS,
+        process.env.GENIUS_CONTRACT_COLLATERAL_VAULT,
+        process.env.GENIUS_CONTRACT_GIFT_TOKEN,
+        process.env.GENIUS_CONTRACT_VAULT,
+        process.env.GENIUS_CONTRACT_MINERS,
+        process.env.GENIUS_CONTRACT_NFT_CONTROLLER,
+        process.env.GENIUS_CONTRACT_NFT_EDITION,
+        process.env.GENIUS_CONTRACT_NFT_ROYALTIES,
+        process.env.GENIUS_CONTRACT_PREMIUM,
+        process.env.GENIUS_CONTRACT_REWARDS,
+        process.env.GENIUS_CONTRACT_TOKEN
+      ],
+      gasPrice: 20000000000,
+      gas: 7000000
     }
   },
   contractSizer: {
