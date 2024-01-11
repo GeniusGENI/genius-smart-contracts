@@ -182,6 +182,7 @@ const main = async () => {
     });
   }
   console.log('All addresses have been verified.');
+  console.log('--------------------------------------------');
 
   // balance checks
   for (const signerToVerify of SIGNERS_TO_VERIFY) {
@@ -199,70 +200,106 @@ const main = async () => {
     });
   }
 
+  let V2_CONFIG = [
+    {
+      id: 0,
+      name: 'GeniusLib',
+      signer: SEPOLIA_PRIV_KEY,
+      path: 'LibGenius'
+    },
+    {
+      id: 1,
+      name: 'GeniusV2',
+      signer: GENIUS_CONTRACT_TOKEN,
+      path: 'contracts/v2/contracts/Genius.sol:Genius',
+      params: [GENIUS_OA, GENIUS_OA]
+    },
+    {
+      id: 2,
+      name: 'CalendarV2',
+      signer: GENIUS_CONTRACT_CALENDAR,
+      path: 'contracts/v2/contracts/Calendar.sol:Calendar'
+    },
+    {
+      id: 3,
+      name: 'AuctionHouseV2',
+      signer: GENIUS_CONTRACT_AUCTIONS,
+      path: 'contracts/v2/contracts/Auctions.sol:Auctions'
+    },
+    {
+      id: 4,
+      name: 'VaultV2',
+      signer: GENIUS_CONTRACT_VAULT,
+      path: 'contracts/v2/contracts/Vault.sol:Vault',
+      params: [4577119893]
+    },
+    {
+      id: 5,
+      name: 'Gift',
+      signer: GENIUS_CONTRACT_GIFT_TOKEN,
+      path: 'contracts/v2/contracts/Gift.sol:Gift'
+    },
+    {
+      id: 6,
+      name: 'MinersV2',
+      signer: GENIUS_CONTRACT_MINERS,
+      path: 'contracts/v2/contracts/Miners.sol:Miners'
+    },
+    {
+      id: 7,
+      name: 'GenftV2',
+      signer: GENIUS_CONTRACT_NFT_CONTROLLER,
+      path: 'contracts/v2/contracts/nft/Controller.sol:NftController',
 
-  let GeniusLib = await hre.ethers.getContractFactory("LibGenius", {signer: SEPOLIA_PRIV_KEY});
-  GeniusLib = await GeniusLib.deploy();
-  await GeniusLib.deployed();
+    }
+  ];
 
-  // depends on GENIUS_CONTRACT_TOKEN, GENIUS_CONTRACT_CALENDAR, GENIUS_CONTRACT_REWARDS
-  let AuctionHouseV2 = await hre.ethers.getContractFactory("contracts/v2/contracts/Auctions.sol:Auctions", {signer: GENIUS_CONTRACT_AUCTIONS});
-  AuctionHouseV2 = await AuctionHouseV2.deploy();
-  await AuctionHouseV2.deployed();
+  await new Promise(async (resolve) => {
+    const rl = readline.createInterface({
+      input: process.stdin,
+      output: process.stdout
+    });
+    console.log('--------------------------------------------');
+    rl.question('Do you want to start from a specific contract? ', (answer) => {
+      if (answer.toLowerCase() === 'yes') {
+        rl.question('Enter the contract id --> ', (answer) => {
+          V2_CONFIG = V2_CONFIG.filter((config) => {
+            return config.id >= answer;
+          });
+          rl.close();
+          resolve();
+        });
+      } else {
+        rl.close();
+        resolve();
+      }
+    });
+  });
 
-  // depends on GENIUS_CONTRACT_TOKEN, GENIUS_CONTRACT_MINERS, GENIUS_CONTRACT_CALENDAR
-  let Migration = await hre.ethers.getContractFactory("Migration", {signer: SEPOLIA_PRIV_KEY});
-  Migration = await Migration.deploy();
-  await Migration.deployed();
+  const summary = {};
 
-  // depends on GENIUS_CONTRACT_VAULT, GENIUS_CONTRACT_AUCTIONS, GENIUS_CONTRACT_CALENDAR
-  let GeniusV2 = await hre.ethers.getContractFactory("contracts/v2/contracts/Genius.sol:Genius", {signer: GENIUS_CONTRACT_TOKEN});
-  GeniusV2 = await GeniusV2.deploy(GENIUS_OA, GENIUS_OA);
-  await GeniusV2.deployed();
-
-  // depends on GENIUS_CONTRACT_CALENDAR, GENIUS_CONTRACT_MINERS, GENIUS_CONTRACT_GIFT_TOKEN, GENIUS_CONTRACT_TOKEN, GENIUS_CONTRACT_REWARDS
-  let VaultV2 = await hre.ethers.getContractFactory("contracts/v2/contracts/Vault.sol:Vault", {signer: GENIUS_CONTRACT_COLLATERAL_VAULT});
-  VaultV2 = await VaultV2.deploy(4577119893);
-  await VaultV2.deployed();
-
-  // depends on GENIUS_CONTRACT_AUCTIONS, GENIUS_CONTRACT_MINERS, GENIUS_CONTRACT_REWARDS, GENIUS_CONTRACT_TOKEN
-  let CalendarV2 = await hre.ethers.getContractFactory("contracts/v2/contracts/Calendar.sol:Calendar", {signer: GENIUS_CONTRACT_CALENDAR});
-  CalendarV2 = await CalendarV2.deploy();
-  await CalendarV2.deployed();
-
-  // depends on GENIUS_CONTRACT_MINERS
-  let Gift = await hre.ethers.getContractFactory("contracts/v2/contracts/Gift.sol:Gift", {signer: GENIUS_CONTRACT_GIFT_TOKEN});
-  Gift = await Gift.deploy();
-  await Gift.deployed();
-
-  // depends on GENIUS_CONTRACT_CALENDAR, GENIUS_CONTRACT_VAULT, GENIUS_CONTRACT_EXODUS, GENIUS_CONTRACT_CALENDAR, GENIUS_CONTRACT_AUCTIONS, GENIUS_CONTRACT_COLLATERAL_AUCTIONS, GENIUS_CONTRACT_TOKEN, GENIUS_CONTRACT_GIFT_TOKEN
-  let MinersV2 = await hre.ethers.getContractFactory("contracts/v2/contracts/Miners.sol:Miners", {signer: GENIUS_CONTRACT_MINERS});
-  MinersV2 = await MinersV2.deploy();
-  await MinersV2.deployed();
-
-  let GenftV2 = await hre.ethers.getContractFactory("contracts/v2/contracts/nft/Controller.sol:NftController", {signer: GENIUS_CONTRACT_NFT_CONTROLLER});
-  GenftV2 = await GenftV2.deploy();
-
-  console.log('--------------------------------------------');
-  console.log("GeniusLib deployed to:", GeniusLib.address);
-  console.log("Migration deployed to:", Migration.address);
-  console.log('--------------------------------------------');
-  console.log('V2 Contracts');
-  console.log('--------------------------------------------');
-  console.log("[V2] Genius deployed to:", GeniusV2.address);
-  console.log("[V2] Calendar deployed to:", CalendarV2.address);
-  console.log("[V2] Auction House deployed to:", AuctionHouseV2.address);
-  console.log("[V2] Vault deployed to: ", VaultV2.address);
-  console.log("[V2] Gift deployed to: ", Gift.address);
-  console.log("[V2] Miners deployed to: ", MinersV2.address);
-  console.log("[V2] GNFT deployed to: ", GenftV2.address);
-  console.log('--------------------------------------------');
-
-
-  await GeniusV2.mintFree();
-  await Gift.mintFree();
-
+  for (const config of V2_CONFIG) {
+    let contract = await hre.ethers.getContractFactory(config.path, {signer: config.signer});
+    const params = config.params || [];
+    contract = await contract.deploy(...params);
+    await contract.deployed();
+    summary[config.name] = {
+      id: config.id,
+      name: config.name,
+      address: contract.address,
+      signer: config.signer.address
+    };
+  }
+  Object.keys(summary).forEach((key) => {
+    console.log('--------------------------------------------');
+    const {id, name, signer, address} = summary[key];
+    console.log('version -> V2');
+    console.log(`id -> ${id}`);
+    console.log(`name -> ${name}`);
+    console.log(`funder -> ${signer}`);
+    console.log(`deployed to -> ${address}`);
+  });
   console.log('Deploy Complete');
-
 }
 
 main()
