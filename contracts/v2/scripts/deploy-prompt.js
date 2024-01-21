@@ -4,7 +4,7 @@ const {beginCollateral} = require('../utils');
 
 const main = async () => {
   const [
-    SEPOLIA_PRIV_KEY,
+    _,
     GENIUS_CONTRACT_AUCTIONS,
     GENIUS_CONTRACT_CALENDAR,
     GENIUS_CONTRACT_COLLATERAL_AUCTIONS,
@@ -203,50 +203,44 @@ const main = async () => {
   let V2_CONFIG = [
     {
       id: 0,
-      name: 'GeniusLib',
-      signer: SEPOLIA_PRIV_KEY,
-      path: 'LibGenius'
-    },
-    {
-      id: 1,
       name: 'GeniusV2',
       signer: GENIUS_CONTRACT_TOKEN,
       path: 'contracts/v2/contracts/Genius.sol:Genius',
       params: [GENIUS_OA, GENIUS_OA]
     },
     {
-      id: 2,
+      id: 1,
       name: 'CalendarV2',
       signer: GENIUS_CONTRACT_CALENDAR,
       path: 'contracts/v2/contracts/Calendar.sol:Calendar'
     },
     {
-      id: 3,
+      id: 2,
       name: 'AuctionHouseV2',
       signer: GENIUS_CONTRACT_AUCTIONS,
       path: 'contracts/v2/contracts/Auctions.sol:Auctions'
     },
     {
-      id: 4,
+      id: 3,
       name: 'VaultV2',
       signer: GENIUS_CONTRACT_VAULT,
       path: 'contracts/v2/contracts/Vault.sol:Vault',
       params: [4577119893]
     },
     {
-      id: 5,
+      id: 4,
       name: 'Gift',
       signer: GENIUS_CONTRACT_GIFT_TOKEN,
       path: 'contracts/v2/contracts/Gift.sol:Gift'
     },
     {
-      id: 6,
+      id: 5,
       name: 'MinersV2',
       signer: GENIUS_CONTRACT_MINERS,
       path: 'contracts/v2/contracts/Miners.sol:Miners'
     },
     {
-      id: 7,
+      id: 6,
       name: 'GenftV2',
       signer: GENIUS_CONTRACT_NFT_CONTROLLER,
       path: 'contracts/v2/contracts/nft/Controller.sol:NftController',

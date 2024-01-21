@@ -55,7 +55,6 @@ module.exports = {
     sepolia: {
       url: `https://sepolia.infura.io/v3/${process.env.INFURA_API_KEY}`,
       accounts: [
-        process.env.SEPOLIA_PRIV_KEY,
         process.env.GENIUS_CONTRACT_AUCTIONS,
         process.env.GENIUS_CONTRACT_CALENDAR,
         process.env.GENIUS_CONTRACT_COLLATERAL_AUCTIONS,
