@@ -301,7 +301,7 @@ contract CollateralAuctions is GeniusCore {
      * @return true when the auction was successfully canceled
      */
     function cancel(uint256 index, address owner, uint256 minerKey)
-        external nonReentrant prohibitFirstIndex(index) returns(bool)
+        external nonReentrant prohibitFirstIndex(index) returns(uint256)
     {
 // TODO: is this better as memory? or a storage pointer?
 
@@ -325,7 +325,7 @@ contract CollateralAuctions is GeniusCore {
         // is doing :)
         if (msg.sender == GENIUS_CONTRACT_REWARDS && auction.endingOn != 0) {
             // No auction will be canceled
-            return false;
+            return 0;
         }
 
         // Else if the auction already started *OR* the one requesting to cancel
@@ -346,7 +346,7 @@ contract CollateralAuctions is GeniusCore {
         _removeAuction(index, collateralAuction.length);
         emit MinerCollateralAuctionCancel(auction.collateral, msg.sender,
             auction.minerKey);
-        return true;
+        return 1;
     }
 
 // TODO: need firstBid that is a PERMIT!

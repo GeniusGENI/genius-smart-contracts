@@ -382,7 +382,7 @@ contract Vault is GeniusCore, WeightedByGenius {
 //        //         be set back to false.
 //        bool active;
 //        // The latest issue bid rate.  If this value is 0, then the collateral
-//        // must be activated by the Grantor calling {beginCollateral}.
+//        // must be activated by the Grantor calling {beginCreditIssuance}.
 //        uint96 issueRate;
 //        // and the time that it was set
 //        uint40 lastIssuance;
@@ -1137,6 +1137,10 @@ contract Vault is GeniusCore, WeightedByGenius {
         external nonReentrant returns(uint256 effectiveGenius)
     {
         if (p.token == GENIUS_CONTRACT_TOKEN) {
+            // We disallow settling Genius Credit because it makes no economical
+            // sense for the end user.  They will always lose upon doing this,
+            // and there is no benefit for the remainder of the economy since
+            // settling Genius Credit will not improve the economy.
             revert ECannotRedeemForGenius();
         }
 
@@ -3393,6 +3397,50 @@ contract Vault is GeniusCore, WeightedByGenius {
     }
 
     /**
+     * @dev Genius function to Redeem Collateral for a Release Shares caller
+     */
+    function releaseSharesRedeem(
+        address minerOwner,
+        uint256 minerKey,
+        address beneficiary,
+        uint256 rsPremium,
+        uint256 premiumDays
+    ) external returns(uint256 settledGenius) {
+// TODO: nonreentrant?? does it need to be?  probably if Native Token is the
+// token that gets redeemed... =X
+        if (msg.sender != GENIUS_CONTRACT_TOKEN) {
+            revert EUnauthorized();
+        }
+
+        // STEP 1: get the token that we will settle credit for
+        address token = minerCredit[minerOwner][minerKey].collateral;
+
+        // We will not settle Genius Credit when the collateral token is the
+        // Genius token itself.  The reason for this is the Genius Credit rule
+        // that Genius Credit (a virtual token!) may never enter the Normal
+        // Supply.
+        if (token == GENIUS_CONTRACT_TOKEN) {
+            settledGenius = 0;
+        }
+
+        else {
+            // STEP 2: settle the Genius Credit for this collateral token
+            settledGenius = _settleGeniusCredit(
+                LibGenius.PackedSettleGeniusCredit({
+                    beneficiary: beneficiary,
+                    genius: uint96(rsPremium),
+                    token: token,
+                    premiumDays: uint16(premiumDays),
+                    // Minting the NFT will be handled in the Rewards contract
+                    mintNft: 0,
+                    unused: 0
+                }),
+                creditAccounting[token]
+            );
+        }
+    }
+
+    /**
      * @notice Do not use if packed.token is GENIUS_CONTRACT_TOKEN
      *
      * @dev settle genius credit for the specified collateral
@@ -3446,8 +3494,22 @@ contract Vault is GeniusCore, WeightedByGenius {
         // unsettled credit is 0.  Instead, return 0 as the miner settlement
         // amount because nothing had (could have) been settled.
         //require(unsettledCredit > 0, "U");
+
+        // For all general purposes of settling Genius Credit, we will revert if
+        // there is no credit to settle by the public.
+        //
+        // However, we will not revert if the public is not calling this
+        // functionality.  For example, the Genius contract will call this when
+        // an RS Premium will be paid to the end user (via credit settlement)
+        // during the Release Shares functionality.  We must not interrupt the
+        // execution when the Genius contract is settling Genius Credit.
         if (effectiveGenius == 0) {
-            revert ENoCreditOutstanding();
+            if (msg.sender != GENIUS_CONTRACT_TOKEN) {
+                revert ENoCreditOutstanding();
+            }
+            // Else escape this execution; the remaining functionality is not
+            // necessary.
+            return 0;
         }
 
         if (effectiveGenius > VAULT_MAX_GENIUS_SETTLED) {
@@ -3497,16 +3559,27 @@ contract Vault is GeniusCore, WeightedByGenius {
         // within a Genius contract.  In those cases, the Genius contract will
         // hold the responsibility of managing the token supply and accounting.
 // TODO: I believe that only Release Shares needs this?
-        if (msg.sender != GENIUS_CONTRACT_REWARDS &&
-            msg.sender != GENIUS_CONTRACT_MINERS)
+
+// TODO:
+// So far, only the main Genius contract ultimately calls {_settleGeniusCredit}
+
+//        if (msg.sender != GENIUS_CONTRACT_REWARDS &&
+//            msg.sender != GENIUS_CONTRACT_MINERS) {
+
+        if (msg.sender != GENIUS_CONTRACT_TOKEN) {
 // TODO: if the contract is Miners, then technically it can pass the share rate
 // to us and save 1 CCC.
-        {
 // TODO: security:
 // Possible reentrancy if the GENI is not burned?  (is that even possible for it
 // not to be burned?)
 //            _v2genius.burn(msg.sender, effectiveGenius);
-            _v2genius.exile(msg.sender, effectiveGenius);
+
+// TODO: CCC policy
+// This makes no sense...of course the Genius contract is going to call this
+// functionality.  And therefore, the Genius contract can do the exile itself.
+// For now, un-comment this.  During review, remove this section and the parent
+// 'if' condition entirely, as it is unnecessary.
+            // _v2genius.exile(msg.sender, effectiveGenius);
         }
 
         // STEP 3: payout the collateral to the user (beneficiary) who is
@@ -3523,6 +3596,9 @@ contract Vault is GeniusCore, WeightedByGenius {
         else {
             if (packed.token == address(0)) {
                 // Transfer the Native Token
+// TODO: gas optimization
+// Possibly remove the nonReentrant modifier and use a mutex here.  To prevent
+// a reentrancy attack that will drain all native tokens from the Vault!
                 (bool success,) = payable(packed.beneficiary)
                     .call{value: releaseTokens}("");
 

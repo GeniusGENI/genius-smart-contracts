@@ -116,7 +116,7 @@ contract Genius is GeniusCore, ERC1618, ERC1618Permit {
         treasury = IGeniusV1(V1_GENIUS_CONTRACT_TOKEN).oaBeneficiary();
 
         _v2vault = IVaultAccess(GENIUS_CONTRACT_VAULT);
-        _v2auction = IAuctionAccess(GENIUS_CONTRACT_AUCTIONS);
+//        _v2auctions = IAuctionsAccess(GENIUS_CONTRACT_AUCTIONS);
 // TODO: we will likely need the following contracts, too:
 //      - v2colAuction (collateral auction)
 //      - v2rewards
@@ -144,7 +144,7 @@ contract Genius is GeniusCore, ERC1618, ERC1618Permit {
 // TODO: Only during development will these contracts remain as public.  After
 // the QA phrase is complete, these contracts will become internal again.
     IVaultAccess internal immutable _v2vault;
-    IAuctionAccess internal immutable _v2auction;
+//    IAuctionAccess internal immutable _v2auctions;
     ICalendarAccess internal immutable _v2calendar;
 
     /***************************************************************************
@@ -415,6 +415,37 @@ contract Genius is GeniusCore, ERC1618, ERC1618Permit {
     }
 
     /**
+     * @notice Permissible for certain contracts (Genius.sol for now) to move
+     * tokens from the Mining Supply to the Exiled Supply.  This is only done
+     * in concert with Rewards.sol's {releaseShares} for now.
+     *
+     * @dev ONLY USE THIS WHEN RELEASE SHARES PAYS NO RS PREMIUM!  This will
+     * move the entire `value` to the exiled supply, and if there is any RS
+     * Premium, then its accounting will be ignored with this function.
+     *
+     * Note: instead of calling the ERC1618 {_lockExiled}, we will trust the
+     * Release Shares functionality and perform less checks to prevent any
+     * overflow.
+     */
+    function miningToExiled(uint256 value) external {
+        if (msg.sender != GENIUS_CONTRACT_TOKEN) {
+            revert EUnauthorized();
+        }
+
+        SupplyAccounting memory s = supply();
+
+        // Overflow not possible: the `value` comes from the Miner's Genius
+        // and therefore it is not possible to overflow.
+        unchecked {
+            s.mining -= value;
+            s.exiled += value;
+        }
+
+        _saveSupply(s);
+        emit Transfer(MINING_ACCOUNT, EXILED_ACCOUNT, value);
+    }
+
+    /**
      * @dev Releases GENI tokens from the Vault.  May only be called from the
      * Vault contract.
      * @param receiver of the Net Genius
@@ -541,21 +572,121 @@ contract Genius is GeniusCore, ERC1618, ERC1618Permit {
     /**
      * @dev The Rewards contract {releaseShares} access to Genius accounting
      *
+     * @param minerOwner is the account that owns the Miner
+     * @param minerKey is the owner's key to access the miner
+     * @param minerGenius is the Miner's Genius
      * @param beneficiary account to receive the Release Shares premium
-     * @param premium the Release Shares premium being given to the beneficiary
-     * @param credit is set if this is a Credit Miner
+     * @param rsPremium the Release Shares premium being given to the beneficiary
+     * @param premiumDays the amount of days to apply as a Premium for redeeming
+     * @param credit is True if this is a Credit Miner
+     *
+     * @return netPremium will be different than `premium` if releasing the
+     * shares for a Credit Miner results in less than `premium` Genius Credit
+     * resulting from redeeming collateral (Genius Credit settlement).
      */
-    function releaseShares(
+//     * @param token is the Miner's base mining token.  If it is not the Genius
+//     * token itself, then it is the Genius Credit collateral token.
+    function releaseSharesAccounting(
+        address minerOwner,
+        uint256 minerKey,
+        uint256 minerGenius,
         address beneficiary,
-        uint256 premium,
+        uint256 rsPremium,
+        uint256 premiumDays,
         bool credit
-    ) external {
+//        bool mintNft
+//        address token
+    ) external returns(uint256 netPremium) {
 // TODO: make nonReentrant ?
         if (msg.sender != GENIUS_CONTRACT_REWARDS) {
             revert EUnauthorized();
         }
 
-        // If this is a Credit Miner, ...
+        // Genius supply accounting states that the Miner's remaining Genius
+        // must be temporarily exiled when the shares are released before the
+        // Miner ends to collect its rewards.  Here are the necessary accounting
+        // operations to make:
+        //
+        //  - unlock(msg.sender, rs premium)  --> Unlocked to the Beneficiary
+        //  - lockExiled(genius - rs premium) --> Exiled because it may never
+        //      enter the Normal supply in the future.  We just do not know!
+        //
+        // IF THIS IS A CREDIT MINER, the entirety of the Miner's Genius
+        // (Credit) is burned.  It is not allowed to enter the Exiled Supply
+        // because it is a virtual supply of GENI.
+        //
+// TODO: research:
+        // The RS Premium on the Genius Credit, however, well... wtf do we do
+        // with that???
+        //
+        // NOTE: if all Genius Credit was settled for the Miner's collateral,
+        // the RS Premium will yield no collateral as a reward for the message
+        // caller :( !  Oh well, those are the rules!  Pay attention!
+
+        // STEP 1: build the accounting supply changes and prepare the Transfer
+        // Event log data (if applicable).
+
+        AccountingEntry memory entry;
+        TransferEvent memory txf;
+        entry.mining = -int88(int256(minerGenius));
+// TODO: gas optimization
+// Should we `if (rsPremium != 0)` for whether or not we subtract?
+        // Calculation will never be < 0 because `rsPremium` is a fraction of
+        // `minerGenius`.
+        entry.exiled = int88(int256(minerGenius - rsPremium));
+
+        // If this is a Credit Miner, use the Genius to redeem collateral
+        if (credit) {
+            // The Transfer event will be handled by Release Shares Redeem
+            netPremium = _v2vault.releaseSharesRedeem(
+                minerOwner, minerKey, beneficiary, rsPremium, premiumDays);
+
+//            netPremium = _v2vault.settleGeniusCredit(
+//                LibGenius.PackedSettleGeniusCredit({
+//                    beneficiary: beneficiary,
+//                    genius: premium,
+//                    token:
+//                })
+//            );
+
+            // ERC1618.mining -= Miner.Genius
+            // ERC1618.exiled += (Miner.Genius - rsPremium)
+            //
+            // `rsPremium` is not accounted for, because it is Genius Credit,
+            // and Genius Credit is not allowed to ever possibly enter the
+            // ERC1618 Normal Supply.
+        }
+
+        // Else this is not a Credit Miner, and we will pay GENI token to the
+        // `beneficiary` account that called {releaseShares}.
+        else {
+            // ERC1618.mining -= Miner.Genius
+            // ERC1618.exiled -= Miner.Genius - rsPremium
+            // ERC1618.normal += rsPremium
+// TODO: unit test
+// Under this condition, does {_batch} properly address all accounting changes
+// for 1 entry with multiple accounts?
+            entry.account = beneficiary;
+            entry.normal = int88(int256(rsPremium));
+
+// TODO: implementation
+// If we are not logging Transfer(...) for the Mining -> Exiled supply, we need
+// to do that here *before* the Transfer event logging the {beneficiary}'s pay!
+
+            // Data used to log the Transfer event
+            txf.from = EXILED_ACCOUNT;
+            txf.to = beneficiary;
+            txf.value = rsPremium;
+        }
+
+        // STEP 2: Submit Supply Accounting changes
+// TODO: gas optimization
+// There has *got* to be a better way to do this...
+        _batch(entry, txf);
+
+// TODO: here, `premium` will be the net premium that was actually paid.  If
+// this is a Credit Miner, then it's possible that the end user only gets a
+// portion of the Genius as Collateral.
     }
 
     /**

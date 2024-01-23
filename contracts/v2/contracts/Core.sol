@@ -50,7 +50,7 @@ error EFirstIndexProhibited();
  *
  ******************************************************************************/
 
-interface IAuctionAccess is IAuctionPublic { }
+interface IAuctionsAccess is IAuctionsPublic {}
 
 interface ICalendarAccess is ICalendarPublic {
     // Required for Auctions and Genius
@@ -110,7 +110,7 @@ interface ICalendarAccess is ICalendarPublic {
 //    function shareWeight(uint256 shares) external returns(uint256 weight);
 }
 
-interface ICollateralAuctionAccess is ICollateralAuctionPublic {}
+interface ICollateralAuctionsAccess is ICollateralAuctionsPublic {}
 
 interface IVaultAccess is IVaultPublic {
 
@@ -148,8 +148,16 @@ interface IVaultAccess is IVaultPublic {
     function clearGeniusCredit(PackedClearGeniusCredit calldata param)
         external returns(uint256 netGeniusCredit);
 
+    function releaseSharesRedeem(
+        address minerOwner,
+        uint256 minerKey,
+        address beneficiary,
+        uint256 rsPremium,
+        uint256 premiumDays
+    ) external returns(uint256 settledGenius);
+
     // Required for Rewards
-    function releaseShares() external;
+//    function releaseShares() external;
 }
 
 interface IGenftAccess is IGenftPublic {
@@ -227,8 +235,18 @@ interface IGeniusAccess is IGeniusPublic {
         LibGenius.RewardSummary calldata rs
     ) external;
 
-    function releaseShares(address beneficiary, uint256 premium, bool credit)
-        external;
+//    function releaseShares(address beneficiary, uint256 premium, address token)
+    function releaseSharesAccounting(
+        address minerOwner,
+        uint256 minerKey,
+        uint256 minerGenius,
+        address beneficiary,
+        uint256 rsPremium,
+        uint256 premiumDays,
+        bool credit
+    ) external returns(uint256 settledGenius);
+
+    function miningToExiled(uint256 value) external;
 
     // Required for the Vault
     function burn(address account, uint256 value) external;

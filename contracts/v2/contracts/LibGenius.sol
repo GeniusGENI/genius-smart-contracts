@@ -112,6 +112,8 @@ error DevTooMuchShares();
 error DevMustBeAdvanced();
 error DevMustBeAdvancedCredit();
 error DevCannotBeCredit();
+error DevMustUseReleaseShares();
+error DevMustUseEraReleaseShares();
 
 error EInvalidMinerFlags();
 error EInvalidGeniusMiner();
@@ -275,9 +277,9 @@ interface IGiftPublic is IERC20, IERC20Permit {}
 // TODO: JOHNATHAN -- add other functions here that developers will use to do
 // the whole permit thing for GIFT / GENI?
 
-interface IAuctionPublic {
+interface IAuctionsPublic {
     function cancel(uint256 index, address owner, uint256 minerKey)
-        external returns(bool);
+        external returns(uint256);
 
     // TODO: remove these because they only temporarily help migrate from v1 -> v2
 
@@ -325,9 +327,9 @@ interface IPenaltyPublic {
     function minerWeight(uint256 principal) external view returns (uint256);
 }
 
-interface ICollateralAuctionPublic {
+interface ICollateralAuctionsPublic {
     function cancel(uint256 index, address owner, uint256 minerKey)
-        external returns(bool);
+        external returns(uint256);
 
     // TODO: remove these because they only temporarily help migrate from v1 -> v2
 }
@@ -349,6 +351,9 @@ interface IVaultPublic {
         external view returns(IVaultPublic.TotalCreditStorage memory);
     function price(address token) external view returns(uint256 value);
     function outstandingCredit() external view returns(uint256 supply);
+
+    function settleGeniusCredit(LibGenius.PackedSettleGeniusCredit calldata p)
+        external returns(uint256 effectiveGenius);
 
     // TODO: this will be renamed for the official release
 //    function v2minerCreditStorage(address owner, uint256 minerKey) external view
@@ -725,16 +730,25 @@ uint256 constant MINER_SHARE_PACK16_POLICY = 2**15;
 // Auction Transfer is for both Auctions and Collateral Auctions
 // NOTE: new rewards may come in the future SOOOOOOOO...we will space these
 // values out...maybe :)
-uint8 constant AR_AUCTION_TRANSFER = 10;     // TODO: remove this (and others) if there is no reward
-uint8 constant AR_CALENDAR_SUMMARY = 20;
-uint8 constant AR_GENIUS_CLAIM = 30;
-uint8 constant AR_EXODUS_PERFORMANCE = 40;
-uint8 constant AR_EXODUS_UNLOCK_MINER = 50;
-uint8 constant AR_REWARDS_RELEASE_SHARES = 60;
-uint8 constant AR_REWARDS_FORCE_SHUTDOWN = 70;
-uint8 constant AR_ROYAL_DEPLOY_TOKEN = 80;
-uint8 constant AR_ROYAL_END_MINING = 90;
-// TODO: there will be many more...  find them!
+enum ActiveRewards {
+    ReleaseShares,
+    SummaryCalculations
+//    Summary1,
+//    Summary10,
+//    Summary100,
+//    Summary1000
+}
+
+//uint8 constant AR_AUCTION_TRANSFER = 10;     // TODO: remove this (and others) if there is no reward
+//uint8 constant AR_CALENDAR_SUMMARY = 20;
+//uint8 constant AR_GENIUS_CLAIM = 30;
+//uint8 constant AR_EXODUS_PERFORMANCE = 40;
+//uint8 constant AR_EXODUS_UNLOCK_MINER = 50;
+//uint8 constant AR_REWARDS_RELEASE_SHARES = 60;
+//uint8 constant AR_REWARDS_FORCE_SHUTDOWN = 70;
+//uint8 constant AR_ROYAL_DEPLOY_TOKEN = 80;
+//uint8 constant AR_ROYAL_END_MINING = 90;
+//// TODO: there will be many more...  find them!
 
 /*******************************************************************************
  *
@@ -788,14 +802,20 @@ library LibGenius {
 // TODO: put into public docs
     event MiningActiveReward(
         address indexed owner,
-        address indexed token,
+// Since Collateral from the Royalty Receiver can be a reward, why not
+// emit the token as well?
+//        address indexed token,
         uint24 minerKey,
         // The Genius equivalent is always given
         uint96 amount,
 // TODO: how can we store a hash of the type of active reward that was called?
 // or can there simply be a bunch of different flags for this? =X  For example,
 // there could be uint8 possibilities of Active Rewards ;x
-        uint8 context
+//        bytes4 context
+        ActiveRewards rewardType
+
+        // Context examples:
+        // "R:RS" - Rewards#releaseShares
     );
 
     /***************************************************************************
@@ -1495,6 +1515,7 @@ function zeroFloorSub(uint256 x, uint256 y) pure returns (uint256 z) {
  * @return ceiled value
  */
 function _ceiling(uint256 a, uint256 m) pure returns(uint256) {
+// TODO: assembly.  May as well.
     unchecked {
         return (a / m + (a % m == 0 ? 0 : 1)) * m;
     }
@@ -1872,5 +1893,20 @@ function creditPremium(uint256 creditDays) pure returns(uint256 premium) {
             ? PHI_2_POW_2_DIV_100
             // divided by 360 days, divided by 100 (percent) is 36,000
             : PHI_2_POW_2 * _min(4900, creditDays) / 36000;
+    }
+}
+
+/**
+ * @notice Determines if a Genius Miner is actively or will soon be Mining.
+ */
+function isMining(LibGenius.MinerStorage memory miner) view returns(uint8 act) {
+    unchecked {
+        // The miner is active if the Current Genius Day is less than the
+        // Miner's "end day" (start day + promise days).  Note that if the
+        // Miner does not exist, it will not be possible for the CGD to be
+        // < the end day.
+        if (currentGeniusDay() < miner.startDay + miner.promiseDays) {
+            act = 1;
+        }
     }
 }

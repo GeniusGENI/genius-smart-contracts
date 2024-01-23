@@ -1153,6 +1153,7 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
      * @dev moves supply from the mining supply to the exiled supply.
      */
 // TODO: consider naming this exileLocked ? (verb + object form)
+// TODO: rename all "lock" to "mining".  Just makes good sense that we need right now!
     function _lockExiled(uint256 value) internal {
         // STEP 1: check that account balances are sufficient.
         SupplyAccounting memory s = supply();
@@ -1202,10 +1203,78 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
 // TODO: do we need a _batchSingle ?
 //    function _batchSingle(AccountingEntry memory entry, TransferEvent
 
+    function _batch(AccountingEntry memory entry, TransferEvent memory t)
+        internal
+    {
+        SupplyAccounting memory s = supply();
+        // Overflow check required -- 2^88 * 3 > 256 bits
+        if (entry.normal + entry.mining + entry.exiled != 0) {
+            revert ERC1618EntryNotBalanced();
+        }
+
+        // STEP 1: handle the 'normal' supply change
+        if (entry.normal != 0) {
+            if (entry.account == address(0) || entry.account == MINING_ACCOUNT ||
+                entry.account == EXILED_ACCOUNT)
+            {
+                revert ERC1618EntryNormalRequiresAccount();
+            }
+
+            uint256 amount = _positive(entry.normal);
+            if (entry.normal < 0) {
+                // Overflow check required on balances
+                _balances[entry.account] -= amount;
+                unchecked {
+                    s.normal -= amount;
+                }
+            }
+
+            // Else: entry.normal != 0 was already handled in the prior scope
+            else {
+                // Overflow check required on balances
+// TODO: research!  I do not believe it is possible to overflow when adding supply
+// to an account's balance.  This also needs to be researched for the other {_batch}
+// function which accepts array parameters.
+                _balances[entry.account] += amount;
+                unchecked {
+                    s.normal += amount;
+                }
+            }
+        }
+
+        // STEP 2: handle the 'mining' and 'exiled' supply change
+        // Overflow check on the Mining and Exiled Supply will be done with the
+        // ERC1618 internal function.
+        unchecked {
+            if (entry.mining != 0) {
+                s.mining += _positive(entry.mining);
+            }
+
+            if (entry.exiled != 0) {
+                s.exiled += _positive(entry.exiled);
+            }
+        }
+
+        // STEP 3: send out the (optional) Transfer Event
+// TODO: at this point, since it is just 1 parameter, we may as well just pass
+// the `to`, `from`, and `value` straight to the function instead of wrapping it
+// with the TransferEvent struct.
+        if (t.value != 0) {
+            emit Transfer(t.from, t.to, t.value);
+        }
+
+        // FINALLY: check overflow and save supply accounts
+        _checkOverflow(s);
+        _saveSupply(s);
+    }
+
     /**
      * @dev adjusts all supply accounts with values specified in the Accounting
      * Entry data structure.  If multiple accounts are used, then multiple array
      * elements should be used--one account per array element.
+     *
+     * NOTE: the length of the journal does not need to match the array length
+     * of `t`.
      */
 // TODO: inspect code -- are we still even using TransferEvent from the function
 // that calls this?  Or is the calling function implementing its own Transfer?
@@ -1253,6 +1322,8 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
                         s.normal -= amount;
                     }
                 }
+
+                // Else: entry.normal != 0 was handled in the prior scope
                 else {
                     // Overflow check required on balances
                     _balances[j.account] += amount;
@@ -1274,7 +1345,7 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
                 }
             }
 
-            // NOTE: journal[i].null only used to check that the accounting is
+            // NOTE: journal[i].none only used to check that the accounting is
             // balanced.  Its value does not adjust any supply account.  If part
             // of the batched accounting involves sending tokens from one
             // account to another, we can avoid multiple CCCs by temporarily

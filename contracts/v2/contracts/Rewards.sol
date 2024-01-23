@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: UNLICENSED
 // Genius is NOT LICENSED FOR COPYING.
-// Genius (C) 2022-2023. All Rights Reserved.
+// Genius (C) 2022-2024. All Rights Reserved.
 pragma solidity 0.8.23;
 import "./Core.sol";
 
@@ -55,8 +55,10 @@ contract Rewards is GeniusCore {
         // TODO: test that this is a valid Royalty Receiver contract.  Check to
         // see if there's the public subscription member?
 
-        _v2auction = IAuctionAccess(GENIUS_CONTRACT_AUCTIONS);
+//        _v2auctions = IAuctionsAccess(GENIUS_CONTRACT_AUCTIONS);
         _v2calendar = ICalendarAccess(GENIUS_CONTRACT_CALENDAR);
+//        _v2collateralAuctions = ICollateralAuctionsAccess(
+//            GENIUS_CONTRACT_COLLATERAL_AUCTIONS);
         _v2vault = IVaultAccess(GENIUS_CONTRACT_VAULT);
     }
 
@@ -73,8 +75,9 @@ contract Rewards is GeniusCore {
 // the QA phrase is complete, these contracts will become internal again.
     IRoyaltyReceiverPublic internal immutable _v1royalty;
 // TODO: ^-- if royalty v1 is still not in use, remove it
-    IAuctionAccess internal immutable _v2auction;
+//    IAuctionsAccess internal immutable _v2auctions;
     ICalendarAccess internal immutable _v2calendar;
+//    ICollateralAuctionsAccess internal immutable _v2collateralAuctions;
     IVaultAccess internal immutable _v2vault;
 
     /***************************************************************************
@@ -123,6 +126,7 @@ contract Rewards is GeniusCore {
         uint256 performanceRewards, uint256 redistributedPenalties,
         uint256 toOa, uint256 burnedForever, LibGenius.LegacyMiner miner);
 
+// TODO: rename to RsPremiumClaim
     event LemRewardsClaim(
         address indexed executorRewardAddress,
         address owner,
@@ -424,6 +428,13 @@ contract Rewards is GeniusCore {
     {
 // TODO: test: can Basic Miners even end after serving 1 day?
 // Can they end on the same day they started?  (Probably not)  what happens?
+
+// TODO: PREMIUM -- WHEN ENDING EARLY, ALSO MULTIPLY BY WEIGHT???
+// May as well.  That will "kick it up another notch" depending on what kind
+// of Miner is ending.  Since we are already grabbing the value of the Miner
+// itself, let's multiply the fee by '1' or the weight...whichever number is
+// greater :)  Thoughts?
+
         /**
          * @dev SECTION: EM_05
          *
@@ -1041,6 +1052,308 @@ contract Rewards is GeniusCore {
     }
 
     /**
+     * @notice Releases the Miner's Shares from the performance pool
+     */
+    function releaseShares(LibGenius.PackedRewardsReleaseShares calldata packed)
+        external nonReentrant
+    {
+// TODO: does this really need to be nonReentrant?  Probably.
+//      -> YES!  We should use a Mutex
+
+// TODO: unit test: --^
+// What happens if the miner is out of range?  (like minerKey = 2^64)
+// Should revert, right?
+
+        // STEP 1: inspect that this Miner is eligible to have its shares
+        // released.  This call will revert if the Active Key isn't active or if
+        // the Miner is an ERA Miner.
+// TODO: we also need to get the credit information :|
+// TODO: consider making a function specifically for releaseShares, because:
+//      1. We do not yet know if any other functions will need to grab an `activeGetMiner`
+//          (but we can make a function modifier to determine that the miner is active!)
+//      2. The function specifically to Release Shares can automatically change the necessary
+//          Miner information and save--which includes the Auction information.  Therefore,
+//          there will only be 1 CCC.
+//
+// HOWEVER,
+//      1. We must be mindful of the Miners' contract size.
+
+// TODO: Miner contract needs to set the day that the RS Premium was collected.
+// Consider renaming to "release shares".
+        LibGenius.MinerStorage memory miner
+            = _v2miners.activeGetMiner(PackedMinersActiveGetMiner({
+                owner: packed.owner,
+                minerKey: packed.minerKey,
+                activeOwner: msg.sender,
+                activeKey: packed.activeKey
+            }));
+
+// TODO: we can just change the Premium amount since this entire function is a
+// compatible way to Release Shares for ERA miners.
+//
+//        // STEP 2: ensure that we are allowed to Release Shares on this Miner
+//        if (miner.eraStart != 0) {
+//            // ERA Miners are not allowed :(
+//            revert DevMustUseEraReleaseShares();
+//        }
+
+        // This will revert if the shares cannot be released
+        _canReleaseShares(miner);
+
+/*******************************************************************************
+*
+* These procedures will be moved to the Miners contract.
+*
+*******************************************************************************/
+//
+//        // We made it this far, so we may release the shares!
+//        miner.share |= MINER_SHARE_RELEASED;
+
+//// TODO: per the TODO comment above, move this to the Miners contract (if possible)
+//        // STEP 2: if the Miner is currently in an auction, Release Shares is
+//        // permitted to cancel that Auction if there are no bids.
+//        if (miner.state & MINER_STATE_AUCTION != 0) {
+//            bool auctionCanceled;
+//
+//            // Check if the Auction information is valid -- alert the Dev!
+//            if (packed.auctionType == AuctionType.None ||
+//                packed.auctionIndex == 0)
+//            {
+//                revert DevMustGiveAuctionSpecs();
+//            }
+//
+//            // STEP 4: attempt to cancel the Genius auction
+//            if (packed.auctionType == AuctionType.Genius) {
+//                auctionCanceled = _v2auction.cancel(
+//                    packed.auctionIndex, packed.owner, packed.minerKey);
+//            }
+//            // Else the Auction Type must be Collateral
+//            else {
+//                auctionCanceled = _v2collateralAuction.cancel(
+//                    packed.auctionIndex, packed.owner, packed.minerKey);
+//            }
+//
+//            // If the auction was successfully canceled, then remove the flag on
+//            // behalf of the Miners contract.
+//            //
+//// TODO: implement
+//            // NOTE: the Miners contract originally has the responsibility to do
+//            // this with {auctionCancel}.  That may be able to be simplified with
+//            // implementing the Miner data functionality for Release Shares.
+//            // Consider function name: Miners#releaseSharesData()
+//            if (auctionCanceled) {
+//                miner.state ^= MINER_STATE_AUCTION;
+//            }
+//        }
+
+/*******************************************************************************
+*
+* END OF PROCEDURAL CODE TO MOVE --^
+*
+*******************************************************************************/
+
+        // STEP 3: calculate the Release Shares Premium
+        uint256 premium;
+// TODO: check calculation of whether the miner started being late ;x
+// TODO: unit test: calculate that when 'release shares' is called on the first non-grace period day,
+// even if it is just 1 second into that non-grace period, that the premium is 1 day's worth of RS
+// Premium.
+
+        unchecked {
+            if (currentGeniusDay() > miner.startDay + miner.promiseDays + 6) {
+                if (miner.eraStart == 0) {
+                    premium = rsPremium(PackedLemClaimAmount({
+                        genius: miner.genius,
+                        startDay: miner.startDay,
+                        promiseDays: miner.promiseDays,
+                        policy: miner.share & MINER_SHARE_POLICY != 0,
+                        rsPremiumDay: uint24(currentGeniusDay()),
+                        reserved: 0
+                    }));
+                }
+
+                // Else this is an ERA Miner, and the premium is more straight-
+                // forward and unforgiving!
+                else {
+                    // Overflow not possible: (2^64-1) * (10^28) --> 157 bits
+                    premium = miner.genius * PHI_NPOW_4 / PHI_PRECISION;
+
+// TODO: research
+// The Forced Shutdown functions must be aware that the minimum premium is 1.
+// Therefore, if the Miner's Genius (total) is 1, then the function will have to
+// watch out for for overflow / accounting discrepancies!
+                    // Ensure that the premium is at least 1 Genito
+                    if (premium == 0) {
+                        premium = 1;
+                    }
+                }
+            }
+            // Else: no RS Premium was awarded, and therefore we do not need to save
+            // other Mining flags and reserved data.
+        } // end unchecked
+
+        // STEP 4: if there is a Release Shares Premium (RS Premium), then grant
+        // it to the message caller as Active Rewards! :)
+        if (premium != 0) {
+// TODO: remove
+// This was moved to the Miners functionality
+//            miner.state |= MINER_STATE_RSPREMIUM;
+
+            // STEP 5: Genius supply accounting states that the Miner's remaining
+            // Genius must be temporarily exiled.  Here are the necessary accounting
+            // operations to make:
+            //
+            //  - unlock(msg.sender, rs premium)
+            //  - lockExiled(genius - rs premium)
+            //
+            // IF THIS IS A CREDIT MINER, the rs premium is not 'unlocked', but
+            // instead it is burned via {burnMining}, and that GENI burned is then
+            // used to Settle Genius Credit on behalf of the msg sender.
+            //
+            // NOTE: if all Genius Credit was settled for the Miner's collateral,
+            // the RS Premium will yield no collateral as a reward for the message
+            // caller :( !  Oh well, those are the rules!  Pay attention!
+// TODO: here, `premium` will be the net premium that was actually paid.  If
+// this is a Credit Miner, then it's possible that the end user only gets a
+// portion of the Genius as Collateral.
+            // `premium` will now take on the role of being the actual *net*
+            // premium that is logged and actually transferred to the account
+            // that calls this function.
+            premium = _v2genius.releaseSharesAccounting(
+                packed.owner, packed.minerKey, miner.genius,
+                msg.sender, premium,
+                // Overflow is not possible: {_canReleaseShares} ensures that
+                // the Miner's `startDay` is less than the current day.
+                currentGeniusDay() - miner.startDay,
+                miner.share & MINER_SHARE_CREDIT != 0
+            );
+// TODO: implement: ^-- RS Premium (for Credit Miners) must settle any credit
+// available.  If there's no credit available to be settled, then the message
+// caller gets no reward...sadly ;(  They'll get a GENFT instead ;)  If they
+// opted for it.
+
+            // NOTE: if the net `premium` will be 0 at this point, then the
+            // end user will receive a Genius NFT.
+
+            // STEP 6A: Mint a Genius NFT
+            //
+            // It is possible that a whale is calling {releaseShares} because
+            // the Miner's shares are diluting the whale's earnings too much.
+            // Since these whales, or anyone else, may not care to pay the gas
+            // to mint a Genius NFT, the code will respect the `packed.mintNft`
+            // parameter.
+            if (premium == 0 && packed.mintNft != 0) {
+                // Set to PHI_PRECISION so that there is a 100% chance of
+                // minting a Genius NFT.  Note that if the Miner's collateral is
+                // GENI itself, then the premium was set by the Vault to 0.
+                _v2nftController.mintNft(msg.sender, PackedMintNft({
+// TODO: consider < 100% chance.  People will game anything that is 100% !
+                    chances: uint96(PHI_PRECISION),
+                    mode: 0,
+                    weight: 0,
+                    salt: 1,
+                    unused: 0
+                }));
+            }
+            // Else if the caller wishes to take a chance to mint a Genius NFT
+            else if (packed.mintNft != 0) {
+                _v2nftController.mintNft(msg.sender, PackedMintNft({
+// TODO: encode to the actual chances to mint an NFT for Release Shares.
+// For example, I believe the weight on the chances should be relative to the
+// amount of Shares released!
+                    chances: uint96(PHI_NPOW_3),
+                    mode: 0,
+                    weight: 0,
+                    salt: 1,
+                    unused: 0
+                }));
+            }
+        }
+
+        // Else we still need to move the entire Miner's Genius from the Mining
+        // supply to the Exiled supply.
+        else {
+            _v2genius.miningToExiled(miner.genius);
+
+            // STEP 6B: Mint a Genius NFT
+            if (packed.mintNft != 0) {
+                _v2nftController.mintNft(msg.sender, PackedMintNft({
+// TODO: encode to the actual chances to mint an NFT for Release Shares.
+// For example, I believe the weight on the chances should be relative to the
+// amount of Shares released!
+                    chances: uint96(PHI_NPOW_3),
+                    mode: 0,
+                    weight: 0,
+                    salt: 1,
+                    unused: 0
+                }));
+            }
+        }
+
+/*******************************************************************************
+*
+* These procedures will be moved to the Miners contract.
+*
+*******************************************************************************/
+
+//        // STEP 7: handle shares accounting and saving the Miner data
+//// TODO: combine this into a different function (noted above)...contract size may
+//// even be lesser.  We must be mindful of the contract size!
+//        _v2miners.releaseShares(packed.owner, packed.minerKey, miner);
+
+/*******************************************************************************
+*
+* END OF PROCEDURAL CODE TO MOVE --^
+*
+*******************************************************************************/
+
+        // FINALLY: emit the log
+        emit LibGenius.MiningActiveReward(
+            msg.sender,
+            uint24(packed.activeKey),
+            uint96(premium),
+            ActiveRewards.ReleaseShares
+        );
+    }
+
+// TODO: pack these parameters
+    function canReleaseShares(address owner, uint96 minerKey)
+        external view returns(bool)
+    {
+        LibGenius.MinerStorage memory miner
+            = _v2miners.minerStorage(owner, minerKey);
+        return _canReleaseShares(miner);
+    }
+
+    /**
+     * @dev This looks over all of the conditions to determine whether or not a
+     * Miner has shares that can be released.  In other words, this Miner can
+     * have its shares removed from the Miner Share accounting.
+     */
+    function _canReleaseShares(LibGenius.MinerStorage memory miner)
+        internal view returns(bool)
+    {
+// TODO: gas optimization: does using a named variable help save gas in this
+// context?
+        // STEP 1: we may not release shares if the miner does not exist or if
+        // the shares have already been released.
+        if (miner.promiseDays == 0 ||
+            miner.share & MINER_SHARE_RELEASED != 0
+        ) {
+// TODO: consider renaming to EMinerHasNoShares -- better communicates the 'check' we are doing :)
+            revert EMinerNotActive();
+        }
+
+        // STEP 2: we may not release shares if the Miner has not yet served all
+        // of its days.
+        if (currentGeniusDay() < miner.startDay + miner.promiseDays) {
+            revert ENotAllDaysServed();
+        }
+
+        return true;
+    }
+
+    /**
      * @dev PUBLIC FACING, executes releaseShares core functionality (releases shares from pool)
      * @param  owner    owner of the miner that has the shares to be released.
      * @param  minerId  the INDEX of the owner's miner
@@ -1072,158 +1385,158 @@ contract Rewards is GeniusCore {
 // ^-- TODO: consider the complications that Shutdown Miner will have with this
 //     v2 update of features and data.
 
-    function legacyReleaseShares(address owner, uint256 minerId, bool mintNft) external nonReentrant {
-        /*
-            Inspect the lucid chart spec carefully, and be sure to update the flow and implementation of the RED TEXT AREAS.
-            https://lucid.app/lucidchart/f1a1439e-e956-4a2c-be2f-e5dba66cc6a5/edit?view_items=0ccNMa7ilC91&invitationId=inv_5b23c2b2-e19b-434c-b6a4-9fcc5f90496c#
-
-            For accounting references, check out the "Release Shares Burning Principal" sub-sheet.
-            https://docs.google.com/spreadsheets/d/16JXDzM2PwEOQD-324uwTPVYQbhWbUWnavtKcusaWjzs/edit?usp=sharing
-         */
-        // Require: Miner Ended is False
-        LibGenius.LegacyMiner memory miner = _v2miners.minerStore(owner, minerId);
-        unchecked {
-    // NOTE: combining the 3 requires below saves 0.078 KB.
-    //        require(miner.ended == 0, "f");
-
-            // Require: Miner LEM Claim Day == 0
-    //        require(miner.rsPremiumDay == 0, "L");
-
-            uint256 promiseEndDay = miner.startDay + miner.promiseDays;
-            uint256 cgd = currentGeniusDay();
-
-            // Require: CGD >= Promise End Day
-    //        require(cgd >= promiseEndDay, "E");
-            if (miner.auctioned && miner.nonTransferable) {
-                revert ErrorCannotReleaseAuctionedShares();
-            }
-            if (
-                miner.ended > 0 ||
-                miner.rsPremiumDay > 0 ||
-                cgd < promiseEndDay ||
-                miner.promiseDays == 0
-            ) {
-                revert ErrorCannotReleaseShares();
-            }
-
-            // Set the Miner LEM Claim Day to CGD
-            _v2miners.setMinerStoreLemClaimDay(owner, minerId, cgd);
-
-            // Calculate Daily Late Fee
-            uint256 ceil;
-            if (miner.policy) {
-                // Need to consider PHI precision
-                ceil = _ceiling(miner.genius * PHI_POW_2 / 7 / 100, PHI_PRECISION) / PHI_PRECISION;
-            } else {
-                // Need to consider PHI precision
-                ceil = _ceiling(miner.genius * PHI / 7 / 100, PHI_PRECISION) / PHI_PRECISION;
-            }
-
-            // Calculate the LEM Release Reward
-
-            // lemReleaseReward = MIN(principal, lateDayCount * dailyLateFee)
-            // NOTE: dailyLateFee = MIN(principal, CEILING(calculation here))
-            uint256 lemReleaseReward = _min(miner.genius, (cgd > promiseEndDay + 7 ? cgd - promiseEndDay - 7 : 0)
-                * _min(miner.genius, ceil));
-
-            // Check if the miner is under auction and the auction has zero bids.
-            if (miner.auctioned) {
-                if (_v2auction.verifyAuctionNoBid(owner, minerId)) {
-                    _v2auction.cancelAuction(owner, minerId);
-                }
-            }
-
-            // Enforce that at least the first day of the miner was summarized.
-            // This prevents a possible underflow when removing the shares from the
-            // calendar's share pool.
-            uint256 gDay = _v2calendar.geniusDay();
-            if (gDay < miner.startDay + 1) {
-                _v2calendar.localSummarizeGeniusDay(miner.startDay + 1 - gDay, msg.sender, mintNft);
-            }
-
-            if (miner.policy) {
-// TODO: locked -> ?
-// TODO: need to reimplement advLockedSupply
-//                advLockedSupply -= miner.genius;
-                _v2calendar.decAdvShares(miner.shares);
-            } else {
-// TODO: locked -> ?
-// TODO: need to reimplement basicLockedSupply
-//                basicLockedSupply -= miner.genius;
-                _v2calendar.decBasicShares(miner.shares);
-            }
-
-            uint256 minerSettlementAmount;
-            if (miner.creditIssueRate > 0) {
-                if (lemReleaseReward > 0) {
-                    address colToken = _v2vault.getMinerColAddress(owner, minerId);
-                    minerSettlementAmount =
-                        _v2vault.settleGeniusDebt(msg.sender, colToken, lemReleaseReward, cgd - miner.startDay, false);
-                    // NOTE: the full reward may not be available -- the amount
-                    // of reward available ALSO depends on how much Credit can
-                    // be settled.
-                    lemReleaseReward = _min(minerSettlementAmount, lemReleaseReward);
-                }
-// TODO:
-// OK so if this is a credit miner, the principal is moved:
-// locked -> NO WHERE.  This makes sense, but, does it just become "unaccounted" for?
+//    function legacyReleaseShares(address owner, uint256 minerId, bool mintNft) external nonReentrant {
+//        /*
+//            Inspect the lucid chart spec carefully, and be sure to update the flow and implementation of the RED TEXT AREAS.
+//            https://lucid.app/lucidchart/f1a1439e-e956-4a2c-be2f-e5dba66cc6a5/edit?view_items=0ccNMa7ilC91&invitationId=inv_5b23c2b2-e19b-434c-b6a4-9fcc5f90496c#
 //
-// ...better at least make sure the following does NOT happen for a Credit Miner (which has no more shares).
-//      1. 'burned supply' (based on miner's genius amount) does not change!!!
-//      2. 'adv locked supply' does not change!!!
-//      ++ OK CHECKED!  Looks good...works good...no bugs :)
+//            For accounting references, check out the "Release Shares Burning Principal" sub-sheet.
+//            https://docs.google.com/spreadsheets/d/16JXDzM2PwEOQD-324uwTPVYQbhWbUWnavtKcusaWjzs/edit?usp=sharing
+//         */
+//        // Require: Miner Ended is False
+//        LibGenius.LegacyMiner memory miner = _v2miners.minerStore(owner, minerId);
+//        unchecked {
+//    // NOTE: combining the 3 requires below saves 0.078 KB.
+//    //        require(miner.ended == 0, "f");
 //
-// ...non-credit miners BETTER:
-//      1. 'adv locked supply' does not change!!!
-//      1. 'burned supply' decreases :)  to get that principal out of there...
+//            // Require: Miner LEM Claim Day == 0
+//    //        require(miner.rsPremiumDay == 0, "L");
 //
-// Consequences:
-// =============
-//      --> Shouldn't the Genius Credit now become Genius ?  No, because then the user gets their collateral even
-//          thought they have not ended their miner >.<
+//            uint256 promiseEndDay = miner.startDay + miner.promiseDays;
+//            uint256 cgd = currentGeniusDay();
 //
-// Think about this -- this was originally written for the non-credit miners, but then I realized that this was wrong
-// for credit miners, but  maybe it is correct for regular miners?  This is what is to be thought about:
+//            // Require: CGD >= Promise End Day
+//    //        require(cgd >= promiseEndDay, "E");
+//            if (miner.auctioned && miner.nonTransferable) {
+//                revert ErrorCannotReleaseAuctionedShares();
+//            }
+//            if (
+//                miner.ended > 0 ||
+//                miner.rsPremiumDay > 0 ||
+//                cgd < promiseEndDay ||
+//                miner.promiseDays == 0
+//            ) {
+//                revert ErrorCannotReleaseShares();
+//            }
 //
-// Therefore, as each new Genius day moves forward, the inflated supply moves higher than expected =X
-// This should not happen... even though it's good because the inflated supply increases the Exiled amount...
-// (and thus allowing more GENI Credit to be issued, but also giving the Miners more PPS than expected!!!)
-
-            }
-            else {
-
-// TODO:
-// OK so if THIS IS NOT A CREDIT MINER, the principal is moved:
-// locked ->
-//      -> unminted + (Genius - LEM Release Reward)
-//      -> total + (LEM Release Reward)
+//            // Set the Miner LEM Claim Day to CGD
+//            _v2miners.setMinerStoreLemClaimDay(owner, minerId, cgd);
 //
-// Consequences:
-// =============
-// None.  The inflation supply continues as normal :D
-                _v2calendar.increaseBurnedSupply(miner.genius > lemReleaseReward ? miner.genius - lemReleaseReward : 0);
-                if (lemReleaseReward > 0) {
-// TODO: need to re-implement _mint to ERC1618
-//                    _mint(msg.sender, lemReleaseReward);
-                }
-            }
-
-// TODO: need to update all _probability and _random functions (if any) to fetch the miner weight and
-// pass that as a parameter to _probability.
-            if (mintNft) {
-                _v2nftController.mintNft(msg.sender, PackedMintNft({
-                    chances: uint96(PHI_NPOW_3),
-                    mode: 0,
-                    weight: 0,
-                    salt: 1,
-                    unused: 0
-                }));
-            }
-
-            // By checking the event param, we can have people know that if there is no debt to settle, they actually get no reward.
-            emit LemRewardsClaim(msg.sender, owner, minerId, lemReleaseReward);
-        }
-    }
+//            // Calculate Daily Late Fee
+//            uint256 ceil;
+//            if (miner.policy) {
+//                // Need to consider PHI precision
+//                ceil = _ceiling(miner.genius * PHI_POW_2 / 700, PHI_PRECISION) / PHI_PRECISION;
+//            } else {
+//                // Need to consider PHI precision
+//                ceil = _ceiling(miner.genius * PHI / 700, PHI_PRECISION) / PHI_PRECISION;
+//            }
+//
+//            // Calculate the LEM Release Reward
+//
+//            // lemReleaseReward = MIN(principal, lateDayCount * dailyLateFee)
+//            // NOTE: dailyLateFee = MIN(principal, CEILING(calculation here))
+//            uint256 lemReleaseReward = _min(miner.genius, (cgd > promiseEndDay + 7 ? cgd - promiseEndDay - 7 : 0)
+//                * _min(miner.genius, ceil));
+//
+//            // Check if the miner is under auction and the auction has zero bids.
+//            if (miner.auctioned) {
+//                if (_v2auction.verifyAuctionNoBid(owner, minerId)) {
+//                    _v2auction.cancelAuction(owner, minerId);
+//                }
+//            }
+//
+//            // Enforce that at least the first day of the miner was summarized.
+//            // This prevents a possible underflow when removing the shares from the
+//            // calendar's share pool.
+//            uint256 gDay = _v2calendar.geniusDay();
+//            if (gDay < miner.startDay + 1) {
+//                _v2calendar.localSummarizeGeniusDay(miner.startDay + 1 - gDay, msg.sender, mintNft);
+//            }
+//
+//            if (miner.policy) {
+//// TODO: locked -> ?
+//// TODO: need to reimplement advLockedSupply
+////                advLockedSupply -= miner.genius;
+//                _v2calendar.decAdvShares(miner.shares);
+//            } else {
+//// TODO: locked -> ?
+//// TODO: need to reimplement basicLockedSupply
+////                basicLockedSupply -= miner.genius;
+//                _v2calendar.decBasicShares(miner.shares);
+//            }
+//
+//            uint256 minerSettlementAmount;
+//            if (miner.creditIssueRate > 0) {
+//                if (lemReleaseReward > 0) {
+//                    address colToken = _v2vault.getMinerColAddress(owner, minerId);
+//                    minerSettlementAmount =
+//                        _v2vault.settleGeniusDebt(msg.sender, colToken, lemReleaseReward, cgd - miner.startDay, false);
+//                    // NOTE: the full reward may not be available -- the amount
+//                    // of reward available ALSO depends on how much Credit can
+//                    // be settled.
+//                    lemReleaseReward = _min(minerSettlementAmount, lemReleaseReward);
+//                }
+//// TODO:
+//// OK so if this is a credit miner, the principal is moved:
+//// locked -> NO WHERE.  This makes sense, but, does it just become "unaccounted" for?
+////
+//// ...better at least make sure the following does NOT happen for a Credit Miner (which has no more shares).
+////      1. 'burned supply' (based on miner's genius amount) does not change!!!
+////      2. 'adv locked supply' does not change!!!
+////      ++ OK CHECKED!  Looks good...works good...no bugs :)
+////
+//// ...non-credit miners BETTER:
+////      1. 'adv locked supply' does not change!!!
+////      1. 'burned supply' decreases :)  to get that principal out of there...
+////
+//// Consequences:
+//// =============
+////      --> Shouldn't the Genius Credit now become Genius ?  No, because then the user gets their collateral even
+////          thought they have not ended their miner >.<
+////
+//// Think about this -- this was originally written for the non-credit miners, but then I realized that this was wrong
+//// for credit miners, but  maybe it is correct for regular miners?  This is what is to be thought about:
+////
+//// Therefore, as each new Genius day moves forward, the inflated supply moves higher than expected =X
+//// This should not happen... even though it's good because the inflated supply increases the Exiled amount...
+//// (and thus allowing more GENI Credit to be issued, but also giving the Miners more PPS than expected!!!)
+//
+//            }
+//            else {
+//
+//// TODO:
+//// OK so if THIS IS NOT A CREDIT MINER, the principal is moved:
+//// locked ->
+////      -> unminted + (Genius - LEM Release Reward)
+////      -> total + (LEM Release Reward)
+////
+//// Consequences:
+//// =============
+//// None.  The inflation supply continues as normal :D
+//                _v2calendar.increaseBurnedSupply(miner.genius > lemReleaseReward ? miner.genius - lemReleaseReward : 0);
+//                if (lemReleaseReward > 0) {
+//// TODO: need to re-implement _mint to ERC1618
+////                    _mint(msg.sender, lemReleaseReward);
+//                }
+//            }
+//
+//// TODO: need to update all _probability and _random functions (if any) to fetch the miner weight and
+//// pass that as a parameter to _probability.
+//            if (mintNft) {
+//                _v2nftController.mintNft(msg.sender, PackedMintNft({
+//                    chances: uint96(PHI_NPOW_3),
+//                    mode: 0,
+//                    weight: 0,
+//                    salt: 1,
+//                    unused: 0
+//                }));
+//            }
+//
+//            // By checking the event param, we can have people know that if there is no debt to settle, they actually get no reward.
+//            emit LemRewardsClaim(msg.sender, owner, minerId, lemReleaseReward);
+//        }
+//    }
 
     /**
      * @dev PUBLIC FACING, executes shutdownMiner core functionality

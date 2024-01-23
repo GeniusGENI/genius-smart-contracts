@@ -828,7 +828,21 @@ contract Calendar is GeniusCore, WeightedByShares {
 // supply :)
 
         // STEP 1: ensure that the user's Miner is active
-        if (_v2miners.active(msg.sender, miner.activeKey) == 0) {
+// TODO: CCC policy
+// How can we determine that the miner passed via parameter is an active miner
+// while simultaneously calling the _v2miners contract?  Consider refactoring
+// this part.
+//
+// If packed.period != 1, then load the miner and determine whether it's active
+//
+// Else: have the _v2miners.shareSummary() accept parameters to see if the Miner
+// is active.  Hmmm, remember, we want to accomplish 2 things here:
+//      1. This call to consume as less gas as possible (only 1 CCC to Miners)
+//      2. The Miners contract size cannot go over the limitation!
+
+//        if (_v2miners.active(msg.sender, miner.activeKey) == 0) {
+// TODO: implement
+        if (false) {
             revert EActiveMinerRequired();
         }
 
@@ -841,6 +855,7 @@ contract Calendar is GeniusCore, WeightedByShares {
             if (currentGeniusDay() == t.daySummaries) {
                 revert ENo1daySummaryWork();
             }
+// TODO: CCC policy
             rewards = SUMMARY_REWARD_1_DAY * _summarizeGeniusDay(
                 t, packed, _v2miners.shareSummary()).numPeriods;
         }
@@ -886,12 +901,18 @@ contract Calendar is GeniusCore, WeightedByShares {
 // not GeniusCore, I feel that the event will simply be whatever ABI for whatever
 // contract emits it.  Therefore, any LibGenius events *may* want to become a part
 // of GeniusCore, should contract size permit...
+
+// TODO: discuss
+// Perhaps put this to Genius (where the rewards are actually paid out)
+// This will be easy if the miner.activeKey is available to the
+// {_updateSupplyBySummary} function.
         emit LibGenius.MiningActiveReward(
             msg.sender,
-            GENIUS_CONTRACT_TOKEN,
+//            GENIUS_CONTRACT_TOKEN,
             uint24(miner.activeKey),
             uint96(rewards),
-            AR_CALENDAR_SUMMARY
+            ActiveRewards.SummaryCalculations
+//            AR_CALENDAR_SUMMARY
         );
     }
 

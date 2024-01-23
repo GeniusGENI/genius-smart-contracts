@@ -234,7 +234,8 @@ contract Auctions is GeniusCore {
     function cancel(uint256 index, address owner, uint256 minerKey)
 // TODO: pack these parameters!  (And do it in the Collateral Auction contract,
 // too!)
-        external nonReentrant prohibitFirstIndex(index) returns(bool)
+// TODO: is it better on gas to return bool or uint256? ;(
+        external nonReentrant prohibitFirstIndex(index) returns(uint256)
     {
 // TODO: is there an easier way for the UI to cancel a miner's auction?  From
 // directly the UI where the UI is focused on the Miner details?  (Not from the
@@ -284,7 +285,7 @@ contract Auctions is GeniusCore {
         // know what it is doing :)
         if (msg.sender == GENIUS_CONTRACT_REWARDS && auction.endingOn != 0) {
             // No auction will be canceled
-            return false;
+            return 0;
         }
 
         // Else if the auction already started *OR* the one requesting to cancel
@@ -297,7 +298,7 @@ contract Auctions is GeniusCore {
         // STEP 2: remove the 'auction' flag from the Miner
 // TODO: at this point (and for the next section of this function) does it cost
 // less gas to access auction.owner instead of msg.sender?
-        if (msg.sender != GENIUS_CONTRACT_REWARDS) {
+        if (msg.sender != GENIUS_CONTRACT_MINERS) {
             // When the Rewards contract calls this function, the Rewards
             // contract will handle the Miners data with the Miners contract.
             _v2miners.auctionCancel(msg.sender, auction.minerKey);
@@ -306,7 +307,7 @@ contract Auctions is GeniusCore {
         // FINALLY: remove the auction data from storage
         _removeAuction(index, auctionStorage.length);
         emit MinerAuctionCancel(msg.sender, auction.minerKey);
-        return true;
+        return 1;
     }
 
     /**
