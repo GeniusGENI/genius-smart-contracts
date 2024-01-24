@@ -601,10 +601,11 @@ contract Rewards is GeniusCore {
             // PART A: construct the share flags for logging purposes
 
 // TODO: make sure none of these calculates are redundant :)
-            // STEP 1: copy the share flags to another variable
+            // STEP 1: copy the share flags to another variable.  Force bits 0
+            // and 1 to be off by bitwise AND 248 (1111 1000).
             uint8 shareLogFlags = uint8(
                 (miner.data.share & MINER_SHARE_MASK_FLAGS) >> 80
-            );
+            ) & 248;
 
             // STEP 2: bits 0, 1, and 2 are off.  If the Miner ended early, bit
             // 2 will be true.
@@ -637,6 +638,9 @@ contract Rewards is GeniusCore {
             // STEP 2: If the Miner was *not* late and the bit in the state
             // storage flag was set, then we need to set that log flag to false.
             if (cgd < miner.data.startDay + miner.data.promiseDays + 7) {
+// TODO: gas optimization
+// Many times we do if (condition) { flags ^= FLAG } to remove a bit.  Is it
+// better on gas to just do &= ~FLAG ?
                 if (stateLogFlags & MINER_STATE_LOG_LEM != 0) {
                     // zero the bit since miner did not end late
                     stateLogFlags ^= MINER_STATE_LOG_LEM;
@@ -2412,6 +2416,9 @@ contract Rewards is GeniusCore {
         // }
 
         if (miner.data.state & MINER_STATE_AUCTION != 0) {
+// TODO:
+// This Error name is ambiguous.  In this situation, the Miner is currently IN
+// THE AUCTION POOL and must be removed before it ends.
             revert EAlreadyAuctioned();
         }
         if (miner.data.state & MINER_STATE_EXODUS != 0) {
@@ -2420,7 +2427,11 @@ contract Rewards is GeniusCore {
 
         unchecked {
             uint256 forcedEndDay = miner.data.startDay + miner.data.promiseDays;
-            if (miner.data.state & MINER_STATE_ERA != 0) {
+// TODO: gas optimization
+// Is it better on gas to do the bitwise check?  Or just check if `eraStart` is
+// non-zero? :)
+//            if (miner.data.state & MINER_STATE_ERA != 0) {
+            if (miner.data.eraStart != 0) {
                 forcedEndDay += 15;
             }
 
@@ -2440,7 +2451,10 @@ contract Rewards is GeniusCore {
         }
 
         // ERA Mining and Guaranteed Mining must serve all days!
-        if (miner.data.state & MINER_STATE_ERA != 0 ||
+// TODO: gas optimization
+// Use the line that consumes less gas
+//        if (miner.data.state & MINER_STATE_ERA != 0 ||
+        if (miner.data.eraStart != 0 ||
             miner.data.state & MINER_STATE_GUARANTEED != 0
         ) {
             if (miner.servedDays != miner.data.promiseDays) {
@@ -2459,13 +2473,14 @@ contract Rewards is GeniusCore {
 // The chances of the premium being 0 are very, very small.  Therefore, let's
 // assume the UI called this function without fetching that value, and we will
 // fetch that value for the UI.
-//
-// TODO: REMOVE THIS if the contract size is too large!
-//      149 bytes required for: v2calendar.premiumLevel()
-                if (premiumNow == 0) {
-// TODO: isn't there a new way to get this value now? :D
-                    premiumNow = _v2calendar.premiumLevel();
-                }
+
+// TODO: remove
+// Code not necessary because the `premiumNow` value is always set to the
+// current premium value, right?
+//                if (premiumNow == 0) {
+//// TODO: isn't there a new way to get this value now? :D
+//                    premiumNow = _v2calendar.premiumLevel();
+//                }
 
 // Strict calculation
 //     phi_0_1 is 1/10 of the PHI_PRECISION (PHI_PRECISION_DIV_10)
@@ -2512,11 +2527,20 @@ contract Rewards is GeniusCore {
                 } // end unchecked
             }
 
-            // Else this is an Advanced Miner
+            // Else this is an Advanced Miner!
+            // Advanced miners are allowed to end early; however, if the Miner
+            // does now serve all of their days, they must have served at least
+            // 180 days in order to end early!
             else {
-                if (miner.servedDays < miner.data.promiseDays && miner.servedDays < 180) {
+// TODO: discuss
+// The logic for the latter condition seems difficult to read.  Therefore, the
+// logic was changed to what I believe will also cost less gas.
+                if (miner.servedDays != miner.data.promiseDays && miner.servedDays < 180) {
                     revert EBlackoutDays();
                 }
+//                if (miner.servedDays < miner.data.promiseDays && miner.servedDays < 180) {
+//                    revert EBlackoutDays();
+//                }
 
                 unchecked {
 // TODO: shouldn't this never trigger...? because of the forced shutdown thing?

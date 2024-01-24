@@ -623,12 +623,17 @@ address constant EXILED_ACCOUNT = 0x11ED000000000000000000000000000000000000;
  * @dev Miner State Logs - State Flags (8 bits)
  */
 
+// TODO: discuss
+// Do we even need the ERA flag?  We can simply determine if the Miner has ERA
+// by checking whether the Miner data `eraStart` is non zero.
 uint8 constant MINER_STATE_ERA = 2**0;
 uint8 constant MINER_STATE_EXODUS = 2**1;
 // Flag marking to allow access to reserved data
 uint8 constant MINER_STATE_RESERVED = 2**2;
 uint8 constant MINER_STATE_RSPREMIUM = 2**3;
 // Flag marking "do not transfer"
+// TODO: discuss
+// This may not even be necessary
 uint8 constant MINER_STATE_NOTX = 2**4;
 // Flag marking to allow Registered User access
 uint8 constant MINER_STATE_RUACCESS = 2**5;
@@ -659,6 +664,10 @@ uint88 constant MINER_SHARE_POLICY = 2**87;
  * @dev Miner Event Logs - State Flags (8 bits) that override the meaning of
  * the MINER_STATE_ data flags.
  */
+
+// TODO: consider putting all of the MINER_STATE_LOG items here.  This way, the
+// code will have no discrepancy or ambiguity for the values used when emitting
+// the MiningEnd log.
 
 // This Miner ended late
 uint8 constant MINER_STATE_LOG_LEM = 2**3;
@@ -1827,6 +1836,24 @@ struct PackedLemClaimAmount {
     bool policy;
     uint24 rsPremiumDay;
     uint120 reserved;
+}
+
+/**
+ * @notice Calculates the Release Shares Premium for ERA Mining
+ * @param genius is the Miner's Genius amount
+ * @return premium
+ */
+function eraRsPremium(uint256 genius) pure returns(uint256 premium) {
+// TODO: discuss
+// For any RS Premium (ERA and non-ERA), the PHI_NPOW_4 portion of the Miner's
+// Genius should be redistributed immediately.
+    unchecked {
+        premium = genius * PHI_NPOW_4 / PHI_PRECISION;
+    }
+
+    if (premium == 0) {
+        premium = 1;
+    }
 }
 
 // TODO: maybe it's inappropriate to pack these considering this is NOT an external function...

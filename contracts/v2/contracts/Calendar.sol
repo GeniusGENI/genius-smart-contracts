@@ -683,7 +683,9 @@ contract Calendar is GeniusCore, WeightedByShares {
 // TODO: gas optimization: consider _totalPps parameter being uint8 or
 // something instead of boolean ?
                 * _totalPps(
-                    miner.data.startDay,
+                    miner.data.eraStart == 0
+                        ? miner.data.startDay
+                        : miner.data.eraStart,
                     miner.lastDayServed,
                     miner.data.share & MINER_SHARE_POLICY == 0 ? 0 : 1
                 ) / SHARE_PRECISION
@@ -706,14 +708,25 @@ contract Calendar is GeniusCore, WeightedByShares {
             _summarizeAllPeriods(t, packed);
 
             // Calculate the premiums for ending early or late.
-            rewardSummary = endMinerPremium(miner, PackedEndMinerPremium({
-                cgd: uint24(packed.cgd),
-                grossRewards: rewardSummary.rewards,
+            if (miner.data.eraStart == 0) {
+                rewardSummary = endMinerPremium(miner, PackedEndMinerPremium({
+                    cgd: uint24(packed.cgd),
+                    grossRewards: rewardSummary.rewards,
 // TODO: this is 1 read from storage =X  I do not believe we can get around it...
 // but if there's a way... let's discuss!
-                premiumLevel: t.premium,
-                unused: 0
-            }));
+                    premiumLevel: t.premium,
+                    unused: 0
+                }));
+            }
+
+            // Else this is an ERA Miner.  These will only ever end LATE, and
+            // the Premium can only come from the Miner's Genius.
+            else {
+                rewardSummary.premiumGenius
+                    = uint64(eraRsPremium(miner.data.genius));
+// TODO: do we need to set Premium Rewards here to 0?  Or is it already set to
+// zero?
+            }
         }
 
         // Else the miner is ending on time

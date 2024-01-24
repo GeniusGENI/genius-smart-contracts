@@ -2588,8 +2588,16 @@ contract Miners is GeniusCore {
             delete minerCoAccess[owner][minerKey];
         }
 
-        // Remove Reserved data
-        if (miner.data.state & MINER_STATE_RESERVED != 0) {
+        // Remove Reserved data.  Note that if there was an RS Premium paid out
+        // to someone who Released Shares, then there will also be Reserve Data
+        // whether or not the user gives permission for Reserved Data to be
+        // used.
+        if (miner.data.state & MINER_STATE_RESERVED != 0 ||
+            // Reserve storage contains the Release Shares day when the Miner
+            // is NOT an ERA Miner and a RS Premium has been paid.
+            (miner.data.share & MINER_STATE_RSPREMIUM != 0 &&
+                miner.data.eraStart == 0)
+        ) {
 // TODO: discuss:
 // Since Reserved Data may be used by GENFT contracts, should we report this to
 // the NFT Controller?
@@ -2663,22 +2671,29 @@ contract Miners is GeniusCore {
         // STEP 3: If rewards were claimed from the miner itself for being late,
         // then calculate the LEM Claim Amount.
         if (ms.state & MINER_STATE_RSPREMIUM != 0) {
-            // Fetch the day that Release Shares was called on the Miner to
-            // obtain a piece of its Genius as a reward.
-            MinerReservedStorage memory mrs = _reservedStorage[owner][minerKey];
+            // If the Miner DID NOT HAVE EARLY ACCESS REWARDS (NOT ERA Mining)
+            if (ms.eraStart == 0) {
+                // Fetch the day that Release Shares was called on the Miner to
+                // obtain a piece of its Genius as a reward.
+                MinerReservedStorage memory mrs
+                    = _reservedStorage[owner][minerKey];
 
-            // If the day is not 0, then a reward was claimed!  Now, let's
-            // calculate the reward claimed.
-            if (mrs.rsPremiumDay != 0) {
+                // If the day is not 0, then a reward was claimed!  Now, let's
+                // calculate the reward claimed.
+                if (mrs.rsPremiumDay != 0) {
 // TODO: ensure this is the same bit size
-                miner.rsPremium = uint64(rsPremium(PackedLemClaimAmount({
-                    genius: ms.genius,
-                    startDay: ms.startDay,
-                    promiseDays: ms.promiseDays,
-                    policy: ms.share & MINER_SHARE_POLICY != 0,
-                    rsPremiumDay: mrs.rsPremiumDay,
-                    reserved: 0
-                })));
+                    miner.rsPremium = uint64(rsPremium(PackedLemClaimAmount({
+                        genius: ms.genius,
+                        startDay: ms.startDay,
+                        promiseDays: ms.promiseDays,
+                        policy: ms.share & MINER_SHARE_POLICY != 0,
+                        rsPremiumDay: mrs.rsPremiumDay,
+                        reserved: 0
+                    })));
+                }
+            }
+            else {
+                miner.rsPremium = uint64(eraRsPremium(ms.genius));
             }
         }
 
