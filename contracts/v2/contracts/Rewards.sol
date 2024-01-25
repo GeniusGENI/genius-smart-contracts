@@ -355,10 +355,40 @@ contract Rewards is GeniusCore {
         emit RewardSubscription(msg.sender, expiration);
     }
 
+// TODO: function for the Miner's beneficiary to call to grab rewards early
+// TODO: batch function for Miner's beneficiary to collect
+// TODO: give the UI the ability to 'nahhh don't worry about summarizing'
+//      -> this advanced option could result in someone LOSING SOME OF THEIR
+//          REWARDS.  And this should only happen if they're sure that all
+//          necessary summary periods have been calculated.
+//      -> an address (and percentage) for a DAPP to collect a fee for people
+//          using Genius <3  This should only be allowed for certain places
+//          where it makes sense to share revenue.  THE PURPOSE: to give an
+//          incentive for developers to make their own interfaces for...
+//              -> Genius portfolio (good token UI)
+//              -> (Collateral) Auctions
+//              -> Vault
+//              -> Mining
+//              -> Calendar Data and Summarizations
+//              -> GIFT token: an app could always email or text a receiver so
+//                  they can get great instructions on how to open their GIFT.
+//              -> Migration!  This can be huge to help make a community effort
+//                  to migrate all GENI into circulation.
+//              -> Rewards: a dapp where you can review comprehensive info on
+//                  all Miners you have.
+
     /**
      * @dev Collects the Miner's rewards early.
      */
-    function earlyRewardsAccess(uint256 minerKey) external nonReentrant {
+    function earlyRewardsAccess(
+        uint256 minerKey,
+        uint256 genftId,
+        uint256 mintNft
+    ) external {
+// TODO: security
+// {nonReentrant} is not used because the ONLY external accounts that are being
+// called are Genius contracts, and there is no possibility of the native token
+// being sent to a contract.
         // STEP 0: load the miner.  This will be supplied by the Miners contract
         // and will have this data at the minimum:
         //      - Miner.promiseDays (zero if this miner does not exist)
@@ -372,51 +402,113 @@ contract Rewards is GeniusCore {
         //
         // Contract state data necessary:
         //      - Calendar# Last Calculated Genius Day
+        MinerEraResults memory miner = _v2miners.eraData(msg.sender, minerKey);
 
         // STEP 1: is the miner eligible to have its rewards collected early?
         // All of the following must be true:
         //
         //      - Share Policy is "Advanced" (value: true)
         //      - Shares were not purchased with Genius Credit
-        //      - At least 1 day has been served since the Start Day or the last
-        //          day that rewards were collected.
-        //      - The User has a GENFT Subscription
-        //
-        // Other important (sneaky) items...
-        //      - Miner exists :) (promise days is not zero)
+        //      - Miner exists :)  Note that it is not possible for the policy
+        //          to be Advanced (1) if the Miner does not exist in storage.
         //      - MINER IS NOT EXODUS!!!
-        //      - The days being scraped (eraStart) is NOT beyond the Start Day + Promise Days.
-        //          - Well, eraStart should always be < Start Day + Promise Days.
-        //              *** CHECK THIS MATH!!! ***
-        //          - Furthermore, eraStart < lastCalculatedGeniusDay
-        //          - ...and eraStart < Start Day + Promise Days
-        //              *** the day that scraping cannot happen on nor surpass ***
-        //          - ...and untilCollectDay = min(Start Day + Promise Days, lastCalculatedGeniusDay)
-        //          - ...and eraStart < untilCollectDay
-        //      - Shares > 0.  If there are no shares, then there will definitely be
-        //          no rewards to scrape.
         //      - NOT IN AUCTION.  When a miner is in auction, we disable the ability
         //          to scrape so that the bidding users can know exactly what they are
         //          bidding on :)
+        if (miner.data.share & MINER_SHARE_POLICY == 0 ||
+            miner.data.share & MINER_SHARE_CREDIT != 0 ||
+            miner.data.state & MINER_STATE_EXODUS != 0 ||
+            miner.data.state & MINER_STATE_AUCTION != 0)
+        {
+            revert EIneligibleMiner();
+        }
+// TODO: discuss
+// If it is "guaranteed" that no Miner data will ever change, should we be
+// allowed to grab rewards early?
+// ^-- copied from LibGenius.sol
+
+        //      - At least 1 day has been served since the Start Day or the last
+        //          day that rewards were collected.
+        //      - All Rewards Receivable have not already been received
+        //      - Shares > 0.  If there are no shares, then there will definitely be
+        //          no rewards to scrape.
+        //
+        // Note that `eraStart` will be equal to `startDay` + `promiseDays` once
+        // the owner has exhausted the collection of the Miner's rewards.  This
+        // value is set because it is impossible to collect rewards for the day
+        // that the Miner intends to cease operations.
+        unchecked {
+// TODO: do we need to use the parenthesis with the tertiary operator here?
+//            if (_max(miner.startDay, miner.eraStart) >= currentGeniusDay() ||
+            if (
+                (miner.data.eraStart == 0
+                    ? miner.data.startDay
+                    : miner.data.eraStart) >= currentGeniusDay()
+                || miner.data.eraStart == miner.data.startDay + miner.data.promiseDays
+                || miner.data.share & MINER_SHARE_MASK_AMOUNT == 0
+            ) {
+                revert ENoRewards();
+            }
+        }
+
+// TODO: update the specifications!
+// The new specs are that an ERA Miner's owner DOES NOT NEED A GENFT SUB! :)
+// They simply just have to pay a GENFT for each time that they want to do this.
+//
+// NOTE: this is subject to change.  Wait until approval before implementing.
+        //      - The User has a GENFT Subscription
 
         // STEP 2: accept "payment" (GENFT burn)
         // NOTE: The GENFT may just be sent to the Miner's contract, as noted in
         // the comment (above) in {subscribe}.
+        _v2nftController.burnGenft(msg.sender, genftId);
 
-        // STEP 3: calculate all rewards earned thus-far
+// TODO: unit test
+// Ensure that there is no way to double-collect any rewards :)  Explore the
+// boundaries of the Miner's `eraStart`, `startDay`, Last Day Served, End Day,
+// etc.
+        // STEP 3: calculate all rewards (and how they will be distributed) that
+        // have been earned thus-far -- this will also calculate any available
+        // Summary Periods!
+        RewardsDist memory dist;
+        unchecked {
+            dist = _v2calendar.eraMiningRewards(
+                msg.sender,
+                // The day to start collecting rewards
+                miner.data.eraStart == 0
+                    ? miner.data.startDay
+                    : miner.data.eraStart,
+// TODO: is it safe to always assume that the last Day served is ....?
+// TODO: verify calculation below...
+                // The final day where rewards are collected
+                _max(
+                    miner.data.startDay + miner.data.promiseDays - 1,
+                    miner.data.eraStart == 0
+                        ? miner.data.startDay
+                        : miner.data.eraStart
+                ),
+                mintNft
+            );
+        }
+        // Other important (sneaky) items...
+        //          - ...and untilCollectDay = min(Start Day + Promise Days, lastCalculatedGeniusDay)
+        //          - ...and eraStart < untilCollectDay
 
-        // STEP 4: figure out the premium -- the premium multiplier is important
+
+// TODO: remove this -- we don't need a premium.  But maybe... maybe the number of GENFTs
+// required is the premium...?
+        // STEP X: figure out the premium -- the premium multiplier is important
         // here!
+// TODO: CCC policy
+// If we need the premium, then return the premium with _v2calendar's {eraMiningRewards}
 
-        // STEP 5: figure out the distribution.
+        // STEP 4: pay out the rewards!
+// TODO: CCC policy
+// May want to have the Miners call return the Miner *and* perform necessary functionality :)
+        _v2genius.eraPayout(miner.beneficiary, dist);
 
-        // STEP 6: alter accounting and send payments :)
-
-        // STEP 7: update the miner's data
-        //      - IF THIS IS NOT AN ERA MINER YET: (Miner.eraStart = 0)
-        //          - Miner.state.1 = true
-        //          - Miner.state.8 = true
-        //      - Miner.eraStart = untilCollectDay
+// TODO: make a function that can be called by the BENEFICIARY of the miner to collect
+// rewards early :)  (maybe this function can do it just fine?)
     }
 
     /**
@@ -833,227 +925,227 @@ contract Rewards is GeniusCore {
 ////        packed =
 //    }
 
-    /**
-     * @dev LEGACY IMPLEMENTATION - handle miner end functionalities
-     * @param  minerIndex   index of the miner
-     * @param  benevolence  is the miner benevolenced?
-     * @param  mintNft      end user opt-in to spend gas and possibly get an NFT
-     */
-    function legacyEndMiner(
-        uint256 minerIndex,
-        bool benevolence,
-        bool mintNft
-    ) external nonReentrant {
-        // TODO V2: when *ANY* miner ends, make sure the Gross principal and
-        // gross rewards are used to figure out the new Share rate :)
-        //      -> NOTE: I'm pretty sure this is already happening...
-
-        // TODO V2: unfortunately, it is possible for an end-user to receive
-        // 0 ERC-20 tokens.  This is a problem on gas :(  and therefore, there
-        // should be a logical check for moments where the 'already paid' debt
-        // is 100%.  When the Genius debt is completely paid off for all
-        // Collateral Miners, then no extra transfer of 0 tokens shall happen.
-        // Reference: https://snowtrace.io/tx/0x4e55d9992ebde659c66d35a23f95db35aaa11ee2e856f6a1e492fd91201bf260
-        LibGenius.LegacyMiner memory miner = _v2miners.minerStore(msg.sender, minerIndex);
-
-        unchecked {
-            uint256 cgd = currentGeniusDay();
-
-            // Promise End Day = miner.startDay + miner.promiseDays
-            // Served Days = MIN(Current Genius Day, Promise End Day) - miner.startDay
-            // NOTE: if the miner index is invalid, then the "servedDays" value will
-            // result in 0.
-            uint256 servedDays = (
-                cgd < (miner.startDay + miner.promiseDays)
-                    ? cgd
-                    : (miner.startDay + miner.promiseDays)
-            ) - miner.startDay;
-
-            // Start EM_01
-// TODO: this was removed so that the code compiles :)
-//            v2miners.checkMinerForEnd(
-//                miner,
-//                msg.sender,
-//                minerIndex,
-//                cgd,
-//                servedDays
-//            );
-
-            // Start Phase EM_02 Summarize Served Days
-            //uint256 lastDayServed = miner.startDay + servedDays - 1;
-            uint256 lastSummarizedDay = _v2calendar.geniusDay() - 1;
-
-            // if the miner is ending early OR the miner is ending beyond the grace period...
-            if (servedDays < miner.promiseDays || miner.startDay + miner.promiseDays + 7 <= cgd) {
-                //v2calendar.localSummarizeGeniusDay(currentGeniusDay() - lastDayServed, msg.sender);
-                //v2calendar.localSummarizeGeniusDay(currentGeniusDay() - (miner.startDay + servedDays - 1), msg.sender);
-
-// TODO V2: we seriously need to calculate if this is even necessary... hopefully we can!
-// Idea: all of these "days" could be loaded from the contract once, then the logic done here =X
-
-// NOTE: deprecated.  this only exists here for reference purposes.
-//                _v2calendar.localSummarizeGeniusDay(0, msg.sender, mintNft);
-//                _v2calendar.local10daySummary(0, msg.sender, mintNft);
-//                _v2calendar.local100daySummary(0, msg.sender, mintNft);
-//                _v2calendar.local1000daySummary(0, msg.sender, mintNft);
-            }
-            else {
-                // NOTE: when the miner ends "on-time", we won't catch-up and
-                // summarize every single day, 10-day, 100-day, and 1,000-day
-                // period summary.  Instead, since the owner of the miner was a
-                // "good end user" and did the "good thing" by ending on-time, we
-                // will only summarize the days and periods that enclose the days
-                // served.
-                //
-                // Therefore, we must do this before we calculate the Total PPS and
-                // rewards:
-                //
-                // 1) summarize all single-day summaries: only summarize the served
-                //    days that have not yet been summarized.
-                //if (lastDayServed > lastSummarizedDay) {
-
-                // Over flow is not possible because Start Day cannot be < 1
-// TODO V2: this is an edge-case bug for Basic Miners that ended on the day they started.
-                uint256 lastDayServed = miner.startDay + servedDays - 1;
-                if (lastDayServed > lastSummarizedDay) {
-                    //v2calendar.localSummarizeGeniusDay(lastDayServed - lastSummarizedDay, msg.sender);
-// TODO V2: we can specify 0 as the first parameter to calculate this, right?
-// or will that cost more gas to re-do the calculations (and fetch the data) on the local summarize function?
-                    _v2calendar.localSummarizeGeniusDay(
-                        lastDayServed - lastSummarizedDay,
-                        msg.sender,
-                        mintNft
-                    );
-                }
-
-// TODO V2: conditionally call these summarizing functions if possible :(
-// For example, if we do the divide thing for the first parameter, doesn't this mean
-// (when the value is zero) that we do not need to do these calculations and we can
-// just ignore doing the function call to the calendar?
+//    /**
+//     * @dev LEGACY IMPLEMENTATION - handle miner end functionalities
+//     * @param  minerIndex   index of the miner
+//     * @param  benevolence  is the miner benevolenced?
+//     * @param  mintNft      end user opt-in to spend gas and possibly get an NFT
+//     */
+//    function legacyEndMiner(
+//        uint256 minerIndex,
+//        bool benevolence,
+//        bool mintNft
+//    ) external nonReentrant {
+//        // TODO V2: when *ANY* miner ends, make sure the Gross principal and
+//        // gross rewards are used to figure out the new Share rate :)
+//        //      -> NOTE: I'm pretty sure this is already happening...
 //
-// Also, the above condition can be used here since the miner wasn't late or ending
-// early.
-
-                // 2) Summarize all full 10-day periods within the SERVED DAYS.
-                //    Therefore, if the miner served all days (including) 100-415
-                //    and we realize that the only 10-day summaries that exist are
-                //    for all days prior to 390, then we must create the 10-day
-                //    summary for 390-399 (index 39) and 400-409 (index 40).
-                //    Summary 410-419 (index 41) WILL NOT BE CREATED because the
-                //    miner did not serve the entire period of days 410-419; that
-                //    miner only served days 410-415.  We also won't summarize the
-                //    index 41 to save the end user gas :)  And because the end user
-                //    does not need index 41 to calculate their Total PPS.
-                    // Dai Proving the calculation of index and full period
-                    // Summaring example and index and period change
-                    // startDay = 0, servedDays = 10, lastDayServed = 9 =>
-                    //      10summary index 0, period 1
-                    //      100summary index 0, period 1
-                    //      1000summary index 0, period 1
-                    // startDay = 0, servedDays = 100, lastDayServed = 99 =>
-                    //      10summary index 9, period 10
-                    //      100summary index 9, period 0
-                    //      1000summary index 9, period 0
-                    // ... ...
-                    // start day = 100, servedDays = 316 lastDayServed = startDay + servedDays - 1 = 415 =>
-                    //      10summary index 41, period 42
-                    //      100summary index 4, period 5
-                    //      1000summary index 0, period 0
-                    // Generalizing....
-                    // maxXIndex = (miner.startDay +servedDays - 1) / X-days;
-                    // maxXPeriod = max10Index + 1 = (miner.startDay +servedDays - 1) / X-days + 1;
-                    // actualXPeriod = maxXPeriod - 1 = (miner.startDay +servedDays - 1) / X-days + 1 - 1 = (miner.startDay +servedDays - 1) / X-days
-
-// TODO V2:
-// Should we add 1 to these values to prevent all from being summarized? :)
-                    _v2calendar.local10daySummary(lastDayServed / 10, msg.sender, mintNft);
-
-                // 3) Just like with the 10-day periods, we must summarize all
-                //    100-day periods that the miner needs to calculate the Total
-                //    PPS / rewards, properly.
-                    _v2calendar.local100daySummary(lastDayServed / 100, msg.sender, mintNft);
-
-                // 4) And then, finally, we must make sure that all 1,000-day
-                //    periods within the SERVED DAYS are summarized.
-                    _v2calendar.local1000daySummary(lastDayServed / 1000, msg.sender, mintNft);
-            }
-
-// TODO: gas optimization: in other situations, gas costs were less by setting
-// the packed variable to memory *OUTSIDE* of the function call.
-            uint256 totalPps = _v2calendar.totalPps(LibGenius.PackedTotalPps({
-                startDay: uint64(miner.startDay),
-                lastDayServed: uint64(miner.startDay + servedDays - 1),
-                policy: miner.policy ? 1 : 0
-            }));
-
-// NOTE: overflow is not possible: (2^96-1) * (2^88-1) < 2^256-1
-// Even if the Total Miner PPS has an extra 9 digits of precision, which would make
-// the PPS value a precision of 10^18 *instead* of it currently sharing the same
-// precision as GENIUS_PRECISION (10^9), this would still not overflow.  Here's why:
+//        // TODO V2: unfortunately, it is possible for an end-user to receive
+//        // 0 ERC-20 tokens.  This is a problem on gas :(  and therefore, there
+//        // should be a logical check for moments where the 'already paid' debt
+//        // is 100%.  When the Genius debt is completely paid off for all
+//        // Collateral Miners, then no extra transfer of 0 tokens shall happen.
+//        // Reference: https://snowtrace.io/tx/0x4e55d9992ebde659c66d35a23f95db35aaa11ee2e856f6a1e492fd91201bf260
+//        LibGenius.LegacyMiner memory miner = _v2miners.minerStore(msg.sender, minerIndex);
 //
-// Max Genitos in existence (including Genius Credit) in 1,000 years:
-//      9,951,229,067,047,590,000,000,000 (83.041 bits)
-
-// Realistically, if only 2 Genius Shares existed, then this means the maximum PPS
-// will be...
-//      Max Genitos / 2 = ~4,975,... (82.041 bits)
+//        unchecked {
+//            uint256 cgd = currentGeniusDay();
 //
-// Now scale that number up 10^9 for more precision:
-//      4.9756145335e33 -- (111.938 bits)
+//            // Promise End Day = miner.startDay + miner.promiseDays
+//            // Served Days = MIN(Current Genius Day, Promise End Day) - miner.startDay
+//            // NOTE: if the miner index is invalid, then the "servedDays" value will
+//            // result in 0.
+//            uint256 servedDays = (
+//                cgd < (miner.startDay + miner.promiseDays)
+//                    ? cgd
+//                    : (miner.startDay + miner.promiseDays)
+//            ) - miner.startDay;
 //
-// Round this bit size to 112 bits (a valid solidity uint type)
+//            // Start EM_01
+//// TODO: this was removed so that the code compiles :)
+////            v2miners.checkMinerForEnd(
+////                miner,
+////                msg.sender,
+////                minerIndex,
+////                cgd,
+////                servedDays
+////            );
 //
-// And then do the math to ensure it is less than 2^256 - 1 !
+//            // Start Phase EM_02 Summarize Served Days
+//            //uint256 lastDayServed = miner.startDay + servedDays - 1;
+//            uint256 lastSummarizedDay = _v2calendar.geniusDay() - 1;
 //
-//      rewards = (2^96 - 1) * (2^112 - 1) ... = ~2^208
-// TODO:
-            uint256 rewards = miner.shares * totalPps / SHARE_PRECISION;
-
-/*******************************************************************************
- *
- *
- * TODO: PROGRESS
- *
- *
- ******************************************************************************/
-
-// TODO: the _endMinerDeep was removed; however, the variables remained.  This
-// is a WIP to update to the new Genius v2 standards.
-            // End Phase EM_02
-//            (
-                uint256 netPrincipalPayout;
-                uint256 netRewardsPayout;
-                uint256 penaltyToMiners;
-//            )
-//            = _endMinerDeep(msg.sender, minerIndex, rewards, benevolence, mintNft);
-//            (
-//                uint256 netPrincipalPayout,
-//                uint256 netRewardsPayout,
-//                uint256 penaltyToMiners
-//            )
-//            = _endMinerDeep(msg.sender, minerIndex, rewards, benevolence, mintNft);
-
-/*******************************************************************************
- *
- *
- * TODO: PROGRESS
- * ...resume here after implementing.
- *
- *
- ******************************************************************************/
-
-//            LibGenius.LegacyMiner memory miner2 = miner;
-            // TODO V2: we should not emit the entire miner2 information...it is
-            // just not all necessary.  ALSO: there's a problem!  The miner.end
-            // timestamp that gets emitted is 0 for basic miners :(  And it is
-            // possibly always 0...
-            //
-            // Re-work the End Miner struct!
-// TODO: removed this...because this functionality is being re-implemented ;x
-//            emit EndMiner(msg.sender, minerIndex, benevolence,
-//                netPrincipalPayout, rewards, netRewardsPayout, penaltyToMiners);
-        }
-    }
+//            // if the miner is ending early OR the miner is ending beyond the grace period...
+//            if (servedDays < miner.promiseDays || miner.startDay + miner.promiseDays + 7 <= cgd) {
+//                //v2calendar.localSummarizeGeniusDay(currentGeniusDay() - lastDayServed, msg.sender);
+//                //v2calendar.localSummarizeGeniusDay(currentGeniusDay() - (miner.startDay + servedDays - 1), msg.sender);
+//
+//// TODO V2: we seriously need to calculate if this is even necessary... hopefully we can!
+//// Idea: all of these "days" could be loaded from the contract once, then the logic done here =X
+//
+//// NOTE: deprecated.  this only exists here for reference purposes.
+////                _v2calendar.localSummarizeGeniusDay(0, msg.sender, mintNft);
+////                _v2calendar.local10daySummary(0, msg.sender, mintNft);
+////                _v2calendar.local100daySummary(0, msg.sender, mintNft);
+////                _v2calendar.local1000daySummary(0, msg.sender, mintNft);
+//            }
+//            else {
+//                // NOTE: when the miner ends "on-time", we won't catch-up and
+//                // summarize every single day, 10-day, 100-day, and 1,000-day
+//                // period summary.  Instead, since the owner of the miner was a
+//                // "good end user" and did the "good thing" by ending on-time, we
+//                // will only summarize the days and periods that enclose the days
+//                // served.
+//                //
+//                // Therefore, we must do this before we calculate the Total PPS and
+//                // rewards:
+//                //
+//                // 1) summarize all single-day summaries: only summarize the served
+//                //    days that have not yet been summarized.
+//                //if (lastDayServed > lastSummarizedDay) {
+//
+//                // Over flow is not possible because Start Day cannot be < 1
+//// TODO V2: this is an edge-case bug for Basic Miners that ended on the day they started.
+//                uint256 lastDayServed = miner.startDay + servedDays - 1;
+//                if (lastDayServed > lastSummarizedDay) {
+//                    //v2calendar.localSummarizeGeniusDay(lastDayServed - lastSummarizedDay, msg.sender);
+//// TODO V2: we can specify 0 as the first parameter to calculate this, right?
+//// or will that cost more gas to re-do the calculations (and fetch the data) on the local summarize function?
+//                    _v2calendar.localSummarizeGeniusDay(
+//                        lastDayServed - lastSummarizedDay,
+//                        msg.sender,
+//                        mintNft
+//                    );
+//                }
+//
+//// TODO V2: conditionally call these summarizing functions if possible :(
+//// For example, if we do the divide thing for the first parameter, doesn't this mean
+//// (when the value is zero) that we do not need to do these calculations and we can
+//// just ignore doing the function call to the calendar?
+////
+//// Also, the above condition can be used here since the miner wasn't late or ending
+//// early.
+//
+//                // 2) Summarize all full 10-day periods within the SERVED DAYS.
+//                //    Therefore, if the miner served all days (including) 100-415
+//                //    and we realize that the only 10-day summaries that exist are
+//                //    for all days prior to 390, then we must create the 10-day
+//                //    summary for 390-399 (index 39) and 400-409 (index 40).
+//                //    Summary 410-419 (index 41) WILL NOT BE CREATED because the
+//                //    miner did not serve the entire period of days 410-419; that
+//                //    miner only served days 410-415.  We also won't summarize the
+//                //    index 41 to save the end user gas :)  And because the end user
+//                //    does not need index 41 to calculate their Total PPS.
+//                    // Dai Proving the calculation of index and full period
+//                    // Summaring example and index and period change
+//                    // startDay = 0, servedDays = 10, lastDayServed = 9 =>
+//                    //      10summary index 0, period 1
+//                    //      100summary index 0, period 1
+//                    //      1000summary index 0, period 1
+//                    // startDay = 0, servedDays = 100, lastDayServed = 99 =>
+//                    //      10summary index 9, period 10
+//                    //      100summary index 9, period 0
+//                    //      1000summary index 9, period 0
+//                    // ... ...
+//                    // start day = 100, servedDays = 316 lastDayServed = startDay + servedDays - 1 = 415 =>
+//                    //      10summary index 41, period 42
+//                    //      100summary index 4, period 5
+//                    //      1000summary index 0, period 0
+//                    // Generalizing....
+//                    // maxXIndex = (miner.startDay +servedDays - 1) / X-days;
+//                    // maxXPeriod = max10Index + 1 = (miner.startDay +servedDays - 1) / X-days + 1;
+//                    // actualXPeriod = maxXPeriod - 1 = (miner.startDay +servedDays - 1) / X-days + 1 - 1 = (miner.startDay +servedDays - 1) / X-days
+//
+//// TODO V2:
+//// Should we add 1 to these values to prevent all from being summarized? :)
+//                    _v2calendar.local10daySummary(lastDayServed / 10, msg.sender, mintNft);
+//
+//                // 3) Just like with the 10-day periods, we must summarize all
+//                //    100-day periods that the miner needs to calculate the Total
+//                //    PPS / rewards, properly.
+//                    _v2calendar.local100daySummary(lastDayServed / 100, msg.sender, mintNft);
+//
+//                // 4) And then, finally, we must make sure that all 1,000-day
+//                //    periods within the SERVED DAYS are summarized.
+//                    _v2calendar.local1000daySummary(lastDayServed / 1000, msg.sender, mintNft);
+//            }
+//
+//// TODO: gas optimization: in other situations, gas costs were less by setting
+//// the packed variable to memory *OUTSIDE* of the function call.
+//            uint256 totalPps = _v2calendar.totalPps(LibGenius.PackedTotalPps({
+//                startDay: uint64(miner.startDay),
+//                lastDayServed: uint64(miner.startDay + servedDays - 1),
+//                policy: miner.policy ? 1 : 0
+//            }));
+//
+//// NOTE: overflow is not possible: (2^96-1) * (2^88-1) < 2^256-1
+//// Even if the Total Miner PPS has an extra 9 digits of precision, which would make
+//// the PPS value a precision of 10^18 *instead* of it currently sharing the same
+//// precision as GENIUS_PRECISION (10^9), this would still not overflow.  Here's why:
+////
+//// Max Genitos in existence (including Genius Credit) in 1,000 years:
+////      9,951,229,067,047,590,000,000,000 (83.041 bits)
+//
+//// Realistically, if only 2 Genius Shares existed, then this means the maximum PPS
+//// will be...
+////      Max Genitos / 2 = ~4,975,... (82.041 bits)
+////
+//// Now scale that number up 10^9 for more precision:
+////      4.9756145335e33 -- (111.938 bits)
+////
+//// Round this bit size to 112 bits (a valid solidity uint type)
+////
+//// And then do the math to ensure it is less than 2^256 - 1 !
+////
+////      rewards = (2^96 - 1) * (2^112 - 1) ... = ~2^208
+//// TODO:
+//            uint256 rewards = miner.shares * totalPps / SHARE_PRECISION;
+//
+///*******************************************************************************
+// *
+// *
+// * TODO: PROGRESS
+// *
+// *
+// ******************************************************************************/
+//
+//// TODO: the _endMinerDeep was removed; however, the variables remained.  This
+//// is a WIP to update to the new Genius v2 standards.
+//            // End Phase EM_02
+////            (
+//                uint256 netPrincipalPayout;
+//                uint256 netRewardsPayout;
+//                uint256 penaltyToMiners;
+////            )
+////            = _endMinerDeep(msg.sender, minerIndex, rewards, benevolence, mintNft);
+////            (
+////                uint256 netPrincipalPayout,
+////                uint256 netRewardsPayout,
+////                uint256 penaltyToMiners
+////            )
+////            = _endMinerDeep(msg.sender, minerIndex, rewards, benevolence, mintNft);
+//
+///*******************************************************************************
+// *
+// *
+// * TODO: PROGRESS
+// * ...resume here after implementing.
+// *
+// *
+// ******************************************************************************/
+//
+////            LibGenius.LegacyMiner memory miner2 = miner;
+//            // TODO V2: we should not emit the entire miner2 information...it is
+//            // just not all necessary.  ALSO: there's a problem!  The miner.end
+//            // timestamp that gets emitted is 0 for basic miners :(  And it is
+//            // possibly always 0...
+//            //
+//            // Re-work the End Miner struct!
+//// TODO: removed this...because this functionality is being re-implemented ;x
+////            emit EndMiner(msg.sender, minerIndex, benevolence,
+////                netPrincipalPayout, rewards, netRewardsPayout, penaltyToMiners);
+//        }
+//    }
 
     /**
      * @notice Releases the Miner's Shares from the performance pool
@@ -1084,13 +1176,23 @@ contract Rewards is GeniusCore {
 
 // TODO: Miner contract needs to set the day that the RS Premium was collected.
 // Consider renaming to "release shares".
-        LibGenius.MinerStorage memory miner
-            = _v2miners.activeGetMiner(PackedMinersActiveGetMiner({
-                owner: packed.owner,
-                minerKey: packed.minerKey,
-                activeOwner: msg.sender,
-                activeKey: packed.activeKey
-            }));
+        LibGenius.MinerStorage memory miner = _v2miners.releaseSharesData(packed);
+//            LibGenius.PackedRewardsReleaseShares({
+//
+//            })
+//        );
+
+//                owner: packed.owner,
+//                minerKey: packed.minerKey,
+//                activeOwner: msg.sender,
+//                activeKey: packed.activeKey
+//            }));
+//            = _v2miners.activeGetMiner(PackedMinersActiveGetMiner({
+//                owner: packed.owner,
+//                minerKey: packed.minerKey,
+//                activeOwner: msg.sender,
+//                activeKey: packed.activeKey
+//            }));
 
 // TODO: we can just change the Premium amount since this entire function is a
 // compatible way to Release Shares for ERA miners.

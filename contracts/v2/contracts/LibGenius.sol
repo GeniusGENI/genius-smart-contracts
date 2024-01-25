@@ -118,6 +118,12 @@ error DevMustUseEraReleaseShares();
 error EInvalidMinerFlags();
 error EInvalidGeniusMiner();
 
+// ERA Mining
+// TODO: this could be used for any Miner that is "ineligible" for the function
+error EIneligibleMiner();
+// The owner has already collected all of the Miner's available rewards
+error ENoRewards();
+
 // The Developer must specify auction information when Releasing Shares on a
 // Miner that is currently under auction.
 error DevMustGiveAuctionSpecs();
@@ -638,6 +644,9 @@ uint8 constant MINER_STATE_NOTX = 2**4;
 // Flag marking to allow Registered User access
 uint8 constant MINER_STATE_RUACCESS = 2**5;
 uint8 constant MINER_STATE_AUCTION = 2**6;
+// TODO: discuss
+// If it is "guaranteed" that no Miner data will ever change, should we be
+// allowed to grab rewards early?
 uint8 constant MINER_STATE_GUARANTEED = 2**7;
 
 /**
@@ -1233,7 +1242,7 @@ library LibGenius {
      */
     struct MinerEndResults {
         // Slot 1
-    // TODO: Reuse this as much as possible within the Rewards # End Mining functionality!
+// TODO: Reuse this as much as possible within the Rewards # End Mining functionality!
         LibGenius.MinerStorage data;
 
         // Slot 2
@@ -1241,21 +1250,21 @@ library LibGenius {
         uint24 lastDayServed;
         uint64 rsPremium;
         uint64 currentShareRate;
-    // TODO: Genius Rewards -- AND BENEVOLENCE!!! Wow this packs nice :D
+// TODO: Genius Rewards -- AND BENEVOLENCE!!! Wow this packs nice :D
         uint88 unused1;
 
-    // TODO: maybe put this slot last?
+// TODO: maybe put this slot last?
         // Slot 3
         address collateral;
-    // TODO: cgd ?
+// TODO: cgd ?
         uint96 creditIssueRate;
 
         // Slot 4
         address beneficiary;
-    // we can put the miner key here?  Seems to be a common thing desired...
+// we can put the miner key here?  Seems to be a common thing desired...
         uint24 key;
         uint72 unused3;
-    // TODO: may add the Reserved Data here
+// TODO: may add the Reserved Data here
     }
 
     struct RewardSummary {

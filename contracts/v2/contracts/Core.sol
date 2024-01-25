@@ -75,6 +75,13 @@ interface ICalendarAccess is ICalendarPublic {
         LibGenius.MinerEndResults calldata miner
     ) external returns(LibGenius.RewardSummary memory);
 
+    function eraMiningRewards(
+        address beneficiary,
+        uint256 start,
+        uint256 last,
+        uint256 mintNft
+    ) external returns(RewardsDist memory dist);
+
     // Required for the NFT Controller
     function shareWeight(uint256 shares) external returns(uint256 weight);
 
@@ -200,6 +207,8 @@ interface IGeniusAccess is IGeniusPublic {
     function transferToTreasury(address _from, uint256 _amount) external;
 
     // Required for Rewards
+    function eraPayout(address beneficiary, RewardsDist calldata dist) external;
+
     function eePayout(
         address minerOwner,
         uint16 benevolence,
@@ -277,7 +286,7 @@ interface IMinersAccess is IMinersPublic {
     function activatePendingShares() external;
     function increaseShareRate(uint64 increase) external;
 
-    // Required for Collateral Vault contract
+    // Required for Vault contract
     function newGeniusMiner(
         LibGenius.PackedNewGeniusMiner calldata params,
         address owner,
@@ -290,14 +299,14 @@ interface IMinersAccess is IMinersPublic {
 //    function releaseShares(PackedMinersReleaseShares calldata packed)
 //        external returns(LibGenius.MinerStorage memory miner);
 
-    function releaseShares(
-        address owner,
-        uint256 key,
-        LibGenius.MinerStorage calldata miner
-    ) external;
+    function eraData(address owner, uint256 key)
+        external returns(MinerEraResults memory miner);
 
-    function activeGetMiner(PackedMinersActiveGetMiner calldata packed)
-        external view returns(LibGenius.MinerStorage memory miner);
+    function releaseSharesData(LibGenius.PackedRewardsReleaseShares calldata packed)
+        external returns(LibGenius.MinerStorage memory miner);
+
+//    function activeGetMiner(PackedMinersActiveGetMiner calldata packed)
+//        external view returns(LibGenius.MinerStorage memory miner);
 }
 
 interface INftControllerAccess is INftControllerPublic {
@@ -441,22 +450,76 @@ struct ExtraRevenueDist {
     uint256 treasury;
 }
 
+// TODO: Consider pre-pending 'core' to these names
+// Same with lib Genius: consider pre-pending "lib".
+
 function _extraRevenueDist(uint256 amount)
     pure returns(ExtraRevenueDist memory dist)
 {
-    dist = ExtraRevenueDist({
-        revenue: amount - (PHI_NPOW_3 + PHI_NPOW_4) / PHI_PRECISION,
-        exile: amount * PHI_NPOW_3 / PHI_PRECISION,
-        treasury: amount * PHI_NPOW_4 / PHI_PRECISION
-    });
+// TODO: gas optimization
+// When the 'returns' is already allocated for memory, it may be better on gas
+// to set the variable using the '.' accessor instead of assigning to the struct
+// itself.
+//    dist = ExtraRevenueDist({
+//        revenue: amount - (PHI_NPOW_3 + PHI_NPOW_4) / PHI_PRECISION,
+//        exile: amount * PHI_NPOW_3 / PHI_PRECISION,
+//        treasury: amount * PHI_NPOW_4 / PHI_PRECISION
+//    });
+
+    dist.treasury = mulDiv(amount, PHI_NPOW_4, PHI_PRECISION);
+    dist.exile = mulDiv(amount, PHI_NPOW_3, PHI_PRECISION);
+    unchecked {
+        dist.revenue = amount - dist.treasury - dist.exile;
+    }
+}
+
+/**
+ * @dev Reward Distribution for Miners that directly receive an active reward
+ * when calling Genius functions.  Use this for items that ultimately caused
+ * Genius to be Exiled indefinitely, such as functions where the Miner possibly
+ * help onto Genius Shares beyond its commitment period.  These "inactive"
+ * Shares still technically collect rewards; however, those rewards end up
+ * remaining in the Exiled Supply forever!
+ *
+ * The revenue distribution is as follows:
+ *      61.8% (PHI_NPOW_1) -- to the function caller
+ *      38.1% (PHI_NPOW_2) -- will be redistributed using the same means used
+ *          within {_extraRevenueDist}.
+ *          -> 61.8% extra revenue -- 23.6% (PHI_NPOW_3) of the entire amount
+ *          -> 23.6% exiled forever -- 9% (PHI_NPOW_5) of the entire amount
+ *          -> 14.5% to the Genius Treasury -- 5.6% (PHI_NPOW_6) of the amount
+ *
+ * Functions that give rewards and can use this method of distribution:
+ *      Release Shares
+ *      Forced Shutdown
+ */
+struct RewardsDist {
+    uint256 reward;
+    uint256 revenue;
+    uint256 exile;
+    uint256 treasury;
+}
+
+/**
+ * @dev Splits the `amount` into the Rewards Distribution
+ * @param amount of Genius
+ * @return dist RewardsDist distribution
+ */
+function _rewardsDist(uint256 amount) pure returns(RewardsDist memory dist) {
+    dist.treasury = mulDiv(amount, PHI_NPOW_6, PHI_PRECISION);
+    dist.exile = mulDiv(amount, PHI_NPOW_5, PHI_PRECISION);
+    dist.revenue = mulDiv(amount, PHI_NPOW_3, PHI_PRECISION);
+    unchecked {
+        dist.reward = amount - dist.treasury - dist.exile - dist.revenue;
+    }
 }
 
 /**
  * @dev Owner-Capped Distribution Models
  *
  * For the Genius token, the distribution is:
- *      38.1% (PHI_NPOW_1) -- to the Owner (Genius Supply)
- *      38.1% (PHI_NPOW_1) -- Exiled or remains in Exile
+ *      38.1% (PHI_NPOW_2) -- to the Owner (Genius Supply)
+ *      38.1% (PHI_NPOW_2) -- Exiled or remains in Exile
  *      14.5% (PHI_NPOW_4) -- Treasury (Genius Supply)
  *       9.0% (PHI_NPOW_5) -- Extra Revenue for the Genius economy (Exiled)
  */
@@ -678,6 +741,20 @@ struct PackedMinersActiveGetMiner {
 
 //struct CollateralAuctionsMiner {
 //}
+
+// TODO: rename?
+// Kind of a tongue twister...how about EraMiningResults?
+// Or EraMinerResults?
+struct MinerEraResults {
+    // Slot 1
+    LibGenius.MinerStorage data;
+
+    // Slot 2: if the rewards must go to a Beneficiary, we need to know
+    // that!
+    address beneficiary;
+// TODO: remove if this continues to be unused
+    uint96 unused;
+}
 
 /*******************************************************************************
  *

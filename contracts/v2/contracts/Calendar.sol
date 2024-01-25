@@ -597,6 +597,55 @@ contract Calendar is GeniusCore, WeightedByShares {
     }
 
     /**
+     * @dev Performs all necessary functions when a Miner accesses rewards early
+     * @param beneficiary the beneficiary of any Summary Rewards
+     * @param start the day to start collecting rewards
+     * @param last the last day to collect rewards
+     * @param mintNft will only be used if the caller earns Summary Rewards
+     * @return dist is the distribution amounts per account
+     */
+    function eraMiningRewards(
+        address beneficiary,
+        uint256 start,
+        uint256 last,
+        uint256 mintNft
+    ) external returns(RewardsDist memory dist) {
+        if (msg.sender != GENIUS_CONTRACT_REWARDS) {
+            revert EUnauthorized();
+        }
+
+        // STEP 1: ensure that *all* summary periods are up to date
+        TodayStorage memory t = today;
+// TODO: research
+// Is it better to call {_summarizeServedPeriods} ?  Check the note above that
+// function declaration to determine if the functions should be refactored,
+// combined, etc.
+//
+// TODO: CCC policy
+// This function calls Genius to payout the rewards.  Perhaps the function can
+// be modified to NOT call the Genius contract and instead pass the necessary
+// data here so that the calling function (from the Rewards contract) can
+// batch all of the data over to Genius?
+        _summarizeAllPeriods(t, PackedCalendarEndMining({
+            msgSender: beneficiary,
+            lastDayServed: uint24(last),
+            cgd: uint24(currentGeniusDay()),
+            mintNft: mintNft == 0 ? false : true,
+            unused: 0
+        }));
+
+        // STEP 2: calculate the full amount of rewards--and the proper revenue
+        // split--gained from the Exiled Supply.
+        dist = _rewardsDist(_totalPps(start, last, 1));
+
+        // STEP 3: grab the portion of the rewards that will become revenue for
+        // the Genius economy.
+// TODO: gas optimization -- is there any way to write this value without the warm
+// update?  I don't think there is, but good for another dev to review :|
+        today.revenue += uint128(dist.revenue);
+    }
+
+    /**
      * @dev Registers a new Miner with the Calendar and all of its Calendar data
      * @return results is the results of summarizing the days.  Even if there
      * are no results, this struct is guaranteed to have the most current,
@@ -1799,6 +1848,9 @@ contract Calendar is GeniusCore, WeightedByShares {
      * @notice use this for Miners that are Ending Normally!
      * @dev Runs the summary calculations for all periods served by the Miner.
      */
+// TODO: what is the difference between this and {_summarizeAllPeriods} ?  It is
+// possible that the code-base can benefit from combining the functions or by
+// removing one of them.
     function _summarizeServedPeriods(
 // TODO: check all calls for this function (and the other summarized functions)
 // and determine: is it better that the calling function passes the TodayStorage

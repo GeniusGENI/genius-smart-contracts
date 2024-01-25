@@ -818,6 +818,35 @@ contract Genius is GeniusCore, ERC1618, ERC1618Permit {
     }
 
     /**
+     * @dev Early Rewards Access Payout
+     * @param bene is the beneficiary of the Miner's Rewards
+     * @param dist is the distribution amounts for the ERA rewards
+     *
+     * Genius Supply
+     *  -> (+) Beneficiary: the Miner's Rewards beneficiary
+     *  -> (+) Treasury
+     *
+     * Mining Supply
+     *  -> (o) No Change
+     *
+     * Exiled Supply
+     *  -> (-) Beneficiary
+     *  -> (-) Treasury
+     *  -> (o) Exiled Indefinitely
+     *  -> (o) Extra Revenue
+     */
+// TODO: gas optimization -- is it better to pass 2 uint256s, or this calldata?
+    function eraPayout(address bene, RewardsDist calldata dist) external {
+// TODO: does not need a mutex for non reentrancy, right?
+        if (msg.sender != GENIUS_CONTRACT_REWARDS) {
+            revert EUnauthorized();
+        }
+
+        _admit(bene, dist.reward);
+        _admit(treasury, dist.treasury);
+    }
+
+    /**
      * @dev Normal End Mining (non-credit)
      *
      * Genius Supply:
@@ -1052,6 +1081,7 @@ contract Genius is GeniusCore, ERC1618, ERC1618Permit {
         LibGenius.MinerEndResults calldata miner
     ) external {
 // TODO: does this need to be nonReentrant?  maybe
+// ^-- YES if ETH is being paid out.
         if (msg.sender != GENIUS_CONTRACT_REWARDS) {
             revert EUnauthorized();
         }
@@ -1275,6 +1305,7 @@ contract Genius is GeniusCore, ERC1618, ERC1618Permit {
         LibGenius.RewardSummary calldata rs
     ) external {
 // TODO: does this need to be nonReentrant?  maybe
+// ^-- YES if ETH is being paid out.
         if (msg.sender != GENIUS_CONTRACT_REWARDS) {
             revert EUnauthorized();
         }

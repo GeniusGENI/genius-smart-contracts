@@ -2525,6 +2525,64 @@ contract Miners is GeniusCore {
         csr = g_share.rate;
     }
 
+// TODO: many of these functions need to be moved to the 'privileged' section!
+    function eraData(address owner, uint256 key)
+        external returns(MinerEraResults memory miner)
+    {
+// TODO: gas optimization
+// Is it better on gas that we return a miner struct (which contains a struct within a struct) or
+// is it better that we just return (miner data, beneficiary, other data in the struct) ?
+        if (msg.sender != GENIUS_CONTRACT_REWARDS) {
+            revert EUnauthorized();
+        }
+
+        // STEP 1: grab the Miner's information
+        miner.data = minerStorage[owner][key];
+
+        // STEP 2: load any beneficiary to the Miner's Rewards
+        if (miner.data.share & MINER_SHARE_BENEFICIARY != 0) {
+            miner.beneficiary = minerBeneficiary[owner][key];
+        }
+
+        // STEP 3: update Miner information assuming that ERA mining completes
+        // successfully -- calling contract must revert otherwise :)
+        miner.data.state |= MINER_STATE_ERA;
+// TODO: discuss
+// Do we even need the ERA flag?  We can simply determine if the Miner has ERA
+// by checking whether the Miner data `eraStart` is non zero.
+// ^-- copied from LibGenius.sol
+//
+// Likewise, should MINER_STATE_GUARANTEED be set? ;x
+
+        // Calculate and save the new `eraStart` day.  When the end user calls
+        // the Rewards contract's {earlyRewardsAccess} function in the future,
+        // this will be the next period that the Miner resumes collecting its
+        // rewards.
+        uint256 oldEraStart = miner.data.eraStart;
+        unchecked {
+// TODO: Is this correct??
+            miner.data.eraStart = uint24(_min(
+                miner.data.startDay + miner.data.promiseDays,
+                currentGeniusDay()
+            ));
+        }
+        minerStorage[owner][key] = miner.data;
+
+        // FINALLY: update the miner's data
+        //      - IF THIS IS NOT AN ERA MINER YET: (Miner.eraStart = 0)
+        //          - Miner.state.1 = true
+// NOTE: Miner.state.8 ("Guaranteed") may not need to be set.
+        //          - Miner.state.8 = true
+        //      - Miner.eraStart = untilCollectDay
+// eraStart = _min(miner.startDay + miner.promiseDays, currentGeniusDay());
+// ^-- is this calculation correct to use the current Genius Day?
+//     we should double check this!  The math needs to be reviewed.
+
+        // FINALLY: restore the `eraStart` value so the Rewards contract can
+        // properly grab the Miner's current range of Genius Rewards :)
+        miner.data.eraStart = uint24(oldEraStart);
+    }
+
 // TODO: pack the params?
     function endMiningData(address owner, uint256 minerKey)
         external returns(LibGenius.MinerEndResults memory miner)
