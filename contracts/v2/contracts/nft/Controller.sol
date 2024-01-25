@@ -303,10 +303,42 @@ contract NftController is GeniusCore, IERC1155Receiver {
      * @dev Privileged function for Genius contracts that need to burn a GENFT.
      * @param account of the GENFT owner
      * @param id of the LATEST EDITION'S GENFT to burn
+     *
+     * Burning GENFTs to activate a GENFT's ability is super expensive because
+     * there will always be the overhead of calling this Controller contract to
+     * read the latest GENFT Edition address from storage.
      */
 // TODO: discuss: is there a way to lessen CCCs by having the GENFT Editions contract
 // call the Controller directly and activate functionalitie? ;x  Maybe not but, worth
 // a chat!
+//
+// Eureka!  There is a way to avoid calling this Controller contract!  GENFT Editions
+// will simply be required to store whether or not they are the "current edition".
+// Granted, a contract could always "fake" that it is the current edition, but that
+// should result in the contract being denied entry as a Genius NFT.  Here's what
+// needs to happen...
+//
+//      1. When the new edition is set, the Controller tells the GENFT to turn
+//          on its 'current edition' status.
+//
+//      2. When another new edition is set, the current new edition (the one
+//          that will soon no-longer be the current edition) is called to turn
+//          off its 'current edition' status.
+//
+//      3. Functions that burn the GENFT will need an additional parameter to
+//          receive the address of the edition to burn the GENFT for.
+//
+//      4. There needs to be a separate function for burning a GENFT called, for
+//          example, {activate}(address owner, address tokenId).  This function
+//          and its batch equivalent will revert if their 'current edition'
+//          status is off, and they must only permit the core Genius contracts
+//          to call the function.
+//
+//      5. {batchActivate}(address owner, address[] tokenIds) then also needs to
+//          be created so that 2 or more GENFTs can be burned to activate an
+//          ability.
+//
+// DISCUSS: is there anything else that needs to be set?
     function burnGenft(address account, uint256 id) external onlyGeniusContracts {
 // TODO: does this even need to be non-reentrant?
         IGenftAccess(_latestEdition).burn(account, id, 1);
