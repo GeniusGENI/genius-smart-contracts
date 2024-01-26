@@ -1,14 +1,14 @@
 const readline = require('readline');
 const hre = require("hardhat");
 const {beginCollateral} = require('../utils');
-
+const {waitForTx} = require('../../v1/scripts/helpers/misc-utils');
 const main = async () => {
+
+  let Dai;
   const [
-    _,
     GENIUS_CONTRACT_AUCTIONS,
     GENIUS_CONTRACT_CALENDAR,
     GENIUS_CONTRACT_COLLATERAL_AUCTIONS,
-    GENIUS_CONTRACT_COLLATERAL_VAULT,
     GENIUS_CONTRACT_GIFT_TOKEN,
     GENIUS_CONTRACT_VAULT,
     GENIUS_CONTRACT_MINERS,
@@ -24,13 +24,12 @@ const main = async () => {
     {signer: GENIUS_CONTRACT_AUCTIONS, name: 'Auctions'},
     {signer: GENIUS_CONTRACT_CALENDAR, name: 'Calendar'},
     {signer: GENIUS_CONTRACT_COLLATERAL_AUCTIONS, name: 'Collateral Auctions'},
-    {signer: GENIUS_CONTRACT_COLLATERAL_VAULT, name: 'Collateral Vault'},
     {signer: GENIUS_CONTRACT_GIFT_TOKEN, name: 'Gift Token'},
     {signer: GENIUS_CONTRACT_VAULT, name: 'Vault'},
     {signer: GENIUS_CONTRACT_MINERS, name: 'Miners'},
     {signer: GENIUS_CONTRACT_NFT_CONTROLLER, name: 'NFT Controller'},
-    {signer: GENIUS_CONTRACT_NFT_EDITION, name: 'NFT Edition'},
-    {signer: GENIUS_CONTRACT_NFT_ROYALTIES, name: 'NFT Royalties'},
+    // {signer: GENIUS_CONTRACT_NFT_EDITION, name: 'NFT Edition'},
+    // {signer: GENIUS_CONTRACT_NFT_ROYALTIES, name: 'NFT Royalties'},
     {signer: GENIUS_CONTRACT_PREMIUM, name: 'Premium'},
     {signer: GENIUS_CONTRACT_REWARDS, name: 'Rewards'},
     {signer: GENIUS_CONTRACT_TOKEN, name: 'Token'},
@@ -99,7 +98,7 @@ const main = async () => {
         await GeniusV1.setGnftContract(GenftV1.address);
         await AuctionHouseV1.setStabilityContract(StabilityPoolV1.address);
 
-        let Dai = await hre.ethers.getContractFactory("Dai");
+        Dai = await hre.ethers.getContractFactory("Dai");
         Dai = await Dai.deploy();
 
         console.log("Legacy Genius deployed to:", LGenius.address);
@@ -272,11 +271,24 @@ const main = async () => {
 
   const summary = {};
 
+  console.log('deploying contracts');
+
   for (const config of V2_CONFIG) {
     let contract = await hre.ethers.getContractFactory(config.path, {signer: config.signer});
     const params = config.params || [];
     contract = await contract.deploy(...params);
     await contract.deployed();
+    console.log(`${config.name} deployed to: ${contract.address}`);
+
+    // dev
+    if (config.name === 'VaultV2') {
+      if (Dai) {
+        const tx = await contract.beginCreditIssuance(Dai.address, 1400000000000000);
+        await waitForTx(tx.hash);
+        console.log('beginCreditIssuance DAI');
+      }
+    }
+
     summary[config.name] = {
       id: config.id,
       name: config.name,
