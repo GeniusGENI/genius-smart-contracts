@@ -2183,7 +2183,7 @@ contract Vault is GeniusCore, WeightedByGenius {
      * @dev For the Genius contract that wants the GENI Price relative to
      * another token, this prevents the Genius contract from performing multiple
      * CCCs.
-     * @return value of the token's price using VAULT_PRECISION
+     * @return the Genius token's value in token units as VAULT_PRECISION
      */
     function price(address token) public view returns(uint256 value) {
 // TODO: test what happens when token is not in the Vault!

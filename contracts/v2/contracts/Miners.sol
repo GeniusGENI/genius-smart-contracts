@@ -525,6 +525,7 @@ contract Miners is GeniusCore {
     BasicShareStorage public g_basicShare;
 
     // Maps the Owner (address) and Miner Key (uint256) to the MinerStorage struct
+// TODO: gas optimization -- use arrays? :D  what are the trade-offs?
     mapping(address => mapping(uint256 => LibGenius.MinerStorage))
         public minerStorage;
 
