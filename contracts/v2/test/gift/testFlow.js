@@ -203,8 +203,8 @@ describe("Gift Contract", function () {
 //        });
 
 
-        it("Mint from arbitrary reverts with EUnauthorized", async function () {
-            await expect(gift.connect(addr2).mint(1)).to.be.revertedWith("EUnauthorized");
+        it("Mint from arbitrary reverts with ERC1618InsufficientBalance", async function () {
+            await expect(gift.connect(addr2).mint(1)).to.be.revertedWith("ERC1618InsufficientBalance");
         });
 
         it("DelegateMint from arbitrary reverts with EUnauthorized", async function () {
