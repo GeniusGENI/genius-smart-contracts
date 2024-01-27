@@ -11,4 +11,12 @@ class PackedNewGeniusMiner {
     }
 }
 
-module.exports = { PackedNewGeniusMiner };
+class PackedGiftRedeem {
+    constructor(owner, amount, shareRate) {
+        this.owner = owner;         // Corresponds to the address type in Solidity
+        this.amount = amount;       // Corresponds to the uint96 type in Solidity
+        this.shareRate = shareRate; // Corresponds to the uint256 type in Solidity
+    }
+}
+
+module.exports = { PackedNewGeniusMiner, PackedGiftRedeem };
