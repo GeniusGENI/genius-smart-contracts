@@ -58,7 +58,6 @@ module.exports = {
         process.env.GENIUS_CONTRACT_AUCTIONS,
         process.env.GENIUS_CONTRACT_CALENDAR,
         process.env.GENIUS_CONTRACT_COLLATERAL_AUCTIONS,
-        process.env.GENIUS_CONTRACT_COLLATERAL_VAULT,
         process.env.GENIUS_CONTRACT_GIFT_TOKEN,
         process.env.GENIUS_CONTRACT_VAULT,
         process.env.GENIUS_CONTRACT_MINERS,
