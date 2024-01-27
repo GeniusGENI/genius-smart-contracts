@@ -45,8 +45,8 @@
     "deploy-mainnet-polygon": "npx hardhat run scripts/deploy-mainnet-polygon.js --network polygon",
     "deploy-mainnet-avax": "npx hardhat run scripts/deploy-mainnet-avax.js --network avax",
 
-    "predeploy-localhost-v2": "node contracts/v2/scripts/helpers/apply-deploy-config.js hardhat",
-    "deploy-localhost-v2": "yarn hardhat run contracts/v2/scripts/deploy-localhost.js --network localhost",
+    "predeploy-prompt-localhost-v2": "node contracts/v2/scripts/helpers/apply-deploy-config.js hardhat",
+    "deploy-prompt-localhost-v2": "yarn hardhat run ./contracts/v2/scripts/deploy-prompt.js --network localhost",
 
     "increment-days": "yarn hardhat increment-days --network localhost --days",
 
