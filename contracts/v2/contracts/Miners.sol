@@ -2431,6 +2431,18 @@ contract Miners is GeniusCore {
         return _getMiners(owner, offset, length);
     }
 
+
+    // todo -- this is meant only as a temporary version to help with testing
+    /**
+     * @notice get miner from private _minerStorage mapping
+     */
+    function getMiner(address _addy, uint256 _key)
+        external view returns(MinerStorage memory)
+    {
+        return _minerStorage[_addy][_key];
+    }
+
+
 //// TODO: make this part of the public function if we do not need the DRY-ness
 //    function _getMinersComplete(address owner, uint256 offset, uint256 length)
 //        internal view returns(LibGenius.Miner[] memory)

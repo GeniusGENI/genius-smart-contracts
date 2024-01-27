@@ -52,6 +52,10 @@ module.exports = {
     hardhat: {
       blockGasLimit: 352450000,
       allowUnlimitedContractSize: true
+    },
+    localhost: {
+      url: "http://127.0.0.1:8545", // Or whichever port your local network is on
+      // You can also specify accounts here if needed
     }
   },
   contractSizer: {
