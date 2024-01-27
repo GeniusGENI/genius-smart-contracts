@@ -317,4 +317,11 @@ contract Gift is GeniusCore, AssemblyERC20 {
             );
         }
     }
+
+//    // todo -- DEV FUNCTION -- REMOVE AFTER TESTING
+//    function setGeniusTokenAddress(address _genius) external {
+//        _v2genius = IGeniusAccess(_genius);
+//    }
+
+
 }

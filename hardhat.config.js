@@ -3,6 +3,7 @@ require("hardhat-prettier");
 require("hardhat-contract-sizer");
 require("hardhat-gas-reporter");
 require('dotenv').config();
+require('solidity-coverage');
 const { task } = require("hardhat/config");
 
 // Define the task
@@ -17,12 +18,6 @@ task("increment-days", "Increments the days")
 
 module.exports = {
   solidity: {
-      paths: {
-        sources: "./contracts",
-        tests: "./test",
-        cache: "./cache",
-        artifacts: "./artifacts"
-      },
     compilers: [
       {
         version: "0.8.4",
