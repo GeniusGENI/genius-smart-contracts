@@ -1,9 +1,6 @@
-// Test via: npx hardhat test  contracts/v2/test/gift/testFlow
+// Test via: npx hardhat test contracts/v2/test/gift/testFlow
+// run specific test with --grep "test name" at end of above command
 // Coverage Tests: npx hardhat coverage
-
-//require('dotenv').config();
-//const { TransmissionType } = require('./util');
-//const dotenvenc = require('@chainlink/env-enc');
 
 const { PackedNewGeniusMiner, PackedGiftRedeem } = require('./structures.js');
 const { ethers } = require("hardhat");
@@ -18,15 +15,9 @@ var geniusContracGeniusTokenAddress = process.env.GENIUS_CONTRACT_TOKEN;
 const publicKey = new ethers.Wallet(geniusContractGiftTokenAddress).publicKey;
 
 ////Local
-//geniusContractGiftTokenAddress='0xc5a5C42992dECbae36851359345FE25997F5C42d';
-//geniusContractMinersAddress = '0x67d269191c92Caf3cD7723F116c85e6E9bf55933';
-//geniusContracGeniusTokenAddress = '0xa85233C63b9Ee964Add6F2cffe00Fd84eb32338f';
-
-//From allContracts
 geniusContractGiftTokenAddress='0xc5a5C42992dECbae36851359345FE25997F5C42d';
 geniusContractMinersAddress = '0x67d269191c92Caf3cD7723F116c85e6E9bf55933';
 geniusContracGeniusTokenAddress = '0xa85233C63b9Ee964Add6F2cffe00Fd84eb32338f';
-
 
 describe("Gift Contract", function () {
     let Gift, Miners, Genius;
@@ -224,41 +215,12 @@ describe("Gift Contract", function () {
 
     });
 
-
-//    describe("Access Tests", function () {
-//        describe("redeem", function () {
-//            it("Expect redeem to fail from non miner--GENIUS_CONTRACT_MINERS", async function () {
-//                const packedGiftRedeem = new PackedGiftRedeem(
-//                    owner.address,
-//                    1000,
-//                    5000
-//                );
-//                await expect(gift.redeem(packedGiftRedeem)).to.be.revertedWith("EUnauthorized");
-//            });
-//
-//            it("Expect redeem to succeed from miner--GENIUS_CONTRACT_MINERS", async function () {
-//                let minerAddress = owner.address;
-//                const packedGiftRedeem = new PackedGiftRedeem(
-//                    owner.address,
-//                    1000,
-//                    5000
-//                );
-//                // todo -- this is likely a smart contract --not an OEA in production
-//                let tx = await gift.connect(MINER_ACCOUNT).redeem(packedGiftRedeem);
-//                let res = await tx.wait(1);
-//                expect(rec.status).to.equal(1);
-//            });
-//        });
-//    });
-
-
     describe("Redeem Tests", function () {
         let packedNewGeniusMiner;
 
         beforeEach(async function () {
             packedNewGeniusMiner = new PackedNewGeniusMiner(
                 genius.address, // token address
-//                geniusContracGeniusTokenAddress,
                 100,            // amount (uint96)
                 addr1.address,  // beneficiary address
                 32768,                // flags (uint16)
@@ -302,15 +264,8 @@ describe("Gift Contract", function () {
 //        uint32 premiumStart;
 //    }
             it("should have balance in correct account", async function () {
-                console.log("---------------A")
                 let minerKey = simulatedReturn.minerKey.toString();
-                console.log("---------------B")
-                console.log('args:')
-                console.log(addr1.addr);
-                console.log(minerKey);
                 let minerStorage = await miners.connect(addr1).getMiner(addr1.address, minerKey)
-                console.log("minerStorage: ")
-                console.log(minerStorage)
                 expect(minerStorage.promisedDays).to.equal(packedNewGeniusMiner.promisedDays);
             });
         });
@@ -318,31 +273,37 @@ describe("Gift Contract", function () {
 
         // todo --- this may need to be broken down into multi scenarios
         describe("Special Cases for Redeem", function() {
-            let simulatedReturn, minerStorage;
+            let simulatedReturn, nullMinerStorage, actualMinerStorage;
             let creditArgument = 1942;
             beforeEach(async function () {
                 simulatedReturn = await miners.connect(addr1).callStatic.newGeniusMiner(packedNewGeniusMiner, nullAddress, creditArgument);
                 await miners.connect(addr1).newGeniusMiner(packedNewGeniusMiner, nullAddress, creditArgument);
                 let minerKey = simulatedReturn.minerKey.toString();
-                minerStorage = await miners.connect(addr1).getMiner(addr1.address, minerKey)
+                actualMinerStorage = await miners.connect(addr1).getMiner(addr1.address, minerKey)
+                nullMinerStorage = await miners.connect(addr1).getMiner(nullAddress, minerKey)
 
             });
 
 
             it("Owner Ignored during Redeem", async function () {
-                expect(minerStorage.promiseDays).to.equal(0); // todo -- design a better way to check for ignoring redeem. Two things are happening:
-                // todo -- nullAddress is not update; other address is updated -- later could be a second check
+                expect(nullMinerStorage.promiseDays).to.equal(0);
             });
 
             it("Credit Ignored during Redeem", async function () {
                 expect(packedNewGeniusMiner.amount).to.not.equal(creditArgument, "amount in our structure should not equal our fake credit value");
-                expect(minerStorage.genius).to.not.equal(creditArgument);
+                expect(actualMinerStorage.genius).to.not.equal(creditArgument);
             });
 
-            it("'Hardcoded' address gets updated", async function () {
-                expect(1).to.not.equal(0);
+            // we first check that the hardcoded address -- msg.sender? -- gets updated
+            it("'Hardcoded' address gets updated with correct promisedDays", async function () {
+                expect(actualMinerStorage.promiseDays).to.equal(packedNewGeniusMiner.promiseDays);
             });
 
+            // we check that credits argument is overridden by some value in contract
+            it("'Hardcoded' address gets updated with correct credit", async function () {
+                let contractCredits = packedNewGeniusMiner.amount;
+                expect(actualMinerStorage.genius).to.equal(contractCredits);
+            });
 
         });
 
