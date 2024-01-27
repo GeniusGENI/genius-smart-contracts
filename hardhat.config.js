@@ -17,6 +17,12 @@ task("increment-days", "Increments the days")
 
 module.exports = {
   solidity: {
+      paths: {
+        sources: "./contracts",
+        tests: "./test",
+        cache: "./cache",
+        artifacts: "./artifacts"
+      },
     compilers: [
       {
         version: "0.8.4",
