@@ -220,8 +220,6 @@ describe("Gift Contract", function () {
             await expect(gift.connect(addr2).delegateMint(owner.address, addr1.address,1)).to.be.revertedWith("EUnauthorized");
         });
 
-
-
     });
 
     describe("Redeem Tests", function () {
@@ -251,11 +249,16 @@ describe("Gift Contract", function () {
 
 
         describe("Redeem works as intended with correct values set", function () {
-            let rec, simulatedReturn;
+            let rec, simulatedReturn, minerStorage;
             beforeEach(async function () {
                 simulatedReturn = await miners.connect(addr1).callStatic.newGeniusMiner(packedNewGeniusMiner, addr1.address, 0);
                 let tx = await miners.connect(addr1).newGeniusMiner(packedNewGeniusMiner, addr1.address, 0);
                 rec = await tx.wait(1)
+
+                // get details of minerStorage
+                let minerKey = simulatedReturn.minerKey.toString();
+                minerStorage = await miners.connect(addr1).getMiner(addr1.address, minerKey)
+
             });
 
             it("should create newGeniusMiner", async function () {
@@ -272,11 +275,19 @@ describe("Gift Contract", function () {
 //        uint24 eraStart;
 //        uint32 premiumStart;
 //    }
-            it("should have balance in correct account", async function () {
-                let minerKey = simulatedReturn.minerKey.toString();
-                let minerStorage = await miners.connect(addr1).getMiner(addr1.address, minerKey)
-                expect(minerStorage.promisedDays).to.equal(packedNewGeniusMiner.promisedDays);
+
+            // todo -- update these to correct values
+            it("should have correct minerStorage values", async function () {
+                console.log("minerStorage: ")
+                console.log(minerStorage)
+                expect(minerStorage.state, "incorrect 'state' value").to.equal(packedNewGeniusMiner.state);
+                expect(minerStorage.genius, "incorrect 'genius' value").to.equal(packedNewGeniusMiner.amount); // note the name difference
+                expect(minerStorage.promisedDays, "incorrect 'promisedDays' value").to.equal(packedNewGeniusMiner.promisedDays);
+                expect(minerStorage.startDay, "incorrect 'startDay' value").to.equal(packedNewGeniusMiner.startDay);
+                expect(minerStorage.eraStart, "incorrect 'eraStart' value").to.equal(packedNewGeniusMiner.eraStart);
+                expect(minerStorage.premiumStart, "incorrect 'premiumStart' value").to.equal(packedNewGeniusMiner.premiumStart);
             });
+
         });
 
 
