@@ -1,4 +1,5 @@
 // Test via: npx hardhat test contracts/v2/test/gift/testFlow
+// or npx hardhat test contracts/v2/test/gift/testFlow.js --network localhost
 // run specific test with --grep "test name" at end of above command
 // Coverage Tests: npx hardhat coverage
 
@@ -15,22 +16,26 @@ var geniusContracGeniusTokenAddress = process.env.GENIUS_CONTRACT_TOKEN;
 const publicKey = new ethers.Wallet(geniusContractGiftTokenAddress).publicKey;
 
 ////Local
+//geniusContractGiftTokenAddress='0xc5a5C42992dECbae36851359345FE25997F5C42d';
+//geniusContractMinersAddress = '0x67d269191c92Caf3cD7723F116c85e6E9bf55933';
+//geniusContracGeniusTokenAddress = '0xa85233C63b9Ee964Add6F2cffe00Fd84eb32338f';
+
 geniusContractGiftTokenAddress='0xc5a5C42992dECbae36851359345FE25997F5C42d';
 geniusContractMinersAddress = '0x67d269191c92Caf3cD7723F116c85e6E9bf55933';
 geniusContracGeniusTokenAddress = '0xa85233C63b9Ee964Add6F2cffe00Fd84eb32338f';
 
+
 describe("Gift Contract", function () {
     let Gift, Miners, Genius;
     let gift, miners, genius;
-    let owner;
-    let addr1;
-    let addr2;
-    let addrs;
+    let owner, addr1, addr2, addrs;
     const initialAmountToGive = ethers.utils.parseUnits("1000", 18);
     const nullAddress = '0x0000000000000000000000000000000000000000';
     const GENIUS_OA = '0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266';
 
     beforeEach(async function () {
+
+        // todo -- consider creating/importing a deployment function that returns the contracts or contract-holding class
         // get addresses from ethers
         [owner, addr1, addr2, ...addrs] = await ethers.getSigners();
 
@@ -88,15 +93,15 @@ describe("Gift Contract", function () {
             await gift.connect(owner).transfer(addr1.address, amount);
             const finBalAddr1 = await gift.balanceOf(addr1.address)
 
-            expect(finBalAddr1.sub(initBalAddr1)).to.equal(amount, "address 1 should have increased balance by 'amount'");
+            expect(finBalAddr1.sub(initBalAddr1), "address 1 should have increased balance by 'amount'").to.equal(amount);
 
             const initBalAddr2 = await gift.balanceOf(addr2.address)
             await gift.connect(addr1).transfer(addr2.address, amount);
             const finBalAddr2 = await gift.balanceOf(addr2.address)
 
             // Check final balances
-            expect(await gift.balanceOf(addr1.address)).to.equal(initBalAddr1, "address 1 should be back to original amt");
-            expect(finBalAddr2.sub(initBalAddr2)).to.equal(amount, "address 2 should have increased balance by 'amount'");
+            expect(await gift.balanceOf(addr1.address), "address 1 should be back to original amt").to.equal(initBalAddr1);
+            expect(finBalAddr2.sub(initBalAddr2), "address 2 should have increased balance by 'amount'").to.equal(amount);
         });
 
         it("Max supply is correct", async function () {
@@ -152,7 +157,7 @@ describe("Gift Contract", function () {
                         expect.fail(`Should not be able to call internal function ${functionName}`);
                     } catch (error) {
                         // Check if the error is due to the function being inaccessible
-                        expect(error.message).to.include("is not a function");
+                        expect(error.message, `${functionName} should be private`).to.include("is not a function");
                     }
                 });
             });
@@ -171,7 +176,10 @@ describe("Gift Contract", function () {
             expect(finBal.sub(initBal)).to.equal(amount);
         });
 
+        // todo -- it would be good to check how much genius is removed and how much gift is created
+        // what are the expected numbers?
         it("Mint produces expected tokens", async function () {
+            const amount = ethers.BigNumber.from("10000");
 
             // if we lack genius token, mint more
             const balGenius = await genius.balanceOf(addr1.address);
@@ -181,16 +189,17 @@ describe("Gift Contract", function () {
 
             // confirm that we have sufficient genius token
             const balGeniusTwo = await genius.balanceOf(addr1.address)
-            expect(await genius.balanceOf(addr1.address)).to.be.gte(ethers.BigNumber.from('12987555000000000'), "genius tokens should be above mintFree amount");
+            expect(await genius.balanceOf(addr1.address), "genius tokens should be above mintFree amount").to.be.gte(ethers.BigNumber.from('12987555000000000'));
 
             // Transfer tokens from addr1 to addr2
             const balGiftBefore = await gift.balanceOf(addr1.address);
-            await gift.connect(addr1).mint(1);
+            await gift.connect(addr1).mint(amount);
             const balGiftAfter = await gift.balanceOf(addr1.address);
+            const balGeniusFinal = await genius.balanceOf(addr1.address)
 
             // expected amount to mint (amount) to equal current balance
-            expect(balGiftAfter).to.equal(balGiftBefore.add(1), "how much gets minted with mint? -- it is not 1 to 1");
-//            expect(1).to.equal(0, "how much gets minted with mint? -- it is not 1 to 1");
+            expect(balGiftAfter, "how much gets minted with mint? -- it is not 1 to 1").to.equal(balGiftBefore.add(amount));
+            expect(balGeniusFinal, "Unimplemented test -- we need the logic").to.equal(-1);
         });
 //
 //        it("delegateMint produces expected tokens", async function () {
@@ -203,7 +212,7 @@ describe("Gift Contract", function () {
 //        });
 
 
-        it("Mint from arbitrary reverts with ERC1618InsufficientBalance", async function () {
+        it("Mint from arbitrary reverts with ERC1618InsufficientBalance -- when no Genius tokens", async function () {
             await expect(gift.connect(addr2).mint(1)).to.be.revertedWith("ERC1618InsufficientBalance");
         });
 
@@ -250,7 +259,7 @@ describe("Gift Contract", function () {
             });
 
             it("should create newGeniusMiner", async function () {
-                expect(rec.status).to.equal(1);
+                expect(rec.status, "newGeniusMiner not created").to.equal(1);
             });
 
 
@@ -290,7 +299,7 @@ describe("Gift Contract", function () {
             });
 
             it("Credit Ignored during Redeem", async function () {
-                expect(packedNewGeniusMiner.amount).to.not.equal(creditArgument, "amount in our structure should not equal our fake credit value");
+                expect(packedNewGeniusMiner.amount, "amount in our structure should not equal our fake credit value").to.not.equal(creditArgument);
                 expect(actualMinerStorage.genius).to.not.equal(creditArgument);
             });
 
