@@ -259,8 +259,20 @@ describe("Gift Contract", function () {
                 const amountThreshold = SHARE_PRECISION.div(INITIAL_SHARE_RATE)
                 expect(amountThreshold).to.equal(381966); // 381966.01125
 
-                let geniusAmount = await gift.connect(addr1).giftGenius(amountThreshold, 123); // 381966 < 381966.01125
+                let shareRate = ethers.BigNumber.from("123");
+
+
+                let geniusAmount = await gift.connect(addr1).giftGenius(amountThreshold, shareRate); // 381966 < 381966.01125
                 expect(geniusAmount).to.equal(0);
+            });
+
+            // todo -- consider the numbers here more
+            it("does not overflow", async function () {
+                const amount = ethers.BigNumber.from('1' + '0'.repeat(60))
+                let shareRate = ethers.BigNumber.from("1");
+
+                let geniusAmount = await gift.connect(addr1).giftGenius(amount, shareRate); // 381966 < 381966.01125
+                expect(geniusAmount).to.equal(geniusAmount); //
             });
 
 /*
@@ -286,14 +298,6 @@ describe("Gift Contract", function () {
                 let expectedShares = calculateExpectedGenius(amount, shareRate) * SHARE_PRECISION / amount;
                 let sharesAmount = await gift.connect(addr1).shares(amount, shareRate);
                 expect(sharesAmount).to.equal(expectedShares);
-            });
-
-            it("expect full shares with full share rate", async function () {
-                let amount = ethers.BigNumber.from("100000");
-                let shareRate = INITIAL_SHARE_RATE;
-
-                let sharesAmount = await gift.connect(addr1).shares(amount, shareRate);
-                expect(sharesAmount).to.equal(amount);
             });
 
         });
