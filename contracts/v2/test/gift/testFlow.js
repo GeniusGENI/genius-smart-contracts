@@ -222,6 +222,97 @@ describe("Gift Contract", function () {
 
     });
 
+    describe("giftGenius and shares", function () {
+        const INITIAL_SHARE_RATE = ethers.BigNumber.from('2618033988749');
+        const SHARE_PRECISION = ethers.utils.parseEther("1"); // 10**18
+        const PHI_PRECISION = ethers.BigNumber.from('1' + '0'.repeat(27)); // 10**27
+        const PHI_DIV_100 = ethers.BigNumber.from('1618033988749894848204586834').div(100);
+
+        function calculateExpectedGenius(_amount, _shareRate) {
+            // Ensure amount and shareRate are BigNumbers
+            let amount = ethers.BigNumber.from(_amount);
+            let shareRate = ethers.BigNumber.from(_shareRate);
+
+            // STEP 1: calculate the initial amount of Genius
+            let expectedGenius = amount.mul(INITIAL_SHARE_RATE).div(SHARE_PRECISION);
+
+            // STEP 2: calculate the amount of Genius after decay
+            expectedGenius = expectedGenius.mul(INITIAL_SHARE_RATE).div(shareRate);
+
+            // STEP 3: remove the GIFT premium from the Genius calculation
+            expectedGenius = expectedGenius.mul(PHI_PRECISION.sub(PHI_DIV_100)).div(PHI_PRECISION);
+
+            return expectedGenius;
+        }
+
+        describe("giftGenius", function () {
+            it("off-chain == onchain calculations", async function () {
+                let amount = ethers.BigNumber.from("100000");
+                let shareRate = ethers.BigNumber.from("100000");
+
+                let expectedGenius = calculateExpectedGenius(amount, shareRate);
+                let geniusAmount = await gift.connect(addr1).giftGenius(amount, shareRate);
+                expect(geniusAmount).to.equal(expectedGenius);
+            });
+
+            it("below amount threshold produces 0 Genius", async function () {
+                const amountThreshold = SHARE_PRECISION.div(INITIAL_SHARE_RATE)
+                expect(amountThreshold).to.equal(381966); // 381966.01125
+
+                let geniusAmount = await gift.connect(addr1).giftGenius(amountThreshold, 123); // 381966 < 381966.01125
+                expect(geniusAmount).to.equal(0);
+            });
+
+/*
+            it("below rate threshold produces 0 Genius", async function () {
+    //            // max rate
+    //            const rateThreshold = SHARE_PRECISION.div(ethers.BigNumber.from("381967"));
+    //            console.log("rateThreshold: ")
+    //            console.log(rateThreshold)
+    //            expect(rateThreshold).to.equal(2618027211774); // 2618027211774.839
+    //
+    //            let geniusAmount = await gift.connect(addr1).giftGenius(381967, 2618027211774);
+    //            expect(geniusAmount).to.equal(0);
+                expect(0, "i don't think we need this test").to.equal(0);
+            });
+*/
+
+        });
+        describe("shares", function () {
+            it("off-chain == onchain calculations", async function () {
+                let amount = ethers.BigNumber.from("100000");
+                let shareRate = ethers.BigNumber.from("100000");
+
+                let expectedShares = calculateExpectedGenius(amount, shareRate) * SHARE_PRECISION / amount;
+                let sharesAmount = await gift.connect(addr1).shares(amount, shareRate);
+                expect(sharesAmount).to.equal(expectedShares);
+            });
+
+            it("expect full shares with full share rate", async function () {
+                let amount = ethers.BigNumber.from("100000");
+                let shareRate = INITIAL_SHARE_RATE;
+
+                let sharesAmount = await gift.connect(addr1).shares(amount, shareRate);
+                expect(sharesAmount).to.equal(amount);
+            });
+
+        });
+
+    });
+
+//    function shares(uint256 _amount, uint256 _shareRate)
+//        external pure returns(uint256 _shares)
+//    {
+//        unchecked {
+//            // Overflow not possible:
+//            // Max Value = (2^128-1) * SHARE_PRECISION --> ~187.8 bits
+//            _shares = giftGenius(_amount, _shareRate) * SHARE_PRECISION
+//                / _shareRate;
+//        }
+//    }
+
+
+
     describe("Redeem Tests", function () {
         let packedNewGeniusMiner;
 
@@ -247,10 +338,13 @@ describe("Gift Contract", function () {
             await expect(gift.redeem(packedGiftRedeem)).to.be.revertedWith("EUnauthorized");
         });
 
+        // todo -- tests above MINER_MAX_GENIUS
 
         describe("Redeem works as intended with correct values set", function () {
-            let rec, simulatedReturn, minerStorage;
+            let rec, simulatedReturn, minerStorage, balGiftBefore;
             beforeEach(async function () {
+                balGiftBefore = await gift.balanceOf(addr1.address);
+
                 simulatedReturn = await miners.connect(addr1).callStatic.newGeniusMiner(packedNewGeniusMiner, addr1.address, 0);
                 let tx = await miners.connect(addr1).newGeniusMiner(packedNewGeniusMiner, addr1.address, 0);
                 rec = await tx.wait(1)
@@ -278,14 +372,19 @@ describe("Gift Contract", function () {
 
             // todo -- update these to correct values
             it("should have correct minerStorage values", async function () {
-                console.log("minerStorage: ")
-                console.log(minerStorage)
+//                console.log("minerStorage: ")
+//                console.log(minerStorage)
                 expect(minerStorage.state, "incorrect 'state' value").to.equal(packedNewGeniusMiner.state);
                 expect(minerStorage.genius, "incorrect 'genius' value").to.equal(packedNewGeniusMiner.amount); // note the name difference
                 expect(minerStorage.promisedDays, "incorrect 'promisedDays' value").to.equal(packedNewGeniusMiner.promisedDays);
                 expect(minerStorage.startDay, "incorrect 'startDay' value").to.equal(packedNewGeniusMiner.startDay);
                 expect(minerStorage.eraStart, "incorrect 'eraStart' value").to.equal(packedNewGeniusMiner.eraStart);
                 expect(minerStorage.premiumStart, "incorrect 'premiumStart' value").to.equal(packedNewGeniusMiner.premiumStart);
+            });
+
+            it("should have decreased Gift balance accordingly", async function () {
+                const balGiftAfter = await gift.balanceOf(addr1.address);
+                expect(balGiftAfter.sub(balGiftBefore), "incorrect gift balance difference").to.equal(packedNewGeniusMiner.amount);
             });
 
         });
