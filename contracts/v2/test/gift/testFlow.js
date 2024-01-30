@@ -292,6 +292,8 @@ describe("Gift Contract", function () {
 
 
         // todo --- this may need to be broken down into multi scenarios
+        // After inputting nullAddress and creditArgument as arguments for newGeniusMiner, we check to see if minerStorage
+        // of the null address has been updated. We also check the expected address --the sender-- if values are correct
         describe("Special Cases for Redeem", function() {
             let simulatedReturn, nullMinerStorage, actualMinerStorage;
             let creditArgument = 1942;
@@ -305,22 +307,22 @@ describe("Gift Contract", function () {
             });
 
 
-            it("Owner Ignored during Redeem", async function () {
+            it("Argument address ignored during Redeem", async function () {
                 expect(nullMinerStorage.promiseDays).to.equal(0);
             });
 
-            it("Credit Ignored during Redeem", async function () {
+            it("Credit argument ignored during Redeem", async function () {
                 expect(packedNewGeniusMiner.amount, "amount in our structure should not equal our fake credit value").to.not.equal(creditArgument);
                 expect(actualMinerStorage.genius).to.not.equal(creditArgument);
             });
 
             // we first check that the hardcoded address -- msg.sender? -- gets updated
-            it("'Hardcoded' address gets updated with correct promisedDays", async function () {
+            it("Sender gets updated with correct promisedDays", async function () {
                 expect(actualMinerStorage.promiseDays).to.equal(packedNewGeniusMiner.promiseDays);
             });
 
             // we check that credits argument is overridden by some value in contract
-            it("'Hardcoded' address gets updated with correct credit", async function () {
+            it("Sender gets updated with correct credit", async function () {
                 let contractCredits = packedNewGeniusMiner.amount;
                 expect(actualMinerStorage.genius).to.equal(contractCredits);
             });
