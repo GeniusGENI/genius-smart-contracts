@@ -1,6 +1,8 @@
 const { MerkleTree } = require("merkletreejs");
 const keccak256 = require("keccak256");
 const { ethers } = require("hardhat");
+const { INITIAL_SHARE_RATE, SHARE_PRECISION, PHI_PRECISION, PHI_DIV_100 } = require('./constants.js');
+
 
 const genMTree = (data) => {
   result = Object.keys(data).map(
@@ -55,10 +57,52 @@ const beginCollateral = async (stabilityPoolContract, collateralToBegin) => {
   }
 }
 
+const calculateExpectedGeniusAfterRedeemingGift = (_amount, _shareRate) => {
+    // Ensure amount and shareRate are BigNumbers
+    let amount = ethers.BigNumber.from(_amount);
+    let shareRate = ethers.BigNumber.from(_shareRate);
+
+    // STEP 1: calculate the initial amount of Genius
+    let expectedGenius = amount.mul(INITIAL_SHARE_RATE).div(SHARE_PRECISION);
+
+    // STEP 2: calculate the amount of Genius after decay
+    expectedGenius = expectedGenius.mul(INITIAL_SHARE_RATE).div(shareRate);
+
+    // STEP 3: remove the GIFT premium from the Genius calculation
+    expectedGenius = expectedGenius.mul(PHI_PRECISION.sub(PHI_DIV_100)).div(PHI_PRECISION);
+
+    console.log("genius in calculateExpectedGeniusAfterRedeemingGift: ", expectedGenius.toString())
+    return expectedGenius;
+}
+
+const baseGenius = (_genius, _shareRate) => {
+    // Convert to BigNumbers if they aren't already
+    let genius = ethers.BigNumber.from(_genius);
+    let shareRate = ethers.BigNumber.from(_shareRate);
+
+    // Perform calculations using BigNumber methods
+    let base = genius.mul(shareRate).div(INITIAL_SHARE_RATE);
+    return base;
+}
+
+
+const calculateExpectedGiftAfterMintingWithGenius = (_geniusAmount, _shareRate) => {
+    // Ensure inputs are BigNumbers and calculate the base
+    let base = baseGenius(_geniusAmount, _shareRate);
+
+    // Perform calculations using BigNumber methods
+    let expectedGift = base.mul(SHARE_PRECISION).div(INITIAL_SHARE_RATE);
+
+    return expectedGift;
+}
+
+
 module.exports = {
   format,
   parse,
   randomAddress,
   genMTree,
-  beginCollateral
+  beginCollateral,
+  calculateExpectedGeniusAfterRedeemingGift,
+  calculateExpectedGiftAfterMintingWithGenius
 };

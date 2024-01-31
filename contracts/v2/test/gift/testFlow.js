@@ -6,6 +6,8 @@
 const { PackedNewGeniusMiner, PackedGiftRedeem } = require('./structures.js');
 const { ethers } = require("hardhat");
 const { expect } = require("chai");
+const { calculateExpectedGeniusAfterRedeemingGift, calculateExpectedGiftAfterMintingWithGenius } = require('../../utils/index.js');
+const { INITIAL_SHARE_RATE, SHARE_PRECISION, PHI_PRECISION, PHI_DIV_100, MIN_GENIUS_FOR_GIFT } = require('../../utils/constants.js');
 
 require('dotenv').config();
 
@@ -178,11 +180,23 @@ describe("Gift Contract", function () {
 
         // todo -- it would be good to check how much genius is removed and how much gift is created
         // what are the expected numbers?
+
+        it("Local mint calculations match expectation", async function () {
+            const amount = ethers.BigNumber.from('10').pow(7);
+            const shareRate = ethers.BigNumber.from('3372037827506');
+            const hardcodedGift = ethers.BigNumber.from('4919736739611');
+            const expectedGift = calculateExpectedGiftAfterMintingWithGenius(amount, shareRate);
+            expect(hardcodedGift, "hardcoded calculations not matching local calculations").to.equal(expectedGift);
+        });
+
+
         it("Mint produces expected tokens", async function () {
-            const amount = ethers.BigNumber.from("10000");
+            const amount = ethers.BigNumber.from('10').pow(7);
 
             // if we lack genius token, mint more
             const balGenius = await genius.balanceOf(addr1.address);
+            const shareRate = await miners.shareRate();
+            const expectedGift = calculateExpectedGiftAfterMintingWithGenius(amount, shareRate);
             if (balGenius < ethers.BigNumber.from('12987555000000000')){
                 await genius.connect(addr1).mintFree();
             }
@@ -198,8 +212,7 @@ describe("Gift Contract", function () {
             const balGeniusFinal = await genius.balanceOf(addr1.address)
 
             // expected amount to mint (amount) to equal current balance
-            expect(balGiftAfter, "how much gets minted with mint? -- it is not 1 to 1").to.equal(balGiftBefore.add(amount));
-            expect(balGeniusFinal, "Unimplemented test -- we need the logic").to.equal(-1);
+            expect(balGiftAfter, "Incorrect mint amount").to.equal(balGiftBefore.add(expectedGift));
         });
 //
 //        it("delegateMint produces expected tokens", async function () {
@@ -228,32 +241,16 @@ describe("Gift Contract", function () {
         const PHI_PRECISION = ethers.BigNumber.from('1' + '0'.repeat(27)); // 10**27
         const PHI_DIV_100 = ethers.BigNumber.from('1618033988749894848204586834').div(100);
 
-        function calculateExpectedGenius(_amount, _shareRate) {
-            // Ensure amount and shareRate are BigNumbers
-            let amount = ethers.BigNumber.from(_amount);
-            let shareRate = ethers.BigNumber.from(_shareRate);
-
-            // STEP 1: calculate the initial amount of Genius
-            let expectedGenius = amount.mul(INITIAL_SHARE_RATE).div(SHARE_PRECISION);
-
-            // STEP 2: calculate the amount of Genius after decay
-            expectedGenius = expectedGenius.mul(INITIAL_SHARE_RATE).div(shareRate);
-
-            // STEP 3: remove the GIFT premium from the Genius calculation
-            expectedGenius = expectedGenius.mul(PHI_PRECISION.sub(PHI_DIV_100)).div(PHI_PRECISION);
-
-            return expectedGenius;
-        }
-
         describe("giftGenius", function () {
             it("off-chain == onchain calculations", async function () {
                 let amount = ethers.BigNumber.from("100000");
                 let shareRate = ethers.BigNumber.from("100000");
 
-                let expectedGenius = calculateExpectedGenius(amount, shareRate);
+                let expectedGenius = calculateExpectedGeniusAfterRedeemingGift(amount, shareRate);
                 let geniusAmount = await gift.connect(addr1).giftGenius(amount, shareRate);
                 expect(geniusAmount).to.equal(expectedGenius);
             });
+
 
             it("below amount threshold produces 0 Genius", async function () {
                 const amountThreshold = SHARE_PRECISION.div(INITIAL_SHARE_RATE)
@@ -261,10 +258,22 @@ describe("Gift Contract", function () {
 
                 let shareRate = ethers.BigNumber.from("123");
 
-
                 let geniusAmount = await gift.connect(addr1).giftGenius(amountThreshold, shareRate); // 381966 < 381966.01125
                 expect(geniusAmount).to.equal(0);
             });
+
+            it("Match excel calculations", async function () {
+                const amount = ethers.BigNumber.from("6028820469289120000000");
+                let shareRate = ethers.BigNumber.from("3557400000000");
+                let excelGeniusCalculation = ethers.BigNumber.from("11427880979660800");
+
+                let expectedGenius = calculateExpectedGeniusAfterRedeemingGift(amount, shareRate);
+                let geniusAmount = await gift.connect(addr1).giftGenius(amount, shareRate); // 381966 < 381966.01125
+                expect(geniusAmount, "on/off chain calculation mismatch").to.equal(expectedGenius);
+                expect(geniusAmount, "calculation mismatch with Excel").to.equal(excelGeniusCalculation);
+
+            });
+
 
             // todo -- consider the numbers here more
             it("does not overflow", async function () {
@@ -295,7 +304,7 @@ describe("Gift Contract", function () {
                 let amount = ethers.BigNumber.from("100000");
                 let shareRate = ethers.BigNumber.from("100000");
 
-                let expectedShares = calculateExpectedGenius(amount, shareRate) * SHARE_PRECISION / amount;
+                let expectedShares = calculateExpectedGeniusAfterRedeemingGift(amount, shareRate) * SHARE_PRECISION / amount;
                 let sharesAmount = await gift.connect(addr1).shares(amount, shareRate);
                 expect(sharesAmount).to.equal(expectedShares);
             });
