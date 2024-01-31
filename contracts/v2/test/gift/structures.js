@@ -19,4 +19,17 @@ class PackedGiftRedeem {
     }
 }
 
-module.exports = { PackedNewGeniusMiner, PackedGiftRedeem };
+class MinerStorage {
+    constructor(state, genius, promiseDays, share, startDay, eraStart, premiumStart) {
+        this.state = state; // uint8 can be represented as a regular number
+        this.genius = genius; // uint64 might need a big number library if values are large
+        this.promiseDays = promiseDays; // uint16 can be represented as a regular number
+        this.share = share; // uint88 might need a big number library if values are large
+        this.startDay = startDay; // uint24 can be represented as a regular number
+        this.eraStart = eraStart; // uint24 can be represented as a regular number
+        this.premiumStart = premiumStart; // uint32 can be represented as a regular number
+    }
+}
+
+
+module.exports = { PackedNewGeniusMiner, PackedGiftRedeem, MinerStorage };

@@ -332,7 +332,7 @@ describe("Gift Contract", function () {
         beforeEach(async function () {
             packedNewGeniusMiner = new PackedNewGeniusMiner(
                 genius.address, // token address
-                100,            // amount (uint96)
+                1000000,            // amount (uint96)
                 addr1.address,  // beneficiary address
                 32768,                // flags (uint16)
                 4444,              // promiseDays (uint16)
@@ -373,16 +373,6 @@ describe("Gift Contract", function () {
             });
 
 
-//    struct MinerStorage {
-//        uint8 state;
-//        uint64 genius;
-//        uint16 promiseDays;
-//        uint88 share;
-//        uint24 startDay;
-//        uint24 eraStart;
-//        uint32 premiumStart;
-//    }
-
             // todo -- update these to correct values
             it("should have correct minerStorage values", async function () {
 //                console.log("minerStorage: ")
@@ -397,6 +387,9 @@ describe("Gift Contract", function () {
 
             it("should have decreased Gift balance accordingly", async function () {
                 const balGiftAfter = await gift.balanceOf(addr1.address);
+                console.log("beft bal for and after:");
+                console.log(balGiftBefore.toString());
+                console.log(balGiftAfter.toString());
                 expect(balGiftAfter.sub(balGiftBefore), "incorrect gift balance difference").to.equal(packedNewGeniusMiner.amount);
             });
 
@@ -442,6 +435,13 @@ describe("Gift Contract", function () {
         });
 
     });
+
+    describe("Genius > Gift > Genius", function () {
+            it("Phase 1", async function () {
+                expect(1, "test not implemented").to.equal(0);
+            });
+    });
+
 
 });
 
