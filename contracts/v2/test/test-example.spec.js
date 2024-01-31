@@ -1,16 +1,25 @@
 const hre = require('hardhat');
 const {beginCollateral} = require('../utils');
+const { ethers } = require("hardhat");
+const { expect } = require("chai");
+
 describe('example', async () => {
 
   let daiContract;
 
   const GENIUS_OA = process.env.GENIUS_OA;
+  const GENIUS_OA_PRIVATE_KEY = process.env.GENIUS_OA_PRIVATE_KEY;
 
   let legacyContract, geniusContractV1, stabilityPoolV1, auctionsContractV1, calendarContractV1, penaltyContractV1, minersContractV1, hexodusContractV1, genftContractV1;
   let auctionsContractV2, calendarContractV2, giftTokenContractV2, vaultContractV2, minersContractV2, genftContractV2, geniusContractV2;
 
   beforeEach(async () => {
     await hre.ethers.provider.send('hardhat_reset', []);
+
+    // GENIUS_OA wallet
+    // Certain contract calls require transactions from this account, else will receive error: 'EUnauthorized()'
+    const geniusOAWallet = new hre.ethers.Wallet(GENIUS_OA_PRIVATE_KEY, hre.ethers.provider);
+
     // v1
     legacyContract = await hre.ethers.getContractFactory('LegacyGenius');
     legacyContract = await legacyContract.deploy();
@@ -110,7 +119,7 @@ describe('example', async () => {
     vaultContractV2 = await vaultContractV2.deploy(1098039216000);
     await vaultContractV2.deployed();
 
-    await vaultContractV2.beginCreditIssuance(daiContract.address, 1000000000000000);
+    await vaultContractV2.connect(geniusOAWallet).beginCreditIssuance(daiContract.address, 1000000000000000);
 
     calendarContractV2 = await hre.ethers.getContractFactory('contracts/v2/contracts/Calendar.sol:Calendar', {signer: GENIUS_CONTRACT_CALENDAR});
     calendarContractV2 = await calendarContractV2.deploy();
@@ -150,9 +159,13 @@ describe('example', async () => {
   });
 
 
-  describe('something', async () => {
-    it('should do stuff', async () => {
+  describe('Descriptive Name For Test Grouping', async () => {
+    it('Unimplemented Test', async () => {
+        await expect(1, "test not implemented").to.equal(0);
+    });
 
+    it('Implimented Test', async () => {
+        await expect(1+1, "sum of one and one should equal two").to.equal(2);
     });
   });
 
