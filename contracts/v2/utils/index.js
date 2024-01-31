@@ -70,8 +70,6 @@ const calculateExpectedGeniusAfterRedeemingGift = (_amount, _shareRate) => {
 
     // STEP 3: remove the GIFT premium from the Genius calculation
     expectedGenius = expectedGenius.mul(PHI_PRECISION.sub(PHI_DIV_100)).div(PHI_PRECISION);
-
-    console.log("genius in calculateExpectedGeniusAfterRedeemingGift: ", expectedGenius.toString())
     return expectedGenius;
 }
 

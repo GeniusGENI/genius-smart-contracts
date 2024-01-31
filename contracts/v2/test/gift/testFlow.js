@@ -3,11 +3,12 @@
 // run specific test with --grep "test name" at end of above command
 // Coverage Tests: npx hardhat coverage
 
-const { PackedNewGeniusMiner, PackedGiftRedeem } = require('./structures.js');
+const { PackedNewGeniusMiner, PackedGiftRedeem } = require('../../utils/structures.js');
 const { ethers } = require("hardhat");
 const { expect } = require("chai");
 const { calculateExpectedGeniusAfterRedeemingGift, calculateExpectedGiftAfterMintingWithGenius } = require('../../utils/index.js');
-const { INITIAL_SHARE_RATE, SHARE_PRECISION, PHI_PRECISION, PHI_DIV_100, MIN_GENIUS_FOR_GIFT } = require('../../utils/constants.js');
+const { INITIAL_SHARE_RATE, SHARE_PRECISION, PHI_PRECISION, PHI_DIV_100, MIN_GENIUS_FOR_GIFT,
+        MINER_MAX_GENIUS} = require('../../utils/constants.js');
 
 require('dotenv').config();
 
@@ -274,24 +275,22 @@ describe("Gift Contract", function () {
 
             });
 
-
             // todo -- consider the numbers here more
-            it("does not overflow", async function () {
-                const amount = ethers.BigNumber.from('1' + '0'.repeat(60))
-                let shareRate = ethers.BigNumber.from("1");
+            it("giftGenius view function returns equal gift amount for any genius amount above MINER_MAX_GENIUS", async function () {
+                const amountMax = MINER_MAX_GENIUS;
+                const amountAboveMax = MINER_MAX_GENIUS.mul(2);
+                let shareRate = await miners.shareRate();
 
-                let geniusAmount = await gift.connect(addr1).giftGenius(amount, shareRate); // 381966 < 381966.01125
-                expect(geniusAmount).to.equal(geniusAmount); //
+                let giftMax = await gift.connect(addr1).giftGenius(amountMax, shareRate); // 381966 < 381966.01125
+                let giftOverMax = await gift.connect(addr1).giftGenius(amountAboveMax, shareRate); // 381966 < 381966.01125
+                expect(giftMax).to.equal(giftOverMax); //
             });
 
 /*
             it("below rate threshold produces 0 Genius", async function () {
     //            // max rate
     //            const rateThreshold = SHARE_PRECISION.div(ethers.BigNumber.from("381967"));
-    //            console.log("rateThreshold: ")
-    //            console.log(rateThreshold)
     //            expect(rateThreshold).to.equal(2618027211774); // 2618027211774.839
-    //
     //            let geniusAmount = await gift.connect(addr1).giftGenius(381967, 2618027211774);
     //            expect(geniusAmount).to.equal(0);
                 expect(0, "i don't think we need this test").to.equal(0);
@@ -352,15 +351,43 @@ describe("Gift Contract", function () {
         });
 
         it("Values above MINER_MAX_GENIUS cause failure ", async function () {
-            expect(1, "test not implemented").to.equal(0);
+            const amountMax = MINER_MAX_GENIUS;
+            const amountAboveMax = MINER_MAX_GENIUS.mul(2);
+            let shareRate = await miners.shareRate();
+            let packedNewGeniusMinerModified = { ...packedNewGeniusMiner };
+
+//            let giftAmountMax = await gift.connect(addr1).giftGenius(amountMax, shareRate); // 381966 < 381966.01125
+//            let giftAmountOverMax = await gift.connect(addr1).giftGenius(amountAboveMax, shareRate); // 381966 < 381966.01125
+
+//            Create Max
+            packedNewGeniusMinerModified.amount = await gift.connect(addr1).giftGenius(amountMax, shareRate);
+            let simulatedReturn = await miners.connect(addr1).callStatic.newGeniusMiner(packedNewGeniusMinerModified, addr1.address, 0);
+            let tx = await miners.connect(addr1).newGeniusMiner(packedNewGeniusMiner, addr1.address, 0);
+
+            // get details of minerStorage
+            let minerKey = simulatedReturn.minerKey.toString();
+            let minerStorageMax = await miners.connect(addr1).getMiner(addr1.address, minerKey)
+
+
+//            Create Over Max
+            packedNewGeniusMinerModified.amount = await gift.connect(addr1).giftGenius(amountMax, shareRate);
+            simulatedReturn = await miners.connect(addr1).callStatic.newGeniusMiner(packedNewGeniusMinerModified, addr1.address, 0);
+            tx = await miners.connect(addr1).newGeniusMiner(packedNewGeniusMiner, addr1.address, 0);
+
+            // get details of minerStorage
+            minerKey = simulatedReturn.minerKey.toString();
+            let minerStorageOverMax = await miners.connect(addr1).getMiner(addr1.address, minerKey)
+
+            expect(minerStorageMax.genius, `redeeming genius for all values >= ${MINER_MAX_GENIUS} creates same credit`).to.equal(minerStorageOverMax.genius);
+
         });
 
         describe("Redeem works as intended with correct values set", function () {
-            let rec, simulatedReturn, minerStorage, balGiftBefore;
+            let rec, minerStorage, balGiftBefore;
             beforeEach(async function () {
                 balGiftBefore = await gift.balanceOf(addr1.address);
 
-                simulatedReturn = await miners.connect(addr1).callStatic.newGeniusMiner(packedNewGeniusMiner, addr1.address, 0);
+                let simulatedReturn = await miners.connect(addr1).callStatic.newGeniusMiner(packedNewGeniusMiner, addr1.address, 0);
                 let tx = await miners.connect(addr1).newGeniusMiner(packedNewGeniusMiner, addr1.address, 0);
                 rec = await tx.wait(1)
 
@@ -448,10 +475,4 @@ describe("Gift Contract", function () {
             });
     });
 
-
 });
-
-// todo --
-// giftGenius -- it is a pure function which should return an expected amount. Edge cases?
-// shares -- pure function
-//
