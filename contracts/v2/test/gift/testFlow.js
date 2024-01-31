@@ -351,7 +351,9 @@ describe("Gift Contract", function () {
             await expect(gift.redeem(packedGiftRedeem)).to.be.revertedWith("EUnauthorized");
         });
 
-        // todo -- tests above MINER_MAX_GENIUS
+        it("Values above MINER_MAX_GENIUS cause failure ", async function () {
+            expect(1, "test not implemented").to.equal(0);
+        });
 
         describe("Redeem works as intended with correct values set", function () {
             let rec, simulatedReturn, minerStorage, balGiftBefore;
@@ -365,7 +367,6 @@ describe("Gift Contract", function () {
                 // get details of minerStorage
                 let minerKey = simulatedReturn.minerKey.toString();
                 minerStorage = await miners.connect(addr1).getMiner(addr1.address, minerKey)
-
             });
 
             it("should create newGeniusMiner", async function () {
@@ -385,13 +386,18 @@ describe("Gift Contract", function () {
                 expect(minerStorage.premiumStart, "incorrect 'premiumStart' value").to.equal(packedNewGeniusMiner.premiumStart);
             });
 
-            it("should have decreased Gift balance accordingly", async function () {
+            it("Gift wallet balance unchanged", async function () {
                 const balGiftAfter = await gift.balanceOf(addr1.address);
-                console.log("beft bal for and after:");
-                console.log(balGiftBefore.toString());
-                console.log(balGiftAfter.toString());
-                expect(balGiftAfter.sub(balGiftBefore), "incorrect gift balance difference").to.equal(packedNewGeniusMiner.amount);
+                expect(balGiftAfter).to.equal(balGiftBefore);
             });
+
+            it("Mining produces Expected tokens..", async function () {
+//                const balGiftAfter = await gift.balanceOf(addr1.address);
+//                expect(balGiftAfter.sub(balGiftBefore), "incorrect gift balance difference").to.equal(packedNewGeniusMiner.amount);
+//                expect(balGiftAfter.sub(balGiftBefore), "incorrect gift balance difference").to.equal(packedNewGeniusMiner.amount);
+                expect(1, "test not implemented").to.equal(0);
+            });
+
 
         });
 
