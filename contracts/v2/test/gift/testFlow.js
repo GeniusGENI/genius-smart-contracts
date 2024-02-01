@@ -122,22 +122,6 @@ describe("Gift Contract", function () {
             expect(maxSupply).to.equal(statedMaxSupply);
         });
 
-//        These are not public, so can not check
-//        it("All address constants defined in AllContracts.sol are not the zero address", async function () {
-//            expect(await gift.GENIUS_CONTRACT_AUCTIONS()).to.not.equal(nullAddress);
-//            expect(await gift.GENIUS_CONTRACT_CALENDAR()).to.not.equal(nullAddress);
-//            expect(await gift.GENIUS_CONTRACT_COLLATERAL_AUCTIONS()).to.not.equal(nullAddress);
-//            expect(await gift.GENIUS_CONTRACT_GIFT_TOKEN()).to.not.equal(nullAddress);
-//            expect(await gift.GENIUS_CONTRACT_LEGACY()).to.not.equal(nullAddress);
-//            expect(await gift.GENIUS_CONTRACT_MINERS()).to.not.equal(nullAddress);
-//            expect(await gift.GENIUS_CONTRACT_NFT_CONTROLLER()).to.not.equal(nullAddress);
-//            expect(await gift.GENIUS_CONTRACT_NFT_EDITION()).to.not.equal(nullAddress);
-//            expect(await gift.GENIUS_CONTRACT_NFT_ROYALTIES()).to.not.equal(nullAddress);
-//            expect(await gift.GENIUS_CONTRACT_REWARDS()).to.not.equal(nullAddress);
-//            expect(await gift.GENIUS_CONTRACT_TOKEN()).to.not.equal(nullAddress);
-//            expect(await gift.GENIUS_CONTRACT_VAULT()).to.not.equal(nullAddress);
-//        });
-
         it("Name as expected", async function () {
             const expectedValue = "Genius IQ Feature Token";
             expect(await gift.name()).to.equal(expectedValue);
@@ -183,9 +167,6 @@ describe("Gift Contract", function () {
             expect(finBal.sub(initBal)).to.equal(amount);
         });
 
-        // todo -- it would be good to check how much genius is removed and how much gift is created
-        // what are the expected numbers?
-
         it("Local mint calculations match expectation", async function () {
             const amount = ethers.BigNumber.from('10').pow(7);
             const shareRate = ethers.BigNumber.from('3372037827506');
@@ -194,31 +175,45 @@ describe("Gift Contract", function () {
             expect(hardcodedGift, "hardcoded calculations not matching local calculations").to.equal(expectedGift);
         });
 
+        describe("Mint produces expected tokens", function () {
+           let balGiftBefore, balGeniusTwo, expectedGift, amount;
+           beforeEach(async function () {
+                amount = ethers.BigNumber.from('10').pow(7);
 
-        it("Mint produces expected tokens", async function () {
-            const amount = ethers.BigNumber.from('10').pow(7);
+                // if we lack genius token, mint more
+                const balGenius = await genius.balanceOf(addr1.address);
+                if (balGenius < ethers.BigNumber.from('12987555000000000')){
+                    await genius.connect(addr1).mintFree();
+                }
 
-            // if we lack genius token, mint more
-            const balGenius = await genius.balanceOf(addr1.address);
-            const shareRate = await miners.shareRate();
-            const expectedGift = calculateExpectedGiftAfterMintingWithGenius(amount, shareRate);
-            if (balGenius < ethers.BigNumber.from('12987555000000000')){
-                await genius.connect(addr1).mintFree();
-            }
+                // confirm that we have sufficient genius token
+                balGeniusTwo = await genius.balanceOf(addr1.address)
 
-            // confirm that we have sufficient genius token
-            const balGeniusTwo = await genius.balanceOf(addr1.address)
-            expect(await genius.balanceOf(addr1.address), "genius tokens should be above mintFree amount").to.be.gte(ethers.BigNumber.from('12987555000000000'));
+                // get expectedGift from minting amount at shareRate
+                const shareRate = await miners.shareRate();
+                expectedGift = calculateExpectedGiftAfterMintingWithGenius(amount, shareRate);
 
-            // Transfer tokens from addr1 to addr2
-            const balGiftBefore = await gift.balanceOf(addr1.address);
-            await gift.connect(addr1).mint(amount);
-            const balGiftAfter = await gift.balanceOf(addr1.address);
-            const balGeniusFinal = await genius.balanceOf(addr1.address)
+                // Transfer tokens from addr1 to addr2
+                balGiftBefore = await gift.balanceOf(addr1.address);
+                await gift.connect(addr1).mint(amount);
+            });
 
-            // expected amount to mint (amount) to equal current balance
-            expect(balGiftAfter, "Incorrect mint amount").to.equal(balGiftBefore.add(expectedGift));
+            it("num gift tokens minted is correct", async function () {
+                const balGiftAfter = await gift.balanceOf(addr1.address);
+                // expected amount to mint (amount) to equal current balance
+                const minted = balGiftAfter.sub(balGiftBefore);
+
+                expect(minted, "Incorrect mint amount").to.equal(expectedGift);
+            });
+
+            it("num Genius tokens burned is correct", async function () {
+                // expected amount to mint (amount) to equal current balance
+                const balGeniusFinal = await genius.balanceOf(addr1.address)
+                expect(balGeniusTwo.sub(balGeniusFinal).toString(), "Incorrect Genius burned").to.equal(amount.toString());
+            });
         });
+
+
 //
 //        it("delegateMint produces expected tokens", async function () {
 //            const amount = ethers.utils.parseUnits("1000", 18);
@@ -372,7 +367,7 @@ describe("Gift Contract", function () {
 //            Create Max
             packedNewGeniusMinerModified.amount = await gift.connect(addr1).giftGenius(amountMax, shareRate);
             let simulatedReturn = await miners.connect(addr1).callStatic.newGeniusMiner(packedNewGeniusMinerModified, addr1.address, 0);
-            let tx = await miners.connect(addr1).newGeniusMiner(packedNewGeniusMiner, addr1.address, 0);
+            let tx = await miners.connect(addr1).newGeniusMiner(packedNewGeniusMinerModified, addr1.address, 0);
 
             // get details of minerStorage
             let minerKey = simulatedReturn.minerKey.toString();
@@ -382,7 +377,7 @@ describe("Gift Contract", function () {
 //            Create Over Max
             packedNewGeniusMinerModified.amount = await gift.connect(addr1).giftGenius(amountMax, shareRate);
             simulatedReturn = await miners.connect(addr1).callStatic.newGeniusMiner(packedNewGeniusMinerModified, addr1.address, 0);
-            tx = await miners.connect(addr1).newGeniusMiner(packedNewGeniusMiner, addr1.address, 0);
+            tx = await miners.connect(addr1).newGeniusMiner(packedNewGeniusMinerModified, addr1.address, 0);
 
             // get details of minerStorage
             minerKey = simulatedReturn.minerKey.toString();
@@ -391,6 +386,21 @@ describe("Gift Contract", function () {
             expect(minerStorageMax.genius, `redeeming genius for all values >= ${MINER_MAX_GENIUS} creates same credit`).to.equal(minerStorageOverMax.genius);
 
         });
+
+        it("Can't maliciously burn other's tokens", async function () {
+            // get balance
+            let ownerBalanceBefore = await gift.balanceOf(owner.address);
+
+            // create newGeniusMiner
+            tx = await miners.connect(addr1).newGeniusMiner(packedNewGeniusMiner, owner.address, 0);
+
+            // get balance
+            let ownerBalanceAfter = await gift.balanceOf(owner.address);
+
+            // confirm balance has not changed
+            expect(ownerBalanceBefore, `EXPLOITABLE ERROR -- must not be able to burn others tokens`).to.equal(ownerBalanceAfter);
+        });
+
 
         describe("Redeem works as intended with correct values set", function () {
             let rec, minerStorage, minerNewEvents, minerKey, rewardShares;
@@ -521,17 +531,6 @@ describe("Gift Contract", function () {
                 const balGiftAfter = await gift.balanceOf(addr1.address);
                 expect(balGiftAfter.sub(balGiftBefore)).to.equal(giftToRedeem);
             });
-
-
-            it("Mining produces Expected tokens..", async function () {
-//                const balGiftAfter = await gift.balanceOf(addr1.address);
-//                expect(balGiftAfter.sub(balGiftBefore), "incorrect gift balance difference").to.equal(packedNewGeniusMiner.amount);
-//                expect(balGiftAfter.sub(balGiftBefore), "incorrect gift balance difference").to.equal(packedNewGeniusMiner.amount);
-                expect(1, "test not implemented").to.equal(0);
-            });
-
-
-
 
         });
 
