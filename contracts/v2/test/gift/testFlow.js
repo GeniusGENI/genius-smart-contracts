@@ -416,7 +416,7 @@ describe("Gift Contract", function () {
                 it("should have correct 'state' value", async function () {
                     console.log("minerStorage: ");
                     console.log(minerStorage);
-                    expect(minerStorage.state, "incorrect 'state' value").to.equal(0);
+                    expect(minerStorage.state, "incorrect 'state' value").to.equal(0); // todo -- // first 8 bits of flags
                 });
 
                 it("should have correct 'genius' value", async function () {
@@ -436,30 +436,30 @@ describe("Gift Contract", function () {
 //                    console.log(expectedGift.toString())
 //                    console.log(expectedGenius.toString())
 //                    expect(minerStorage.share, "incorrect 'share' value").to.equal(expectedGenius);
-                    expect(0, "test not yet implemented").to.equal(1);
+                    expect(0, "test not yet implemented").to.equal(1);  // todo -- // last 8 bits of flags // flags >> 8) << 80
                 });
 
                 it("should have correct 'startDay' value", async function () {
-                    expect(minerStorage.startDay, "incorrect 'startDay' value").to.equal(packedNewGeniusMiner.startDay);
+                    expect(minerStorage.startDay, "incorrect 'startDay' value").to.equal(packedNewGeniusMiner.startDay); // libGenius.currentGeniusDay + 1
                 });
 
                 it("should have correct 'eraStart' value", async function () {
-                    expect(minerStorage.eraStart, "incorrect 'eraStart' value").to.equal(packedNewGeniusMiner.eraStart);
+                    expect(minerStorage.eraStart, "incorrect 'eraStart' value").to.equal(packedNewGeniusMiner.eraStart); // always 0
                 });
 
                 it("should have correct 'premiumStart' value", async function () {
-                    expect(minerStorage.premiumStart, "incorrect 'premiumStart' value").to.equal(packedNewGeniusMiner.premiumStart);
+                    expect(minerStorage.premiumStart, "incorrect 'premiumStart' value").to.equal(packedNewGeniusMiner.premiumStart); // value of market premium : Calendar.TodayStorage.premium ---- CALCULATE BEFOREHAND
                 });
 
                 // Additional 'it' blocks can be added here for more tests
             });
 
 
-            // todo -- i don't know if this is correct or it is meant to reduce
-            it("Gift wallet balance unchanged", async function () {
-                const balGiftAfter = await gift.balanceOf(addr1.address);
-                expect(balGiftAfter).to.equal(balGiftBefore);
-            });
+//            // todo -- i don't know if this is correct or it is meant to reduce
+//            it("Gift wallet balance unchanged", async function () {
+//                const balGiftAfter = await gift.balanceOf(addr1.address);
+//                expect(balGiftAfter).to.equal(balGiftBefore);
+//            });
 
             it("Gift wallet decreases by gift redeemed", async function () {
                 const balGiftAfter = await gift.balanceOf(addr1.address);
