@@ -326,12 +326,18 @@ describe("Gift Contract", function () {
 
 
     describe("Redeem Tests", function () {
-        let packedNewGeniusMiner;
+        let packedNewGeniusMiner, giftBalInitial, balGiftBefore;
+        const giftToRedeem = ethers.BigNumber.from("1000000000");
 
         beforeEach(async function () {
+            giftBal = await gift.balanceOf(addr1.address);
+            let shareRate = await miners.shareRate();
+            let expectedGenius = calculateExpectedGeniusAfterRedeemingGift(giftToRedeem, shareRate); // invest all
+            balGiftBefore = await gift.balanceOf(addr1.address);
+
             packedNewGeniusMiner = new PackedNewGeniusMiner(
                 genius.address, // token address
-                1000000,            // amount (uint96)
+                expectedGenius,            // amount (uint96)
                 addr1.address,  // beneficiary address
                 32768,                // flags (uint16)
                 4444,              // promiseDays (uint16)
@@ -383,9 +389,8 @@ describe("Gift Contract", function () {
         });
 
         describe("Redeem works as intended with correct values set", function () {
-            let rec, minerStorage, balGiftBefore;
+            let rec, minerStorage;
             beforeEach(async function () {
-                balGiftBefore = await gift.balanceOf(addr1.address);
 
                 let simulatedReturn = await miners.connect(addr1).callStatic.newGeniusMiner(packedNewGeniusMiner, addr1.address, 0);
                 let tx = await miners.connect(addr1).newGeniusMiner(packedNewGeniusMiner, addr1.address, 0);
@@ -400,23 +405,67 @@ describe("Gift Contract", function () {
                 expect(rec.status, "newGeniusMiner not created").to.equal(1);
             });
 
-
-            // todo -- update these to correct values
-            it("should have correct minerStorage values", async function () {
-//                console.log("minerStorage: ")
-//                console.log(minerStorage)
-                expect(minerStorage.state, "incorrect 'state' value").to.equal(packedNewGeniusMiner.state);
-                expect(minerStorage.genius, "incorrect 'genius' value").to.equal(packedNewGeniusMiner.amount); // note the name difference
-                expect(minerStorage.promisedDays, "incorrect 'promisedDays' value").to.equal(packedNewGeniusMiner.promisedDays);
-                expect(minerStorage.startDay, "incorrect 'startDay' value").to.equal(packedNewGeniusMiner.startDay);
-                expect(minerStorage.eraStart, "incorrect 'eraStart' value").to.equal(packedNewGeniusMiner.eraStart);
-                expect(minerStorage.premiumStart, "incorrect 'premiumStart' value").to.equal(packedNewGeniusMiner.premiumStart);
+            it("should create newGeniusMiner", async function () {
+                expect(rec.status, "newGeniusMiner not created").to.equal(1);
             });
 
+
+            // todo -- update these to correct values
+            describe("Miner Storage Tests", function () {
+
+                it("should have correct 'state' value", async function () {
+                    console.log("minerStorage: ");
+                    console.log(minerStorage);
+                    expect(minerStorage.state, "incorrect 'state' value").to.equal(0);
+                });
+
+                it("should have correct 'genius' value", async function () {
+                    expect(minerStorage.genius, "incorrect 'genius' value").to.equal(packedNewGeniusMiner.amount); // note the name difference
+                });
+
+                it("should have correct 'promisedDays' value", async function () {
+                    expect(minerStorage.promisedDays, "incorrect 'promisedDays' value").to.equal(packedNewGeniusMiner.promisedDays);
+                });
+
+                // todo -- review if this is the right calculation
+                it("should have correct 'share' value", async function () {
+//                    const shareRate = await miners.shareRate();
+//                    const expectedGift = calculateExpectedGiftAfterMintingWithGenius(packedNewGeniusMiner.amount, shareRate);
+//                    const expectedGenius = calculateExpectedGeniusAfterRedeemingGift(packedNewGeniusMiner.amount, shareRate);
+//                    console.log("VALUES: ")
+//                    console.log(expectedGift.toString())
+//                    console.log(expectedGenius.toString())
+//                    expect(minerStorage.share, "incorrect 'share' value").to.equal(expectedGenius);
+                    expect(0, "test not yet implemented").to.equal(1);
+                });
+
+                it("should have correct 'startDay' value", async function () {
+                    expect(minerStorage.startDay, "incorrect 'startDay' value").to.equal(packedNewGeniusMiner.startDay);
+                });
+
+                it("should have correct 'eraStart' value", async function () {
+                    expect(minerStorage.eraStart, "incorrect 'eraStart' value").to.equal(packedNewGeniusMiner.eraStart);
+                });
+
+                it("should have correct 'premiumStart' value", async function () {
+                    expect(minerStorage.premiumStart, "incorrect 'premiumStart' value").to.equal(packedNewGeniusMiner.premiumStart);
+                });
+
+                // Additional 'it' blocks can be added here for more tests
+            });
+
+
+            // todo -- i don't know if this is correct or it is meant to reduce
             it("Gift wallet balance unchanged", async function () {
                 const balGiftAfter = await gift.balanceOf(addr1.address);
                 expect(balGiftAfter).to.equal(balGiftBefore);
             });
+
+            it("Gift wallet decreases by gift redeemed", async function () {
+                const balGiftAfter = await gift.balanceOf(addr1.address);
+                expect(balGiftAfter.sub(balGiftBefore)).to.equal(giftToRedeem);
+            });
+
 
             it("Mining produces Expected tokens..", async function () {
 //                const balGiftAfter = await gift.balanceOf(addr1.address);
