@@ -576,9 +576,41 @@ describe("Gift Contract", function () {
     });
 
     describe("Genius > Gift > Genius", function () {
-            it("Phase 1", async function () {
-                expect(1, "test not implemented").to.equal(0);
+        let geniusBalanceInitial;
+        const amountGeniusToBurn =  ethers.BigNumber.from('500000');
+        describe("Phase 1", function () {
+            it("Acquire Genius", async function () {
+                // if we lack genius token, mint more
+                const balGenius = await genius.balanceOf(addr1.address);
+                if (balGenius < ethers.BigNumber.from('12987555000000000')){
+                    await genius.connect(addr1).mintFree();
+                }
+                geniusBalanceInitial = await genius.balanceOf(addr1.address);
+                expect(geniusBalanceInitial, "genius in account must be above burn amount").to.be.gte(amountGeniusToBurn);
             });
+        });
+        describe("Phase II", function () {
+            it("Mint Gift with Genius", async function () {
+                let shareRate = await miners.shareRate();
+                let expectedGift = calculateExpectedGiftAfterMintingWithGenius(amountGeniusToBurn, shareRate);
+
+                // Transfer tokens from addr1 to addr1
+                balGiftBefore = await gift.balanceOf(addr1.address);
+                await gift.connect(addr1).mint(amountGeniusToBurn);
+
+                const balGiftAfter = await gift.balanceOf(addr1.address);
+                // expected amount to mint (amountGeniusToBurn) to equal difference in balance
+                const minted = balGiftAfter.sub(balGiftBefore);
+                expect(minted, "Incorrect mint amount").to.equal(expectedGift);
+            });
+        });
+        // todo -- how do I do this?
+        describe("Phase III", function () {
+            it("Acquire Genius via??", async function () {
+                expect(0, "test not implemented").to.equal(1);
+            });
+        });
+
     });
 
 });
