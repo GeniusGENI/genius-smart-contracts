@@ -299,7 +299,7 @@ interface IMinersAccess is IMinersPublic {
 //    function releaseShares(PackedMinersReleaseShares calldata packed)
 //        external returns(LibGenius.MinerStorage memory miner);
 
-    function eraData(address owner, uint256 key)
+    function eraData(address caller, address owner, uint256 key)
         external returns(MinerEraResults memory miner);
 
     function releaseSharesData(LibGenius.PackedRewardsReleaseShares calldata packed)

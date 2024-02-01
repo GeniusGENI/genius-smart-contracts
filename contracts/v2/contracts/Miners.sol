@@ -2555,7 +2555,7 @@ contract Miners is GeniusCore {
         // Genius Miner, we must check if it is an authorized Beneficiary of the
         // ERA Mining rewards.
         if (caller != owner && caller != miner.beneficiary) {
-            revert EUnathorized();
+            revert EUnauthorized();
         }
 
         // STEP 3: update Miner information assuming that ERA mining completes
