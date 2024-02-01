@@ -91,6 +91,7 @@ contract Rewards is GeniusCore {
      *
      **************************************************************************/
 
+// TODO: consider removing
     event RewardSubscription(address subscriber, uint256 expiration);
 
 // Legacy Events
@@ -153,23 +154,30 @@ contract Rewards is GeniusCore {
         address indexed beneficiary,
         uint24 releaseDay,
         uint16 premiumDays,
+// TODO: consider renaming the 'prize' property to 'premium'.  Then the language
+// used within Genius will be more uniform.
         uint64 prize
     );
+
+// TODO: gas optimization
+// IF THE GAS COSTS ARE LESS, then pack this into a topic / data format.  For
+// example, with 2 slots:
+//      address indexed powner,
+//      address indexed beneficiary,
+//      uint192 data
+//      ^-- Only the least significant bits will contain the actual data.
 
     // Only during Early Rewards Access
     event MiningRewardsAccess(
         address indexed powner,
         uint24 minerKey,
-        uint80 grossRewards,
-        uint24 eraStart,
+        uint24 collectStart,
         uint16 collectDays,
+        uint80 rewards,
+// TODO: research and implement --v
         // Will be address(0) if these rewards were from Proof of Benevolence.
         // Not even sure if that's able to happen... :D
-        address beneficiary,
-        // NOTE: this will only be emitted if this amount ends up being variable
-        // and not static.  It's possible that this will be based on the premium
-        // multiplier.
-        uint80 premiumRewards
+        address indexed beneficiary
     );
 
 // TODO: remove this if MiningEnd() event resides within Rewards.
@@ -526,13 +534,36 @@ contract Rewards is GeniusCore {
 // TODO: CCC policy
 // If we need the premium, then return the premium with _v2calendar's {eraMiningRewards}
 
-        // STEP 4: pay out the rewards!
+        // STEP 4: pay out the Genius token rewards!
 // TODO: CCC policy
 // May want to have the Miners call return the Miner *and* perform necessary functionality :)
         _v2genius.eraPayout(miner.beneficiary, dist);
 
-// TODO: make a function that can be called by the BENEFICIARY of the miner to collect
-// rewards early :)  (maybe this function can do it just fine?)
+        // FINALLY: emit the log
+        unchecked {
+            emit MiningRewardsAccess(
+                owner,
+                uint24(minerKey),
+// TODO: gas optimization
+// Is it better to just save these values?  Or re-run the operations to calculate?
+                // Collection Start
+                miner.data.eraStart == 0
+                    ? miner.data.startDay
+                    : miner.data.eraStart,
+                uint16(_max(
+                    miner.data.startDay + miner.data.promiseDays - 1,
+                    miner.data.eraStart == 0
+                        ? miner.data.startDay
+                        : miner.data.eraStart
+                    )
+                    - miner.data.eraStart == 0
+                        ? miner.data.startDay
+                        : miner.data.eraStart
+                ),
+                uint80(dist.reward),
+                miner.beneficiary == address(0) ? owner : miner.beneficiary
+            );
+        }
     }
 
     /**
@@ -1179,6 +1210,12 @@ contract Rewards is GeniusCore {
     {
 // TODO: does this really need to be nonReentrant?  Probably.
 //      -> YES!  We should use a Mutex
+
+// TODO: implement -- bug -- research
+// TODO: IF THIS IS A CREDIT MINER, the Vault will still need to "settle" the Credit.
+// However, this may not be possible since the GENI being used to settled the Credit
+// is is coming from the Miner's Genius (Credit).  Therefore, let's do a "partial clear"
+// of the Genius Credit when the Rewards contract's Release Shares function is called.
 
 // TODO: unit test: --^
 // What happens if the miner is out of range?  (like minerKey = 2^64)

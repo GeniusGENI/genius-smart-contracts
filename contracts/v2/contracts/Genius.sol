@@ -847,8 +847,18 @@ contract Genius is GeniusCore, ERC1618, ERC1618Permit {
             revert EUnauthorized();
         }
 
+// TODO: gas optimization
+// Combine this into 1 transaction so there will be 1 less storage update and
+// any other efficiencies we discover.
+        // STEP 1: payout GENI token
         _admit(bene, dist.reward);
         _admit(treasury, dist.treasury);
+
+        // In regards to the token distribution's "extra revenue" and the tokens
+        // that will remain in exile, there is no need to perform these
+        // accounting transactions because the Rewards contract already performs
+        // this by calling the Calendar contract.  Likewise, the `exile` amount
+        // simply remains in the Exiled Supply.
     }
 
     /**
