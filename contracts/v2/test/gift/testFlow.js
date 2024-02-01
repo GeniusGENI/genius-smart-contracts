@@ -14,19 +14,19 @@ require('dotenv').config();
 
 var geniusContractGiftTokenAddress = process.env.GENIUS_CONTRACT_GIFT_TOKEN;
 var geniusContractMinersAddress = process.env.GENIUS_CONTRACT_MINERS;
-var geniusContracGeniusTokenAddress = process.env.GENIUS_CONTRACT_TOKEN;
+var geniusContractGeniusTokenAddress = process.env.GENIUS_CONTRACT_TOKEN;
 
 const publicKey = new ethers.Wallet(geniusContractGiftTokenAddress).publicKey;
 
 ////Local
 //geniusContractGiftTokenAddress='0xc5a5C42992dECbae36851359345FE25997F5C42d';
 //geniusContractMinersAddress = '0x67d269191c92Caf3cD7723F116c85e6E9bf55933';
-//geniusContracGeniusTokenAddress = '0xa85233C63b9Ee964Add6F2cffe00Fd84eb32338f';
+//geniusContractGeniusTokenAddress = '0xa85233C63b9Ee964Add6F2cffe00Fd84eb32338f';
 
 geniusContractGiftTokenAddress='0xc5a5C42992dECbae36851359345FE25997F5C42d';
 geniusContractMinersAddress = '0x67d269191c92Caf3cD7723F116c85e6E9bf55933';
-geniusContracGeniusTokenAddress = '0xa85233C63b9Ee964Add6F2cffe00Fd84eb32338f';
-
+geniusContractGeniusTokenAddress = '0xa85233C63b9Ee964Add6F2cffe00Fd84eb32338f';
+//const geniusContractLibGeniusAddress = '0x59b670e9fA9D0A427751Af201D676719a970857b';
 
 describe("Gift Contract", function () {
     let Gift, Miners, Genius;
@@ -72,10 +72,17 @@ describe("Gift Contract", function () {
         Miners = await ethers.getContractFactory("contracts/v2/contracts/Miners.sol:Miners");
         miners = await Miners.attach(geniusContractMinersAddress);
 
-        // Attach Gift
+        // Attach Genius
         Genius = await ethers.getContractFactory("contracts/v2/contracts/Genius.sol:Genius");
-        genius = await Genius.attach(geniusContracGeniusTokenAddress);
+        genius = await Genius.attach(geniusContractGeniusTokenAddress);
 
+        // Attach LibGenius
+        LibGenius = await ethers.getContractFactory("contracts/v2/contracts/LibGenius.sol:LibGenius");
+        libGenius = await LibGenius.attach(geniusContractGeniusTokenAddress);
+
+//        const currentGeniusDay = await libGenius.currentGeniusDay();
+//        console.log(currentGeniusDay)
+//        process.exit(0)
 
         // Mint tokens to owner -- 4960804579243055025665 tokens
         const bal = await gift.balanceOf(owner.address)
@@ -356,7 +363,7 @@ describe("Gift Contract", function () {
             await expect(gift.redeem(packedGiftRedeem)).to.be.revertedWith("EUnauthorized");
         });
 
-        it("Values above MINER_MAX_GENIUS cause failure ", async function () {
+        it("Values above MINER_MAX_GENIUS cause failure", async function () {
             const amountMax = MINER_MAX_GENIUS;
             const amountAboveMax = MINER_MAX_GENIUS.mul(2);
             let shareRate = await miners.shareRate();
@@ -389,16 +396,21 @@ describe("Gift Contract", function () {
         });
 
         describe("Redeem works as intended with correct values set", function () {
-            let rec, minerStorage;
+            let rec, minerStorage, minerNewEvents, minerKey, rewardShares;
             beforeEach(async function () {
-
                 let simulatedReturn = await miners.connect(addr1).callStatic.newGeniusMiner(packedNewGeniusMiner, addr1.address, 0);
                 let tx = await miners.connect(addr1).newGeniusMiner(packedNewGeniusMiner, addr1.address, 0);
                 rec = await tx.wait(1)
 
                 // get details of minerStorage
-                let minerKey = simulatedReturn.minerKey.toString();
+                minerKey = simulatedReturn.minerKey.toString();
                 minerStorage = await miners.connect(addr1).getMiner(addr1.address, minerKey)
+
+                // get rewardShares
+                rewardShares = simulatedReturn.rewardShares.toString();
+
+                // get event info
+                minerNewEvents = rec.events?.filter(event => event.event === 'MinerNew') || [][0];
             });
 
             it("should create newGeniusMiner", async function () {
@@ -408,6 +420,53 @@ describe("Gift Contract", function () {
             it("should create newGeniusMiner", async function () {
                 expect(rec.status, "newGeniusMiner not created").to.equal(1);
             });
+
+
+            describe("minerNew Event", function () {
+                let minerNewEvent;
+                beforeEach(async function () {
+                    minerNewEvent = minerNewEvents[0];
+                });
+
+                it("one minerNew event emitted", async function () {
+                    expect(minerNewEvents.length, "should only be one newMiner event").to.equal(1);
+                });
+
+                it("correct powner", async function () {
+                    expect(minerNewEvent.args.powner).to.equal(addr1.address);
+                });
+
+                it("correct minerKey", async function () {
+                    expect(minerNewEvent.args.minerKey).to.equal(parseInt(minerKey));
+                });
+
+                // todo -- there is no current way to access libGenius.currentGeniusDay
+                it("correct startDay", async function () {
+                    expect(minerNewEvent.args.startDay, "We don't have a way to get startDay directly--no public access to function").to.equal(2345251415);
+                });
+
+                it("correct promiseDays", async function () {
+                    expect(minerNewEvent.args.promiseDays).to.equal(packedNewGeniusMiner.promiseDays);
+                });
+
+                it("correct genius", async function () {
+                    expect(minerNewEvent.args.genius).to.equal(packedNewGeniusMiner.amount);
+                });
+
+                it("correct shareFlags", async function () {
+                    expect(minerNewEvent.args.shareFlags, "todo -- review").to.equal((packedNewGeniusMiner.flags >> 8));
+                });
+
+                // todo -- there are two similarly named variables with slightly different implementations
+                // todo -- please consider that (rewardShares) is emitted by this event
+                // todo -- whereas minerStorage has a more complicated amount involving bit shifting and bit comparison
+                it("correct shares", async function () {
+//                    expect(minerNewEvent.args.shares).to.equal( rewardShares); // if we are expecting just rewardShares as defined in the event
+                    expect(minerNewEvent.args.shares).to.equal(((packedNewGeniusMiner.flags >> 8) << 80 ) | rewardShares); // if we are expecting share as defined in _minerStorage
+                });
+
+            });
+
 
 
             // todo -- update these to correct values
@@ -454,13 +513,6 @@ describe("Gift Contract", function () {
                 // Additional 'it' blocks can be added here for more tests
             });
 
-
-//            // todo -- i don't know if this is correct or it is meant to reduce
-//            it("Gift wallet balance unchanged", async function () {
-//                const balGiftAfter = await gift.balanceOf(addr1.address);
-//                expect(balGiftAfter).to.equal(balGiftBefore);
-//            });
-
             it("Gift wallet decreases by gift redeemed", async function () {
                 const balGiftAfter = await gift.balanceOf(addr1.address);
                 expect(balGiftAfter.sub(balGiftBefore)).to.equal(giftToRedeem);
@@ -473,6 +525,8 @@ describe("Gift Contract", function () {
 //                expect(balGiftAfter.sub(balGiftBefore), "incorrect gift balance difference").to.equal(packedNewGeniusMiner.amount);
                 expect(1, "test not implemented").to.equal(0);
             });
+
+
 
 
         });
