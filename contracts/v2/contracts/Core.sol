@@ -362,6 +362,7 @@ uint8 constant VAULT_REFUND_OVERAGE = 0xfc;
  */
 // TODO: consider moving to LibGenius so everyone knows this initial amount :)
 uint256 constant INITIAL_SHARE_RATE = 2618033988749;
+uint256 constant INITIAL_SHARE_RATE_POW_2 = 2618033988749 ** 2;
 // NOTE: In 1,000 years, the minimum possible share rate will be ~2^58.
 // TODO: can we please confirm that type(uint64).max is actually 2^64-1 ?
 uint64 constant MAX_SHARE_RATE = type(uint64).max;

@@ -576,7 +576,11 @@ contract Genius is GeniusCore, ERC1618, ERC1618Permit {
      * @param minerKey is the owner's key to access the miner
      * @param minerGenius is the Miner's Genius
      * @param beneficiary account to receive the Release Shares premium
-     * @param rsPremium the Release Shares premium being given to the beneficiary
+// TODO: responsibility of checking for non-zero needs to be done WITHIN this
+// function and not outside of it!
+     * @param rsPremium IS ASSUMED TO BE NOT ZERO!  The calling function must
+     * enforce this value for the Release Shares premium that will be sent to
+     * the beneficiary.
      * @param premiumDays the amount of days to apply as a Premium for redeeming
      * @param credit is True if this is a Credit Miner
      *
@@ -632,7 +636,8 @@ contract Genius is GeniusCore, ERC1618, ERC1618Permit {
 // TODO: gas optimization
 // Should we `if (rsPremium != 0)` for whether or not we subtract?
         // Calculation will never be < 0 because `rsPremium` is a fraction of
-        // `minerGenius`.
+        // `minerGenius` and forced to be <= `minerGenius`.  See: LibGenius
+        // function {rsPremium}.
         entry.exiled = int88(int256(minerGenius - rsPremium));
 
         // If this is a Credit Miner, use the Genius to redeem collateral

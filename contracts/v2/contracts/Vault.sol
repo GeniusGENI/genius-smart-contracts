@@ -3528,7 +3528,7 @@ contract Vault is GeniusCore, WeightedByGenius {
             // = 2^64-1 * max theoretical redeem rate of 128 bits --> 192 bits
             uint256 unlocked = effectiveGenius * _redeemRate(ca, packed.token)
                 / GENIUS_PRECISION;
-            uint256 premium = creditPremium(packed.premiumDays);
+            uint256 premium = redeemPremium(packed.premiumDays);
 
             // Overflow not possible.
             // Maximum Value = max unlocked (<162.11 bits)

@@ -537,6 +537,9 @@ uint256 constant PHI_DIV_100 = PHI / 100;
 // PHI ^ PHI
 uint256 constant PHI_POW_PHI = 2178457567937599147372545702;
 uint256 constant PHI_POW_2 = 2618033988749894848204586834;
+// PHI ^ 1.275 (when converted to a percent, this is ~1.84%)
+uint256 constant PHI_POW_1_275 = 1846967448267348537935309369;
+uint256 constant PHI_POW_1_275_DIV_100 = PHI_POW_1_275 / 100;
 uint256 constant PHI_2_POW_2 = 2 * PHI_POW_2;
 // Genius Credit annual (and minimum) premium by PHI_PRECISION
 uint256 constant PHI_2_POW_2_DIV_100 = PHI_2_POW_2 / 100;
@@ -897,6 +900,10 @@ library LibGenius {
         AuctionType auctionType;
         // Boolean uint: 0 if false
         uint8 mintNft;
+
+        // Slot 2
+// TODO: consider removing the need for an active owner if the extra gas cost is considered not necessary
+        address activeOwner;
     }
 
     struct PackedMinerId {
@@ -1483,6 +1490,9 @@ function log10(uint256 x) pure returns (uint256 r) {
 
 /// @dev Returns `floor(x * y / d)`.
 /// Reverts if `x * y` overflows, or `d` is zero.
+
+// THIS APPEARS TO COST MORE GAS THAN SIMPLY DOING "unchecked { value = x * y / d }".
+// This definitely saves gas when there's a need to do checked math.
 function mulDiv(uint256 x, uint256 y, uint256 d) pure returns (uint256 z) {
     /// @solidity memory-safe-assembly
     assembly {
@@ -1879,11 +1889,13 @@ function rsPremium(PackedLemClaimAmount memory miner) pure returns(uint256) {
 
     unchecked {
         uint256 firstLateDay = miner.startDay + miner.promiseDays + 7;
+        // NOTE: the minimum daily fee is 1 Genito
         uint256 lemClaimDailyFee = _min(
             miner.genius,
             _ceiling(
 // TODO: verify that at least 1 Genito is charged for a Premium even with the
 // smallest amount of Genius held by the Miner (1 Genito).
+// TODO: gas optimization -- use mulDiv
                 miner.genius * (miner.policy ? PHI_POW_2 : PHI) / 700,
 //                miner.genius * (miner.policy ? PHI_POW_2 : PHI) / 7 / 100,
                 PHI_PRECISION
@@ -1898,6 +1910,7 @@ function rsPremium(PackedLemClaimAmount memory miner) pure returns(uint256) {
             (
 // TODO: gas optimization: do what you have to do to use '>' with the equation
 // below...
+// TODO: gas optimization -- use solady's assembly function to subtract but not go below 0
                 miner.rsPremiumDay >= firstLateDay
                     ? miner.rsPremiumDay - firstLateDay
                     : 0
@@ -1929,6 +1942,15 @@ function creditPremium(uint256 creditDays) pure returns(uint256 premium) {
             ? PHI_2_POW_2_DIV_100
             // divided by 360 days, divided by 100 (percent) is 36,000
             : PHI_2_POW_2 * _min(4900, creditDays) / 36000;
+    }
+}
+
+function redeemPremium(uint256 creditDays) pure returns(uint256 premium) {
+    unchecked {
+        premium = creditDays < 361
+            ? PHI_POW_1_275_DIV_100
+            // divided by 360 days, divided by 100 (percent) is 36,000
+            : PHI_POW_1_275 * _min(4900, creditDays) / 36000;
     }
 }
 

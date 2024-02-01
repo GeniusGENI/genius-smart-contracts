@@ -711,7 +711,7 @@ contract Miners is GeniusCore {
 // Auction flag.  (All other flags in the `state` are preserved.)
         // NOTE: This does not set the flag to zero; rather, it negatives that
         // flag.  This assumes that the Auctions contract knows what it's doing.
-        minerStorage[_owner][_key].state ^= uint8(MINER_STATE_AUCTION);
+        minerStorage[_owner][_key].state ^= MINER_STATE_AUCTION;
     }
 
 // TODO: we may have a pretty useful packed struct pair: _owner/_key
@@ -1167,6 +1167,7 @@ contract Miners is GeniusCore {
 // TODO: we can register ~160 bits of RESERVED DATA here :)
     function newGeniusMiner(
         LibGenius.PackedNewGeniusMiner calldata params,
+// TODO: consider allowing the UI to specify the owner of the Miner
         address owner,
         uint96 credit
     ) external nonReentrant returns(uint256 minerKey) {
@@ -2407,7 +2408,7 @@ contract Miners is GeniusCore {
         // This is quite an extra cost!  We may want to consider removing this
         // restriction...
 // TODO: gas optimization --^
-        miner = minerStorage[packed.owner][packed.activeKey];
+        miner = minerStorage[packed.activeOwner][packed.activeKey];
         if (isMining(miner) == 0) {
             revert EActiveMinerRequired();
         }
@@ -2467,11 +2468,8 @@ contract Miners is GeniusCore {
             // If the auction was successfully canceled, then remove the flag on
             // behalf of the Miners contract.
             //
-// TODO: implement
-            // NOTE: the Miners contract originally has the responsibility to do
-            // this with {auctionCancel}.  That may be able to be simplified with
-            // implementing the Miner data functionality for Release Shares.
-            // Consider function name: Miners#releaseSharesData()
+            // NOTE: this is the same as {auctionCancel} (an external function),
+            // except this is the functionality pasted here:)
             if (auctionCanceled != 0) {
                 miner.state ^= MINER_STATE_AUCTION;
             }
