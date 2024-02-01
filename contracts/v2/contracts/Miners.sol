@@ -2524,8 +2524,16 @@ contract Miners is GeniusCore {
         csr = g_share.rate;
     }
 
+    /**
+     * @dev Used with Early Rewards Access.  `caller` must be the msg.sender.
+     * @param caller is the msg.sender, and therefore, the Rewards contract will
+     * not set this value to address(0).
+     * @param owner is the owner of the Miner
+     * @param key is the Miner key identifier
+     * @return miner storage data including relevant information for ERA mining
+     */
 // TODO: many of these functions need to be moved to the 'privileged' section!
-    function eraData(address owner, uint256 key)
+    function eraData(address caller, address owner, uint256 key)
         external returns(MinerEraResults memory miner)
     {
 // TODO: gas optimization
@@ -2541,6 +2549,13 @@ contract Miners is GeniusCore {
         // STEP 2: load any beneficiary to the Miner's Rewards
         if (miner.data.share & MINER_SHARE_BENEFICIARY != 0) {
             miner.beneficiary = minerBeneficiary[owner][key];
+        }
+
+        // STEP 3: is the caller (calling) account is NOT the owner of this
+        // Genius Miner, we must check if it is an authorized Beneficiary of the
+        // ERA Mining rewards.
+        if (caller != owner && caller != miner.beneficiary) {
+            revert EUnathorized();
         }
 
         // STEP 3: update Miner information assuming that ERA mining completes

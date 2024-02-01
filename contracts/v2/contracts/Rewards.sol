@@ -379,8 +379,16 @@ contract Rewards is GeniusCore {
 
     /**
      * @dev Collects the Miner's rewards early.
+     * @param owner is address(0) if the owner is the msg.sender.  If the owner
+     * is any other value, then the msg.sender is required to be the Miner's
+     * Rewards Beneficiary.
+     * @param minerKey is the owner's Miner Key (identifier)
+     * @param genftId is the Current Edition GENFT to burn
+     * @param mintNft is the option to Mint a GENFT, should any periods become
+     * summarized by the Calendar.
      */
     function earlyRewardsAccess(
+        address owner,
         uint256 minerKey,
         uint256 genftId,
         uint256 mintNft
@@ -402,7 +410,8 @@ contract Rewards is GeniusCore {
         //
         // Contract state data necessary:
         //      - Calendar# Last Calculated Genius Day
-        MinerEraResults memory miner = _v2miners.eraData(msg.sender, minerKey);
+        MinerEraResults memory miner
+            = _v2miners.eraData(msg.sender, owner, minerKey);
 
         // STEP 1: is the miner eligible to have its rewards collected early?
         // All of the following must be true:
@@ -443,6 +452,8 @@ contract Rewards is GeniusCore {
             if (
                 (miner.data.eraStart == 0
                     ? miner.data.startDay
+// TODO: this may be wrong: the day to START earning rewards must have passed,
+// and therefore, we should check "> currentGeniusDay()" and not ">=", right?
                     : miner.data.eraStart) >= currentGeniusDay()
                 || miner.data.eraStart == miner.data.startDay + miner.data.promiseDays
                 || miner.data.share & MINER_SHARE_MASK_AMOUNT == 0
@@ -461,7 +472,21 @@ contract Rewards is GeniusCore {
         // STEP 2: accept "payment" (GENFT burn)
         // NOTE: The GENFT may just be sent to the Miner's contract, as noted in
         // the comment (above) in {subscribe}.
+// TODO: gas optimization
+// Remove all instances of {burnGenft} and, instead, require that the UI passes
+// the latest edition contract address.  Call burnGenft directly from there.
         _v2nftController.burnGenft(msg.sender, genftId);
+// TODO: CCC policy
+// If `mintNft` is True and the Calendar contract is forced to summarizes days
+// for the end user, then maybe we can avoid another CCC with an Editions contract
+// function "burnAndMint"? ;x
+//
+// TODO: research
+// Make sure the calendar is only summarizing the necessary periods for the ERA
+// mining!  It won't be necessary to summarize everything available... will it?
+// Idea: the end user could specify any number of days to collect the mining for,
+// such as the "last day".  This way, we do not have to calculate the last day
+// to collect when the end user specifies so.
 
 // TODO: unit test
 // Ensure that there is no way to double-collect any rewards :)  Explore the
@@ -493,7 +518,6 @@ contract Rewards is GeniusCore {
         // Other important (sneaky) items...
         //          - ...and untilCollectDay = min(Start Day + Promise Days, lastCalculatedGeniusDay)
         //          - ...and eraStart < untilCollectDay
-
 
 // TODO: remove this -- we don't need a premium.  But maybe... maybe the number of GENFTs
 // required is the premium...?
