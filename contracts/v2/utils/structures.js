@@ -31,5 +31,17 @@ class MinerStorage {
     }
 }
 
+class TodayStorage {
+    // Initialize the class properties with default values
+    constructor() {
+        this.revenue = BigInt(0); // Using BigInt for uint128 to support large numbers
+        this.premium = 0; // Assuming this fits within the safe integer range in JS
+        this.daySummaries = 0;
+        this._10daySummaries = 0;
+        this._100daySummaries = 0;
+        this._1000daySummaries = 0;
+        this.unused = 0; // Placeholder for future use
+    }
+}
 
-module.exports = { PackedNewGeniusMiner, PackedGiftRedeem, MinerStorage };
+module.exports = { PackedNewGeniusMiner, PackedGiftRedeem, MinerStorage, TodayStorage };

@@ -26,11 +26,12 @@ const publicKey = new ethers.Wallet(geniusContractGiftTokenAddress).publicKey;
 geniusContractGiftTokenAddress='0xc5a5C42992dECbae36851359345FE25997F5C42d';
 geniusContractMinersAddress = '0x67d269191c92Caf3cD7723F116c85e6E9bf55933';
 geniusContractGeniusTokenAddress = '0xa85233C63b9Ee964Add6F2cffe00Fd84eb32338f';
-//const geniusContractLibGeniusAddress = '0x59b670e9fA9D0A427751Af201D676719a970857b';
+const geniusContractCalendarAddress = '0x09635F643e140090A9A8Dcd712eD6285858ceBef';
+const geniusContractLibGeniusAddress = '0x59b670e9fA9D0A427751Af201D676719a970857b';
 
 describe("Gift Contract", function () {
     let Gift, Miners, Genius;
-    let gift, miners, genius;
+    let gift, miners, genius, calendar;
     let owner, addr1, addr2, addrs;
     const initialAmountToGive = ethers.utils.parseUnits("1000", 18);
     const nullAddress = '0x0000000000000000000000000000000000000000';
@@ -76,13 +77,9 @@ describe("Gift Contract", function () {
         Genius = await ethers.getContractFactory("contracts/v2/contracts/Genius.sol:Genius");
         genius = await Genius.attach(geniusContractGeniusTokenAddress);
 
-        // Attach LibGenius
-        LibGenius = await ethers.getContractFactory("contracts/v2/contracts/LibGenius.sol:LibGenius");
-        libGenius = await LibGenius.attach(geniusContractGeniusTokenAddress);
-
-//        const currentGeniusDay = await libGenius.currentGeniusDay();
-//        console.log(currentGeniusDay)
-//        process.exit(0)
+        // Attach Calendar
+        Calendar = await ethers.getContractFactory("contracts/v2/contracts/Calendar.sol:Calendar");
+        calendar = await Calendar.attach(geniusContractCalendarAddress);
 
         // Mint tokens to owner -- 4960804579243055025665 tokens
         const bal = await gift.balanceOf(owner.address)
@@ -442,7 +439,7 @@ describe("Gift Contract", function () {
 
                 // todo -- there is no current way to access libGenius.currentGeniusDay
                 it("correct startDay", async function () {
-                    expect(minerNewEvent.args.startDay, "We don't have a way to get startDay directly--no public access to function").to.equal(2345251415);
+                    expect(minerNewEvent.args.startDay, "We don't have a way to get startDay directly--no public access to function").to.equal("VALUE_UNKNOWN");
                 });
 
                 it("correct promiseDays", async function () {
@@ -457,9 +454,11 @@ describe("Gift Contract", function () {
                     expect(minerNewEvent.args.shareFlags, "todo -- review").to.equal((packedNewGeniusMiner.flags >> 8));
                 });
 
-                // todo -- there are two similarly named variables with slightly different implementations
-                // todo -- please consider that (rewardShares) is emitted by this event
-                // todo -- whereas minerStorage has a more complicated amount involving bit shifting and bit comparison
+                /* -- todo --- confirm expected value for shares in minerNew event
+                    //  there are two similarly named variables with slightly different implementations
+                    //  please consider that (rewardShares) is emitted by this event
+                    //  whereas minerStorage has a more complicated amount involving bit shifting and bit comparison
+                */
                 it("correct shares", async function () {
 //                    expect(minerNewEvent.args.shares).to.equal( rewardShares); // if we are expecting just rewardShares as defined in the event
                     expect(minerNewEvent.args.shares).to.equal(((packedNewGeniusMiner.flags >> 8) << 80 ) | rewardShares); // if we are expecting share as defined in _minerStorage
@@ -471,11 +470,13 @@ describe("Gift Contract", function () {
 
             // todo -- update these to correct values
             describe("Miner Storage Tests", function () {
-
                 it("should have correct 'state' value", async function () {
-                    console.log("minerStorage: ");
-                    console.log(minerStorage);
-                    expect(minerStorage.state, "incorrect 'state' value").to.equal(0); // todo -- // first 8 bits of flags
+                    // Create a mask with the right number of 1s
+                    const mask = (1 << 8) - 1;
+                    // Extract the rightmost bits
+                    const expectedState = packedNewGeniusMiner.flag & mask; // first 8 bits of flags
+
+                    expect(minerStorage.state, "incorrect 'state' value").to.equal(expectedState);
                 });
 
                 it("should have correct 'genius' value", async function () {
@@ -486,28 +487,31 @@ describe("Gift Contract", function () {
                     expect(minerStorage.promisedDays, "incorrect 'promisedDays' value").to.equal(packedNewGeniusMiner.promisedDays);
                 });
 
-                // todo -- review if this is the right calculation
+                /* -- todo --- confirm expected value for shares in minerStorage
+                    //  there are two similarly named variables with slightly different implementations
+                    //  please consider that (rewardShares) is emitted by this event
+                    //  whereas minerStorage has a more complicated amount involving bit shifting and bit comparison
+                */
                 it("should have correct 'share' value", async function () {
-//                    const shareRate = await miners.shareRate();
-//                    const expectedGift = calculateExpectedGiftAfterMintingWithGenius(packedNewGeniusMiner.amount, shareRate);
-//                    const expectedGenius = calculateExpectedGeniusAfterRedeemingGift(packedNewGeniusMiner.amount, shareRate);
-//                    console.log("VALUES: ")
-//                    console.log(expectedGift.toString())
-//                    console.log(expectedGenius.toString())
-//                    expect(minerStorage.share, "incorrect 'share' value").to.equal(expectedGenius);
-                    expect(0, "test not yet implemented").to.equal(1);  // todo -- // last 8 bits of flags // flags >> 8) << 80
+                    const expectedShare = ((packedNewGeniusMiner.flags >> 8) << 80 ) | rewardShares;
+//                    expect(minerStorage.share).to.equal(rewardShares); // todo -- this currently passes but is not as I understand it should be
+                    expect(minerStorage.share).to.equal(expectedShare);
                 });
 
+                // todo -- i'm comparing versus the event not by direct calculation, which isn't ideal
                 it("should have correct 'startDay' value", async function () {
-                    expect(minerStorage.startDay, "incorrect 'startDay' value").to.equal(packedNewGeniusMiner.startDay); // libGenius.currentGeniusDay + 1
+                    let minerNewEvent = minerNewEvents[0];
+                    expect(minerStorage.startDay, "incorrect 'startDay' value").to.equal(minerNewEvent.args.startDay); // libGenius.currentGeniusDay + 1
                 });
 
                 it("should have correct 'eraStart' value", async function () {
-                    expect(minerStorage.eraStart, "incorrect 'eraStart' value").to.equal(packedNewGeniusMiner.eraStart); // always 0
+                    expect(minerStorage.eraStart, "incorrect 'eraStart' value").to.equal(0); // always 0
                 });
 
                 it("should have correct 'premiumStart' value", async function () {
-                    expect(minerStorage.premiumStart, "incorrect 'premiumStart' value").to.equal(packedNewGeniusMiner.premiumStart); // value of market premium : Calendar.TodayStorage.premium ---- CALCULATE BEFOREHAND
+                    let today = await calendar.today();
+                    let premium = today.premium;
+                    expect(minerStorage.premiumStart, "incorrect 'premiumStart' value").to.equal(premium); // value of market premium : Calendar.TodayStorage.premium ---- CALCULATE BEFOREHAND
                 });
 
                 // Additional 'it' blocks can be added here for more tests
