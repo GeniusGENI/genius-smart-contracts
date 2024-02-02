@@ -607,10 +607,14 @@ describe("Gift Contract", function () {
         // todo -- how do I do this?
         describe("Phase III", function () {
             it("Acquire Genius via??", async function () {
+                  // wait for promiseDays
+                  // miner.endMiner
+//                await hre.network.provider.send("evm_increaseTime", [days * 86400]);
+//                await hre.network.provider.send("evm_mine");
                 expect(0, "test not implemented").to.equal(1);
+                //
             });
         });
-
     });
 
 });
