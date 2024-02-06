@@ -1,5 +1,5 @@
-// Test via: npx hardhat test contracts/v2/test/gift/testFlow
-// or npx hardhat test contracts/v2/test/gift/testFlow.js --network localhost
+// Test via: npx hardhat test contracts/v2/test/unit/testGift
+// or npx hardhat test contracts/v2/test/unit/testGift.js --network localhost
 // run specific test with --grep "test name" at end of above command
 // Coverage Tests: npx hardhat coverage
 
@@ -229,18 +229,6 @@ describe("Gift Contract", function () {
             await expect(gift.connect(addr2).delegateMint(owner.address, addr1.address,1)).to.be.revertedWith("EUnauthorized");
         });
 
-    });
-
-    // todo -- complete and move to libGenius test script
-     describe("libGenius.currentGeniusDay", function () {
-        it("off-chain == onchain calculations", async function () {
-            // const tempo = calendar.getTempo();
-            // const {timestamp} = await getCurrentBlockTimestamp(ethers);
-            const tempo = 0;
-            const timestamp = 1707237006;
-            const geniusDay = currentGeniusDayGivenTempo(tempo, timestamp);
-            expect(geniusDay, "test not implemented").to.equal(419);
-        });
     });
 
     describe("giftGenius and shares", function () {
