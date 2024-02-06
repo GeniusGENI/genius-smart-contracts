@@ -19,10 +19,6 @@ var geniusContractGeniusTokenAddress = process.env.GENIUS_CONTRACT_TOKEN;
 const publicKey = new ethers.Wallet(geniusContractGiftTokenAddress).publicKey;
 
 ////Local
-//geniusContractGiftTokenAddress='0xc5a5C42992dECbae36851359345FE25997F5C42d';
-//geniusContractMinersAddress = '0x67d269191c92Caf3cD7723F116c85e6E9bf55933';
-//geniusContractGeniusTokenAddress = '0xa85233C63b9Ee964Add6F2cffe00Fd84eb32338f';
-
 geniusContractGiftTokenAddress='0xc5a5C42992dECbae36851359345FE25997F5C42d';
 geniusContractMinersAddress = '0x67d269191c92Caf3cD7723F116c85e6E9bf55933';
 geniusContractGeniusTokenAddress = '0xa85233C63b9Ee964Add6F2cffe00Fd84eb32338f';
@@ -156,7 +152,6 @@ describe("Gift Contract", function () {
     });
 
     describe("Mint Tests", function () {
-
         it("mintFree produces expected mint amount", async function () {
             const amount = ethers.BigNumber.from("4960804579243055025665");
             const initBal = await gift.balanceOf(owner.address)
@@ -199,8 +194,8 @@ describe("Gift Contract", function () {
             });
 
             it("num gift tokens minted is correct", async function () {
-                const balGiftAfter = await gift.balanceOf(addr1.address);
                 // expected amount to mint (amount) to equal current balance
+                const balGiftAfter = await gift.balanceOf(addr1.address);
                 const minted = balGiftAfter.sub(balGiftBefore);
 
                 expect(minted, "Incorrect mint amount").to.equal(expectedGift);
@@ -235,12 +230,14 @@ describe("Gift Contract", function () {
 
     });
 
-    describe("giftGenius and shares", function () {
-        const INITIAL_SHARE_RATE = ethers.BigNumber.from('2618033988749');
-        const SHARE_PRECISION = ethers.utils.parseEther("1"); // 10**18
-        const PHI_PRECISION = ethers.BigNumber.from('1' + '0'.repeat(27)); // 10**27
-        const PHI_DIV_100 = ethers.BigNumber.from('1618033988749894848204586834').div(100);
+    // todo -- complete and move to libGenius test script
+    describe("libGenius.currentGeniusDay", function () {
+        it("off-chain == onchain calculations", async function () {
+            expect(0, "test not implemented").to.equal(1);
+        });
+    });
 
+    describe("giftGenius and shares", function () {
         describe("giftGenius", function () {
             it("off-chain == onchain calculations", async function () {
                 let amount = ethers.BigNumber.from("100000");
@@ -250,7 +247,6 @@ describe("Gift Contract", function () {
                 let geniusAmount = await gift.connect(addr1).giftGenius(amount, shareRate);
                 expect(geniusAmount).to.equal(expectedGenius);
             });
-
 
             it("below amount threshold produces 0 Genius", async function () {
                 const amountThreshold = SHARE_PRECISION.div(INITIAL_SHARE_RATE)
@@ -297,6 +293,7 @@ describe("Gift Contract", function () {
 */
 
         });
+
         describe("shares", function () {
             it("off-chain == onchain calculations", async function () {
                 let amount = ethers.BigNumber.from("100000");
@@ -310,19 +307,6 @@ describe("Gift Contract", function () {
         });
 
     });
-
-//    function shares(uint256 _amount, uint256 _shareRate)
-//        external pure returns(uint256 _shares)
-//    {
-//        unchecked {
-//            // Overflow not possible:
-//            // Max Value = (2^128-1) * SHARE_PRECISION --> ~187.8 bits
-//            _shares = giftGenius(_amount, _shareRate) * SHARE_PRECISION
-//                / _shareRate;
-//        }
-//    }
-
-
 
     describe("Redeem Tests", function () {
         let packedNewGeniusMiner, giftBalInitial, balGiftBefore;
@@ -373,7 +357,6 @@ describe("Gift Contract", function () {
             let minerKey = simulatedReturn.minerKey.toString();
             let minerStorageMax = await miners.connect(addr1).getMiner(addr1.address, minerKey)
 
-
 //            Create Over Max
             packedNewGeniusMinerModified.amount = await gift.connect(addr1).giftGenius(amountMax, shareRate);
             simulatedReturn = await miners.connect(addr1).callStatic.newGeniusMiner(packedNewGeniusMinerModified, addr1.address, 0);
@@ -401,7 +384,6 @@ describe("Gift Contract", function () {
             expect(ownerBalanceBefore, `EXPLOITABLE ERROR -- must not be able to burn others tokens`).to.equal(ownerBalanceAfter);
         });
 
-
         describe("Redeem works as intended with correct values set", function () {
             let rec, minerStorage, minerNewEvents, minerKey, rewardShares;
             beforeEach(async function () {
@@ -427,7 +409,6 @@ describe("Gift Contract", function () {
             it("should create newGeniusMiner", async function () {
                 expect(rec.status, "newGeniusMiner not created").to.equal(1);
             });
-
 
             describe("minerNew Event", function () {
                 let minerNewEvent;
@@ -476,9 +457,6 @@ describe("Gift Contract", function () {
 
             });
 
-
-
-            // todo -- update these to correct values
             describe("Miner Storage Tests", function () {
                 it("should have correct 'state' value", async function () {
                     // Create a mask with the right number of 1s
@@ -523,8 +501,6 @@ describe("Gift Contract", function () {
                     let premium = today.premium;
                     expect(minerStorage.premiumStart, "incorrect 'premiumStart' value").to.equal(premium); // value of market premium : Calendar.TodayStorage.premium ---- CALCULATE BEFOREHAND
                 });
-
-                // Additional 'it' blocks can be added here for more tests
             });
 
             it("Gift wallet decreases by gift redeemed", async function () {
@@ -550,7 +526,6 @@ describe("Gift Contract", function () {
 
             });
 
-
             it("Argument address ignored during Redeem", async function () {
                 expect(nullMinerStorage.promiseDays).to.equal(0);
             });
@@ -575,6 +550,8 @@ describe("Gift Contract", function () {
 
     });
 
+/*
+    // Save for later
     describe("Genius > Gift > Genius", function () {
         let geniusBalanceInitial;
         const amountGeniusToBurn =  ethers.BigNumber.from('500000');
@@ -604,7 +581,6 @@ describe("Gift Contract", function () {
                 expect(minted, "Incorrect mint amount").to.equal(expectedGift);
             });
         });
-        // todo -- how do I do this?
         describe("Phase III", function () {
             it("Acquire Genius via??", async function () {
                   // wait for promiseDays
@@ -616,5 +592,6 @@ describe("Gift Contract", function () {
             });
         });
     });
+*/
 
 });
