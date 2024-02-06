@@ -5,22 +5,8 @@ const { ethers } = require("hardhat");
 const hre = require('hardhat');
 const {beginCollateral} = require('../utils');
 
-const deploy = async (verbose = false) => {
-
-    let daiContract;
-
-    let legacyContract, geniusContractV1, stabilityPoolV1, auctionsContractV1, calendarContractV1, penaltyContractV1, minersContractV1, hexodusContractV1, genftContractV1;
-    let auctionsContractV2, calendarContractV2, giftTokenContractV2, vaultContractV2, minersContractV2, genftContractV2, geniusContractV2;
-
+const deployV1 = async (daiContract=null, verbose = false) => {
     const GENIUS_OA = process.env.GENIUS_OA;
-    const GENIUS_OA_PRIVATE_KEY = process.env.GENIUS_OA_PRIVATE_KEY;
-
-    console.log("GENIUS_OA: ", GENIUS_OA)
-
-    // GENIUS_OA wallet
-    // Certain contract calls require transactions from this account, else will receive error: 'EUnauthorized()'
-    const geniusOAWallet = new hre.ethers.Wallet(GENIUS_OA_PRIVATE_KEY, hre.ethers.provider);
-
     // v1
     legacyContract = await hre.ethers.getContractFactory('LegacyGenius');
     legacyContract = await legacyContract.deploy();
@@ -74,8 +60,10 @@ const deploy = async (verbose = false) => {
     await geniusContractV1.setGnftContract(genftContractV1.address);
     await auctionsContractV1.setStabilityContract(stabilityPoolV1.address);
 
-    daiContract = await hre.ethers.getContractFactory('Dai');
-    daiContract = await daiContract.deploy();
+    if (daiContract == null){
+        daiContract = await hre.ethers.getContractFactory('Dai');
+        daiContract = await daiContract.deploy();
+    }
 
     await beginCollateral(stabilityPoolV1, [
       {
@@ -92,7 +80,37 @@ const deploy = async (verbose = false) => {
       },
     ]);
 
-    // v2
+    // Function logic here
+    if (verbose) {
+        console.log('---------------------------------------------------')
+        console.log("----------V1 Contracts Deployed--------------------")
+        console.log('geniusContractV1', geniusContractV1.address)
+        console.log('auctionsContractV1', auctionsContractV1.address)
+        console.log('calendarContractV1', calendarContractV1.address)
+        console.log('penaltyContractV1', penaltyContractV1.address)
+        console.log('minersContractV1', minersContractV1.address)
+        console.log('hexodusContractV1', hexodusContractV1.address)
+        console.log('genftContractV1', genftContractV1.address)
+        console.log('stabilityPoolV1', stabilityPoolV1.address)
+        console.log('legacyContract', legacyContract.address)
+        console.log('daiContract', daiContract.address)
+        console.log('---------------------------------------------------')
+    }
+
+    return  daiContract, legacyContract, geniusContractV1, stabilityPoolV1, auctionsContractV1, calendarContractV1,
+            penaltyContractV1, minersContractV1, hexodusContractV1, genftContractV1;
+}
+
+const deployV2 = async (daiContract = null, verbose = false) => {
+    let auctionsContractV2, calendarContractV2, giftTokenContractV2, vaultContractV2, minersContractV2, genftContractV2, geniusContractV2;
+
+    const GENIUS_OA = process.env.GENIUS_OA;
+    const GENIUS_OA_PRIVATE_KEY = process.env.GENIUS_OA_PRIVATE_KEY;
+
+    // GENIUS_OA wallet
+    // Certain contract calls require transactions from this account, else will receive error: 'EUnauthorized()'
+    const geniusOAWallet = new hre.ethers.Wallet(GENIUS_OA_PRIVATE_KEY, hre.ethers.provider);
+
     const [
       GENIUS_CONTRACT_AUCTIONS,
       GENIUS_CONTRACT_CALENDAR,
@@ -107,6 +125,11 @@ const deploy = async (verbose = false) => {
       GENIUS_CONTRACT_REWARDS,
       GENIUS_CONTRACT_TOKEN
     ] = await hre.ethers.getSigners();
+
+    if (daiContract == null){
+        daiContract = await hre.ethers.getContractFactory('Dai');
+        daiContract = await daiContract.deploy();
+    }
 
     auctionsContractV2 = await hre.ethers.getContractFactory('contracts/v2/contracts/Auctions.sol:Auctions', {signer: GENIUS_CONTRACT_AUCTIONS});
     auctionsContractV2 = await auctionsContractV2.deploy();
@@ -138,19 +161,9 @@ const deploy = async (verbose = false) => {
     genftContractV2 = await genftContractV2.deploy();
     await genftContractV2.deployed();
 
-    // Function logic here
     if (verbose) {
-        console.log('geniusContractV1', geniusContractV1.address)
-        console.log('auctionsContractV1', auctionsContractV1.address)
-        console.log('calendarContractV1', calendarContractV1.address)
-        console.log('penaltyContractV1', penaltyContractV1.address)
-        console.log('minersContractV1', minersContractV1.address)
-        console.log('hexodusContractV1', hexodusContractV1.address)
-        console.log('genftContractV1', genftContractV1.address)
-        console.log('stabilityPoolV1', stabilityPoolV1.address)
-        console.log('legacyContract', legacyContract.address)
-        console.log('daiContract', daiContract.address)
         console.log('---------------------------------------------------')
+        console.log("----------V2 Contracts Deployed--------------------")
         console.log('geniusContractV2', geniusContractV2.address)
         console.log('auctionsContractV2', auctionsContractV2.address)
         console.log('calendarContractV2', calendarContractV2.address)
@@ -158,9 +171,36 @@ const deploy = async (verbose = false) => {
         console.log('vaultContractV2', vaultContractV2.address)
         console.log('minersContractV2', minersContractV2.address)
         console.log('genftContractV2', genftContractV2.address)
+        console.log('---------------------------------------------------')
     }
 
+    return daiContract, auctionsContractV2, calendarContractV2, giftTokenContractV2, vaultContractV2, minersContractV2, genftContractV2, geniusContractV2;
+}
 
+const deploy = async (verbose = false) => {
+
+    // shared dai
+    let daiContract = await hre.ethers.getContractFactory('Dai');
+    daiContract = await daiContract.deploy();
+
+    // v1
+    let _, legacyContract, geniusContractV1, stabilityPoolV1, auctionsContractV1, calendarContractV1, penaltyContractV1,
+     minersContractV1, hexodusContractV1, genftContractV1 = await deployV1(daiContract, verbose);
+    // v2
+    let __, auctionsContractV2, calendarContractV2, giftTokenContractV2, vaultContractV2, minersContractV2, genftContractV2,
+     geniusContractV2  = await deployV2(daiContract, verbose);
+
+
+//    // v1
+//    daiContract, legacyContract, geniusContractV1, stabilityPoolV1, auctionsContractV1, calendarContractV1,
+//      penaltyContractV1, minersContractV1, hexodusContractV1, genftContractV1 = await deployV1(daiContract, verbose);
+
+//    // v2
+//    daiContract, auctionsContractV2, calendarContractV2, giftTokenContractV2, vaultContractV2, minersContractV2,
+//     genftContractV2, geniusContractV2 = await deployV2(daiContract, verbose);
+
+    console.log("NEED TO RETURN TESTS IN CLEAR WAY--v1/v2 structure?")
+    return ""
 };
 
 module.exports = {
