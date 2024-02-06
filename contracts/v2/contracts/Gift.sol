@@ -257,12 +257,12 @@ contract Gift is GeniusCore, AssemblyERC20 {
         }
     }
 
-    // todo -- dev function remove
-    function getGeniusContract()
-        external pure returns(address)
-    {
-        return GENIUS_CONTRACT_TOKEN;
-    }
+//    // todo -- dev function remove
+//    function getGeniusContract()
+//        external pure returns(address)
+//    {
+//        return GENIUS_CONTRACT_TOKEN;
+//    }
 
 
     /**
