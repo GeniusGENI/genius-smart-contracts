@@ -220,6 +220,7 @@ contract Gift is GeniusCore, AssemblyERC20 {
     function giftGenius(uint256 _amount, uint256 _shareRate)
         public pure returns(uint256 genius)
     {
+        // todo -- i find the parameter name, _amount, counter-intuitive given function name
         // todo -- the math in the notes is not the math in the calculation --order matters. Please confirm/recalculate overflow poss
         // Overflow not possible:
         // Max value = (2^128-1) * INITIAL_SHARE_RATE --> ~169.3 bits
