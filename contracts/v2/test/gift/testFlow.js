@@ -6,7 +6,8 @@
 const { PackedNewGeniusMiner, PackedGiftRedeem } = require('../../utils/structures.js');
 const { ethers } = require("hardhat");
 const { expect } = require("chai");
-const { calculateExpectedGeniusAfterRedeemingGift, calculateExpectedGiftAfterMintingWithGenius } = require('../../utils/index.js');
+const { calculateExpectedGeniusAfterRedeemingGift, calculateExpectedGiftAfterMintingWithGenius,
+        currentGeniusDayGivenTempo, getCurrentBlockTimestamp } = require('../../utils/index.js');
 const { INITIAL_SHARE_RATE, SHARE_PRECISION, PHI_PRECISION, PHI_DIV_100, MIN_GENIUS_FOR_GIFT,
         MINER_MAX_GENIUS} = require('../../utils/constants.js');
 
@@ -231,9 +232,14 @@ describe("Gift Contract", function () {
     });
 
     // todo -- complete and move to libGenius test script
-    describe("libGenius.currentGeniusDay", function () {
+     describe("libGenius.currentGeniusDay", function () {
         it("off-chain == onchain calculations", async function () {
-            expect(0, "test not implemented").to.equal(1);
+            // const tempo = calendar.getTempo();
+            // const {timestamp} = await getCurrentBlockTimestamp(ethers);
+            const tempo = 0;
+            const timestamp = 1707237006;
+            const geniusDay = currentGeniusDayGivenTempo(tempo, timestamp);
+            expect(geniusDay, "test not implemented").to.equal(419);
         });
     });
 
@@ -428,9 +434,12 @@ describe("Gift Contract", function () {
                     expect(minerNewEvent.args.minerKey).to.equal(parseInt(minerKey));
                 });
 
-                // todo -- there is no current way to access libGenius.currentGeniusDay
                 it("correct startDay", async function () {
-                    expect(minerNewEvent.args.startDay, "We don't have a way to get startDay directly--no public access to function").to.equal("VALUE_UNKNOWN");
+                    const tempo = await calendar.getTempo();
+                    const {timestamp} = await getCurrentBlockTimestamp(ethers);
+                    const geniusDay = currentGeniusDayGivenTempo(tempo, timestamp);
+                    const expectedStartDay = geniusDay + 1;
+                    expect(minerNewEvent.args.startDay).to.equal(expectedStartDay);
                 });
 
                 it("correct promiseDays", async function () {
@@ -486,10 +495,17 @@ describe("Gift Contract", function () {
                     expect(minerStorage.share).to.equal(expectedShare);
                 });
 
-                // todo -- i'm comparing versus the event not by direct calculation, which isn't ideal
                 it("should have correct 'startDay' value", async function () {
                     let minerNewEvent = minerNewEvents[0];
-                    expect(minerStorage.startDay, "incorrect 'startDay' value").to.equal(minerNewEvent.args.startDay); // libGenius.currentGeniusDay + 1
+
+                    // calculated expectedStart
+                    const tempo = await calendar.getTempo();
+                    const {timestamp} = await getCurrentBlockTimestamp(ethers);
+                    const geniusDay = currentGeniusDayGivenTempo(tempo, timestamp);
+                    const expectedStartDay = geniusDay + 1;
+
+                    expect(minerStorage.startDay, "minerStorage should match minerNew event").to.equal(minerNewEvent.args.startDay); // libGenius.currentGeniusDay + 1
+                    expect(minerStorage.startDay, "minerStorage should match off-chain calculation").to.equal(expectedStartDay); // libGenius.currentGeniusDay + 1
                 });
 
                 it("should have correct 'eraStart' value", async function () {
@@ -511,7 +527,6 @@ describe("Gift Contract", function () {
         });
 
 
-        // todo --- this may need to be broken down into multi scenarios
         // After inputting nullAddress and creditArgument as arguments for newGeniusMiner, we check to see if minerStorage
         // of the null address has been updated. We also check the expected address --the sender-- if values are correct
         describe("Special Cases for Redeem", function() {
@@ -523,7 +538,6 @@ describe("Gift Contract", function () {
                 let minerKey = simulatedReturn.minerKey.toString();
                 actualMinerStorage = await miners.connect(addr1).getMiner(addr1.address, minerKey)
                 nullMinerStorage = await miners.connect(addr1).getMiner(nullAddress, minerKey)
-
             });
 
             it("Argument address ignored during Redeem", async function () {

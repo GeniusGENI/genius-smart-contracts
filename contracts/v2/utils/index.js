@@ -1,7 +1,8 @@
 const { MerkleTree } = require("merkletreejs");
 const keccak256 = require("keccak256");
 const { ethers } = require("hardhat");
-const { INITIAL_SHARE_RATE, SHARE_PRECISION, PHI_PRECISION, PHI_DIV_100 } = require('./constants.js');
+const { INITIAL_SHARE_RATE, SHARE_PRECISION, PHI_PRECISION, PHI_DIV_100, GENIUS_LAUNCH_TIME
+      } = require('./constants.js');
 
 
 const genMTree = (data) => {
@@ -94,6 +95,29 @@ const calculateExpectedGiftAfterMintingWithGenius = (_geniusAmount, _shareRate) 
     return expectedGift;
 }
 
+const currentGeniusDayGivenTempo = (tempo, blockTimestamp) => {
+        // uint256 tempo = ICalendarDevelopment(GENIUS_CONTRACT_CALENDAR).getTempo();
+        if (tempo > 0) {
+            return (blockTimestamp - GENIUS_LAUNCH_TIME) / tempo;
+        }
+        else {
+        // return (block.timestamp - GENIUS_LAUNCH_TIME) / 1 days;
+        return Math.floor((blockTimestamp - GENIUS_LAUNCH_TIME) / 86400);
+        }
+}
+
+const getCurrentBlockTimestamp = async (ethers) => {
+    const currentBlockNumber = await ethers.provider.getBlockNumber();
+    const block = await ethers.provider.getBlock(currentBlockNumber);
+    const timestamp = block.timestamp;
+    const date = new Date(timestamp * 1000);
+
+    // example for output
+    // console.log(`Current Block Number: ${currentBlockNumber}`);
+    // console.log(`Current Block Timestamp: ${timestamp} (${date.toUTCString()})`);
+
+    return { currentBlockNumber, timestamp, readableDate: date.toUTCString() };
+}
 
 module.exports = {
   format,
@@ -102,5 +126,7 @@ module.exports = {
   genMTree,
   beginCollateral,
   calculateExpectedGeniusAfterRedeemingGift,
-  calculateExpectedGiftAfterMintingWithGenius
+  calculateExpectedGiftAfterMintingWithGenius,
+  currentGeniusDayGivenTempo,
+  getCurrentBlockTimestamp
 };
