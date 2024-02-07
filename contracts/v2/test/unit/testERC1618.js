@@ -13,24 +13,36 @@ const { INITIAL_SHARE_RATE, SHARE_PRECISION, PHI_PRECISION, PHI_DIV_100, MIN_GEN
 
 require('dotenv').config();
 
-var geniusContractGiftTokenAddress = process.env.GENIUS_CONTRACT_GIFT_TOKEN;
-var geniusContractMinersAddress = process.env.GENIUS_CONTRACT_MINERS;
-var geniusContractGeniusTokenAddress = process.env.GENIUS_CONTRACT_TOKEN;
-
-const publicKey = new ethers.Wallet(geniusContractGiftTokenAddress).publicKey;
-
-////Local
-geniusContractGiftTokenAddress='0xc5a5C42992dECbae36851359345FE25997F5C42d';
-geniusContractMinersAddress = '0x67d269191c92Caf3cD7723F116c85e6E9bf55933';
-geniusContractGeniusTokenAddress = '0xa85233C63b9Ee964Add6F2cffe00Fd84eb32338f';
-const geniusContractCalendarAddress = '0x09635F643e140090A9A8Dcd712eD6285858ceBef';
-const geniusContractLibGeniusAddress = '0x59b670e9fA9D0A427751Af201D676719a970857b';
-
-
 describe("Genius Contract Tests", function () {
-    describe("libGenius.currentGeniusDay", function () {
-        it("example", async function () {
-            expect(1, "test not implemented").to.equal(0);
+    let mock, snapshotId;
+    let name = "myMockERC1618";
+    let symbol = "MOCK"
+    before(async function () {
+        let Mock = await ethers.getContractFactory("contracts/v2/contracts/mocks/ERC1618Mock.sol:ERC1618Mock");
+        mock = await Mock.deploy(name, symbol);
+        await mock.deployed();
+        snapshotId = await hre.ethers.provider.send('evm_snapshot', []);
+    });
+
+    afterEach(async () => {
+        // Revert to the snapshot
+        await ethers.provider.send('evm_revert', [snapshotId]);
+    });
+
+    describe("Basic Tests", function () {
+        it("correct  name", async function () {
+            let cName = await mock.name();
+            expect(cName).to.equal(name);
         });
+
+        it("correct  symbol", async function () {
+            let cSymbol = await mock.symbol();
+            expect(cSymbol).to.equal(symbol);
+        });
+
+//        it("example", async function () {
+//            expect(1, "test not implemented").to.equal(0);
+//        });
+
     });
 });

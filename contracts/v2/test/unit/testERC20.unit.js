@@ -2,7 +2,7 @@ const { ethers } = require('hardhat');
 const { expect } = require('chai');
 const { loadFixture } = require('@nomicfoundation/hardhat-network-helpers');
 const { PANIC_CODES } = require('@nomicfoundation/hardhat-chai-matchers/panic');
-
+require("@nomicfoundation/hardhat-chai-matchers");
 
 const {
   shouldBehaveLikeERC20,
@@ -11,18 +11,17 @@ const {
 } = require('../helpers/ERC20.behavior');
 
 
-ATTACH_TO_LOCAL = true;
+ATTACH_TO_LOCAL = false;
 
 //const TOKENS = [{ Token: 'contracts/v2/contracts/Genius.sol:Genius' }, { Token: 'contracts/v2/contracts/ERC1618/ERC1618.sol:ERC1618', forcedApproval: true }];
 //const TOKENS = [{ Token: 'contracts/v2/contracts/Genius.sol:Genius' }, { Token: 'contracts/v2/contracts/AssemblyERC20/AssemblyERC20.sol:AssemblyERC20' }];
-// todo -- consider making mock token for ERC1618
-const TOKENS = [{ Token: 'contracts/v2/contracts/Genius.sol:Genius' }];
+//const TOKENS = [{ Token: 'contracts/v2/contracts/Genius.sol:Genius' }];
+const TOKENS = [{ Token: 'contracts/v2/contracts/mocks/ERC1618Mock.sol:ERC1618Mock' }];
 
 const name = 'My Token';
 const symbol = 'MTKN';
-const initialSupply = 100n;
-
-
+const decimals = 9;
+const initialSupply = BigInt(ethers.utils.parseUnits("1", 24));
 
 async function attachContractByName(tokenName) {
     geniusContractGeniusTokenAddress = '0xa85233C63b9Ee964Add6F2cffe00Fd84eb32338f';
@@ -52,29 +51,31 @@ describe('ERC20', function () {
       const fixture = async () => {
         // this.accounts is used by shouldBehaveLikeERC20
         const accounts = await ethers.getSigners();
-        const [holder, recipient] = accounts;
+        let [owner, holder, recipient] = accounts;
+
+        console.log("recipient: ")
+        console.log(recipient)
 
         let token;
 
         if (ATTACH_TO_LOCAL){
             token = await attachContractByName(Token);
-            console.log("token attached: ")
         }
         else{
             token = await ethers.deployContract(Token, [name, symbol]);
-            console.log("token deployed: ")
         }
 
-//        console.log(token)
-
         await token.transfer(holder.address, initialSupply);
-//        await token.$_mint(holder, initialSupply);
-
+//        await token.mint(holder, initialSupply);
+        recipient = recipient.address;
         return { accounts, holder, recipient, token };
       };
 
       beforeEach(async function () {
         Object.assign(this, await loadFixture(fixture));
+//        this.recipient = this.recipient.address;
+        console.log("this.recipient");
+        console.log(this.recipient)
       });
 
       shouldBehaveLikeERC20(initialSupply, { forcedApproval });
@@ -87,27 +88,29 @@ describe('ERC20', function () {
         expect(await this.token.symbol()).to.equal(symbol);
       });
 
-      it('has 18 decimals', async function () {
-        expect(await this.token.decimals()).to.equal(18n);
+      it('has expected decimals', async function () {
+        expect(await this.token.decimals()).to.equal(decimals);
       });
 
-      describe('_mint', function () {
+      describe('mint', function () {
         const value = 50n;
         it('rejects a null account', async function () {
-          await expect(this.token.$_mint(ethers.ZeroAddress, value))
+          await expect(this.token.mint(ethers.ZeroAddress, value))
             .to.be.revertedWithCustomError(this.token, 'ERC20InvalidReceiver')
             .withArgs(ethers.ZeroAddress);
         });
 
         it('rejects overflow', async function () {
-          await expect(this.token.$_mint(this.recipient, ethers.MaxUint256)).to.be.revertedWithPanic(
+          console.log("IN OVERFLOW...")
+          console.log(this.recipient)
+          await expect(this.token.mint(this.recipient, ethers.MaxUint256)).to.be.revertedWithPanic(
             PANIC_CODES.ARITHMETIC_UNDER_OR_OVERFLOW,
           );
         });
 
         describe('for a non zero account', function () {
           beforeEach('minting', async function () {
-            this.tx = await this.token.$_mint(this.recipient, value);
+            this.tx = await this.token.mint(this.recipient, value);
           });
 
           it('increments totalSupply', async function () {
@@ -126,14 +129,14 @@ describe('ERC20', function () {
 
       describe('_burn', function () {
         it('rejects a null account', async function () {
-          await expect(this.token.$_burn(ethers.ZeroAddress, 1n))
+          await expect(this.token.burn(ethers.ZeroAddress, 1n))
             .to.be.revertedWithCustomError(this.token, 'ERC20InvalidSender')
             .withArgs(ethers.ZeroAddress);
         });
 
         describe('for a non zero account', function () {
           it('rejects burning more than balance', async function () {
-            await expect(this.token.$_burn(this.holder, initialSupply + 1n))
+            await expect(this.token.burn(this.holder, initialSupply + 1n))
               .to.be.revertedWithCustomError(this.token, 'ERC20InsufficientBalance')
               .withArgs(this.holder, initialSupply, initialSupply + 1n);
           });
@@ -141,7 +144,7 @@ describe('ERC20', function () {
           const describeBurn = function (description, value) {
             describe(description, function () {
               beforeEach('burning', async function () {
-                this.tx = await this.token.$_burn(this.holder, value);
+                this.tx = await this.token.burn(this.holder, value);
               });
 
               it('decrements totalSupply', async function () {
@@ -171,7 +174,7 @@ describe('ERC20', function () {
         });
 
         it('from is the zero address', async function () {
-          const tx = await this.token.$_update(ethers.ZeroAddress, this.holder, value);
+          const tx = await this.token.update(ethers.ZeroAddress, this.holder, value);
           await expect(tx).to.emit(this.token, 'Transfer').withArgs(ethers.ZeroAddress, this.holder, value);
 
           expect(await this.token.totalSupply()).to.equal(this.totalSupply + value);
@@ -179,7 +182,7 @@ describe('ERC20', function () {
         });
 
         it('to is the zero address', async function () {
-          const tx = await this.token.$_update(this.holder, ethers.ZeroAddress, value);
+          const tx = await this.token.update(this.holder, ethers.ZeroAddress, value);
           await expect(tx).to.emit(this.token, 'Transfer').withArgs(this.holder, ethers.ZeroAddress, value);
 
           expect(await this.token.totalSupply()).to.equal(this.totalSupply - value);
@@ -188,7 +191,7 @@ describe('ERC20', function () {
 
         describe('from and to are the same address', function () {
           it('zero address', async function () {
-            const tx = await this.token.$_update(ethers.ZeroAddress, ethers.ZeroAddress, value);
+            const tx = await this.token.update(ethers.ZeroAddress, ethers.ZeroAddress, value);
             await expect(tx).to.emit(this.token, 'Transfer').withArgs(ethers.ZeroAddress, ethers.ZeroAddress, value);
 
             expect(await this.token.totalSupply()).to.equal(this.totalSupply);
@@ -197,13 +200,13 @@ describe('ERC20', function () {
 
           describe('non zero address', function () {
             it('reverts without balance', async function () {
-              await expect(this.token.$_update(this.recipient, this.recipient, value))
+              await expect(this.token.update(this.recipient, this.recipient, value))
                 .to.be.revertedWithCustomError(this.token, 'ERC20InsufficientBalance')
                 .withArgs(this.recipient, 0n, value);
             });
 
             it('executes with balance', async function () {
-              const tx = await this.token.$_update(this.holder, this.holder, value);
+              const tx = await this.token.update(this.holder, this.holder, value);
               await expect(tx).to.changeTokenBalance(this.token, this.holder, 0n);
               await expect(tx).to.emit(this.token, 'Transfer').withArgs(this.holder, this.holder, value);
             });
@@ -213,13 +216,13 @@ describe('ERC20', function () {
 
       describe('_transfer', function () {
         beforeEach(function () {
-          this.transfer = this.token.$_transfer;
+          this.transfer = this.token.transfer;
         });
 
         shouldBehaveLikeERC20Transfer(initialSupply);
 
         it('reverts when the sender is the zero address', async function () {
-          await expect(this.token.$_transfer(ethers.ZeroAddress, this.recipient, initialSupply))
+          await expect(this.token.transfer(ethers.ZeroAddress, this.recipient, initialSupply))
             .to.be.revertedWithCustomError(this.token, 'ERC20InvalidSender')
             .withArgs(ethers.ZeroAddress);
         });
@@ -227,13 +230,13 @@ describe('ERC20', function () {
 
       describe('_approve', function () {
         beforeEach(function () {
-          this.approve = this.token.$_approve;
+          this.approve = this.token.approve;
         });
 
         shouldBehaveLikeERC20Approve(initialSupply);
 
         it('reverts when the owner is the zero address', async function () {
-          await expect(this.token.$_approve(ethers.ZeroAddress, this.recipient, initialSupply))
+          await expect(this.token.approve(ethers.ZeroAddress, this.recipient, initialSupply))
             .to.be.revertedWithCustomError(this.token, 'ERC20InvalidApprover')
             .withArgs(ethers.ZeroAddress);
         });
