@@ -46,11 +46,13 @@ const randomAddress = (obj) => {
   return { leaf, address: String(key), amount };
 };
 
-const beginCollateral = async (stabilityPoolContract, collateralToBegin) => {
+const beginCollateral = async (stabilityPoolContract, collateralToBegin, verbose = false) => {
   for (const {address, rate} of collateralToBegin) {
     if (address && rate) {
       await stabilityPoolContract.beginCollateral(address, rate);
-      console.log("beginCollateral", address, rate);
+      if (verbose) {
+          console.log("beginCollateral", address, rate);
+      }
     }
   }
 }
