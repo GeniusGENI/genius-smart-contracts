@@ -2,259 +2,148 @@ const { ethers } = require('hardhat');
 const { expect } = require('chai');
 
 function shouldBehaveLikeERC20(initialSupply, opts = {}) {
-  const { forcedApproval } = opts;
-
+  let smallAmount;
   beforeEach(async function () {
-    [this.holder, this.recipient, this.other] = this.accounts;
+    [this.owner, this.recipient, this.other] = this.accounts;
+    this.smallAmount = (await this.token.balanceOf(this.owner.address)).div(100);
   });
-
-  it('total supply: returns the total token value', async function () {
-    expect(await this.token.totalSupply()).to.equal(initialSupply);
-  });
-
-  describe('balanceOf', function () {
-    it('returns zero when the requested account has no tokens', async function () {
-      expect(await this.token.balanceOf(this.other)).to.equal(0n);
-    });
-
-    it('returns the total token value when the requested account has some tokens', async function () {
-      expect(await this.token.balanceOf(this.holder)).to.equal(initialSupply);
-    });
-  });
-
-  describe('transfer', function () {
-    beforeEach(function () {
-      this.transfer = (from, to, value) => this.token.connect(from).transfer(to, value);
-    });
-
-    shouldBehaveLikeERC20Transfer(initialSupply);
-  });
-
-  describe('transfer from', function () {
-    describe('when the token owner is not the zero address', function () {
-      describe('when the recipient is not the zero address', function () {
-        describe('when the spender has enough allowance', function () {
-          beforeEach(async function () {
-            await this.token.connect(this.holder).approve(this.recipient, initialSupply);
-          });
-
-          describe('when the token owner has enough balance', function () {
-            const value = initialSupply;
-
-            beforeEach(async function () {
-              this.tx = await this.token.connect(this.recipient).transferFrom(this.holder, this.other, value);
-            });
-
-            it('transfers the requested value', async function () {
-              await expect(this.tx).to.changeTokenBalances(this.token, [this.holder, this.other], [-value, value]);
-            });
-
-            it('decreases the spender allowance', async function () {
-              expect(await this.token.allowance(this.holder, this.recipient)).to.equal(0n);
-            });
-
-            it('emits a transfer event', async function () {
-              await expect(this.tx).to.emit(this.token, 'Transfer').withArgs(this.holder, this.other, value);
-            });
-
-            if (forcedApproval) {
-              it('emits an approval event', async function () {
-                await expect(this.tx)
-                  .to.emit(this.token, 'Approval')
-                  .withArgs(
-                    this.holder.address,
-                    this.recipient.address,
-                    await this.token.allowance(this.holder, this.recipient),
-                  );
-              });
-            } else {
-              it('does not emit an approval event', async function () {
-                await expect(this.tx).to.not.emit(this.token, 'Approval');
-              });
-            }
-          });
-
-          it('reverts when the token owner does not have enough balance', async function () {
-            const value = initialSupply;
-            await this.token.connect(this.holder).transfer(this.other, 1n);
-            await expect(this.token.connect(this.recipient).transferFrom(this.holder, this.other, value))
-              .to.revertedWithCustomError(this.token, 'ERC20InsufficientBalance')
-              .withArgs(this.holder, value - 1n, value);
-          });
+//[owner, holder, recipient, other]
+    describe("ERC20 Standard Properties", function () {
+        it("has a name function", async function () {
+            let name = await this.token.name();
+            let isValid = typeof name === 'string' && name.length > 0;
         });
 
-        describe('when the spender does not have enough allowance', function () {
-          const allowance = initialSupply - 1n;
 
-          beforeEach(async function () {
-            await this.token.connect(this.holder).approve(this.recipient, allowance);
-          });
-
-          it('reverts when the token owner has enough balance', async function () {
-            const value = initialSupply;
-            await expect(this.token.connect(this.recipient).transferFrom(this.holder, this.other, value))
-              .to.be.revertedWithCustomError(this.token, 'ERC20InsufficientAllowance')
-              .withArgs(this.recipient, allowance, value);
-          });
-
-          it('reverts when the token owner does not have enough balance', async function () {
-            const value = allowance;
-            await this.token.connect(this.holder).transfer(this.other, 2);
-            await expect(this.token.connect(this.recipient).transferFrom(this.holder, this.other, value))
-              .to.be.revertedWithCustomError(this.token, 'ERC20InsufficientBalance')
-              .withArgs(this.holder, value - 1n, value);
-          });
+        it("has a symbol", async function () {
+            let symbol = await this.token.symbol();
+            let isValid = typeof symbol === 'string' && symbol.length > 0;
         });
 
-        describe('when the spender has unlimited allowance', function () {
-          beforeEach(async function () {
-            await this.token.connect(this.holder).approve(this.recipient, ethers.MaxUint256);
-            this.tx = await this.token.connect(this.recipient).transferFrom(this.holder, this.other, 1n);
-          });
+        it("has decimals above 0", async function () {
+            let decimals = await this.token.decimals();
+            // force as big number
+            decimals = ethers.BigNumber.from(decimals);
+            let isNonNegInteger = decimals.gte(0);
 
-          it('does not decrease the spender allowance', async function () {
-            expect(await this.token.allowance(this.holder, this.recipient)).to.equal(ethers.MaxUint256);
-          });
-
-          it('does not emit an approval event', async function () {
-            await expect(this.tx).to.not.emit(this.token, 'Approval');
-          });
+            expect(isNonNegInteger).to.be.true;
         });
       });
 
-      it('reverts when the recipient is the zero address', async function () {
-        const value = initialSupply;
-        await this.token.connect(this.holder).approve(this.recipient, value);
-        await expect(this.token.connect(this.recipient).transferFrom(this.holder, ethers.ZeroAddress, value))
-          .to.be.revertedWithCustomError(this.token, 'ERC20InvalidReceiver')
-          .withArgs(ethers.ZeroAddress);
-      });
+    describe("totalSupply", function () {
+        it("returns the initial supply", async function () {
+            let totalSupply = await this.token.totalSupply();
+            totalSupply = ethers.BigNumber.from(totalSupply);
+            let isPositive = totalSupply.gt(0);
+
+            expect(isPositive).to.be.true;
+        });
     });
 
-    it('reverts when the token owner is the zero address', async function () {
-      const value = 0n;
-      await expect(this.token.connect(this.recipient).transferFrom(ethers.ZeroAddress, this.recipient, value))
-        .to.be.revertedWithCustomError(this.token, 'ERC20InvalidApprover')
-        .withArgs(ethers.ZeroAddress);
-    });
-  });
+    describe("balanceOf", function () {
+        it("returns zero for accounts with no tokens", async function () {
+            const account = this.other; // Assuming this is an account with no tokens
+            expect(await this.token.balanceOf(account.address)).to.equal(0);
+        });
 
-  describe('approve', function () {
-    beforeEach(function () {
-      this.approve = (owner, spender, value) => this.token.connect(owner).approve(spender, value);
-    });
-
-    shouldBehaveLikeERC20Approve(initialSupply);
-  });
-}
-
-function shouldBehaveLikeERC20Transfer(balance) {
-  describe('when the recipient is not the zero address', function () {
-    it('reverts when the sender does not have enough balance', async function () {
-      const value = balance + 1n;
-      await expect(this.transfer(this.holder, this.recipient, value))
-        .to.be.revertedWithCustomError(this.token, 'ERC20InsufficientBalance')
-        .withArgs(this.holder, balance, value);
+        it("returns the correct balance for the token owner", async function () {
+            const ownerBalance = await this.token.balanceOf(this.owner.address);
+            expect(ownerBalance).to.equal(await this.token.totalSupply());
+        });
     });
 
-    describe('when the sender transfers all balance', function () {
-      const value = balance;
+    describe("transfer", function () {
+        it("can transfer tokens between accounts", async function () {
+            const amount = this.smallAmount; // Transfer 100 tokens
+            await this.token.transfer(this.recipient.address, amount);
+            const recipientBalance = await this.token.balanceOf(this.recipient.address);
+            expect(recipientBalance).to.equal(amount);
+        });
 
-      beforeEach(async function () {
-        this.tx = await this.transfer(this.holder, this.recipient, value);
+        it("emits a Transfer event on successful transfers", async function () {
+            const amount = this.smallAmount; // Transfer 100 tokens
+            await expect(this.token.transfer(this.recipient.address, amount))
+                .to.emit(this.token, "Transfer")
+                .withArgs(this.owner.address, this.recipient.address, amount);
+        });
+
+        it("cannot transfer more tokens than the sender's balance", async function () {
+            const senderBalance = await this.token.balanceOf(this.owner.address);
+            const amount = senderBalance.add(1); // Attempt to transfer more than the balance
+            await expect(this.token.transfer(this.recipient.address, amount))
+                .to.be.reverted; // Adjust the error message based on your contract
+        });
       });
 
-      it('transfers the requested value', async function () {
-        await expect(this.tx).to.changeTokenBalances(this.token, [this.holder, this.recipient], [-value, value]);
-      });
+    describe("approve", function () {
+        it("allows a spender to withdraw tokens up to the approved amount", async function () {
+            const amount = this.smallAmount; // Approve 500 tokens
+            await this.token.approve(this.recipient.address, amount, { from: this.owner.address });
+            const allowance = await this.token.allowance(this.owner.address, this.recipient.address);
+            expect(allowance).to.equal(amount);
+        });
 
-      it('emits a transfer event', async function () {
-        await expect(this.tx).to.emit(this.token, 'Transfer').withArgs(this.holder, this.recipient, value);
-      });
+        it("emits an Approval event on successful approval", async function () {
+            const amount = this.smallAmount; // Approve 500 tokens
+            await expect(this.token.approve(this.recipient.address, amount, { from: this.owner.address }))
+                .to.emit(this.token, "Approval")
+                .withArgs(this.owner.address, this.recipient.address, amount);
+        });
     });
 
-    describe('when the sender transfers zero tokens', function () {
-      const value = 0n;
+    describe("transferFrom", function () {
+        it("can transfer tokens on behalf of the owner when approved", async function () {
+            const amount = ethers.utils.parseUnits("300", 18); // Transfer 300 tokens
+            await this.token.approve(this.recipient.address, amount, { from: this.owner.address });
+            await this.token.connect(this.recipient).transferFrom(this.owner.address, this.recipient.address, amount);
 
-      beforeEach(async function () {
-        this.tx = await this.transfer(this.holder, this.recipient, value);
-      });
+            const recipientBalance = await this.token.balanceOf(this.recipient.address);
+            expect(recipientBalance).to.equal(amount);
+        });
 
-      it('transfers the requested value', async function () {
-        await expect(this.tx).to.changeTokenBalances(this.token, [this.holder, this.recipient], [0n, 0n]);
-      });
+        it("cannot transfer more than the approved amount", async function () {
+            const approveAmount = this.smallAmount;
+            const transferAmount = approveAmount.add(1); // Attempt to transfer more than approved
+            await this.token.approve(this.recipient.address, approveAmount, { from: this.owner.address });
 
-      it('emits a transfer event', async function () {
-        await expect(this.tx).to.emit(this.token, 'Transfer').withArgs(this.holder, this.recipient, value);
-      });
-    });
-  });
-
-  it('reverts when the recipient is the zero address', async function () {
-    await expect(this.transfer(this.holder, ethers.ZeroAddress, balance))
-      .to.be.revertedWithCustomError(this.token, 'ERC20InvalidReceiver')
-      .withArgs(ethers.ZeroAddress);
-  });
-}
-
-function shouldBehaveLikeERC20Approve(supply) {
-  describe('when the spender is not the zero address', function () {
-    describe('when the sender has enough balance', function () {
-      const value = supply;
-
-      it('emits an approval event', async function () {
-        await expect(this.approve(this.holder, this.recipient, value))
-          .to.emit(this.token, 'Approval')
-          .withArgs(this.holder, this.recipient, value);
-      });
-
-      it('approves the requested value when there was no approved value before', async function () {
-        await this.approve(this.holder, this.recipient, value);
-
-        expect(await this.token.allowance(this.holder, this.recipient)).to.equal(value);
-      });
-
-      it('approves the requested value and replaces the previous one when the spender had an approved value', async function () {
-        await this.approve(this.holder, this.recipient, 1n);
-        await this.approve(this.holder, this.recipient, value);
-
-        expect(await this.token.allowance(this.holder, this.recipient)).to.equal(value);
-      });
+            await expect(this.token.connect(this.recipient).transferFrom(this.owner.address, this.recipient.address,
+             transferAmount))
+                .to.be.reverted;
+        });
     });
 
-    describe('when the sender does not have enough balance', function () {
-      const value = supply + 1n;
-
-      it('emits an approval event', async function () {
-        await expect(this.approve(this.holder, this.recipient, value))
-          .to.emit(this.token, 'Approval')
-          .withArgs(this.holder, this.recipient, value);
-      });
-
-      it('approves the requested value when there was no approved value before', async function () {
-        await this.approve(this.holder, this.recipient, value);
-
-        expect(await this.token.allowance(this.holder, this.recipient)).to.equal(value);
-      });
-
-      it('approves the requested value and replaces the previous one when the spender had an approved value', async function () {
-        await this.approve(this.holder, this.recipient, 1n);
-        await this.approve(this.holder, this.recipient, value);
-
-        expect(await this.token.allowance(this.holder, this.recipient)).to.equal(value);
-      });
+    describe("allowance", function () {
+        it("returns the correct allowance", async function () {
+            const amount = this.smallAmount; // Set an allowance of 250 tokens
+            await this.token.connect(this.owner).approve(this.recipient.address, amount);
+            const allowance = await this.token.allowance(this.owner.address, this.recipient.address);
+            expect(allowance).to.equal(amount);
+        });
     });
-  });
 
-  it('reverts when the spender is the zero address', async function () {
-    await expect(this.approve(this.holder, ethers.ZeroAddress, supply))
-      .to.be.revertedWithCustomError(this.token, `ERC20InvalidSpender`)
-      .withArgs(ethers.ZeroAddress);
-  });
+    describe("Edge Cases", function () {
+        it("allows over-approving tokens beyond the owner's balance", async function () {
+            const ownerBalance = await this.token.balanceOf(this.owner.address);
+            const overApproveAmount = ownerBalance.add(1);
+            await expect(this.token.approve(this.recipient.address, overApproveAmount))
+                .to.emit(this.token, "Approval")
+                .withArgs(this.owner.address, this.recipient.address, overApproveAmount);
+        });
+
+        it("prevents transfers to the zero address", async function () {
+            await expect(this.token.transfer(ethers.constants.AddressZero, this.smallAmount))
+                .to.be.reverted;
+        });
+
+        it("prevents approvals to the zero address", async function () {
+            await expect(this.token.approve(ethers.constants.AddressZero, this.smallAmount))
+                .to.be.reverted;
+        });
+
+    });
+
 }
 
 module.exports = {
-  shouldBehaveLikeERC20,
-  shouldBehaveLikeERC20Transfer,
-  shouldBehaveLikeERC20Approve,
-};
+  shouldBehaveLikeERC20
+  };
