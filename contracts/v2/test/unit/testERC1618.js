@@ -13,6 +13,11 @@ const { INITIAL_SHARE_RATE, SHARE_PRECISION, PHI_PRECISION, PHI_DIV_100, MIN_GEN
 
 require('dotenv').config();
 
+const { shouldBehaveLikeERC20 } = require('../helpers/ERC20.behavior');
+const { shouldBehaveLikeERC1618 } = require('../helpers/ERC1618.behavior');
+
+
+
 describe("Genius Contract Tests", function () {
     let mock, snapshotId;
     let name = "myMockERC1618";
@@ -28,6 +33,9 @@ describe("Genius Contract Tests", function () {
         // Revert to the snapshot
         await ethers.provider.send('evm_revert', [snapshotId]);
     });
+
+    shouldBehaveLikeERC20(initialSupply);
+    shouldBehaveLikeERC1618(initialSupply);
 
     describe("Basic Tests", function () {
         it("correct  name", async function () {
