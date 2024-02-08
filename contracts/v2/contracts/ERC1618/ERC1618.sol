@@ -431,6 +431,7 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
      * @dev Token Supply
      */
 
+    // todo -- consider raising a NOTIMPLEMENTED error here and other code sections that NEED to be overwritten
     /**
      * @dev Token Virtual Supply.  Functions here should all be overridden by
      * the child contract so that it can provide the proper data and method of

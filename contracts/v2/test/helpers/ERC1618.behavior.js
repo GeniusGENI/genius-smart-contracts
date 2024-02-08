@@ -76,19 +76,20 @@ function shouldBehaveLikeERC1618(initialSupply, opts = {}) {
                             expect(isPositive).to.be.true;
                         });
 
-                        it("supply produces valid number", async function () {
-                            console.log("GETTING VBALUES-------------------------------")
-                            let mySupply = new ERC1618Supply(...(await this.token.supply()));
-                            let isNonNegative;
+                        describe("Supply", function () {
+                            it("supply produces valid number", async function () {
+                                let mySupply = new ERC1618Supply(...(await this.token.supply()));
+                                let isNonNegative;
 
-                            isNonNegative = mySupply.genius.gte(0);
-                            expect(isNonNegative).to.be.true;
+                                isNonNegative = mySupply.genius.gte(0);
+                                expect(isNonNegative).to.be.true;
 
-                            isNonNegative = mySupply.mining.gte(0);
-                            expect(isNonNegative).to.be.true;
+                                isNonNegative = mySupply.mining.gte(0);
+                                expect(isNonNegative).to.be.true;
 
-                            isNonNegative = mySupply.exiled.gte(0);
-                            expect(isNonNegative).to.be.true;
+                                isNonNegative = mySupply.exiled.gte(0);
+                                expect(isNonNegative).to.be.true;
+                            });
                         });
 
                         it("virtualSupply produces valid number", async function () {

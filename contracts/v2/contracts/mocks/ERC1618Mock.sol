@@ -5,6 +5,12 @@ pragma solidity 0.8.23;
 import "@openzeppelin/contracts/security/ReentrancyGuard.sol";
 import "../ERC1618/ERC1618.sol";
 
+    /* *******************************************************************
+    /*
+    /* DO NOT USE THIS CONTRACT IN PRODUCTION
+    /*
+    ********************************************************************** */
+
 
 contract ERC1618Mock is ERC1618 {
 
@@ -42,10 +48,44 @@ contract ERC1618Mock is ERC1618 {
 
     /* *******************************************************************
     /*
-    /* Notes
+    /* Overpowered external functions to test internal functions
     /*
     ********************************************************************** */
 
+    // todo -- why are these constant? How to test?
+//    function setExiledAccount(address account) external {
+//        ERC1618_EXILED_ACCOUNT = account;
+//    }
+//
+//    function setMiningAccount(address account) external {
+//        MINING_ACCOUNT = account;
+//    }
 
+    // todo -- I may have to override special accounts names;
+    function mint(address account, uint256 value) external {
+        _mint(account, value);
+    }
+
+    function burn(address account, uint256 value) external {
+        _burn(account, value);
+    }
+
+    function lock(address from, uint256 value) external {
+        _lock(from, value);
+    }
+
+    function unlock(address to, uint256 value) external {
+        _unlock(to, value);
+    }
+
+    function exile(address account, uint256 value) external {
+        _exile(account, value);
+    }
+
+    function lockExiled(uint256 value) external {
+        _lockExiled(value);
+    }
+
+    // todo -- more
 
 }
