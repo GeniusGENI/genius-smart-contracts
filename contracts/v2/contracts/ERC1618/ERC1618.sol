@@ -89,62 +89,62 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
         // ~38.6 Million fungible tokens.  It is recommended to use a precision
         // of 8 or 9 digits, maximum.  Using 9 digits gives a maximum Genius
         // Supply of ~38.6 Quintillion fungible tokens.
-        uint80 genius;
-
         // TODO: for the ERC1618 standard, this will simply be called the
         // "transferable" supply.  It is the supply that is transferable in only
         // 1 transaction.  The other supplies take more than 1 transaction:
         //
-        //      1. Genius Supply: requires only 1 transaction to transfer
+        //      1. Genius Supply: requires only 1 transaction to transfer.
         //          Transfer time takes 1 network block.
-        //      2. Mining Supply: requires 2-3 transactions to transfer
+        //      2. Mining Supply: requires 2-3 transactions to transfer.
         //          Transfer time can take 24-25 hours.
-        //      3. Exiled Supply: requires 2 transactions to transfer
+        //      3. Exiled Supply: requires 2 transactions to transfer.
         //          Transfer time takes at least 24 hours, but it can also take
         //          over 100,000 hours depending on the contract's policy!
         //
         // Furthermore, the contract may not be able to determine how much of
         // the Exiled Supply can be transferred.
+        uint80 genius;
 
-        // TODO: the Miners contract will keep track of the Basic Supply that
-        // locked up.  This way, with just 1 read from Supply Storage, we can
+        // TODO: the Miners contract will keep track of the Basic Supply that is
+        // locked up.  This way, with just one read from Supply Storage, we can
         // determine both the Advanced and Basic Supply.
         //
         // Therefore,
         //
         //      Adv Supply = SupplyStorage.mining - MinerContract#basicSupply
-
+        //
         // The Mining Supply's max storage size (with `overage`) is 85 bits.
         // {_lock} moves the genius supply to the mining supply, and
         // {_unlock} moves the mining supply to the genius supply.
         uint80 mining;
 
+        // todo -- semantics:  _exileLock or _exileLocked seems clearer as names
         // This should be considered the burned (or exiled) supply.  The
         // Exiled Supply's max storage size (with `overage`) is 86 bits.
         // {_exile} moves the genius supply to the exiled supply,
         // {_lockExile} "exiles the mining supply" moves the mining supply to
         //      the exiled supply, and
         // {_admit} moves the exiled supply back to the genius supply.
-
-// When a Genius user performs Release Shares on a Miner, the mining supply is
-// moved to both the genius supply (the Release Shares reward) and the burned
-// supply (the principal that is waiting to possibly be minted again...)
-//
-// If we keep this behavior (instead of what is proposed below), can we have an
-// implemented function:
-//      {_lockExiledAndGenius}(A, B)
-//      Moves the A tokens from the mining supply to the exiled supply and the
-//          B tokens from the mining supply to the genius supply.
-//
-// PROPOSAL:
-// But will it work to simply "unlock" the Release Shares reward...?
-//
-// See Lucid Chart:
-//      GENI v2 -> Published Documents -> End Miner -> EM_06A Manage Payouts
-//
-// Linked Here:
-// https://lucid.app/lucidchart/4daebc97-9dfe-4fa4-9ff8-809f0e89eba6/edit?viewport_loc=-1640%2C-194%2C3154%2C1746%2C0_0&invitationId=inv_539d3c90-a214-4d57-bdd2-be6ee5d0e367
-
+        //
+        // When a Genius user performs Release Shares on a Miner, the mining supply is
+        // moved to both the genius supply (the Release Shares reward) and the burned
+        // supply (the principal that is waiting to possibly be minted again...)
+        //
+        // If we keep this behavior (instead of what is proposed below), can we have an
+        // implemented function:
+        //      {_lockExiledAndGenius}(A, B)
+        //      Moves the A tokens from the mining supply to the exiled supply and the
+        //          B tokens from the mining supply to the genius supply.
+        //
+        // PROPOSAL:
+        // But will it work to simply "unlock" the Release Shares reward...?
+        //
+        // See Lucid Chart:
+        //      GENI v2 -> Published Documents -> End Miner -> EM_06A Manage Payouts
+        //
+        // Linked Here:
+        // https://lucid.app/lucidchart/4daebc97-9dfe-4fa4-9ff8-809f0e89eba6/edit?viewport_loc=-1640%2C-194%2C3154%2C1746%2C0_0&invitationId=inv_539d3c90-a214-4d57-bdd2-be6ee5d0e367
+        //
         // which will remove a supply from the
         // minted Genius Supply and put it into the exiled supply.  Note that
         // there is also {_burn}, which simply removes from the genius supply and

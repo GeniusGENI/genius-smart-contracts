@@ -205,6 +205,7 @@ interface IERC1618 {
 
     function batchTx(BatchTx[] calldata txs) external returns(bool);
 
+    // todo -- Why not build this into the standard by overriding _mintMining instead?
     /**
      * @dev Complex special accounting features.  If the developer / implementer
      * of ERC1618 overrides either of these functions, they must take caution to

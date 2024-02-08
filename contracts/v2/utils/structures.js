@@ -33,7 +33,7 @@ class MinerStorage {
 
 class TodayStorage {
     // Initialize the class properties with default values
-    constructor() {
+    constructor(revenue, premium, daySummaries, _10daySummaries, _100daySummaries, _1000daySummaries, unused ) {
         this.revenue = BigInt(0); // Using BigInt for uint128 to support large numbers
         this.premium = 0; // Assuming this fits within the safe integer range in JS
         this.daySummaries = 0;
@@ -44,4 +44,17 @@ class TodayStorage {
     }
 }
 
-module.exports = { PackedNewGeniusMiner, PackedGiftRedeem, MinerStorage, TodayStorage };
+
+class ERC1618Supply {
+    constructor(genius, mining, exiled) {
+        this.genius = ethers.BigNumber.from(genius);
+        this.mining = ethers.BigNumber.from(mining);
+        this.exiled = ethers.BigNumber.from(exiled);
+    }
+
+    total() {
+        return this.genius.add(this.mining).add(this.exiled);
+    }
+}
+
+module.exports = { PackedNewGeniusMiner, PackedGiftRedeem, MinerStorage, TodayStorage, ERC1618Supply };
