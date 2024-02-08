@@ -2,6 +2,7 @@ const { ethers } = require('hardhat');
 const { expect } = require('chai');
 const { shouldBehaveLikeERC20 } = require('./ERC20.behavior');
 const { ERC1618Supply } = require('../../utils/structures.js');
+const { NULL_ADDRESS } = require('../../utils/constants.js');
 
 /**
  * This function tests the compliance of a contract with the ERC20 standard.
@@ -26,6 +27,8 @@ function shouldBehaveLikeERC1618(initialSupply, opts = {}) {
   });
 
     describe("ERC1618 Compliance", function () {
+
+        // todo -- it sould be good to have non-zero values in s.exiled, s.mining
 
         // ERC20 compatible
         shouldBehaveLikeERC20(initialSupply);
@@ -69,11 +72,23 @@ function shouldBehaveLikeERC1618(initialSupply, opts = {}) {
                             expect(isPositive).to.be.true;
                         });
 
-                        it("maxSupply produces valid number", async function () {
-                            let myVal = await this.token.maxSupply();
-                            myVal = ethers.BigNumber.from(myVal); // force as big number
-                            let isPositive = myVal.gt(0);
-                            expect(isPositive).to.be.true;
+                        describe("maxSupply", function () {
+                            it("maxSupply produces valid number", async function () {
+                                let maxSupply = await this.token.maxSupply();
+                                maxSupply = ethers.BigNumber.from(maxSupply); // force as big number
+                                let isNoneNegative = maxSupply.gte(0);
+                                expect(isNoneNegative).to.be.true;
+                            });
+
+                            it("maxSupply == s.genius + s.mining - virtualSupply() + s.exiled", async function () {
+                                let maxSupply = await this.token.maxSupply();
+                                let mySupply = new ERC1618Supply(...(await this.token.supply()));
+                                let virtualSupply = await this.token.virtualSupply();
+                                virtualSupply = ethers.BigNumber.from(virtualSupply); // force as big number
+                                maxSupply = ethers.BigNumber.from(maxSupply); // force as big number
+
+                                expect(maxSupply).to.be.equal(mySupply.total().sub(virtualSupply));
+                            });
                         });
 
                         describe("Supply", function () {
@@ -93,39 +108,102 @@ function shouldBehaveLikeERC1618(initialSupply, opts = {}) {
                         });
 
                         it("virtualSupply produces valid number", async function () {
-                            let myVal = await this.token.virtualSupply();
-                            myVal = ethers.BigNumber.from(myVal); // force as big number
-                            let isNoneNegative = myVal.gte(0);
+                            let virtualSupply = await this.token.virtualSupply();
+                            virtualSupply = ethers.BigNumber.from(virtualSupply); // force as big number
+                            let isNoneNegative = virtualSupply.gte(0);
                             expect(isNoneNegative).to.be.true;
                         });
 
-                        it("circulatingSupply produces valid number", async function () {
-                            let myVal = await this.token.circulatingSupply();
-                            myVal = ethers.BigNumber.from(myVal); // force as big number
-                            let isNoneNegative = myVal.gte(0);
-                            expect(isNoneNegative).to.be.true;
+                        describe("totalSupply", function () {
+                            it("totalSupply produces valid number", async function () {
+                                let totalSupply = await this.token.totalSupply();
+                                totalSupply = ethers.BigNumber.from(totalSupply); // force as big number
+                                let isNoneNegative = totalSupply.gte(0);
+                                expect(isNoneNegative).to.be.true;
+                            });
+
+                            it("totalSupply == s.genius + s.mining - virtualSupply", async function () {
+                                let totalSupply = await this.token.totalSupply();
+                                totalSupply = ethers.BigNumber.from(totalSupply); // force as big number
+
+                                let mySupply = new ERC1618Supply(...(await this.token.supply()));
+
+                                let virtualSupply = await this.token.virtualSupply();
+                                virtualSupply = ethers.BigNumber.from(virtualSupply); // force as big number
+
+                                expect(mySupply.genius.add(mySupply.mining).sub(virtualSupply)).to.be.equal(totalSupply);
+                            });
                         });
 
-                        it("miningSupply produces valid number", async function () {
-                            let myVal = await this.token.miningSupply();
-                            myVal = ethers.BigNumber.from(myVal); // force as big number
-                            let isNoneNegative = myVal.gte(0);
-                            expect(isNoneNegative).to.be.true;
+                        describe("circulatingSupply", function () {
+                            it("circulatingSupply produces valid number", async function () {
+                                let circulatingSupply = await this.token.circulatingSupply();
+                                circulatingSupply = ethers.BigNumber.from(circulatingSupply); // force as big number
+                                let isNoneNegative = circulatingSupply.gte(0);
+                                expect(isNoneNegative).to.be.true;
+                            });
+
+                            it("circulatingSupply == totalSupply", async function () {
+                                let totalSupply = await this.token.totalSupply();
+                                let circulatingSupply = await this.token.circulatingSupply();
+                                expect(totalSupply).to.be.equal(circulatingSupply);
+                            });
                         });
 
-                        it("exiledSupply produces valid number", async function () {
-                            let myVal = await this.token.exiledSupply();
-                            myVal = ethers.BigNumber.from(myVal); // force as big number
-                            let isNoneNegative = myVal.gte(0);
-                            expect(isNoneNegative).to.be.true;
-                        });
+                        describe("miningSupply", function () {
+                            it("miningSupply produces valid number", async function () {
+                                let miningSupply = await this.token.miningSupply();
+                                miningSupply = ethers.BigNumber.from(miningSupply); // force as big number
+                                let isNoneNegative = miningSupply.gte(0);
+                                expect(isNoneNegative).to.be.true;
+                            });
 
-                        it("entireSupply produces valid number", async function () {
-                            let myVal = await this.token.entireSupply();
-                            myVal = ethers.BigNumber.from(myVal); // force as big number
-                            let isPositive = myVal.gte(0);
-                            expect(isPositive).to.be.true;
-                        });
+                            it("miningSupply == s.mining", async function () {
+                                let miningSupply = await this.token.miningSupply();
+                                miningSupply = ethers.BigNumber.from(miningSupply); // force as big number
+
+                                let mySupply = new ERC1618Supply(...(await this.token.supply()));
+
+                                expect(miningSupply).to.be.equal(mySupply.mining);
+                            });
+                       });
+
+
+                        describe("exiledSupply", function () {
+                            it("exiledSupply produces valid number", async function () {
+                                let exiledSupply = await this.token.exiledSupply();
+                                exiledSupply = ethers.BigNumber.from(exiledSupply); // force as big number
+                                let isNoneNegative = exiledSupply.gte(0);
+                                expect(isNoneNegative).to.be.true;
+                            });
+
+                            it("exiledSupply ==  s.exiled", async function () {
+                                let exiledSupply = await this.token.exiledSupply();
+                                exiledSupply = ethers.BigNumber.from(exiledSupply); // force as big number
+
+                                let mySupply = new ERC1618Supply(...(await this.token.supply()));
+
+                                expect(exiledSupply).to.be.equal(mySupply.exiled);
+                            });
+                       });
+
+                        describe("entireSupply", function () {
+                            it("entireSupply produces valid number", async function () {
+                                let entireSupply = await this.token.entireSupply();
+                                entireSupply = ethers.BigNumber.from(entireSupply); // force as big number
+                                let isNoneNegative = entireSupply.gte(0);
+                                expect(isNoneNegative).to.be.true;
+                            });
+
+                            it("entireSupply ==  s.genius + s.mining + s.exiled", async function () {
+                                let entireSupply = await this.token.entireSupply();
+                                entireSupply = ethers.BigNumber.from(entireSupply); // force as big number
+
+                                let mySupply = new ERC1618Supply(...(await this.token.supply()));
+
+                                expect(entireSupply).to.be.equal(mySupply.total());
+                            });
+                       });
                     }); // end no parameter
 
                     describe("Token as parameter", function () {
@@ -188,6 +266,22 @@ function shouldBehaveLikeERC1618(initialSupply, opts = {}) {
                     //    function transferAllFrom(address from, address to) external returns(bool);
                     it("burnMining", async function () {
                         expect(0, "test not yet implemented").to.equal(1);
+                    });
+                    describe("transfer", function () {
+                        // todo -- clarify if this is enforced
+                        it("can not transfer to self", async function () {
+                            await expect(this.token.transfer(this.owner.address, this.smallAmount)).to.be.reverted;
+                        });
+                        it("can not transfer to null", async function () {
+                            await expect(this.token.transfer(NULL_ADDRESS, this.smallAmount)).to.be.reverted;
+                        });
+                        it("can not transfer to NULL_ACCOUNT", async function () {
+                            let NULL_ACCOUNT = await this.token.NULL_ACCOUNT();
+                            await expect(this.token.transfer(NULL_ACCOUNT, this.smallAmount)).to.be.reverted;
+                        });
+                        it("can not transfer 0 balance", async function () {
+                            await expect(this.token.transfer(this.other.address, 0)).to.be.reverted;
+                        });
                     });
                 }); // end  TO_BE_CATEGORIZED
             }); // end Utility functions

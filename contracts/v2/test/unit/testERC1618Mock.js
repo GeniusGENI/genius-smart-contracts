@@ -47,7 +47,7 @@ describe(`ERC1618: ${name}`, function () {
         shouldBehaveLikeERC1618(initialSupply);
         describe("Supply", function () {
             it("EDGE CASES", async function () {
-                expect(0, "test not implemented -- NEED TO BE IMPLEMENTED IN SPECIALIZED MOCK TEST").to.be.equal(1);
+                expect(0, "test not implemented").to.be.equal(1);
             });
         });
 
