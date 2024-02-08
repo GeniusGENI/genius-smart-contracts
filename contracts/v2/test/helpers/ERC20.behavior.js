@@ -29,12 +29,16 @@ function shouldBehaveLikeERC20() {
             it("has a name function", async function () {
                 let name = await this.token.name();
                 let isValid = typeof name === 'string' && name.length > 0;
+
+                expect(isValid).to.be.true;
             });
 
 
             it("has a symbol", async function () {
                 let symbol = await this.token.symbol();
                 let isValid = typeof symbol === 'string' && symbol.length > 0;
+
+                expect(isValid).to.be.true;
             });
 
             it("has decimals above 0", async function () {
@@ -74,6 +78,7 @@ function shouldBehaveLikeERC20() {
                 const amount = this.smallAmount; // Transfer 100 tokens
                 await this.token.transfer(this.recipient.address, amount);
                 const recipientBalance = await this.token.balanceOf(this.recipient.address);
+
                 expect(recipientBalance).to.equal(amount);
             });
 

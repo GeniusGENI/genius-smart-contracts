@@ -44,7 +44,6 @@ describe("ERC20: MyToken", function () {
         Object.assign(this, await loadFixture(fixture));
       });
 
-//      shouldBehaveLikeERC20(initialSupply);
       shouldBehaveLikeERC1618(initialSupply);
     });
   }
