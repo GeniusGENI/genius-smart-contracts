@@ -52,7 +52,10 @@ function shouldBehaveLikeERC1618(initialSupply, opts = {}) {
                 });
                 describe("View functions", function () {
                     describe("No parameter", function () {
-                        // totalSupply covered by ERC20 tests
+                        // Covered by ERC20 tests:
+                        //      totalSupply
+                        //      balanceOf
+                        //      allowance
 
                         it("ERC is 1618", async function () {
                             let myVal = await this.token.erc();
@@ -124,58 +127,69 @@ function shouldBehaveLikeERC1618(initialSupply, opts = {}) {
                         });
                     }); // end no parameter
 
-                describe("Token as parameter", function () {
-                    it("fdmc produces valid number", async function () {
-                        let myVal = await this.token.fdmc(arbTokenAddress);
-                        // force as big number
-                        myVal = ethers.BigNumber.from(myVal);
-                        let isNonNegInteger = myVal.gte(0);
+                    describe("Token as parameter", function () {
+                        it("fdmc produces valid number", async function () {
+                            let myVal = await this.token.fdmc(arbTokenAddress);
+                            // force as big number
+                            myVal = ethers.BigNumber.from(myVal);
+                            let isNonNegInteger = myVal.gte(0);
 
-                        expect(isNonNegInteger).to.be.true;
-                    });
+                            expect(isNonNegInteger).to.be.true;
+                        });
 
-                    it("marketcap produces valid number", async function () {
-                        let myVal = await this.token.marketcap(arbTokenAddress);
-                        // force as big number
-                        myVal = ethers.BigNumber.from(myVal);
-                        let isNonNegInteger = myVal.gte(0);
+                        it("marketcap produces valid number", async function () {
+                            let myVal = await this.token.marketcap(arbTokenAddress);
+                            // force as big number
+                            myVal = ethers.BigNumber.from(myVal);
+                            let isNonNegInteger = myVal.gte(0);
 
-                        expect(isNonNegInteger).to.be.true;
-                    });
+                            expect(isNonNegInteger).to.be.true;
+                        });
 
-                    it("price produces valid number", async function () {
-                        let myVal = await this.token.price(arbTokenAddress);
-                        // force as big number
-                        myVal = ethers.BigNumber.from(myVal);
-                        let isNonNegInteger = myVal.gte(0);
+                        it("price produces valid number", async function () {
+                            let myVal = await this.token.price(arbTokenAddress);
+                            // force as big number
+                            myVal = ethers.BigNumber.from(myVal);
+                            let isNonNegInteger = myVal.gte(0);
 
-                        expect(isNonNegInteger).to.be.true;
-                    });
+                            expect(isNonNegInteger).to.be.true;
+                        });
 
-                    it("tvl produces valid number", async function () {
-                        let myVal = await this.token.tvl(arbTokenAddress);
-                        // force as big number
-                        myVal = ethers.BigNumber.from(myVal);
-                        let isNonNegInteger = myVal.gte(0);
+                        it("tvl produces valid number", async function () {
+                            let myVal = await this.token.tvl(arbTokenAddress);
+                            // force as big number
+                            myVal = ethers.BigNumber.from(myVal);
+                            let isNonNegInteger = myVal.gte(0);
 
-                        expect(isNonNegInteger).to.be.true;
-                    });
-                }); /// end View Functions
-
+                            expect(isNonNegInteger).to.be.true;
+                        });
+                    }); /// end Token as a parameter Functions
+                }); // end view functions
             }); // end basic values
+            describe("Utility functions", function () {
+                        // Covered by ERC20 tests:
+                        //      transfer
+                        //      approve
+                        //      transferFrom
+                describe("Permissioned and inaccessible to wallets", function () {
+                    it("mintMining", async function () {
+                        await expect(this.token.mintMining(this.smallAmount)).to.be.revertedWith("ERC1618MustUseMiningAccount");
+                    });
 
-            describe("Functions exist but are restricted", function () {
-                it("mintMining", async function () {
-                    await expect(this.token.mintMining(this.smallAmount)).to.be.revertedWith("ERC1618MustUseMiningAccount");
-                });
+                    it("burnMining", async function () {
+                        await expect(this.token.burnMining(this.smallAmount)).to.be.revertedWith("ERC1618MustUseMiningAccount");
+                    });
+                }); // end  Permissioned and inaccessible to wallets
 
-                it("burnMining", async function () {
-                    await expect(this.token.burnMining(this.smallAmount)).to.be.revertedWith("ERC1618MustUseMiningAccount");
-                });
-                });
-
-            }); // end basic values
-
+                describe("TO_BE_CATEGORIZED", function () {
+                    //    function transferAll(address to) external returns(bool);
+                    //    function batchTx(BatchTx[] calldata txs) external returns(bool);
+                    //    function transferAllFrom(address from, address to) external returns(bool);
+                    it("burnMining", async function () {
+                        expect(0, "test not yet implemented").to.equal(1);
+                    });
+                }); // end  TO_BE_CATEGORIZED
+            }); // end Utility functions
         }); // end 'Functionality separate from ERC20'
     }); // end 'ERC1618 Compliance'
 } // end 'shouldBehaveLikeERC1618'
