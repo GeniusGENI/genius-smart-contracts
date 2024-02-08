@@ -22,7 +22,7 @@ const decimals = 9;
 const initialSupply = BigInt(ethers.utils.parseUnits("1", 24));
 
 
-describe("ERC20: MyToken", function () {
+describe(`ERC1618: ${name}`, function () {
   let smallAmount;
   for (const { Token, forcedApproval } of TOKENS) {
     describe(Token, function () {

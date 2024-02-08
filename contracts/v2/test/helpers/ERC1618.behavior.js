@@ -32,6 +32,48 @@ function shouldBehaveLikeERC1618(initialSupply, opts = {}) {
         describe("Functionality separate from ERC20", function () {
             const arbTokenAddress = '0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48';
 
+            describe("Basic values", function () {
+                it("ERC1618_EXILED_ACCOUNT is a valid address", async function () {
+                    let myVal = await this.token.ERC1618_EXILED_ACCOUNT();
+                    expect(ethers.utils.isAddress(myVal)).to.be.true;
+                });
+
+                it("MINING_ACCOUNT  is a valid address", async function () {
+                    let myVal = await this.token.MINING_ACCOUNT();
+                    expect(ethers.utils.isAddress(myVal)).to.be.true;
+                });
+
+                it("NULL_ACCOUNT  is a valid address", async function () {
+                    let myVal = await this.token.NULL_ACCOUNT();
+                    expect(ethers.utils.isAddress(myVal)).to.be.true;
+                });
+
+                it("ERC is 1618", async function () {
+                    let myVal = await this.token.erc();
+                    expect(myVal).to.be.equal(1618);
+                });
+
+            }); // end basic values
+
+            describe("Functions exist but are restricted", function () {
+                it("mintMining", async function () {
+                    await expect(this.token.mintMining(this.smallAmount)).to.be.revertedWith("ERC1618MustUseMiningAccount");
+                });
+
+                it("burnMining", async function () {
+                    await expect(this.token.burnMining(this.smallAmount)).to.be.revertedWith("ERC1618MustUseMiningAccount");
+                });
+
+                it("NOT_A_FUNCTION", async function () {
+                    await expect(this.token.NOT_A_FUNCTION()).to.be.revertedWith("ERC1618MustUseMiningAccount");
+                });
+
+                it("NOT_A_FUNCTION", async function () {
+                    await expect(this.token.NOT_A_FUNCTION()).to.be.revertedWith("ERC1618MustUseMiningAccount");
+                });
+
+            }); // end basic values
+
             it("fdmc produces valid number", async function () {
                 let myVal = await this.token.fdmc(arbTokenAddress);
                 // force as big number

@@ -42,20 +42,10 @@ contract ERC1618Mock is ERC1618 {
 
     /* *******************************************************************
     /*
-    /* making internal functions public for testing
+    /* Notes
     /*
     ********************************************************************** */
 
-    function burn(address account, uint256 value) external {
-        _burn(account, value);
-    }
 
-    function update(address from, address to, uint256 value) external {
-        _update(from, to, value);
-    }
-
-    function mint(address account, uint256 value) external {
-        _mint(account, value);
-    }
 
 }
