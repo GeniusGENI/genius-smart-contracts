@@ -21,7 +21,6 @@ const symbol = 'MTKN';
 const decimals = 9;
 const initialSupply = BigInt(ethers.utils.parseUnits("1", 24));
 
-
 describe(`ERC1618: ${name}`, function () {
     let smallAmount;
     Token = 'contracts/v2/contracts/mocks/ERC1618Mock.sol:ERC1618Mock';
@@ -40,7 +39,9 @@ describe(`ERC1618: ${name}`, function () {
             return { accounts, token };
         };
 
+// todo -- we are having issues because the state of the blockchain is not reverting each time.
         beforeEach(async function () {
+//           await hre.ethers.provider.send('evm_revert', []);
            Object.assign(this, await loadFixture(fixture));
         });
 

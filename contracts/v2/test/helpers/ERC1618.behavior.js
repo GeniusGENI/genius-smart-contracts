@@ -4,6 +4,8 @@ const { shouldBehaveLikeERC20 } = require('./ERC20.behavior');
 const { ERC1618Supply } = require('../../utils/structures.js');
 const { NULL_ADDRESS } = require('../../utils/constants.js');
 
+
+
 /**
  * This function tests the compliance of a contract with the ERC20 standard.
  * It expects the following preconditions to be met for the tests to execute properly:
@@ -20,11 +22,24 @@ const { NULL_ADDRESS } = require('../../utils/constants.js');
  * Ensuring these conditions are met before running the tests will help in evaluating the ERC20 compliance of the contract effectively.
  */
 function shouldBehaveLikeERC1618(initialSupply, opts = {}) {
-  let smallAmount;
+  let smallAmount, snapshotId;
+
+//    before(async () => {
+//      // snapshot of evm to save time. Do all intial setup before here
+//      snapshotId = await hre.ethers.provider.send('evm_snapshot', []);
+//    });
+
+
   beforeEach(async function () {
     [this.owner, this.recipient, this.other] = this.accounts;
     this.smallAmount = (await this.token.balanceOf(this.owner.address)).div(1000);
   });
+
+
+//    afterEach(async () => {
+//        // Revert to the snapshot
+//        await hre.ethers.provider.send('evm_revert', [snapshotId]);
+//    });
 
     describe("ERC1618 Compliance", function () {
 
