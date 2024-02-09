@@ -317,14 +317,6 @@ function shouldBehaveLikeERC1618(initialSupply, opts = {}) {
                                 initialBalance = await this.token.balanceOf(this.owner.address);
                                 initBalanceRecipient = await this.token.balanceOf(this.recipient.address);
 
-                                console.log("balances: ");
-                                console.log(initialBalance.toString());
-                                console.log(initBalanceRecipient.toString());
-
-                                console.log("owner: ");
-                                console.log(this.owner.address);
-
-
                                 await this.token.connect(this.owner).batchTx(txs);
                             });
 
@@ -364,14 +356,14 @@ function shouldBehaveLikeERC1618(initialSupply, opts = {}) {
                                 initBalanceOther = await this.token.balanceOf(this.other.address);
                                 initBalanceFourth = await this.token.balanceOf(this.accounts[3].address);
 
-                                console.log('txs:');
-                                console.log(txs);
-
-                                console.log("balances: ");
-                                console.log(initialBalance.toString());
-                                console.log(initBalanceRecipient.toString());
-                                console.log(initBalanceOther.toString());
-                                console.log(initBalanceFourth.toString());
+//                                console.log('txs:');
+//                                console.log(txs);
+//
+//                                console.log("balances: ");
+//                                console.log(initialBalance.toString());
+//                                console.log(initBalanceRecipient.toString());
+//                                console.log(initBalanceOther.toString());
+//                                console.log(initBalanceFourth.toString());
 
 
                                 await this.token.connect(this.owner).batchTx(txs);
