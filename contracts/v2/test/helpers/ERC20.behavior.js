@@ -21,7 +21,7 @@ function shouldBehaveLikeERC20() {
   let smallAmount;
   beforeEach(async function () {
     [this.owner, this.recipient, this.other] = this.accounts;
-    this.smallAmount = (await this.token.balanceOf(this.owner.address)).div(100);
+    this.smallAmount = (await this.token.balanceOf(this.owner.address)).div(1000);
   });
 //[owner, holder, recipient, other]
     describe("ERC20 Compliance", function () {

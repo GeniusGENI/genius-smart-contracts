@@ -14,7 +14,7 @@ const { NULL_ADDRESS } = require('../../utils/constants.js');
  *    - The 'token' object should be an instance of the ERC20 token contract being tested.
  *
  * 2. Ownership and Token Balance:
- *    - The first account in the 'accounts' array (owner) is expected to own a substantial amount of tokens, specifically more than 100 tokens.
+ *    - The first account in the 'accounts' array (owner) is expected to own a substantial amount of tokens, specifically more than 1000 tokens.
  *      This ensures that there are enough tokens available for transfer, approval, and allowance tests.
  *
  * Ensuring these conditions are met before running the tests will help in evaluating the ERC20 compliance of the contract effectively.
@@ -23,7 +23,7 @@ function shouldBehaveLikeERC1618(initialSupply, opts = {}) {
   let smallAmount;
   beforeEach(async function () {
     [this.owner, this.recipient, this.other] = this.accounts;
-    this.smallAmount = (await this.token.balanceOf(this.owner.address)).div(100);
+    this.smallAmount = (await this.token.balanceOf(this.owner.address)).div(1000);
   });
 
     describe("ERC1618 Compliance", function () {
@@ -267,6 +267,7 @@ function shouldBehaveLikeERC1618(initialSupply, opts = {}) {
                     it("burnMining", async function () {
                         expect(0, "test not yet implemented").to.equal(1);
                     });
+
                     describe("transfer", function () {
                         // todo -- clarify if this is enforced
                         it("can not transfer to self", async function () {
@@ -282,7 +283,155 @@ function shouldBehaveLikeERC1618(initialSupply, opts = {}) {
                         it("can not transfer 0 balance", async function () {
                             await expect(this.token.transfer(this.other.address, 0)).to.be.reverted;
                         });
+                        it("can transfer 6x smallAmount", async function () {
+                            const initialBalance = await this.token.balanceOf(this.owner.address);
+                            await this.token.transfer(this.other.address, this.smallAmount.mul(6));
+                            const finalBalance = await this.token.balanceOf(this.owner.address);
+
+                            expect(initialBalance.sub(this.smallAmount.mul(6))).to.be.equal(finalBalance);
+                        });
                     });
+
+                    it("transferAll transfers all", async function () {
+                        const initialBalance = await this.token.balanceOf(this.owner.address);
+                        expect(initialBalance.gt(0)).to.be.true;
+
+                        await this.token.transferAll(this.other.address);
+
+                        const finalBalance = await this.token.balanceOf(this.owner.address);
+                        expect(finalBalance).to.be.equal(0);
+                    });
+
+                    describe("batchTx", function () {
+                        let txs, initialBalance;
+                        let initBalanceRecipient, initBalanceOther, initBalanceFourth;
+
+                        describe("one amount to one account", function () {
+                            before(async function () {
+                                const txs = [
+                                  {
+                                    to: this.recipient.address,
+                                    amount: this.smallAmount.mul(1),
+                                  },
+                                ];
+                                initialBalance = await this.token.balanceOf(this.owner.address);
+                                initBalanceRecipient = await this.token.balanceOf(this.recipient.address);
+
+                                console.log("balances: ");
+                                console.log(initialBalance.toString());
+                                console.log(initBalanceRecipient.toString());
+
+                                console.log("owner: ");
+                                console.log(this.owner.address);
+
+
+                                await this.token.connect(this.owner).batchTx(txs);
+                            });
+
+                            it("sender account reduced by expected amount", async function () {
+                                console.log(`smallAmount: ${smallAmount}`);
+
+                                let finalBalance = await this.token.balanceOf(this.owner.address);
+                                expect(initialBalance.sub(this.smallAmount.mul(1))).to.be.equal(finalBalance);
+                            });
+
+                            it("recipients receive correct amount", async function () {
+                                let finalBalance;
+
+                                finalBalance = await this.token.balanceOf(this.recipient.address);
+                                expect(initBalanceRecipient.add(this.smallAmount.mul(1))).to.be.equal(finalBalance);
+                            });
+                        }); // end one amount to one account
+
+                        describe("3 different amounts to 3 different accounts", function () {
+                            before(async function () {
+                                const txs = [
+                                  {
+                                    to: this.recipient.address,
+                                    amount: this.smallAmount.mul(1),
+                                  },
+                                  {
+                                    to: this.other.address,
+                                    amount: this.smallAmount.mul(2),
+                                  },
+                                  {
+                                    to: this.accounts[3].address,
+                                    amount: this.smallAmount.mul(3),
+                                  },
+                                ];
+                                initialBalance = await this.token.balanceOf(this.owner.address);
+                                initBalanceRecipient = await this.token.balanceOf(this.recipient.address);
+                                initBalanceOther = await this.token.balanceOf(this.other.address);
+                                initBalanceFourth = await this.token.balanceOf(this.accounts[3].address);
+
+                                console.log('txs:');
+                                console.log(txs);
+
+                                console.log("balances: ");
+                                console.log(initialBalance.toString());
+                                console.log(initBalanceRecipient.toString());
+                                console.log(initBalanceOther.toString());
+                                console.log(initBalanceFourth.toString());
+
+
+                                await this.token.connect(this.owner).batchTx(txs);
+                            });
+
+                            it("sender account reduced by expected amount", async function () {
+                                console.log(`smallAmount: ${smallAmount}`);
+
+                                let finalBalance = await this.token.balanceOf(this.owner.address);
+                                expect(initialBalance.sub(this.smallAmount.mul(6))).to.be.equal(finalBalance);
+                            });
+
+                            it("recipients receive correct amount", async function () {
+                                let finalBalance;
+
+                                finalBalance = await this.token.balanceOf(this.recipient.address);
+                                expect(initBalanceRecipient.add(this.smallAmount.mul(1))).to.be.equal(finalBalance);
+
+                                finalBalance = await this.token.balanceOf(this.other.address);
+                                expect(initBalanceRecipient.add(this.smallAmount.mul(2))).to.be.equal(finalBalance);
+
+                                finalBalance = await this.token.balanceOf(this.accounts[3].address);
+                                expect(initBalanceRecipient.add(this.smallAmount.mul(3))).to.be.equal(finalBalance);
+                            });
+                        }); // end three different amounts to 3 different accounts
+
+                        describe("3 different amounts to 1 account", function () {
+                            before(async function () {
+                                const txs = [
+                                  {
+                                    to: this.recipient.address,
+                                    amount: this.smallAmount.mul(1),
+                                  },
+                                  {
+                                    to: this.recipient.address,
+                                    amount: this.smallAmount.mul(2),
+                                  },
+                                  {
+                                    to: this.recipient.address,
+                                    amount: this.smallAmount.mul(3),
+                                  },
+                                ];
+                                initialBalance = await this.token.balanceOf(this.owner.address);
+                                initBalanceRecipient = await this.token.balanceOf(this.recipient.address);
+
+                                await this.token.connect(this.owner).batchTx(txs);
+                            });
+
+                            it("sender account reduced by expected amount", async function () {
+                                let finalBalance = await this.token.balanceOf(this.owner.address);
+                                 expect(initialBalance.sub(this.smallAmount.mul(6))).to.be.equal(finalBalance);
+                            });
+
+                            it("recipient receives correct amount", async function () {
+                                let finalBalance = await this.token.balanceOf(this.recipient.address);
+                                expect(initBalanceRecipient.add(this.smallAmount.mul(6))).to.be.equal(finalBalance);
+                            });
+                        }); // end 3 different amounts to 1 account
+
+                    }); // end batchTx
                 }); // end  TO_BE_CATEGORIZED
             }); // end Utility functions
         }); // end 'Functionality separate from ERC20'
