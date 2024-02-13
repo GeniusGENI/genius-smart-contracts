@@ -29,6 +29,31 @@ function shouldBehaveLikeERC1618(initialSupply, token, accounts, snapshotId, opt
       this.smallAmount = (await this.token.balanceOf(this.owner.address)).div(1000);
 //      console.log('smallAmount: ', this.smallAmount)
 //      console.log('balOwner: ', await this.token.balanceOf(this.owner.address))
+
+/*
+////////////////////////////////////////////////
+        const txs = [
+          {
+            to: this.recipient.address,
+            amount: this.smallAmount.mul(1),
+          },
+        ];
+        initialBalance = await this.token.balanceOf(this.owner.address);
+        initBalanceRecipient = await this.token.balanceOf(this.recipient.address);
+
+        console.log('initial balance: ', initialBalance.toString());
+        console.log('txs');
+        console.log(txs)
+
+        await this.token.connect(this.owner).batchTx(txs);
+        finalBalance = await this.token.balanceOf(this.owner.address);
+        console.log('final balance: ', finalBalance.toString());
+        console.log("__________WE SHOULD NOT SEE THIS_________")
+
+////////////////////////////////////////////////
+*/
+
+
     });
 
 
@@ -275,7 +300,7 @@ function shouldBehaveLikeERC1618(initialSupply, token, accounts, snapshotId, opt
                     });
 
                     describe("transfer", function () {
-                        // todo -- clarify if this is enforced
+                        // todo -- clarify if this is wanted/enforced
                         it("can not transfer to self", async function () {
                             await expect(this.token.transfer(this.owner.address, this.smallAmount)).to.be.reverted;
                         });
@@ -314,12 +339,11 @@ function shouldBehaveLikeERC1618(initialSupply, token, accounts, snapshotId, opt
 
                     // todo -- batch Transactions appear to make infinite loop until failure
                     describe("batchTx", function () {
-                        let txs, initialBalance;
-                        let initBalanceRecipient, initBalanceOther, initBalanceFourth;
-
                         describe("one amount to one account", function () {
-                            before(async function () {
-                                const txs = [
+                            let txs, initialBalance;
+                            let initBalanceRecipient, initBalanceOther, initBalanceFourth;
+                            beforeEach(async function () {
+                                txs = [
                                   {
                                     to: this.recipient.address,
                                     amount: this.smallAmount.mul(1),
@@ -328,16 +352,10 @@ function shouldBehaveLikeERC1618(initialSupply, token, accounts, snapshotId, opt
                                 initialBalance = await this.token.balanceOf(this.owner.address);
                                 initBalanceRecipient = await this.token.balanceOf(this.recipient.address);
 
-                                console.log('initial balance: ', initialBalance.toString());
-                                console.log('txs');
-                                console.log(txs)
-
                                 await this.token.connect(this.owner).batchTx(txs);
                             });
 
                             it("sender account reduced by expected amount", async function () {
-                                console.log(`smallAmount: ${smallAmount}`);
-
                                 let finalBalance = await this.token.balanceOf(this.owner.address);
                                 expect(initialBalance.sub(this.smallAmount.mul(1))).to.be.equal(finalBalance);
                             });
@@ -351,8 +369,10 @@ function shouldBehaveLikeERC1618(initialSupply, token, accounts, snapshotId, opt
                         }); // end one amount to one account
 
                         describe("3 different amounts to 3 different accounts", function () {
-                            before(async function () {
-                                const txs = [
+                            let txs, initialBalance;
+                            let initBalanceRecipient, initBalanceOther, initBalanceFourth;
+                            beforeEach(async function () {
+                                txs = [
                                   {
                                     to: this.recipient.address,
                                     amount: this.smallAmount.mul(1),
@@ -371,22 +391,10 @@ function shouldBehaveLikeERC1618(initialSupply, token, accounts, snapshotId, opt
                                 initBalanceOther = await this.token.balanceOf(this.other.address);
                                 initBalanceFourth = await this.token.balanceOf(this.accounts[3].address);
 
-//                                console.log('txs:');
-//                                console.log(txs);
-//
-//                                console.log("balances: ");
-//                                console.log(initialBalance.toString());
-//                                console.log(initBalanceRecipient.toString());
-//                                console.log(initBalanceOther.toString());
-//                                console.log(initBalanceFourth.toString());
-
-
                                 await this.token.connect(this.owner).batchTx(txs);
                             });
 
                             it("sender account reduced by expected amount", async function () {
-                                console.log(`smallAmount: ${smallAmount}`);
-
                                 let finalBalance = await this.token.balanceOf(this.owner.address);
                                 expect(initialBalance.sub(this.smallAmount.mul(6))).to.be.equal(finalBalance);
                             });
@@ -406,8 +414,10 @@ function shouldBehaveLikeERC1618(initialSupply, token, accounts, snapshotId, opt
                         }); // end three different amounts to 3 different accounts
 
                         describe("3 different amounts to 1 account", function () {
-                            before(async function () {
-                                const txs = [
+                            let txs, initialBalance;
+                            let initBalanceRecipient, initBalanceOther, initBalanceFourth;
+                            beforeEach(async function () {
+                                txs = [
                                   {
                                     to: this.recipient.address,
                                     amount: this.smallAmount.mul(1),

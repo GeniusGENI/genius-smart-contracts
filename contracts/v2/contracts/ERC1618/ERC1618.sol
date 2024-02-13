@@ -615,6 +615,7 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
         uint256 i;
         do {
             transfer(txs[i].to, txs[i].amount);
+            unchecked{ ++i; }
         } while(i < txs.length);
 
         return true;
