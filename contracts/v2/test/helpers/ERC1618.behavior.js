@@ -292,8 +292,6 @@ function shouldBehaveLikeERC1618(initialSupply, token, accounts, snapshotId, opt
                 }); // end  Permissioned and inaccessible to wallets
 
                 describe("TO_BE_CATEGORIZED", function () {
-                    //    function transferAll(address to) external returns(bool);
-                    //    function batchTx(BatchTx[] calldata txs) external returns(bool);
                     //    function transferAllFrom(address from, address to) external returns(bool);
                     it("burnMining", async function () {
                         expect(0, "test not yet implemented").to.equal(1);
@@ -336,6 +334,28 @@ function shouldBehaveLikeERC1618(initialSupply, token, accounts, snapshotId, opt
                         const finalBalance = await this.token.balanceOf(this.owner.address);
                         expect(finalBalance).to.be.equal(0);
                     });
+
+                    describe("transferAllFrom", function () {
+                        it("can transfer tokens on behalf of the owner when approved", async function () {
+                            const amount = this.smallAmount;
+                            const initialBalance = await this.token.balanceOf(this.recipient.address);
+                            await this.token.approve(this.recipient.address, amount, { from: this.owner.address });
+                            await this.token.connect(this.recipient).transferFrom(this.owner.address, this.recipient.address, amount);
+
+                            const finalBalance = await this.token.balanceOf(this.recipient.address);
+                            expect(finalBalance).to.equal(initialBalance.add(amount));
+                        });
+
+                        it("cannot transfer more than the approved amount", async function () {
+                            const approveAmount = this.smallAmount;
+                            const transferAmount = approveAmount.add(1); // Attempt to transfer more than approved
+                            await this.token.approve(this.recipient.address, approveAmount, { from: this.owner.address });
+
+                            await expect(this.token.connect(this.recipient).transferFrom(this.owner.address, this.recipient.address,
+                             transferAmount))
+                                .to.be.reverted;
+                        });
+                    }); // end transferAllFrom
 
                     // todo -- batch Transactions appear to make infinite loop until failure
                     describe("batchTx", function () {
