@@ -7,8 +7,6 @@ const { PANIC_CODES } = require('@nomicfoundation/hardhat-chai-matchers/panic');
 const { shouldBehaveLikeERC20 } = require('../helpers/ERC20.behavior');
 const { shouldBehaveLikeERC1618 } = require('../helpers/ERC1618.behavior');
 
-
-
 ATTACH_TO_LOCAL = false;
 
 //const TOKENS = [{ Token: 'contracts/v2/contracts/Genius.sol:Genius' }, { Token: 'contracts/v2/contracts/ERC1618/ERC1618.sol:ERC1618', forcedApproval: true }];
@@ -22,7 +20,7 @@ const decimals = 9;
 const initialSupply = BigInt(ethers.utils.parseUnits("1", 24));
 
 describe(`ERC1618: ${name}`, function () {
-    let smallAmount;
+    let smallAmount, snapshotId;
     Token = 'contracts/v2/contracts/mocks/ERC1618Mock.sol:ERC1618Mock';
     describe(Token, function () {
         const fixture = async () => {
@@ -38,6 +36,11 @@ describe(`ERC1618: ${name}`, function () {
 
             return { accounts, token };
         };
+//
+//    before(async () => {
+//      // snapshot of evm to save time. Do all intial setup before here
+//      snapshotId = await hre.ethers.provider.send('evm_snapshot', []);
+//    });
 
 // todo -- we are having issues because the state of the blockchain is not reverting each time.
         beforeEach(async function () {

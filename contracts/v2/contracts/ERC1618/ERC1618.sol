@@ -3,6 +3,7 @@ pragma solidity 0.8.23;
 import {IERC1618} from "./IERC1618.sol";
 import {IERC1618Errors} from "./IERC1618Errors.sol";
 import "../LibGenius.sol";
+import "../helpers/Console.sol";
 
 /*******************************************************************************
  *
@@ -1492,6 +1493,13 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
         }
         else {
             uint256 fromBalance = _balances[from];
+
+//            console.log("-------------------------------------");
+//            console.log("IN CONTRACT");
+//            console.log(from);
+//            console.log(fromBalance);
+//            console.log(value);
+
             if (fromBalance < value) {
                 revert ERC1618InsufficientBalance(from, fromBalance, value);
             }

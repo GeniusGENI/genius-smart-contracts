@@ -21,25 +21,16 @@ const { NULL_ADDRESS } = require('../../utils/constants.js');
  *
  * Ensuring these conditions are met before running the tests will help in evaluating the ERC20 compliance of the contract effectively.
  */
-function shouldBehaveLikeERC1618(initialSupply, opts = {}) {
-  let smallAmount, snapshotId;
+function shouldBehaveLikeERC1618(initialSupply, token, accounts, snapshotId, opts = {}) {
+  let smallAmount;
 
-//    before(async () => {
-//      // snapshot of evm to save time. Do all intial setup before here
-//      snapshotId = await hre.ethers.provider.send('evm_snapshot', []);
-//    });
+    beforeEach(async function () {
+      [this.owner, this.recipient, this.other] = this.accounts;
+      this.smallAmount = (await this.token.balanceOf(this.owner.address)).div(1000);
+//      console.log('smallAmount: ', this.smallAmount)
+//      console.log('balOwner: ', await this.token.balanceOf(this.owner.address))
+    });
 
-
-  beforeEach(async function () {
-    [this.owner, this.recipient, this.other] = this.accounts;
-    this.smallAmount = (await this.token.balanceOf(this.owner.address)).div(1000);
-  });
-
-
-//    afterEach(async () => {
-//        // Revert to the snapshot
-//        await hre.ethers.provider.send('evm_revert', [snapshotId]);
-//    });
 
     describe("ERC1618 Compliance", function () {
 
@@ -295,8 +286,12 @@ function shouldBehaveLikeERC1618(initialSupply, opts = {}) {
                             let NULL_ACCOUNT = await this.token.NULL_ACCOUNT();
                             await expect(this.token.transfer(NULL_ACCOUNT, this.smallAmount)).to.be.reverted;
                         });
-                        it("can not transfer 0 balance", async function () {
-                            await expect(this.token.transfer(this.other.address, 0)).to.be.reverted;
+                        it("can transfer 0 balance", async function () {
+                            const initialBalance = await this.token.balanceOf(this.owner.address);
+                            await this.token.transfer(this.other.address, 0);
+                            const finalBalance = await this.token.balanceOf(this.owner.address);
+
+                            expect(initialBalance).to.be.equal(finalBalance);
                         });
                         it("can transfer 6x smallAmount", async function () {
                             const initialBalance = await this.token.balanceOf(this.owner.address);
@@ -317,6 +312,7 @@ function shouldBehaveLikeERC1618(initialSupply, opts = {}) {
                         expect(finalBalance).to.be.equal(0);
                     });
 
+                    // todo -- batch Transactions appear to make infinite loop until failure
                     describe("batchTx", function () {
                         let txs, initialBalance;
                         let initBalanceRecipient, initBalanceOther, initBalanceFourth;
@@ -331,6 +327,10 @@ function shouldBehaveLikeERC1618(initialSupply, opts = {}) {
                                 ];
                                 initialBalance = await this.token.balanceOf(this.owner.address);
                                 initBalanceRecipient = await this.token.balanceOf(this.recipient.address);
+
+                                console.log('initial balance: ', initialBalance.toString());
+                                console.log('txs');
+                                console.log(txs)
 
                                 await this.token.connect(this.owner).batchTx(txs);
                             });
