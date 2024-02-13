@@ -357,7 +357,6 @@ function shouldBehaveLikeERC1618(initialSupply, token, accounts, snapshotId, opt
                         });
                     }); // end transferAllFrom
 
-                    // todo -- batch Transactions appear to make infinite loop until failure
                     describe("batchTx", function () {
                         describe("one amount to one account", function () {
                             let txs, initialBalance;
@@ -467,10 +466,18 @@ function shouldBehaveLikeERC1618(initialSupply, token, accounts, snapshotId, opt
                                 expect(initBalanceRecipient.add(this.smallAmount.mul(6))).to.be.equal(finalBalance);
                             });
                         }); // end 3 different amounts to 1 account
-
                     }); // end batchTx
                 }); // end  TO_BE_CATEGORIZED
             }); // end Utility functions
+            describe("Permissioned functions", function () {
+                describe("FUNCTION 1 -- or ACCOUNT? --  functions", function () {
+                    it("Test 1", async function () {
+                        expect(0, "test not implemented").to.be.equal(1);
+                    });
+                }); // end From Miner functions
+            }); // end Permissioned functions
+
+
         }); // end 'Functionality separate from ERC20'
     }); // end 'ERC1618 Compliance'
 } // end 'shouldBehaveLikeERC1618'
