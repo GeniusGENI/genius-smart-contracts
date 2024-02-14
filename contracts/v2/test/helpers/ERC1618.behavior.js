@@ -72,6 +72,26 @@ function shouldBehaveLikeERC1618(initialSupply, token, accounts, snapshotId, opt
                         let myVal = await this.token.NULL_ACCOUNT();
                         expect(ethers.utils.isAddress(myVal)).to.be.true;
                     });
+
+                    describe("Certain Values are not accessible", function () {
+                        it("should not allow external access to internal functions", async function () {
+                            const fNames = ["OVERAGE_MASK_GENIUS", "OVERAGE_MASK_MINING", "OVERAGE_MASK_EXILED",
+                                            "OVERAGE_BITS", "OVERAGE_BITS_GENIUS", "OVERAGE_BITS_MINING",
+                                            "OVERAGE_BITS_EXILED", "OVERAGE_BITS_EXILED", "OVERAGE_BITS_POSITION_MINING",
+                                            "OVERAGE_BITS_POSITION_EXILED"
+                                           ];
+
+                            for (const funcName of fNames) {
+                                try {
+                                    await this.token[funcName]();
+                                    throw new Error(`Function ${funcName} did not throw an error as expected`);
+                                } catch (error) {
+                                    expect(error.message).to.include("is not a function"); // Check for a specific error message indicating the function does not exist
+                                }
+                            }
+                        });
+                    });
+
                 });
                 describe("View functions", function () {
                     describe("No parameter", function () {
