@@ -51,7 +51,11 @@ describe(`ERC1618: ${name}`, function () {
            Object.assign(this, await loadFixture(fixture));
         });
 
+        // todo -- burn mining supply before this test
+
+        // consider adding a function to this.prep to run in the ERC20 test
         shouldBehaveLikeERC1618(initialSupply);
+
         describe("Supply", function () {
             let edgeCaseValues = generateSupplyEdgeCaseValues();
             const maxMining = ethers.BigNumber.from("4444000000000000000");

@@ -545,7 +545,7 @@ function shouldBehaveLikeERC1618(initialSupply, token, accounts, snapshotId, opt
                 ).to.be.revertedWith('ERC1618MaxMiningOverflow');
           });
 
-          it("can not burn more than has", async function () {
+          it("can not not burn more than has", async function () {
             let initialMiningSupply = await this.token.miningSupply();
             console.log("initialMiningSupply: ", initialMiningSupply.toString())
             expect(initialMiningSupply).to.equal(0)
@@ -560,6 +560,7 @@ function shouldBehaveLikeERC1618(initialSupply, token, accounts, snapshotId, opt
 
           describe("can burn maxMining", function () {
             it("Successful", async function () {
+              // mint enough to burn
               await this.token.connect(this.miningAccount).mintMining(maxMining);
 
               let initialMiningSupply = await this.token.miningSupply();
