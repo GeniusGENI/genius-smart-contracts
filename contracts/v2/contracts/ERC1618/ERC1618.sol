@@ -414,20 +414,23 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
             //if (cache.overage & 1 || cache.overage & 2) {
             if (cache.overage & OVERAGE_MASK_GENIUS > 0) {
 // TODO: does OVERAGE_MASK_GENIUS mask the same as 0x001f ?
+// <reply> a bare '0x001f' does not have the same result
+// <reply> uint256(0x001f) has same result
                 s.genius |=
-// TODO: do we need order of operations for (x & y) << z ?
-// or is it the same as x & y << z ?
+                    // parentheses needed
                     (cache.overage & OVERAGE_MASK_GENIUS) << OVERAGE_BITS;
             }
 
 // TODO: convert these 'masks' to constants declared in some file :)
+// @robert -- can we delete this todo?
             // STEP 2: Increase Mining Supply if necessary
             // Bits 6-10 are bits 32, 64, 128, 256, 512 = 992 (OVERAGE_MASK_MINING)
             //if (s.overage & 4 || s.overage & 8) {
             if (cache.overage & OVERAGE_MASK_MINING > 0) {
 // TODO: does OVERAGE_MASK_MINING mask the same as 0x03e0 ?
+// <reply> see comment on s.genius
                 s.mining |=
-// TODO: do we need the parenthesis for the order of operations?
+                    // parentheses needed
                     (cache.overage & OVERAGE_MASK_MINING) << OVERAGE_BITS;
             }
 
@@ -436,7 +439,7 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
             // = 64512 (OVERAGE_MASK_EXILED)
             if (cache.overage & OVERAGE_MASK_EXILED > 0) {
                 s.exiled |=
-// TODO: order of ops?
+                    // parentheses needed
                     (cache.overage & OVERAGE_MASK_EXILED) << OVERAGE_BITS;
             }
         }
@@ -461,6 +464,7 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
      * Mining Supply.
      */
     function virtualSupply() public view virtual override returns(uint256) {
+//        revert ERC1618NotImplemented();
         return 0;
     }
 

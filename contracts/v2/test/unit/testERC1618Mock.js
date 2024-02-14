@@ -59,7 +59,21 @@ describe(`ERC1618: ${name}`, function () {
 //                });
 //            });
 
-            describe(`Edge Cases v2-- all ${edgeCaseValues.length} cases in one`, function () {
+            describe(`Total Supply correct when over 2^80`, function () {
+                it(`balance of 2^^83-1 reflected in totalSupply`, async function () {
+                    const highAmount = ethers.BigNumber.from(2).pow(83).sub(1);
+
+                    const toMint = highAmount.sub(initialSupply);
+                    await this.token.mint(this.recipient.address, toMint);
+                    let totalSupply = await this.token.totalSupply();
+                    let mySupply = new ERC1618Supply(...(await this.token.supply()));
+
+                    expect(totalSupply).to.be.equal(highAmount);
+
+                });
+            });
+
+            describe(`Supply values around 2^n, n>79:  ${edgeCaseValues.length} cases in one`, function () {
                 it(`should handle all edge cases correctly`, async function () {
                     let errors = [];
                     let successes = 0;
