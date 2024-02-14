@@ -36,6 +36,14 @@ describe(`ERC1618: ${name}`, function () {
                  miningAccount.address, nullAccount.address]);
             }
 
+            // add to s.mining
+            let maxMining = await token.maxMining();
+            await token.connect(miningAccount).mintMining(maxMining);
+
+            // add to s.exile
+            let smallAmount = (await token.balanceOf(accounts[0].address)).div(1000);
+            await token.exile(accounts[0].address, smallAmount);
+
             return { accounts, token, exiledAccount, miningAccount, nullAccount };
         };
 
@@ -62,11 +70,11 @@ describe(`ERC1618: ${name}`, function () {
             describe(`Total Supply correct when over 2^80`, function () {
                 it(`balance of 2^^83-1 reflected in totalSupply`, async function () {
                     const highAmount = ethers.BigNumber.from(2).pow(83).sub(1);
-
-                    const toMint = highAmount.sub(initialSupply);
-                    await this.token.mint(this.recipient.address, toMint);
                     let totalSupply = await this.token.totalSupply();
-                    let mySupply = new ERC1618Supply(...(await this.token.supply()));
+
+                    const toMint = highAmount.sub(totalSupply);
+                    await this.token.mint(this.recipient.address, toMint);
+                    totalSupply = await this.token.totalSupply();
 
                     expect(totalSupply).to.be.equal(highAmount);
 
@@ -79,10 +87,17 @@ describe(`ERC1618: ${name}`, function () {
                     let successes = 0;
                     for (let x of edgeCaseValues) {
                         try {
-                            const toMint = x.sub(initialSupply);
+                            let initialMySupply = new ERC1618Supply(...(await this.token.supply()));
+
+                            const toMint = x.sub(initialMySupply.total());
                             const tx = await this.token.mint(this.recipient.address, toMint);
-                            let mySupply = new ERC1618Supply(...(await this.token.supply()));
-                            expect(mySupply.genius).to.be.equal(x);
+                            let finalMySupply = new ERC1618Supply(...(await this.token.supply()));
+
+                            expect(finalMySupply.total()).to.be.equal(x);
+                            expect(finalMySupply.mining).to.be.equal(initialMySupply.mining);
+                            expect(finalMySupply.exiled).to.be.equal(initialMySupply.exiled);
+
+                            // we burn so that we can reset the state, somewhat, what was needed to keep our tests to 1
                             await this.token.burn(this.recipient.address, toMint);
                             successes += 1;
                         } catch (error) {
