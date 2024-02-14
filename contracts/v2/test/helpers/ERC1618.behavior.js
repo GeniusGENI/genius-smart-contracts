@@ -28,7 +28,6 @@ function shouldBehaveLikeERC1618(initialSupply, token, accounts, snapshotId, opt
      * @dev We are expecting the following values in state
      * this.accounts --> array of accounts (not addresses)
      * this.token --> token contract
-     * this.owner --> owner account
      * this.exiledAccount --> exiled account
      * this.miningAccount --> mining account
      * this.nullAccount --> null account
@@ -460,12 +459,54 @@ function shouldBehaveLikeERC1618(initialSupply, token, accounts, snapshotId, opt
                     }); // end batchTx
                 }); // end  TO_BE_CATEGORIZED
             }); // end Utility functions
+
             describe("Permissioned functions", function () {
-                describe("FUNCTION 1 -- or ACCOUNT? --  functions", function () {
-                    it("Test 1", async function () {
-                        expect(0, "test not implemented").to.be.equal(1);
+                let maxMining;
+                beforeEach(async function () {
+                    maxMining = await this.token.maxMining();
+                });
+
+                describe("mintMining", function () {
+                  it('should revert for non-mining accounts', async function () {
+                    // can't assume arbitrary contract will have miner in ethers.getSigners();
+                    const accounts = [this.owner, this.recipient, this.other,
+                                      this.exiledAccount, this.miningAccount, this.nullAccount];
+                    const MINING_ACCOUNT = this.miningAccount.address;
+
+                    for (const account of accounts) {
+                      if (account.address !== MINING_ACCOUNT) {
+                        await expect(
+                          this.token.connect(account).mintMining(this.smallAmount)
+                        ).to.be.revertedWith('ERC1618MustUseMiningAccount');
+                      }
+                    }
+                  });
+
+                  it("can not mint more than maxValue", async function () {
+                    let overMax = maxMining.add(1)
+                    await expect(
+                          this.token.connect(this.miningAccount).mintMining(overMax)
+                        ).to.be.revertedWith('ERC1618MaxMiningOverflow');
+                  });
+
+                  describe("can mint maxMining", function () {
+                    it("Successful", async function () {
+                      let initialMiningSupply = await this.token.miningSupply();
+                      await this.token.connect(this.miningAccount).mintMining(maxMining);
+                      let finalMiningSupply = await this.token.miningSupply();
+
+                      expect(initialMiningSupply.add(maxMining)).to.be.equal(finalMiningSupply);
                     });
-                }); // end From Miner functions
+
+                    it('should emit Transfer event when minting mining tokens', async function () {
+                      await expect(this.token.connect(this.miningAccount).mintMining(maxMining))
+                        .to.emit(this.token, 'Transfer')
+                        .withArgs(this.nullAccount.address, this.miningAccount.address, maxMining);
+                    });
+                  }); // end can mint at maxMining
+
+
+                }); // end mintMining
             }); // end Permissioned functions
 
 
