@@ -324,9 +324,6 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
 // only overflows that should be possible are ones that are CHECKED and
 // prevented natively by solidity <3 :)
 
-// todo -- Check this scenario: s has overage bits in mining. This s.mining is reduced via burnmining
-// this is done by using maxMining value until
-
         unchecked {
             s.mining -= value;
         }
