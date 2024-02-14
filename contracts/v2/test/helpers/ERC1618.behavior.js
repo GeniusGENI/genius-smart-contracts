@@ -466,6 +466,7 @@ function shouldBehaveLikeERC1618(initialSupply, token, accounts, snapshotId, opt
                     maxMining = await this.token.maxMining();
                 });
 
+                // todo -- test _saveSupply across multiple values
                 describe("mintMining", function () {
                   it('should revert for non-mining accounts', async function () {
                     // can't assume arbitrary contract will have miner in ethers.getSigners();
@@ -504,8 +505,6 @@ function shouldBehaveLikeERC1618(initialSupply, token, accounts, snapshotId, opt
                         .withArgs(this.nullAccount.address, this.miningAccount.address, maxMining);
                     });
                   }); // end can mint at maxMining
-
-
                 }); // end mintMining
             }); // end Permissioned functions
 
