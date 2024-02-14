@@ -95,4 +95,9 @@ interface IERC1618Errors {
     // With Batched accounting, when the Genius Supply will be modified, an
     // account must be specified the debit or credit its balance.
     error ERC1618EntryGeniusRequiresAccount();
+
+    /**
+     * @dev Feature not implemented but required. // todo -- review if required!
+     */
+    error ERC1618NotImplemented();
 }

@@ -24,35 +24,18 @@ const { NULL_ADDRESS } = require('../../utils/constants.js');
 function shouldBehaveLikeERC1618(initialSupply, token, accounts, snapshotId, opts = {}) {
   let smallAmount;
 
+    /**
+     * @dev We are expecting the following values in state
+     * this.accounts --> array of accounts (not addresses)
+     * this.token --> token contract
+     * this.owner --> owner account
+     * this.exiledAccount --> exiled account
+     * this.miningAccount --> mining account
+     * this.nullAccount --> null account
+     */
     beforeEach(async function () {
       [this.owner, this.recipient, this.other] = this.accounts;
       this.smallAmount = (await this.token.balanceOf(this.owner.address)).div(1000);
-//      console.log('smallAmount: ', this.smallAmount)
-//      console.log('balOwner: ', await this.token.balanceOf(this.owner.address))
-
-/*
-////////////////////////////////////////////////
-        const txs = [
-          {
-            to: this.recipient.address,
-            amount: this.smallAmount.mul(1),
-          },
-        ];
-        initialBalance = await this.token.balanceOf(this.owner.address);
-        initBalanceRecipient = await this.token.balanceOf(this.recipient.address);
-
-        console.log('initial balance: ', initialBalance.toString());
-        console.log('txs');
-        console.log(txs)
-
-        await this.token.connect(this.owner).batchTx(txs);
-        finalBalance = await this.token.balanceOf(this.owner.address);
-        console.log('final balance: ', finalBalance.toString());
-        console.log("__________WE SHOULD NOT SEE THIS_________")
-
-////////////////////////////////////////////////
-*/
-
 
     });
 
