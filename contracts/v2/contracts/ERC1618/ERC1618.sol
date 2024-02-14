@@ -32,6 +32,10 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
         address _nullAccount) {
         _name = name_;
         _symbol = symbol_;
+        // todo -- add appropriate if and custom error, if wanted
+        // todo any further restriction?
+        require(_miningAccount != _nullAccount);
+
         EXILED_ACCOUNT = _exiledAccount;
         MINING_ACCOUNT = _miningAccount;
         NULL_ACCOUNT = _nullAccount;
@@ -48,7 +52,7 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
      *
      **************************************************************************/
 
-// TODO: these are all internal...right?  Verify!
+    // internal values
     uint256 constant OVERAGE_MASK_GENIUS = 0x1f;
     uint256 constant OVERAGE_MASK_MINING = 0x3e0;
     uint256 constant OVERAGE_MASK_EXILED = 0xfc00;
@@ -72,7 +76,7 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
 /*
 // TODO: can this exiled account be public?  like, if we make it public, does that give
 // external contracts the ability to read this constant? :D  We want external contracts
-// to be able to read this value.
+// to be able to read this value. <new> Yes, it does. See tests.
     address public constant ERC1618_EXILED_ACCOUNT =
         0x11ED000000000000000000000000000000000000; // todo -- this is not used but should be. Instead, EXILED_ACCOUNT from LibGenius.sol is used;
     // The account that will hold all "mining" supply.  THIS MUST BE SET AND CANNOT BE NULL_ACCOUNT !!!
@@ -211,7 +215,7 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
 
     /***************************************************************************
      *
-     *
+     *`
      * FUNCTION MODIFIERS
      *
      *
@@ -265,6 +269,7 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
      * @dev mint to the locked supply
      */
 // TODO: does this need an entrancy guard?  I don't think so since Open Zeppelin doesn't...
+// <reply> if this or Genius ecosystem calls to this do not also call external functions in the flow, then it is not needed
     function mintMining(uint256 value) external override {
         if (_msgSender() != MINING_ACCOUNT) {
             revert ERC1618MustUseMiningAccount();
@@ -318,6 +323,10 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
 // overflow (with unchecked overflows) any of these accounting values?  The
 // only overflows that should be possible are ones that are CHECKED and
 // prevented natively by solidity <3 :)
+
+// todo -- Check this scenario: s has overage bits in mining. This s.mining is reduced via burnmining
+// this is done by using maxMining value until
+
         unchecked {
             s.mining -= value;
         }
