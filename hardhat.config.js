@@ -55,7 +55,25 @@ module.exports = {
     },
     localhost: {
       url: "http://127.0.0.1:8545", // Or whichever port your local network is on
-      // You can also specify accounts here if needed
+    },
+    sepolia: {
+      url: `https://sepolia.infura.io/v3/${process.env.INFURA_API_KEY}`,
+      accounts: [
+        process.env.GENIUS_CONTRACT_AUCTIONS,
+        process.env.GENIUS_CONTRACT_CALENDAR,
+        process.env.GENIUS_CONTRACT_COLLATERAL_AUCTIONS,
+        process.env.GENIUS_CONTRACT_GIFT_TOKEN,
+        process.env.GENIUS_CONTRACT_VAULT,
+        process.env.GENIUS_CONTRACT_MINERS,
+        process.env.GENIUS_CONTRACT_NFT_CONTROLLER,
+        process.env.GENIUS_CONTRACT_NFT_EDITION,
+        process.env.GENIUS_CONTRACT_NFT_ROYALTIES,
+        process.env.GENIUS_CONTRACT_PREMIUM,
+        process.env.GENIUS_CONTRACT_REWARDS,
+        process.env.GENIUS_CONTRACT_TOKEN
+      ],
+      gasPrice: 20000000000,
+      gas: 7000000
     }
   },
   contractSizer: {
