@@ -87,6 +87,15 @@ contract ERC1618Mock is ERC1618 {
         _lockExiled(value);
     }
 
-    // todo -- more
+    function update(address from, address to, uint256 value) external {
+        _update(from, to, value);
+    }
+
+
+//
+//    function overageBits(SupplyAccounting memory s) external pure {
+//        return _overageBits(s);
+//    }
+
 
 }

@@ -2,10 +2,10 @@ const { ethers } = require('hardhat');
 const { expect } = require('chai');
 const { loadFixture } = require('@nomicfoundation/hardhat-network-helpers');
 const { PANIC_CODES } = require('@nomicfoundation/hardhat-chai-matchers/panic');
-
-
+const { generateSupplyEdgeCaseValues } = require('../../utils/index.js');
 const { shouldBehaveLikeERC20 } = require('../helpers/ERC20.behavior');
 const { shouldBehaveLikeERC1618 } = require('../helpers/ERC1618.behavior');
+const { ERC1618Supply } = require('../../utils/structures.js');
 
 ATTACH_TO_LOCAL = false;
 
@@ -45,10 +45,43 @@ describe(`ERC1618: ${name}`, function () {
 
         shouldBehaveLikeERC1618(initialSupply);
         describe("Supply", function () {
-            it("EDGE CASES", async function () {
-                expect(0, "test not implemented").to.be.equal(1);
+            let edgeCaseValues = generateSupplyEdgeCaseValues();
+            const maxMining = ethers.BigNumber.from("4444000000000000000");
+            // this works, but produces 116 tests
+//            describe("Edge Cases", function () {
+//                edgeCaseValues.forEach((x) => {
+//                    it(`Edge Case: ${x}`, async function () {
+//                        const toMint = x.sub(initialSupply)
+//                        const tx = await this.token.mint(this.recipient.address, toMint);
+//                        let mySupply = new ERC1618Supply(...(await this.token.supply()));
+//                        expect(mySupply.genius).to.be.equal(x);
+//                    });
+//                });
+//            });
+
+            describe(`Edge Cases v2-- all ${edgeCaseValues.length} cases in one`, function () {
+                it(`should handle all edge cases correctly`, async function () {
+                    let errors = [];
+                    let successes = 0;
+                    for (let x of edgeCaseValues) {
+                        try {
+                            const toMint = x.sub(initialSupply);
+                            const tx = await this.token.mint(this.recipient.address, toMint);
+                            let mySupply = new ERC1618Supply(...(await this.token.supply()));
+                            expect(mySupply.genius).to.be.equal(x);
+                            await this.token.burn(this.recipient.address, toMint);
+                            successes += 1;
+                        } catch (error) {
+                            errors.push(`Edge Case: ${x} - ${error.message}`);
+                        }
+                    }
+                    if (errors.length > 0) {
+                        throw new Error(`Failed edge cases:\n${errors.join('\n')}`);
+                    }
+                    expect(successes).to.be.equal(edgeCaseValues.length);
+                });
             });
         });
-
-        });
+    });
 });
+

@@ -5,7 +5,6 @@ const { ERC1618Supply } = require('../../utils/structures.js');
 const { NULL_ADDRESS } = require('../../utils/constants.js');
 
 
-
 /**
  * This function tests the compliance of a contract with the ERC20 standard.
  * It expects the following preconditions to be met for the tests to execute properly:
