@@ -26,19 +26,22 @@ describe(`ERC1618: ${name}`, function () {
   let smallAmount;
   for (const { Token, forcedApproval } of TOKENS) {
     describe(Token, function () {
-      const fixture = async () => {
-        const accounts = await ethers.getSigners();
-        let token;
+        const fixture = async () => {
+            const accounts = await ethers.getSigners();
+            [exiledAccount, miningAccount, nullAccount] = accounts.slice(7, 10);
+            let token;
 
-        if (ATTACH_TO_LOCAL){
-            token = await attachContractByName(Token);
-        }
-        else{
-            token = await ethers.deployContract(Token, [name, symbol]);
-        }
+            if (ATTACH_TO_LOCAL){
+                token = await attachContractByName(Token);
+            }
+            else{
+                token = await ethers.deployContract(Token, [name, symbol, exiledAccount.address,
+                 miningAccount.address, nullAccount.address]);
+            }
 
-        return { accounts, token };
-      };
+            return { accounts, token, exiledAccount, miningAccount, nullAccount };
+        };
+
 
       beforeEach(async function () {
         Object.assign(this, await loadFixture(fixture));

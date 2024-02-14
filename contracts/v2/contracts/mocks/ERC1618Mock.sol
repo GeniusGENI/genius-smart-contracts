@@ -14,7 +14,8 @@ import "../ERC1618/ERC1618.sol";
 
 contract ERC1618Mock is ERC1618 {
 
-    constructor(string memory _name, string memory _symbol) ERC1618(_name, _symbol) {
+    constructor(string memory _name, string memory _symbol,  address _exiledAccount, address _miningAccount,
+        address _nullAccount) ERC1618(_name, _symbol, _exiledAccount,_miningAccount, _nullAccount) {
          _mint(msg.sender, 10**24);
     }
 

@@ -2,7 +2,7 @@
 pragma solidity 0.8.23;
 import {IERC1618} from "./IERC1618.sol";
 import {IERC1618Errors} from "./IERC1618Errors.sol";
-import "../LibGenius.sol";
+import "../LibGenius.sol"; // todo -- this should probably be removed
 import "../helpers/Console.sol";
 
 /*******************************************************************************
@@ -28,9 +28,13 @@ import "../helpers/Console.sol";
 
 // TODO: need to implement IERC1618Permit !
 abstract contract ERC1618 is IERC1618, IERC1618Errors {
-    constructor(string memory name_, string memory symbol_) {
+    constructor(string memory name_, string memory symbol_, address _exiledAccount, address _miningAccount,
+        address _nullAccount) {
         _name = name_;
         _symbol = symbol_;
+        EXILED_ACCOUNT = _exiledAccount;
+        MINING_ACCOUNT = _miningAccount;
+        NULL_ACCOUNT = _nullAccount;
     }
 
     /***************************************************************************
@@ -65,16 +69,22 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
     uint256 internal constant MAX_MINING_SUPPLY = 2**OVERAGE_BITS_MINING - 1;
     // Look carefully: this max bits is 86, not 85 like the prior 2 maxes
     uint256 internal constant MAX_EXILED_SUPPLY = 2**OVERAGE_BITS_EXILED - 1;
+/*
 // TODO: can this exiled account be public?  like, if we make it public, does that give
 // external contracts the ability to read this constant? :D  We want external contracts
 // to be able to read this value.
     address public constant ERC1618_EXILED_ACCOUNT =
-        0x11ED000000000000000000000000000000000000;
+        0x11ED000000000000000000000000000000000000; // todo -- this is not used but should be. Instead, EXILED_ACCOUNT from LibGenius.sol is used;
     // The account that will hold all "mining" supply.  THIS MUST BE SET AND CANNOT BE NULL_ACCOUNT !!!
     address public constant MINING_ACCOUNT = GENIUS_CONTRACT_MINERS;
 // TODO: will we really want the NULL_ACCOUNT to be public? o.O  maybe another implementation of ERC1618 desires to have
 // this functionality be public.....
     address public constant NULL_ACCOUNT = address(0);
+  */
+    address public immutable EXILED_ACCOUNT;
+    address public immutable MINING_ACCOUNT;
+    address public immutable NULL_ACCOUNT;
+
 
     /***************************************************************************
      *

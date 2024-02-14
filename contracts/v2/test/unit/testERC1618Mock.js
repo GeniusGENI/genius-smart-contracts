@@ -25,26 +25,21 @@ describe(`ERC1618: ${name}`, function () {
     describe(Token, function () {
         const fixture = async () => {
             const accounts = await ethers.getSigners();
+            [exiledAccount, miningAccount, nullAccount] = accounts.slice(7, 10);
             let token;
 
             if (ATTACH_TO_LOCAL){
                 token = await attachContractByName(Token);
             }
             else{
-                token = await ethers.deployContract(Token, [name, symbol]);
+                token = await ethers.deployContract(Token, [name, symbol, exiledAccount.address,
+                 miningAccount.address, nullAccount.address]);
             }
 
-            return { accounts, token };
+            return { accounts, token, exiledAccount, miningAccount, nullAccount };
         };
-//
-//    before(async () => {
-//      // snapshot of evm to save time. Do all intial setup before here
-//      snapshotId = await hre.ethers.provider.send('evm_snapshot', []);
-//    });
 
-// todo -- we are having issues because the state of the blockchain is not reverting each time.
         beforeEach(async function () {
-//           await hre.ethers.provider.send('evm_revert', []);
            Object.assign(this, await loadFixture(fixture));
         });
 

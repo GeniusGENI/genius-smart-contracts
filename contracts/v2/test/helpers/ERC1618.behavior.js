@@ -69,10 +69,18 @@ function shouldBehaveLikeERC1618(initialSupply, token, accounts, snapshotId, opt
 
             describe("Basic values", function () {
                 describe("The Three special accounts exist as public variables", function () {
+                    // todo -- determine name. Currently  ERC1618_EXILED_ACCOUNT and EXILED_ACCOUNT both exist
+                    // suggestion: move to only EXILED_ACCOUNT
                     it("ERC1618_EXILED_ACCOUNT is a valid address", async function () {
                         let myVal = await this.token.ERC1618_EXILED_ACCOUNT();
                         expect(ethers.utils.isAddress(myVal)).to.be.true;
                     });
+
+                    it("EXILED_ACCOUNT is a valid address", async function () {
+                        let myVal = await this.token.EXILED_ACCOUNT();
+                        expect(ethers.utils.isAddress(myVal)).to.be.true;
+                    });
+
 
                     it("MINING_ACCOUNT  is a valid address", async function () {
                         let myVal = await this.token.MINING_ACCOUNT();
