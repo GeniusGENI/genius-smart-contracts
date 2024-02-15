@@ -581,11 +581,51 @@ function shouldBehaveLikeERC1618(initialSupply, token, accounts, snapshotId, opt
     }); // end Permissioned functions
 
     describe("Edge cases", function () {
-//        describe(`Total Supply correct when over 2^80`, function () {
-//            it(`balance of 2^^81 reflected in totalSupply`, async function () {
-//                initTotalSupply = await this.token.totalSupply();
-//            });
-//        });
+        describe("Normal token transfer to mining account", function () {
+            let initialBalance, initialMiningSupply, amount;
+            beforeEach(async function () {
+                let maxMining = await this.token.maxMining();
+                amount = maxMining.div(10);
+                initialBalance = await this.token.balanceOf(this.miningAccount.address);
+                initialMiningSupply = await this.token.miningSupply();
+                await this.token.connect(this.owner).transfer(this.miningAccount.address, amount);
+            });
+
+            it("Does not affect s.mining", async function () {
+                let finalMiningSupply = await this.token.miningSupply();
+                expect(finalMiningSupply).to.be.equal(initialMiningSupply);
+            });
+
+            it("balance increases accordingly", async function () {
+                let finalBalance = await this.token.balanceOf(this.miningAccount.address);
+                expect(finalBalance).to.be.equal(initialBalance.add(amount));
+            });
+        });
+
+        describe("Normal transfer with exiled account", function () {
+            it("to exiled account revert with ERC1618InvalidReceiver", async function () {
+                await expect(this.token.connect(this.owner).transfer(this.exiledAccount.address, this.smallAmount))
+                .to.be.revertedWith("ERC1618InvalidReceiver");
+            });
+
+            it("from exiled account revert with ERC1618InvalidSender,", async function () {
+                await expect(this.token.connect(this.exiledAccount).transfer(this.recipient.address, this.smallAmount))
+                .to.be.revertedWith("ERC1618InvalidSender");
+            });
+        });
+
+        describe("Normal transfer with null account", function () {
+            it("to null account revert with ERC1618InvalidReceiver", async function () {
+                await expect(this.token.connect(this.owner).transfer(this.nullAccount.address, this.smallAmount))
+                .to.be.revertedWith("ERC1618InvalidReceiver");
+            });
+
+            it("from null account revert with ERC1618InvalidSender,", async function () {
+                await expect(this.token.connect(this.nullAccount).transfer(this.recipient.address, this.smallAmount))
+                .to.be.revertedWith("ERC1618InvalidSender");
+            });
+        });
+
     });
 
 } // end 'shouldBehaveLikeERC1618'

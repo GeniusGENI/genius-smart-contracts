@@ -2,7 +2,7 @@
 pragma solidity 0.8.23;
 import {IERC1618} from "./IERC1618.sol";
 import {IERC1618Errors} from "./IERC1618Errors.sol";
-import "../LibGenius.sol"; // todo -- this should probably be removed
+import "../LibGenius.sol"; // todo -- consider making ERC1618 stripped of Genius
 import "../helpers/Console.sol";
 
 /*******************************************************************************
@@ -85,6 +85,7 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
 // this functionality be public.....
     address public constant NULL_ACCOUNT = address(0);
   */
+
     address public immutable EXILED_ACCOUNT;
     address public immutable MINING_ACCOUNT;
     address public immutable NULL_ACCOUNT;
@@ -400,14 +401,6 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
         });
 
         if (cache.overage > 0) {
-// TODO: make some test cases.
-// TODO: a test case can simply count a uint256 from 2^80 - 10
-// and all of the way to 2^80 + 10 to make sure it's stored in
-// proper.
-//
-// Then do from 2^81 - 10 to 2^81 + 10, and finally 2^82 -/+ 10
-// and 2^83 -/+ 10.
-
             // STEP 1: Increase Genius Supply if necessary
             // Are any bits for the Genius Supply set?  Then increase it!
             // Bits 1-5 are bits 1, 2, 4, 8, 16 = 31 (OVERAGE_MASK_GENIUS)
@@ -452,6 +445,7 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
      */
 
     // todo -- consider raising a NOTIMPLEMENTED error here and other code sections that NEED to be overwritten
+    // and defining this in Genius.sol. We can do the same for decimals, maxMining, etc
     /**
      * @dev Token Virtual Supply.  Functions here should all be overridden by
      * the child contract so that it can provide the proper data and method of
