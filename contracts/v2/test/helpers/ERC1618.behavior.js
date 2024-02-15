@@ -580,6 +580,8 @@ function shouldBehaveLikeERC1618(initialSupply, token, accounts, snapshotId, opt
         }); // end burnMining
     }); // end Permissioned functions
 
+    // todo -- when transfering normal/mining/exiled/null to each other, are we forced to use certain functions or...
+    // we can not transfer to/from exiled or null
     describe("Edge cases", function () {
         describe("Normal token transfer to mining account", function () {
             let initialBalance, initialMiningSupply, amount;
@@ -600,7 +602,13 @@ function shouldBehaveLikeERC1618(initialSupply, token, accounts, snapshotId, opt
                 let finalBalance = await this.token.balanceOf(this.miningAccount.address);
                 expect(finalBalance).to.be.equal(initialBalance);
             });
+
+            it("sending to/from miner reverts with ERC1618InvalidReceiver", async function () {
+                await expect(this.token.connect(this.miningAccount).transfer(this.miningAccount.address, amount))
+                .to.be.revertedWith("ERC1618TransferNotAllowed");
+            });
         });
+
 
         describe("Normal transfer with exiled account", function () {
             it("to exiled account revert with ERC1618InvalidReceiver", async function () {
