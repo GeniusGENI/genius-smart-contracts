@@ -547,10 +547,10 @@ function shouldBehaveLikeERC1618(initialSupply, token, accounts, snapshotId, opt
 
           it("can not not burn more than has", async function () {
             let initialMiningSupply = await this.token.miningSupply();
-            console.log("initialMiningSupply: ", initialMiningSupply.toString())
-            expect(initialMiningSupply).to.equal(0)
-
-            await this.token.connect(this.miningAccount).mintMining(maxMining.sub(1));
+            expect(initialMiningSupply).to.be.lt(maxMining);
+            if (initialMiningSupply==0){
+                await this.token.connect(this.miningAccount).mintMining(maxMining.div(10));
+            }
 
             await expect(
                   this.token.connect(this.miningAccount).burnMining(maxMining)

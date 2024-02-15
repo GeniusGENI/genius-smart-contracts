@@ -38,7 +38,7 @@ describe(`ERC1618: ${name}`, function () {
 
             // add to s.mining
             let maxMining = await token.maxMining();
-            await token.connect(miningAccount).mintMining(maxMining);
+            await token.connect(miningAccount).mintMining(maxMining.div(10));
 
             // add to s.exile
             let smallAmount = (await token.balanceOf(accounts[0].address)).div(1000);
