@@ -703,6 +703,9 @@ contract Auctions is GeniusCore {
         }
     }
 
+    // todo -- confirm that whatever is tracking our index is being updated
+    // for example, 'cancel' requires an index, and this means that any two cancels near each other are
+    // very likely to disrupt each other
     /**
      * @dev remove Miner from auction.  Cleanup and get the gas rebate!
      */
