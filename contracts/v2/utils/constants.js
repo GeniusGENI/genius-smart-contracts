@@ -1,0 +1,19 @@
+// constants.js
+const { ethers } = require('ethers');
+const INITIAL_SHARE_RATE = ethers.BigNumber.from('2618033988749');
+const SHARE_PRECISION = ethers.utils.parseEther("1"); // 10**18
+const PHI_PRECISION = ethers.BigNumber.from('1' + '0'.repeat(27)); // 10**27
+const PHI_DIV_100 = ethers.BigNumber.from('1618033988749894848204586834').div(100);
+const MIN_GENIUS_FOR_GIFT = ethers.BigNumber.from('381967');
+const MINER_MAX_GENIUS = ethers.BigNumber.from('4444000000000000000');
+const GENIUS_LAUNCH_TIME = 1670964246;
+
+module.exports = {
+    INITIAL_SHARE_RATE,
+    SHARE_PRECISION,
+    PHI_PRECISION,
+    PHI_DIV_100,
+    MIN_GENIUS_FOR_GIFT,
+    MINER_MAX_GENIUS,
+    GENIUS_LAUNCH_TIME
+};

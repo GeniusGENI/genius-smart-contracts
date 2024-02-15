@@ -1,6 +1,9 @@
 const { MerkleTree } = require("merkletreejs");
 const keccak256 = require("keccak256");
 const { ethers } = require("hardhat");
+const { INITIAL_SHARE_RATE, SHARE_PRECISION, PHI_PRECISION, PHI_DIV_100, GENIUS_LAUNCH_TIME
+      } = require('./constants.js');
+const { BigNumber } = require('ethers');
 
 const genMTree = (data) => {
   result = Object.keys(data).map(
@@ -55,10 +58,90 @@ const beginCollateral = async (stabilityPoolContract, collateralToBegin) => {
   }
 }
 
+const calculateExpectedGeniusAfterRedeemingGift = (_amount, _shareRate) => {
+    // Ensure amount and shareRate are BigNumbers
+    let amount = ethers.BigNumber.from(_amount);
+    let shareRate = ethers.BigNumber.from(_shareRate);
+
+    // STEP 1: calculate the initial amount of Genius
+    let expectedGenius = amount.mul(INITIAL_SHARE_RATE).div(SHARE_PRECISION);
+
+    // STEP 2: calculate the amount of Genius after decay
+    expectedGenius = expectedGenius.mul(INITIAL_SHARE_RATE).div(shareRate);
+
+    // STEP 3: remove the GIFT premium from the Genius calculation
+    expectedGenius = expectedGenius.mul(PHI_PRECISION.sub(PHI_DIV_100)).div(PHI_PRECISION);
+    return expectedGenius;
+}
+
+const baseGenius = (_genius, _shareRate) => {
+    // Convert to BigNumbers if they aren't already
+    let genius = ethers.BigNumber.from(_genius);
+    let shareRate = ethers.BigNumber.from(_shareRate);
+
+    // Perform calculations using BigNumber methods
+    let base = genius.mul(shareRate).div(INITIAL_SHARE_RATE);
+    return base;
+}
+
+
+const calculateExpectedGiftAfterMintingWithGenius = (_geniusAmount, _shareRate) => {
+    // Ensure inputs are BigNumbers and calculate the base
+    let base = baseGenius(_geniusAmount, _shareRate);
+
+    // Perform calculations using BigNumber methods
+    let expectedGift = base.mul(SHARE_PRECISION).div(INITIAL_SHARE_RATE);
+
+    return expectedGift;
+}
+
+const currentGeniusDayGivenTempo = (tempo, blockTimestamp) => {
+        // uint256 tempo = ICalendarDevelopment(GENIUS_CONTRACT_CALENDAR).getTempo();
+        if (tempo > 0) {
+            return (blockTimestamp - GENIUS_LAUNCH_TIME) / tempo;
+        }
+        else {
+        // return (block.timestamp - GENIUS_LAUNCH_TIME) / 1 days;
+        return Math.floor((blockTimestamp - GENIUS_LAUNCH_TIME) / 86400);
+        }
+}
+
+const getCurrentBlockTimestamp = async (ethers) => {
+    const currentBlockNumber = await ethers.provider.getBlockNumber();
+    const block = await ethers.provider.getBlock(currentBlockNumber);
+    const timestamp = block.timestamp;
+    const date = new Date(timestamp * 1000);
+
+    // example for output
+    // console.log(`Current Block Number: ${currentBlockNumber}`);
+    // console.log(`Current Block Timestamp: ${timestamp} (${date.toUTCString()})`);
+
+    return { currentBlockNumber, timestamp, readableDate: date.toUTCString() };
+}
+
+const generateSupplyEdgeCaseValues = () => {
+  let values = [];
+  for (let x = 80; x <= 85; x++) {
+    let base = BigNumber.from(2).pow(x).sub(1);
+    for (let i = -10; i <= 10; i++) {
+      let val = base.add(i);
+      if (val.lte(BigNumber.from(2).pow(85).sub(1))) {
+        values.push(val);
+      }
+    }
+  }
+  return values;
+}
+
 module.exports = {
   format,
   parse,
   randomAddress,
   genMTree,
-  beginCollateral
+  beginCollateral,
+  calculateExpectedGeniusAfterRedeemingGift,
+  calculateExpectedGiftAfterMintingWithGenius,
+  currentGeniusDayGivenTempo,
+  getCurrentBlockTimestamp,
+  generateSupplyEdgeCaseValues
 };
