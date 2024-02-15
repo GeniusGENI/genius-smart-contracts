@@ -591,14 +591,14 @@ function shouldBehaveLikeERC1618(initialSupply, token, accounts, snapshotId, opt
                 await this.token.connect(this.owner).transfer(this.miningAccount.address, amount);
             });
 
-            it("Does not affect s.mining", async function () {
+            it("Goes to s.mining", async function () {
                 let finalMiningSupply = await this.token.miningSupply();
-                expect(finalMiningSupply).to.be.equal(initialMiningSupply);
+                expect(finalMiningSupply).to.be.equal(initialMiningSupply.add(amount));
             });
 
-            it("balance increases accordingly", async function () {
+            it("account balance stays the same", async function () {
                 let finalBalance = await this.token.balanceOf(this.miningAccount.address);
-                expect(finalBalance).to.be.equal(initialBalance.add(amount));
+                expect(finalBalance).to.be.equal(initialBalance);
             });
         });
 
