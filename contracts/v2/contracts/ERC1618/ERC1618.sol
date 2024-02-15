@@ -76,7 +76,7 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
 /*
 // TODO: can this exiled account be public?  like, if we make it public, does that give
 // external contracts the ability to read this constant? :D  We want external contracts
-// to be able to read this value. <new> Yes, it does. See tests.
+// to be able to read this value. <reply> Yes, it does. See tests.
     address public constant ERC1618_EXILED_ACCOUNT =
         0x11ED000000000000000000000000000000000000; // todo -- this is not used but should be. Instead, EXILED_ACCOUNT from LibGenius.sol is used;
     // The account that will hold all "mining" supply.  THIS MUST BE SET AND CANNOT BE NULL_ACCOUNT !!!
