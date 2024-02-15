@@ -51,15 +51,13 @@ describe(`ERC1618: ${name}`, function () {
            Object.assign(this, await loadFixture(fixture));
         });
 
-        // todo -- burn mining supply before this test
-
         // consider adding a function to this.prep to run in the ERC20 test
         shouldBehaveLikeERC1618(initialSupply);
 
         describe("Supply", function () {
             let edgeCaseValues = generateSupplyEdgeCaseValues();
             const maxMining = ethers.BigNumber.from("4444000000000000000");
-            // this works, but produces 116 tests
+            // this works, but produces 116 tests. v2 was created to test all in one
 //            describe("Edge Cases", function () {
 //                edgeCaseValues.forEach((x) => {
 //                    it(`Edge Case: ${x}`, async function () {
@@ -71,19 +69,6 @@ describe(`ERC1618: ${name}`, function () {
 //                });
 //            });
 
-            describe(`Total Supply correct when over 2^80`, function () {
-                it(`balance of 2^^83-1 reflected in totalSupply`, async function () {
-                    const highAmount = ethers.BigNumber.from(2).pow(83).sub(1);
-                    let totalSupply = await this.token.totalSupply();
-
-                    const toMint = highAmount.sub(totalSupply);
-                    await this.token.mint(this.recipient.address, toMint);
-                    totalSupply = await this.token.totalSupply();
-
-                    expect(totalSupply).to.be.equal(highAmount);
-
-                });
-            });
 
             describe(`Supply values around 2^n, n>79:  ${edgeCaseValues.length} cases in one`, function () {
                 it(`should handle all edge cases correctly`, async function () {
@@ -113,7 +98,23 @@ describe(`ERC1618: ${name}`, function () {
                     }
                     expect(successes).to.be.equal(edgeCaseValues.length);
                 });
-            });
+            }); // end all in one 2^n tests
+
+
+            describe(`Total Supply correct when over 2^80`, function () {
+                it(`balance of 2^^83-1 reflected in totalSupply`, async function () {
+                    const highAmount = ethers.BigNumber.from(2).pow(83).sub(1);
+                    let totalSupply = await this.token.totalSupply();
+
+                    const toMint = highAmount.sub(totalSupply);
+                    await this.token.mint(this.recipient.address, toMint);
+                    totalSupply = await this.token.totalSupply();
+
+                    expect(totalSupply).to.be.equal(highAmount);
+
+                });
+            }); // end Total Supply correct when over 2^80
+
         });
     });
 });

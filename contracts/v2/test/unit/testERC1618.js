@@ -36,7 +36,7 @@ describe(`ERC1618: ${name}`, function () {
             }
             else{
                 token = await ethers.deployContract(Token, [name, symbol, exiledAccount.address,
-                 miningAccount.address, nullAccount.address]);
+                miningAccount.address, nullAccount.address]);
             }
 
             return { accounts, token, exiledAccount, miningAccount, nullAccount };

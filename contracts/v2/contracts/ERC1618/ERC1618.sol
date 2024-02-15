@@ -458,8 +458,7 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
      * Mining Supply.
      */
     function virtualSupply() public view virtual override returns(uint256) {
-//        revert ERC1618NotImplemented();
-        return 0;
+        revert ERC1618NotImplemented();
     }
 
     /**

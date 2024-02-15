@@ -35,7 +35,7 @@ contract ERC1618Mock is ERC1618 {
         }
     }
 
-    function price(address token) public view override returns(uint256) {
+    function price(address token) public pure override returns(uint256) {
 //        return _v2vault.price(token);
         return 1;
     }
@@ -53,16 +53,7 @@ contract ERC1618Mock is ERC1618 {
     /*
     ********************************************************************** */
 
-    // todo -- why are these constant? How to test?
-//    function setExiledAccount(address account) external {
-//        ERC1618_EXILED_ACCOUNT = account;
-//    }
-//
-//    function setMiningAccount(address account) external {
-//        MINING_ACCOUNT = account;
-//    }
 
-    // todo -- I may have to override special accounts names;
     function mint(address account, uint256 value) external {
         _mint(account, value);
     }
@@ -91,6 +82,9 @@ contract ERC1618Mock is ERC1618 {
         _update(from, to, value);
     }
 
+    function virtualSupply() public pure override returns(uint256) {
+        return 0;
+    }
 
 //
 //    function overageBits(SupplyAccounting memory s) external pure {

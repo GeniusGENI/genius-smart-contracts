@@ -43,18 +43,10 @@ function shouldBehaveLikeERC1618(initialSupply, token, accounts, snapshotId, opt
 
     describe("Basic values", function () {
         describe("The Three special accounts exist as public variables", function () {
-            // todo -- determine name. Currently  ERC1618_EXILED_ACCOUNT and EXILED_ACCOUNT both exist
-            // suggestion: move to only EXILED_ACCOUNT
-            it("ERC1618_EXILED_ACCOUNT is a valid address", async function () {
-                let myVal = await this.token.ERC1618_EXILED_ACCOUNT();
-                expect(ethers.utils.isAddress(myVal)).to.be.true;
-            });
-
             it("EXILED_ACCOUNT is a valid address", async function () {
                 let myVal = await this.token.EXILED_ACCOUNT();
                 expect(ethers.utils.isAddress(myVal)).to.be.true;
             });
-
 
             it("MINING_ACCOUNT  is a valid address", async function () {
                 let myVal = await this.token.MINING_ACCOUNT();
@@ -481,7 +473,6 @@ function shouldBehaveLikeERC1618(initialSupply, token, accounts, snapshotId, opt
             maxMining = await this.token.maxMining();
         });
 
-        // todo -- test _saveSupply across multiple values
         describe("mintMining", function () {
           it('should revert for non-mining accounts', async function () {
             // can't assume arbitrary contract will have miner in ethers.getSigners();
@@ -580,7 +571,7 @@ function shouldBehaveLikeERC1618(initialSupply, token, accounts, snapshotId, opt
         }); // end burnMining
     }); // end Permissioned functions
 
-    // todo -- when transfering normal/mining/exiled/null to each other, are we forced to use certain functions or...
+    // When transfering normal/mining/exiled/null to each other, are we forced to use certain functions or...
     // we can not transfer to/from exiled or null
     describe("Edge cases", function () {
         describe("Normal token transfer to mining account", function () {
