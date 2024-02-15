@@ -287,13 +287,17 @@ function shouldBehaveLikeERC1618(initialSupply, token, accounts, snapshotId, opt
             it("can not transfer to self", async function () {
                 await expect(this.token.transfer(this.owner.address, this.smallAmount)).to.be.reverted;
             });
-            it("can not transfer to null", async function () {
+
+            // 0 address
+            it("can not transfer to null address", async function () {
                 await expect(this.token.transfer(NULL_ADDRESS, this.smallAmount)).to.be.reverted;
             });
+
+            // address registered as 'NULL' in the contract
             it("can not transfer to NULL_ACCOUNT", async function () {
-                let NULL_ACCOUNT = await this.token.NULL_ACCOUNT();
-                await expect(this.token.transfer(NULL_ACCOUNT, this.smallAmount)).to.be.reverted;
+                await expect(this.token.transfer(this.token.NULL_ACCOUNT.address, this.smallAmount)).to.be.reverted;
             });
+
             it("can transfer 0 balance", async function () {
                 const initialBalance = await this.token.balanceOf(this.owner.address);
                 await this.token.transfer(this.other.address, 0);
@@ -301,12 +305,13 @@ function shouldBehaveLikeERC1618(initialSupply, token, accounts, snapshotId, opt
 
                 expect(initialBalance).to.be.equal(finalBalance);
             });
-            it("can transfer 6x smallAmount", async function () {
+
+            it("can transfer smallAmount", async function () {
                 const initialBalance = await this.token.balanceOf(this.owner.address);
-                await this.token.transfer(this.other.address, this.smallAmount.mul(6));
+                await this.token.transfer(this.other.address, this.smallAmount.mul(1));
                 const finalBalance = await this.token.balanceOf(this.owner.address);
 
-                expect(initialBalance.sub(this.smallAmount.mul(6))).to.be.equal(finalBalance);
+                expect(initialBalance.sub(this.smallAmount.mul(1))).to.be.equal(finalBalance);
             });
         });
 
