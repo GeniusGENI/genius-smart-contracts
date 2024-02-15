@@ -14,6 +14,7 @@ require('dotenv').config();
 var geniusContractGiftTokenAddress = process.env.GENIUS_CONTRACT_GIFT_TOKEN;
 var geniusContractMinersAddress = process.env.GENIUS_CONTRACT_MINERS;
 var geniusContractGeniusTokenAddress = process.env.GENIUS_CONTRACT_TOKEN;
+var geniusContractAuctionsAddress = process.env.GENIUS_CONTRACT_AUCTIONS;
 
 const publicKey = new ethers.Wallet(geniusContractGiftTokenAddress).publicKey;
 
@@ -24,17 +25,18 @@ geniusContractGeniusTokenAddress = '0xa85233C63b9Ee964Add6F2cffe00Fd84eb32338f';
 const geniusContractCalendarAddress = '0x09635F643e140090A9A8Dcd712eD6285858ceBef';
 const geniusContractLibGeniusAddress = '0x59b670e9fA9D0A427751Af201D676719a970857b';
 
+console.log("HELLO?")
+
 describe("Auctions Contract", function () {
     let Gift, Miners, Genius;
     let gift, miners, genius, calendar;
     let owner, addr1, addr2, addrs;
     const initialAmountToGive = ethers.utils.parseUnits("1000", 18);
     const nullAddress = '0x0000000000000000000000000000000000000000';
-    const GENIUS_OA = '0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266';
+
+    console.log("__________A");
 
     beforeEach(async function () {
-
-        // todo -- consider creating/importing a deployment function that returns the contracts or contract-holding class
         // get addresses from ethers
         [owner, addr1, addr2, ...addrs] = await ethers.getSigners();
 
@@ -42,52 +44,20 @@ describe("Auctions Contract", function () {
         // Deploying/Attaching the contracts
         ////////////////////////////////////////
 
-        // Deploy Genius
-//        Genius = await ethers.getContractFactory("contracts/v2/contracts/Genius.sol:Genius");
-//        genius = await Genius.deploy(GENIUS_OA, GENIUS_OA); // params: grantor, treasury
-//        await genius.deployed();
-//
-//        // Deploy Gift
-//        Gift = await ethers.getContractFactory("contracts/v2/contracts/Gift.sol:Gift");
-//        gift = await Gift.deploy();
-//        await gift.deployed();
-//
-//        // Deploy Miners
-//        Miners = await ethers.getContractFactory("contracts/v2/contracts/Miners.sol:Miners"); // path needed as there are multiple instances of Miners
-//        miners = await Miners.deploy(); // can not deploy due to gas limit
-//        await miners.deployed();
+        // Attach Auctions
+        Auctions = await ethers.getContractFactory("contracts/v2/contracts/Auctions.sol:Auctions");
+        auctions = await Auctions.attach(geniusContractAuctionsAddress);
 
+        console.log("auctions:")
+        console.log(auctions)
 
-//        //// Attaching
-
-        // Attach Gift
-        Gift = await ethers.getContractFactory("contracts/v2/contracts/Gift.sol:Gift");
-        gift = await Gift.attach(geniusContractGiftTokenAddress);
-
-        // Attach Miners
-        Miners = await ethers.getContractFactory("contracts/v2/contracts/Miners.sol:Miners");
-        miners = await Miners.attach(geniusContractMinersAddress);
-
-        // Attach Genius
-        Genius = await ethers.getContractFactory("contracts/v2/contracts/Genius.sol:Genius");
-        genius = await Genius.attach(geniusContractGeniusTokenAddress);
-
-        // Attach Calendar
-        Calendar = await ethers.getContractFactory("contracts/v2/contracts/Calendar.sol:Calendar");
-        calendar = await Calendar.attach(geniusContractCalendarAddress);
-
-        // Mint tokens to owner -- 4960804579243055025665 tokens
-        const bal = await gift.balanceOf(owner.address)
-        if (bal < 4960804579243055025665){
-            await gift.mintFree();
-        }
-
-        // Transfer tokens from owner to addr1
-        await gift.transfer(addr1.address, initialAmountToGive);
-    });
+    }); // end beforeEach
 
     describe("Basic Tests", function () {
-
+        it("Max supply is correct", async function () {
+            console.log("__________B");
+            expect(0, "test not implemented").to.be.equal(1)
+        });
     }); // end "Basic Tests"
 }); // // end "Auctions Contract"
 
