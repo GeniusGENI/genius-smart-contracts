@@ -46,7 +46,6 @@ describe("Auctions Contract", function () {
         Miners = await ethers.getContractFactory("contracts/v2/contracts/Miners.sol:Miners");
         miners = await Miners.attach(geniusContractMinersAddress);
 
-
         // Attach Auctions
         Auctions = await ethers.getContractFactory("contracts/v2/contracts/Auctions.sol:Auctions");
         auctions = await Auctions.attach(geniusContractAuctionsAddress);
@@ -67,7 +66,7 @@ describe("Auctions Contract", function () {
 
     describe("offerMiner", function () {
         it("todo", async function () {
-            await auctions.offerMiner(0);
+//            await auctions.offerMiner(0);
             expect(0, "test not implemented").to.be.equal(1)
         });
     }); // end "offerMiner
