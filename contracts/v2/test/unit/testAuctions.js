@@ -34,8 +34,6 @@ describe("Auctions Contract", function () {
     const initialAmountToGive = ethers.utils.parseUnits("1000", 18);
     const nullAddress = '0x0000000000000000000000000000000000000000';
 
-    console.log("__________A");
-
     beforeEach(async function () {
         // get addresses from ethers
         [owner, addr1, addr2, ...addrs] = await ethers.getSigners();
@@ -44,20 +42,34 @@ describe("Auctions Contract", function () {
         // Deploying/Attaching the contracts
         ////////////////////////////////////////
 
+        // Attach Miners
+        Miners = await ethers.getContractFactory("contracts/v2/contracts/Miners.sol:Miners");
+        miners = await Miners.attach(geniusContractMinersAddress);
+
+
         // Attach Auctions
         Auctions = await ethers.getContractFactory("contracts/v2/contracts/Auctions.sol:Auctions");
         auctions = await Auctions.attach(geniusContractAuctionsAddress);
-
-        console.log("auctions:")
-        console.log(auctions)
-
     }); // end beforeEach
 
+
+//    auctionStorage: An array of MinerAuctionStorage structs, which stores all the currently active auctions.
+//    cacheTreasury: An address variable that presumably caches the treasury address for gas optimization purposes.
+
     describe("Basic Tests", function () {
-        it("Max supply is correct", async function () {
-            console.log("__________B");
+        it("auctionStorage initialized to one", async function () {
+            console.log("auctionStorage");
+            let auctionStorage = await auctions.auctionStorage(0);
+            console.log(auctionStorage);
             expect(0, "test not implemented").to.be.equal(1)
         });
     }); // end "Basic Tests"
+
+    describe("offerMiner", function () {
+        it("todo", async function () {
+            await auctions.offerMiner(0);
+            expect(0, "test not implemented").to.be.equal(1)
+        });
+    }); // end "offerMiner
 }); // // end "Auctions Contract"
 
