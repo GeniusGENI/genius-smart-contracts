@@ -591,7 +591,7 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
 // TODO: wait a sec!  Cannot the Mining contract simply call a "privileged"
 // function for Genius to just do all of the lock/unlock shiz that it wants? o.O
 // as in, there really is no need to do these _transferSenderIsMiningAccount kinda
-// things..........
+// things.......... <reply> i don't understand the question.
     function transfer(address to, uint256 value) public override returns(bool) {
         // All of the security rules are listed for `transfer` when the Locked
         // Account is involved.  Check out the rules on the "Mining Supply
