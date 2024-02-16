@@ -62,6 +62,11 @@ describe("Auctions Contract", function () {
             console.log(auctionStorage);
             expect(0, "test not implemented").to.be.equal(1)
         });
+
+        it("auctionStorageLength returns correct length", async function () {
+            expect(0, "test not implemented").to.be.equal(1)
+        });
+
     }); // end "Basic Tests"
 
     describe("offerMiner", function () {
@@ -111,6 +116,9 @@ describe("Auctions Contract", function () {
                 expect(0, "test not implemented").to.be.equal(1);
             });
 
+            it("can not use reentrancy attack after transfer", async function () {
+                expect(0, "test not implemented").to.be.equal(1);
+            });
 
         });
 
@@ -305,9 +313,46 @@ describe("Auctions Contract", function () {
 //                treasuryAddress, 0)).to.be.revertedWith("EInvalidAuction");
             });
 
+            // todo -- solidity code doesn't match description
+            // todo -- review solidity code and write 2nd test to show not working
+            it("transfering 24 hours after auction created reverts with EUnauthorized", async function () {
+                await expect(auctions.transfer(25, ruAccess, addr1.address, addr2.address,
+                treasuryAddress, 0)).to.be.revertedWith("EUnauthorized");
+            });
 
-//EInvalidAuction
         }); // end "prohibited"
+
+        describe("successful transfer: ", function () {
+
+            // todo -- check NFT values?
+            it("NFT minted", async function () {
+                await expect(0, "test not implemented").to.be.equal(1);
+            });
+
+            it("funds transfer event transmitted", async function () {
+                await expect(0, "test not implemented").to.be.equal(1);
+            });
+
+            it("funds transferred", async function () {
+                await expect(0, "test not implemented").to.be.equal(1);
+            });
+
+            // todo -- correct these values
+            it("should emit MiningAuctionTransfer event when the auction is transferred", async function () {
+                // Transfer the auction and check for the event emission
+                await expect(auctions.transfer(1, /* additional transfer parameters */))
+                    .to.emit(auctions, "MiningAuctionTransfer")
+                    .withArgs(
+                        owner.address,
+                        minerKey,
+                        bidder.address,
+                        nextMinerKey,
+                        bidAmount,
+                        /* dist.owner value */,
+                        /* dist.revenue value */
+                    );
+            });
+        }); // end "successful transfer"
     }); // end "transfer"
 
 }); // // end "Auctions Contract"
