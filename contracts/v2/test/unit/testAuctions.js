@@ -95,13 +95,22 @@ describe("Auctions Contract", function () {
             await auctions.offerMiner(minerKey);
         });
 
-        describe("Thwards attack vectors:", function () {
+        describe("Pen test Penetration test :", function () {
             it("can not remove auctions by sending in null data", async function () {
                 // todo -- may need to make a contract to do this, since owner is 0
                 // todo -- get count of auctions, send null data, get count, compare
                 await auctions.cancel(0, nullAddress, 0);
                 expect(0, "test not implemented").to.be.equal(1);
             });
+
+            it("can not continue to bid and bid and get more funds back", async function () {
+                expect(0, "test not implemented").to.be.equal(1);
+            });
+
+            it("can not use reentrancy attack after calling bid", async function () {
+                expect(0, "test not implemented").to.be.equal(1);
+            });
+
 
         });
 
@@ -149,17 +158,159 @@ describe("Auctions Contract", function () {
     describe("firstBid", function () {
         // todo -- adjust
         let index = 0;
-            it("can't bid on index 0", async function () {
+        describe("prohibited", function () {
+            it("bidding on index 0 reverts with EFirstIndexProhibited", async function () {
                 await expect(auctions.firstBid(0, 1)).to.be.revertedWith("EFirstIndexProhibited");
             });
 
-            it("can't call when already bid", async function () {
+            it("bidding after already bidded-on reverts with EMustBid", async function () {
 //                expect(0, "test not implemented").to.be.equal(1);
-                await expect(auctions.firstBid(0, 1)).to.be.revertedWith("EFirstIndexProhibited");
+                await expect(auctions.firstBid(1, 1)).to.be.revertedWith("EMustBid");
             });
 
+            it("bidding 0 reverts with EInvalidBid", async function () {
+//                expect(0, "test not implemented").to.be.equal(1);
+                await expect(auctions.firstBid(1, 0)).to.be.revertedWith("EInvalidBid");
+            });
+
+            it("bidding without funds reverts with ...", async function () {
+                await expect(0, "test not implemented").to.be.equal(1);
+            });
+
+        }); // end "prohibited"
+
+        it("auctionStorage updated correctly after firstBid", async function () {
+            expect(0, "test not implemented").to.be.equal(1);
+        });
+
+        it("should emit AuctionFirstBid event when the first bid is placed", async function () {
+            // Assuming the first auction has index 1 (as index 0 is reserved)
+            const auctionIndex = ???;
+            let bidAmount=10;
+            let minerKey = ??;
+            // Place the first bid and check for the event emission
+            await expect(auctions.connect(addr1).firstBid(auctionIndex, bidAmount))
+                .to.emit(auctions, "AuctionFirstBid")
+                .withArgs(owner.address, minerKey, addr1.address, bidAmount, /* endingOn value */);
+        });
+
+        // todo what happens when not winner? Where goes exiled funds?
+        it("Genius exiled correctly", async function () {
+//        _v2genius.exile(msg.sender, auction.highestBid);
+
+            expect(0, "test not implemented").to.be.equal(1);
+        });
     }); // end "firstBid"
 
+//    function bid(uint256 index, uint256 _bid)
+    describe("bid", function () {
+        // todo -- adjust
+        let index = 1;
+        describe("prohibited", function () {
+            it("bidding on index 0 reverts with EFirstIndexProhibited", async function () {
+                await expect(auctions.bid(index, 1)).to.be.revertedWith("EFirstIndexProhibited");
+            });
+
+            it("bidding over 2^80 - 1 reverts with EInvalidBid ", async function () {
+                let invalidBidAmount = ethers.BigNumber.from(2).pow(80).sub(1);
+                await expect(auctions.bid(index, invalidBidAmount)).to.be.revertedWith("EInvalidBid");
+            });
+
+            it("bidding before firstBid reverts with EMustTxFirstBid", async function () {
+                await expect(auctions.bid(index, 1)).to.be.revertedWith("EMustTxFirstBid");
+            });
+
+            it("bidding after auction ends reverts with EAuctionEnded", async function () {
+                // todo -- advance time
+                await expect(auctions.bid(index, 1)).to.be.revertedWith("EAuctionEnded");
+            });
+
+            it("lower bid reverts with EMustBidHigher", async function () {
+//                expect(0, "test not implemented").to.be.equal(1);
+                await expect(auctions.firstBid(1, 0)).to.be.revertedWith("EMustBidHigher");
+            });
+
+            it("bidding without funds reverts with ...", async function () {
+                await expect(0, "test not implemented").to.be.equal(1);
+            });
+
+        }); // end "prohibited"
+
+        it("max bid ends auction", async function () {
+            await expect(0, "test not implemented").to.be.equal(1);
+        });
+
+        it("last-minute bid extends auction 5 minutes", async function () {
+            await expect(0, "test not implemented").to.be.equal(1);
+        });
+
+        describe("Successful bid", function () {
+            it("returns funds to previous highBidder", async function () {
+                await expect(0, "test not implemented").to.be.equal(1);
+            });
+
+            it("takes fee into exiled supply", async function () {
+                await expect(0, "test not implemented").to.be.equal(1);
+            });
+
+            it("increases total bids", async function () {
+                await expect(0, "test not implemented").to.be.equal(1);
+            });
+
+            it("updates auctionStorage", async function () {
+                await expect(0, "test not implemented").to.be.equal(1);
+            });
+
+
+        }); // end "Successful bid"
+    }); // end "bid"
+
+
+//        uint256 index,
+//        bool ruAccess,
+//        address acct,
+//// TODO: not using `beneficiary` yet...implement it!
+//        address beneficiary,
+//// TODO: cache the treasury
+//// During caching, perhaps the default value can be a constant? =X how much gas
+//// cost will be the first logical check that we indefinitely do for Genius's life
+//// just go give better gas fees in the beginning of Genius's life? xD
+//        address treasury,
+//// TODO: REMOVE TREASURY!!!
+//// and TODO: pack this shiz
+//        bool mintNft
+    describe("transfer", function () {
+        // todo -- adjust
+        let index = 0;
+        let ruAccess = 0;
+        let treasuryAddress = nullAddress; // todo
+        // todo -- what is treasurey
+        describe("prohibited", function () {
+            it("transferring index 0 reverts with EFirstIndexProhibited", async function () {
+                await expect(auctions.transfer(index, ruAccess, addr1.address, addr2.address,
+                treasuryAddress, 0)).to.be.revertedWith("EFirstIndexProhibited");
+            });
+
+            it("transferring auction with null endingOn reverts with EInvalidAuction", async function () {
+                await expect(auctions.transfer(25, ruAccess, addr1.address, addr2.address,
+                treasuryAddress, 0)).to.be.revertedWith("EInvalidAuction");
+            });
+
+            it("transferring auction with null owner reverts with EInvalidAuction", async function () {
+                await expect(auctions.transfer(25, ruAccess, addr1.address, addr2.address,
+                treasuryAddress, 0)).to.be.revertedWith("EInvalidAuction");
+            });
+
+            it("transferring with index out of range reverts with", async function () {
+                await expect(0, "test not implemented").to.be.equal(1);
+//                await expect(auctions.transfer(25, ruAccess, addr1.address, addr2.address,
+//                treasuryAddress, 0)).to.be.revertedWith("EInvalidAuction");
+            });
+
+
+//EInvalidAuction
+        }); // end "prohibited"
+    }); // end "transfer"
 
 }); // // end "Auctions Contract"
 

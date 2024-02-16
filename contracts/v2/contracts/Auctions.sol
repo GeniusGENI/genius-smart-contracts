@@ -291,6 +291,7 @@ contract Auctions is GeniusCore {
     function firstBid(uint256 index, uint256 _bid)
         external prohibitFirstIndex(index)
     {
+
 // TODO: does this need to be non reentrant?  can crazy shiz happen, like
 // someone place the first bid on every single user...?
 
@@ -396,6 +397,7 @@ contract Auctions is GeniusCore {
 
             // STEP 2B: otherwise, extend the time remaining if there are less
             // than 5 minutes remaining for the auction.
+            // todo -- this looks like it will underflow on max bid
             if (auction.endingOn - block.timestamp < 5 minutes) {
                 auction.endingOn = uint40(block.timestamp + 5 minutes);
             }
