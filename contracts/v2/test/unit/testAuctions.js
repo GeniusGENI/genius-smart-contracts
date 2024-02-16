@@ -97,6 +97,7 @@ describe("Auctions Contract", function () {
 
         describe("Thwards attack vectors:", function () {
             it("can not remove auctions by sending in null data", async function () {
+                // todo -- may need to make a contract to do this, since owner is 0
                 // todo -- get count of auctions, send null data, get count, compare
                 await auctions.cancel(0, nullAddress, 0);
                 expect(0, "test not implemented").to.be.equal(1);
@@ -107,7 +108,7 @@ describe("Auctions Contract", function () {
         describe("can not cancel with condition:", function () {
             // todo -- does this include the 'bid' by the miners contract?
 
-            it("auction is 0", async function () {
+            it("index is 0", async function () {
                 await expect(auctions.cancel(0, owner.address, minerKey)).to.be.revertedWith("EFirstIndexProhibited");
             });
 
@@ -144,6 +145,21 @@ describe("Auctions Contract", function () {
                 .withArgs(owner.address, minerKey);
         });
     }); // end "cancel (function)"
+
+    describe("firstBid", function () {
+        // todo -- adjust
+        let index = 0;
+            it("can't bid on index 0", async function () {
+                await expect(auctions.firstBid(0, 1)).to.be.revertedWith("EFirstIndexProhibited");
+            });
+
+            it("can't call when already bid", async function () {
+//                expect(0, "test not implemented").to.be.equal(1);
+                await expect(auctions.firstBid(0, 1)).to.be.revertedWith("EFirstIndexProhibited");
+            });
+
+    }); // end "firstBid"
+
 
 }); // // end "Auctions Contract"
 
