@@ -114,35 +114,39 @@ describe("Auctions Contract", function () {
 
         });
 
-        describe("can not cancel with condition:", function () {
+        describe("prohibited:", function () {
             // todo -- does this include the 'bid' by the miners contract?
 
-            it("index is 0", async function () {
+            it("cancelling with index 0 reverts with EFirstIndexProhibited", async function () {
                 await expect(auctions.cancel(0, owner.address, minerKey)).to.be.revertedWith("EFirstIndexProhibited");
             });
 
-            it("auction has one bid", async function () {
+            it("canceling bid-on auction reverts with EFirstIndexProhibited", async function () {
                 await expect(auctions.cancel(auctionIndex, owner.address, minerKey)).to.be.revertedWith("EFirstIndexProhibited");
             });
 
-            it("sender is GENIUS_CONTRACT_AUCTIONS", async function () {
+            it("canceling with GENIUS_CONTRACT_AUCTIONS reverts with EUnauthorized", async function () {
 //                await auctions.cancel(auctionIndex, owner.address, minerKey).to.be.revertedWith("EUnauthorized");
                 expect(0, "test not implemented").to.be.equal(1);
             });
 
-            it("sender is GENIUS_CONTRACT_COLLATERAL_AUCTIONS", async function () {
+            it("canceling with GENIUS_CONTRACT_COLLATERAL_AUCTIONS reverts with EUnauthorized", async function () {
 //                await auctions.cancel(auctionIndex, owner.address, minerKey).to.be.revertedWith("EUnauthorized");
                 expect(0, "test not implemented").to.be.equal(1);
             });
 
             // todo -- not sure if viable. However, miners contract gives warning
-            it("miner that is not at auction", async function () {
+            it("canceling with miner-not-at-auction reverts with ???", async function () {
 //                await auctions.cancel(auctionIndex, owner.address, minerKey).to.be.revertedWith("EUnauthorized");
                 expect(0, "test not implemented").to.be.equal(1);
             });
 
 
-        });
+            it("bidding with index out of range reverts with", async function () {
+                await expect(0, "test not implemented").to.be.equal(1);
+            });
+
+        }); // end "prohibited"
 
         it("should emit MinerAuctionCancel event when an auction is cancelled", async function () {
             // Assuming the first auction has index 1 (as index 0 is reserved)
@@ -174,6 +178,10 @@ describe("Auctions Contract", function () {
             });
 
             it("bidding without funds reverts with ...", async function () {
+                await expect(0, "test not implemented").to.be.equal(1);
+            });
+
+            it("bidding with index out of range reverts with", async function () {
                 await expect(0, "test not implemented").to.be.equal(1);
             });
 
@@ -234,6 +242,10 @@ describe("Auctions Contract", function () {
                 await expect(0, "test not implemented").to.be.equal(1);
             });
 
+            it("bidding with index out of range reverts with", async function () {
+                await expect(0, "test not implemented").to.be.equal(1);
+            });
+
         }); // end "prohibited"
 
         it("max bid ends auction", async function () {
@@ -265,20 +277,6 @@ describe("Auctions Contract", function () {
         }); // end "Successful bid"
     }); // end "bid"
 
-
-//        uint256 index,
-//        bool ruAccess,
-//        address acct,
-//// TODO: not using `beneficiary` yet...implement it!
-//        address beneficiary,
-//// TODO: cache the treasury
-//// During caching, perhaps the default value can be a constant? =X how much gas
-//// cost will be the first logical check that we indefinitely do for Genius's life
-//// just go give better gas fees in the beginning of Genius's life? xD
-//        address treasury,
-//// TODO: REMOVE TREASURY!!!
-//// and TODO: pack this shiz
-//        bool mintNft
     describe("transfer", function () {
         // todo -- adjust
         let index = 0;
