@@ -84,12 +84,10 @@ describe("Auctions Contract", function () {
     describe("Basic Tests", function () {
         let minerKey;
         let packedNewGeniusMiner;
-        console.log("-----------0000000");
-
-        beforeEach(async function () {
-            console.log("-----------00A");
+        let amountForMiner;
+        before(async function () {
             let bal = await genius.balanceOf(addr1.address);
-            let amountForMiner = bal.div(1000);
+            amountForMiner = bal.div(1000);
             packedNewGeniusMiner = new PackedNewGeniusMiner(
                 genius.address, // token address
                 amountForMiner,            // amount (uint96)
@@ -101,44 +99,51 @@ describe("Auctions Contract", function () {
                 0                 // unused2 (uint96)
             );
 
-            console.log("-----------A");
-
             let simulatedReturn = await miners.connect(addr1).callStatic.newGeniusMiner(packedNewGeniusMiner, addr1.address, amountForMiner);
-            console.log("-----------A0");
             let tx = await miners.connect(addr1).newGeniusMiner(packedNewGeniusMiner, addr1.address, amountForMiner);
-            console.log("-----------B");
-
-//            simulatedReturn = await miners.connect(addr1).callStatic.newGeniusMiner(packedNewGeniusMiner, addr1.address, amountForMiner);
-//            tx = await miners.connect(addr1).newGeniusMiner(packedNewGeniusMiner, addr1.address, amountForMiner);
 
             // get details of minerStorage
             minerKey = simulatedReturn.minerKey.toString();
             let minerStorage = await miners.connect(addr1).getMiner(addr1.address, minerKey)
 //            console.log("minerStorage");
 //            console.log(minerStorage);
-            console.log("-----------C");
 
 //            console.log("advancing time...")
 //            await advanceBlockchainTime(ethers.provider, packedNewGeniusMiner.promiseDays*24*3600)
 
             // auction miner
             tx = await auctions.connect(addr1).offerMiner(minerKey);
-            console.log("-----------D");
 
         });
 
         it("auctionStorage shows correct values", async function () {
+            let minerKey = 1;
+
             console.log("auctionStorage");
-            let auctionStorage = new MinerAuctionStorage(... (await auctions.auctionStorage(0)));
-            console.log(auctionStorage);
-            auctionStorage = new MinerAuctionStorage(... (await auctions.auctionStorage(1)));
+            auctionStorage = new MinerAuctionStorage(... (await auctions.auctionStorage(minerKey)));
             console.log(auctionStorage);
 
-            expect(0, "test not implemented").to.be.equal(1)
+            expect(auctionStorage.owner, "owner incorrect").to.be.equal(addr1.address)
+            expect(auctionStorage.minerKey, "minerKey incorrect").to.be.equal(minerKey)
+            expect(auctionStorage.endingOn, "endingOn incorrect").to.be.equal(-1)
+            expect(auctionStorage.unused, "unused incorrect").to.be.equal(0)
+            expect(auctionStorage.highestBidder, "highestBidder incorrect").to.be.equal(addr1.address)
+            expect(auctionStorage.highestBid, "highestBid incorrect").to.be.equal(amountForMiner)
         });
 
         it("auctionStorage(0) initialized with ....", async function () {
-            expect(0, "test not implemented").to.be.equal(1)
+            let minerKey = 0;
+
+            console.log("auctionStorage");
+            let auctionStorage = new MinerAuctionStorage(... (await auctions.auctionStorage(minerKey)));
+            console.log(auctionStorage);
+
+            expect(auctionStorage.owner, "owner incorrect").to.be.equal(addr1.address)
+            expect(auctionStorage.minerKey, "minerKey incorrect").to.be.equal(minerKey)
+            expect(auctionStorage.endingOn, "endingOn incorrect").to.be.equal(-1)
+            expect(auctionStorage.unused, "unused incorrect").to.be.equal(0)
+            expect(auctionStorage.highestBidder, "highestBidder incorrect").to.be.equal(addr1.address)
+            expect(auctionStorage.highestBid, "highestBid incorrect").to.be.equal(amountForMiner)
         });
 
 
