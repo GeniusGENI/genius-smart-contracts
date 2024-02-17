@@ -77,49 +77,6 @@ describe("Auctions Contract", function () {
     });
 
     describe("Basic Tests", function () {
-        let minerKey;
-        let packedNewGeniusMiner;
-        let amountForMiner;
-        beforeEach(async function () {
-            let bal = await genius.balanceOf(addr1.address);
-            amountForMiner = bal.div(1000);
-            packedNewGeniusMiner = new PackedNewGeniusMiner(
-                genius.address, // token address
-                amountForMiner,            // amount (uint96)
-                addr1.address,  // beneficiary address
-                32768,                // flags (uint16)
-                4444,              // promiseDays (uint16)
-                0,                // unused1 (uint64)
-                nullAddress,     // coAccess address
-                0                 // unused2 (uint96)
-            );
-        });
-
-        it("newly created auctionStorage shows correct values", async function () {
-            // off-chain calculation to get values
-            let simulatedReturn = await miners.connect(addr1).callStatic.newGeniusMiner(packedNewGeniusMiner, addr1.address, amountForMiner);
-
-            // create new Genius Miner
-            let tx = await miners.connect(addr1).newGeniusMiner(packedNewGeniusMiner, addr1.address, amountForMiner);
-
-            // get details of minerStorage
-            minerKey = simulatedReturn.minerKey;
-            let minerStorage = await miners.connect(addr1).getMiner(addr1.address, minerKey)
-
-            // auction miner
-            tx = await auctions.connect(addr1).offerMiner(minerKey);
-
-            // note: the auctionStorage is an array, not a mapping, and starts at 0
-            // the first item will be the probited auction
-            auctionStorage = new MinerAuctionStorage(... (await auctions.connect(addr1).auctionStorage(minerKey.add(1))));
-
-            expect(auctionStorage.owner, "owner incorrect").to.be.equal(addr1.address);
-            expect(auctionStorage.minerKey, "minerKey incorrect").to.be.equal(minerKey);
-            expect(auctionStorage.endingOn, "endingOn incorrect").to.be.equal(-1); // todo code has it 0 -- verify wanted
-            expect(auctionStorage.unused, "unused incorrect").to.be.equal(0);
-            expect(auctionStorage.highestBidder, "highestBidder incorrect").to.be.equal(addr1.address);
-            expect(auctionStorage.highestBid, "highestBid incorrect").to.be.equal(0);
-        });
 
         it("auctionStorage(0) initialized with ....", async function () {
             let minerKeyZero = 0;
@@ -148,25 +105,75 @@ describe("Auctions Contract", function () {
     }); // end "Basic Tests"
 
     describe("offerMiner", function () {
-        let minerKey = 1;
-
-        it("todo", async function () {
-            expect(0, "test not implemented").to.be.equal(1)
+        let minerKey, amountForMiner, packedNewGeniusMiner;
+        beforeEach(async function () {
+            let bal = await genius.balanceOf(addr1.address);
+            amountForMiner = bal.div(1000);
+            packedNewGeniusMiner = new PackedNewGeniusMiner(
+                genius.address, // token address
+                amountForMiner,            // amount (uint96)
+                addr1.address,  // beneficiary address
+                32768,                // flags (uint16)
+                4444,              // promiseDays (uint16)
+                0,                // unused1 (uint64)
+                nullAddress,     // coAccess address
+                0                 // unused2 (uint96)
+            );
         });
 
-        describe("correct values saved in auctionStorage", function () {
-            it("value 1", async function () {
-                expect(0, "test not implemented").to.be.equal(1)
-            });
+        it("newly created auctionStorage shows correct values", async function () {
+            // off-chain calculation to get values
+            let simulatedReturn = await miners.connect(addr1).callStatic.newGeniusMiner(packedNewGeniusMiner, addr1.address, amountForMiner);
 
+            // create new Genius Miner
+            let tx = await miners.connect(addr1).newGeniusMiner(packedNewGeniusMiner, addr1.address, amountForMiner);
 
-            it("should emit MinerAuctionOffered event when a miner is offered for auction", async function () {
-                // Expect the function call to emit the MinerAuctionOffered event with the specified arguments
-                await expect(auctions.offerMiner(minerKey))
-                    .to.emit(auctions, "MinerAuctionOffered")
-                    .withArgs(owner.address, minerKey);
-            });
-        }); //end "correct values saved in auctionStorage"
+            // get details of minerStorage
+            let minerKey = simulatedReturn.minerKey;
+            let minerStorage = await miners.connect(addr1).getMiner(addr1.address, minerKey)
+
+            // auction miner
+            await auctions.connect(addr1).offerMiner(minerKey);
+
+            let auctionStorageLength = await auctions.auctionStorageLength();
+            let auctionIndex = auctionStorageLength.sub(1);
+
+            // note: the auctionStorage is an array, not a mapping, and starts at 0
+            // the first item will be the probited auction
+            auctionStorage = new MinerAuctionStorage(... (await auctions.connect(addr1).auctionStorage(auctionIndex)));
+
+            expect(auctionStorage.owner, "owner incorrect").to.be.equal(addr1.address);
+            expect(auctionStorage.minerKey, "minerKey incorrect").to.be.equal(minerKey);
+            expect(auctionStorage.endingOn, "endingOn incorrect").to.be.equal(-1); // todo code has it 0 -- verify wanted
+            expect(auctionStorage.unused, "unused incorrect").to.be.equal(0);
+            expect(auctionStorage.highestBidder, "highestBidder incorrect").to.be.equal(addr1.address);
+            expect(auctionStorage.highestBid, "highestBid incorrect").to.be.equal(0);
+        });
+
+        it("should emit MinerAuctionOffered event when a miner is offered for auction", async function () {
+            // off-chain calculation to get values
+            let simulatedReturn = await miners.connect(addr1).callStatic.newGeniusMiner(packedNewGeniusMiner, addr1.address, amountForMiner);
+
+            // create new Genius Miner
+            let tx = await miners.connect(addr1).newGeniusMiner(packedNewGeniusMiner, addr1.address, amountForMiner);
+
+            // get details of minerStorage
+            let minerKey = simulatedReturn.minerKey;
+//            let minerStorage = await miners.connect(addr1).getMiner(addr1.address, minerKey)
+
+            // todo -- how to we actually track this index?
+            // todo -- it is going to be really hard to track it in real time
+            // WizardArmy used a mapping in conjuction with a list
+
+            let auctionStorageLength = await auctions.auctionStorageLength();
+            let minerIndex = auctionStorageLength.sub(1);
+
+            // Expect the function call to emit the MinerAuctionOffered event with the specified arguments
+            await expect(auctions.connect(addr1).offerMiner(minerIndex))
+                .to.emit(auctions, "MinerAuctionOffered")
+                .withArgs(addr1.address, minerKey);
+        });
+
     }); // end "offerMiner
 
     describe("cancel (function)", function () {
