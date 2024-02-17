@@ -673,6 +673,34 @@ contract Miners is GeniusCore {
 // TODO: consider NOTX being "credit auction"?  We have no real use for NOTX,
 // except GUARANTEED doesn't allow any modifications ;x
 
+
+        // todo -- temp dev functionality
+        if (miner.state & MINER_STATE_EXODUS != 0) {
+            revert("Miner is in Exodus state");
+        }
+
+        if (miner.state & MINER_STATE_NOTX != 0) {
+            revert("Miner is non-transferable");
+        }
+
+        if (miner.state & MINER_STATE_AUCTION != 0) {
+            revert("Miner is already in auction");
+        }
+
+        if (miner.state & MINER_STATE_GUARANTEED != 0) {
+            revert("Miner is guaranteed");
+        }
+
+        if (miner.promiseDays == 0) {
+            revert("Miner has ended or been deleted");
+        }
+
+        if (miner.startDay + miner.promiseDays <= currentGeniusDay()) {
+            revert("Miner's promise period has expired");
+        }
+
+        // todo -- end temp dev functionality
+
         unchecked {
         if (
             // == Miner State ==
@@ -2430,6 +2458,18 @@ contract Miners is GeniusCore {
         }
         return _getMiners(owner, offset, length);
     }
+
+
+    // todo -- this is meant only as a temporary version to help with testing
+    /**
+     * @notice get miner from private _minerStorage mapping
+     */
+    function getMiner(address _addy, uint256 _key)
+        external view returns(MinerStorage memory)
+    {
+        return _minerStorage[_addy][_key];
+    }
+
 
 //// TODO: make this part of the public function if we do not need the DRY-ness
 //    function _getMinersComplete(address owner, uint256 offset, uint256 length)

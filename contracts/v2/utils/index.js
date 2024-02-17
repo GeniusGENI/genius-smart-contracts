@@ -133,6 +133,19 @@ const generateSupplyEdgeCaseValues = () => {
   return values;
 }
 
+const advanceBlockchainTime = async (provider, seconds) => {
+//    const currentBlock = await provider.getBlock("latest");
+//    console.log("Current timestamp:", currentBlock.timestamp);
+//    console.log("advancing seconds: ", seconds)
+
+    await provider.send("evm_increaseTime", [seconds]);
+    await provider.send("evm_mine"); // Mine a new block to apply the time increase
+
+//    const newBlock = await provider.getBlock("latest");
+//    console.log("New timestamp:", newBlock.timestamp);
+}
+
+
 module.exports = {
   format,
   parse,
@@ -143,5 +156,6 @@ module.exports = {
   calculateExpectedGiftAfterMintingWithGenius,
   currentGeniusDayGivenTempo,
   getCurrentBlockTimestamp,
-  generateSupplyEdgeCaseValues
+  generateSupplyEdgeCaseValues,
+  advanceBlockchainTime
 };

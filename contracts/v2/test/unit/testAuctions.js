@@ -3,10 +3,10 @@
 // run specific test with --grep "test name" at end of above command
 // Coverage Tests: npx hardhat coverage
 
-const { MinerAuctionStorage } = require('../../utils/structures.js');
+const { MinerAuctionStorage, PackedNewGeniusMiner } = require('../../utils/structures.js');
 const { ethers } = require("hardhat");
 const { expect } = require("chai");
-const { } = require('../../utils/index.js');
+const { calculateExpectedGeniusAfterRedeemingGift, advanceBlockchainTime } = require('../../utils/index.js');
 const { } = require('../../utils/constants.js');
 
 require('dotenv').config();
@@ -32,23 +32,29 @@ const geniusContractCalendarAddress = '0x8464135c8F25Da09e49BC8782676a84730C318b
 const geniusContractLibGeniusAddress = '0x59b670e9fA9D0A427751Af201D676719a970857b';
 const geniusContractAuctionsAddress = "0x59b670e9fA9D0A427751Af201D676719a970857b";
 
-
-console.log("HELLO?")
+// todo -- only owner can offer their miner to auction
 
 describe("Auctions Contract", function () {
     let Gift, Miners, Genius;
-    let gift, miners, genius, calendar;
+    let gift, miners, genius, calendar, auctions;
     let owner, addr1, addr2, addrs;
+    let snapshotId;
+
     const initialAmountToGive = ethers.utils.parseUnits("1000", 18);
     const nullAddress = '0x0000000000000000000000000000000000000000';
 
-    beforeEach(async function () {
+
+    before(async function () {
         // get addresses from ethers
         [owner, addr1, addr2, ...addrs] = await ethers.getSigners();
 
         ////////////////////////////////////////
         // Deploying/Attaching the contracts
         ////////////////////////////////////////
+
+        // Attach Genius
+        Genius = await ethers.getContractFactory("contracts/v2/contracts/Genius.sol:Genius");
+        genius = await Genius.attach(geniusContractGeniusTokenAddress);
 
         // Attach Miners
         Miners = await ethers.getContractFactory("contracts/v2/contracts/Miners.sol:Miners");
@@ -57,22 +63,91 @@ describe("Auctions Contract", function () {
         // Attach Auctions
         Auctions = await ethers.getContractFactory("contracts/v2/contracts/Auctions.sol:Auctions");
         auctions = await Auctions.attach(geniusContractAuctionsAddress);
+
+        // initial setup
+
+        // mint free genius
+        await genius.connect(owner).mintFree();
+        await genius.connect(addr1).mintFree();
+
+        snapshotId = await hre.ethers.provider.send('evm_snapshot', []);
     }); // end beforeEach
 
+    afterEach(async () => {
+        // Revert to the snapshot
+        await hre.ethers.provider.send('evm_revert', [snapshotId]);
+    });
 
 //    auctionStorage: An array of MinerAuctionStorage structs, which stores all the currently active auctions.
 //    cacheTreasury: An address variable that presumably caches the treasury address for gas optimization purposes.
 
     describe("Basic Tests", function () {
-        it("auctionStorage initialized to one", async function () {
+        let minerKey;
+        let packedNewGeniusMiner;
+
+        beforeEach(async function () {
+            let bal = await genius.balanceOf(addr1.address);
+            let amountForMiner = bal.div(1000);
+            packedNewGeniusMiner = new PackedNewGeniusMiner(
+                genius.address, // token address
+                amountForMiner,            // amount (uint96)
+                addr1.address,  // beneficiary address
+                32768,                // flags (uint16)
+                4444,              // promiseDays (uint16)
+                0,                // unused1 (uint64)
+                nullAddress,     // coAccess address
+                0                 // unused2 (uint96)
+            );
+
+            let simulatedReturn = await miners.connect(addr1).callStatic.newGeniusMiner(packedNewGeniusMiner, addr1.address, amountForMiner);
+            let tx = await miners.connect(addr1).newGeniusMiner(packedNewGeniusMiner, addr1.address, amountForMiner);
+
+            simulatedReturn = await miners.connect(addr1).callStatic.newGeniusMiner(packedNewGeniusMiner, addr1.address, amountForMiner);
+            tx = await miners.connect(addr1).newGeniusMiner(packedNewGeniusMiner, addr1.address, amountForMiner);
+
+
+            // get details of minerStorage
+            console.log("simulatedReturn: ");
+            console.log(simulatedReturn);
+
+            minerKey = simulatedReturn.minerKey.toString();
+            let minerStorage = await miners.connect(addr1).getMiner(addr1.address, minerKey)
+
+            console.log("minerKey: ", minerKey);
+            console.log("minerStorage");
+            console.log(minerStorage);
+
+            console.log("advancing time...")
+            await advanceBlockchainTime(ethers.provider, packedNewGeniusMiner.promiseDays*24*3600)
+
+
+            minerStorage = await miners.connect(addr1).getMiner(addr1.address, minerKey)
+            console.log("minerStorage");
+            console.log(minerStorage);
+
+            // auction miner
+            tx = await auctions.offerMiner(minerKey);
+
+        });
+
+        it("auctionStorage shows correct values", async function () {
             console.log("auctionStorage");
-            let auctionStorage = MinerAuctionStorage(... (await auctions.auctionStorage(0)));
+            let auctionStorage = new MinerAuctionStorage(... (await auctions.auctionStorage(0)));
             console.log(auctionStorage);
+            auctionStorage = new MinerAuctionStorage(... (await auctions.auctionStorage(1)));
+            console.log(auctionStorage);
+
             expect(0, "test not implemented").to.be.equal(1)
         });
 
-        it("auctionStorageLength returns correct length", async function () {
+        it("auctionStorage(0) initialized with ....", async function () {
             expect(0, "test not implemented").to.be.equal(1)
+        });
+
+
+        it("auctionStorageLength returns correct length", async function () {
+            let auctionStorageLength = await auctions.auctionStorageLength();
+            expect(auctionStorageLength).to.be.equal(2);
         });
 
     }); // end "Basic Tests"
