@@ -75,6 +75,7 @@ describe("Auctions Contract", function () {
     afterEach(async () => {
         // Revert to the snapshot
         console.log("------------------------afterEach -----------------------------------------")
+//        await hre.ethers.provider.send('hardhat_reset');
         await hre.ethers.provider.send('evm_revert', [snapshotId]);
     });
 
@@ -107,7 +108,7 @@ describe("Auctions Contract", function () {
             // get details of minerStorage
             minerKey = simulatedReturn.minerKey.toString();
             let minerStorage = await miners.connect(addr1).getMiner(addr1.address, minerKey)
-            console.log("minerStorage");
+            console.log("minerStorage for minerKey: ", minerKey);
             console.log(minerStorage);
 
 //            console.log("advancing time...")
@@ -119,9 +120,6 @@ describe("Auctions Contract", function () {
         });
 
         it("newly created auctionStorage shows correct values", async function () {
-            console.log("I AM IN IT")
-            let minerKey = 1;
-
             console.log("auctionStorage with minerKey ", minerKey);
             auctionStorage = new MinerAuctionStorage(... (await auctions.connect(addr1).auctionStorage(minerKey)));
             console.log(auctionStorage);
@@ -137,9 +135,9 @@ describe("Auctions Contract", function () {
         it("auctionStorage(0) initialized with ....", async function () {
             let minerKey = 0;
 
-            console.log("auctionStorage with minerKey ", minerKey);
+//            console.log("auctionStorage with minerKey ", minerKey);
             let auctionStorage = new MinerAuctionStorage(... (await auctions.connect(addr1).auctionStorage(minerKey)));
-            console.log(auctionStorage);
+//            console.log(auctionStorage);
 
             expect(auctionStorage.owner, "owner incorrect").to.be.equal(owner.address)
             expect(auctionStorage.minerKey, "minerKey incorrect").to.be.equal(minerKey)
@@ -161,13 +159,11 @@ describe("Auctions Contract", function () {
         let minerKey = 1;
 
         it("todo", async function () {
-//            await auctions.offerMiner(0);
             expect(0, "test not implemented").to.be.equal(1)
         });
 
         describe("correct values saved in auctionStorage", function () {
             it("value 1", async function () {
-    //            await auctions.offerMiner(0);
                 expect(0, "test not implemented").to.be.equal(1)
             });
 
