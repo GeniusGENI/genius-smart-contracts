@@ -40,7 +40,6 @@ describe("Auctions Contract", function () {
     let owner, addr1, addr2, addrs;
     let snapshotId;
 
-    const initialAmountToGive = ethers.utils.parseUnits("1000", 18);
     const nullAddress = '0x0000000000000000000000000000000000000000';
 
     before(async function () {
@@ -63,8 +62,6 @@ describe("Auctions Contract", function () {
         Auctions = await ethers.getContractFactory("contracts/v2/contracts/Auctions.sol:Auctions");
         auctions = await Auctions.attach(geniusContractAuctionsAddress);
 
-        // initial setup
-
         // mint free genius
         await genius.connect(owner).mintFree();
         await genius.connect(addr1).mintFree();
@@ -78,15 +75,6 @@ describe("Auctions Contract", function () {
 //        await hre.ethers.provider.send('hardhat_reset');
         await hre.ethers.provider.send('evm_revert', [snapshotId]);
     });
-
-//    auctionStorage: An array of MinerAuctionStorage structs, which stores all the currently active auctions.
-//    cacheTreasury: An address variable that presumably caches the treasury address for gas optimization purposes.
-
-//    describe("REVERT TESTS", function () {
-//        it("expect same result after revert", async function () {
-//            await hre.ethers.provider.send('evm_revert', [snapshotId]);
-//        });
-//    });
 
     describe("Basic Tests", function () {
         let minerKey;
@@ -105,11 +93,6 @@ describe("Auctions Contract", function () {
                 nullAddress,     // coAccess address
                 0                 // unused2 (uint96)
             );
-
-
-//            console.log("advancing time...")
-//            await advanceBlockchainTime(ethers.provider, packedNewGeniusMiner.promiseDays*24*3600)
-
         });
 
         it("newly created auctionStorage shows correct values", async function () {
@@ -122,18 +105,13 @@ describe("Auctions Contract", function () {
             // get details of minerStorage
             minerKey = simulatedReturn.minerKey;
             let minerStorage = await miners.connect(addr1).getMiner(addr1.address, minerKey)
-            console.log("minerStorage for minerKey: ", minerKey);
-            console.log(minerStorage);
 
             // auction miner
             tx = await auctions.connect(addr1).offerMiner(minerKey);
 
-//            console.log("auctionStorage with minerKey ", minerKey);
             // note: the auctionStorage is an array, not a mapping, and starts at 0
             // the first item will be the probited auction
             auctionStorage = new MinerAuctionStorage(... (await auctions.connect(addr1).auctionStorage(minerKey.add(1))));
-            console.log("auctionStorage for : ", minerKey.add(1).toString());
-            console.log(auctionStorage);
 
             expect(auctionStorage.owner, "owner incorrect").to.be.equal(addr1.address);
             expect(auctionStorage.minerKey, "minerKey incorrect").to.be.equal(minerKey);
@@ -145,12 +123,7 @@ describe("Auctions Contract", function () {
 
         it("auctionStorage(0) initialized with ....", async function () {
             let minerKeyZero = 0;
-
-//            console.log("auctionStorage with minerKey ", minerKey);
             let auctionStorage = new MinerAuctionStorage(... (await auctions.connect(owner).auctionStorage(minerKeyZero)));
-//            console.log(auctionStorage);
-            console.log("auctionStorage for : ", 0);
-            console.log(auctionStorage);
 
             expect(auctionStorage.owner, "owner incorrect").to.be.equal(owner.address);
             expect(auctionStorage.minerKey, "minerKey incorrect").to.be.equal(minerKeyZero);
@@ -164,6 +137,12 @@ describe("Auctions Contract", function () {
         it("auctionStorageLength returns non-zero length", async function () {
             let auctionStorageLength = await auctions.auctionStorageLength();
             expect(auctionStorageLength.gt(0)).to.be.true;
+        });
+
+        it("cacheTreasury ...", async function () {
+            // this is an address -- what do we expect it to be?
+            let cacheTreasury = await auctions.cacheTreasury();
+            expect(0, "test not implemented").to.be.equal(1);
         });
 
     }); // end "Basic Tests"
