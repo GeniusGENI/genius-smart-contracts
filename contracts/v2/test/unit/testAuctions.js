@@ -14,16 +14,24 @@ require('dotenv').config();
 var geniusContractGiftTokenAddress = process.env.GENIUS_CONTRACT_GIFT_TOKEN;
 var geniusContractMinersAddress = process.env.GENIUS_CONTRACT_MINERS;
 var geniusContractGeniusTokenAddress = process.env.GENIUS_CONTRACT_TOKEN;
-var geniusContractAuctionsAddress = process.env.GENIUS_CONTRACT_AUCTIONS;
 
 const publicKey = new ethers.Wallet(geniusContractGiftTokenAddress).publicKey;
 
 ////Local
-geniusContractGiftTokenAddress='0xc5a5C42992dECbae36851359345FE25997F5C42d';
-geniusContractMinersAddress = '0x67d269191c92Caf3cD7723F116c85e6E9bf55933';
-geniusContractGeniusTokenAddress = '0xa85233C63b9Ee964Add6F2cffe00Fd84eb32338f';
-const geniusContractCalendarAddress = '0x09635F643e140090A9A8Dcd712eD6285858ceBef';
+//geniusContractGiftTokenAddress='0xc5a5C42992dECbae36851359345FE25997F5C42d';
+//geniusContractMinersAddress = '0x67d269191c92Caf3cD7723F116c85e6E9bf55933';
+//geniusContractGeniusTokenAddress = '0xa85233C63b9Ee964Add6F2cffe00Fd84eb32338f';
+//const geniusContractCalendarAddress = '0x09635F643e140090A9A8Dcd712eD6285858ceBef';
+//const geniusContractLibGeniusAddress = '0x59b670e9fA9D0A427751Af201D676719a970857b';
+
+// Newer
+geniusContractGiftTokenAddress='0x057ef64E23666F000b34aE31332854aCBd1c8544';
+geniusContractMinersAddress = '0x0116686E2291dbd5e317F47faDBFb43B599786Ef';
+geniusContractGeniusTokenAddress = '0x72bb9c7ffbE2Ed234e53bc64862DdA6d9fFF333b';
+const geniusContractCalendarAddress = '0x8464135c8F25Da09e49BC8782676a84730C318bC';
 const geniusContractLibGeniusAddress = '0x59b670e9fA9D0A427751Af201D676719a970857b';
+const geniusContractAuctionsAddress = "0x59b670e9fA9D0A427751Af201D676719a970857b";
+
 
 console.log("HELLO?")
 
@@ -58,7 +66,7 @@ describe("Auctions Contract", function () {
     describe("Basic Tests", function () {
         it("auctionStorage initialized to one", async function () {
             console.log("auctionStorage");
-            let auctionStorage = MinerAuctionStorage(.. (await auctions.auctionStorage(0));
+            let auctionStorage = MinerAuctionStorage(... (await auctions.auctionStorage(0)));
             console.log(auctionStorage);
             expect(0, "test not implemented").to.be.equal(1)
         });
@@ -201,9 +209,9 @@ describe("Auctions Contract", function () {
 
         it("should emit AuctionFirstBid event when the first bid is placed", async function () {
             // Assuming the first auction has index 1 (as index 0 is reserved)
-            const auctionIndex = ???;
+            const auctionIndex = 0;// todo
             let bidAmount=10;
-            let minerKey = ??;
+            let minerKey = 0; // todo
             // Place the first bid and check for the event emission
             await expect(auctions.connect(addr1).firstBid(auctionIndex, bidAmount))
                 .to.emit(auctions, "AuctionFirstBid")
@@ -348,7 +356,7 @@ describe("Auctions Contract", function () {
                         bidder.address,
                         nextMinerKey,
                         bidAmount,
-                        /* dist.owner value */,
+                        /* dist.owner value */
                         /* dist.revenue value */
                     );
             });
