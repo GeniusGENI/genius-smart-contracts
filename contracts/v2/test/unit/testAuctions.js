@@ -43,7 +43,6 @@ describe("Auctions Contract", function () {
     const initialAmountToGive = ethers.utils.parseUnits("1000", 18);
     const nullAddress = '0x0000000000000000000000000000000000000000';
 
-
     before(async function () {
         // get addresses from ethers
         [owner, addr1, addr2, ...addrs] = await ethers.getSigners();
@@ -75,17 +74,17 @@ describe("Auctions Contract", function () {
 
     afterEach(async () => {
         // Revert to the snapshot
+        console.log("------------------------afterEach -----------------------------------------")
         await hre.ethers.provider.send('evm_revert', [snapshotId]);
     });
 
 //    auctionStorage: An array of MinerAuctionStorage structs, which stores all the currently active auctions.
 //    cacheTreasury: An address variable that presumably caches the treasury address for gas optimization purposes.
-
     describe("Basic Tests", function () {
         let minerKey;
         let packedNewGeniusMiner;
         let amountForMiner;
-        before(async function () {
+        beforeEach(async function () {
             let bal = await genius.balanceOf(addr1.address);
             amountForMiner = bal.div(1000);
             packedNewGeniusMiner = new PackedNewGeniusMiner(
@@ -99,28 +98,32 @@ describe("Auctions Contract", function () {
                 0                 // unused2 (uint96)
             );
 
+            // off-chain calculation to get values
             let simulatedReturn = await miners.connect(addr1).callStatic.newGeniusMiner(packedNewGeniusMiner, addr1.address, amountForMiner);
+
+            // create new Genius Miner
             let tx = await miners.connect(addr1).newGeniusMiner(packedNewGeniusMiner, addr1.address, amountForMiner);
 
             // get details of minerStorage
             minerKey = simulatedReturn.minerKey.toString();
             let minerStorage = await miners.connect(addr1).getMiner(addr1.address, minerKey)
-//            console.log("minerStorage");
-//            console.log(minerStorage);
+            console.log("minerStorage");
+            console.log(minerStorage);
 
 //            console.log("advancing time...")
 //            await advanceBlockchainTime(ethers.provider, packedNewGeniusMiner.promiseDays*24*3600)
 
             // auction miner
-            tx = await auctions.connect(addr1).offerMiner(minerKey);
 
+            tx = await auctions.connect(addr1).offerMiner(minerKey);
         });
 
-        it("auctionStorage shows correct values", async function () {
+        it("newly created auctionStorage shows correct values", async function () {
+            console.log("I AM IN IT")
             let minerKey = 1;
 
-            console.log("auctionStorage");
-            auctionStorage = new MinerAuctionStorage(... (await auctions.auctionStorage(minerKey)));
+            console.log("auctionStorage with minerKey ", minerKey);
+            auctionStorage = new MinerAuctionStorage(... (await auctions.connect(addr1).auctionStorage(minerKey)));
             console.log(auctionStorage);
 
             expect(auctionStorage.owner, "owner incorrect").to.be.equal(addr1.address)
@@ -134,11 +137,11 @@ describe("Auctions Contract", function () {
         it("auctionStorage(0) initialized with ....", async function () {
             let minerKey = 0;
 
-            console.log("auctionStorage");
-            let auctionStorage = new MinerAuctionStorage(... (await auctions.auctionStorage(minerKey)));
+            console.log("auctionStorage with minerKey ", minerKey);
+            let auctionStorage = new MinerAuctionStorage(... (await auctions.connect(addr1).auctionStorage(minerKey)));
             console.log(auctionStorage);
 
-            expect(auctionStorage.owner, "owner incorrect").to.be.equal(addr1.address)
+            expect(auctionStorage.owner, "owner incorrect").to.be.equal(owner.address)
             expect(auctionStorage.minerKey, "minerKey incorrect").to.be.equal(minerKey)
             expect(auctionStorage.endingOn, "endingOn incorrect").to.be.equal(-1)
             expect(auctionStorage.unused, "unused incorrect").to.be.equal(0)
