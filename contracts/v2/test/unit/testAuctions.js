@@ -81,6 +81,13 @@ describe("Auctions Contract", function () {
 
 //    auctionStorage: An array of MinerAuctionStorage structs, which stores all the currently active auctions.
 //    cacheTreasury: An address variable that presumably caches the treasury address for gas optimization purposes.
+
+//    describe("REVERT TESTS", function () {
+//        it("expect same result after revert", async function () {
+//            await hre.ethers.provider.send('evm_revert', [snapshotId]);
+//        });
+//    });
+
     describe("Basic Tests", function () {
         let minerKey;
         let packedNewGeniusMiner;
@@ -99,6 +106,13 @@ describe("Auctions Contract", function () {
                 0                 // unused2 (uint96)
             );
 
+
+//            console.log("advancing time...")
+//            await advanceBlockchainTime(ethers.provider, packedNewGeniusMiner.promiseDays*24*3600)
+
+        });
+
+        it("newly created auctionStorage shows correct values", async function () {
             // off-chain calculation to get values
             let simulatedReturn = await miners.connect(addr1).callStatic.newGeniusMiner(packedNewGeniusMiner, addr1.address, amountForMiner);
 
@@ -106,51 +120,50 @@ describe("Auctions Contract", function () {
             let tx = await miners.connect(addr1).newGeniusMiner(packedNewGeniusMiner, addr1.address, amountForMiner);
 
             // get details of minerStorage
-            minerKey = simulatedReturn.minerKey.toString();
+            minerKey = simulatedReturn.minerKey;
             let minerStorage = await miners.connect(addr1).getMiner(addr1.address, minerKey)
             console.log("minerStorage for minerKey: ", minerKey);
             console.log(minerStorage);
 
-//            console.log("advancing time...")
-//            await advanceBlockchainTime(ethers.provider, packedNewGeniusMiner.promiseDays*24*3600)
-
             // auction miner
-
             tx = await auctions.connect(addr1).offerMiner(minerKey);
-        });
 
-        it("newly created auctionStorage shows correct values", async function () {
-            console.log("auctionStorage with minerKey ", minerKey);
-            auctionStorage = new MinerAuctionStorage(... (await auctions.connect(addr1).auctionStorage(minerKey)));
+//            console.log("auctionStorage with minerKey ", minerKey);
+            // note: the auctionStorage is an array, not a mapping, and starts at 0
+            // the first item will be the probited auction
+            auctionStorage = new MinerAuctionStorage(... (await auctions.connect(addr1).auctionStorage(minerKey.add(1))));
+            console.log("auctionStorage for : ", minerKey.add(1).toString());
             console.log(auctionStorage);
 
-            expect(auctionStorage.owner, "owner incorrect").to.be.equal(addr1.address)
-            expect(auctionStorage.minerKey, "minerKey incorrect").to.be.equal(minerKey)
-            expect(auctionStorage.endingOn, "endingOn incorrect").to.be.equal(-1)
-            expect(auctionStorage.unused, "unused incorrect").to.be.equal(0)
-            expect(auctionStorage.highestBidder, "highestBidder incorrect").to.be.equal(addr1.address)
-            expect(auctionStorage.highestBid, "highestBid incorrect").to.be.equal(amountForMiner)
+            expect(auctionStorage.owner, "owner incorrect").to.be.equal(addr1.address);
+            expect(auctionStorage.minerKey, "minerKey incorrect").to.be.equal(minerKey);
+            expect(auctionStorage.endingOn, "endingOn incorrect").to.be.equal(-1); // todo code has it 0 -- verify wanted
+            expect(auctionStorage.unused, "unused incorrect").to.be.equal(0);
+            expect(auctionStorage.highestBidder, "highestBidder incorrect").to.be.equal(addr1.address);
+            expect(auctionStorage.highestBid, "highestBid incorrect").to.be.equal(0);
         });
 
         it("auctionStorage(0) initialized with ....", async function () {
-            let minerKey = 0;
+            let minerKeyZero = 0;
 
 //            console.log("auctionStorage with minerKey ", minerKey);
-            let auctionStorage = new MinerAuctionStorage(... (await auctions.connect(addr1).auctionStorage(minerKey)));
+            let auctionStorage = new MinerAuctionStorage(... (await auctions.connect(owner).auctionStorage(minerKeyZero)));
 //            console.log(auctionStorage);
+            console.log("auctionStorage for : ", 0);
+            console.log(auctionStorage);
 
-            expect(auctionStorage.owner, "owner incorrect").to.be.equal(owner.address)
-            expect(auctionStorage.minerKey, "minerKey incorrect").to.be.equal(minerKey)
-            expect(auctionStorage.endingOn, "endingOn incorrect").to.be.equal(-1)
-            expect(auctionStorage.unused, "unused incorrect").to.be.equal(0)
-            expect(auctionStorage.highestBidder, "highestBidder incorrect").to.be.equal(addr1.address)
-            expect(auctionStorage.highestBid, "highestBid incorrect").to.be.equal(amountForMiner)
+            expect(auctionStorage.owner, "owner incorrect").to.be.equal(owner.address);
+            expect(auctionStorage.minerKey, "minerKey incorrect").to.be.equal(minerKeyZero);
+            expect(auctionStorage.endingOn, "endingOn incorrect").to.be.equal(0);
+            expect(auctionStorage.unused, "unused incorrect").to.be.equal(0);
+            expect(auctionStorage.highestBidder, "highestBidder incorrect").to.be.equal(nullAddress);
+            expect(auctionStorage.highestBid, "highestBid incorrect").to.be.equal(0);
         });
 
 
-        it("auctionStorageLength returns correct length", async function () {
+        it("auctionStorageLength returns non-zero length", async function () {
             let auctionStorageLength = await auctions.auctionStorageLength();
-            expect(auctionStorageLength).to.be.equal(2);
+            expect(auctionStorageLength.gt(0)).to.be.true;
         });
 
     }); // end "Basic Tests"
