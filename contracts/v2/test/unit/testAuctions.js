@@ -3,7 +3,7 @@
 // run specific test with --grep "test name" at end of above command
 // Coverage Tests: npx hardhat coverage
 
-const { MinerAuctionStorage, PackedNewGeniusMiner } = require('../../utils/structures.js');
+const { MinerAuctionStorage, PackedNewGeniusMiner, ERC1618Supply } = require('../../utils/structures.js');
 const { ethers } = require("hardhat");
 const { expect } = require("chai");
 const { calculateExpectedGeniusAfterRedeemingGift, advanceBlockchainTime } = require('../../utils/index.js');
@@ -392,11 +392,22 @@ describe("Auctions Contract", function () {
                 .withArgs(addr1.address, minerKey, addr2.address, bidAmount, expectedEndingOn);
         });
 
+        // TODO -- currently, firstBid IGNORES the bid and use precalculated value
         // TODO what happens when not winner? Where goes exiled funds?
         it("Genius exiled correctly", async function () {
-//        _v2genius.exile(msg.sender, auction.highestBid);
+            let initialSupply = new ERC1618Supply(... (await genius.supply()));
 
-            expect(0, "test not implemented").to.be.equal(1);
+            // bid
+            const auctionStorage = new MinerAuctionStorage(
+                                        ... (await auctions.connect(addr1).auctionStorage(auctionIndex)));
+            const bidAmount = auctionStorage.highestBid.add(1);
+            await auctions.connect(addr2).firstBid(auctionIndex, bidAmount);
+
+            let finalSupply = new ERC1618Supply(... (await genius.supply()));
+
+            expect(initialSupply.total(), "total should be the same").to.be.equal(finalSupply.total());
+            expect(initialSupply.exiled.add(bidAmount), "exiled supply increases by bidAmount").to.be.equal(finalSupply.exiled);
+            expect(initialSupply.mining.sub(bidAmount), "mining supply decreases by bidAmount").to.be.equal(finalSupply.mining);
         });
     }); // end "firstBid"
 
