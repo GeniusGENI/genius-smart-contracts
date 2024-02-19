@@ -412,45 +412,76 @@ describe("Auctions Contract", function () {
     }); // end "firstBid"
 
 //    function bid(uint256 index, uint256 _bid)
-    describe("bid", function () {
-        // TODO -- adjust
-        let index = 1;
+    describe("bid function", function () {
+        let minerKey;
+        let auctionIndex;
+        let highestBid;
+        beforeEach(async function () {
+            let simulatedReturn = await miners.connect(addr1).callStatic.newGeniusMiner(packedNewGeniusMiner, addr1.address, amountForMiner);
+
+            // create new Genius Miner
+            let tx = await miners.connect(addr1).newGeniusMiner(packedNewGeniusMiner, addr1.address, amountForMiner);
+
+            // get details of minerStorage
+            minerKey = simulatedReturn.minerKey;
+
+            // auction miner
+            await auctions.connect(addr1).offerMiner(minerKey);
+
+            let auctionStorageLength = await auctions.auctionStorageLength();
+            auctionIndex = auctionStorageLength.sub(1);
+
+            // give genius to addr2
+            await genius.transfer(addr2.address, amountForMiner);
+
+            // first bid
+            const auctionStorage = new MinerAuctionStorage(
+                                        ... (await auctions.connect(addr1).auctionStorage(auctionIndex)));
+            highestBid = auctionStorage.highestBid.add(1);
+            await auctions.connect(addr2).firstBid(auctionIndex, highestBid);
+
+        });
+
+
+
         describe("prohibited", function () {
             it("bidding on index 0 reverts with EFirstIndexProhibited", async function () {
-                await expect(auctions.bid(index, 1)).to.be.revertedWith("EFirstIndexProhibited");
+                await expect(auctions.connect(addr2).bid(0, 1)).to.be.revertedWith("EFirstIndexProhibited");
             });
 
             it("bidding over 2^80 - 1 reverts with EInvalidBid ", async function () {
                 let invalidBidAmount = ethers.BigNumber.from(2).pow(80).sub(1);
-                await expect(auctions.bid(index, invalidBidAmount)).to.be.revertedWith("EInvalidBid");
+                await expect(auctions.connect(addr2).bid(auctionIndex, invalidBidAmount)).to.be.revertedWith("EInvalidBid");
             });
 
             it("bidding before firstBid reverts with EMustTxFirstBid", async function () {
-                let minBid = Math.floor(amountForMiner * PHI_CALCULATED**-5) + 1; // not a 'big number'
-                await expect(auctions.bid(index, minBid)).to.be.revertedWith("EMustTxFirstBid");
+                let bidAmount = highestBid.add(5);
+                await expect(auctions.connect(addr2).bid(auctionIndex, bidAmount)).to.be.revertedWith("EMustTxFirstBid");
             });
 
             it("bidding after auction ends reverts with EAuctionEnded", async function () {
                 // TODO -- advance time
-                await expect(auctions.bid(index, 1)).to.be.revertedWith("EAuctionEnded");
+                await expect(auctions.connect(addr2).bid(auctionIndex, 1)).to.be.revertedWith("EAuctionEnded");
             });
 
             it("lower bid reverts with EMustBidHigher", async function () {
-//                expect(0, "test not implemented").to.be.equal(1);
-                await expect(auctions.firstBid(1, 0)).to.be.revertedWith("EMustBidHigher");
+                await expect(auctions.connect(addr2).bid(auctionIndex, 1)).to.be.revertedWith("EMustBidHigher");
             });
 
             it("bidding without funds reverts with ...", async function () {
-                await expect(0, "test not implemented").to.be.equal(1);
+                await expect(auctions.connect(addrs[0]).bid(auctionIndex, 1))
+                      .to.be.revertedWith("ERC1618InsufficientBalance");
             });
 
-            it("bidding with index out of range reverts with", async function () {
-                await expect(0, "test not implemented").to.be.equal(1);
+            // TODO -- this results in panic -- wanted?
+            it("bidding with index out of range reverts with panic", async function () {
+                await expect(auctions.connect(addr2).bid(auctionIndex+1, 1)).to.be.revertedWith("???");
             });
 
         }); // end "prohibited"
 
         it("max bid ends auction", async function () {
+            const maxBid = 9;
             await expect(0, "test not implemented").to.be.equal(1);
         });
 
