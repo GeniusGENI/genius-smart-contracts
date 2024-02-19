@@ -45,7 +45,7 @@ import "./Core.sol";
  *
  ******************************************************************************/
 
-// todo -- do we even need to have auctionStorage as an array?
+// TODO -- do we even need to have auctionStorage as an array?
 // -- how much gas savings is it compare to mapping? Offchain tracking, interaction w/ blockchain, may be a headache
 contract Auctions is GeniusCore {
 
@@ -220,7 +220,7 @@ contract Auctions is GeniusCore {
             _minerKey, GENIUS_CONTRACT_TOKEN));
         auctionStorage.push(auction);
 
-        // todo -- consider adding auctionStorage length (-1) for off-chain tracking
+        // TODO -- consider adding auctionStorage length (-1) for off-chain tracking
         emit MinerAuctionOffered(msg.sender, uint24(_minerKey));
     }
 
@@ -270,7 +270,7 @@ contract Auctions is GeniusCore {
         //      NOTE: only `endingOn` and `owner` are read so that only 1 data
         //      slot is read.  This saves gas versus reading both data slots :)
         // - The auction's owner is not the message sender
-        // todo -- consider combining this "if", which reverts in EUnauthorized, with above "if"
+        // TODO -- consider combining this "if", which reverts in EUnauthorized, with above "if"
         if (auction.endingOn != 0 ||
             (msg.sender != auction.owner && msg.sender != GENIUS_CONTRACT_REWARDS)
         ) {
@@ -287,7 +287,9 @@ contract Auctions is GeniusCore {
         _removeAuction(index, auctionStorage.length);
     }
 
-// todo -- this lacks the failsafes that cancel does -- doesn't corroborate minerKey
+// TODO -- this lacks the failsafes that cancel does -- doesn't corroborate minerKey
+// TODO -- consider making this an internal function called by 'bid'
+// TODO -- _bid not used and ignored -- choose ONE!
     /**
      * @dev Place the first bid on an auction.
      * @param index of the Auction
@@ -403,7 +405,7 @@ contract Auctions is GeniusCore {
 
             // STEP 2B: otherwise, extend the time remaining if there are less
             // than 5 minutes remaining for the auction.
-            // todo -- this looks like it will underflow on max bid
+            // TODO -- this looks like it will underflow on max bid
             if (auction.endingOn - block.timestamp < 5 minutes) {
                 auction.endingOn = uint40(block.timestamp + 5 minutes);
             }
@@ -535,7 +537,7 @@ contract Auctions is GeniusCore {
         // STEP 2: who can end the auction right now?  For the first 24 hours,
         // only the original owner of the Miner may transfer -- this allows them
         // to set any transfer variables now instead of later :D
-        // todo -- the code doesn't appear to match the description
+        // TODO -- the code doesn't appear to match the description
         if (block.timestamp < auction.endingOn + 1 days) {
             if (msg.sender != auction.owner) {
                 revert EUnauthorized();
@@ -714,8 +716,8 @@ contract Auctions is GeniusCore {
         }
     }
 
-    // todo -- confirm that whatever is tracking our index is being updated
-    // todo -- consider an event that shows the indices exchanges for off-chain tracking
+    // TODO -- confirm that whatever is tracking our index is being updated
+    // TODO -- consider an event that shows the indices exchanges for off-chain tracking
     // for example, 'cancel' requires an index, and this means that any two cancels near each other are
     // very likely to disrupt each other
     /**
