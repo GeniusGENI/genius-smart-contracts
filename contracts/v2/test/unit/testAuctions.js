@@ -356,11 +356,8 @@ describe("Auctions Contract", function () {
 
         }); // end "prohibited"
 
-        // TODO -- currently, firstBid IGNORES the bid and takes
+        // TODO -- currently, firstBid IGNORES the bid and use precalculated value
         it("auctionStorage updated correctly after firstBid", async function () {
-//            let initialAuctionStorage = new MinerAuctionStorage(
-//                                        ... (await auctions.connect(addr1).auctionStorage(auctionIndex)));
-
             let auctionStorage = new MinerAuctionStorage(
                                         ... (await auctions.connect(addr1).auctionStorage(auctionIndex)));
 
@@ -380,15 +377,19 @@ describe("Auctions Contract", function () {
             expect(auctionStorage.highestBid, "highestBid incorrect").to.be.equal(newHighestBid);
         });
 
+        // TODO -- currently, firstBid IGNORES the bid and use precalculated value
         it("should emit AuctionFirstBid event when the first bid is placed", async function () {
-            // Assuming the first auction has index 1 (as index 0 is reserved)
-            const auctionIndex = 0;// TODO
-            let bidAmount=10;
-            let minerKey = 0; // TODO
+            const auctionStorage = new MinerAuctionStorage(
+                                        ... (await auctions.connect(addr1).auctionStorage(auctionIndex)));
+
+            const bidAmount = auctionStorage.highestBid.add(1);
+            const block = (await ethers.provider.getBlock("latest"));
+            const expectedEndingOn = block.timestamp + 24*3600;
+
             // Place the first bid and check for the event emission
-            await expect(auctions.connect(addr1).firstBid(auctionIndex, bidAmount))
+            await expect(auctions.connect(addr2).firstBid(auctionIndex, bidAmount))
                 .to.emit(auctions, "AuctionFirstBid")
-                .withArgs(owner.address, minerKey, addr1.address, bidAmount, /* endingOn value */);
+                .withArgs(addr1.address, minerKey, addr2.address, bidAmount, expectedEndingOn);
         });
 
         // TODO what happens when not winner? Where goes exiled funds?
