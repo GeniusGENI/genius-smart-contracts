@@ -270,6 +270,7 @@ contract Auctions is GeniusCore {
         //      NOTE: only `endingOn` and `owner` are read so that only 1 data
         //      slot is read.  This saves gas versus reading both data slots :)
         // - The auction's owner is not the message sender
+        // todo -- consider combining this "if", which reverts in EUnauthorized, with above "if"
         if (auction.endingOn != 0 ||
             (msg.sender != auction.owner && msg.sender != GENIUS_CONTRACT_REWARDS)
         ) {
@@ -282,10 +283,11 @@ contract Auctions is GeniusCore {
         _v2miners.auctionCancel(msg.sender, auction.minerKey);
 
         // FINALLY:
-        _removeAuction(index, auctionStorage.length);
         emit MinerAuctionCancel(msg.sender, auction.minerKey);
+        _removeAuction(index, auctionStorage.length);
     }
 
+// todo -- this lacks the failsafes that cancel does -- doesn't corroborate minerKey
     /**
      * @dev Place the first bid on an auction.
      * @param index of the Auction

@@ -32,13 +32,13 @@ const geniusContractCalendarAddress = '0x8464135c8F25Da09e49BC8782676a84730C318b
 const geniusContractLibGeniusAddress = '0x59b670e9fA9D0A427751Af201D676719a970857b';
 const geniusContractAuctionsAddress = "0x59b670e9fA9D0A427751Af201D676719a970857b";
 
-// todo -- only owner can offer their miner to auction
+// TODO -- only owner can offer their miner to auction
 
 describe("Auctions Contract", function () {
     let Gift, Miners, Genius;
     let gift, miners, genius, calendar, auctions;
     let owner, addr1, addr2, addrs;
-    let snapshotId;
+    let snapshotId, amountForMiner, packedNewGeniusMiner;
 
     const nullAddress = '0x0000000000000000000000000000000000000000';
 
@@ -67,6 +67,20 @@ describe("Auctions Contract", function () {
         await genius.connect(addr1).mintFree();
 
         snapshotId = await hre.ethers.provider.send('evm_snapshot', []);
+
+        let bal = await genius.balanceOf(addr1.address);
+        amountForMiner = bal.div(1000);
+        packedNewGeniusMiner = new PackedNewGeniusMiner(
+            genius.address, // token address
+            amountForMiner,            // amount (uint96)
+            addr1.address,  // beneficiary address
+            32768,                // flags (uint16)
+            4444,              // promiseDays (uint16)
+            0,                // unused1 (uint64)
+            nullAddress,     // coAccess address
+            0                 // unused2 (uint96)
+        );
+
     }); // end beforeEach
 
     afterEach(async () => {
@@ -108,21 +122,22 @@ describe("Auctions Contract", function () {
     }); // end "Basic Tests"
 
     describe("offerMiner", function () {
-        let minerKey, amountForMiner, packedNewGeniusMiner;
-        beforeEach(async function () {
-            let bal = await genius.balanceOf(addr1.address);
-            amountForMiner = bal.div(1000);
-            packedNewGeniusMiner = new PackedNewGeniusMiner(
-                genius.address, // token address
-                amountForMiner,            // amount (uint96)
-                addr1.address,  // beneficiary address
-                32768,                // flags (uint16)
-                4444,              // promiseDays (uint16)
-                0,                // unused1 (uint64)
-                nullAddress,     // coAccess address
-                0                 // unused2 (uint96)
-            );
-        });
+        let minerKey;
+//        let minerKey, amountForMiner, packedNewGeniusMiner;
+//        beforeEach(async function () {
+//            let bal = await genius.balanceOf(addr1.address);
+//            amountForMiner = bal.div(1000);
+//            packedNewGeniusMiner = new PackedNewGeniusMiner(
+//                genius.address, // token address
+//                amountForMiner,            // amount (uint96)
+//                addr1.address,  // beneficiary address
+//                32768,                // flags (uint16)
+//                4444,              // promiseDays (uint16)
+//                0,                // unused1 (uint64)
+//                nullAddress,     // coAccess address
+//                0                 // unused2 (uint96)
+//            );
+//        });
 
         it("newly created auctionStorage shows correct values", async function () {
             // off-chain calculation to get values
@@ -164,8 +179,8 @@ describe("Auctions Contract", function () {
             let minerKey = simulatedReturn.minerKey;
 //            let minerStorage = await miners.connect(addr1).getMiner(addr1.address, minerKey)
 
-            // todo -- how to we actually track this index?
-            // todo -- it is going to be really hard to track it in real time
+            // TODO -- how to we actually track this index?
+            // TODO -- it is going to be really hard to track it in real time
             // WizardArmy used a mapping in conjuction with a list
             let auctionStorageLength = await auctions.auctionStorageLength();
             let minerIndex = auctionStorageLength.sub(1);
@@ -178,82 +193,115 @@ describe("Auctions Contract", function () {
 
     }); // end "offerMiner
 
-    describe("cancel (function)", function () {
-        let minerKey = 1; // todo -- confirm
-        let auctionIndex = 1; // todo -- confirm
-        beforeEach(async function () {
-            await auctions.offerMiner(minerKey);
+
+
+    describe("Pen test Penetration test :", function () {
+        it("can not remove auctions by sending in null data", async function () {
+            // TODO -- may need to make a contract to do this, since owner is 0
+            // TODO -- get count of auctions, send null data, get count, compare
+            let auctionStorageLength = await auctions.auctionStorageLength();
+            await auctions.cancel(0, nullAddress, 0);
+            let newAuctionStorageLength = await auctions.auctionStorageLength();
+            expect(auctionStorageLength).to.not.equal(newAuctionStorageLength);
         });
 
-        describe("Pen test Penetration test :", function () {
-            it("can not remove auctions by sending in null data", async function () {
-                // todo -- may need to make a contract to do this, since owner is 0
-                // todo -- get count of auctions, send null data, get count, compare
-                await auctions.cancel(0, nullAddress, 0);
-                expect(0, "test not implemented").to.be.equal(1);
-            });
+        it("can not continue to bid and bid and get more funds back", async function () {
+            expect(0, "test not implemented").to.be.equal(1);
+        });
 
-            it("can not continue to bid and bid and get more funds back", async function () {
-                expect(0, "test not implemented").to.be.equal(1);
-            });
+        it("can not use reentrancy attack after calling bid", async function () {
+            expect(0, "test not implemented").to.be.equal(1);
+        });
 
-            it("can not use reentrancy attack after calling bid", async function () {
-                expect(0, "test not implemented").to.be.equal(1);
-            });
+        it("can not use reentrancy attack after transfer", async function () {
+            expect(0, "test not implemented").to.be.equal(1);
+        });
+    });
 
-            it("can not use reentrancy attack after transfer", async function () {
-                expect(0, "test not implemented").to.be.equal(1);
-            });
 
+    describe("cancel (function)", function () {
+        let minerKey;
+        let auctionIndex;
+        beforeEach(async function () {
+            let simulatedReturn = await miners.connect(addr1).callStatic.newGeniusMiner(packedNewGeniusMiner, addr1.address, amountForMiner);
+
+            // create new Genius Miner
+            let tx = await miners.connect(addr1).newGeniusMiner(packedNewGeniusMiner, addr1.address, amountForMiner);
+
+            // get details of minerStorage
+            minerKey = simulatedReturn.minerKey;
+
+            // auction miner
+            await auctions.connect(addr1).offerMiner(minerKey);
+
+            let auctionStorageLength = await auctions.auctionStorageLength();
+            auctionIndex = auctionStorageLength.sub(1);
         });
 
         describe("prohibited:", function () {
-            // todo -- does this include the 'bid' by the miners contract?
-
             it("cancelling with index 0 reverts with EFirstIndexProhibited", async function () {
-                await expect(auctions.cancel(0, owner.address, minerKey)).to.be.revertedWith("EFirstIndexProhibited");
+                await expect(auctions.connect(addr1).cancel(0, addr1.address, minerKey))
+                      .to.be.revertedWith("EFirstIndexProhibited");
             });
 
-            it("canceling bid-on auction reverts with EFirstIndexProhibited", async function () {
-                await expect(auctions.cancel(auctionIndex, owner.address, minerKey)).to.be.revertedWith("EFirstIndexProhibited");
+            it("canceling bid-on auction reverts with EUnauthorized", async function () {
+                await genius.transfer(addr2.address, amountForMiner);
+                await auctions.connect(addr2).firstBid(auctionIndex, 1);
+                await expect(auctions.connect(addr1).cancel(auctionIndex, addr1.address, minerKey))
+                      .to.be.revertedWith("EUnauthorized");
             });
 
-            it("canceling with GENIUS_CONTRACT_AUCTIONS reverts with EUnauthorized", async function () {
-//                await auctions.cancel(auctionIndex, owner.address, minerKey).to.be.revertedWith("EUnauthorized");
-                expect(0, "test not implemented").to.be.equal(1);
+            // todo -- remove? This requires call from itself -- can we do that?
+//            it("canceling with GENIUS_CONTRACT_AUCTIONS reverts with EUnauthorized", async function () {
+//                expect(0, "impossible to implement").to.be.equal(1);
+//            });
+
+            it("canceling with non-owner reverts with EUnauthorized", async function () {
+                await expect(auctions.connect(addr2).cancel(auctionIndex, addr1.address, minerKey))
+                      .to.be.revertedWith("EUnauthorized");
             });
 
-            it("canceling with GENIUS_CONTRACT_COLLATERAL_AUCTIONS reverts with EUnauthorized", async function () {
-//                await auctions.cancel(auctionIndex, owner.address, minerKey).to.be.revertedWith("EUnauthorized");
-                expect(0, "test not implemented").to.be.equal(1);
+            it("canceling with miner-not-at-auction reverts with EUnauthorized", async function () {
+                let simulatedReturn = await miners.connect(addr1).callStatic.newGeniusMiner(packedNewGeniusMiner, addr1.address, amountForMiner);
+                // create new Genius Miner
+                let tx = await miners.connect(addr1).newGeniusMiner(packedNewGeniusMiner, addr1.address, amountForMiner);
+                // get details of minerStorage
+                let secondMinerKey = simulatedReturn.minerKey;
+                // auction miner
+                await auctions.connect(addr1).offerMiner(secondMinerKey);
+
+                // minerKey mismatch results in EUnauthorized
+                await expect(auctions.connect(addr1).cancel(auctionIndex, addr1.address, secondMinerKey))
+                      .to.be.revertedWith("EUnauthorized");
             });
 
-            // todo -- not sure if viable. However, miners contract gives warning
-            it("canceling with miner-not-at-auction reverts with ???", async function () {
-//                await auctions.cancel(auctionIndex, owner.address, minerKey).to.be.revertedWith("EUnauthorized");
-                expect(0, "test not implemented").to.be.equal(1);
+            it("canceling with non-matching minerId and index reverts with EUnauthorized", async function () {
+                await expect(auctions.connect(addr1).cancel(auctionIndex, addr1.address, minerKey.add(1)))
+                      .to.be.revertedWith("EUnauthorized");
             });
 
 
-            it("bidding with index out of range reverts with", async function () {
-                await expect(0, "test not implemented").to.be.equal(1);
+            // TODO -- this reverts with:
+            // ProviderError: Error: VM Exception while processing transaction: reverted with panic code 0x32
+            // consider forcing compliance with require
+            it("canceling with index out of range reverts with ???", async function () {
+                await expect(auctions.connect(addr1).cancel(auctionIndex.add(1), addr1.address, minerKey.add(1)))
+                      .to.be.reverted;
             });
 
         }); // end "prohibited"
 
         it("should emit MinerAuctionCancel event when an auction is cancelled", async function () {
-            // Assuming the first auction has index 1 (as index 0 is reserved)
-            const auctionIndex = 1;
-
             // Expect the function call to emit the MinerAuctionCancel event with the specified arguments
-            await expect(auctions.cancel(auctionIndex, owner.address, minerKey))
+            console.log("miner key: ", minerKey.toString())
+            await expect(auctions.connect(addr1).cancel(auctionIndex, addr1.address, minerKey))
                 .to.emit(auctions, "MinerAuctionCancel")
-                .withArgs(owner.address, minerKey);
+                .withArgs(addr1.address, minerKey);
         });
     }); // end "cancel (function)"
 
     describe("firstBid", function () {
-        // todo -- adjust
+        // TODO -- adjust
         let index = 0;
         describe("prohibited", function () {
             it("bidding on index 0 reverts with EFirstIndexProhibited", async function () {
@@ -286,16 +334,16 @@ describe("Auctions Contract", function () {
 
         it("should emit AuctionFirstBid event when the first bid is placed", async function () {
             // Assuming the first auction has index 1 (as index 0 is reserved)
-            const auctionIndex = 0;// todo
+            const auctionIndex = 0;// TODO
             let bidAmount=10;
-            let minerKey = 0; // todo
+            let minerKey = 0; // TODO
             // Place the first bid and check for the event emission
             await expect(auctions.connect(addr1).firstBid(auctionIndex, bidAmount))
                 .to.emit(auctions, "AuctionFirstBid")
                 .withArgs(owner.address, minerKey, addr1.address, bidAmount, /* endingOn value */);
         });
 
-        // todo what happens when not winner? Where goes exiled funds?
+        // TODO what happens when not winner? Where goes exiled funds?
         it("Genius exiled correctly", async function () {
 //        _v2genius.exile(msg.sender, auction.highestBid);
 
@@ -305,7 +353,7 @@ describe("Auctions Contract", function () {
 
 //    function bid(uint256 index, uint256 _bid)
     describe("bid", function () {
-        // todo -- adjust
+        // TODO -- adjust
         let index = 1;
         describe("prohibited", function () {
             it("bidding on index 0 reverts with EFirstIndexProhibited", async function () {
@@ -322,7 +370,7 @@ describe("Auctions Contract", function () {
             });
 
             it("bidding after auction ends reverts with EAuctionEnded", async function () {
-                // todo -- advance time
+                // TODO -- advance time
                 await expect(auctions.bid(index, 1)).to.be.revertedWith("EAuctionEnded");
             });
 
@@ -371,11 +419,11 @@ describe("Auctions Contract", function () {
     }); // end "bid"
 
     describe("transfer", function () {
-        // todo -- adjust
+        // TODO -- adjust
         let index = 0;
         let ruAccess = 0;
-        let treasuryAddress = nullAddress; // todo
-        // todo -- what is treasurey
+        let treasuryAddress = nullAddress; // TODO
+        // TODO -- what is treasurey
         describe("prohibited", function () {
             it("transferring index 0 reverts with EFirstIndexProhibited", async function () {
                 await expect(auctions.transfer(index, ruAccess, addr1.address, addr2.address,
@@ -398,8 +446,8 @@ describe("Auctions Contract", function () {
 //                treasuryAddress, 0)).to.be.revertedWith("EInvalidAuction");
             });
 
-            // todo -- solidity code doesn't match description
-            // todo -- review solidity code and write 2nd test to show not working
+            // TODO -- solidity code doesn't match description
+            // TODO -- review solidity code and write 2nd test to show not working
             it("transfering 24 hours after auction created reverts with EUnauthorized", async function () {
                 await expect(auctions.transfer(25, ruAccess, addr1.address, addr2.address,
                 treasuryAddress, 0)).to.be.revertedWith("EUnauthorized");
@@ -409,7 +457,7 @@ describe("Auctions Contract", function () {
 
         describe("successful transfer: ", function () {
 
-            // todo -- check NFT values?
+            // TODO -- check NFT values?
             it("NFT minted", async function () {
                 await expect(0, "test not implemented").to.be.equal(1);
             });
@@ -422,7 +470,7 @@ describe("Auctions Contract", function () {
                 await expect(0, "test not implemented").to.be.equal(1);
             });
 
-            // todo -- correct these values
+            // TODO -- correct these values
             it("should emit MiningAuctionTransfer event when the auction is transferred", async function () {
                 // Transfer the auction and check for the event emission
                 await expect(auctions.transfer(1, /* additional transfer parameters */))
