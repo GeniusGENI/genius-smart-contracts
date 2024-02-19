@@ -45,6 +45,8 @@ import "./Core.sol";
  *
  ******************************************************************************/
 
+// todo -- do we even need to have auctionStorage as an array?
+// -- how much gas savings is it compare to mapping? Offchain tracking, interaction w/ blockchain, may be a headache
 contract Auctions is GeniusCore {
 
     constructor() {
@@ -205,6 +207,7 @@ contract Auctions is GeniusCore {
      *
      **************************************************************************/
 
+
     /**
      * @dev offers the msg.sender's miner for auction to the public
      */
@@ -217,6 +220,7 @@ contract Auctions is GeniusCore {
             _minerKey, GENIUS_CONTRACT_TOKEN));
         auctionStorage.push(auction);
 
+        // todo -- consider adding auctionStorage length (-1) for off-chain tracking
         emit MinerAuctionOffered(msg.sender, uint24(_minerKey));
     }
 
@@ -709,6 +713,7 @@ contract Auctions is GeniusCore {
     }
 
     // todo -- confirm that whatever is tracking our index is being updated
+    // todo -- consider an event that shows the indices exchanges for off-chain tracking
     // for example, 'cancel' requires an index, and this means that any two cancels near each other are
     // very likely to disrupt each other
     /**

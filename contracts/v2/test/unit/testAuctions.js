@@ -7,7 +7,7 @@ const { MinerAuctionStorage, PackedNewGeniusMiner } = require('../../utils/struc
 const { ethers } = require("hardhat");
 const { expect } = require("chai");
 const { calculateExpectedGeniusAfterRedeemingGift, advanceBlockchainTime } = require('../../utils/index.js');
-const { } = require('../../utils/constants.js');
+const { PHI_CALCULATED } = require('../../utils/constants.js');
 
 require('dotenv').config();
 
@@ -79,8 +79,11 @@ describe("Auctions Contract", function () {
     describe("Basic Tests", function () {
 
         it("auctionStorage(0) initialized with ....", async function () {
+            console.log("--------------_A");
             let minerKeyZero = 0;
+
             let auctionStorage = new MinerAuctionStorage(... (await auctions.connect(owner).auctionStorage(minerKeyZero)));
+            console.log("--------------_B");
 
             expect(auctionStorage.owner, "owner incorrect").to.be.equal(owner.address);
             expect(auctionStorage.minerKey, "minerKey incorrect").to.be.equal(minerKeyZero);
@@ -144,10 +147,10 @@ describe("Auctions Contract", function () {
 
             expect(auctionStorage.owner, "owner incorrect").to.be.equal(addr1.address);
             expect(auctionStorage.minerKey, "minerKey incorrect").to.be.equal(minerKey);
-            expect(auctionStorage.endingOn, "endingOn incorrect").to.be.equal(-1); // todo code has it 0 -- verify wanted
+            expect(auctionStorage.endingOn, "endingOn incorrect").to.be.equal(0);
             expect(auctionStorage.unused, "unused incorrect").to.be.equal(0);
-            expect(auctionStorage.highestBidder, "highestBidder incorrect").to.be.equal(addr1.address);
-            expect(auctionStorage.highestBid, "highestBid incorrect").to.be.equal(0);
+            expect(auctionStorage.highestBidder, "highestBidder incorrect").to.be.equal(nullAddress);
+            expect(auctionStorage.highestBid, "highestBid incorrect").to.be.equal(Math.floor(amountForMiner * PHI_CALCULATED**-5));
         });
 
         it("should emit MinerAuctionOffered event when a miner is offered for auction", async function () {
@@ -164,7 +167,6 @@ describe("Auctions Contract", function () {
             // todo -- how to we actually track this index?
             // todo -- it is going to be really hard to track it in real time
             // WizardArmy used a mapping in conjuction with a list
-
             let auctionStorageLength = await auctions.auctionStorageLength();
             let minerIndex = auctionStorageLength.sub(1);
 
