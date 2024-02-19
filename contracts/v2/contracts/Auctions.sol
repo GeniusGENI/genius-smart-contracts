@@ -405,8 +405,8 @@ contract Auctions is GeniusCore {
 
             // STEP 2B: otherwise, extend the time remaining if there are less
             // than 5 minutes remaining for the auction.
-            // TODO -- this looks like it will underflow on max bid
-            if (auction.endingOn - block.timestamp < 5 minutes) {
+            // TODO -- Note: this underflows, but behavior should be the same;
+            else if (auction.endingOn - block.timestamp < 5 minutes) {
                 auction.endingOn = uint40(block.timestamp + 5 minutes);
             }
         }
