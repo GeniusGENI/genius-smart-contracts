@@ -361,18 +361,34 @@ describe("ERC1618MOCK", function () {
 
     describe("Admit", function () {
         it("admitting more than is exiled reverts with ERC1618ExiledSupplyInsufficient", async function () {
-            await expect(1, "test not implemented").to.equal(0);
+            const exiled = await this.token.exiledSupply();
+            await expect(this.token.admit(this.accounts[1].address, exiled.add(1)))
+                  .to.be.revertedWith("ERC1618ExiledSupplyInsufficient");
         });
 
         it("supply changes as expected", async function () {
-            await expect(1, "test not implemented").to.equal(0);
+            const exiled = await this.token.exiledSupply();
+            const amount = exiled.div(2);
+
+            let initialMySupply = new ERC1618Supply(...(await this.token.supply()));
+
+            await this.token.admit(this.accounts[1].address, amount);
+
+            let finalMySupply = new ERC1618Supply(...(await this.token.supply()));
+
+
+            await expect(initialMySupply.total(), "total supply changed").to.equal(finalMySupply.total());
+            await expect(initialMySupply.exiled.sub(amount), "exiled supply mismatch").to.equal(finalMySupply.exiled);
+            await expect(initialMySupply.genius.add(amount), "genius supply mismatch").to.equal(finalMySupply.genius);
+            await expect(initialMySupply.mining, "mining supply mismatch").to.equal(finalMySupply.mining);
         });
 
         it("Transfer event has correct values", async function () {
-            await expect(1, "test not implemented").to.equal(0);
+            const amount = 1231;
+            await expect(this.token.admit(this.accounts[1].address, amount))
+                .to.emit(this.token, 'Transfer')
+                .withArgs(this.exiledAccount.address, this.accounts[1].address, amount);
         });
-
-
     }); // end "Admit"
 
     describe("Supply", function () {
