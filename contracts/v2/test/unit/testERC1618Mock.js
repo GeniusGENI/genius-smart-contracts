@@ -39,6 +39,52 @@ describe("ERC1618MOCK", function () {
 
     shouldBehaveLikeERC1618(initialSupply);
 
+    describe("batch function", function () {
+        let journalEntry, tx;
+        const maxMining = ethers.BigNumber.from("4444000000000000000");
+
+        beforeEach(async function () {
+            const transferAmount = ethers.BigNumber.from("10");// maxMining.div(10);
+            journalEntry = {
+                account: this.accounts[1].address,
+                genius: transferAmount,
+                mining: 0,
+                exiled: transferAmount.mul(ethers.constants.NegativeOne), // big numbers can't do negative (well?)
+                none: 0
+            };
+
+            tx = {
+                from: this.exiledAccount.address,
+                to: this.accounts[1].address,
+                value: transferAmount
+            }
+        });
+
+        describe("genius to exiled", function () {
+            it("1x -- supply changes correctly", async function () {
+                let initialMySupply = new ERC1618Supply(...(await this.token.supply()));
+                await this.token.batch([journalEntry], [tx]);
+                let finalMySupply = new ERC1618Supply(...(await this.token.supply()));
+
+                expect(initialMySupply.genius.add(journalEntry.genius), "genius mismatch").to.equal(finalMySupply.genius);
+                expect(initialMySupply.exiled.add(journalEntry.exiled), "exiled mismatch").to.equal(finalMySupply.exiled);
+                expect(initialMySupply.mining.add(journalEntry.mining), "mining mismatch").to.equal(finalMySupply.mining);
+                expect(initialMySupply.total(), "total mismatch").to.equal(finalMySupply.total());
+            });
+
+            it("2x -- supply changes correctly", async function () {
+                let initialMySupply = new ERC1618Supply(...(await this.token.supply()));
+                await this.token.batch([journalEntry, journalEntry], [tx, tx]);
+                let finalMySupply = new ERC1618Supply(...(await this.token.supply()));
+
+                expect(initialMySupply.genius.add(journalEntry.genius.mul(2)), "genius mismatch").to.equal(finalMySupply.genius);
+                expect(initialMySupply.exiled.add(journalEntry.exiled.mul(2)), "exiled mismatch").to.equal(finalMySupply.exiled);
+                expect(initialMySupply.mining.add(journalEntry.mining.mul(2)), "mining mismatch").to.equal(finalMySupply.mining);
+                expect(initialMySupply.total(), "total mismatch").to.equal(finalMySupply.total());
+            });
+        });
+    });
+
     describe("Supply", function () {
         let edgeCaseValues = generateSupplyEdgeCaseValues();
         const maxMining = ethers.BigNumber.from("4444000000000000000");

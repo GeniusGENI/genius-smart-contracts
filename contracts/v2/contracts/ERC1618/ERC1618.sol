@@ -216,7 +216,7 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
 
     /***************************************************************************
      *
-     *`
+     *
      * FUNCTION MODIFIERS
      *
      *
@@ -1285,6 +1285,7 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
 // and lose gas, but instead, the contract must implement a way to handle the
 // accounts that did not have balances transferred.
             _update(txs[i].from, txs[i].to, txs[i].amount);
+            // TODO: This looks like an infinite loop
         } while(i < txs.length);
 
         return true;

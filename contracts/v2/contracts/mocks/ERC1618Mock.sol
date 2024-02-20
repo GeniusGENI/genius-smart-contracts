@@ -86,6 +86,11 @@ contract ERC1618Mock is ERC1618 {
         return 0;
     }
 
+    function batch(AccountingEntry[] memory journal, TransferEvent[] memory t) external {
+        return _batch(journal,t);
+    }
+
+
 //
 //    function overageBits(SupplyAccounting memory s) external pure {
 //        return _overageBits(s);
