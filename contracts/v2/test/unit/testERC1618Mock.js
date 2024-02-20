@@ -39,12 +39,13 @@ describe("ERC1618MOCK", function () {
 
     shouldBehaveLikeERC1618(initialSupply);
 
+/*
     describe("batch function", function () {
-        let journalEntry, tx;
+        let journalEntry, batchTx;
         const maxMining = ethers.BigNumber.from("4444000000000000000");
+        const transferAmount = ethers.BigNumber.from("10");// maxMining.div(10);
 
         beforeEach(async function () {
-            const transferAmount = ethers.BigNumber.from("10");// maxMining.div(10);
             journalEntry = {
                 account: this.accounts[1].address,
                 genius: transferAmount,
@@ -53,37 +54,229 @@ describe("ERC1618MOCK", function () {
                 none: 0
             };
 
-            tx = {
+            batchTx = {
                 from: this.exiledAccount.address,
                 to: this.accounts[1].address,
                 value: transferAmount
             }
         });
 
-        describe("genius to exiled", function () {
-            it("1x -- supply changes correctly", async function () {
-                let initialMySupply = new ERC1618Supply(...(await this.token.supply()));
-                await this.token.batch([journalEntry], [tx]);
-                let finalMySupply = new ERC1618Supply(...(await this.token.supply()));
-
-                expect(initialMySupply.genius.add(journalEntry.genius), "genius mismatch").to.equal(finalMySupply.genius);
-                expect(initialMySupply.exiled.add(journalEntry.exiled), "exiled mismatch").to.equal(finalMySupply.exiled);
-                expect(initialMySupply.mining.add(journalEntry.mining), "mining mismatch").to.equal(finalMySupply.mining);
-                expect(initialMySupply.total(), "total mismatch").to.equal(finalMySupply.total());
+        describe("exiled to genius", function () {
+            let initialMySupply;
+            beforeEach(async function () {
+                initialMySupply = new ERC1618Supply(...(await this.token.supply()));
             });
+            describe("1x in array", function () {
+                let transferEvent;
+                beforeEach(async function () {
+                    let tx = await this.token.batch([journalEntry], [batchTx]);
+                    let txReceipt = await tx.wait();
+                    transferEvent = txReceipt.events.find(event => event.event === "Transfer");
+                });
 
-            it("2x -- supply changes correctly", async function () {
-                let initialMySupply = new ERC1618Supply(...(await this.token.supply()));
-                await this.token.batch([journalEntry, journalEntry], [tx, tx]);
-                let finalMySupply = new ERC1618Supply(...(await this.token.supply()));
+                it("supply changes correctly", async function () {
+                    let finalMySupply = new ERC1618Supply(...(await this.token.supply()));
 
-                expect(initialMySupply.genius.add(journalEntry.genius.mul(2)), "genius mismatch").to.equal(finalMySupply.genius);
-                expect(initialMySupply.exiled.add(journalEntry.exiled.mul(2)), "exiled mismatch").to.equal(finalMySupply.exiled);
-                expect(initialMySupply.mining.add(journalEntry.mining.mul(2)), "mining mismatch").to.equal(finalMySupply.mining);
-                expect(initialMySupply.total(), "total mismatch").to.equal(finalMySupply.total());
+                    expect(initialMySupply.genius.add(journalEntry.genius), "genius mismatch").to.equal(finalMySupply.genius);
+                    expect(initialMySupply.exiled.add(journalEntry.exiled), "exiled mismatch").to.equal(finalMySupply.exiled);
+                    expect(initialMySupply.mining.add(journalEntry.mining), "mining mismatch").to.equal(finalMySupply.mining);
+                    expect(initialMySupply.total(), "total mismatch").to.equal(finalMySupply.total());
+                });
+
+                it("Transfer event values correctly", async function () {
+                    expect(transferEvent.args.from, "'from' mismatch").to.equal(batchTx.from);
+                    expect(transferEvent.args.to, "'to' mismatch").to.equal(batchTx.to);
+                    expect(transferEvent.args.value, "value mismatch").to.equal(transferAmount);
+                });
             });
+            describe("2x in array", function () {
+                let transferEvents;
+                beforeEach(async function () {
+                    let tx = await this.token.batch([journalEntry, journalEntry], [batchTx, batchTx]);
+                    let txReceipt = await tx.wait();
+                    transferEvents = txReceipt.events.filter(event => event.event === "Transfer");
+                });
+
+                it("2x -- supply changes correctly", async function () {
+                    let finalMySupply = new ERC1618Supply(...(await this.token.supply()));
+
+                    expect(initialMySupply.genius.add(journalEntry.genius.mul(2)), "genius mismatch").to.equal(finalMySupply.genius);
+                    expect(initialMySupply.exiled.add(journalEntry.exiled.mul(2)), "exiled mismatch").to.equal(finalMySupply.exiled);
+                    expect(initialMySupply.mining.add(journalEntry.mining.mul(2)), "mining mismatch").to.equal(finalMySupply.mining);
+                    expect(initialMySupply.total(), "total mismatch").to.equal(finalMySupply.total());
+                });
+
+                it("Transfer event values correctly", async function () {
+                    for (const transferEvent of transferEvents) {
+                        expect(transferEvent.args.from, "'from' mismatch").to.equal(batchTx.from);
+                        expect(transferEvent.args.to, "'to' mismatch").to.equal(batchTx.to);
+                        expect(transferEvent.args.value, "value mismatch").to.equal(transferAmount);
+                    }
+                });
+            }); // end "2x in array"
+        }); // end "genius to exiled"
+        describe("batchFrom", function () {
         });
-    });
+
+        it("unbalanced transfer reverts with ERC1618EntryNotBalanced", async function () {
+            let modifiedJournalEntry = {...journalEntry};
+            modifiedJournalEntry.mining = 10;
+            await expect(this.token.batch([modifiedJournalEntry], [batchTx])).to.be.revertedWith("ERC1618EntryNotBalanced");
+        });
+
+        // TODO -- check this is wanted behavior and edit comments on ERC1618.sol
+        it("overflow check", async function () {
+            let modifiedJournalEntry = {...journalEntry};
+            const value = ethers.BigNumber.from("2").pow(87);
+            modifiedJournalEntry.mining = value;
+            modifiedJournalEntry.genius = value;
+            modifiedJournalEntry.exile = value;
+            await expect(this.token.batch([modifiedJournalEntry], [batchTx])).to.be.reverted;
+        });
+    }); // end "batch function"
+*/
+
+
+
+
+    describe("batch function", function () {
+        let journalEntry, batchTx;
+        const maxMining = ethers.BigNumber.from("4444000000000000000");
+        const transferAmount = ethers.BigNumber.from("10");
+        let testArray;
+        let initialMySupply;
+
+
+        beforeEach(async function () {
+            journalEntry = {
+                account: this.accounts[1].address,
+                genius: transferAmount,
+                mining: 0,
+                exiled: transferAmount.mul(ethers.constants.NegativeOne),
+                none: 0
+            };
+
+            batchTx = {
+                from: this.exiledAccount.address,
+                to: this.accounts[1].address,
+                value: transferAmount
+            }
+
+            // Define the test array
+            testArray = [
+                [[journalEntry], [batchTx]],
+                [[journalEntry, journalEntry], [batchTx, batchTx]],
+            ];
+
+            ////////////////////////
+            // add extra test cases
+
+            let modifiedJournalEntry = {...journalEntry};
+            let modifiedBatchTx = {...batchTx};
+
+            // genius to exiled
+            modifiedJournalEntry.genius = transferAmount.mul(ethers.constants.NegativeOne);
+            modifiedJournalEntry.exiled = transferAmount;
+            modifiedJournalEntry.mining = 0;
+            modifiedBatchTx.from = this.accounts[1].address;
+            modifiedBatchTx.to = this.exiledAccount.address;
+
+            testArray.push([[modifiedJournalEntry], [modifiedBatchTx]]);
+
+            // mining to genius
+            modifiedJournalEntry.genius = transferAmount;
+            modifiedJournalEntry.exiled = 0;
+            modifiedJournalEntry.mining = transferAmount.mul(ethers.constants.NegativeOne);
+            modifiedBatchTx.from = this.miningAccount.address;
+            modifiedBatchTx.to = this.accounts[1].address;
+
+            testArray.push([[modifiedJournalEntry], [modifiedBatchTx]]);
+
+            // genius to mining
+            modifiedJournalEntry.genius = transferAmount.mul(ethers.constants.NegativeOne);
+            modifiedJournalEntry.exiled = 0;
+            modifiedJournalEntry.mining = transferAmount;
+            modifiedBatchTx.from = this.accounts[1].address;
+            modifiedBatchTx.to = this.miningAccount.address;
+
+            testArray.push([[modifiedJournalEntry], [modifiedBatchTx]]);
+
+            // exiled to mining
+            modifiedJournalEntry.genius = 0;
+            modifiedJournalEntry.exiled = transferAmount.mul(ethers.constants.NegativeOne);
+            modifiedJournalEntry.mining = transferAmount;
+            modifiedBatchTx.from = this.exiledAccount.address;
+            modifiedBatchTx.to = this.miningAccount.address;
+
+            testArray.push([[modifiedJournalEntry], [modifiedBatchTx]]);
+
+            // mining to exiled
+            modifiedJournalEntry.genius = 0;
+            modifiedJournalEntry.exiled = transferAmount;
+            modifiedJournalEntry.mining = transferAmount.mul(ethers.constants.NegativeOne);
+            modifiedBatchTx.from = this.miningAccount.address;
+            modifiedBatchTx.to = this.exiledAccount.address;
+
+            testArray.push([[modifiedJournalEntry], [modifiedBatchTx]]);
+
+            // end -- add extra test cases
+            ////////////////////////
+        });
+
+        beforeEach(async function () {
+            initialMySupply = new ERC1618Supply(...(await this.token.supply()));
+        });
+
+        // Loop over the test array to create test cases
+        it("various batch transfers succeed", async function () {
+            for (let index = 0; index < testArray.length; index++) {
+                const testData = testArray[index];
+                const [journalEntries, txs] = testData;
+
+                console.log(`transfer ${index+1}`);
+
+                let tx = await this.token.batch(journalEntries, txs);
+                let txReceipt = await tx.wait();
+                let transferEvents = txReceipt.events.filter(event => event.event === "Transfer");
+
+                let finalMySupply = new ERC1618Supply(...(await this.token.supply()));
+
+                expect(initialMySupply.genius.add(journalEntry.genius.mul(journalEntries.length)), "genius mismatch").to.equal(finalMySupply.genius);
+                expect(initialMySupply.exiled.add(journalEntry.exiled.mul(journalEntries.length)), "exiled mismatch").to.equal(finalMySupply.exiled);
+                expect(initialMySupply.mining.add(journalEntry.mining.mul(journalEntries.length)), "mining mismatch").to.equal(finalMySupply.mining);
+                expect(initialMySupply.total(), "total mismatch").to.equal(finalMySupply.total());
+
+                for (const transferEvent of transferEvents) {
+                    expect(transferEvent.args.from, "'from' mismatch").to.equal(batchTx.from);
+                    expect(transferEvent.args.to, "'to' mismatch").to.equal(batchTx.to);
+                    expect(transferEvent.args.value, "value mismatch").to.equal(transferAmount);
+                }
+            } // for loop through all batch test cases
+        }); // end giant 'it' test
+
+        it("unbalanced transfer reverts with ERC1618EntryNotBalanced", async function () {
+            let modifiedJournalEntry = {...journalEntry};
+            modifiedJournalEntry.mining = 10;
+            await expect(this.token.batch([modifiedJournalEntry], [batchTx])).to.be.revertedWith("ERC1618EntryNotBalanced");
+        });
+
+        // TODO -- check this is wanted behavior and edit comments on ERC1618.sol
+        it("overflow check", async function () {
+            let modifiedJournalEntry = {...journalEntry};
+            const value = ethers.BigNumber.from("2").pow(87);
+            modifiedJournalEntry.mining = value;
+            modifiedJournalEntry.genius = value;
+            modifiedJournalEntry.exile = value;
+            await expect(this.token.batch([modifiedJournalEntry], [batchTx])).to.be.reverted;
+        });
+
+
+    }); // end "batch function v2"
+
+
+
+
+
 
     describe("Supply", function () {
         let edgeCaseValues = generateSupplyEdgeCaseValues();
