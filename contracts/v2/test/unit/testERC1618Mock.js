@@ -270,9 +270,30 @@ describe("ERC1618MOCK", function () {
             await expect(this.token.batch([modifiedJournalEntry], [batchTx])).to.be.reverted;
         });
 
+        // TODO -- verify if this is wanted
+        it("1 journal 0 tx batch reverts", async function () {
+            await expect(this.token.batch([journalEntry], [])).to.be.reverted;
+        });
+
+        // TODO -- verify if this is wanted
+        it("0 journal 1 tx batch reverts", async function () {
+            await expect(this.token.batch([], [batchTx])).to.be.reverted;
+        });
+
+        // TODO -- verify if this is wanted
+        it("empty batch returns with no revert", async function () {
+            await this.token.batch([], []);
+        });
+
+
+        it("various batch transfers succeed", async function () {
+            await expect(0, "test not implemented").to.equal(1);
+        });
+
+
 
     }); // end "batch function v2"
-
+// TODO -- GO THROUGH ALL INTERNAL
 
 
 
