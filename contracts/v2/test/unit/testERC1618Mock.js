@@ -357,7 +357,23 @@ describe("ERC1618MOCK", function () {
             });
         }); // end "from no-funds source"
 
-    });
+    }); // end "BatchTxFrom"
+
+    describe("Admit", function () {
+        it("admitting more than is exiled reverts with ERC1618ExiledSupplyInsufficient", async function () {
+            await expect(1, "test not implemented").to.equal(0);
+        });
+
+        it("supply changes as expected", async function () {
+            await expect(1, "test not implemented").to.equal(0);
+        });
+
+        it("Transfer event has correct values", async function () {
+            await expect(1, "test not implemented").to.equal(0);
+        });
+
+
+    }); // end "Admit"
 
     describe("Supply", function () {
         let edgeCaseValues = generateSupplyEdgeCaseValues();

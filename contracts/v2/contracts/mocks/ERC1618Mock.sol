@@ -94,6 +94,10 @@ contract ERC1618Mock is ERC1618 {
         return _batchTxFrom(txs);
     }
 
+    function admit(address to, uint256 value) public {
+        _admit(to, value);
+    }
+
 //
 //    function overageBits(SupplyAccounting memory s) external pure {
 //        return _overageBits(s);
