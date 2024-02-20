@@ -436,7 +436,8 @@ describe("Auctions Contract", function () {
 
 
         // TODO GRIEF TEST -- indefinitely extending auction by sending bids
-
+        // what happens this auction extends beyond the mining time? Penalty?
+        // TODO -- consider creating maxBids, maxTime, et cetera, wherein the auction can't be extended by last-minute bid
 
 
         describe("prohibited", function () {

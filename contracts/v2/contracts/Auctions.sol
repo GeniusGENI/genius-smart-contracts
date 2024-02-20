@@ -406,6 +406,9 @@ contract Auctions is GeniusCore {
             // STEP 2B: otherwise, extend the time remaining if there are less
             // than 5 minutes remaining for the auction.
             // TODO -- Note: this underflows, but behavior should be the same;
+            // TODO -- consider adding conditions to prevent grief attack
+            // IE, someone infinitely extending auction
+            // Example: the auction only extends if totalBids < 10000
             else if (auction.endingOn - block.timestamp < 5 minutes) {
                 auction.endingOn = uint40(block.timestamp + 5 minutes);
             }
