@@ -6,6 +6,8 @@ const { generateSupplyEdgeCaseValues } = require('../../utils/index.js');
 const { shouldBehaveLikeERC20 } = require('../helpers/ERC20.behavior');
 const { shouldBehaveLikeERC1618 } = require('../helpers/ERC1618.behavior');
 const { ERC1618Supply } = require('../../utils/structures.js');
+const { NULL_ADDRESS } = require('../../utils/constants.js');
+
 
 describe("ERC1618MOCK", function () {
     let smallAmount, snapshotId;
@@ -285,19 +287,77 @@ describe("ERC1618MOCK", function () {
             await this.token.batch([], []);
         });
 
+        it("special accounts as journal.account revert with ERC1618EntryGeniusRequiresAccount", async function () {
+            const specialAccounts = [this.nullAccount.address, this.exiledAccount.address, NULL_ADDRESS ]
+            let modifiedJournalEntry = {...journalEntry};
 
-        it("various batch transfers succeed", async function () {
-            await expect(0, "test not implemented").to.equal(1);
+            for (const specialAccount of specialAccounts) {
+                modifiedJournalEntry.account = specialAccount;
+                await expect(this.token.batch([modifiedJournalEntry], [batchTx]), `${specialAccount} batch not reverted`)
+                      .to.be.revertedWith("ERC1618EntryGeniusRequiresAccount");
+            }
         });
-
-
-
     }); // end "batch function v2"
 // TODO -- GO THROUGH ALL INTERNAL
 
 
 
+    describe("BatchTxFrom", function () {
+        describe("Same to/from twice", function () {
+            beforeEach(async function () {
+                txs = [
+                  {
+                    to: this.recipient.address,
+                    amount: this.smallAmount.mul(1),
+                    from: this.owner.address
+                  },
+                  {
+                    to: this.recipient.address,
+                    amount: this.smallAmount.mul(2),
+                    from: this.owner.address
+                  }
+                ];
+                initialBalanceFrom = await this.token.balanceOf(this.owner.address);
+                initialBalanceTo = await this.token.balanceOf(this.recipient.address);
 
+                const bal = await this.token.balanceOf(this.owner.address);
+
+                await this.token.connect(this.owner).batchTxFrom(txs);
+            });
+
+            it("from account reduced by expected amount", async function () {
+                let finalBalance = await this.token.balanceOf(this.owner.address);
+                expect(initialBalanceFrom.sub(this.smallAmount.mul(3))).to.be.equal(finalBalance);
+            });
+
+            it("to account receive correct amount", async function () {
+                let finalBalance;
+
+                finalBalance = await this.token.balanceOf(this.recipient.address);
+                expect(initialBalanceTo.add(this.smallAmount.mul(3))).to.be.equal(finalBalance);
+            });
+        }); // end "Same to/from twice"
+
+      describe("from no-funds source", function () {
+            it("reverts", async function () {
+                txs = [
+                  {
+                    to: this.recipient.address,
+                    amount: this.smallAmount.mul(1),
+                    from: this.accounts[5].address
+                  },
+                  {
+                    to: this.recipient.address,
+                    amount: this.smallAmount.mul(2),
+                    from: this.accounts[5].address
+                  }
+                ];
+                await expect(this.token.connect(this.owner).batchTxFrom(txs))
+                      .to.be.revertedWith("ERC1618InsufficientBalance");
+            });
+        }); // end "from no-funds source"
+
+    });
 
     describe("Supply", function () {
         let edgeCaseValues = generateSupplyEdgeCaseValues();

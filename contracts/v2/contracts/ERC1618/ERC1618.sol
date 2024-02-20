@@ -1185,6 +1185,8 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
             // WARNING: The developer must not specify the locked account,
             // null account, nor the exiled account!
             if (j.genius != 0) {
+                // TODO : the null account is not always the zero address -- REVIEW
+                // decide what to do with zero adress and null account
                 if (j.account == address(0) || j.account == MINING_ACCOUNT ||
                     j.account == EXILED_ACCOUNT)
                 {
@@ -1212,6 +1214,7 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
 
             // Overflow check on the Mining and Exiled Supply will be done with
             // the ERC1618 internal function.
+            // TODO -- REVIEW -- these will increase value even when negative
             unchecked {
                 if (j.mining != 0) {
                     s.mining += _positive(j.mining);
@@ -1285,7 +1288,7 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
 // and lose gas, but instead, the contract must implement a way to handle the
 // accounts that did not have balances transferred.
             _update(txs[i].from, txs[i].to, txs[i].amount);
-            // TODO: This looks like an infinite loop
+            unchecked{ ++i; }
         } while(i < txs.length);
 
         return true;

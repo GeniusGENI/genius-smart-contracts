@@ -90,6 +90,9 @@ contract ERC1618Mock is ERC1618 {
         return _batch(journal,t);
     }
 
+    function batchTxFrom(BatchTxFrom[] calldata txs) public returns(bool) {
+        return _batchTxFrom(txs);
+    }
 
 //
 //    function overageBits(SupplyAccounting memory s) external pure {
