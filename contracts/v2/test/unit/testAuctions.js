@@ -592,7 +592,7 @@ describe("Auctions Contract", function () {
                 expect(auctionStorage.minerKey, "minerKey incorrect").to.be.equal(minerKey);
                 expect(auctionStorage.endingOn, "endingOn incorrect").to.be.closeTo(expectedEndingOn, 10);
                 expect(auctionStorage.unused, "unused incorrect").to.be.equal(0);
-                expect(auctionStorage.highestBidder, "highestBidder incorrect").to.be.equal(addr2.address);
+                expect(auctionStorage.highestBidder, "highestBidder incorrect").to.be.equal(newBidder.address);
                 expect(auctionStorage.highestBid, "highestBid incorrect").to.equal(newHighestBid);
                 expect(auctionStorage.totalBids, "highestBid incorrect").to.equal(initialAuctionStorage.totalBids+1);
             });
