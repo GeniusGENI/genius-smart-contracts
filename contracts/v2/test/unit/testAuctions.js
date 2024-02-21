@@ -735,7 +735,7 @@ describe("Auctions Contract", function () {
 
             describe("transfer values are correct", function () {
                 let initialSupply, treasuryInitBal, auctionOwnerInitBal, distValues, auctionOwnerFinalBal,
-                    treasuryFinalBal, finalSupply;
+                    treasuryFinalBal, finalSupply, events;
                 beforeEach(async function () {
                     // TODO -- CONFIRM WHO RECEIVES
                     // owner -- gets distribution bid from exodus
@@ -758,7 +758,13 @@ describe("Auctions Contract", function () {
                     initialSupply = new ERC1618Supply(... (await genius.supply()));
 
                     // transfer the auction
-                    let tx = await auctions.connect(addr1).transfer(auctionIndex, ruAccess, addr1.address, addr2.address, treasuryAddress, 0);
+                    let myTx = await auctions.connect(addr1).transfer(auctionIndex, ruAccess, addr1.address, addr2.address, treasuryAddress, 0);
+
+                    // get events
+                    let txReceipt = await myTx.wait();
+                    console.log("txReceipt: ");
+                    console.log(txReceipt)
+                    events = txReceipt.events;
 
                     // get values after transfer
                     auctionOwnerFinalBal = await genius.balanceOf(auctionOwnerAddress); // owner of the miner and auction listing
@@ -780,11 +786,58 @@ describe("Auctions Contract", function () {
                     await expect(initialSupply.total(), "supply total should be unchained")
                                  .to.be.equal(finalSupply.total());
                 });
+
+                it("funds transfer events transmitted and correct", async function () {
+                    transferEvents = events.filter(event => event.event === "Transfer");
+
+                        expect(transferEvents.length, "expected two transfer events").to.be.equal(2);
+                        const expectedReturns = [
+                                {
+                                  from: "EXILED_ACCOUNT",
+                                  to: addr1.address,
+                                  value: distValues.owner
+                                },
+                                {
+                                  from: "EXILED_ACCOUNT",
+                                  to: treasuryAddress,
+                                  value: distValues.treasury
+                                }
+                            ]
+                        for (let i =0; i<2; i++) {
+                            const event = transferEvents[i];
+                            eValue = expectedReturns[i];
+                            // Todo -- make EXILED_ACCOUNT publicly accessible or bring it in
+//                            expect(event.args.from, "'from' mismatch").to.equal(expectedReturns.from);
+                            expect(event.args.to, "'to' mismatch").to.equal(expectedReturns.to);
+                            expect(event.args.value, "value mismatch").to.equal(expectedReturns.value);
+                        }
+                });
+
+                // TODO -- REVIEW. Default values now
+                it("should emit MiningAuctionTransfer event correctly", async function () {
+                    // Set up the auction and perform the action that triggers the event
+                    // For example, assuming you have a function that triggers the event:
+                    const txResponse = await yourContract.triggerMiningAuctionTransfer();
+                    const txReceipt = await txResponse.wait();
+
+                    // Find the MiningAuctionTransfer event in the transaction receipt
+                    const miningAuctionTransferEvent = txReceipt.events.find(event => event.event === "MiningAuctionTransfer");
+                    expect(miningAuctionTransferEvent).to.not.be.undefined;
+
+                    // Check the event arguments
+                    const { owner, minerKey, highestBidder, nextMinerKey, highestBid, ownerDist, revenueDist } = miningAuctionTransferEvent.args;
+                    expect(owner, "owner mismatch").to.equal(auction.owner);
+                    expect(minerKey, "minerKey mismatch").to.equal(auction.minerKey);
+                    expect(highestBidder, "highestBidder mismatch").to.equal(auction.highestBidder);
+                    // For nextMinerKey, you may need to get the expected value from your contract or test setup
+                    expect(nextMinerKey, "nextMinerKey mismatch").to.equal(/* expected next miner key value */);
+                    expect(highestBid, "highestBid mismatch").to.equal(auction.highestBid);
+                    expect(ownerDist, "ownerDist mismatch").to.equal(ethers.BigNumber.from(dist.owner));
+                    expect(revenueDist, "revenueDist mismatch").to.equal(ethers.BigNumber.from(dist.revenue));
+                });
+
             });
 
-            it("funds transfer event transmitted and correct", async function () {
-                await expect(0, "test not implemented").to.be.equal(1);
-            });
 
             it("calendar has increased revenue", async function () {
                 await expect(0, "test not implemented").to.be.equal(1);
