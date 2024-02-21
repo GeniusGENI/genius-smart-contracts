@@ -533,6 +533,7 @@ contract Auctions is GeniusCore {
         //   will revert.
         // - Auction must be in progress with active bids (`endingOn` is not 0)
         // - Auction must have ended
+        // TODO -- auction.endingOn will never be 0 here (reverted in previous)
         if (auction.endingOn != 0 && block.timestamp < auction.endingOn) {
             revert EAuctionInProgress();
         }

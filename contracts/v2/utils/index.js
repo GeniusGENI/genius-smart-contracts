@@ -2,8 +2,9 @@ const { MerkleTree } = require("merkletreejs");
 const keccak256 = require("keccak256");
 const { ethers } = require("hardhat");
 const { INITIAL_SHARE_RATE, SHARE_PRECISION, PHI_PRECISION, PHI_DIV_100, GENIUS_LAUNCH_TIME
-      } = require('./constants.js');
-const { BigNumber } = require('ethers');
+      } = require("./constants.js");
+const { BigNumber } = require("ethers");
+const { OwnerCappedDistGenius } = require("./structures.js")
 
 const genMTree = (data) => {
   result = Object.keys(data).map(
@@ -145,6 +146,19 @@ const advanceBlockchainTime = async (provider, seconds) => {
 //    console.log("New timestamp:", newBlock.timestamp);
 }
 
+const ownerCappedDistGenius = (amount) => {
+    const phiNpow1 = amount.mul(PHI_NPOW_1);
+    const phiNpow4 = amount.mul(PHI_NPOW_4);
+
+    const dist = new OwnerCappedDistGenius(
+        phiNpow1.div(PHI_PRECISION),
+        phiNpow1.div(PHI_PRECISION),
+        phiNpow4.div(PHI_PRECISION),
+        amount.sub(phiNpow1.mul(2).add(phiNpow4).div(PHI_PRECISION))
+    );
+    return dist;
+};
+
 
 module.exports = {
   format,
@@ -157,5 +171,6 @@ module.exports = {
   currentGeniusDayGivenTempo,
   getCurrentBlockTimestamp,
   generateSupplyEdgeCaseValues,
-  advanceBlockchainTime
+  advanceBlockchainTime,
+  ownerCappedDistGenius
 };

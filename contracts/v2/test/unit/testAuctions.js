@@ -6,7 +6,7 @@
 const { MinerAuctionStorage, PackedNewGeniusMiner, ERC1618Supply } = require('../../utils/structures.js');
 const { ethers } = require("hardhat");
 const { expect } = require("chai");
-const { calculateExpectedGeniusAfterRedeemingGift, advanceBlockchainTime } = require('../../utils/index.js');
+const { calculateExpectedGeniusAfterRedeemingGift, advanceBlockchainTime, ownerCappedDistGenius } = require('../../utils/index.js');
 const { PHI_CALCULATED } = require('../../utils/constants.js');
 
 require('dotenv').config();
@@ -112,7 +112,7 @@ describe("Auctions Contract", function () {
         });
 
         it("cacheTreasury ...", async function () {
-            // this is an address -- what do we expect it to be?
+            // TODO -- this is an address -- what do we expect it to be?
             let cacheTreasury = await auctions.cacheTreasury();
             expect(0, "test not implemented").to.be.equal(1);
         });
@@ -607,6 +607,19 @@ describe("Auctions Contract", function () {
                 await expect(auctions.transfer(25, ruAccess, addr1.address, addr2.address,
                 treasuryAddress, 0)).to.be.revertedWith("EInvalidAuction");
             });
+
+           it("transferring active auction reverts with EAuctionInProgress", async function () {
+                await expect(auctions.transfer(25, ruAccess, addr1.address, addr2.address,
+                treasuryAddress, 0)).to.be.revertedWith("EAuctionInProgress");
+            });
+
+            // TODO -- break up for owner and non owner?
+           it("transferring auction, for non owner, that has ended within past 24 hrs reverts with EUnauthorized", async function () {
+                await expect(auctions.transfer(25, ruAccess, addr1.address, addr2.address,
+                treasuryAddress, 0)).to.be.revertedWith("EUnauthorized");
+            });
+
+EUnauthorized
 
             it("transferring with index out of range reverts with", async function () {
                 await expect(0, "test not implemented").to.be.equal(1);

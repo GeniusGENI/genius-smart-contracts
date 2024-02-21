@@ -69,7 +69,17 @@ class MinerAuctionStorage {
     }
 }
 
+class OwnerCappedDistGenius {
+    constructor(owner, exile, treasury, revenue) {
+        this.owner = owner;
+        this.exile = exile;
+        this.treasury = treasury;
+        this.revenue = revenue;
+    }
+}
+
+
 
 module.exports = { PackedNewGeniusMiner, PackedGiftRedeem, MinerStorage, TodayStorage, ERC1618Supply,
-                   MinerAuctionStorage
+                   MinerAuctionStorage, OwnerCappedDistGenius
                  };
