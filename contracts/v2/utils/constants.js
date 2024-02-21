@@ -9,6 +9,8 @@ const MIN_GENIUS_FOR_GIFT = ethers.BigNumber.from('381967');
 const MINER_MAX_GENIUS = ethers.BigNumber.from('4444000000000000000');
 const GENIUS_LAUNCH_TIME = 1670964246;
 const PHI_CALCULATED = (1 + Math.sqrt(5)) / 2;
+const PHI_NPOW_1 = ethers.BigNumber.from('618033988749894848204586834');
+const PHI_NPOW_4 = ethers.BigNumber.from('145898033750315455386239496');
 
 module.exports = {
     INITIAL_SHARE_RATE,
@@ -20,4 +22,6 @@ module.exports = {
     GENIUS_LAUNCH_TIME,
     PHI,
     PHI_CALCULATED,
+    PHI_NPOW_1,
+    PHI_NPOW_4
 };

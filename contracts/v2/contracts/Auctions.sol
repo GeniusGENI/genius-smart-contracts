@@ -498,7 +498,7 @@ contract Auctions is GeniusCore {
      */
 // TODO: change parameters to be Packed if the gas is better.  Must submit a report
 // on gas usage and A/B testing.
-//
+// TODO: ruAccess, acct, beneficiary not used
 // TODO: security...how does the user know that the UI didn't do some malicious
 // azz thing like input their own RU / ACCT / BENE?  Do a signature similar to
 // the whole 'permit' thing?
@@ -542,6 +542,7 @@ contract Auctions is GeniusCore {
         // only the original owner of the Miner may transfer -- this allows them
         // to set any transfer variables now instead of later :D
         // TODO -- the code doesn't appear to match the description
+        // TODO -- (block.timestamp < auction.endingOn + 1 days) will always be true
         if (block.timestamp < auction.endingOn + 1 days) {
             if (msg.sender != auction.owner) {
                 revert EUnauthorized();

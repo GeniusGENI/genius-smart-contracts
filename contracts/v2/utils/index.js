@@ -1,8 +1,8 @@
 const { MerkleTree } = require("merkletreejs");
 const keccak256 = require("keccak256");
 const { ethers } = require("hardhat");
-const { INITIAL_SHARE_RATE, SHARE_PRECISION, PHI_PRECISION, PHI_DIV_100, GENIUS_LAUNCH_TIME
-      } = require("./constants.js");
+const { INITIAL_SHARE_RATE, SHARE_PRECISION, PHI_PRECISION, PHI_DIV_100, GENIUS_LAUNCH_TIME, PHI_CALCULATED,
+        PHI_NPOW_1, PHI_NPOW_4} = require("./constants.js");
 const { BigNumber } = require("ethers");
 const { OwnerCappedDistGenius } = require("./structures.js")
 
@@ -156,8 +156,37 @@ const ownerCappedDistGenius = (amount) => {
         phiNpow4.div(PHI_PRECISION),
         amount.sub(phiNpow1.mul(2).add(phiNpow4).div(PHI_PRECISION))
     );
+
+//    console.log(dist)
+//    const v2 = ownerCappedDistGeniusV2(amount);
+//    console.log('v2 dist: ');
+//    console.log(v2)
+//    console.log(dist.owner==v2.owner.toString())
+//    console.log(dist.exile==v2.exile.toString())
+//    console.log(dist.treasury==v2.treasury.toString())
+//    console.log(dist.revenue==v2.revenue.toString())
+
     return dist;
 };
+
+// v2 results in slightly different revenue (off by like 0.00000000001%)
+//const ownerCappedDistGeniusV2 = (amount) => {
+//    console.log('amount: ', amount)
+//    const phiNpow1 = amount/PHI_CALCULATED;
+//    const phiNpow4 = amount/PHI_CALCULATED**4;
+//
+//    console.log('phiNpow1', phiNpow1.toString())
+//
+//    const dist = new OwnerCappedDistGenius(
+//        Math.floor(phiNpow1),
+//        Math.floor(phiNpow1),
+//        Math.floor(phiNpow4),
+//        Math.floor(amount - (phiNpow1*2 + phiNpow4))
+//    );
+//    console.log(dist)
+//    return dist;
+//};
+
 
 
 module.exports = {
