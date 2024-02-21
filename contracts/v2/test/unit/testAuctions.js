@@ -117,6 +117,13 @@ describe("Auctions Contract", function () {
             expect(0, "test not implemented").to.be.equal(1);
         });
 
+        it("updateTreasuryCache updates...", async function () {
+            expect(0, "test not implemented").to.be.equal(1);
+        });
+
+
+updateTreasuryCache
+
     }); // end "Basic Tests"
 
     describe("offerMiner", function () {
