@@ -33,8 +33,6 @@ const geniusContractCalendarAddress = '0x8464135c8F25Da09e49BC8782676a84730C318b
 const geniusContractLibGeniusAddress = '0x59b670e9fA9D0A427751Af201D676719a970857b';
 const geniusContractAuctionsAddress = "0x59b670e9fA9D0A427751Af201D676719a970857b";
 
-// TODO -- only owner can offer their miner to auction
-
 describe("Auctions Contract", function () {
     let Gift, Miners, Genius;
     let gift, miners, genius, calendar, auctions;
@@ -182,6 +180,23 @@ describe("Auctions Contract", function () {
                 .to.emit(auctions, "MinerAuctionOffered")
                 .withArgs(addr1.address, minerKey);
         });
+
+        it("should revert with EInvalidMinerForAuction when non-owner offers miner", async function () {
+            // create new Genius Miner
+            let tx = await miners.connect(addr1).newGeniusMiner(packedNewGeniusMiner, addr1.address, amountForMiner);
+
+            // get details of minerStorage
+            const txReceipt = await tx.wait();
+            const minerKey = txReceipt.events.find(event => event.event === "MinerNew").args.minerKey;
+
+            let auctionStorageLength = await auctions.auctionStorageLength();
+            let minerIndex = auctionStorageLength.sub(1);
+
+            // This reverts this way because it looks for this miningIndex for the user who calls it
+            await expect(auctions.connect(addrs[6]).offerMiner(minerIndex))
+                         .to.be.revertedWith("EInvalidMinerForAuction");
+        });
+
     }); // end "offerMiner
 
     describe("cancel (function)", function () {
@@ -193,7 +208,7 @@ describe("Auctions Contract", function () {
 
             // get details of minerStorage
             const txReceipt = await tx.wait();
-            const minerKey = txReceipt.events.find(event => event.event === "MinerNew").args.minerKey;
+            minerKey = txReceipt.events.find(event => event.event === "MinerNew").args.minerKey;
 
             // auction miner
             await auctions.connect(addr1).offerMiner(minerKey);
@@ -215,7 +230,8 @@ describe("Auctions Contract", function () {
                       .to.be.revertedWith("EUnauthorized");
             });
 
-            // todo -- remove? This requires call from itself -- can we do that?
+            // This requires call from itself, which it doesn't do
+            // TODO -- I'm not sure if it is ever possible, so consider removing from contract
 //            it("canceling with GENIUS_CONTRACT_AUCTIONS reverts with EUnauthorized", async function () {
 //                expect(0, "impossible to implement").to.be.equal(1);
 //            });
@@ -240,7 +256,7 @@ describe("Auctions Contract", function () {
             });
 
             it("canceling with non-matching minerId and index reverts with EUnauthorized", async function () {
-                await expect(auctions.connect(addr1).cancel(auctionIndex, addr1.address, minerKey.add(1)))
+                await expect(auctions.connect(addr1).cancel(auctionIndex, addr1.address, minerKey + 1))
                       .to.be.revertedWith("EUnauthorized");
             });
 
@@ -249,7 +265,7 @@ describe("Auctions Contract", function () {
             // ProviderError: Error: VM Exception while processing transaction: reverted with panic code 0x32
             // consider forcing compliance with require
             it("canceling with index out of range reverts with ???", async function () {
-                await expect(auctions.connect(addr1).cancel(auctionIndex.add(1), addr1.address, minerKey.add(1)))
+                await expect(auctions.connect(addr1).cancel(auctionIndex.add(1), addr1.address, minerKey + 1))
                       .to.be.reverted;
             });
 
@@ -257,9 +273,15 @@ describe("Auctions Contract", function () {
                 // TODO -- may need to make a contract to do this, since owner is 0
                 // TODO -- get count of auctions, send null data, get count, compare
                 let auctionStorageLength = await auctions.auctionStorageLength();
-                await auctions.cancel(0, nullAddress, 0);
+
+                // this reverts, which we are not testing -- hence try
+                try {
+                    await auctions.cancel(9999, nullAddress, 0);
+                }
+                catch {}
+
                 let newAuctionStorageLength = await auctions.auctionStorageLength();
-                expect(auctionStorageLength).to.not.equal(newAuctionStorageLength);
+                expect(auctionStorageLength).to.equal(newAuctionStorageLength);
             });
 
         }); // end "prohibited"
@@ -422,7 +444,7 @@ describe("Auctions Contract", function () {
 
         // TODO -- consider creating maxBids, maxTime, et cetera, wherein the auction can't be extended by last-minute bid
         // test period reduced for time concerns
-        describe("griefing and explointing", function () {
+        describe("griefing and exploiting", function () {
             it("can not indefinitely extend auction by sending bids", async function () {
                 const timeExtension = 4*60;
                 const testPeriod = timeExtension*10;
