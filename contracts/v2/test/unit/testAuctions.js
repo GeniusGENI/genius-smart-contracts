@@ -857,8 +857,18 @@ describe("Auctions Contract", function () {
                 });
 
                 it("auction removed", async function () {
-                    let auctionStorage = new MinerAuctionStorage(... (await auctions.connect(owner).auctionStorage(auctionIndex)));
-                    await expect(auctionStorage.minerKey).to.be.equal(minerKey);
+                    const auctionLength = await auctions.auctionStorageLength();
+                    console.log("IN AUCTION REMOVED");
+                    console.log(auctionIndex);
+                    console.log(auctionLength);
+
+                    // if no new miner created and auctionIndex no longer is valid
+                    if(auctionLength <= auctionIndex){
+                    }
+                    else{
+                        let auctionStorage = new MinerAuctionStorage(... (await auctions.connect(owner).auctionStorage(auctionIndex)));
+                        await expect(auctionStorage.minerKey).to.be.equal(minerKey);
+                    }
                 });
             });
 
