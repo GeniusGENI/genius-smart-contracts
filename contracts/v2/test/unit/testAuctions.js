@@ -765,6 +765,16 @@ describe("Auctions Contract", function () {
                     let txReceipt = await myTx.wait();
                     events = txReceipt.events;
 
+
+//                    console.log("events\n\n\n===========================\n\n\n")
+//                    console.log(events);
+//                    console.log("\n\n\n===========================")
+
+
+//                    let tempEvents = txReceipt.events.filter(event => event.event === "Transfer");
+//                    console.log("tempEvents")
+//                    console.log(tempEvents);
+
                     // get values after transfer
                     auctionOwnerFinalBal = await genius.balanceOf(auctionOwnerAddress); // owner of the miner and auction listing
                     treasuryFinalBal = await genius.balanceOf(treasuryAddress);
@@ -785,7 +795,7 @@ describe("Auctions Contract", function () {
                                  .to.be.equal(finalSupply.total());
                 });
 
-                it("funds transfer events transmitted and correct", async function () {
+                it("Transfer events are correct", async function () {
                     transferEvents = events.filter(event => event.event === "Transfer");
 
                         expect(transferEvents.length, "expected two transfer events").to.be.equal(2);
@@ -817,8 +827,6 @@ describe("Auctions Contract", function () {
                     expect(miningAuctionTransferEvent, "MiningAuctionTransfer event not found").to.not.be.undefined;
 
                     const winnerMinerAccountStorage = new MinerAccountStorage(... (await miners.minerAccount(addr2.address)));
-                    console.log(winnerMinerAccountStorage);
-                    console.log(distValues)
 
                     // Check the event arguments
                     const { powner, minerKey, newOwner, newMinerKey, winningBid, pownerTokens, extraRevenue } = miningAuctionTransferEvent.args;
