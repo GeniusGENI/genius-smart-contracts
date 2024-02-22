@@ -170,8 +170,7 @@ describe("Auctions Contract", function () {
             const txReceipt = await tx.wait();
             const minerKey = txReceipt.events.find(event => event.event === "MinerNew").args.minerKey;
 
-            // TODO -- how to we actually track this index?
-            // TODO -- it is going to be really hard to track it in real time
+            // TODO -- how to we actually track this index?  it is going to be really hard to track it in real time
             let auctionStorageLength = await auctions.auctionStorageLength();
             let minerIndex = auctionStorageLength.sub(1);
 
@@ -261,7 +260,7 @@ describe("Auctions Contract", function () {
             });
 
 
-            // TODO -- this reverts with:
+            // TODO -- this reverts with (panic code 0x32) -- WANTED?:
             // ProviderError: Error: VM Exception while processing transaction: reverted with panic code 0x32
             // consider forcing compliance with require
             it("canceling with index out of range reverts with ???", async function () {
@@ -270,8 +269,6 @@ describe("Auctions Contract", function () {
             });
 
             it("can not remove auctions by sending in null data to cancel function", async function () {
-                // TODO -- may need to make a contract to do this, since owner is 0
-                // TODO -- get count of auctions, send null data, get count, compare
                 let auctionStorageLength = await auctions.auctionStorageLength();
 
                 // this reverts, which we are not testing -- hence try
@@ -391,7 +388,6 @@ describe("Auctions Contract", function () {
         });
 
         // TODO -- currently, firstBid IGNORES the bid and use precalculated value
-        // TODO what happens when not winner? Where goes exiled funds?
         it("Genius exiled correctly", async function () {
             let initialSupply = new ERC1618Supply(... (await genius.supply()));
 
@@ -517,7 +513,7 @@ describe("Auctions Contract", function () {
                       .to.be.revertedWith("ERC1618InsufficientBalance");
             });
 
-            // TODO -- this results in panic -- wanted?
+            // TODO -- this results in (panic code 0x32) -- wanted?
             it("bidding with index out of range reverts with panic", async function () {
                 await expect(auctions.connect(addr2).bid(auctionIndex+1, 1)).to.be.reverted;
             });
@@ -619,7 +615,7 @@ describe("Auctions Contract", function () {
     describe("transfer function", function () {
         let ruAccess = 0;
         // todo -- I don't understand why we have treasuryAddress
-        let treasuryAddress; // TODO
+        let treasuryAddress;
 
         let minerKey;
         let auctionIndex;
@@ -644,9 +640,6 @@ describe("Auctions Contract", function () {
             treasuryAddress = await auctions.callStatic.updateTreasuryCache(nullAddress);
         });
 
-
-
-        // TODO -- what is treasurey
         describe("prohibited", function () {
             it("transferring index 0 reverts with EFirstIndexProhibited", async function () {
                 await expect(auctions.connect(addr1).transfer(0, ruAccess, addr1.address, addr2.address,
@@ -674,7 +667,6 @@ describe("Auctions Contract", function () {
                              treasuryAddress, 0)).to.be.revertedWith("EAuctionInProgress");
             });
 
-            // TODO -- break up for owner and non owner?
             // TODO -- clarify code intention in auctions.sol
            it("transferring auction, for non owner, that has ended within past 24 hrs reverts with EUnauthorized", async function () {
                 // first bid
@@ -814,7 +806,7 @@ describe("Auctions Contract", function () {
                 let initialSupply, treasuryInitBal, auctionOwnerInitBal, distValues, auctionOwnerFinalBal,
                     treasuryFinalBal, finalSupply, events, initialTodayStorage;
                 beforeEach(async function () {
-                    // TODO -- CONFIRM WHO RECEIVES
+                    // TODO -- CONFIRM WHO RECEIVES WHAT
                     // owner -- gets distribution bid from exodus
                     // highestBidder -- no change
                     // treasury -- gets distribution from exodus
@@ -881,7 +873,7 @@ describe("Auctions Contract", function () {
                     for (let i =0; i<2; i++) {
                         const event = transferEvents[i];
                         const expectedData = expectedReturns[i];
-                        // Todo -- make EXILED_ACCOUNT publicly accessible or bring it in
+                        // Todo -- make EXILED_ACCOUNT publicly accessible or bring it in as constant
 //                            expect(event.args.from, "'from' mismatch").to.equal(expectedData.from);
                         expect(event.args.to, "'to' mismatch").to.equal(expectedData.to);
                         expect(event.args.value, "value mismatch").to.equal(expectedData.value);
