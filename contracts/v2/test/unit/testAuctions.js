@@ -424,10 +424,34 @@ describe("Auctions Contract", function () {
         }); // end beforeEach
 
 
-        // TODO GRIEF TEST -- indefinitely extending auction by sending bids
-        // what happens this auction extends beyond the mining time? Penalty?
         // TODO -- consider creating maxBids, maxTime, et cetera, wherein the auction can't be extended by last-minute bid
+        // test period reduced for time concerns
+        describe("griefing and explointing", function () {
+            it("can not indefinitely extend auction by sending bids", async function () {
+                const timeExtension = 4*60;
+                const testPeriod = timeExtension*10;
 
+                let bid = highestBid.add(2);
+                let elapsedTime = 0;
+
+                // advance time to two minutes before auction ends
+                let initialAuctionStorage = new MinerAuctionStorage(... (await auctions.connect(addr1).auctionStorage(auctionIndex)));
+                let block = (await ethers.provider.getBlock("latest"));
+                const expectedEndingOn = block.timestamp + 24*3600;
+                const timeRemaining = initialAuctionStorage.endingOn - block.timestamp
+                const timeToAdvance = timeRemaining - 120;
+                // advance time
+                await advanceBlockchainTime(ethers.provider, timeToAdvance);
+
+                while(elapsedTime < testPeriod){
+                    bid = bid.add(1);
+                    elapsedTime = elapsedTime + timeExtension;
+                    await auctions.connect(newBidder).bid(auctionIndex, bid);
+                    await advanceBlockchainTime(ethers.provider, timeExtension);
+                }
+                expect(elapsedTime, "did not extend long enough").to.be.gt(testPeriod);
+            });
+        });
 
         describe("prohibited", function () {
             it("bidding on index 0 reverts with EFirstIndexProhibited", async function () {
@@ -647,6 +671,8 @@ describe("Auctions Contract", function () {
             });
 
            // TODO -- it is unclear to me if this is meant to be a feature
+           // The reason this is here is because of the comments in the solidity code
+           // "For the first 24 hours, only the original owner of the Miner may transfer"
            it("transferring auction as non-owner after a long time ---????", async function () {
                 await expect(0, "test not implemented").to.be.equal(1);
             });
