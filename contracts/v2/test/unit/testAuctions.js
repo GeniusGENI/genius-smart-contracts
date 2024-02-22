@@ -764,25 +764,12 @@ describe("Auctions Contract", function () {
                     initialSupply = new ERC1618Supply(... (await genius.supply()));
                     initialTodayStorage = new TodayStorage(... (await calendar.today()));
 
-
                     // transfer the auction
                     let myTx = await auctions.connect(addr1).transfer(auctionIndex, ruAccess, addr1.address, addr2.address, treasuryAddress, 0);
 
                     // get events
                     let txReceipt = await myTx.wait();
                     events = txReceipt.events;
-//                    console.log("\n\n--------------")
-//                    console.log("events");
-//                    console.log(events);
-
-//                    console.log("events\n\n\n===========================\n\n\n")
-//                    console.log(events);
-//                    console.log("\n\n\n===========================")
-
-
-//                    let tempEvents = txReceipt.events.filter(event => event.event === "Transfer");
-//                    console.log("tempEvents")
-//                    console.log(tempEvents);
 
                     // get values after transfer
                     auctionOwnerFinalBal = await genius.balanceOf(auctionOwnerAddress); // owner of the miner and auction listing
@@ -875,16 +862,10 @@ describe("Auctions Contract", function () {
             });
 
 
-            describe("NFT flag set true", function () {
+            describe("NFT", function () {
                 let initialSupply, treasuryInitBal, auctionOwnerInitBal, distValues, auctionOwnerFinalBal,
                     treasuryFinalBal, finalSupply, events, initialTodayStorage;
                 beforeEach(async function () {
-                    // TODO -- CONFIRM WHO RECEIVES
-                    // owner -- gets distribution bid from exodus
-                    // highestBidder -- no change
-                    // treasury -- gets distribution from exodus
-                    // system -- receives revenue -- from where?
-                    // distributions should add up to highest bid???
                     const auctionStorage = new MinerAuctionStorage(
                                                 ... (await auctions.connect(addr1).auctionStorage(auctionIndex)));
                     // override non-local
@@ -900,8 +881,7 @@ describe("Auctions Contract", function () {
                     initialSupply = new ERC1618Supply(... (await genius.supply()));
                     initialTodayStorage = new TodayStorage(... (await calendar.today()));
                 });
-                // TODO -- check NFT values?
-                it("should emit GenftReady event when msg.sender is auction non-owner", async function () {
+                it("should emit GenftReady event when msg.sender is auction non-owner, nft option=true", async function () {
                      // transfer the auction
                     let myTx = await auctions.connect(addr2).transfer(auctionIndex, ruAccess, addr1.address, addr2.address, treasuryAddress, 1);
 
@@ -926,7 +906,7 @@ describe("Auctions Contract", function () {
                     expect(genftReadyEvent.args.readyBlock, "ReadyBlock mismatch").to.equal(expectedReadyBlock);
                 });
 
-                it("should NOT emit GenftReady event when msg.sender is auction owner", async function () {
+                it("should NOT emit GenftReady event when msg.sender is auction owner, nft option=true", async function () {
                      // transfer the auction
                     let myTx = await auctions.connect(addr1).transfer(auctionIndex, ruAccess, addr1.address, addr2.address, treasuryAddress, 1);
 
@@ -940,6 +920,37 @@ describe("Auctions Contract", function () {
                     // Check if the GenftReady event was emitted
                     expect(genftReadyEvent, "GenftReady event found").to.be.undefined;
                 });
+
+                it("should NOT emit GenftReady event when when msg.sender is auction owner, nft option=false", async function () {
+                     // transfer the auction
+                    let myTx = await auctions.connect(addr2).transfer(auctionIndex, ruAccess, addr1.address, addr2.address, treasuryAddress, 0);
+
+                    // get events
+                    let txReceipt = await myTx.wait();
+                    let events = txReceipt.events;
+
+                    // Assuming 'events' is an array of events from the transaction
+                    const genftReadyEvent = events.find(event => event.event === "GenftReady");
+
+                    // Check if the GenftReady event was emitted
+                    expect(genftReadyEvent, "GenftReady event found").to.be.undefined;
+                });
+
+                it("should NOT emit GenftReady event when when msg.sender is auction non-owner, nft option=false", async function () {
+                     // transfer the auction
+                    let myTx = await auctions.connect(addr2).transfer(auctionIndex, ruAccess, addr1.address, addr2.address, treasuryAddress, 0);
+
+                    // get events
+                    let txReceipt = await myTx.wait();
+                    let events = txReceipt.events;
+
+                    // Assuming 'events' is an array of events from the transaction
+                    const genftReadyEvent = events.find(event => event.event === "GenftReady");
+
+                    // Check if the GenftReady event was emitted
+                    expect(genftReadyEvent, "GenftReady event found").to.be.undefined;
+                });
+
             }); // end "NFT flag set true"
 
 
