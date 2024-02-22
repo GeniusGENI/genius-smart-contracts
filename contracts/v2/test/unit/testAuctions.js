@@ -876,11 +876,11 @@ describe("Auctions Contract", function () {
             describe("NFT flag set true", function () {
 
                 // TODO -- check NFT values?
-                it("NFT minted when msg.sender is non-owner", async function () {
+                it("NFT minted when msg.sender is auction non-owner", async function () {
                     await expect(0, "test not implemented").to.be.equal(1);
                 });
 
-                it("NFT minted when msg.sender is non-owner", async function () {
+                it("NFT not minted when msg.sender auction owner", async function () {
                     await expect(0, "test not implemented").to.be.equal(1);
                 });
             }); // end "NFT flag set true"
