@@ -184,30 +184,6 @@ describe("Auctions Contract", function () {
         });
     }); // end "offerMiner
 
-    describe("Pen test Penetration test :", function () {
-        it("can not remove auctions by sending in null data", async function () {
-            // TODO -- may need to make a contract to do this, since owner is 0
-            // TODO -- get count of auctions, send null data, get count, compare
-            let auctionStorageLength = await auctions.auctionStorageLength();
-            await auctions.cancel(0, nullAddress, 0);
-            let newAuctionStorageLength = await auctions.auctionStorageLength();
-            expect(auctionStorageLength).to.not.equal(newAuctionStorageLength);
-        });
-
-        it("can not continue to bid and bid and get more funds back", async function () {
-            expect(0, "test not implemented").to.be.equal(1);
-        });
-
-        it("can not use reentrancy attack after calling bid", async function () {
-            expect(0, "test not implemented").to.be.equal(1);
-        });
-
-        it("can not use reentrancy attack after transfer", async function () {
-            expect(0, "test not implemented").to.be.equal(1);
-        });
-    });
-
-
     describe("cancel (function)", function () {
         let minerKey;
         let auctionIndex;
@@ -276,6 +252,16 @@ describe("Auctions Contract", function () {
                 await expect(auctions.connect(addr1).cancel(auctionIndex.add(1), addr1.address, minerKey.add(1)))
                       .to.be.reverted;
             });
+
+            it("can not remove auctions by sending in null data to cancel function", async function () {
+                // TODO -- may need to make a contract to do this, since owner is 0
+                // TODO -- get count of auctions, send null data, get count, compare
+                let auctionStorageLength = await auctions.auctionStorageLength();
+                await auctions.cancel(0, nullAddress, 0);
+                let newAuctionStorageLength = await auctions.auctionStorageLength();
+                expect(auctionStorageLength).to.not.equal(newAuctionStorageLength);
+            });
+
         }); // end "prohibited"
 
         it("should emit MinerAuctionCancel event when an auction is cancelled", async function () {
@@ -338,6 +324,11 @@ describe("Auctions Contract", function () {
                 let badBid = auctionStorage.highestBid.sub(1);
                 await expect(auctions.connect(addr2).firstBid(auctionIndex, badBid)).to.be.revertedWith("????");
             });
+
+            it("can not use reentrancy attack after calling firstBid", async function () {
+                expect(0, "test not implemented").to.be.equal(1);
+            });
+
         }); // end "prohibited"
 
         // TODO -- currently, firstBid IGNORES the bid and use precalculated value
@@ -455,6 +446,10 @@ describe("Auctions Contract", function () {
                     await advanceBlockchainTime(ethers.provider, timeExtension);
                 }
                 expect(elapsedTime, "did not extend long enough").to.be.gt(testPeriod);
+            });
+
+            it("can not use reentrancy attack after calling bid", async function () {
+                expect(0, "test not implemented").to.be.equal(1);
             });
         });
 
@@ -753,6 +748,10 @@ describe("Auctions Contract", function () {
 
                 expect(newTreasuryAddress, "treasuryAddress has changed").to.not.equal(treasuryAddress);
                 expect(cacheTreasury, "treasuryAddress has changed").to.not.equal(treasuryAddress);
+            });
+
+            it("can not use reentrancy attack after calling transfer", async function () {
+                expect(0, "test not implemented").to.be.equal(1);
             });
 
         }); // end "prohibited"
