@@ -873,10 +873,18 @@ describe("Auctions Contract", function () {
             });
 
 
-            // TODO -- check NFT values?
-            it("NFT minted", async function () {
-                await expect(0, "test not implemented").to.be.equal(1);
-            });
+            describe("NFT flag set true", function () {
+
+                // TODO -- check NFT values?
+                it("NFT minted when msg.sender is non-owner", async function () {
+                    await expect(0, "test not implemented").to.be.equal(1);
+                });
+
+                it("NFT minted when msg.sender is non-owner", async function () {
+                    await expect(0, "test not implemented").to.be.equal(1);
+                });
+            }); // end "NFT flag set true"
+
 
         }); // end "successful transfer"
     }); // end "transfer"
