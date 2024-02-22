@@ -641,6 +641,7 @@ contract Auctions is GeniusCore {
 
             auction.highestBid,
             uint80(dist.owner),
+            // TODO -- underflow for negative dist.revenue
             uint80(dist.revenue)
         );
     }

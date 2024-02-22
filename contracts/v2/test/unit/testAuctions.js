@@ -3,7 +3,8 @@
 // run specific test with --grep "test name" at end of above command
 // Coverage Tests: npx hardhat coverage
 
-const { MinerAuctionStorage, PackedNewGeniusMiner, ERC1618Supply, OwnerCappedDistGenius } = require('../../utils/structures.js');
+const { MinerAuctionStorage, PackedNewGeniusMiner, ERC1618Supply, OwnerCappedDistGenius,
+        MinerAccountStorage } = require('../../utils/structures.js');
 const { ethers } = require("hardhat");
 const { expect } = require("chai");
 const { calculateExpectedGeniusAfterRedeemingGift, advanceBlockchainTime, ownerCappedDistGenius } = require('../../utils/index.js');
@@ -762,8 +763,6 @@ describe("Auctions Contract", function () {
 
                     // get events
                     let txReceipt = await myTx.wait();
-                    console.log("txReceipt: ");
-                    console.log(txReceipt)
                     events = txReceipt.events;
 
                     // get values after transfer
@@ -778,7 +777,6 @@ describe("Auctions Contract", function () {
                 });
 
                 it("treasury receives as expected", async function () {
-                    console.log(distValues)
                     await expect(treasuryInitBal.add(distValues.treasury), "treasury did not receiver as expected")
                                  .to.be.equal(treasuryFinalBal);
                 });
@@ -813,33 +811,32 @@ describe("Auctions Contract", function () {
                         }
                 });
 
-                // TODO -- REVIEW. Default values now
                 it("should emit MiningAuctionTransfer event correctly", async function () {
-                    // Set up the auction and perform the action that triggers the event
-                    // For example, assuming you have a function that triggers the event:
-                    const txResponse = await yourContract.triggerMiningAuctionTransfer();
-                    const txReceipt = await txResponse.wait();
-
                     // Find the MiningAuctionTransfer event in the transaction receipt
-                    const miningAuctionTransferEvent = txReceipt.events.find(event => event.event === "MiningAuctionTransfer");
-                    expect(miningAuctionTransferEvent).to.not.be.undefined;
+                    const miningAuctionTransferEvent = events.find(event => event.event === "MiningAuctionTransfer");
+                    expect(miningAuctionTransferEvent, "MiningAuctionTransfer event not found").to.not.be.undefined;
+
+                    const winnerMinerAccountStorage = new MinerAccountStorage(... (await miners.minerAccount(addr2.address)));
+                    console.log(winnerMinerAccountStorage);
+                    console.log(distValues)
 
                     // Check the event arguments
-                    const { owner, minerKey, highestBidder, nextMinerKey, highestBid, ownerDist, revenueDist } = miningAuctionTransferEvent.args;
-                    expect(owner, "owner mismatch").to.equal(auction.owner);
-                    expect(minerKey, "minerKey mismatch").to.equal(auction.minerKey);
-                    expect(highestBidder, "highestBidder mismatch").to.equal(auction.highestBidder);
-                    // For nextMinerKey, you may need to get the expected value from your contract or test setup
-                    expect(nextMinerKey, "nextMinerKey mismatch").to.equal(/* expected next miner key value */);
-                    expect(highestBid, "highestBid mismatch").to.equal(auction.highestBid);
-                    expect(ownerDist, "ownerDist mismatch").to.equal(ethers.BigNumber.from(dist.owner));
-                    expect(revenueDist, "revenueDist mismatch").to.equal(ethers.BigNumber.from(dist.revenue));
+                    const { powner, minerKey, newOwner, newMinerKey, winningBid, pownerTokens, extraRevenue } = miningAuctionTransferEvent.args;
+                    expect(powner, "owner mismatch").to.equal(addr1.address);
+                    expect(minerKey, "minerKey mismatch").to.equal(minerKey);
+                    expect(newOwner, "highestBidder mismatch").to.equal(addr2.address);
+                    // winnerMinerAccountStorage.nextMinerKey -1 because it has already been made
+                    expect(newMinerKey, "nextMinerKey mismatch").to.equal(winnerMinerAccountStorage.nextMinerKey - 1);
+                    // TODO -- Failing because firstBid doesn't use argument bids
+                    expect(winningBid, "highestBid mismatch").to.equal(highestBid);
+                    expect(pownerTokens, "ownerDist mismatch").to.equal(distValues.owner);
+                    // TODO -- Failing because of underflow
+                    expect(extraRevenue, "revenueDist mismatch").to.equal(distValues.revenue);
                 });
-
             });
 
 
-            it("calendar has increased revenue", async function () {
+            it("calendar revenue increases as expected", async function () {
                 await expect(0, "test not implemented").to.be.equal(1);
             });
 
@@ -852,22 +849,6 @@ describe("Auctions Contract", function () {
                 await expect(0, "test not implemented").to.be.equal(1);
             });
 
-
-            // TODO -- correct these values
-            it("should emit MiningAuctionTransfer event when the auction is transferred", async function () {
-                // Transfer the auction and check for the event emission
-                await expect(auctions.connect(addr1).transfer(1, /* additional transfer parameters */))
-                    .to.emit(auctions, "MiningAuctionTransfer")
-                    .withArgs(
-                        owner.address,
-                        minerKey,
-                        bidder.address,
-                        nextMinerKey,
-                        bidAmount,
-                        /* dist.owner value */
-                        /* dist.revenue value */
-                    );
-            });
         }); // end "successful transfer"
     }); // end "transfer"
 

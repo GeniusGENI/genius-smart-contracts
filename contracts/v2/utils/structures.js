@@ -78,8 +78,18 @@ class OwnerCappedDistGenius {
     }
 }
 
+class MinerAccountStorage {
+    constructor(registeredUser, nextMinerKey, oldestMinerKey, minerCount, unused) {
+        this.registeredUser = registeredUser;
+        this.nextMinerKey = nextMinerKey;
+        this.oldestMinerKey = oldestMinerKey;
+        this.minerCount = minerCount;
+        this.unused = unused;
+    }
+}
+
 
 
 module.exports = { PackedNewGeniusMiner, PackedGiftRedeem, MinerStorage, TodayStorage, ERC1618Supply,
-                   MinerAuctionStorage, OwnerCappedDistGenius
+                   MinerAuctionStorage, OwnerCappedDistGenius, MinerAccountStorage
                  };
