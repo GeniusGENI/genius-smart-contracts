@@ -768,9 +768,9 @@ describe("Auctions Contract", function () {
                     // get events
                     let txReceipt = await myTx.wait();
                     events = txReceipt.events;
-                    console.log("\n\n--------------")
-                    console.log("events");
-                    console.log(events);
+//                    console.log("\n\n--------------")
+//                    console.log("events");
+//                    console.log(events);
 
 //                    console.log("events\n\n\n===========================\n\n\n")
 //                    console.log(events);
@@ -848,19 +848,17 @@ describe("Auctions Contract", function () {
                     expect(extraRevenue, "revenueDist mismatch").to.equal(distValues.revenue);
                 });
 
+                // TODO -- this is failing because of underflow
                 it("calendar revenue increases as expected", async function () {
                     const finalTodayStorage = new TodayStorage(... (await calendar.today()));
-                    console.log(initialTodayStorage);
-                    console.log(finalTodayStorage);
+//                    console.log(initialTodayStorage);
+//                    console.log(finalTodayStorage);
                     await expect(initialTodayStorage.revenue.add(distValues.revenue))
                           .to.be.equal(finalTodayStorage.revenue);
                 });
 
                 it("auction removed", async function () {
                     const auctionLength = await auctions.auctionStorageLength();
-                    console.log("IN AUCTION REMOVED");
-                    console.log(auctionIndex);
-                    console.log(auctionLength);
 
                     // if no new miner created and auctionIndex no longer is valid
                     if(auctionLength <= auctionIndex){
@@ -905,17 +903,35 @@ describe("Auctions Contract", function () {
                     // get events
                     let txReceipt = await myTx.wait();
                     events = txReceipt.events;
-                    console.log("\n\n--------------")
-                    console.log("events");
-                    console.log(events);
+//                    console.log("\n\n--------------")
+//                    console.log("events");
+//                    console.log(events);
                 });
                 // TODO -- check NFT values?
-                it("NFT minted when msg.sender is auction non-owner", async function () {
-                    await expect(0, "test not implemented").to.be.equal(1);
+                it("should emit GenftReady event when msg.sender is auction non-owner", async function () {
+                    // Assuming 'events' is an array of events from the transaction
+                    const genftReadyEvent = events.find(event => event.event === "GenftReady");
+
+                    // Check if the GenftReady event was emitted
+                    expect(genftReadyEvent, "GenftReady event not found").to.not.be.undefined;
+
+                    // Check the event arguments
+                    const expectedSender = "TO_BE_ADDED";
+                    const expectedIndex =  "TO_BE_ADDED";
+                    const expectedReadyBlock =  "TO_BE_ADDED";
+
+                    expect(genftReadyEvent.args.sender, "Sender mismatch").to.equal(expectedSender);
+                    expect(genftReadyEvent.args.index, "Index mismatch").to.equal(expectedIndex);
+                    expect(genftReadyEvent.args.readyBlock, "ReadyBlock mismatch").to.equal(expectedReadyBlock);
+
                 });
 
-                it("NFT not minted when msg.sender auction owner", async function () {
-                    await expect(0, "test not implemented").to.be.equal(1);
+                it("should NOT emit GenftReady event when msg.sender is auction non-owner", async function () {
+                    // Assuming 'events' is an array of events from the transaction
+                    const genftReadyEvent = events.find(event => event.event === "GenftReady");
+
+                    // Check if the GenftReady event was emitted
+                    expect(genftReadyEvent, "GenftReady event found").to.be.undefined;
                 });
             }); // end "NFT flag set true"
 
