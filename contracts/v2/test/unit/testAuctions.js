@@ -780,8 +780,8 @@ describe("Auctions Contract", function () {
                     await expect(treasuryInitBal.add(distValues.treasury), "treasury did not receiver as expected")
                                  .to.be.equal(treasuryFinalBal);
                 });
-                it("supply total should be unchained", async function () {
-                    await expect(initialSupply.total(), "supply total should be unchained")
+                it("supply total should be unchanged", async function () {
+                    await expect(initialSupply.total(), "supply total should be unchanged")
                                  .to.be.equal(finalSupply.total());
                 });
 
