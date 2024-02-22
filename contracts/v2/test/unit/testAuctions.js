@@ -121,6 +121,8 @@ describe("Auctions Contract", function () {
         });
 
         it("updateTreasuryCache updates...", async function () {
+            treasuryAddress = await auctions.callStatic.updateTreasuryCache(nullAddress);
+            await auctions.updateTreasuryCache(nullAddress);
             expect(0, "test not implemented").to.be.equal(1);
         });
     }); // end "Basic Tests"
@@ -628,7 +630,8 @@ describe("Auctions Contract", function () {
             // give genius to addr2
             await genius.transfer(addr2.address, amountForMiner);
 
-            treasuryAddress = addrs[6].address; // TODO -- not sure why?
+            treasuryAddress = await auctions.callStatic.updateTreasuryCache(nullAddress);
+//            treasuryAddress = await auctions.updateTreasuryCache(null);// addrs[6].address; // TODO -- not sure why?
 
 //            // first bid
 //            const auctionStorage = new MinerAuctionStorage(

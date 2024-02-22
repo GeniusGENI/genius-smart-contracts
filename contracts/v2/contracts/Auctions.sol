@@ -671,6 +671,7 @@ contract Auctions is GeniusCore {
      */
 // TODO: consider created Cache contracts such as Grantor Cache, Treasury Cache...
 // TODO: remove and use the Genius function built specifically for this :D
+    // TODO -- this does not always update treasury cache -- rename? update always?
     function updateTreasuryCache(address _treasury) public returns(address treasury) {
         // if this call is coming from the main Genius token contract, then we
         // allow the address to be changed to any address specified.
