@@ -558,15 +558,16 @@ describe("Auctions Contract", function () {
         });
 
         describe("Successful bid", function () {
-            let initialSupply, finalSupply, expectedDeltaExile;
-            before(async function () {
+            let initialSupply, finalSupply, expectedDeltaExile, txReceipt, bidAmount;
+            beforeEach(async function () {
                 let initialAuctionStorage = new MinerAuctionStorage(
                                         ... (await auctions.connect(addr1).auctionStorage(auctionIndex)));
                 initialSupply = new ERC1618Supply(... (await genius.supply()));
 
                 // New Bid
-                const bidAmount = highestBid.add(5);
-                await auctions.connect(newBidder).bid(auctionIndex, bidAmount);
+                bidAmount = highestBid.add(5);
+                let tx = await auctions.connect(newBidder).bid(auctionIndex, bidAmount);
+                txReceipt = await tx.wait();
 
                 expectedDeltaExile = bidAmount.sub(initialAuctionStorage.highestBid.mul(9999).div(10000).add(1));
                 finalSupply = new ERC1618Supply(... (await genius.supply()));
@@ -607,7 +608,24 @@ describe("Auctions Contract", function () {
                 expect(auctionStorage.unused, "unused incorrect").to.be.equal(0);
                 expect(auctionStorage.highestBidder, "highestBidder incorrect").to.be.equal(newBidder.address);
                 expect(auctionStorage.highestBid, "highestBid incorrect").to.equal(newHighestBid);
-                expect(auctionStorage.totalBids, "highestBid incorrect").to.equal(initialAuctionStorage.totalBids+1);
+                expect(auctionStorage.totalBids, "totalBids incorrect").to.equal(2);
+            });
+
+            it("should emit AuctionBid event when the first bid is placed", async function () {
+                console.log("IN AUCTIONBID")
+                const event = txReceipt.events.find(event => event.event === "AuctionBid");
+                const auctionStorage = new MinerAuctionStorage(
+                                            ... (await auctions.connect(addr1).auctionStorage(auctionIndex)));
+                // Check if the AuctionBid event was emitted
+                expect(event, "AuctionBid event not found").to.not.be.undefined;
+
+                // Check the event arguments
+                expect(event.args.owner).to.equal(addr1.address);
+                expect(event.args.minerKey).to.equal(minerKey);
+                expect(event.args.priorBidder).to.equal(addr2.address);
+                expect(event.args.bidder).to.equal(newBidder.address);
+                expect(event.args.amount).to.equal(bidAmount);
+                expect(event.args.newExpiration).to.equal(auctionStorage.endingOn);
             });
         }); // end "Successful bid"
     }); // end "bid"
