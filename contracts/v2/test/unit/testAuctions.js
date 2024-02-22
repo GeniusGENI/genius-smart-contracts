@@ -4,7 +4,7 @@
 // Coverage Tests: npx hardhat coverage
 
 const { MinerAuctionStorage, PackedNewGeniusMiner, ERC1618Supply, OwnerCappedDistGenius,
-        MinerAccountStorage } = require('../../utils/structures.js');
+        MinerAccountStorage, TodayStorage } = require('../../utils/structures.js');
 const { ethers } = require("hardhat");
 const { expect } = require("chai");
 const { calculateExpectedGeniusAfterRedeemingGift, advanceBlockchainTime, ownerCappedDistGenius } = require('../../utils/index.js');
@@ -63,6 +63,10 @@ describe("Auctions Contract", function () {
         Auctions = await ethers.getContractFactory("contracts/v2/contracts/Auctions.sol:Auctions");
         auctions = await Auctions.attach(geniusContractAuctionsAddress);
 
+        // Attach Calendar
+        Calendar = await ethers.getContractFactory("contracts/v2/contracts/Calendar.sol:Calendar");
+        calendar = await Calendar.attach(geniusContractCalendarAddress);
+
         // mint free genius
         await genius.connect(owner).mintFree();
         await genius.connect(addr1).mintFree();
@@ -93,12 +97,10 @@ describe("Auctions Contract", function () {
     describe("Basic Tests", function () {
 
         it("auctionStorage(0) initialized with ....", async function () {
-            let minerKeyZero = 0;
-
-            let auctionStorage = new MinerAuctionStorage(... (await auctions.connect(owner).auctionStorage(minerKeyZero)));
+            let auctionStorage = new MinerAuctionStorage(... (await auctions.connect(owner).auctionStorage(0)));
 
             expect(auctionStorage.owner, "owner incorrect").to.be.equal(owner.address);
-            expect(auctionStorage.minerKey, "minerKey incorrect").to.be.equal(minerKeyZero);
+            expect(auctionStorage.minerKey, "minerKey incorrect").to.be.equal(0);
             expect(auctionStorage.endingOn, "endingOn incorrect").to.be.equal(0);
             expect(auctionStorage.unused, "unused incorrect").to.be.equal(0);
             expect(auctionStorage.highestBidder, "highestBidder incorrect").to.be.equal(nullAddress);
@@ -736,7 +738,7 @@ describe("Auctions Contract", function () {
 
             describe("transfer values are correct", function () {
                 let initialSupply, treasuryInitBal, auctionOwnerInitBal, distValues, auctionOwnerFinalBal,
-                    treasuryFinalBal, finalSupply, events;
+                    treasuryFinalBal, finalSupply, events, initialTodayStorage;
                 beforeEach(async function () {
                     // TODO -- CONFIRM WHO RECEIVES
                     // owner -- gets distribution bid from exodus
@@ -757,6 +759,8 @@ describe("Auctions Contract", function () {
                     auctionOwnerInitBal = await genius.balanceOf(auctionOwnerAddress);
                     treasuryInitBal = await genius.balanceOf(treasuryAddress);
                     initialSupply = new ERC1618Supply(... (await genius.supply()));
+                    initialTodayStorage = new TodayStorage(... (await calendar.today()));
+
 
                     // transfer the auction
                     let myTx = await auctions.connect(addr1).transfer(auctionIndex, ruAccess, addr1.address, addr2.address, treasuryAddress, 0);
@@ -764,7 +768,9 @@ describe("Auctions Contract", function () {
                     // get events
                     let txReceipt = await myTx.wait();
                     events = txReceipt.events;
-
+                    console.log("\n\n--------------")
+                    console.log("events");
+                    console.log(events);
 
 //                    console.log("events\n\n\n===========================\n\n\n")
 //                    console.log(events);
@@ -798,27 +804,27 @@ describe("Auctions Contract", function () {
                 it("Transfer events are correct", async function () {
                     transferEvents = events.filter(event => event.event === "Transfer");
 
-                        expect(transferEvents.length, "expected two transfer events").to.be.equal(2);
-                        const expectedReturns = [
-                                {
-                                  from: "EXILED_ACCOUNT",
-                                  to: addr1.address,
-                                  value: distValues.owner
-                                },
-                                {
-                                  from: "EXILED_ACCOUNT",
-                                  to: treasuryAddress,
-                                  value: distValues.treasury
-                                }
-                            ]
-                        for (let i =0; i<2; i++) {
-                            const event = transferEvents[i];
-                            eValue = expectedReturns[i];
-                            // Todo -- make EXILED_ACCOUNT publicly accessible or bring it in
+                    expect(transferEvents.length, "expected two transfer events").to.be.equal(2);
+                    const expectedReturns = [
+                            {
+                              from: "EXILED_ACCOUNT",
+                              to: addr1.address,
+                              value: distValues.owner
+                            },
+                            {
+                              from: "EXILED_ACCOUNT",
+                              to: treasuryAddress,
+                              value: distValues.treasury
+                            }
+                        ]
+                    for (let i =0; i<2; i++) {
+                        const event = transferEvents[i];
+                        eValue = expectedReturns[i];
+                        // Todo -- make EXILED_ACCOUNT publicly accessible or bring it in
 //                            expect(event.args.from, "'from' mismatch").to.equal(expectedReturns.from);
-                            expect(event.args.to, "'to' mismatch").to.equal(expectedReturns.to);
-                            expect(event.args.value, "value mismatch").to.equal(expectedReturns.value);
-                        }
+                        expect(event.args.to, "'to' mismatch").to.equal(expectedReturns.to);
+                        expect(event.args.value, "value mismatch").to.equal(expectedReturns.value);
+                    }
                 });
 
                 it("should emit MiningAuctionTransfer event correctly", async function () {
@@ -841,16 +847,21 @@ describe("Auctions Contract", function () {
                     // TODO -- Failing because of underflow
                     expect(extraRevenue, "revenueDist mismatch").to.equal(distValues.revenue);
                 });
+
+                it("calendar revenue increases as expected", async function () {
+                    const finalTodayStorage = new TodayStorage(... (await calendar.today()));
+                    console.log(initialTodayStorage);
+                    console.log(finalTodayStorage);
+                    await expect(initialTodayStorage.revenue.add(distValues.revenue))
+                          .to.be.equal(finalTodayStorage.revenue);
+                });
+
+                it("auction removed", async function () {
+                    let auctionStorage = new MinerAuctionStorage(... (await auctions.connect(owner).auctionStorage(auctionIndex)));
+                    await expect(auctionStorage.minerKey).to.be.equal(minerKey);
+                });
             });
 
-
-            it("calendar revenue increases as expected", async function () {
-                await expect(0, "test not implemented").to.be.equal(1);
-            });
-
-            it("auction removed", async function () {
-                await expect(0, "test not implemented").to.be.equal(1);
-            });
 
             // TODO -- check NFT values?
             it("NFT minted", async function () {

@@ -34,13 +34,13 @@ class MinerStorage {
 class TodayStorage {
     // Initialize the class properties with default values
     constructor(revenue, premium, daySummaries, _10daySummaries, _100daySummaries, _1000daySummaries, unused ) {
-        this.revenue = BigInt(0); // Using BigInt for uint128 to support large numbers
-        this.premium = 0; // Assuming this fits within the safe integer range in JS
-        this.daySummaries = 0;
-        this._10daySummaries = 0;
-        this._100daySummaries = 0;
-        this._1000daySummaries = 0;
-        this.unused = 0; // Placeholder for future use
+        this.revenue = revenue;
+        this.premium = premium;
+        this.daySummaries = daySummaries;
+        this._10daySummaries = _10daySummaries;
+        this._100daySummaries = _100daySummaries;
+        this._1000daySummaries = _1000daySummaries;
+        this.unused = unused;
     }
 }
 
