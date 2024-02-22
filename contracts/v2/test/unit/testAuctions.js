@@ -605,7 +605,6 @@ describe("Auctions Contract", function () {
     }); // end "bid"
 
     describe("transfer", function () {
-        // TODO -- adjust
         let ruAccess = 0;
         // todo -- I don't understand why we have treasuryAddress
         let treasuryAddress; // TODO
@@ -688,6 +687,7 @@ describe("Auctions Contract", function () {
                              treasuryAddress, 0)).to.be.revertedWith("EUnauthorized");
             });
 
+           // TODO -- it is unclear to me if this is meant to be a feature
            it("transferring auction as non-owner after a long time ---????", async function () {
                 await expect(0, "test not implemented").to.be.equal(1);
             });
@@ -805,6 +805,7 @@ describe("Auctions Contract", function () {
                 });
 
                 it("Transfer events are correct", async function () {
+                    console.log(events)
                     transferEvents = events.filter(event => event.event === "Transfer");
 
                     expect(transferEvents.length, "expected two transfer events").to.be.equal(2);
@@ -822,11 +823,11 @@ describe("Auctions Contract", function () {
                         ]
                     for (let i =0; i<2; i++) {
                         const event = transferEvents[i];
-                        eValue = expectedReturns[i];
+                        const expectedData = expectedReturns[i];
                         // Todo -- make EXILED_ACCOUNT publicly accessible or bring it in
-//                            expect(event.args.from, "'from' mismatch").to.equal(expectedReturns.from);
-                        expect(event.args.to, "'to' mismatch").to.equal(expectedReturns.to);
-                        expect(event.args.value, "value mismatch").to.equal(expectedReturns.value);
+//                            expect(event.args.from, "'from' mismatch").to.equal(expectedData.from);
+                        expect(event.args.to, "'to' mismatch").to.equal(expectedData.to);
+                        expect(event.args.value, "value mismatch").to.equal(expectedData.value);
                     }
                 });
 
@@ -898,20 +899,16 @@ describe("Auctions Contract", function () {
                     treasuryInitBal = await genius.balanceOf(treasuryAddress);
                     initialSupply = new ERC1618Supply(... (await genius.supply()));
                     initialTodayStorage = new TodayStorage(... (await calendar.today()));
-
-
-                    // transfer the auction
-                    let myTx = await auctions.connect(addr1).transfer(auctionIndex, ruAccess, addr1.address, addr2.address, treasuryAddress, 0);
-
-                    // get events
-                    let txReceipt = await myTx.wait();
-                    events = txReceipt.events;
-//                    console.log("\n\n--------------")
-//                    console.log("events");
-//                    console.log(events);
                 });
                 // TODO -- check NFT values?
                 it("should emit GenftReady event when msg.sender is auction non-owner", async function () {
+                     // transfer the auction
+                    let myTx = await auctions.connect(addr2).transfer(auctionIndex, ruAccess, addr1.address, addr2.address, treasuryAddress, 1);
+
+                    // get events
+                    let txReceipt = await myTx.wait();
+                    let events = txReceipt.events;
+
                     // Assuming 'events' is an array of events from the transaction
                     const genftReadyEvent = events.find(event => event.event === "GenftReady");
 
@@ -920,16 +917,23 @@ describe("Auctions Contract", function () {
 
                     // Check the event arguments
                     const expectedSender = "TO_BE_ADDED";
-                    const expectedIndex =  "TO_BE_ADDED";
+                    const expectedIndex =  0;
                     const expectedReadyBlock =  "TO_BE_ADDED";
 
-                    expect(genftReadyEvent.args.sender, "Sender mismatch").to.equal(expectedSender);
+                    // TODO --
+                    expect(genftReadyEvent.args.account, "Sender mismatch").to.equal(expectedSender);
                     expect(genftReadyEvent.args.index, "Index mismatch").to.equal(expectedIndex);
                     expect(genftReadyEvent.args.readyBlock, "ReadyBlock mismatch").to.equal(expectedReadyBlock);
-
                 });
 
-                it("should NOT emit GenftReady event when msg.sender is auction non-owner", async function () {
+                it("should NOT emit GenftReady event when msg.sender is auction owner", async function () {
+                     // transfer the auction
+                    let myTx = await auctions.connect(addr1).transfer(auctionIndex, ruAccess, addr1.address, addr2.address, treasuryAddress, 1);
+
+                    // get events
+                    let txReceipt = await myTx.wait();
+                    let events = txReceipt.events;
+
                     // Assuming 'events' is an array of events from the transaction
                     const genftReadyEvent = events.find(event => event.event === "GenftReady");
 
@@ -941,7 +945,6 @@ describe("Auctions Contract", function () {
 
         }); // end "successful transfer"
     }); // end "transfer"
-
 }); // // end "Auctions Contract"
 
 

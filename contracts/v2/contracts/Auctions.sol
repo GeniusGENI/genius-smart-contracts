@@ -136,6 +136,12 @@ contract Auctions is GeniusCore {
         uint80 extraRevenue
     );
 
+    // These events are not directly emitted by the contract
+    // They are needed to readily see the events from the indirect event emission
+    event Transfer(address indexed from, address indexed to, uint256 value);
+    event GenftReady(address indexed account, uint256 index, uint40 readyBlock);
+
+
     /***************************************************************************
      *
      *
@@ -574,9 +580,9 @@ contract Auctions is GeniusCore {
 
         // STEP 3A: Release tokens to the prior owner
         IERC1618.AccountingEntry[] memory journal
-            = new IGeniusAccess.AccountingEntry[](3);
+            = new IGeniusAccess.AccountingEntry[](2);
         IERC1618.TransferEvent[] memory txs
-            = new IGeniusAccess.TransferEvent[](3);
+            = new IGeniusAccess.TransferEvent[](2);
 
         journal[0] = IERC1618.AccountingEntry({
             account: auction.owner,
