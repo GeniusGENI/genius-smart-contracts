@@ -594,7 +594,7 @@ describe("Auctions Contract", function () {
                 let initialAuctionStorage = new MinerAuctionStorage(
                                             ... (await auctions.connect(addr1).auctionStorage(auctionIndex)));
 
-                const newHighestBid = highestBid.add(1);
+                const newHighestBid = bidAmount.add(1);
                 await auctions.connect(newBidder).bid(auctionIndex, newHighestBid);
 
                 auctionStorage = new MinerAuctionStorage(
@@ -608,11 +608,10 @@ describe("Auctions Contract", function () {
                 expect(auctionStorage.unused, "unused incorrect").to.be.equal(0);
                 expect(auctionStorage.highestBidder, "highestBidder incorrect").to.be.equal(newBidder.address);
                 expect(auctionStorage.highestBid, "highestBid incorrect").to.equal(newHighestBid);
-                expect(auctionStorage.totalBids, "totalBids incorrect").to.equal(2);
+                expect(auctionStorage.totalBids, "totalBids incorrect").to.equal(3);
             });
 
             it("should emit AuctionBid event when the first bid is placed", async function () {
-                console.log("IN AUCTIONBID")
                 const event = txReceipt.events.find(event => event.event === "AuctionBid");
                 const auctionStorage = new MinerAuctionStorage(
                                             ... (await auctions.connect(addr1).auctionStorage(auctionIndex)));
