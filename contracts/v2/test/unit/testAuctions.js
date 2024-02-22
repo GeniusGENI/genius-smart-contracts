@@ -874,7 +874,41 @@ describe("Auctions Contract", function () {
 
 
             describe("NFT flag set true", function () {
+                let initialSupply, treasuryInitBal, auctionOwnerInitBal, distValues, auctionOwnerFinalBal,
+                    treasuryFinalBal, finalSupply, events, initialTodayStorage;
+                beforeEach(async function () {
+                    // TODO -- CONFIRM WHO RECEIVES
+                    // owner -- gets distribution bid from exodus
+                    // highestBidder -- no change
+                    // treasury -- gets distribution from exodus
+                    // system -- receives revenue -- from where?
+                    // distributions should add up to highest bid???
+                    const auctionStorage = new MinerAuctionStorage(
+                                                ... (await auctions.connect(addr1).auctionStorage(auctionIndex)));
+                    // override non-local
+                    const highestBid = auctionStorage.highestBid;
+                    distValues = ownerCappedDistGenius(highestBid);
 
+                    // define for clarity
+                    const auctionOwnerAddress = addr1.address;
+
+                    // get values before transfer
+                    auctionOwnerInitBal = await genius.balanceOf(auctionOwnerAddress);
+                    treasuryInitBal = await genius.balanceOf(treasuryAddress);
+                    initialSupply = new ERC1618Supply(... (await genius.supply()));
+                    initialTodayStorage = new TodayStorage(... (await calendar.today()));
+
+
+                    // transfer the auction
+                    let myTx = await auctions.connect(addr1).transfer(auctionIndex, ruAccess, addr1.address, addr2.address, treasuryAddress, 0);
+
+                    // get events
+                    let txReceipt = await myTx.wait();
+                    events = txReceipt.events;
+                    console.log("\n\n--------------")
+                    console.log("events");
+                    console.log(events);
+                });
                 // TODO -- check NFT values?
                 it("NFT minted when msg.sender is auction non-owner", async function () {
                     await expect(0, "test not implemented").to.be.equal(1);
