@@ -129,21 +129,6 @@ describe("Auctions Contract", function () {
 
     describe("offerMiner", function () {
         let minerKey;
-//        let minerKey, amountForMiner, packedNewGeniusMiner;
-//        beforeEach(async function () {
-//            let bal = await genius.balanceOf(addr1.address);
-//            amountForMiner = bal.div(1000);
-//            packedNewGeniusMiner = new PackedNewGeniusMiner(
-//                genius.address, // token address
-//                amountForMiner,            // amount (uint96)
-//                addr1.address,  // beneficiary address
-//                32768,                // flags (uint16)
-//                4444,              // promiseDays (uint16)
-//                0,                // unused1 (uint64)
-//                nullAddress,     // coAccess address
-//                0                 // unused2 (uint96)
-//            );
-//        });
 
         it("newly created auctionStorage shows correct values", async function () {
             // create new Genius Miner
@@ -161,7 +146,7 @@ describe("Auctions Contract", function () {
             let auctionIndex = auctionStorageLength.sub(1);
 
             // note: the auctionStorage is an array, not a mapping, and starts at 0
-            // the first item will be the probited auction
+            // the first item will be the prohibited auction
             auctionStorage = new MinerAuctionStorage(... (await auctions.connect(addr1).auctionStorage(auctionIndex)));
 
             expect(auctionStorage.owner, "owner incorrect").to.be.equal(addr1.address);
@@ -184,7 +169,6 @@ describe("Auctions Contract", function () {
 
             // TODO -- how to we actually track this index?
             // TODO -- it is going to be really hard to track it in real time
-            // WizardArmy used a mapping in conjuction with a list
             let auctionStorageLength = await auctions.auctionStorageLength();
             let minerIndex = auctionStorageLength.sub(1);
 
@@ -193,10 +177,7 @@ describe("Auctions Contract", function () {
                 .to.emit(auctions, "MinerAuctionOffered")
                 .withArgs(addr1.address, minerKey);
         });
-
     }); // end "offerMiner
-
-
 
     describe("Pen test Penetration test :", function () {
         it("can not remove auctions by sending in null data", async function () {
@@ -290,7 +271,6 @@ describe("Auctions Contract", function () {
                 await expect(auctions.connect(addr1).cancel(auctionIndex.add(1), addr1.address, minerKey.add(1)))
                       .to.be.reverted;
             });
-
         }); // end "prohibited"
 
         it("should emit MinerAuctionCancel event when an auction is cancelled", async function () {
@@ -353,7 +333,6 @@ describe("Auctions Contract", function () {
                 let badBid = auctionStorage.highestBid.sub(1);
                 await expect(auctions.connect(addr2).firstBid(auctionIndex, badBid)).to.be.revertedWith("????");
             });
-
         }); // end "prohibited"
 
         // TODO -- currently, firstBid IGNORES the bid and use precalculated value
@@ -412,7 +391,6 @@ describe("Auctions Contract", function () {
         });
     }); // end "firstBid"
 
-//    function bid(uint256 index, uint256 _bid)
     describe("bid function", function () {
         let minerKey;
         let auctionIndex;
@@ -443,8 +421,7 @@ describe("Auctions Contract", function () {
 
             newBidder = addrs[0];
             await genius.connect(newBidder).mintFree();
-
-        });
+        }); // end beforeEach
 
 
         // TODO GRIEF TEST -- indefinitely extending auction by sending bids
@@ -501,16 +478,12 @@ describe("Auctions Contract", function () {
 
             it("bidding when already have highest bid reverts with ???", async function () {
                 await expect(auctions.connect(addr2).bid(auctionIndex, highestBid.add(2))).to.be.revertedWith("E-????");
-//                await expect(auctions.connect(addr2).bid(auctionIndex, highestBid.add(5))).to.be.revertedWith("E-????");
             });
-
-
         }); // end "prohibited"
 
         it("max bid ends auction", async function () {
             const maxBid = ethers.BigNumber.from("2").pow(80).sub(1);
             await genius.connect(newBidder).mintFreeHuge();
-            const newBal = genius.balanceOf(addr2.address);
             await auctions.connect(newBidder).bid(auctionIndex, maxBid);
 
             let block = (await ethers.provider.getBlock("latest"));
@@ -555,13 +528,6 @@ describe("Auctions Contract", function () {
 
                 expectedDeltaExile = bidAmount.sub(initialAuctionStorage.highestBid.mul(9999).div(10000).add(1));
                 finalSupply = new ERC1618Supply(... (await genius.supply()));
-
-//                const exiledDiff = finalSupply.exiled.sub(initialSupply.exiled);
-//                const bidDifference = bidAmount.sub(highestBid);
-//                console.log("exiledDiff: ", exiledDiff.toString());
-//                console.log("bidDifference: ", bidDifference.toString());
-//                console.log("expectedDeltaExile: ", expectedDeltaExile.toString())
-//                console.log("bidAmount: ", bidAmount.toString())
             });
 
             it("returns funds to previous highBidder", async function () {
@@ -630,13 +596,6 @@ describe("Auctions Contract", function () {
             await genius.transfer(addr2.address, amountForMiner);
 
             treasuryAddress = await auctions.callStatic.updateTreasuryCache(nullAddress);
-//            treasuryAddress = await auctions.updateTreasuryCache(null);// addrs[6].address; // TODO -- not sure why?
-
-//            // first bid
-//            const auctionStorage = new MinerAuctionStorage(
-//                                        ... (await auctions.connect(addr1).auctionStorage(auctionIndex)));
-//            highestBid = auctionStorage.highestBid.add(1);
-//            await auctions.connect(addr2).firstBid(auctionIndex, highestBid);
         });
 
 
@@ -705,6 +664,41 @@ describe("Auctions Contract", function () {
                 treasuryAddress, 0)).to.be.revertedWith("EUnauthorized");
             });
 
+            it("transferring twice reverts with EInvalidAuction", async function () {
+                auctions.connect(addr1).transfer(auctionIndex, ruAccess, addr1.address, addr2.address,
+                             treasuryAddress, 0);
+                await expect(auctions.connect(addr1).transfer(auctionIndex, ruAccess, addr1.address, addr2.address,
+                             treasuryAddress, 0)).to.be.revertedWith("EInvalidAuction");
+            });
+
+            it("transferring twice, with added auctions, reverts with EInvalidAuction", async function () {
+                // create new Genius Miner
+                let tx = await miners.connect(addr1).newGeniusMiner(packedNewGeniusMiner, addr1.address, amountForMiner);
+
+                // get details of minerStorage
+                const txReceipt = await tx.wait();
+                let secondMinerKey = txReceipt.events.find(event => event.event === "MinerNew").args.minerKey;
+
+                // auction miner
+                await auctions.connect(addr1).offerMiner(secondMinerKey);
+                let newAuctionIndex = (await auctions.auctionStorageLength()).sub(1);
+
+                // bid on new miner with maxBid, ending auction
+                const maxBid = ethers.BigNumber.from("2").pow(80).sub(1);
+                await genius.connect(addr2).mintFreeHuge();
+                await genius.connect(addrs[0]).mintFree();
+
+                // we bid on the second auction to avoid a similar error
+                // firstBid first as bid argument is ignored
+                await auctions.connect(addrs[0]).firstBid(newAuctionIndex, 1);
+                await auctions.connect(addr2).bid(newAuctionIndex, maxBid);
+
+                auctions.connect(addr1).transfer(auctionIndex, ruAccess, addr1.address, addr2.address,
+                             treasuryAddress, 0);
+
+                await expect(auctions.connect(addr1).transfer(auctionIndex, ruAccess, addr1.address, addr2.address,
+                             treasuryAddress, 0)).to.be.revertedWith("EInvalidAuction");
+            });
         }); // end "prohibited"
 
         describe("successful transfer: ", function () {
@@ -792,7 +786,6 @@ describe("Auctions Contract", function () {
                 });
 
                 it("Transfer events are correct", async function () {
-                    console.log(events)
                     transferEvents = events.filter(event => event.event === "Transfer");
 
                     expect(transferEvents.length, "expected two transfer events").to.be.equal(2);
@@ -861,7 +854,6 @@ describe("Auctions Contract", function () {
                 });
             });
 
-
             describe("NFT", function () {
                 let initialSupply, treasuryInitBal, auctionOwnerInitBal, distValues, auctionOwnerFinalBal,
                     treasuryFinalBal, finalSupply, events, initialTodayStorage;
@@ -895,12 +887,12 @@ describe("Auctions Contract", function () {
                     // Check if the GenftReady event was emitted
                     expect(genftReadyEvent, "GenftReady event not found").to.not.be.undefined;
 
+                    // TODO -- fill in values
                     // Check the event arguments
                     const expectedSender = "TO_BE_ADDED";
                     const expectedIndex =  0;
                     const expectedReadyBlock =  "TO_BE_ADDED";
 
-                    // TODO --
                     expect(genftReadyEvent.args.account, "Sender mismatch").to.equal(expectedSender);
                     expect(genftReadyEvent.args.index, "Index mismatch").to.equal(expectedIndex);
                     expect(genftReadyEvent.args.readyBlock, "ReadyBlock mismatch").to.equal(expectedReadyBlock);
@@ -950,10 +942,7 @@ describe("Auctions Contract", function () {
                     // Check if the GenftReady event was emitted
                     expect(genftReadyEvent, "GenftReady event found").to.be.undefined;
                 });
-
             }); // end "NFT flag set true"
-
-
         }); // end "successful transfer"
     }); // end "transfer"
 }); // // end "Auctions Contract"

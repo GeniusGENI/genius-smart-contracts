@@ -3,7 +3,6 @@
 // Genius (C) 2022-2023. All Rights Reserved.
 pragma solidity 0.8.23;
 import "./Core.sol";
-import "./helpers/Console.sol";
 
 /*******************************************************************************
  *
@@ -544,8 +543,6 @@ contract Auctions is GeniusCore {
         if (auction.endingOn != 0 && block.timestamp < auction.endingOn) {
             revert EAuctionInProgress();
         }
-
-        console.log("IN TRANSFER SOLIDITY.");
 
         // STEP 2: who can end the auction right now?  For the first 24 hours,
         // only the original owner of the Miner may transfer -- this allows them

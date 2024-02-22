@@ -3,7 +3,6 @@ pragma solidity 0.8.23;
 import {IERC1618} from "./IERC1618.sol";
 import {IERC1618Errors} from "./IERC1618Errors.sol";
 import "../LibGenius.sol";
-import "../helpers/Console.sol";
 
 /*******************************************************************************
  *
@@ -1224,7 +1223,6 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
             i = 0;
             do {
                 emit Transfer(t[i].from, t[i].to, t[i].value);
-                console.log("EVENT EMITTED in ERC1618!");
                 unchecked { ++i; }
             } while(i < t.length);
         }
