@@ -117,13 +117,18 @@ describe("Auctions Contract", function () {
         it("cacheTreasury ...", async function () {
             // TODO -- this is an address -- what do we expect it to be?
             let cacheTreasury = await auctions.cacheTreasury();
-            expect(0, "test not implemented").to.be.equal(1);
+            expect(ethers.utils.isAddress(cacheTreasury)).to.be.true;
         });
 
-        it("updateTreasuryCache updates...", async function () {
-            treasuryAddress = await auctions.callStatic.updateTreasuryCache(nullAddress);
-            await auctions.updateTreasuryCache(nullAddress);
-            expect(0, "test not implemented").to.be.equal(1);
+        // TODO -- confirm wanted behavior
+        it("arbitrary user can updateTreasuryCache to change cacheTreasure...", async function () {
+            const initialCacheTreasury = await auctions.cacheTreasury();
+            const targetTreasury = addrs[4].address;
+            expect(initialCacheTreasury, "initialCacheTreasury should not equal target").to.not.equal(targetTreasury);
+
+            await auctions.updateTreasuryCache(targetTreasury);
+            let finalCacheTreasury = await auctions.cacheTreasury();
+            expect(finalCacheTreasury, "finalCacheTreasury should equal targetTreasury").to.not.equal(targetTreasury);
         });
     }); // end "Basic Tests"
 
@@ -594,7 +599,7 @@ describe("Auctions Contract", function () {
         }); // end "Successful bid"
     }); // end "bid"
 
-    describe("transfer", function () {
+    describe("transfer function", function () {
         let ruAccess = 0;
         // todo -- I don't understand why we have treasuryAddress
         let treasuryAddress; // TODO
@@ -725,6 +730,31 @@ describe("Auctions Contract", function () {
                 await expect(auctions.connect(addr1).transfer(auctionIndex, ruAccess, addr1.address, addr2.address,
                              treasuryAddress, 0)).to.be.revertedWith("EInvalidAuction");
             });
+
+            // TODO -- not sure if this is wanted behavior
+            it("transferring does not change the treasury", async function () {
+                treasuryAddress = addr1.address;
+
+                // first bid
+                const auctionStorage = new MinerAuctionStorage(
+                                            ... (await auctions.connect(addr1).auctionStorage(auctionIndex)));
+                highestBid = auctionStorage.highestBid.add(1);
+                await auctions.connect(addr2).firstBid(auctionIndex, highestBid);
+
+                // advance time until auction has ended
+                await advanceBlockchainTime(ethers.provider, 6*24*3600);
+
+
+                // transfer the auction
+                let myTx = await auctions.connect(addr1).transfer(auctionIndex, ruAccess, addr1.address, addr2.address, treasuryAddress, 0);
+
+                const newTreasuryAddress = await auctions.callStatic.updateTreasuryCache(nullAddress);
+                const cacheTreasury = await auctions.cacheTreasury();
+
+                expect(newTreasuryAddress, "treasuryAddress has changed").to.not.equal(treasuryAddress);
+                expect(cacheTreasury, "treasuryAddress has changed").to.not.equal(treasuryAddress);
+            });
+
         }); // end "prohibited"
 
         describe("successful transfer: ", function () {

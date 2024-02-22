@@ -596,6 +596,7 @@ contract Auctions is GeniusCore {
         });
 
         // STEP 3B: Release tokens to the treasury
+        // TODO -- this appears to allow anyone to change the treasury address
         address cachet = _treasuryCache(treasury);
         journal[1] = IERC1618.AccountingEntry({
             account: cachet,
@@ -674,7 +675,7 @@ contract Auctions is GeniusCore {
      */
 // TODO: consider created Cache contracts such as Grantor Cache, Treasury Cache...
 // TODO: remove and use the Genius function built specifically for this :D
-    // TODO -- this does not always update treasury cache -- rename? update always?
+    // TODO -- this does not always update treasury cache -- rename to updateTreasury? update always?
     function updateTreasuryCache(address _treasury) public returns(address treasury) {
         // if this call is coming from the main Genius token contract, then we
         // allow the address to be changed to any address specified.
