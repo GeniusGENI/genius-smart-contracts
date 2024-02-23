@@ -114,12 +114,10 @@ describe("Auctions Contract", function () {
         });
 
         it("cacheTreasury ...", async function () {
-            // TODO -- this is an address -- what do we expect it to be?
             let cacheTreasury = await auctions.cacheTreasury();
             expect(ethers.utils.isAddress(cacheTreasury)).to.be.true;
         });
 
-        // TODO -- confirm wanted behavior
         it("arbitrary user can updateTreasuryCache to change cacheTreasure...", async function () {
             const initialCacheTreasury = await auctions.cacheTreasury();
             const targetTreasury = addrs[4].address;
@@ -140,8 +138,6 @@ describe("Auctions Contract", function () {
 
             // get details of minerStorage
             let minerStorage = new MinerStorage(... (await miners.connect(addr1).getMiner(addr1.address, minerKey)));
-
-            console.log(minerStorage)
 
             // auction miner
             await auctions.connect(addr1).offerMiner(minerKey);
@@ -207,8 +203,6 @@ describe("Auctions Contract", function () {
             let tempo = await calendar.getTempo();
             let ts = await getCurrentBlockTimestamp(ethers);
             let geniusDay = currentGeniusDayGivenTempo(tempo, ts.timestamp);
-            console.log("initialTimestamp: ", ts);
-            console.log("initial geniusDay: ", geniusDay);
 
             // advance time until end of mining
             await advanceBlockchainTime(ethers.provider, minerEndDay*24*3600);
@@ -217,9 +211,6 @@ describe("Auctions Contract", function () {
             tempo = await calendar.getTempo();
             ts = await getCurrentBlockTimestamp(ethers);
             geniusDay = currentGeniusDayGivenTempo(tempo, ts.timestamp);
-
-            console.log("new geniusDay: ", geniusDay);
-            console.log("new Timestamp: ", ts);
 
             await expect(geniusDay, "genius day should be gte minerEndDay").to.be.gte(minerEndDay);
             await expect(auctions.connect(addr1).offerMiner(minerKey))
@@ -258,11 +249,10 @@ describe("Auctions Contract", function () {
                       .to.be.revertedWith("EUnauthorized");
             });
 
-            // This requires call from itself, which it doesn't do
-            // TODO -- I'm not sure if it is ever possible, so consider removing from contract
-//            it("canceling with GENIUS_CONTRACT_AUCTIONS reverts with EUnauthorized", async function () {
-//                expect(0, "impossible to implement").to.be.equal(1);
-//            });
+             This requires call from itself, which it doesn't do
+            it("canceling with GENIUS_CONTRACT_REWARDS reverts with EUnauthorized", async function () {
+                expect(0, "yet to implement").to.be.equal(1);
+            });
 
             it("canceling with non-owner reverts with EUnauthorized", async function () {
                 await expect(auctions.connect(addr2).cancel(auctionIndex, addr1.address, minerKey))
@@ -288,8 +278,7 @@ describe("Auctions Contract", function () {
                       .to.be.revertedWith("EUnauthorized");
             });
 
-
-            // TODO -- this reverts with (panic code 0x32) -- WANTED?:
+            // TODO -- implement check so we avoid this and special error and not  (panic code 0x32)
             // ProviderError: Error: VM Exception while processing transaction: reverted with panic code 0x32
             // consider forcing compliance with require
             it("canceling with index out of range reverts with ???", async function () {
@@ -360,7 +349,7 @@ describe("Auctions Contract", function () {
                       .to.be.revertedWith("ERC1618InsufficientBalance");
             });
 
-            // TODO is this wanted?
+            // TODO -- implement check so we avoid this and special error and not  (panic code 0x32)
             it("bidding with index out of range reverts (panic code 0x32)", async function () {
                 await expect(auctions.connect(addr2).firstBid(auctionIndex + 1, 0)).to.be.reverted;
 //                await expect(auctions.connect(addr2).firstBid(auctionIndex, badBid)).to.be.revertedWithPanic(0x32);
@@ -379,6 +368,7 @@ describe("Auctions Contract", function () {
 
         }); // end "prohibited"
 
+        // TODO -- remove _bid and just use the bid that exists
         // TODO -- currently, firstBid IGNORES the bid and use precalculated value
         it("auctionStorage updated correctly after firstBid", async function () {
             let auctionStorage = new MinerAuctionStorage(
@@ -401,7 +391,6 @@ describe("Auctions Contract", function () {
             expect(auctionStorage.totalBids, "highestBid incorrect").to.equal(1);
         });
 
-        // TODO -- currently, firstBid IGNORES the bid and use precalculated value
         it("should emit AuctionFirstBid event when the first bid is placed", async function () {
             const auctionStorage = new MinerAuctionStorage(
                                         ... (await auctions.connect(addr1).auctionStorage(auctionIndex)));
@@ -416,7 +405,6 @@ describe("Auctions Contract", function () {
                 .withArgs(addr1.address, minerKey, addr2.address, bidAmount, expectedEndingOn);
         });
 
-        // TODO -- currently, firstBid IGNORES the bid and use precalculated value
         it("Genius exiled correctly", async function () {
             let initialSupply = new ERC1618Supply(... (await genius.supply()));
 
@@ -466,9 +454,16 @@ describe("Auctions Contract", function () {
             await genius.connect(newBidder).mintFree();
         }); // end beforeEach
 
+        // TODO -- consider individual reserve price
+        // TODO -- new test case -- someone can't bid consecutively on same auction
 
+        // TODO -- consider options for no dust + bids. (example: min 1% (or bid, value) increase)
+        // % increase of .168 %
         // TODO -- consider creating maxBids, maxTime, et cetera, wherein the auction can't be extended by last-minute bid
+        // TODO -- consider option for auction owner to close auction early (through transfer)
+        // option for owner to cash out and auction continues
         // test period reduced for time concerns
+        // Oner version: min bid increase, first bid is parameter
         describe("griefing and exploiting", function () {
             it("can not indefinitely extend auction by sending bids", async function () {
                 const timeExtension = 4*60;
@@ -536,13 +531,14 @@ describe("Auctions Contract", function () {
                 await expect(auctions.connect(newBidder).bid(auctionIndex, 1)).to.be.revertedWith("EMustBidHigher");
             });
 
+            // TODO -- "Underflow is desired." But check underlying math in _batch
             // TODO -- this is causing underflow in ERC1618, which seems problematic
             it("bidding without funds reverts with ...", async function () {
                 await expect(auctions.connect(addrs[1]).bid(auctionIndex, highestBid.add(1)))
                       .to.be.revertedWith("ERC1618InsufficientBalance");
             });
 
-            // TODO -- this results in (panic code 0x32) -- wanted?
+            // TODO -- implement check so we avoid this and special error and not  (panic code 0x32)
             it("bidding with index out of range reverts with panic", async function () {
                 await expect(auctions.connect(addr2).bid(auctionIndex+1, 1)).to.be.reverted;
             });
@@ -660,7 +656,6 @@ describe("Auctions Contract", function () {
 
     describe("transfer function", function () {
         let ruAccess = 0;
-        // todo -- I don't understand why we have treasuryAddress
         let treasuryAddress;
 
         let minerKey;
@@ -713,8 +708,9 @@ describe("Auctions Contract", function () {
                              treasuryAddress, 0)).to.be.revertedWith("EAuctionInProgress");
             });
 
-            // TODO -- clarify code intention in auctions.sol
-           it("transferring auction, for non owner, that has ended within past 24 hrs reverts with EUnauthorized", async function () {
+            // TODO -- Do the same check as auction owner
+            // TODO -- CODE AND DESCRIPTION HAS BEEN UPDATED. UPDATE THE TESTS
+           it("transferring auction, for non-new-owner, that has ended within past 24 hrs reverts with EUnauthorized", async function () {
                 // first bid
                 let auctionStorage = new MinerAuctionStorage(
                                             ... (await auctions.connect(addr1).auctionStorage(auctionIndex)));
@@ -730,10 +726,7 @@ describe("Auctions Contract", function () {
                              treasuryAddress, 0)).to.be.revertedWith("EUnauthorized");
             });
 
-           // TODO -- it is unclear to me if this is meant to be a feature
-           // The reason this is here is because of the comments in the solidity code
-           // "For the first 24 hours, only the original owner of the Miner may transfer"
-           it("transferring auction as non-owner after a long time ---????", async function () {
+           it("transferring auction as non-owner 24+ hrs after auction ends does not revert", async function () {
                 await expect(0, "test not implemented").to.be.equal(1);
             });
 
@@ -743,8 +736,7 @@ describe("Auctions Contract", function () {
                              treasuryAddress, 0)).to.be.revertedWith("E-?????");
             });
 
-            // TODO -- solidity code doesn't match description
-            // TODO -- review solidity code and write 2nd test to show not working
+            // TODO -- LOOKS LIKE DUPLICATE
             it("transfering 24 hours after auction created, for owner, reverts with EUnauthorized", async function () {
                 await expect(auctions.connect(addr1).transfer(25, ruAccess, addr1.address, addr2.address,
                 treasuryAddress, 0)).to.be.revertedWith("EUnauthorized");

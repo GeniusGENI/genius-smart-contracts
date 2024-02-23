@@ -302,7 +302,7 @@ contract Auctions is GeniusCore {
      * @param _bid to place ONLY IF the Auction's first bid amount could not be
      *        calculated when creating the auction.
      */
-    function firstBid(uint256 index, uint256 _bid)
+    function firstBid(uint256 index)
         external prohibitFirstIndex(index)
     {
 
@@ -344,10 +344,6 @@ contract Auctions is GeniusCore {
 //            }
 //            auction.highestBid = uint80(_bid);
 //        }
-
-        if (_bid == 0) {
-            revert EInvalidBid();
-        }
 
         // STEP 3: accept the first bid amount!  There is no need to set the
         // highest bid because it was already set by the Miners contract when
@@ -539,14 +535,16 @@ contract Auctions is GeniusCore {
         //   will revert.
         // - Auction must be in progress with active bids (`endingOn` is not 0)
         // - Auction must have ended
-        // TODO -- auction.endingOn will never be 0 here (reverted in previous)
-        if (auction.endingOn != 0 && block.timestamp < auction.endingOn) {
+
+        if (block.timestamp < auction.endingOn) {
             revert EAuctionInProgress();
         }
 
-        // STEP 2: who can end the auction right now?  For the first 24 hours,
-        // only the original owner of the Miner may transfer -- this allows them
+        // STEP 2: who can end the auction right now?  For the first 24 hours
+        // after the auction has ended,
+        // only the auction winner may transfer the miner -- this allows them
         // to set any transfer variables now instead of later :D
+        // After those 24 hours, ANYONE can transfer
         // TODO -- the code doesn't appear to match the description
         // TODO -- (block.timestamp < auction.endingOn + 1 days) will always be true
         if (block.timestamp < auction.endingOn + 1 days) {
@@ -753,7 +751,8 @@ contract Auctions is GeniusCore {
     /**
      * @dev Checks the treasury account in cache.
      */
-// TODO: remove this -- we don't wanna rely on it
+    // TODO: remove this -- we don't wanna rely on it
+    // TODO -- consider having an external update for cacheTreasury, and not having it sent in with every transfer
     function _treasuryCache(address _treasury) internal returns(address treasury) {
         if (_treasury == cacheTreasury) {
             treasury = _treasury;
