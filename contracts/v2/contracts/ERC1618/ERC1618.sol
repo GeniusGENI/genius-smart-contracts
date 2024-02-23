@@ -210,7 +210,7 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
 
     // This replaces ERC20's uint256 private _totalSupply.  This state variable
     // is private because it's important that the data is unpacked properly.
-    SupplyAccountingStorage private _supplyStorage;
+    uint256 private _supplyStorage;
     mapping(address => uint256) private _balances;
     mapping(address => mapping(address => uint256)) private _allowances;
 
@@ -391,54 +391,18 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
         return 4444000000000000000;
     }
 
-    // todo -- we are going to change this to use full encapsulation
     function supply() public view override returns(SupplyAccounting memory) {
-        SupplyAccountingStorage memory cache = _supplyStorage;
+        // Extract the bits for each value
+        uint256 genius = (_supplyStorage) & ((1 << 85) - 1);
+        uint256 mining = (_supplyStorage >> 85) & ((1 << 85) - 1);
+        uint256 exiled = (_supplyStorage >> 170) & ((1 << 86) - 1);
 
-        SupplyAccounting memory s = SupplyAccounting({
-            genius: cache.genius,
-            mining: cache.mining,
-            exiled: cache.exiled
+        // Return the SupplyAccounting struct
+        return SupplyAccounting({
+            genius: genius,
+            mining: mining,
+            exiled: exiled
         });
-
-        if (cache.overage > 0) {
-            // STEP 1: Increase Genius Supply if necessary
-            // Are any bits for the Genius Supply set?  Then increase it!
-            // Bits 1-5 are bits 1, 2, 4, 8, 16 = 31 (OVERAGE_MASK_GENIUS)
-            //if (cache.overage & 1 || cache.overage & 2) {
-            if (cache.overage & OVERAGE_MASK_GENIUS > 0) {
-// TODO: does OVERAGE_MASK_GENIUS mask the same as 0x001f ?
-// <reply> a bare '0x001f' does not have the same result
-// <reply> uint256(0x001f) has same result
-                s.genius |=
-                    // parentheses needed
-                    (cache.overage & OVERAGE_MASK_GENIUS) << OVERAGE_BITS;
-            }
-
-// TODO: convert these 'masks' to constants declared in some file :)
-// @robert -- can we delete this todo?
-            // STEP 2: Increase Mining Supply if necessary
-            // Bits 6-10 are bits 32, 64, 128, 256, 512 = 992 (OVERAGE_MASK_MINING)
-            //if (s.overage & 4 || s.overage & 8) {
-            if (cache.overage & OVERAGE_MASK_MINING > 0) {
-// TODO: does OVERAGE_MASK_MINING mask the same as 0x03e0 ?
-// <reply> see comment on s.genius
-                s.mining |=
-                    // parentheses needed
-                    (cache.overage & OVERAGE_MASK_MINING) << OVERAGE_BITS;
-            }
-
-            // STEP 3: increase Exiled Supply if necessary
-            // Bits 11-16 are bits 1024, 2048, 4096, 8192, 16384, 32768
-            // = 64512 (OVERAGE_MASK_EXILED)
-            if (cache.overage & OVERAGE_MASK_EXILED > 0) {
-                s.exiled |=
-                    // parentheses needed
-                    (cache.overage & OVERAGE_MASK_EXILED) << OVERAGE_BITS;
-            }
-        }
-
-        return s;
     }
 
     /**
@@ -1548,13 +1512,13 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
     }
 
     function _saveSupply(SupplyAccounting memory s) internal {
-// TODO: needs test cases
-        _supplyStorage = SupplyAccountingStorage({
-            genius: uint80(s.genius),
-            mining: uint80(s.mining),
-            exiled: uint80(s.exiled),
-            overage: _overageBits(s)
-        });
+        // Extract the first 85 bits of each value
+        uint256 geniusBits = s.genius & ((1 << 85) - 1);
+        uint256 miningBits = s.mining & ((1 << 85) - 1);
+        uint256 exiledBits = s.exiled & ((1 << 86) - 1);
+
+        // Pack the bits into _supplyStorage
+        _supplyStorage = (geniusBits) | (miningBits << 85) | (exiledBits << 170);
     }
 
     /***************************************************************************
