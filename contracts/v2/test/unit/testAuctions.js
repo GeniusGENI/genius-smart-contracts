@@ -4,7 +4,7 @@
 // Coverage Tests: npx hardhat coverage
 
 const { MinerAuctionStorage, PackedNewGeniusMiner, ERC1618Supply, OwnerCappedDistGenius,
-        MinerAccountStorage, TodayStorage } = require('../../utils/structures.js');
+        MinerAccountStorage, TodayStorage, MinerStorage } = require('../../utils/structures.js');
 const { ethers } = require("hardhat");
 const { expect } = require("chai");
 const { calculateExpectedGeniusAfterRedeemingGift, advanceBlockchainTime, ownerCappedDistGenius } = require('../../utils/index.js');
@@ -140,7 +140,7 @@ describe("Auctions Contract", function () {
             minerKey = txReceipt.events.find(event => event.event === "MinerNew").args.minerKey;
 
             // get details of minerStorage
-            let minerStorage = await miners.connect(addr1).getMiner(addr1.address, minerKey)
+            let minerStorage = new MinerStorage(... (await miners.connect(addr1).getMiner(addr1.address, minerKey)));
 
             // auction miner
             await auctions.connect(addr1).offerMiner(minerKey);
@@ -821,7 +821,7 @@ describe("Auctions Contract", function () {
 
             describe("transfer values are correct", function () {
                 let initialSupply, treasuryInitBal, auctionOwnerInitBal, distValues, auctionOwnerFinalBal,
-                    treasuryFinalBal, finalSupply, events, initialTodayStorage;
+                    treasuryFinalBal, finalSupply, events, initialTodayStorage, initialMinerStorage;
                 beforeEach(async function () {
                     // TODO -- CONFIRM WHO RECEIVES WHAT
                     // owner -- gets distribution bid from exodus
@@ -843,6 +843,7 @@ describe("Auctions Contract", function () {
                     treasuryInitBal = await genius.balanceOf(treasuryAddress);
                     initialSupply = new ERC1618Supply(... (await genius.supply()));
                     initialTodayStorage = new TodayStorage(... (await calendar.today()));
+                    initialMinerStorage = new MinerStorage(... (await miners.connect(addr1).getMiner(addr1.address, minerKey)));
 
                     // transfer the auction
                     let myTx = await auctions.connect(addr1).transfer(auctionIndex, ruAccess, addr1.address, addr2.address, treasuryAddress, 0);
@@ -938,7 +939,31 @@ describe("Auctions Contract", function () {
                         await expect(auctionStorage.minerKey).to.be.equal(minerKey);
                     }
                 });
-            });
+
+                it("new owner actually owns miner", async function () {
+                    // Find the MiningAuctionTransfer event in the transaction receipt
+                    const miningAuctionTransferEvent = events.find(event => event.event === "MiningAuctionTransfer");
+                    expect(miningAuctionTransferEvent, "MiningAuctionTransfer event not found").to.not.be.undefined;
+//                    const winnerMinerAccountStorage = new MinerAccountStorage(... (await miners.minerAccount(addr2.address)));
+
+                    // Check the event arguments
+                    const { newMinerKey } = miningAuctionTransferEvent.args;
+                    const newMinerStorage = new MinerStorage(... (await miners.connect(addr1)
+                                                .getMiner(addr2.address, newMinerKey)));
+
+                    // Should be equal except state
+                    expect(newMinerStorage.state, "state mismatch").to.be.equal(32); // TODO -- confirm 32 is expected value
+                    expect(initialMinerStorage.genius, "genius mismatch").to.be.equal(newMinerStorage.genius);
+                    expect(initialMinerStorage.promiseDays, "promiseDays mismatch").to.be.equal(newMinerStorage.promiseDays);
+                    expect(initialMinerStorage.share, "share mismatch").to.be.equal(newMinerStorage.share);
+                    expect(initialMinerStorage.startDay, "startDay mismatch").to.be.equal(newMinerStorage.startDay);
+                    expect(initialMinerStorage.eraStart, "eraStart mismatch").to.be.equal(newMinerStorage.eraStart);
+                    expect(initialMinerStorage.premiumStart, "premiumStart mismatch").to.be.equal(newMinerStorage.premiumStart);
+                });
+
+
+            }); // end "transfer values are correct"
+
 
             describe("NFT", function () {
                 let initialSupply, treasuryInitBal, auctionOwnerInitBal, distValues, auctionOwnerFinalBal,
@@ -959,6 +984,7 @@ describe("Auctions Contract", function () {
                     initialSupply = new ERC1618Supply(... (await genius.supply()));
                     initialTodayStorage = new TodayStorage(... (await calendar.today()));
                 });
+
                 it("should emit GenftReady event when msg.sender is auction non-owner, nft option=true", async function () {
                      // transfer the auction
                     let myTx = await auctions.connect(addr2).transfer(auctionIndex, ruAccess, addr1.address, addr2.address, treasuryAddress, 1);
