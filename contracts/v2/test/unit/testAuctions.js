@@ -7,7 +7,8 @@ const { MinerAuctionStorage, PackedNewGeniusMiner, ERC1618Supply, OwnerCappedDis
         MinerAccountStorage, TodayStorage, MinerStorage } = require('../../utils/structures.js');
 const { ethers } = require("hardhat");
 const { expect } = require("chai");
-const { calculateExpectedGeniusAfterRedeemingGift, advanceBlockchainTime, ownerCappedDistGenius } = require('../../utils/index.js');
+const { calculateExpectedGeniusAfterRedeemingGift, advanceBlockchainTime, ownerCappedDistGenius,
+        getCurrentBlockTimestamp, currentGeniusDayGivenTempo } = require('../../utils/index.js');
 const { PHI_CALCULATED } = require('../../utils/constants.js');
 
 require('dotenv').config();
@@ -131,16 +132,16 @@ describe("Auctions Contract", function () {
     }); // end "Basic Tests"
 
     describe("offerMiner", function () {
-        let minerKey;
-
         it("newly created auctionStorage shows correct values", async function () {
             // create new Genius Miner
             let tx = await miners.connect(addr1).newGeniusMiner(packedNewGeniusMiner, addr1.address, amountForMiner);
             const txReceipt = await tx.wait();
-            minerKey = txReceipt.events.find(event => event.event === "MinerNew").args.minerKey;
+            const minerKey = txReceipt.events.find(event => event.event === "MinerNew").args.minerKey;
 
             // get details of minerStorage
             let minerStorage = new MinerStorage(... (await miners.connect(addr1).getMiner(addr1.address, minerKey)));
+
+            console.log(minerStorage)
 
             // auction miner
             await auctions.connect(addr1).offerMiner(minerKey);
@@ -170,12 +171,8 @@ describe("Auctions Contract", function () {
             const txReceipt = await tx.wait();
             const minerKey = txReceipt.events.find(event => event.event === "MinerNew").args.minerKey;
 
-            // TODO -- how to we actually track this index?  it is going to be really hard to track it in real time
-            let auctionStorageLength = await auctions.auctionStorageLength();
-            let minerIndex = auctionStorageLength.sub(1);
-
             // Expect the function call to emit the MinerAuctionOffered event with the specified arguments
-            await expect(auctions.connect(addr1).offerMiner(minerIndex))
+            await expect(auctions.connect(addr1).offerMiner(minerKey))
                 .to.emit(auctions, "MinerAuctionOffered")
                 .withArgs(addr1.address, minerKey);
         });
@@ -188,11 +185,8 @@ describe("Auctions Contract", function () {
             const txReceipt = await tx.wait();
             const minerKey = txReceipt.events.find(event => event.event === "MinerNew").args.minerKey;
 
-            let auctionStorageLength = await auctions.auctionStorageLength();
-            let minerIndex = auctionStorageLength.sub(1);
-
             // This reverts this way because it looks for this miningIndex for the user who calls it
-            await expect(auctions.connect(addrs[6]).offerMiner(minerIndex))
+            await expect(auctions.connect(addrs[6]).offerMiner(minerKey))
                          .to.be.revertedWith("EInvalidMinerForAuction");
         });
 
@@ -200,30 +194,40 @@ describe("Auctions Contract", function () {
         it("should revert with E when currentDay >= ( startDay + Promise Days)", async function () {
             // create new Genius Miner
             let tx = await miners.connect(addr1).newGeniusMiner(packedNewGeniusMiner, addr1.address, amountForMiner);
-
-            // get details of minerStorage
             const txReceipt = await tx.wait();
             const minerKey = txReceipt.events.find(event => event.event === "MinerNew").args.minerKey;
 
             let auctionStorageLength = await auctions.auctionStorageLength();
-            let minerIndex = auctionStorageLength.sub(1);
 
+            //
             const minerStorage = new MinerStorage(... (await miners.connect(addr1).getMiner(addr1.address, minerKey)));
-            console.log(minerStorage);
             const minerEndDay = minerStorage.startDay + minerStorage.promiseDays;
-            const currentDay = ???;
+
+            // Get current genius day
+            let tempo = await calendar.getTempo();
+            let ts = await getCurrentBlockTimestamp(ethers);
+            let geniusDay = currentGeniusDayGivenTempo(tempo, ts.timestamp);
+            console.log("initialTimestamp: ", ts);
+            console.log("initial geniusDay: ", geniusDay);
 
             // advance time until end of mining
             await advanceBlockchainTime(ethers.provider, minerEndDay*24*3600);
 
-            await expect(0, "test not implemented").to.be.equal(1);
+            // update values
+            tempo = await calendar.getTempo();
+            ts = await getCurrentBlockTimestamp(ethers);
+            geniusDay = currentGeniusDayGivenTempo(tempo, ts.timestamp);
 
+            console.log("new geniusDay: ", geniusDay);
+            console.log("new Timestamp: ", ts);
+
+            await expect(geniusDay, "genius day should be gte minerEndDay").to.be.gte(minerEndDay);
+            await expect(auctions.connect(addr1).offerMiner(minerKey))
+                         .to.be.revertedWith("EInvalidMinerForAuction");
         });
-
-
     }); // end "offerMiner
 
-    describe("cancel (function)", function () {
+    describe("cancel function", function () {
         let minerKey;
         let auctionIndex;
         beforeEach(async function () {

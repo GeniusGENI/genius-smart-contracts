@@ -673,8 +673,8 @@ contract Miners is GeniusCore {
 // TODO: consider NOTX being "credit auction"?  We have no real use for NOTX,
 // except GUARANTEED doesn't allow any modifications ;x
 
-//
-//        // todo -- temp dev functionality
+
+        // todo -- temp dev functionality
 //        if (miner.state & MINER_STATE_EXODUS != 0) {
 //            revert("Miner is in Exodus state");
 //        }
@@ -698,8 +698,8 @@ contract Miners is GeniusCore {
 //        if (miner.startDay + miner.promiseDays <= currentGeniusDay()) {
 //            revert("Miner's promise period has expired");
 //        }
-//
-//        // todo -- end temp dev functionality
+
+        // todo -- end temp dev functionality
 
         unchecked {
         if (
