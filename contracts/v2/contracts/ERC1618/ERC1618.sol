@@ -323,7 +323,6 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
      * @dev Token Supply
      */
 
-    // todo -- consider raising a NOTIMPLEMENTED error here and other code sections that NEED to be overwritten
     // and defining this in Genius.sol. We can do the same for decimals, maxMining, etc
     /**
      * @dev Token Virtual Supply.  Functions here should all be overridden by
