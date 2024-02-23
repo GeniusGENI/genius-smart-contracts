@@ -391,6 +391,7 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
         return 4444000000000000000;
     }
 
+    // todo -- we are going to change this to use full encapsulation
     function supply() public view override returns(SupplyAccounting memory) {
         SupplyAccountingStorage memory cache = _supplyStorage;
 
