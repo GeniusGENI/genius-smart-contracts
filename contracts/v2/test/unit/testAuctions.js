@@ -162,7 +162,7 @@ describe("Auctions Contract", function () {
 
         });
 
-        it("should emit MinerAuctionOffered event when a miner is offered for auction", async function () {
+        it("should emit MinerAuctionOffered event with correct values miner offered for auction", async function () {
             // create new Genius Miner
             let tx = await miners.connect(addr1).newGeniusMiner(packedNewGeniusMiner, addr1.address, amountForMiner);
 
