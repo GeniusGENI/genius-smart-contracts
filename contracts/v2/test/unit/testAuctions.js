@@ -196,6 +196,31 @@ describe("Auctions Contract", function () {
                          .to.be.revertedWith("EInvalidMinerForAuction");
         });
 
+
+        it("should revert with E when currentDay >= ( startDay + Promise Days)", async function () {
+            // create new Genius Miner
+            let tx = await miners.connect(addr1).newGeniusMiner(packedNewGeniusMiner, addr1.address, amountForMiner);
+
+            // get details of minerStorage
+            const txReceipt = await tx.wait();
+            const minerKey = txReceipt.events.find(event => event.event === "MinerNew").args.minerKey;
+
+            let auctionStorageLength = await auctions.auctionStorageLength();
+            let minerIndex = auctionStorageLength.sub(1);
+
+            const minerStorage = new MinerStorage(... (await miners.connect(addr1).getMiner(addr1.address, minerKey)));
+            console.log(minerStorage);
+            const minerEndDay = minerStorage.startDay + minerStorage.promiseDays;
+            const currentDay = ???;
+
+            // advance time until end of mining
+            await advanceBlockchainTime(ethers.provider, minerEndDay*24*3600);
+
+            await expect(0, "test not implemented").to.be.equal(1);
+
+        });
+
+
     }); // end "offerMiner
 
     describe("cancel (function)", function () {
