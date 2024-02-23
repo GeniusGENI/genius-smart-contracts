@@ -960,8 +960,6 @@ describe("Auctions Contract", function () {
                     expect(initialMinerStorage.eraStart, "eraStart mismatch").to.be.equal(newMinerStorage.eraStart);
                     expect(initialMinerStorage.premiumStart, "premiumStart mismatch").to.be.equal(newMinerStorage.premiumStart);
                 });
-
-
             }); // end "transfer values are correct"
 
 
