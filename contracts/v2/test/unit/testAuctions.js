@@ -691,9 +691,7 @@ describe("Auctions Contract", function () {
                              treasuryAddress, 0)).to.be.revertedWith("EAuctionInProgress");
             });
 
-            // TODO -- Do the same check as auction owner
-            // TODO -- CODE AND DESCRIPTION HAS BEEN UPDATED. UPDATE THE TESTS
-           it("transferring auction, for non-new-owner, that has ended within past 24 hrs reverts with EUnauthorized", async function () {
+           it("transferring auction as non-new-owner, that has ended within past 24 hrs reverts with EUnauthorized", async function () {
                 // first bid
                 let auctionStorage = new MinerAuctionStorage(
                                             ... (await auctions.connect(addr1).auctionStorage(auctionIndex)));
