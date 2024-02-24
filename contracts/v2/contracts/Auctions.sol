@@ -544,6 +544,11 @@ contract Auctions is GeniusCore {
 // TODO V2:
 // Maybe someone gets a free GENFT if they are not the owner or prior owner of
 // the Miner?
+
+        if (index > auctionStorage.length - 1){
+            revert ErrorNoAuction();
+        }
+
         MinerAuctionStorage memory auction = auctionStorage[index];
 
         // STEP 0: ensure that the auction index EXISTS has started.  If the
@@ -567,20 +572,19 @@ contract Auctions is GeniusCore {
         // only the auction winner may transfer the miner -- this allows them
         // to set any transfer variables now instead of later :D
         // After those 24 hours, ANYONE can transfer
-        // TODO -- the code doesn't appear to match the description
-        // TODO -- (block.timestamp < auction.endingOn + 1 days) will always be true
-        if (block.timestamp < auction.endingOn + 1 days) {
-            if (msg.sender != auction.owner) {
+        if (msg.sender != auction.highestBidder
+            && (block.timestamp < auction.endingOn + 1 days) ) {
                 revert EUnauthorized();
-            }
-
-            // TODO:
-            // Add the Registered User in the first CCC!
+        }
 
 // Transfer Option 1: set the Registered User to have access
 // Transfer Option 2: set a Rewards Beneficiary
 // Transfer Option 3: set a Co-Access account for the Miner
-        }
+
+// TODO:
+// Add the Registered User in the first CCC!
+
+
         // Since we are beyond the first day, anyone is allowed to transfer
 
         // STEP 3: calculate and distribute the auction's winnings
@@ -776,6 +780,7 @@ contract Auctions is GeniusCore {
     // TODO: remove this -- we don't wanna rely on it
     // TODO -- consider having an external update for cacheTreasury, and not having it sent in with every transfer
     function _treasuryCache(address _treasury) internal returns(address treasury) {
+        // if already cached, do nothing but return argument
         if (_treasury == cacheTreasury) {
             treasury = _treasury;
         }

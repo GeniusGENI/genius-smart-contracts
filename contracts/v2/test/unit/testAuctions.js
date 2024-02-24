@@ -700,29 +700,38 @@ describe("Auctions Contract", function () {
                 highestBid = auctionStorage.highestBid.add(1);
                 await auctions.connect(addr2).firstBid(auctionIndex);
 
-                auctionStorage = new MinerAuctionStorage(
-                                            ... (await auctions.connect(addr1).auctionStorage(auctionIndex)));
                 // wait until auction is over
-                await advanceBlockchainTime(ethers.provider, 6*24*3600);
+                await advanceBlockchainTime(ethers.provider, 24*3600);
 
-                await expect(auctions.connect(addr2).transfer(auctionIndex, ruAccess, addr1.address, addr2.address,
-                             treasuryAddress, 0)).to.be.revertedWith("EUnauthorized");
+                await expect(auctions.connect(addr1).transfer(auctionIndex, ruAccess, addr1.address, addr2.address,
+                             treasuryAddress, 0), "auction owner should not be able to transfer yet")
+                             .to.be.revertedWith("EUnauthorized");
+
+                await expect(auctions.connect(addrs[0]).transfer(auctionIndex, ruAccess, addr1.address, addr2.address,
+                             treasuryAddress, 0), "arbitrary account should not be able to transfer yet")
+                             .to.be.revertedWith("EUnauthorized");
+                await advanceBlockchainTime(ethers.provider, 24*3600);
+                await auctions.connect(addrs[0]).transfer(auctionIndex, ruAccess, addr1.address, addr2.address,
+                             treasuryAddress, 0);
+
             });
 
-           it("transferring auction as non-owner 24+ hrs after auction ends does not revert", async function () {
-                await expect(0, "test not implemented").to.be.equal(1);
+           it("transferring auction as non-owner > 24 hrs after auction ends does not revert", async function () {
+                let auctionStorage = new MinerAuctionStorage(
+                                            ... (await auctions.connect(addr1).auctionStorage(auctionIndex)));
+                highestBid = auctionStorage.highestBid.add(1);
+                await auctions.connect(addr2).firstBid(auctionIndex);
+
+                await advanceBlockchainTime(ethers.provider, 2*24*3600);
+                await auctions.connect(addrs[0]).transfer(auctionIndex, ruAccess, addr1.address, addr2.address,
+                             treasuryAddress, 0);
+                // If here, success
             });
 
 
-            it("transferring with index out of range reverts with", async function () {
+            it("transferring with index out of range reverts with ErrorNoAuction", async function () {
                 await expect(auctions.connect(addr1).transfer(9999, ruAccess, addr1.address, addr2.address,
-                             treasuryAddress, 0)).to.be.revertedWith("E-?????");
-            });
-
-            // TODO -- LOOKS LIKE DUPLICATE
-            it("transfering 24 hours after auction created, for owner, reverts with EUnauthorized", async function () {
-                await expect(auctions.connect(addr1).transfer(25, ruAccess, addr1.address, addr2.address,
-                treasuryAddress, 0)).to.be.revertedWith("EUnauthorized");
+                             treasuryAddress, 0)).to.be.revertedWith("ErrorNoAuction");
             });
 
             it("transferring twice reverts with EInvalidAuction", async function () {
@@ -761,7 +770,6 @@ describe("Auctions Contract", function () {
                              treasuryAddress, 0)).to.be.revertedWith("EInvalidAuction");
             });
 
-            // TODO -- not sure if this is wanted behavior
             it("transferring does not change the treasury", async function () {
                 treasuryAddress = addr1.address;
 
@@ -796,7 +804,7 @@ describe("Auctions Contract", function () {
                 // first bid
                 const auctionStorage = new MinerAuctionStorage(
                                             ... (await auctions.connect(addr1).auctionStorage(auctionIndex)));
-                highestBid = auctionStorage.highestBid.add(1);
+                highestBid = auctionStorage.highestBid;
                 await auctions.connect(addr2).firstBid(auctionIndex);
 
                 // advance time until auction has ended
@@ -896,6 +904,9 @@ describe("Auctions Contract", function () {
                         const event = transferEvents[i];
                         const expectedData = expectedReturns[i];
                         // Todo -- make EXILED_ACCOUNT publicly accessible or bring it in as constant
+                        // this has been done in branch: erc1618-full-encapsulation-dev
+                        // waiting to merge
+                        // name hay have changed to ERC1618_EXILED_ACCOUNT
 //                            expect(event.args.from, "'from' mismatch").to.equal(expectedData.from);
                         expect(event.args.to, "'to' mismatch").to.equal(expectedData.to);
                         expect(event.args.value, "value mismatch").to.equal(expectedData.value);
@@ -916,7 +927,6 @@ describe("Auctions Contract", function () {
                     expect(newOwner, "highestBidder mismatch").to.equal(addr2.address);
                     // winnerMinerAccountStorage.nextMinerKey -1 because it has already been made
                     expect(newMinerKey, "nextMinerKey mismatch").to.equal(winnerMinerAccountStorage.nextMinerKey - 1);
-                    // TODO -- Failing because firstBid doesn't use argument bids
                     expect(winningBid, "highestBid mismatch").to.equal(highestBid);
                     expect(pownerTokens, "ownerDist mismatch").to.equal(distValues.owner);
                     // TODO -- Failing because of underflow
