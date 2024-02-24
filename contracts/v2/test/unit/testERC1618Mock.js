@@ -272,6 +272,17 @@ describe("ERC1618MOCK", function () {
             await expect(this.token.batch([modifiedJournalEntry], [batchTx])).to.be.reverted;
         });
 
+        // TODO -- check this is wanted behavior
+        it("overflow check", async function () {
+            let modifiedJournalEntry = {...journalEntry};
+            const value = ethers.BigNumber.from("2").pow(256).sub(1);
+            modifiedJournalEntry.mining = 1;
+            modifiedJournalEntry.genius = value;
+            modifiedJournalEntry.exile = 0;
+            await expect(this.token.batch([modifiedJournalEntry], [batchTx])).to.be.reverted;
+        });
+
+
         // TODO -- verify if this is wanted
         it("1 journal 0 tx batch reverts", async function () {
             await expect(this.token.batch([journalEntry], [])).to.be.reverted;
