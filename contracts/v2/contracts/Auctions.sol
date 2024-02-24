@@ -248,6 +248,10 @@ contract Auctions is GeniusCore {
 // directly the UI where the UI is focused on the Miner details?  (Not from the
 // UI that lists all auctions...)
 
+        if (index > auctionStorage.length - 1){
+            revert ErrorNoAuction();
+        }
+
 // TODO: is this better as memory?  or a storage pointer?
         MinerAuctionStorage storage auction = auctionStorage[index];
         if (auction.minerKey != minerKey || auction.owner != owner) {
@@ -295,12 +299,9 @@ contract Auctions is GeniusCore {
 
 // TODO -- this lacks the failsafes that cancel does -- doesn't corroborate minerKey
 // TODO -- consider making this an internal function called by 'bid'
-// TODO -- _bid not used and ignored -- choose ONE!
     /**
      * @dev Place the first bid on an auction.
      * @param index of the Auction
-     * @param _bid to place ONLY IF the Auction's first bid amount could not be
-     *        calculated when creating the auction.
      */
     function firstBid(uint256 index)
         external prohibitFirstIndex(index)
@@ -319,6 +320,10 @@ contract Auctions is GeniusCore {
 //
 // If a race condition is possible, which it sounds like it is, then thwart it
 // and handle it properly.
+
+        if (index > auctionStorage.length - 1){
+            revert ErrorNoAuction();
+        }
 
         // STEP 1: verify that this is the first bidder
 // TODO: is it better on gas to do a storage pointer?
@@ -364,10 +369,27 @@ contract Auctions is GeniusCore {
             auction.highestBid, auction.endingOn);
     }
 
+
+// TODO -- consider individual reserve price
+// TODO -- new test case -- someone can't bid consecutively on same auction
+// TODO -- consider options for no dust + bids. (example: min 1% (or bid, value) increase)
+//// % increase of .168 %
+// TODO -- consider creating maxBids, maxTime, et cetera, wherein the auction can't be extended by last-minute bid
+// TODO -- consider option for auction owner to close auction early (through transfer)
+//// option for owner to cash out and auction continues
+//// test period reduced for time concerns
+//// One version: min bid increase, first bid is parameter
+
 // TODO: do we save gas by using a Packed struct for the parameters??
     function bid(uint256 index, uint256 _bid)
         external nonReentrant prohibitFirstIndex(index)
     {
+
+
+        if (index > auctionStorage.length - 1){
+            revert ErrorNoAuction();
+        }
+
 // TODO: implement the maximum bid!!  It's 80 bits...  what do we do when the
 // bidder reaches this number?  Is it even possible?
         if (_bid > type(uint80).max) {

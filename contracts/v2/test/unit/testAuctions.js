@@ -244,12 +244,12 @@ describe("Auctions Contract", function () {
 
             it("canceling bid-on auction reverts with EUnauthorized", async function () {
                 await genius.transfer(addr2.address, amountForMiner);
-                await auctions.connect(addr2).firstBid(auctionIndex, 1);
+                await auctions.connect(addr2).firstBid(auctionIndex);
                 await expect(auctions.connect(addr1).cancel(auctionIndex, addr1.address, minerKey))
                       .to.be.revertedWith("EUnauthorized");
             });
 
-             This requires call from itself, which it doesn't do
+//             This requires call from itself, which it doesn't do
             it("canceling with GENIUS_CONTRACT_REWARDS reverts with EUnauthorized", async function () {
                 expect(0, "yet to implement").to.be.equal(1);
             });
@@ -278,12 +278,9 @@ describe("Auctions Contract", function () {
                       .to.be.revertedWith("EUnauthorized");
             });
 
-            // TODO -- implement check so we avoid this and special error and not  (panic code 0x32)
-            // ProviderError: Error: VM Exception while processing transaction: reverted with panic code 0x32
-            // consider forcing compliance with require
-            it("canceling with index out of range reverts with ???", async function () {
+            it("canceling with index out of range reverts with ErrorNoAuction", async function () {
                 await expect(auctions.connect(addr1).cancel(auctionIndex.add(1), addr1.address, minerKey + 1))
-                      .to.be.reverted;
+                      .to.be.revertedWith("ErrorNoAuction");
             });
 
             it("can not remove auctions by sending in null data to cancel function", async function () {
@@ -332,35 +329,33 @@ describe("Auctions Contract", function () {
 
         describe("prohibited", function () {
             it("bidding on index 0 reverts with EFirstIndexProhibited", async function () {
-                await expect(auctions.connect(addr2).firstBid(0, 1)).to.be.revertedWith("EFirstIndexProhibited");
+                await expect(auctions.connect(addr2).firstBid(0)).to.be.revertedWith("EFirstIndexProhibited");
             });
 
             it("bidding after already bidded-on reverts with EMustBid", async function () {
-                await auctions.connect(addr2).firstBid(auctionIndex, 1);
-                await expect(auctions.connect(addr2).firstBid(auctionIndex, 1)).to.be.revertedWith("EMustBid");
+                await auctions.connect(addr2).firstBid(auctionIndex);
+                await expect(auctions.connect(addr2).firstBid(auctionIndex)).to.be.revertedWith("EMustBid");
             });
 
             it("bidding 0 reverts with EInvalidBid", async function () {
-                await expect(auctions.connect(addr2).firstBid(auctionIndex, 0)).to.be.revertedWith("EInvalidBid");
+                await expect(auctions.connect(addr2).firstBid(auctionIndex)).to.be.revertedWith("EInvalidBid");
             });
 
             it("bidding without funds reverts with ...", async function () {
-                await expect(auctions.connect(addrs[0]).firstBid(auctionIndex, 1))
+                await expect(auctions.connect(addrs[0]).firstBid(auctionIndex))
                       .to.be.revertedWith("ERC1618InsufficientBalance");
             });
 
-            // TODO -- implement check so we avoid this and special error and not  (panic code 0x32)
-            it("bidding with index out of range reverts (panic code 0x32)", async function () {
-                await expect(auctions.connect(addr2).firstBid(auctionIndex + 1, 0)).to.be.reverted;
-//                await expect(auctions.connect(addr2).firstBid(auctionIndex, badBid)).to.be.revertedWithPanic(0x32);
+            it("bidding with index out of range reverts ErrorNoAuction", async function () {
+                await expect(auctions.connect(addr2).firstBid(auctionIndex + 1)).to.be.revertedWith("ErrorNoAuction");
             });
 
-            it("bidding below min bid reverts with ??? ", async function () {
-                let auctionStorage = new MinerAuctionStorage(
-                                    ... (await auctions.connect(addr1).auctionStorage(auctionIndex)));
-                let badBid = auctionStorage.highestBid.sub(1);
-                await expect(auctions.connect(addr2).firstBid(auctionIndex, badBid)).to.be.revertedWith("????");
-            });
+//            it("bidding below min bid reverts with ??? ", async function () {
+//                let auctionStorage = new MinerAuctionStorage(
+//                                    ... (await auctions.connect(addr1).auctionStorage(auctionIndex)));
+//                let badBid = auctionStorage.highestBid.sub(1);
+//                await expect(auctions.connect(addr2).firstBid(auctionIndex, badBid)).to.be.revertedWith("????");
+//            });
 
             it("can not use reentrancy attack after calling firstBid", async function () {
                 expect(0, "test not implemented").to.be.equal(1);
@@ -368,14 +363,12 @@ describe("Auctions Contract", function () {
 
         }); // end "prohibited"
 
-        // TODO -- remove _bid and just use the bid that exists
-        // TODO -- currently, firstBid IGNORES the bid and use precalculated value
         it("auctionStorage updated correctly after firstBid", async function () {
             let auctionStorage = new MinerAuctionStorage(
                                         ... (await auctions.connect(addr1).auctionStorage(auctionIndex)));
 
             const newHighestBid = auctionStorage.highestBid.add(1);
-            await auctions.connect(addr2).firstBid(auctionIndex,newHighestBid);
+            await auctions.connect(addr2).firstBid(auctionIndex);
 
             auctionStorage = new MinerAuctionStorage(
                                         ... (await auctions.connect(addr1).auctionStorage(auctionIndex)));
@@ -400,7 +393,7 @@ describe("Auctions Contract", function () {
             const expectedEndingOn = block.timestamp + 24*3600;
 
             // Place the first bid and check for the event emission
-            await expect(auctions.connect(addr2).firstBid(auctionIndex, bidAmount))
+            await expect(auctions.connect(addr2).firstBid(auctionIndex))
                 .to.emit(auctions, "AuctionFirstBid")
                 .withArgs(addr1.address, minerKey, addr2.address, bidAmount, expectedEndingOn);
         });
@@ -412,7 +405,7 @@ describe("Auctions Contract", function () {
             const auctionStorage = new MinerAuctionStorage(
                                         ... (await auctions.connect(addr1).auctionStorage(auctionIndex)));
             const bidAmount = auctionStorage.highestBid.add(1);
-            await auctions.connect(addr2).firstBid(auctionIndex, bidAmount);
+            await auctions.connect(addr2).firstBid(auctionIndex);
 
             let finalSupply = new ERC1618Supply(... (await genius.supply()));
 
@@ -448,22 +441,12 @@ describe("Auctions Contract", function () {
             const auctionStorage = new MinerAuctionStorage(
                                         ... (await auctions.connect(addr1).auctionStorage(auctionIndex)));
             highestBid = auctionStorage.highestBid.add(1);
-            await auctions.connect(addr2).firstBid(auctionIndex, highestBid);
+            await auctions.connect(addr2).firstBid(auctionIndex);
 
             newBidder = addrs[0];
             await genius.connect(newBidder).mintFree();
         }); // end beforeEach
 
-        // TODO -- consider individual reserve price
-        // TODO -- new test case -- someone can't bid consecutively on same auction
-
-        // TODO -- consider options for no dust + bids. (example: min 1% (or bid, value) increase)
-        // % increase of .168 %
-        // TODO -- consider creating maxBids, maxTime, et cetera, wherein the auction can't be extended by last-minute bid
-        // TODO -- consider option for auction owner to close auction early (through transfer)
-        // option for owner to cash out and auction continues
-        // test period reduced for time concerns
-        // Oner version: min bid increase, first bid is parameter
         describe("griefing and exploiting", function () {
             it("can not indefinitely extend auction by sending bids", async function () {
                 const timeExtension = 4*60;
@@ -538,9 +521,8 @@ describe("Auctions Contract", function () {
                       .to.be.revertedWith("ERC1618InsufficientBalance");
             });
 
-            // TODO -- implement check so we avoid this and special error and not  (panic code 0x32)
             it("bidding with index out of range reverts with panic", async function () {
-                await expect(auctions.connect(addr2).bid(auctionIndex+1, 1)).to.be.reverted;
+                await expect(auctions.connect(addr2).bid(auctionIndex+1, 1)).to.be.revertedWith("ErrorNoAuction");
             });
 
             it("bidding when already have highest bid reverts with ???", async function () {
@@ -702,7 +684,7 @@ describe("Auctions Contract", function () {
                 const auctionStorage = new MinerAuctionStorage(
                                             ... (await auctions.connect(addr1).auctionStorage(auctionIndex)));
                 highestBid = auctionStorage.highestBid.add(1);
-                await auctions.connect(addr2).firstBid(auctionIndex, highestBid);
+                await auctions.connect(addr2).firstBid(auctionIndex);
 
                 await expect(auctions.connect(addr1).transfer(auctionIndex, ruAccess, addr1.address, addr2.address,
                              treasuryAddress, 0)).to.be.revertedWith("EAuctionInProgress");
@@ -715,7 +697,7 @@ describe("Auctions Contract", function () {
                 let auctionStorage = new MinerAuctionStorage(
                                             ... (await auctions.connect(addr1).auctionStorage(auctionIndex)));
                 highestBid = auctionStorage.highestBid.add(1);
-                await auctions.connect(addr2).firstBid(auctionIndex, highestBid);
+                await auctions.connect(addr2).firstBid(auctionIndex);
 
                 auctionStorage = new MinerAuctionStorage(
                                             ... (await auctions.connect(addr1).auctionStorage(auctionIndex)));
@@ -768,7 +750,7 @@ describe("Auctions Contract", function () {
 
                 // we bid on the second auction to avoid a similar error
                 // firstBid first as bid argument is ignored
-                await auctions.connect(addrs[0]).firstBid(newAuctionIndex, 1);
+                await auctions.connect(addrs[0]).firstBid(newAuctionIndex);
                 await auctions.connect(addr2).bid(newAuctionIndex, maxBid);
 
                 auctions.connect(addr1).transfer(auctionIndex, ruAccess, addr1.address, addr2.address,
@@ -786,7 +768,7 @@ describe("Auctions Contract", function () {
                 const auctionStorage = new MinerAuctionStorage(
                                             ... (await auctions.connect(addr1).auctionStorage(auctionIndex)));
                 highestBid = auctionStorage.highestBid.add(1);
-                await auctions.connect(addr2).firstBid(auctionIndex, highestBid);
+                await auctions.connect(addr2).firstBid(auctionIndex);
 
                 // advance time until auction has ended
                 await advanceBlockchainTime(ethers.provider, 6*24*3600);
@@ -814,7 +796,7 @@ describe("Auctions Contract", function () {
                 const auctionStorage = new MinerAuctionStorage(
                                             ... (await auctions.connect(addr1).auctionStorage(auctionIndex)));
                 highestBid = auctionStorage.highestBid.add(1);
-                await auctions.connect(addr2).firstBid(auctionIndex, highestBid);
+                await auctions.connect(addr2).firstBid(auctionIndex);
 
                 // advance time until auction has ended
                 await advanceBlockchainTime(ethers.provider, 6*24*3600);

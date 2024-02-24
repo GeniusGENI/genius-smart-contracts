@@ -1196,6 +1196,7 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
 
             // Overflow check on the Mining and Exiled Supply will be done with
             // the ERC1618 internal function.
+            // TODO -- review these and add in full functionality
             unchecked {
                 if (j.mining != 0) {
                     s.mining += _positive(j.mining);
