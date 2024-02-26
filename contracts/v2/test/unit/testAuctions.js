@@ -996,7 +996,7 @@ describe("Auctions Contract", function () {
                                                 .getMiner(addr2.address, newMinerKey)));
 
                     // Should be equal except state
-                    expect(newMinerStorage.state, "state mismatch").to.be.equal(32); // TODO -- confirm 32 is expected value
+                    expect(newMinerStorage.state, "state mismatch").to.be.equal(32); // 6th bit: transferred
                     expect(initialMinerStorage.genius, "genius mismatch").to.be.equal(newMinerStorage.genius);
                     expect(initialMinerStorage.promiseDays, "promiseDays mismatch").to.be.equal(newMinerStorage.promiseDays);
                     expect(initialMinerStorage.share, "share mismatch").to.be.equal(newMinerStorage.share);
