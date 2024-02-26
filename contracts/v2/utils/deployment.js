@@ -148,6 +148,11 @@ const deployV2 = async (daiContract = null, verbose = false) => {
     auctionsContractV2 = await auctionsContractV2.deploy();
     await auctionsContractV2.deployed();
 
+    collateralAuctionsContractV2 = await hre.ethers.getContractFactory('contracts/v2/contracts/CollateralAuctions.sol:CollateralAuctions', {signer: GENIUS_CONTRACT_AUCTIONS});
+    collateralAuctionsContractV2 = await collateralAuctionsContractV2.deploy();
+    await collateralAuctionsContractV2.deployed();
+
+
     console.log("DEPLOYING GENIUS...")
     geniusContractV2 = await hre.ethers.getContractFactory('contracts/v2/contracts/Genius.sol:Genius', {signer: GENIUS_CONTRACT_TOKEN});
     geniusContractV2 = await geniusContractV2.deploy(GENIUS_OA, GENIUS_OA);
@@ -188,7 +193,8 @@ const deployV2 = async (daiContract = null, verbose = false) => {
         console.log('---------------------------------------------------')
     }
 
-    return daiContract, auctionsContractV2, calendarContractV2, giftTokenContractV2, vaultContractV2, minersContractV2, genftContractV2, geniusContractV2;
+    return daiContract, auctionsContractV2, collateralAuctionsContractV2,calendarContractV2, giftTokenContractV2,
+           vaultContractV2, minersContractV2, genftContractV2, geniusContractV2;
 }
 
 const deploy = async (verbose = false) => {
@@ -201,8 +207,8 @@ const deploy = async (verbose = false) => {
     let _, legacyContract, geniusContractV1, stabilityPoolV1, auctionsContractV1, calendarContractV1, penaltyContractV1,
      minersContractV1, hexodusContractV1, genftContractV1 = await deployV1(daiContract, verbose);
     // v2
-    let __, auctionsContractV2, calendarContractV2, giftTokenContractV2, vaultContractV2, minersContractV2, genftContractV2,
-     geniusContractV2  = await deployV2(daiContract, verbose);
+    let __, auctionsContractV2, collateralAuctionsContractV2,  calendarContractV2, giftTokenContractV2, vaultContractV2,
+     minersContractV2, genftContractV2, geniusContractV2  = await deployV2(daiContract, verbose);
 
     console.log("NEED TO RETURN TESTS IN CLEAR WAY--v1/v2 structure?")
     return ""
@@ -217,7 +223,7 @@ const deployAll = async (verbose = false) => {
   const GENIUS_OA_PRIVATE_KEY = process.env.GENIUS_OA_PRIVATE_KEY;
 
   let legacyContract, geniusContractV1, stabilityPoolV1, auctionsContractV1, calendarContractV1, penaltyContractV1, minersContractV1, hexodusContractV1, genftContractV1;
-  let auctionsContractV2, calendarContractV2, giftTokenContractV2, vaultContractV2, minersContractV2, genftContractV2, geniusContractV2;
+  let auctionsContractV2, collateralAuctionsContractV2, calendarContractV2, giftTokenContractV2, vaultContractV2, minersContractV2, genftContractV2, geniusContractV2;
 
   // GENIUS_OA wallet
     // Certain contract calls require transactions from this account, else will receive error: 'EUnauthorized()'
@@ -314,6 +320,10 @@ const deployAll = async (verbose = false) => {
     auctionsContractV2 = await auctionsContractV2.deploy();
     await auctionsContractV2.deployed();
 
+    collateralAuctionsContractV2 = await hre.ethers.getContractFactory('contracts/v2/contracts/CollateralAuctions.sol:CollateralAuctions', {signer: GENIUS_CONTRACT_AUCTIONS});
+    collateralAuctionsContractV2 = await collateralAuctionsContractV2.deploy();
+    await collateralAuctionsContractV2.deployed();
+
     geniusContractV2 = await hre.ethers.getContractFactory('contracts/v2/contracts/Genius.sol:Genius', {signer: GENIUS_CONTRACT_TOKEN});
     geniusContractV2 = await geniusContractV2.deploy(GENIUS_OA, GENIUS_OA);
     await geniusContractV2.deployed();
@@ -356,6 +366,7 @@ const deployAll = async (verbose = false) => {
         console.log('---------------------------------------------------')
         console.log('geniusContractV2', geniusContractV2.address)
         console.log('auctionsContractV2', auctionsContractV2.address)
+        console.log('collateralAuctionsContractV2', collateralAuctionsContractV2.address)
         console.log('calendarContractV2', calendarContractV2.address)
         console.log('giftTokenContractV2', giftTokenContractV2.address)
         console.log('vaultContractV2', vaultContractV2.address)
@@ -367,8 +378,8 @@ const deployAll = async (verbose = false) => {
     return {
         "v1": { daiContract, legacyContract, geniusContractV1, stabilityPoolV1, auctionsContractV1, calendarContractV1,
                 penaltyContractV1, minersContractV1, hexodusContractV1, genftContractV1},
-        "v2": { daiContract, auctionsContractV2, calendarContractV2, giftTokenContractV2, vaultContractV2,
-                minersContractV2, genftContractV2, geniusContractV2}
+        "v2": { daiContract, auctionsContractV2, collateralAuctionsContractV2, calendarContractV2, giftTokenContractV2,
+                vaultContractV2, minersContractV2, genftContractV2, geniusContractV2}
     }
 
 };
