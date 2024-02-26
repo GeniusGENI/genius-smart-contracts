@@ -115,7 +115,7 @@ describe("Auctions Contract", function () {
             expect(auctionStorage.unused, "unused incorrect").to.be.equal(0);
             expect(auctionStorage.highestBidder, "highestBidder incorrect").to.be.equal(nullAddress);
             expect(auctionStorage.highestBid, "highestBid incorrect").to.be.equal(0);
-            expect(auctionStorage.totalBids, "highestBid incorrect").to.equal(0);
+            expect(auctionStorage.totalBids, "totalBids incorrect").to.equal(0);
         });
 
 
@@ -166,7 +166,7 @@ describe("Auctions Contract", function () {
             expect(auctionStorage.unused, "unused incorrect").to.be.equal(0);
             expect(auctionStorage.highestBidder, "highestBidder incorrect").to.be.equal(nullAddress);
             expect(auctionStorage.highestBid, "highestBid incorrect").to.be.equal(Math.floor(amountForMiner * PHI_CALCULATED**-5));
-            expect(auctionStorage.totalBids, "highestBid incorrect").to.equal(0);
+            expect(auctionStorage.totalBids, "totalBids incorrect").to.equal(0);
 
         });
 
@@ -394,7 +394,7 @@ describe("Auctions Contract", function () {
             expect(auctionStorage.unused, "unused incorrect").to.be.equal(0);
             expect(auctionStorage.highestBidder, "highestBidder incorrect").to.be.equal(addr2.address);
             expect(auctionStorage.highestBid, "highestBid incorrect").to.be.equal(auctionStorage.highestBid);
-            expect(auctionStorage.totalBids, "highestBid incorrect").to.equal(1);
+            expect(auctionStorage.totalBids, "totalBids incorrect").to.equal(1);
         });
 
         it("should emit AuctionFirstBid event when the first bid is placed", async function () {

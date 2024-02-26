@@ -69,6 +69,20 @@ class MinerAuctionStorage {
     }
 }
 
+class MinerCollateralAuctionStorage {
+    constructor(highestBidder, highestBid, biddingFees, totalBids, endingOn, minerKey, owner, collateral) {
+        this.highestBidder = highestBidder;
+        this.highestBid = ethers.BigNumber.from(highestBid);
+        this.biddingFees = ethers.BigNumber.from(biddingFees);
+        this.totalBids = totalBids;
+        this.endingOn = endingOn;
+        this.minerKey = minerKey;
+        this.owner = owner;
+        this.collateral = collateral;
+    }
+}
+
+
 class OwnerCappedDistGenius {
     constructor(owner, exile, treasury, revenue) {
         this.owner = owner;
@@ -91,5 +105,5 @@ class MinerAccountStorage {
 
 
 module.exports = { PackedNewGeniusMiner, PackedGiftRedeem, MinerStorage, TodayStorage, ERC1618Supply,
-                   MinerAuctionStorage, OwnerCappedDistGenius, MinerAccountStorage
+                   MinerAuctionStorage, OwnerCappedDistGenius, MinerAccountStorage, MinerCollateralAuctionStorage
                  };

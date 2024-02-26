@@ -4,7 +4,7 @@
 // Coverage Tests: npx hardhat coverage
 
 const { MinerAuctionStorage, PackedNewGeniusMiner, ERC1618Supply, OwnerCappedDistGenius,
-        MinerAccountStorage, TodayStorage, MinerStorage } = require('../../utils/structures.js');
+        MinerAccountStorage, TodayStorage, MinerStorage, MinerCollateralAuctionStorage } = require('../../utils/structures.js');
 const { ethers } = require("hardhat");
 const { expect } = require("chai");
 const { calculateExpectedGeniusAfterRedeemingGift, advanceBlockchainTime, ownerCappedDistGenius,
@@ -43,7 +43,9 @@ describe("Auctions Contract", function () {
         cAuctions = myContracts.v2.collateralAuctionsContractV2;
         calendar = myContracts.v2.calendarContractV2;
 
-//        cAuctions = myContracts.v2.cAuctionsContractV2;
+        token = await hre.ethers.getContractFactory('contracts/v2/contracts/mocks/simpleToken.sol:SimpleToken', {signer: owner});
+        token = await token.deploy();
+        await token.deployed();
 
         // mint free genius
         await genius.connect(owner).mintFree();
@@ -54,7 +56,7 @@ describe("Auctions Contract", function () {
         let bal = await genius.balanceOf(addr1.address);
         amountForMiner = bal.div(10000);
         packedNewGeniusMiner = new PackedNewGeniusMiner(
-            genius.address, // token address
+            token.address, // token address
             amountForMiner,            // amount (uint96)
             addr1.address,  // beneficiary address
             32768,                // flags (uint16)
@@ -63,48 +65,32 @@ describe("Auctions Contract", function () {
             nullAddress,     // coAccess address
             0                 // unused2 (uint96)
         );
-
     }); // end beforeEach
 
     afterEach(async () => {
         // Revert to the snapshot
-//        await hre.ethers.provider.send('hardhat_reset');
         await hre.ethers.provider.send('evm_revert', [snapshotId]);
     });
 
     describe("Basic Tests", function () {
-
         it("auctionStorage(0) initialized with ....", async function () {
-            let auctionStorage = new MinerAuctionStorage(... (await cAuctions.connect(owner).auctionStorage(0)));
+            let auctionStorage = new MinerCollateralAuctionStorage(...
+                                     (await cAuctions.connect(owner).collateralAuction(0)));
 
-            expect(auctionStorage.owner, "owner incorrect").to.be.equal(owner.address);
-            expect(auctionStorage.minerKey, "minerKey incorrect").to.be.equal(0);
-            expect(auctionStorage.endingOn, "endingOn incorrect").to.be.equal(0);
-            expect(auctionStorage.unused, "unused incorrect").to.be.equal(0);
             expect(auctionStorage.highestBidder, "highestBidder incorrect").to.be.equal(nullAddress);
             expect(auctionStorage.highestBid, "highestBid incorrect").to.be.equal(0);
-            expect(auctionStorage.totalBids, "highestBid incorrect").to.equal(0);
+            expect(auctionStorage.biddingFees, "biddingFees incorrect").to.be.equal(0);
+            expect(auctionStorage.totalBids, "totalBids incorrect").to.equal(0);
+            expect(auctionStorage.endingOn, "endingOn incorrect").to.be.equal(0);
+            expect(auctionStorage.minerKey, "minerKey incorrect").to.be.equal(0);
+            expect(auctionStorage.owner, "owner incorrect").to.be.equal(owner.address);
+            expect(auctionStorage.collateral, "collateral incorrect").to.be.equal(nullAddress);
         });
 
 
         it("auctionStorageLength returns non-zero length", async function () {
             let auctionStorageLength = await cAuctions.auctionStorageLength();
             expect(auctionStorageLength.gt(0)).to.be.true;
-        });
-
-        it("cacheTreasury ...", async function () {
-            let cacheTreasury = await cAuctions.cacheTreasury();
-            expect(ethers.utils.isAddress(cacheTreasury)).to.be.true;
-        });
-
-        it("arbitrary user can updateTreasuryCache to change cacheTreasure...", async function () {
-            const initialCacheTreasury = await cAuctions.cacheTreasury();
-            const targetTreasury = addrs[4].address;
-            expect(initialCacheTreasury, "initialCacheTreasury should not equal target").to.not.equal(targetTreasury);
-
-            await cAuctions.updateTreasuryCache(targetTreasury);
-            let finalCacheTreasury = await cAuctions.cacheTreasury();
-            expect(finalCacheTreasury, "finalCacheTreasury should equal targetTreasury").to.not.equal(targetTreasury);
         });
     }); // end "Basic Tests"
 
@@ -134,7 +120,7 @@ describe("Auctions Contract", function () {
             expect(auctionStorage.unused, "unused incorrect").to.be.equal(0);
             expect(auctionStorage.highestBidder, "highestBidder incorrect").to.be.equal(nullAddress);
             expect(auctionStorage.highestBid, "highestBid incorrect").to.be.equal(Math.floor(amountForMiner * PHI_CALCULATED**-5));
-            expect(auctionStorage.totalBids, "highestBid incorrect").to.equal(0);
+            expect(auctionStorage.totalBids, "totalBids incorrect").to.equal(0);
 
         });
 
@@ -362,7 +348,7 @@ describe("Auctions Contract", function () {
             expect(auctionStorage.unused, "unused incorrect").to.be.equal(0);
             expect(auctionStorage.highestBidder, "highestBidder incorrect").to.be.equal(addr2.address);
             expect(auctionStorage.highestBid, "highestBid incorrect").to.be.equal(auctionStorage.highestBid);
-            expect(auctionStorage.totalBids, "highestBid incorrect").to.equal(1);
+            expect(auctionStorage.totalBids, "totalBids incorrect").to.equal(1);
         });
 
         it("should emit AuctionFirstBid event when the first bid is placed", async function () {
