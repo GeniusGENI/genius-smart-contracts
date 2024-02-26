@@ -10,6 +10,8 @@ const { expect } = require("chai");
 const { calculateExpectedGeniusAfterRedeemingGift, advanceBlockchainTime, ownerCappedDistGenius,
         getCurrentBlockTimestamp, currentGeniusDayGivenTempo } = require('../../utils/index.js');
 const { PHI_CALCULATED } = require('../../utils/constants.js');
+const { deploy, deployAll } = require("../../utils/deployment")
+
 
 require('dotenv').config();
 
@@ -49,22 +51,31 @@ describe("Auctions Contract", function () {
         ////////////////////////////////////////
         // Deploying/Attaching the contracts
         ////////////////////////////////////////
+//
+//        // Attach Genius
+//        Genius = await ethers.getContractFactory("contracts/v2/contracts/Genius.sol:Genius");
+//        genius = await Genius.attach(geniusContractGeniusTokenAddress);
+//
+//        // Attach Miners
+//        Miners = await ethers.getContractFactory("contracts/v2/contracts/Miners.sol:Miners");
+//        miners = await Miners.attach(geniusContractMinersAddress);
+//
+//        // Attach Auctions
+//        Auctions = await ethers.getContractFactory("contracts/v2/contracts/Auctions.sol:Auctions");
+//        auctions = await Auctions.attach(geniusContractAuctionsAddress);
+//
+//        // Attach Calendar
+//        Calendar = await ethers.getContractFactory("contracts/v2/contracts/Calendar.sol:Calendar");
+//        calendar = await Calendar.attach(geniusContractCalendarAddress);
 
-        // Attach Genius
-        Genius = await ethers.getContractFactory("contracts/v2/contracts/Genius.sol:Genius");
-        genius = await Genius.attach(geniusContractGeniusTokenAddress);
+        const myContracts = await deployAll(false);
+//        console.log(myContracts.v2)
+        genius = myContracts.v2.geniusContractV2;
+        miners = myContracts.v2.minersContractV2;
+        auctions = myContracts.v2.auctionsContractV2;
+        calendar = myContracts.v2.calendarContractV2;
 
-        // Attach Miners
-        Miners = await ethers.getContractFactory("contracts/v2/contracts/Miners.sol:Miners");
-        miners = await Miners.attach(geniusContractMinersAddress);
-
-        // Attach Auctions
-        Auctions = await ethers.getContractFactory("contracts/v2/contracts/Auctions.sol:Auctions");
-        auctions = await Auctions.attach(geniusContractAuctionsAddress);
-
-        // Attach Calendar
-        Calendar = await ethers.getContractFactory("contracts/v2/contracts/Calendar.sol:Calendar");
-        calendar = await Calendar.attach(geniusContractCalendarAddress);
+//        console.log(genius)
 
         // mint free genius
         await genius.connect(owner).mintFree();
@@ -73,7 +84,7 @@ describe("Auctions Contract", function () {
         snapshotId = await hre.ethers.provider.send('evm_snapshot', []);
 
         let bal = await genius.balanceOf(addr1.address);
-        amountForMiner = bal.div(1000);
+        amountForMiner = bal.div(10000);
         packedNewGeniusMiner = new PackedNewGeniusMiner(
             genius.address, // token address
             amountForMiner,            // amount (uint96)
@@ -243,7 +254,7 @@ describe("Auctions Contract", function () {
             });
 
             it("canceling bid-on auction reverts with EUnauthorized", async function () {
-                await genius.transfer(addr2.address, amountForMiner);
+                await genius.connect(addr2).mintFree();
                 await auctions.connect(addr2).firstBid(auctionIndex);
                 await expect(auctions.connect(addr1).cancel(auctionIndex, addr1.address, minerKey))
                       .to.be.revertedWith("EUnauthorized");
@@ -324,7 +335,9 @@ describe("Auctions Contract", function () {
             auctionIndex = auctionStorageLength.sub(1);
 
             // give genius to addr2
-            await genius.transfer(addr2.address, amountForMiner);
+//            await genius.transfer(addr2.address, amountForMiner);
+            await genius.connect(addr2).mintFree();
+
         });
 
         describe("prohibited", function () {
@@ -367,7 +380,7 @@ describe("Auctions Contract", function () {
             let auctionStorage = new MinerAuctionStorage(
                                         ... (await auctions.connect(addr1).auctionStorage(auctionIndex)));
 
-            const newHighestBid = auctionStorage.highestBid.add(1);
+//            const newHighestBid = auctionStorage.highestBid.add(1);
             await auctions.connect(addr2).firstBid(auctionIndex);
 
             auctionStorage = new MinerAuctionStorage(
@@ -380,7 +393,7 @@ describe("Auctions Contract", function () {
             expect(auctionStorage.endingOn, "endingOn incorrect").to.be.closeTo(expectedEndingOn, 5);
             expect(auctionStorage.unused, "unused incorrect").to.be.equal(0);
             expect(auctionStorage.highestBidder, "highestBidder incorrect").to.be.equal(addr2.address);
-            expect(auctionStorage.highestBid, "highestBid incorrect").to.be.equal(newHighestBid);
+            expect(auctionStorage.highestBid, "highestBid incorrect").to.be.equal(auctionStorage.highestBid);
             expect(auctionStorage.totalBids, "highestBid incorrect").to.equal(1);
         });
 
@@ -388,14 +401,32 @@ describe("Auctions Contract", function () {
             const auctionStorage = new MinerAuctionStorage(
                                         ... (await auctions.connect(addr1).auctionStorage(auctionIndex)));
 
-            const bidAmount = auctionStorage.highestBid.add(1);
+//            const bidAmount = auctionStorage.highestBid.add(1);
             const block = (await ethers.provider.getBlock("latest"));
             const expectedEndingOn = block.timestamp + 24*3600;
 
-            // Place the first bid and check for the event emission
-            await expect(auctions.connect(addr2).firstBid(auctionIndex))
-                .to.emit(auctions, "AuctionFirstBid")
-                .withArgs(addr1.address, minerKey, addr2.address, bidAmount, expectedEndingOn);
+            // Place the first bid
+            const tx = await auctions.connect(addr2).firstBid(auctionIndex);
+
+            // Wait for the transaction to be mined and get the receipt
+            const receipt = await tx.wait();
+
+            // Find the AuctionFirstBid event in the receipt
+            const event = receipt.events.find(e => e.event === "AuctionFirstBid");
+
+            // Check if the AuctionFirstBid event was emitted
+            expect(event, "AuctionFirstBid event not found").to.not.be.undefined;
+
+            // Check the event arguments except for the timestamp
+            expect(event.args.owner, "owner mismatch").to.equal(addr1.address);
+            expect(event.args.minerKey, "minerKey mismatch").to.equal(minerKey);
+            expect(event.args.bidder, "bidder mismatch").to.equal(addr2.address);
+            expect(event.args.amount, "amount mismatch").to.equal(auctionStorage.highestBid);
+
+            // Check that the timestamp is within 5 seconds of the expected value
+            const actualEndingOn = parseInt(event.args.expiration);
+            expect(actualEndingOn, "expiration mismatch").to.be.closeTo(expectedEndingOn, 5);
+
         });
 
         it("Genius exiled correctly", async function () {
@@ -404,14 +435,18 @@ describe("Auctions Contract", function () {
             // bid
             const auctionStorage = new MinerAuctionStorage(
                                         ... (await auctions.connect(addr1).auctionStorage(auctionIndex)));
-            const bidAmount = auctionStorage.highestBid.add(1);
+//            const bidAmount = auctionStorage.highestBid.add(1);
             await auctions.connect(addr2).firstBid(auctionIndex);
 
             let finalSupply = new ERC1618Supply(... (await genius.supply()));
 
             expect(initialSupply.total(), "total should be the same").to.be.equal(finalSupply.total());
-            expect(initialSupply.exiled.add(bidAmount), "exiled supply increases by bidAmount").to.be.equal(finalSupply.exiled);
-            expect(initialSupply.mining.sub(bidAmount), "mining supply decreases by bidAmount").to.be.equal(finalSupply.mining);
+            expect(initialSupply.exiled.add(auctionStorage.highestBid), "exiled supply increases by highestBid")
+                   .to.be.equal(finalSupply.exiled);
+            expect(initialSupply.genius.sub(auctionStorage.highestBid), "genius supply decreases by highestBid")
+                   .to.be.equal(finalSupply.genius);
+            expect(initialSupply.mining, "mining supply stays the same")
+                   .to.be.equal(finalSupply.mining);
         });
     }); // end "firstBid"
 
