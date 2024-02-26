@@ -11,6 +11,7 @@ const GENIUS_LAUNCH_TIME = 1670964246;
 const PHI_CALCULATED = (1 + Math.sqrt(5)) / 2;
 const PHI_NPOW_1 = ethers.BigNumber.from('618033988749894848204586834');
 const PHI_NPOW_4 = ethers.BigNumber.from('145898033750315455386239496');
+const GENFT_READY_BLOCKS = 2;
 
 module.exports = {
     INITIAL_SHARE_RATE,
@@ -23,5 +24,6 @@ module.exports = {
     PHI,
     PHI_CALCULATED,
     PHI_NPOW_1,
-    PHI_NPOW_4
+    PHI_NPOW_4,
+    GENFT_READY_BLOCKS
 };
