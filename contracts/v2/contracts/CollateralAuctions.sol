@@ -248,6 +248,14 @@ contract CollateralAuctions is GeniusCore {
      *
      **************************************************************************/
 
+    // TODO -- use vault;
+    // use DAI or "native token"
+    // Step 1: vault.beginCollateral (args)
+    // Step 2: vault.issueGeniusCredit( args)
+    // Step 3: let 1 genius day pass
+    // Step 4: send to auction (offerMiner)
+
+
     /**
      * @dev Offers the msg.sender's miner for auction bidding for any token
      * currently allowed in the Genius Vault.

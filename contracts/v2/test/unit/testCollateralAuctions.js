@@ -95,6 +95,16 @@ describe("Auctions Contract", function () {
     }); // end "Basic Tests"
 
     describe("offerMiner", function () {
+
+        // TODO -- what sort of miner am i supposed to created? callinger miners reverts: EUnauthorized
+        it("offerMiner with genius token reverts with EInvalidCollateral", async function () {
+            let auctionStorageLength = await cAuctions.auctionStorageLength();
+            let modifiedMiner = {... packedNewGeniusMiner};
+            modifiedMiner.token = token.address;
+            await expect(miners.connect(addr1).newGeniusMiner(modifiedMiner, addr1.address, amountForMiner))
+                         .to.be.revertedWith("EInvalidMinerForAuction");;
+        });
+
         it("newly created auctionStorage shows correct values", async function () {
             // create new Genius Miner
             let tx = await miners.connect(addr1).newGeniusMiner(packedNewGeniusMiner, addr1.address, amountForMiner);
@@ -124,7 +134,7 @@ describe("Auctions Contract", function () {
 
         });
 
-        it("should emit MinerAuctionOffered event with correct values miner offered for auction", async function () {
+        it("should emit MinerCollateralAuctionOffered event with correct values miner offered for auction", async function () {
             // create new Genius Miner
             let tx = await miners.connect(addr1).newGeniusMiner(packedNewGeniusMiner, addr1.address, amountForMiner);
 
@@ -132,9 +142,9 @@ describe("Auctions Contract", function () {
             const txReceipt = await tx.wait();
             const minerKey = txReceipt.events.find(event => event.event === "MinerNew").args.minerKey;
 
-            // Expect the function call to emit the MinerAuctionOffered event with the specified arguments
+            // Expect the function call to emit the MinerCollateralAuctionOffered event with the specified arguments
             await expect(cAuctions.connect(addr1).offerMiner(minerKey))
-                .to.emit(cAuctions, "MinerAuctionOffered")
+                .to.emit(cAuctions, "MinerCollateralAuctionOffered")
                 .withArgs(addr1.address, minerKey);
         });
 
