@@ -21,21 +21,6 @@ var geniusContractGeniusTokenAddress = process.env.GENIUS_CONTRACT_TOKEN;
 
 const publicKey = new ethers.Wallet(geniusContractGiftTokenAddress).publicKey;
 
-////Local
-//geniusContractGiftTokenAddress='0xc5a5C42992dECbae36851359345FE25997F5C42d';
-//geniusContractMinersAddress = '0x67d269191c92Caf3cD7723F116c85e6E9bf55933';
-//geniusContractGeniusTokenAddress = '0xa85233C63b9Ee964Add6F2cffe00Fd84eb32338f';
-//const geniusContractCalendarAddress = '0x09635F643e140090A9A8Dcd712eD6285858ceBef';
-//const geniusContractLibGeniusAddress = '0x59b670e9fA9D0A427751Af201D676719a970857b';
-
-// Newer
-geniusContractGiftTokenAddress='0x057ef64E23666F000b34aE31332854aCBd1c8544';
-geniusContractMinersAddress = '0x0116686E2291dbd5e317F47faDBFb43B599786Ef';
-geniusContractGeniusTokenAddress = '0x72bb9c7ffbE2Ed234e53bc64862DdA6d9fFF333b';
-const geniusContractCalendarAddress = '0x8464135c8F25Da09e49BC8782676a84730C318bC';
-const geniusContractLibGeniusAddress = '0x59b670e9fA9D0A427751Af201D676719a970857b';
-const geniusContractAuctionsAddress = "0x59b670e9fA9D0A427751Af201D676719a970857b";
-
 describe("Auctions Contract", function () {
     let Gift, Miners, Genius;
     let gift, miners, genius, calendar, auctions;
@@ -51,22 +36,6 @@ describe("Auctions Contract", function () {
         ////////////////////////////////////////
         // Deploying/Attaching the contracts
         ////////////////////////////////////////
-//
-//        // Attach Genius
-//        Genius = await ethers.getContractFactory("contracts/v2/contracts/Genius.sol:Genius");
-//        genius = await Genius.attach(geniusContractGeniusTokenAddress);
-//
-//        // Attach Miners
-//        Miners = await ethers.getContractFactory("contracts/v2/contracts/Miners.sol:Miners");
-//        miners = await Miners.attach(geniusContractMinersAddress);
-//
-//        // Attach Auctions
-//        Auctions = await ethers.getContractFactory("contracts/v2/contracts/Auctions.sol:Auctions");
-//        auctions = await Auctions.attach(geniusContractAuctionsAddress);
-//
-//        // Attach Calendar
-//        Calendar = await ethers.getContractFactory("contracts/v2/contracts/Calendar.sol:Calendar");
-//        calendar = await Calendar.attach(geniusContractCalendarAddress);
 
         const myContracts = await deployAll(false);
         genius = myContracts.v2.geniusContractV2;
@@ -92,17 +61,14 @@ describe("Auctions Contract", function () {
             nullAddress,     // coAccess address
             0                 // unused2 (uint96)
         );
-
     }); // end beforeEach
 
     afterEach(async () => {
         // Revert to the snapshot
-//        await hre.ethers.provider.send('hardhat_reset');
         await hre.ethers.provider.send('evm_revert', [snapshotId]);
     });
 
     describe("Basic Tests", function () {
-
         it("auctionStorage(0) initialized with ....", async function () {
             let auctionStorage = new MinerAuctionStorage(... (await auctions.connect(owner).auctionStorage(0)));
 
@@ -844,7 +810,6 @@ describe("Auctions Contract", function () {
                     // override non-local
                     highestBid = auctionStorage.highestBid;
                     distValues = ownerCappedDistGenius(highestBid);
-//                    distValuesTotal = distValues.owner.add(distValues.exile).add(distValues.treasury).add(distValues.revenue);
                 });
 
                 it("highest bid should equal sum of ownerCappedDistGenius values", async function () {
@@ -863,8 +828,7 @@ describe("Auctions Contract", function () {
                     expect(distValues.revenue.mul(1000).div(highestBid).toNumber(), "revenue value mismatch")
                           .to.be.closeTo(90, 1);
                 });
-
-            });
+            }); // end "offchain ownerCappedDistGenius values match expectations"
 
             describe("transfer values are correct", function () {
                 let initialSupply, treasuryInitBal, auctionOwnerInitBal, distValues, auctionOwnerFinalBal,
