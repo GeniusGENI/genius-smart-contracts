@@ -110,6 +110,11 @@ describe("Auctions Contract", function () {
                          .to.be.revertedWith("EInvalidMinerForAuction");;
         });
 
+        it("nft burnt", async function () {
+            await expect(0, "test not implemented").to.be.equal(1);
+        });
+
+
         it("newly created auctionStorage shows correct values", async function () {
             // create new Genius Miner
             let tx = await miners.connect(addr1).newGeniusMiner(packedNewGeniusMiner, addr1.address, NFTId);
@@ -138,7 +143,6 @@ describe("Auctions Contract", function () {
             expect(auctionStorage.minerKey, "minerKey incorrect").to.be.equal(minerKey);
             expect(auctionStorage.owner, "owner incorrect").to.be.equal(addr1.address);
             expect(auctionStorage.collateral, "collateral incorrect").to.be.equal(nullAddress);
-
         });
 
         it("should emit MinerCollateralAuctionOffered event with correct values miner offered for auction", async function () {
