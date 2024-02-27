@@ -156,6 +156,18 @@ contract CollateralAuctions is GeniusCore {
         uint104 extraRevenue
     );
 
+    event Transfer(address indexed from, address indexed to, uint256 value);
+    event GenftReady(address indexed account, uint256 index, uint40 readyBlock);
+    event MinerNew(
+        address indexed powner,
+        uint24 minerKey,
+        uint24 startDay,
+        uint16 promiseDays,
+        uint64 genius,
+        uint8 shareFlags,
+        uint88 shares
+    );
+
     /***************************************************************************
      *
      *

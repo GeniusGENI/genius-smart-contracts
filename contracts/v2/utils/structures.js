@@ -72,8 +72,8 @@ class MinerAuctionStorage {
 class MinerCollateralAuctionStorage {
     constructor(highestBidder, highestBid, biddingFees, totalBids, endingOn, minerKey, owner, collateral) {
         this.highestBidder = highestBidder;
-        this.highestBid = ethers.BigNumber.from(highestBid);
-        this.biddingFees = ethers.BigNumber.from(biddingFees);
+        this.highestBid = highestBid;
+        this.biddingFees = biddingFees;
         this.totalBids = totalBids;
         this.endingOn = endingOn;
         this.minerKey = minerKey;
