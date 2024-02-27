@@ -337,7 +337,7 @@ contract CollateralAuctions is GeniusCore {
 // TODO: need firstBid that is a PERMIT!
 // ...and the DAI permit :)
 
-    function firstBid(uint256 index, uint256 _bid)
+    function firstBid(uint256 index)
         external prohibitFirstIndex(index)
     {
 
@@ -353,9 +353,7 @@ contract CollateralAuctions is GeniusCore {
         }
 
         // STEP 2: and verify that the bid is valid
-        if (_bid == 0) {
-            revert EInvalidBid();
-        }
+        // no longer needed because _bid parameter removed
 
         // STEP 3: accept the first bid amount!  There is no need to set the
         // highest bid because it was already set by the Miners contract when
