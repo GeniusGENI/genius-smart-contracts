@@ -377,7 +377,7 @@ describe("Auctions Contract", function () {
             let auctionStorage = new MinerAuctionStorage(
                                         ... (await auctions.connect(addr1).auctionStorage(auctionIndex)));
 
-//            const newHighestBid = auctionStorage.highestBid.add(1);
+            const highestBid = auctionStorage.highestBid;
             await auctions.connect(addr2).firstBid(auctionIndex);
 
             auctionStorage = new MinerAuctionStorage(
@@ -390,7 +390,7 @@ describe("Auctions Contract", function () {
             expect(auctionStorage.endingOn, "endingOn incorrect").to.be.closeTo(expectedEndingOn, 5);
             expect(auctionStorage.unused, "unused incorrect").to.be.equal(0);
             expect(auctionStorage.highestBidder, "highestBidder incorrect").to.be.equal(addr2.address);
-            expect(auctionStorage.highestBid, "highestBid incorrect").to.be.equal(auctionStorage.highestBid);
+            expect(auctionStorage.highestBid, "highestBid incorrect").to.be.equal(highestBid);
             expect(auctionStorage.totalBids, "highestBid incorrect").to.equal(1);
         });
 
