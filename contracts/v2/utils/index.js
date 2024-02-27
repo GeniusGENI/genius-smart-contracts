@@ -150,8 +150,6 @@ const advanceBlockchainTime = async (provider, seconds) => {
 
 
 const ownerCappedDistGenius = (amount) => {
-    console.log(PHI_NPOW_2);
-    console.log(PHI_NPOW_4);
     const phiNpow2 = amount.mul(PHI_NPOW_2);
     const phiNpow4 = amount.mul(PHI_NPOW_4);
 
