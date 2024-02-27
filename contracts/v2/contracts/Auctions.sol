@@ -739,7 +739,8 @@ contract Auctions is GeniusCore {
         // Overflow not possible since amount is capped in the calling function
         // (maxvalue = 2^104-1 * 10^27 = ~193 bits
         unchecked {
-            uint256 phiNpow1 = amount * PHI_NPOW_1;
+            // TODO -- phiNpow1 is likely meant to use PHI_NPOW_2
+            uint256 phiNpow1 = amount * PHI_NPOW_2;
             uint256 phiNpow4 = amount * PHI_NPOW_4;
 
             dist = OwnerCappedDistGenius({

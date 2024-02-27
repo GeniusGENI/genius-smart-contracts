@@ -841,7 +841,7 @@ describe("Auctions Contract", function () {
                 await advanceBlockchainTime(ethers.provider, 6*24*3600);
             });
 
-            describe("ownerCappedDistGenius values", function () {
+            describe("offchain ownerCappedDistGenius values match expectations", function () {
                 let highestBid, distValues, outflow;
                 beforeEach(async function () {
                     const auctionStorage = new MinerAuctionStorage(
@@ -849,28 +849,37 @@ describe("Auctions Contract", function () {
                     // override non-local
                     highestBid = auctionStorage.highestBid;
                     distValues = ownerCappedDistGenius(highestBid);
-                    outflow = distValues.owner.add(distValues.treasury).add(distValues.revenue);
+//                    distValuesTotal = distValues.owner.add(distValues.exile).add(distValues.treasury).add(distValues.revenue);
                 });
 
-                it("highest bid should equal outflow", async function () {
-                    expect(highestBid).to.equal(outflow);
+                it("highest bid should equal sum of ownerCappedDistGenius values", async function () {
+                    expect(highestBid).to.equal(distValues.total());
                 });
 
-                it("distribution should be net zero", async function () {
-                    expect(outflow.add(distValues.exile)).to.be.equal(0);
+                it("individual values as expected", async function () {
+                    // get mill rate (out of 1000) and compare to expect value within 1
+                    // See Core.sol for values -- search "OwnerCappedDistGenius"
+                    expect(distValues.owner.mul(1000).div(highestBid).toNumber(), "owner value mismatch")
+                          .to.be.closeTo(381, 1);
+                    expect(distValues.exile.mul(1000).div(highestBid).toNumber(), "exile value mismatch")
+                          .to.be.closeTo(381, 1);
+                    expect(distValues.treasury.mul(1000).div(highestBid).toNumber(), "treasury value mismatch")
+                          .to.be.closeTo(145, 1);
+                    expect(distValues.revenue.mul(1000).div(highestBid).toNumber(), "revenue value mismatch")
+                          .to.be.closeTo(90, 1);
                 });
+
             });
 
             describe("transfer values are correct", function () {
                 let initialSupply, treasuryInitBal, auctionOwnerInitBal, distValues, auctionOwnerFinalBal,
                     treasuryFinalBal, finalSupply, events, initialTodayStorage, initialMinerStorage;
                 beforeEach(async function () {
-                    // TODO -- CONFIRM WHO RECEIVES WHAT
-                    // owner -- gets distribution bid from exodus
+                    // owner -- gets distribution bid from exodus ( 38.1% )
                     // highestBidder -- no change
-                    // treasury -- gets distribution from exodus
-                    // system -- receives revenue -- from where?
-                    // distributions should add up to highest bid???
+                    // treasury -- gets distribution from exodus (14.5 %)
+                    // exile -- receives ( 38.1% + 9% ) = ( 47.1 % )
+                    // distributions add up to highest bid
                     const auctionStorage = new MinerAuctionStorage(
                                                 ... (await auctions.connect(addr1).auctionStorage(auctionIndex)));
                     // override non-local
@@ -904,6 +913,13 @@ describe("Auctions Contract", function () {
                     await expect(auctionOwnerInitBal.add(distValues.owner), "auctionOwner did not receiver as expected")
                                  .to.be.equal(auctionOwnerFinalBal);
                 });
+
+                it("exiled receives as expected", async function () {
+                    // notice the change in name convention, "exile" vs "exiled"
+                    await expect(initialSupply.exiled.add(distValues.exile).add(distValues.revenue),
+                                 "exile did not receiver as expected").to.be.equal(finalSupply.exiled);
+                });
+
 
                 it("treasury receives as expected", async function () {
                     await expect(treasuryInitBal.add(distValues.treasury), "treasury did not receiver as expected")

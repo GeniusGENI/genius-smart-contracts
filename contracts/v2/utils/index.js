@@ -2,7 +2,7 @@ const { MerkleTree } = require("merkletreejs");
 const keccak256 = require("keccak256");
 const { ethers } = require("hardhat");
 const { INITIAL_SHARE_RATE, SHARE_PRECISION, PHI_PRECISION, PHI_DIV_100, GENIUS_LAUNCH_TIME, PHI_CALCULATED,
-        PHI_NPOW_1, PHI_NPOW_4} = require("./constants.js");
+        PHI_NPOW_1, PHI_NPOW_2, PHI_NPOW_4} = require("./constants.js");
 const { BigNumber } = require("ethers");
 const { OwnerCappedDistGenius } = require("./structures.js")
 
@@ -148,15 +148,18 @@ const advanceBlockchainTime = async (provider, seconds) => {
 //    console.log("New timestamp:", newBlock.timestamp);
 }
 
+
 const ownerCappedDistGenius = (amount) => {
-    const phiNpow1 = amount.mul(PHI_NPOW_1);
+    console.log(PHI_NPOW_2);
+    console.log(PHI_NPOW_4);
+    const phiNpow2 = amount.mul(PHI_NPOW_2);
     const phiNpow4 = amount.mul(PHI_NPOW_4);
 
     const dist = new OwnerCappedDistGenius(
-        phiNpow1.div(PHI_PRECISION),
-        phiNpow1.div(PHI_PRECISION),
+        phiNpow2.div(PHI_PRECISION),
+        phiNpow2.div(PHI_PRECISION),
         phiNpow4.div(PHI_PRECISION),
-        amount.sub(phiNpow1.mul(2).add(phiNpow4).div(PHI_PRECISION))
+        amount.sub(phiNpow2.mul(2).add(phiNpow4).div(PHI_PRECISION))
     );
 
 //    console.log(dist)
@@ -168,27 +171,29 @@ const ownerCappedDistGenius = (amount) => {
 //    console.log(dist.treasury==v2.treasury.toString())
 //    console.log(dist.revenue==v2.revenue.toString())
 
+    console.log(dist)
+
     return dist;
 };
 
-// v2 results in slightly different revenue (off by like 0.00000000001%)
-//const ownerCappedDistGeniusV2 = (amount) => {
+//// v2 results in slightly different revenue (off by like 0.00000000001%)
+//const ownerCappedDistGenius = (amount) => {
 //    console.log('amount: ', amount)
-//    const phiNpow1 = amount/PHI_CALCULATED;
+//    const phiNpow2 = amount/PHI_CALCULATED**2;
 //    const phiNpow4 = amount/PHI_CALCULATED**4;
 //
-//    console.log('phiNpow1', phiNpow1.toString())
+//    console.log('phiNpow2', phiNpow2.toString())
 //
 //    const dist = new OwnerCappedDistGenius(
-//        Math.floor(phiNpow1),
-//        Math.floor(phiNpow1),
-//        Math.floor(phiNpow4),
-//        Math.floor(amount - (phiNpow1*2 + phiNpow4))
+//        ethers.BigNumber.from(Math.floor(phiNpow2)),
+//        ethers.BigNumber.from(Math.floor(phiNpow2)),
+//        ethers.BigNumber.from(Math.floor(phiNpow4)),
+//        ethers.BigNumber.from(Math.floor(amount - (phiNpow2*2 + phiNpow4)))
 //    );
 //    console.log(dist)
 //    return dist;
 //};
-
+//
 
 
 module.exports = {
