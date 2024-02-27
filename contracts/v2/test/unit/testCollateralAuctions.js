@@ -259,7 +259,7 @@ describe("Auctions Contract", function () {
                       .to.be.revertedWith("EUnauthorized");
             });
 
-            it("canceling with non-matching minerId and index reverts with EUnauthorized", async function () {
+            it("canceling with non-matching minerKey and index reverts with EUnauthorized", async function () {
                 await expect(cAuctions.connect(addr1).cancel(auctionIndex, addr1.address, minerKey + 1))
                       .to.be.revertedWith("EUnauthorized");
             });

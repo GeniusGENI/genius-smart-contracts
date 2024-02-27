@@ -304,13 +304,19 @@ contract CollateralAuctions is GeniusCore {
     {
 // TODO: is this better as memory? or a storage pointer?
 
+        if (index > collateralAuction.length - 1){
+            revert ErrorNoAuction();
+        }
+
         // STEP 0: Ensure no race condition occurred where we are canceling an
         // auction that was already canceled.
         MinerCollateralAuctionStorage memory auction = collateralAuction[index];
+
         if (auction.minerKey != minerKey || auction.owner != owner) {
             revert EUnauthorized();
         }
 
+        // TODO -- consider combining with other EUnauthorized reversion statement
         // STEP 1: implement other restrictions and prevention of any race
         // condition.
         if (auction.endingOn != 0 ||
@@ -323,9 +329,9 @@ contract CollateralAuctions is GeniusCore {
         _v2miners.auctionCancel(msg.sender, auction.minerKey);
 
         // FINALLY:
-        _removeAuction(index, collateralAuction.length);
         emit MinerCollateralAuctionCancel(auction.collateral, msg.sender,
             auction.minerKey);
+        _removeAuction(index, collateralAuction.length);
     }
 
 // TODO: need firstBid that is a PERMIT!
@@ -334,6 +340,11 @@ contract CollateralAuctions is GeniusCore {
     function firstBid(uint256 index, uint256 _bid)
         external prohibitFirstIndex(index)
     {
+
+        if (index > collateralAuction.length - 1){
+            revert ErrorNoAuction();
+        }
+
         // STEP 1: verify that this is the first bidder
 //TODO: gas optimization: use storage pointer instead?
         MinerCollateralAuctionStorage memory auction = collateralAuction[index];
@@ -382,6 +393,12 @@ contract CollateralAuctions is GeniusCore {
     function bid(uint256 index, uint256 _bid)
         external nonReentrant prohibitFirstIndex(index)
     {
+
+
+        if (index > collateralAuction.length - 1){
+            revert ErrorNoAuction();
+        }
+
 // TODO: implement the max bid!  Is a bid amount of the max of 104 bits for any
 // ERC20 18-digit precision token even possible?
         if (_bid > type(uint104).max) {
@@ -494,6 +511,11 @@ contract CollateralAuctions is GeniusCore {
         address beneficiary,
         bool mintNft
     ) external nonReentrant prohibitFirstIndex(index) {
+
+        if (index > collateralAuction.length - 1){
+            revert ErrorNoAuction();
+        }
+
         MinerCollateralAuctionStorage memory auction = collateralAuction[index];
 
         // STEP 0: ensure that the auction index EXISTS has started.  If the
