@@ -975,15 +975,11 @@ describe("Auctions Contract", function () {
                     expect(newMinerKey, "nextMinerKey mismatch").to.equal(winnerMinerAccountStorage.nextMinerKey - 1);
                     expect(winningBid, "highestBid mismatch").to.equal(highestBid);
                     expect(pownerTokens, "ownerDist mismatch").to.equal(distValues.owner);
-                    // TODO -- Failing because of underflow
                     expect(extraRevenue, "revenueDist mismatch").to.equal(distValues.revenue);
                 });
 
-                // TODO -- this is failing because of underflow
                 it("calendar revenue increases as expected", async function () {
                     const finalTodayStorage = new TodayStorage(... (await calendar.today()));
-//                    console.log(initialTodayStorage);
-//                    console.log(finalTodayStorage);
                     await expect(initialTodayStorage.revenue.add(distValues.revenue))
                           .to.be.equal(finalTodayStorage.revenue);
                 });
