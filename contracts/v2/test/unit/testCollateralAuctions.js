@@ -23,7 +23,7 @@ const publicKey = new ethers.Wallet(geniusContractGiftTokenAddress).publicKey;
 
 describe("Auctions Contract", function () {
     let Gift, Miners, Genius;
-    let gift, miners, genius, calendar, cAuctions;
+    let gift, miners, genius, calendar, cAuctions, dai;
     let owner, addr1, addr2, addrs;
     let snapshotId, amountForMiner, packedNewGeniusMiner;
 
@@ -42,21 +42,25 @@ describe("Auctions Contract", function () {
         miners = myContracts.v2.minersContractV2;
         cAuctions = myContracts.v2.collateralAuctionsContractV2;
         calendar = myContracts.v2.calendarContractV2;
+        dai = myContracts.v2.daiContract;
 
-        token = await hre.ethers.getContractFactory('contracts/v2/contracts/mocks/simpleToken.sol:SimpleToken', {signer: owner});
-        token = await token.deploy();
-        await token.deployed();
+//        token = await hre.ethers.getContractFactory('contracts/v2/contracts/mocks/simpleToken.sol:SimpleToken', {signer: owner});
+//        token = await token.deploy();
+//        await token.deployed();
 
         // mint free genius
         await genius.connect(owner).mintFree();
         await genius.connect(addr1).mintFree();
+
+        // advance a day to make colleral viable for auction (must wait a day)
+        await advanceBlockchainTime(ethers.provider, 24*3600);
 
         snapshotId = await hre.ethers.provider.send('evm_snapshot', []);
 
         let bal = await genius.balanceOf(addr1.address);
         amountForMiner = bal.div(10000);
         packedNewGeniusMiner = new PackedNewGeniusMiner(
-            token.address, // token address
+            dai.address, // token address
             amountForMiner,            // amount (uint96)
             addr1.address,  // beneficiary address
             32768,                // flags (uint16)
@@ -95,19 +99,20 @@ describe("Auctions Contract", function () {
     }); // end "Basic Tests"
 
     describe("offerMiner", function () {
-
-        // TODO -- what sort of miner am i supposed to created? callinger miners reverts: EUnauthorized
+        let NFTId;
+        // TODO -- what sort of miner am i supposed to created? calling miners reverts: EUnauthorized
+        // TODO -- how do I create this NFT?
         it("offerMiner with genius token reverts with EInvalidCollateral", async function () {
             let auctionStorageLength = await cAuctions.auctionStorageLength();
             let modifiedMiner = {... packedNewGeniusMiner};
-            modifiedMiner.token = token.address;
-            await expect(miners.connect(addr1).newGeniusMiner(modifiedMiner, addr1.address, amountForMiner))
+            modifiedMiner.token = genius.address;
+            await expect(miners.connect(addr1).newGeniusMiner(modifiedMiner, addr1.address, NFTId))
                          .to.be.revertedWith("EInvalidMinerForAuction");;
         });
 
         it("newly created auctionStorage shows correct values", async function () {
             // create new Genius Miner
-            let tx = await miners.connect(addr1).newGeniusMiner(packedNewGeniusMiner, addr1.address, amountForMiner);
+            let tx = await miners.connect(addr1).newGeniusMiner(packedNewGeniusMiner, addr1.address, NFTId);
             const txReceipt = await tx.wait();
             const minerKey = txReceipt.events.find(event => event.event === "MinerNew").args.minerKey;
 
@@ -124,19 +129,21 @@ describe("Auctions Contract", function () {
             // the first item will be the prohibited auction
             auctionStorage = new MinerAuctionStorage(... (await cAuctions.connect(addr1).auctionStorage(auctionIndex)));
 
-            expect(auctionStorage.owner, "owner incorrect").to.be.equal(addr1.address);
-            expect(auctionStorage.minerKey, "minerKey incorrect").to.be.equal(minerKey);
-            expect(auctionStorage.endingOn, "endingOn incorrect").to.be.equal(0);
-            expect(auctionStorage.unused, "unused incorrect").to.be.equal(0);
             expect(auctionStorage.highestBidder, "highestBidder incorrect").to.be.equal(nullAddress);
-            expect(auctionStorage.highestBid, "highestBid incorrect").to.be.equal(Math.floor(amountForMiner * PHI_CALCULATED**-5));
+            expect(auctionStorage.highestBid, "highestBid incorrect")
+                  .to.be.equal(Math.floor(amountForMiner * PHI_CALCULATED**-5));
+            expect(auctionStorage.biddingFees, "biddingFees incorrect").to.be.equal(0);
             expect(auctionStorage.totalBids, "totalBids incorrect").to.equal(0);
+            expect(auctionStorage.endingOn, "endingOn incorrect").to.be.equal(0);
+            expect(auctionStorage.minerKey, "minerKey incorrect").to.be.equal(minerKey);
+            expect(auctionStorage.owner, "owner incorrect").to.be.equal(addr1.address);
+            expect(auctionStorage.collateral, "collateral incorrect").to.be.equal(nullAddress);
 
         });
 
         it("should emit MinerCollateralAuctionOffered event with correct values miner offered for auction", async function () {
             // create new Genius Miner
-            let tx = await miners.connect(addr1).newGeniusMiner(packedNewGeniusMiner, addr1.address, amountForMiner);
+            let tx = await miners.connect(addr1).newGeniusMiner(packedNewGeniusMiner, addr1.address, NFTId);
 
             // get details of minerStorage
             const txReceipt = await tx.wait();
@@ -145,12 +152,12 @@ describe("Auctions Contract", function () {
             // Expect the function call to emit the MinerCollateralAuctionOffered event with the specified arguments
             await expect(cAuctions.connect(addr1).offerMiner(minerKey))
                 .to.emit(cAuctions, "MinerCollateralAuctionOffered")
-                .withArgs(addr1.address, minerKey);
+                .withArgs(dai.address, addr1.address, minerKey);
         });
 
         it("should revert with EInvalidMinerForAuction when non-owner offers miner", async function () {
             // create new Genius Miner
-            let tx = await miners.connect(addr1).newGeniusMiner(packedNewGeniusMiner, addr1.address, amountForMiner);
+            let tx = await miners.connect(addr1).newGeniusMiner(packedNewGeniusMiner, addr1.address, NFTId);
 
             // get details of minerStorage
             const txReceipt = await tx.wait();
@@ -164,7 +171,7 @@ describe("Auctions Contract", function () {
 
         it("should revert with E when currentDay >= ( startDay + Promise Days)", async function () {
             // create new Genius Miner
-            let tx = await miners.connect(addr1).newGeniusMiner(packedNewGeniusMiner, addr1.address, amountForMiner);
+            let tx = await miners.connect(addr1).newGeniusMiner(packedNewGeniusMiner, addr1.address, NFTId);
             const txReceipt = await tx.wait();
             const minerKey = txReceipt.events.find(event => event.event === "MinerNew").args.minerKey;
 
@@ -194,11 +201,11 @@ describe("Auctions Contract", function () {
     }); // end "offerMiner
 
     describe("cancel function", function () {
-        let minerKey;
+        let minerKey, NFTId;
         let auctionIndex;
         beforeEach(async function () {
             // create new Genius Miner
-            let tx = await miners.connect(addr1).newGeniusMiner(packedNewGeniusMiner, addr1.address, amountForMiner);
+            let tx = await miners.connect(addr1).newGeniusMiner(packedNewGeniusMiner, addr1.address, NFTId);
 
             // get details of minerStorage
             const txReceipt = await tx.wait();
@@ -236,7 +243,7 @@ describe("Auctions Contract", function () {
 
             it("canceling with miner-not-at-auction reverts with EUnauthorized", async function () {
                 // create new Genius Miner
-                let tx = await miners.connect(addr1).newGeniusMiner(packedNewGeniusMiner, addr1.address, amountForMiner);
+                let tx = await miners.connect(addr1).newGeniusMiner(packedNewGeniusMiner, addr1.address, NFTId);
                 // get details of minerStorage
                 const txReceipt = await tx.wait();
                 const secondMinerKey = txReceipt.events.find(event => event.event === "MinerNew").args.minerKey;
@@ -286,7 +293,7 @@ describe("Auctions Contract", function () {
         let auctionIndex;
         beforeEach(async function () {
             // create new Genius Miner
-            let tx = await miners.connect(addr1).newGeniusMiner(packedNewGeniusMiner, addr1.address, amountForMiner);
+            let tx = await miners.connect(addr1).newGeniusMiner(packedNewGeniusMiner, addr1.address, NFTId);
 
             // get details of minerStorage
             const txReceipt = await tx.wait();
@@ -344,7 +351,7 @@ describe("Auctions Contract", function () {
             let auctionStorage = new MinerAuctionStorage(
                                         ... (await cAuctions.connect(addr1).auctionStorage(auctionIndex)));
 
-//            const newHighestBid = auctionStorage.highestBid.add(1);
+            const highestBid = auctionStorage.highestBid;
             await cAuctions.connect(addr2).firstBid(auctionIndex);
 
             auctionStorage = new MinerAuctionStorage(
@@ -352,13 +359,14 @@ describe("Auctions Contract", function () {
             const block = (await ethers.provider.getBlock("latest"));
             const expectedEndingOn = block.timestamp + 24*3600;
 
-            expect(auctionStorage.owner, "owner incorrect").to.be.equal(addr1.address);
-            expect(auctionStorage.minerKey, "minerKey incorrect").to.be.equal(minerKey);
-            expect(auctionStorage.endingOn, "endingOn incorrect").to.be.closeTo(expectedEndingOn, 5);
-            expect(auctionStorage.unused, "unused incorrect").to.be.equal(0);
             expect(auctionStorage.highestBidder, "highestBidder incorrect").to.be.equal(addr2.address);
-            expect(auctionStorage.highestBid, "highestBid incorrect").to.be.equal(auctionStorage.highestBid);
+            expect(auctionStorage.highestBid, "highestBid incorrect").to.be.equal(highestBid);
+            expect(auctionStorage.biddingFees, "biddingFees incorrect").to.be.equal(0);
             expect(auctionStorage.totalBids, "totalBids incorrect").to.equal(1);
+            expect(auctionStorage.endingOn, "endingOn incorrect").to.be.closeTo(expectedEndingOn, 5);
+            expect(auctionStorage.minerKey, "minerKey incorrect").to.be.equal(minerKey);
+            expect(auctionStorage.owner, "owner incorrect").to.be.equal(addr1.address);
+            expect(auctionStorage.collateral, "collateral incorrect").to.be.equal(nullAddress);
         });
 
         it("should emit AuctionFirstBid event when the first bid is placed", async function () {
@@ -421,7 +429,7 @@ describe("Auctions Contract", function () {
         let newBidder;
         beforeEach(async function () {
             // create new Genius Miner
-            let tx = await miners.connect(addr1).newGeniusMiner(packedNewGeniusMiner, addr1.address, amountForMiner);
+            let tx = await miners.connect(addr1).newGeniusMiner(packedNewGeniusMiner, addr1.address, NFTId);
 
             // get details of minerStorage
             const txReceipt = await tx.wait();
@@ -491,7 +499,7 @@ describe("Auctions Contract", function () {
             it("bidding before firstBid reverts with EMustTxFirstBid", async function () {
                 // overriding non-local variables for this test
                 // create new Genius Miner
-                let tx = await miners.connect(addr1).newGeniusMiner(packedNewGeniusMiner, addr1.address, amountForMiner);
+                let tx = await miners.connect(addr1).newGeniusMiner(packedNewGeniusMiner, addr1.address, NFTId);
                 const txReceipt = await tx.wait();
                 minerKey = txReceipt.events.find(event => event.event === "MinerNew").args.minerKey;
 
@@ -611,13 +619,14 @@ describe("Auctions Contract", function () {
                 const block = (await ethers.provider.getBlock("latest"));
                 const expectedEndingOn = block.timestamp + 24*3600;
 
-                expect(auctionStorage.owner, "owner incorrect").to.be.equal(addr1.address);
-                expect(auctionStorage.minerKey, "minerKey incorrect").to.be.equal(minerKey);
-                expect(auctionStorage.endingOn, "endingOn incorrect").to.be.closeTo(expectedEndingOn, 10);
-                expect(auctionStorage.unused, "unused incorrect").to.be.equal(0);
                 expect(auctionStorage.highestBidder, "highestBidder incorrect").to.be.equal(newBidder.address);
-                expect(auctionStorage.highestBid, "highestBid incorrect").to.equal(newHighestBid);
+                expect(auctionStorage.highestBid, "highestBid incorrect").to.be.equal(newHighestBid);
+                expect(auctionStorage.biddingFees, "biddingFees incorrect").to.be.equal(0);
                 expect(auctionStorage.totalBids, "totalBids incorrect").to.equal(3);
+                expect(auctionStorage.endingOn, "endingOn incorrect").to.be.closeTo(expectedEndingOn, 10);
+                expect(auctionStorage.minerKey, "minerKey incorrect").to.be.equal(minerKey);
+                expect(auctionStorage.owner, "owner incorrect").to.be.equal(addr1.address);
+                expect(auctionStorage.collateral, "collateral incorrect").to.be.equal(nullAddress);
             });
 
             it("should emit AuctionBid event when the first bid is placed", async function () {
@@ -647,7 +656,7 @@ describe("Auctions Contract", function () {
         let highestBid;
         beforeEach(async function () {
             // create new Genius Miner
-            let tx = await miners.connect(addr1).newGeniusMiner(packedNewGeniusMiner, addr1.address, amountForMiner);
+            let tx = await miners.connect(addr1).newGeniusMiner(packedNewGeniusMiner, addr1.address, NFTId);
 
             // get details of minerStorage
             const txReceipt = await tx.wait();
@@ -737,7 +746,7 @@ describe("Auctions Contract", function () {
 
             it("transferring twice, with added cAuctions, reverts with EInvalidAuction", async function () {
                 // create new Genius Miner
-                let tx = await miners.connect(addr1).newGeniusMiner(packedNewGeniusMiner, addr1.address, amountForMiner);
+                let tx = await miners.connect(addr1).newGeniusMiner(packedNewGeniusMiner, addr1.address, NFTId);
 
                 // get details of minerStorage
                 const txReceipt = await tx.wait();
