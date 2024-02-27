@@ -45,7 +45,6 @@ import "./Core.sol";
  *
  ******************************************************************************/
 
-// TODO -- do we even need to have auctionStorage as an array?
 // -- how much gas savings is it compare to mapping? Offchain tracking, interaction w/ blockchain, may be a headache
 contract Auctions is GeniusCore {
 
@@ -587,6 +586,7 @@ contract Auctions is GeniusCore {
 
         // Since we are beyond the first day, anyone is allowed to transfer
 
+        // Definitions are in Core.sol
         // STEP 3: calculate and distribute the auction's winnings
         OwnerCappedDistGenius memory dist
             = _ownerCappedDistGenius(auction.highestBid);
