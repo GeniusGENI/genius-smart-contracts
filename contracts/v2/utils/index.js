@@ -171,8 +171,6 @@ const ownerCappedDistGenius = (amount) => {
 //    console.log(dist.treasury==v2.treasury.toString())
 //    console.log(dist.revenue==v2.revenue.toString())
 
-    console.log(dist)
-
     return dist;
 };
 

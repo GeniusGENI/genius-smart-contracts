@@ -69,13 +69,10 @@ describe("Auctions Contract", function () {
 //        calendar = await Calendar.attach(geniusContractCalendarAddress);
 
         const myContracts = await deployAll(false);
-//        console.log(myContracts.v2)
         genius = myContracts.v2.geniusContractV2;
         miners = myContracts.v2.minersContractV2;
         auctions = myContracts.v2.auctionsContractV2;
         calendar = myContracts.v2.calendarContractV2;
-
-//        console.log(genius)
 
         // mint free genius
         await genius.connect(owner).mintFree();
@@ -550,15 +547,13 @@ describe("Auctions Contract", function () {
                 await expect(auctions.connect(newBidder).bid(auctionIndex, 1)).to.be.revertedWith("EMustBidHigher");
             });
 
-            // this is causing underflow in ERC1618, which seems problematic
-            // However, it was seen as better to save on gas and not check the accounts
             it("bidding without funds reverts with ...", async function () {
-                console.log("Panic happens here -- not ERC1618InsufficientBalance.")
+                console.log("(Panic happens here -- not ERC1618InsufficientBalance.)")
                 await expect(auctions.connect(addrs[1]).bid(auctionIndex, highestBid.add(1)))
                       .to.be.reverted;
             });
 
-            it("bidding with index out of range reverts with panic", async function () {
+            it("bidding with index out of range reverts with ErrorNoAuction", async function () {
                 await expect(auctions.connect(addr2).bid(auctionIndex+1, 1)).to.be.revertedWith("ErrorNoAuction");
             });
 
