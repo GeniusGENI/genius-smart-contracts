@@ -345,6 +345,11 @@ describe("Auctions Contract", function () {
 //                await expect(cAuctions.connect(addr2).firstBid(auctionIndex, badBid)).to.be.revertedWith("????");
 //            });
 
+            it("firstBid without approve reverts with ETransfer", async function () {
+                expect(0, "test not implemented").to.be.equal(1);
+            });
+
+
             it("can not use reentrancy attack after calling firstBid", async function () {
                 expect(0, "test not implemented").to.be.equal(1);
             });
@@ -394,7 +399,8 @@ describe("Auctions Contract", function () {
             expect(event, "AuctionFirstBid event not found").to.not.be.undefined;
 
             // Check the event arguments except for the timestamp
-            expect(event.args.owner, "owner mismatch").to.equal(addr1.address);
+            expect(event.args.collateral, "owner mismatch").to.equal(dai.address);
+            expect(event.args.powner, "owner mismatch").to.equal(addr1.address);
             expect(event.args.minerKey, "minerKey mismatch").to.equal(minerKey);
             expect(event.args.bidder, "bidder mismatch").to.equal(addr2.address);
             expect(event.args.amount, "amount mismatch").to.equal(auctionStorage.highestBid);
@@ -405,6 +411,7 @@ describe("Auctions Contract", function () {
 
         });
 
+        // TODO -- update to something like : dai transferred correctly
         it("Genius exiled correctly", async function () {
             let initialSupply = new ERC1618Supply(... (await genius.supply()));
 
