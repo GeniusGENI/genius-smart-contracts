@@ -90,6 +90,10 @@ class OwnerCappedDistGenius {
         this.treasury = treasury;
         this.revenue = revenue;
     }
+
+        total() {
+            return this.owner.add(this.exile).add(this.treasury).add(this.revenue);
+        }
 }
 
 class MinerAccountStorage {

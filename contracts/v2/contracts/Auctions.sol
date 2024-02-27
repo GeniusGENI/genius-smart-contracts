@@ -45,6 +45,7 @@ import "./Core.sol";
  *
  ******************************************************************************/
 
+// TODO -- do we even need to have auctionStorage as an array?
 // -- how much gas savings is it compare to mapping? Offchain tracking, interaction w/ blockchain, may be a headache
 contract Auctions is GeniusCore {
 
@@ -586,7 +587,6 @@ contract Auctions is GeniusCore {
 
         // Since we are beyond the first day, anyone is allowed to transfer
 
-        // Definitions are in Core.sol
         // STEP 3: calculate and distribute the auction's winnings
         OwnerCappedDistGenius memory dist
             = _ownerCappedDistGenius(auction.highestBid);
@@ -739,17 +739,17 @@ contract Auctions is GeniusCore {
         // Overflow not possible since amount is capped in the calling function
         // (maxvalue = 2^104-1 * 10^27 = ~193 bits
         unchecked {
-            uint256 phiNpow1 = amount * PHI_NPOW_1;
+            uint256 phiNpow2 = amount * PHI_NPOW_2;
             uint256 phiNpow4 = amount * PHI_NPOW_4;
 
             dist = OwnerCappedDistGenius({
-                owner: phiNpow1 / PHI_PRECISION,
-                exile: phiNpow1 / PHI_PRECISION,
+                owner: phiNpow2 / PHI_PRECISION,
+                exile: phiNpow2 / PHI_PRECISION,
                 treasury: phiNpow4 / PHI_PRECISION,
                 // Prioritize `revenue` by giving it the remainder, which will
                 // be a number slightly larger than its proper share, due to
                 // non-floating numbers in solidity.
-                revenue: amount - (phiNpow1 * 2 + phiNpow4) / PHI_PRECISION
+                revenue: amount - (phiNpow2 * 2 + phiNpow4) / PHI_PRECISION
             });
         }
     }

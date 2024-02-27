@@ -69,13 +69,10 @@ describe("Auctions Contract", function () {
 //        calendar = await Calendar.attach(geniusContractCalendarAddress);
 
         const myContracts = await deployAll(false);
-//        console.log(myContracts.v2)
         genius = myContracts.v2.geniusContractV2;
         miners = myContracts.v2.minersContractV2;
         auctions = myContracts.v2.auctionsContractV2;
         calendar = myContracts.v2.calendarContractV2;
-
-//        console.log(genius)
 
         // mint free genius
         await genius.connect(owner).mintFree();
@@ -115,7 +112,7 @@ describe("Auctions Contract", function () {
             expect(auctionStorage.unused, "unused incorrect").to.be.equal(0);
             expect(auctionStorage.highestBidder, "highestBidder incorrect").to.be.equal(nullAddress);
             expect(auctionStorage.highestBid, "highestBid incorrect").to.be.equal(0);
-            expect(auctionStorage.totalBids, "totalBids incorrect").to.equal(0);
+            expect(auctionStorage.totalBids, "highestBid incorrect").to.equal(0);
         });
 
 
@@ -166,7 +163,7 @@ describe("Auctions Contract", function () {
             expect(auctionStorage.unused, "unused incorrect").to.be.equal(0);
             expect(auctionStorage.highestBidder, "highestBidder incorrect").to.be.equal(nullAddress);
             expect(auctionStorage.highestBid, "highestBid incorrect").to.be.equal(Math.floor(amountForMiner * PHI_CALCULATED**-5));
-            expect(auctionStorage.totalBids, "totalBids incorrect").to.equal(0);
+            expect(auctionStorage.totalBids, "highestBid incorrect").to.equal(0);
 
         });
 
@@ -394,7 +391,7 @@ describe("Auctions Contract", function () {
             expect(auctionStorage.unused, "unused incorrect").to.be.equal(0);
             expect(auctionStorage.highestBidder, "highestBidder incorrect").to.be.equal(addr2.address);
             expect(auctionStorage.highestBid, "highestBid incorrect").to.be.equal(auctionStorage.highestBid);
-            expect(auctionStorage.totalBids, "totalBids incorrect").to.equal(1);
+            expect(auctionStorage.totalBids, "highestBid incorrect").to.equal(1);
         });
 
         it("should emit AuctionFirstBid event when the first bid is placed", async function () {
@@ -550,15 +547,13 @@ describe("Auctions Contract", function () {
                 await expect(auctions.connect(newBidder).bid(auctionIndex, 1)).to.be.revertedWith("EMustBidHigher");
             });
 
-            // this is causing underflow in ERC1618, which seems problematic
-            // However, it was seen as better to save on gas and not check the accounts
             it("bidding without funds reverts with ...", async function () {
-                console.log("Panic happens here -- not ERC1618InsufficientBalance.")
+                console.log("(Panic happens here -- not ERC1618InsufficientBalance.)")
                 await expect(auctions.connect(addrs[1]).bid(auctionIndex, highestBid.add(1)))
                       .to.be.reverted;
             });
 
-            it("bidding with index out of range reverts with panic", async function () {
+            it("bidding with index out of range reverts with ErrorNoAuction", async function () {
                 await expect(auctions.connect(addr2).bid(auctionIndex+1, 1)).to.be.revertedWith("ErrorNoAuction");
             });
 
@@ -841,7 +836,7 @@ describe("Auctions Contract", function () {
                 await advanceBlockchainTime(ethers.provider, 6*24*3600);
             });
 
-            describe("ownerCappedDistGenius values", function () {
+            describe("offchain ownerCappedDistGenius values match expectations", function () {
                 let highestBid, distValues, outflow;
                 beforeEach(async function () {
                     const auctionStorage = new MinerAuctionStorage(
@@ -849,28 +844,37 @@ describe("Auctions Contract", function () {
                     // override non-local
                     highestBid = auctionStorage.highestBid;
                     distValues = ownerCappedDistGenius(highestBid);
-                    outflow = distValues.owner.add(distValues.treasury).add(distValues.revenue);
+//                    distValuesTotal = distValues.owner.add(distValues.exile).add(distValues.treasury).add(distValues.revenue);
                 });
 
-                it("highest bid should equal outflow", async function () {
-                    expect(highestBid).to.equal(outflow);
+                it("highest bid should equal sum of ownerCappedDistGenius values", async function () {
+                    expect(highestBid).to.equal(distValues.total());
                 });
 
-                it("distribution should be net zero", async function () {
-                    expect(outflow.add(distValues.exile)).to.be.equal(0);
+                it("individual values as expected", async function () {
+                    // get mill rate (out of 1000) and compare to expect value within 1
+                    // See Core.sol for values -- search "OwnerCappedDistGenius"
+                    expect(distValues.owner.mul(1000).div(highestBid).toNumber(), "owner value mismatch")
+                          .to.be.closeTo(381, 1);
+                    expect(distValues.exile.mul(1000).div(highestBid).toNumber(), "exile value mismatch")
+                          .to.be.closeTo(381, 1);
+                    expect(distValues.treasury.mul(1000).div(highestBid).toNumber(), "treasury value mismatch")
+                          .to.be.closeTo(145, 1);
+                    expect(distValues.revenue.mul(1000).div(highestBid).toNumber(), "revenue value mismatch")
+                          .to.be.closeTo(90, 1);
                 });
+
             });
 
             describe("transfer values are correct", function () {
                 let initialSupply, treasuryInitBal, auctionOwnerInitBal, distValues, auctionOwnerFinalBal,
                     treasuryFinalBal, finalSupply, events, initialTodayStorage, initialMinerStorage;
                 beforeEach(async function () {
-                    // TODO -- CONFIRM WHO RECEIVES WHAT
-                    // owner -- gets distribution bid from exodus
+                    // owner -- gets distribution bid from exodus ( 38.1% )
                     // highestBidder -- no change
-                    // treasury -- gets distribution from exodus
-                    // system -- receives revenue -- from where?
-                    // distributions should add up to highest bid???
+                    // treasury -- gets distribution from exodus (14.5 %)
+                    // exile -- receives ( 38.1% + 9% ) = ( 47.1 % )
+                    // distributions add up to highest bid
                     const auctionStorage = new MinerAuctionStorage(
                                                 ... (await auctions.connect(addr1).auctionStorage(auctionIndex)));
                     // override non-local
@@ -904,6 +908,13 @@ describe("Auctions Contract", function () {
                     await expect(auctionOwnerInitBal.add(distValues.owner), "auctionOwner did not receiver as expected")
                                  .to.be.equal(auctionOwnerFinalBal);
                 });
+
+                it("exiled receives as expected", async function () {
+                    // notice the change in name convention, "exile" vs "exiled"
+                    await expect(initialSupply.exiled.add(distValues.exile).add(distValues.revenue),
+                                 "exile did not receiver as expected").to.be.equal(finalSupply.exiled);
+                });
+
 
                 it("treasury receives as expected", async function () {
                     await expect(treasuryInitBal.add(distValues.treasury), "treasury did not receiver as expected")
@@ -959,15 +970,11 @@ describe("Auctions Contract", function () {
                     expect(newMinerKey, "nextMinerKey mismatch").to.equal(winnerMinerAccountStorage.nextMinerKey - 1);
                     expect(winningBid, "highestBid mismatch").to.equal(highestBid);
                     expect(pownerTokens, "ownerDist mismatch").to.equal(distValues.owner);
-                    // TODO -- Failing because of underflow
                     expect(extraRevenue, "revenueDist mismatch").to.equal(distValues.revenue);
                 });
 
-                // TODO -- this is failing because of underflow
                 it("calendar revenue increases as expected", async function () {
                     const finalTodayStorage = new TodayStorage(... (await calendar.today()));
-//                    console.log(initialTodayStorage);
-//                    console.log(finalTodayStorage);
                     await expect(initialTodayStorage.revenue.add(distValues.revenue))
                           .to.be.equal(finalTodayStorage.revenue);
                 });
