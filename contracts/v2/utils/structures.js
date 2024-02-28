@@ -106,8 +106,19 @@ class MinerAccountStorage {
     }
 }
 
+class PackedMintNft {
+    constructor(chances, mode, weight, salt, unused = 0) {
+        this.chances = chances;
+        this.mode = mode;
+        this.weight = weight;
+        this.salt = salt;
+        this.unused = unused;
+    }
+}
+
 
 
 module.exports = { PackedNewGeniusMiner, PackedGiftRedeem, MinerStorage, TodayStorage, ERC1618Supply,
-                   MinerAuctionStorage, OwnerCappedDistGenius, MinerAccountStorage, MinerCollateralAuctionStorage
+                   MinerAuctionStorage, OwnerCappedDistGenius, MinerAccountStorage, MinerCollateralAuctionStorage,
+                   PackedMintNft
                  };

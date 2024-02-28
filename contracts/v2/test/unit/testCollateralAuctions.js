@@ -4,7 +4,8 @@
 // Coverage Tests: npx hardhat coverage
 
 const { MinerAuctionStorage, PackedNewGeniusMiner, ERC1618Supply, OwnerCappedDistGenius,
-        MinerAccountStorage, TodayStorage, MinerStorage, MinerCollateralAuctionStorage } = require('../../utils/structures.js');
+        MinerAccountStorage, TodayStorage, MinerStorage, MinerCollateralAuctionStorage,
+        PackedMintNft } = require('../../utils/structures.js');
 const { ethers } = require("hardhat");
 const { expect } = require("chai");
 const { calculateExpectedGeniusAfterRedeemingGift, advanceBlockchainTime, ownerCappedDistGenius,
@@ -83,6 +84,11 @@ describe("Auctions Contract", function () {
             nullAddress,     // coAccess address
             0                 // unused2 (uint96)
         );
+        // TODO -- review packedMintNft values
+        const packedMintNft = new PackedMintNft(123456, 1, 789012, 34567, 0);
+
+        );
+
     }); // end beforeEach
 
     afterEach(async () => {
