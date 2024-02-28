@@ -64,8 +64,10 @@ describe("Auctions Contract", function () {
 //             .beginCreditIssuance(dai.address, 1000000000000000);
 
         const daiBal = await dai.balanceOf(owner.address);
+        await dai.transfer(addr1.address, daiBal.div(4));
+        await dai.transfer(addr2.address, daiBal.div(4));
+
         amountForMiner = daiBal.div(1000); // 100000000; //daiBal.div(1000);
-//        await dai.transfer(geniusOAWallet.address, daiBal);
 
         snapshotId = await hre.ethers.provider.send('evm_snapshot', []);
 
@@ -86,6 +88,7 @@ describe("Auctions Contract", function () {
     afterEach(async () => {
         // Revert to the snapshot
         await hre.ethers.provider.send('evm_revert', [snapshotId]);
+        snapshotId = await hre.ethers.provider.send('evm_snapshot', []);
     });
 
     describe("Basic Tests", function () {
@@ -117,16 +120,18 @@ describe("Auctions Contract", function () {
         let tx, events;
 
         beforeEach( async function () {
-
             await dai.approve(vault.address, amountForMiner);
+            await dai.connect(addr1).approve(vault.address, amountForMiner);
+            let myDaiBal = await dai.balanceOf(addr1.address);
 
-            tx = await vault.connect(geniusOAWallet)
+            tx = await vault.connect(addr1)
                          .issueGeniusCredit(packedNewGeniusMiner);
             const rec = await tx.wait();
             events = rec.events;
+
         });
 
-        it("offerMiner with genius token reverts with EInvalidCollateral", async function () {
+        it("vault.issueGeniusCredit for genius token fails", async function () {
             let auctionStorageLength = await cAuctions.auctionStorageLength();
             let modifiedMiner = {... packedNewGeniusMiner};
             modifiedMiner.token = genius.address;
@@ -134,25 +139,67 @@ describe("Auctions Contract", function () {
 //                         .to.be.revertedWith("EInvalidMinerForAuction");
 
 
-            await dai.approve(miners.address, amountForMiner);
+//            await dai.approve(miners.address, amountForMiner);
+//            await genius.approve(miners.address, amountForMiner);
+            await expect(genius.approve(miners.address, amountForMiner))
+                         .to.be.revertedWith("ERC1618MiningAccountApprovalUnnecessary");;
+
             await expect(vault.connect(geniusOAWallet)
                          .issueGeniusCredit(modifiedMiner))
-                         .to.be.revertedWith("EInvalidCollateral");;
-
+                         .to.be.revertedWith("ERC1618InsufficientAllowance");;
         });
 
         it("nft burnt", async function () {
             await expect(0, "test not implemented").to.be.equal(1);
         });
 
+        it("minerStorage shows correct values", async function () {
+            const miningCreditIssuedEvent = events.find(event => event.event === "MiningCreditIssued");
+            const minerKey = miningCreditIssuedEvent.args.minerKey;
+            let minerStorage = new MinerStorage(... (await miners.connect(addr1).getMiner(addr1.address, minerKey)));
 
-        it("newly created auctionStorage shows correct values", async function () {
+            // TODO -- off chain calculation of genius and share
+            const expectedGenius = 0;
+            const expectedShare = 0;
+
+            expect(minerStorage.state, "state mismatch").to.be.equal(0);
+            expect(minerStorage.genius, "genius mismatch").to.be.equal(expectedGenius);
+            expect(minerStorage.promiseDays, "promiseDays mismatch").to.be.equal(packedNewGeniusMiner.promiseDays);
+            expect(minerStorage.share, "share mismatch").to.be.equal(expectedShare);
+            expect(minerStorage.startDay, "startDay mismatch").to.be.equal(minerNewEvent.args.startDay);
+            expect(minerStorage.eraStart, "eraStart mismatch").to.be.equal(0);
+            expect(minerStorage.premiumStart, "premiumStart mismatch").to.be.equal(0);
+
+            // match event
+            expect(minerStorage.genius, "genius mismatch with event")
+                  .to.be.equal(miningCreditIssuedEvent.args.geniusCreditIssued);
+
+        });
+
+
+        it("auctionStorage shows correct values", async function () {
 //            // create new Genius Miner
 //            let tx = await miners.connect(addr1).newGeniusMiner(packedNewGeniusMiner, addr1.address, NFTId);
 //            const txReceipt = await tx.wait();
             const minerKey = events.find(event => event.event === "MiningCreditIssued").args.minerKey;
+            const eventMiningCreditIssued = events.find(event => event.event === "MiningCreditIssued");
 
-            // TODO -- what address?
+            console.log("minerKey: ", minerKey)
+            console.log("eventMiningCreditIssued: ");
+            console.log(eventMiningCreditIssued.args)
+
+
+            const txOfferMiner = await cAuctions.connect(addr1).offerMiner(minerKey, dai.address, NFTId)
+            const recOfferMiner = await txOfferMiner.wait(1)
+            const offerMinerEvents = recOfferMiner.events;
+
+            const eventMinerCollateralAuctionOffered = offerMinerEvents.find(
+                  event => event.event === "MinerCollateralAuctionOffered");
+            console.log("eventMinerCollateralAuctionOffered: ");
+            console.log(eventMinerCollateralAuctionOffered.args)
+
+
+
             // get details of minerStorage
             let minerStorage = new MinerStorage(... (await miners.connect(addr1).getMiner(addr1.address, minerKey)));
 
@@ -162,6 +209,10 @@ describe("Auctions Contract", function () {
             // note: the auctionStorage is an array, not a mapping, and starts at 0
             // the first item will be the prohibited auction
             auctionStorage = new MinerCollateralAuctionStorage(... (await cAuctions.connect(addr1).collateralAuction(auctionIndex)));
+
+            console.log("auctionIndex: ", auctionIndex);
+            console.log(minerStorage);
+            console.log(auctionStorage);
 
 //            const phiToFifthFixed = ethers.BigNumber.from(Math.round(PHI_CALCULATED**5 * 1e18));
 //            const scaleFactor = ethers.BigNumber.from(10).pow(18);
@@ -181,7 +232,7 @@ describe("Auctions Contract", function () {
         });
 
         it("should emit MinerCollateralAuctionOffered event with correct values miner offered for auction", async function () {
-            console.log(events)
+            console.log("num events: ", events.length)
             const minerKey = events.find(event => event.event === "MinerNew").args.minerKey;
 
             // Expect the function call to emit the MinerCollateralAuctionOffered event with the specified arguments
