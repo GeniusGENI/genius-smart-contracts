@@ -27,9 +27,9 @@ const geniusOAWallet = new hre.ethers.Wallet(GENIUS_OA_PRIVATE_KEY, hre.ethers.p
 
 describe("Auctions Contract", function () {
     let Gift, Miners, Genius;
-    let gift, miners, genius, calendar, cAuctions, vault, dai;
+    let gift, miners, genius, calendar, cAuctions, vault, dai, nftContract;
     let owner, addr1, addr2, addrs;
-    let snapshotId, amountForMiner, packedNewGeniusMiner;
+    let snapshotId, amountForMiner, packedNewGeniusMiner, packedMintNft;
 
     const nullAddress = '0x0000000000000000000000000000000000000000';
 
@@ -48,6 +48,7 @@ describe("Auctions Contract", function () {
         calendar = myContracts.v2.calendarContractV2;
         vault = myContracts.v2.vaultContractV2
         dai = myContracts.v2.daiContract;
+        nftContract = myContracts.v2.genftContractV2;
 
 //        token = await hre.ethers.getContractFactory('contracts/v2/contracts/mocks/simpleToken.sol:SimpleToken', {signer: owner});
 //        token = await token.deploy();
@@ -85,9 +86,7 @@ describe("Auctions Contract", function () {
             0                 // unused2 (uint96)
         );
         // TODO -- review packedMintNft values
-        const packedMintNft = new PackedMintNft(123456, 1, 789012, 34567, 0);
-
-        );
+        packedMintNft = new PackedMintNft(123456, 1, 789012, 34567, 0);
 
     }); // end beforeEach
 
@@ -134,6 +133,14 @@ describe("Auctions Contract", function () {
                          .issueGeniusCredit(packedNewGeniusMiner);
             const rec = await tx.wait();
             events = rec.events;
+
+//            let txNFT = await nftContract.mintNft(addr1.address, packedMintNft);
+//            let recNFT = await txNFT.wait();
+//            NFTId = recNFT.events.find(event => event.event === "GenftReady").args.index;
+//            console.log("NFTId: ", NFTId)
+//            txNFT = await nftContract.connect(addr1).claimNft(NFTId);
+//            recNFT = await txNFT.wait();
+//            console.log(recNFT.events)
 
         });
 
@@ -194,7 +201,7 @@ describe("Auctions Contract", function () {
             console.log("eventMiningCreditIssued: ");
             console.log(eventMiningCreditIssued.args)
 
-
+            // if "EUnauthorized" error, make sure collateralAuctions address in AllContracts is updated.
             const txOfferMiner = await cAuctions.connect(addr1).offerMiner(minerKey, dai.address, NFTId)
             const recOfferMiner = await txOfferMiner.wait(1)
             const offerMinerEvents = recOfferMiner.events;
