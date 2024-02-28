@@ -21,9 +21,15 @@ const { deploy, deployAll } = require("../utils/deployment")
 
 describe('example', async () => {
     let snapshotId, myContracts;
+    let owner, addr1, addr2, addrs;
+    let genius;
+
     before(async () => {
+        [owner, addr1, addr2, ...addrs] = await ethers.getSigners();
+
       // deploy all contracts
       myContracts = await deployAll(false);
+      genius = myContracts.v2.geniusContractV2;
 
       // snapshot of evm to save time. Do all intial setup before here
       snapshotId = await hre.ethers.provider.send('evm_snapshot', []);
@@ -32,11 +38,19 @@ describe('example', async () => {
     afterEach(async () => {
         // Revert to the snapshot
         await hre.ethers.provider.send('evm_revert', [snapshotId]);
+        snapshotId = await hre.ethers.provider.send('evm_snapshot', []);
     });
 
     describe('Descriptive Name For Test Grouping', async () => {
         it('Unimplemented Test', async () => {
             await expect(1, "test not implemented").to.equal(0);
+        });
+
+        it('Can mint free', async () => {
+            await genius.connect(owner).mintFree();
+            const bal = await genius.balanceOf(owner.address);
+
+            await expect(bal, "has balance").to.gt(0);
         });
 
         it('Implimented Test', async () => {
