@@ -163,8 +163,25 @@ class PackedCalendarSummarize {
     }
 }
 
+class PerformanceStorage {
+    constructor(advanced, basic) {
+        this.advanced = advanced;
+        this.basic = basic;
+    }
+}
+
+class PackedTotalPps {
+    constructor(startDay, lastDayServed, policy) {
+        this.startDay = startDay;
+        this.lastDayServed = lastDayServed;
+        this.policy = policy;
+    }
+}
+
+
 
 module.exports = { PackedNewGeniusMiner, PackedGiftRedeem, MinerStorage, TodayStorage, ERC1618Supply,
                    MinerAuctionStorage, OwnerCappedDistGenius, MinerAccountStorage, ShareSummary,
-                   PackedCalendarEndMining, MinerEnd, PackedCalendarSummarize
+                   PackedCalendarEndMining, MinerEnd, PackedCalendarSummarize, PerformanceStorage,
+                   PackedTotalPps
                  };

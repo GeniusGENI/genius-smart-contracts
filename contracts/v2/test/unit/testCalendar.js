@@ -3,8 +3,8 @@
 // run specific test with --grep "test name" at end of above command
 // Coverage Tests: npx hardhat coverage
 
-const { ShareSummary, PackedCalendarEndMining, MinerEnd, TodayStorage, PackedCalendarSummarize
-      } = require('../../utils/structures.js');
+const { ShareSummary, PackedCalendarEndMining, MinerEnd, TodayStorage, PackedCalendarSummarize,
+      PerformanceStorage, PackedTotalPps } = require('../../utils/structures.js');
 const { ethers } = require("hardhat");
 const { expect } = require("chai");
 const {  } = require('../../utils/index.js');
@@ -141,6 +141,74 @@ describe("Calendar Contract", function () {
         });
     }); // end "miningCalculations"
 
+
+    describe("makeGeniusSummary Function", function () {
+        const packedCalendarSummarize = new PackedCalendarSummarize(0, nullAddress, 0, 0, 0, 0);
+        it("makeGeniusSummary reverted when not called by GENIUS_CONTRACT_TOKEN", async function () {
+//            await expect(0, "test not implemented").to.be.(1);
+            await expect(calendar.makeGeniusSummary(packedCalendarSummarize)).to.be.revertedWith("EUnauthorized");
+        });
+    }); // end "miningCalculations"
+
+    // TODO -- determine if we want to test more than blank values
+    describe("snapshot array getters", function () {
+        const offset = 0;
+        const length = 3;
+        it("geniusSummarySnapshot gets values correctly", async function () {
+            const summariesStructs = await calendar.geniusSummarySnapshot(offset, length);
+            const summaries = summariesStructs.map(struct => new PerformanceStorage(struct.advanced, struct.basic));
+
+            // check if all values are 0
+            const allZero = summaries.every(summary => summary.advanced == 0 && summary.basic == 0);
+
+            await expect(summaries.length, "incorrect length").to.be.equal(3);
+            await expect(allZero, "all values should be zero").to.be.equal(true);
+        });
+
+        it("genius10DaySummarySnapshot gets values correctly", async function () {
+            const summariesStructs = await calendar.genius10DaySummarySnapshot(offset, length);
+            const summaries = summariesStructs.map(struct => new PerformanceStorage(struct.advanced, struct.basic));
+
+            // check if all values are 0
+            const allZero = summaries.every(summary => summary.advanced == 0 && summary.basic == 0);
+
+            await expect(summaries.length, "incorrect length").to.be.equal(3);
+            await expect(allZero, "all values should be zero").to.be.equal(true);
+        });
+
+        it("genius100DaySummarySnapshot gets values correctly", async function () {
+            const summariesStructs = await calendar.genius100DaySummarySnapshot(offset, length);
+            const summaries = summariesStructs.map(struct => new PerformanceStorage(struct.advanced, struct.basic));
+
+            // check if all values are 0
+            const allZero = summaries.every(summary => summary.advanced == 0 && summary.basic == 0);
+
+            await expect(summaries.length, "incorrect length").to.be.equal(3);
+            await expect(allZero, "all values should be zero").to.be.equal(true);
+        });
+
+        it("genius1000DaySummarySnapshot gets values correctly", async function () {
+            const summariesStructs = await calendar.genius1000DaySummarySnapshot(offset, length);
+            const summaries = summariesStructs.map(struct => new PerformanceStorage(struct.advanced, struct.basic));
+
+            // check if all values are 0
+            const allZero = summaries.every(summary => summary.advanced == 0 && summary.basic == 0);
+
+            await expect(summaries.length, "incorrect length").to.be.equal(3);
+            await expect(allZero, "all values should be zero").to.be.equal(true);
+        });
+    }); // end "snapshot array getters"
+
+
+//    function totalPps(LibGenius.PackedTotalPps calldata packed)
+    describe("totalPps Function", function () {
+//        const packedCalendarSummarize = new PackedCalendarSummarize(0, nullAddress, 0, 0, 0, 0);
+        const packedTotalPps = new PackedTotalPps(0, 0, 0);
+        it("totalPps ...", async function () {
+            await expect(0, "test not implemented").to.be.(1);
+//            await expect(calendar.totalPps(packedTotalPps)).to.be.revertedWith("EUnauthorized");
+        });
+    }); // end "totalPps Function"
 
 
 }); // // end "Calendar Contract"
