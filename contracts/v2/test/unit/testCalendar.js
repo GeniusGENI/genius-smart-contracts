@@ -66,7 +66,6 @@ describe("Calendar Contract", function () {
 
     afterEach(async () => {
         // Revert to the snapshot
-//        await hre.ethers.provider.send('hardhat_reset');
         await hre.ethers.provider.send('evm_revert', [snapshotId]);
         snapshotId = await hre.ethers.provider.send('evm_snapshot', []);
     });
