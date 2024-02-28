@@ -102,7 +102,57 @@ class ShareSummary {
     }
 }
 
+class PackedCalendarEndMining {
+    constructor(msgSender, lastDayServed, cgd, mintNft, unused = 0) {
+        this.msgSender = msgSender;
+        this.lastDayServed = lastDayServed;
+        this.cgd = cgd;
+        this.mintNft = mintNft;
+        this.unused = unused;
+    }
+}
+
+class MinerEnd {
+    constructor({
+        era = false,
+        exodus = false,
+        auction = false,
+        guaranteed = false,
+        policy = false,
+        beneficiary = "0x0000000000000000000000000000000000000000",
+        collateral = "0x0000000000000000000000000000000000000000",
+        creditIssueRate = 0,
+        startDay = 0,
+        promiseDays = 0,
+        genius = 0,
+        premiumStart = 0,
+        shares = 0,
+        servedDays = 0,
+        lemClaimAmount = 0,
+        eraStart = 0,
+        lastDayServed = 0
+    } = {}) {
+        this.era = era;
+        this.exodus = exodus;
+        this.auction = auction;
+        this.guaranteed = guaranteed;
+        this.policy = policy;
+        this.beneficiary = beneficiary;
+        this.collateral = collateral;
+        this.creditIssueRate = creditIssueRate;
+        this.startDay = startDay;
+        this.promiseDays = promiseDays;
+        this.genius = genius;
+        this.premiumStart = premiumStart;
+        this.shares = shares;
+        this.servedDays = servedDays;
+        this.lemClaimAmount = lemClaimAmount;
+        this.eraStart = eraStart;
+        this.lastDayServed = lastDayServed;
+    }
+}
 
 module.exports = { PackedNewGeniusMiner, PackedGiftRedeem, MinerStorage, TodayStorage, ERC1618Supply,
-                   MinerAuctionStorage, OwnerCappedDistGenius, MinerAccountStorage, ShareSummary
+                   MinerAuctionStorage, OwnerCappedDistGenius, MinerAccountStorage, ShareSummary,
+                   PackedCalendarEndMining, MinerEnd
                  };

@@ -3,7 +3,7 @@
 // run specific test with --grep "test name" at end of above command
 // Coverage Tests: npx hardhat coverage
 
-const { ShareSummary } = require('../../utils/structures.js');
+const { ShareSummary, PackedCalendarEndMining, MinerEnd } = require('../../utils/structures.js');
 const { ethers } = require("hardhat");
 const { expect } = require("chai");
 const {  } = require('../../utils/index.js');
@@ -109,15 +109,21 @@ describe("Calendar Contract", function () {
 
     describe("newMiner Function", function () {
         const shareSummary = new ShareSummary(1,2,3,4,5);
+
         it("non-mining-contract caller reverts with EUnauthorized", async function () {
             await expect(calendar.newMiner(nullAddress, 0, shareSummary, 6)).to.be.revertedWith("EUnauthorized");
         });
+    }); // end "newMiner Function"
+
+    describe("endMining Function", function () {
+        const packedCalendarEndMining = new PackedCalendarEndMining(nullAddress, 0, 0, 0, 0);
+        const minerEnd = new MinerEnd();
 
         it("non-mining-contract caller reverts with EUnauthorized", async function () {
-            await expect(calendar.endMining(nullAddress, 0, shareSummary, 6)).to.be.revertedWith("EUnauthorized");
+            await expect(calendar.endMining(packedCalendarEndMining, minerEnd)).to.be.revertedWith("EUnauthorized");
         });
 
-    }); // end "newMiner Function"
+    }); // end "endMining Function"
 
 
 }); // // end "Calendar Contract"
