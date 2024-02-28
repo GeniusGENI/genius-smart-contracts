@@ -4,13 +4,12 @@
 // Coverage Tests: npx hardhat coverage
 
 const { ShareSummary, PackedCalendarEndMining, MinerEnd, TodayStorage, PackedCalendarSummarize,
-      PerformanceStorage, PackedTotalPps } = require('../../utils/structures.js');
+      PerformanceStorage, PackedTotalPps, PackedNewGeniusMiner } = require('../../utils/structures.js');
 const { ethers } = require("hardhat");
 const { expect } = require("chai");
 const {  } = require('../../utils/index.js');
 const { GENIUS_LAUNCH_TIME } = require('../../utils/constants.js');
 const { deploy, deployAll } = require("../../utils/deployment")
-
 
 require('dotenv').config();
 
@@ -19,6 +18,10 @@ var geniusContractMinersAddress = process.env.GENIUS_CONTRACT_MINERS;
 var geniusContractGeniusTokenAddress = process.env.GENIUS_CONTRACT_TOKEN;
 
 const publicKey = new ethers.Wallet(geniusContractGiftTokenAddress).publicKey;
+
+// TODO -- adjust
+DEVELOPMENT_MODE = true
+
 
 describe("Calendar Contract", function () {
     let Gift, Miners, Genius;
@@ -48,18 +51,18 @@ describe("Calendar Contract", function () {
 
         snapshotId = await hre.ethers.provider.send('evm_snapshot', []);
 
-//        let bal = await genius.balanceOf(addr1.address);
-//        amountForMiner = bal.div(10000);
-//        packedNewGeniusMiner = new PackedNewGeniusMiner(
-//            genius.address, // token address
-//            amountForMiner,            // amount (uint96)
-//            addr1.address,  // beneficiary address
-//            32768,                // flags (uint16)
-//            4444,              // promiseDays (uint16)
-//            0,                // unused1 (uint64)
-//            nullAddress,     // coAccess address
-//            0                 // unused2 (uint96)
-//        );
+        let bal = await genius.balanceOf(addr1.address);
+        amountForMiner = bal.div(10000);
+        packedNewGeniusMiner = new PackedNewGeniusMiner(
+            genius.address, // token address
+            amountForMiner,            // amount (uint96)
+            addr1.address,  // beneficiary address
+            32768,                // flags (uint16)
+            4444,              // promiseDays (uint16)
+            0,                // unused1 (uint64)
+            nullAddress,     // coAccess address
+            0                 // unused2 (uint96)
+        );
 
     }); // end beforeEach
 
@@ -111,44 +114,112 @@ describe("Calendar Contract", function () {
             const today = new TodayStorage(... await calendar.today());
             await expect(ts).to.be.equal(GENIUS_LAUNCH_TIME + today.daySummaries);
         });
-
-
-
     }); // end "Basic Tests"
 
-    describe("newMiner Function", function () {
-        const shareSummary = new ShareSummary(1,2,3,4,5);
+    it("Development mode is off", async function () {
+        await expect(DEVELOPMENT_MODE).to.be.equal(false);
+    });
 
-        it("non-mining-contract caller reverts with EUnauthorized", async function () {
-            await expect(calendar.newMiner(nullAddress, 0, shareSummary, 6)).to.be.revertedWith("EUnauthorized");
-        });
-    }); // end "newMiner Function"
+    describe("Dev mode", function () {
+        if (!DEVELOPMENT_MODE) { return }
 
-    describe("endMining Function", function () {
-        const packedCalendarEndMining = new PackedCalendarEndMining(nullAddress, 0, 0, 0, 0);
-        const minerEnd = new MinerEnd();
+//class ShareSummary {
+//    constructor(advanced, advancedPending, basic, basicPending, basicMining) {
+//        this.advanced = advanced;
+//        this.advancedPending = advancedPending;
+//        this.basic = basic;
+//        this.basicPending = basicPending;
+//        this.basicMining = basicMining;
+//    }
+//}
 
-        it("non-mining-contract caller reverts with EUnauthorized", async function () {
-            await expect(calendar.endMining(packedCalendarEndMining, minerEnd)).to.be.revertedWith("EUnauthorized");
-        });
-    }); // end "endMining Function"
+//PARAMETERS
+//        address owner,
+//        uint256 rewardShares,
+//        LibGenius.ShareSummary memory ss,
+//        bool mintNft
 
-    describe("miningCalculations Function", function () {
-        const packedCalendarSummarize = new PackedCalendarSummarize(0, nullAddress, 0, 0, 0, 0);
-        it("miningCalculations reverted when not called by GENIUS_CONTRACT_TOKEN", async function () {
-//            await expect(0, "test not implemented").to.be.(1);
-            await expect(calendar.miningCalculations(packedCalendarSummarize)).to.be.revertedWith("EUnauthorized");
-        });
-    }); // end "miningCalculations"
+        describe("newMiner Function", function () {
+            const rewardShares = 1000;
+            const shareSummary = new ShareSummary(1,2,3,4,5);
+            const mintNft = false;
+            it("Dev mode produces..", async function () {
+    //            let tx = await miners.connect(addr1).newGeniusMiner(packedNewGeniusMiner, addr1.address, 0);
+                let simulatedReturn = await calendar.newMiner(addr1.address, rewardShares, shareSummary, mintNft);
+                console.log("simulated return...")
+                console.log(simulatedReturn);
+                console.log("end simulated return")
+                await expect(calendar.newMiner(nullAddress, 0, shareSummary, 6)).to.be.revertedWith("EUnauthorized");
+            });
+
+            it("today updated correctly", async function () {
+                const initToday = new TodayStorage(...await calendar.today());
+//                console.log(initToday);
+                await expect(0, "not implemented").to.be.equal(1);
+            });
+
+            it("population updated correctly", async function () {
+                await expect(0, "not implemented").to.be.equal(1);
+            });
 
 
-    describe("makeGeniusSummary Function", function () {
-        const packedCalendarSummarize = new PackedCalendarSummarize(0, nullAddress, 0, 0, 0, 0);
-        it("makeGeniusSummary reverted when not called by GENIUS_CONTRACT_TOKEN", async function () {
-//            await expect(0, "test not implemented").to.be.(1);
-            await expect(calendar.makeGeniusSummary(packedCalendarSummarize)).to.be.revertedWith("EUnauthorized");
-        });
-    }); // end "miningCalculations"
+        }); // end "newMiner Function"
+    }); // end "Dev mode"
+
+
+    describe("Non Dev mode", function () {
+        if (DEVELOPMENT_MODE) { return }
+
+        describe("newMiner Function", function () {
+            const shareSummary = new ShareSummary(1,2,3,4,5);
+            it("non-mining-contract caller reverts with EUnauthorized", async function () {
+                console.log("THIS WILL FAIL IN DEV MODE");
+    //            if (DEVELOPMENT_MODE) { return }
+                if (DEVELOPMENT_MODE) { this.skip() }
+
+                await expect(calendar.newMiner(nullAddress, 0, shareSummary, 6)).to.be.revertedWith("EUnauthorized");
+            });
+            /***
+             *
+             * This is a privileged function. We must enter via:
+             *   EOA -> gift -> miners -> calendar.newMiner
+             *   EOA -> genius -> miners -> calendar.newMiner
+             *   EOA -> ?? -> miners -> calendar.newMiner
+             *
+             * However, dev mode bypass:
+             * EOA -> calendar.newMiner
+             *
+             ***/
+        }); // end "newMiner Function"
+
+
+
+        describe("endMining Function", function () {
+            const packedCalendarEndMining = new PackedCalendarEndMining(nullAddress, 0, 0, 0, 0);
+            const minerEnd = new MinerEnd();
+
+            it("non-mining-contract caller reverts with EUnauthorized", async function () {
+                await expect(calendar.endMining(packedCalendarEndMining, minerEnd)).to.be.revertedWith("EUnauthorized");
+            });
+        }); // end "endMining Function"
+
+        describe("miningCalculations Function", function () {
+            const packedCalendarSummarize = new PackedCalendarSummarize(0, nullAddress, 0, 0, 0, 0);
+            it("miningCalculations reverted when not called by GENIUS_CONTRACT_TOKEN", async function () {
+    //            await expect(0, "test not implemented").to.be.(1);
+                await expect(calendar.miningCalculations(packedCalendarSummarize)).to.be.revertedWith("EUnauthorized");
+            });
+        }); // end "miningCalculations"
+
+
+        describe("makeGeniusSummary Function", function () {
+            const packedCalendarSummarize = new PackedCalendarSummarize(0, nullAddress, 0, 0, 0, 0);
+            it("makeGeniusSummary reverted when not called by GENIUS_CONTRACT_TOKEN", async function () {
+    //            await expect(0, "test not implemented").to.be.(1);
+                await expect(calendar.makeGeniusSummary(packedCalendarSummarize)).to.be.revertedWith("EUnauthorized");
+            });
+        }); // end "miningCalculations"
+    }); // end "Non Dev mode"
 
     // TODO -- determine if we want to test more than blank values
     describe("snapshot array getters", function () {
@@ -205,11 +276,10 @@ describe("Calendar Contract", function () {
 //        const packedCalendarSummarize = new PackedCalendarSummarize(0, nullAddress, 0, 0, 0, 0);
         const packedTotalPps = new PackedTotalPps(0, 0, 0);
         it("totalPps ...", async function () {
-            await expect(0, "test not implemented").to.be.(1);
+            await expect(0, "test not implemented").to.be.equal(1);
 //            await expect(calendar.totalPps(packedTotalPps)).to.be.revertedWith("EUnauthorized");
         });
     }); // end "totalPps Function"
-
 
 }); // // end "Calendar Contract"
 

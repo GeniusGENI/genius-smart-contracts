@@ -5,6 +5,7 @@ pragma solidity 0.8.23;
 import {IERC1618} from "./ERC1618/IERC1618.sol";
 import "./Core.sol";
 import "./WeightedByShares.sol";
+import "./helpers/Console.sol";
 
 /*******************************************************************************
  *
@@ -622,7 +623,10 @@ contract Calendar is GeniusCore, WeightedByShares {
 // in some way or form, we can grab the Genius Supply data from parameter input.
     ) external returns(CalendarResults memory results) {
 // TODO: ensure no reentrancy attack
-        if (msg.sender != GENIUS_CONTRACT_MINERS) {
+
+//        if (msg.sender != GENIUS_CONTRACT_MINERS) {
+        // TODO -- REMOVE DEVELOPMENT_MODE
+        if (!DEVELOPMENT_MODE && msg.sender != GENIUS_CONTRACT_MINERS) {
             revert EUnauthorized();
         }
 
@@ -1172,6 +1176,9 @@ contract Calendar is GeniusCore, WeightedByShares {
         // call the Calendar contract functions are doing it for the incentive.
         // The intention is for Miners to pay less in gas.
 
+        console.log("IN THE CONTRACT.");
+
+        // TODO -- what if this isn't true? Return nothing?
         if (currentGeniusDay() > t.daySummaries) {
             // Gas: this becomes a "warm" read and is +100 gas instead of +2100
             uint256 localGeniusDay = t.daySummaries;
