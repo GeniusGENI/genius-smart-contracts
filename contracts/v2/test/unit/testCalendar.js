@@ -3,11 +3,12 @@
 // run specific test with --grep "test name" at end of above command
 // Coverage Tests: npx hardhat coverage
 
-const { ShareSummary, PackedCalendarEndMining, MinerEnd } = require('../../utils/structures.js');
+const { ShareSummary, PackedCalendarEndMining, MinerEnd, TodayStorage, PackedCalendarSummarize
+      } = require('../../utils/structures.js');
 const { ethers } = require("hardhat");
 const { expect } = require("chai");
 const {  } = require('../../utils/index.js');
-const {  } = require('../../utils/constants.js');
+const { GENIUS_LAUNCH_TIME } = require('../../utils/constants.js');
 const { deploy, deployAll } = require("../../utils/deployment")
 
 
@@ -105,6 +106,14 @@ describe("Calendar Contract", function () {
             await expect(calendar.for1000day(0)).not.to.be.reverted;
         });
 
+        it("newGeniusDayTimestamp returns correct value", async function () {
+            const ts = await calendar.newGeniusDayTimestamp();
+            const today = new TodayStorage(... await calendar.today());
+            await expect(ts).to.be.equal(GENIUS_LAUNCH_TIME + today.daySummaries);
+        });
+
+
+
     }); // end "Basic Tests"
 
     describe("newMiner Function", function () {
@@ -122,8 +131,16 @@ describe("Calendar Contract", function () {
         it("non-mining-contract caller reverts with EUnauthorized", async function () {
             await expect(calendar.endMining(packedCalendarEndMining, minerEnd)).to.be.revertedWith("EUnauthorized");
         });
-
     }); // end "endMining Function"
+
+    describe("miningCalculations Function", function () {
+        const packedCalendarSummarize = new PackedCalendarSummarize(0, nullAddress, 0, 0, 0, 0);
+        it("miningCalculations reverted when not called by GENIUS_CONTRACT_TOKEN", async function () {
+//            await expect(0, "test not implemented").to.be.(1);
+            await expect(calendar.miningCalculations(packedCalendarSummarize)).to.be.revertedWith("EUnauthorized");
+        });
+    }); // end "miningCalculations"
+
 
 
 }); // // end "Calendar Contract"

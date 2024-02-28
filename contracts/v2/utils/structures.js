@@ -152,7 +152,19 @@ class MinerEnd {
     }
 }
 
+class PackedCalendarSummarize {
+    constructor(mintNft, summarizer, miningSupply, maxWork, period, reserveSupply) {
+        this.mintNft = mintNft;
+        this.summarizer = summarizer;
+        this.miningSupply = miningSupply;
+        this.maxWork = maxWork;
+        this.period = period;
+        this.reserveSupply = reserveSupply;
+    }
+}
+
+
 module.exports = { PackedNewGeniusMiner, PackedGiftRedeem, MinerStorage, TodayStorage, ERC1618Supply,
                    MinerAuctionStorage, OwnerCappedDistGenius, MinerAccountStorage, ShareSummary,
-                   PackedCalendarEndMining, MinerEnd
+                   PackedCalendarEndMining, MinerEnd, PackedCalendarSummarize
                  };
