@@ -554,7 +554,7 @@ contract Calendar is GeniusCore, WeightedByShares {
     /***************************************************************************
      *
      *
-     * GRANTOR OR CONTRACT-PRIVILEGED EXTERNAL FUNCTIONALITY
+     * DEVELOPMENT FUNCTIONS -- TODO -- REMOVE
      *
      *
      **************************************************************************/
@@ -595,6 +595,15 @@ contract Calendar is GeniusCore, WeightedByShares {
 
         today.revenue += uint128(rev);
     }
+
+
+    /***************************************************************************
+     *
+     *
+     * GRANTOR OR CONTRACT-PRIVILEGED EXTERNAL FUNCTIONALITY
+     *
+     *
+     **************************************************************************/
 
     /**
      * @dev Registers a new Miner with the Calendar and all of its Calendar data

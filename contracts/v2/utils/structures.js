@@ -92,8 +92,17 @@ class MinerAccountStorage {
     }
 }
 
+class ShareSummary {
+    constructor(advanced, advancedPending, basic, basicPending, basicMining) {
+        this.advanced = advanced;
+        this.advancedPending = advancedPending;
+        this.basic = basic;
+        this.basicPending = basicPending;
+        this.basicMining = basicMining;
+    }
+}
 
 
 module.exports = { PackedNewGeniusMiner, PackedGiftRedeem, MinerStorage, TodayStorage, ERC1618Supply,
-                   MinerAuctionStorage, OwnerCappedDistGenius, MinerAccountStorage
+                   MinerAuctionStorage, OwnerCappedDistGenius, MinerAccountStorage, ShareSummary
                  };

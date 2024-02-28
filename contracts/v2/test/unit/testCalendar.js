@@ -3,13 +3,11 @@
 // run specific test with --grep "test name" at end of above command
 // Coverage Tests: npx hardhat coverage
 
-const { MinerAuctionStorage, PackedNewGeniusMiner, ERC1618Supply, OwnerCappedDistGenius,
-        MinerAccountStorage, TodayStorage, MinerStorage } = require('../../utils/structures.js');
+const { ShareSummary } = require('../../utils/structures.js');
 const { ethers } = require("hardhat");
 const { expect } = require("chai");
-const { calculateExpectedGeniusAfterRedeemingGift, advanceBlockchainTime, ownerCappedDistGenius,
-        getCurrentBlockTimestamp, currentGeniusDayGivenTempo } = require('../../utils/index.js');
-const { PHI_CALCULATED, GENFT_READY_BLOCKS } = require('../../utils/constants.js');
+const {  } = require('../../utils/index.js');
+const {  } = require('../../utils/constants.js');
 const { deploy, deployAll } = require("../../utils/deployment")
 
 
@@ -49,18 +47,18 @@ describe("Calendar Contract", function () {
 
         snapshotId = await hre.ethers.provider.send('evm_snapshot', []);
 
-        let bal = await genius.balanceOf(addr1.address);
-        amountForMiner = bal.div(10000);
-        packedNewGeniusMiner = new PackedNewGeniusMiner(
-            genius.address, // token address
-            amountForMiner,            // amount (uint96)
-            addr1.address,  // beneficiary address
-            32768,                // flags (uint16)
-            4444,              // promiseDays (uint16)
-            0,                // unused1 (uint64)
-            nullAddress,     // coAccess address
-            0                 // unused2 (uint96)
-        );
+//        let bal = await genius.balanceOf(addr1.address);
+//        amountForMiner = bal.div(10000);
+//        packedNewGeniusMiner = new PackedNewGeniusMiner(
+//            genius.address, // token address
+//            amountForMiner,            // amount (uint96)
+//            addr1.address,  // beneficiary address
+//            32768,                // flags (uint16)
+//            4444,              // promiseDays (uint16)
+//            0,                // unused1 (uint64)
+//            nullAddress,     // coAccess address
+//            0                 // unused2 (uint96)
+//        );
 
     }); // end beforeEach
 
@@ -71,11 +69,56 @@ describe("Calendar Contract", function () {
     });
 
     describe("Basic Tests", function () {
-        it("....", async function () {
-
-            expect(1, "test not implemented").to.equal(0);
+        it("should access public mapping 'geniusDaySummaryStore'", async function () {
+            await expect(calendar.geniusDaySummaryStore(0)).not.to.be.reverted;
         });
+
+        it("should access public mapping 'genius10DaySummaryStore'", async function () {
+            await expect(calendar.genius10DaySummaryStore(0)).not.to.be.reverted;
+        });
+
+        it("should access public mapping 'genius100DaySummaryStore'", async function () {
+            await expect(calendar.genius100DaySummaryStore(0)).not.to.be.reverted;
+        });
+
+        it("should access public mapping 'genius1000DaySummaryStore'", async function () {
+            await expect(calendar.genius1000DaySummaryStore(0)).not.to.be.reverted;
+        });
+
+        it("should access public variable 'today'", async function () {
+            await expect(calendar.today()).not.to.be.reverted;
+        });
+
+        it("should access public array 'forDay'", async function () {
+            await expect(calendar.forDay(0)).not.to.be.reverted;
+        });
+
+        it("should access public array 'for10day'", async function () {
+            await expect(calendar.for10day(0)).not.to.be.reverted;
+        });
+
+        it("should access public array 'for100day'", async function () {
+            await expect(calendar.for100day(0)).not.to.be.reverted;
+        });
+
+        it("should access public array 'for1000day'", async function () {
+            await expect(calendar.for1000day(0)).not.to.be.reverted;
+        });
+
     }); // end "Basic Tests"
+
+    describe("newMiner Function", function () {
+        const shareSummary = new ShareSummary(1,2,3,4,5);
+        it("non-mining-contract caller reverts with EUnauthorized", async function () {
+            await expect(calendar.newMiner(nullAddress, 0, shareSummary, 6)).to.be.revertedWith("EUnauthorized");
+        });
+
+        it("non-mining-contract caller reverts with EUnauthorized", async function () {
+            await expect(calendar.endMining(nullAddress, 0, shareSummary, 6)).to.be.revertedWith("EUnauthorized");
+        });
+
+    }); // end "newMiner Function"
+
 
 }); // // end "Calendar Contract"
 
