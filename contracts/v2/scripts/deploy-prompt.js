@@ -36,6 +36,13 @@ const main = async () => {
   ];
   const GENIUS_OA = process.env.GENIUS_OA;
 
+  const GENIUS_OA_PRIVATE_KEY = process.env.GENIUS_OA_PRIVATE_KEY;
+
+  // GENIUS_OA wallet
+  // Certain contract calls require transactions from this account, else will receive error: 'EUnauthorized()'
+  const geniusOAWallet = new hre.ethers.Wallet(GENIUS_OA_PRIVATE_KEY, hre.ethers.provider);
+
+
   // v1
   await new Promise((resolve) => {
     const rl = readline.createInterface({
@@ -156,9 +163,9 @@ const main = async () => {
     await new Promise(async (resolve) => {
 
       const txCount = await signerToVerify.signer.getTransactionCount();
-      if (txCount > 0) {
-        throw new Error(`${signerToVerify.name} address has already been used`);
-      }
+//      if (txCount > 0) {
+//        throw new Error(`${signerToVerify.name} address has already been used`);
+//      }
 
       const contractAddress = hre.ethers.utils.getContractAddress({
         from: signerToVerify.signer.address,
@@ -283,8 +290,8 @@ const main = async () => {
     // dev
     if (config.name === 'VaultV2') {
       if (Dai) {
-        const tx = await contract.beginCreditIssuance(Dai.address, 1400000000000000);
-        await waitForTx(tx.hash);
+        const tx = await contract.connect(geniusOAWallet).beginCreditIssuance(Dai.address, 1400000000000000);
+        await waitForTx(tx);
         console.log('beginCreditIssuance DAI');
       }
     }
