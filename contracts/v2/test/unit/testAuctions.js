@@ -66,9 +66,7 @@ describe("Auctions Contract", function () {
     afterEach(async () => {
         // Revert to the snapshot
         await hre.ethers.provider.send('evm_revert', [snapshotId]);
-        // snapshot removed after revert, so must retake
         snapshotId = await hre.ethers.provider.send('evm_snapshot', []);
-
     });
 
     describe("Basic Tests", function () {
