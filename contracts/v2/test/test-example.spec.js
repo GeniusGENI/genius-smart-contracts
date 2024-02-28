@@ -50,7 +50,7 @@ describe('example', async () => {
             await genius.connect(owner).mintFree();
             const bal = await genius.balanceOf(owner.address);
 
-            await expect(bal, "has balance").to.equal(0);
+            await expect(bal, "has balance").to.gt(0);
         });
 
         it('Implimented Test', async () => {
