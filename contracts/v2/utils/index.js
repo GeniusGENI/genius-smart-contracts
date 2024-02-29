@@ -2,7 +2,7 @@ const { MerkleTree } = require("merkletreejs");
 const keccak256 = require("keccak256");
 const { ethers } = require("hardhat");
 const { INITIAL_SHARE_RATE, SHARE_PRECISION, PHI_PRECISION, PHI_DIV_100, GENIUS_LAUNCH_TIME, PHI_CALCULATED,
-        PHI_NPOW_1, PHI_NPOW_2, PHI_NPOW_4} = require("./constants.js");
+        PHI_NPOW_1, PHI_NPOW_2, PHI_NPOW_4, PREMIUM_PRECISION} = require("./constants.js");
 const { BigNumber } = require("ethers");
 const { OwnerCappedDistGenius } = require("./structures.js")
 
@@ -191,6 +191,82 @@ const ownerCappedDistGenius = (amount) => {
 //};
 //
 
+// WeightedByShares Functions
+const WBSFunctions = {
+    weight: (perc) => {
+        let x1, x2, y1, y2;
+
+        x1 = Math.floor(perc / 5) * 5;
+        x1 = x1 > 95 ? 95 : x1;
+        x2 = x1 + 5;
+
+        if (0 <= perc && perc < 5) {
+            y1 = 158436219;
+            y2 = 911051194;
+        } else if (5 <= perc && perc < 10) {
+            y1 = 911051194;
+            y2 = 5220125694;
+        } else if (10 <= perc && perc < 15) {
+            y1 = 5220125694;
+            y2 = 29312230751;
+        } else if (15 <= perc && perc < 20) {
+            y1 = 29312230751;
+            y2 = 148047198032;
+        } else if (20 <= perc && perc < 25) {
+            y1 = 148047198032;
+            y2 = 500000000000;
+        } else if (25 <= perc && perc < 30) {
+            y1 = 500000000000;
+            y2 = 851952801968;
+        } else if (30 <= perc && perc < 35) {
+            y1 = 851952801968;
+            y2 = 970687769249;
+        } else if (35 <= perc && perc < 40) {
+            y1 = 970687769249;
+            y2 = 994779874306;
+        } else if (40 <= perc && perc < 45) {
+            y1 = 994779874306;
+            y2 = 999088948806;
+        } else if (45 <= perc && perc < 50) {
+            y1 = 999088948806;
+            y2 = 1000000000000;
+        } else if (50 <= perc && perc < 55) {
+            y1 = 1000000000000;
+            y2 = 1358357398351;
+        } else if (55 <= perc && perc < 60) {
+            y1 = 1358357398351;
+            y2 = 1635148952387;
+        } else if (60 <= perc && perc < 65) {
+            y1 = 1635148952387;
+            y2 = 1809301070202;
+        } else if (65 <= perc && perc < 70) {
+            y1 = 1809301070202;
+            y2 = 1905148253645;
+        } else if (70 <= perc && perc < 75) {
+            y1 = 1905148253645;
+            y2 = 1954045260180;
+        } else if (75 <= perc && perc < 80) {
+            y1 = 1954045260180;
+            y2 = 1978026114739;
+        } else if (80 <= perc && perc < 85) {
+            y1 = 1978026114739;
+            y2 = 1989559748613;
+        } else if (85 <= perc && perc < 90) {
+            y1 = 1989559748613;
+            y2 = 1995054753687;
+        } else if (90 <= perc && perc < 95) {
+            y1 = 1995054753687;
+            y2 = 1997660979470;
+        } else {
+            y1 = 1997660979470;
+            y2 = 1998894442726;
+        }
+
+        return Math.floor((y1 + (y2 - y1) * (perc - x1) / (x2 - x1)) / (10**12 / PREMIUM_PRECISION));
+    }
+}
+
+
 
 module.exports = {
   format,
@@ -204,5 +280,6 @@ module.exports = {
   getCurrentBlockTimestamp,
   generateSupplyEdgeCaseValues,
   advanceBlockchainTime,
-  ownerCappedDistGenius
+  ownerCappedDistGenius,
+  WBSFunctions
 };

@@ -10,10 +10,6 @@ contract WeightedBySharesMock is WeightedByShares {
 
     // Mocked functions
 
-     function weightByGenius(uint256 g) public returns(uint256 weight) {
-         return weightByGenius(g);
-     }
-
 //    function shareWeight(uint256 shares) public view returns(uint256 weight)
 
     function incMinerPopulation(uint256 _shares) public {

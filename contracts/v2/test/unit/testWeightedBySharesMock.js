@@ -3,11 +3,10 @@
 // run specific test with --grep "test name" at end of above command
 // Coverage Tests: npx hardhat coverage
 
-const { ShareSummary, PackedCalendarEndMining, MinerEnd, TodayStorage, PackedCalendarSummarize,
-      PerformanceStorage, PackedTotalPps, PackedNewGeniusMiner } = require('../../utils/structures.js');
+const { } = require('../../utils/structures.js');
 const { ethers } = require("hardhat");
 const { expect } = require("chai");
-const {  } = require('../../utils/index.js');
+const { WBSFunctions } = require('../../utils/index.js');
 const { GENIUS_LAUNCH_TIME } = require('../../utils/constants.js');
 const { deploy, deployAll } = require("../../utils/deployment")
 
@@ -58,8 +57,33 @@ describe("Calendar Contract", function () {
             await expect(0, "unimplemented").to.be.equal(1)
 //            await expect(calendar.geniusDaySummaryStore(0)).not.to.be.reverted;
         });
-
     }); // end "Basic Tests"
+
+
+
+
+    describe("incMinerPopulation function", function () {
+            it("population increases", async function () {
+                await expect(0, "unimplemented").to.be.equal(1)
+            });
+            it("oom value increases", async function () {
+                await expect(0, "unimplemented").to.be.equal(1)
+            });
+        }
+    }); // end "Basic Tests"
+
+
+    describe("Weight function", function () {
+        for (let i = 0; i <= 100; i++) {
+            it("Offchain calculations match", async function () {
+                const expectedWeight = WBSFunctions.weight(i);
+                const weight = await wMock.weight(i);
+
+                await expect(weight, "weight mismatch").to.be.equal(expectedWeight)
+            });
+        }
+    }); // end "Basic Tests"
+
 
 }); // // end "Calendar Contract"
 

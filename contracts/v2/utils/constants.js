@@ -13,6 +13,7 @@ const PHI_NPOW_1 = ethers.BigNumber.from('618033988749894848204586834');
 const PHI_NPOW_2 = ethers.BigNumber.from('381966011250105151795413165');
 const PHI_NPOW_4 = ethers.BigNumber.from('145898033750315455386239496');
 const GENFT_READY_BLOCKS = 2;
+const PREMIUM_PRECISION = 10 ** 4;
 
 module.exports = {
     INITIAL_SHARE_RATE,
@@ -27,5 +28,6 @@ module.exports = {
     PHI_NPOW_1,
     PHI_NPOW_2,
     PHI_NPOW_4,
-    GENFT_READY_BLOCKS
+    GENFT_READY_BLOCKS,
+    PREMIUM_PRECISION
 };
