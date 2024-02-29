@@ -130,7 +130,7 @@ const main = async () => {
             address: hre.ethers.constants.AddressZero,
             rate: 1098039216000
           },
-        ]);
+        ], true);
 
         console.log('--------------------------------------------');
         console.log('V1 Deployments complete');

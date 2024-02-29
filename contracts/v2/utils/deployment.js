@@ -221,6 +221,7 @@ const deployAll = async (verbose = false) => {
   let auctionsContractV2, calendarContractV2, giftTokenContractV2, vaultContractV2, minersContractV2, genftContractV2,
       geniusContractV2, royaltyReceiverContractV2, editionContractV2;
 
+
   // GENIUS_OA wallet
     // Certain contract calls require transactions from this account, else will receive error: 'EUnauthorized()'
     const geniusOAWallet = new hre.ethers.Wallet(GENIUS_OA_PRIVATE_KEY, hre.ethers.provider);
