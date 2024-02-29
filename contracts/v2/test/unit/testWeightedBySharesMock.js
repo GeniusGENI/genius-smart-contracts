@@ -63,14 +63,13 @@ describe("Calendar Contract", function () {
 
 
     describe("incMinerPopulation function", function () {
-            it("population increases", async function () {
-                await expect(0, "unimplemented").to.be.equal(1)
-            });
-            it("oom value increases", async function () {
-                await expect(0, "unimplemented").to.be.equal(1)
-            });
-        }
-    }); // end "Basic Tests"
+        it("population increases", async function () {
+            await expect(0, "unimplemented").to.be.equal(1)
+        });
+        it("oom value increases", async function () {
+            await expect(0, "unimplemented").to.be.equal(1)
+        });
+    }); // end "incMinerPopulation function"
 
 
     describe("Weight function", function () {
@@ -82,7 +81,7 @@ describe("Calendar Contract", function () {
                 await expect(weight, "weight mismatch").to.be.equal(expectedWeight)
             });
         }
-    }); // end "Basic Tests"
+    }); // end "Weight function"
 
 
 }); // // end "Calendar Contract"
