@@ -11,7 +11,7 @@ const { calculateExpectedGeniusAfterRedeemingGift, advanceBlockchainTime, ownerC
         getCurrentBlockTimestamp, currentGeniusDayGivenTempo } = require('../../utils/index.js');
 const { PHI_CALCULATED, GENFT_READY_BLOCKS } = require('../../utils/constants.js');
 const { deploy, deployAll } = require("../../utils/deployment")
-
+const { auctionTransferResults } = require("./calculatedResults/auctions.js")
 
 require('dotenv').config();
 
@@ -1077,6 +1077,96 @@ describe("Auctions Contract", function () {
             }); // end "NFT flag set true"
         }); // end "successful transfer"
     }); // end "transfer"
+
+
+
+
+//https://docs.google.com/spreadsheets/d/1gfKaY_JHrrbU-WH06HE42je92qs78-CR/edit#gid=504105771
+    describe("calculated expected values from excel", function () {
+
+        for(let i=0; i<auctionTransferResults.length; i++){
+            describe(`calculations comparison #${i+1}`, function () {
+                let ruAccess = 0;
+                let treasuryAddress;
+
+                let minerKey;
+                let auctionIndex;
+                let highestBid;
+                let firstBid;
+
+                beforeEach(async function () {
+                    // create new Genius Miner
+                    let modifiedPacked = {... packedNewGeniusMiner};
+                    modifiedPacked.amount = auctionTransferResults[i].simpleMinerPrincipal;
+                    let tx = await miners.connect(addr1).newGeniusMiner(modifiedPacked, addr1.address, modifiedPacked.amount);
+
+                    // get details of minerStorage
+                    const txReceipt = await tx.wait();
+                    minerKey = txReceipt.events.find(event => event.event === "MinerNew").args.minerKey;
+
+                    // auction miner
+                    await auctions.connect(addr1).offerMiner(minerKey);
+
+                    // get index
+                    let auctionStorageLength = await auctions.auctionStorageLength();
+                    auctionIndex = auctionStorageLength.sub(1);
+
+                    // give genius to addr2
+                    await genius.connect(addr2).mintFree();
+
+                    // get values
+                    treasuryAddress = await auctions.callStatic.updateTreasuryCache(nullAddress);
+                    const auctionStorage = new MinerAuctionStorage(
+                                                ... (await auctions.connect(addr1).auctionStorage(auctionIndex)));
+                    firstBid = auctionStorage.highestBid; // note changed name from other tests
+
+                    // make firstBid
+                    await auctions.connect(addr1).firstBid(auctionIndex);
+                    await auctions.connect(addr2).bid(auctionIndex, auctionTransferResults[i].winningBid);
+
+                    // advance time until auction has ended
+                    await advanceBlockchainTime(ethers.provider, 6*24*3600);
+
+                    // transfer
+                    let myTx = await auctions.connect(addr2).transfer(auctionIndex, ruAccess, addr1.address, addr2.address, treasuryAddress, 0);
+                });
+
+                it("firstBid correct", async function () {
+                    await expect(auctionTransferResults[i].firstBid).to.be.equal(firstBid);
+                });
+
+                it("remainderToDistribute correct", async function () {
+                    const remainderToDistribute = -1;
+                    await expect(auctionTransferResults[i].remainderToDistribute).to.be.equal(remainderToDistribute);
+                });
+
+                it("sellerLiquidity correct", async function () {
+                    const sellerLiquidity = -1;
+                    await expect(auctionTransferResults[i].sellerLiquidity).to.be.equal(sellerLiquidity);
+                });
+
+                it("excess correct", async function () {
+                    const excess = -1;
+                    await expect(auctionTransferResults[i].excess).to.be.equal(excess);
+                });
+
+                it("excessBurned correct", async function () {
+                    const excessBurned = -1;
+                    await expect(auctionTransferResults[i].excessBurned).to.be.equal(excessBurned);
+                });
+
+                it("toAdvancedMiners correct", async function () {
+                    const toAdvancedMiners = -1;
+                    await expect(auctionTransferResults[i].toAdvancedMiners).to.be.equal(toAdvancedMiners);
+                });
+
+                it("toOriginAddress correct", async function () {
+                    const toOriginAddress = -1;
+                    await expect(auctionTransferResults[i].toOriginAddress).to.be.equal(toOriginAddress);
+                });
+            }); // end "calculations comparison #"
+        } // end for loop
+    }); // end "calculated expected values from excel"
 }); // // end "Auctions Contract"
 
 
