@@ -29,7 +29,7 @@ describe("Auctions Contract", function () {
     let Gift, Miners, Genius;
     let gift, miners, genius, calendar, cAuctions, vault, dai, nftContract;
     let owner, addr1, addr2, addrs;
-    let snapshotId, amountForMiner, packedNewGeniusMiner, packedMintNft;
+    let snapshotId, amountForMiner, packedNewGeniusMiner, packedMintNft, editionContractV2;
 
     const nullAddress = '0x0000000000000000000000000000000000000000';
 
@@ -49,6 +49,7 @@ describe("Auctions Contract", function () {
         vault = myContracts.v2.vaultContractV2
         dai = myContracts.v2.daiContract;
         nftContract = myContracts.v2.genftContractV2;
+        editionContractV2 = myContracts.v2.editionContractV2;
 
 //        token = await hre.ethers.getContractFactory('contracts/v2/contracts/mocks/simpleToken.sol:SimpleToken', {signer: owner});
 //        token = await token.deploy();
@@ -69,12 +70,10 @@ describe("Auctions Contract", function () {
         await dai.transfer(addr1.address, daiBal.div(4));
         await dai.transfer(addr2.address, daiBal.div(4));
 
-        amountForMiner = daiBal.div(1000); // 100000000; //daiBal.div(1000);
+        amountForMiner = daiBal.div(1000);
 
         snapshotId = await hre.ethers.provider.send('evm_snapshot', []);
 
-//        let bal = await genius.balanceOf(addr1.address);
-//        amountForMiner = bal.div(10000);
         packedNewGeniusMiner = new PackedNewGeniusMiner(
             dai.address, // token address
             amountForMiner,            // amount (uint96)
@@ -119,9 +118,7 @@ describe("Auctions Contract", function () {
     }); // end "Basic Tests"
 
     describe("offerMiner", function () {
-        let NFTId = 0;
-        // TODO -- what sort of miner am i supposed to created? calling miners reverts: EUnauthorized
-        // TODO -- how do I create this NFT?
+        let nftId = 1;
         let tx, events;
 
         beforeEach( async function () {
@@ -134,26 +131,16 @@ describe("Auctions Contract", function () {
             const rec = await tx.wait();
             events = rec.events;
 
-//            let txNFT = await nftContract.mintNft(addr1.address, packedMintNft);
-//            let recNFT = await txNFT.wait();
-//            NFTId = recNFT.events.find(event => event.event === "GenftReady").args.index;
-//            console.log("NFTId: ", NFTId)
-//            txNFT = await nftContract.connect(addr1).claimNft(NFTId);
-//            recNFT = await txNFT.wait();
-//            console.log(recNFT.events)
-
+            // mint NFT with dev function
+            const nftValue = 1;
+            await editionContractV2.freeMint(addr1.address, nftId, nftValue);
         });
 
         it("vault.issueGeniusCredit for genius token fails", async function () {
             let auctionStorageLength = await cAuctions.auctionStorageLength();
             let modifiedMiner = {... packedNewGeniusMiner};
             modifiedMiner.token = genius.address;
-//            await expect(miners.connect(addr1).newGeniusMiner(modifiedMiner, addr1.address, NFTId))
-//                         .to.be.revertedWith("EInvalidMinerForAuction");
 
-
-//            await dai.approve(miners.address, amountForMiner);
-//            await genius.approve(miners.address, amountForMiner);
             await expect(genius.approve(miners.address, amountForMiner))
                          .to.be.revertedWith("ERC1618MiningAccountApprovalUnnecessary");;
 
@@ -163,7 +150,8 @@ describe("Auctions Contract", function () {
         });
 
         it("nft burnt", async function () {
-            await expect(0, "test not implemented").to.be.equal(1);
+            const tokens = await editionContractV2.tokensByAccount(addr1.address);
+            await expect(tokens.length, "account still has nft").to.be.equal(0);
         });
 
         it("minerStorage shows correct values", async function () {
@@ -186,13 +174,12 @@ describe("Auctions Contract", function () {
             // match event
             expect(minerStorage.genius, "genius mismatch with event")
                   .to.be.equal(miningCreditIssuedEvent.args.geniusCreditIssued);
-
         });
 
 
         it("auctionStorage shows correct values", async function () {
 //            // create new Genius Miner
-//            let tx = await miners.connect(addr1).newGeniusMiner(packedNewGeniusMiner, addr1.address, NFTId);
+//            let tx = await miners.connect(addr1).newGeniusMiner(packedNewGeniusMiner, addr1.address, nftId);
 //            const txReceipt = await tx.wait();
             const minerKey = events.find(event => event.event === "MiningCreditIssued").args.minerKey;
             const eventMiningCreditIssued = events.find(event => event.event === "MiningCreditIssued");
@@ -202,7 +189,7 @@ describe("Auctions Contract", function () {
             console.log(eventMiningCreditIssued.args)
 
             // if "EUnauthorized" error, make sure collateralAuctions address in AllContracts is updated.
-            const txOfferMiner = await cAuctions.connect(addr1).offerMiner(minerKey, dai.address, NFTId)
+            const txOfferMiner = await cAuctions.connect(addr1).offerMiner(minerKey, dai.address, nftId)
             const recOfferMiner = await txOfferMiner.wait(1)
             const offerMinerEvents = recOfferMiner.events;
 
@@ -256,7 +243,7 @@ describe("Auctions Contract", function () {
 
         it("should revert with EInvalidMinerForAuction when non-owner offers miner", async function () {
             // create new Genius Miner
-            let tx = await miners.connect(addr1).newGeniusMiner(packedNewGeniusMiner, addr1.address, NFTId);
+            let tx = await miners.connect(addr1).newGeniusMiner(packedNewGeniusMiner, addr1.address, nftId);
 
             // get details of minerStorage
             const txReceipt = await tx.wait();
@@ -270,7 +257,7 @@ describe("Auctions Contract", function () {
 
         it("should revert with E when currentDay >= ( startDay + Promise Days)", async function () {
             // create new Genius Miner
-            let tx = await miners.connect(addr1).newGeniusMiner(packedNewGeniusMiner, addr1.address, NFTId);
+            let tx = await miners.connect(addr1).newGeniusMiner(packedNewGeniusMiner, addr1.address, nftId);
             const txReceipt = await tx.wait();
             const minerKey = txReceipt.events.find(event => event.event === "MinerNew").args.minerKey;
 
@@ -300,11 +287,11 @@ describe("Auctions Contract", function () {
     }); // end "offerMiner
 
     describe("cancel function", function () {
-        let minerKey, NFTId;
+        let minerKey, nftId;
         let auctionIndex;
         beforeEach(async function () {
             // create new Genius Miner
-            let tx = await miners.connect(addr1).newGeniusMiner(packedNewGeniusMiner, addr1.address, NFTId);
+            let tx = await miners.connect(addr1).newGeniusMiner(packedNewGeniusMiner, addr1.address, nftId);
 
             // get details of minerStorage
             const txReceipt = await tx.wait();
@@ -342,7 +329,7 @@ describe("Auctions Contract", function () {
 
             it("canceling with miner-not-at-auction reverts with EUnauthorized", async function () {
                 // create new Genius Miner
-                let tx = await miners.connect(addr1).newGeniusMiner(packedNewGeniusMiner, addr1.address, NFTId);
+                let tx = await miners.connect(addr1).newGeniusMiner(packedNewGeniusMiner, addr1.address, nftId);
                 // get details of minerStorage
                 const txReceipt = await tx.wait();
                 const secondMinerKey = txReceipt.events.find(event => event.event === "MinerNew").args.minerKey;
@@ -392,7 +379,7 @@ describe("Auctions Contract", function () {
         let auctionIndex;
         beforeEach(async function () {
             // create new Genius Miner
-            let tx = await miners.connect(addr1).newGeniusMiner(packedNewGeniusMiner, addr1.address, NFTId);
+            let tx = await miners.connect(addr1).newGeniusMiner(packedNewGeniusMiner, addr1.address, nftId);
 
             // get details of minerStorage
             const txReceipt = await tx.wait();
@@ -535,7 +522,7 @@ describe("Auctions Contract", function () {
         let newBidder;
         beforeEach(async function () {
             // create new Genius Miner
-            let tx = await miners.connect(addr1).newGeniusMiner(packedNewGeniusMiner, addr1.address, NFTId);
+            let tx = await miners.connect(addr1).newGeniusMiner(packedNewGeniusMiner, addr1.address, nftId);
 
             // get details of minerStorage
             const txReceipt = await tx.wait();
@@ -605,7 +592,7 @@ describe("Auctions Contract", function () {
             it("bidding before firstBid reverts with EMustTxFirstBid", async function () {
                 // overriding non-local variables for this test
                 // create new Genius Miner
-                let tx = await miners.connect(addr1).newGeniusMiner(packedNewGeniusMiner, addr1.address, NFTId);
+                let tx = await miners.connect(addr1).newGeniusMiner(packedNewGeniusMiner, addr1.address, nftId);
                 const txReceipt = await tx.wait();
                 minerKey = txReceipt.events.find(event => event.event === "MinerNew").args.minerKey;
 
@@ -762,7 +749,7 @@ describe("Auctions Contract", function () {
         let highestBid;
         beforeEach(async function () {
             // create new Genius Miner
-            let tx = await miners.connect(addr1).newGeniusMiner(packedNewGeniusMiner, addr1.address, NFTId);
+            let tx = await miners.connect(addr1).newGeniusMiner(packedNewGeniusMiner, addr1.address, nftId);
 
             // get details of minerStorage
             const txReceipt = await tx.wait();
@@ -852,7 +839,7 @@ describe("Auctions Contract", function () {
 
             it("transferring twice, with added cAuctions, reverts with EInvalidAuction", async function () {
                 // create new Genius Miner
-                let tx = await miners.connect(addr1).newGeniusMiner(packedNewGeniusMiner, addr1.address, NFTId);
+                let tx = await miners.connect(addr1).newGeniusMiner(packedNewGeniusMiner, addr1.address, nftId);
 
                 // get details of minerStorage
                 const txReceipt = await tx.wait();
