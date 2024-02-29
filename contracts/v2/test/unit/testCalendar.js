@@ -145,10 +145,9 @@ describe("Calendar Contract", function () {
             const mintNft = false;
             it("Dev mode produces..", async function () {
     //            let tx = await miners.connect(addr1).newGeniusMiner(packedNewGeniusMiner, addr1.address, 0);
-                let simulatedReturn = await calendar.newMiner(addr1.address, rewardShares, shareSummary, mintNft);
+                let simulatedReturn = await calendar.callStatic.newMiner(addr1.address, rewardShares, shareSummary, mintNft);
                 console.log("simulated return...")
                 console.log(simulatedReturn);
-                console.log("end simulated return")
                 await expect(calendar.newMiner(nullAddress, 0, shareSummary, 6)).to.be.revertedWith("EUnauthorized");
             });
 
