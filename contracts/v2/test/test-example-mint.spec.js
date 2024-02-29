@@ -43,17 +43,20 @@ describe('example', async () => {
     });
 
     describe('Edition', async () => {
-        it.only('Should mint an nft to alice', async () => {
-            const alice =  addrs[0];
-            const tx = await editionContractV2.freeMint(alice.address, 1, 1);
+        it('Should mint an nft to alice', async () => {
+            const nftId = 2;
+            const value = 1;
+            const alice = addrs[0];
+
+            const tx = await editionContractV2.freeMint(alice.address, nftId, value);
             const rec = await tx.wait();
             const myEvent = rec.events.find(event => event.event === "TransferSingle");
 
-            const nftId = myEvent.args.id;
-            expect(nftId).to.equal(1); // assuming id is nft id
+            expect(myEvent.args.id, "id mismatch").to.equal(nftId); // assuming id is nft id
+            expect(myEvent.args.value, "value mismatch").to.equal(value);
 
             const tokens = await editionContractV2.tokensByAccount(alice.address);
-            expect(tokens.length).to.equal(1);
+            expect(tokens.length, "amount mismatch").to.equal(1);
         });
     }); // end "Edition"
 
