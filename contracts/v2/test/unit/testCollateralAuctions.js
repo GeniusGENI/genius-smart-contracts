@@ -117,7 +117,8 @@ describe("Auctions Contract", function () {
         });
     }); // end "Basic Tests"
 
-    describe("offerMiner", function () {
+
+    describe("creating Miner through Dev function", function () {
         let nftId = 1;
         let tx, events;
 
@@ -154,6 +155,12 @@ describe("Auctions Contract", function () {
             await expect(tokens.length, "account still has nft").to.be.equal(0);
         });
 
+        // TODO -- review this. It seemed that there were too many events
+        it("events under 10", async function () {
+            await expect(events.length).to.be.lt(10);
+        });
+
+
         it("minerStorage shows correct values", async function () {
             const miningCreditIssuedEvent = events.find(event => event.event === "MiningCreditIssued");
             const minerNewEvent = events.find(event => event.event === 'MinerNew');
@@ -183,19 +190,45 @@ describe("Auctions Contract", function () {
                   .to.be.equal(miningCreditIssuedEvent.args.geniusCreditIssued);
         });
 
+        it("MiningCreditIssued event emitted", async function () {
+            const eventMiningCreditIssued = events.find(event => event.event === "MiningCreditIssued");
+
+            await expect(eventMiningCreditIssued).to.not.be.undefined;
+        });
+
+
+    }); // end "creating Miner ..."
+
+    describe("offerMiner", function () {
+        let nftId = 1;
+        let tx, events;
+
+        beforeEach( async function () {
+            await dai.approve(vault.address, amountForMiner);
+            await dai.connect(addr1).approve(vault.address, amountForMiner);
+            let myDaiBal = await dai.balanceOf(addr1.address);
+
+            tx = await vault.connect(addr1)
+                         .issueGeniusCredit(packedNewGeniusMiner);
+            const rec = await tx.wait();
+            events = rec.events;
+
+            // mint NFT with dev function
+            const nftValue = 1;
+            await editionContractV2.freeMint(addr1.address, nftId, nftValue);
+        });
 
         it("auctionStorage shows correct values", async function () {
-//            // create new Genius Miner
-//            let tx = await miners.connect(addr1).newGeniusMiner(packedNewGeniusMiner, addr1.address, nftId);
-//            const txReceipt = await tx.wait();
             const minerKey = events.find(event => event.event === "MiningCreditIssued").args.minerKey;
             const eventMiningCreditIssued = events.find(event => event.event === "MiningCreditIssued");
 
             console.log("minerKey: ", minerKey)
             console.log("eventMiningCreditIssued: ");
             console.log(eventMiningCreditIssued.args)
+            console.log("cAuctions address: ", cAuctions.address);
 
             // if "EUnauthorized" error, make sure collateralAuctions address in AllContracts is updated.
+            // after that ^^ EditionAbstract may need to be updated
             const txOfferMiner = await cAuctions.connect(addr1).offerMiner(minerKey, dai.address, nftId)
             const recOfferMiner = await txOfferMiner.wait(1)
             const offerMinerEvents = recOfferMiner.events;
