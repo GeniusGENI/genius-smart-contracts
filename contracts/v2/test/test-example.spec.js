@@ -22,7 +22,7 @@ const { deploy, deployAll } = require("../utils/deployment")
 describe('example', async () => {
     let snapshotId, myContracts;
     let owner, addr1, addr2, addrs;
-    let genius;
+    let genius, editionContractV2;
 
     before(async () => {
         [owner, addr1, addr2, ...addrs] = await ethers.getSigners();
