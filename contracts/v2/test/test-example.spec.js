@@ -22,7 +22,7 @@ const { deploy, deployAll } = require("../utils/deployment")
 describe('example', async () => {
     let snapshotId, myContracts;
     let owner, addr1, addr2, addrs;
-    let genius;
+    let genius, editionContractV2;
 
     before(async () => {
         [owner, addr1, addr2, ...addrs] = await ethers.getSigners();
@@ -38,6 +38,7 @@ describe('example', async () => {
     afterEach(async () => {
         // Revert to the snapshot
         await hre.ethers.provider.send('evm_revert', [snapshotId]);
+        snapshotId = await hre.ethers.provider.send('evm_snapshot', []);
     });
 
     describe('Descriptive Name For Test Grouping', async () => {
@@ -49,7 +50,7 @@ describe('example', async () => {
             await genius.connect(owner).mintFree();
             const bal = await genius.balanceOf(owner.address);
 
-            await expect(bal, "has balance").to.equal(0);
+            await expect(bal, "has balance").to.gt(0);
         });
 
         it('Implimented Test', async () => {
