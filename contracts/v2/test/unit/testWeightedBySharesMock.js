@@ -71,7 +71,6 @@ describe("Calendar Contract", function () {
         });
     }); // end "incMinerPopulation function"
 
-
     describe("Weight function", function () {
         for (let i = 0; i <= 100; i++) {
             it("Offchain calculations match", async function () {
