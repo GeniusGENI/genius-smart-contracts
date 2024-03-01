@@ -121,21 +121,23 @@ describe("Auctions Contract", function () {
 
 
     describe("creating Miner through Dev function", function () {
-        let nftId = 1;
+        const nftId = 1;
+        const nftValue = 1;
         let tx, events;
 
         beforeEach( async function () {
+            // approve vault to transfer dai
             await dai.approve(vault.address, amountForMiner);
             await dai.connect(addr1).approve(vault.address, amountForMiner);
-            let myDaiBal = await dai.balanceOf(addr1.address);
 
-            tx = await vault.connect(addr1)
-                         .issueGeniusCredit(packedNewGeniusMiner);
+            // create miner through vault
+            tx = await vault.connect(addr1).issueGeniusCredit(packedNewGeniusMiner);
+
+            // get events, minerKey
             const rec = await tx.wait();
             events = rec.events;
 
             // mint NFT with dev function
-            const nftValue = 1;
             await editionContractV2.freeMint(addr1.address, nftId, nftValue);
         });
 
@@ -207,13 +209,12 @@ describe("Auctions Contract", function () {
         let tx, events, minerKey;
 
         beforeEach( async function () {
+            // approve vault to transfer dai
             await dai.approve(vault.address, amountForMiner);
             await dai.connect(addr1).approve(vault.address, amountForMiner);
-            let myDaiBal = await dai.balanceOf(addr1.address);
 
-            // create miner
-            tx = await vault.connect(addr1)
-                         .issueGeniusCredit(packedNewGeniusMiner);
+            // create miner through vault
+            tx = await vault.connect(addr1).issueGeniusCredit(packedNewGeniusMiner);
 
             // get events, minerKey
             const rec = await tx.wait();
@@ -222,7 +223,6 @@ describe("Auctions Contract", function () {
 
             // mint NFT with dev function
             await editionContractV2.freeMint(addr1.address, nftId, nftValue);
-
         });
 
         it("should emit MinerCollateralAuctionOffered event with correct values miner offered for auction", async function () {
@@ -318,19 +318,27 @@ describe("Auctions Contract", function () {
     }); // end "offerMiner
 
     describe("cancel function", function () {
-        let minerKey, nftId;
-        let auctionIndex;
+        const nftId = 1;
+        const nftValue = 1;
+        let tx, events, minerKey, auctionIndex;
+
         beforeEach(async function () {
-            // create new Genius Miner
-            let tx = await miners.connect(addr1).newGeniusMiner(packedNewGeniusMiner, addr1.address, nftId);
+            // approve vault to transfer dai
+            await dai.approve(vault.address, amountForMiner);
+            await dai.connect(addr1).approve(vault.address, amountForMiner);
 
-            // get details of minerStorage
-            const txReceipt = await tx.wait();
-            minerKey = txReceipt.events.find(event => event.event === "MinerNew").args.minerKey;
+            // create miner through vault
+            tx = await vault.connect(addr1).issueGeniusCredit(packedNewGeniusMiner);
 
-            // auction miner
-            await cAuctions.connect(addr1).offerMiner(minerKey);
+            // get events, minerKey
+            const rec = await tx.wait();
+            events = rec.events;
+            minerKey = events.find(event => event.event === "MinerNew").args.minerKey;
 
+            // mint NFT with dev function
+            await editionContractV2.freeMint(addr1.address, nftId, nftValue);
+
+            // get auctionIndex
             let auctionStorageLength = await cAuctions.auctionStorageLength();
             auctionIndex = auctionStorageLength.sub(1);
         });
