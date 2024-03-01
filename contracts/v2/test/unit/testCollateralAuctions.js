@@ -204,7 +204,7 @@ describe("Auctions Contract", function () {
 
     }); // end "creating Miner ..."
 
-    describe("offerMiner", function () {
+    describe("offerMiner function", function () {
         const nftId = 1;
         const nftValue = 1;
         let tx, events, minerKey;
@@ -322,6 +322,14 @@ describe("Auctions Contract", function () {
         it("should revert with EInvalidMinerForAuction when non-owner offers miner", async function () {
             // This reverts this way because it looks for this miningIndex for the user who calls it
             await expect(cAuctions.connect(addrs[6]).offerMiner(minerKey, dai.address, nftId))
+                         .to.be.revertedWith("EInvalidMinerForAuction");
+        });
+
+       it("should revert with EInvalidMinerForAuction when non-owner w/ nft offers miner", async function () {
+            await editionContractV2.freeMint(addrs[6].address, nftId+1, nftValue);
+
+            // This reverts this way because it looks for this miningIndex for the user who calls it
+            await expect(cAuctions.connect(addrs[6]).offerMiner(minerKey, dai.address, nftId+1))
                          .to.be.revertedWith("EInvalidMinerForAuction");
         });
 
