@@ -25,6 +25,8 @@ const publicKey = new ethers.Wallet(geniusContractGiftTokenAddress).publicKey;
 const GENIUS_OA_PRIVATE_KEY = process.env.GENIUS_OA_PRIVATE_KEY;
 const geniusOAWallet = new hre.ethers.Wallet(GENIUS_OA_PRIVATE_KEY, hre.ethers.provider);
 
+// TODO -- consider doing a loop using different collaterals -> dai, simpleToken, etc
+
 describe("Auctions Contract", function () {
     let Gift, Miners, Genius;
     let gift, miners, genius, calendar, cAuctions, vault, dai, nftContract;
@@ -200,45 +202,58 @@ describe("Auctions Contract", function () {
     }); // end "creating Miner ..."
 
     describe("offerMiner", function () {
-        let nftId = 1;
-        let tx, events;
+        const nftId = 1;
+        const nftValue = 1;
+        let tx, events, minerKey;
 
         beforeEach( async function () {
             await dai.approve(vault.address, amountForMiner);
             await dai.connect(addr1).approve(vault.address, amountForMiner);
             let myDaiBal = await dai.balanceOf(addr1.address);
 
+            // create miner
             tx = await vault.connect(addr1)
                          .issueGeniusCredit(packedNewGeniusMiner);
+
+            // get events, minerKey
             const rec = await tx.wait();
             events = rec.events;
+            minerKey = events.find(event => event.event === "MinerNew").args.minerKey;
 
             // mint NFT with dev function
-            const nftValue = 1;
             await editionContractV2.freeMint(addr1.address, nftId, nftValue);
+
         });
 
+        it("should emit MinerCollateralAuctionOffered event with correct values miner offered for auction", async function () {
+            console.log("num events: ", events.length)
+//            const minerKey = events.find(event => event.event === "MinerNew").args.minerKey;
+//            const minerKey = events.find(event => event.event === "MiningCreditIssued").args.minerKey;
+
+            await expect(await cAuctions.connect(addr1).offerMiner(minerKey, dai.address, nftId))
+                .to.emit(cAuctions, "MinerCollateralAuctionOffered")
+                .withArgs(dai.address, addr1.address, minerKey);
+        });
+
+
         it("auctionStorage shows correct values", async function () {
-            const minerKey = events.find(event => event.event === "MiningCreditIssued").args.minerKey;
             const eventMiningCreditIssued = events.find(event => event.event === "MiningCreditIssued");
 
-            console.log("minerKey: ", minerKey)
-            console.log("eventMiningCreditIssued: ");
-            console.log(eventMiningCreditIssued.args)
-            console.log("cAuctions address: ", cAuctions.address);
+//            console.log("minerKey: ", minerKey)
+//            console.log("eventMiningCreditIssued.args: ");
+//            console.log(eventMiningCreditIssued.args)
+//            console.log("cAuctions address: ", cAuctions.address);
 
             // if "EUnauthorized" error, make sure collateralAuctions address in AllContracts is updated.
             // after that ^^ EditionAbstract may need to be updated
-            const txOfferMiner = await cAuctions.connect(addr1).offerMiner(minerKey, dai.address, nftId)
-            const recOfferMiner = await txOfferMiner.wait(1)
+            const txOfferMiner = await cAuctions.connect(addr1).offerMiner(minerKey, dai.address, nftId);
+            const recOfferMiner = await txOfferMiner.wait(1);
             const offerMinerEvents = recOfferMiner.events;
 
             const eventMinerCollateralAuctionOffered = offerMinerEvents.find(
                   event => event.event === "MinerCollateralAuctionOffered");
             console.log("eventMinerCollateralAuctionOffered: ");
             console.log(eventMinerCollateralAuctionOffered.args)
-
-
 
             // get details of minerStorage
             let minerStorage = new MinerStorage(... (await miners.connect(addr1).getMiner(addr1.address, minerKey)));
@@ -271,39 +286,15 @@ describe("Auctions Contract", function () {
             expect(auctionStorage.collateral, "collateral incorrect").to.be.equal(nullAddress);
         });
 
-        it("should emit MinerCollateralAuctionOffered event with correct values miner offered for auction", async function () {
-            console.log("num events: ", events.length)
-            const minerKey = events.find(event => event.event === "MinerNew").args.minerKey;
-
-            // Expect the function call to emit the MinerCollateralAuctionOffered event with the specified arguments
-            await expect(cAuctions.connect(addr1).offerMiner(minerKey))
-                .to.emit(cAuctions, "MinerCollateralAuctionOffered")
-                .withArgs(dai.address, addr1.address, minerKey);
-        });
-
         it("should revert with EInvalidMinerForAuction when non-owner offers miner", async function () {
-            // create new Genius Miner
-            let tx = await miners.connect(addr1).newGeniusMiner(packedNewGeniusMiner, addr1.address, nftId);
-
-            // get details of minerStorage
-            const txReceipt = await tx.wait();
-            const minerKey = txReceipt.events.find(event => event.event === "MinerNew").args.minerKey;
-
             // This reverts this way because it looks for this miningIndex for the user who calls it
-            await expect(cAuctions.connect(addrs[6]).offerMiner(minerKey))
+            await expect(cAuctions.connect(addrs[6]).offerMiner(minerKey, dai.address, nftId))
                          .to.be.revertedWith("EInvalidMinerForAuction");
         });
 
 
-        it("should revert with E when currentDay >= ( startDay + Promise Days)", async function () {
-            // create new Genius Miner
-            let tx = await miners.connect(addr1).newGeniusMiner(packedNewGeniusMiner, addr1.address, nftId);
-            const txReceipt = await tx.wait();
-            const minerKey = txReceipt.events.find(event => event.event === "MinerNew").args.minerKey;
-
-            let auctionStorageLength = await cAuctions.auctionStorageLength();
-
-            //
+        it("should revert with EInvalidMinerForAuction when currentDay >= ( startDay + Promise Days)", async function () {
+            // get minerEndDay in order to advance time beyond it
             const minerStorage = new MinerStorage(... (await miners.connect(addr1).getMiner(addr1.address, minerKey)));
             const minerEndDay = minerStorage.startDay + minerStorage.promiseDays;
 
@@ -321,7 +312,7 @@ describe("Auctions Contract", function () {
             geniusDay = currentGeniusDayGivenTempo(tempo, ts.timestamp);
 
             await expect(geniusDay, "genius day should be gte minerEndDay").to.be.gte(minerEndDay);
-            await expect(cAuctions.connect(addr1).offerMiner(minerKey))
+            await expect(cAuctions.connect(addr1).offerMiner(minerKey, dai.address, nftId))
                          .to.be.revertedWith("EInvalidMinerForAuction");
         });
     }); // end "offerMiner
