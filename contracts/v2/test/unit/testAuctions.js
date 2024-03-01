@@ -134,6 +134,17 @@ describe("Auctions Contract", function () {
 
         });
 
+
+        it("should emit MinerNew event with", async function () {
+            // create new Genius Miner
+            let tx = await miners.connect(addr1).newGeniusMiner(packedNewGeniusMiner, addr1.address, amountForMiner);
+            const txReceipt = await tx.wait();
+            const event = txReceipt.events.find(event => event.event === "MinerNew");
+
+            await expect(event).to.not.be.undefined;
+        });
+
+
         it("should emit MinerAuctionOffered event with correct values miner offered for auction", async function () {
             // create new Genius Miner
             let tx = await miners.connect(addr1).newGeniusMiner(packedNewGeniusMiner, addr1.address, amountForMiner);

@@ -225,6 +225,35 @@ describe("Auctions Contract", function () {
             await editionContractV2.freeMint(addr1.address, nftId, nftValue);
         });
 
+        it("should emit MinerNew event with", async function () {
+            const event = events.find(event => event.event === "MinerNew");
+
+
+            await expect(event).to.not.be.undefined;
+
+            // TODO -- option to validate args
+//            console.log(event.args)
+//            powner: '0x70997970C51812dc3A010C7d01b50e0d17dc79C8',
+//            minerKey: 0,
+//            startDay: 445,
+//            promiseDays: 4444,
+//            genius: BigNumber { value: "109910635852268" },
+//            shareFlags: 192,
+//            shares: BigNumber { value: "133443024105383835431" }
+
+// similar expects...
+//           expect(minerStorage.state, "state mismatch").to.be.equal(0);
+////            expect(minerStorage.genius, "genius mismatch").to.be.equal(expectedGenius);
+//            expect(minerStorage.promiseDays, "promiseDays mismatch").to.be.equal(packedNewGeniusMiner.promiseDays);
+////            expect(minerStorage.share, "share mismatch").to.be.equal(expectedShare);
+//            expect(minerStorage.startDay, "startDay mismatch").to.be.equal(minerNewEvent.args.startDay);
+//            expect(minerStorage.eraStart, "eraStart mismatch").to.be.equal(0);
+//            expect(minerStorage.premiumStart, "premiumStart mismatch").to.be.equal(0);
+
+
+        });
+
+
         it("should emit MinerCollateralAuctionOffered event with correct values miner offered for auction", async function () {
             console.log("num events: ", events.length)
 //            const minerKey = events.find(event => event.event === "MinerNew").args.minerKey;
