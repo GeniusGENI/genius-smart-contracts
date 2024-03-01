@@ -120,6 +120,7 @@ describe("Auctions Contract", function () {
     }); // end "Basic Tests"
 
 
+
     describe("creating Miner through Dev function", function () {
         const nftId = 1;
         const nftValue = 1;
@@ -225,6 +226,11 @@ describe("Auctions Contract", function () {
             // mint NFT with dev function
             await editionContractV2.freeMint(addr1.address, nftId, nftValue);
         });
+
+        it("price should ...", async function () {
+            await expect(0, "not implemented").to.be.equal(1);
+        });
+
 
         it("should emit MinerNew event with", async function () {
             const event = events.find(event => event.event === "MinerNew");
@@ -394,7 +400,26 @@ describe("Auctions Contract", function () {
             });
 
             // todo -- what is going on and why is this reverting with 'ERC20: insufficient allowance'
+            // todo -- make a test to check highestBid (after auction offered) and see if it complies with expectation
+            // todo -- it is either inflating or code is wrong
             it("canceling bid-on auction reverts with EUnauthorized", async function () {
+                const auctionStorage = new MinerCollateralAuctionStorage(... (await cAuctions.connect(addr1).collateralAuction(auctionIndex)));
+                const actualMinerStorage = await miners.connect(addr1).getMiner(addr1.address, minerKey)
+
+
+                const bal1 = await dai.balanceOf(addr1.address);
+                const bal2 = await dai.balanceOf(addr2.address);
+
+                console.log("bal1, bal2, highestBid");
+                console.log(bal1.toString());
+                console.log(bal2.toString());
+                console.log(auctionStorage.highestBid.toString());
+                console.log(amountForMiner.toString());
+//                console.log(auctionStorage);
+//                console.log(actualMinerStorage);
+
+                await dai.connect(addr2).approve(cAuctions.address, auctionStorage.highestBid);
+
                 await genius.connect(addr2).mintFree();
                 await cAuctions.connect(addr2).firstBid(auctionIndex);
                 await expect(cAuctions.connect(addr1).cancel(auctionIndex, addr1.address, minerKey))
