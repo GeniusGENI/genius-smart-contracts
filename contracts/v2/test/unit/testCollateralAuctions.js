@@ -160,8 +160,9 @@ describe("Auctions Contract", function () {
         });
 
         // TODO -- review this. It seemed that there were too many events
-        it("events under 10", async function () {
-            await expect(events.length).to.be.lt(10);
+        it("events under 5", async function () {
+            console.log("not sure how many there should be, but 895 seems high.")
+            await expect(events.length).to.be.lt(5);
         });
 
 
@@ -298,11 +299,10 @@ describe("Auctions Contract", function () {
             console.log(minerStorage);
             console.log(auctionStorage);
 
-//            const phiToFifthFixed = ethers.BigNumber.from(Math.round(PHI_CALCULATED**5 * 1e18));
-//            const scaleFactor = ethers.BigNumber.from(10).pow(18);
-
-            const phiN5AsBigNumber = ethers.BigNumber.from((PHI_CALCULATED ** (-5) * 10**18).toString());
-            const floorBid = amountForMiner.mul(phiN5AsBigNumber).div(ethers.constants.WeiPerEther);
+            // TODO -- firstBid calculation is different for collateral
+            // TODO -- understand the _price of vault
+//            const floorBid = amountForMiner.mul(PHI_NPOW_5).div(PHI_PRECISION);
+            const floorBid = -1;
 
             expect(auctionStorage.highestBidder, "highestBidder incorrect").to.be.equal(nullAddress);
             expect(auctionStorage.highestBid, "highestBid incorrect")

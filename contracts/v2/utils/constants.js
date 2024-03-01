@@ -12,7 +12,7 @@ const PHI_CALCULATED = (1 + Math.sqrt(5)) / 2;
 const PHI_NPOW_1 = ethers.BigNumber.from('618033988749894848204586834');
 const PHI_NPOW_2 = ethers.BigNumber.from('381966011250105151795413165');
 const PHI_NPOW_4 = ethers.BigNumber.from('145898033750315455386239496');
-const PHI_NPOW_5 = 90169943749474241022934171;
+const PHI_NPOW_5 = ethers.BigNumber.from('90169943749474241022934171');
 
 const GENFT_READY_BLOCKS = 2;
 
