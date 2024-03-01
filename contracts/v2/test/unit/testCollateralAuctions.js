@@ -227,7 +227,13 @@ describe("Auctions Contract", function () {
             await editionContractV2.freeMint(addr1.address, nftId, nftValue);
         });
 
+        // TODO -- this is only  a helper function. remove.
         it("price should ...", async function () {
+            const gPrice = await vault.price(genius.address);
+            const dPrice = await vault.price(dai.address);
+            // price for 1 full genius
+            console.log({gPrice});
+            console.log({dPrice});
             await expect(0, "not implemented").to.be.equal(1);
         });
 
@@ -305,6 +311,11 @@ describe("Auctions Contract", function () {
             console.log(minerStorage);
             console.log(auctionStorage);
 
+//            const dPrice = await vault.price(dai.address);
+//            console.log(minerStorage)
+//            console.log({dPrice})
+
+
             // TODO -- firstBid calculation is different for collateral
             // TODO -- understand the _price of vault
 //            const floorBid = amountForMiner.mul(PHI_NPOW_5).div(PHI_PRECISION);
@@ -313,6 +324,9 @@ describe("Auctions Contract", function () {
             // floorBid = miner.genius * _v2vault.minerCollateralAuction(_token)
             //    * PHI_NPOW_5 / PHI_PRECISION;
             const floorBid = -1;
+
+//            const dPrice = await vault.price(dai.address);
+//            console.log({dPrice})
 
             expect(auctionStorage.highestBidder, "highestBidder incorrect").to.be.equal(nullAddress);
             expect(auctionStorage.highestBid, "highestBid incorrect")
