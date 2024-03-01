@@ -302,6 +302,10 @@ describe("Auctions Contract", function () {
             // TODO -- firstBid calculation is different for collateral
             // TODO -- understand the _price of vault
 //            const floorBid = amountForMiner.mul(PHI_NPOW_5).div(PHI_PRECISION);
+
+            // TODO -- for colleral Auctions:
+            // floorBid = miner.genius * _v2vault.minerCollateralAuction(_token)
+            //    * PHI_NPOW_5 / PHI_PRECISION;
             const floorBid = -1;
 
             expect(auctionStorage.highestBidder, "highestBidder incorrect").to.be.equal(nullAddress);
