@@ -379,6 +379,9 @@ describe("Auctions Contract", function () {
             // mint NFT with dev function
             await editionContractV2.freeMint(addr1.address, nftId, nftValue);
 
+            // offer miner for auction
+            const txOfferMiner = await cAuctions.connect(addr1).offerMiner(minerKey, dai.address, nftId);
+
             // get auctionIndex
             let auctionStorageLength = await cAuctions.auctionStorageLength();
             auctionIndex = auctionStorageLength.sub(1);
@@ -390,6 +393,7 @@ describe("Auctions Contract", function () {
                       .to.be.revertedWith("EFirstIndexProhibited");
             });
 
+            // todo -- what is going on and why is this reverting with 'ERC20: insufficient allowance'
             it("canceling bid-on auction reverts with EUnauthorized", async function () {
                 await genius.connect(addr2).mintFree();
                 await cAuctions.connect(addr2).firstBid(auctionIndex);
@@ -408,13 +412,25 @@ describe("Auctions Contract", function () {
             });
 
             it("canceling with miner-not-at-auction reverts with EUnauthorized", async function () {
-                // create new Genius Miner
-                let tx = await miners.connect(addr1).newGeniusMiner(packedNewGeniusMiner, addr1.address, nftId);
-                // get details of minerStorage
-                const txReceipt = await tx.wait();
-                const secondMinerKey = txReceipt.events.find(event => event.event === "MinerNew").args.minerKey;
-                // auction miner
-                await cAuctions.connect(addr1).offerMiner(secondMinerKey);
+                // create and auction a second miner. try canceling the first while using the id of the second
+
+                // approve vault to transfer dai
+                await dai.approve(vault.address, amountForMiner);
+                await dai.connect(addr1).approve(vault.address, amountForMiner);
+
+                // create miner through vault
+                tx = await vault.connect(addr1).issueGeniusCredit(packedNewGeniusMiner);
+
+                // get events, minerKey
+                const rec = await tx.wait();
+                events = rec.events;
+                const secondMinerKey = events.find(event => event.event === "MinerNew").args.minerKey;
+
+                // mint NFT with dev function
+                await editionContractV2.freeMint(addr1.address, nftId, nftValue);
+
+                // offer miner for auction
+                await cAuctions.connect(addr1).offerMiner(secondMinerKey, dai.address, nftId);
 
                 // minerKey mismatch results in EUnauthorized
                 await expect(cAuctions.connect(addr1).cancel(auctionIndex, addr1.address, secondMinerKey))
@@ -446,11 +462,11 @@ describe("Auctions Contract", function () {
 
         }); // end "prohibited"
 
-        it("should emit MinerAuctionCancel event when an auction is cancelled", async function () {
-            // Expect the function call to emit the MinerAuctionCancel event with the specified arguments
+        it("should emit MinerCollateralAuctionCancel event when an auction is cancelled", async function () {
+            // Expect the function call to emit the MinerCollateralAuctionCancel event with the specified arguments
             await expect(cAuctions.connect(addr1).cancel(auctionIndex, addr1.address, minerKey))
-                .to.emit(cAuctions, "MinerAuctionCancel")
-                .withArgs(addr1.address, minerKey);
+                .to.emit(cAuctions, "MinerCollateralAuctionCancel")
+                .withArgs(dai.address, addr1.address, minerKey);
         });
     }); // end "cancel (function)"
 
