@@ -749,6 +749,7 @@ contract Miners is GeniusCore {
         else {
             // Collateral Auctions - this will revert if the auction is not
             // accepted by the Vault.
+
             firstBid = miner.genius * _v2vault.minerCollateralAuction(_token)
                 * PHI_NPOW_5 / PHI_PRECISION;
         }

@@ -61,6 +61,7 @@ describe("Auctions Contract", function () {
         await genius.connect(owner).mintFree();
         await genius.connect(addr1).mintFree();
 
+
         // advance a day to make colleral viable for auction (must wait a day)
         await advanceBlockchainTime(ethers.provider, 24*3600);
 
@@ -174,17 +175,25 @@ describe("Auctions Contract", function () {
             const minerKey = miningCreditIssuedEvent.args.minerKey;
             let minerStorage = new MinerStorage(... (await miners.connect(addr1).getMiner(addr1.address, minerKey)));
 
+            console.log(minerStorage);
+            const dPrice = await vault.price(dai.address);
+
+
             // TODO -- off chain calculation of genius and share
             // TODO -- do genius calculations here or ignore and trust vault
-            console.log("skipping tests for: genius, share")
-            const expectedGenius = 0;
+            console.log("skipping tests for: share")
+
+            // amount of collateral * genius price
+            const expectedGenius = ethers.BigNumber.from(10).pow(9).mul(amountForMiner).div(dPrice);
             const expectedShare = 0;
+            console.log({expectedGenius});
+
 
             expect(miningCreditIssuedEvent, "miningCreditIssuedEvent undefined").to.not.be.undefined;
             expect(minerNewEvent, "minerNewEvent undefined").to.not.be.undefined;
 
             expect(minerStorage.state, "state mismatch").to.be.equal(0);
-//            expect(minerStorage.genius, "genius mismatch").to.be.equal(expectedGenius);
+            expect(minerStorage.genius, "genius mismatch").to.be.equal(expectedGenius);
             expect(minerStorage.promiseDays, "promiseDays mismatch").to.be.equal(packedNewGeniusMiner.promiseDays);
 //            expect(minerStorage.share, "share mismatch").to.be.equal(expectedShare);
             expect(minerStorage.startDay, "startDay mismatch").to.be.equal(minerNewEvent.args.startDay);
@@ -232,8 +241,8 @@ describe("Auctions Contract", function () {
             const gPrice = await vault.price(genius.address);
             const dPrice = await vault.price(dai.address);
             // price for 1 full genius
-            console.log({gPrice});
-            console.log({dPrice});
+//            console.log({gPrice});
+//            console.log({dPrice});
             await expect(0, "not implemented").to.be.equal(1);
         });
 
@@ -268,7 +277,6 @@ describe("Auctions Contract", function () {
 
 
         it("should emit MinerCollateralAuctionOffered event with correct values miner offered for auction", async function () {
-            console.log("num events: ", events.length)
 //            const minerKey = events.find(event => event.event === "MinerNew").args.minerKey;
 //            const minerKey = events.find(event => event.event === "MiningCreditIssued").args.minerKey;
 
@@ -294,8 +302,8 @@ describe("Auctions Contract", function () {
 
             const eventMinerCollateralAuctionOffered = offerMinerEvents.find(
                   event => event.event === "MinerCollateralAuctionOffered");
-            console.log("eventMinerCollateralAuctionOffered: ");
-            console.log(eventMinerCollateralAuctionOffered.args)
+//            console.log("eventMinerCollateralAuctionOffered: ");
+//            console.log(eventMinerCollateralAuctionOffered.args)
 
             // get details of minerStorage
             let minerStorage = new MinerStorage(... (await miners.connect(addr1).getMiner(addr1.address, minerKey)));
@@ -307,13 +315,12 @@ describe("Auctions Contract", function () {
             // the first item will be the prohibited auction
             auctionStorage = new MinerCollateralAuctionStorage(... (await cAuctions.connect(addr1).collateralAuction(auctionIndex)));
 
-            console.log("auctionIndex: ", auctionIndex);
-            console.log(minerStorage);
-            console.log(auctionStorage);
+//            console.log("auctionIndex: ", auctionIndex);
+//            console.log(minerStorage);
+//            console.log(auctionStorage);
 
-//            const dPrice = await vault.price(dai.address);
-//            console.log(minerStorage)
-//            console.log({dPrice})
+            const dPrice = await vault.price(dai.address);
+
 
 
             // TODO -- firstBid calculation is different for collateral
@@ -324,6 +331,12 @@ describe("Auctions Contract", function () {
             // floorBid = miner.genius * _v2vault.minerCollateralAuction(_token)
             //    * PHI_NPOW_5 / PHI_PRECISION;
             const floorBid = -1;
+
+            const gPrice = await vault.price(genius.address);
+//            const dPrice = await vault.price(dai.address);
+            // price for 1 full genius
+//            console.log({gPrice});
+//            console.log({dPrice});
 
 //            const dPrice = await vault.price(dai.address);
 //            console.log({dPrice})
@@ -424,11 +437,11 @@ describe("Auctions Contract", function () {
                 const bal1 = await dai.balanceOf(addr1.address);
                 const bal2 = await dai.balanceOf(addr2.address);
 
-                console.log("bal1, bal2, highestBid");
-                console.log(bal1.toString());
-                console.log(bal2.toString());
-                console.log(auctionStorage.highestBid.toString());
-                console.log(amountForMiner.toString());
+//                console.log("bal1, bal2, highestBid");
+//                console.log(bal1.toString());
+//                console.log(bal2.toString());
+//                console.log(auctionStorage.highestBid.toString());
+//                console.log(amountForMiner.toString());
 //                console.log(auctionStorage);
 //                console.log(actualMinerStorage);
 
