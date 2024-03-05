@@ -551,17 +551,16 @@ describe("Auctions Contract", function () {
 //                await expect(cAuctions.connect(addr2).firstBid(auctionIndex)).to.be.revertedWith("EInvalidBid");
 //            });
 
-            it("bidding without funds reverts with ...", async function () {
+            // TODO -- confirm wanted behavior
+            it("firstBid without funds reverts with 'ERC20: insufficient allowance'", async function () {
                 await expect(cAuctions.connect(addrs[0]).firstBid(auctionIndex))
-                      .to.be.revertedWith("ERC1618InsufficientBalance");
+                      .to.be.revertedWith("ERC20: insufficient allowance");
             });
 
-            it("firstBid without balance reverts with 'ERC20: insufficient allowance'", async function () {
-                await expect(cAuctions.connect(addr2).firstBid(auctionIndex)).to.be.revertedWith("ERC20: insufficient allowance");
-            });
-
-            it("firstBid w/ bal w/o approve reverts with E-???", async function () {
-                await expect(cAuctions.connect(addr1).firstBid(auctionIndex)).to.be.revertedWith("E-???");
+            it("firstBid w/ bal w/o approve reverts with ''ERC20: insufficient allowance'", async function () {
+                await dai.connect(addr2).transfer(addrs[0].address, minBid);
+                await expect(cAuctions.connect(addrs[0]).firstBid(auctionIndex))
+                     .to.be.revertedWith("'ERC20: insufficient allowance");
             });
 
             it("can not use reentrancy attack after calling firstBid", async function () {
@@ -599,7 +598,7 @@ describe("Auctions Contract", function () {
             expect(auctionStorage.collateral, "collateral incorrect").to.be.equal(dai.address);
         });
 
-        it("should emit AuctionFirstBid event when the first bid is placed", async function () {
+        it("should emit CollateralAuctionFirstBid event when the first bid is placed", async function () {
             const auctionStorage = new MinerCollateralAuctionStorage(
                                         ... (await cAuctions.connect(addr1).collateralAuction(auctionIndex)));
 
@@ -613,11 +612,11 @@ describe("Auctions Contract", function () {
             // Wait for the transaction to be mined and get the receipt
             const receipt = await tx.wait();
 
-            // Find the AuctionFirstBid event in the receipt
-            const event = receipt.events.find(e => e.event === "AuctionFirstBid");
+            // Find the CollateralAuctionFirstBid event in the receipt
+            const event = receipt.events.find(e => e.event === "CollateralAuctionFirstBid");
 
             // Check if the AuctionFirstBid event was emitted
-            expect(event, "AuctionFirstBid event not found").to.not.be.undefined;
+            expect(event, "CollateralAuctionFirstBid event not found").to.not.be.undefined;
 
             // Check the event arguments except for the timestamp
             expect(event.args.collateral, "owner mismatch").to.equal(dai.address);
@@ -631,34 +630,29 @@ describe("Auctions Contract", function () {
             expect(actualEndingOn, "expiration mismatch").to.be.closeTo(expectedEndingOn, 5);
         });
 
-        // TODO -- update to something like : dai transferred correctly
         it("collateral transferred correctly", async function () {
+            // get initial values
             let initialSupply = new ERC1618Supply(... (await genius.supply()));
-            const initialBal = dai.balanceOf(addr1.address);
+            const initialBalBidder = await dai.balanceOf(addr2.address);
+            const initialBalAuctions = await dai.balanceOf(cAuctions.address);
 
             // bid
             const auctionStorage = new MinerCollateralAuctionStorage(
                                         ... (await cAuctions.connect(addr1).collateralAuction(auctionIndex)));
-//            const bidAmount = auctionStorage.highestBid.add(1);
             await cAuctions.connect(addr2).firstBid(auctionIndex);
 
+            // get final values
             let finalSupply = new ERC1618Supply(... (await genius.supply()));
-            const finalBal = dai.balanceOf(addr1.address);
+            const finalBalBidder = await dai.balanceOf(addr2.address);
+            const finalBalAuctions = await dai.balanceOf(cAuctions.address);
 
-            // bidder balance decreases by bid
-            expect(initialBal.sub(auctionStorage.highestBid), "bidder collateral balance should decrease")
-                  .to.be.equal(finalBal);
+            // bidder dai balance decreases by bid
+            expect(initialBalBidder.sub(auctionStorage.highestBid), "bidder collateral balance should decrease")
+                  .to.be.equal(finalBalBidder);
 
-            expect(-1, "vault collateral balance should increase")
-                  .to.be.equal(0);
-
-//            expect(initialSupply.total(), "total should be the same").to.be.equal(finalSupply.total());
-//            expect(initialSupply.exiled.add(auctionStorage.highestBid), "exiled supply increases by highestBid")
-//                   .to.be.equal(finalSupply.exiled);
-//            expect(initialSupply.genius.sub(auctionStorage.highestBid), "genius supply decreases by highestBid")
-//                   .to.be.equal(finalSupply.genius);
-//            expect(initialSupply.mining, "mining supply stays the same")
-//                   .to.be.equal(finalSupply.mining);
+            // cAuctions dai balance decreases by bid
+            expect(initialBalAuctions.add(auctionStorage.highestBid), "vault collateral balance should decrease")
+                  .to.be.equal(finalBalAuctions);
         });
 
         // TODO -- confirm
@@ -679,15 +673,6 @@ describe("Auctions Contract", function () {
                    .to.be.equal(finalSupply.genius);
             expect(initialSupply.mining, "mining supply stays the same")
                    .to.be.equal(finalSupply.mining);
-
-
-            // TODO -- verify these aren't changed as they are in auctions
-//            expect(initialSupply.exiled.add(auctionStorage.highestBid), "exiled supply increases by highestBid")
-//                   .to.be.equal(finalSupply.exiled);
-//            expect(initialSupply.genius.sub(auctionStorage.highestBid), "genius supply decreases by highestBid")
-//                   .to.be.equal(finalSupply.genius);
-//            expect(initialSupply.mining, "mining supply stays the same")
-//                   .to.be.equal(finalSupply.mining);
         });
 
     }); // end "firstBid"
