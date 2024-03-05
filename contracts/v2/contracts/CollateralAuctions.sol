@@ -539,17 +539,23 @@ contract CollateralAuctions is GeniusCore {
         //   will revert.
         // - Auction must be in progress with active bids (`endingOn` is not 0)
         // - Auction must have ended
-        if (auction.endingOn != 0 && block.timestamp < auction.endingOn) {
+        if (block.timestamp < auction.endingOn) {
             revert EAuctionInProgress();
         }
 
         // STEP 2: who can end the auction right now?  For the first 24 hours,
         // only the original owner of the Miner may transfer -- this allows them
         // to set any transfer variables now instead of later :D
-        if (block.timestamp < auction.endingOn + 1 days) {
-            if (msg.sender != auction.owner) {
+//        if (block.timestamp < auction.endingOn + 1 days) {
+//            if (msg.sender != auction.owner) {
+//                revert EUnauthorized();
+//            }
+//        }
+
+        if (msg.sender != auction.highestBidder
+            && (block.timestamp < auction.endingOn + 1 days) ) {
                 revert EUnauthorized();
-            }
+        }
 
             // TODO:
             // Add the Registered User in the first CCC!
@@ -561,7 +567,6 @@ contract CollateralAuctions is GeniusCore {
 // Transfer Option 5: GENFT to amplify the receiving collateral EVEN MORE >D
 // Transfer Option 6: GENFT to directly issue a CV Miner for 90 Days!
 //      --> This can be for people that don't want that shiz immediately ;x
-        }
         // Since we are beyond the first day, anyone is allowed to transfer
 
         // STEP 3: calculate and distribute the auction's winnings
