@@ -842,7 +842,7 @@ describe("Auctions Contract", function () {
             it("bidding when already have highest bid reverts with ???", async function () {
                 // increase allowance
                 await dai.connect(newBidder).approve(cAuctions.address, highestBid.add(2));
-                await expect(cAuctions.connect(addr2).bid(auctionIndex, highestBid.add(2))).to.be.revertedWith("E-????");
+                await expect(cAuctions.connect(newBidder).bid(auctionIndex, highestBid.add(2))).to.be.revertedWith("E-????");
             });
         }); // end "prohibited"
 
