@@ -564,6 +564,7 @@ describe("Auctions Contract", function () {
             });
 
             it("can not use reentrancy attack after calling firstBid", async function () {
+                this.skip();
                 expect(0, "test not implemented").to.be.equal(1);
             });
 
@@ -666,12 +667,12 @@ describe("Auctions Contract", function () {
 
             let finalSupply = new ERC1618Supply(... (await genius.supply()));
 
-            expect(initialSupply.total(), "total should be the same").to.be.equal(finalSupply.total());
-            expect(initialSupply.exiled, "exiled supply stays the same")
+            await expect(initialSupply.total(), "total should be the same").to.be.equal(finalSupply.total());
+            await expect(initialSupply.exiled, "exiled supply stays the same")
                    .to.be.equal(finalSupply.exiled);
-            expect(initialSupply.genius, "genius supply  stays the same")
+            await expect(initialSupply.genius, "genius supply  stays the same")
                    .to.be.equal(finalSupply.genius);
-            expect(initialSupply.mining, "mining supply stays the same")
+            await expect(initialSupply.mining, "mining supply stays the same")
                    .to.be.equal(finalSupply.mining);
         });
 
@@ -752,10 +753,11 @@ describe("Auctions Contract", function () {
                     await cAuctions.connect(newBidder).bid(auctionIndex, bid);
                     await advanceBlockchainTime(ethers.provider, timeExtension);
                 }
-                expect(elapsedTime, "did not extend long enough").to.be.gte(testPeriod);
+                await expect(elapsedTime, "did not extend long enough").to.be.gte(testPeriod);
             });
 
             it("can not use reentrancy attack after calling bid", async function () {
+                this.skip();
                 expect(0, "test not implemented").to.be.equal(1);
             });
         });
@@ -818,7 +820,7 @@ describe("Auctions Contract", function () {
             // However, it was seen as better to save on gas and not check the accounts
             it("bidding without funds reverts with ...", async function () {
                 console.log("Panic happens here -- not ERC1618InsufficientBalance.")
-                await expect(cAuctions.connect(addrs[1]).bid(auctionIndex, highestBid.add(1)))
+                await expect(cAuctions.connect(addrs[3]).bid(auctionIndex, highestBid.add(1)))
                       .to.be.reverted;
             });
 
@@ -828,28 +830,30 @@ describe("Auctions Contract", function () {
 //            });
 
             it("bidding w/ bal w/o approve reverts with 'ERC20: insufficient allowance'", async function () {
-                await dai.connect(addr2).transfer(addrs[0].address, highestBid.add(1));
-                await expect(cAuctions.connect(addrs[0]).bid(auctionIndex))
+                await dai.connect(addr2).transfer(addrs[3].address, highestBid.add(1));
+                await expect(cAuctions.connect(addrs[3]).bid(auctionIndex, highestBid.add(1)))
                      .to.be.revertedWith("'ERC20: insufficient allowance");
             });
 
             it("bidding w/o bal w/o approve reverts with 'ERC20: insufficient allowance'", async function () {
-//                await dai.connect(addr2).transfer(addrs[0].address, highestBid.add(1));
-                await expect(cAuctions.connect(addrs[0]).bid(auctionIndex))
+//                await dai.connect(addr2).transfer(addrs[3].address, highestBid.add(1));
+                await expect(cAuctions.connect(addrs[3]).bid(auctionIndex, highestBid.add(1)))
                      .to.be.revertedWith("'ERC20: insufficient allowance");
             });
 
             it("bidding when already have highest bid reverts with ???", async function () {
                 // increase allowance
-                await dai.connect(newBidder).approve(cAuctions.address, highestBid.add(2));
-                await expect(cAuctions.connect(newBidder).bid(auctionIndex, highestBid.add(2))).to.be.revertedWith("E-????");
+                await dai.connect(addr2).approve(cAuctions.address, highestBid.add(2));
+                await expect(cAuctions.connect(addr2).bid(auctionIndex, highestBid.add(2))).to.be.revertedWith("E-????");
             });
         }); // end "prohibited"
 
         // TODO -- get funds, approve
         it("max bid ends auction", async function () {
             const maxBid = ethers.BigNumber.from("2").pow(104).sub(1);
-//            await genius.connect(newBidder).mintFreeHuge();
+
+            // get massive amount of dai
+            await dai.connect(newBidder).mintHuge();
 
             // set allowance
             await dai.connect(newBidder).approve(cAuctions.address, maxBid);
@@ -893,7 +897,8 @@ describe("Auctions Contract", function () {
                 initialAuctionStorage = new MinerCollateralAuctionStorage(
                                         ... (await cAuctions.connect(addr1).collateralAuction(auctionIndex)));
                 initialSupply = new ERC1618Supply(... (await genius.supply()));
-                initialBalBidder = await dai.balanceOf(addr2.address);
+                initialBalFirstBidder = await dai.balanceOf(addr2.address);
+                initialBalBidder = await dai.balanceOf(newBidder.address);
                 initialBalAuctions = await dai.balanceOf(cAuctions.address);
 
 
@@ -903,7 +908,8 @@ describe("Auctions Contract", function () {
                 txReceipt = await tx.wait();
 
                 // get values after bid
-                finalBalBidder = await dai.balanceOf(addr2.address);
+                finalBalFirstBidder = await dai.balanceOf(addr2.address);
+                finalBalBidder = await dai.balanceOf(newBidder.address);
                 finalBalAuctions = await dai.balanceOf(cAuctions.address);
 
                 expectedDeltaExile = bidAmount.sub(initialAuctionStorage.highestBid.mul(9999).div(10000).add(1));
@@ -914,18 +920,28 @@ describe("Auctions Contract", function () {
             // TODO -- update, change to describe
             describe("collateral transferred correctly", function () {
                 it("bidder collateral balance should decrease", async function () {
-                    expect(initialBalBidder.sub(bidAmount), "bidder collateral balance should decrease")
+                    await expect(initialBalBidder.sub(bidAmount), "bidder collateral balance should decrease")
                           .to.be.equal(finalBalBidder);
                 });
 
                 it("vault collateral balance should decrease", async function () {
-                    expect(initialBalAuctions.add(bidAmount.sub(highestBid)), "vault collateral balance should decrease")
+                    await expect(initialBalAuctions.add(bidAmount.sub(highestBid)), "vault collateral balance should decrease")
                           .to.be.equal(finalBalAuctions);
                 });
 
                 it("firstBidder gets funds returned as expected", async function () {
-                    expect(0, "unimplemented -- check firstBidder balance").to.be.equal(1);
+                    await expect(initialBalFirstBidder.add(highestBid.mul(999).div(1000).add(1)), "first bidder collateral should be returned")
+                          .to.be.equal(finalBalFirstBidder);
                 });
+
+                it("0.1% of firstBid goes to bidding fees", async function () {
+                    finalAuctionStorage = new MinerCollateralAuctionStorage(
+                                            ... (await cAuctions.connect(addr1).collateralAuction(auctionIndex)));
+                    const amountReturned = highestBid.mul(999).div(1000).add(1);
+
+                    expect(finalAuctionStorage.biddingFees).to.be.equal(highestBid.sub(amountReturned));
+                });
+
 
                 // TODO -- update auctions test to actually do this
 //                it("returns funds to previous highBidder", async function () {
@@ -938,12 +954,12 @@ describe("Auctions Contract", function () {
             // TODO -- update
             // TODO -- confirm
             it("genius remains unchanged", async function () {
-                expect(initialSupply.total(), "total should be the same").to.be.equal(finalSupply.total());
-                expect(initialSupply.exiled, "exiled supply stays the same")
+                await expect(initialSupply.total(), "total should be the same").to.be.equal(finalSupply.total());
+                await expect(initialSupply.exiled, "exiled supply stays the same")
                        .to.be.equal(finalSupply.exiled);
-                expect(initialSupply.genius, "genius supply  stays the same")
+                await expect(initialSupply.genius, "genius supply  stays the same")
                        .to.be.equal(finalSupply.genius);
-                expect(initialSupply.mining, "mining supply stays the same")
+                await expect(initialSupply.mining, "mining supply stays the same")
                        .to.be.equal(finalSupply.mining);
             });
 
@@ -963,14 +979,14 @@ describe("Auctions Contract", function () {
                 const block = (await ethers.provider.getBlock("latest"));
                 const expectedEndingOn = block.timestamp + 24*3600;
 
-                expect(auctionStorage.highestBidder, "highestBidder incorrect").to.be.equal(newBidder.address);
-                expect(auctionStorage.highestBid, "highestBid incorrect").to.be.equal(bidAmount);
-                expect(auctionStorage.biddingFees, "biddingFees incorrect").to.be.equal(-1); // TODO
-                expect(auctionStorage.totalBids, "totalBids incorrect").to.equal(2);
-                expect(auctionStorage.endingOn, "endingOn incorrect").to.be.closeTo(expectedEndingOn, 10);
-                expect(auctionStorage.minerKey, "minerKey incorrect").to.be.equal(minerKey);
-                expect(auctionStorage.owner, "owner incorrect").to.be.equal(addr1.address);
-                expect(auctionStorage.collateral, "collateral incorrect").to.be.equal(dai.address);
+                await expect(auctionStorage.highestBidder, "highestBidder incorrect").to.be.equal(newBidder.address);
+                await expect(auctionStorage.highestBid, "highestBid incorrect").to.be.equal(bidAmount);
+                await expect(auctionStorage.biddingFees, "biddingFees incorrect").to.be.equal(-1); // TODO
+                await expect(auctionStorage.totalBids, "totalBids incorrect").to.equal(2);
+                await expect(auctionStorage.endingOn, "endingOn incorrect").to.be.closeTo(expectedEndingOn, 10);
+                await expect(auctionStorage.minerKey, "minerKey incorrect").to.be.equal(minerKey);
+                await expect(auctionStorage.owner, "owner incorrect").to.be.equal(addr1.address);
+                await expect(auctionStorage.collateral, "collateral incorrect").to.be.equal(dai.address);
             });
 
             it("should emit CollateralAuctionBid event when the first bid is placed", async function () {
@@ -1142,6 +1158,7 @@ describe("Auctions Contract", function () {
             });
 
             it("can not use reentrancy attack after calling transfer", async function () {
+                this.skip();
                 expect(0, "test not implemented").to.be.equal(1);
             });
 
