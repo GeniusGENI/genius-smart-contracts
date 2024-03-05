@@ -678,37 +678,53 @@ describe("Auctions Contract", function () {
     }); // end "firstBid"
 
     describe("bid function", function () {
-        let minerKey;
-        let auctionIndex;
-        let highestBid;
-        let newBidder;
+        const nftId = 1;
+        const nftValue = 1;
+        let tx, events, minerKey, auctionIndex, highestBid, newBidder;
+
         beforeEach(async function () {
-            // create new Genius Miner
-            let tx = await miners.connect(addr1).newGeniusMiner(packedNewGeniusMiner, addr1.address, nftId);
+            // approve vault to transfer dai
+            await dai.approve(vault.address, amountForMiner);
+            await dai.connect(addr1).approve(vault.address, amountForMiner);
 
-            // get details of minerStorage
-            const txReceipt = await tx.wait();
-            minerKey = txReceipt.events.find(event => event.event === "MinerNew").args.minerKey;
+            // create miner through vault
+            tx = await vault.connect(addr1).issueGeniusCredit(packedNewGeniusMiner);
 
-            // auction miner
-            await cAuctions.connect(addr1).offerMiner(minerKey);
+            // get events, minerKey
+            const rec = await tx.wait();
+            events = rec.events;
+            minerKey = events.find(event => event.event === "MinerNew").args.minerKey;
 
+            // mint NFT with dev function
+            await editionContractV2.freeMint(addr1.address, nftId, nftValue);
+
+            // offer miner for auction
+            const txOfferMiner = await cAuctions.connect(addr1).offerMiner(minerKey, dai.address, nftId);
+
+            // get auctionIndex, auctionStorage
             let auctionStorageLength = await cAuctions.auctionStorageLength();
             auctionIndex = auctionStorageLength.sub(1);
 
-            // give genius to addr2
-            await genius.connect(addr2).mintFree();
-
-            // first bid
-            const auctionStorage = new MinerCollateralAuctionStorage(
+            let auctionStorage = new MinerCollateralAuctionStorage(
                                         ... (await cAuctions.connect(addr1).collateralAuction(auctionIndex)));
-            highestBid = auctionStorage.highestBid.add(1);
 
+            // approve cAuctions to transfer dai
+            highestBid = auctionStorage.highestBid;
+            await dai.connect(addr2).approve(cAuctions.address, highestBid);
+
+            //  first bid
             await cAuctions.connect(addr2).firstBid(auctionIndex);
 
+            // assign new bidder
             newBidder = addrs[0];
-            await genius.connect(newBidder).mintFree();
-        }); // end beforeEach
+
+            // give tokens
+            const daiBal = await dai.balanceOf(owner.address);
+            await dai.transfer(newBidder.address, daiBal.div(2));
+
+            // set allowance
+            await dai.connect(newBidder).approve(cAuctions.address, highestBid.add(1));
+        });
 
         describe("griefing and exploiting", function () {
             it("can not indefinitely extend auction by sending bids", async function () {
