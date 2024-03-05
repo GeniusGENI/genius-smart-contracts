@@ -750,6 +750,7 @@ contract Miners is GeniusCore {
             // Collateral Auctions - this will revert if the auction is not
             // accepted by the Vault.
 
+            // TODO -- i think we need to divide by GENIUS_PRECISION
             firstBid = miner.genius * _v2vault.minerCollateralAuction(_token)
                 * PHI_NPOW_5 / PHI_PRECISION;
         }
