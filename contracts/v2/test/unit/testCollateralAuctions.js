@@ -731,8 +731,11 @@ describe("Auctions Contract", function () {
                 const timeExtension = 4*60;
                 const testPeriod = timeExtension*10;
 
-                let bid = highestBid.add(2);
+                let bid = highestBid.add(1);
                 let elapsedTime = 0;
+
+                // set allowance
+                await dai.connect(newBidder).approve(cAuctions.address, highestBid.mul(1000));
 
                 // advance time to two minutes before auction ends
                 let initialAuctionStorage = new MinerCollateralAuctionStorage(... (await cAuctions.connect(addr1).collateralAuction(auctionIndex)));
@@ -762,25 +765,43 @@ describe("Auctions Contract", function () {
                 await expect(cAuctions.connect(newBidder).bid(0, 1)).to.be.revertedWith("EFirstIndexProhibited");
             });
 
-            it("bidding over 2^80 - 1 reverts with EInvalidBid ", async function () {
-                let invalidBidAmount = ethers.BigNumber.from(2).pow(80);
+            it("bidding with index out of range reverts with ErrorNoAuction", async function () {
+                await expect(cAuctions.connect(addr2).bid(auctionIndex+1, 1)).to.be.revertedWith("ErrorNoAuction");
+            });
+
+            it("bidding over 2^104 - 1 reverts with EInvalidBid ", async function () {
+                let invalidBidAmount = ethers.BigNumber.from(2).pow(104);
                 await expect(cAuctions.connect(newBidder).bid(auctionIndex, invalidBidAmount)).to.be.revertedWith("EInvalidBid");
             });
 
             it("bidding before firstBid reverts with EMustTxFirstBid", async function () {
                 // overriding non-local variables for this test
                 // create new Genius Miner
-                let tx = await miners.connect(addr1).newGeniusMiner(packedNewGeniusMiner, addr1.address, nftId);
-                const txReceipt = await tx.wait();
-                minerKey = txReceipt.events.find(event => event.event === "MinerNew").args.minerKey;
+                // approve vault to transfer dai
+                await dai.approve(vault.address, amountForMiner);
+                await dai.connect(addr1).approve(vault.address, amountForMiner);
 
-                // auction miner
-                await cAuctions.connect(addr1).offerMiner(minerKey);
+                // create miner through vault
+                const tx = await vault.connect(addr1).issueGeniusCredit(packedNewGeniusMiner);
 
-                let auctionStorageLength = await cAuctions.auctionStorageLength();
-                let auctionIndex = auctionStorageLength.sub(1);
+                // get events, minerKey
+                const rec = await tx.wait();
+                const events = rec.events;
+                const minerKey = events.find(event => event.event === "MinerNew").args.minerKey;
 
-                let bidAmount = highestBid.add(5);
+                // mint NFT with dev function
+                await editionContractV2.freeMint(addr1.address, nftId, nftValue);
+
+                // offer miner for auction
+                const txOfferMiner = await cAuctions.connect(addr1).offerMiner(minerKey, dai.address, nftId);
+
+                // get auctionIndex, auctionStorage
+                const auctionStorageLength = await cAuctions.auctionStorageLength();
+                const auctionIndex = auctionStorageLength.sub(1);
+
+                await dai.connect(addr2).approve(cAuctions.address, highestBid);
+
+                let bidAmount = highestBid.add(1);
                 await expect(cAuctions.connect(addr2).bid(auctionIndex, bidAmount)).to.be.revertedWith("EMustTxFirstBid");
             });
 
@@ -801,18 +822,37 @@ describe("Auctions Contract", function () {
                       .to.be.reverted;
             });
 
-            it("bidding with index out of range reverts with panic", async function () {
-                await expect(cAuctions.connect(addr2).bid(auctionIndex+1, 1)).to.be.revertedWith("ErrorNoAuction");
+//            it("bidding without funds reverts with 'ERC20: insufficient allowance'", async function () {
+//                await expect(cAuctions.connect(addrs[0]).bid(auctionIndex))
+//                      .to.be.revertedWith("ERC20: insufficient allowance");
+//            });
+
+            it("bidding w/ bal w/o approve reverts with 'ERC20: insufficient allowance'", async function () {
+                await dai.connect(addr2).transfer(addrs[0].address, highestBid.add(1));
+                await expect(cAuctions.connect(addrs[0]).bid(auctionIndex))
+                     .to.be.revertedWith("'ERC20: insufficient allowance");
+            });
+
+            it("bidding w/o bal w/o approve reverts with 'ERC20: insufficient allowance'", async function () {
+//                await dai.connect(addr2).transfer(addrs[0].address, highestBid.add(1));
+                await expect(cAuctions.connect(addrs[0]).bid(auctionIndex))
+                     .to.be.revertedWith("'ERC20: insufficient allowance");
             });
 
             it("bidding when already have highest bid reverts with ???", async function () {
+                // increase allowance
+                await dai.connect(newBidder).approve(cAuctions.address, highestBid.add(2));
                 await expect(cAuctions.connect(addr2).bid(auctionIndex, highestBid.add(2))).to.be.revertedWith("E-????");
             });
         }); // end "prohibited"
 
+        // TODO -- get funds, approve
         it("max bid ends auction", async function () {
-            const maxBid = ethers.BigNumber.from("2").pow(80).sub(1);
-            await genius.connect(newBidder).mintFreeHuge();
+            const maxBid = ethers.BigNumber.from("2").pow(104).sub(1);
+//            await genius.connect(newBidder).mintFreeHuge();
+
+            // set allowance
+            await dai.connect(newBidder).approve(cAuctions.address, maxBid);
             await cAuctions.connect(newBidder).bid(auctionIndex, maxBid);
 
             let block = (await ethers.provider.getBlock("latest"));
@@ -837,7 +877,7 @@ describe("Auctions Contract", function () {
             await expect(initialAuctionStorage.endingOn - block.timestamp).to.be.closeTo(120, 10); // near 2 minutes
 
             // check 2 -- bid and extend time
-            const bidAmount = highestBid.add(5);
+            const bidAmount = highestBid.add(1);
             await cAuctions.connect(newBidder).bid(auctionIndex, bidAmount);
 
             let finalAuctionStorage = new MinerCollateralAuctionStorage(... (await cAuctions.connect(addr1).collateralAuction(auctionIndex)));
@@ -845,75 +885,109 @@ describe("Auctions Contract", function () {
         });
 
         describe("Successful bid", function () {
-            let initialSupply, finalSupply, expectedDeltaExile, expectedDeltaGenius, txReceipt, bidAmount;
+            let initialSupply, finalSupply, expectedDeltaExile, expectedDeltaGenius, txReceipt, bidAmount,
+                initialAuctionStorage, initialBalBidder, initialBalAuctions, finalBalBidder, finalBalAuctions;
+
             beforeEach(async function () {
-                let initialAuctionStorage = new MinerCollateralAuctionStorage(
+                // get values before bid
+                initialAuctionStorage = new MinerCollateralAuctionStorage(
                                         ... (await cAuctions.connect(addr1).collateralAuction(auctionIndex)));
                 initialSupply = new ERC1618Supply(... (await genius.supply()));
+                initialBalBidder = await dai.balanceOf(addr2.address);
+                initialBalAuctions = await dai.balanceOf(cAuctions.address);
+
 
                 // New Bid
-                bidAmount = highestBid.add(5);
+                bidAmount = highestBid.add(1);
                 let tx = await cAuctions.connect(newBidder).bid(auctionIndex, bidAmount);
                 txReceipt = await tx.wait();
+
+                // get values after bid
+                finalBalBidder = await dai.balanceOf(addr2.address);
+                finalBalAuctions = await dai.balanceOf(cAuctions.address);
 
                 expectedDeltaExile = bidAmount.sub(initialAuctionStorage.highestBid.mul(9999).div(10000).add(1));
                 expectedDeltaGenius = -expectedDeltaExile;
                 finalSupply = new ERC1618Supply(... (await genius.supply()));
             });
 
-            it("returns funds to previous highBidder", async function () {
-                // expectedDeltaGenius is negative of expectedDeltaExile
-                await expect(initialSupply.genius.sub(expectedDeltaExile), "unexpected change in genius supply")
-                             .to.be.equal(finalSupply.genius);
+            // TODO -- update, change to describe
+            describe("collateral transferred correctly", function () {
+                it("bidder collateral balance should decrease", async function () {
+                    expect(initialBalBidder.sub(bidAmount), "bidder collateral balance should decrease")
+                          .to.be.equal(finalBalBidder);
+                });
+
+                it("vault collateral balance should decrease", async function () {
+                    expect(initialBalAuctions.add(bidAmount.sub(highestBid)), "vault collateral balance should decrease")
+                          .to.be.equal(finalBalAuctions);
+                });
+
+                it("firstBidder gets funds returned as expected", async function () {
+                    expect(0, "unimplemented -- check firstBidder balance").to.be.equal(1);
+                });
+
+                // TODO -- update auctions test to actually do this
+//                it("returns funds to previous highBidder", async function () {
+//                    // expectedDeltaGenius is negative of expectedDeltaExile
+//                    await expect(initialSupply.genius.sub(expectedDeltaExile), "unexpected change in genius supply")
+//                                 .to.be.equal(finalSupply.genius);
+//                });
+            }); // end "collateral transferred correctly"
+
+            // TODO -- update
+            // TODO -- confirm
+            it("genius remains unchanged", async function () {
+                expect(initialSupply.total(), "total should be the same").to.be.equal(finalSupply.total());
+                expect(initialSupply.exiled, "exiled supply stays the same")
+                       .to.be.equal(finalSupply.exiled);
+                expect(initialSupply.genius, "genius supply  stays the same")
+                       .to.be.equal(finalSupply.genius);
+                expect(initialSupply.mining, "mining supply stays the same")
+                       .to.be.equal(finalSupply.mining);
             });
 
-            it("genius supply increased by previous bid decreased by current bid", async function () {
-                // expectedDeltaGenius is negative of expectedDeltaExile
-                await expect(initialSupply.genius.add(expectedDeltaGenius), "unexpected change in genius supply")
-                             .to.be.equal(finalSupply.genius);
-            });
 
-            it("exiled supply decreased by previous bid increased by current bid", async function () {
-                await expect(initialSupply.exiled.add(expectedDeltaExile), "unexpected change in exile supply")
-                             .to.be.equal(finalSupply.exiled);
-            });
 
             it("updates auctionStorage", async function () {
-                let initialAuctionStorage = new MinerCollateralAuctionStorage(
-                                            ... (await cAuctions.connect(addr1).collateralAuction(auctionIndex)));
-
-                const newHighestBid = bidAmount.add(1);
-                await cAuctions.connect(newBidder).bid(auctionIndex, newHighestBid);
-
-                auctionStorage = new MinerCollateralAuctionStorage(
+//                let initialAuctionStorage = new MinerCollateralAuctionStorage(
+//                                            ... (await cAuctions.connect(addr1).collateralAuction(auctionIndex)));
+//
+//                const newHighestBid = bidAmount.add(1);
+//                await dai.connect(newBidder).approve(cAuctions.address, highestBid.add(1));
+//
+//                await cAuctions.connect(newBidder).bid(auctionIndex, newHighestBid);
+//
+                const auctionStorage = new MinerCollateralAuctionStorage(
                                             ... (await cAuctions.connect(addr1).collateralAuction(auctionIndex)));
                 const block = (await ethers.provider.getBlock("latest"));
                 const expectedEndingOn = block.timestamp + 24*3600;
 
                 expect(auctionStorage.highestBidder, "highestBidder incorrect").to.be.equal(newBidder.address);
-                expect(auctionStorage.highestBid, "highestBid incorrect").to.be.equal(newHighestBid);
-                expect(auctionStorage.biddingFees, "biddingFees incorrect").to.be.equal(0);
-                expect(auctionStorage.totalBids, "totalBids incorrect").to.equal(3);
+                expect(auctionStorage.highestBid, "highestBid incorrect").to.be.equal(bidAmount);
+                expect(auctionStorage.biddingFees, "biddingFees incorrect").to.be.equal(-1); // TODO
+                expect(auctionStorage.totalBids, "totalBids incorrect").to.equal(2);
                 expect(auctionStorage.endingOn, "endingOn incorrect").to.be.closeTo(expectedEndingOn, 10);
                 expect(auctionStorage.minerKey, "minerKey incorrect").to.be.equal(minerKey);
                 expect(auctionStorage.owner, "owner incorrect").to.be.equal(addr1.address);
-                expect(auctionStorage.collateral, "collateral incorrect").to.be.equal(nullAddress);
+                expect(auctionStorage.collateral, "collateral incorrect").to.be.equal(dai.address);
             });
 
-            it("should emit AuctionBid event when the first bid is placed", async function () {
-                const event = txReceipt.events.find(event => event.event === "AuctionBid");
+            it("should emit CollateralAuctionBid event when the first bid is placed", async function () {
+                const event = txReceipt.events.find(event => event.event === "CollateralAuctionBid");
                 const auctionStorage = new MinerCollateralAuctionStorage(
                                             ... (await cAuctions.connect(addr1).collateralAuction(auctionIndex)));
-                // Check if the AuctionBid event was emitted
-                expect(event, "AuctionBid event not found").to.not.be.undefined;
+                // Check if the CollateralAuctionBid event was emitted
+                expect(event, "CollateralAuctionBid event not found").to.not.be.undefined;
 
                 // Check the event arguments
-                expect(event.args.owner).to.equal(addr1.address);
-                expect(event.args.minerKey).to.equal(minerKey);
-                expect(event.args.priorBidder).to.equal(addr2.address);
-                expect(event.args.bidder).to.equal(newBidder.address);
-                expect(event.args.amount).to.equal(bidAmount);
-                expect(event.args.newExpiration).to.equal(auctionStorage.endingOn);
+                expect(event.args.collateral, "collateral mismatch").to.equal(dai.address);
+                expect(event.args.powner, "owner mismatch").to.equal(addr1.address);
+                expect(event.args.minerKey, "minerKey mismatch").to.equal(minerKey);
+                expect(event.args.priorBidder, "priorBidder mismatch").to.equal(addr2.address);
+                expect(event.args.bidder, "bidder mismatch").to.equal(newBidder.address);
+                expect(event.args.amount, "amount mismatch").to.equal(bidAmount);
+                expect(event.args.newExpiration, "newExpiration mismatch").to.equal(auctionStorage.endingOn);
             });
         }); // end "Successful bid"
     }); // end "bid"

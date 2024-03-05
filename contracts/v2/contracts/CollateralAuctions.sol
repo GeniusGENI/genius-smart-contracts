@@ -404,8 +404,6 @@ contract CollateralAuctions is GeniusCore {
     function bid(uint256 index, uint256 _bid)
         external nonReentrant prohibitFirstIndex(index)
     {
-
-
         if (index > collateralAuction.length - 1){
             revert ErrorNoAuction();
         }
