@@ -716,6 +716,8 @@ describe("Auctions Contract", function () {
                 await expect(auctions.connect(addrs[0]).transfer(auctionIndex, ruAccess, addr1.address, addr2.address,
                              treasuryAddress, 0), "arbitrary account should not be able to transfer yet")
                              .to.be.revertedWith("EUnauthorized");
+
+                // repetitious, as it is same as next test. consider deleting.
                 await advanceBlockchainTime(ethers.provider, 24*3600);
                 await auctions.connect(addrs[0]).transfer(auctionIndex, ruAccess, addr1.address, addr2.address,
                              treasuryAddress, 0);
