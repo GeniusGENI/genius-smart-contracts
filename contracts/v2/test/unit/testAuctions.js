@@ -737,13 +737,20 @@ describe("Auctions Contract", function () {
             });
 
             it("transferring twice reverts with EInvalidAuction", async function () {
-                auctions.connect(addr1).transfer(auctionIndex, ruAccess, addr1.address, addr2.address,
+                await auctions.connect(addr2).firstBid(auctionIndex);
+                await advanceBlockchainTime(ethers.provider, 24*3600);
+
+                await auctions.connect(addr2).transfer(auctionIndex, ruAccess, addr1.address, addr2.address,
                              treasuryAddress, 0);
-                await expect(auctions.connect(addr1).transfer(auctionIndex, ruAccess, addr1.address, addr2.address,
-                             treasuryAddress, 0)).to.be.revertedWith("EInvalidAuction");
+                await expect(auctions.connect(addr2).transfer(auctionIndex, ruAccess, addr1.address, addr2.address,
+                             treasuryAddress, 0)).to.be.revertedWith("ErrorNoAuction");
             });
 
+            // this is not an error but more of a reminder that using index will result in issues
             it("transferring twice, with added auctions, reverts with EInvalidAuction", async function () {
+                // bid on first auction
+                await auctions.connect(addr2).firstBid(auctionIndex);
+
                 // create new Genius Miner
                 let tx = await miners.connect(addr1).newGeniusMiner(packedNewGeniusMiner, addr1.address, amountForMiner);
 
@@ -755,20 +762,26 @@ describe("Auctions Contract", function () {
                 await auctions.connect(addr1).offerMiner(secondMinerKey);
                 let newAuctionIndex = (await auctions.auctionStorageLength()).sub(1);
 
-                // bid on new miner with maxBid, ending auction
-                const maxBid = ethers.BigNumber.from("2").pow(80).sub(1);
-                await genius.connect(addr2).mintFreeHuge();
-                await genius.connect(addrs[0]).mintFree();
-
                 // we bid on the second auction to avoid a similar error
                 // firstBid first as bid argument is ignored
-                await auctions.connect(addrs[0]).firstBid(newAuctionIndex);
-                await auctions.connect(addr2).bid(newAuctionIndex, maxBid);
+                await auctions.connect(addr2).firstBid(newAuctionIndex);
+                await advanceBlockchainTime(ethers.provider, 24*3600);
 
-                auctions.connect(addr1).transfer(auctionIndex, ruAccess, addr1.address, addr2.address,
+                const auctionStorageFirstBefore = new MinerAuctionStorage(
+                                            ... (await auctions.connect(addr1).auctionStorage(auctionIndex)));
+
+                const auctionStorageSecond = new MinerAuctionStorage(
+                                            ... (await auctions.connect(addr1).auctionStorage(newAuctionIndex)));
+
+                // transfer auction 1
+                auctions.connect(addr2).transfer(auctionIndex, ruAccess, addr1.address, addr2.address,
                              treasuryAddress, 0);
 
-                await expect(auctions.connect(addr1).transfer(auctionIndex, ruAccess, addr1.address, addr2.address,
+                const auctionStorageFirstAfter = new MinerAuctionStorage(
+                                            ... (await auctions.connect(addr1).auctionStorage(auctionIndex)));
+
+                // try to transfer auction 1 again
+                await expect(auctions.connect(addr2).transfer(auctionIndex, ruAccess, addr1.address, addr2.address,
                              treasuryAddress, 0)).to.be.revertedWith("EInvalidAuction");
             });
 
