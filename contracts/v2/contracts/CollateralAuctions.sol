@@ -512,6 +512,7 @@ contract CollateralAuctions is GeniusCore {
         }
     }
 
+// TODO -- add navspec comments
     function transfer(
 // TODO: pack this shiz
         uint256 index,
