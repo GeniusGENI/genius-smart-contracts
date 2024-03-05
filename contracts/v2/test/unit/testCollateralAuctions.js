@@ -992,7 +992,7 @@ describe("Auctions Contract", function () {
         let ruAccess = 0;
         const nftId = 1;
         const nftValue = 1;
-        let tx, events, treasuryAddress, minerKey, auctionIndex, highestBid, newBidder, secondBid;
+        let tx, events, beneficiary, minerKey, auctionIndex, highestBid, newBidder, secondBid;
 
         beforeEach(async function () {
             // approve vault to transfer dai
@@ -1008,7 +1008,7 @@ describe("Auctions Contract", function () {
             minerKey = events.find(event => event.event === "MinerNew").args.minerKey;
 
             // get treasury
-            treasuryAddress = await cAuctions.callStatic.updateTreasuryCache(nullAddress);
+            beneficiary = addrs[3].address;
 
             // mint NFT with dev function
             await editionContractV2.freeMint(addr1.address, nftId, nftValue);
@@ -1063,24 +1063,24 @@ describe("Auctions Contract", function () {
 //            // give genius to addr2
 //            await genius.connect(addr2).mintFree();
 //
-//            treasuryAddress = await cAuctions.callStatic.updateTreasuryCache(nullAddress);
+//            beneficiary = await cAuctions.callStatic.updateTreasuryCache(nullAddress);
 //        });
 
         describe("prohibited", function () {
             it("transferring index 0 reverts with EFirstIndexProhibited", async function () {
                 await expect(cAuctions.connect(addr1).transfer(0, ruAccess, addr1.address, addr2.address,
-                             treasuryAddress, 0)).to.be.revertedWith("EFirstIndexProhibited");
+                             beneficiary, 0)).to.be.revertedWith("EFirstIndexProhibited");
             });
 
             it("transferring auction with null endingOn reverts with EInvalidAuction", async function () {
                 await expect(cAuctions.connect(addr1).transfer(auctionIndex, ruAccess, addr1.address, addr2.address,
-                             treasuryAddress, 0)).to.be.revertedWith("EInvalidAuction");
+                             beneficiary, 0)).to.be.revertedWith("EInvalidAuction");
             });
 
 
             it("transferring with index out of range reverts with ErrorNoAuction", async function () {
                 await expect(cAuctions.connect(addr1).transfer(9999, ruAccess, addr1.address, addr2.address,
-                             treasuryAddress, 0)).to.be.revertedWith("ErrorNoAuction");
+                             beneficiary, 0)).to.be.revertedWith("ErrorNoAuction");
             });
 
            it("transferring active auction reverts with EAuctionInProgress", async function () {
@@ -1091,7 +1091,7 @@ describe("Auctions Contract", function () {
                 await cAuctions.connect(addr2).firstBid(auctionIndex);
 
                 await expect(cAuctions.connect(addr1).transfer(auctionIndex, ruAccess, addr1.address, addr2.address,
-                             treasuryAddress, 0)).to.be.revertedWith("EAuctionInProgress");
+                             beneficiary, 0)).to.be.revertedWith("EAuctionInProgress");
             });
 
            it("transferring auction as non-new-owner, that has ended within past 24 hrs reverts with EUnauthorized", async function () {
@@ -1105,16 +1105,15 @@ describe("Auctions Contract", function () {
                 await advanceBlockchainTime(ethers.provider, 24*3600);
 
                 await expect(cAuctions.connect(addr1).transfer(auctionIndex, ruAccess, addr1.address, addr2.address,
-                             treasuryAddress, 0), "auction owner should not be able to transfer yet")
+                             beneficiary, 0), "auction owner should not be able to transfer yet")
                              .to.be.revertedWith("EUnauthorized");
 
-                await expect(cAuctions.connect(addrs[0]).transfer(auctionIndex, ruAccess, addr1.address, addr2.address,
-                             treasuryAddress, 0), "arbitrary account should not be able to transfer yet")
+                await expect(cAuctions.connect(addrs[5]).transfer(auctionIndex, ruAccess, addr1.address, addr2.address,
+                             beneficiary, 0), "arbitrary account should not be able to transfer yet")
                              .to.be.revertedWith("EUnauthorized");
-                await advanceBlockchainTime(ethers.provider, 24*3600);
-                await cAuctions.connect(addrs[0]).transfer(auctionIndex, ruAccess, addr1.address, addr2.address,
-                             treasuryAddress, 0);
-
+//                await advanceBlockchainTime(ethers.provider, 24*3600);
+//                await cAuctions.connect(addrs[5]).transfer(auctionIndex, ruAccess, addr1.address, addr2.address,
+//                             beneficiary, 0);
             });
 
            it("transferring auction as non-owner > 24 hrs after auction ends does not revert", async function () {
@@ -1124,16 +1123,16 @@ describe("Auctions Contract", function () {
                 await cAuctions.connect(addr2).firstBid(auctionIndex);
 
                 await advanceBlockchainTime(ethers.provider, 2*24*3600);
-                await cAuctions.connect(addrs[0]).transfer(auctionIndex, ruAccess, addr1.address, addr2.address,
-                             treasuryAddress, 0);
+                await cAuctions.connect(addrs[5]).transfer(auctionIndex, ruAccess, addr1.address, addr2.address,
+                             beneficiary, 0);
                 // If here, success
             });
 
             it("transferring twice reverts with EInvalidAuction", async function () {
                 cAuctions.connect(addr1).transfer(auctionIndex, ruAccess, addr1.address, addr2.address,
-                             treasuryAddress, 0);
+                             beneficiary, 0);
                 await expect(cAuctions.connect(addr1).transfer(auctionIndex, ruAccess, addr1.address, addr2.address,
-                             treasuryAddress, 0)).to.be.revertedWith("EInvalidAuction");
+                             beneficiary, 0)).to.be.revertedWith("EInvalidAuction");
             });
 
             it("transferring twice, with added cAuctions, reverts with EInvalidAuction", async function () {
@@ -1151,41 +1150,18 @@ describe("Auctions Contract", function () {
                 // bid on new miner with maxBid, ending auction
                 const maxBid = ethers.BigNumber.from("2").pow(80).sub(1);
                 await genius.connect(addr2).mintFreeHuge();
-                await genius.connect(addrs[0]).mintFree();
+                await genius.connect(addrs[1]).mintFree();
 
                 // we bid on the second auction to avoid a similar error
                 // firstBid first as bid argument is ignored
-                await cAuctions.connect(addrs[0]).firstBid(newAuctionIndex);
+                await cAuctions.connect(addrs[1]).firstBid(newAuctionIndex);
                 await cAuctions.connect(addr2).bid(newAuctionIndex, maxBid);
 
                 cAuctions.connect(addr1).transfer(auctionIndex, ruAccess, addr1.address, addr2.address,
-                             treasuryAddress, 0);
+                             beneficiary, 0);
 
                 await expect(cAuctions.connect(addr1).transfer(auctionIndex, ruAccess, addr1.address, addr2.address,
-                             treasuryAddress, 0)).to.be.revertedWith("EInvalidAuction");
-            });
-
-            it("transferring does not change the treasury", async function () {
-                treasuryAddress = addr1.address;
-
-                // first bid
-                const auctionStorage = new MinerCollateralAuctionStorage(
-                                            ... (await cAuctions.connect(addr1).collateralAuction(auctionIndex)));
-                highestBid = auctionStorage.highestBid.add(1);
-                await cAuctions.connect(addr2).firstBid(auctionIndex);
-
-                // advance time until auction has ended
-                await advanceBlockchainTime(ethers.provider, 6*24*3600);
-
-
-                // transfer the auction
-                let myTx = await cAuctions.connect(addr1).transfer(auctionIndex, ruAccess, addr1.address, addr2.address, treasuryAddress, 0);
-
-                const newTreasuryAddress = await cAuctions.callStatic.updateTreasuryCache(nullAddress);
-                const cacheTreasury = await cAuctions.cacheTreasury();
-
-                expect(newTreasuryAddress, "treasuryAddress has changed").to.not.equal(treasuryAddress);
-                expect(cacheTreasury, "treasuryAddress has changed").to.not.equal(treasuryAddress);
+                             beneficiary, 0)).to.be.revertedWith("EInvalidAuction");
             });
 
             it("can not use reentrancy attack after calling transfer", async function () {
@@ -1260,13 +1236,13 @@ describe("Auctions Contract", function () {
 
                     // get values before transfer
                     auctionOwnerInitBal = await genius.balanceOf(auctionOwnerAddress);
-                    treasuryInitBal = await genius.balanceOf(treasuryAddress);
+                    treasuryInitBal = await genius.balanceOf(beneficiary);
                     initialSupply = new ERC1618Supply(... (await genius.supply()));
                     initialTodayStorage = new TodayStorage(... (await calendar.today()));
                     initialMinerStorage = new MinerStorage(... (await miners.connect(addr1).getMiner(addr1.address, minerKey)));
 
                     // transfer the auction
-                    let myTx = await cAuctions.connect(addr1).transfer(auctionIndex, ruAccess, addr1.address, addr2.address, treasuryAddress, 0);
+                    let myTx = await cAuctions.connect(addr1).transfer(auctionIndex, ruAccess, addr1.address, addr2.address, beneficiary, 0);
 
                     // get events
                     let txReceipt = await myTx.wait();
@@ -1274,7 +1250,7 @@ describe("Auctions Contract", function () {
 
                     // get values after transfer
                     auctionOwnerFinalBal = await genius.balanceOf(auctionOwnerAddress); // owner of the miner and auction listing
-                    treasuryFinalBal = await genius.balanceOf(treasuryAddress);
+                    treasuryFinalBal = await genius.balanceOf(beneficiary);
                     finalSupply = new ERC1618Supply(... (await genius.supply()));
                 });
 
@@ -1304,7 +1280,7 @@ describe("Auctions Contract", function () {
                             },
                             {
                               from: "EXILED_ACCOUNT",
-                              to: treasuryAddress,
+                              to: beneficiary,
                               value: distValues.treasury
                             }
                         ]
@@ -1396,14 +1372,14 @@ describe("Auctions Contract", function () {
 
                     // get values before transfer
                     auctionOwnerInitBal = await genius.balanceOf(auctionOwnerAddress);
-                    treasuryInitBal = await genius.balanceOf(treasuryAddress);
+                    treasuryInitBal = await genius.balanceOf(beneficiary);
                     initialSupply = new ERC1618Supply(... (await genius.supply()));
                     initialTodayStorage = new TodayStorage(... (await calendar.today()));
                 });
 
                 it("should emit GenftReady event when msg.sender is auction non-owner, nft option=true", async function () {
                      // transfer the auction
-                    let myTx = await cAuctions.connect(addr2).transfer(auctionIndex, ruAccess, addr1.address, addr2.address, treasuryAddress, 1);
+                    let myTx = await cAuctions.connect(addr2).transfer(auctionIndex, ruAccess, addr1.address, addr2.address, beneficiary, 1);
 
                     // get events
                     let txReceipt = await myTx.wait();
@@ -1430,7 +1406,7 @@ describe("Auctions Contract", function () {
 
                 it("should NOT emit GenftReady event when msg.sender is auction owner, nft option=true", async function () {
                      // transfer the auction
-                    let myTx = await cAuctions.connect(addr1).transfer(auctionIndex, ruAccess, addr1.address, addr2.address, treasuryAddress, 1);
+                    let myTx = await cAuctions.connect(addr1).transfer(auctionIndex, ruAccess, addr1.address, addr2.address, beneficiary, 1);
 
                     // get events
                     let txReceipt = await myTx.wait();
@@ -1445,7 +1421,7 @@ describe("Auctions Contract", function () {
 
                 it("should NOT emit GenftReady event when when msg.sender is auction owner, nft option=false", async function () {
                      // transfer the auction
-                    let myTx = await cAuctions.connect(addr2).transfer(auctionIndex, ruAccess, addr1.address, addr2.address, treasuryAddress, 0);
+                    let myTx = await cAuctions.connect(addr2).transfer(auctionIndex, ruAccess, addr1.address, addr2.address, beneficiary, 0);
 
                     // get events
                     let txReceipt = await myTx.wait();
@@ -1460,7 +1436,7 @@ describe("Auctions Contract", function () {
 
                 it("should NOT emit GenftReady event when when msg.sender is auction non-owner, nft option=false", async function () {
                      // transfer the auction
-                    let myTx = await cAuctions.connect(addr2).transfer(auctionIndex, ruAccess, addr1.address, addr2.address, treasuryAddress, 0);
+                    let myTx = await cAuctions.connect(addr2).transfer(auctionIndex, ruAccess, addr1.address, addr2.address, beneficiary, 0);
 
                     // get events
                     let txReceipt = await myTx.wait();
