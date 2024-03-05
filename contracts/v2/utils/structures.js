@@ -91,9 +91,21 @@ class OwnerCappedDistGenius {
         this.revenue = revenue;
     }
 
-        total() {
-            return this.owner.add(this.exile).add(this.treasury).add(this.revenue);
-        }
+    total() {
+        return this.owner.add(this.exile).add(this.treasury).add(this.revenue);
+    }
+}
+
+class OwnerCappedDistCredit {
+    constructor(owner, vault) {
+        this.owner = owner; // number
+        this.vault = vault;
+    }
+
+    total() {
+        return this.owner.add(this.vault);
+    }
+
 }
 
 class MinerAccountStorage {
@@ -119,6 +131,6 @@ class PackedMintNft {
 
 
 module.exports = { PackedNewGeniusMiner, PackedGiftRedeem, MinerStorage, TodayStorage, ERC1618Supply,
-                   MinerAuctionStorage, OwnerCappedDistGenius, MinerAccountStorage, MinerCollateralAuctionStorage,
-                   PackedMintNft
+                   MinerAuctionStorage, OwnerCappedDistGenius, OwnerCappedDistCredit, MinerAccountStorage,
+                   MinerCollateralAuctionStorage, PackedMintNft
                  };

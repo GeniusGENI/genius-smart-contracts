@@ -4,7 +4,7 @@ const { ethers } = require("hardhat");
 const { INITIAL_SHARE_RATE, SHARE_PRECISION, PHI_PRECISION, PHI_DIV_100, GENIUS_LAUNCH_TIME, PHI_CALCULATED,
         PHI_NPOW_1, PHI_NPOW_2, PHI_NPOW_4} = require("./constants.js");
 const { BigNumber } = require("ethers");
-const { OwnerCappedDistGenius } = require("./structures.js")
+const { OwnerCappedDistGenius, OwnerCappedDistCredit } = require("./structures.js")
 
 const genMTree = (data) => {
   result = Object.keys(data).map(
@@ -172,6 +172,16 @@ const ownerCappedDistGenius = (amount) => {
     return dist;
 };
 
+
+function ownerCappedDistCredit(amount) {
+    const phiNpow2 = amount.mul(PHI_NPOW_2);
+    const owner = phiNpow2.div(PHI_PRECISION);
+    const vault = amount.sub(phiNpow2.div(PHI_PRECISION));
+
+    return new OwnerCappedDistCredit(owner, vault);
+}
+
+
 //// v2 results in slightly different revenue (off by like 0.00000000001%)
 //const ownerCappedDistGenius = (amount) => {
 //    console.log('amount: ', amount)
@@ -204,5 +214,6 @@ module.exports = {
   getCurrentBlockTimestamp,
   generateSupplyEdgeCaseValues,
   advanceBlockchainTime,
-  ownerCappedDistGenius
+  ownerCappedDistGenius,
+  ownerCappedDistCredit
 };

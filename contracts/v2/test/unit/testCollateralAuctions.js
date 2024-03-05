@@ -3,12 +3,12 @@
 // run specific test with --grep "test name" at end of above command
 // Coverage Tests: npx hardhat coverage
 
-const { MinerAuctionStorage, PackedNewGeniusMiner, ERC1618Supply, OwnerCappedDistGenius,
+const { MinerAuctionStorage, PackedNewGeniusMiner, ERC1618Supply, OwnerCappedDistCredit,
         MinerAccountStorage, TodayStorage, MinerStorage, MinerCollateralAuctionStorage,
         PackedMintNft } = require('../../utils/structures.js');
 const { ethers } = require("hardhat");
 const { expect } = require("chai");
-const { calculateExpectedGeniusAfterRedeemingGift, advanceBlockchainTime, ownerCappedDistGenius,
+const { calculateExpectedGeniusAfterRedeemingGift, advanceBlockchainTime, ownerCappedDistCredit,
         getCurrentBlockTimestamp, currentGeniusDayGivenTempo } = require('../../utils/index.js');
 const { PHI_CALCULATED, GENFT_READY_BLOCKS, PHI_NPOW_5, PHI_PRECISION } = require('../../utils/constants.js');
 const { deploy, deployAll } = require("../../utils/deployment")
@@ -1160,63 +1160,51 @@ describe("Auctions Contract", function () {
                 });
 
                 // TODO -- adjust test
-                describe("offchain ownerCappedDistGenius values match expectations", function () {
+                describe("offchain ownerCappedDistCredit values match expectations", function () {
                     let highestBid, distValues, outflow;
                     beforeEach(async function () {
-//                        const auctionStorage = new MinerCollateralAuctionStorage(
-//                                                    ... (await cAuctions.connect(addr1).auctionStorage(auctionIndex)));
-
                         const auctionStorage = new MinerCollateralAuctionStorage(
                                                     ... (await cAuctions.connect(owner).collateralAuction(auctionIndex)));
 
                         // override non-local
                         highestBid = auctionStorage.highestBid;
-                        distValues = ownerCappedDistGenius(highestBid);
+                        distValues = ownerCappedDistCredit(highestBid);
                     });
 
-                    it("highest bid should equal sum of ownerCappedDistGenius values", async function () {
+                    it("highest bid should equal sum of ownerCappedDistCredit values", async function () {
                         expect(highestBid).to.equal(distValues.total());
                     });
 
                     it("individual values as expected", async function () {
                         // get mill rate (out of 1000) and compare to expect value within 1
-                        // See Core.sol for values -- search "OwnerCappedDistGenius"
+                        // See Core.sol for values -- search "OwnerCappedDistCredit"
                         expect(distValues.owner.mul(1000).div(highestBid).toNumber(), "owner value mismatch")
-                              .to.be.closeTo(381, 1);
-                        expect(distValues.exile.mul(1000).div(highestBid).toNumber(), "exile value mismatch")
-                              .to.be.closeTo(381, 1);
-                        expect(distValues.treasury.mul(1000).div(highestBid).toNumber(), "treasury value mismatch")
-                              .to.be.closeTo(145, 1);
+                              .to.be.closeTo(382, 1);
                         expect(distValues.revenue.mul(1000).div(highestBid).toNumber(), "revenue value mismatch")
-                              .to.be.closeTo(90, 1);
+                              .to.be.closeTo(618, 1);
                     });
-                }); // end "offchain ownerCappedDistGenius values match expectations"
+                }); // end "offchain ownerCappedDistCredit values match expectations"
 
                 describe("transfer values are correct", function () {
                     let initialSupply, treasuryInitBal, auctionOwnerInitBal, distValues, auctionOwnerFinalBal,
-                        treasuryFinalBal, finalSupply, events, initialTodayStorage, initialMinerStorage;
+                        treasuryFinalBal, finalSupply, events, initialTodayStorage, initialMinerStorage,
+                        initialBalFirstBidder, finalBalFirstBidder;
                     beforeEach(async function () {
-                        // TODO -- CONFIRM WHO RECEIVES WHAT
-                        // owner -- gets distribution bid from exodus
-                        // highestBidder -- no change
-                        // treasury -- gets distribution from exodus
-                        // system -- receives revenue -- from where?
-                        // distributions should add up to highest bid???
                         const auctionStorage = new MinerCollateralAuctionStorage(
                                                     ... (await cAuctions.connect(addr1).collateralAuction(auctionIndex)));
                         // override non-local
                         const highestBid = auctionStorage.highestBid;
-                        distValues = ownerCappedDistGenius(highestBid);
+                        distValues = ownerCappedDistCredit(highestBid);
 
                         // define for clarity
                         const auctionOwnerAddress = addr1.address;
 
                         // get values before transfer
                         auctionOwnerInitBal = await genius.balanceOf(auctionOwnerAddress);
-                        treasuryInitBal = await genius.balanceOf(beneficiary);
                         initialSupply = new ERC1618Supply(... (await genius.supply()));
                         initialTodayStorage = new TodayStorage(... (await calendar.today()));
                         initialMinerStorage = new MinerStorage(... (await miners.connect(addr1).getMiner(addr1.address, minerKey)));
+                        initialBalFirstBidder = await dai.balanceOf(addr2.address);
 
                         // transfer the auction
                         let myTx = await cAuctions.connect(addr1).transfer(auctionIndex, ruAccess, acct, beneficiary, 0);
@@ -1229,6 +1217,12 @@ describe("Auctions Contract", function () {
                         auctionOwnerFinalBal = await genius.balanceOf(auctionOwnerAddress); // owner of the miner and auction listing
                         treasuryFinalBal = await genius.balanceOf(beneficiary);
                         finalSupply = new ERC1618Supply(... (await genius.supply()));
+                        finalBalFirstBidder = await dai.balanceOf(addr2.address);
+
+                    });
+
+                    it("firstBidder no change", async function () {
+                        await expect(initialBalFirstBidder).to.be.equal(finalBalFirstBidder);
                     });
 
                     it("auctionOwner receives as expected", async function () {
@@ -1236,63 +1230,65 @@ describe("Auctions Contract", function () {
                                      .to.be.equal(auctionOwnerFinalBal);
                     });
 
-                    it("treasury receives as expected", async function () {
+                    it("vault receives as expected", async function () {
                         await expect(treasuryInitBal.add(distValues.treasury), "treasury did not receiver as expected")
                                      .to.be.equal(treasuryFinalBal);
                     });
-                    it("supply total should be unchanged", async function () {
+
+                    it("supply total genius should be unchanged", async function () {
                         await expect(initialSupply.total(), "supply total should be unchanged")
                                      .to.be.equal(finalSupply.total());
                     });
 
+
+                    // TODO-- update
                     it("Transfer events are correct", async function () {
                         transferEvents = events.filter(event => event.event === "Transfer");
 
                         expect(transferEvents.length, "expected two transfer events").to.be.equal(2);
                         const expectedReturns = [
                                 {
-                                  from: "EXILED_ACCOUNT",
+                                  from: cAuctions.address,
                                   to: addr1.address,
                                   value: distValues.owner
                                 },
                                 {
-                                  from: "EXILED_ACCOUNT",
-                                  to: beneficiary,
-                                  value: distValues.treasury
+                                  from: cAuctions.address,
+                                  to: vault.address,
+                                  value: distValues.revenue
                                 }
                             ]
                         for (let i =0; i<2; i++) {
                             const event = transferEvents[i];
                             const expectedData = expectedReturns[i];
-                            // Todo -- make EXILED_ACCOUNT publicly accessible or bring it in as constant
-                            // this has been done in branch: erc1618-full-encapsulation-dev
-                            // waiting to merge
-                            // name hay have changed to ERC1618_EXILED_ACCOUNT
-    //                            expect(event.args.from, "'from' mismatch").to.equal(expectedData.from);
+                            expect(event.args.from, "'from' mismatch").to.equal(expectedData.from);
                             expect(event.args.to, "'to' mismatch").to.equal(expectedData.to);
                             expect(event.args.value, "value mismatch").to.equal(expectedData.value);
                         }
                     });
 
-                    it("should emit MiningAuctionTransfer event correctly", async function () {
-                        // Find the MiningAuctionTransfer event in the transaction receipt
-                        const miningAuctionTransferEvent = events.find(event => event.event === "MiningAuctionTransfer");
-                        expect(miningAuctionTransferEvent, "MiningAuctionTransfer event not found").to.not.be.undefined;
+                    it("should emit MinerCollateralAuctionTransfer event correctly", async function () {
+                        // Find the MinerCollateralAuctionTransfer event in the transaction receipt
+                        const miningAuctionTransferEvent = events.find(event => event.event === "MinerCollateralAuctionTransfer");
+                        expect(miningAuctionTransferEvent, "MinerCollateralAuctionTransfer event not found").to.not.be.undefined;
 
-                        const winnerMinerAccountStorage = new MinerAccountStorage(... (await miners.minerAccount(addr2.address)));
+                        const winnerMinerAccountStorage = new MinerAccountStorage(... (await miners.minerAccount(newBidder.address)));
 
                         // Check the event arguments
-                        const { powner, minerKey, newOwner, newMinerKey, winningBid, pownerTokens, extraRevenue } = miningAuctionTransferEvent.args;
+                        const { collateral, powner, minerKey, newOwner, newMinerKey, winningBid, pownerTokens,
+                                extraRevenue } = miningAuctionTransferEvent.args;
+                        expect(collateral, "collateral mismatch").to.equal(dai.address);
                         expect(powner, "owner mismatch").to.equal(addr1.address);
                         expect(minerKey, "minerKey mismatch").to.equal(minerKey);
-                        expect(newOwner, "highestBidder mismatch").to.equal(addr2.address);
+                        expect(newOwner, "highestBidder mismatch").to.equal(newBidder.address);
                         // winnerMinerAccountStorage.nextMinerKey -1 because it has already been made
                         expect(newMinerKey, "nextMinerKey mismatch").to.equal(winnerMinerAccountStorage.nextMinerKey - 1);
-                        expect(winningBid, "highestBid mismatch").to.equal(highestBid);
+                        expect(winningBid, "highestBid mismatch").to.equal(secondBid);
                         expect(pownerTokens, "ownerDist mismatch").to.equal(distValues.owner);
                         expect(extraRevenue, "revenueDist mismatch").to.equal(distValues.revenue);
                     });
 
+                    // TODO -- what is expected revenue?
                     it("calendar revenue increases as expected", async function () {
                         const finalTodayStorage = new TodayStorage(... (await calendar.today()));
                         await expect(initialTodayStorage.revenue.add(distValues.revenue))
@@ -1313,15 +1309,14 @@ describe("Auctions Contract", function () {
                     });
 
                     it("new owner actually owns miner", async function () {
-                        // Find the MiningAuctionTransfer event in the transaction receipt
-                        const miningAuctionTransferEvent = events.find(event => event.event === "MiningAuctionTransfer");
-                        expect(miningAuctionTransferEvent, "MiningAuctionTransfer event not found").to.not.be.undefined;
-    //                    const winnerMinerAccountStorage = new MinerAccountStorage(... (await miners.minerAccount(addr2.address)));
+                        // Find the MinerCollateralAuctionTransfer event in the transaction receipt
+                        const miningAuctionTransferEvent = events.find(event => event.event === "MinerCollateralAuctionTransfer");
+                        expect(miningAuctionTransferEvent, "MinerCollateralAuctionTransfer event not found").to.not.be.undefined;
 
                         // Check the event arguments
                         const { newMinerKey } = miningAuctionTransferEvent.args;
                         const newMinerStorage = new MinerStorage(... (await miners.connect(addr1)
-                                                    .getMiner(addr2.address, newMinerKey)));
+                                                    .getMiner(newBidder.address, newMinerKey)));
 
                         // Should be equal except state
                         expect(newMinerStorage.state, "state mismatch").to.be.equal(32); // 6th bit: transferred
@@ -1335,7 +1330,7 @@ describe("Auctions Contract", function () {
                 }); // end "transfer values are correct"
 
 
-                describe("NFT", function () {
+                describe("NFT minting", function () {
                     let initialSupply, treasuryInitBal, auctionOwnerInitBal, distValues, auctionOwnerFinalBal,
                         treasuryFinalBal, finalSupply, events, initialTodayStorage;
                     beforeEach(async function () {
@@ -1343,7 +1338,7 @@ describe("Auctions Contract", function () {
                                                     ... (await cAuctions.connect(addr1).collateralAuction(auctionIndex)));
                         // override non-local
                         const highestBid = auctionStorage.highestBid;
-                        distValues = ownerCappedDistGenius(highestBid);
+                        distValues = ownerCappedDistCredit(highestBid);
 
                         // define for clarity
                         const auctionOwnerAddress = addr1.address;
@@ -1353,8 +1348,11 @@ describe("Auctions Contract", function () {
                         treasuryInitBal = await genius.balanceOf(beneficiary);
                         initialSupply = new ERC1618Supply(... (await genius.supply()));
                         initialTodayStorage = new TodayStorage(... (await calendar.today()));
+
+                        await advanceBlockchainTime(ethers.provider, 2*24*3600);
                     });
 
+                    // TODO -- this is failing because collateral Auctions is not whitelisted in nft controller
                     it("should emit GenftReady event when msg.sender is auction non-owner, nft option=true", async function () {
                          // transfer the auction
                         let myTx = await cAuctions.connect(addr2).transfer(auctionIndex, ruAccess, acct, beneficiary, 1);
