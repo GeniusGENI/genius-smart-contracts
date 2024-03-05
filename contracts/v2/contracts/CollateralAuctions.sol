@@ -343,6 +343,7 @@ contract CollateralAuctions is GeniusCore {
         // FINALLY:
         emit MinerCollateralAuctionCancel(auction.collateral, msg.sender,
             auction.minerKey);
+
         _removeAuction(index, collateralAuction.length);
     }
 
