@@ -1092,8 +1092,8 @@ describe("Auctions Contract", function () {
 
 //https://docs.google.com/spreadsheets/d/1gfKaY_JHrrbU-WH06HE42je92qs78-CR/edit#gid=504105771
     describe("calculated expected values from excel", function () {
-        this.skip();
-
+        console.log("this is returned early because data is not accurate.")
+        return;
         for(let i=0; i<auctionTransferResults.length; i++){
             describe(`calculations comparison #${i+1}`, function () {
                 let ruAccess = 0;
