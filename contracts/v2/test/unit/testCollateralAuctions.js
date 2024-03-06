@@ -54,21 +54,22 @@ describe("Auctions Contract", function () {
         dai = myContracts.v2.daiContract;
         nftContract = myContracts.v2.genftContractV2;
         editionContractV2 = myContracts.v2.editionContractV2;
-//        rewardsContract = myContracts.v2.
 
 //        token = await hre.ethers.getContractFactory('contracts/v2/contracts/mocks/simpleToken.sol:SimpleToken', {signer: owner});
 //        token = await token.deploy();
 //        await token.deployed();
 
+//        const myCollateral = [{dai}, {token}];
+//        console.log(myCollateral);
+
         // mint free genius
         await genius.connect(owner).mintFree();
         await genius.connect(addr1).mintFree();
 
-
         // advance a day to make colleral viable for auction (must wait a day)
         await advanceBlockchainTime(ethers.provider, 24*3600);
 
-        // add credit
+        // add credit -- try catch?
 //        await vault.connect(geniusOAWallet)
 //             .beginCreditIssuance(dai.address, 1000000000000000);
 
