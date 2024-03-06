@@ -23,11 +23,11 @@ require('dotenv').config();
 const GENIUS_OA_PRIVATE_KEY = process.env.GENIUS_OA_PRIVATE_KEY;
 const geniusOAWallet = new hre.ethers.Wallet(GENIUS_OA_PRIVATE_KEY, hre.ethers.provider);
 
-// TODO -- what should this be?
 const PHASE_THREE = false;
 const GENIUS_CONTRACT_NFT_ROYALTIES = '0x0165878A594ca255338adfa4d48449f69242Eb8F';
 
 // TODO -- consider doing a loop using different collaterals -> dai, simpleToken, etc
+// This is difficult to do given the current architecture.
 
 describe("Auctions Contract", function () {
     let Gift, Miners, Genius;
@@ -59,9 +59,6 @@ describe("Auctions Contract", function () {
 //        token = await token.deploy();
 //        await token.deployed();
 
-//        const myCollateral = [{dai}, {token}];
-//        console.log(myCollateral);
-
         // mint free genius
         await genius.connect(owner).mintFree();
         await genius.connect(addr1).mintFree();
@@ -69,7 +66,6 @@ describe("Auctions Contract", function () {
         // advance a day to make colleral viable for auction (must wait a day)
         await advanceBlockchainTime(ethers.provider, 24*3600);
 
-        // add credit -- try catch?
 //        await vault.connect(geniusOAWallet)
 //             .beginCreditIssuance(dai.address, 1000000000000000);
 
@@ -207,8 +203,7 @@ describe("Auctions Contract", function () {
             const dPrice = await vault.price(dai.address);
 
 
-            // TODO -- off chain calculation of genius and share
-            // TODO -- do genius calculations here or ignore and trust vault
+            // TODO -- do off-chain calculations of "share" here -- or ignore and trust vault
             console.log("skipping tests for: share")
 
             // amount of collateral * genius price
@@ -434,7 +429,7 @@ describe("Auctions Contract", function () {
                       .to.be.revertedWith("EUnauthorized");
             });
 
-//          TODO -- rewards contract not in deployment script -- not ready?
+//          TODO -- rewards contract (same address as nft) not in deployment script -- not ready?
             it("canceling with GENIUS_CONTRACT_REWARDS reverts with EUnauthorized", async function () {
                 // function legacyReleaseShares(address owner, uint256 minerId, bool mintNft) external nonReentrant {
                 this.skip();
@@ -567,12 +562,6 @@ describe("Auctions Contract", function () {
                 this.skip();
                 expect(0, "test not implemented").to.be.equal(1);
             });
-
-            // the idea is to have a contract that makes it impossible to have funds returned, thus winning automatically
-            it("can not grief contract by firstBidding with a contract", async function () {
-                expect(0, "test not implemented").to.be.equal(1);
-            });
-
 
         }); // end "prohibited"
 
@@ -974,9 +963,11 @@ describe("Auctions Contract", function () {
                 const block = (await ethers.provider.getBlock("latest"));
                 const expectedEndingOn = block.timestamp + 24*3600;
 
+                const biddingFees = highestBid.sub(highestBid.mul(999).div(1000).add(1));
+
                 await expect(auctionStorage.highestBidder, "highestBidder incorrect").to.be.equal(newBidder.address);
                 await expect(auctionStorage.highestBid, "highestBid incorrect").to.be.equal(bidAmount);
-                await expect(auctionStorage.biddingFees, "biddingFees incorrect").to.be.equal(-1); // TODO
+                await expect(auctionStorage.biddingFees, "biddingFees incorrect").to.be.equal(biddingFees);
                 await expect(auctionStorage.totalBids, "totalBids incorrect").to.equal(2);
                 await expect(auctionStorage.endingOn, "endingOn incorrect").to.be.closeTo(expectedEndingOn, 10);
                 await expect(auctionStorage.minerKey, "minerKey incorrect").to.be.equal(minerKey);
@@ -1023,7 +1014,7 @@ describe("Auctions Contract", function () {
             minerKey = events.find(event => event.event === "MinerNew").args.minerKey;
 
             // define argument accounts
-            // TODO -- understand and give actual values
+            // TODO -- understand and give actual values (ruAccess too)
             beneficiary = nullAddress;
             acct = nullAddress;
 

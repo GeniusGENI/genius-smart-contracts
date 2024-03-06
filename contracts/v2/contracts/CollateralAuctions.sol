@@ -581,6 +581,7 @@ contract CollateralAuctions is GeniusCore {
 
         // STEP 3A: Release tokens to the prior owner
 // TODO: implement: if the collateral is the Native Token, handle that instead!
+// ^^ If using native coins, we must be wary of reentrancy/grief attacks
         if (!IERC20(auction.collateral).transfer(auction.owner, dist.owner)) {
             revert ETransfer(auction.owner, dist.owner);
         }
