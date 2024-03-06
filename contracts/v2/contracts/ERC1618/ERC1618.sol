@@ -60,6 +60,7 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
      **************************************************************************/
 
 // TODO: these are all internal...right?  Verify!
+// TODO: these should be internal...  are they internal by default? ;x
     uint256 constant OVERAGE_MASK_NORMAL = 0x1f;
     uint256 constant OVERAGE_MASK_MINING = 0x3e0;
     uint256 constant OVERAGE_MASK_EXILED = 0xfc00;
@@ -86,10 +87,15 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
     address public constant ERC1618_EXILED_ACCOUNT =
         0x11ED000000000000000000000000000000000000;
     // The account that will hold all "mining" supply.  THIS MUST BE SET AND CANNOT BE NULL_ACCOUNT !!!
+// TODO: consider giving these the ERC1618_ prefix.
     address public constant MINING_ACCOUNT = GENIUS_CONTRACT_MINERS;
 // TODO: will we really want the NULL_ACCOUNT to be public? o.O  maybe another implementation of ERC1618 desires to have
 // this functionality be public.....
     address public constant NULL_ACCOUNT = address(0);
+// ^-- note!  The code may not need to distinguish address(0) from the NULL_ACCOUNT ...
+// at times, address 0 is not allowed *AND* there are times when the "null account" is considered
+// some other account.  For example, the null account may be considered the 0xdead account:
+// 0x000000000000000000000000000000000000dEaD
 
     /***************************************************************************
      *
@@ -314,6 +320,7 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
      */
 // TODO: move this to the internal section
     function _burnMining(uint256 amount) internal {
+// TODO: this may be REDUNDANT!  Consider updating 'burn' to handle burning from any supply.
 // TODO: we may need to gate this within the Genius contract
 // TODO: It may be only the Collateral Vault or Rewards contract that can feasibly
 // do this.  Determine the best past with our CCC policy!
@@ -400,6 +407,9 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
         return 4444000000000000000;
     }
 
+// TODO: is this better on gas to return a tuple?  Probably!
+// But is SupplyAccounting memory (1 slot) better than returning 3 slots of 256 each totaling 768 bits?
+// Or is 3 slots TOTALING 256 better on gas?
     function supply() public view override returns(SupplyAccounting memory) {
         SupplyAccountingStorage memory cache = _supplyStorage;
 
@@ -469,6 +479,7 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
      * any virtual amount, such as all Issued Credit that belongs to the Mining
      * supply, is added entirely to the Mining Supply.
      */
+// TODO: is the 'override' keyword necessary?
     function virtualSupply() public view virtual override returns(uint256) {
 // TODO: research:
 //
@@ -514,6 +525,11 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
         SupplyAccounting memory s = supply();
         unchecked {
             // Overflow not possible as long as the virtual supply (in the imple
+// TODO: overflow MAY be possible with the Genius implementation!  Why?  Because
+// with how the Rewards moves the Genius Credit supply from Mining -> Exiled...
+// ...how can we handle this?  Perhaps we just show a total supply of 0?  Which would mean that
+// the supply cannot be determined yet because of the virtual supply?  (i.e. because of the
+// Genius Vault's credit settlement status...)
             return s.normal + s.mining - virtualSupply();
         }
     }
@@ -620,6 +636,8 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
      * @dev See {IERC1618-balanceOf}.
      */
     function balanceOf(address account) public view override returns(uint256) {
+// TODO: when checking the 'balance of' an exiled or mining account...should we put
+// 'ifs' in here to handle that?  Or will that just simply cause extra gas? ;(
         // Note: if a system account is specified for `account`, then their
         // balances are never saved, and therefore will return 0.  Developers
         // should know to use the functions {miningSupply} and {exiledSupply}
@@ -681,6 +699,8 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
 
         return true;
     }
+// TODO: what about implementation a logged event for the transferring of multiple token
+// amounts and destinations?
 
 //    /**
 //     * @dev There is also a packed version of {transfer}, and this version only
@@ -981,6 +1001,8 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
      * Emits a {Transfer} event with `to` set to the zero address.
      */
     function _burn(address account, uint256 value) internal notToSystem(account) {
+// TODO: isn't this more like... notFromSystem ?  May want to consider renaming the modifier `notToSystem`
+// to be `notSystem`.
         _update(account, NULL_ACCOUNT, value);
     }
 
@@ -1152,7 +1174,9 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
     /**
      * @dev moves supply from the mining supply to the exiled supply.
      */
-// TODO: consider naming this exileLocked ? (verb + object form)
+// TODO: consider naming this exileLocked ? (verb + object form)  Or is it better to name the function
+// with _{account1}{account2}, where account 1 is the source account of the tokens, and account 2 is the
+// destination of the tokens.
 // TODO: rename all "lock" to "mining".  Just makes good sense that we need right now!
     function _lockExiled(uint256 value) internal {
         // STEP 1: check that account balances are sufficient.
@@ -1424,6 +1448,8 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
      * @param valueA is the amount that will go to Exile
      * @param valueB is the amount that will go to the user's account
      */
+// TODO: it is more appropriate to implement this function within the contract that
+// implements this abstract!  And rename to _lockedNormalExiled
     function _lockExiledAndNormal(address to, uint256 valueA, uint256 valueB)
         internal notToSystem(to)
     {
@@ -1615,6 +1641,11 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
      */
 // TODO: integrate the Exiled Supply
     function _update(address from, address to, uint256 value) internal virtual {
+// TODO: gas optimization
+// When doing a batch transfer, the 'from' account only needs to be deducted once.  Therefore, to save
+// gas, the batchTx should not use {_update}, or perhaps a different _update implementation can be used
+// that only accepts parameters (address to, uint256 value) ?
+
 // TODO: shouldn't 'update' handle the mining account?
         if (from == MINING_ACCOUNT || to == MINING_ACCOUNT) {
 // TODO: ...another solution is to just unlock that shiz here :D
@@ -1681,6 +1712,7 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
      * supply.  Ultimately, this prevents the Total supply from ever overflowing
      * its 85-bit limit.
      */
+// TODO: rename to something more descriptive... _checkSupplyOverflow?
     function _checkOverflow(SupplyAccounting memory s) internal pure {
         if (
             MAX_EXILED_SUPPLY <

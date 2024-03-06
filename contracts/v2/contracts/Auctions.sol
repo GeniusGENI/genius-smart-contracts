@@ -705,6 +705,7 @@ contract Auctions is GeniusCore {
      * @dev Breaks the amount into smaller parts for distribution within the
      * Genius economy.
      */
+// TODO: move to Lib Genius
     function _ownerCappedDistGenius(uint256 amount)
         internal pure returns(OwnerCappedDistGenius memory dist)
     {
@@ -721,6 +722,9 @@ contract Auctions is GeniusCore {
             uint256 phiNpow1 = amount * PHI_NPOW_1;
             uint256 phiNpow4 = amount * PHI_NPOW_4;
 
+// TODO: gas optimization
+// Convert this to the the OWNER receiving the bias atomic unit (currently, Revenue
+// receives any extra unit).
             dist = OwnerCappedDistGenius({
                 owner: phiNpow1 / PHI_PRECISION,
                 exile: phiNpow1 / PHI_PRECISION,

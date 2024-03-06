@@ -1,10 +1,14 @@
 // SPDX-License-Identifier: MIT
 pragma solidity 0.8.23;
 
+// TODO: why not put constants within the interface?
+
 /**
  * @dev Interface of the ERC1618 standard as defined in the Genius Standard.
  *
  * https://geni.app
+// TODO: double check that the new whitepaper is at this link
+ * https://geni.to/whitepaper
  * https://geni.to/smartcontract
  * https://geni.to/upgrades
  */
@@ -16,6 +20,17 @@ interface IERC1618 {
      * Note that `value` may be zero.
      */
     event Transfer(address indexed from, address indexed to, uint256 value);
+
+    /**
+     *
+     */
+    event MultiTransfer(address indexed
+
+Dev notes:
+    * indexed from (do we need to do array from?)
+    * indexed to the 'to'?  hmmmm
+    * use data0 and data1 to communicate the amounts being transferred.
+
 
     /**
      * @dev Emitted when the allowance of a `spender` for an `owner` is set by

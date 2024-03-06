@@ -734,7 +734,8 @@ contract Vault is GeniusCore, WeightedByGenius {
     ) external onlyGrantor {
 // TODO: is there a way to prevent GENFTs? ;x  what checks are there to prevent
 // some non-ERC20 token from having credit issued?  Do we even need to consider
-// this?
+// this?  GENFTs may be a great idea with an ERC20 wrapper...so we may want to
+// just ignore this :)
         if (token == GENIUS_CONTRACT_LEGACY ||
             token == V1_GENIUS_CONTRACT_TOKEN ||
             token == GENIUS_CONTRACT_GIFT_TOKEN ||
@@ -1243,6 +1244,13 @@ contract Vault is GeniusCore, WeightedByGenius {
             // Since GENI is not permitted to settle Genius Credit, the amount
             // of Genius necessary to clear the Credit for this type of Miner
             // will always be the full Miner Genius.
+// TODO: consider giving this a more descriptive name such as "geniusCreditCleared"
+// or "clearedGeniusCredit".
+//
+// TODO: likewise with the Settle Genius Credit function:
+//      1. Consider renaming it to Redeem Collateral
+//      2. Give the return variable a better name such as "geniusReturned" or
+//          "geniusCreditSettled" or "settledGeniusCredit".
             netGeniusCredit = param.genius;
         }
         else {

@@ -467,12 +467,16 @@ function _extraRevenueDist(uint256 amount)
 //        treasury: amount * PHI_NPOW_4 / PHI_PRECISION
 //    });
 
+// TODO: do not use `mulDiv` -- it is significantly slower than unchecked
+// multiply-then-divide operations.  Same with the other Distribution functions.
     dist.treasury = mulDiv(amount, PHI_NPOW_4, PHI_PRECISION);
     dist.exile = mulDiv(amount, PHI_NPOW_3, PHI_PRECISION);
     unchecked {
         dist.revenue = amount - dist.treasury - dist.exile;
     }
 }
+
+// TODO: consider renaming this to ActiveDist -- a distribution for Active Rewards.
 
 /**
  * @dev Reward Distribution for Miners that directly receive an active reward
@@ -818,6 +822,8 @@ abstract contract GeniusCore is ReentrancyGuard {
         _;
     }
 
+// TODO: consider moving this to contracts that actually use it -- so that other
+// contracts do not get the extra bloat.
     /**
      * @dev Checks that the index does not equal zero.  Use this for functions
      * where accessing the 0th ("first") element of an array is prohibited.

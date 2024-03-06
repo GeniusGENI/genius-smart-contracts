@@ -971,6 +971,9 @@ library LibGenius {
         address beneficiary;
         // Amount of real GENI tokens used to settle the outstanding Credit.
         // The actual limit for this value fits in a uint64.
+// TODO: research
+// Is the actual limit uint64?  In regards to the maximum supply amount, I believe
+// that the actual limit is 83-85 bits.
         uint96 genius;
 
         // slot 2
@@ -1544,6 +1547,7 @@ function zeroFloorSub(uint256 x, uint256 y) pure returns (uint256 z) {
  */
 function _ceiling(uint256 a, uint256 m) pure returns(uint256) {
 // TODO: assembly.  May as well.
+// TODO: show that overflow is not possible
     unchecked {
         return (a / m + (a % m == 0 ? 0 : 1)) * m;
     }

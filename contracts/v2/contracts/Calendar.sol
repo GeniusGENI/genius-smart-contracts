@@ -636,6 +636,10 @@ contract Calendar is GeniusCore, WeightedByShares {
 
         // STEP 2: calculate the full amount of rewards--and the proper revenue
         // split--gained from the Exiled Supply.
+// TODO: gas optimization
+// Since the Payout only needs to be concerned with the `reward` and `treasury`
+// amount, make another Genius Core pure function to handle only calculating these
+// 2 variables.
         dist = _rewardsDist(_totalPps(start, last, 1));
 
         // STEP 3: grab the portion of the rewards that will become revenue for
@@ -829,6 +833,9 @@ contract Calendar is GeniusCore, WeightedByShares {
      *
      **************************************************************************/
 
+// TODO: gas optimization / CCC policy
+// For any Genius contract functions that use this, is there a way to combine
+// CCCs so that `today` is not read from disk again?
     function newGeniusDayTimestamp() external view returns(uint256 timestamp) {
         unchecked {
             timestamp = GENIUS_LAUNCH_TIME + today.daySummaries * 1 days;
