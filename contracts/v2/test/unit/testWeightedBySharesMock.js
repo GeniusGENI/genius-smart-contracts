@@ -82,6 +82,57 @@ describe("Calendar Contract", function () {
         }
     }); // end "Weight function"
 
+    describe("WeightASM function", function () {
+        for (let i = 0; i <= 100; i++) {
+            it("Offchain calculations match", async function () {
+                const expectedWeight = WBSFunctions.weight(i);
+                const weight = await wMock.weightASM(i);
+
+                await expect(weight, "weight mismatch").to.be.equal(expectedWeight)
+            });
+        }
+    }); // end "Weight function"
+
+
+    describe("Weight Gas cost comparison", function () {
+        for (let i = 0; i <= 100; i += 5) { // Testing for values from 0 to 100 in steps of 5
+            it(`Compare gas cost for weight and weightASM with input ${i}`, async function () {
+                const weightTx = await wMock.weightX(i);
+                const weightASMTx = await wMock.weightASMX(i);
+
+                const weightReceipt = await weightTx.wait();
+                const weightASMReceipt = await weightASMTx.wait();
+
+                const weightGasUsed = weightReceipt.gasUsed.toNumber();
+                const weightASMGasUsed = weightASMReceipt.gasUsed.toNumber();
+
+                console.log(`Gas used for weight(${i}): ${weightGasUsed}`);
+                console.log(`Gas used for weightASM(${i}): ${weightASMGasUsed}`);
+
+                const savings = weightGasUsed - weightASMGasUsed;
+                console.log(`Gas savings with ASM: ${savings}`);
+
+                // Test that ASM is faster
+                expect(weightASMGasUsed).to.be.lessThan(weightGasUsed, `ASM should be more gas efficient for input ${i}`);
+            });
+        }
+    });
+
+
+    describe("Oom function", function () {
+        for (let i = 0; i <= 10; i++) {
+            for (let j = -1; j <= 1; j++) {
+                const x = ethers.BigNumber.from("10").pow(i).add(j);
+                it(`Offchain calculations match for 10^${i} + ${j}: ${x}`, async function () {
+                    const expectedOom = i; // For BigNumber, we directly use 'i' as the expected OOM
+                    const oom = await wMock.findOom(x);
+
+                    expect(oom).to.equal(expectedOom);
+                });
+            }
+        }
+    }); // end "Oom function"
+
 
 }); // // end "Calendar Contract"
 
