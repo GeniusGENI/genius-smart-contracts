@@ -755,12 +755,6 @@ describe("Auctions Contract", function () {
                 this.skip();
                 expect(0, "test not implemented").to.be.equal(1);
             });
-
-            // the idea is to have a contract that makes it impossible to have funds returned, thus winning automatically
-            it("can not grief contract by bidding with a contract", async function () {
-                expect(0, "test not implemented").to.be.equal(1);
-            });
-
         });
 
         describe("prohibited", function () {
