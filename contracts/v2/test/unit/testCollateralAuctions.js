@@ -550,7 +550,7 @@ describe("Auctions Contract", function () {
 //                await expect(cAuctions.connect(addr2).firstBid(auctionIndex)).to.be.revertedWith("EInvalidBid");
 //            });
 
-            // TODO -- confirm wanted behavior
+            // TODO -- confirm wanted behavior?
             it("firstBid without funds reverts with 'ERC20: insufficient allowance'", async function () {
                 await expect(cAuctions.connect(addrs[0]).firstBid(auctionIndex))
                       .to.be.revertedWith("ERC20: insufficient allowance");
@@ -567,9 +567,15 @@ describe("Auctions Contract", function () {
                 expect(0, "test not implemented").to.be.equal(1);
             });
 
+            // the idea is to have a contract that makes it impossible to have funds returned, thus winning automatically
+            it("can not grief contract by firstBidding with a contract", async function () {
+                expect(0, "test not implemented").to.be.equal(1);
+            });
+
+
         }); // end "prohibited"
 
-        // TODO -- confirm wanted behavior
+        // TODO -- confirm wanted behavior?
         it("auction owner can firstBid", async function () {
             await dai.connect(addr1).approve(cAuctions.address, minBid);
             await cAuctions.connect(addr1).firstBid(auctionIndex);
@@ -759,6 +765,12 @@ describe("Auctions Contract", function () {
                 this.skip();
                 expect(0, "test not implemented").to.be.equal(1);
             });
+
+            // the idea is to have a contract that makes it impossible to have funds returned, thus winning automatically
+            it("can not grief contract by bidding with a contract", async function () {
+                expect(0, "test not implemented").to.be.equal(1);
+            });
+
         });
 
         describe("prohibited", function () {
@@ -1161,7 +1173,6 @@ describe("Auctions Contract", function () {
                     await advanceBlockchainTime(ethers.provider, 6*24*3600);
                 });
 
-                // TODO -- adjust test
                 describe("offchain ownerCappedDistCredit values match expectations", function () {
                     let highestBid, distValues, outflow;
                     beforeEach(async function () {
@@ -1299,7 +1310,7 @@ describe("Auctions Contract", function () {
                         expect(extraRevenue, "revenueDist mismatch").to.equal(distValues.vault);
                     });
 
-                    // TODO -- what is expected revenue?
+                    // TODO -- what is expected revenue for calendar?
                     it("calendar revenue does not change", async function () {
                         const finalTodayStorage = new TodayStorage(... (await calendar.today()));
                         await expect(initialTodayStorage.revenue)

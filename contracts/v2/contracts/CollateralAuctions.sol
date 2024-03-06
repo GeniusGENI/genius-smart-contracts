@@ -545,7 +545,7 @@ contract CollateralAuctions is GeniusCore {
         }
 
         // STEP 2: who can end the auction right now?  For the first 24 hours,
-        // only the original owner of the Miner may transfer -- this allows them
+        // only the winning bidder of the auction may transfer -- this allows them
         // to set any transfer variables now instead of later :D
 //        if (block.timestamp < auction.endingOn + 1 days) {
 //            if (msg.sender != auction.owner) {
