@@ -513,6 +513,7 @@ contract CollateralAuctions is GeniusCore {
     }
 
 // TODO -- add navspec comments
+// TODO -- implement functionality for acct, beneficiary, ruAccess
     function transfer(
 // TODO: pack this shiz
         uint256 index,

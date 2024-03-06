@@ -12,18 +12,20 @@ const { calculateExpectedGeniusAfterRedeemingGift, advanceBlockchainTime, ownerC
         getCurrentBlockTimestamp, currentGeniusDayGivenTempo } = require('../../utils/index.js');
 const { PHI_CALCULATED, GENFT_READY_BLOCKS, PHI_NPOW_5, PHI_PRECISION } = require('../../utils/constants.js');
 const { deploy, deployAll } = require("../../utils/deployment")
-
-
 require('dotenv').config();
 
-var geniusContractGiftTokenAddress = process.env.GENIUS_CONTRACT_GIFT_TOKEN;
-var geniusContractMinersAddress = process.env.GENIUS_CONTRACT_MINERS;
-var geniusContractGeniusTokenAddress = process.env.GENIUS_CONTRACT_TOKEN;
-
-const publicKey = new ethers.Wallet(geniusContractGiftTokenAddress).publicKey;
+//var geniusContractGiftTokenAddress = process.env.GENIUS_CONTRACT_GIFT_TOKEN;
+//var geniusContractMinersAddress = process.env.GENIUS_CONTRACT_MINERS;
+//var geniusContractGeniusTokenAddress = process.env.GENIUS_CONTRACT_TOKEN;
+//
+//const publicKey = new ethers.Wallet(geniusContractGiftTokenAddress).publicKey;
 
 const GENIUS_OA_PRIVATE_KEY = process.env.GENIUS_OA_PRIVATE_KEY;
 const geniusOAWallet = new hre.ethers.Wallet(GENIUS_OA_PRIVATE_KEY, hre.ethers.provider);
+
+// TODO -- what should this be?
+const PHASE_THREE = false;
+const GENIUS_CONTRACT_NFT_ROYALTIES = '0x0165878A594ca255338adfa4d48449f69242Eb8F';
 
 // TODO -- consider doing a loop using different collaterals -> dai, simpleToken, etc
 
@@ -1180,14 +1182,14 @@ describe("Auctions Contract", function () {
                         // See Core.sol for values -- search "OwnerCappedDistCredit"
                         expect(distValues.owner.mul(1000).div(highestBid).toNumber(), "owner value mismatch")
                               .to.be.closeTo(382, 1);
-                        expect(distValues.revenue.mul(1000).div(highestBid).toNumber(), "revenue value mismatch")
+                        expect(distValues.vault.mul(1000).div(highestBid).toNumber(), "revenue value mismatch")
                               .to.be.closeTo(618, 1);
                     });
                 }); // end "offchain ownerCappedDistCredit values match expectations"
 
                 describe("transfer values are correct", function () {
-                    let initialSupply, treasuryInitBal, auctionOwnerInitBal, distValues, auctionOwnerFinalBal,
-                        treasuryFinalBal, finalSupply, events, initialTodayStorage, initialMinerStorage,
+                    let initialSupply, vaultOrRewardsInitBal, auctionOwnerInitBal, distValues, auctionOwnerFinalBal,
+                        vaultOrRewardsFinalBal, finalSupply, events, initialTodayStorage, initialMinerStorage,
                         initialBalFirstBidder, finalBalFirstBidder;
                     beforeEach(async function () {
                         const auctionStorage = new MinerCollateralAuctionStorage(
@@ -1200,11 +1202,13 @@ describe("Auctions Contract", function () {
                         const auctionOwnerAddress = addr1.address;
 
                         // get values before transfer
-                        auctionOwnerInitBal = await genius.balanceOf(auctionOwnerAddress);
+                        auctionOwnerInitBal = await dai.balanceOf(auctionOwnerAddress);
                         initialSupply = new ERC1618Supply(... (await genius.supply()));
                         initialTodayStorage = new TodayStorage(... (await calendar.today()));
                         initialMinerStorage = new MinerStorage(... (await miners.connect(addr1).getMiner(addr1.address, minerKey)));
                         initialBalFirstBidder = await dai.balanceOf(addr2.address);
+                        vaultOrRewardsInitBal = await dai.balanceOf(
+                                                 PHASE_THREE ? vault.address : GENIUS_CONTRACT_NFT_ROYALTIES);
 
                         // transfer the auction
                         let myTx = await cAuctions.connect(addr1).transfer(auctionIndex, ruAccess, acct, beneficiary, 0);
@@ -1214,8 +1218,9 @@ describe("Auctions Contract", function () {
                         events = txReceipt.events;
 
                         // get values after transfer
-                        auctionOwnerFinalBal = await genius.balanceOf(auctionOwnerAddress); // owner of the miner and auction listing
-                        treasuryFinalBal = await genius.balanceOf(beneficiary);
+                        auctionOwnerFinalBal = await dai.balanceOf(auctionOwnerAddress); // owner of the miner and auction listing
+                        vaultOrRewardsFinalBal = await dai.balanceOf(
+                                                 PHASE_THREE ? vault.address : GENIUS_CONTRACT_NFT_ROYALTIES);
                         finalSupply = new ERC1618Supply(... (await genius.supply()));
                         finalBalFirstBidder = await dai.balanceOf(addr2.address);
 
@@ -1226,13 +1231,16 @@ describe("Auctions Contract", function () {
                     });
 
                     it("auctionOwner receives as expected", async function () {
-                        await expect(auctionOwnerInitBal.add(distValues.owner), "auctionOwner did not receiver as expected")
-                                     .to.be.equal(auctionOwnerFinalBal);
+                        await expect(auctionOwnerInitBal.add(distValues.owner),
+                                    "auctionOwner did not receiver as expected")
+                                    .to.be.equal(auctionOwnerFinalBal);
                     });
 
-                    it("vault receives as expected", async function () {
-                        await expect(treasuryInitBal.add(distValues.treasury), "treasury did not receiver as expected")
-                                     .to.be.equal(treasuryFinalBal);
+                    it("vault (or rewards) receives as expected", async function () {
+                        const fees = firstBid.sub(firstBid.mul(999).div(1000).add(1));
+                        await expect(vaultOrRewardsInitBal.add(distValues.vault).add(fees),
+                                     "vault (or rewards) did not receiver as expected")
+                                     .to.be.equal(vaultOrRewardsFinalBal);
                     });
 
                     it("supply total genius should be unchanged", async function () {
@@ -1241,11 +1249,13 @@ describe("Auctions Contract", function () {
                     });
 
 
-                    // TODO-- update
+                    // TODO-- do this for multiple bids
                     it("Transfer events are correct", async function () {
                         transferEvents = events.filter(event => event.event === "Transfer");
 
                         expect(transferEvents.length, "expected two transfer events").to.be.equal(2);
+                        const fees = firstBid.sub(firstBid.mul(999).div(1000).add(1));
+
                         const expectedReturns = [
                                 {
                                   from: cAuctions.address,
@@ -1254,16 +1264,17 @@ describe("Auctions Contract", function () {
                                 },
                                 {
                                   from: cAuctions.address,
-                                  to: vault.address,
-                                  value: distValues.revenue
+                                  to: PHASE_THREE ? vault.address : GENIUS_CONTRACT_NFT_ROYALTIES,
+                                  value: distValues.vault.add(fees)
                                 }
                             ]
+
                         for (let i =0; i<2; i++) {
                             const event = transferEvents[i];
                             const expectedData = expectedReturns[i];
-                            expect(event.args.from, "'from' mismatch").to.equal(expectedData.from);
-                            expect(event.args.to, "'to' mismatch").to.equal(expectedData.to);
-                            expect(event.args.value, "value mismatch").to.equal(expectedData.value);
+                            expect(event.args.from, `'from' mismatch in transaction index ${i}`).to.equal(expectedData.from);
+                            expect(event.args.to, `'to' mismatch in transaction index ${i}`).to.equal(expectedData.to);
+                            expect(event.args.value, `value mismatch in transaction index ${i}`).to.equal(expectedData.value);
                         }
                     });
 
@@ -1281,17 +1292,17 @@ describe("Auctions Contract", function () {
                         expect(powner, "owner mismatch").to.equal(addr1.address);
                         expect(minerKey, "minerKey mismatch").to.equal(minerKey);
                         expect(newOwner, "highestBidder mismatch").to.equal(newBidder.address);
-                        // winnerMinerAccountStorage.nextMinerKey -1 because it has already been made
+                        // use winnerMinerAccountStorage.nextMinerKey -1 because key has already been made
                         expect(newMinerKey, "nextMinerKey mismatch").to.equal(winnerMinerAccountStorage.nextMinerKey - 1);
                         expect(winningBid, "highestBid mismatch").to.equal(secondBid);
                         expect(pownerTokens, "ownerDist mismatch").to.equal(distValues.owner);
-                        expect(extraRevenue, "revenueDist mismatch").to.equal(distValues.revenue);
+                        expect(extraRevenue, "revenueDist mismatch").to.equal(distValues.vault);
                     });
 
                     // TODO -- what is expected revenue?
-                    it("calendar revenue increases as expected", async function () {
+                    it("calendar revenue does not change", async function () {
                         const finalTodayStorage = new TodayStorage(... (await calendar.today()));
-                        await expect(initialTodayStorage.revenue.add(distValues.revenue))
+                        await expect(initialTodayStorage.revenue)
                               .to.be.equal(finalTodayStorage.revenue);
                     });
 
@@ -1344,8 +1355,8 @@ describe("Auctions Contract", function () {
                         const auctionOwnerAddress = addr1.address;
 
                         // get values before transfer
-                        auctionOwnerInitBal = await genius.balanceOf(auctionOwnerAddress);
-                        treasuryInitBal = await genius.balanceOf(beneficiary);
+                        auctionOwnerInitBal = await dai.balanceOf(auctionOwnerAddress);
+                        treasuryInitBal = await dai.balanceOf(beneficiary);
                         initialSupply = new ERC1618Supply(... (await genius.supply()));
                         initialTodayStorage = new TodayStorage(... (await calendar.today()));
 
