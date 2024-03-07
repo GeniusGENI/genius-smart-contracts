@@ -136,8 +136,6 @@ describe("Calendar Contract", function () {
             }
         }
     }); // end "Oom function"
-
-
 }); // // end "Calendar Contract"
 
 
