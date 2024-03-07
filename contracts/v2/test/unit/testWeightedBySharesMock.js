@@ -54,22 +54,11 @@ describe("Calendar Contract", function () {
 
     describe("Basic Tests", function () {
         it("test 1", async function () {
+            this.skip();
             await expect(0, "unimplemented").to.be.equal(1)
 //            await expect(calendar.geniusDaySummaryStore(0)).not.to.be.reverted;
         });
     }); // end "Basic Tests"
-
-
-
-
-    describe("incMinerPopulation function", function () {
-        it("population increases", async function () {
-            await expect(0, "unimplemented").to.be.equal(1)
-        });
-        it("oom value increases", async function () {
-            await expect(0, "unimplemented").to.be.equal(1)
-        });
-    }); // end "incMinerPopulation function"
 
     describe("Weight function", function () {
         for (let i = 0; i <= 100; i++) {
@@ -114,12 +103,13 @@ describe("Calendar Contract", function () {
 
     describe("SharesPopulation", function () {
         for (let i = 0; i <= 24; i++) {
-            it(`should increment population correctly for 10**${i}`, async function () {
-                const shares = ethers.BigNumber.from(10).pow(i);
-                await wMock.incMinerPopulation(shares);
+            it(`should inc/decrement population correctly for 10**${i}`, async function () {
+                //////////////////////
+                // Initial Setup
 
-                const population = await wMock.sharesPopulation();
+                const shares = ethers.BigNumber.from(10).pow(i);
                 let index;
+                const subIndex = i.toString().padStart(2, '0');
 
                 if (i < 3){
                   index = "00";
@@ -137,19 +127,51 @@ describe("Calendar Contract", function () {
                   index = "15";
                 }
 
-                const subIndex = i.toString().padStart(2, '0');
+
+
+                //////////////////////
+                // Increase population
+
+                // increase population
+                await wMock.incMinerPopulation(shares);
 
                 // Access the correct field in the data structure
-                const field = population[`_${index}`];
-                const value = field[`_${subIndex}`];
+                let population = await wMock.sharesPopulation();
+                let field = population[`_${index}`];
+                let value = field[`_${subIndex}`];
 
-                expect(value, "sharesPopulation mismatch").to.equal(1);
+                // expect correct increase in population structure
+                expect(value, "sharesPopulation mismatch on inc").to.equal(1);
 
                 // get total population
-                const totalPopulation = await wMock.totalPopulation();
+                let totalPopulation = await wMock.totalPopulation();
 
                 // expect population to be 1 (tests are separate)
-                expect(totalPopulation, "totalPopulation mismatch").to.equal(1);
+                expect(totalPopulation, "totalPopulation mismatch on inc").to.equal(1);
+
+
+                //////////////////////
+                // Decrease population
+
+                // now decrease
+                await wMock.decMinerPopulation(shares);
+
+                // Access the correct field in the data structure
+                population = await wMock.sharesPopulation();
+                field = population[`_${index}`];
+                value = field[`_${subIndex}`];
+
+
+                // expect correct decrease in population structure
+                expect(value, "sharesPopulation mismatch on dec").to.equal(0);
+
+                // get total population
+                totalPopulation = await wMock.totalPopulation();
+
+                // expect population to be 1 (tests are separate)
+                expect(totalPopulation, "totalPopulation mismatch on dec").to.equal(0);
+
+
             });
         } // end for loop
 

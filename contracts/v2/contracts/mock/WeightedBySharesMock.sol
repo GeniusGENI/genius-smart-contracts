@@ -50,6 +50,7 @@ contract WeightedBySharesMock is WeightedByShares {
         return _percentile(_shares);
     }
 
+    // same as shareWeight
     function weight(uint256 perc) public pure returns(uint256 weight) {
         return _weight(perc);
     }

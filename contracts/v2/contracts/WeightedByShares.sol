@@ -389,6 +389,7 @@ contract WeightedByShares {
 
 // WOW!!!!! this adds 2,947 bytes to the code @.@
 // TODO: To save space, consider moving the Genius NFT Abilities to another contract
+// TODO -- see if _decMinerPopulation and _incMinerPopulation functionalities can be combined
 //    function _decMinerPopulation(uint256 _genius, uint256 _shares) internal {
     function _decMinerPopulation(uint256 _shares) internal {
         unchecked {
