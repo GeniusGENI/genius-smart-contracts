@@ -18,7 +18,6 @@ var geniusContractGeniusTokenAddress = process.env.GENIUS_CONTRACT_TOKEN;
 
 const publicKey = new ethers.Wallet(geniusContractGiftTokenAddress).publicKey;
 
-// TODO -- adjust
 DEVELOPMENT_MODE = true
 
 
@@ -207,13 +206,6 @@ describe("Calendar Contract", function () {
                 const shares = ethers.BigNumber.from(10).pow(i);
                 it(`order ${i} should be 1/25th percentile`, async function () {
                     const percentile = await wMock.percentile(shares);
-                    console.log({shares});
-                    console.log({percentile});
-
-                    // temp -- should be 25
-                    const totalPopulation = await wMock.totalPopulation();
-                    console.log({totalPopulation});
-
 
                     await expect(percentile).to.be.equal(100*i/25);
                 });
