@@ -219,6 +219,7 @@ describe("Calendar Contract", function () {
     }); // end "percentile function"
 
 
+    // TO run this, you need to comment out the gate in penalty.incMinerPopulation
     describe("percentile function from Penalty contract", function () {
         it("population of zero returns 0", async function () {
             const population = 0;
