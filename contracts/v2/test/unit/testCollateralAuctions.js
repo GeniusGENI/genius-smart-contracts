@@ -429,7 +429,7 @@ describe("Auctions Contract", function () {
                       .to.be.revertedWith("EUnauthorized");
             });
 
-//          TODO -- rewards contract (same address as nft) not in deployment script -- not ready?
+//          rewards contract (same address as nft) not in deployment script -- not ready?
             it("canceling with GENIUS_CONTRACT_REWARDS reverts with EUnauthorized", async function () {
                 // function legacyReleaseShares(address owner, uint256 minerId, bool mintNft) external nonReentrant {
                 this.skip();
@@ -546,7 +546,7 @@ describe("Auctions Contract", function () {
 //                await expect(cAuctions.connect(addr2).firstBid(auctionIndex)).to.be.revertedWith("EInvalidBid");
 //            });
 
-            // TODO -- confirm wanted behavior?
+            // This is "OK". Checks can be put in place if there is gas benefit
             it("firstBid without funds reverts with 'ERC20: insufficient allowance'", async function () {
                 await expect(cAuctions.connect(addrs[0]).firstBid(auctionIndex))
                       .to.be.revertedWith("ERC20: insufficient allowance");
@@ -565,7 +565,6 @@ describe("Auctions Contract", function () {
 
         }); // end "prohibited"
 
-        // TODO -- confirm wanted behavior?
         it("auction owner can firstBid", async function () {
             await dai.connect(addr1).approve(cAuctions.address, minBid);
             await cAuctions.connect(addr1).firstBid(auctionIndex);

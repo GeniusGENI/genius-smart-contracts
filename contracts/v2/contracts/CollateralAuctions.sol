@@ -350,6 +350,9 @@ contract CollateralAuctions is GeniusCore {
 // TODO: need firstBid that is a PERMIT!
 // ...and the DAI permit :)
 
+    // TODO -- compare gas for reverting without funds/allowance -- see:
+    //// "firstBid without funds reverts with 'ERC20: insufficient allowance'"
+    //// Same for "bid" function
     function firstBid(uint256 index)
         external prohibitFirstIndex(index)
     {
