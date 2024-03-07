@@ -204,7 +204,7 @@ describe("Calendar Contract", function () {
 
             for (let i = 0; i <= 24; i++) {
                 const shares = ethers.BigNumber.from(10).pow(i);
-                it(`order ${i} should be 1/25th percentile`, async function () {
+                it(`order ${i} should be ${i}/25th percentile`, async function () {
                     const percentile = await wMock.percentile(shares);
 
                     await expect(percentile).to.be.equal(100*i/25);

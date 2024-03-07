@@ -451,7 +451,7 @@ contract WeightedByShares {
         } // end unchecked
     }
 
-    // TODO -- testing
+    // TODO -- this is an alternate version of increasing or decreasing minor population, about the same gas (slightly less efficient)
     function _incOrDecMinerPopulation(uint256 _shares, bool increase) internal {
         unchecked {
             // STEP 1: Adjust the total population
@@ -861,7 +861,7 @@ contract WeightedByShares {
         }
     }
 
-    // TODO -- testing
+    // TODO -- this is an alternative version of weight, slightly more efficient in gas
     function _weightASM(uint256 perc) internal pure returns (uint256 weight) {
         assembly {
             let x1 := mul(div(perc, 5), 5)
