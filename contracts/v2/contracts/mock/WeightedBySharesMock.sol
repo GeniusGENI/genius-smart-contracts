@@ -55,9 +55,14 @@ contract WeightedBySharesMock is WeightedByShares {
         return _weight(perc);
     }
 
-    function weightASM(uint256 perc) public pure returns(uint256 weight) {
+
+
+    // new testing functions
+
+   function weightASM(uint256 perc) public pure returns(uint256 weight) {
         return _weightASM(perc);
     }
+
 
     function weightX(uint256 perc) public returns(uint256 weight) {
         return _weight(perc);
@@ -65,6 +70,19 @@ contract WeightedBySharesMock is WeightedByShares {
 
     function weightASMX(uint256 perc) public returns(uint256 weight) {
         return _weightASM(perc);
+    }
+
+    function incMinerPopulationV2(uint256 _shares) public {
+        _incOrDecMinerPopulation(_shares, true);
+    }
+
+//    function incMinerPopulationASM(uint256 _shares) public {
+//        _incOrDecMinerPopulation(_shares, true);
+//    }
+
+
+    function findOomX(uint256 number) public returns(uint256 order) {
+        return _findOom(number);
     }
 
 }

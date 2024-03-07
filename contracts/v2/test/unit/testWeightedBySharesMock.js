@@ -104,6 +104,7 @@ describe("Calendar Contract", function () {
     describe("SharesPopulation", function () {
         for (let i = 0; i <= 24; i++) {
             it(`should inc/decrement population correctly for 10**${i}`, async function () {
+
                 //////////////////////
                 // Initial Setup
 
@@ -126,7 +127,6 @@ describe("Calendar Contract", function () {
                 else {
                   index = "15";
                 }
-
 
 
                 //////////////////////

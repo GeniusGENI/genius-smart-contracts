@@ -70,10 +70,40 @@ describe("WeightedBySharesMock Contract", function () {
                 // Test that ASM is faster
                 expect(weightASMGasUsed).to.be.lessThan(weightGasUsed, `ASM should be more gas efficient for input ${i}`);
             });
-
-
-        }
+        } // end for loop
     }); // end "Weight Gas cost comparison"
+
+    describe("incMinerPopulation Gas cost comparison", function () {
+//        let netWeightGasUsed = 0;
+//        let netWeightASMGasUsed = 0;
+        for (let i = 0; i <= 100; i += 5) { // Testing for values from 0 to 100 in steps of 5
+            it(`Compare gas cost for weight and weightASM with input ${i}`, async function () {
+                const incTx = await wMock.incMinerPopulation(i);
+
+                // reset
+                const decTx = await wMock.decMinerPopulation(i);
+
+                const incASMTx = await wMock.incMinerPopulationV2(i);
+
+                const incReceipt = await incTx.wait();
+                const incASMReceipt = await incASMTx.wait();
+
+                const incGasUsed = incReceipt.gasUsed.toNumber();
+                const incASMGasUsed = incASMReceipt.gasUsed.toNumber();
+
+                console.log(`Gas used for inc(${i}): ${incGasUsed}`);
+                console.log(`Gas used for incASM(${i}): ${incASMGasUsed}`);
+
+                const savings = incGasUsed - incASMGasUsed;
+                console.log(`Gas savings with ASM: ${savings}`);
+
+                // Test that ASM is faster
+                expect(incASMGasUsed).to.be.lessThan(incGasUsed, `ASM should be more gas efficient for input ${i}`);
+            });
+        } // end for loop
+    }); // end "Weight Gas cost comparison"
+
+
 }); // // end "WeightedBySharesMock Contract"
 
 
