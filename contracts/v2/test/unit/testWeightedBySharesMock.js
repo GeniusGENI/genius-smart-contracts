@@ -120,11 +120,15 @@ describe("Calendar Contract", function () {
 
 
     describe("Oom function", function () {
-        for (let i = 0; i <= 10; i++) {
+        for (let i = 0; i <= 24; i++) {
             for (let j = -1; j <= 1; j++) {
+                // skip the only negative
+                if (i==0 && j==-1) {
+                  continue
+                }
                 const x = ethers.BigNumber.from("10").pow(i).add(j);
                 it(`Offchain calculations match for 10^${i} + ${j}: ${x}`, async function () {
-                    const expectedOom = i; // For BigNumber, we directly use 'i' as the expected OOM
+                    const expectedOom = j < 0 ? i-1 : i; // For BigNumber, we directly use 'i' as the expected OOM
                     const oom = await wMock.findOom(x);
 
                     expect(oom).to.equal(expectedOom);
