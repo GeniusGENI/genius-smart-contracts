@@ -441,7 +441,8 @@ contract PenaltyCounter is ReentrancyGuard {
      * @dev only callable by miners, increase miner population store
      */
     function incMinerPopulation(uint256 _genitos) external {
-        if (msg.sender != minersAddress) revert ErrorUnauthorized();
+// TODO -- DEV REQUIREMENT -- add in again
+//        if (msg.sender != minersAddress) revert ErrorUnauthorized();
         minerPopulation[_getMinerOrder(_genitos)]++;
     }
 

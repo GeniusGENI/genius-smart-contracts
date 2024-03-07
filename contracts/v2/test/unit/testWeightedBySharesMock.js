@@ -22,10 +22,9 @@ DEVELOPMENT_MODE = true
 
 
 describe("Calendar Contract", function () {
-    let Gift, Miners, Genius;
-    let gift, miners, genius, calendar, auctions;
+    let wMock, penContract;
     let owner, addr1, addr2, addrs;
-    let snapshotId, amountForMiner, packedNewGeniusMiner;
+    let snapshotId;
 
     const nullAddress = '0x0000000000000000000000000000000000000000';
 
@@ -36,6 +35,12 @@ describe("Calendar Contract", function () {
         ////////////////////////////////////////
         // Deploying/Attaching the contracts
         ////////////////////////////////////////
+
+        // deploy all contracts
+
+        // penalty contract
+        const myContracts = await deployAll(false);
+        penContract = myContracts.v1.penaltyContractV1;
 
         wMock = await hre.ethers.getContractFactory('contracts/v2/contracts/mock/WeightedBySharesMock.sol:WeightedBySharesMock', {signer: owner});
         wMock = await wMock.deploy();
@@ -207,6 +212,37 @@ describe("Calendar Contract", function () {
                 it(`order ${i} should be ${i}/25th percentile`, async function () {
                     const percentile = await wMock.percentile(shares);
 
+                    await expect(percentile).to.be.equal(100*i/25);
+                });
+            }
+        }); // end "percentile correct"
+    }); // end "percentile function"
+
+
+    describe("percentile function from Penalty contract", function () {
+        it("population of zero returns 0", async function () {
+            const population = 0;
+            const shares = await penContract.getPercentile(population);
+            await expect(shares).to.be.equal(0)
+        });
+
+        describe("percentile correct", function () {
+            let mySnapshot = null;
+            // 2nd snapshot did not work, so brute forcing each time
+            beforeEach(async function () {
+                // create a population with one in each slot
+                    for (let i = 0; i <= 24; i++) {
+                        // increase population
+                        const shares = ethers.BigNumber.from(10).pow(i);
+                        await penContract.incMinerPopulation(shares);
+                    }
+            });
+
+            for (let i = 0; i <= 24; i++) {
+                const shares = ethers.BigNumber.from(10).pow(i);
+                it(`order ${i} should be ${i}/25th percentile`, async function () {
+//                    const percentile = await penContract.percentile(shares);
+                    const percentile = await penContract.getPercentile(shares);
                     await expect(percentile).to.be.equal(100*i/25);
                 });
             }
