@@ -94,31 +94,6 @@ describe("Calendar Contract", function () {
     }); // end "Weight function"
 
 
-    describe("Weight Gas cost comparison", function () {
-        for (let i = 0; i <= 100; i += 5) { // Testing for values from 0 to 100 in steps of 5
-            it(`Compare gas cost for weight and weightASM with input ${i}`, async function () {
-                const weightTx = await wMock.weightX(i);
-                const weightASMTx = await wMock.weightASMX(i);
-
-                const weightReceipt = await weightTx.wait();
-                const weightASMReceipt = await weightASMTx.wait();
-
-                const weightGasUsed = weightReceipt.gasUsed.toNumber();
-                const weightASMGasUsed = weightASMReceipt.gasUsed.toNumber();
-
-                console.log(`Gas used for weight(${i}): ${weightGasUsed}`);
-                console.log(`Gas used for weightASM(${i}): ${weightASMGasUsed}`);
-
-                const savings = weightGasUsed - weightASMGasUsed;
-                console.log(`Gas savings with ASM: ${savings}`);
-
-                // Test that ASM is faster
-                expect(weightASMGasUsed).to.be.lessThan(weightGasUsed, `ASM should be more gas efficient for input ${i}`);
-            });
-        }
-    });
-
-
     describe("Oom function", function () {
         for (let i = 0; i <= 24; i++) {
             for (let j = -1; j <= 1; j++) {
@@ -136,6 +111,56 @@ describe("Calendar Contract", function () {
             }
         }
     }); // end "Oom function"
+
+    describe("SharesPopulation", function () {
+        for (let i = 0; i <= 24; i++) {
+            it(`should increment population correctly for 10**${i}`, async function () {
+                const shares = ethers.BigNumber.from(10).pow(i);
+                await wMock.incMinerPopulation(shares);
+
+                const population = await wMock.sharesPopulation();
+                let index;
+
+                if (i < 3){
+                  index = "00";
+                }
+                else if (i < 6){
+                  index = "03";
+                }
+                else if (i < 10){
+                  index = "06";
+                }
+                else if (i < 15){
+                  index = "10";
+                }
+                else {
+                  index = "15";
+                }
+
+                const subIndex = i.toString().padStart(2, '0');
+
+                // Access the correct field in the data structure
+                const field = population[`_${index}`];
+                const value = field[`_${subIndex}`];
+
+                expect(value, "sharesPopulation mismatch").to.equal(1);
+
+                // get total population
+                const totalPopulation = await wMock.totalPopulation();
+
+                // expect population to be 1 (tests are separate)
+                expect(totalPopulation, "totalPopulation mismatch").to.equal(1);
+            });
+        } // end for loop
+
+        it("should revert for 10**25", async function () {
+            const shares = ethers.BigNumber.from(10).pow(25);
+            await expect(wMock.incMinerPopulation(shares)).to.be.reverted;
+        });
+    });
+
+
+
 }); // // end "Calendar Contract"
 
 

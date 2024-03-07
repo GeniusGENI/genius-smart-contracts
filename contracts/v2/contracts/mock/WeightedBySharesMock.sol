@@ -6,11 +6,27 @@ import "../WeightedByShares.sol";
 contract WeightedBySharesMock is WeightedByShares {
     // Constructor is not needed for the mock, as it will inherit from the base contract
 
-//    uint256 public totalPopulation;
+    //////////////////////
+    /// variables
+    //////////////////////
 
-    // Mocked functions
+    //    uint256 public totalPopulation;
 
-//    function shareWeight(uint256 shares) public view returns(uint256 weight)
+
+    //////////////////////////////
+    /// Existing Public Functions
+    /////////////////////////////
+
+    //    function shareWeight(uint256 shares) public view returns(uint256 weight)
+
+
+    //////////////////////////////////////////////////////////
+    /// New Functions for private/external data/functions
+    //////////////////////////////////////////////////////////
+
+    function sharesPopulation() public view returns(SharesPopulation memory) {
+        return _sharesPopulation;
+    }
 
     function incMinerPopulation(uint256 _shares) public {
         _incMinerPopulation(_shares);
