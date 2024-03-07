@@ -182,6 +182,46 @@ describe("Calendar Contract", function () {
     });
 
 
+    describe("percentile function", function () {
+        it("population of zero returns 0", async function () {
+            const population = 0;
+            const shares = await wMock.percentile(population);
+            await expect(shares).to.be.equal(0)
+        });
+
+        // TODO -- same results when shares = 1 or shares = 10
+        // make sure we clarify expectations
+        describe("percentile correct", function () {
+            let mySnapshot = null;
+            // 2nd snapshot did not work, so brute forcing each time
+            beforeEach(async function () {
+                // create a population with one in each slot
+                    for (let i = 0; i <= 24; i++) {
+                        // increase population
+                        const shares = ethers.BigNumber.from(10).pow(i);
+                        await wMock.incMinerPopulation(shares);
+                    }
+            });
+
+            for (let i = 0; i <= 24; i++) {
+                const shares = ethers.BigNumber.from(10).pow(i);
+                it(`order ${i} should be 1/25th percentile`, async function () {
+                    const percentile = await wMock.percentile(shares);
+                    console.log({shares});
+                    console.log({percentile});
+
+                    // temp -- should be 25
+                    const totalPopulation = await wMock.totalPopulation();
+                    console.log({totalPopulation});
+
+
+                    await expect(percentile).to.be.equal(100*i/25);
+                });
+            }
+        }); // end "percentile correct"
+    }); // end "percentile function"
+
+
 
 }); // // end "Calendar Contract"
 
