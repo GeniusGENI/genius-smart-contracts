@@ -632,6 +632,7 @@ contract Calendar is GeniusCore, WeightedByShares {
 
         // STEP 1: save the premium level, as we will be reporting that to the
         // Miners contract.
+        // TODO -- today is not used here
         TodayStorage memory t = today;
 
         // STEP 2: increase the Miner population
@@ -1175,8 +1176,6 @@ contract Calendar is GeniusCore, WeightedByShares {
         // are starting / ending mining.  Do this because the ones who merely
         // call the Calendar contract functions are doing it for the incentive.
         // The intention is for Miners to pay less in gas.
-
-        console.log("IN THE CONTRACT.");
 
         // TODO -- what if this isn't true? Return nothing?
         if (currentGeniusDay() > t.daySummaries) {

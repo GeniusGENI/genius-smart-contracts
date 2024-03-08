@@ -7,9 +7,11 @@ const { ShareSummary, PackedCalendarEndMining, MinerEnd, TodayStorage, PackedCal
       PerformanceStorage, PackedTotalPps, PackedNewGeniusMiner } = require('../../utils/structures.js');
 const { ethers } = require("hardhat");
 const { expect } = require("chai");
-const {  } = require('../../utils/index.js');
+const { parse, advanceBlockchainTime, calculateEffectiveGenius, calculateRewardShares } = require('../../utils/index.js');
 const { GENIUS_LAUNCH_TIME } = require('../../utils/constants.js');
 const { deploy, deployAll } = require("../../utils/deployment")
+//const { parse } = require("../../utils");
+
 
 require('dotenv').config();
 
@@ -19,16 +21,14 @@ var geniusContractGeniusTokenAddress = process.env.GENIUS_CONTRACT_TOKEN;
 
 const publicKey = new ethers.Wallet(geniusContractGiftTokenAddress).publicKey;
 
-// TODO -- adjust
 DEVELOPMENT_MODE = true
-
 
 describe("Calendar Contract", function () {
     let Gift, Miners, Genius;
     let gift, miners, genius, calendar, auctions;
     let owner, addr1, addr2, addrs;
     let snapshotId, amountForMiner, packedNewGeniusMiner;
-
+    let shareRate, rewardShares, shareSummary;
     const nullAddress = '0x0000000000000000000000000000000000000000';
 
     before(async function () {
@@ -44,6 +44,7 @@ describe("Calendar Contract", function () {
         miners = myContracts.v2.minersContractV2;
         auctions = myContracts.v2.auctionsContractV2;
         calendar = myContracts.v2.calendarContractV2;
+        rewards = myContracts.v2.calendarContractV2;
 
         // mint free genius
         await genius.connect(owner).mintFree();
@@ -63,6 +64,11 @@ describe("Calendar Contract", function () {
             nullAddress,     // coAccess address
             0                 // unused2 (uint96)
         );
+
+        shareRate = await miners.shareRate();
+        rewardShares = calculateRewardShares(packedNewGeniusMiner.amount, packedNewGeniusMiner.promiseDays, shareRate);
+        shareSummary = await miners.shareSummary();
+
 
     }); // end beforeEach
 
@@ -140,29 +146,85 @@ describe("Calendar Contract", function () {
 //        bool mintNft
 
         describe("newMiner Function", function () {
-            const rewardShares = 1000;
-            const shareSummary = new ShareSummary(1,2,3,4,5);
-            const mintNft = false;
-            it("Dev mode produces..", async function () {
-    //            let tx = await miners.connect(addr1).newGeniusMiner(packedNewGeniusMiner, addr1.address, 0);
-                let simulatedReturn = await calendar.callStatic.newMiner(addr1.address, rewardShares, shareSummary, mintNft);
-                console.log("simulated return...")
-                console.log(simulatedReturn);
-                await expect(calendar.newMiner(nullAddress, 0, shareSummary, 6)).to.be.revertedWith("EUnauthorized");
-            });
+//            const rewardShares = 1000;
+//            const shareSummary = new ShareSummary(1,2,3,4,5);
 
-            it("today updated correctly", async function () {
-                const initToday = new TodayStorage(...await calendar.today());
-//                console.log(initToday);
-                await expect(0, "not implemented").to.be.equal(1);
-            });
+            const mintNft = false;
+//            it("Dev mode produces..", async function () {
+//    //            let tx = await miners.connect(addr1).newGeniusMiner(packedNewGeniusMiner, addr1.address, 0);
+//                let simulatedReturn = await calendar.callStatic.newMiner(addr1.address, rewardShares, shareSummary, mintNft);
+//                console.log("simulated return...")
+//                console.log(simulatedReturn);
+////                await expect(calendar.newMiner(nullAddress, 0, shareSummary, 6)).to.be.revertedWith("EUnauthorized");
+//                await expect(0, "not implemented").to.be.equal(1);
+//
+//            });
+
+            // Today not changed
+//            it("today updated correctly", async function () {
+//                const initToday = new TodayStorage(...await calendar.today());
+////                console.log(initToday);
+//                await expect(0, "not implemented").to.be.equal(1);
+//            });
 
             it("population updated correctly", async function () {
                 await expect(0, "not implemented").to.be.equal(1);
             });
 
-
+            it("CalendarResults returned correctly", async function () {
+                await expect(0, "not implemented").to.be.equal(1);
+            });
         }); // end "newMiner Function"
+
+        describe("endMining Function", function () {
+            const packedCalendarEndMining = new PackedCalendarEndMining(nullAddress, 0, 0, 0, 0);
+            let minerEnd = new MinerEnd();
+
+            minerEnd.promiseDays = 90;
+            // TODO -- loop for ending early, on time, beyond grace period
+            const nameAndTime = [
+                {
+                    name: "early",
+                    time: minerEnd;promiseDays - 10
+                },
+                {
+                    name: "on-time",
+                    time: minerEnd;promiseDays
+                },
+                {
+                    name: "beyond grace",
+                    time: minerEnd;promiseDays + 10
+                },
+            ]
+
+            let daysElapsed = 0;
+
+            for (const {name, time} of nameAndTime) {
+                describe(`${nameAndTime}, function () {
+                    // TODO -- confirm time is working as expected to do async nature
+                    let timeToAdvance = (time - daysElapsed) * 86400;
+                    daysElapsed += time;
+                    await advanceBlockchainTime(ethers.provider, timeToAdvance);
+
+                    it("RewardSummary returned correctly", async function () {
+                        const rewardSummary = await calendar.endMining(packedCalendarEndMining, minerEnd));
+                        await expect(0, "not implemented").to.be.equal(1);
+                    });
+
+                    it("premium increases when miners end early", async function () {
+                        await calendar.endMining(packedCalendarEndMining, minerEnd));
+                        await expect(0, "not implemented").to.be.equal(1);
+                    });
+
+                    it("premium same when miners on time", async function () {
+                        await calendar.endMining(packedCalendarEndMining, minerEnd));
+                        await expect(0, "not implemented").to.be.equal(1);
+                    });
+                }); // end "endMining Function"
+            } // end for loop
+        }); // end "endMining Function"
+
+
     }); // end "Dev mode"
 
 
@@ -190,8 +252,6 @@ describe("Calendar Contract", function () {
              *
              ***/
         }); // end "newMiner Function"
-
-
 
         describe("endMining Function", function () {
             const packedCalendarEndMining = new PackedCalendarEndMining(nullAddress, 0, 0, 0, 0);
@@ -279,6 +339,51 @@ describe("Calendar Contract", function () {
 //            await expect(calendar.totalPps(packedTotalPps)).to.be.revertedWith("EUnauthorized");
         });
     }); // end "totalPps Function"
+
+
+// Functionality tests
+  it("Should test miner", async () => {
+//    await genius.newGeniusMiner(parse("1000", 9), false, 1);
+//    await miners.newGeniusMiner(hre.ethers.utils.parseUnits('100', 9), false, 100);
+    const expectedGenius = ethers.BigNumber.from("10000");
+    let credit = 1942;
+    let packedNewGeniusMiner = new PackedNewGeniusMiner(
+        genius.address, // token address
+        expectedGenius,            // amount (uint96)
+        addr1.address,  // beneficiary address
+        32768,                // flags (uint16)
+        90,              // promiseDays (uint16)
+        0,                // unused1 (uint64)
+        nullAddress,     // coAccess address
+        0                 // unused2 (uint96)
+    );
+
+    const shareSummary = await miners.shareSummary();
+    console.log({shareSummary})
+
+    simulatedReturn = await miners.connect(addr1).callStatic.newGeniusMiner(packedNewGeniusMiner, nullAddress, credit);
+    await miners.connect(addr1).newGeniusMiner(packedNewGeniusMiner, nullAddress, credit);
+
+    const amountGenius = packedNewGeniusMiner.expectedGenius;
+    const promiseDays = packedNewGeniusMiner.promiseDays;
+    const effectiveGenius = calculateEffectiveGenius(amountGenius, promiseDays);
+
+    const shareRate = await miners.shareRate();
+    const rewardShares = calculateRewardShares(amountGenius, promiseDays, shareRate);
+
+//    await network.provider.send("evm_increaseTime", [9 * 86400]);
+//    await network.provider.send("evm_mine");
+
+    console.log({effectiveGenius});
+    console.log({rewardShares});
+    console.log(simulatedReturn);
+
+    await advanceBlockchainTime(ethers.provider, 9*86400);
+
+//        function endMining(uint256 minerKey, bool benevolence, bool mintNft)
+//    let tx = await rewards.endMining(mineryKey, true, false);
+  });
+
 
 }); // // end "Calendar Contract"
 

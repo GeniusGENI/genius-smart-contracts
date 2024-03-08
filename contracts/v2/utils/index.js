@@ -2,7 +2,7 @@ const { MerkleTree } = require("merkletreejs");
 const keccak256 = require("keccak256");
 const { ethers } = require("hardhat");
 const { INITIAL_SHARE_RATE, SHARE_PRECISION, PHI_PRECISION, PHI_DIV_100, GENIUS_LAUNCH_TIME, PHI_CALCULATED,
-        PHI_NPOW_1, PHI_NPOW_2, PHI_NPOW_4} = require("./constants.js");
+        PHI_NPOW_1, PHI_NPOW_2, PHI_NPOW_4, PHI_POW_PHI, PHI, GENIUS_PRECISION} = require("./constants.js");
 const { BigNumber } = require("ethers");
 const { OwnerCappedDistGenius } = require("./structures.js")
 
@@ -191,6 +191,54 @@ const ownerCappedDistGenius = (amount) => {
 //};
 //
 
+// this is the reward shares used in Mining.sol
+const calculateRewardShares = (genius, promiseDays, shareRate) => {
+    const effectiveGenius =  calculateEffectiveGenius(genius, promiseDays);
+    const rewardShares = effectiveGenius
+        .mul(SHARE_PRECISION)
+        .div(shareRate);
+
+    // Assuming you want to return a uint88 value, you can mask the higher bits
+    const rewardSharesMasked = rewardShares.and(ethers.BigNumber.from("0xFFFFFFFFFFFFFFFFFFFF")); // 80 bits mask for uint88
+    if (!rewardSharesMasked.eq(rewardShares)){
+        console.log("OVERFLOW in offchain calculateRewardShares");
+    }
+    return rewardSharesMasked;
+}
+
+
+// Helper function to calculate the minimum of two BigNumbers
+function _min(a, b) {
+    return a.lt(b) ? a : b;
+}
+
+// Calculate the commitment bonus
+const commitmentBonus = (genius, promiseDays) => {
+    return _min(
+        genius.mul(PHI_POW_PHI).div(PHI_PRECISION),
+        genius.mul(promiseDays.sub(1)).div(1456)
+    );
+}
+
+// Calculate the genito size bonus
+const genitoSizeBonus = (genius) => {
+    return genius
+        .mul(_min(genius.mul(PHI_PRECISION), PHI.mul(ethers.BigNumber.from(10).pow(17))))
+        .div(ethers.BigNumber.from(10).pow(18))
+        .div(PHI_PRECISION);
+}
+
+// Calculate the effective genius
+const calculateEffectiveGenius = (genius, promiseDays) => {
+    // Ensure that the parameters are BigNumber instances
+    const geniusBN = BigNumber.isBigNumber(genius) ? genius : BigNumber.from(genius);
+    const promiseDaysBN = BigNumber.isBigNumber(promiseDays) ? promiseDays : BigNumber.from(promiseDays);
+
+    return geniusBN
+        .add(commitmentBonus(geniusBN, promiseDaysBN))
+        .add(genitoSizeBonus(geniusBN));
+}
+
 
 module.exports = {
   format,
@@ -204,5 +252,7 @@ module.exports = {
   getCurrentBlockTimestamp,
   generateSupplyEdgeCaseValues,
   advanceBlockchainTime,
-  ownerCappedDistGenius
+  ownerCappedDistGenius,
+  calculateRewardShares,
+  calculateEffectiveGenius
 };
