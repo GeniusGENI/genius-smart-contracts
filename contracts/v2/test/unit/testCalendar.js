@@ -4,12 +4,15 @@
 // Coverage Tests: npx hardhat coverage
 
 const { ShareSummary, PackedCalendarEndMining, MinerEnd, TodayStorage, PackedCalendarSummarize,
-      PerformanceStorage, PackedTotalPps, PackedNewGeniusMiner } = require('../../utils/structures.js');
+      PerformanceStorage, PackedTotalPps, PackedNewGeniusMiner, CalendarResults } = require('../../utils/structures.js');
 const { ethers } = require("hardhat");
 const { expect } = require("chai");
 const { parse, advanceBlockchainTime, calculateEffectiveGenius, calculateRewardShares } = require('../../utils/index.js');
 const { GENIUS_LAUNCH_TIME } = require('../../utils/constants.js');
 const { deploy, deployAll } = require("../../utils/deployment")
+const { totalPpsResults, miningCalculationsResults, makeGeniusSummaryResults, calculatePpsResults
+      } = require("./calculatedResults/calendar")
+
 //const { parse } = require("../../utils");
 
 
@@ -70,7 +73,7 @@ describe("Calendar Contract", function () {
         shareSummary = await miners.shareSummary();
 
 
-    }); // end beforeEach
+    }); // end before
 
     afterEach(async () => {
         // Revert to the snapshot
@@ -114,58 +117,56 @@ describe("Calendar Contract", function () {
         it("should access public array 'for1000day'", async function () {
             await expect(calendar.for1000day(0)).not.to.be.reverted;
         });
-
-        it("newGeniusDayTimestamp returns correct value", async function () {
-            const ts = await calendar.newGeniusDayTimestamp();
-            const today = new TodayStorage(... await calendar.today());
-            await expect(ts).to.be.equal(GENIUS_LAUNCH_TIME + today.daySummaries);
-        });
     }); // end "Basic Tests"
 
     it("Development mode is off", async function () {
         await expect(DEVELOPMENT_MODE).to.be.equal(false);
     });
 
+    describe("newGeniusDayTimestamp function", function () {
+        let ts, today;
+        beforeEach(async function () {
+            ts = await calendar.newGeniusDayTimestamp();
+            today = new TodayStorage(... await calendar.today());
+        });
+
+        it("newGeniusDayTimestamp returns correct value", async function () {
+            await expect(ts, "today's value should be correct").to.be.equal(GENIUS_LAUNCH_TIME + today.daySummaries);
+        });
+
+        it("timestamp doesn't change without manual update", async function () {
+            await advanceBlockchainTime(ethers.provider, 24*3600);
+            const tsTom = await calendar.newGeniusDayTimestamp();
+
+            await expect(ts).to.be.equal(tsTom);
+        });
+
+        it("timestamp changes with manual update", async function () {
+            const daysToAdvance = 1;
+            await advanceBlockchainTime(ethers.provider, daysToAdvance*24*3600);
+            const tsTwo = await calendar.newGeniusDayTimestamp();
+
+//            const packedCalendarSummarize = new PackedCalendarSummarize(0, nullAddress, 3, 90, daysToAdvance, 5);
+//            function makeGeniusSummary(PackedCalendarSummarize calldata packed)
+
+            // todo -- how to advance time without creating new miner?
+//            await calendar.makeGeniusSummary(packedCalendarSummarize);
+
+            await expect(ts.add(daysToAdvance*24*100)).to.be.closeTo(tsTwo, 5);
+        });
+    }); // end "newGeniusDayTimestamp"
+
+
     describe("Dev mode", function () {
         if (!DEVELOPMENT_MODE) { return }
 
-//class ShareSummary {
-//    constructor(advanced, advancedPending, basic, basicPending, basicMining) {
-//        this.advanced = advanced;
-//        this.advancedPending = advancedPending;
-//        this.basic = basic;
-//        this.basicPending = basicPending;
-//        this.basicMining = basicMining;
-//    }
-//}
-
-//PARAMETERS
-//        address owner,
-//        uint256 rewardShares,
-//        LibGenius.ShareSummary memory ss,
-//        bool mintNft
-
         describe("newMiner Function", function () {
-//            const rewardShares = 1000;
-//            const shareSummary = new ShareSummary(1,2,3,4,5);
-
             const mintNft = false;
-//            it("Dev mode produces..", async function () {
-//    //            let tx = await miners.connect(addr1).newGeniusMiner(packedNewGeniusMiner, addr1.address, 0);
-//                let simulatedReturn = await calendar.callStatic.newMiner(addr1.address, rewardShares, shareSummary, mintNft);
-//                console.log("simulated return...")
-//                console.log(simulatedReturn);
-////                await expect(calendar.newMiner(nullAddress, 0, shareSummary, 6)).to.be.revertedWith("EUnauthorized");
-//                await expect(0, "not implemented").to.be.equal(1);
-//
-//            });
 
-            // Today not changed
-//            it("today updated correctly", async function () {
-//                const initToday = new TodayStorage(...await calendar.today());
-////                console.log(initToday);
-//                await expect(0, "not implemented").to.be.equal(1);
-//            });
+            beforeEach(async function () {
+//                let simulatedReturn = await calendar.callStatic.newMiner(addr1.address, rewardShares, shareSummary, mintNft);
+                await calendar.newMiner(addr1.address, rewardShares, shareSummary, mintNft);
+            });
 
             it("population updated correctly", async function () {
                 await expect(0, "not implemented").to.be.equal(1);
@@ -179,50 +180,102 @@ describe("Calendar Contract", function () {
         describe("endMining Function", function () {
             const packedCalendarEndMining = new PackedCalendarEndMining(nullAddress, 0, 0, 0, 0);
             let minerEnd = new MinerEnd();
+            let daysElapsed = 0;
 
             minerEnd.promiseDays = 90;
-            // TODO -- loop for ending early, on time, beyond grace period
             const nameAndTime = [
                 {
                     name: "early",
-                    time: minerEnd;promiseDays - 10
+                    time: minerEnd.promiseDays - 10
                 },
                 {
                     name: "on-time",
-                    time: minerEnd;promiseDays
+                    time: minerEnd.promiseDays
                 },
                 {
                     name: "beyond grace",
-                    time: minerEnd;promiseDays + 10
+                    time: minerEnd.promiseDays + 10
                 },
             ]
 
-            let daysElapsed = 0;
-
             for (const {name, time} of nameAndTime) {
-                describe(`${nameAndTime}, function () {
+                describe(`${nameAndTime}`, function () {
                     // TODO -- confirm time is working as expected to do async nature
-                    let timeToAdvance = (time - daysElapsed) * 86400;
-                    daysElapsed += time;
-                    await advanceBlockchainTime(ethers.provider, timeToAdvance);
+                    before(async function () {
+                        let timeToAdvance = (time - daysElapsed) * 86400;
+                        daysElapsed += time;
+                        await advanceBlockchainTime(ethers.provider, timeToAdvance);
+                    });
 
                     it("RewardSummary returned correctly", async function () {
-                        const rewardSummary = await calendar.endMining(packedCalendarEndMining, minerEnd));
+                        const rewardSummary = await calendar.endMining(packedCalendarEndMining, minerEnd);
                         await expect(0, "not implemented").to.be.equal(1);
                     });
 
-                    it("premium increases when miners end early", async function () {
-                        await calendar.endMining(packedCalendarEndMining, minerEnd));
-                        await expect(0, "not implemented").to.be.equal(1);
-                    });
-
-                    it("premium same when miners on time", async function () {
-                        await calendar.endMining(packedCalendarEndMining, minerEnd));
-                        await expect(0, "not implemented").to.be.equal(1);
-                    });
-                }); // end "endMining Function"
+                    if (daysElapsed < minerEnd.promiseDays){
+                        it("premium increases when miners end early", async function () {
+                            await calendar.endMining(packedCalendarEndMining, minerEnd);
+                            await expect(0, "not implemented").to.be.equal(1);
+                        });
+                    }
+                    else {
+                        it("premium same when miners on time", async function () {
+                            await calendar.endMining(packedCalendarEndMining, minerEnd);
+                            await expect(0, "not implemented").to.be.equal(1);
+                        });
+                    }
+                }); // end "nameAndTime"
             } // end for loop
         }); // end "endMining Function"
+
+        describe('miningCalculations Calculations', function () {
+            miningCalculationsResults.forEach(({ input, expectedOutput }, index) => {
+                it(`Test case ${index + 1}: should return correct CalendarResults`, async function () {
+                    console.log({input});
+                    console.log({expectedOutput});
+
+                    const result = await calendar.miningCalculations(input);
+
+                    expect(result.minted.toString(), `Test case ${index + 1}: minted value mismatch`)
+                          .to.equal(expectedOutput.minted.toString());
+                    expect(result.shareRateInc.toString(), `Test case ${index + 1}: shareRateInc value mismatch`)
+                          .to.equal(expectedOutput.shareRateInc.toString());
+                    expect(result.numPeriods.toString(), `Test case ${index + 1}: numPeriods value mismatch`)
+                          .to.equal(expectedOutput.numPeriods.toString());
+                    expect(result.premiumLevel.toString(), `Test case ${index + 1}: premiumLevel value mismatch`)
+                          .to.equal(expectedOutput.premiumLevel.toString());
+                });
+            });
+        });  // end "miningCalculations Calculations"
+
+        describe('makeGeniusSummary Calculations', function () {
+            makeGeniusSummaryResults.forEach(({ input, expectedOutput }, index) => {
+                it(`Test case ${index + 1}: should return correct newPeriods`, async function () {
+                    const newPeriods = await calendar.makeGeniusSummary(input);
+
+                    expect(newPeriods.toString(), `Test case ${index + 1}: newPeriods value mismatch`)
+                          .to.equal(expectedOutput.newPeriods.toString());
+                });
+            });
+        });
+
+        describe('calculatePps Calculations', function () {
+            calculatePpsResults.forEach(({ input, expectedOutput }, index) => {
+                it(`Test case ${index + 1}: should return correct pps`, async function () {
+                    const result = await calendar.calculatePps(
+                        input._policy,
+                        input._dayIndex,
+                        input._minted,
+                        input._revenue,
+                        input._advShares,
+                        input._basicShares
+                    );
+
+                    expect(result.toString(), `Test case ${index + 1}: pps value mismatch`)
+                          .to.equal(expectedOutput.pps.toString());
+                });
+            });
+        });
 
 
     }); // end "Dev mode"
@@ -269,7 +322,6 @@ describe("Calendar Contract", function () {
                 await expect(calendar.miningCalculations(packedCalendarSummarize)).to.be.revertedWith("EUnauthorized");
             });
         }); // end "miningCalculations"
-
 
         describe("makeGeniusSummary Function", function () {
             const packedCalendarSummarize = new PackedCalendarSummarize(0, nullAddress, 0, 0, 0, 0);
@@ -330,15 +382,25 @@ describe("Calendar Contract", function () {
     }); // end "snapshot array getters"
 
 
-//    function totalPps(LibGenius.PackedTotalPps calldata packed)
     describe("totalPps Function", function () {
 //        const packedCalendarSummarize = new PackedCalendarSummarize(0, nullAddress, 0, 0, 0, 0);
+//    function totalPps(LibGenius.PackedTotalPps calldata packed)
         const packedTotalPps = new PackedTotalPps(0, 0, 0);
         it("totalPps ...", async function () {
             await expect(0, "test not implemented").to.be.equal(1);
 //            await expect(calendar.totalPps(packedTotalPps)).to.be.revertedWith("EUnauthorized");
         });
     }); // end "totalPps Function"
+
+
+    describe("Total PPS Calculation", function () {
+        totalPpsResults.forEach(({ input, expectedOutput }, index) => {
+            it(`Test Case ${index + 1}: should calculate the correct PPS`, async function () {
+                const pps = await calendar.totalPps(input);
+                expect(pps, `test index ${index}`).to.equal(expectedOutput);
+            });
+        });
+    });
 
 
 // Functionality tests

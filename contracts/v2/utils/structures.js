@@ -178,10 +178,19 @@ class PackedTotalPps {
     }
 }
 
+class CalendarResults {
+    constructor(minted, shareRateInc, numPeriods, premiumLevel) {
+        this.minted = minted;
+        this.shareRateInc = shareRateInc;
+        this.numPeriods = numPeriods;
+        this.premiumLevel = premiumLevel;
+    }
+}
+
 
 
 module.exports = { PackedNewGeniusMiner, PackedGiftRedeem, MinerStorage, TodayStorage, ERC1618Supply,
                    MinerAuctionStorage, OwnerCappedDistGenius, MinerAccountStorage, ShareSummary,
                    PackedCalendarEndMining, MinerEnd, PackedCalendarSummarize, PerformanceStorage,
-                   PackedTotalPps
+                   PackedTotalPps, CalendarResults
                  };

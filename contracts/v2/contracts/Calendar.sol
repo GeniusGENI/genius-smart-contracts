@@ -667,7 +667,8 @@ contract Calendar is GeniusCore, WeightedByShares {
 // TODO: SERIOUSLY need to pack MinerEnd
         LibGenius.MinerEnd calldata miner
     ) external returns(LibGenius.RewardSummary memory) {
-        if (msg.sender != GENIUS_CONTRACT_REWARDS) {
+        // TODO -- remove DEVELOPMENT_MODE
+        if (!DEVELOPMENT_MODE && msg.sender != GENIUS_CONTRACT_MINERS) {
             revert EUnauthorized();
         }
 
@@ -798,9 +799,15 @@ contract Calendar is GeniusCore, WeightedByShares {
 //
 // When there's a Miner's "active reward", we can Emit a log or something.  Then the UI
 // can determine all passive AND active earnings of a Miner? ;x
-        if (msg.sender != GENIUS_CONTRACT_TOKEN) {
+
+        // TODO -- remove DEVELOPMENT MODE
+        if (!DEVELOPMENT_MODE && msg.sender != GENIUS_CONTRACT_TOKEN) {
             revert EUnauthorized();
         }
+
+//        if (msg.sender != GENIUS_CONTRACT_TOKEN) {
+//            revert EUnauthorized();
+//        }
 
         if (packed.period != 1) {
             revert DevInvalidPeriod(packed.period);
@@ -839,9 +846,15 @@ contract Calendar is GeniusCore, WeightedByShares {
 // I believe the Miners contract should do this -- but if that contract is
 // filled too much, than it makes sense. Having the Mining contract call this
 // allows Miners contract to quickly check if the end user has Miners ;x
-        if (msg.sender != GENIUS_CONTRACT_TOKEN) {
+
+        // TODO -- remove DEVELOPMENT MODE
+        if (!DEVELOPMENT_MODE && msg.sender != GENIUS_CONTRACT_TOKEN) {
             revert EUnauthorized();
         }
+//        if (msg.sender != GENIUS_CONTRACT_TOKEN) {
+//            revert EUnauthorized();
+//        }
+
 
         TodayStorage memory t = today;
 
