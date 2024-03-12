@@ -6,7 +6,7 @@ import {IERC1618} from "./ERC1618/IERC1618.sol";
 import "./Core.sol";
 import "./WeightedByShares.sol";
 import "./helpers/Console.sol";
-
+// TODO -- optimize for gas
 /*******************************************************************************
  *
  * Genius Calendar
