@@ -109,8 +109,8 @@ describe("Calendar Contract", function () {
             let functionTx = await calendar.newMiner(addr1.address, rewardShares, shareSummary, mintNft);
             functionTx = await calendar.newMiner(addr1.address, rewardShares, shareSummary, mintNft);
             functionTx = await calendar.newMiner(addr1.address, rewardShares, shareSummary, mintNft);
-            let functionVTestTx = await calendar.newMinerVTest(addr1.address, rewardShares, shareSummary, mintNft);
-            functionVTestTx = await calendar.newMinerVTest(addr1.address, rewardShares, shareSummary, mintNft);
+            let functionVTestTx = await calendar.newMinerFailed(addr1.address, rewardShares, shareSummary, mintNft);
+            functionVTestTx = await calendar.newMinerFailed(addr1.address, rewardShares, shareSummary, mintNft);
 
             const functionReceipt = await functionTx.wait();
             const functionVTestReceipt = await functionVTestTx.wait();

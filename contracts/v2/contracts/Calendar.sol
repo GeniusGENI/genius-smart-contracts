@@ -498,12 +498,12 @@ contract Calendar is GeniusCore, WeightedByShares {
 // ^-- Answer: better to store it as a fixed array.
 
     // TODO -- A lot of these appear to be unused -- verify if we need them; implement or remove
-    mapping(uint256 => v1_GeniusDaySummaryStore) public geniusDaySummaryStore;
-    mapping(uint256 => v1_Genius10DaySummaryStore) public genius10DaySummaryStore;
-    mapping(uint256 => v1_Genius100DaySummaryStore)
-        public genius100DaySummaryStore;
-    mapping(uint256 => v1_Genius1000DaySummaryStore)
-        public genius1000DaySummaryStore;
+//    mapping(uint256 => v1_GeniusDaySummaryStore) public geniusDaySummaryStore;
+//    mapping(uint256 => v1_Genius10DaySummaryStore) public genius10DaySummaryStore;
+//    mapping(uint256 => v1_Genius100DaySummaryStore)
+//        public genius100DaySummaryStore;
+//    mapping(uint256 => v1_Genius1000DaySummaryStore)
+//        public genius1000DaySummaryStore;
 
     /***************************************************************************
      *
@@ -674,62 +674,6 @@ contract Calendar is GeniusCore, WeightedByShares {
 
 
 
-
-
-    /**
-     * @dev Registers a new Miner with the Calendar and all of its Calendar data
-     * @return results is the results of summarizing the days.  Even if there
-     * are no results, this struct is guaranteed to have the most current,
-     * global Premium Level.
-     */
-    function newMinerFailed(
-// TODO: gas optimization: pack the owner, rewardShares, and mintNft values?
-// They are exactly 256 bits...!
-        address owner,
-        uint256 rewardShares,
-        LibGenius.ShareSummary memory ss,
-        bool mintNft
-// TODO: since creating a new Miner will most likely call the Genius contract
-// in some way or form, we can grab the Genius Supply data from parameter input.
-    ) external returns(CalendarResults memory results) {
-// TODO: ensure no reentrancy attack
-
-//        if (msg.sender != GENIUS_CONTRACT_MINERS) {
-        // TODO -- REMOVE DEVELOPMENT_MODE
-        if (!DEVELOPMENT_MODE && msg.sender != GENIUS_CONTRACT_MINERS) {
-            revert EUnauthorized();
-        }
-
-        // STEP 1: save the premium level, as we will be reporting that to the
-        // Miners contract.
-        // TODO -- today is not used here. Remove or implement
-        TodayStorage memory t = today;
-
-        // STEP 2: increase the Miner population
-        _incMinerPopulation(rewardShares);
-
-        // STEP 3: run calculations to summarize all prior single days.
-        // TODO -- consider moving this to _summarizeGeniusDay
-        PackedCalendarSummarize memory sumPacked = PackedCalendarSummarize({
-            mintNft: mintNft ? 1 : 0,
-            summarizer: owner,
-            // The necessary supply variables will be set automatically when we
-            // set the reserve supply to 0.
-// TODO: accept the miningSupply and the reserveSupply
-// TODO: rename 'reserveSupply' to 'entireSupply' (search and rename! ...but make sure that's on this branch lawlz)
-            miningSupply: 0,
-            maxWork: 0,
-            period: 1,
-            reserveSupply: 0
-        });
-
-        // FINALLY: Ensure that the results have the latest premium
-        results = _summarizeGeniusDay(t, sumPacked, ss);
-        if (results.numPeriods == 0) {
-            results.premiumLevel = t.premium;
-        }
-    }
-
     /**
      * @dev Prepares "end mining" data for the Rewards contract.
      */
@@ -743,6 +687,7 @@ contract Calendar is GeniusCore, WeightedByShares {
             revert EUnauthorized();
         }
 
+        // TODO -- this can be written to only cache today under certain conditions -- not every time
         TodayStorage memory t = today;
         LibGenius.RewardSummary memory rewardSummary;
 
@@ -770,6 +715,8 @@ contract Calendar is GeniusCore, WeightedByShares {
         ) {
             _summarizeAllPeriods(t, packed);
 
+            // TODO -- this rewrites rewardSummary -- we can likely skip some of the earlier assignment
+            //// and do it on the "else"
             // Calculate the premiums for ending early or late.
             rewardSummary = endMinerPremium(miner, PackedEndMinerPremium({
                 cgd: uint24(packed.cgd),
@@ -1432,14 +1379,13 @@ contract Calendar is GeniusCore, WeightedByShares {
                 shareRateInc /= PHI__TO__GENIUS_PRECISION;
             }
 
-// TODO: gas optimization: is it better on gas to set the values as
-//      1. = CalendarResults({ ... }); ?
-//      or...
-//      2. results.minted = ..., results.shareRateInc = ... etc. ?
             results.minted = uint128(newInflation);
             results.shareRateInc = uint64(shareRateInc);
             results.numPeriods = uint32(packed.maxWork);
             results.premiumLevel = t.premium;
+            // vv not more gas efficient
+            //            results = CalendarResults(uint128(newInflation), uint64(shareRateInc), uint32(packed.maxWork), t.premium);
+
 
             if (msg.sender == GENIUS_CONTRACT_MINERS) {
                 // The Miners contract executed this function, and therefore,
