@@ -687,7 +687,7 @@ contract Calendar is GeniusCore, WeightedByShares {
             revert EUnauthorized();
         }
 
-        // TODO -- this can be written to only cache today under certain conditions -- not every time
+        // TODO -- "t" can be written to only cache today under certain conditions -- not every time
         TodayStorage memory t = today;
         LibGenius.RewardSummary memory rewardSummary;
 
@@ -1256,6 +1256,8 @@ contract Calendar is GeniusCore, WeightedByShares {
                     newInflation = MAX_DAILY_INFLATION;
                 }
 
+                // TODO -- this is going to call potentially _v2nftController many times
+                //// consider implementing and using a bulkMintNFT function
                 if (packed.mintNft != 0) {
                     unchecked {
 // TODO: why not pack the summarizer in with the PackedMintNft data?
@@ -1498,6 +1500,8 @@ contract Calendar is GeniusCore, WeightedByShares {
             });
             for10day[i] = new10daySummary;
 
+            // TODO -- this is going to call potentially _v2nftController many times
+            //// consider implementing and using a bulkMintNFT function
             if (packed.mintNft != 0) {
                 _v2nftController.mintNft(packed.summarizer, PackedMintNft({
                     chances: uint96(PHI_PRECISION),
@@ -1607,6 +1611,8 @@ contract Calendar is GeniusCore, WeightedByShares {
             });
             for100day[i] = new100daySummary;
 
+            // TODO -- this is going to call potentially _v2nftController many times
+            //// consider implementing and using a bulkMintNFT function
             if (packed.mintNft != 0) {
                 _v2nftController.mintNft(packed.summarizer, PackedMintNft({
                     chances: uint96(PHI_PRECISION),
@@ -1708,6 +1714,8 @@ contract Calendar is GeniusCore, WeightedByShares {
             });
             for1000day[i] = new1000daySummary;
 
+            // TODO -- this is going to call potentially _v2nftController many times
+            //// consider implementing and using a bulkMintNFT function
             if (packed.mintNft != 0) {
                 _v2nftController.mintNft(packed.summarizer, PackedMintNft({
                     chances: uint96(PHI_PRECISION),
