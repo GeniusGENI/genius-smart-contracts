@@ -862,6 +862,7 @@ contract WeightedByShares {
     }
 
     // TODO -- this is an alternative version of weight, slightly more efficient in gas
+// gas: 22074 (versus 22392) on average of calls from 0 to 100
     function _weightASM(uint256 perc) internal pure returns (uint256 weight) {
         assembly {
             let x1 := mul(div(perc, 5), 5)

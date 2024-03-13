@@ -103,8 +103,37 @@ describe("WeightedBySharesMock Contract", function () {
         } // end for loop
     }); // end "Weight Gas cost comparison"
 
+    describe("simple", function () {
+            it("incMinerPopulation", async function () {
+                  for (let i = 0; i <= 100; i += 5) { // Testing for values from 0 to 100 in steps of 5
 
-}); // // end "WeightedBySharesMock Contract"
+                  await wMock.incMinerPopulation(i);
+//                const incTx = await wMock.incMinerPopulation(i);
+//                const incReceipt = await incTx.wait();
+//                const incGasUsed = incReceipt.gasUsed.toNumber();
+                  }
+            });
+            it("incMinerPopulationV2", async function () {
+              for (let i = 0; i <= 100; i += 5) { // Testing for values from 0 to 100 in steps of 5
+                await wMock.incMinerPopulationV2(i);
+              }
+            });
+
+            it("decMinerPopulation", async function () {
+              for (let i = 0; i <= 100; i += 5) { // Testing for values from 0 to 100 in steps of 5
+                await wMock.decMinerPopulation(i);
+              }
+            });
+
+            it("weight", async function () {
+              for (let i = 0; i <= 100; i += 5) { // Testing for values from 0 to 100 in steps of 5
+                await wMock.weightX(i);
+              }
+            });
+
+
+    }); // // end "simple"
+}); // // end "WeightedBySharesMock Contract
 
 
 
