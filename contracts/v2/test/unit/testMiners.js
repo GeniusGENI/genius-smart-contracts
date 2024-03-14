@@ -106,8 +106,37 @@ describe("Auctions Contract", function () {
         it("move events to libgenesis--do events still show in abi?", async function () {
             expect(0, "not implemented").to.be.equal(1);
         });
-
     }); // end "Basic Tests"
+
+    describe("Gated functions", function () {
+        it("activatePendingShares ...", async function () {
+            const expectedGenius = ethers.BigNumber.from("10000");
+            let packedNewGeniusMiner = new PackedNewGeniusMiner(
+                genius.address, // token address
+                expectedGenius,            // amount (uint96)
+                addr1.address,  // beneficiary address
+                32768,                // flags (uint16)
+                90,              // promiseDays (uint16)
+                0,                // unused1 (uint64)
+                nullAddress,     // coAccess address
+                0                 // unused2 (uint96)
+            );
+            let credit = packedNewGeniusMiner.amount;
+
+            // newGeniusMiners calls calendar.newMiner which calls calendar._summarizeGeniusDay which calls miners.activatePendingShares
+            await miners.connect(addr1).newGeniusMiner(packedNewGeniusMiner, nullAddress, credit);
+
+            expect(0, "not implemented").to.be.equal(1);
+        });
+
+        it("...", async function () {
+            expect(0, "not implemented").to.be.equal(1);
+        });
+    }); // end "Basic Tests"
+
+
+
+
 }); // // end "Auctions Contract"
 
 
