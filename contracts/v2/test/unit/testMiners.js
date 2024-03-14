@@ -3,7 +3,7 @@
 // run specific test with --grep "test name" at end of above command
 // Coverage Tests: npx hardhat coverage
 
-const { PackedNewGeniusMiner } = require('../../utils/structures.js');
+const { PackedNewGeniusMiner, AdvShareStorage, BasicShareStorage } = require('../../utils/structures.js');
 const { ethers } = require("hardhat");
 const { expect } = require("chai");
 const { advanceBlockchainTime } = require('../../utils/index.js');
@@ -26,7 +26,7 @@ require('dotenv').config();
 
 describe("Auctions Contract", function () {
     let Gift, Miners, Genius;
-    let gift, miners, genius, calendar, cAuctions, vault, dai, nftContract, rewardsContract;
+    let myContracts, gift, miners, genius, calendar, cAuctions, vault, dai, nftContract, rewardsContract;
     let owner, addr1, addr2, addrs;
     let snapshotId, amountForMiner, packedNewGeniusMiner, editionContractV2;
 
@@ -40,11 +40,11 @@ describe("Auctions Contract", function () {
         // Deploying/Attaching the contracts
         ////////////////////////////////////////
 
-        const myContracts = await deployAll(false);
+        myContracts = await deployAll(false);
         genius = myContracts.v2.geniusContractV2;
         miners = myContracts.v2.minersContractV2;
 //        cAuctions = myContracts.v2.collateralAuctionsContractV2;
-//        calendar = myContracts.v2.calendarContractV2;
+        calendar = myContracts.v2.calendarContractV2;
 //        vault = myContracts.v2.vaultContractV2
         dai = myContracts.v2.daiContract;
 //        nftContract = myContracts.v2.genftContractV2;
@@ -93,9 +93,20 @@ describe("Auctions Contract", function () {
     });
 
     describe("Basic Tests", function () {
-        it("test a", async function () {
+        it("constructor-assigned values as expected", async function () {
+            const advShare = new AdvShareStorage(...(await miners.g_share()));
+            const shareRate = await myContracts.v1.calendarContractV1.shareRate();
+
+            expect(advShare.rate, "share rate mismatch").to.be.equal(shareRate);
+            // no access to below contract addresses
+//            expect(0, "_v2calendar not implemented").to.be.equal(1);
+//            expect(0, "_v2vault not implemented").to.be.equal(1);
+        });
+
+        it("move events to libgenesis--do events still show in abi?", async function () {
             expect(0, "not implemented").to.be.equal(1);
         });
+
     }); // end "Basic Tests"
 }); // // end "Auctions Contract"
 

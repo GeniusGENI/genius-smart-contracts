@@ -188,9 +188,26 @@ class CalendarResults {
 }
 
 
+class AdvShareStorage {
+    constructor(amount, pending, rate) {
+        this.amount = BigInt(amount);
+        this.pending = BigInt(pending);
+        this.rate = BigInt(rate);
+    }
+}
+
+class BasicShareStorage {
+    constructor(amount, pending, mining) {
+        this.amount = BigInt(amount);
+        this.pending = BigInt(pending);
+        this.mining = BigInt(mining);
+    }
+}
+
+
 
 module.exports = { PackedNewGeniusMiner, PackedGiftRedeem, MinerStorage, TodayStorage, ERC1618Supply,
                    MinerAuctionStorage, OwnerCappedDistGenius, MinerAccountStorage, ShareSummary,
                    PackedCalendarEndMining, MinerEnd, PackedCalendarSummarize, PerformanceStorage,
-                   PackedTotalPps, CalendarResults
+                   PackedTotalPps, CalendarResults, AdvShareStorage, BasicShareStorage
                  };
